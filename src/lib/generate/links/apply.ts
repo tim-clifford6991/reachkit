@@ -13,8 +13,7 @@ import { CROSS_LINKS } from "@/lib/config/constants";
 import { onSite, urlKey, type LinkTarget } from "./select";
 import { isSlogan, linkTextProblem, linkWords, resembles, sameWord, widenNumberLinks } from "./text";
 
-/** The renderer's inline grammar, code spans first so a link written
- *  inside backticks stays code. */
+/** The renderer's inline grammar, code spans first so a link written inside backticks stays code. */
 const CODE_OR_LINK_RE = /(`[^`]+`)|\[([^\]\n]*)\]\(([^)\s]+)\)/g;
 const FENCE_RE = /^```/;
 
@@ -33,6 +32,8 @@ export function applyLinks(
     appendMissing?: boolean;
     /** The heading of the business's own section the unreached pages are listed under; absent or not found, they close the body. */
     appendUnder?: string;
+    /** The page's fixed words over the unreached pages; absent, they are listed bare. */
+    appendLead?: string;
     /** The site's other live pages: one the body names ("our … page") is linked there, within `CROSS_LINKS.SITE_MAX`. */
     live?: readonly { url: string; label: string }[];
   }
@@ -99,18 +100,25 @@ export function applyLinks(
   });
   if (missing.length === 0 || a.appendMissing === false) return dedupeLinks(lines.join("\n"));
 
-  const list = missing.map((target) => `- [${safeLabel(target.label)}](${safeHref(target.url)})`);
+  const lead = a.appendLead === undefined ? [] : [`${a.appendLead}:`, ""];
+  const list = [...lead, ...missing.map((target) => `- [${safeLabel(target.label)}](${safeHref(target.url)})`)];
   const under = a.appendUnder === undefined ? -1 : lines.findIndex((line) => line.trim() === `## ${a.appendUnder}`);
-  if (under >= 0) {
-    // The end of that section: the next H2, or the end of the body.
-    const next = lines.findIndex((line, index) => index > under && /^##[ \t]/.test(line));
-    const end = next < 0 ? lines.length : next;
-    const before = lines.slice(0, end).join("\n").replace(/\s+$/, "");
-    const after = lines.slice(end).join("\n");
-    return dedupeLinks(`${before}\n\n${list.join("\n")}\n${after === "" ? "" : `\n${after}`}`);
-  }
-  const body = lines.join("\n").replace(/\s+$/, "");
-  return dedupeLinks(`${body}\n\n${list.join("\n")}\n`);
+  // The end of that section: the next H2, or the end of the body.
+  const next = under < 0 ? -1 : lines.findIndex((line, index) => index > under && /^##[ \t]/.test(line));
+  const end = next < 0 ? lines.length : next;
+  const before = lines.slice(0, end).join("\n").replace(/\s+$/, "");
+  const after = lines.slice(end).join("\n");
+  return withLead(dedupeLinks(`${before}\n\n${list.join("\n")}\n${after === "" ? "" : `\n${after}`}`), a.appendLead);
+}
+
+/** The lead laid by the links `dedupeLinks` left under it: with none it goes, and with one it is a line, never a lone bullet. */
+function withLead(markdown: string, lead: string | undefined): string {
+  const lines = markdown.split("\n");
+  const at = lead === undefined ? -1 : lines.indexOf(`${lead}:`);
+  const count = at < 0 ? -1 : lines.slice(at + 2).findIndex((line) => !LINK_ITEM_RE.test(line));
+  if (count === 0) lines.splice(at, 2);
+  if (count === 1) lines.splice(at, 3, `${lead}: ${lines[at + 2]!.replace(/^[ \t]*[-*+][ \t]+/, "")}`);
+  return lines.join("\n");
 }
 
 /** "our Acme alternatives page": a mention of one of the site's own pages, outside a code span or a link. */
@@ -137,8 +145,7 @@ function linkMentions(lines: string[], pages: readonly LinkTarget[], linked: Set
   });
 }
 
-/** An address as a page is told apart: host and path, without its query or
- *  fragment — `/scans?sort=az` is `/scans`. */
+/** An address as a page is told apart: host and path, without its query or fragment — `/scans?sort=az` is `/scans`. */
 function pageKey(href: string): string {
   return href.trim().toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/[?#].*$/, "").replace(/\/+$/, "");
 }
@@ -177,18 +184,13 @@ function linkRepeats(markdown: string): { line: number; token: string; repeat: b
   return out;
 }
 
-/** Whether a body links one anchor twice, or one page under two addresses
- *  (issue 1507: four links "Every free scan, in the open." to `/scans` and
- *  three of its sort orders). */
+/** Whether a body links one anchor twice, or one page under two addresses. */
 export function hasRepeatedLinks(markdown: string): boolean {
   return linkRepeats(markdown).some((link) => link.repeat);
 }
 
-/**
- * A body with each repeated link gone: a list item that is only that link
- * is dropped, and a link inside a sentence is unwrapped to its words. The
- * first link of each anchor and each page stands. Nothing is written.
- */
+/** A body with each repeated link gone: a list item that is only that link is dropped, and a link inside a sentence is
+ *  unwrapped to its words. The first link of each anchor and each page stands. Nothing is written. */
 export function dedupeLinks(markdown: string): string {
   const repeats = linkRepeats(markdown).filter((link) => link.repeat);
   if (repeats.length === 0) return markdown;
@@ -206,17 +208,14 @@ export function dedupeLinks(markdown: string): string {
   return lines.filter((_, index) => !dropped.has(index)).join("\n");
 }
 
-/** True where a link's words are the target page's slogan, or that slogan
- *  reworded: "one plan — one page a day" for a pricing page titled "One
- *  plan. One page a day.". */
+/** True where a link's words are the target page's slogan, or that slogan reworded: "one plan — one page a day". */
 function rewordsSlogan(label: string, target: LinkTarget): boolean {
   if (target.source !== "site") return false;
   return (target.said ?? []).some((said) => isSlogan(said) && resembles(label, said));
 }
 
-/** True where a link's words share one with the page it leads to — its
- *  name, its own headings or its address — so no sentence about something
- *  else is pointed at it. */
+/** True where a link's words share one with the page it leads to (its name, headings or address), so no sentence about
+ *  something else is pointed at it. */
 function namesTarget(label: string, target: LinkTarget): boolean {
   let path = "";
   try {
@@ -237,8 +236,7 @@ function hostOf(url: string): string | null {
   }
 }
 
-/** A label the inline grammar reads back as one link: no brackets, no
- *  line break. */
+/** A label the inline grammar reads back as one link: no brackets, no line break. */
 function safeLabel(label: string): string {
   return label.replace(/[[\]]/g, "").replace(/\s+/g, " ").trim();
 }

@@ -15,6 +15,7 @@ export const PAGE_COPY_DE = {
   "body.sources.published": "veröffentlicht im {month}",
   "body.sources.updated": "aktualisiert im {month}",
   "body.sources.undated": "kein Datum gefunden",
+  "body.related.lead": "Siehe auch",
   "body.table.option": "Anbieter",
   "body.table.pricing": "Preise",
   "body.table.does": "Leistung",

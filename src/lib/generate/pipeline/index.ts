@@ -68,6 +68,7 @@ import { batteryBasis, checkPage, storedClaim } from "./battery";
 import { FIX_OWED, owedParts, tryFix, type FixStop } from "./fix-call";
 import { fixNotes, offPage, onTopicFacts, withFitFact, withoutBusiness, withoutWriterNotes, type FixNote, type RepairRecord } from "./repair";
 import { languagePack } from "@/lib/locale/language";
+import { copyIn } from "@/lib/presentation/copy/translated";
 import { completeTables } from "./sources";
 import { withTable } from "./table";
 import { pickCased, titleRuleFor, unclaimedSuperlatives } from "./title";
@@ -336,7 +337,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       const closed = closing !== "" && words.trimEnd().endsWith(closing);
       const body = closed ? words.trimEnd().slice(0, -closing.length) : words;
       const tabled = table === null ? body : withTable(body, glance, [table.markdown, table.currencies, table.checked].filter((line) => line !== null).join("\n\n"));
-      return withList(withClosing(applyLinks(tabled, { ...linking, appendUnder: own }), closed ? closing : "", a.links[0]?.url ?? `https://${a.site.domain}/`));
+      return withList(withClosing(applyLinks(tabled, { ...linking, appendUnder: own, appendLead: copyIn(pack.locale?.language ?? "en", "body.related.lead") }), closed ? closing : "", a.links[0]?.url ?? `https://${a.site.domain}/`));
     };
     return { laid, writer, markdown: lay(writer), lay, titles, notes: notes.dropped };
   };
