@@ -39,6 +39,14 @@ describe("every chosen page is linked", () => {
   it("with no chosen pages, a body with no site links is returned as it was", () => {
     expect(apply("Just text.", [])).toBe("Just text.");
   });
+
+  it("an update that kept the live page's lead lists its links and the new one under one lead", () => {
+    const page = (slug: string): LinkTarget => ({ source: "cluster", url: `https://content.example.com/${slug}`, label: `Page ${slug}` });
+    const lay = (body: string, targets: LinkTarget[]) => applyLinks(body, { domain: "example.com", targets, appendUnder: "Own", appendLead: "See also" });
+    const item = (slug: string) => `- [Page ${slug}](https://content.example.com/${slug})`;
+    expect(lay(`## Own\n\nText.\n\nSee also: ${item("a").slice(2)}\n\n## Next`, [page("a"), page("b")])).toBe(`## Own\n\nText.\n\nSee also:\n\n${item("a")}\n${item("b")}\n\n## Next`);
+    expect(lay(`## Own\n\nText.\n\nSee also:\n\n${item("a")}\n${item("b")}`, [page("a"), page("b"), page("c")])).toBe(`## Own\n\nText.\n\nSee also:\n\n${item("a")}\n${item("b")}\n${item("c")}\n`);
+  });
 });
 
 describe("no link known to lead nowhere is written", () => {
