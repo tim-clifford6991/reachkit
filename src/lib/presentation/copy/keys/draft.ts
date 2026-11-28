@@ -352,6 +352,8 @@ export const DRAFT_COPY = Object.freeze({
   "body.sources.published": "published {month}",
   "body.sources.updated": "updated {month}",
   "body.sources.undated": "no date found",
+  // The lead over the site's pages a body did not reach, listed at the end of its own section.
+  "body.related.lead": "See also",
   // The comparison table code lays out on a listicle (SPEC §7, owner, D47;
   // issue 1258): the header over the options, the two criteria, and the
   // header of the one column a table has where an option's own page does not

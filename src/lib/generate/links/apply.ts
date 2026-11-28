@@ -1,20 +1,15 @@
-// SPEC §7 (no link known to go nowhere; descriptive link text): holds a finished body to the link list `select.ts`
-// chose, whatever the model did with it. Three passes over the body's own Markdown:
-//   1. A link's text is held to `text.ts`: a bare figure takes in the words it counts, and an on-site link whose text
-//      says nothing of the page is unwrapped; one elsewhere is named by its host.
-//   2. A link into the customer's site that is neither a chosen target, a live page, nor a fact's source is unwrapped,
-//      as is one whose words share none with its page; a relative target is made absolute. A mention of a chosen or
-//      live page ("our … page") is linked to it.
-//   3. Where the body links fewer site pages than `CROSS_LINKS.SITE_MIN`, the best of the rest are listed under their
-//      own names, with any earlier cluster page it did not reach.
-// Links elsewhere keep their address: those are the hard rules' business. The result is the stored body, so every
-// surface reads the same links from one string.
+// SPEC §7 (no link known to go nowhere; descriptive link text): holds a finished body to the link list `select.ts` chose.
+//   1. Link text is held to `text.ts`: a bare figure takes in its words; an on-site link that says nothing of its page is
+//      unwrapped, one elsewhere is named by its host.
+//   2. An on-site link that is no chosen target, live page or fact source, or shares no word with its page, is unwrapped;
+//      a relative one is made absolute, and a mention of a chosen or live page ("our … page") is linked.
+//   3. Below `CROSS_LINKS.SITE_MIN` site links, the best of the rest and any unreached cluster page are listed by name.
+// Links elsewhere are the hard rules' business. The result is the stored body, so every surface reads one string.
 import { CROSS_LINKS } from "@/lib/config/constants";
 import { onSite, urlKey, type LinkTarget } from "./select";
 import { isSlogan, linkTextProblem, linkWords, resembles, sameWord, widenNumberLinks } from "./text";
 
-/** The renderer's inline grammar, code spans first so a link written
- *  inside backticks stays code. */
+/** The renderer's inline grammar, code spans first so a link written inside backticks stays code. */
 const CODE_OR_LINK_RE = /(`[^`]+`)|\[([^\]\n]*)\]\(([^)\s]+)\)/g;
 const FENCE_RE = /^```/;
 
@@ -25,14 +20,14 @@ export function applyLinks(
     targets: readonly LinkTarget[];
     /** Absent on a page that stands on research alone. */
     groundedUrl?: string;
-    /** The customer's own pages the page's facts were read from (SPEC §7,
-     *  D41): a fact is linked to its source, so a link to one of them
-     *  stands. */
+    /** The customer's pages the facts were read from (SPEC §7, D41): a link to one stands. */
     factUrls?: readonly string[];
     /** `false` appends no unreached page: for a line that is not the body, such as the closing. */
     appendMissing?: boolean;
     /** The heading of the business's own section the unreached pages are listed under; absent or not found, they close the body. */
     appendUnder?: string;
+    /** The page's fixed words over the unreached pages; absent, they are listed bare. */
+    appendLead?: string;
     /** The site's other live pages: one the body names ("our … page") is linked there, within `CROSS_LINKS.SITE_MAX`. */
     live?: readonly { url: string; label: string }[];
   }
@@ -63,8 +58,7 @@ export function applyLinks(
       const absolute = href.startsWith("/") && !href.startsWith("//") ? `https://${a.domain}${href}` : href;
       const problem = linkTextProblem(label);
       if (!onSite(absolute, a.domain)) {
-        // A figure alone in a table cell stands; a source with no words is
-        // named by where it is.
+        // A figure alone in a table cell stands; a source with no words is named by where it is.
         const host = problem === null || problem === "number" ? null : hostOf(absolute);
         return host === null ? token : `[${host}](${href})`;
       }
@@ -99,18 +93,39 @@ export function applyLinks(
   });
   if (missing.length === 0 || a.appendMissing === false) return dedupeLinks(lines.join("\n"));
 
-  const list = missing.map((target) => `- [${safeLabel(target.label)}](${safeHref(target.url)})`);
+  const lead = a.appendLead === undefined ? [] : [`${a.appendLead}:`, "", ...liftLead(lines, a.appendLead)];
+  const list = [...lead, ...missing.map((target) => `- [${safeLabel(target.label)}](${safeHref(target.url)})`)];
   const under = a.appendUnder === undefined ? -1 : lines.findIndex((line) => line.trim() === `## ${a.appendUnder}`);
-  if (under >= 0) {
-    // The end of that section: the next H2, or the end of the body.
-    const next = lines.findIndex((line, index) => index > under && /^##[ \t]/.test(line));
-    const end = next < 0 ? lines.length : next;
-    const before = lines.slice(0, end).join("\n").replace(/\s+$/, "");
-    const after = lines.slice(end).join("\n");
-    return dedupeLinks(`${before}\n\n${list.join("\n")}\n${after === "" ? "" : `\n${after}`}`);
+  // The end of that section: the next H2, or the end of the body.
+  const next = under < 0 ? -1 : lines.findIndex((line, index) => index > under && /^##[ \t]/.test(line));
+  const end = next < 0 ? lines.length : next;
+  const before = lines.slice(0, end).join("\n").replace(/\s+$/, "");
+  const after = lines.slice(end).join("\n");
+  return withLead(dedupeLinks(`${before}\n\n${list.join("\n")}\n${after === "" ? "" : `\n${after}`}`), a.appendLead);
+}
+
+/** The lead laid by the links `dedupeLinks` left under it: with none it goes, and with one it is a line, never a lone bullet. */
+function withLead(markdown: string, lead: string | undefined): string {
+  const lines = markdown.split("\n");
+  const at = lead === undefined ? -1 : lines.lastIndexOf(`${lead}:`);
+  const count = at < 0 ? -1 : lines.slice(at + 2).findIndex((line) => !LINK_ITEM_RE.test(line));
+  if (count === 0) lines.splice(at, 2);
+  if (count === 1) lines.splice(at, 3, `${lead}: ${lines[at + 2]!.replace(/^[ \t]*[-*+][ \t]+/, "")}`);
+  return lines.join("\n");
+}
+
+/** The lead blocks a body already holds (an update keeps the live page's), taken out of `lines` as their list items. */
+function liftLead(lines: string[], lead: string): string[] {
+  const items: string[] = [];
+  for (let at = 0; at < lines.length; at++) {
+    const one = `- ${lines[at]!.slice(lead.length + 2)}`;
+    if (lines[at]!.startsWith(`${lead}: `) && LINK_ITEM_RE.test(one)) items.push(...lines.splice(at--, 1).map(() => one));
+    if (lines[at] !== `${lead}:`) continue;
+    const count = lines.slice(at + 2).findIndex((line) => !LINK_ITEM_RE.test(line));
+    items.push(...lines.splice(at, 2 + (count < 0 ? lines.length - at - 2 : count)).slice(2));
+    at--;
   }
-  const body = lines.join("\n").replace(/\s+$/, "");
-  return dedupeLinks(`${body}\n\n${list.join("\n")}\n`);
+  return items;
 }
 
 /** "our Acme alternatives page": a mention of one of the site's own pages, outside a code span or a link. */
@@ -137,8 +152,7 @@ function linkMentions(lines: string[], pages: readonly LinkTarget[], linked: Set
   });
 }
 
-/** An address as a page is told apart: host and path, without its query or
- *  fragment — `/scans?sort=az` is `/scans`. */
+/** An address as a page is told apart: host and path, without its query or fragment — `/scans?sort=az` is `/scans`. */
 function pageKey(href: string): string {
   return href.trim().toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/[?#].*$/, "").replace(/\/+$/, "");
 }
@@ -162,9 +176,8 @@ function linkRepeats(markdown: string): { line: number; token: string; repeat: b
       const anchor = anchorKey(match[2] ?? "");
       const href = (match[3] ?? "").trim();
       const page = pageKey(href);
-      // The same words over another page, or one page under a second
-      // address. The same link said twice is one link, and a source named
-      // by its host — how this file names one — may name several pages.
+      // The same words over another page, or one page under a second address. A link said twice is one link, and a
+      // source named by its host (as this file names one) may name several pages.
       const cited = anchor === page.split("/")[0];
       const repeat =
         (anchor !== "" && !cited && anchors.has(anchor) && pageKey(anchors.get(anchor)!) !== page) ||
@@ -177,18 +190,13 @@ function linkRepeats(markdown: string): { line: number; token: string; repeat: b
   return out;
 }
 
-/** Whether a body links one anchor twice, or one page under two addresses
- *  (issue 1507: four links "Every free scan, in the open." to `/scans` and
- *  three of its sort orders). */
+/** Whether a body links one anchor twice, or one page under two addresses. */
 export function hasRepeatedLinks(markdown: string): boolean {
   return linkRepeats(markdown).some((link) => link.repeat);
 }
 
-/**
- * A body with each repeated link gone: a list item that is only that link
- * is dropped, and a link inside a sentence is unwrapped to its words. The
- * first link of each anchor and each page stands. Nothing is written.
- */
+/** A body with each repeated link gone: a list item that is only that link is dropped, and a link inside a sentence is
+ *  unwrapped to its words. The first link of each anchor and each page stands. Nothing is written. */
 export function dedupeLinks(markdown: string): string {
   const repeats = linkRepeats(markdown).filter((link) => link.repeat);
   if (repeats.length === 0) return markdown;
@@ -206,17 +214,14 @@ export function dedupeLinks(markdown: string): string {
   return lines.filter((_, index) => !dropped.has(index)).join("\n");
 }
 
-/** True where a link's words are the target page's slogan, or that slogan
- *  reworded: "one plan — one page a day" for a pricing page titled "One
- *  plan. One page a day.". */
+/** True where a link's words are the target page's slogan, or that slogan reworded: "one plan — one page a day". */
 function rewordsSlogan(label: string, target: LinkTarget): boolean {
   if (target.source !== "site") return false;
   return (target.said ?? []).some((said) => isSlogan(said) && resembles(label, said));
 }
 
-/** True where a link's words share one with the page it leads to — its
- *  name, its own headings or its address — so no sentence about something
- *  else is pointed at it. */
+/** True where a link's words share one with the page it leads to (its name, headings or address), so no sentence about
+ *  something else is pointed at it. */
 function namesTarget(label: string, target: LinkTarget): boolean {
   let path = "";
   try {
@@ -237,8 +242,7 @@ function hostOf(url: string): string | null {
   }
 }
 
-/** A label the inline grammar reads back as one link: no brackets, no
- *  line break. */
+/** A label the inline grammar reads back as one link: no brackets, no line break. */
 function safeLabel(label: string): string {
   return label.replace(/[[\]]/g, "").replace(/\s+/g, " ").trim();
 }
