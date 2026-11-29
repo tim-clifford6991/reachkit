@@ -358,7 +358,7 @@ export async function finishReads(a: { readonly scanId: string; readonly now: Da
 export async function generateDraft(a: {
   readonly siteId: string;
   readonly publishDate: string;
-  readonly now: Date; readonly since?: Date; // the day's spend is read since this: its due hour, or a re-decided day's own run
+  readonly now: Date; readonly since?: Date; readonly clock?: Date; // spend is read since `since`: its due hour, or a re-decided day's own run; review is entered at `clock`, the run's own time
   /** The per-site run's durable steps: decide, write (in one cost context) and review, then refresh where the day's own page did not pass. */
   readonly step?: StepRunner;
   readonly again?: boolean; // decided again against a newer week: a page the system stopped gives up the date first
@@ -379,7 +379,7 @@ export async function generateDraft(a: {
     const taken = trigger === "generate:no_site" || trigger === "generate:no_scan" ? null : await step("refresh", () => refreshForDay({ siteId: a.siteId, publishDate: a.publishDate, trigger, from, stopped, now: a.now, since: day.since }));
     if (taken === null || (!taken.ok && taken.because === "already_drafted")) return taken === null ? { degraded: `${trigger}${topic}` } : { done: true };
     if (!taken.ok && taken.because === "passed") return { degraded: `${trigger}${topic};${taken.why}` };
-    const reviewed = await step("refresh-review", () => reviewWritten(taken, a.now, day.since));
+    const reviewed = await step("refresh-review", () => reviewWritten(taken, a.now, day.since, a.clock));
     return "done" in reviewed ? { done: true, instead: `refresh:${trigger}` } : reviewed;
   };
   if (!decided.ok) return decided.because === "already_drafted" ? { done: true } : instead(`generate:${decided.because}`, "select", null);
@@ -392,7 +392,7 @@ export async function generateDraft(a: {
   if (left > 0) return instead("generate:research_pending", "select", null, `;topic:${decided.opportunityId}`);
   const outcome = await step("write", () => generateDayPage({ ...day, opportunityId: decided.opportunityId }));
   if (!outcome.ok && outcome.because === "already_drafted") return { done: true };
-  const reviewed = await step("review", () => reviewWritten(outcome, a.now, day.since));
+  const reviewed = await step("review", () => reviewWritten(outcome, a.now, day.since, a.clock));
   return !("degraded" in reviewed) || !reviewed.degraded.startsWith("generate:") ? reviewed : instead(reviewed.degraded, "write", !outcome.ok && "draftId" in outcome ? outcome.draftId : null, `;topic:${decided.opportunityId}`);
 }
 
@@ -420,13 +420,13 @@ export async function regenerateDraft(a: { readonly siteId: string; readonly dra
   return reviewWritten(await regenerateRestarted({ siteId: a.siteId, draftId: a.draftId, now: a.now }), a.now);
 }
 
-async function reviewWritten(outcome: DayPageOutcome, now: Date, since = now): Promise<EngineResult> {
+async function reviewWritten(outcome: DayPageOutcome, now: Date, since = now, clock = now): Promise<EngineResult> {
   // A page its write step had no room to fix takes its one fix call here, in this step's own time, before review.
-  if (!outcome.ok && outcome.because === "fix_owed") return reviewWritten(await (await import("@/lib/generate/fix-step")).fixOwedPage({ draftId: outcome.draftId, now, since }), now, since);
+  if (!outcome.ok && outcome.because === "fix_owed") return reviewWritten(await (await import("@/lib/generate/fix-step")).fixOwedPage({ draftId: outcome.draftId, now, since }), now, since, clock);
   // Issue 1536: a step names itself, and a short pack what it lacked, so the day's kept reason says which stage left it without a page.
   if (!outcome.ok) return { degraded: outcome.because === "step_failed" || outcome.because === "no_own_facts" ? `generate:${outcome.because}:${outcome.step}` : `generate:${(outcome.because === "rules" ? outcome.stop : undefined) ?? outcome.because}` };
   const { enterReview } = await import("@/lib/publish/attempt/window");
-  const entry = await enterReview({ draftId: outcome.draftId, at: new Date() }); // when it really enters review: a late write is not stamped at its hour
+  const entry = await enterReview({ draftId: outcome.draftId, at: clock });
   if (entry.kind === "not_entered") return { degraded: `review:${entry.reason}` };
   await schedulePublish({ draftId: outcome.draftId });
   return { done: true };

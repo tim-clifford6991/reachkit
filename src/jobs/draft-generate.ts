@@ -108,7 +108,7 @@ async function draftSite(input: JobInput): Promise<Outcome> {
     await step("notice", () => noticeBrokenDestination({ siteId, now: input.now }));
     // Before the write, so the day's own row is still open and a title planned by older rules is asked again.
     await step("titles", async () => (await import("@/lib/scan/weekly/titles")).titleWeek(siteId));
-    const result = await generateDraft({ siteId, publishDate, now: hour, since: at, again, ...(input.step === undefined ? {} : { step: input.step }) });
+    const result = await generateDraft({ siteId, publishDate, now: hour, since: at, clock: input.now, again, ...(input.step === undefined ? {} : { step: input.step }) });
     // Issue 1455: the day keeps its reason after the next tick has run.
     await recordDraftDay(
       "degraded" in result

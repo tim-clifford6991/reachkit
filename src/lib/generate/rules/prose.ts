@@ -309,11 +309,10 @@ export const saysWhen = (sentence: string, ageAt: string, language: Language, lo
 
 /** The sentences that link an older time-sensitive source and say neither its year nor, where it has one, its month. */
 function undatedCites(markdown: string, prose: ProseRuleInputs): ProseFault[] {
-  if ((prose.dated ?? []).length === 0) return [];
   const found: string[] = [];
   for (const sentence of withoutReferenceLists(markdown).split(/\n\s*\n/).flatMap(splitSentences)) {
     const links = new Set(linksOf(sentence));
-    const old = prose.dated!.find((claim) => links.has(claim.url));
+    const old = prose.dated?.find((claim) => links.has(claim.url));
     if (old !== undefined && !saysWhen(sentence, old.ageAt, prose.language)) found.push(`${sentence.trim().slice(0, 200)} (${whenSaid(old.ageAt, prose.language)})`);
   }
   return found.length === 0 ? [] : [{ tell: "dated_claim", count: found.length, found: found.slice(0, FOUND_MAX) }];
