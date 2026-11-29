@@ -94,9 +94,10 @@ async function angleTitles(c: CostContext, siteId: string, rows: readonly Opport
   const rivals = market?.rivals.flatMap((rival) => [rival.name, rival.domain]) ?? [];
   const sources = [...(knowledge ?? []).map((passage) => passage.text), report.domain, ...rivals];
   // What the business sells and promises (its cadence, its scan), and the buyer it states: a title that names either unasked is an ad or a claim.
-  const says = [profile?.offeringType ?? "", ...(profile?.offerings ?? []).map((line) => line.name), ...(market?.differentiators ?? []), ...(knowledge ?? []).filter((passage) => passage.about === "offering" || passage.about === "differentiator").map((passage) => passage.text)];
+  const lines = [profile?.offeringType ?? "", ...(profile?.offerings ?? []).map((line) => line.name), ...(market?.differentiators ?? [])];
+  const says = [...lines, ...(knowledge ?? []).filter((passage) => passage.about === "offering" || passage.about === "differentiator").map((passage) => passage.text)];
   const audience = [market?.buyer ?? profile?.audienceTerms.join(", ") ?? "", ...(knowledge ?? []).map((passage) => passage.text)];
-  const offering = { brand: brandOf(report.domain), says, common: [market?.job ?? profile?.job ?? ""], audience };
+  const offering = { brand: brandOf(report.domain), says, lines, common: [market?.job ?? profile?.job ?? ""], audience };
   const context = (search: (typeof all)[number]): AngleContext => {
     const evidence = readOpportunity(search.row).evidence, hot = evidence.family === "write" ? evidence.hot : undefined;
     const news: Pick<AngleContext, "hot"> = hot?.reason?.event ? { hot: { event: hot.reason.names ?? hot.reason.event, claims: hot.claims.map((claim) => claim.quote) } } : {};
