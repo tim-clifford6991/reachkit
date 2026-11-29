@@ -86,7 +86,9 @@ const KINDS = [
   { kind: "definition", words: /\bwhat\s+(?:is|are)\b|\bwhat\b.*\bmeans?\b|\bmeaning\b|\bdefinition\b/ },
 ] as const;
 // Which products to pick is its own question, and a cost or a figure that only narrows the search asks no price.
-const LIST = /\b(?:best|top|compared|comparisons?|vs|versus|alternatives?)\b|\bwhich\b.*\b(?:pick|choose)\b|\b(?:tools|software|platforms|apps|trackers|checkers)\b/;
+const LIST = /\b(?:best|top|compared|comparisons?|vs|versus|alternatives?)\b|\bwhich\b.*\b(?:pick|choose)\b/;
+// A product noun alone is a list only where the text asks no price or definition of it.
+const PRODUCTS = /\b(?:tools|software|platforms|apps|trackers|checkers)\b/;
 const NARROWS = /\blow[- ]cost\b|\bcost[- ]effective\b|\b(?:under|below|less than|up to|cheaper than)\s+\S+/g;
 
 /** The question a text asks of its subject, where it is one every wording folds to: which to pick, what it costs, or what it is. */
@@ -94,7 +96,7 @@ function kindOf(text: string): (typeof KINDS)[number]["kind"] | "list" | null {
   const lower = text.toLowerCase();
   if (LIST.test(lower)) return "list";
   const asked = lower.replace(NARROWS, " ");
-  return KINDS.find((k) => k.words.test(asked))?.kind ?? null;
+  return KINDS.find((k) => k.words.test(asked))?.kind ?? (PRODUCTS.test(lower) ? "list" : null);
 }
 
 /**
