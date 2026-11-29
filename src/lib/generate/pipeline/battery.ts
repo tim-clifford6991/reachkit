@@ -101,7 +101,7 @@ export function batteryBasis(a: {
   };
   /** What `cites_market` holds the page to, as the writer is told it. */
   const citesMin = sourcesNeed(pack.type, pack.own);
-  return { ...a, template, length, noRoomFor, short, room, pageType, table, searches, names, passages, withList, brief, citesMin, rivalsNamed: namedRivals(site.rivals, pack.business.market) };
+  return { ...a, template, length, noRoomFor, short, room, pageType, table, searches, names, passages, withList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > 183 ? [{ url: claim.url, ageAt: claim.ageAt }] : [])), rivalsNamed: namedRivals(site.rivals, pack.business.market) };
 }
 
 export type BatteryBasis = ReturnType<typeof batteryBasis>;
@@ -175,7 +175,7 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
     prose: {
       language: pack.locale?.language ?? "en",
       passages: [...pack.facts.map((fact) => fact.passage), ...pack.claims.map((claim) => claim.passage)],
-      dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > 183 ? [{ url: claim.url, ageAt: claim.ageAt }] : [])),
+      dated: b.dated,
       subjects: [...b.searches, ...b.names.filter((name) => name !== ""), ...pack.claims.map((claim) => claim.title), ...pack.links.map((link) => link.label)],
     },
   };

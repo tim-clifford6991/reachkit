@@ -304,17 +304,16 @@ export function whenSaid(ageAt: string, language: Language, month: "long" | "sho
   return /^\d{4}$/.test(ageAt) ? ageAt : new Intl.DateTimeFormat(language, { month, year: "numeric", timeZone: "UTC" }).format(new Date(`${ageAt}T12:00:00Z`));
 }
 
+/** Whether a sentence states an age date's year and, where it has one, its month. */
+export const saysWhen = (sentence: string, ageAt: string, language: Language, lower = sentence.toLowerCase()): boolean => lower.includes(ageAt.slice(0, 4)) && (/^\d{4}$/.test(ageAt) || (["long", "short"] as const).some((form) => lower.includes(whenSaid(ageAt, language, form).replace(/\d{4}/, "").replace(/\.$/, "").trim().toLowerCase())));
+
 /** The sentences that link an older time-sensitive source and say neither its year nor, where it has one, its month. */
 function undatedCites(markdown: string, prose: ProseRuleInputs): ProseFault[] {
-  if ((prose.dated ?? []).length === 0) return [];
   const found: string[] = [];
   for (const sentence of withoutReferenceLists(markdown).split(/\n\s*\n/).flatMap(splitSentences)) {
-    const lower = sentence.toLowerCase();
     const links = new Set(linksOf(sentence));
-    const old = prose.dated!.find((claim) => links.has(claim.url));
-    if (old === undefined) continue;
-    const month = /^\d{4}$/.test(old.ageAt) ? [""] : (["long", "short"] as const).map((form) => whenSaid(old.ageAt, prose.language, form).replace(/\d{4}/, "").replace(/\.$/, "").trim().toLowerCase());
-    if (!lower.includes(old.ageAt.slice(0, 4)) || !month.some((name) => lower.includes(name))) found.push(`${sentence.trim().slice(0, 200)} (${whenSaid(old.ageAt, prose.language)})`);
+    const old = prose.dated?.find((claim) => links.has(claim.url));
+    if (old !== undefined && !saysWhen(sentence, old.ageAt, prose.language)) found.push(`${sentence.trim().slice(0, 200)} (${whenSaid(old.ageAt, prose.language)})`);
   }
   return found.length === 0 ? [] : [{ tell: "dated_claim", count: found.length, found: found.slice(0, FOUND_MAX) }];
 }

@@ -1,6 +1,6 @@
 // SPEC §7 *Two pools of facts*: every outside page read is dated from its own markup, a visible line, its address or
 // the SERP that found it, at 0¢. A date is read, never guessed: a future date, and a modified date before the published
-// one, are dropped, and the HTTP `Last-Modified` header is never read, because a CDN stamps it at render time.
+// one or on the read day (a site-wide stamp), are dropped, and the HTTP `Last-Modified` header is never read, because a CDN stamps it at render time.
 import { parse } from "node-html-parser";
 import { LANGUAGE_PACKS } from "@/lib/locale/language";
 import { LANGUAGES } from "@/lib/locale/locales";
@@ -120,7 +120,7 @@ export function datedOf(html: string, a: { url: string; readAt: Date; serp?: str
   for (const [by, read] of sources) {
     const { publishedAt, modifiedAt } = read();
     const published = publishedAt !== undefined && publishedAt <= latest ? publishedAt : undefined;
-    const modified = modifiedAt !== undefined && modifiedAt <= latest && (published === undefined || modifiedAt >= published) ? modifiedAt : undefined;
+    const modified = modifiedAt !== undefined && modifiedAt < latest && (published === undefined || modifiedAt >= published) ? modifiedAt : undefined;
     if (published !== undefined || modified !== undefined) return { ...(published === undefined ? {} : { publishedAt: published }), ...(modified === undefined ? {} : { modifiedAt: modified }), datedBy: by };
   }
   return {};

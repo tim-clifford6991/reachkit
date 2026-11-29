@@ -6,6 +6,8 @@
 //   3. Below `CROSS_LINKS.SITE_MIN` site links, the best of the rest and any unreached cluster page are listed by name.
 // Links elsewhere are the hard rules' business. The result is the stored body, so every surface reads one string.
 import { CROSS_LINKS } from "@/lib/config/constants";
+import { saysWhen, whenSaid, type ProseRuleInputs } from "../rules/prose";
+import { splitSentences } from "../rules/text";
 import { onSite, urlKey, type LinkTarget } from "./select";
 import { isSlogan, linkTextProblem, linkWords, resembles, sameWord, widenNumberLinks } from "./text";
 
@@ -30,6 +32,8 @@ export function applyLinks(
     appendLead?: string;
     /** The site's other live pages: one the body names ("our … page") is linked there, within `CROSS_LINKS.SITE_MAX`. */
     live?: readonly { url: string; label: string }[];
+    /** The older time-sensitive sources: a link to one is followed by its date, in the page's language, where its sentence says none. */
+    dated?: Required<Pick<ProseRuleInputs, "dated" | "language">>;
   }
 ): string {
   const chosen = new Map<string, LinkTarget>();
@@ -53,14 +57,16 @@ export function applyLinks(
       return line;
     }
     if (inFence) return line;
-    return widenNumberLinks(line).replace(CODE_OR_LINK_RE, (token: string, code: string | undefined, label: string, href: string) => {
+    return widenNumberLinks(line).replace(CODE_OR_LINK_RE, (token: string, code: string | undefined, label: string, href: string, at: number, whole: string) => {
       if (code !== undefined) return token;
       const absolute = href.startsWith("/") && !href.startsWith("//") ? `https://${a.domain}${href}` : href;
       const problem = linkTextProblem(label);
       if (!onSite(absolute, a.domain)) {
         // A figure alone in a table cell stands; a source with no words is named by where it is.
         const host = problem === null || problem === "number" ? null : hostOf(absolute);
-        return host === null ? token : `[${host}](${href})`;
+        const kept = host === null ? token : `[${host}](${href})`, old = a.dated?.dated.find((claim) => urlKey(claim.url) === urlKey(absolute));
+        if (old === undefined || saysWhen(splitSentences(whole).find((each) => each.includes(token)) ?? whole, old.ageAt, a.dated!.language)) return kept;
+        return whole[at + token.length] === ")" ? `${kept}, ${whenSaid(old.ageAt, a.dated!.language)}` : `${kept} (${whenSaid(old.ageAt, a.dated!.language)})`;
       }
       const key = urlKey(absolute);
       const target = key === null ? undefined : (chosen.get(key) ?? live.get(key));
