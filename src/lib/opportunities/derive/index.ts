@@ -224,15 +224,14 @@ export async function deriveOpportunities(
     short: have < PLAN_DEPTH,
     area: a.area ?? null,
   })];
-  // The top-up tops up: it takes the room the pass's own sources leave, never theirs.
-  const topping: TopUpTopic[] = topUp === undefined ? [] : await topUpWithPurchase(a.topUp?.spend, { record: topUp, report: a.report, market, ownRanked, language: locale.language, locale, ...named, written, asked: askedTopics(seen, a.report.verdict.measuredAt, Infinity), taken: [...earnedKeys, ...ownSources.map((topic) => topic.query)], area: a.area ?? null, max: room - ownSources.length, dismissed: (query, volume) => dismissedUnchanged({ targetQuery: query, volume: measured(volume, a.report.verdict.measuredAt) }, dismissed) });
+  // Never judged again where a row on the search was dismissed, and is dropped before the top-up is sized, so a dead offer takes no room.
+  const ownLive = ownSources.filter((topic) => notDismissed({ targetQuery: topic.query, volume: topic.volume === null ? null : measured(topic.volume, a.report.verdict.measuredAt) }));
+  // The top-up tops up: it takes the room the pass's own live sources leave, never theirs.
+  const topping: TopUpTopic[] = topUp === undefined ? [] : await topUpWithPurchase(a.topUp?.spend, { record: topUp, report: a.report, market, ownRanked, language: locale.language, locale, ...named, written, asked: askedTopics(seen, a.report.verdict.measuredAt, Infinity), taken: [...earnedKeys, ...ownSources.map((topic) => topic.query)], area: a.area ?? null, max: room - ownLive.length, dismissed: (query, volume) => dismissedUnchanged({ targetQuery: query, volume: measured(volume, a.report.verdict.measuredAt) }, dismissed) });
   const toppedUp = new Set<unknown>(topping);
   const proposing = [...topping, ...ownSources];
-  // Never judged again where a row on the search was dismissed (issue 1549).
-  const offered = proposing.filter((topic) => {
-    const volume = topic.volume === null ? null : measured(topic.volume, a.report.verdict.measuredAt);
-    return notDismissed({ targetQuery: topic.query, volume });
-  });
+  // The top-up checked its own offers with the same predicate.
+  const offered = [...topping, ...ownLive];
 
   // "Would a buyer search this?" over every unmeasured search; a seen-asked search needs no check, as Google showed it.
   const unmeasuredOffers = offered.filter((topic) => topic.volume === null && topic.asked === undefined);

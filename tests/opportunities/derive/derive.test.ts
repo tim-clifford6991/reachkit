@@ -10,6 +10,7 @@ import { SAME_QUESTION_CALL_SITE } from "../../../src/lib/opportunities/derive/s
 import { TYPING_CALL_SITE } from "../../../src/lib/opportunities/derive/typing";
 import { rawTextMessage, toolUseMessage } from "../../llm/fixtures";
 import { measured, unmeasured } from "../../../src/lib/measure/measured";
+import { marketSetOf } from "../../../src/lib/market/questions/market-set";
 import { setOpportunityStore } from "../../../src/lib/opportunities/store";
 import { deriveOpportunities } from "../../../src/lib/opportunities/derive";
 import { explainChoice } from "../../../src/lib/opportunities/derive/explain";
@@ -397,5 +398,22 @@ describe("a short site's top-up fills the week and its spares (re-run 9 committe
     const topUp = supply.topUp!, sum = (counts: object) => Object.values(counts).reduce((n: number, v) => n + (typeof v === "number" ? v : v.offered), 0);
     expect([topUp.rejected.dismissed, created.filter((row) => row.targetQuery?.startsWith("onboarding ")).length]).toEqual([3, 0]);
     expect(sum(topUp.sources)).toBe(Object.values(topUp.sources).reduce((n, s) => n + s.added, 0) + sum(topUp.lost));
+  }, 60_000);
+
+  it("dismissed stored suggestions take no fit room, so the top-up still writes the live market terms (re-run 11)", async () => {
+    createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
+      const site = request.tools?.[0]?.name ?? "", searches = (JSON.parse(request.messages[0]!.content) as { searches?: { i: number }[] }).searches ?? [];
+      return toolUseMessage(site === FIT_CALL_SITE ? { scores: searches.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] })), strongest: [] } : ({ [BUYER_SEARCHES_CALL_SITE]: { problems: [], solutions: [] }, [TYPED_CALL_SITE]: { typed: [] }, [SAME_QUESTION_CALL_SITE]: { pairs: [] } }[site] ?? {}), 100, 50, site);
+    });
+    const base = defaultReport(), set = base.market.kind === "measured" ? base.market.value : null;
+    const dead = Array.from({ length: 100 }, (_, n) => ({ keyword: `onboarding tip ${n + 1}`, volume: 50 }));
+    const report = { ...base, market: measured(marketSetOf({ profile: set!.profile, suggestions: [...set!.suggestions, ...dead] }), AT) };
+    const template = (await deriveOpportunities(fakeCost().ctx, input())).created[0]!;
+    const row = state.rows.find((one) => one.id === template.id)!;
+    state.rows.push(...dead.map((one, n) => ({ ...row, id: `dead-${n}`, target_query: one.keyword, target_ref: one.keyword, volume: one.volume, status: "dismissed" as const })));
+    const live = ["user activation software", "user adoption platform", "product tour software", "in-app guidance tool", "customer onboarding platform"];
+    const market: MarketConclusion = { buyer: "SaaS product teams", job: "Get new users to their first success", category: "user onboarding software", synonyms: [], differentiators: [], notOurMarket: [], categoryReason: "", rivals: [], terms: live.map((term, n) => ({ term, volume: 70 + n })) };
+    const { created } = await deriveOpportunities(fakeCost().ctx, { ...input(), report, market, topUp: {} });
+    expect(live.filter((term) => created.some((one) => one.targetQuery === term))).toEqual(live);
   }, 60_000);
 });
