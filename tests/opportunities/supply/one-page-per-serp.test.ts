@@ -10,7 +10,8 @@ import { marketSetOf } from "../../../src/lib/market/questions/market-set";
 import type { Profile } from "../../../src/lib/market/questions/profile";
 import { measured } from "../../../src/lib/measure/measured";
 import { deriveForPass } from "../../../src/lib/opportunities/pass";
-import { setOpportunityStore, type OpportunityRow } from "../../../src/lib/opportunities/store";
+import { readOpportunity, setOpportunityStore, type OpportunityRow } from "../../../src/lib/opportunities/store";
+import { collapse } from "../../../src/lib/opportunities/cluster";
 import { fakeCost } from "../cost";
 import { toolUseMessage } from "../../llm/fixtures";
 import { memoryStore, newMemoryState, type MemoryState } from "../memory-store";
@@ -147,5 +148,13 @@ describe("one page per distinct results page", () => {
       cluster_key: null,
       absorbed_queries: [],
     });
+  });
+
+  it("a held row the committed week dated with its research met keeps its topic, and the twin it outranks is recorded with why and into what", () => {
+    const row = (id: string, query: string, type: string, planReason?: object) => readOpportunity({ id, site_id: SITE_ID, scan_id: "earlier", type, family: "write", target_query: query, target_ref: query, volume: 100, evidence: { family: "write" }, fit_band: "winnable", status: "open", business_fit: 3, cluster_key: null, absorbed_queries: [], ready: true, plan_reason: planReason ?? null, created_at: AT.toISOString() } as unknown as OpportunityRow);
+    const dated = row("dated", "water heater repair cost", "keyword_page", { research: { state: "met" } }), twin = row("twin", "water heater repair price", "answer_page");
+    const candidate = { ...row("-", "water heater repair costs", "answer_page"), scanId: "now" };
+    const plan = collapse({ existing: [dated, twin], candidates: [candidate], brandTokens: [] });
+    expect([plan.dismiss, plan.folded.map(({ into }) => into), plan.update.map(({ id, absorbedQueries }) => [id, absorbedQueries])]).toEqual([[{ id: "twin", query: "water heater repair price", into: "dated", by: "key" }], ["dated"], [["dated", ["water heater repair costs", "water heater repair price"]]]]);
   });
 });

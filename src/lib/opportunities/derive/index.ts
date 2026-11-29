@@ -18,7 +18,7 @@ import type { Candidate } from "./candidate";
 import { earnCandidates } from "./earn";
 import { fixCandidates } from "./fix";
 import { improveCandidates } from "./improve";
-import { brandTokensOf, collapse, queryKey, topTenRowsOf, topTensOf } from "../cluster";
+import { brandTokensOf, collapse, queryKey, topTenRowsOf, topTensOf, type Dismissal } from "../cluster";
 import { rebandFor } from "../readiness";
 import { opportunityStore, readOpportunity, type DismissedSearch } from "../store";
 import { persist } from "./persist";
@@ -151,23 +151,20 @@ export async function deriveOpportunities(
   };
   // An undrafted, unretargeted open topic goes where it names a former rival or another market; an unknown store prunes nothing.
   const drafted = await store.draftedOpportunityIds(a.siteId).catch(() => null);
-  const irrelevant = (row: (typeof held)[number]): boolean =>
-    drafted !== null &&
-    !drafted.has(row.id) &&
-    row.targetQuery !== null &&
-    !isRetarget(row) &&
-    noLongerRelevant(row.targetQuery, { market, own: named.own }) !== null;
+  const irrelevant = (row: (typeof held)[number]) =>
+    drafted === null || drafted.has(row.id) || row.targetQuery === null || isRetarget(row) ? null : noLongerRelevant(row.targetQuery, { market, own: named.own });
   // A search that is only a rival's brand is navigational, never a topic.
   const aRivalsBrand = (row: { targetQuery: string | null }): boolean =>
     row.targetQuery !== null && rivalBrandOnly(row.targetQuery, { market, own: named.own, rivals: named.rivals });
   // Nor is a search nobody would type as it stands.
   const notASearch = (row: { targetQuery: string | null }): boolean =>
     row.targetQuery !== null && malformedSearch(row.targetQuery, market?.rivals) !== null;
-  const gone = new Set<string>();
+  const gone = new Map<string, Dismissal["by"]>();
   for (const row of held) {
     if (row.status !== "open") continue;
     const neverDrafted = drafted !== null && !drafted.has(row.id) && !isRetarget(row);
-    if (aRivalsPrice(row) || irrelevant(row) || (neverDrafted && (aRivalsBrand(row) || notASearch(row)))) gone.add(row.id);
+    const by = aRivalsPrice(row) ? "rival_price" : (irrelevant(row) ?? (!neverDrafted ? null : aRivalsBrand(row) ? "rival_brand" : notASearch(row) ? "not_a_search" : null));
+    if (by !== null) gone.set(row.id, by);
   }
   // A dismissed topic returns only on a higher measured volume, and a stopped one never.
   const dismissed = await store.dismissedSearches(a.siteId).catch(() => []);
@@ -247,7 +244,7 @@ export async function deriveOpportunities(
   );
   if (typed !== null) {
     unmeasuredRows.forEach((row, index) => {
-      if (!typed.has(unmeasuredOffers.length + index)) gone.add(row.id);
+      if (!typed.has(unmeasuredOffers.length + index)) gone.set(row.id, "not_typed");
     });
   }
   // An open comparison row written down unmeasured takes the volume this pass read for its search.
@@ -431,12 +428,14 @@ export async function deriveOpportunities(
   // Every survivor is written before any loser is dismissed, so a failure part-way dismisses no topic.
   for (const row of plan.update) await store.setCluster(row.id, row.clusterKey, row.absorbedQueries);
   const { created, duplicates } = await persist({ candidates: plan.insert });
-  for (const id of [...gone, ...plan.dismiss]) await store.markDismissed(id);
+  const lost: Dismissal[] = [...[...gone].map(([id, by]) => ({ id, query: held.find((row) => row.id === id)?.targetQuery ?? null, into: null, by })), ...plan.dismiss];
+  for (const { id } of lost) await store.markDismissed(id);
   const topFit = (index: number) => (fits.get(index)?.fit ?? 0) >= TOPIC_FIT.top;
   const classOfRow = (row: Candidate) => classOf.get(queryKey(row.targetQuery ?? "")) ?? ledgerSourceOf(row);
   for (const question of questions) classOf.set(queryKey(question.targetQuery ?? ""), ledgerSourceOf({ source: question.source, asked: true }));
   const unjudgedFit = new Map(unjudged.map((row, index) => [row.id, fits.get(judgedHere.length + index)?.fit ?? row.businessFit ?? null]));
-  const dismissedNow = new Set(plan.dismiss);
+  const dismissedNow = new Set(plan.dismiss.map(({ id }) => id));
+  const rowOf = (into: string) => created.find((row) => queryKey(row.targetQuery ?? "") === queryKey(into))?.id ?? into;
   const supply = supplyLedger({
     stages: {
       offered: [...derivedClasses, ...offeredClasses],
@@ -453,7 +452,8 @@ export async function deriveOpportunities(
       ...created,
     ],
     unworded,
-    folded: plan.folded.map((fold) => ({ ...fold, into: created.find((row) => queryKey(row.targetQuery ?? "") === queryKey(fold.into))?.id ?? fold.into })),
+    folded: plan.folded.map((fold) => ({ ...fold, into: rowOf(fold.into) })),
+    dismissed: lost.map((row) => ({ ...row, into: row.into === null ? null : rowOf(row.into) })),
     ...(topUp === undefined ? {} : { topUp }),
     fitUnmeasured: searches.length > 0 && fits.size === 0,
   });

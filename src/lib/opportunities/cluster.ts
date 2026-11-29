@@ -142,7 +142,7 @@ export type ClusteredCandidate = Candidate & { clusterKey: string | null; absorb
 
 export interface CollapsePlan {
   /** Open rows that lost their cluster; applied last, so a failed write dismisses no topic. */
-  dismiss: readonly string[];
+  dismiss: Dismissal[];
   /** Rows that keep their place and take a cluster key or more absorbed searches. */
   update: readonly { id: string; clusterKey: string | null; absorbedQueries: readonly string[] }[];
   insert: readonly ClusteredCandidate[];
@@ -150,6 +150,8 @@ export interface CollapsePlan {
   folded: Fold[];
 }
 export type Fold = { query: string; into: string; by: "key" | "top_ten" | "same_question" };
+/** A held row a pass dismissed: the link or pruning predicate that did, and what absorbed its search, `null` where nothing did. */
+export type Dismissal = { id: string; query: string | null; into: string | null; by: Fold["by"] | "rival_price" | "not_our_market" | "former_rival" | "rival_brand" | "not_a_search" | "not_typed" };
 
 type Member =
   | { kind: "row"; row: Opportunity }
@@ -183,20 +185,14 @@ function fitsTheBusiness(m: Member): boolean {
   return fit === null || fit >= TOPIC_FIT.gate;
 }
 
+/** A held open row the committed week placed with its research met or at the margin. */
+const researchedDay = (m: Member): boolean => m.kind === "row" && m.row.status === "open" && (m.row.planReason?.research?.state === "met" || m.row.planReason?.research?.state === "at_margin");
+
 function compareMembers(a: Member, b: Member, band: (m: Member) => Winnability | null): number {
-  const queued = Number(hasAPage(b)) - Number(hasAPage(a));
-  if (queued !== 0) return queued;
-  // A member that may fill a day outranks one that may not, by today's band, so a stale outsized row never wins.
-  const sized = Number(qualifiesForADay(band(b))) - Number(qualifiesForADay(band(a)));
-  if (sized !== 0) return sized;
-  // A member the business is not the answer to never takes a topic from one it is.
-  const fits = Number(fitsTheBusiness(b)) - Number(fitsTheBusiness(a));
-  if (fits !== 0) return fits;
-  const precedence = comparePrecedence(shapeOf(a), shapeOf(b));
-  if (precedence !== 0) return precedence;
-  const held = Number(b.kind === "row") - Number(a.kind === "row");
-  if (held !== 0) return held;
-  return volumeOf(b) - volumeOf(a);
+  const first = (f: (m: Member) => boolean) => Number(f(b)) - Number(f(a));
+  // By today's band, so a stale outsized row never wins; one the business is not the answer to never takes a topic from
+  // one it is; and a day the committed week gave, its research paid for, outranks a newer twin (ruling 97).
+  return first(hasAPage) || first((m) => qualifiesForADay(band(m))) || first(fitsTheBusiness) || first(researchedDay) || comparePrecedence(shapeOf(a), shapeOf(b)) || first((m) => m.kind === "row") || volumeOf(b) - volumeOf(a);
 }
 
 /** One survivor per cluster over the site's open, queued and done non-Fix rows and this pass's candidates. The
@@ -259,7 +255,7 @@ export function collapse(a: {
   const groups = joinTopics(byKey, a.topTens ?? new Map(), a.sameQuestion ?? new Map(), (query) => (a.market == null ? null : clusterKey(query, a.brandTokens, a.market)), rank, why);
   const isLive = (m: Member): boolean => m.kind === "row" && (m.row.status === "done" || a.live?.has(m.row.id) === true);
 
-  const dismiss: string[] = [], folded: Fold[] = [];
+  const dismiss: Dismissal[] = [], folded: Fold[] = [];
   const update: { id: string; clusterKey: string | null; absorbedQueries: string[] }[] = [];
   for (const members of groups) {
     const [first, ...others] = [...members].sort(rank);
@@ -273,17 +269,18 @@ export function collapse(a: {
     const rest = members.filter((member) => member !== first && member !== survivor);
     const own = survivor === undefined ? null : (queryOf(survivor)?.trim().toLowerCase() ?? null);
     const absorbed = new Set<string>(survivor?.kind === "row" ? survivor.row.absorbedQueries : []);
+    // A group joins on its lead's links, so a fold not keyed with its survivor names the link that joined it.
+    const into = survivor ?? first, lead = keyOf.get(members[0]!)!, at = keyOf.get(into)!, by = (k: string) => (k === at ? "key" : (why.get(`${at}\n${k}`) ?? why.get(`${lead}\n${k}`) ?? "key"));
+    const idOf = (m: Member) => (m.kind === "row" ? m.row.id : (queryOf(m) ?? ""));
     for (const member of rest) {
       if (hasAPage(member)) continue;
-      if (member.kind === "row") dismiss.push(member.row.id);
+      if (member.kind === "row") dismiss.push({ id: member.row.id, query: member.row.targetQuery, into: survivor === undefined ? null : idOf(survivor), by: by(keyOf.get(member)!) });
       for (const query of [queryOf(member), ...(member.kind === "row" ? member.row.absorbedQueries : [])]) {
         if (query !== null && query.trim().toLowerCase() !== own) absorbed.add(query);
       }
     }
     const absorbedQueries = [...absorbed].sort();
-    // A group joins on its lead's links, so a fold not keyed with its survivor names the link that joined it.
-    const into = survivor ?? first, lead = keyOf.get(members[0]!)!, at = keyOf.get(into)!, by = (k: string) => (k === at ? "key" : (why.get(`${at}\n${k}`) ?? why.get(`${lead}\n${k}`) ?? "key"));
-    for (const m of members) if (m !== survivor && m.kind === "candidate" && plansANewPage(m) && queryOf(m) !== null) folded.push({ query: queryOf(m)!, into: into.kind === "row" ? into.row.id : (queryOf(into) ?? ""), by: by(keyOf.get(m)!) });
+    for (const m of members) if (m !== survivor && m.kind === "candidate" && plansANewPage(m) && queryOf(m) !== null) folded.push({ query: queryOf(m)!, into: idOf(into), by: by(keyOf.get(m)!) });
 
     if (survivor === undefined) continue;
     if (survivor.kind === "candidate") {
@@ -292,7 +289,7 @@ export function collapse(a: {
       update.push({ id: survivor.row.id, clusterKey: written, absorbedQueries });
     }
   }
-  for (const row of trimmed.filter((row) => !dismiss.includes(row.id) && !update.some((u) => u.id === row.id))) update.push({ id: row.id, clusterKey: row.clusterKey, absorbedQueries: [...row.absorbedQueries].sort() });
+  for (const row of trimmed.filter((row) => !dismiss.some((d) => d.id === row.id) && !update.some((u) => u.id === row.id))) update.push({ id: row.id, clusterKey: row.clusterKey, absorbedQueries: [...row.absorbedQueries].sort() });
   return { dismiss, update, insert, folded };
 }
 
