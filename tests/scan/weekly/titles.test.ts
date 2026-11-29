@@ -79,3 +79,10 @@ it("writes a known name in its known casing over the model's, keeps a casing not
   const titles = [pageTitle("Is chatGPT Worth It for iPhone Apps: What Founders Found", "en"), pageTitle("can chatGPT do seo", "en", ownCasings(["ChatGPT and SEO", "the model's chatGPT"])), pageTitle("How to Rank in chatGPT", "en"), pageTitle("Lohnt sich ChatGPT für Bäckereien", "de")];
   expect(titles).toEqual(["Is ChatGPT Worth It for iPhone Apps? What Founders Found", "Can ChatGPT Do SEO?", "How to Rank in ChatGPT", "Lohnt sich ChatGPT für Bäckereien?"]);
 });
+
+it("asks again for a stored title that adds only the business's own word to its search, and keeps an answer that adds none", async () => {
+  const query = "how to get ranked in ai generated search results", state = newMemoryState({ rows: [{ ...rowOf("example.com", { query, type: "answer_page", status: "open", volume: null } as unknown as StoredTopic, 0), site_id: SITE_ID, title: "How to Get Ranked in AI Generated Search Results Weekly", plan_place: 0 }], market: { buyer: "founders", job: "be found", category: "ai search visibility", synonyms: [], differentiators: ["Weekly AI visibility scans"], notOurMarket: [], rivals: [] } as unknown as MarketConclusion });
+  setOpportunityStore(memoryStore(state));
+  create.mockResolvedValueOnce(toolUseMessage({ titles: [{ i: 0, angles: [{ pattern: "P2", title: "How to Get Ranked in AI Generated Search Results: What Gets Cited", promise: "what gets cited", fact: 0 }] }] }, 5000, 1300, "topic-title"));
+  expect([await titleWeek(SITE_ID), state.rows[0]!.title]).toEqual([1, "How to Get Ranked in AI Generated Search Results: What Gets Cited"]);
+});
