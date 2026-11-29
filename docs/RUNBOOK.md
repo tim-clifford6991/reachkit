@@ -77,7 +77,7 @@ Never register a self-hosted runner on this repository while it is public.
 | Production | `reachkit.app` (and `www.`) |
 | Development host | `dev.reachkit.app` — the same project, bound to `main`, and the same database. It is where the owner steers; it is not a separate environment |
 | Preview | none; Git deployments are off |
-| Database | one Supabase project, `reachkit` (`kleepxxddbcnfsfwudoe`), Postgres 17, us-east-1, **Free plan**. The org is Vercel-Marketplace-managed: uninstalling that integration would delete the org and the database; the exit path is a transfer to a Supabase-managed org. Free pauses a project after seven idle days; unpause is a button in the Supabase dashboard |
+| Database | one Supabase project, `reachkit` (`kleepxxddbcnfsfwudoe`), Postgres 17, us-east-1, **Pro plan** since 2026-11-29 (ruling 108, #2722): 8 GB disk included, 250 GB uncached egress a month, 7 daily backups. The Spend Cap is on by default; whether it stays on is the owner's open choice. The org is Vercel-Marketplace-managed: uninstalling that integration would delete the org and the database; the exit path is a transfer to a Supabase-managed org |
 | Jobs | Inngest app `reachkit`, registered at `https://reachkit.app/api/jobs` |
 | Mail | Resend, sending domain `reachkit.app`; `MAIL_FROM` is `hello@reachkit.app` (§6) |
 | Payments | Stripe: one product `ReachKit`, one €49/month tax-inclusive price bound as `STRIPE_PRICE_ID`, Stripe Tax off; webhook `/api/stripe/webhook`; customer portal on. Production's three Stripe bindings are live-mode values; the preview target, which `dev.reachkit.app` answers on, carries the test-mode trio and its own test webhook |
@@ -1177,14 +1177,13 @@ mkdir -p /root/tmp/reachkit-pgmeta && ln -sfn /root/tmp/reachkit-pgmeta /tmp/rea
 
 ### Backups and restore
 
-**The project is on Supabase Free: no point-in-time recovery and no scheduled backups** (accepted
-for the first rollout, owner R18, 2026-10-22). Dev and production are one database, so a row deleted
-while steering on dev is a customer's row. Treat every statement typed against `kleepxxddbcnfsfwudoe`
-as unrecoverable.
+**The project is on Supabase Pro: 7 daily backups, no point-in-time recovery** (ruling 108,
+2026-11-29). Dev and production are one database, so a row deleted while steering on dev is a
+customer's row. Treat every statement typed against `kleepxxddbcnfsfwudoe` as unrecoverable past the
+last daily backup.
 
-**Turning recovery on** is the owner's. The org is Vercel-Marketplace-managed, so the plan change is
-made at vercel.com → team `timclifford` → the Supabase integration → its plan. Pro gives 7 daily
-backups (**Database → Backups → Scheduled**). PITR needs Pro and at least the Small compute add-on
+**Restoring** is the owner's: **Database → Backups → Scheduled**, pick a day; it replaces the whole
+database. PITR is a paid add-on and the owner's: it needs at least the Small compute add-on
 (**Project Settings → Add-ons → Point-in-Time Recovery**); enabling it stops the daily backups, and
 it is not covered by the Spend Cap. A PITR restore is in place; a restore into a fresh project is
 **Duplicate Project**.
