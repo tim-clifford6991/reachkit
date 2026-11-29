@@ -14,7 +14,7 @@ import type { CostContext } from "@/lib/costs";
 import { heldRowsBefore, readCache } from "@/lib/costs/cache";
 import { ASYNC_AIO_SURCHARGE_MULTIPLIER, PRICE_BOOK, VENDOR } from "@/lib/config/constants";
 import type { Locale } from "@/lib/locale/locales";
-import { mapMeasured, type Measured } from "@/lib/measure/measured";
+import { mapMeasured, unmeasured, type Measured } from "@/lib/measure/measured";
 import {
   asArray,
   asNumber,
@@ -30,7 +30,7 @@ import {
 } from "./envelope";
 import { googleWrapper, resolvedHost } from "@/lib/market/rivals/domains";
 import { recordOpsEvent } from "@/lib/ops/events";
-import { placeCacheKey, type DataForSeoMode, type SerpDepth } from "./transport";
+import { operatorRefused, placeCacheKey, type DataForSeoMode, type SerpDepth } from "./transport";
 import { AI_OVERVIEW_TEXT_MAX_CHARS, scopeKey, type CacheScope, type SerpAiOverview, type SerpOrganicRow, type SerpResult } from "./types";
 
 export const SERP_SOURCE = "serp/google/organic";
@@ -250,6 +250,7 @@ export async function serpOrganic(
     searchParam?: string;
   }
 ): Promise<Measured<SerpResult>> {
+  if (operatorRefused(SOURCE, a.query)) return unmeasured("undeterminable", new Date());
   const highPriority = a.mode === "std" && a.priority === "high";
   const base = basePriceCents(a.mode, highPriority);
   const flagged = a.loadAsyncAiOverview;

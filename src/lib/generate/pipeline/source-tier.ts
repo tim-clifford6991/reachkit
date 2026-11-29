@@ -49,8 +49,9 @@ export function primaryAddress(url: string, rivals: readonly string[] = []): boo
 const WIRE_RE = /(?<![a-z])(?:pr ?newswire|business ?wire|globe ?newswire|accesswire|ein ?presswire|einnews|ab ?newswire|getnews|newsfile ?corp|prweb|openpr|prlog|issuewire|marketersmedia|send2press|24-7pressrelease|presswire)(?![a-z])/i;
 export const pressWire = (url: string, text = ""): boolean => WIRE_RE.test(url) || WIRE_RE.test(text);
 
-// General publications and analysts, then review platforms, that a bot can read: an outside page here is independent by its host.
-const PUBLICATIONS = ["searchengineland.com", "searchenginejournal.com", "digiday.com", "techcrunch.com", "theverge.com", "axios.com", "bbc.co.uk", "pewresearch.org", "forrester.com", "gartner.com"], REVIEWS = ["g2.com", "capterra.com", "trustradius.com", "omr.com"];
+// General publications and analysts by their names, then review platforms, that a bot can read: an outside page here is independent by its host.
+const PUBLISHERS = { "searchengineland.com": "Search Engine Land", "searchenginejournal.com": "Search Engine Journal", "digiday.com": "Digiday", "techcrunch.com": "TechCrunch", "theverge.com": "The Verge", "axios.com": "Axios", "bbc.co.uk": "BBC", "pewresearch.org": "Pew Research", "forrester.com": "Forrester", "gartner.com": "Gartner" };
+const PUBLICATIONS = Object.keys(PUBLISHERS), REVIEWS = ["g2.com", "capterra.com", "trustradius.com", "omr.com"];
 // A sponsor's paid post on a publication or review host, by its address or a line near the top: its sponsor's word.
 const SPONSORED_PATH_RE = /\/(?:sponsored|sponsored-content|partner|partner-content|brandvoice)(?:\/|$)|-spa(?:\/|$)/i;
 const SPONSORED_TEXT_RE = /\b(?:sponsored by|in partnership with)\b/i;
@@ -155,8 +156,8 @@ function secondHanded(fact: MarketFact, reported: RegExp): MarketFact {
 
 /** A study page that stands as credible by its address alone: its first-hand claims tier primary or publication. */
 export const credibleAt = (url: string, language: Language, rivals: readonly string[] = []): boolean => ["primary", "publication"].includes(addressTier(url, language, rivals) ?? "other");
-/** The one search on the publications for the page's market question, on the study search's queue and filter. */
-export const credibleSearch = <R extends { query: string }>(study: R, subject: string): R => ({ ...study, query: `${subject} (${PUBLICATIONS.map((host) => `site:${host}`).join(" OR ")})` });
+/** The one search for the publications' names beside the page's market question, on the study search's queue and filter, in plain words: no operator is bought. */
+export const credibleSearch = <R extends { query: string }>(study: R, subject: string): R => ({ ...study, query: `${subject} (${Object.values(PUBLISHERS).map((name) => `"${name}"`).join(" OR ")})` });
 
 /** Distinct sites at `review` or better among the claims whose address the written page cites. */
 export function citedIndependent(claims: readonly Pick<MarketFact, "url" | "tier">[], cited: (url: string) => boolean): number {

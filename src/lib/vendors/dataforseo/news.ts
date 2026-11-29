@@ -8,8 +8,8 @@ import type { CostContext } from "@/lib/costs";
 import { readCache } from "@/lib/costs/cache";
 import { PRICE_BOOK, VENDOR } from "@/lib/config/constants";
 import type { Locale } from "@/lib/locale/locales";
-import { localeCacheKey } from "./transport";
-import type { Measured } from "@/lib/measure/measured";
+import { localeCacheKey, operatorRefused } from "./transport";
+import { unmeasured, type Measured } from "@/lib/measure/measured";
 import { asArray, asString, callEndpoint, isRecord, ledgered, type EndpointPaths } from "./envelope";
 import { reportUnreadable, wrappedCount } from "./serp";
 import { scopeKey, type CacheScope, type NewsRow } from "./types";
@@ -79,6 +79,7 @@ export async function serpNews(
     pastWeek?: true;
   }
 ): Promise<Measured<NewsRow[]>> {
+  if (operatorRefused(SOURCE, a.query)) return unmeasured("undeterminable", new Date());
   let reused = false;
   const cacheKey = newsCacheKey(a);
   const fields = { keyword: a.query, ...(a.pastWeek ? { search_param: "&tbs=qdr:w" } : {}) };
