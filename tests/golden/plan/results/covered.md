@@ -1,2 +1,3 @@
-top booking tools for consultants: placed
+top booking tools for consultants: placed, update of https://savvycal.com/blog/roundup
 savvycal vs calendly: placed
+meeting scheduler apps compared: which one to pick: placed, update of https://savvycal.com/blog/best
