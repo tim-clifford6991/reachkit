@@ -156,6 +156,8 @@ describe.each(PANEL)("rival claims for $kind", (c) => {
     expect(scope(`## Rankscale\n\nPricing starts ${link("from $17/mo", roundup.url)}.`)).toMatchObject({ fault: "own_page" });
     expect(scope(`| Tool | Price |\n| --- | --- |\n| Rankscale | ${link("$17/mo", roundup.url)} |`)).toMatchObject({ fault: "own_page" });
     for (const facts of [[{ ...own, passage: "Plans start at $17/month." }, roundup], [roundup]]) expect(scope(`## Rankscale\n\nPricing starts ${link("from $17/mo", roundup.url)}.`, facts)).toBeUndefined();
+    // A host's common first word ("blog") names no product: an untracked one is named by its registrable label, capitalised.
+    expect(scope("Rankscale's blog plan starts at $99/month.", [own, { ...roundup, passage: "Rankscale from $17/mo, per our blog review." }, { url: "https://blog.hubspot.com/ai-tools", passage: "Our blog plan costs $20 a month." }])).toBeUndefined();
   });
 
   it("the table names the tier a rival's cell shows", () => {
