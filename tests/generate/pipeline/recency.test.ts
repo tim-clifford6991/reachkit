@@ -33,6 +33,6 @@ describe("the newest credible source on a subject is cited first", () => {
   it("takes a dateModified on the read day (production, 29 Nov) as a stamp, so the line says when it was published", () => {
     const dates = datedOf(pew.replace('"datePublished"', '"dateModified":"2026-11-21T06:00:00Z","datePublished"'), { url: "https://x.example/a", readAt: now });
     expect(dates).toEqual({ publishedAt: "2025-07-22", datedBy: "jsonld" });
-    expect(withSources("See [it](https://x.example/a).", [{ url: "https://x.example/a", title: "A", readAt: now, timeliness: "dated", passage: "Clicks fell.", ...dates }], { language: "en", tag: "en-GB", timeZone: "UTC" })).toMatch(/· published July 2025 ·/);
+    expect(withSources("See [it](https://x.example/a).", [{ url: "https://x.example/a", title: "A", readAt: now, timeliness: "dated", ...dates }], { language: "en", tag: "en-GB", timeZone: "UTC" })).toMatch(/· published July 2025 ·/);
   });
 });
