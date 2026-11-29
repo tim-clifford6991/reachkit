@@ -297,6 +297,10 @@ describe("a reworded roundup of the products a live roundup names is that page's
     const state = newMemoryState({ profile: site.profile, market: site.market, now: AT, rows: [row("reworded", "listed_page", "top booking tools for consultants"), row("pair", "comparison_page", "savvycal vs calendly"), row("relisted", "keyword_page", "meeting scheduler apps compared: which one to pick"), row("priced", "keyword_page", "meeting scheduling software pricing")], report: { domain: "savvycal.com" } as never, knownContent: [roundup as never, list as never] });
     setOpportunityStore(memoryStore(state));
     await assessReadiness(SITE_ID, { at: AT, now: AT });
-    await expect(state.rows.map((r) => `${r.target_query}: ${r.ready ? "placed" : `held, ${r.unready_reason}`}${r.family === "improve" ? `, update of ${r.target_ref}` : ""}`).join("\n") + "\n").toMatchFileSnapshot("./results/covered.md");
+    // Production, 29 Nov: a list search naming the market in another order, split by prepositions, against a live list naming it in order.
+    const reordered = newMemoryState({ profile: site.profile, market: site.market, now: AT, rows: [row("reordered", "listed_page", "top software for scheduling in meetings")], report: { domain: "savvycal.com" } as never, knownContent: [list as never] });
+    setOpportunityStore(memoryStore(reordered));
+    await assessReadiness(SITE_ID, { at: AT, now: AT });
+    await expect([...state.rows, ...reordered.rows].map((r) => `${r.target_query}: ${r.ready ? "placed" : `held, ${r.unready_reason}`}${r.family === "improve" ? `, update of ${r.target_ref}` : ""}`).join("\n") + "\n").toMatchFileSnapshot("./results/covered.md");
   });
 });
