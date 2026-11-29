@@ -69,7 +69,7 @@ export function checkRivalSource(a: {
 
 // Beside a figure without its page, `rival_claim` fails a sentence that cites a lesser page for a rival whose own page
 // was read, uses one plan's claim without naming the plan, credits a claim to a product its passage does not name,
-// sets two currencies in a ratio, or denies a rival something no stored fact about it denies.
+// prices one off its own page, sets two currencies in a ratio, or denies a rival something no stored fact denies.
 
 /** A rival as the site's market names it: its domain, and its name where
  *  one is stored. */
@@ -113,15 +113,8 @@ export function rivalsNamedIn(text: string, rivals: readonly NamedRival[]): Name
   return rivals.filter((rival) => rivalTokens(rival).some((token) => token.test(text)));
 }
 
-const sameHost = (url: string, domain: string): boolean => {
-  let host: string;
-  try {
-    host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
-  } catch {
-    return false;
-  }
-  return host === domain || host.endsWith(`.${domain}`);
-};
+const hostOf = (url: string): string | null => (URL.canParse(url) ? new URL(url).hostname.toLowerCase().replace(/^www\./, "") : null);
+const sameHost = (url: string, domain: string): boolean => hostOf(url) === domain || hostOf(url)?.endsWith(`.${domain}`) === true;
 
 /** A rival's price list, by its address. */
 const PRICE_LIST_RE = /\/(?:pricing|prices?|plans?)(?![a-z])[^/]*\/?$/i;
@@ -199,10 +192,17 @@ export function crossCurrencyRatio(text: string): boolean {
 const credits = (fact: MarketFactRead, rival: NamedRival): boolean =>
   fact.product === rival.domain || fact.about === rival.domain || rivalsNamedIn(fact.passage, [rival]).length > 0;
 
-/** The words of each sentence that credits a claim to a product its passage does not name: the claim is linked in a
- *  sentence that names the product, or under a heading that does, and states its words or a figure of it. */
-export function misplacedClaims(markdown: string, rivals: readonly NamedRival[], facts: readonly MarketFactRead[]): Set<string> {
-  const out = new Set<string>();
+/** The amounts a text prices something at, as `figuresOf` reads them. */
+const AMOUNT_RE = /[$€£¥]\s?\d[\d,.]*|\d[\d,.]*\s?(?:[$€£¥]|(?:usd|eur|gbp)\b)/gi, pricesIn = (text: string): Set<string> => new Set([...text.matchAll(AMOUNT_RE)].flatMap((match) => figuresOf(match[0]).flatMap((figure) => figure.values)));
+
+/** Each sentence that credits a claim to a product its passage does not name (`product`): the claim is linked in a sentence
+ *  that names the product, or under a heading that does, and states its words or a figure of it. Or one that prices a
+ *  product, tracked or a source's host another source names, at no amount its own pages in the pack state (`own_page`). */
+export function misplacedClaims(markdown: string, rivals: readonly NamedRival[], facts: readonly MarketFactRead[]): Map<string, "product" | "own_page"> {
+  const out = new Map<string, "product" | "own_page">();
+  const read = [...new Set(facts.flatMap((fact) => hostOf(fact.url) ?? []))].filter((domain) => !rivals.some((rival) => sameHost(`https://${domain}`, rival.domain)));
+  const products = [...rivals, ...read.map((domain) => ({ domain, name: null })).filter((host) => facts.some((fact) => !sameHost(fact.url, host.domain) && rivalsNamedIn(fact.passage, [host]).length > 0))];
+  const ownPrices = products.map((rival) => ({ rival, prices: new Set(facts.flatMap((fact) => (fact.product === rival.domain || sameHost(fact.url, rival.domain) ? [...pricesIn(fact.passage)] : []))) }));
   let scope = { level: 0, rivals: [] as NamedRival[] };
   for (const block of sourceBlocksOf(markdown)) {
     const level = /^[ \t]*(#{1,6})[ \t]/.exec(block.raw)?.[1]?.length;
@@ -210,18 +210,20 @@ export function misplacedClaims(markdown: string, rivals: readonly NamedRival[],
       // A product's own section is headed by its name ("2. Acme: best for teams"), never "Acme alternatives" or "Why
       // look beyond Acme"; a sub-heading that heads no product stays in its product's section.
       const words = renderOf(block.raw).replace(/^\s*\d+[.)]?\s*/, "").trim();
-      const named = /alternativ|\bvs\b|versus/i.test(words) ? [] : rivalsNamedIn(words, rivals).filter((rival) => rivalTokens(rival).some((token) => token.exec(words)?.index === 0));
+      const named = /alternativ|\bvs\b|versus/i.test(words) ? [] : rivalsNamedIn(words, products).filter((rival) => rivalTokens(rival).some((token) => token.exec(words)?.index === 0));
       if (named.length > 0 || level <= scope.level) scope = { level, rivals: named };
       continue;
     }
     for (const piece of splitSentences(block.raw)) {
       const text = renderOf(piece).replace(/\s+/g, " ").trim();
-      const subjects = [...new Set([...rivalsNamedIn(text, rivals), ...scope.rivals])];
-      if (subjects.length === 0) continue;
+      const all = new Set([...rivalsNamedIn(text, products), ...scope.rivals]);
+      const subjects = [...all].filter((rival) => rivals.includes(rival));
       const cited = new Set(linksOf(piece).map(urlKey));
       const values = new Set(figuresOf(text).flatMap((figure) => figure.values));
-      const carried = facts.filter((fact) => cited.has(urlKey(fact.url)) && (uses(text, fact) || figuresOf(fact.passage).some((figure) => figure.values.some((value) => values.has(value)))));
-      if (carried.length > 0 && !carried.some((fact) => subjects.some((rival) => credits(fact, rival)))) out.add(text);
+      const carried = subjects.length === 0 ? [] : facts.filter((fact) => cited.has(urlKey(fact.url)) && (uses(text, fact) || figuresOf(fact.passage).some((figure) => figure.values.some((value) => values.has(value)))));
+      const stated = pricesIn(text);
+      if (carried.length > 0 && !carried.some((fact) => subjects.some((rival) => credits(fact, rival)))) out.set(text, "product");
+      else if (stated.size > 0 && ownPrices.some((own) => all.has(own.rival) && own.prices.size > 0 && ![...stated].some((value) => own.prices.has(value)))) out.set(text, "own_page");
     }
   }
   return out;
@@ -236,7 +238,7 @@ export function checkRivalScope(a: {
   const misplaced = misplacedClaims(a.markdown, a.rivals, a.facts);
   const compared = a.facts.some((fact) => crossCurrencyRatio(fact.passage));
   for (const sentence of sentencesOf(a.markdown)) {
-    const fault = rivalScopeBreach(sentence, a.rivals, a.facts) ?? (misplaced.has(sentence.text) ? "product" : !compared && crossCurrencyRatio(sentence.text) ? "currency" : null);
+    const fault = rivalScopeBreach(sentence, a.rivals, a.facts) ?? (misplaced.get(sentence.text) ?? (!compared && crossCurrencyRatio(sentence.text) ? "currency" : null));
     if (fault === null) continue;
     return { rule: "rival_claim", detail: { rule: "rival_claim", kind: "source", figure: firstFigure(sentence.text) ?? "", fault, sentence: sentence.text } };
   }

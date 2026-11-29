@@ -145,8 +145,17 @@ describe.each(PANEL)("rival claims for $kind", (c) => {
     const scope = (markdown: string) => checkRivalScope({ markdown, rivals, facts: [...factsOf(c), roundup] })?.detail;
     expect(scope(`## ${c.rival.name}\n\nThe Pro plan costs ${link("$49 a month", roundup.url)}.`)).toMatchObject({ fault: "product" });
     expect(scope(`## How the field prices\n\nOne roundup found ${link("the Pro plan costs $49 a month", roundup.url)}.`)).toBeUndefined();
-    expect(scope(`${c.rival.name} costs $49 a month, nearly double our €29.`)).toMatchObject({ fault: "currency" });
-    expect(scope(`${c.rival.name} costs $49 a month; we charge €29.`)).toBeUndefined();
+    const bare = (markdown: string) => checkRivalScope({ markdown, rivals, facts: [roundup] })?.detail;
+    expect(bare(`${c.rival.name} costs $49 a month, nearly double our €29.`)).toMatchObject({ fault: "currency" });
+    expect(bare(`${c.rival.name} costs $49 a month; we charge €29.`)).toBeUndefined();
+  });
+
+  it("a price under a product its own page contradicts is not used", () => {
+    const [own, roundup] = [{ url: "https://rankscale.ai/pricing", passage: "Plans start at $99/month and scale to $780/month." }, { url: "https://surferseo.com/blog/tools", passage: "Rankscale from $17/mo for 100 prompts." }];
+    const scope = (markdown: string, facts = [own, roundup]) => checkRivalScope({ markdown, rivals, facts })?.detail;
+    expect(scope(`## Rankscale\n\nPricing starts ${link("from $17/mo", roundup.url)}.`)).toMatchObject({ fault: "own_page" });
+    expect(scope(`| Tool | Price |\n| --- | --- |\n| Rankscale | ${link("$17/mo", roundup.url)} |`)).toMatchObject({ fault: "own_page" });
+    for (const facts of [[{ ...own, passage: "Plans start at $17/month." }, roundup], [roundup]]) expect(scope(`## Rankscale\n\nPricing starts ${link("from $17/mo", roundup.url)}.`, facts)).toBeUndefined();
   });
 
   it("the table names the tier a rival's cell shows", () => {
