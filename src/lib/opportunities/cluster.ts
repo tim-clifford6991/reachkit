@@ -84,27 +84,14 @@ export function oneQuestion(a: {
 }
 
 /** The open new-page rows a just-drafted page repeats, folded in so no evening drafts the question again in other words. */
-export function nearRepeatsOf(
-  page: Opportunity,
-  open: readonly Opportunity[],
-  topTens: ReadonlyMap<string, readonly string[]>
-): Opportunity[] {
-  return open.filter(
-    (row) =>
-      row.id !== page.id &&
-      row.status === "open" &&
-      (row.family === "write" || row.family === "earn") &&
-      sameTopic(page, row, topTens)
-  );
+export function nearRepeatsOf(page: Opportunity, open: readonly Opportunity[], topTens: ReadonlyMap<string, readonly string[]>): Opportunity[] {
+  return open.filter((row) => row.id !== page.id && row.status === "open" && (row.family === "write" || row.family === "earn") && sameTopic(page, row, topTens));
 }
 
 /** The brand tokens a cluster key drops: the customer's own and each measured rival's registrable domain's first label. */
 export function brandTokensOf(report: StoredReport): readonly string[] {
   const own = report.market.kind === "unmeasured" ? [] : ownBrandTokens(report.market.value.profile);
-  const rivals =
-    report.rivals.kind === "unmeasured"
-      ? []
-      : report.rivals.value.map((rival) => (registrableDomain(rival.domain) ?? rival.domain).split(".")[0] ?? "");
+  const rivals = report.rivals.kind === "unmeasured" ? [] : report.rivals.value.map((rival) => (registrableDomain(rival.domain) ?? rival.domain).split(".")[0] ?? "");
   return [...own, ...rivals].filter((token) => token.trim() !== "");
 }
 
@@ -131,9 +118,7 @@ export function clusterKey(query: string | null, brandTokens: readonly string[],
   // A price is one word however it is asked: "x pricing" and "x cost" are one topic. Given the market, "best x tools",
   // "x software" and "top x apps" are one list: the solution nouns are one word and the list words and the year none.
   const folded = (token: string): string => (market == null ? token : SOLUTION_TOKENS.has(token) ? "solution" : LIST_TOKENS.has(token) || /^(?:19|20)\d\d$/.test(token) ? "" : token);
-  const all = [...new Set(tokens.map((token) => (PRICE_WORDS.has(token) ? "pricing" : folded(token))))]
-    .filter((token) => token !== "")
-    .sort();
+  const all = [...new Set(tokens.map((token) => (PRICE_WORDS.has(token) ? "pricing" : folded(token))))].filter((token) => token !== "").sort();
   const words = all.filter((token) => !brands.has(token));
   if (words.length === 0) return null;
   // Where only a shape is left ("alternatives", "vs") the brand is the topic: one rival's alternatives are not another's.
@@ -145,21 +130,11 @@ export function clusterKey(query: string | null, brandTokens: readonly string[],
 const FAMILY_ORDER: Readonly<Record<Family, number>> = Object.freeze({ improve: 0, earn: 1, write: 2, fix: 3 });
 
 /** `answer_page` > `comparison_page` > `format_page` > `keyword_page`; types outside the Write family share one place. */
-const WRITE_TYPE_ORDER: Readonly<Partial<Record<OpportunityType, number>>> = Object.freeze({
-  answer_page: 0,
-  comparison_page: 1,
-  format_page: 2,
-  keyword_page: 3,
-});
+const WRITE_TYPE_ORDER: Readonly<Partial<Record<OpportunityType, number>>> = Object.freeze({ answer_page: 0, comparison_page: 1, format_page: 2, keyword_page: 3 });
 
 /** Negative where `a` goes first: family, then Write type; score and age are the ranking's to add. */
-export function comparePrecedence(
-  a: { family: Family; type: OpportunityType },
-  b: { family: Family; type: OpportunityType }
-): number {
-  const family = FAMILY_ORDER[a.family] - FAMILY_ORDER[b.family];
-  if (family !== 0) return family;
-  return (WRITE_TYPE_ORDER[a.type] ?? 0) - (WRITE_TYPE_ORDER[b.type] ?? 0);
+export function comparePrecedence(a: { family: Family; type: OpportunityType }, b: { family: Family; type: OpportunityType }): number {
+  return FAMILY_ORDER[a.family] - FAMILY_ORDER[b.family] || (WRITE_TYPE_ORDER[a.type] ?? 0) - (WRITE_TYPE_ORDER[b.type] ?? 0);
 }
 
 /** A candidate as it is written: its cluster and the sibling searches it absorbed. */
@@ -171,7 +146,10 @@ export interface CollapsePlan {
   /** Rows that keep their place and take a cluster key or more absorbed searches. */
   update: readonly { id: string; clusterKey: string | null; absorbedQueries: readonly string[] }[];
   insert: readonly ClusteredCandidate[];
+  /** Each new-page candidate not inserted: the row it folded into (an inserted candidate's search, until written) and why. */
+  folded: Fold[];
 }
+export type Fold = { query: string; into: string; by: "key" | "top_ten" | "same_question" };
 
 type Member =
   | { kind: "row"; row: Opportunity }
@@ -277,10 +255,11 @@ export function collapse(a: {
   const band = (m: Member): Winnability | null =>
     m.kind === "row" && a.today !== undefined ? a.today(m.row) ?? m.row.fitBand : bandOf(m);
   const rank = (x: Member, y: Member) => compareMembers(x, y, band);
-  const groups = joinTopics(byKey, a.topTens ?? new Map(), a.sameQuestion ?? new Map(), (query) => (a.market == null ? null : clusterKey(query, a.brandTokens, a.market)), rank);
+  const why = new Map<string, Fold["by"]>();
+  const groups = joinTopics(byKey, a.topTens ?? new Map(), a.sameQuestion ?? new Map(), (query) => (a.market == null ? null : clusterKey(query, a.brandTokens, a.market)), rank, why);
   const isLive = (m: Member): boolean => m.kind === "row" && (m.row.status === "done" || a.live?.has(m.row.id) === true);
 
-  const dismiss: string[] = [];
+  const dismiss: string[] = [], folded: Fold[] = [];
   const update: { id: string; clusterKey: string | null; absorbedQueries: string[] }[] = [];
   for (const members of groups) {
     const [first, ...others] = [...members].sort(rank);
@@ -302,6 +281,9 @@ export function collapse(a: {
       }
     }
     const absorbedQueries = [...absorbed].sort();
+    // A group joins on its lead's links, so a fold not keyed with its survivor names the link that joined it.
+    const into = survivor ?? first, lead = keyOf.get(members[0]!)!, at = keyOf.get(into)!, by = (k: string) => (k === at ? "key" : (why.get(`${at}\n${k}`) ?? why.get(`${lead}\n${k}`) ?? "key"));
+    for (const m of members) if (m !== survivor && m.kind === "candidate" && plansANewPage(m) && queryOf(m) !== null) folded.push({ query: queryOf(m)!, into: into.kind === "row" ? into.row.id : (queryOf(into) ?? ""), by: by(keyOf.get(m)!) });
 
     if (survivor === undefined) continue;
     if (survivor.kind === "candidate") {
@@ -311,7 +293,7 @@ export function collapse(a: {
     }
   }
   for (const row of trimmed.filter((row) => !dismiss.includes(row.id) && !update.some((u) => u.id === row.id))) update.push({ id: row.id, clusterKey: row.clusterKey, absorbedQueries: [...row.absorbedQueries].sort() });
-  return { dismiss, update, insert };
+  return { dismiss, update, insert, folded };
 }
 
 /** The word-key groups, the best one taking each group joined to it directly: a chain of joins is not one question. Only
@@ -321,11 +303,12 @@ function joinTopics(
   topTens: ReadonlyMap<string, readonly string[]>,
   sameQuestion: ReadonlyMap<string, string>,
   marketKey: (query: string) => string | null,
-  rank: (x: Member, y: Member) => number
+  rank: (x: Member, y: Member) => number,
+  why: Map<string, Fold["by"]>
 ): Member[][] {
   const linked = new Map<string, Set<string>>();
-  const link = (from: string, to: string) => linked.set(from, (linked.get(from) ?? new Set()).add(to));
-  const join = (x: string, y: string) => link(x, y) && link(y, x);
+  const link = (from: string, to: string, by: Fold["by"]) => (why.has(`${from}\n${to}`) || why.set(`${from}\n${to}`, by), linked.set(from, (linked.get(from) ?? new Set()).add(to)));
+  const join = (x: string, y: string, by: Fold["by"]) => link(x, y, by) && link(y, x, by);
 
   const keyOfQuery = new Map<string, string>();
   const keyOfSerp = new Map<string, string[]>();
@@ -339,10 +322,10 @@ function joinTopics(
       // One results page is one topic: its own search and the questions it showed.
       const serp = queryKey(serpOf(member) ?? query);
       // So is one search in the market's own words: a held row keyed before them joins its twin.
-      for (const [byShared, shared] of [[keyOfSerp, serp], [keyOfMarket, marketKey(query)]] as const) {
+      for (const [byShared, shared, by] of [[keyOfSerp, serp, "top_ten"], [keyOfMarket, marketKey(query), "key"]] as const) {
         if (shared === null) continue;
         const sharing = byShared.get(shared) ?? [];
-        for (const other of sharing) join(other, key);
+        for (const other of sharing) join(other, key, by);
         byShared.set(shared, [...sharing, key]);
       }
       const urls = topTens.get(serp);
@@ -351,12 +334,12 @@ function joinTopics(
   }
   for (let i = 0; i < tops.length; i++) {
     for (let j = i + 1; j < tops.length; j++) {
-      if (tops[i]!.key !== tops[j]!.key && shareATopTen(tops[i]!.urls, tops[j]!.urls)) join(tops[i]!.key, tops[j]!.key);
+      if (tops[i]!.key !== tops[j]!.key && shareATopTen(tops[i]!.urls, tops[j]!.urls)) join(tops[i]!.key, tops[j]!.key, "top_ten");
     }
   }
   for (const [search, sameAs] of sameQuestion) {
     const [x, y] = [keyOfQuery.get(queryKey(search)), keyOfQuery.get(queryKey(sameAs))];
-    if (x !== undefined && y !== undefined) join(x, y);
+    if (x !== undefined && y !== undefined) join(x, y, "same_question");
   }
   // A search a held row already absorbed is that row's topic when a later pass derives it again.
   for (const [key, members] of byKey) {
@@ -364,7 +347,7 @@ function joinTopics(
       if (member.kind !== "row" || !plansANewPage(member)) continue;
       for (const query of member.row.absorbedQueries) {
         const other = keyOfQuery.get(queryKey(query));
-        if (other !== undefined) join(key, other);
+        if (other !== undefined) join(key, other, "key");
       }
     }
   }
