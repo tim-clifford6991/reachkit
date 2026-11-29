@@ -114,8 +114,9 @@ export function rivalsNamedIn(text: string, rivals: readonly NamedRival[]): Name
 }
 
 const hostOf = (url: string): string | null => (URL.canParse(url) ? new URL(url).hostname.toLowerCase().replace(/^www\./, "") : null);
-/** A host's registrable label: "blog.hubspot.com" is "hubspot", "shop.acme.co.uk" is "acme". */
-const registrable = (host: string): string => host.split(".").at(/^(?:co|com|org|net|ac|gov)\.[a-z]{2}$/.test(host.split(".").slice(-2).join(".")) ? -3 : -2) ?? host;
+/** An untracked host's name: its registrable label as a capitalised word, so "blog.hubspot.com" is "HubSpot", never "blog". */
+const labelOf = (host: string): string => host.split(".").at(/^(?:co|com|org|net|ac|gov)\.[a-z]{2}$/.test(host.split(".").slice(-2).join(".")) ? -3 : -2) ?? host;
+const hostToken = (host: string): RegExp => new RegExp(`(?<![\\p{L}\\p{N}])${[...labelOf(host)].map((char, at) => (/[a-z]/.test(char) ? (at === 0 ? char.toUpperCase() : `[${char}${char.toUpperCase()}]`) : escapedRe(char))).join("")}(?![\\p{L}\\p{N}-])`, "u");
 const sameHost = (url: string, domain: string): boolean => hostOf(url) === domain || hostOf(url)?.endsWith(`.${domain}`) === true;
 
 /** A rival's price list, by its address. */
@@ -197,17 +198,13 @@ const credits = (fact: MarketFactRead, rival: NamedRival): boolean =>
 /** The amounts a text prices something at, as `figuresOf` reads them. */
 const AMOUNT_RE = /[$€£¥]\s?\d[\d,.]*|\d[\d,.]*\s?(?:[$€£¥]|(?:usd|eur|gbp)\b)/gi, pricesIn = (text: string): Set<string> => new Set([...text.matchAll(AMOUNT_RE)].flatMap((match) => figuresOf(match[0]).flatMap((figure) => figure.values)));
 
-/** Each sentence that credits a claim to a product its passage does not name (`product`): the claim is linked in a sentence
- *  that names the product, or under a heading that does, and states its words or a figure of it. Or one that prices a
- *  product, tracked or a source's host another source names, at no amount its own pages in the pack state (`own_page`). */
+/** Each sentence, naming a product or under its heading, that links a claim whose passage does not name it (`product`), or
+ *  prices it (tracked, or a source's host another source names) at no amount its own pages in the pack state (`own_page`). */
 export function misplacedClaims(markdown: string, rivals: readonly NamedRival[], facts: readonly MarketFactRead[]): Map<string, "product" | "own_page"> {
   const out = new Map<string, "product" | "own_page">();
   const read = [...new Set(facts.flatMap((fact) => hostOf(fact.url) ?? []))].filter((domain) => !rivals.some((rival) => sameHost(`https://${domain}`, rival.domain)));
-  // An untracked host is named only by its registrable label as a capitalised name: "blog.hubspot.com" is "HubSpot", never "blog".
-  const capitalised = (label: string): string => [...label].map((char, at) => (/[a-z]/.test(char) ? (at === 0 ? char.toUpperCase() : `[${char}${char.toUpperCase()}]`) : escapedRe(char))).join("");
-  const untracked = new Map<NamedRival, RegExp>(read.map((domain) => [{ domain, name: null }, new RegExp(`(?<![\\p{L}\\p{N}])${capitalised(registrable(domain))}(?![\\p{L}\\p{N}-])`, "u")]));
-  const tokensOf = (rival: NamedRival): RegExp[] => (untracked.has(rival) ? [untracked.get(rival)!] : rivalTokens(rival));
-  const namedIn = (text: string, list: readonly NamedRival[]) => list.filter((rival) => tokensOf(rival).some((token) => token.test(text)));
+  const untracked = new Map<NamedRival, RegExp>(read.map((domain) => [{ domain, name: null }, hostToken(domain)]));
+  const namedIn = (text: string, list: readonly NamedRival[], lead = false) => list.filter((rival) => (untracked.has(rival) ? [untracked.get(rival)!] : rivalTokens(rival)).some((token) => (lead ? token.exec(text)?.index === 0 : token.test(text))));
   const products = [...rivals, ...[...untracked.keys()].filter((host) => facts.some((fact) => !sameHost(fact.url, host.domain) && namedIn(fact.passage, [host]).length > 0))];
   const ownPrices = products.map((rival) => ({ rival, prices: new Set(facts.flatMap((fact) => (fact.product === rival.domain || sameHost(fact.url, rival.domain) ? [...pricesIn(fact.passage)] : []))) }));
   let scope = { level: 0, rivals: [] as NamedRival[] };
@@ -217,7 +214,7 @@ export function misplacedClaims(markdown: string, rivals: readonly NamedRival[],
       // A product's own section is headed by its name ("2. Acme: best for teams"), never "Acme alternatives" or "Why
       // look beyond Acme"; a sub-heading that heads no product stays in its product's section.
       const words = renderOf(block.raw).replace(/^\s*\d+[.)]?\s*/, "").trim();
-      const named = /alternativ|\bvs\b|versus/i.test(words) ? [] : namedIn(words, products).filter((rival) => tokensOf(rival).some((token) => token.exec(words)?.index === 0));
+      const named = /alternativ|\bvs\b|versus/i.test(words) ? [] : namedIn(words, products, true);
       if (named.length > 0 || level <= scope.level) scope = { level, rivals: named };
       continue;
     }
@@ -228,9 +225,8 @@ export function misplacedClaims(markdown: string, rivals: readonly NamedRival[],
       const cited = new Set(linksOf(piece).map(urlKey));
       const values = new Set(figuresOf(text).flatMap((figure) => figure.values));
       const carried = subjects.length === 0 ? [] : facts.filter((fact) => cited.has(urlKey(fact.url)) && (uses(text, fact) || figuresOf(fact.passage).some((figure) => figure.values.some((value) => values.has(value)))));
-      const stated = pricesIn(text);
       if (carried.length > 0 && !carried.some((fact) => subjects.some((rival) => credits(fact, rival)))) out.set(text, "product");
-      else if (stated.size > 0 && ownPrices.some((own) => all.has(own.rival) && own.prices.size > 0 && ![...stated].some((value) => own.prices.has(value)))) out.set(text, "own_page");
+      else if (ownPrices.some((own) => all.has(own.rival) && own.prices.size > 0 && pricesIn(text).size > 0 && ![...pricesIn(text)].some((value) => own.prices.has(value)))) out.set(text, "own_page");
     }
   }
   return out;
