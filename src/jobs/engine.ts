@@ -426,7 +426,7 @@ async function reviewWritten(outcome: DayPageOutcome, now: Date, since = now): P
   // Issue 1536: a step names itself, and a short pack what it lacked, so the day's kept reason says which stage left it without a page.
   if (!outcome.ok) return { degraded: outcome.because === "step_failed" || outcome.because === "no_own_facts" ? `generate:${outcome.because}:${outcome.step}` : `generate:${(outcome.because === "rules" ? outcome.stop : undefined) ?? outcome.because}` };
   const { enterReview } = await import("@/lib/publish/attempt/window");
-  const entry = await enterReview({ draftId: outcome.draftId, at: now });
+  const entry = await enterReview({ draftId: outcome.draftId, at: new Date() }); // when it really enters review: a late write is not stamped at its hour
   if (entry.kind === "not_entered") return { degraded: `review:${entry.reason}` };
   await schedulePublish({ draftId: outcome.draftId });
   return { done: true };
