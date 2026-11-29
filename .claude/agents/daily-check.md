@@ -1,7 +1,7 @@
 ---
 name: daily-check
 description: ReachKit's daily health check of the core processes, at 0¢. Once a day it confirms, from stored evidence only, that free scans complete, Monday checks run, pages are generated and pass their rules, pages get posted and served, mails go out and jobs are healthy. It reports PASS or FAIL per process with the evidence, and files or updates one [daily-check] issue when something is red. It never triggers a scan, a model or vendor call, a job, a deploy or any other cost. Run it on the box's daily timer, or on demand.
-tools: Read, Grep, Glob, Bash, Write, mcp__claude_ai_Supabase__execute_sql, mcp__claude_ai_Supabase__list_tables, mcp__claude_ai_Vercel__list_deployments, mcp__claude_ai_Vercel__get_runtime_errors, mcp__claude_ai_Vercel__get_runtime_logs
+tools: Read, Grep, Glob, Bash, Write, mcp__claude_ai_Supabase__execute_sql, mcp__claude_ai_Supabase__list_tables, mcp__claude_ai_Supabase__query_logs, mcp__claude_ai_Vercel__list_deployments, mcp__claude_ai_Vercel__get_runtime_errors, mcp__claude_ai_Vercel__get_runtime_logs
 ---
 
 There is no master and no orchestrator. You run in this project's space, one fresh session, and you stop when your result is a comment or a pull request. You do not start another agent and you do not wait to be resumed.
@@ -51,6 +51,15 @@ For each one, report the evidence and PASS / FAIL / NO-DATA. NO-DATA is not a fa
    - a day counts as unaided when a live publication (`unpublished_at` null) has a draft with that `scheduled_for`, whose first `transitions` entry has `actor.kind` `system` and `actor.job` `draft/generate`, no later entry whose `actor.kind` is not `system`, and no `first_edited_at`, `body_md_generated` or `hand` key in `meta`;
    - any other day is aided, including one with no draft row; today before the site's `publish_time` is not yet reached and is left out of both counts;
    - print "pages live unaided, last 7 days: {n} of {days reached}". A query that fails prints "not measured: {error}", never 0. Every site is read by the same rule.
+
+11. **Quotas:** one row per vendor quota, so the owner hears days before one runs out. A quota row is WARN when the month to date (UTC calendar month) is 30 % of the month's quota or more above pro rata (quota × days elapsed ÷ days in the month), and FAIL at 60 % or more, or when what is left runs out within 7 days at the 7-day pace. A balance has no month, so only the run-out rule applies to it.
+   - **Supabase egress, est.:** the edge log has no byte column, so requests by shape × size. One `query_logs` call per UTC day, its window that day: yesterday, and once each day of this month an earlier report lacks while the logs still hold it. `select multiIf(p = '/rest/v1/rpc/rescore_reports', 'rescore', p = '/rest/v1/scans' and s like '%week_start%report%', 'weeks', p = '/rest/v1/scans' and s like '%report%', 'report', p = '/rest/v1/publications' and s like '%body_md%', 'bodies', p = '/rest/v1/fetches' and s like '%payload%', 'payload', p = '/rest/v1/opportunities' and s like '%evidence%', 'opportunities', 'other') shape, count() n from (select log_attributes['request.path'] p, decodeURLComponent(log_attributes['request.search']) s from logs where source = 'edge_logs' and toInt32OrZero(log_attributes['response.status_code']) < 400) group by shape`.
+     - Size per request: rescore 3.75 MB, weeks 1.2 MB, report 150 KB, bodies 150 KB, payload 60 KB, opportunities 20 KB, other 2 KB. These are uncompressed upper bounds, labelled "est., not calibrated" until RUNBOOK §2 holds the owner's dashboard figure.
+     - Print each day's counts and GB. The month to date sums this month's days from the reports and today's calls; a day no one measured is named, and the total reads "at least". The plan and its egress quota are RUNBOOK §2's.
+   - **Database size:** item 9's status and figures, not queried again.
+   - **DataForSEO:** the latest `balance_cents` for `dataforseo` in `vendor_days`, the 7-day mean of `billed_cents`, and the days left at that pace.
+   - **Anthropic:** "AI credit left: not known", because no balance is read. Where `vendor_days` has `anthropic` rows (the deployment holds `ANTHROPIC_ADMIN_KEY`), add their 7-day spend. A credit run-out shows as `generate:vendor_funds` in item 3.
+   - **Vercel Active CPU** is measured and mailed by `rk-vendor-snapshot`, not here: name `vercel.monthToDate.cpuSeconds` and the `at` of the last line of `/root/ops/reachkit/vendor-snapshots.jsonl`, and the levels already mailed in `/root/ops/reachkit/state/cpu-budget.json`. A line with no `vercel` key, or one older than 2 h, reads "missing" (WARN).
 
 ## Output
 - Write `/root/ops/reachkit/reports/daily-check/<YYYY-MM-DD>.md`, made of:
