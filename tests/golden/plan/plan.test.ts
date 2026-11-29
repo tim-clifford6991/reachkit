@@ -129,7 +129,7 @@ function liveWeek(domain: string, absorbed: readonly number[] = []) {
   // Each row holds its key as production writes it, one row per key as the index allows.
   const keyed = held.map((row, i) => ({ ...row, cluster_key: held.findIndex((other) => clusterKey(other.target_query, site.profile.brandTokens) === clusterKey(row.target_query, site.profile.brandTokens)) === i ? clusterKey(row.target_query, site.profile.brandTokens) : null }));
   const plan = collapse({ existing: keyed.map(readOpportunity), candidates: [], brandTokens: site.profile.brandTokens, topTens, market: site.market, live });
-  const gone = new Set(plan.dismiss);
+  const gone = new Set(plan.dismiss.map(({ id }) => id));
   const after: OpportunityRow[] = held.map((row) => ({ ...row, absorbed_queries: [...(plan.update.find((u) => u.id === row.id)?.absorbedQueries ?? row.absorbed_queries)] }));
   const open = after.filter((row) => row.status === "open" && !gone.has(row.id));
   const pages = after.filter((row) => live.has(row.id)).map((row) => ({ url: `https://${domain}/${row.id}`, publishedAt: new Date(AT.getTime() - 5 * 86_400_000), row: readOpportunity(row), declined: false }) as unknown as OwnLivePage);
@@ -151,7 +151,7 @@ describe("a site whose first topics are live pages, stored queued, commits its w
       // Live rows holding 77 and 31 searches a chain of joins stored bind no topic: the week is the one they would leave.
       const long = liveWeek(domain, [77, 31]);
       expect(long.choice.committed.filter((entry) => entry.plannedFor !== null)).toHaveLength(WEEK_PLAN.days);
-      expect([long.plan.dismiss, long.choice.committed.map((entry) => entry.opportunityId)]).toEqual([plan.dismiss, choice.committed.map((entry) => entry.opportunityId)]);
+      expect([long.plan.dismiss.map(({ id }) => id), long.choice.committed.map((entry) => entry.opportunityId)]).toEqual([plan.dismiss.map(({ id }) => id), choice.committed.map((entry) => entry.opportunityId)]);
     });
   }
 });
