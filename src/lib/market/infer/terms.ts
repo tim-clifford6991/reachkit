@@ -205,7 +205,8 @@ export function marketTokens(text: string, market: MarketWords): { tokens: strin
   const tokens = contentTokens(kept);
   const out: string[] = [];
   for (let at = 0; at < tokens.length; ) {
-    const phrase = phrases.find((words) => words.every((word, i) => tokens[at + i] === word));
+    // A name read in another word order, or split by a preposition (a stop word), is still the name.
+    const phrase = phrases.find((words) => [...words].sort().join(" ") === tokens.slice(at, at + words.length).sort().join(" "));
     out.push(phrase === undefined ? tokens[at]! : name);
     at += phrase?.length ?? 1;
   }
