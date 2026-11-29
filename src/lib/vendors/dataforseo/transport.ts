@@ -177,6 +177,16 @@ export async function sendRequest<T>(spec: DataForSeoRequestSpec): Promise<DataF
   );
 }
 
+// BUILD §6.4's never-list: the vendor bills a keyword that carries one of its advanced operators at five times the price.
+const OPERATOR_RE = /(?<![a-z0-9_])(allinanchor|allintext|allintitle|allinurl|cache|define|filetype|id|inanchor|info|intext|intitle|inurl|link|site):/i;
+
+/** True, and logged, where a keyword carries an operator: its caller returns a failed read at 0¢ and sends nothing. */
+export function operatorRefused(source: string, keyword: string): boolean {
+  const operator = OPERATOR_RE.exec(keyword)?.[1]?.toLowerCase();
+  if (operator !== undefined) console.warn(JSON.stringify({ event: "vendor_operator_refused", source, operator }));
+  return operator !== undefined;
+}
+
 /** The standard queue's second leg: `GET {path}` (a `task_get/…/{id}`
  *  path the endpoint module builds from the vendor's own task id, never
  *  from caller input). Same credential placement, same never-throws
