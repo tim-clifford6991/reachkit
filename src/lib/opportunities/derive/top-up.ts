@@ -20,11 +20,13 @@ import { composedSearches, namesOwnOnly, noLongerRelevant, rivalBrandOnly, sourc
 /** 1: a stored keyword row; 2: a row the top-up bought; 3: a question source (asked, written from prompts, composed) priced by a row. */
 export type TopUpSource = 1 | 2 | 3;
 export type TopUpTopic = ProposedTopic & { topUp: TopUpSource; band: Winnability };
-const REASONS = ["not_a_topic", "unmeasured", "not_needed", "low_fit"] as const;
+const REASONS = ["not_a_topic", "unmeasured", "dismissed", "not_needed"] as const;
 export type TopUpReason = (typeof REASONS)[number];
+/** What became of an offer that added no row, as a dismissed search is never offered; with `added` these sum to `offered`. */
+const LOST = ["low_fit", "not_needed", "no_candidate"] as const;
 
 /** Whether it fired, the writable rows before it, each source's offers, additions and rejections, and what it bought. */
-export interface TopUpRecord { fired: boolean; have: number; sources: Record<TopUpSource, { offered: number; added: number }>; rejected: Record<TopUpReason, number>; bought?: Omit<TopUpBought, "suggestions" | "volumes"> }
+export interface TopUpRecord { fired: boolean; have: number; sources: Record<TopUpSource, { offered: number; added: number }>; rejected: Record<TopUpReason, number>; lost: Record<(typeof LOST)[number], number>; bought?: Omit<TopUpBought, "suggestions" | "volumes"> }
 
 export function topUpRecord(have: number): TopUpRecord {
   return {
@@ -32,6 +34,7 @@ export function topUpRecord(have: number): TopUpRecord {
     have,
     sources: { 1: { offered: 0, added: 0 }, 2: { offered: 0, added: 0 }, 3: { offered: 0, added: 0 } },
     rejected: Object.fromEntries(REASONS.map((reason) => [reason, 0])) as Record<TopUpReason, number>,
+    lost: Object.fromEntries(LOST.map((reason) => [reason, 0])) as TopUpRecord["lost"],
   };
 }
 
@@ -48,6 +51,7 @@ type TopUpArgs = {
   taken: readonly string[];
   area: MarketConclusion["serves"] | null;
   max: number;
+  dismissed?: (query: string, volume: number) => boolean;
   bought?: TopUpBought;
   /** Collects each candidate rejected only for want of a measured volume. */
   unpriced?: string[];
@@ -125,6 +129,7 @@ export function topUpTopics(a: TopUpArgs): TopUpTopic[] {
     const read = stored.get(key) ?? priced.get(key);
     const band = reasonOf(key, read);
     if (band === "not_a_topic" || band === "unmeasured") a.record.rejected[band] += 1;
+    else if (a.dismissed?.(key, read!.volume) === true) a.record.rejected.dismissed += 1;
     else out.push({ query: key, source: sourceOf(key, { brands }), volume: read!.volume, difficulty: read!.difficulty, rival: null, topUp: offer.topUp, band, ...(offer.asked === undefined ? {} : { asked: { term: offer.asked.term, serpAt: offer.asked.serpAt } }), ...(offer.composed ?? false ? { composed: true as const } : {}) });
   }
   const order = (topic: TopUpTopic) => topic.topUp * 10 + ["winnable", "reach", OUTSIZED].indexOf(topic.band);

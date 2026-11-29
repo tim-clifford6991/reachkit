@@ -203,21 +203,19 @@ export async function deriveOpportunities(
   const answered = await import("@/lib/scan/health-record").then(({ healthyPrompts }) => healthyPrompts(a.siteId)).catch(() => null);
   const have = held.filter((row) => !gone.has(row.id) && !a.liveTwins?.has(row.id) && writable(row)).length;
   const topUp = a.topUp === undefined ? undefined : topUpRecord(have);
-  const topping: TopUpTopic[] = topUp === undefined ? [] : await topUpWithPurchase(a.topUp?.spend, { record: topUp, report: a.report, market, ownRanked, language: locale.language, locale, ...named, written, asked: askedTopics(seen, a.report.verdict.measuredAt, Infinity), taken, area: a.area ?? null, max: room });
-  const toppedUp = new Set<unknown>(topping);
-  const earnedKeys = new Set([...taken, ...topping.map((topic) => topic.query)].map(queryKey));
+  const earnedKeys = new Set(taken.map(queryKey));
   const earned = earnedTopics(await store.refreshPages(a.siteId).catch(() => []), {
     taken: earnedKeys,
     wordings: askedTopics(seen, a.report.verdict.measuredAt, Infinity).map((topic) => topic.query),
     refused: (query) => namesOwnOnly(query, named) || aRivalsBrand({ targetQuery: query }) || notASearch({ targetQuery: query }),
-  }).slice(0, Math.max(0, room - topping.length));
-  const { gaps, unworded } = competitorWins({ section: answered, competitors: [...business, ...searchRivals], ranked: a.rivalRows ?? new Map(), report: a.report, ownRanked: a.ownRanked, asked: askedTopics(seen, a.report.verdict.measuredAt, Infinity), taken: [...earnedKeys], market, ...named, max: room - topping.length - earned.length });
-  const proposing = [...topping, ...earned, ...gaps, ...proposedTopics({
+  }).slice(0, room);
+  const { gaps, unworded } = competitorWins({ section: answered, competitors: [...business, ...searchRivals], ranked: a.rivalRows ?? new Map(), report: a.report, ownRanked: a.ownRanked, asked: askedTopics(seen, a.report.verdict.measuredAt, Infinity), taken: [...earnedKeys], market, ...named, max: room - earned.length });
+  const ownSources = [...earned, ...gaps, ...proposedTopics({
     report: a.report,
     market,
     taken: [...earnedKeys, ...gaps.map((gap) => gap.query)],
     ownRanked,
-    max: room - topping.length - earned.length - gaps.length,
+    max: room - earned.length - gaps.length,
     comparisons,
     written,
     language: locale.language,
@@ -226,6 +224,10 @@ export async function deriveOpportunities(
     short: have < PLAN_DEPTH,
     area: a.area ?? null,
   })];
+  // The top-up tops up: it takes the room the pass's own sources leave, never theirs.
+  const topping: TopUpTopic[] = topUp === undefined ? [] : await topUpWithPurchase(a.topUp?.spend, { record: topUp, report: a.report, market, ownRanked, language: locale.language, locale, ...named, written, asked: askedTopics(seen, a.report.verdict.measuredAt, Infinity), taken: [...earnedKeys, ...ownSources.map((topic) => topic.query)], area: a.area ?? null, max: room - ownSources.length, dismissed: (query, volume) => dismissedUnchanged({ targetQuery: query, volume: measured(volume, a.report.verdict.measuredAt) }, dismissed) });
+  const toppedUp = new Set<unknown>(topping);
+  const proposing = [...topping, ...ownSources];
   // Never judged again where a row on the search was dismissed (issue 1549).
   const offered = proposing.filter((topic) => {
     const volume = topic.volume === null ? null : measured(topic.volume, a.report.verdict.measuredAt);
@@ -333,11 +335,11 @@ export async function deriveOpportunities(
     const judged = fits.get(judgedHere.length + unjudged.length + index);
     if (toppedUp.has(topic) && topUp !== undefined) {
       const source = (topic as TopUpTopic).topUp;
-      if (judged !== undefined && judged.fit < TOPIC_FIT.gate) topUp.rejected.low_fit += 1;
-      else if (lacking <= 0) topUp.rejected.not_needed += 1;
+      if (judged !== undefined && judged.fit < TOPIC_FIT.gate) topUp.lost.low_fit += 1;
+      else if (lacking <= 0) topUp.lost.not_needed += 1;
       else {
         const candidate = candidateFor(topic, { ...base, market, ownRanked });
-        if (candidate === null) continue;
+        if (candidate === null) { topUp.lost.no_candidate += 1; continue; }
         proposed.push(judged === undefined ? { ...candidate, businessFit: null } : withFact({ ...candidate, businessFit: judged.fit, title: judged.title }, judged));
         topUp.sources[source].added += 1;
         // A topic a live page covers waits as that page's update, so it fills none of the rows the week lacks.
@@ -452,6 +454,7 @@ export async function deriveOpportunities(
       ...created,
     ],
     unworded,
+    folded: plan.folded.map((fold) => ({ ...fold, into: created.find((row) => queryKey(row.targetQuery ?? "") === queryKey(fold.into))?.id ?? fold.into })),
     ...(topUp === undefined ? {} : { topUp }),
     fitUnmeasured: searches.length > 0 && fits.size === 0,
   });
@@ -460,7 +463,7 @@ export async function deriveOpportunities(
   return {
     created,
     assessed,
-    rejected: { ...rejected, own_brand: rejected.own_brand + ownBrand, duplicate_open: rejected.duplicate_open + duplicates + folded + stillDismissed },
+    rejected: { ...rejected, own_brand: rejected.own_brand + ownBrand, duplicate_open: rejected.duplicate_open + duplicates + folded + stillDismissed + (topUp?.rejected.dismissed ?? 0) },
     supply,
   };
 }

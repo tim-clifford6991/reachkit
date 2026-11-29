@@ -382,4 +382,20 @@ describe("a short site's top-up fills the week and its spares (re-run 9 committe
     expect(created.filter((row) => row.targetQuery?.startsWith("onboarding ")).map((row) => row.businessFit)).toEqual([null, null, null]);
     expect(Object.values(supply.sources).map((counts) => counts.fit)).toEqual(Object.values(supply.sources).map(() => "unmeasured"));
   }, 60_000);
+
+  it("a dismissed search takes no top-up offer, and every offer is added or lost for a counted reason (re-run 11 offered 33 dead)", async () => {
+    const answers: Record<string, unknown> = { [BUYER_SEARCHES_CALL_SITE]: { problems: [], solutions: [] }, [TYPED_CALL_SITE]: { typed: [] }, [SAME_QUESTION_CALL_SITE]: { pairs: [] } };
+    createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
+      const site = request.tools?.[0]?.name ?? "", searches = (JSON.parse(request.messages[0]!.content) as { searches?: { i: number }[] }).searches ?? [];
+      return toolUseMessage(site === FIT_CALL_SITE ? { scores: searches.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] })), strongest: [] } : (answers[site] ?? {}), 100, 50, site);
+    });
+    const terms = ["checklist", "email", "survey"].map((word, n) => ({ term: `onboarding ${word}`, volume: 40 + n }));
+    const run = () => deriveOpportunities(fakeCost().ctx, { ...input(), market: { buyer: "SaaS product teams", job: "Get new users to their first success", category: "user onboarding software", synonyms: [], differentiators: [], notOurMarket: [], categoryReason: "", rivals: [], terms }, topUp: {} });
+    await run();
+    for (const row of state.rows) row.status = "dismissed";
+    const { supply, created } = await run();
+    const topUp = supply.topUp!, sum = (counts: object) => Object.values(counts).reduce((n: number, v) => n + (typeof v === "number" ? v : v.offered), 0);
+    expect([topUp.rejected.dismissed, created.filter((row) => row.targetQuery?.startsWith("onboarding ")).length]).toEqual([3, 0]);
+    expect(sum(topUp.sources)).toBe(Object.values(topUp.sources).reduce((n, s) => n + s.added, 0) + sum(topUp.lost));
+  }, 60_000);
 });
