@@ -15,7 +15,7 @@ import { cardsOf, reachOfReport } from "./cards";
 import { localeOfReport, readStoredReport, type StoredReport } from "./report";
 import { same, type ReportChange } from "./rescore";
 import { rescoreRow, type ScanWrite, type StoredRead, type StoredScanRow } from "./rescore-run";
-import { answersSectionOf } from "./sections";
+import { answersSectionOf, sectionMissingOf } from "./sections";
 
 /** One search the pass chose and did not read: its place among the twelve. */
 export interface UnreadSearch {
@@ -86,7 +86,7 @@ export interface FinishVendor {
 }
 
 export type FinishResult =
-  | { finished: true; asked: number; read: number; written: boolean }
+  | { finished: true; asked: number; read: number; written: boolean; done?: true }
   | { finished: false; because: "no_report" | "nothing_to_finish" | "unreadable" };
 
 /** A value as `jsonb` holds it: dates as ISO strings. */
@@ -209,6 +209,8 @@ export async function finishReads(
   );
   if (!("result" in scored)) return { finished: false, because: "unreadable" };
   const after = scored.result.after;
+  // Decided again as `statusOf` decides a pass: reads that were only still out no longer degrade it; a cap's refusal, or one not kept, still does.
+  const done = scored.result.status === "degraded" && blob.capRefused === false && report.stoppedReason === "complete" && !sectionMissingOf({ ...report, ...after, serps });
 
   const changes: ReportChange[] = marked ? [{ path: ["finishingReads"], value: null }] : [];
   for (const key of MEMBERS) {
@@ -221,7 +223,7 @@ export async function finishReads(
     md5: row.md5,
     changes,
     score: scored.result.score,
-    status: scored.result.status,
+    status: done ? "done" : scored.result.status,
     drivers: scored.result.drivers,
     at: a.now.toISOString(),
     by: `finish-reads@${a.version}`,
@@ -230,7 +232,7 @@ export async function finishReads(
   const left = [...cells.values()].filter(pending).length;
   const measuredOf = serps.filter((serp) => serp.kind !== "unmeasured").length;
   console.log(JSON.stringify({ event: "finish_reads", scanId: row.id, tier: report.tier, asked: cells.size, read, left, written, measured: measuredOf, of: serps.length }));
-  return { finished: true, asked: cells.size, read, written };
+  return { finished: true, asked: cells.size, read, written, ...(written && done ? { done: true as const } : {}) };
 }
 
 // ── The database and the vendor ─────────────────────────────────────────
@@ -406,14 +408,14 @@ export function lateVendor(scanId: string): FinishVendor {
   };
 }
 
-/** A weekly pass's searches whose task outlived its ceiling, read and scored into its report; how many it did not read. Never throws. */
-export async function finishLateSerps(a: { scanId: string; now: Date; untilMs: number }): Promise<number> {
+/** A weekly pass's searches whose task outlived its ceiling, read and scored into its report: how many it did not read, and whether that made it `done`. Never throws. */
+export async function finishLateSerps(a: { scanId: string; now: Date; untilMs: number }): Promise<{ left: number; done?: true }> {
   try {
     const version = (process.env.VERCEL_GIT_COMMIT_SHA ?? "unknown").slice(0, 7);
     const done = await finishReads({ ...a, version }, databaseFinish(), lateVendor(a.scanId));
-    return done.finished ? done.asked - done.read : 0;
+    return done.finished ? { left: done.asked - done.read, ...(done.done === true ? { done: true as const } : {}) } : { left: 0 };
   } catch (error) {
     console.log(JSON.stringify({ event: "finish_reads_failed", scanId: a.scanId, because: error instanceof Error ? error.message : String(error) }));
-    return 0;
+    return { left: 0 };
   }
 }
