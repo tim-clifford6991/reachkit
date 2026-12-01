@@ -271,9 +271,10 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   /** SPEC §9: a page's own title and meta description, rewritten —
    *  `{ title, description }`, two short strings: ~80 needed. */
   "generate.page_fix": 256,
-  /** The market ReachKit concludes for a site — seven fields, the longest a
-   *  sentence: ~450 needed. */
-  "market-inference": 900,
+  /** The market ReachKit concludes for a site: every list at its schema's most (4 synonyms, 5 differentiators, 6 not
+   *  our market, 4 watch) and buyer, job and reason a long sentence each is ~3,700 characters, ~1,250 tokens at a
+   *  German word's 3 a token; 900 cut answers off. 1 800 reserves 1.8¢ an attempt at the Sonnet price, 0.9¢ more. */
+  "market-inference": 1800,
   /** Its rivals — up to ten candidates of nine fields with a reason each. A
    *  German reason takes more tokens than an English one, and a cut-off answer
    *  is cut at the same place on the temperature-0 retry, so the pass would
