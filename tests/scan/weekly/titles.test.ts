@@ -95,3 +95,12 @@ it("asks again for a stored title whose one added word only the site's own passa
   create.mockResolvedValueOnce(answer("Invisible in AI Search? How to Get Your Site Cited", "How to Get Ranked in AI Results With Weekly Pages")).mockResolvedValueOnce(answer("Competitors Rank in AI Answers, You Don't: How to Fix It", "How To Get Ranked in AI Generated Search Results"));
   expect([await titleWeek(SITE_ID), state.rows[0]!.title]).toEqual([1, "Invisible in AI Search? How to Get Your Site Cited"]);
 });
+
+it("titles a new row with an angle that neither claims nor restates over one that only adds the business's own word, whatever their fault counts", async () => {
+  const query = "track visibility in ai search engines";
+  const state = newMemoryState({ rows: [{ ...rowOf("example.com", { query, type: "answer_page", status: "open", volume: null } as unknown as StoredTopic, 0), site_id: SITE_ID, title: null, plan_place: 0 }], market: { buyer: "founders", job: "be found", category: "ai search visibility", synonyms: [], differentiators: [], notOurMarket: [], rivals: [] } as unknown as MarketConclusion });
+  setOpportunityStore({ ...memoryStore(state), marketFor: async () => ({ market: state.market!, competitors: [], knowledge: [{ about: "differentiator", text: "A new page every week from weekly AI visibility scans", source: { kind: "founder" } }] }) });
+  const answer = (...titles: string[]) => toolUseMessage({ titles: [{ i: 0, angles: titles.map((title) => ({ pattern: "P2", title, promise: "get your brand cited", fact: 0 })) }] }, 5000, 1300, "topic-title");
+  create.mockResolvedValueOnce(answer("Track Visibility in AI Search Engines Weekly", "Is Your Brand Missing From AI Answers? How to Check")).mockResolvedValueOnce(answer("Track Visibility in AI Search Engines Weekly"));
+  expect([await titleWeek(SITE_ID), state.rows[0]!.title]).toEqual([1, "Is Your Brand Missing From AI Answers? How to Check"]);
+});

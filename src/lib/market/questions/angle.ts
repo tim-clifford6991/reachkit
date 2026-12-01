@@ -137,9 +137,12 @@ export function casedTitle(text: string, a: AngleContext, promises: readonly str
   return pageTitle(text, a.language ?? "en", ownCasings([...a.sources, ...a.ranks, ...promises]));
 }
 
+/** An angle that neither sells the business nor restates its search: it outranks every `claim`, whatever their fault counts. */
+export const claimsNothing = (faults: readonly string[]): boolean => !faults.some((gate) => gate === "claim" || gate === "restates");
+
 /**
- * The one angle a search keeps, with the gates it still fails, or `null` where every one is `UNSUPPORTED`. Of the rest,
- * the one with the fewest faults, then the one whose promise the fewest top results make and whose pattern fits the
+ * The one angle a search keeps, with the gates it still fails, or `null` where every one is `UNSUPPORTED`. Of the rest, a
+ * `claim` below any that `claimsNothing`, then the one with the fewest faults, then the one whose promise the fewest top results make and whose pattern fits the
  * intent, then the model's order; its title in Title Case with its names' own casing. Pure.
  */
 export function pickAngle(proposed: readonly ProposedAngle[], a: AngleContext): (ProposedAngle & { gap: number; faults: string[] }) | null {
@@ -148,7 +151,8 @@ export function pickAngle(proposed: readonly ProposedAngle[], a: AngleContext): 
     .map((angle) => ({ ...angle, faults: angleGates(angle, a), gap: gapOf(angle.promise, a) }))
     .filter((angle) => !angle.faults.some((gate) => UNSUPPORTED.includes(gate)));
   const score = (angle: (typeof kept)[number]): number => GAP_POINTS(angle.gap) + intentPoint(angle.pattern, a.search);
-  const best = kept.sort((left, right) => left.faults.length - right.faults.length || score(right) - score(left) || left.order - right.order)[0];
+  const outranked = (angle: (typeof kept)[number]): number => Number(angle.faults.includes("claim") && kept.some((each) => claimsNothing(each.faults)));
+  const best = kept.sort((left, right) => outranked(left) - outranked(right) || left.faults.length - right.faults.length || score(right) - score(left) || left.order - right.order)[0];
   if (best === undefined) return null;
   return { pattern: best.pattern, title: casedTitle(best.title, a, proposed.map((angle) => angle.promise)), promise: best.promise, fact: best.fact, gap: best.gap, faults: best.faults };
 }
