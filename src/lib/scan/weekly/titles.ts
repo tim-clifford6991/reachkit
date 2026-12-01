@@ -12,7 +12,7 @@ import { llm } from "@/lib/llm";
 import { siteLocale } from "@/lib/locale/site";
 import { researchSerps } from "@/lib/generate/pipeline/research";
 import type { Locale } from "@/lib/locale/locales";
-import { ANGLE_ASK, ANGLE_PATTERNS, angleGates, casedTitle, pickAngle, repairedAngle, UNSUPPORTED, type AngleContext, type ProposedAngle } from "@/lib/market/questions/angle";
+import { ANGLE_ASK, ANGLE_PATTERNS, angleGates, casedTitle, claimsNothing, pickAngle, repairedAngle, UNSUPPORTED, type AngleContext, type ProposedAngle } from "@/lib/market/questions/angle";
 import { brandOf } from "@/lib/market/questions/select";
 import { canonicalUrl } from "@/lib/measure/page-reading";
 import { queryKey, topTenRowsOf } from "@/lib/opportunities/cluster";
@@ -155,7 +155,7 @@ async function angleTitles(c: CostContext, siteId: string, rows: readonly Opport
     if (search.query.trim() === "" || (evidence.family !== "write" && evidence.family !== "earn")) continue;
     const stored = (search.row.title ?? "").trim();
     // A stored claim is challenged by the best angle that neither claims nor restates its search, wherever the model ranked it.
-    const unclaimed = storedFaults(stored, context(search)).includes("claim") ? repairedAngle((proposed.get(i) ?? []).filter((each) => !angleGates(each, context(search)).some((gate) => gate === "claim" || gate === "restates")), context(search)) : null;
+    const unclaimed = storedFaults(stored, context(search)).includes("claim") ? repairedAngle((proposed.get(i) ?? []).filter((each) => claimsNothing(angleGates(each, context(search)))), context(search)) : null;
     const angle = unclaimed ?? kept.get(i) ?? repairedAngle(proposed.get(i) ?? [], context(search));
     if (keepsStored(stored, angle, context(search))) {
       if (casedTitle(stored, context(search)) !== stored) await store.setEvidence(search.row.id, evidence, casedTitle(stored, context(search)));
@@ -178,7 +178,7 @@ const storedFaults = (title: string, a: AngleContext): string[] => (title === ""
 function keepsStored(stored: string, angle: ReturnType<typeof pickAngle>, a: AngleContext): boolean {
   const held = storedFaults(stored, a);
   if (stored === "" || held.some((gate) => gate === "restates" || UNSUPPORTED.includes(gate))) return angle === null && stored !== "";
-  if (held.includes("claim") && angle !== null && !angle.faults.some((gate) => gate === "claim" || gate === "restates")) return false;
+  if (held.includes("claim") && angle !== null && claimsNothing(angle.faults)) return false;
   const worse = held.includes("promise_figure") && !angle?.faults.includes("promise_figure");
   return angle === null || angle.faults.length > held.length || (angle.faults.length === held.length && !worse);
 }
