@@ -153,8 +153,10 @@ async function angleTitles(c: CostContext, siteId: string, rows: readonly Opport
   for (const [i, search] of searches.entries()) {
     const evidence = readOpportunity(search.row).evidence;
     if (search.query.trim() === "" || (evidence.family !== "write" && evidence.family !== "earn")) continue;
-    const angle = kept.get(i) ?? repairedAngle(proposed.get(i) ?? [], context(search));
     const stored = (search.row.title ?? "").trim();
+    // A stored claim is challenged by the best angle that neither claims nor restates its search, wherever the model ranked it.
+    const unclaimed = storedFaults(stored, context(search)).includes("claim") ? repairedAngle((proposed.get(i) ?? []).filter((each) => !angleGates(each, context(search)).some((gate) => gate === "claim" || gate === "restates")), context(search)) : null;
+    const angle = unclaimed ?? kept.get(i) ?? repairedAngle(proposed.get(i) ?? [], context(search));
     if (keepsStored(stored, angle, context(search))) {
       if (casedTitle(stored, context(search)) !== stored) await store.setEvidence(search.row.id, evidence, casedTitle(stored, context(search)));
       titled += 1;
@@ -172,11 +174,11 @@ async function angleTitles(c: CostContext, siteId: string, rows: readonly Opport
 const storedFaults = (title: string, a: AngleContext): string[] => (title === "" ? ["empty"] : angleGates({ pattern: "P2", title, promise: "", fact: null }, a));
 
 /** A stored title gives way only to an angle with fewer faults, or as many where it drops a news page's figure and the angle does not, or any
- *  where it sells the business and the angle does not; never to the fallback. A stored title that restates its search, or names what no source holds, always does. */
+ *  where it sells the business and the angle neither does nor restates its search; never to the fallback. A stored title that restates its search, or names what no source holds, always does. */
 function keepsStored(stored: string, angle: ReturnType<typeof pickAngle>, a: AngleContext): boolean {
   const held = storedFaults(stored, a);
   if (stored === "" || held.some((gate) => gate === "restates" || UNSUPPORTED.includes(gate))) return angle === null && stored !== "";
-  if (held.includes("claim") && angle !== null && !angle.faults.includes("claim")) return false;
+  if (held.includes("claim") && angle !== null && !angle.faults.some((gate) => gate === "claim" || gate === "restates")) return false;
   const worse = held.includes("promise_figure") && !angle?.faults.includes("promise_figure");
   return angle === null || angle.faults.length > held.length || (angle.faults.length === held.length && !worse);
 }

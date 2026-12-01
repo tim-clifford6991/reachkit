@@ -87,11 +87,11 @@ it("asks again for a stored title that adds only the business's own word to its 
   expect([await titleWeek(SITE_ID), state.rows[0]!.title]).toEqual([1, "How to Get Ranked in AI Generated Search Results: What Gets Cited"]);
 });
 
-it("asks again for a stored title whose one added word only the site's own passages say, and gives it up for an angle with more faults but no claim", async () => {
-  const query = "how to get ranked in ai generated search results", angled = "AI Generated Search Results: What Gets Pages Ranked and Cited";
+it("asks again for a stored title whose one added word only the site's own passages say, and gives it up for the production answer with more faults but no claim, never for its search restated", async () => {
+  const query = "how to get ranked in ai generated search results";
   const state = newMemoryState({ rows: [{ ...rowOf("example.com", { query, type: "answer_page", status: "open", volume: null } as unknown as StoredTopic, 0), site_id: SITE_ID, title: "How to Get Ranked in AI Generated Search Results Weekly", plan_place: 0 }], market: { buyer: "founders", job: "be found", category: "ai search visibility", synonyms: [], differentiators: [], notOurMarket: [], rivals: [] } as unknown as MarketConclusion });
   setOpportunityStore({ ...memoryStore(state), marketFor: async () => ({ market: state.market!, competitors: [], knowledge: [{ about: "differentiator", text: "A new page every week from weekly AI visibility scans", source: { kind: "founder" } }] }) });
-  const answer = toolUseMessage({ titles: [{ i: 0, angles: [{ pattern: "P2", title: angled, promise: "what gets cited", fact: 0 }] }] }, 5000, 1300, "topic-title");
-  create.mockResolvedValueOnce(answer).mockResolvedValueOnce(answer);
-  expect([await titleWeek(SITE_ID), state.rows[0]!.title]).toEqual([1, angled]);
+  const answer = (...titles: string[]) => toolUseMessage({ titles: [{ i: 0, angles: titles.map((title) => ({ pattern: "P2", title, promise: "get your site cited", fact: 0 })) }] }, 5000, 1300, "topic-title");
+  create.mockResolvedValueOnce(answer("Invisible in AI Search? How to Get Your Site Cited", "How to Get Ranked in AI Results With Weekly Pages")).mockResolvedValueOnce(answer("Competitors Rank in AI Answers, You Don't: How to Fix It", "How To Get Ranked in AI Generated Search Results"));
+  expect([await titleWeek(SITE_ID), state.rows[0]!.title]).toEqual([1, "Invisible in AI Search? How to Get Your Site Cited"]);
 });
