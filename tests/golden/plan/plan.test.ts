@@ -301,6 +301,10 @@ describe("a reworded roundup of the products a live roundup names is that page's
     const reordered = newMemoryState({ profile: site.profile, market: site.market, now: AT, rows: [row("reordered", "listed_page", "top software for scheduling in meetings")], report: { domain: "savvycal.com" } as never, knownContent: [list as never] });
     setOpportunityStore(memoryStore(reordered));
     await assessReadiness(SITE_ID, { at: AT, now: AT });
-    await expect([...state.rows, ...reordered.rows].map((r) => `${r.target_query}: ${r.ready ? "placed" : `held, ${r.unready_reason}`}${r.family === "improve" ? `, update of ${r.target_ref}` : ""}`).join("\n") + "\n").toMatchFileSnapshot("./results/covered.md");
+    // Production, 30 Nov: the product type named once asks the question a live list in the plural answers.
+    const single = newMemoryState({ profile: site.profile, market: site.market, now: AT, rows: [row("single", "keyword_page", "meeting scheduler tool")], report: { domain: "savvycal.com" } as never, knownContent: [{ ...list, ref: "tools", url: "https://savvycal.com/blog/tools", title: "Meeting scheduler apps compared: which one to pick" } as never] });
+    setOpportunityStore(memoryStore(single));
+    await assessReadiness(SITE_ID, { at: AT, now: AT });
+    await expect([...state.rows, ...reordered.rows, ...single.rows].map((r) => `${r.target_query}: ${r.ready ? "placed" : `held, ${r.unready_reason}`}${r.family === "improve" ? `, update of ${r.target_ref}` : ""}`).join("\n") + "\n").toMatchFileSnapshot("./results/covered.md");
   });
 });
