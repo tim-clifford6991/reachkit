@@ -240,8 +240,8 @@ pass that left searches unread (`src/lib/scan/run.ts`).
 
 `POST /api/ops/trigger` (`src/lib/ops/trigger.ts`) sends only the two test-site events below, only
 for the one `sites` row whose domain is `reachkit.app` and whose id is in `WEEKLY_RERUN_SITES`, and
-builds the payload and key itself. The body is `{"kind":"rerun"}`, `{"kind":"rerun","early":true}`
-(next Monday's week) or `{"kind":"test"}`, optionally with `"date":"YYYY-MM-DD"` (site-local today to
+builds the payload and key itself. The body is `{"kind":"rerun"}`, optionally with `"early":true`
+(next Monday's week) and `"mail":true` (send the Monday mail again, once per re-run row), or `{"kind":"test"}`, optionally with `"date":"YYYY-MM-DD"` (site-local today to
 today+7; else the earliest open planned date from tomorrow, else tomorrow). Refusals, all at 0¢ and
 before any claim: no or wrong secret 401 (unset secret: every call), any other body 400,
 `KILL_SWITCH` 423, 07:30–08:30 UTC 409 `quiet_window`, no listed site 409 `not_a_test_site`, over the
@@ -252,7 +252,7 @@ key already stored for that week or date. A conflicting claim answers 409 `retry
 cannot be written 503 (so the route refuses every call until migration `20261127120000_jobs_box_trigger_claims`
 is applied), and a send that throws 502 (the claim still counts). Accepted is 202 with the key. Every
 authenticated call adds one owner-digest line `box-trigger`; unauthenticated calls add at most one a
-day. A re-run never re-sends the Monday mail.
+day.
 
 ```bash
 curl -sS -X POST https://reachkit.app/api/ops/trigger \

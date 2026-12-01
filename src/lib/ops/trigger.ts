@@ -14,7 +14,7 @@ const CAP = { rerun: 2, test: 4 } as const;
 const RAN = { rerun: "weekly_rerun", test: "draft_test" } as const;
 
 const Body = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("rerun"), early: z.literal(true).optional() }),
+  z.strictObject({ kind: z.literal("rerun"), early: z.literal(true).optional(), mail: z.literal(true).optional() }),
   z.strictObject({ kind: z.literal("test"), date: z.iso.date().optional() }),
 ]);
 type Kind = keyof typeof CAP;
@@ -53,7 +53,7 @@ export async function boxTrigger(a: { authorization: string | null; secret: stri
     // Answered below as a bad body.
   }
   const answer: Answer = body === null ? { status: 400, body: { error: "bad_body" } } : await accepted(body, a.now, a.send).catch(() => ({ status: 503, body: { error: "unavailable" } }));
-  await tellOwner(OCCASION, [`${answer.status} ${body?.kind ?? "-"} ${String(answer.body.code ?? answer.body.error ?? "cap")}`]);
+  await tellOwner(OCCASION, [`${answer.status} ${body?.kind ?? "-"}${body?.kind === "rerun" && body.mail === true ? " mail" : ""} ${String(answer.body.code ?? answer.body.error ?? "cap")}`]);
   return answer;
 }
 
@@ -91,7 +91,7 @@ async function accepted(body: z.infer<typeof Body>, now: Date, send: Send): Prom
   if (claim.data !== "claimed") return { status: 409, body: { error: "retry" } };
   try {
     if (body.kind === "rerun") {
-      await send("weekly/refresh", [{ key, data: { siteId: site.id, domain: site.domain, zone: site.zone, weekStart: date, at: now.toISOString(), rerun: true, ...(body.early === true ? { early: true } : {}) } }]);
+      await send("weekly/refresh", [{ key, data: { siteId: site.id, domain: site.domain, zone: site.zone, weekStart: date, at: now.toISOString(), rerun: true, ...(body.early === true ? { early: true } : {}), ...(body.mail === true ? { mail: true } : {}) } }]);
     } else {
       await send("draft/generate", [{ key, data: { siteId: site.id, publishDate: date, hour: now.toISOString(), test: true } }]);
     }
