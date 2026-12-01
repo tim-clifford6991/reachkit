@@ -145,10 +145,10 @@ export async function startWeeklyScan(
   // The claim, the scan and its supply are steps of their own: a retried step measures on the row its first attempt claimed, and each fits the function limit.
   const claim = await step(`claim-${siteId}`, () => claimWeekly(pass));
   const scanned = "ran" in claim ? claim : { claim, measured: await step(`scan-${siteId}`, () => measureWeekly(pass, claim)) };
-  const outcome = "ran" in scanned ? scanned : await step(`supply-${siteId}`, () => finishWeekly(pass, scanned.claim, scanned.measured));
+  let outcome: WeeklyOutcome = "ran" in scanned ? scanned : await step(`supply-${siteId}`, () => finishWeekly(pass, scanned.claim, scanned.measured));
   // A refused re-run touches nothing further; every re-run records what it cost.
   const recorded = (rerun: Rerun) => step(`rerun-${siteId}`, async () => (await import("@/lib/scan/weekly/rerun")).recordRerun({ siteId, weekStart, key: rerun.key, outcome }));
-  if (a.rerun !== undefined && !outcome.ran) return recorded(a.rerun).then(() => ({ degraded: outcome.because }));
+  if (a.rerun !== undefined && !outcome.ran) { const { because } = outcome; return recorded(a.rerun).then(() => ({ degraded: because })); }
 
   if (outcome.ran && outcome.status !== "failed") {
     const scanId = outcome.scanId;
@@ -157,8 +157,9 @@ export async function startWeeklyScan(
     // The searches and the tracked prompts whose paid tasks outlived the pass, each read in its own step, since both rewrite the report.
     for (let round = 1, until = () => Date.now() + TIMING.paidPassCeilingS * 1000; round <= TIMING.weeklyCollectRounds; round += 1) {
       const serps = await step(`late-serps-${a.siteId}-${round}`, async () => (await import("@/lib/scan/finish-reads")).finishLateSerps({ scanId, now: a.now, untilMs: until() }));
+      if (serps.done === true) outcome = { ran: true, scanId, status: "done" };
       const { left } = await step(`late-answers-${a.siteId}-${round}`, async () => (await import("@/lib/scan/weekly/collect")).collectLateAnswers({ scanId, siteId: a.siteId, domain: a.domain, untilMs: until() }));
-      if (left + serps === 0) break;
+      if (left + serps.left === 0) break;
     }
     await step(`market-changes-${a.siteId}`, async () => (await import("@/lib/scan/weekly/market-changes")).recordMarketChanges({ scanId, siteId: a.siteId, weekStart: a.weekStart, now: a.now, ...(a.rerun === undefined ? {} : { again: true as const }) }));
   }
@@ -198,9 +199,8 @@ async function tellWeek(a: DueSite & { readonly now: Date; readonly rerun?: Reru
   const told = await sendWeeklyDigest({ siteId: a.siteId, weekStart: a.weekStart, now: a.now });
 
   if (outcome.ran && outcome.status === "degraded") return { degraded: outcome.unmeasured.join(",") };
-  // A measured week whose telling could not be composed is a degraded
-  // tick, not a done one: the measurement is filed and the customer has
-  // not been told, which is a state an operator has to be able to see.
+  // A measured week whose telling could not be composed is a degraded tick, not a done one: the measurement is filed
+  // and the customer has not been told, which is a state an operator has to be able to see.
   if (!told.sent && told.reason === "not-composable") return { degraded: "digest:not-composable" };
   if (!told.sent && told.reason === "mail") return { degraded: "digest:mail" };
   return { done: true };

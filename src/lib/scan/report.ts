@@ -246,11 +246,11 @@ export interface StoredReport {
   /** `search` where the market, questions and AI answers were read from the site's appearance in search because bot protection kept the reader off.
    *  The report says so in one line. */
   marketFrom?: "search";
-  /** A free pass stored this report with chosen searches unread, and `scan/finish-reads` is reading them: how many and since when.
-   *  Its own write sets it to `null`. */
+  /** A free pass stored this report with chosen searches unread, and `scan/finish-reads` is reading them: how many and since when; its write nulls it. */
   finishingReads?: { searches: number; since: Date } | null;
-  /** Where the re-score rewrote this report with the current code: when, at which commit, and the report and `scans` columns as first stored,
-   *  so the rewrite can be undone. No surface reads them. */
+  /** True where a cap or ceiling refused a paid call of the pass, so its late reads never make it `done`. Absent on a report stored before it was kept. */
+  capRefused?: boolean;
+  /** Where the re-score rewrote this report with the current code: when, at which commit, and the columns as first stored, so it can be undone. */
   rescoredAt?: Date;
   rescoredBy?: string;
   previous?: unknown;
