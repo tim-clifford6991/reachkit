@@ -3,41 +3,18 @@
 // Journey: the evening tick picks the day's page and writes it → the customer is told and the veto window opens → the
 // page goes out to their destination → twenty-four hours later ReachKit looks at it and says what it saw (JN-003).
 //
-// End to end, at the seams and no further in. Everything the product owns
-// is real: the site clock, `generateDayPage` and its four model steps
-// through the real cost seam, §8's grounding read and its hard rules,
-// §7's supply, the telling, the veto token and its redemption, the state
-// machine and all nine of its guards, the claim, the WordPress adapter,
-// the publishing switch and ReachKit's own stop, the twenty-four-hour
-// check, and the `published` mail through the real compose shell and send
-// seam. Four things outside the process are doubled, each at the last line
-// of our own code:
+// End to end, at the seams and no further in. Everything the product owns is real: the site clock, `generateDayPage`
+// and its model steps through the real cost seam, §8's grounding read and hard rules, §7's supply, the telling, the veto
+// token, the state machine and its guards, the claim, the WordPress adapter, the publishing switch and ReachKit's stop,
+// the 24-hour check, and the `published` mail through the real compose shell and send seam. Doubled, each at the last
+// line of our own code: Anthropic (the SDK client `llm()` constructs); the customer's WordPress, the live page and its
+// robots and sitemap (`safeFetch` / `readRobots`); Resend (`__setVendorTransportForTesting`); Postgres (the storing
+// PostgREST double the §9 suites share, plus §7's and §8's declared stores).
 //
-//   · Anthropic                → the SDK client `llm()` constructs
-//   · the customer's WordPress → `safeFetch`, the one door its REST client
-//                                has
-//   · the live page and its
-//     robots and sitemap       → the same `safeFetch` / `readRobots`
-//   · Resend                   → `__setVendorTransportForTesting`
-//   · Postgres                 → the storing PostgREST double the §9 suites
-//                                share, plus §7's and §8's declared stores
-//
-// Three of those need a word.
-//
-// **Both engine seams are real.** `activeSites()` is the evening tick's
-// site list and `publishApproved()` the approve-and-deliver edge; the day's
-// page goes out through the same `transition()` and `publish()` calls the
-// engine makes, so this file stays a journey rather than a second copy of
-// the engine. `enterReview` opens the window and `dueApprovals` closes it;
-// `tests/jobs/engine-daily.test.ts` owns the job runner's plumbing.
-//
-// **The `draft-ready` mail is sent.** Step 3 goes through the real template,
-// compose shell and send seam, and the stop link the veto tests redeem is
-// read back out of the mail that actually left. It is best-effort and holds no page.
-//
-// **The copy registry is a fixture**, as in journeys 02–04: `copy()`
-// refuses an owner-owed key and every sentence on this chain is owed.
-// `COPY` itself is left real.
+// **Both engine seams are real**: `activeSites()` is the tick's site list and `publishApproved()` the deliver edge, so
+// this stays a journey rather than a copy of the engine; `tests/jobs/engine-daily.test.ts` owns the runner's plumbing.
+// **The `draft-ready` mail is sent**, and the stop link the veto tests redeem is read back out of it.
+// **The copy registry is a fixture**, as in journeys 02–04: `copy()` refuses an owner-owed key; `COPY` stays real.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // The fixture site is a test site, so the owner's test write runs for it (`WEEKLY_RERUN_SITES`, read once at import).
 vi.hoisted(() => void (process.env.WEEKLY_RERUN_SITES = "22222222-2222-4222-8222-222222222222"));
@@ -1246,8 +1223,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     expect(theDraftRow().state).toBe("needs_attention");
   }, JOURNEY_TIMEOUT_MS);
   it("a day whose page the rules stop after its fix takes its 0¢ re-check, then the week's spare inside the date's cap, before any update", async () => {
-    const date = nextPublishDate(EVENING, SITE_CLOCK);
-    const [first, spare] = [await seedOneOpportunity("task tracking for agencies"), await seedOneOpportunity()];
+    const [date, first, spare] = [nextPublishDate(EVENING, SITE_CLOCK), await seedOneOpportunity("task tracking for agencies"), await seedOneOpportunity()];
     const row = (id: string) => opportunities.rows.find((each) => each.id === id)!;
     await pageForDay(SITE_ID, date, EVENING);
     Object.assign(row(first), { plan_place: 1, planned_for: date, plan_write_as: row(spare).plan_write_as, ready: true, unready_reason: null });
@@ -1259,16 +1235,14 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     // One table in production: the re-check reads the moves the machine wrote.
     generateStore.draftsShortOfHandOff = async () => [...generateStore.rows.values()].map((draft) => ({ ...draft, ...db.rows("drafts").find((d) => d.id === draft.id) }) as typeof draft);
     const ended = await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING });
-    late.mockRestore();
-    const drafts = db.rows("drafts");
+    const drafts = (late.mockRestore(), db.rows("drafts"));
     expect([ended, drafts.filter((d) => d.scheduled_for === date).map((d) => [d.opportunity_id, d.state]), drafts.find((d) => d.opportunity_id === first)?.state, ["generate.write", "generate.fix"].map((source) => ledger().filter((r) => r.source === source).length)])
       .toEqual([{ done: true, instead: "spare:generate:rules" }, [[spare, "in_review"]], "needs_attention", [2, 1]]);
   }, JOURNEY_TIMEOUT_MS);
   it("a day a harm stop left with no page is decided again by a newer weekly commit", async () => {
     const date = nextPublishDate(EVENING, SITE_CLOCK);
     await engine.recordDraftDay({ siteId: SITE_ID, publishDate: date, outcome: "no_page", reason: "generate:rules;topic:t;update:thin;harm_stop", at: EVENING });
-    db.seed("scans", [{ site_id: SITE_ID, tier: "weekly", status: "done", week_start: "2026-08-31", created_at: EVENING.toISOString() }]);
-    db.seed("ops_events", [{ kind: "week_research", site_id: SITE_ID, code: "2026-08-31", at: new Date(EVENING.getTime() + 3_600_000).toISOString() }]);
+    for (const [table, rows] of [["scans", [{ site_id: SITE_ID, tier: "weekly", status: "done", week_start: "2026-08-31", created_at: EVENING.toISOString() }]], ["ops_events", [{ kind: "week_research", site_id: SITE_ID, code: "2026-08-31", at: new Date(EVENING.getTime() + 3_600_000).toISOString() }]]] as const) db.seed(table, [...rows]);
     expect(await engine.missedDays([{ siteId: SITE_ID, publishDate: date }])).toEqual([{ siteId: SITE_ID, publishDate: date, again: true }]);
   });
 });
