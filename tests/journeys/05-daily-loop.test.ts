@@ -389,14 +389,7 @@ function installRedeemRpc(target: FakeDb): void {
  *  file arranges that production would not. */
 function joinedGenerateStore(): ReturnType<typeof generateFixtures.memoryStore> {
   const inner = generateFixtures.memoryStore({
-    site: {
-      id: SITE_ID,
-      domain: SITE_DOMAIN,
-      category: "project management software",
-      voiceText: null,
-      doNotClaim: [],
-      rivals: [],
-    },
+    site: { id: SITE_ID, domain: SITE_DOMAIN, category: "project management software", voiceText: null, doNotClaim: [], rivals: [] },
   });
   const insertDraft = inner.insertDraft.bind(inner);
   const patchDraft = inner.patchDraft.bind(inner);
@@ -424,9 +417,7 @@ function joinedGenerateStore(): ReturnType<typeof generateFixtures.memoryStore> 
 }
 
 function theDraftRow(): Row {
-  const row = db.rows("drafts")[0];
-  if (row === undefined) throw new Error("no draft was written");
-  return row;
+  return db.rows("drafts")[0] ?? (() => { throw new Error("no draft was written"); })();
 }
 
 function machineDraft(): ReturnType<typeof toMachineDraft> {
@@ -554,10 +545,7 @@ async function seedOneOpportunity(search = TARGET_SEARCH, over: { type?: "refres
 /** Steps 1–2 — the evening tick's own work for one site. */
 async function generateTonightsPage(): Promise<string> {
   await seedOneOpportunity();
-  const outcome = await generateDayPage({
-    siteId: SITE_ID,
-    publishDate: nextPublishDate(EVENING, SITE_CLOCK),
-  });
+  const outcome = await generateDayPage({ siteId: SITE_ID, publishDate: nextPublishDate(EVENING, SITE_CLOCK) });
   if (!outcome.ok) throw new Error(`generation did not produce a page: ${JSON.stringify(outcome)}`);
   return outcome.draftId;
 }
@@ -1245,5 +1233,16 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     const fixes = [await step(), await step(), (Object.assign(generateStore.rows.get(draftId)!, { hard_rules_passed: false }), await step())];
     late.mockRestore();
     expect([owed, fixes, ["generate.write", "generate.fix"].map((source) => ledger().filter((row) => row.source === source).length), theDraftRow().state]).toEqual([{ ok: false, because: "fix_owed", draftId }, [{ ok: true, draftId }, { ok: true, draftId }, { ok: false, because: "step_failed", draftId, step: "fix" }], [2, 1], "needs_attention"]);
+  }, JOURNEY_TIMEOUT_MS);
+  it("a customer's rewrite of a page that used both automatic attempts is checked and rested with its rule, its counter in bound; one whose write throws is rested", async () => {
+    const claim = { sections: (list: unknown[]) => list.map((s, i) => (i === 0 ? { ...(s as object), body: `${(s as { body: string }).body} We tested every plan with our own team for a month.` } : s)) }, row = () => generateStore.rows.get(theDraftRow().id as string)!;
+    // The customer's Write It Again: the machine's edge back to `generating`, which the generation store's view of the row also sees.
+    const again = async () => (await transition(row().id, "generating", { kind: "customer", userId: "user-1" }), Object.assign(row(), { state: "generating", transitions: theDraftRow().transitions, rule_failures: null }), engine.regenerateDraft({ siteId: SITE_ID, draftId: row().id, now: new Date() }));
+    asText.push(claim, claim, claim, claim);
+    const before = (await seedOneOpportunity(), await generateDayPage({ siteId: SITE_ID, publishDate: nextPublishDate(EVENING, SITE_CLOCK) }), row().hard_rule_attempts), rewrite = await again();
+    expect([before, rewrite, theDraftRow().state, row().hard_rule_attempts, (theDraftRow().transitions as { reason?: string }[]).at(-1)?.reason, row().rule_failures]).toEqual([2, { degraded: "generate:rules" }, "needs_attention", 2, "rules:nothing_invented", [expect.objectContaining({ rule: "nothing_invented" })]]);
+    generateStore.patchDraft = async () => { throw new Error("update of drafts failed"); };
+    await expect(again()).rejects.toThrow("update of drafts failed");
+    expect(theDraftRow().state).toBe("needs_attention");
   }, JOURNEY_TIMEOUT_MS);
 });

@@ -295,9 +295,9 @@ export async function regenerateRestarted(a: { siteId: string; draftId: string; 
   if (opportunity === null) return { ok: false, because: "no_opportunity" };
 
   const page = { siteId: a.siteId, site, report, opportunity, publishDate: row.scheduled_for, draftId: row.id };
-  // Research is asked again (a read left on the queue is read free); a restart's 2 hours run from its first ask.
+  // Research is asked again (a read left on the queue is read free); a restart's 2 hours run from its first ask; a write that throws is rested, never bought again by the next tick.
   const outcome: DayPageOutcome = opportunity.type !== "fix_page" && (await askDayResearch({ siteId: a.siteId, opportunityId: opportunity.id, writeAs: opportunity.writeAs, now, waitMs: COLLECT.askMs })) > 0 ? { ok: false, because: "research_pending" }
-    : await withDraftCost({ scanId: report.scanId, draftId: row.id }, (cost) => opportunity.type === "fix_page" ? fixPage(page, cost) : writePage({ ...page, attempts: 1 }, cost));
+    : await withDraftCost({ scanId: report.scanId, draftId: row.id }, (cost) => opportunity.type === "fix_page" ? fixPage(page, cost) : writePage({ ...page, attempts: 1 }, cost)).catch(async (error: unknown) => { await rest(row.id, opportunity.id, "step_failed:interrupted", now, site.timeZone); throw error; });
   const asked = !outcome.ok && outcome.because === "research_pending" ? withFirstAsk(row, now) : null;
   if (asked !== null) await store.patchDraft(row.id, { meta: asked });
   await settle(outcome, opportunity.id, now, site);
