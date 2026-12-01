@@ -41,10 +41,10 @@ export const PRICE_BOOK = Object.freeze({
  *  the same ledger, for every paid call made against a scan row that carries
  *  a `site_id`; a free scan has no site and is bounded by `FREE_BOUNDS`.
  *  A drafted default the owner may correct, sized from two readings:
- *   - one deep pass (`DEEP_C` 150¢) plus a day's draft (`DRAFT_C` 116¢) is
- *     266¢;
+ *   - one deep pass (`DEEP_C` 150¢) plus a day's draft (`DRAFT_C` 175¢) is
+ *     325¢;
  *   - the largest day SPEC §6 allows a site, 3 deep passes in 24 hours (450¢)
- *     and the day's one draft (116¢), is 566¢, 16¢ over this ceiling.
+ *     and the day's one draft (175¢), is 625¢, 75¢ over this ceiling.
  *  550¢ covers the first, and is about half the product's smallest day (1000¢), so
  *  one runaway site never takes the whole of it.
  *
@@ -59,8 +59,9 @@ export const CAPS = Object.freeze({
   /** A day's pages on Opus 5.5, reserved at the vendor's own input count (`INFERENCE_INPUT_RESERVE`): research on
    *  Sonnet 5.5 (two calls of ~7.3¢ reserved, ~13¢ billed), a write reserved at its 12 288-token cap (~36¢, ~23¢
    *  billed), its one retry (~36¢), the fit check (~0.6¢) and the fix (~29¢ reserved) come to ~116¢, so a retried
-   *  write is never refused its fix. A day with no retry bills about 37¢ before any fix. */
-  DRAFT_C: 116,
+   *  write is never refused its fix. A day with no retry bills about 37¢ before any fix. The owner rounded ~116¢ plus a
+   *  third attempt of ~55¢ with its fix up to 175¢, so a stopped page's spare and then an update both fit the day. */
+  DRAFT_C: 175,
   DAILY_SITE_C: 550,
 } as const);
 

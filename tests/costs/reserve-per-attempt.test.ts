@@ -29,6 +29,8 @@ const FIX_OUT = INFERENCE_MAX_OUTPUT_TOKENS["generate.fix"];
 const ONE_ATTEMPT = (INPUT_TOKENS / 1e6) * 400 + (FIX_OUT / 1e6) * 2000;
 /** The most a day's research has cost before its write. */
 const RESEARCH_C = 14;
+/** A stopped page and its fix, which the day's cap also holds before its spare (1 Dec: 49.3¢ and 57.7¢). */
+const EARLIER_PAGE_C = 55;
 
 const rows = () => writeFetchRowMock.mock.calls.map(([row]) => row as { source: string; reservedCents: number; costCents: number });
 const fix = (cost: Parameters<typeof llm>[0]) => llm(cost, { site: "generate.fix", tier: "writer", input: INPUT, schema: SCHEMA });
@@ -50,8 +52,8 @@ afterEach(() => {
 });
 
 describe("a model call reserves one attempt at a time", () => {
-  it("a day that paid its research, a write cut off at its ceiling and the retry is still admitted the fix, though not two", async () => {
-    const prior = RESEARCH_C + 2 * ((INPUT_TOKENS * 1.56 / 1e6) * 400 + (INFERENCE_MAX_OUTPUT_TOKENS["generate.write"] / 1e6) * 2000);
+  it("a day that paid a stopped page, its research, a write cut off at its ceiling and the retry is still admitted the fix, though not two", async () => {
+    const prior = EARLIER_PAGE_C + RESEARCH_C + 2 * ((INPUT_TOKENS * 1.56 / 1e6) * 400 + (INFERENCE_MAX_OUTPUT_TOKENS["generate.write"] / 1e6) * 2000);
     expect(2 * ONE_ATTEMPT).toBeGreaterThan(DRAFT_C - prior);
     createMock.mockResolvedValueOnce(toolUseMessage({ page: "fixed" }, INPUT_TOKENS, 2700, "generate_fix"));
 
