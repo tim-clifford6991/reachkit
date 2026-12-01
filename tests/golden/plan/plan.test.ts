@@ -5,20 +5,22 @@
 import "../../opportunities/env";
 import { readdirSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
-import { PLAN_DEPTH, WEEK_PLAN } from "@/lib/config/constants";
+import { PLAN_DEPTH, TOPIC_FIT, WEEK_PLAN } from "@/lib/config/constants";
 import { measured, unmeasured } from "@/lib/measure/measured";
 import { choose, type Choice } from "@/lib/opportunities/choose";
-import { clusterKey, collapse } from "@/lib/opportunities/cluster";
+import { brandTokensOf, clusterKey, collapse } from "@/lib/opportunities/cluster";
 import { contentTypeOf } from "@/lib/opportunities/content-type";
-import { LEDGER_SOURCES, supplyLedger } from "@/lib/opportunities/derive/ledger";
-import { sourceOf } from "@/lib/opportunities/derive/topics";
+import { LEDGER_SOURCES, supplyLedger, writable } from "@/lib/opportunities/derive/ledger";
+import { keptAfterCollapse, topUpRecord, topUpTopics, type TopUpSource } from "@/lib/opportunities/derive/top-up";
+import { candidateFor, sourceOf } from "@/lib/opportunities/derive/topics";
 import { pageForDay, planFirstWeek, planWeek } from "@/lib/opportunities/plan";
 import { assessReadiness } from "@/lib/opportunities/readiness";
 import { readOpportunity, setOpportunityStore, type OpportunityRow } from "@/lib/opportunities/store";
 import type { OwnLivePage } from "@/lib/opportunities/refresh";
 import { canonicalUrl } from "@/lib/measure/page-reading";
 import { memoryStore, newMemoryState, type MemoryState } from "../../opportunities/memory-store";
-import { AT, panelDomains, panelSite, SITE_ID, storedSerps, type PanelSite } from "./panel";
+import type { StoredReport } from "@/lib/scan/report";
+import { AT, panelDomains, panelSite, SITE_ID, storedEvidence, storedSerps, type PanelSite } from "./panel";
 
 /** A site whose stored rows commit no page, the gate that holds them, and
  *  where the finding is filed. A hold that clears fails its case. */
@@ -306,5 +308,35 @@ describe("a reworded roundup of the products a live roundup names is that page's
     setOpportunityStore(memoryStore(single));
     await assessReadiness(SITE_ID, { at: AT, now: AT });
     await expect([...state.rows, ...reordered.rows, ...single.rows].map((r) => `${r.target_query}: ${r.ready ? "placed" : `held, ${r.unready_reason}`}${r.family === "improve" ? `, update of ${r.target_ref}` : ""}`).join("\n") + "\n").toMatchFileSnapshot("./results/covered.md");
+  });
+});
+
+describe("a short week's top-up offers distinct topics first, and keeps what the collapse wrote", () => {
+  it("savvycal.com", async () => {
+    const site = panelSite("savvycal.com");
+    // The site's stored keyword suggestions, many of them other wordings of a few head searches.
+    const rows = storedEvidence(site.domain).filter((e) => e.source.endsWith("keyword_suggestions")).flatMap((e) => (e.payload ?? []) as { keyword: string; searchVolume: number; difficulty?: number }[]);
+    const report = { domain: site.domain, verdict: { measuredAt: AT }, market: { kind: "measured", value: { profile: site.profile, suggestions: rows.map((row) => ({ keyword: row.keyword, volume: row.searchVolume, difficulty: row.difficulty ?? null })) } }, rivals: { kind: "unmeasured" }, questions: { kind: "unmeasured" } } as unknown as StoredReport;
+    const held = site.rows.map(readOpportunity);
+    const topTens = new Map([...storedSerps(site.domain)].map(([query, read]) => [query, read.rows.slice(0, 10).flatMap((row) => (row.url === undefined ? [] : [canonicalUrl(row.url)]))]));
+    const record = topUpRecord(held.filter(writable).length);
+    // Re-run 14's offer: 15 searches into the pass's one fit call.
+    const offers = topUpTopics({ record, report, market: site.market, ownRanked: 0, language: "en", own: site.profile.brandTokens, rivals: site.market.rivals.map((rival) => rival.name), written: [], asked: [], taken: [], held, topTens, area: null, max: 15 });
+    // The fit is stubbed at the gate: every offer is written, so only the collapse decides what the week gains.
+    const candidates = offers.map((topic) => ({ ...candidateFor(topic, { siteId: SITE_ID, scanId: "scan", report, market: site.market, ownRanked: 0 }), businessFit: TOPIC_FIT.gate }));
+    const plan = collapse({ existing: held, candidates, brandTokens: brandTokensOf(report), topTens, market: site.market });
+    keptAfterCollapse(record, new Map(offers.map((topic) => [topic.query, topic.topUp as TopUpSource])), plan.insert);
+    const offered = new Set(offers.map((topic) => topic.query));
+    const after = plan.insert.filter((row) => offered.has(row.targetQuery ?? ""));
+    const sum = (key: "offered" | "added") => Object.values(record.sources).reduce((n, source) => n + source[key], 0);
+    expect(sum("added") + Object.values(record.lost).reduce((n, lost) => n + lost, 0)).toBe(sum("offered"));
+    expect(sum("added")).toBe(after.length);
+    const lines = [
+      `Held writable rows ${record.have}; offered ${offers.length}: ${offers.map((topic) => topic.query).join("; ")}.`,
+      `Rows after the collapse: ${after.length} of ${offers.length}: ${after.map((row) => row.targetQuery).join("; ")}.`,
+      `Folded: ${plan.folded.filter((fold) => offered.has(fold.query)).map((fold) => `${fold.query} into ${fold.into} (${fold.by})`).join("; ") || "none"}.`,
+      `Record: added ${sum("added")}, lost ${JSON.stringify(record.lost)}, rejected ${JSON.stringify(record.rejected)}.`,
+    ];
+    await expect(lines.join("\n") + "\n").toMatchFileSnapshot("./results/top-up.md");
   });
 });

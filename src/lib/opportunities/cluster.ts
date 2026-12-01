@@ -51,7 +51,7 @@ export function shareATopTen(a: readonly string[], b: readonly string[]): boolea
 }
 
 /** What `sameTopic` reads of a row. */
-type TopicOf = Pick<Opportunity, "targetQuery" | "clusterKey" | "absorbedQueries">;
+export type TopicOf = Pick<Opportunity, "targetQuery" | "clusterKey" | "absorbedQueries">;
 
 /** Whether two rows are one topic: one cluster key, one search, a search the other absorbed, or shared top tens. */
 export function sameTopic(a: TopicOf, b: TopicOf, topTens: ReadonlyMap<string, readonly string[]>): boolean {
