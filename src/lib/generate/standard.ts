@@ -79,6 +79,8 @@ const READ_MARKS: Partial<Record<ContentType, { R?: number; F?: number; Q?: numb
 };
 /** The results a buyer's asking shows as, where no volume is measured: one "People also ask", or this many results. */
 const DEMAND_RESULTS = 3;
+/** Whether a read shows buyers ask its search: one "People also ask", or `DEMAND_RESULTS` results. */
+export const showsDemand = (r: { asked?: number; R: number | null }): boolean => (r.asked ?? 0) > 0 || (r.R ?? 0) >= DEMAND_RESULTS;
 
 /** What the page half reads: the battery's failures on a written body, beside what it was written to. */
 interface PageHalf { failed: readonly RuleFailure[]; markdown: string; sections: number; basis: Pick<BatteryBasis, "pack" | "template" | "length" | "citesMin">; /** Writer's notes the repair dropped: a style warning. */ notes?: number }
@@ -119,7 +121,7 @@ function readParts({ type, read, demand }: ReadHalf): PartMark[] {
   const marks = READ_MARKS[type];
   const r = read ?? { R: 0, Q: 0, F: 0, stepPages: 0, asked: 0, urls: [] };
   const part = (name: Part, have: number, need: number | undefined, unread = false): PartMark[] => (need === undefined ? [] : [mark(name, have, need, have < need, read === null || unread)]);
-  const parts: PartMark[] = [...(demand === true ? part("demand", r.asked > 0 || r.R >= DEMAND_RESULTS ? 1 : 0, 1) : []), ...(r.rivals === undefined ? [] : part("rival_evidence", r.rivals.have, r.rivals.need))];
+  const parts: PartMark[] = [...(demand === true ? part("demand", showsDemand(r) ? 1 : 0, 1) : []), ...(r.rivals === undefined ? [] : part("rival_evidence", r.rivals.have, r.rivals.need))];
   if (marks === undefined) return parts;
   const template = TEMPLATES[type];
   const repeat = template.sections.find((slot) => slot.key === marks.key)?.repeat?.max ?? 0;

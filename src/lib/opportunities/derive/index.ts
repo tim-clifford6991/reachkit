@@ -27,6 +27,7 @@ import { refineType } from "./typing";
 import { applyKnownContent, type KnownContentGate } from "./known";
 import { writeCandidates } from "./write";
 import { judgeFit, type FitJudgement, type FitSearch } from "./fit";
+import { showsDemand } from "@/lib/generate/standard";
 import { askedOfReport, askedSupply, askedTopics, brandsOf, type ProposedTopic, candidateFor, namesOwnOnly, noLongerRelevant, productsNamed, proposedTopics, rivalBrandOnly, rivalNamesOf, rivalPriceOf, sourceOf } from "./topics";
 import { judgeTyped, writeBuyerSearches } from "./buyer-searches";
 import { ledgerSourceOf, supplyLedger, writable, type LedgerSource, type SupplyLedger } from "./ledger";
@@ -81,9 +82,7 @@ export interface DeriveOutcome {
   supply: SupplyLedger;
 }
 
-export function ownRankedValue(ownRanked: Measured<number>): number {
-  return ownRanked.kind === "unmeasured" ? 0 : ownRanked.value;
-}
+export const ownRankedValue = (ownRanked: Measured<number>): number => (ownRanked.kind === "unmeasured" ? 0 : ownRanked.value);
 
 /** One page per search: handed candidates in precedence (Improve, Earn, Write), keeps the first for each search. Pure. */
 export function onePerSearch(ordered: readonly Candidate[]): Candidate[] {
@@ -215,9 +214,9 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   // The top-up checked its own offers with the same predicate.
   const offered = [...topping, ...ownLive];
 
-  // "Would a buyer search this?" over every unmeasured search; a seen-asked search needs no check, as Google showed it.
+  // "Would a buyer search this?" over every unmeasured search; a seen-asked search needs no check, as Google showed it, nor a row its stored research read as asked.
   const unmeasuredOffers = offered.filter((topic) => topic.volume === null && topic.asked === undefined);
-  const unmeasuredRows = held.filter((row) => row.status === "open" && !gone.has(row.id) && !dated.has(row.id) && row.family === "write" && row.targetQuery !== null && row.source !== "ai_gap" && (row.volume === null || row.volume.kind === "unmeasured"));
+  const unmeasuredRows = held.filter((row) => row.status === "open" && !gone.has(row.id) && !dated.has(row.id) && row.family === "write" && row.targetQuery !== null && row.source !== "ai_gap" && (row.volume === null || row.volume.kind === "unmeasured") && !(row.planReason?.research != null && showsDemand(row.planReason.research)));
   const typed = await judgeTyped(c, {
     searches: [...unmeasuredOffers.map((topic) => topic.query), ...unmeasuredRows.map((row) => row.targetQuery!)],
     market,

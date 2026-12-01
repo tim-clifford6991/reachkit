@@ -26,6 +26,7 @@ vi.mock("@anthropic-ai/sdk", () => ({
 }));
 
 const { FIT_CALL_SITE } = await import("../../../src/lib/opportunities/derive/fit");
+const { TYPED_CALL_SITE } = await import("../../../src/lib/opportunities/derive/buyer-searches");
 
 const PROFILE: Profile = {
   category: "plumbing services",
@@ -148,6 +149,17 @@ describe("one page per distinct results page", () => {
       cluster_key: null,
       absorbed_queries: [],
     });
+  });
+
+  it("a held row whose stored research shows buyers ask it is not judged 'would a buyer search this?' again; one with none still is", async () => {
+    const held = (id: string, query: string, planReason: object | null) => ({ id, site_id: SITE_ID, scan_id: "earlier", type: "keyword_page", family: "write", target_query: query, target_ref: query, volume: null, evidence: { family: "write", volume: null }, fit_band: "winnable", status: "open", business_fit: 3, cluster_key: null, absorbed_queries: [], ready: true, plan_reason: planReason, created_at: AT.toISOString() }) as unknown as OpportunityRow;
+    state.rows.push(held("researched", "how to unclog a shower drain", { points: 1, parts: [], rule: null, research: { state: "met", R: 3, Q: 0, F: 0, estWords: null, urls: [] } }), held("unread", "do plumbers fix garbage disposals", null));
+    const fit = createMock.getMockImplementation()!;
+    createMock.mockImplementation(async (request: { tools?: { name: string }[] }) => (request.tools?.[0]?.name === TYPED_CALL_SITE ? toolUseMessage({ typed: [] }, 100, 10, TYPED_CALL_SITE) : fit(request)));
+
+    await deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true });
+
+    expect(["researched", "unread"].map((id) => state.rows.find((row) => row.id === id)!.status)).toEqual(["open", "dismissed"]);
   });
 
   it("a held row the committed week dated with its research met keeps its topic, and the twin it outranks is recorded with why and into what", () => {
