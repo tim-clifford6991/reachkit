@@ -15,6 +15,7 @@ import type { RivalCandidate } from "@/lib/market/rivals/derive";
 import { isOwnDomain, registrableDomain } from "@/lib/market/rivals/domains";
 import type { RobotsPolicy } from "@/lib/egress/types";
 import type { Measured } from "@/lib/measure/measured";
+import type { Verdict } from "@/lib/measure/verdict";
 import { isPlaceholder } from "@/lib/measure/placeholder";
 import { copy } from "@/lib/presentation/copy";
 import { fromStored } from "@/lib/presentation/generated";
@@ -300,4 +301,13 @@ export function answerQuoteOf(
     return { search: row.question.search, text: quote.text, bold: [...new Set(quote.bold)] };
   }
   return null;
+}
+
+/** Whether a section or a factor of a stored report is missing. The twelve are a battery, not a section: they miss only when none was measured.
+ *  The late reads decide a stored pass's status again with this. */
+export function sectionMissingOf(
+  r: Pick<StoredReport, "ownRanked" | "market" | "questions" | "serps"> & { aiAnswers: unknown; presence: unknown; verdict: Pick<Verdict, "missing"> }
+): boolean {
+  const noQuestionMeasured = r.serps.length > 0 && r.serps.every((serp) => serp.kind === "unmeasured");
+  return r.aiAnswers === null || r.presence === null || r.verdict.missing.length > 0 || r.ownRanked.kind === "unmeasured" || r.market.kind === "unmeasured" || r.questions.kind === "unmeasured" || noQuestionMeasured;
 }

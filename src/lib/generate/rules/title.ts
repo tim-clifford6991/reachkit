@@ -286,19 +286,19 @@ function nameTwice(title: string, search: string): boolean {
   return (title.match(/(?<![\p{L}\p{N}])\p{Lu}{2}(?![\p{L}\p{N}])/gu) ?? []).some((name) => said(title, name.toLowerCase()) > Math.max(1, said(search, name.toLowerCase())));
 }
 
-/** A title naming the business, adding two words of what it `says` it sells or promises that neither the search nor `common` (the buyer's outcome, the top results) says ("Weekly Pages"), or adding only words of its short `lines` ("… Weekly"), sells it; one narrowed to a buyer ("for Local Service Businesses") that no text of `audience` (the site's buyer and passages) states claims one. */
+/** A title naming the business, adding two words of what it `says` it sells or promises that neither the search nor `common` (the buyer's outcome, the top results) says ("Weekly Pages"), or adding only words it `says` ("… Weekly"), sells it; one narrowed to a buyer ("for Local Service Businesses") that no text of `audience` (the site's buyer and passages) states claims one. */
 function sellsOffering(title: string, search: string, offering: Parameters<typeof plannedTitleFaults>[3], language: Language): boolean {
   const added = subjectOf(title, language).filter((word) => !wordsOf([search, ...(offering?.common ?? [])].join("\n"), language).includes(word));
   const held = [search, ...(offering?.common ?? []), ...(offering?.audience ?? [])].join("\n").toLowerCase(), joiner = languagePack(language).forBuyerSearch("", "").trim();
   const buyer = new RegExp(`(?<![\\p{L}\\p{N}])${joiner}\\s+([^:?–—]+)`, "iu").exec(title)?.[1] ?? "", told = fillerOf(language).has(wordsOf(buyer, language)[0] ?? "");
   const narrowed = offering?.audience !== undefined && !told && subjectOf(buyer, language).some((word) => !held.includes(word.slice(0, Math.max(4, word.length - 2))));
-  const lines = wordsOf((offering?.lines ?? []).join("\n"), language);
-  return offering !== undefined && (narrowed || (offering.brand !== "" && added.includes(offering.brand)) || added.filter((word) => wordsOf(offering.says.join("\n"), language).includes(word)).length >= 2 || (added.length > 0 && added.every((word) => lines.includes(word))));
+  const said = wordsOf((offering?.says ?? []).join("\n"), language);
+  return offering !== undefined && (narrowed || (offering.brand !== "" && added.includes(offering.brand)) || added.filter((word) => said.includes(word)).length >= 2 || (added.length > 0 && added.every((word) => said.includes(word))));
 }
 /** What a planned angle's title fails of the writer's own wording rules: the lead, the banned phrases, tropes and a word
  *  or name said twice, a price lead, a claim joined on with or without a break. The planner keeps only a title the
  *  writer would keep. */
-export function plannedTitleFaults(title: string, search: string, language: Language = "en", offering?: { brand: string; says: readonly string[]; lines?: readonly string[]; common: readonly string[]; audience?: readonly string[] }): TitleFault[] {
+export function plannedTitleFaults(title: string, search: string, language: Language = "en", offering?: { brand: string; says: readonly string[]; common: readonly string[]; audience?: readonly string[] }): TitleFault[] {
   const faults: (TitleFault | false)[] = [
     leadsWith(title, search, language) === false && "term",
     (hasBanned(title, { terms: [search], language }) || nameTwice(title, search)) && "banned",

@@ -11,7 +11,7 @@ import { seedLadder } from "@/lib/market/questions/widen";
 import { classifyIntent } from "@/lib/market/questions/select";
 import { malformedSearch } from "@/lib/market/questions/well-formed";
 import type { StoredReport } from "@/lib/scan/report";
-import { queryKey } from "../cluster";
+import { brandTokensOf, clusterKey, queryKey, sameTopic, type TopicOf } from "../cluster";
 import { demandBand, difficultyBand } from "../winnability/band";
 import { qualifyingDemand } from "../winnability/bars";
 import { OUTSIZED, type Winnability } from "../types";
@@ -23,7 +23,7 @@ export type TopUpTopic = ProposedTopic & { topUp: TopUpSource; band: Winnability
 const REASONS = ["not_a_topic", "unmeasured", "dismissed", "not_needed"] as const;
 export type TopUpReason = (typeof REASONS)[number];
 /** What became of an offer that added no row, as a dismissed search is never offered; with `added` these sum to `offered`. */
-const LOST = ["low_fit", "not_needed", "no_candidate"] as const;
+const LOST = ["low_fit", "not_needed", "no_candidate", "folded"] as const;
 
 /** Whether it fired, the writable rows before it, each source's offers, additions and rejections, and what it bought. */
 export interface TopUpRecord { fired: boolean; have: number; sources: Record<TopUpSource, { offered: number; added: number }>; rejected: Record<TopUpReason, number>; lost: Record<(typeof LOST)[number], number>; bought?: Omit<TopUpBought, "suggestions" | "volumes"> }
@@ -49,6 +49,8 @@ type TopUpArgs = {
   written: readonly string[];
   asked: readonly AskedTopic[];
   taken: readonly string[];
+  /** The pass's held rows and stored top tens, read as the collapse reads them. */
+  held: readonly TopicOf[]; topTens: ReadonlyMap<string, readonly string[]>;
   area: MarketConclusion["serves"] | null;
   max: number;
   dismissed?: (query: string, volume: number) => boolean;
@@ -134,8 +136,18 @@ export function topUpTopics(a: TopUpArgs): TopUpTopic[] {
   }
   const order = (topic: TopUpTopic) => topic.topUp * 10 + ["winnable", "reach", OUTSIZED].indexOf(topic.band);
   const ranked = out.sort((x, y) => order(x) - order(y) || (y.volume ?? 0) - (x.volume ?? 0));
-  const offered = ranked.slice(0, wanted(a));
+  // An offer the collapse would fold into a held, taken or better offer goes after every distinct one, so the fit call's room holds topics.
+  const brandTokens = brandTokensOf(a.report), topicOf = (query: string | null): TopicOf => ({ targetQuery: query, clusterKey: clusterKey(query, brandTokens, a.market), absorbedQueries: [] });
+  const joined = [...a.held.map((row) => ({ ...row, clusterKey: topicOf(row.targetQuery).clusterKey })), ...a.taken.map(topicOf)];
+  const distinct = ranked.filter((offer) => !joined.some((other) => sameTopic(topicOf(offer.query), other, a.topTens)) && joined.push(topicOf(offer.query)) > 0);
+  const offered = [...distinct, ...ranked.filter((offer) => !distinct.includes(offer))].slice(0, wanted(a));
   a.record.rejected.not_needed += ranked.length - offered.length;
   for (const topic of offered) a.record.sources[topic.topUp].offered += 1;
   return offered;
+}
+
+/** Each source's additions are the rows the collapse wrote; an added offer it folded into another row is lost as `folded`. */
+export function keptAfterCollapse(record: TopUpRecord, added: ReadonlyMap<string, TopUpSource>, inserted: readonly { targetQuery: string | null }[]): void {
+  const written = new Set(inserted.map((row) => queryKey(row.targetQuery ?? "")));
+  for (const [key, source] of added) if (written.has(key)) record.sources[source].added += 1; else record.lost.folded += 1;
 }

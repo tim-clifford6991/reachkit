@@ -15,7 +15,7 @@ import { cardsOf } from "../cards";
 import type { CanonicalDomain } from "../domain";
 import { marketTooSmall, stoppedOnCeiling } from "../market-floor";
 import type { StoppedReason, StoredReport, SupplySection, Tier } from "../report";
-import { answersSectionOf, blockedAgentsOf, pageQuestionsSectionOf } from "../sections";
+import { answersSectionOf, blockedAgentsOf, pageQuestionsSectionOf, sectionMissingOf } from "../sections";
 import { checkSite } from "@/lib/site-issues/checks";
 import { assembleReport } from "../store";
 import { marketOf, type Sections, type StageArgs } from "./sections";
@@ -229,22 +229,8 @@ export function composeReport(a: {
   // A market read and found too small buys no SERP, so presence is the market's answer, not a missing section; never for a pass a ceiling stopped.
   // A pass whose own ranked read failed is still named missing here.
   const tooSmall = marketTooSmall(s.questions) && !stoppedOnCeiling(a.stoppedReason);
-  const missingFactors = verdict.missing;
-  const searchUnread = !inputs.own_ranked_rows.read;
-
-  // The twelve are a battery, not a section: each cell carries its own arm and `because`, so the pass misses this section only when no question was measured.
-  // A wholly absent section, a ceiling or a cap still degrade the pass.
-  const noQuestionMeasured = s.serps.length > 0 && s.serps.every((serp) => serp.kind === "unmeasured");
-
   // Read off the composed report, not `sections`: a retry that carried a card forward has it.
-  const sectionMissing =
-    report.aiAnswers === null ||
-    report.presence === null ||
-    missingFactors.length > 0 ||
-    searchUnread ||
-    market.kind === "unmeasured" ||
-    s.questions.kind === "unmeasured" ||
-    noQuestionMeasured;
+  const sectionMissing = sectionMissingOf(report);
 
   return { report, drivers, sectionMissing, marketTooSmall: tooSmall, marketUnread };
 }

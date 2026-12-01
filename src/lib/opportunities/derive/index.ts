@@ -30,7 +30,7 @@ import { judgeFit, type FitJudgement, type FitSearch } from "./fit";
 import { askedOfReport, askedSupply, askedTopics, brandsOf, type ProposedTopic, candidateFor, namesOwnOnly, noLongerRelevant, productsNamed, proposedTopics, rivalBrandOnly, rivalNamesOf, rivalPriceOf, sourceOf } from "./topics";
 import { judgeTyped, writeBuyerSearches } from "./buyer-searches";
 import { ledgerSourceOf, supplyLedger, writable, type LedgerSource, type SupplyLedger } from "./ledger";
-import { topUpRecord, topUpWithPurchase, type TopUpTopic } from "./top-up";
+import { keptAfterCollapse, topUpRecord, topUpWithPurchase, type TopUpSource, type TopUpTopic } from "./top-up";
 import type { TopUpSpend } from "@/lib/market/questions/top-up-buy";
 import { competitorWins } from "@/lib/market/competitor-wins";
 import type { RankedRow } from "@/lib/vendors/dataforseo/types";
@@ -89,18 +89,12 @@ export function ownRankedValue(ownRanked: Measured<number>): number {
 export function onePerSearch(ordered: readonly Candidate[]): Candidate[] {
   const seen = new Set<string>();
   return ordered.filter((candidate) => {
-    const key = candidate.targetQuery?.trim().toLowerCase();
-    if (key === undefined || key === "") return true;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
+    const key = candidate.targetQuery?.trim().toLowerCase() ?? "";
+    return key === "" || (!seen.has(key) && seen.add(key).size > 0);
   });
 }
 
-export async function deriveOpportunities(
-  c: CostContext,
-  a: DeriveInput
-): Promise<DeriveOutcome> {
+export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promise<DeriveOutcome> {
   const ownRanked = ownRankedValue(a.ownRanked);
   const base = { siteId: a.siteId, scanId: a.scanId, report: a.report };
 
@@ -110,25 +104,12 @@ export async function deriveOpportunities(
   // The business competitors in force; the search competitors are the report's.
   const business = [...(market?.rivals.map((rival) => rival.domain) ?? []), ...(a.competitors ?? [])];
   const brands = [...named.own, ...named.rivals];
-  const write = writeCandidates({
-    ...base,
-    ownRanked,
-    rankedCounts: a.rankedCounts,
-    marketRivals: business,
-    brands,
-  });
-  const improve = improveCandidates({
-    ...base,
-    ownRanked,
-    rankedCounts: a.rankedCounts,
-    inventory: a.inventory ?? [],
-  });
+  const write = writeCandidates({ ...base, ownRanked, rankedCounts: a.rankedCounts, marketRivals: business, brands });
+  const improve = improveCandidates({ ...base, ownRanked, rankedCounts: a.rankedCounts, inventory: a.inventory ?? [] });
   const earn = earnCandidates({ ...base, ownRanked, rankedCounts: a.rankedCounts });
   const fix = fixCandidates({ ...base, hostedHost: a.hostedHost ?? null });
 
-  const rejected = [write, improve, earn, fix]
-    .map((result) => result.rejected)
-    .reduce(addRejections, noRejections());
+  const rejected = [write, improve, earn, fix].map((result) => result.rejected).reduce(addRejections, noRejections());
   const assessed = write.assessed + improve.assessed + earn.assessed + fix.assessed;
 
   // Before labelling, so the type is judged on the row that will be written: one page per search, then net-new.
@@ -223,8 +204,12 @@ export async function deriveOpportunities(
   })];
   // Never judged again where a row on the search was dismissed, and is dropped before the top-up is sized, so a dead offer takes no room.
   const ownLive = ownSources.filter((topic) => notDismissed({ targetQuery: topic.query, volume: topic.volume === null ? null : measured(topic.volume, a.report.verdict.measuredAt) }));
+  // One URL per question: two searches are one topic where their stored top tens share four addresses or the judgement says so.
+  const standing = held.filter((row) => !gone.has(row.id));
+  const topTens = new Map(await store.topTens([...new Set(standing.map((row) => row.scanId))]));
+  for (const [query, urls] of topTensOf(a.report)) topTens.set(query, urls);
   // The top-up tops up: it takes the room the pass's own live sources leave, never theirs.
-  const topping: TopUpTopic[] = topUp === undefined ? [] : await topUpWithPurchase(a.topUp?.spend, { record: topUp, report: a.report, market, ownRanked, language: locale.language, locale, ...named, written, asked: askedTopics(seen, a.report.verdict.measuredAt, Infinity), taken: [...earnedKeys, ...ownSources.map((topic) => topic.query)], area: a.area ?? null, max: room - ownLive.length, dismissed: (query, volume) => dismissedUnchanged({ targetQuery: query, volume: measured(volume, a.report.verdict.measuredAt) }, dismissed) });
+  const topping: TopUpTopic[] = topUp === undefined ? [] : await topUpWithPurchase(a.topUp?.spend, { record: topUp, report: a.report, market, ownRanked, language: locale.language, locale, ...named, written, asked: askedTopics(seen, a.report.verdict.measuredAt, Infinity), taken: [...earnedKeys, ...ownSources.map((topic) => topic.query)], held: standing, topTens, area: a.area ?? null, max: room - ownLive.length, dismissed: (query, volume) => dismissedUnchanged({ targetQuery: query, volume: measured(volume, a.report.verdict.measuredAt) }, dismissed) });
   const toppedUp = new Set<unknown>(topping);
   const proposing = [...topping, ...ownSources];
   // The top-up checked its own offers with the same predicate.
@@ -327,6 +312,7 @@ export async function deriveOpportunities(
   const refused: string[] = [];
   // A top-up search is measured, so it is written at the gate, or unscored where the fit call gave none, up to the rows the week lacks.
   let lacking = WEEK_RESEARCH.rowsMax - have;
+  const addedUp = new Map<string, TopUpSource>();
   for (const [index, topic] of proposals.entries()) {
     const judged = fits.get(judgedHere.length + unjudged.length + index);
     if (toppedUp.has(topic) && topUp !== undefined) {
@@ -337,7 +323,7 @@ export async function deriveOpportunities(
         const candidate = candidateFor(topic, { ...base, market, ownRanked });
         if (candidate === null) { topUp.lost.no_candidate += 1; continue; }
         proposed.push(judged === undefined ? { ...candidate, businessFit: null } : withFact({ ...candidate, businessFit: judged.fit, title: judged.title }, judged));
-        topUp.sources[source].added += 1;
+        addedUp.set(queryKey(candidate.targetQuery ?? ""), source);
         // A topic a live page covers waits as that page's update, so it fills none of the rows the week lacks.
         if ((a.known?.covered(candidate) ?? (await a.known?.read?.(candidate)) ?? null) === null) lacking -= 1;
       }
@@ -396,9 +382,6 @@ export async function deriveOpportunities(
   const brandTokens = brandTokensOf(a.report);
   const measuredOwnRanked = a.ownRanked.kind === "unmeasured" ? null : a.ownRanked.value;
 
-  // One URL per question: two searches are one topic where their stored top tens share four addresses or the judgement says so.
-  const topTens = new Map(await store.topTens([...new Set(existing.map((row) => row.scanId))]));
-  for (const [query, urls] of topTensOf(a.report)) topTens.set(query, urls);
   // Held open rows are judged too, against each other and every topic with a page behind it, published ones included.
   const judgedSame = await judgeSameQuestion(c, {
     searches: [
@@ -425,6 +408,7 @@ export async function deriveOpportunities(
       ? {}
       : { today: (row: Opportunity) => rebandFor(row, measuredOwnRanked) }),
   });
+  if (topUp !== undefined) keptAfterCollapse(topUp, addedUp, plan.insert);
   // Every survivor is written before any loser is dismissed, so a failure part-way dismisses no topic.
   for (const row of plan.update) await store.setCluster(row.id, row.clusterKey, row.absorbedQueries);
   const { created, duplicates } = await persist({ candidates: plan.insert });

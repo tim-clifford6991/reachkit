@@ -4,7 +4,7 @@
 // commit's research already read for each search, at 0¢; an update shows its live page's own title, at 0¢. A search
 // whose every angle fails is asked once more with its failed gates named, then keeps its angle with the fewest faults once
 // repaired, else its stored title, else its own words in Title Case: a title gate ranks and never leaves a row untitled.
-// A call that does not answer leaves its rows to the site's next daily run.
+// A call that does not answer leaves its rows, named, to the site's next daily run.
 import { z } from "zod";
 import { withCostContext, type CostContext } from "@/lib/costs";
 import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
@@ -50,8 +50,9 @@ export async function titleWeek(siteId: string, scanId?: string): Promise<number
     let titled = await liveTitles(siteId, report.domain, rows.filter((row) => row.family === "improve" && (row.title ?? "").trim() === ""));
     const pages = rows.filter((row) => row.family === "write" || row.family === "earn");
     const spend = { scanId: at, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" } as const;
-    if (pages.length > 0) titled += await withCostContext(spend, (c) => angleTitles(c, siteId, pages, report));
-    console.log(JSON.stringify({ event: "week_titled", siteId, untitled: rows.length, titled }));
+    const asked = pages.length === 0 ? { titled: 0, unreached: [] } : await withCostContext(spend, (c) => angleTitles(c, siteId, pages, report));
+    titled += asked.titled;
+    console.log(JSON.stringify({ event: "week_titled", siteId, untitled: rows.length, titled, unreached: asked.unreached }));
     return titled;
   } catch (error) {
     console.warn(JSON.stringify({ event: "week_titles_failed", siteId, detail: String(error).slice(0, 200) }));
@@ -78,11 +79,11 @@ async function liveTitles(siteId: string, domain: string, rows: readonly Opportu
 /** One call for the week's new pages untitled or titled by older rules (`staleTitle`), and one more for the searches it
  *  kept no angle for; each keeps the angle `pickAngle` keeps, stored as the fit call's is, else a repaired one, else its
  *  search in Title Case. */
-async function angleTitles(c: CostContext, siteId: string, rows: readonly OpportunityRow[], report: StoredReport): Promise<number> {
+async function angleTitles(c: CostContext, siteId: string, rows: readonly OpportunityRow[], report: StoredReport): Promise<{ titled: number; unreached: string[] }> {
   const store = opportunityStore();
   const [{ market, knowledge }, locale] = await Promise.all([store.marketFor(siteId), siteLocale(siteId)]);
   const profile = report.market.kind === "unmeasured" ? null : report.market.value.profile;
-  if (market === null && profile === null) return 0;
+  if (market === null && profile === null) return { titled: 0, unreached: [] };
   const ranked = topTenRowsOf(report);
   const all = await Promise.all(
     rows.map(async (row) => {
@@ -94,17 +95,16 @@ async function angleTitles(c: CostContext, siteId: string, rows: readonly Opport
   const rivals = market?.rivals.flatMap((rival) => [rival.name, rival.domain]) ?? [];
   const sources = [...(knowledge ?? []).map((passage) => passage.text), report.domain, ...rivals];
   // What the business sells and promises (its cadence, its scan), and the buyer it states: a title that names either unasked is an ad or a claim.
-  const lines = [profile?.offeringType ?? "", ...(profile?.offerings ?? []).map((line) => line.name), ...(market?.differentiators ?? [])];
-  const says = [...lines, ...(knowledge ?? []).filter((passage) => passage.about === "offering" || passage.about === "differentiator").map((passage) => passage.text)];
+  const says = [profile?.offeringType ?? "", ...(profile?.offerings ?? []).map((line) => line.name), ...(market?.differentiators ?? []), ...(knowledge ?? []).filter((passage) => passage.about === "offering" || passage.about === "differentiator").map((passage) => passage.text)];
   const audience = [market?.buyer ?? profile?.audienceTerms.join(", ") ?? "", ...(knowledge ?? []).map((passage) => passage.text)];
-  const offering = { brand: brandOf(report.domain), says, lines, common: [market?.job ?? profile?.job ?? ""], audience };
+  const offering = { brand: brandOf(report.domain), says, common: [market?.job ?? profile?.job ?? ""], audience };
   const context = (search: (typeof all)[number]): AngleContext => {
     const evidence = readOpportunity(search.row).evidence, hot = evidence.family === "write" ? evidence.hot : undefined;
     const news: Pick<AngleContext, "hot"> = hot?.reason?.event ? { hot: { event: hot.reason.names ?? hot.reason.event, claims: hot.claims.map((claim) => claim.quote) } } : {};
     return { search: search.query, sources: [...sources, ...(news.hot === undefined ? [] : [news.hot.event, ...news.hot.claims])], ranks: search.ranks, rivals, offering, language: locale.language, ...news, ...(knowledge == null ? {} : { passages: knowledge.length }) };
   };
   const searches = all.filter((search) => staleTitle(search.row.title ?? "", context(search)));
-  if (searches.length === 0) return 0;
+  if (searches.length === 0) return { titled: 0, unreached: [] };
   const ask = (task: string, list: readonly Record<string, unknown>[]) =>
     llm(c, {
       site: "topic-title",
@@ -141,7 +141,7 @@ async function angleTitles(c: CostContext, siteId: string, rows: readonly Opport
     return rejected;
   };
   const first = await ask(TASK, searches.map(shown));
-  if (first.kind === "unmeasured") return 0;
+  if (first.kind === "unmeasured") return { titled: 0, unreached: searches.map((search) => search.query) };
   take(first);
   const rejected = rejectedAfter("first");
   if (rejected.length > 0) {
@@ -153,8 +153,10 @@ async function angleTitles(c: CostContext, siteId: string, rows: readonly Opport
   for (const [i, search] of searches.entries()) {
     const evidence = readOpportunity(search.row).evidence;
     if (search.query.trim() === "" || (evidence.family !== "write" && evidence.family !== "earn")) continue;
-    const angle = kept.get(i) ?? repairedAngle(proposed.get(i) ?? [], context(search));
     const stored = (search.row.title ?? "").trim();
+    // A stored claim is challenged by the best angle that neither claims nor restates its search, wherever the model ranked it.
+    const unclaimed = storedFaults(stored, context(search)).includes("claim") ? repairedAngle((proposed.get(i) ?? []).filter((each) => !angleGates(each, context(search)).some((gate) => gate === "claim" || gate === "restates")), context(search)) : null;
+    const angle = unclaimed ?? kept.get(i) ?? repairedAngle(proposed.get(i) ?? [], context(search));
     if (keepsStored(stored, angle, context(search))) {
       if (casedTitle(stored, context(search)) !== stored) await store.setEvidence(search.row.id, evidence, casedTitle(stored, context(search)));
       titled += 1;
@@ -165,18 +167,19 @@ async function angleTitles(c: CostContext, siteId: string, rows: readonly Opport
     await store.setEvidence(search.row.id, angle === null ? evidence : { ...evidence, angle: { pattern: angle.pattern, promise: angle.promise, gap: angle.gap } }, title);
     titled += 1;
   }
-  return titled;
+  return { titled, unreached: searches.filter((_, i) => !proposed.has(i)).map((search) => search.query) };
 }
 
 /** What a stored title fails of the gates an angle is ranked by. */
 const storedFaults = (title: string, a: AngleContext): string[] => (title === "" ? ["empty"] : angleGates({ pattern: "P2", title, promise: "", fact: null }, a));
 
-/** A stored title gives way only to an angle with fewer faults, or as many where it sells the business or drops a news page's figure and the angle does not; never
- *  to the fallback. A stored title that restates its search, or names what no source holds, always does. */
+/** A stored title gives way only to an angle with fewer faults, or as many where it drops a news page's figure and the angle does not, or any
+ *  where it sells the business and the angle neither does nor restates its search; never to the fallback. A stored title that restates its search, or names what no source holds, always does. */
 function keepsStored(stored: string, angle: ReturnType<typeof pickAngle>, a: AngleContext): boolean {
   const held = storedFaults(stored, a);
   if (stored === "" || held.some((gate) => gate === "restates" || UNSUPPORTED.includes(gate))) return angle === null && stored !== "";
-  const worse = held.some((gate) => (gate === "claim" || gate === "promise_figure") && !angle?.faults.includes(gate));
+  if (held.includes("claim") && angle !== null && !angle.faults.some((gate) => gate === "claim" || gate === "restates")) return false;
+  const worse = held.includes("promise_figure") && !angle?.faults.includes("promise_figure");
   return angle === null || angle.faults.length > held.length || (angle.faults.length === held.length && !worse);
 }
 

@@ -255,4 +255,14 @@ describe("a weekly pass's searches whose queued task outlived its ceiling", () =
     expect([...v.asked].sort()).toEqual(KEYWORDS.slice(5).sort());
     expect((readStoredReport(db.row().report) as StoredReport).serps.filter((serp) => serp.kind !== "unmeasured")).toHaveLength(11);
   });
+
+  it("a pass degraded only for reads still out is done once they are read; one a cap refused stays degraded", async () => {
+    for (const capRefused of [false, true]) {
+      const report: Record<string, unknown> = { ...zeroOfTwelve(), tier: "weekly", finishingReads: undefined, stoppedReason: "complete", complete: true, capRefused };
+      report.serps = KEYWORDS.map((keyword, i) => (i < 5 ? measured(serpFor(keyword), NOW) : unmeasured("undeterminable", NOW, "deadline")));
+      const db = storeOf(report);
+      expect(await finish(db.store, vendorOf({ spentCents: 0, centsPerRead: 0 }).vendor)).toMatchObject({ read: 7, written: true });
+      expect(db.row().status).toBe(capRefused ? "degraded" : "done");
+    }
+  });
 });

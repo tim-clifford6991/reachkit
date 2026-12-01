@@ -242,6 +242,8 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
   // Searches this pass chose and did not read are read in the background, inside the same cap, and the report says so meanwhile.
   const finishing = parameters.finishesReads ? finishingOf(composed.report, spend.cents, new Date()) : null;
   if (finishing !== null) composed.report.finishingReads = finishing;
+  // Kept with the pass so its late reads can tell a pass a cap held back from one whose reads were only still out.
+  composed.report.capRefused = spend.degraded;
   let stored: { scanId: string; status: ScanStatus };
   try {
     stored = await storeCurrentReport({

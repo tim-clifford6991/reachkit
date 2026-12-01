@@ -14,6 +14,7 @@
 // threshold was measured on: folding a page's headings into one string
 // would dilute every score by the length of the page.
 import { KNOWN_CONTENT } from "@/lib/config/constants";
+import { SHAPES } from "@/lib/locale/language";
 import { marketTokens, type MarketWords } from "@/lib/market/infer/terms";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { brandOf } from "@/lib/market/questions/select";
@@ -89,6 +90,8 @@ const KINDS = [
 const LIST = /\b(?:best|top|compared|comparisons?|vs|versus|alternatives?)\b|\bwhich\b.*\b(?:pick|choose)\b/;
 // A product noun alone is a list only where the text asks no price or definition of it.
 const PRODUCTS = /\b(?:tools|software|platforms|apps|trackers|checkers)\b/;
+// The type named once asks which to pick too, unless the text asks how to use one.
+const PRODUCT = /\b(?:tool|platform|app|tracker|checker)\b/;
 const NARROWS = /\blow[- ]cost\b|\bcost[- ]effective\b|\b(?:under|below|less than|up to|cheaper than)\s+\S+/g;
 
 /** The question a text asks of its subject, where it is one every wording folds to: which to pick, what it costs, or what it is. */
@@ -96,7 +99,7 @@ function kindOf(text: string): (typeof KINDS)[number]["kind"] | "list" | null {
   const lower = text.toLowerCase();
   if (LIST.test(lower)) return "list";
   const asked = lower.replace(NARROWS, " ");
-  return KINDS.find((k) => k.words.test(asked))?.kind ?? (PRODUCTS.test(lower) ? "list" : null);
+  return KINDS.find((k) => k.words.test(asked))?.kind ?? (PRODUCTS.test(lower) || (PRODUCT.test(lower) && !SHAPES.howTo.test(lower)) ? "list" : null);
 }
 
 /**
