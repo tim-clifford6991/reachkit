@@ -27,6 +27,8 @@ import type { KnownMatch, KnownPage } from "./types";
 export interface PlannedTopic {
   query: string | null;
   title?: string | null;
+  /** The searches the collapse ruled the same question as this one. */
+  absorbed?: readonly string[];
   /** A list or comparison topic only: the business and its tracked rivals, which such a page compares, and the pages naming them. */
   products?: { names: readonly string[]; pages: readonly KnownPage[] };
 }
@@ -48,7 +50,7 @@ function sameProducts(topic: PlannedTopic, page: KnownPage): boolean {
 }
 
 function textsOf(topic: PlannedTopic): string[] {
-  return [topic.query, topic.title].filter((text): text is string => (text ?? "").trim() !== "");
+  return [topic.query, topic.title, ...(topic.absorbed ?? [])].filter((text): text is string => (text ?? "").trim() !== "");
 }
 
 function pageTexts(page: KnownPage): string[] {

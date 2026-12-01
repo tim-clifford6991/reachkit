@@ -303,11 +303,15 @@ describe("a reworded roundup of the products a live roundup names is that page's
     const reordered = newMemoryState({ profile: site.profile, market: site.market, now: AT, rows: [row("reordered", "listed_page", "top software for scheduling in meetings")], report: { domain: "savvycal.com" } as never, knownContent: [list as never] });
     setOpportunityStore(memoryStore(reordered));
     await assessReadiness(SITE_ID, { at: AT, now: AT });
+    // Production, 1 Dec: a search naming part of the market, which absorbed one naming all of it, against the same live list.
+    const partial = newMemoryState({ profile: site.profile, market: site.market, now: AT, rows: [{ ...row("partial", "keyword_page", "scheduling tool"), absorbed_queries: ["meeting scheduling software"] }], report: { domain: "savvycal.com" } as never, knownContent: [list as never] });
+    setOpportunityStore(memoryStore(partial));
+    await assessReadiness(SITE_ID, { at: AT, now: AT });
     // Production, 30 Nov: the product type named once asks the question a live list in the plural answers.
     const single = newMemoryState({ profile: site.profile, market: site.market, now: AT, rows: [row("single", "keyword_page", "meeting scheduler tool")], report: { domain: "savvycal.com" } as never, knownContent: [{ ...list, ref: "tools", url: "https://savvycal.com/blog/tools", title: "Meeting scheduler apps compared: which one to pick" } as never] });
     setOpportunityStore(memoryStore(single));
     await assessReadiness(SITE_ID, { at: AT, now: AT });
-    await expect([...state.rows, ...reordered.rows, ...single.rows].map((r) => `${r.target_query}: ${r.ready ? "placed" : `held, ${r.unready_reason}`}${r.family === "improve" ? `, update of ${r.target_ref}` : ""}`).join("\n") + "\n").toMatchFileSnapshot("./results/covered.md");
+    await expect([...state.rows, ...reordered.rows, ...partial.rows, ...single.rows].map((r) => `${r.target_query}: ${r.ready ? "placed" : `held, ${r.unready_reason}`}${r.family === "improve" ? `, update of ${r.target_ref}` : ""}`).join("\n") + "\n").toMatchFileSnapshot("./results/covered.md");
   });
 });
 

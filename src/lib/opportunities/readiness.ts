@@ -93,7 +93,7 @@ async function coveredTopics(siteId: string, rows: readonly Opportunity[], marke
     const query = row.targetQuery ?? "";
     if (query.trim() === "") continue;
     const near = await store.knownContentNear({ siteId, query });
-    const match = alreadyCovered({ query, title: row.title, ...(contentTypeOf(row) === "listicle" ? { products } : {}) }, near, market);
+    const match = alreadyCovered({ query, title: row.title, absorbed: row.absorbedQueries, ...(contentTypeOf(row) === "listicle" ? { products } : {}) }, near, market);
     if (match !== null) out.set(row.id, match);
   }
   return out;
