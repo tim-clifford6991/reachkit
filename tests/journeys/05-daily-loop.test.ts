@@ -1245,4 +1245,30 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     await expect(again()).rejects.toThrow("update of drafts failed");
     expect(theDraftRow().state).toBe("needs_attention");
   }, JOURNEY_TIMEOUT_MS);
+  it("a day whose page the rules stop after its fix takes its 0¢ re-check, then the week's spare inside the date's cap, before any update", async () => {
+    const date = nextPublishDate(EVENING, SITE_CLOCK);
+    const [first, spare] = [await seedOneOpportunity("task tracking for agencies"), await seedOneOpportunity()];
+    const row = (id: string) => opportunities.rows.find((each) => each.id === id)!;
+    await pageForDay(SITE_ID, date, EVENING);
+    Object.assign(row(first), { plan_place: 1, planned_for: date, plan_write_as: row(spare).plan_write_as, ready: true, unready_reason: null });
+    Object.assign(row(spare), { plan_place: 2, planned_for: null, ready: true, unready_reason: null });
+    // The page and its fix both claim a test nobody ran, and the write ran past the time its own step has for a second topic.
+    const real = Date.now.bind(Date), clock = { ahead: 0 }, late = vi.spyOn(Date, "now").mockImplementation(() => real() + clock.ahead);
+    const invent = (list: unknown[]) => list.map((s, i) => ({ ...(s as object), heading: `Agency step ${i}`, body: `Agencies log client hours weekly and bill monthly, step ${i}. We tested every plan with our own team for a month.` }));
+    asText.push({ sections: (list) => ((clock.ahead = 130_000), invent(list)) }, { sections: invent });
+    // One table in production: the re-check reads the moves the machine wrote.
+    generateStore.draftsShortOfHandOff = async () => [...generateStore.rows.values()].map((draft) => ({ ...draft, ...db.rows("drafts").find((d) => d.id === draft.id) }) as typeof draft);
+    const ended = await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING });
+    late.mockRestore();
+    const drafts = db.rows("drafts");
+    expect([ended, drafts.filter((d) => d.scheduled_for === date).map((d) => [d.opportunity_id, d.state]), drafts.find((d) => d.opportunity_id === first)?.state, ["generate.write", "generate.fix"].map((source) => ledger().filter((r) => r.source === source).length)])
+      .toEqual([{ done: true, instead: "spare:generate:rules" }, [[spare, "in_review"]], "needs_attention", [2, 1]]);
+  }, JOURNEY_TIMEOUT_MS);
+  it("a day a harm stop left with no page is decided again by a newer weekly commit", async () => {
+    const date = nextPublishDate(EVENING, SITE_CLOCK);
+    await engine.recordDraftDay({ siteId: SITE_ID, publishDate: date, outcome: "no_page", reason: "generate:rules;topic:t;update:thin;harm_stop", at: EVENING });
+    db.seed("scans", [{ site_id: SITE_ID, tier: "weekly", status: "done", week_start: "2026-08-31", created_at: EVENING.toISOString() }]);
+    db.seed("ops_events", [{ kind: "week_research", site_id: SITE_ID, code: "2026-08-31", at: new Date(EVENING.getTime() + 3_600_000).toISOString() }]);
+    expect(await engine.missedDays([{ siteId: SITE_ID, publishDate: date }])).toEqual([{ siteId: SITE_ID, publishDate: date, again: true }]);
+  });
 });

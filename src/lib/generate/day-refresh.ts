@@ -22,7 +22,6 @@ import { fold, rivalsOnlyVersus, type ContextPack } from "./pipeline/pack";
 import { fetchBody, researchSerps } from "./pipeline/research";
 import { writingMarket } from "./voice/market";
 import { checkStoredAt0, siteSets, type RecheckOutcome } from "./recheck";
-import { readRecordedRules, stops } from "./record";
 import { mendedInCode, repairStructure } from "./rules/structure";
 import type { PartMark } from "./standard";
 import { DraftDateTaken, PageStopped, generateStore, type DraftRow, type SiteFacts } from "./store";
@@ -284,8 +283,7 @@ function tally(passed: readonly string[]): string {
 }
 
 /** The day's page, where its own and its spares did not pass: the writer's update of the live page furthest below the
- *  standard. Where none kept it, `passed` names each update candidate's gate, a recommit's failure and `harm_stop` behind
- *  a harm stop. `stopped` is the row that holds the date, which gives it up only to a page written for it. */
+ *  standard. Where none kept it, `passed` names each update candidate's gate and a recommit's failure. `stopped` is the row that holds the date, which gives it up only to a page written for it. */
 export async function refreshForDay(a: {
   siteId: string;
   publishDate: string;
@@ -328,7 +326,6 @@ export async function refreshForDay(a: {
     const page = await generateDayPage({ siteId: a.siteId, publishDate: a.publishDate, updatesTried: true, now, since: a.since });
     if (page.ok || page.because !== "no_opportunity") return ended(page);
   }
-  // A day a harm rule ended is marked so, and is never re-sent.
-  const harm = holds && (readRecordedRules((await store.draftById(a.stopped!))?.rule_failures) ?? []).some(stops);
-  return harm ? { ok: false, because: "passed", why: `${tally(passed)};harm_stop` } : ended(null);
+  // A harm stop ends its page and rests its topic, never the day.
+  return ended(null);
 }

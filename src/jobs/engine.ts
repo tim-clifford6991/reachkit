@@ -1,20 +1,7 @@
-// src/jobs/engine.ts — BUILD §11
-//
-// The seam between the seven job definitions and the engine. Every
-// function here is the interface a job calls.
-//
-// **Every engine behind them is built.** `EngineNotBuilt` and its
-// `TODO(engine)` convention stay for the next engine that is genuinely owed.
-//
-// **Nothing here fakes work.** A stub does not return a plausible empty
-// list and it does not swallow the call: it throws, so a deployment that
-// triggers a job before its engine exists fails visibly instead of
-// reporting a quiet success.
-//
-// This module reaches no database and no vendor of its own: where an
-// engine exists it is imported and called. It is a declaration of what the
-// engine exposes, never a second implementation of it — every body below is
-// one call into a module that owns the rule, or a named refusal.
+// src/jobs/engine.ts — BUILD §11. The seam between the job definitions and the engine: every function is the interface a job calls.
+// **Every engine behind them is built.** `EngineNotBuilt` and its `TODO(engine)` convention stay for the next one genuinely owed.
+// **Nothing here fakes work.** A stub throws rather than return a plausible empty list, so a job whose engine is missing fails visibly.
+// This module reaches no database and no vendor of its own: every body below is one call into a module that owns the rule, or a named refusal.
 import { runFirstPass } from "@/lib/scan/weekly/first";
 import { sendSetupReminder, sitesDueSetupReminder as sitesDueSetupReminderRows } from "@/lib/mail/setup/reminders";
 import { TIMING, WEEK_RESEARCH } from "@/lib/config/constants";
@@ -28,25 +15,19 @@ export interface SiteClock {
   readonly timeZone: string;
 }
 
-/** `draft/generate`'s selection, as the engine hands it over. The type is
- *  the daily module's own — a second copy here would be one more place the
- *  hold could be forgotten. A **type** import, so it is erased and drags
- *  no database client onto this seam's graph. */
+/** `draft/generate`'s selection, as the engine hands it over: the daily module's own type, so the hold is never forgotten
+ *  in a copy, and a **type** import, so it drags no database client onto this seam's graph. */
 import type { DailySelection } from "@/lib/publish/daily";
 import type { Actor } from "@/lib/publish/types";
 import type { DayPageOutcome } from "@/lib/generate";
 export type { DailySelection };
 
-/** What one call into the engine reports back. `degraded` names the step
- *  that ran out of budget, so a job can mark its subject degraded rather
- *  than throw (§6.5 — the spend ceiling outranks the verdict). */
+/** What one call into the engine reports back. `degraded` names the step that ran out of budget, so a job can mark its
+ *  subject degraded rather than throw (§6.5 — the spend ceiling outranks the verdict). */
 export type EngineResult = { readonly done: true; readonly instead?: string } | { readonly degraded: string };
 
-/** An engine a job calls that has not been written yet. No body in this
- *  file throws one today (#229); it is kept — and exported — because
- *  `account/maintenance` catches it to skip an unbuilt obligation rather
- *  than dying on it (#36), and because the next owed engine is written
- *  against it. */
+/** An engine a job calls that has not been written yet. No body here throws one today; it is kept and exported because
+ *  `account/maintenance` catches it to skip an unbuilt obligation, and the next owed engine is written against it. */
 export class EngineNotBuilt extends Error {
   readonly engine: string;
   constructor(engine: string, fn: string) {
@@ -358,7 +339,7 @@ export async function finishReads(a: { readonly scanId: string; readonly now: Da
 export async function generateDraft(a: {
   readonly siteId: string;
   readonly publishDate: string;
-  readonly now: Date; readonly since?: Date; readonly clock?: Date; // spend is read since `since`: its due hour, or a re-decided day's own run; review is entered at `clock`, the run's own time
+  readonly now: Date; readonly since?: Date; readonly clock?: Date; // spend is read since `since`: its due hour, or a rewritten day's own run; review is entered at `clock`, the run's own time
   /** The per-site run's durable steps: decide, write (in one cost context) and review, then refresh where the day's own page did not pass. */
   readonly step?: StepRunner;
   readonly again?: boolean; // decided again against a newer week: a page the system stopped gives up the date first
@@ -372,8 +353,9 @@ export async function generateDraft(a: {
   if (held !== null) return { degraded: held };
   // A stopped page that passes today's rules takes the date at 0¢, so the day's write answers `already_drafted`.
   const { recheckStopped, releaseStoppedDate } = await import("@/lib/generate/recheck");
+  const rescue = async () => { const rescued = await recheckStopped(day); if (rescued !== null) await schedulePublish({ draftId: rescued }); return rescued; };
   if (a.again === true) await step("release", () => releaseStoppedDate(day));
-  await step("recheck", async () => { const rescued = await recheckStopped(day); if (rescued !== null) await schedulePublish({ draftId: rescued }); return rescued; });
+  await step("recheck", rescue);
   const decided = await step("select", () => decideDayPage(day));
   const instead = async (trigger: string, from: "select" | "write", stopped: string | null, topic = ""): Promise<EngineResult> => {
     const taken = trigger === "generate:no_site" || trigger === "generate:no_scan" ? null : await step("refresh", () => refreshForDay({ siteId: a.siteId, publishDate: a.publishDate, trigger, from, stopped, now: a.now, since: day.since }));
@@ -393,7 +375,19 @@ export async function generateDraft(a: {
   const outcome = await step("write", () => generateDayPage({ ...day, opportunityId: decided.opportunityId }));
   if (!outcome.ok && outcome.because === "already_drafted") return { done: true };
   const reviewed = await step("review", () => reviewWritten(outcome, a.now, day.since, a.clock));
-  return !("degraded" in reviewed) || !reviewed.degraded.startsWith("generate:") ? reviewed : instead(reviewed.degraded, "write", !outcome.ok && "draftId" in outcome ? outcome.draftId : null, `;topic:${decided.opportunityId}`);
+  const stopped = !outcome.ok && "draftId" in outcome ? outcome.draftId : null, topic = `;topic:${decided.opportunityId}${stopped === null ? "" : `;draft:${stopped}`}`;
+  if (!("degraded" in reviewed) || !reviewed.degraded.startsWith("generate:")) return reviewed;
+  if (stopped === null) return instead(reviewed.degraded, "write", null, topic);
+  // SPEC §7: a stopped page gives up the date to its own 0¢ re-check, then to the week's next spare while the date's cap holds a write and its fix, and only then to an update.
+  await step("release-stopped", () => releaseStoppedDate(day));
+  if ((await step("recheck-stopped", rescue)) !== null) return { done: true, instead: `recheck:${reviewed.degraded}` };
+  const spare = await step("spare", async () => { const { draftSpendSince, roomForFix } = await import("@/lib/generate/cost"); const spent = await draftSpendSince(a.siteId, day.since); return spent !== null && roomForFix({ spentCents: () => spent }) ? generateDayPage(day) : null; });
+  // A date the stopped row still holds, or another delivery took, is the update's to settle.
+  if (spare === null || (!spare.ok && (spare.because === "no_opportunity" || spare.because === "already_drafted"))) return instead(reviewed.degraded, "write", stopped, `${topic}${spare === null ? ";spare:cap" : ""}`);
+  const kept = await step("spare-review", () => reviewWritten(spare, a.now, day.since, a.clock));
+  if (!("degraded" in kept) || !kept.degraded.startsWith("generate:")) return "done" in kept ? { done: true, instead: `spare:${reviewed.degraded}` } : kept;
+  const spareRow = !spare.ok && "draftId" in spare ? spare.draftId : null;
+  return instead(reviewed.degraded, "write", spareRow, `${topic};spare:${kept.degraded}${spareRow === null ? "" : `;draft:${spareRow}`}`);
 }
 
 /** Of these site days, the ones owed and no due hour recorded an ending for, and those to decide `again`. */
