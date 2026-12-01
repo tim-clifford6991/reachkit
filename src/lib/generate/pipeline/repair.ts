@@ -13,32 +13,15 @@
 // used here, so a repair and the check that reads it cannot disagree about where a sentence ends.
 import { literalClaimMatch } from "../claims/literal";
 import { widenNumberLinks } from "../links/text";
-import {
-  INVENTED_PROVENANCE_RES,
-  INVENTED_TEST_RES,
-  isPhraseBreach,
-  pageTraceableNumerals,
-  poolPassages,
-  untraceableIn,
-  withheldMeasurements,
-  type BriefRuleInputs,
-} from "../rules/brief";
+import { INVENTED_PROVENANCE_RES, INVENTED_TEST_RES, isPhraseBreach, pageTraceableNumerals, poolPassages, untraceableIn, withheldMeasurements, type BriefRuleInputs } from "../rules/brief";
 import { ownMeasurementIn } from "../rules/figures";
 import { PAGE_BLOCKS } from "@/lib/config/constants";
 import { answerBoxOf, renumberSteps } from "../rules/blocks";
 import { brandTokens, namesBrand } from "../rules/brand";
 import { checkInventedPeople, checkUnsourcedTestimonial } from "../rules/people";
 import type { ProseRuleInputs } from "../rules/prose";
-import { checkRivalNegative, checkRivalScope, checkRivalSource, deniedRivals, factPageKeys, misplacedClaims, namedRivals, unsourcedRivalFigure, type NamedRival } from "../rules/rivals";
-import {
-  blocksOf,
-  hasLink,
-  linksOf,
-  renderOf,
-  sentencesOf,
-  sourceBlocksOf,
-  splitSentences,
-} from "../rules/text";
+import { checkRivalNegative, checkRivalScope, checkRivalSource, deniedRivals, factPageKeys, misplacedClaims, namedRivals, statedPrices, unsourcedRivalFigure, type NamedRival } from "../rules/rivals";
+import { blocksOf, hasLink, linksOf, renderOf, sentencesOf, sourceBlocksOf, splitSentences } from "../rules/text";
 import { selfRankedIn } from "../rules/honest";
 import { leaningSections } from "../rules/standalone";
 import type { Language } from "@/lib/locale/locales";
@@ -236,8 +219,8 @@ function withoutUnsourcedRivals(markdown: string, inputs: RepairInputs): string 
   const rivals = inputs.rivals ?? [];
   const named = inputs.rivalsNamed ?? namedRivals(rivals, null);
   const factPages = [...inputs.sources.map((source) => source.url), ...(inputs.brief.marketFacts ?? []).map((fact) => fact.url)];
-  // A claim credited by its section's heading is read on the whole page; handed alone, a sentence has none.
-  const misplaced = misplacedClaims(markdown, named, inputs.brief.marketFacts ?? []);
+  // A claim credited by its section's heading is read on the whole page, each table row apart as the repair drops it; handed alone, a sentence has none.
+  const misplaced = misplacedClaims(markdown.replace(/^([ \t]*\|.*\|[ \t]*)$/gm, "$1\n"), named, inputs.brief.marketFacts ?? []);
   return withoutRivalBreaches(markdown, (piece) => misplaced.has(wordsOf(piece)) || checkRivalSource({ markdown: piece, rivals: [...rivals], factPages }) !== null || checkRivalScope({ markdown: piece, rivals: named, facts: inputs.brief.marketFacts }) !== null, inputs.prose?.language);
 }
 
@@ -290,7 +273,10 @@ export function repairRecorded(
       if (claimed.dropped.length > 0) dropped.do_not_claim = claimed.dropped;
     }
     // A section left opening on a sentence that leans on one the repair dropped is a new fault: its drops are not made, its links are.
-    if (out !== prior && leaned(out).some((heading) => !leaned(prior).includes(heading))) out = linked;
+    // A rival's price its own page refuses outranks it: the leaning opener goes too, and the section opens on its next sentence.
+    const leaning = out === prior ? [] : leaned(out).filter((heading) => !leaned(prior).includes(heading));
+    let opens = false;
+    if (leaning.length > 0) out = rule !== "rival_claim" ? linked : mapSentences(out, (piece, heading) => (heading ? ((opens = leaning.some((h) => h.endsWith(wordsOf(piece)))), piece) : opens ? ((opens = false), null) : piece), language);
     if (out === prior) delete dropped[rule];
   }
   // Issue 1507: a step dropped with its sentence leaves no gap in the count.
@@ -422,6 +408,9 @@ function sentencesFor(
       const said = failure.detail?.rule === "rival_claim" ? failure.detail.sentence : undefined;
       const figure = failure.detail !== undefined && "figure" in failure.detail ? failure.detail.figure : null;
       const own = said !== undefined ? [said] : figure === null ? [] : sentences.filter((s) => !s.hasLink && numeralRe(figure).test(s.text)).map((s) => s.text);
+      // A price its company's own page refuses is told with the prices that page states, so the fix swaps or removes the figure.
+      const owners = said === undefined ? [] : (misplacedClaims(markdown, page?.rivals ?? [], brief.marketFacts ?? []).get(said)?.owners ?? []);
+      own.push(...owners.map((rival) => `${figure} is not a price ${rival.name ?? rival.domain}'s own page states; it states ${statedPrices(rival.domain, brief.marketFacts ?? []).join(", ")}. Remove the figure or state one of those, as written; never reword the sentence around it.`));
       // One failure is recorded, so a denial elsewhere on the page, the FAQ included, is named beside it.
       const read = [...sentences.map((s) => s.text), ...(page?.faq ?? []).flatMap((entry) => sentencesOf(entry.answer).map((s) => s.text))];
       return [...own, ...read.filter((text) => checkRivalNegative({ markdown: text, rivals: page?.rivals ?? [], facts: brief.marketFacts }) !== null)];

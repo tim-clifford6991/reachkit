@@ -37,6 +37,7 @@ import { derivePurpose } from "@/lib/site-profile/purpose";
 import type { LinkTarget } from "../links/select";
 import { COVERING, grows, headingGaps, headingLines, topicWords } from "../rules/gaps";
 import { alikeHeadings } from "../rules/headings";
+import { statedPrices } from "../rules/rivals";
 import { renderOf } from "../rules/text";
 import { TEMPLATES, type PackNeed } from "../templates";
 import type { WritingMarket } from "../voice/market";
@@ -158,8 +159,8 @@ export interface ContextPack {
   fitFact?: { passage: string; url: string | null }; hot?: true;
   /** Market facts: claims read off public pages, word for word. */
   claims: PackClaim[];
-  /** The rivals whose own pages yielded a claim. */
-  products: ResearchedProduct[];
+  /** The rivals whose own pages yielded a claim, with the amounts those pages state where they state any. */
+  products: (ResearchedProduct & { prices?: string[] })[];
   /** Issue 1508: on a page of alternatives to one product, its domain. It
    *  has a row in the table, marked, and is not one of the options. */
   baseline?: string;
@@ -638,15 +639,14 @@ export function buildPack(a: PackInputs): ContextPack {
   );
   const packFacts = (from: readonly SourcedFact[]): PackFact[] =>
     from.slice(0, PACK.facts).map(({ fact, report }) => ({ passage: fact.passage, url: fact.url, readAt: fact.readAt.toISOString(), ...(report === true ? { report: true as const } : {}) }));
-  // SPEC §7 (owner D59, issue 1287): a rival's price read more than 30
-  // days ago is not handed to the writer. A product left with no claim of
-  // its own is no longer one the page may name.
+  // SPEC §7 (owner D59, issue 1287): a rival's price read more than 30 days ago is not handed to the writer. A product
+  // left with no claim of its own is no longer one the page may name; one whose own pages state amounts carries them.
   const current = a.research.facts.filter((fact) => !neverASource(fact.url) && !staleRivalPrice({ kind: fact.kind, readAt: fact.readAt.toISOString() }, a.now));
-  const products = a.research.products
-    .map((product) => ({ ...product, pages: product.pages.filter((url) => current.some((fact) => fact.product === product.domain && fact.url === url)) }))
-    .filter((product) => product.pages.length > 0);
   // Best tier first (SPEC §7 *The content standard*), newest credible first inside each.
   const claims: PackClaim[] = byTier(newestCredible(current, a.now)).map(({ readAt, ...fact }) => ({ ...fact, readAt: readAt.toISOString() }));
+  const products = a.research.products
+    .map((product) => ({ ...product, pages: product.pages.filter((url) => current.some((fact) => fact.product === product.domain && fact.url === url)), ...((prices) => (prices.length === 0 ? {} : { prices }))(statedPrices(product.domain, claims)) }))
+    .filter((product) => product.pages.length > 0);
   const newPage = a.opportunity.family === "write" || a.opportunity.family === "earn";
   const fit = a.opportunity.evidence?.family === "write" || a.opportunity.evidence?.family === "earn" ? (a.opportunity.evidence.fitFact ?? null) : null;
   const business = { name: a.site.businessName, domain: a.site.domain, category: a.category, byline: a.byline, voice: a.voice, market: a.market ?? null, rivals: [...a.site.rivals] };
