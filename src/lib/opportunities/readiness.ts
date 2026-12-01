@@ -92,7 +92,8 @@ async function coveredTopics(siteId: string, rows: readonly Opportunity[], marke
     if (row.family === "improve" || row.family === "fix") continue;
     const query = row.targetQuery ?? "";
     if (query.trim() === "") continue;
-    const near = await store.knownContentNear({ siteId, query });
+    // Each search the row absorbed fetches its own nearby pages, as one it alone names may not reach the row's own search.
+    const near = [...new Map((await Promise.all([query, ...row.absorbedQueries].map((q) => store.knownContentNear({ siteId, query: q })))).flat().map((page) => [`${page.source}:${page.ref}`, page])).values()];
     const match = alreadyCovered({ query, title: row.title, absorbed: row.absorbedQueries, ...(contentTypeOf(row) === "listicle" ? { products } : {}) }, near, market);
     if (match !== null) out.set(row.id, match);
   }
