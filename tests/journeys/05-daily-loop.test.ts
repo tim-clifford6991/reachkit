@@ -1230,7 +1230,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
   it("a date's rewrite, sent after the date spent its cap, buys no call beyond CAPS.DRAFT_C", async () => {
     const [date, { draftGenerate, dayEvent }] = [nextPublishDate(EVENING, SITE_CLOCK), await import("../../src/jobs/draft-generate"), await seedOneOpportunity()];
     db.seed("fetches", [...db.rows("fetches"), { id: "spent", scan_id: SCAN_ID, site_id: SITE_ID, activity: "draft", source: "generate.write", cost_cents: CAPS.DRAFT_C - 1, created_at: new Date(EVENING.getTime() + 300_000).toISOString() }]);
-    await draftGenerate.perSubject!({ data: dayEvent({ siteId: SITE_ID, ...SITE_CLOCK }, { publishDate: date, hour: EVENING, again: true, rewrite: "standard_changed:v2" }).data, now: new Date(EVENING.getTime() + 540_000), step: (_name, body) => body() } as never);
+    await draftGenerate.perSubject!({ data: dayEvent({ siteId: SITE_ID, ...SITE_CLOCK }, { publishDate: date, hour: EVENING, again: true, rewrite: "standard_changed:v2" }).data, now: new Date(EVENING.getTime() + 540_000), step: (_name: string, body: () => Promise<unknown>) => body() } as never);
     expect([modelCalls.length, ledger().reduce((sum, row) => sum + row.costCents, 0) <= CAPS.DRAFT_C]).toEqual([0, true]);
   }, JOURNEY_TIMEOUT_MS);
   it("a day a harm stop left with no page is decided again by a newer weekly commit", async () => {
