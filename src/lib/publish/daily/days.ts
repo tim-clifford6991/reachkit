@@ -398,7 +398,7 @@ function databaseDraftDayStore(): DraftDayStore {
       if (error !== null) throw new Error(error.message);
       const week = data?.[0]?.week_start;
       // The week's plan is committed minutes after its scan closes; the commit step's own record is the time it was.
-      const commit = week === undefined ? null : await publishDb().from<{ at: string }>("ops_events").select("at").eq("kind", "week_research").eq("site_id", siteId).eq("code", week).limit(1);
+      const commit = week === undefined ? null : await publishDb().from<{ at: string }>("ops_events").select("at").eq("kind", "week_research").eq("site_id", siteId).eq("code", week).order("at", { ascending: false }).limit(1);
       // A re-plan that changed the week commits it again; its claim reads the date it planned from, else `unchanged`, `held`, `empty` or `no-week`.
       const replan = await publishDb().from<{ at: string }>("ops_events").select("at").eq("kind", "week_replanned").eq("site_id", siteId)
         .not("read", "in", '("unchanged","held","empty","no-week")').order("at", { ascending: false }).limit(1);

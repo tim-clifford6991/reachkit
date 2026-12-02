@@ -116,15 +116,7 @@ const TARGET_SEARCH = "project management software for small teams";
 
 function jsonAnswer(status: number, value: unknown, url: string) {
   const body = JSON.stringify(value);
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    url,
-    html: body,
-    bytes: body.length,
-    readAt: new Date("2026-09-03T12:00:00.000Z"),
-    headers: { "content-type": "application/json" },
-  };
+  return { ok: status >= 200 && status < 300, status, url, html: body, bytes: body.length, readAt: new Date("2026-09-03T12:00:00.000Z"), headers: { "content-type": "application/json" } };
 }
 
 /** The job platform, doubled at its one door. `publishApproved()` enqueues
@@ -188,15 +180,7 @@ vi.mock("@/lib/egress", () => ({
         ? `<url><loc>${WP_BASE}${LIVE_PATH}</loc></url>`
         : "";
       const xml = `<?xml version="1.0"?><urlset>${entries}</urlset>`;
-      return {
-        ok: true,
-        status: 200,
-        url,
-        html: xml,
-        bytes: xml.length,
-        readAt: new Date("2026-09-03T12:00:00.000Z"),
-        headers: { "content-type": "application/xml" },
-      };
+      return { ok: true, status: 200, url, html: xml, bytes: xml.length, readAt: new Date("2026-09-03T12:00:00.000Z"), headers: { "content-type": "application/xml" } };
     }
 
     // The page itself, twenty-four hours after it went out.
@@ -1238,6 +1222,16 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     const drafts = (late.mockRestore(), db.rows("drafts"));
     expect([ended, drafts.filter((d) => d.scheduled_for === date).map((d) => [d.opportunity_id, d.state]), drafts.find((d) => d.opportunity_id === first)?.state, ["generate.write", "generate.fix"].map((source) => ledger().filter((r) => r.source === source).length)])
       .toEqual([{ done: true, instead: "spare:generate:rules" }, [[spare, "in_review"]], "needs_attention", [2, 1]]);
+  }, JOURNEY_TIMEOUT_MS);
+  it("a day decided again re-checks its stopped update at 0¢ against every page but the live versions it replaces, and the update enters review", async () => {
+    const live = await generateTonightsPage(), page = generateStore.rows.get(live)!, url = `${WP_BASE}${LIVE_PATH}`;
+    // The page went out, and the day's update of it was stopped by a rule the code repairs; one table in production.
+    [page.state, generateStore.published, generateStore.versionsAt] = ["published", [{ ref: live, title: page.title ?? "", markdown: page.body_md ?? "" }], async () => [live]];
+    const refresh = await seedOneOpportunity(url, { type: "refresh_page", shortfall: { kind: "due", cause: "aged" } });
+    const moved = { state: "needs_attention", scheduled_for: null, opportunity_id: refresh, transitions: [{ from: "generating", to: "needs_attention", at: EVENING.toISOString(), reason: "rules:rival_claim" }] };
+    db.seed("drafts", [...db.rows("drafts"), { ...db.rows("drafts").find((d) => d.id === live), id: (generateStore.seed({ ...page, id: "update-1", ...moved } as never), "update-1"), ...moved }]);
+    const { recheckStopped } = await import("../../src/lib/generate/recheck");
+    expect([await recheckStopped({ siteId: SITE_ID, publishDate: "2026-09-09", now: EVENING }), db.rows("drafts").find((d) => d.id === "update-1")?.state, ledger().length]).toEqual(["update-1", "in_review", 2]);
   }, JOURNEY_TIMEOUT_MS);
   it("a day a harm stop left with no page is decided again by a newer weekly commit", async () => {
     const date = nextPublishDate(EVENING, SITE_CLOCK);

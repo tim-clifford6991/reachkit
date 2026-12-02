@@ -17,7 +17,7 @@ import type { Actor, TransitionRecord } from "@/lib/publish/types";
 import { stillAsked, type FitVerdict } from "./claims/fit";
 import { readRecordedFact } from "./fact";
 import { batteryBasis, checkPage, siteRulesOf, type BatteryBasis, type CheckedPage } from "./pipeline/battery";
-import { buildComparisonSet } from "./pipeline/comparison";
+import { buildComparisonSet, ownVersions } from "./pipeline/comparison";
 import { fitDescription } from "./pipeline/compose";
 import { allowedFacts, readAllFacts, readDemoPhrases, type SourcedFact } from "./pipeline/grounding";
 import type { ContextPack } from "./pipeline/pack";
@@ -269,7 +269,8 @@ async function rescue(a: { siteId: string; publishDate: string; now: Date }): Pr
   for (const row of rows) {
     const opportunity = await opportunityById(row.opportunity_id);
     if (opportunity === null) continue;
-    const outcome = await recheckRow(row, { ...sets, opportunity, now: a.now });
+    // An update is a new version of its live page, so the versions it replaces are not what it may not repeat.
+    const outcome = await recheckRow(row, { ...sets, opportunity, now: a.now, ...(opportunity.type === "refresh_page" ? { versionsAt: (await ownVersions(a.siteId, opportunity)).exceptVersionsAt! } : {}) });
     console.log(JSON.stringify({ event: "draft_rechecked", siteId: a.siteId, draftId: row.id, outcome: outcome.kind === "checked" ? (outcome.passed ? "passed" : "failed") : outcome.reason, ...(outcome.kind === "checked" ? { failed: outcome.failed.map((failure) => failure.rule).join(",") } : {}) }));
     if (outcome.kind === "skipped") continue;
     if (outcome.kind === "checked") await store.patchDraft(row.id, outcome.patch);
