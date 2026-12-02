@@ -1227,11 +1227,11 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     const { recheckStopped } = await import("../../src/lib/generate/recheck");
     expect([await recheckStopped({ siteId: SITE_ID, publishDate: "2026-09-09", now: EVENING }), db.rows("drafts").find((d) => d.id === "update-1")?.state, ledger().length]).toEqual(["update-1", "in_review", 2]);
   }, JOURNEY_TIMEOUT_MS);
-  it("a date's rewrite, sent after the date spent its cap, buys no call beyond CAPS.DRAFT_C", async () => {
-    const [date, { draftGenerate, dayEvent }] = [nextPublishDate(EVENING, SITE_CLOCK), await import("../../src/jobs/draft-generate"), await seedOneOpportunity()];
-    db.seed("fetches", [...db.rows("fetches"), { id: "spent", scan_id: SCAN_ID, site_id: SITE_ID, activity: "draft", source: "generate.write", cost_cents: CAPS.DRAFT_C - 1, created_at: new Date(EVENING.getTime() + 300_000).toISOString() }]);
+  it.each([["the date", CAPS.DRAFT_C - 1], ["the site's day", CAPS.DAILY_SITE_C]] as const)("a date re-sent once %s spent its cap writes inside one page's room a context, and only the site's ceiling ends it", async (_spent, cents) => {
+    const [date, { draftGenerate, dayEvent }, { DAY_PAGE_C }] = [nextPublishDate(EVENING, SITE_CLOCK), await import("../../src/jobs/draft-generate"), await import("../../src/lib/generate/cost"), await seedOneOpportunity()];
+    db.seed("fetches", [...db.rows("fetches"), ...[["failed", 150], ["rewrite", cents - 150]].map(([id, cost]) => ({ id, scan_id: SCAN_ID, site_id: SITE_ID, activity: "draft", source: "generate.write", cost_cents: cost, ...(cents === CAPS.DAILY_SITE_C ? {} : { created_at: new Date(EVENING.getTime() + 300_000).toISOString() }) }))]);
     await draftGenerate.perSubject!({ data: dayEvent({ siteId: SITE_ID, ...SITE_CLOCK }, { publishDate: date, hour: EVENING, again: true, rewrite: "standard_changed:v2" }).data, now: new Date(EVENING.getTime() + 540_000), step: (_name: string, body: () => Promise<unknown>) => body() } as never);
-    expect([modelCalls.length, ledger().reduce((sum, row) => sum + row.costCents, 0) <= CAPS.DRAFT_C]).toEqual([0, true]);
+    const spent = ledger().reduce((sum, row) => sum + row.costCents, 0) - cents, ended = String(db.rows("draft_days").find((d) => d.publish_date === date)?.reason); expect(cents === CAPS.DAILY_SITE_C ? [modelCalls.length === 0, ended.endsWith(";ceiling:site")] : [db.rows("drafts").some((d) => d.scheduled_for === date && d.state === "in_review"), spent > 0 && spent <= 4 * DAY_PAGE_C]).toEqual([true, true]); // a delivery opens at most four contexts
   }, JOURNEY_TIMEOUT_MS);
   it("a day a harm stop left with no page is decided again by a newer weekly commit", async () => {
     const date = nextPublishDate(EVENING, SITE_CLOCK);

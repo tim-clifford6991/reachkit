@@ -42,7 +42,7 @@ export const PRICE_BOOK = Object.freeze({
  *  a `site_id`; a free scan has no site and is bounded by `FREE_BOUNDS`.
  *  A drafted default the owner may correct, sized from two readings:
  *   - one deep pass (`DEEP_C` 150¢) plus a day's draft (`DRAFT_C` 250¢) is
- *     400¢;
+ *     400¢; a date with no page may spend past 250¢ by one page an attempt, inside this ceiling;
  *   - the largest day SPEC §6 allows a site, 3 deep passes in 24 hours (450¢)
  *     and the day's one draft (250¢), is 700¢, 150¢ over this ceiling.
  *  550¢ covers the first, and is about half the product's smallest day (1000¢), so
@@ -60,7 +60,8 @@ export const CAPS = Object.freeze({
    *  Sonnet 5.5 (two calls of ~7.3¢ reserved, ~13¢ billed), a write reserved at its 12 288-token cap (~36¢, ~23¢
    *  billed), its one retry (~36¢), the fit check (~0.6¢) and the fix (~29¢ reserved) come to ~116¢, so a retried
    *  write is never refused its fix. A day with no retry bills about 37¢ before any fix. The owner set 250¢: two
-   *  expensive failed attempts (~164¢ on one day) plus one more full write and its fix. */
+   *  expensive failed attempts (~164¢ on one day) plus one more full write and its fix. It paces a day's
+   *  pages and is never why a day has none: past it, each attempt of a date with no page opens with one page's room. */
   DRAFT_C: 250,
   DAILY_SITE_C: 550,
 } as const);

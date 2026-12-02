@@ -359,8 +359,9 @@ export async function generateDraft(a: {
   const decided = await step("select", () => decideDayPage(day));
   const instead = async (trigger: string, from: "select" | "write", stopped: string | null, topic = ""): Promise<EngineResult> => {
     const taken = trigger === "generate:no_site" || trigger === "generate:no_scan" ? null : await step("refresh", () => refreshForDay({ siteId: a.siteId, publishDate: a.publishDate, trigger, from, stopped, now: a.now, since: day.since }));
-    if (taken === null || (!taken.ok && taken.because === "already_drafted")) return taken === null ? { degraded: `${trigger}${topic}` } : { done: true };
-    if (!taken.ok && taken.because === "passed") return { degraded: `${trigger}${topic};${taken.why}` };
+    const ended = async (why: string): Promise<EngineResult> => ({ degraded: `${trigger}${topic}${why}${await step("ceiling", async () => { const daily = await import("@/lib/costs/daily"), at = new Date(), [site, product, ceiling] = await Promise.all([daily.readSiteDaySpendCents(a.siteId, at), daily.readDaySpendCents(at), daily.readDayCeilingCents(at)]); return site !== null && daily.siteCeilingReached(site) ? ";ceiling:site" : product !== null && daily.ceilingReached(product, ceiling) ? ";ceiling:product" : ""; })}` });
+    if (taken === null || (!taken.ok && taken.because === "already_drafted")) return taken === null ? ended("") : { done: true };
+    if (!taken.ok && taken.because === "passed") return ended(`;${taken.why}`);
     const reviewed = await step("refresh-review", () => reviewWritten(taken, a.now, day.since, a.clock));
     return "done" in reviewed ? { done: true, instead: `refresh:${trigger}` } : reviewed;
   };
@@ -378,16 +379,15 @@ export async function generateDraft(a: {
   const stopped = !outcome.ok && "draftId" in outcome ? outcome.draftId : null, topic = `;topic:${decided.opportunityId}${stopped === null ? "" : `;draft:${stopped}`}`;
   if (!("degraded" in reviewed) || !reviewed.degraded.startsWith("generate:")) return reviewed;
   if (stopped === null) return instead(reviewed.degraded, "write", null, topic);
-  // SPEC §7: a stopped page gives up the date to its own 0¢ re-check, then to the week's next spare while the date's cap holds a write and its fix, and only then to an update.
+  // SPEC §7: a stopped page gives up the date to its own 0¢ re-check, then to the week's next spare, and only then to an update; only an unread ledger skips the spare.
   await step("release-stopped", () => releaseStoppedDate(day));
   if ((await step("recheck-stopped", rescue)) !== null) return { done: true, instead: `recheck:${reviewed.degraded}` };
-  const spare = await step("spare", async () => { const { draftSpendSince, roomForFix } = await import("@/lib/generate/cost"); const spent = await draftSpendSince(a.siteId, day.since); return spent !== null && roomForFix({ spentCents: () => spent }) ? generateDayPage(day) : null; });
+  const spare = await step("spare", async () => ((await (await import("@/lib/generate/cost")).dayOpensAt(a.siteId, day.since)) === null ? null : generateDayPage(day)));
   // A date the stopped row still holds, or another delivery took, is the update's to settle.
-  if (spare === null || (!spare.ok && (spare.because === "no_opportunity" || spare.because === "already_drafted"))) return instead(reviewed.degraded, "write", stopped, `${topic}${spare === null ? ";spare:cap" : ""}`);
+  if (spare === null || (!spare.ok && (spare.because === "no_opportunity" || spare.because === "already_drafted"))) return instead(reviewed.degraded, "write", stopped, `${topic}${spare === null ? ";spare:unread" : ""}`);
   const kept = await step("spare-review", () => reviewWritten(spare, a.now, day.since, a.clock));
   if (!("degraded" in kept) || !kept.degraded.startsWith("generate:")) return "done" in kept ? { done: true, instead: `spare:${reviewed.degraded}` } : kept;
-  const spareRow = !spare.ok && "draftId" in spare ? spare.draftId : null;
-  return instead(reviewed.degraded, "write", spareRow, `${topic};spare:${kept.degraded}${spareRow === null ? "" : `;draft:${spareRow}`}`);
+  const spareRow = !spare.ok && "draftId" in spare ? spare.draftId : null; return instead(reviewed.degraded, "write", spareRow, `${topic};spare:${kept.degraded}${spareRow === null ? "" : `;draft:${spareRow}`}`);
 }
 
 /** Of these site days, the ones owed and no due hour recorded an ending for, and those to decide `again`. */
