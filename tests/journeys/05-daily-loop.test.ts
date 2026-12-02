@@ -49,7 +49,7 @@ function fetchesBuilder() {
       filters.push({ op: "gt", column, value });
       return self;
     },
-    gte: (column: string, value: unknown) => self.gt(column, value),
+    gte: (column: string, value: unknown) => (filters.push({ op: "gte", column, value }), self),
     order: () => self,
     limit: () => self,
     single: () => Promise.resolve({ data: null, error: null }),
@@ -60,6 +60,7 @@ function fetchesBuilder() {
           const value = row[f.column];
           if (f.op === "eq") return value === f.value;
           if (f.op === "in") return (f.value as unknown[]).includes(value);
+          if (f.op === "gte") return String(value ?? "") >= String(f.value);
           // A cache read: nothing this journey asks for was ledgered
           // before it, so the freshness window matches nothing.
           return false;
@@ -1076,28 +1077,21 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     JOURNEY_TIMEOUT_MS
   );
 
-  it(
-    "issue #792 — a day ledger nobody can read spends nothing: tonight's page makes no model call",
-    async () => {
-      db.rpcs.delete("fetches_spend_since"); // the read answers an error
-      const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-      try {
-        await seedOneOpportunity();
-        const outcome = await generateDayPage({
-          siteId: SITE_ID,
-          publishDate: nextPublishDate(EVENING, SITE_CLOCK),
-        });
-        expect(outcome.ok).toBe(false);
-        expect(modelCalls).toHaveLength(0);
-        expect(ledger()).toEqual([]);
-        const events = warned.mock.calls.map((c) => String(c[0]));
-        expect(events.some((line) => line.includes("daily_spend_unreadable"))).toBe(true);
-      } finally {
-        warned.mockRestore();
-      }
-    },
-    JOURNEY_TIMEOUT_MS
-  );
+  it("issue #792 — a day ledger nobody can read spends nothing: tonight's page makes no model call", async () => {
+    db.rpcs.delete("fetches_spend_since"); // the read answers an error
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      await seedOneOpportunity();
+      const outcome = await generateDayPage({ siteId: SITE_ID, publishDate: nextPublishDate(EVENING, SITE_CLOCK) });
+      expect(outcome.ok).toBe(false);
+      expect(modelCalls).toHaveLength(0);
+      expect(ledger()).toEqual([]);
+      const events = warned.mock.calls.map((c) => String(c[0]));
+      expect(events.some((line) => line.includes("daily_spend_unreadable"))).toBe(true);
+    } finally {
+      warned.mockRestore();
+    }
+  }, JOURNEY_TIMEOUT_MS);
 
   it(
     "issue #792 — publications that cannot be counted hold the page, and the next tick publishes it once",
@@ -1232,6 +1226,12 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     db.seed("drafts", [...db.rows("drafts"), { ...db.rows("drafts").find((d) => d.id === live), id: (generateStore.seed({ ...page, id: "update-1", ...moved } as never), "update-1"), ...moved }]);
     const { recheckStopped } = await import("../../src/lib/generate/recheck");
     expect([await recheckStopped({ siteId: SITE_ID, publishDate: "2026-09-09", now: EVENING }), db.rows("drafts").find((d) => d.id === "update-1")?.state, ledger().length]).toEqual(["update-1", "in_review", 2]);
+  }, JOURNEY_TIMEOUT_MS);
+  it("a date's rewrite, sent after the date spent its cap, buys no call beyond CAPS.DRAFT_C", async () => {
+    const [date, { draftGenerate, dayEvent }] = [nextPublishDate(EVENING, SITE_CLOCK), await import("../../src/jobs/draft-generate"), await seedOneOpportunity()];
+    db.seed("fetches", [...db.rows("fetches"), { id: "spent", scan_id: SCAN_ID, site_id: SITE_ID, activity: "draft", source: "generate.write", cost_cents: CAPS.DRAFT_C - 1, created_at: new Date(EVENING.getTime() + 300_000).toISOString() }]);
+    await draftGenerate.perSubject!({ data: dayEvent({ siteId: SITE_ID, ...SITE_CLOCK }, { publishDate: date, hour: EVENING, again: true, rewrite: "standard_changed:v2" }).data, now: new Date(EVENING.getTime() + 540_000), step: (_name: string, body: () => Promise<unknown>) => body() } as never);
+    expect([modelCalls.length, ledger().reduce((sum, row) => sum + row.costCents, 0) <= CAPS.DRAFT_C]).toEqual([0, true]);
   }, JOURNEY_TIMEOUT_MS);
   it("a day a harm stop left with no page is decided again by a newer weekly commit", async () => {
     const date = nextPublishDate(EVENING, SITE_CLOCK);
