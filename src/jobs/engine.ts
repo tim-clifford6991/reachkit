@@ -339,14 +339,14 @@ export async function finishReads(a: { readonly scanId: string; readonly now: Da
 export async function generateDraft(a: {
   readonly siteId: string;
   readonly publishDate: string;
-  readonly now: Date; readonly since?: Date; readonly clock?: Date; // spend is read since `since`: its due hour, or a rewritten day's own run; review is entered at `clock`, the run's own time
+  readonly now: Date; readonly clock?: Date; // spend is read since `now`, the date's due hour, on every delivery; review is entered at `clock`, the run's own time
   /** The per-site run's durable steps: decide, write (in one cost context) and review, then refresh where the day's own page did not pass. */
   readonly step?: StepRunner;
   readonly again?: boolean; // decided again against a newer week: a page the system stopped gives up the date first
 }): Promise<EngineResult> {
   const step: StepRunner = a.step ?? ((_name, body) => body());
   const { decideDayPage, generateDayPage, refreshForDay } = await import("@/lib/generate");
-  const day = { siteId: a.siteId, publishDate: a.publishDate, now: a.now, since: a.since ?? a.now };
+  const day = { siteId: a.siteId, publishDate: a.publishDate, now: a.now, since: a.now };
   // Before the plan is read: deciding a day's page writes the week's plan.
   const { startDay } = await import("@/lib/publish/daily");
   const held = await step("hold", () => startDay(a.siteId, a.publishDate));
