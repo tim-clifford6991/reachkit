@@ -8,7 +8,7 @@
 import "../env";
 import { describe, expect, it } from "vitest";
 import { checkGrounding } from "../../../src/lib/generate/rules/grounding";
-import { fitFactRead, newestReads } from "../../../src/lib/generate/pipeline/grounding";
+import { fitFactRead, newestReads, recordedOn } from "../../../src/lib/generate/pipeline/grounding";
 import { checkRivalSource } from "../../../src/lib/generate/rules/rivals";
 import { boundTopFit } from "../../../src/lib/opportunities/derive/fit";
 import { GROUNDED, SOURCE_TEXT } from "../fixtures";
@@ -51,6 +51,12 @@ describe("§8 hard rule 1 — grounded in the customer's own live page", () => {
 
   it("a site fact is read only off its URL's newest read: a sentence an older read had is not quoted", () => {
     expect(newestReads([["https://a.example/", "Names a handful.", 17], ["https://a.example", "Mentions a few.", 24], ["https://a.example/", "", 25]].map(([url, text, day]) => ({ url: `${url}`, text: `${text}`, measuredAt: new Date(Date.UTC(2026, 8, Number(day))) }))).map((page) => page.text)).toEqual(["Mentions a few."]);
+  });
+  it("a stopped row's passage is found on its own page after a re-read changed only its quotes and spacing; one gone is lost", () => {
+    const at = { url: GROUNDED.url, readAt: GROUNDED.readAt }, today = [{ fact: { ...at, passage: "Other." }, sourceText: "Plans start at  €29 – \"no setup fee\". Other." }];
+    const recorded = { ...at, passage: "Plans start at €29 - “no setup fee”." };
+    expect(recordedOn(recorded, today)).toEqual({ fact: { ...today[0]!.fact, passage: recorded.passage }, sourceText: today[0]!.sourceText });
+    expect([{ ...recorded, passage: "Plans start at €39." }, { ...recorded, url: "https://elsewhere.example/" }].map((lost) => recordedOn(lost, today))).toEqual([undefined, undefined]);
   });
   it("an empty passage is not a fact", () => {
     expect(checkGrounding({ grounded: { ...GROUNDED, passage: "   " }, sourceText: SOURCE_TEXT })).toEqual({

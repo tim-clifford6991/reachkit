@@ -191,6 +191,14 @@ export function fitFactRead<T extends { text: string; source: { kind: "page"; ur
   return key !== null && facts.some(({ fact, sourceText }) => urlKey(fact.url) === key && checkGrounding({ grounded: { ...fact, passage: fit.text }, sourceText }) === null) ? fit : null;
 }
 
+/** Today's read a row's recorded passage stands on: the fact that is it, else a read of its own page that still says it
+ *  as the grounding check reads both. The passage stays the recorded one, which the trigger never lets change. */
+export function recordedOn(recorded: { passage: string; url: string }, facts: readonly SourcedFact[]): SourcedFact | undefined {
+  const key = urlKey(recorded.url), grounded = (fact: GroundedFact) => ({ ...fact, passage: recorded.passage });
+  const read = facts.find((sourced) => sourced.fact.passage === recorded.passage) ?? facts.find(({ fact, sourceText }) => key !== null && urlKey(fact.url) === key && checkGrounding({ grounded: grounded(fact), sourceText }) === null);
+  return read === undefined ? undefined : { ...read, fact: grounded(read.fact) };
+}
+
 /** Each URL's newest read only (hard rule 1's source): a sentence an older read had is not on the page now, and a passage
  *  carries the date of the read that says it. An empty shell's read replaces no read that has text. */
 export function newestReads<P extends { url: string; text: string; measuredAt: Date }>(pages: readonly P[]): P[] {
