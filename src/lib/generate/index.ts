@@ -296,7 +296,7 @@ export async function regenerateRestarted(a: { siteId: string; draftId: string; 
 
   const page = { siteId: a.siteId, site, report, opportunity, publishDate: row.scheduled_for, draftId: row.id };
   // A row whose passage left its page can never pass hard rule 1 again: it is rested before any call is bought.
-  const lost = await lostBeforeRewrite(row, (await (await import("./recheck")).siteSets(a.siteId, site, report)).facts);
+  const lost = await lostBeforeRewrite(row, { scanId: report.scanId, domain: site.domain });
   // Research is asked again (a read left on the queue is read free); a restart's 2 hours run from its first ask; a write that throws is rested, never bought again by the next tick.
   const outcome: DayPageOutcome = lost !== null ? { ok: false, because: "rules", draftId: row.id, attempts: lost }
     : opportunity.type !== "fix_page" && (await askDayResearch({ siteId: a.siteId, opportunityId: opportunity.id, writeAs: opportunity.writeAs, now, waitMs: COLLECT.askMs })) > 0 ? { ok: false, because: "research_pending" }

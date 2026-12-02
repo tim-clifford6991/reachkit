@@ -62,7 +62,7 @@ import type { PackNeed } from "../templates";
 import { profileItemsUsed } from "../voice/profile-block";
 import { buildComparisonSet, ownVersions } from "./comparison";
 import { layoutPage, withClosing, type LaidPage } from "./compose";
-import { recordedOn, type SourcedFact } from "./grounding";
+import { allowedFacts, readAllFacts, recordedOn, type SourcedFact } from "./grounding";
 import { packStatements, type ContextPack } from "./pack";
 import { batteryBasis, checkPage, storedClaim } from "./battery";
 import { FIX_OWED, owedParts, tryFix, type FixStop } from "./fix-call";
@@ -498,9 +498,10 @@ function recordedRepairs(meta: unknown): RepairRecord[] {
   return Array.isArray(value) ? (value as RepairRecord[]) : [];
 }
 
-/** A rewrite stopped as `lostFact` before it buys anything, where its row's recorded passage is not on today's pages. */
-export async function lostBeforeRewrite(row: DraftRow, facts: readonly SourcedFact[]): Promise<number | null> {
-  const recorded = readRecordedFact(row.grounded_fact);
+/** A rewrite stopped as `lostFact` before it buys anything, where its row's recorded passage is not on today's allowed facts. */
+export async function lostBeforeRewrite(row: DraftRow, a: { scanId: string; domain: string }): Promise<number | null> {
+  const recorded = readRecordedFact(row.grounded_fact), { confirmedForWriting } = await import("../voice/confirmed");
+  const facts = recorded === null ? [] : allowedFacts(await readAllFacts({ siteId: row.site_id, scanId: a.scanId }), (await confirmedForWriting({ siteId: row.site_id, domain: a.domain })).factsOff);
   return recorded === null || recordedOn(recorded, facts) !== undefined ? null : (await lostFact(row.site_id, row)).attempt;
 }
 
