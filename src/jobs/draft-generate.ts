@@ -65,13 +65,13 @@ export const DRAFT_TICK_CRON = "3 * * * *";
 type Site = Awaited<ReturnType<typeof activeSites>>["sites"][number];
 
 /** One site's due hour, as its run reads it from the event, and its clock where the event carries it. */
-function siteDay(data: JobInput["data"]): { siteId: string; publishDate: string; hour: Date; site: Site | null; again: boolean } {
-  const { siteId, publishDate, hour, timeZone, publishTime, vetoHours, again } = data;
+function siteDay(data: JobInput["data"]): { siteId: string; publishDate: string; hour: Date; site: Site | null; again: boolean; rewrite: boolean } {
+  const { siteId, publishDate, hour, timeZone, publishTime, vetoHours, again, rewrite } = data;
   if (typeof siteId !== "string" || typeof publishDate !== "string" || typeof hour !== "string") {
     throw new TypeError("draft/generate: a site run needs siteId, publishDate and hour");
   }
   const clocked = typeof timeZone === "string" && typeof publishTime === "string" && typeof vetoHours === "number";
-  return { siteId, publishDate, hour: new Date(hour), site: clocked ? { siteId, timeZone, publishTime, vetoHours } : null, again: again === true };
+  return { siteId, publishDate, hour: new Date(hour), site: clocked ? { siteId, timeZone, publishTime, vetoHours } : null, again: again === true, rewrite: typeof rewrite === "string" && rewrite.startsWith("standard_changed") };
 }
 
 /** The event a due day is sent as: the site's clock rides along, so its run can check the publish time. */
@@ -79,7 +79,7 @@ export function dayEvent(site: Site, day: { publishDate: string; hour: Date; aga
   // A day decided again, or a first page sent again, is a delivery of its own: the earlier key is still held by the platform.
   return {
     key: `draft:${site.siteId}:${day.publishDate}${day.again ? `:again${day.rewrite === undefined ? "" : `:${day.rewrite}`}` : day.first ? ":first" : ""}`,
-    data: { siteId: site.siteId, publishDate: day.publishDate, hour: day.hour.toISOString(), timeZone: site.timeZone, publishTime: site.publishTime, vetoHours: site.vetoHours, ...(day.again ? { again: true } : {}) },
+    data: { siteId: site.siteId, publishDate: day.publishDate, hour: day.hour.toISOString(), timeZone: site.timeZone, publishTime: site.publishTime, vetoHours: site.vetoHours, ...(day.again ? { again: true, ...(day.rewrite === undefined ? {} : { rewrite: day.rewrite }) } : {}) },
   };
 }
 
@@ -88,7 +88,7 @@ export function dayEvent(site: Site, day: { publishDate: string; hour: Date; aga
  *  the event names, so a queued or caught-up run still ends it at or
  *  before the publish time. */
 async function draftSite(input: JobInput): Promise<Outcome> {
-  const { siteId, publishDate, hour, site, again } = siteDay(input.data);
+  const { siteId, publishDate, hour, site, again, rewrite } = siteDay(input.data);
   const step = input.step ?? ((_name, body) => body());
   // The owner's test write for a listed site (temporary): one run per key, and nothing the date's own run reads.
   if (input.data.test === true) {
@@ -97,8 +97,8 @@ async function draftSite(input: JobInput): Promise<Outcome> {
     const { outcome } = await writeTestDraft({ siteId, publishDate, key: input.data.key, now: hour, step });
     return outcome === "in_review" ? { outcome: "ran", subjectId: siteId } : { outcome: "degraded", subjectId: siteId, step: `test:${outcome}` };
   }
-  // Decided again, the day keeps the moment it was, so the same weekly commit never asks for it a third time, and its
-  // spend counts from it: held in a step, since every step and retry is an invocation with a `now` of its own.
+  // Decided again, the day keeps the moment it was, so the same weekly commit never asks for it a third time: held in a
+  // step, since every step and retry is an invocation with a `now` of its own.
   const at = again ? new Date(await step("since", async () => input.now.toISOString())) : hour;
   try {
     // BUILD §9's one mail per breakage, before the page this site's broken
@@ -108,7 +108,8 @@ async function draftSite(input: JobInput): Promise<Outcome> {
     await step("notice", () => noticeBrokenDestination({ siteId, now: input.now }));
     // Before the write, so the day's own row is still open and a title planned by older rules is asked again.
     await step("titles", async () => (await import("@/lib/scan/weekly/titles")).titleWeek(siteId));
-    const result = await generateDraft({ siteId, publishDate, now: hour, since: at, clock: input.now, again, ...(input.step === undefined ? {} : { step: input.step }) });
+    // A day re-sent for no page spends what is left of the date's cap; a page a newer standard set aside is written anew.
+    const result = await generateDraft({ siteId, publishDate, now: hour, since: again && !rewrite ? hour : at, clock: input.now, again, ...(input.step === undefined ? {} : { step: input.step }) });
     // Issue 1455: the day keeps its reason after the next tick has run.
     await recordDraftDay(
       "degraded" in result

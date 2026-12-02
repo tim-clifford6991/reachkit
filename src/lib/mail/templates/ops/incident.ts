@@ -1,10 +1,12 @@
 // The owner's incident alert and daily digest. An alert told at once has one shape: the occasion picks the line, and fact rows carry
-// closed names only (a registry job id, an attempt, an error class, a boot check, a site). No customer input, payload, error message
-// or subject id reaches it. Every other occasion is one digest line: its name, its count and its short codes.
-import { SEARCH_READING_WINDOW_D, WEEK_PLAN } from "@/lib/config/constants";
+// closed names only (a registry job id, an attempt, an error class, a boot check, a site), and a day's stopped pages with their
+// rule's sentence, for the owner alone. No payload, error message or subject id reaches it. Every other occasion is one digest line: its name, its count and its short codes.
+import { CAPS, SEARCH_READING_WINDOW_D, WEEK_PLAN } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import type { FactRow, ListRow, MailBlock } from "../../blocks/types";
 import { measured } from "@/lib/measure/measured";
+
+export interface DayAttempt { topic: string; stopped: string; cents: number }
 
 export type OpsIncident =
   // `down`: the job's error-mail claim could not be written, so the database is not answering.
@@ -18,8 +20,8 @@ export type OpsIncident =
   // No error: a scheduled job has not run for twice its interval. Job id, last run and interval in minutes.
   | { occasion: "job-stale"; jobId: string; lastRunAt: string; intervalMinutes: number }
   // No error: a paying site's publish time passed with no page. Owner-only, so the site is named; the reason is its `draft_days` code.
-  // A stall told in the same hour rides the same mail.
-  | { occasion: "no-draft-at-publish"; domain: string; date: string; reason: string; stalled?: { lastDelivered: string; days: number } }
+  // A stall told in the same hour rides the same mail; `attempts`, each page the day wrote and the rule that stopped it, with its cost.
+  | { occasion: "no-draft-at-publish"; domain: string; date: string; reason: string; attempts?: readonly DayAttempt[]; stalled?: { lastDelivered: string; days: number } }
   // No error: an autopilot site has gone twice its cadence with no page. Owner-only, so the site is named.
   | { occasion: "autopilot-stalled"; domain: string; lastDelivered: string; days: number }
   // No error: the writing rules stopped one draft twice. Each rule of the last attempt, with its breaking sentences where it points at them.
@@ -180,7 +182,9 @@ function factsOf(incident: AtOnce): FactRow[] {
       return [
         { label: "mail.ops.incident.fact.site", value: closedDomain(incident.domain) },
         { label: "mail.ops.incident.fact.date", value: closedDate(incident.date) },
-        { label: "mail.ops.incident.fact.cause", value: closedReason(incident.reason) },
+        // The attempts name their own pages, so the cause keeps the chain's codes and the date's spend of its cap.
+        { label: "mail.ops.incident.fact.cause", value: `${closedReason(incident.reason.replace(/;(?:topic|draft):[0-9a-f-]+/g, ""))}${incident.attempts?.length ? ` · ${count(incident.attempts.reduce((sum, t) => sum + t.cents, 0))}¢ of ${CAPS.DRAFT_C}¢` : ""}` },
+        ...(incident.attempts ?? []).map((t): FactRow => ({ label: "mail.ops.incident.fact.attempt", value: sentenceValue(`${t.topic || "untitled"} — ${t.stopped} (${count(t.cents)}¢)`) })),
         ...(incident.stalled === undefined ? [] : stallFacts(incident.stalled)),
       ];
     case "autopilot-stalled":

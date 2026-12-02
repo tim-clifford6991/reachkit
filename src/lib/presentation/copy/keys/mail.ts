@@ -606,7 +606,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.ops.incident.job-stale": "A scheduled job has not run for more than twice its usual interval.",
   "mail.ops.incident.fact.last-run": "Last run",
   "mail.ops.incident.fact.interval": "Runs every (minutes)",
-  "mail.ops.incident.no-draft-at-publish": "A site's publish time passed with no page for the day. The cause is the one its draft run recorded.",
+  "mail.ops.incident.no-draft-at-publish": "A site's publish time passed with no page for the day. Edit the stopped page, or press Write It Again.",
   "mail.ops.incident.fact.date": "Date",
   // Issue 1536: a site on autopilot that has gone twice its cadence without a delivered page.
   "mail.ops.incident.autopilot-stalled": "A site on autopilot has had no page delivered for twice its publishing cadence. Its draft days in the database say why each day had none.",

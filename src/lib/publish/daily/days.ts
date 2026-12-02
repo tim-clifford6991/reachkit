@@ -60,6 +60,8 @@ export interface DraftDayStore {
   goingOutFrom(siteId: string, publishDate: string): Promise<boolean>;
   /** Whether the site holds a draft dated before `publishDate`. */
   draftedBefore(siteId: string, publishDate: string): Promise<boolean>;
+  /** Each written page these ids name: its title, the first rule that stopped it with what it said, and its cost; absent, none. */
+  attemptsIn?(draftIds: readonly string[]): Promise<readonly { topic: string; stopped: string; cents: number }[]>;
   /** The reason the date's due hour recorded, or `null`. */
   reasonOn(siteId: string, publishDate: string): Promise<string | null>;
   /** Of these days, the ones whose due hour recorded how it ended, with that ending (`outcome:reason`) and when. */
@@ -161,7 +163,7 @@ export async function startedBetween(siteId: string, from: string, to: string): 
 }
 
 /** The owed days no due hour recorded (a missed tick, or a run killed first) or one left with research still queued;
- *  a first day was not owed. And, `again`, a day the generator left with no page, short of a harm stop, before a newer
+ *  a first day was not owed. And, `again`, a day the generator left with no page, a harm stop's too, before a newer
  *  commit (a weekly pass's or a re-plan's that changed the week), decided once more against that week, or whose waiting page a newer
  *  standard set aside, under that standard's own key, or else re-sent once under `retry`. An unreadable store gives none, and the next tick asks again. Never throws. */
 export async function missedDays<T extends DraftDay & { readonly hour?: Date }>(days: readonly T[]): Promise<readonly (T & { again?: true; rewrite?: string })[]> {
@@ -179,9 +181,9 @@ export async function missedDays<T extends DraftDay & { readonly hour?: Date }>(
       } else if (kept.ended?.startsWith("no_page:generate:research_pending") === true) {
         // Research still on the queue measured nothing, so the open day is asked again and the next ask reads it at 0¢.
         missed.push(day);
-      } else if (kept.ended?.startsWith("no_page:generate:") && !kept.ended.includes(";harm_stop") && kept.decidedAt !== undefined) {
+      } else if (kept.ended?.startsWith("no_page:generate:") && kept.decidedAt !== undefined) {
         const committed = (await store.committedAt?.(day.siteId)) ?? null;
-        // Once, while the publish time is ahead, and never behind a harm stop: a newer commit, else the due hour's own run.
+        // Once, while the publish time is ahead: a newer commit, else the due hour's own run; a harm stop rests its topic, never the day.
         if (committed !== null && Date.parse(committed) > Date.parse(kept.decidedAt)) missed.push({ ...day, again: true });
         else if (Date.parse(kept.decidedAt) === day.hour?.getTime()) missed.push({ ...day, again: true, rewrite: "retry" });
       }
@@ -263,10 +265,11 @@ export async function alertSiteDay(a: { site: DailySite; hour: Date }): Promise<
     if (missed === null && stalled === null) return 0;
     const domain = (await days.domainOf(siteId)) ?? "unknown";
     const { reportIncident } = await import("@/lib/mail/ops");
+    const attempts = missed === null ? [] : ((await days.attemptsIn?.([...missed.matchAll(/;draft:([0-9a-f-]{36})/g)].map((m) => m[1]!))) ?? []);
     await reportIncident(
       missed === null
         ? { occasion: "autopilot-stalled", domain, ...stalled! }
-        : { occasion: "no-draft-at-publish", domain, date, reason: missed, ...(stalled === null ? {} : { stalled }) }
+        : { occasion: "no-draft-at-publish", domain, date, reason: missed, attempts, ...(stalled === null ? {} : { stalled }) }
     );
     return 1;
   } catch {
@@ -287,35 +290,17 @@ export async function untoldMisses(a: { from: string; to: string }): Promise<rea
 function databaseDraftDayStore(): DraftDayStore {
   return {
     async record(a) {
-      const { error } = await publishDb()
-        .from("draft_days")
-        .upsert(
-          {
-            site_id: a.siteId,
-            publish_date: a.publishDate,
-            outcome: a.outcome,
-            reason: a.reason,
-            decided_at: a.at.toISOString(),
-          },
-          { onConflict: "site_id,publish_date" }
-        );
+      const row = { site_id: a.siteId, publish_date: a.publishDate, outcome: a.outcome, reason: a.reason, decided_at: a.at.toISOString() };
+      const { error } = await publishDb().from("draft_days").upsert(row, { onConflict: "site_id,publish_date" });
       if (error !== null) throw new Error(error.message);
     },
     async statesOn(siteId, publishDate) {
-      const { data, error } = await publishDb()
-        .from<{ state: string; transitions: unknown }>("drafts")
-        .select("state, transitions")
-        .eq("site_id", siteId)
-        .eq("scheduled_for", publishDate);
+      const { data, error } = await publishDb().from<{ state: string; transitions: unknown }>("drafts").select("state, transitions").eq("site_id", siteId).eq("scheduled_for", publishDate);
       if (error !== null) throw new Error(error.message);
       return data ?? [];
     },
     async setUpSince(siteIds, since) {
-      const { data, error } = await publishDb()
-        .from<{ id: string }>("sites")
-        .select("id")
-        .in("id", [...siteIds])
-        .gte("setup_completed_at", since.toISOString());
+      const { data, error } = await publishDb().from<{ id: string }>("sites").select("id").in("id", [...siteIds]).gte("setup_completed_at", since.toISOString());
       if (error !== null) throw new Error(error.message);
       return (data ?? []).map((row) => row.id);
     },
@@ -364,6 +349,16 @@ function databaseDraftDayStore(): DraftDayStore {
       if (error !== null) throw new Error(error.message);
       return (data ?? []).length > 0;
     },
+    async attemptsIn(ids) {
+      if (ids.length === 0) return [];
+      const { data, error } = await publishDb().from<{ title: string | null; cost_cents: number | null; rule_failures: unknown }>("drafts").select("title, cost_cents, rule_failures").in("id", [...ids]);
+      if (error !== null) throw new Error(error.message);
+      const { readRecordedRules, stops } = await import("@/lib/generate/record");
+      return (data ?? []).map((row) => {
+        const failure = readRecordedRules(row.rule_failures)?.find(stops), said = failure?.detail as { sentence?: string; figure?: string; sentences?: string[]; matchedEntry?: string } | undefined;
+        return { topic: row.title ?? "", stopped: failure === undefined ? "step_failed" : `${failure.rule}: ${said?.sentence ?? said?.figure ?? said?.sentences?.[0] ?? said?.matchedEntry ?? ""}`, cents: Number(row.cost_cents ?? 0) };
+      });
+    },
     async reasonOn(siteId, publishDate) {
       const { data, error } = await publishDb()
         .from<{ outcome: string | null; reason: string | null }>("draft_days")
@@ -403,7 +398,7 @@ function databaseDraftDayStore(): DraftDayStore {
       if (error !== null) throw new Error(error.message);
       const week = data?.[0]?.week_start;
       // The week's plan is committed minutes after its scan closes; the commit step's own record is the time it was.
-      const commit = week === undefined ? null : await publishDb().from<{ at: string }>("ops_events").select("at").eq("kind", "week_research").eq("site_id", siteId).eq("code", week).limit(1);
+      const commit = week === undefined ? null : await publishDb().from<{ at: string }>("ops_events").select("at").eq("kind", "week_research").eq("site_id", siteId).eq("code", week).order("at", { ascending: false }).limit(1);
       // A re-plan that changed the week commits it again; its claim reads the date it planned from, else `unchanged`, `held`, `empty` or `no-week`.
       const replan = await publishDb().from<{ at: string }>("ops_events").select("at").eq("kind", "week_replanned").eq("site_id", siteId)
         .not("read", "in", '("unchanged","held","empty","no-week")').order("at", { ascending: false }).limit(1);
