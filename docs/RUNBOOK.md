@@ -477,7 +477,7 @@ not a later page is going out (*"A site's publish time passed with no page for t
 row's reason, and `missing_alerted_at` records it. A row with only `missing_alerted_at` set is a date
 whose due hour never ran for that site, for example a tick that did not fire or a site not selected
 then. `no_page` with `generate:no_opportunity` and open, ready rows on file means the ranking left
-nothing for the day: read `opportunities` for the site and SPEC §7's *The cap never empties a day*.
+nothing for the day: read `opportunities` for the site and SPEC §7's *The cap never empties a day*. A reason ending `;ceiling:site` or `;ceiling:product` names the daily ceiling that refused the day's calls; a date's own `CAPS.DRAFT_C` never ends a day (SPEC §7).
 
 The check after a tick (issue 1477) is each site's latest decided date, with how many open, ready
 topics it held:

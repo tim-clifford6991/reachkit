@@ -15,7 +15,7 @@ import { serpOrganic } from "@/lib/vendors/dataforseo/serp";
 import type { CostContext } from "@/lib/costs";
 import type { StoredReport } from "@/lib/scan/report";
 import type { DayPageOutcome } from ".";
-import { openDayCost, roomForFix } from "./cost";
+import { openDayCost } from "./cost";
 import { targetSearches } from "./pipeline";
 import { siteRulesOf } from "./pipeline/battery";
 import { fold, rivalsOnlyVersus, type ContextPack } from "./pipeline/pack";
@@ -249,11 +249,11 @@ async function writtenUpdate(page: Day & { opportunity: Opportunity }, marks: Me
 }
 
 /** The day's update (SPEC §7): each candidate's one target SERP read on the normal queue, cached or bought inside the
- *  date's cap, and the first whose research reads is written. `null` where none kept the day. */
+ *  date's spend with one page's room, and the first whose research reads is written. `null` where none kept the day. */
 async function dayUpdate(day: Day, trigger: string, now: Date, cost: CostContext, giveUp: () => Promise<void>, passed: string[]): Promise<{ ok: true; draftId: string } | null> {
   const locale = await siteLocale(day.siteId);
   for (const { page, early } of await updateCandidates(day.siteId, now, passed)) {
-    if (cost.capHit() || !roomForFix(cost)) return (passed.push("cap"), null);
+    if (cost.capHit()) return (passed.push("ceiling"), null);
     const [read] = researchSerps({ siteId: day.siteId, locale, target: page.row.targetQuery!, study: false }, RESEARCH.queueWaitS * 1000);
     const serp = await serpOrganic(cost, read!);
     if (serp.kind === "unmeasured") {
@@ -305,7 +305,7 @@ export async function refreshForDay(a: {
   // The row the rules stopped gives up its date to the page written next, as a stopped topic does to its spare.
   const giveUp = async () => void (holds ? await store.patchDraft(a.stopped!, { scheduled_for: null }) : undefined);
   const inDay = <T>(body: (cost: CostContext) => Promise<T>): Promise<T | { ok: false; because: "already_drafted" } | null> =>
-    // Opened at what the date has already spent, so the day keeps its one CAP_DRAFT.
+    // Opened at what the date has already spent, with room for one page however much that is.
     openDayCost({ scanId: report.scanId, siteId: a.siteId, since: a.since ?? now }, body).catch((error: unknown) => {
       if (error instanceof DraftDateTaken) return { ok: false, because: "already_drafted" } as const;
       // The customer stopped this page as it was saved: the day ends as its own did.
