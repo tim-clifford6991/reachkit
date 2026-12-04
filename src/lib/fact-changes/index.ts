@@ -66,7 +66,7 @@ export async function correctChangedFacts(a: { siteId: string; domain: string; s
       const touched = due.filter((change) => mentions.some((mention) => mention.set === change.key));
       if (touched.length === 0) continue;
       const record = (outcome: { draftId: string | null; outcome: string; cents: number }) => {
-        for (const change of touched) pages.get(change.key)!.set(url, { url, ...outcome, tries: (tried(change)?.tries ?? 0) + (outcome.draftId === null ? 0 : 1), scan: a.scanId });
+        for (const change of touched) pages.get(change.key)!.set(url, { url, ...outcome, cents: (tried(change)?.cents ?? 0) + outcome.cents, tries: (tried(change)?.tries ?? 0) + (outcome.draftId === null ? 0 : 1), scan: a.scanId });
       };
       // The customer's words, and a page whose refresh they stopped, are theirs: listed, never corrected.
       const why = typeof meta.first_edited_at === "string" ? "edited" : stopped.has(addressKey(url)) ? "stopped" : world === null ? "window" : null;
@@ -77,7 +77,7 @@ export async function correctChangedFacts(a: { siteId: string; domain: string; s
       const corrected = async () => {
         const opportunity = await opportunityById(live.draft.opportunity_id);
         if (opportunity === null) return { draftId: null, outcome: "left:no_topic", cents: 0 };
-        return correctPage({ siteId: a.siteId, scanId: a.scanId, url, live, words, mentions: mentions.filter((mention) => touched.some((change) => change.key === mention.set)), changes: touched, world: { ...world, opportunity, now: a.now }, language, locale, now: a.now });
+        return correctPage({ siteId: a.siteId, scanId: a.scanId, url, live, words, mentions: mentions.filter((mention) => touched.some((change) => change.key === mention.set)), changes: touched, world: { ...world, opportunity, now: a.now }, language, locale, now: a.now, priorCents: Math.max(0, ...touched.map((change) => tried(change)?.cents ?? 0)) });
       };
       // One page that cannot be corrected leaves the rest to be.
       record(await corrected().catch((error: unknown) => (console.warn(JSON.stringify({ event: "fact_not_corrected", siteId: a.siteId, url, why: error instanceof Error ? error.message : "error" })), { draftId: null, outcome: "left:error", cents: 0 })));

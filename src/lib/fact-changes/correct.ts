@@ -102,6 +102,8 @@ export async function correctPage(a: {
   language: Language;
   locale: Locale;
   now: Date;
+  /** What this page's earlier tries spent, so its calls never pass `PAGE_CALL_C` in all. */
+  priorCents: number;
 }): Promise<PageOutcome> {
   const store = generateStore();
   const meta = (typeof a.live.draft.meta === "object" && a.live.draft.meta !== null ? a.live.draft.meta : {}) as Record<string, unknown>;
@@ -112,28 +114,35 @@ export async function correctPage(a: {
   const grounded = resourced(a.live.draft.grounded_fact, a.changes, a.language);
   // The row is saved before any call, so a retried step finds it and buys nothing twice.
   const draftId = await store.insertDraft({ site_id: a.siteId, opportunity_id: a.live.draft.opportunity_id, state: "generating", title: first.words.title, body_md: first.words.body, grounded_fact: grounded, attribution: a.live.draft.attribution, scheduled_for: null, cost_cents: 0, meta: versionMeta });
-  const calls = first.left.map((mention) => mention.text).concat(a.mentions.filter((mention) => mention.fix === "call" && (mention.place === "body" || mention.place === "answer")).map((mention) => mention.text));
-  const call = await rewritten({ scanId: a.scanId, draftId, priorCents: 0, spans: [...new Set(calls)], changes: a.changes, language: a.language, locale: a.locale });
-  const done = corrected(a.words, a.mentions, call.texts, a.language);
+  let cents = 0, entered = false;
   const { transition } = await import("@/lib/publish/machine");
   const aside = async (why: string): Promise<PageOutcome> => {
-    await store.patchDraft(draftId, { cost_cents: call.cents });
+    await store.patchDraft(draftId, { cost_cents: cents });
     await transition(draftId, "needs_attention", { kind: "system", job: "draft/generate" }, { reason: why.startsWith("rules:") ? (why as `rules:${string}`) : (`step_failed:fact_${why}` as const) });
     console.log(JSON.stringify({ event: "fact_not_corrected", siteId: a.siteId, url: a.url, draftId, why }));
-    return { draftId, outcome: `left:${why}`, cents: call.cents };
+    return { draftId, outcome: `left:${why}`, cents };
   };
-  if (done.left.length > 0) return aside([...new Set(done.left.map((mention) => mention.place))].join(","));
-  const version: DraftRow = { ...a.live.draft, id: draftId, title: done.words.title, grounded_fact: grounded, rule_failures: null, hard_rule_attempts: 0, meta: { ...versionMeta, heading: done.words.heading, description: done.words.description, faq: done.words.faq } };
-  const checked = await checkStoredAt0(version, done.words.body, { ...a.world, now: a.now, versionsAt: { url: a.url, draftIds: await store.versionsAt(a.siteId, a.url) } });
-  if (checked.kind !== "checked") return aside(checked.kind === "held" ? "title" : "no_page");
-  await store.patchDraft(draftId, { ...checked.patch, title: done.words.title, cost_cents: call.cents });
-  if (!checked.passed) return aside(`rules:${checked.failed.map((failure) => failure.rule).join(",")}`);
-  const { enterReview, publishDueAt } = await import("@/lib/publish/attempt/window");
-  const entry = await enterReview({ draftId, at: a.now });
-  if (entry.kind !== "entered") return aside(entry.reason);
-  // The engines' date is the moment the corrected words go out; the planner's stays the live version's.
-  const due = await publishDueAt(draftId);
-  if (due !== null) await store.patchDraft(draftId, { meta: { ...(checked.patch.meta as Record<string, unknown>), correctedAt: due.at.toISOString() } });
-  console.log(JSON.stringify({ event: "fact_corrected", siteId: a.siteId, url: a.url, draftId, sets: marker.sets, cents: call.cents }));
-  return { draftId, outcome: "corrected", cents: call.cents };
+  // A version that throws before review is set aside, so it never holds its page as `generating`.
+  return corrects().catch((error: unknown) => (entered ? Promise.reject(error) : aside("error")));
+  async function corrects(): Promise<PageOutcome> {
+    const calls = first.left.map((mention) => mention.text).concat(a.mentions.filter((mention) => mention.fix === "call" && (mention.place === "body" || mention.place === "answer")).map((mention) => mention.text));
+    const call = await rewritten({ scanId: a.scanId, draftId, priorCents: a.priorCents, spans: [...new Set(calls)], changes: a.changes, language: a.language, locale: a.locale });
+    cents = call.cents;
+    const done = corrected(a.words, a.mentions, call.texts, a.language);
+    if (done.left.length > 0) return aside([...new Set(done.left.map((mention) => mention.place))].join(","));
+    const version: DraftRow = { ...a.live.draft, id: draftId, title: done.words.title, grounded_fact: grounded, rule_failures: null, hard_rule_attempts: 0, meta: { ...versionMeta, heading: done.words.heading, description: done.words.description, faq: done.words.faq } };
+    const checked = await checkStoredAt0(version, done.words.body, { ...a.world, now: a.now, versionsAt: { url: a.url, draftIds: await store.versionsAt(a.siteId, a.url) } });
+    if (checked.kind !== "checked") return aside(checked.kind === "held" ? "title" : "no_page");
+    await store.patchDraft(draftId, { ...checked.patch, title: done.words.title, cost_cents: call.cents });
+    if (!checked.passed) return aside(`rules:${checked.failed.map((failure) => failure.rule).join(",")}`);
+    const { enterReview, publishDueAt } = await import("@/lib/publish/attempt/window");
+    const entry = await enterReview({ draftId, at: a.now });
+    if (entry.kind !== "entered") return aside(entry.reason);
+    entered = true;
+    // The engines' date is the moment the corrected words go out; the planner's stays the live version's.
+    const due = await publishDueAt(draftId);
+    if (due !== null) await store.patchDraft(draftId, { meta: { ...(checked.patch.meta as Record<string, unknown>), correctedAt: due.at.toISOString() } });
+    console.log(JSON.stringify({ event: "fact_corrected", siteId: a.siteId, url: a.url, draftId, sets: marker.sets, cents: call.cents }));
+    return { draftId, outcome: "corrected", cents: call.cents };
+  }
 }
