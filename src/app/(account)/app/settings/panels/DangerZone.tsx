@@ -8,7 +8,7 @@ import { X } from "lucide-react";
 import { Linked } from "../Linked";
 import { CARD, CARD_BODY, CARD_LEAD, CARD_TITLE, DIALOG_BOX, TARGET } from "../frame";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ERASURE_DAYS } from "@/lib/config/constants";
+import { ERASURE_DAYS, GUARANTEE_DAYS } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { writtenLine } from "../../_shell/written";
 import { useAction } from "./useAction";
@@ -47,7 +47,7 @@ const SURE_LINES: readonly CopyKey[] = [
   "danger.delete-account.sure.kept",
   "danger.delete-account.sure.erased",
 ];
-const DAYS = { days: String(ERASURE_DAYS) };
+const DAYS = { days: String(ERASURE_DAYS), guaranteeDays: String(GUARANTEE_DAYS) };
 
 const DANGER: readonly { action: Extract<ActionKey, "unpublish_all" | "delete_account">; label: CopyKey; consequence: CopyKey }[] = [
   {
