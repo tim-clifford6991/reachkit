@@ -18,6 +18,9 @@ import { claimSets, setPages, setsHeld, storePages, type SetPage } from "./store
 /** How often a page left uncorrected is tried, its first pass and the next. */
 const TRIES = 2;
 
+/** The newest scans of each kind read for a change (RUNBOOK §9): at most ~1,040 buffers on reachkit.app's history. */
+const RECENT_SCANS = 12;
+
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value : null);
 
 /** The rivals a place may name: each recorded name or domain, and a domain's own name. */
@@ -36,7 +39,7 @@ function liveWords(title: string | null, body: string, meta: Record<string, unkn
 export async function correctChangedFacts(a: { siteId: string; domain: string; scanId: string; now: Date; untilMs: number }): Promise<{ left: number }> {
   try {
     const locale = await siteLocale(a.siteId), { language } = locale;
-    const reads = (await readMeasuredText({ siteId: a.siteId, customerOnly: true })).map((read) => ({ url: read.url, text: read.text, at: read.measuredAt, ...(read.rendered === true ? { rendered: true as const } : {}) }));
+    const reads = (await readMeasuredText({ siteId: a.siteId, customerOnly: true, recent: RECENT_SCANS })).map((read) => ({ url: read.url, text: read.text, at: read.measuredAt, ...(read.rendered === true ? { rendered: true as const } : {}) }));
     const changes = factChanges(a.siteId, lastTwoReads(reads), language);
     if (changes.length === 0) return { left: 0 };
     await claimSets(a.siteId, a.scanId, changes);

@@ -50,9 +50,10 @@ export function mentionIn(text: string, place: Place, change: FactChange, whose:
   const own = new Set(stated.flatMap((figure) => figure.values));
   if (fresh.length > 0 && fresh.every((figure) => figure.values.some((value) => own.has(value)))) return null;
   if (rivalOnly(text, whose)) return null;
-  // It computes or compares with the figure where it names a rival, gives a share, or states another of its kind.
-  const compares = whose.rivals.some((rival) => says(text, rival)) || /%/.test(text) || figuresIn(text, language, true).filter((figure) => figure.kind === change.kind).length > 1;
-  const swap = !compares && stated.length === 1 && fresh.length === 1;
+  // It computes or compares with the figure where it names a rival, gives a share, or states another price, or another
+  // count of the same thing.
+  const compares = whose.rivals.some((rival) => says(text, rival)) || /%/.test(text) || figuresIn(text, language, true).filter((figure) => figure.kind === change.kind && (change.kind === "price" || figure.key === change.unit)).length > 1;
+  const swap = !compares && stated.length === 1 && new Set(fresh.flatMap((figure) => figure.values)).size === 1;
   const fix = swap ? { swap: text.replace(stated[0]!.raw, fresh[0]!.raw) } : compares && (place === "body" || place === "answer") ? "drop" : "call";
   return { place, text, set: change.key, fix };
 }
@@ -87,9 +88,10 @@ export function mentionsOn(words: LiveWords, changes: readonly FactChange[], who
   ];
   const out: Mention[] = [];
   for (const { place, text } of places) {
-    // One place is corrected once, by the first set that names it.
-    const mention = changes.map((change) => mentionIn(text, place, change, whose, language)).find((found) => found !== null);
-    if (mention !== undefined && mention !== null && !out.some((held) => held.place === place && held.text === text)) out.push(mention);
+    // One place is corrected once: a swap fixes one set, so a place two sets name is dropped or rewritten whole.
+    const found = changes.map((change) => mentionIn(text, place, change, whose, language)).filter((mention) => mention !== null);
+    const mention = found.length < 2 ? found[0] : { ...found[0]!, fix: found.some((each) => each.fix === "drop") ? ("drop" as const) : ("call" as const) };
+    if (mention !== undefined && !out.some((held) => held.place === place && held.text === text)) out.push(mention);
   }
   return out;
 }

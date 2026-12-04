@@ -178,14 +178,15 @@ describe("a changed fact's corrections, run twice (SPEC §7)", () => {
     installSiteSpendRpc(db);
     db.rpcs.set("fetches_spend_since", () => 0);
     createMock.mockReset().mockResolvedValue(toolUseMessage({ spans: Array.from({ length: 12 }, (_, id) => ({ id, text: "ReachKit is €49 a month if you start by 15 Jan 2027, and €79 for new customers from 16 Jan." })) }, 300, 60, "generate_fact_correct"));
+    const [first, firstText] = read("f-0", "scan-1", "2026-11-23T04:00:00.000Z", "ReachKit is €49 a month.");
     const [old, oldText] = read("f-1", "scan-1", "2026-11-30T04:00:00.000Z", "ReachKit is €49 a month.");
     const [now, nowText] = read("f-2", "scan-2", "2026-12-07T04:00:00.000Z", "ReachKit is €49 a month if you start by 15 Jan 2027, and €79 for new customers from 16 Jan.");
     db.seed("users", [{ id: "u1", email: "owner@example.com" }]);
     db.seed("sites", [site({ user_id: "u1", domain: "reachkit.app", publish_time: "09:00", competitors: ["otterly.ai", "Profound"] })]);
     db.seed("destinations", [{ id: "d1", site_id: "s1", kind: "hosted", deleted_at: null }]);
     db.seed("scans", [{ id: "scan-1", site_id: "s1", domain: "reachkit.app", created_at: "2026-11-30T04:00:00.000Z" }, { id: "scan-2", site_id: "s1", domain: "reachkit.app", created_at: "2026-12-07T04:00:00.000Z", report: report() }]);
-    db.seed("fetches", [old, now]);
-    db.seed("fetch_text", [oldText, nowText]);
+    db.seed("fetches", [first, old, now]);
+    db.seed("fetch_text", [firstText, oldText, nowText]);
     db.seed("opportunities", [{ id: page.opportunity_id, site_id: "s1", family: "write", type: "keyword_page", status: "done", target_query: "aeo vs geo", target_ref: "aeo-vs-geo", proposed_slug: "aeo-vs-geo", evidence: { family: "write", query: "aeo vs geo" }, acceptance: { form: "top20", query: "aeo vs geo" } }]);
     db.seed("drafts", [{ ...page, site_id: "s1", state: "published", scheduled_for: "2026-10-25" }]);
     db.seed("publications", [{ id: "p-live", site_id: "s1", draft_id: page.id, live_url: LIVE, published_at: "2026-10-25T07:00:00.000Z", unpublished_at: null, destination: "hosted" }]);
