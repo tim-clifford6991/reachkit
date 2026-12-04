@@ -443,9 +443,11 @@ describe("SPEC §3 — a full refund or an opened dispute ends access at once", 
   });
 
   it("a full refund, a dispute and a cancel never free a founder place", async () => {
-    setOfferStore({ heldPlaces: async () => [{ place: 1, takenAt: NOW }], insert: async () => "failed", heldBy: async () => null });
+    const [rows, other, sent] = [[{ place: 1, takenAt: NOW }], [] as string[], [] as number[]];
+    const store = { heldPlaces: async () => rows.map((r) => ({ ...r })), insert: async () => "failed" as const, heldBy: async () => null };
+    setOfferStore(new Proxy(store, { get: (t, k) => (k in t ? t[k as keyof typeof t] : (other.push(String(k)), async () => undefined)) }));
     paying({ paidThrough: later });
-    for (const e of [FULL, charge("charge.dispute.created", { id: "dp_1", charge: "ch_1" }), subscriptionEvent({ type: "customer.subscription.deleted", periodEnd: later, status: "canceled" })]) await deliver(e);
-    expect(await placesTaken().finally(() => setOfferStore(null))).toEqual({ taken: 1, left: 19, of: 20 });
+    for (const e of [FULL, charge("charge.dispute.created", { id: "dp_1", charge: "ch_1" }), subscriptionEvent({ type: "customer.subscription.deleted", periodEnd: later, status: "canceled" })]) sent.push(await deliver(e));
+    expect({ sent, rows, other, count: await placesTaken().finally(() => setOfferStore(null)) }).toEqual({ sent: [200, 200, 200], rows: [{ place: 1, takenAt: NOW }], other: [], count: { taken: 1, left: 19, of: 20 } });
   });
 });
