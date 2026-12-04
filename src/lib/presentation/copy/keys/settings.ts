@@ -462,7 +462,7 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.billing.route": "Reply to any ReachKit email or use {control}.",
 
   "settings.month.title": "This Month",
-  "settings.month.period": "{from} to {to}. All included in {price}.",
+  "settings.month.period": "{from} to {to}.",
   "settings.month.live": "pages went live",
   "settings.month.reports": "Monday mails",
   "settings.month.asked": "searches and AI questions checked",
