@@ -100,4 +100,9 @@ describe("a reading that did not come back is not invented", () => {
       }).success
     ).toBe(false);
   });
+  it("an over-full list keeps its first items and a non-string item still fails", () => {
+    const reading = { siteName: null, products: [], claims: [], voice: { text: "", tone: "", person: "", vocabulary: [..."abcdefghi"], claimsToKeep: [], claimsToAvoid: [] } };
+    expect(SITE_READING_SCHEMA.parse(reading).voice.vocabulary).toEqual([..."abcdefgh"]);
+    expect(SITE_READING_SCHEMA.safeParse({ ...reading, products: [1] }).success).toBe(false);
+  });
 });

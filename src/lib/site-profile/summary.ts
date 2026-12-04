@@ -65,21 +65,26 @@ export const VOICE_LIST_MAX = Object.freeze({
   claimsToAvoid: 6,
 } as const);
 
+// One word past a cap must not lose the reading; `preprocess` (not `transform`) keeps the cap in the tool's JSON Schema.
+function capped(max: number) {
+  return z.preprocess((value) => (Array.isArray(value) ? value.slice(0, max) : value), z.array(z.string()).max(max));
+}
+
 /** Parsed against exactly the fields below and no others (`strictObject`),
  *  the same posture `PROFILE_SCHEMA` takes: an answer carrying a field
  *  nobody asked for does not parse, and a call that does not parse is a
  *  failed call rather than a rescued one. */
 export const SITE_READING_SCHEMA = z.strictObject({
   siteName: z.string().nullable(),
-  products: z.array(z.string()).max(VOICE_LIST_MAX.products),
-  claims: z.array(z.string()).max(VOICE_LIST_MAX.claims),
+  products: capped(VOICE_LIST_MAX.products),
+  claims: capped(VOICE_LIST_MAX.claims),
   voice: z.strictObject({
     text: z.string(),
     tone: z.string(),
     person: z.string(),
-    vocabulary: z.array(z.string()).max(VOICE_LIST_MAX.vocabulary),
-    claimsToKeep: z.array(z.string()).max(VOICE_LIST_MAX.claimsToKeep),
-    claimsToAvoid: z.array(z.string()).max(VOICE_LIST_MAX.claimsToAvoid),
+    vocabulary: capped(VOICE_LIST_MAX.vocabulary),
+    claimsToKeep: capped(VOICE_LIST_MAX.claimsToKeep),
+    claimsToAvoid: capped(VOICE_LIST_MAX.claimsToAvoid),
   }),
 });
 
@@ -93,7 +98,7 @@ export const SITE_READING_FIELDS: Readonly<Record<string, string>> = Object.free
   "voice.text": "one short paragraph describing how these pages sound, addressed to the business owner, in the plain register of the pages themselves; it is shown to them to edit, so write what is true of their writing and nothing about us",
   "voice.tone": "one string: the tone of the writing",
   "voice.person": "one string: the grammatical person the pages address the reader in",
-  "voice.vocabulary": `at most ${VOICE_LIST_MAX.vocabulary} short strings: words these pages use for their own subject, and the words they avoid in their place`,
+  "voice.vocabulary": `at most ${VOICE_LIST_MAX.vocabulary} short strings: words these pages use for their own subject`,
   "voice.claimsToKeep": `at most ${VOICE_LIST_MAX.claimsToKeep} short strings: specific claims the pages already make that later writing should keep making`,
   "voice.claimsToAvoid": `at most ${VOICE_LIST_MAX.claimsToAvoid} short strings: kinds of claim these pages never make and later writing should not start making`,
 });
