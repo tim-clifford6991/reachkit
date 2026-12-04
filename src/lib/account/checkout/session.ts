@@ -38,6 +38,7 @@ import {
   REFUSED_MARKER,
 } from "../identity/addresses";
 import { env } from "@/lib/config/env";
+import { now } from "@/lib/config/now";
 import { checkoutParams, type CheckoutParams } from "./params";
 import { resolveOrigin, type CheckoutOrigin } from "./origin";
 import { checkoutEvent } from "./redaction";
@@ -104,7 +105,7 @@ export async function createCheckoutSession(a: {
 
   try {
     const session = await stripe().checkout.sessions.create({
-      ...toVendorParams(checkoutParams()),
+      ...toVendorParams(checkoutParams(now())),
       ...returnUrls(returnTo.url),
       metadata,
     });

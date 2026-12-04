@@ -121,6 +121,16 @@ describe("the live read", () => {
     await expect(assertLivePriceMatchesSpec()).resolves.toBeUndefined();
   });
 
+  it("a list Price that is not the list amount fails, naming its binding", async () => {
+    const state = newStripeDouble();
+    state.price = matchingPrice();
+    state.listPrice = { ...matchingPrice(), unit_amount: PRICE_EUR_CENTS };
+    setStripe(stripeDouble(state));
+    const error = await assertLivePriceMatchesSpec().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(PriceObjectMismatch);
+    expect((error as Error).message).toContain("STRIPE_LIST_PRICE_ID");
+  });
+
   it("a live price the vendor reports as exclusive fails the boot assertion", async () => {
     const state = newStripeDouble();
     state.price = { ...matchingPrice(), tax_behavior: "exclusive" };

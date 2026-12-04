@@ -1,6 +1,6 @@
-// BUILD §4.7 — Billing, plate F3: the state, the plan and price (ours), the first-50 lines, the day access runs to,
-// and one control to the one Stripe destination. No amount is read from Stripe (owner ruling, #34) and no refund
-// date is shown (SPEC); `paid_through` arrives written, in the customer's own zone.
+// BUILD §4.7 — Billing, plate F3: the state, the plan and the customer's own price (read from Stripe), the launch
+// lines, the day access runs to, and one control to the one Stripe destination. No refund date is shown (SPEC);
+// `paid_through` arrives written, in the customer's own zone.
 "use client";
 
 import type React from "react";
@@ -9,9 +9,9 @@ import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { writtenLine } from "../../_shell/written";
 import { useAction } from "./useAction";
 import { SettingLine } from "./SettingRow";
-import { PRICE_KEYS, type BillingSummary } from "../billing";
+import type { BillingSummary } from "../billing";
 import { CARD, CARD_BODY, CARD_FOOT, CARD_LEAD, CARD_TITLE, TARGET } from "../frame";
-import { OFFER_SPOTS, WEEK_PLAN } from "@/lib/config/constants";
+import { WEEK_PLAN } from "@/lib/config/constants";
 
 /** REQ-097 c6's three statements, one key each, so the owner can write each one. */
 const BILLING_UNREADABLE_KEYS: readonly CopyKey[] = [
@@ -28,8 +28,9 @@ export function BillingPanel(p: { billing: BillingSummary }): React.JSX.Element 
   const failed = billing.readable && !ended && billing.paymentFailed === true;
   const planLine = !billing.readable ? null : writtenLine(ended ? "settings.billing.ended.line" : "settings.billing.billed");
   const offline = billing.readable && ended && billing.pagesOfflineOn !== null ? writtenLine("settings.billing.ended.pages", { date: billing.pagesOfflineOn }) : null;
-  const amount = writtenLine(PRICE_KEYS[0] ?? "price.amount");
-  const price = [copy("plan.single", { weekPages: String(WEEK_PLAN.days) }), [amount, writtenLine("price.interval")].filter((part) => part !== null).join(" ")].join(" · ");
+  // A price that could not be read is left out, never guessed.
+  const amount = billing.readable ? billing.price : null;
+  const price = [copy("plan.single", { weekPages: String(WEEK_PLAN.days) }), ...(amount === null ? [] : [`${amount} ${copy("price.interval")}`])].join(" · ");
   // Active only where the status was read and is paid: an unread status makes no claim.
   const badge = !billing.readable ? null : billing.state !== "active" ? billing.state : billing.paymentFailed === false ? "active" : null;
   const since = billing.readable ? billing.customerSince : null;
@@ -40,9 +41,11 @@ export function BillingPanel(p: { billing: BillingSummary }): React.JSX.Element 
   const spot = (
     <>
       <span className="badge badge-ghost badge-sm h-auto min-h-5 wrap-anywhere" data-testid="billing-spot">
-        {copy("offer.billing.spot", { of: String(OFFER_SPOTS) })}
+        {copy("offer.billing.spot")}
       </span>
-      <span className="text-sm wrap-anywhere">{copy("offer.billing.lock", { price: copy("price.amount") })}</span>
+      <span className="text-sm wrap-anywhere">
+        {cancelled && billing.readable ? copy("offer.billing.ends", { price: amount ?? "", date: billing.accessUntil }) : copy("offer.billing.lock", { price: amount ?? "" })}
+      </span>
     </>
   );
   // The card's one solid primary, unless a failed payment's Pay holds it.

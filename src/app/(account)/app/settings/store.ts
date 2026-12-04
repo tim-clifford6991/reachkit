@@ -69,11 +69,10 @@ const BILLING_SURFACE = "/app/settings";
  * exist as keys (#136).
  */
 export async function readBilling(userId: string): Promise<BillingFacts> {
-  const [summary, spot] = await Promise.all([
-    read("billing", () => import("@/lib/account/billing"), ({ billingSummary }) => billingSummary(userId)),
-    import("@/lib/account/offer/spots").then(({ spotOf }) => spotOf(userId)).catch(() => null),
-  ]);
+  const summary = await read("billing", () => import("@/lib/account/billing"), ({ billingSummary }) => billingSummary(userId));
   if (!summary.ok || !summary.value.ok) return { readable: false, surfaceHref: BILLING_SURFACE };
+  const { planOf } = await import("@/lib/account/billing");
+  const plan = await planOf(summary.value.summary.subscriptionId);
   return {
     readable: true,
     state: summary.value.summary.state,
@@ -81,7 +80,7 @@ export async function readBilling(userId: string): Promise<BillingFacts> {
     pagesOfflineOn: summary.value.summary.pagesOfflineOn,
     paymentFailed: paymentFailedOf(summary.value.summary.planStatus),
     surfaceHref: BILLING_SURFACE,
-    spotTakenAt: spot?.takenAt ?? null,
+    plan,
   };
 }
 

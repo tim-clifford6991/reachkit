@@ -41,6 +41,7 @@ const PLACEHOLDERS = {
   STRIPE_SECRET_KEY: "PENDING_eval",
   STRIPE_WEBHOOK_SECRET: "PENDING_eval",
   STRIPE_PRICE_ID: "PENDING_eval",
+  STRIPE_LIST_PRICE_ID: "price_list_fixture",
   RESEND_API_KEY: "PENDING_eval",
   MAIL_FROM: "eval@example.com",
   DATAFORSEO_LOGIN: "PENDING_eval",

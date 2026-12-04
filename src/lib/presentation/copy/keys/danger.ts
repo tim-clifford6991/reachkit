@@ -39,7 +39,7 @@ export const DANGER_COPY = Object.freeze({
   // The "Are you sure?" step before deletion runs: one line per consequence, then the two buttons.
   "danger.delete-account.sure.title": "Are You Sure?",
   "danger.delete-account.sure.hosted": "Every page we host for you is taken down now.",
-  "danger.delete-account.sure.plan": "Your subscription ends now, with no refund for this period and no more charges.",
+  "danger.delete-account.sure.plan": "Your subscription ends now, with no more charges. In your first {guaranteeDays} days? Reply to any of our emails for your refund before you delete.",
   "danger.delete-account.sure.closed": "Your account closes, and you are signed out on every device.",
   "danger.delete-account.sure.erased": "The rest is erased within {days} days and cannot be recovered.",
   "danger.delete-account.sure.wordpress": "Pages already copied into your WordPress stay there.",

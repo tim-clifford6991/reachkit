@@ -4,8 +4,9 @@ import type React from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal, useFormStatus } from "react-dom";
 import { Clock } from "lucide-react";
-import { offerOpen, type Offer } from "@/lib/account/offer/open";
-import { useSpots } from "../../../_chrome/use-spots";
+import { armOf, DAYS_SLOT, type LaunchState } from "@/lib/account/offer/launch";
+import { useLaunch } from "../../../_chrome/launch-leaf";
+import type { LaunchWords } from "../../../_chrome/offer-sentence";
 import { CHECKOUT_QUERY_KEY, refusalIn, type CheckoutRefusal } from "../../../pricing/state";
 
 /** The page's solid buttons: the bar is one too, so it shows only once one has scrolled away and while none is on screen. */
@@ -24,18 +25,17 @@ export function BarStart(p: { label: string }): React.JSX.Element {
 }
 
 /**
- * Drawn after the footer once the page has loaded, below `md`; `start` is the card's own action in a second form.
- * With `read`, the page's read of `/offer/spots` replaces the build's answer.
+ * Drawn after the footer once the page has loaded, below `md`; `start` is the card's own action in a second form,
+ * labelled with the price of the arm the browser's clock decides.
  */
 export function OfferBar(p: {
-  read: boolean;
-  offer: Offer;
-  words: { before: string; promise: string; refused: Record<CheckoutRefusal, string> };
-  /** A refusal's line is drawn in place of the spots line, so it never makes the bar taller; `query` reads it from the address. */
+  served: LaunchState;
+  words: LaunchWords & { promise: string; refused: Record<CheckoutRefusal, string> };
+  /** A refusal's line is drawn in place of the offer line, so it never makes the bar taller; `query` reads it from the address. */
   refused: CheckoutRefusal | null | "query" | undefined;
-  start: React.ReactNode;
+  start: { launch: React.ReactNode; after: React.ReactNode };
 }): React.JSX.Element {
-  const offer = useSpots(p.read) ?? p.offer;
+  const launch = useLaunch(p.served);
   const [at, setAt] = useState<{ body: HTMLElement; refused: CheckoutRefusal | null } | null>(null);
   const [shown, setShown] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
@@ -82,9 +82,10 @@ export function OfferBar(p: {
     return () => sized.disconnect();
   }, [at, shown]);
 
-  // Drawn only once mounted, so the browser's clock decides: from the end date no state makes a first-50 claim.
-  const open = offerOpen(offer.state);
-  const few = open && offer.state === "few" && offer.count !== null;
+  // Drawn only once mounted, so the browser's clock decides: from the end no launch words are drawn.
+  const arm = armOf(launch);
+  const urgent = arm === "lastWeek" || arm === "last";
+  const line = arm === "after" ? p.words.promise : p.words[arm].replace(DAYS_SLOT, String(launch.days));
 
   return (
     <>
@@ -102,12 +103,12 @@ export function OfferBar(p: {
             {at.refused ? (
               <p className="text-error min-w-0 text-sm">{p.words.refused[at.refused]}</p>
             ) : (
-              <p className={`flex min-w-0 items-center gap-1.5 text-sm ${few ? "font-semibold" : ""}`}>
-                {few && <Clock size={16} strokeWidth={1.75} aria-hidden className="shrink-0" />}
-                {open ? (offer.count ?? p.words.before) : p.words.promise}
+              <p className={`flex min-w-0 items-center gap-1.5 text-sm ${urgent ? "font-semibold" : ""}`}>
+                {urgent && <Clock size={16} strokeWidth={1.75} aria-hidden className="shrink-0" />}
+                {line}
               </p>
             )}
-            {p.start}
+            {arm === "after" ? p.start.after : p.start.launch}
           </div>,
           at.body
         )}

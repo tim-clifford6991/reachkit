@@ -75,10 +75,11 @@ describe("the touch is composed through the real shell and handed to the send se
     // other string it draws here is bracketed and stays the owner's.
     expect(sendCalls[0]?.blocks).toEqual([
       { block: "heading", text: "mail.nurture.subject.1" },
-      { block: "paragraph", text: "mail.nurture.body.1", vars: { domain: "acme.com", weekPages: String(WEEK_PLAN.days) } },
+      { block: "paragraph", text: "mail.nurture.body.1", vars: { domain: "acme.com", weekPages: String(WEEK_PLAN.days), offer: expect.any(String) } },
       {
         block: "action",
         label: "mail.nurture.action",
+        labelVars: { price: expect.any(String) },
         href: "https://reachkit.example/pricing",
       },
     ]);

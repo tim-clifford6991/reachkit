@@ -37,6 +37,8 @@
 // they have no address of their own, and Next reads no `metadata` export
 // from `not-found.tsx` or `error.tsx`.
 import { WEEK_PLAN } from "@/lib/config/constants";
+import { priceAt } from "@/lib/account/offer/launch";
+import { now } from "@/lib/config/now";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { ANSWERS, COMPARISONS, TEARDOWNS } from "../_library";
 
@@ -68,7 +70,8 @@ export const PUBLIC_ROUTE_SEO = Object.freeze({
     title: "meta.pricing.title",
     description: "meta.pricing.description",
     indexable: true,
-    vars: { weekPages: String(WEEK_PLAN.days) },
+    // Read at build; the redeploy after the launch ends turns it to the list price.
+    vars: { weekPages: String(WEEK_PLAN.days), price: priceAt(now()) },
   },
   // SPEC §2 Gallery lists every report: the gallery is indexed — canonical and a
   // sitemap entry for `/scans` itself — while every report it links to

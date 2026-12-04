@@ -37,6 +37,7 @@ export {
 export { cancelSubscription, type CancelResult } from "./cancel";
 export { endSubscriptionNow, onRefundOrDispute, type EndSubscriptionNow } from "./end-now";
 export { resumeSubscription, type ResumeResult } from "./resume";
+export { planOf, planOfUser, type PlanPrice } from "./plan-price";
 export {
   onSubscriptionEvent,
   openSubscription,

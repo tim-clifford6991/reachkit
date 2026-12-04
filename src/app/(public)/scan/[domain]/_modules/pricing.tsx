@@ -33,19 +33,19 @@
 // passes its own report-origin action (issue #785).
 import type React from "react";
 import { Suspense } from "react";
-import { ArrowRight, Check } from "lucide-react";
-import { OFFER_ENDS_ON, OFFER_SPOTS, SETUP_MINUTES, VETO, WEEK_PLAN } from "@/lib/config/constants";
-import type { SpotsLeft } from "@/lib/account/offer/spots";
-import type { Offer as Read } from "@/lib/account/offer/open";
+import { ArrowRight, Check, ShieldCheck } from "lucide-react";
+import { SETUP_MINUTES, VETO, WEEK_PLAN } from "@/lib/config/constants";
+import { LAUNCH_SLOTS, launchState, type LaunchState } from "@/lib/account/offer/launch";
+import { now } from "@/lib/config/now";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { HOW_FACTS } from "@/app/(public)/_how/facts";
 import { BrandMark } from "@/app/_brand/Brand";
 import { FLOAT } from "@/ui/lift";
-import { offerOf } from "../../../_chrome/offer-sentence";
+import { barWords } from "../../../_chrome/offer-sentence";
+import { ByLaunch } from "../../../_chrome/launch-leaf";
 import { Num } from "../_address/measured";
 import { WhenRefused } from "../../../pricing/refused";
 import type { CheckoutRefusal } from "../../../pricing/state";
-import { FirstFifty, OpenLock } from "./first-fifty";
 import { BarStart, OfferBar } from "./offer-bar";
 
 /** The static pricing page's `refused`: the marker is read in the browser. */
@@ -90,19 +90,67 @@ const TERM_LINES: Readonly<Record<OfferTerms, () => readonly string[]>> = {
 };
 
 
-/** The price, the terms where this shape puts them under it, the refusal
- *  line where there is one, Start, and the cancel line under it. */
+/** The launch price beside the list price new customers pay from the end, the reason, and the fixed date. */
+function LaunchPrice(p: { left?: boolean }): React.JSX.Element {
+  return (
+    <div className={`flex flex-col gap-3 ${p.left === true ? "" : "items-center text-center"}`}>
+      <span className="badge badge-soft badge-primary">{copy("offer.card.badge", { name: copy("offer.name") })}</span>
+      <div className="stats stats-horizontal w-full">
+        <div className="stat px-3 whitespace-normal">
+          <div className="stat-title whitespace-normal">{copy("offer.card.now.title", LAUNCH_SLOTS)}</div>
+          <div className="stat-value">
+            <Num figure>{LAUNCH_SLOTS.price}</Num>
+          </div>
+          <div className="stat-desc whitespace-normal">{copy("offer.card.now.desc")}</div>
+        </div>
+        <div className="stat text-base-content/70 px-3 whitespace-normal">
+          <div className="stat-title whitespace-normal">{copy("offer.card.later.title", LAUNCH_SLOTS)}</div>
+          <div className="stat-value text-3xl">
+            <Num figure>{LAUNCH_SLOTS.listPrice}</Num>
+          </div>
+          <div className="stat-desc whitespace-normal">{copy("price.interval")}</div>
+        </div>
+      </div>
+      <p className="text-base-content/70 text-xs">{copy("offer.card.why")}</p>
+      <p className="text-base-content/70 text-xs">{copy("offer.card.until", LAUNCH_SLOTS)}</p>
+    </div>
+  );
+}
+
+/** The plain price, as every new customer pays it once the launch has ended. */
+function PlainPrice(p: { left?: boolean }): React.JSX.Element {
+  return (
+    <div className={`flex flex-wrap items-baseline gap-2 ${p.left === true ? "" : "justify-center text-center"}`}>
+      <span className="text-5xl leading-none">
+        <Num figure>{LAUNCH_SLOTS.listPrice}</Num>
+      </span>
+      <span className="text-base-content/70 text-sm">{copy("price.interval")}</span>
+    </div>
+  );
+}
+
+/** The money back, under Start in every arm: it is not a launch item and does not end. */
+function Guarantee(): React.JSX.Element {
+  return (
+    <p className="flex items-start gap-2 text-sm">
+      <ShieldCheck size={18} strokeWidth={1.75} aria-hidden className="text-success mt-0.5 shrink-0" />
+      <span>
+        <span className="font-semibold">{copy("offer.guarantee.title", LAUNCH_SLOTS)}</span> {copy("offer.guarantee.line", LAUNCH_SLOTS)}
+      </span>
+    </p>
+  );
+}
+
+/** The price, the terms where this shape puts them under it, the offer, the refusal line where there is one, Start,
+ *  the money back and the cancel line under it. */
 function PriceBox(p: {
+  price: React.ReactNode;
   start: React.ReactNode;
-  /** The pricing page's card sets the price flush left, as its board does. */
-  left?: boolean;
   /** The report's close: a rule sets the free path apart. */
   close?: boolean;
   cancel: string;
   refused?: Refused;
   terms?: React.ReactNode;
-  /** The first-50 read, where this card draws one: it decides the lock line under the price. */
-  spots?: { read: boolean; offer: Read };
   offer: React.ReactNode;
   free?: React.ReactNode;
 }): React.JSX.Element {
@@ -114,15 +162,7 @@ function PriceBox(p: {
   return (
     <div className="flex flex-col gap-4">
       {/* The price alone: no tax wording, for every buyer. */}
-      <div className={`flex flex-wrap items-baseline gap-2 ${p.left === true ? "" : "justify-center text-center"}`}>
-        <span className="text-5xl leading-none">
-          <Num figure>{copy("price.amount")}</Num>
-        </span>
-        <span className="text-base-content/70 text-sm">{copy("price.interval")}</span>
-      </div>
-      {p.spots === undefined ? null : (
-        <OpenLock {...p.spots} line={copy("offer.card.lock", { price: copy("price.amount") })} className={`-mt-2 text-sm ${p.left === true ? "" : "text-center"}`} />
-      )}
+      {p.price}
       {p.terms ?? null}
       {p.offer}
       {/* Issue #624: the vendor refused to open checkout. One written line
@@ -135,6 +175,7 @@ function PriceBox(p: {
         refusedLine(p.refused)
       ) : null}
       {p.start}
+      <Guarantee />
       <p className="text-base-content/70 text-center text-xs">{p.cancel}</p>
       {p.close === true && p.free !== undefined ? <div className="divider my-0" /> : null}
       {p.free ?? null}
@@ -155,47 +196,41 @@ function Terms(p: { specs: readonly string[] }): React.JSX.Element {
   );
 }
 
-/** The first-50 block, the setup promise every buyer gets, and the spots line directly above Start. */
-function Offer(p: { spots: SpotsLeft | null | undefined; built: boolean }): React.JSX.Element {
+/** The launch block, where `launch` is set, then the setup promise every buyer gets. */
+function Offer(p: { launch: boolean }): React.JSX.Element {
   const promise = <p className="text-sm font-semibold">{copy("offer.promise.call", { minutes: String(SETUP_MINUTES) })}</p>;
-  if (p.spots === undefined) return promise;
-  const of = String(OFFER_SPOTS);
-  const block = (
-    <div className="border-base-300 flex flex-col gap-3 border-t pt-4">
-      <div>
-        <h3 className="text-base font-semibold">{copy("offer.card.title", { of })}</h3>
-        <p className="text-base-content/70 text-sm">{copy("offer.card.until", { endsOn: OFFER_ENDS_ON })}</p>
-      </div>
-      <Terms specs={[copy("offer.card.setup"), copy("offer.card.video"), copy("offer.card.checkins"), copy("offer.card.email")]} />
-    </div>
-  );
+  if (!p.launch) return promise;
   return (
-    <FirstFifty read={p.built} offer={offerOf(p.spots, p.built)} block={block} promise={promise} before={copy("offer.spots.before", { of, endsOn: OFFER_ENDS_ON })} />
+    <>
+      <div className="border-base-300 flex flex-col gap-3 border-t pt-4">
+        <h3 className="text-base font-semibold">{copy("offer.card.title")}</h3>
+        <Terms specs={[copy("offer.card.video"), copy("offer.card.checkins"), copy("offer.card.email")]} />
+      </div>
+      {promise}
+    </>
   );
 }
 
+/** What a page served at `at` starts from; the leaf corrects it once in the browser. */
+const served = (): LaunchState => launchState(now());
+
 /** The phone offer bar: `startAction` is the page's own checkout start, posted from a second form. */
-export function PhoneOfferBar(p: {
-  startAction: () => Promise<void>;
-  spots: SpotsLeft | null;
-  built: boolean;
-  refused?: Refused;
-}): React.JSX.Element {
+export function PhoneOfferBar(p: { startAction: () => Promise<void>; refused?: Refused }): React.JSX.Element {
+  const start = (price: string): React.ReactNode => (
+    <form action={p.startAction}>
+      <BarStart label={copy("offer.start.priced", { price })} />
+    </form>
+  );
   return (
     <OfferBar
-      read={p.built}
-      offer={offerOf(p.spots, p.built)}
+      served={served()}
       words={{
-        before: copy("offer.spots.before", { of: String(OFFER_SPOTS), endsOn: OFFER_ENDS_ON }),
+        ...barWords(),
         promise: copy("offer.banner.promise", { minutes: String(SETUP_MINUTES) }),
         refused: { refused: copy(REFUSAL_LINE.refused), limited: copy(REFUSAL_LINE.limited) },
       }}
       refused={p.refused}
-      start={
-        <form action={p.startAction}>
-          <BarStart label={copy("offer.start.priced")} />
-        </form>
-      }
+      start={{ launch: start(LAUNCH_SLOTS.price), after: start(LAUNCH_SLOTS.listPrice) }}
     />
   );
 }
@@ -215,26 +250,34 @@ export function PricingCard(
     line?: string;
     /** The free path, under Start. */
     free?: React.ReactNode;
-    /** The read of the first-50 spots, `null` where it failed; without one no first-50 block is drawn. */
-    spots?: SpotsLeft | null;
-    /** The read was made at build, so the browser fills the count and any state that moved since. */
-    built?: boolean;
   } = {}
 ): React.JSX.Element {
   const terms = p.terms ?? "report";
   const specs = TERM_LINES[terms]();
   const cancel = copy("pricing.plan.cancel");
-  const start = (
-    <button type={p.startAction ? "submit" : "button"} className="btn btn-primary btn-lg btn-block">
-      {copy("offer.start.priced")}
-      <ArrowRight size={18} strokeWidth={1.75} aria-hidden />
-    </button>
-  );
-  const control = p.startAction ? <form action={p.startAction}>{start}</form> : start;
-  const offer = <Offer spots={p.spots} built={p.built === true} />;
-  const spots = p.spots === undefined ? undefined : { read: p.built === true, offer: offerOf(p.spots, p.built === true) };
+  const control = (price: string): React.ReactNode => {
+    const start = (
+      <button type={p.startAction ? "submit" : "button"} className="btn btn-primary btn-lg btn-block">
+        {copy("offer.start.priced", { price })}
+        <ArrowRight size={18} strokeWidth={1.75} aria-hidden />
+      </button>
+    );
+    return p.startAction ? <form action={p.startAction}>{start}</form> : start;
+  };
   // Below `md` the same action, in a second form, stays in reach once the card's Start scrolls away.
-  const bar = p.startAction ? <PhoneOfferBar startAction={p.startAction} spots={p.spots ?? null} built={p.built === true} refused={p.refused} /> : null;
+  const bar = p.startAction ? <PhoneOfferBar startAction={p.startAction} refused={p.refused} /> : null;
+  // Until the end the launch arm; from it the plain list price, decided once more in the browser on a page built before.
+  const box = (a: { left?: boolean; close?: boolean; terms?: React.ReactNode }): React.ReactNode => (
+    <ByLaunch
+      served={served()}
+      launch={
+        <PriceBox price={<LaunchPrice left={a.left} />} start={control(LAUNCH_SLOTS.price)} close={a.close} cancel={cancel} refused={p.refused} terms={a.terms} offer={<Offer launch />} free={p.free} />
+      }
+      after={
+        <PriceBox price={<PlainPrice left={a.left} />} start={control(LAUNCH_SLOTS.listPrice)} close={a.close} cancel={cancel} refused={p.refused} terms={a.terms} offer={<Offer launch={false} />} free={p.free} />
+      }
+    />
+  );
 
   if (p.close === true) {
     return (
@@ -247,7 +290,7 @@ export function PricingCard(
             <p className="text-base-content/70 text-sm">{copy("how.steps.part")}</p>
           </div>
           <div className={`bg-base-100 rounded-box shrink-0 p-6 lg:w-96 ${FLOAT}`}>
-            <PriceBox start={control} close cancel={cancel} refused={p.refused} spots={spots} offer={offer} free={p.free} />
+            {box({ close: true })}
           </div>
         </div>
         {bar}
@@ -269,16 +312,7 @@ export function PricingCard(
             <span className="badge badge-soft badge-primary font-semibold">{copy("pricing.plan.badge")}</span>
           </div>
         ) : null}
-        <PriceBox
-          start={control}
-          left={named}
-          cancel={cancel}
-          refused={p.refused}
-          terms={<Terms specs={specs} />}
-          spots={spots}
-          offer={offer}
-          free={p.free}
-        />
+        {box({ left: named, terms: <Terms specs={specs} /> })}
       </div>
       {bar}
     </section>

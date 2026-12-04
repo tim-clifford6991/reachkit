@@ -3,12 +3,14 @@
 // No figure is typed into an article (docs/SPEC.md §1 No typed figure). Each one is read
 // here from the constants the product runs on, so a comparison written today
 // cannot outlive a change to the product.
-import { PRICE_EUR_CENTS, SITE_PROFILE } from "@/lib/config/constants";
+import { SITE_PROFILE } from "@/lib/config/constants";
+import { priceAt } from "@/lib/account/offer/launch";
+import { now } from "@/lib/config/now";
 import { HOW_FACTS } from "../_how/facts";
 
 export const PRODUCT = Object.freeze({
-  /** "€49" */
-  price: `€${PRICE_EUR_CENTS / 100}`,
+  /** The price a checkout started at build is sold: "€49". */
+  price: priceAt(now()),
   /** Google searches measured per site: "12". */
   searches: String(HOW_FACTS.searches),
   /** Questions put to AI each Monday: "24". */

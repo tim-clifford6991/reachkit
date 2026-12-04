@@ -1,13 +1,13 @@
-// The owner's paid notice: who paid and their first-50 spot, a line in the next daily digest.
+// The owner's paid notice: who paid and whether they are a launch customer, a line in the next daily digest.
 // Never throws: provisioning has finished before this runs, and a notice that fails must not undo or retry it.
-import { spotOf } from "@/lib/account/offer/spots";
+import { planOf } from "@/lib/account/billing";
 import { tellOwner } from "./incident";
 
 /** One digest row; the caller tells it once, from the payment's first provisioning only. */
-export async function reportPaid(a: { userId: string; domain: string | null }): Promise<void> {
+export async function reportPaid(a: { subscriptionId: string | null; domain: string | null }): Promise<void> {
   try {
-    const spot = await spotOf(a.userId);
-    await tellOwner("paid", [`${a.domain ?? "no domain yet"}${spot === null ? "" : ` spot ${spot.place}`}`]);
+    const plan = await planOf(a.subscriptionId);
+    await tellOwner("paid", [`${a.domain ?? "no domain yet"}${plan?.launch === true ? " launch customer" : ""}`]);
   } catch (error) {
     console.warn(JSON.stringify({ event: "ops_paid_mail", outcome: "threw", detail: String(error) }));
   }

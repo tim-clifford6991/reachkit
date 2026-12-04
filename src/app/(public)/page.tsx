@@ -35,7 +35,7 @@ import type React from "react";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Check, Sparkles } from "lucide-react";
+import { ArrowRight, Check, ShieldCheck, Sparkles } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { measuredCountryLists } from "@/lib/locale/locales";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
@@ -61,11 +61,15 @@ import { staticMetadata } from "./_seo/metadata";
 import { JsonLd, homeSchemas } from "./_seo/structured";
 import { marked } from "./_library/head";
 import { OfferLine } from "./_chrome/OfferLine";
+import { ByLaunch } from "./_chrome/launch-leaf";
+import { LAUNCH_SLOTS, launchState, priceAt } from "@/lib/account/offer/launch";
+import { now } from "@/lib/config/now";
 import { PhoneOfferBar } from "./scan/[domain]/_modules/pricing";
 import { startCheckout } from "./pricing/actions";
 
 const WEEK_PAGES = String(HOW_FACTS.weekPages);
-const PRICE = (): string => copy("price.amount");
+// The price a checkout started now is sold, read at build; the redeploy after the launch ends turns it.
+const PRICE = (): string => priceAt(now());
 
 /** The three steps, each with its picture. */
 const STEPS = [
@@ -261,14 +265,33 @@ export default function LandingPage(props: {
             <div className="card border-primary bg-base-100 min-w-0 border-2" data-testid={PRICE_TEST_ID}>
               <div className="card-body gap-5 px-5 py-8 sm:flex-row sm:items-center sm:justify-between lg:px-11 lg:py-10">
                 <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
-                  <p className="flex items-baseline gap-2">
+                  <p className="flex flex-wrap items-baseline gap-2">
                     <span className="figure text-6xl lg:text-7xl">{PRICE()}</span>
                     <span className="text-base-content/70 text-lg">{copy("landing.price.month")}</span>
+                    <ByLaunch
+                      served={launchState(now())}
+                      launch={<span className="badge badge-soft badge-primary self-center">{copy("offer.card.badge", { name: copy("offer.name") })}</span>}
+                      after={null}
+                    />
                   </p>
-                  <p className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-1">
                     <strong className="text-lg font-bold">{copy("landing.plan.one")}</strong>
                     <span className="text-base-content/70">{copy("landing.plan.terms")}</span>
-                  </p>
+                    <ByLaunch
+                      served={launchState(now())}
+                      launch={
+                        <>
+                          <span>{copy("offer.card.now.desc")}</span>
+                          <span className="text-base-content/70">{copy("offer.card.later.line", LAUNCH_SLOTS)}</span>
+                        </>
+                      }
+                      after={null}
+                    />
+                    <span className="flex items-center gap-2 font-semibold">
+                      <ShieldCheck size={18} strokeWidth={1.75} aria-hidden className="text-success shrink-0" />
+                      {copy("offer.guarantee.title", LAUNCH_SLOTS)}
+                    </span>
+                  </div>
                 </div>
                 <FieldCta label={copy("landing.start.cta")} className="btn btn-primary btn-lg" />
               </div>
@@ -323,9 +346,7 @@ export default function LandingPage(props: {
   );
 }
 
-/** The landing has no price card, so its phone bar reads the spots at build, as the offer line does, and starts Pricing's checkout. */
-async function LandingOfferBar(): Promise<React.JSX.Element> {
-  // Loaded here: the database client checks its environment when it loads.
-  const spots = await import("@/lib/account/offer/spots").then((m) => m.spotsLeft()).catch(() => null);
-  return <PhoneOfferBar startAction={startCheckout} spots={spots} built />;
+/** The landing has no price card, so its phone bar starts Pricing's checkout. */
+function LandingOfferBar(): React.JSX.Element {
+  return <PhoneOfferBar startAction={startCheckout} />;
 }

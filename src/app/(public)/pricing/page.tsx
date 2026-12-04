@@ -14,11 +14,11 @@
 // The scan field at the foot is the landing's own form, a second path that
 // asks for a website and never for an account.
 //
-// No figure is typed: counts come from `_how/facts.ts` and the constants. There
-// is no money-back line and no refund answer: the plan is month to month.
+// No figure is typed: counts come from `_how/facts.ts` and the constants, and the
+// price from the launch rule at build.
 import React from "react";
 import type { Metadata } from "next";
-import { Check, CircleCheck, CircleStop, Clock4, Eye, Gift, Mail, Pen, Plug, Search, Store, Timer, TrendingUp, X, type LucideIcon } from "lucide-react";
+import { Check, CircleCheck, CircleStop, Clock4, Eye, Gift, Mail, Pen, Plug, Search, ShieldCheck, Store, Timer, TrendingUp, X, type LucideIcon } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { SETUP_MINUTES, WEEK_PLAN } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
@@ -32,6 +32,8 @@ import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
 import { startCheckout } from "./actions";
 import { OfferLine } from "../_chrome/OfferLine";
+import { LAUNCH_SLOTS, priceAt } from "@/lib/account/offer/launch";
+import { now } from "@/lib/config/now";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.pricing);
 
@@ -41,7 +43,7 @@ const START_ID = "start";
 const INNER = "mx-auto w-full max-w-6xl px-4";
 const LEAD = "text-base-content/70 max-w-2xl text-lg";
 
-const price = (): string => copy("price.amount");
+const price = (): string => priceAt(now());
 const weekPages = { weekPages: WEEK_PLAN.days };
 
 /** One section: its eyebrow, its title and lead, then what it shows. */
@@ -190,13 +192,12 @@ function questions(): readonly Question[] {
     landing("approve", Pen, { hours: F.windowHours }),
     landing("results", Clock4),
     { q: "landing.faq.stop.q", a: "landing.faq.stop.short", icon: CircleStop },
+    { q: "pricing.faq.refund.q", a: "pricing.faq.refund.a", icon: ShieldCheck, vars: LAUNCH_SLOTS },
     landing("any", Store),
   ];
 }
 
-export default async function PricingPage(): Promise<React.JSX.Element> {
-  // Read at build, as the offer line is; loaded here because the database client checks its environment when it loads.
-  const spots = await import("@/lib/account/offer/spots").then((m) => m.spotsLeft()).catch(() => null);
+export default function PricingPage(): React.JSX.Element {
   return (
     <>
     <OfferLine pitch see={false} />
@@ -225,7 +226,7 @@ export default async function PricingPage(): Promise<React.JSX.Element> {
             }
             aside={
               <div className="flex min-w-0 flex-col gap-4">
-                <PricingCard startAction={startCheckout} terms="pricing" refused={REFUSED_IN_QUERY} spots={spots} built free={<FreeFirst />} />
+                <PricingCard startAction={startCheckout} terms="pricing" refused={REFUSED_IN_QUERY} free={<FreeFirst />} />
                 <NotDone />
               </div>
             }

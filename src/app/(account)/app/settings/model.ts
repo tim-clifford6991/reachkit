@@ -42,6 +42,8 @@ import type { PublishingMode } from "../_shell/model";
 import { formatDate, formatDateTime, formatDayDate } from "../_shell/format";
 import type { BillingSummary, PlanState } from "./billing";
 import { founderDates } from "@/lib/config/constants";
+import type { PlanPrice } from "@/lib/account/billing";
+import { euros } from "@/lib/account/offer/launch";
 import { notificationRows, type NotificationRow, type NotifyKind } from "./notifications";
 
 /** The destination read model, entire — **the registry's own
@@ -116,8 +118,8 @@ export type BillingFacts =
       paymentFailed: boolean | null;
       /** REQ-097 c1's one destination. */
       surfaceHref: string;
-      /** When the account's first-50 spot was taken; `null` without one or where it could not be read. */
-      spotTakenAt: Date | null;
+      /** The customer's own price from Stripe; `null` where it could not be read. */
+      plan: PlanPrice | null;
     }
   | { readable: false; surfaceHref: string };
 
@@ -390,7 +392,8 @@ export function localeChoices(current: Locale, alsoServes: readonly string[]): s
 
 /** The billing card from its facts alone, so the billing tab needs no other read. */
 export function billingSummaryOf(billing: BillingFacts, timeZone: string, now: Date): BillingSummary {
-  const taken = billing.readable && billing.state !== "ended" ? billing.spotTakenAt : null;
+  const plan = billing.readable ? billing.plan : null;
+  const taken = plan?.launch === true && billing.readable && billing.state !== "ended" ? plan.startedAt : null;
   // Only the next check-in is drawn, and it stays until its own day has ended in the account's zone.
   const day = (at: Date) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
   const checkIn = taken === null ? undefined : founderDates(taken).checkIns.find((at) => day(at) >= day(now));
@@ -406,6 +409,7 @@ export function billingSummaryOf(billing: BillingFacts, timeZone: string, now: D
         pagesOfflineOn: billing.pagesOfflineOn === null ? null : formatDayDate(billing.pagesOfflineOn, timeZone),
         paymentFailed: billing.paymentFailed,
         surfaceHref: billing.surfaceHref,
+        price: plan === null ? null : euros(plan.cents),
         customerSince: taken === null ? null : formatDayDate(taken, timeZone),
         nextCheckIn: checkIn === undefined || billing.state !== "active" ? null : formatDayDate(checkIn, timeZone),
       }

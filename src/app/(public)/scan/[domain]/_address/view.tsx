@@ -35,7 +35,7 @@ const EXAMPLE_REPORT = "/scan/example.com";
 
 export function AddressView(p: {
   state: AddressState;
-  /** Whether the report's checkout came back refused, and the first-50 spots; read by the report's offer only. */
+  /** Whether the report's checkout came back refused; read by the report's offer only. */
   offer?: React.ComponentProps<typeof ReportView>["offer"];
 }): React.JSX.Element {
   const state = p.state;

@@ -16,6 +16,7 @@
 // comes out of it. That is not a preference; it is the difference between a
 // silent price rise and none.
 import {
+  LIST_PRICE_EUR_CENTS,
   PRICE_CURRENCY,
   PRICE_EUR_CENTS,
   PRICE_INTERVAL,
@@ -34,6 +35,15 @@ export const PRICE_OBJECT_SPEC = Object.freeze({
   tax_behavior: "inclusive",
 } as const);
 
+/** The two live Prices, one spec per binding: the launch Price and the list Price new customers pay after it. */
+export const PRICE_BINDINGS = Object.freeze({
+  STRIPE_PRICE_ID: PRICE_OBJECT_SPEC,
+  STRIPE_LIST_PRICE_ID: Object.freeze({ ...PRICE_OBJECT_SPEC, unit_amount: LIST_PRICE_EUR_CENTS }),
+} as const);
+
+export type PriceBinding = keyof typeof PRICE_BINDINGS;
+type PriceSpec = (typeof PRICE_BINDINGS)[PriceBinding];
+
 /** The four fields compared, named once so the error can say which one
  *  differed and the test can enumerate them. */
 export type PriceField = "unit_amount" | "currency" | "recurring.interval" | "tax_behavior";
@@ -50,10 +60,10 @@ export const PRICE_FIELDS: readonly PriceField[] = Object.freeze([
  *  secret but is not a fact a log needs either. */
 export class PriceObjectMismatch extends Error {
   readonly field: PriceField;
-  constructor(field: PriceField, expected: unknown, found: unknown) {
+  constructor(field: PriceField, expected: unknown, found: unknown, binding: PriceBinding = "STRIPE_PRICE_ID") {
     super(
-      `src/lib/account/checkout/price-object.ts: the live Stripe Price differs from ` +
-        `PRICE_OBJECT_SPEC at ${field} — expected ${JSON.stringify(expected)}, found ${JSON.stringify(found)}. ` +
+      `src/lib/account/checkout/price-object.ts: the live Stripe Price behind ${binding} differs from ` +
+        `its spec at ${field} — expected ${JSON.stringify(expected)}, found ${JSON.stringify(found)}. ` +
         "Checkout is not started against a price this repository does not describe."
     );
     this.name = "PriceObjectMismatch";
@@ -94,10 +104,10 @@ export class PriceObjectUnknown extends Error {
   /** `"live"`, `"test"`, or `"unrecognised"` where the key wears neither
    *  prefix. Never the key. */
   readonly keyMode: KeyMode;
-  constructor(keyMode: KeyMode) {
+  constructor(keyMode: KeyMode, binding: PriceBinding = "STRIPE_PRICE_ID") {
     super(
       "src/lib/account/checkout/price-object.ts: Stripe answered that the price behind " +
-        "STRIPE_PRICE_ID does not exist. " +
+        `${binding} does not exist. ` +
         (keyMode === "unrecognised"
           ? "The configured STRIPE_SECRET_KEY wears neither a live- nor a test-mode prefix, so which mode it reads cannot be stated here. "
           : `The configured STRIPE_SECRET_KEY is a ${keyMode}-mode key, and a price created in the other mode is not reachable with it — test-mode and live-mode objects are separate. `) +
@@ -133,37 +143,35 @@ export interface LivePrice {
  *  `PRICE_FIELDS` order. Throws on the first difference. Separated from the
  *  vendor read so the four difference cases are testable without a vendor
  *  double at all. */
-export function assertPriceMatchesSpec(price: LivePrice): void {
-  if (price.unit_amount !== PRICE_OBJECT_SPEC.unit_amount) {
-    throw new PriceObjectMismatch("unit_amount", PRICE_OBJECT_SPEC.unit_amount, price.unit_amount);
+export function assertPriceMatchesSpec(price: LivePrice, binding: PriceBinding = "STRIPE_PRICE_ID"): void {
+  const spec: PriceSpec = PRICE_BINDINGS[binding];
+  if (price.unit_amount !== spec.unit_amount) {
+    throw new PriceObjectMismatch("unit_amount", spec.unit_amount, price.unit_amount, binding);
   }
-  if (price.currency !== PRICE_OBJECT_SPEC.currency) {
-    throw new PriceObjectMismatch("currency", PRICE_OBJECT_SPEC.currency, price.currency);
+  if (price.currency !== spec.currency) {
+    throw new PriceObjectMismatch("currency", spec.currency, price.currency, binding);
   }
   const interval = price.recurring?.interval ?? null;
-  if (interval !== PRICE_OBJECT_SPEC.recurring.interval) {
-    throw new PriceObjectMismatch("recurring.interval", PRICE_OBJECT_SPEC.recurring.interval, interval);
+  if (interval !== spec.recurring.interval) {
+    throw new PriceObjectMismatch("recurring.interval", spec.recurring.interval, interval, binding);
   }
-  if (price.tax_behavior !== PRICE_OBJECT_SPEC.tax_behavior) {
-    throw new PriceObjectMismatch("tax_behavior", PRICE_OBJECT_SPEC.tax_behavior, price.tax_behavior ?? null);
+  if (price.tax_behavior !== spec.tax_behavior) {
+    throw new PriceObjectMismatch("tax_behavior", spec.tax_behavior, price.tax_behavior ?? null, binding);
   }
 }
 
-/** Reads the Price behind `STRIPE_PRICE_ID` and compares it against the
- *  spec. The one function that reaches the vendor here. */
+/** Reads the Price behind each binding and compares it against its spec. The one function that reaches the vendor here. */
 export async function assertLivePriceMatchesSpec(): Promise<void> {
-  let price: unknown;
-  try {
-    price = await stripe().prices.retrieve(env.STRIPE_PRICE_ID);
-  } catch (error) {
-    // Two failures wear one shape at the call site and must not: a vendor
-    // this deployment could not reach has established nothing, while a
-    // vendor that answered `resource_missing` has established that the
-    // configured price is not in the configured key's mode. Only the second
-    // is this deployment's own configuration, and only the second refuses
-    // the boot.
-    if (isResourceMissing(error)) throw new PriceObjectUnknown(keyModeOf(env.STRIPE_SECRET_KEY));
-    throw error;
+  for (const binding of Object.keys(PRICE_BINDINGS) as PriceBinding[]) {
+    let price: unknown;
+    try {
+      price = await stripe().prices.retrieve(env[binding]);
+    } catch (error) {
+      // A vendor that could not be read establishes nothing; one that answered `resource_missing` says the binding is
+      // not in the key's mode, which is this deployment's own configuration and refuses the build.
+      if (isResourceMissing(error)) throw new PriceObjectUnknown(keyModeOf(env.STRIPE_SECRET_KEY), binding);
+      throw error;
+    }
+    assertPriceMatchesSpec(price as unknown as LivePrice, binding);
   }
-  assertPriceMatchesSpec(price as unknown as LivePrice);
 }

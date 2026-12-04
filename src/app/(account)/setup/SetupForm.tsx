@@ -40,7 +40,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from
 import { useRouter } from "next/navigation";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { Clock4, ExternalLink } from "lucide-react";
-import { OFFER_BOOKING_URL, OFFER_SPOTS } from "@/lib/config/constants";
+import { OFFER_BOOKING_URL } from "@/lib/config/constants";
 import { Surface } from "@/ui/layout";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import {
@@ -146,7 +146,7 @@ function statedCategory(state: SetupState): string | null {
   return state.market.state === "stated" ? state.market.category : null;
 }
 
-export function SetupForm(p: { model: SetupScreenModel & { spotHolder?: boolean; publishTime?: string | null } }): React.JSX.Element {
+export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string | null; publishTime?: string | null } }): React.JSX.Element {
   const router = useRouter();
   const defaults = preselected(p.model.cards);
 
@@ -407,9 +407,9 @@ export function SetupForm(p: { model: SetupScreenModel & { spotHolder?: boolean;
     <div className={FRAME}>
       <SetupHeader step={step}>
         {step === "site" ? (
-          // Every buyer is offered the call; only a spot holder is told they hold one. One sentence, so it flows inline.
+          // Every buyer is offered the call; only a launch customer is told their price stays. One sentence, so it flows inline.
           <p className="min-w-0 text-(length:--t-sm) text-base-content/80 wrap-anywhere" data-testid="setup-offer">
-            {`${[p.model.spotHolder === true ? copy("offer.setup.lock", { of: String(OFFER_SPOTS), price: copy("price.amount") }) : null, copy("offer.setup.help")].filter((part) => part !== null).join(" ")} `}
+            {`${[p.model.launchPrice == null ? null : copy("offer.setup.lock", { price: p.model.launchPrice }), copy("offer.setup.help")].filter((part) => part !== null).join(" ")} `}
             {OFFER_BOOKING_URL === "" ? (
               <a className="link link-primary" href={`mailto:${copy("chrome.footer.contact.address")}`}>
                 {copy("offer.founder")}

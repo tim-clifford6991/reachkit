@@ -477,7 +477,7 @@ function arm(block: MailBlock): ReactNode {
       );
     case "action":
       return (
-        <Action label={copy(block.label)} href={block.href} variant={block.variant ?? "primary"} />
+        <Action label={copy(block.label, block.labelVars)} href={block.href} variant={block.variant ?? "primary"} />
       );
     case "notice":
       return <Notice>{copy(block.text, block.vars)}</Notice>;

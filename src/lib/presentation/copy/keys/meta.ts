@@ -42,8 +42,8 @@ export const META_COPY = Object.freeze({
    *  manifest's `description`, which describe the same product to two
    *  readers. Read from one key rather than written twice (rule 2.4). */
   "meta.landing.description": "Free scan, no account: see who Google and its AI answers pick instead of you. Then ReachKit publishes up to {weekPages} pages a week, new or updated, tracked on Google and ChatGPT.",
-  "meta.pricing.title": "Pricing · €49 a month · ReachKit",
-  "meta.pricing.description": "One plan at €49 a month: up to {weekPages} pages a week for your site, new or updated, a weekly scan of your market, and time to stop any page before it goes live.",
+  "meta.pricing.title": "Pricing · {price} a month · ReachKit",
+  "meta.pricing.description": "One plan at {price} a month: up to {weekPages} pages a week for your site, new or updated, a weekly scan of your market, and time to stop any page before it goes live.",
 
   /* ── The three legal pages ────────────────────────────────────────────
      Their on-screen headings are `legal.*.title` and are approved as
@@ -56,7 +56,7 @@ export const META_COPY = Object.freeze({
   "meta.privacy.title": "Privacy · ReachKit",
   "meta.privacy.description": "How ReachKit handles personal data: what a free scan stores, what your email is used for, who processes it, and how to ask for a report’s removal.",
   "meta.terms.title": "Terms · ReachKit",
-  "meta.terms.description": "The terms for using ReachKit: the free report, the €49 monthly subscription, cancellation, and what ReachKit publishes for you.",
+  "meta.terms.description": "The terms for using ReachKit: the free report, the monthly subscription, cancellation, and what ReachKit publishes for you.",
   "meta.imprint.title": "Imprint · ReachKit",
   "meta.imprint.description": "Who operates ReachKit: the legal entity, its address, and how to reach it.",
   "meta.dpa.title": "Data processing agreement · ReachKit",

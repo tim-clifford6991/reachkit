@@ -15,7 +15,7 @@
 // asserts the object has exactly these keys, so a field added here fails
 // until somebody says what it asks the buyer for.
 import { PRICE_CURRENCY } from "@/lib/config/constants";
-import { env } from "@/lib/config/env";
+import { priceIdAt } from "./price-id";
 
 export interface CheckoutParams {
   readonly mode: "subscription";
@@ -36,14 +36,13 @@ export interface CheckoutParams {
   readonly currency: typeof PRICE_CURRENCY;
 }
 
-/** Built once per call rather than at module load: `env.STRIPE_PRICE_ID` is
- *  read when checkout runs, not when a file that type-imports this module
- *  is loaded. */
-export function checkoutParams(): CheckoutParams {
+/** Built once per call rather than at module load: the Price binding is read
+ *  when checkout runs, and chosen by `at`, the moment checkout starts. */
+export function checkoutParams(at: Date): CheckoutParams {
   return Object.freeze({
     mode: "subscription",
     line_items: Object.freeze([
-      Object.freeze({ price: env.STRIPE_PRICE_ID, quantity: 1 as const }),
+      Object.freeze({ price: priceIdAt(at), quantity: 1 as const }),
     ] as const),
     billing_address_collection: "auto",
     tax_id_collection: Object.freeze({ enabled: false as const }),
