@@ -3,7 +3,7 @@
 For a founder who owns a small company website and knows nothing about SEO. They give us one domain;
 the product says the rest in its own approved words: "See what AI tells buyers about your market —
 and write your way in." and "A free scan shows where AI answers and Google search send buyers to
-your rivals instead of you. Then ReachKit writes one page a day to change that." One plan, "€49" "per month".
+your rivals instead of you. Then ReachKit writes one page a day to change that." One plan: "€49" "per month" for a subscription started by 15 Jan 2027, €79 for new customers after it.
 
 Production <https://reachkit.app> · dev <https://dev.reachkit.app> · repo `tim-clifford6991/reachkit`.
 
@@ -15,7 +15,7 @@ All nine are on `main`. None of them counts as delivered until a stranger walks 
 |---|---|---|
 | 1 | Landing / marketing | Reads what ReachKit does and types in a domain |
 | 2 | Free scan for any URL | A real, permanent findability report without an account |
-| 3 | Payment + magic-link auth | Pays €49 with no account first, then signs in from the mailed link |
+| 3 | Payment + magic-link auth | Pays the launch price (€49, or the €79 list price from 16 Jan 2027) with no account first, then signs in from the mailed link |
 | 4 | Protected dashboard | One signed-in place showing the market, the rivals and the week |
 | 5 | Onboarding | Confirms rivals and category and connects where pages publish: a hosted subdomain, or their WordPress |
 | 6 | Weekly deep scan and targeting | Every Monday the market is re-measured and the next pages are picked |

@@ -2,7 +2,8 @@
 
 **ReachKit refunds nothing by itself** (owner, 2026-11-06, `docs/SPEC.md` §3 Nothing refunded by itself):
 the plan is month to month, and a cancel keeps access to the end of the paid period. These steps are
-for a refund made by hand, such as one the law requires or the tester's own. Only the owner can do
+for a refund made by hand, such as one the law requires, the tester's own, or the 30-day money back
+on a first payment (`docs/SPEC.md` §1 *30-day money back*). Only the owner can do
 them, because each one is an act in a vendor dashboard. Do them after the walk has ended, including
 step 7 (the stopped page), so the refund does not cut the walk short.
 
@@ -20,7 +21,7 @@ the subscribed webhook events, and `users.paid_through` never moves backwards fr
 
    Write down `id`, `stripe_customer_id` and `paid_through` (the "before" values).
 2. **Refund the charge** in the Stripe dashboard, in **live** mode. Customers → that
-   `stripe_customer_id` → the €49 payment → *Refund*, full amount. Write down the refund id
+   `stripe_customer_id` → the payment → *Refund*, full amount. Write down the refund id
    (`re_…`).
 3. **Cancel the subscription** in the Stripe dashboard, **immediately** and not at the end of the
    period. Do not cancel through ReachKit's own billing portal. That sets `cancel_at_period_end` and
