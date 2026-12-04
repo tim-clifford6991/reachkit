@@ -145,8 +145,7 @@ export async function startWeeklyScan(
     await step(`market-changes-${a.siteId}`, async () => (await import("@/lib/scan/weekly/market-changes")).recordMarketChanges({ scanId, siteId: a.siteId, weekStart: a.weekStart, now: a.now, ...(a.rerun === undefined ? {} : { again: true as const }) }));
   }
 
-  // Issue 1553: Search Console and the stored rows, per page, before
-  // the week is judged — #1538's `seen` reads URL Inspection. Never throws.
+  // Search Console and the stored rows, per page, before the week is judged, since `seen` reads URL Inspection. Never throws.
   await step(`search-${a.siteId}`, async () => {
     const { readSearchEngines } = await import("@/lib/publish/destinations/hosted/search-engines");
     await readSearchEngines({ siteId: a.siteId, now: a.now, again: a.rerun !== undefined });
@@ -162,6 +161,7 @@ export async function startWeeklyScan(
     const checks: Awaited<ReturnType<typeof checkWeekResearch>> = [];
     for (let n = 0; at(n).length > 0; n++) checks.push(...(await step(`research-check-${a.siteId}-${n}`, () => checkWeekResearch({ ...week, rows: at(n) }))));
     await step(`commit-${a.siteId}`, () => commitWeek({ ...week, rows, checks, again: a.rerun !== undefined }));
+    for (let n = 1, left = 1; left > 0 && n <= TIMING.weeklyCollectRounds; n++) left = (await step(`facts-${a.siteId}-${n}`, async () => (await import("@/lib/fact-changes")).correctChangedFacts({ siteId: a.siteId, domain: a.domain, scanId: week.scanId, now: a.now, untilMs: Date.now() + TIMING.paidPassCeilingS * 1000 }))).left;
   }
   const told = await step(`tell-${a.siteId}`, async () => { const hot = await import("@/lib/hot/offer"), unstored = outcome.ran && (await hot.topicUnstored(siteId, outcome.scanId)), told = await tellWeek(a, outcome); return unstored && "done" in told ? { degraded: hot.HOT_FAILED } : told; });
   if (a.rerun !== undefined) await recorded(a.rerun);

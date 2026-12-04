@@ -334,6 +334,69 @@ export type Database = {
         }
         Relationships: []
       }
+      fact_changes: {
+        Row: {
+          applied_at: string | null
+          created_at: string
+          kind: string
+          now: string
+          old: NonNullable<Json>
+          pages: NonNullable<Json>
+          read_at: string
+          scan_id: string
+          set_key: string
+          site_id: string
+          source_url: string
+          unit: string
+          was: string
+        }
+        Insert: {
+          applied_at?: string | null
+          created_at?: string
+          kind: string
+          now: string
+          old: NonNullable<Json>
+          pages?: NonNullable<Json>
+          read_at: string
+          scan_id: string
+          set_key: string
+          site_id: string
+          source_url: string
+          unit: string
+          was: string
+        }
+        Update: {
+          applied_at?: string | null
+          created_at?: string
+          kind?: string
+          now?: string
+          old?: NonNullable<Json>
+          pages?: NonNullable<Json>
+          read_at?: string
+          scan_id?: string
+          set_key?: string
+          site_id?: string
+          source_url?: string
+          unit?: string
+          was?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fact_changes_scan_id_fkey"
+            columns: ["scan_id"]
+            isOneToOne: false
+            referencedRelation: "scans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fact_changes_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       fetch_facts: {
         Row: {
           computed_at: string

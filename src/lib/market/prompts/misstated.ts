@@ -136,7 +136,7 @@ function countriesIn(text: string, language: Language, except: string | null): R
 
 // ── Figures ─────────────────────────────────────────────────────────────
 
-interface Figure {
+export interface Figure {
   kind: "price" | "count";
   raw: string;
   at: number;
@@ -156,16 +156,17 @@ const isYear = (raw: string): boolean => /^\d{4}$/.test(raw) && Number(raw) >= 1
  * The prices and counts a stretch of text gives. A figure is left out
  * where it is not one value the text asserts: one end of a range ("5 to
  * 13", "€10–20"), one with a bound before it ("<$100", "~40"), a share
- * ("40%"), a year, and a count with no noun after it.
+ * ("40%"), a year, and a count with no noun after it. `whole` keeps the range
+ * ends, bounds and shares, for a reader that must find every place a figure stands.
  */
-function figuresIn(text: string, language: Language): Figure[] {
+export function figuresIn(text: string, language: Language, whole = false): Figure[] {
   const stem = languagePack(language).stem;
   const out: Figure[] = [];
   for (const figure of figuresOf(text, language)) {
     const before = text.slice(Math.max(0, figure.at - 12), figure.at);
     const after = text.slice(figure.at + figure.raw.length, figure.at + figure.raw.length + 24);
-    if (isYear(figure.raw) || /^\s?%/.test(after) || /[<>~≈≤≥]\s?\p{Sc}?\s?$/u.test(before)) continue;
-    if (RANGE_END.test(before) || RANGE_START.test(after)) continue;
+    if (isYear(figure.raw) || (!whole && (/^\s?%/.test(after) || /[<>~≈≤≥]\s?\p{Sc}?\s?$/u.test(before)))) continue;
+    if (!whole && (RANGE_END.test(before) || RANGE_START.test(after))) continue;
     const currency = currencyAround(before, after);
     if (currency !== null) {
       if (figure.values.every((value) => Number(value) === 0)) continue;

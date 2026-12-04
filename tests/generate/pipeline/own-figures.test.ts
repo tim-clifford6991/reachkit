@@ -106,11 +106,10 @@ describe("a live page that states one is refreshed at 0¢", () => {
       publishedAt: new Date(AT.getTime() - age * 86_400_000),
       row: { targetQuery: "how to" } as unknown as Opportunity,
       declined: false,
-      facts: [],
       marketFacts: [],
       ownFigures: true,
     });
-    expect(refreshCauseOf(page(31), { siteText: [], market: [] }, AT)).toBe("own_figures");
-    expect(refreshCauseOf(page(5), { siteText: [], market: [] }, AT)).toBeNull();
+    expect(refreshCauseOf(page(31), { market: [] }, AT)).toBe("own_figures");
+    expect(refreshCauseOf(page(5), { market: [] }, AT)).toBeNull();
   });
 });

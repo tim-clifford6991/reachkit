@@ -75,6 +75,8 @@ const PURGE_ORDER: readonly {
   { table: "publication_weeks", column: "site_id", from: "siteIds" },
   // A site's weekly market changes name the pass that recorded them.
   { table: "market_changes", column: "site_id", from: "siteIds" },
+  // The facts a site changed, and the pages each was corrected on.
+  { table: "fact_changes", column: "site_id", from: "siteIds" },
   // The page records: what went live, where, and when it came down.
   { table: "publications", column: "site_id", from: "siteIds" },
   // The ledger-cache-raw-store in one: every byte fetched for a measurement

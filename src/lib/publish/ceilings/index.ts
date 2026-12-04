@@ -29,7 +29,7 @@ export async function ceilingRoom(siteId: string, at: Date): Promise<CeilingRoom
   if (zone === UNREADABLE) return unreadable(siteId, "sites");
   const timeZone = zone ?? "UTC";
 
-  // A page counts even if later unpublished: the day it went out is used.
+  // A page counts even if later unpublished: the day it went out is used. A fact's correction is no day's page.
   const published = await publishedSince(siteId, startOfLocalDay(at, timeZone));
   if (published === UNREADABLE) return unreadable(siteId, "publications");
 
@@ -61,12 +61,13 @@ async function siteTimeZone(siteId: string): Promise<string | null | typeof UNRE
 
 async function publishedSince(siteId: string, from: Date): Promise<Date[] | typeof UNREADABLE> {
   const { data, error } = await publishDb()
-    .from<{ published_at: string | null }>("publications")
-    .select("published_at")
+    .from<{ published_at: string | null; drafts?: { scheduled_for: string | null; correction: unknown } | null }>("publications")
+    .select("published_at, drafts(scheduled_for, correction:meta->correction)")
     .eq("site_id", siteId)
     .gte("published_at", from.toISOString());
   if (error !== null || data === null) return UNREADABLE;
   return data
+    .filter((row) => row.drafts?.correction == null || row.drafts.scheduled_for != null)
     .map((row) => row.published_at)
     .filter((value): value is string => typeof value === "string")
     .map((value) => new Date(value));

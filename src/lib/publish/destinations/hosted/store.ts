@@ -131,6 +131,7 @@ interface PublicationRow {
     heading: string | null;
     description: string | null;
     dated_as: string | null;
+    corrected_at?: string | null;
     content_type: string | null;
     body_md?: string | null;
     opportunity_id: string;
@@ -151,7 +152,7 @@ const LIST_COLUMNS = (body: boolean): string =>
   // The publisher's three off `sites`: name, eyebrow, and the byline date's zone; and the language its titles are cased in.
   "sites!inner(domain, category, timezone, language), " +
   "drafts!inner(title, attribution, opportunity_id, " +
-  "heading:meta->>heading, description:meta->>description, dated_as:meta->>datedAs, content_type:meta->>contentType, " +
+  "heading:meta->>heading, description:meta->>description, dated_as:meta->>datedAs, corrected_at:meta->>correctedAt, content_type:meta->>contentType, " +
   (body ? "body_md, " : "") +
   "opportunities!inner(id, target_query, business_fit, cluster_key, scans(created_at)))";
 
@@ -199,7 +200,7 @@ function toListing(row: PublicationRow, host: string): HostedListing | null {
 
   // The one composer, on the host that resolved: see `HostedListing.liveUrl`.
   const liveUrl = liveUrlOnHost({ host, slug });
-  const meta = { heading: draft.heading, description: draft.description, datedAs: draft.dated_as };
+  const meta = { heading: draft.heading, description: draft.description, datedAs: draft.dated_as, correctedAt: draft.corrected_at ?? null };
   const heading = readHeading(meta);
   const language = row.sites?.language;
 

@@ -67,7 +67,9 @@ export async function enterReview(a: { draftId: string; at: Date; by?: Actor; re
 
   // The owner's own sites take 0 h from `OWNER_EMAILS`, never from a setting, so no customer can choose it.
   const hours = (await isOwnerSite(draft.siteId)) ? 0 : draft.governing.vetoHours > 0 ? draft.governing.vetoHours : VETO.defaultHours;
-  const deadline = reviewDeadline(a.at, hours, draft.scheduledFor ?? null, settingsOf(draft.governing));
+  // A fact's correction is no day's page: it takes no date and no draft-ready mail, and at 0 h goes at the next publish time.
+  const correction = draft.correction === true;
+  const deadline = correction && hours === 0 ? a.at : reviewDeadline(a.at, hours, draft.scheduledFor ?? null, settingsOf(draft.governing));
   const stamped = await publishDb()
     .from<{ id: string }>("drafts")
     .update({ veto_deadline: deadline.toISOString() })
@@ -78,14 +80,14 @@ export async function enterReview(a: { draftId: string; at: Date; by?: Actor; re
   }
 
   // Only a page with no date still to come takes one; a dated page keeps its own.
-  if (!keepsDate(a.at, draft.scheduledFor ?? null, settingsOf(draft.governing))) {
+  if (!correction && !keepsDate(a.at, draft.scheduledFor ?? null, settingsOf(draft.governing))) {
     await takeDate(a.draftId, publishDateAtOrAfter(deadline, settingsOf(draft.governing)));
   }
 
   const moved = await transition(a.draftId, "in_review", by, { at: a.at, ...(a.reason === undefined ? {} : { reason: a.reason }) });
   if (!moved.ok) return { kind: "not_entered", reason: "moved" };
 
-  return { kind: "entered", told: await tell(a.draftId, destination.kind, a.at) };
+  return { kind: "entered", told: correction || (await tell(a.draftId, destination.kind, a.at)) };
 }
 
 /** The draft-ready mail, once per pair; a failure is logged for ops and returns `false`, never a throw. */

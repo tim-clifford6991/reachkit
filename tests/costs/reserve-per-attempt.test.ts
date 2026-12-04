@@ -6,10 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { toolUseMessage } from "../llm/fixtures";
 
-const { readCacheMock, writeFetchRowMock, createMock } = vi.hoisted(() => ({ readCacheMock: vi.fn(), writeFetchRowMock: vi.fn(), createMock: vi.fn() }));
+const { readCacheMock, writeFetchRowMock, createMock, siteDay } = vi.hoisted(() => ({ readCacheMock: vi.fn(), writeFetchRowMock: vi.fn(), createMock: vi.fn(), siteDay: { siteId: null as string | null, spent: 0 } }));
 
-const scanRow = { select: () => ({ eq: () => ({ limit: async () => ({ data: [{ cost_cents: 0, site_id: null }], error: null }) }) }) };
-vi.mock("@/lib/db", () => ({ dbAdmin: () => ({ rpc: async () => ({ data: 0, error: null }), from: () => scanRow }) }));
+const scanRow = { select: () => ({ eq: () => ({ limit: async () => ({ data: [{ cost_cents: 0, site_id: siteDay.siteId }], error: null }) }) }) };
+vi.mock("@/lib/db", () => ({ dbAdmin: () => ({ rpc: async (fn: string) => ({ data: fn === "fetches_site_spend_since" ? siteDay.spent : 0, error: null }), from: () => scanRow }) }));
 vi.mock("../../src/lib/costs/cache", () => ({ readCache: readCacheMock }));
 vi.mock("../../src/lib/costs/ledger", () => ({ writeFetchRow: writeFetchRowMock, nameDraftOnRows: async () => {} }));
 vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create: createMock }; } }));
@@ -18,6 +18,7 @@ const { withCostContext } = await import("../../src/lib/costs/index");
 const { llm } = await import("../../src/lib/llm/index");
 const { tryFix } = await import("../../src/lib/generate/pipeline/fix-call");
 const { CAPS, INFERENCE_MAX_OUTPUT_TOKENS } = await import("../../src/lib/config/constants");
+const { PAGE_CALL_C, rewritten } = await import("../../src/lib/fact-changes/correct");
 
 const DRAFT_C = CAPS.DRAFT_C;
 const SCHEMA = z.object({ page: z.string() });
@@ -36,6 +37,7 @@ const draftDay = <T>(priorCents: number, body: (cost: Parameters<typeof llm>[0])
 const fullMiss = () => toolUseMessage({}, INPUT_TOKENS, FIX_OUT, "generate_fix");
 
 beforeEach(() => {
+  Object.assign(siteDay, { siteId: null, spent: 0 });
   readCacheMock.mockReset().mockResolvedValue(null);
   writeFetchRowMock.mockReset().mockResolvedValue(undefined);
   createMock.mockReset();
@@ -133,5 +135,21 @@ describe("a model call reserves one attempt at a time", () => {
     const [result, refused] = await draftDay(0, async (cost) => [await fix(cost), cost.fundsRefused?.()] as const);
     expect(result).toMatchObject({ kind: "unmeasured", reason: "undeterminable" });
     expect([refused, rows()[0]?.costCents]).toEqual([true, 0]);
+  });
+});
+
+describe("a fact's correction call", () => {
+  const change = { key: "k", kind: "price" as const, unit: "€", old: ["49"], was: "ReachKit is €49 a month.", now: "ReachKit is €49 a month if you start by 15 Jan 2027, and €79 for new customers from 16 Jan.", url: "https://reachkit.app/pricing", readAt: "2027-01-04T00:00:00.000Z" };
+  const correct = (priorCents: number) => rewritten({ scanId: "scan-1", draftId: "d1", priorCents, spans: ["It stays €49 a month."], changes: [change], language: "en", locale: { country: "IE", language: "en" } });
+
+  it("is made with room, and never once the page has spent its 2¢ or the site's day is at its cap", async () => {
+    createMock.mockResolvedValue(toolUseMessage({ spans: [{ id: 0, text: "It is €49 a month if you start by 15 Jan 2027, and €79 from 16 Jan." }] }, 200, 40, "generate_fact_correct"));
+    expect((await correct(PAGE_CALL_C)).texts.size).toBe(0);
+    Object.assign(siteDay, { siteId: "site-1", spent: CAPS.DAILY_SITE_C });
+    expect((await correct(0)).texts.size).toBe(0);
+    expect(createMock).not.toHaveBeenCalled();
+    siteDay.spent = 0;
+    const made = await correct(0);
+    expect([made.texts.size, createMock.mock.calls.length, made.cents <= PAGE_CALL_C]).toEqual([1, 1, true]);
   });
 });

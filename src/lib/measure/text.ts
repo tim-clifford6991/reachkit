@@ -93,16 +93,17 @@ async function customerPages(
 /** Every page measured for `siteId` — or for one of its scans, when
  *  `scanId` is given — as rendered text. One indexed read of `scans`, one
  *  of `fetches`; no fetch, no write. */
-export async function readMeasuredText(a: { siteId: string; scanId?: string } & TextRead): Promise<MeasuredText[]> {
+export async function readMeasuredText(a: { siteId: string; scanId?: string; recent?: number } & TextRead): Promise<MeasuredText[]> {
   return customerPages(await measuredText(a), a, { siteId: a.siteId });
 }
 
-async function measuredText(a: { siteId: string; scanId?: string }): Promise<MeasuredText[]> {
+async function measuredText(a: { siteId: string; scanId?: string; recent?: number }): Promise<MeasuredText[]> {
   const client = dbAdmin();
 
   let scansQuery = client.from("scans").select("id, domain").eq("site_id", a.siteId);
   if (a.scanId !== undefined) scansQuery = scansQuery.eq("id", a.scanId);
-  const scans = await scansQuery;
+  // `recent` reads only the newest scans of each kind, so the read does not grow with the site's history.
+  const scans = await (a.recent === undefined ? scansQuery : scansQuery.order("created_at", { ascending: false }).limit(a.recent));
   if (scans.error) {
     throw new Error(`text.ts: read from scans failed: ${scans.error.message}`);
   }
@@ -111,7 +112,8 @@ async function measuredText(a: { siteId: string; scanId?: string }): Promise<Mea
 
   // The free scans of this site's domain, which served its cached reads.
   const domains = [...new Set(own.map((row) => row.domain))];
-  const free = await client.from("scans").select("id").eq("tier", "free").in("domain", domains);
+  const freeQuery = client.from("scans").select("id").eq("tier", "free").in("domain", domains);
+  const free = await (a.recent === undefined ? freeQuery : freeQuery.order("created_at", { ascending: false }).limit(a.recent));
   if (free.error) {
     throw new Error(`text.ts: read from scans failed: ${free.error.message}`);
   }

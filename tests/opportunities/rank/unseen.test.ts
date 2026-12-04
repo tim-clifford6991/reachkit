@@ -14,7 +14,7 @@ import type { Opportunity } from "../../../src/lib/opportunities/types";
 
 const AT = new Date("2026-10-19T06:00:00.000Z");
 const daysAgo = (days: number) => new Date(AT.getTime() - days * 86_400_000);
-const NO_POOLS: RefreshPools = { siteText: [], market: [] };
+const NO_POOLS: RefreshPools = { market: [] };
 
 function livePage(slug: string, a: Partial<OwnLivePage> & { age: number }): OwnLivePage {
   return {
@@ -38,7 +38,6 @@ function livePage(slug: string, a: Partial<OwnLivePage> & { age: number }): OwnL
       createdAt: AT,
     } as unknown as Opportunity,
     declined: false,
-    facts: [],
     marketFacts: [],
     title: slug,
     markdown: "",

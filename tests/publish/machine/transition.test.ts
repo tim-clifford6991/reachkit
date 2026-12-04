@@ -14,7 +14,6 @@ const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 import {
-  PUBLISHABLE_RULE_NOT_BUILT,
   STATES,
   TRANSITIONS,
   transition,
@@ -424,7 +423,7 @@ describe("the named guards refuse the edge, each in its turn", () => {
           isPublishingOn: async () => false,
           hasCeilingRoom: async () => false,
           destinationWorking: async () => false,
-          rule: PUBLISHABLE_RULE_NOT_BUILT,
+          rule: { becomesPublishable: () => false },
         }),
       });
       expect(result, `${from}→${to}`).toEqual({ ok: true, state: to });
@@ -444,7 +443,7 @@ describe("the default publishable rule refuses until the veto leaf is built", ()
         isPublishingOn: async () => true,
         hasCeilingRoom: async () => true,
         destinationWorking: async () => true,
-        rule: PUBLISHABLE_RULE_NOT_BUILT,
+        rule: { becomesPublishable: () => false },
       },
     });
     expect(result).toMatchObject({ refused: "guard", failedGuard: "publishable_and_due" });

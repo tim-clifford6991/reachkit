@@ -4,13 +4,21 @@
 // the customer set, whatever their settings or plan would otherwise allow.
 //
 // The archived plan is WO-211.
+import "../../generate/env";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fakeDb, type Row } from "../harness";
+import { fakeDb, installSiteSpendRpc, installTransitionRpc, type Row } from "../harness";
+import { toolUseMessage } from "../../llm/fixtures";
+import { report } from "../../generate/fixtures";
+import dogfood from "../../generate/fixtures/dogfood-drafts-2026-10.min.json";
 
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
+const { createMock } = vi.hoisted(() => ({ createMock: vi.fn() }));
+vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create: createMock }; } }));
 
 import { ceilingRoom, startOfLocalDay, startOfNextLocalDay } from "@/lib/publish/ceilings";
+import { correctChangedFacts } from "@/lib/fact-changes";
+import { textRowOf } from "@/lib/measure/text-store";
 
 const ZONE = "America/New_York";
 
@@ -149,5 +157,51 @@ describe("issue #792 — a ceiling that cannot be counted holds, never counts no
       room: false,
       blockedBy: "unreadable",
     });
+  });
+});
+
+describe("a changed fact's corrections, run twice (SPEC §7)", () => {
+  const LIVE = "https://content.reachkit.app/aeo-vs-geo";
+  const page = dogfood.drafts.find((row) => row.id.startsWith("b8c28f61"))!;
+  const read = (id: string, scan: string, at: string, sentence: string) => {
+    const html = `<html><head><title>Pricing</title></head><body><main><h1>Pricing</h1><p>${sentence}</p></main></body></html>`;
+    const fetch = { id, scan_id: scan, source: "egress.safeFetch", cost_cents: 0, payload: { url: "https://reachkit.app/pricing", status: 200, html, bytes: html.length, readAt: at } };
+    return [fetch, { fetch_id: id, scan_id: scan, text_version: "t1", ...textRowOf(fetch.source, fetch.payload) }] as const;
+  };
+  const pass = (now: string) => correctChangedFacts({ siteId: "s1", domain: "reachkit.app", scanId: "scan-2", now: new Date(now), untilMs: Date.now() + 60_000 });
+  const versions = () => db.rows("drafts").filter((row) => (row.meta as { correction?: unknown } | null)?.correction !== undefined);
+
+  beforeEach(() => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    installTransitionRpc(db);
+    installSiteSpendRpc(db);
+    db.rpcs.set("fetches_spend_since", () => 0);
+    createMock.mockReset().mockResolvedValue(toolUseMessage({ spans: Array.from({ length: 12 }, (_, id) => ({ id, text: "ReachKit is €49 a month if you start by 15 Jan 2027, and €79 for new customers from 16 Jan." })) }, 300, 60, "generate_fact_correct"));
+    const [first, firstText] = read("f-0", "scan-1", "2026-11-23T04:00:00.000Z", "ReachKit is €49 a month.");
+    const [old, oldText] = read("f-1", "scan-1", "2026-11-30T04:00:00.000Z", "ReachKit is €49 a month.");
+    const [now, nowText] = read("f-2", "scan-2", "2026-12-07T04:00:00.000Z", "ReachKit is €49 a month if you start by 15 Jan 2027, and €79 for new customers from 16 Jan.");
+    db.seed("users", [{ id: "u1", email: "owner@example.com" }]);
+    db.seed("sites", [site({ user_id: "u1", domain: "reachkit.app", publish_time: "09:00", competitors: ["otterly.ai", "Profound"] })]);
+    db.seed("destinations", [{ id: "d1", site_id: "s1", kind: "hosted", deleted_at: null }]);
+    db.seed("scans", [{ id: "scan-1", site_id: "s1", domain: "reachkit.app", created_at: "2026-11-30T04:00:00.000Z" }, { id: "scan-2", site_id: "s1", domain: "reachkit.app", created_at: "2026-12-07T04:00:00.000Z", report: report() }]);
+    db.seed("fetches", [first, old, now]);
+    db.seed("fetch_text", [firstText, oldText, nowText]);
+    db.seed("opportunities", [{ id: page.opportunity_id, site_id: "s1", family: "write", type: "keyword_page", status: "done", target_query: "aeo vs geo", target_ref: "aeo-vs-geo", proposed_slug: "aeo-vs-geo", evidence: { family: "write", query: "aeo vs geo" }, acceptance: { form: "top20", query: "aeo vs geo" } }]);
+    db.seed("drafts", [{ ...page, site_id: "s1", state: "published", scheduled_for: "2026-10-25" }]);
+    db.seed("publications", [{ id: "p-live", site_id: "s1", draft_id: page.id, live_url: LIVE, published_at: "2026-10-25T07:00:00.000Z", unpublished_at: null, destination: "hosted" }]);
+  });
+
+  it("stores one set, one undated version of the page and one call; a later run after it publishes adds nothing", async () => {
+    await pass("2026-12-07T05:00:00.000Z");
+    await pass("2026-12-07T05:10:00.000Z");
+    expect([db.rows("fact_changes").length, versions().length, createMock.mock.calls.length]).toEqual([1, 1, 1]);
+    expect(versions().map((row) => [row.scheduled_for, (row.meta as { datedAs?: string }).datedAs])).toEqual([[null, "2026-10-25T07:00:00.000Z"]]);
+    const version = versions()[0]!;
+    Object.assign(version, { state: "published" });
+    db.seed("publications", [...db.rows("publications"), { id: "p-fix", site_id: "s1", draft_id: version.id, live_url: LIVE, published_at: "2026-12-07T09:00:00.000Z", unpublished_at: null, destination: "hosted" }]);
+    expect(await ceilingRoom("s1", new Date("2026-12-07T15:00:00.000Z"))).toEqual({ room: true });
+    await pass("2026-12-08T05:00:00.000Z");
+    expect([db.rows("fact_changes").length, versions().length, createMock.mock.calls.length]).toEqual([1, 1, 1]);
   });
 });
