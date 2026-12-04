@@ -1,9 +1,10 @@
 # R8: Setup-call checklist
 
-**Audience:** the owner, on a 15-minute call with one of the first 50 customers. **Message to
-them:** "Set up in about 10 minutes, or we do it with you on a call." **Outcome:** paid and set up
-on the call; the site's setting entered (it can take a few hours to show); first page live within
-a week of setup (D2, lifted 2026-11-20; D3's gate).
+**Audience:** the owner, on a 15-minute call with a new customer. The setup call is for every
+buyer, not only launch customers (`offer.promise.call`, `offer.ts:109`). **Message to them:** "Set
+up in about 10 minutes, or we do it with you on a call." **Outcome:** paid and set up on the call;
+the site's setting entered (it can take a few hours to show); first page live within a week of
+setup (the playbook's pause rule).
 
 Checked against the real flow on 2026-11-15: `src/app/(account)/setup/**` and
 `src/lib/presentation/copy/keys/setup.ts`. Quoted words are what the customer sees on screen.
@@ -14,7 +15,7 @@ Checked against the real flow on 2026-11-15: `src/app/(account)/setup/**` and
       table at the end. If the three steps take longer than about 10 minutes, the "about 10 minutes"
       claim in `offer.md`, `offer-sheet.md` and `scripts.md` changes.
 - [x] **G1's walks** (owner D8, 2026-11-15): subdomain connects only. WordPress sites are skipped
-      for all 50 (widened on #2698): don't pitch or set up a WordPress-run site. (WordPress publishing is
+      for now (widened on #2698): don't pitch or set up a WordPress-run site. (WordPress publishing is
       also off on production: `WORDPRESS_CONNECT = false`, `src/lib/config/constants/publish.ts:231`;
       SPEC §5 *DNS only at launch*, `docs/SPEC.md:255`.)
 - [ ] Ask the customer to have the login to where they bought their web address ready for the
@@ -33,10 +34,13 @@ Checked against the real flow on 2026-11-15: `src/app/(account)/setup/**` and
 ### 1. Pay (2 min)
 
 - [ ] They press Start on their report (the offer at its foot), or on `/pricing`.
-- [ ] Stripe Checkout asks for email, card and country, and a VAT number only if they have one;
-      no account first (SPEC §3). Let them fill it; don't guess.
-- [ ] €49 a month, VAT included. After paying they land on `/setup`, signed in (SPEC §3 *Checkout
-      lands signed in*).
+- [ ] Stripe Checkout asks for email and card, and a billing address only where Stripe needs it;
+      no account first (SPEC §3 *Checkout asks for card and email*). Let them fill it; don't guess.
+- [ ] Stripe shows the amount before they pay: €49 a month if checkout starts by 23:59 UTC on
+      15 Jan 2027, €79 a month after (SPEC §3 *Two live Prices, one sold*). After paying they land
+      on `/setup`, signed in (SPEC §3 *Checkout lands signed in*). A launch customer reads "You're a
+      launch customer: your price stays €49 a month as long as you stay." on setup
+      (`offer.setup.lock`, `offer.ts:120`).
 
 ### 2. Step 1, Site: "Is this your business?" (2 min)
 
@@ -94,10 +98,9 @@ ready or nearly ready. It goes live once your website is connected."
       second reminder (day 3) hasn't got them connected (no live page in `/app/review`), message
       them once.
 
-**WordPress (skipped for all 50, D8; not on production; kept for after the first 50)**
+**WordPress (skipped for now, D8; not on production; kept for later)**
 
-Not among the first 50: a WordPress-run site is not set up on a first-50 call (owner D8,
-2026-11-15, widened to all 50 on #2698).
+A WordPress-run site is not set up on a call for now (owner D8, 2026-11-15, widened on #2698).
 When `WORDPRESS_CONNECT` is switched on (after #324 proves it on a real site), the Connect step
 asks "Where should pages live?" and WordPress adds: "You'll connect it in Settings › Pages, with
 your site address, username and an app password." (`setup.ts:601`). Then:
@@ -129,17 +132,19 @@ Don't offer this path on a call until the flag is on.
 
 - [ ] "Where did you hear about ReachKit?" → `heard_from` in `leads.csv` (D7; the `?ref=` tag is
       stored only with a scan started from the landing, #2692).
-- [ ] Book nothing else. Tell them the day-14 check-in is coming.
+- [ ] Book nothing else. A launch customer: tell them the report video comes within a day and the
+      day-14 check-in after that (`founderDates`; the owner's paid mail lists both dates).
 - [ ] Note the time each step took (table below).
 
 ## After the call (same day)
 
-- [ ] Send a plain mail by hand, from your own mailbox, confirming the terms: "€49 a month, VAT
-      included, cancel any time. You're one of the first 50 customers: I check in after two weeks
-      and after a month, and you can email me directly. If anything in setup gets stuck, we do it
-      together on a call." This is the written record (trust-compliance F7, #2693). Add no
-      price-lock line until Terms §4 carries it (#2993). Note "terms mailed {date}" in `notes` in
-      the private `leads.csv`.
+- [ ] Send a plain mail by hand, from your own mailbox, confirming the terms. For a launch
+      customer: "You're a launch customer: your price stays €49 a month for as long as this
+      subscription runs. I'll send a video of your report within a day, check in after two weeks
+      and after a month, and you can email me directly. Not worth it to you in your first 30 days?
+      Reply to any of our emails and we refund your first payment in full. Cancel any time in
+      Settings." For a customer who started from 16 Jan 2027, drop the first two sentences. Note
+      "terms mailed {date}" in `notes` in the private `leads.csv`.
 - [ ] Within a week of setup: check `/app/review` › Pages for their first live page. The product's
       first-live email already carries the link, so a message from you is optional and must add
       something the email doesn't (e.g. "That's page one; the next lands {day}"). Not live within a

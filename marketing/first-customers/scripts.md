@@ -2,7 +2,8 @@
 
 **Audience:** owners in `icp-and-sources.md` scoring 6 or more. **Message:** "AI answers send your
 buyers to someone else, and you can see it free." **Call to action:** run the free scan on your own
-domain. One ask per message. English only: the first 50 are English-speaking businesses (D10).
+domain. One ask per message. English only for now (D10). The offer in every message is Get Found
+Launch (`offer.md`).
 
 ## Owner to do
 
@@ -20,17 +21,19 @@ domain. One ask per message. English only: the first 50 are English-speaking bus
 | Link the scan with the channel tag: `https://reachkit.app/?ref={channel}` (README › Channel links) | D7. The landing stores the tag with the scan (#2692); a purchase from `/pricing` reads none, so also ask "where did you hear of us?" and write it in `heard_from` |
 | Never scan their site for them; they run it | Every scan is a public card on `/scans` (SPEC §2 *Gallery lists every report*, `docs/SPEC.md:162`) |
 | Say "up to 7 pages a week, new or updated", never "a page a day" | SPEC §1 *The pace* (`docs/SPEC.md:94`); `offer.cadence.page` (`src/lib/presentation/copy/keys/offer.ts:36`) |
-| No refund line in a post or on a page; only in a one-to-one message or call. The setup promise may be said anywhere, in its own words | README rule 1; D2 (lifted 2026-11-20, #2981) |
-| Say "first 50 customers" and "spots". Name one pool and one end date | README › *Customer words*; D4 (replaced 2026-11-20) |
+| The money back and the setup promise may be said anywhere, each in its own words: "Not worth it to you in your first 30 days? Reply to any of our emails and we refund your first payment in full." and "Set up in about 10 minutes, or we do it with you on a call" | `offer.guarantee.line`, `offer.promise.call` (`offer.ts:106`, `offer.ts:109`); README rule 1 |
+| Say "launch price" and "launch customer". €79 only with "new customers". Never "spots", a count, "first 50", "was", "% off" or a saving figure | README › *Customer words*; `offer.md` › *Words* |
 | Name no rival product; a prospect's own rivals from their own report are fine | `offer.md` |
 | No promised ranking, mention or result | `landing.faq.results.short` (`report.ts:677`): "Google takes weeks to months" |
 | Stop after the day-7 follow-up | Playbook §2 |
 
 Placeholders: `{name}`, `{company}`, `{domain}`, `{category}` (their market in plain words),
-`{rival A}`, `{rival B}`, `{exact question}`, `{signal}`, `{left}`, `{booking}`, `{channel}`.
+`{rival A}`, `{rival B}`, `{exact question}`, `{signal}`, `{booking}`, `{channel}`.
 
-`{left}` is the number the site shows (the banner, from `/offer/spots`). Until that ships: 50 minus every first paid checkout not refunded within 14 days, owner and test accounts excluded. The offer
-ends at the end of **31 Jan 2027** UTC, or sooner when all 50 spots are taken (D4).
+The launch price ends at **23:59 UTC on Friday 15 Jan 2027**, and the date does not move. From 16 Jan
+2027 a script that names €49 as the price a new buyer pays is wrong: drop the launch lines and say
+"€79 a month, cancel any time". Until the booking link (R7) exists, replace the booking line with
+"reply here and we'll find 15 minutes".
 
 ---
 
@@ -94,34 +97,34 @@ with a price, and the first with the offer. Record the video with `walkthrough-v
 > ReachKit closes that gap for you: up to 7 pages a week, new or updated, written from facts on
 > your own site and published there. Each Monday an email shows what went live and how your pages are doing.
 >
-> I'm setting up the first 50 customers personally. It's set up in about 10 minutes, or I do it
-> with you on a call. You also get a check-in after two weeks and after a month, and you can email
-> me directly. €49 a month, VAT included, cancel any time.
+> It's set up in about 10 minutes, or I do it with you on a call. We're launching, so if you start
+> by 23:59 UTC on 15 Jan 2027 you keep €49 a month for as long as you stay, and I'll send you a
+> video of your report, check in after two weeks and after a month, and you can email me directly.
+> New customers pay €79 a month from 16 Jan. Not worth it in your first 30 days? Reply to any of
+> our emails and we refund your first payment in full.
 >
-> {left} of 50 spots left until 31 Jan 2027. Book 15 minutes: {booking}. Or start straight from
-> your report:
+> Book 15 minutes: {booking}. Or start straight from your report:
 > https://reachkit.app/scan/{domain}
 
-Evidence: pace (`offer.ts:36`), facts from their site (`setup.business.assurance`,
-`setup.ts:456`), Monday email (`offer.cadence.movement`, `offer.ts:37`), €49 VAT included
-(`landing.plan.terms`, `landing.ts:69`), cancel any time (`landing.faq.stop.short`,
-`report.ts:678`), about 10 minutes (`setup.step.time`, `setup.ts:396`). The first-50 extras, the
-setup call and the spots are the owner's (D2, D4), not product features. No price-lock line until
-Terms §4 carries it (#2993). After they pay, confirm the terms in a plain mail by hand
-(`setup-call.md` › After the call; trust-compliance F7).
+Evidence: pace (`offer.ts:34`), facts from their site (`setup.business.assurance`,
+`setup.ts:371`), Monday email (`offer.cadence.movement`, `offer.ts:35`), about 10 minutes or a call
+(`offer.promise.call`, `offer.ts:109`; `setup.step.time`, `setup.ts:322`), the launch price, the
+date and €79 for new customers (`offer.launch.line`, `offer.card.later.line`, `offer.card.until`,
+`offer.ts:86-100`; Terms §4), the launch extras (`offer.ts:102-104`), the money back
+(`offer.guarantee.line`, `offer.ts:106`). After they pay, confirm the terms in a plain mail by hand
+(`setup-call.md` › After the call).
 
-**If they ask "what if it doesn't work?"** (the refund line is one to one only, never in a post;
-D2; F7 wording):
+**If they ask "what if it doesn't work?"**
 
-> You read your report and a first page before you pay. Payments aren't refunded unless the law
-> requires it. Setup takes about 10 minutes, and if it takes longer, we do it together on a call.
-> Each page goes live on its day, by itself, once your site is connected. Google takes weeks to
-> months; each Monday email shows how your pages are doing.
+> You read your report and a first page before you pay. If it's not worth it to you in your first
+> 30 days, reply to any of our emails and we refund your first payment in full. Setup takes about
+> 10 minutes, and if it takes longer, we do it together on a call. Each page goes live on its day,
+> by itself, once your site is connected. Google takes weeks to months; each Monday email shows
+> how your pages are doing.
 
-Evidence: the free page (`landing.faq.trial.a`, `report.ts:674`); refunds are Terms §4
-(`legal.terms.body`, `chrome.ts:197`); about 10 minutes (`setup.ts:396`); each page on its day is
-`setup.connect.week.2` (`setup.ts:600`, SPEC §5 Connect); the rest of the results line is
-`landing.faq.results.short` (`report.ts:677`).
+Evidence: the free page (`landing.faq.trial.a`, `report.ts:610`); the money back
+(`offer.guarantee.line`, `offer.ts:106`; Terms §4); about 10 minutes (`setup.ts:322`); the results
+line is `landing.faq.results.short` (`report.ts:613`).
 
 ## 4. Follow-up, day 3 (no reply)
 
@@ -136,9 +139,7 @@ To a no-reply on the opener:
 To a no-reply after the walkthrough:
 
 > Hi {name}, did the walkthrough make sense? Happy to answer anything in a reply here, no call
-> needed. {left} of 50 spots left until 31 Jan 2027.
-
-Only say the spots left if the number is the one the site shows (see `{left}` above).
+> needed. The launch price runs until 23:59 UTC on 15 Jan 2027.
 
 ## 5. Follow-up, day 7 (last)
 
@@ -150,9 +151,9 @@ Only say the spots left if the number is the one the site shows (see `{left}` ab
 
 After a walkthrough:
 
-> Hi {name}, last note from me. The offer for the first 50 customers ends on 31 Jan 2027, and
-> {left} spots are left. If the timing's wrong, no problem: your report stays at
-> https://reachkit.app/scan/{domain}.
+> Hi {name}, last note from me. The launch price ends at 23:59 UTC on 15 Jan 2027: start by then and
+> it stays €49 a month for as long as you stay. If the timing's wrong, no problem: your report
+> stays at https://reachkit.app/scan/{domain}.
 
 ## 6. The call agenda (15 minutes, CLOSER)
 
@@ -172,16 +173,16 @@ and their row in the private `leads.csv`.
 
 | They say | Answer | Evidence |
 |---|---|---|
-| "Too expensive" | "Compare it with what one page costs. In one survey of 213 freelance writers, from about 2021, the most common rate for a 1,500-word post was $250–399. This is €49 a month for up to 7 pages a week, written by AI from your own site." | `price-anchors.md` A1 (F5 wording) |
-| "I'll think about it" | "Sure. What would you need to see? There are {left} of 50 spots left until 31 Jan 2027." | D4 (replaced 2026-11-20); trust-compliance F6: say only the real count |
+| "Too expensive" | "Compare it with what one page costs. In one survey of 213 freelance writers, from about 2021, the most common rate for a 1,500-word post was $250–399. This is €49 a month at the launch price for up to 7 pages a week, written by AI from your own site." | `price-anchors.md` A1 |
+| "I'll think about it" | "Sure. What would you need to see? One thing to know: the launch price ends at 23:59 UTC on 15 Jan 2027, and it won't move. Start by then and it stays €49 for as long as you stay; new customers pay €79 from 16 Jan. And you have 30 days to ask for your first payment back." | `offer.card.until`, `offer.card.later.line`, `offer.guarantee.line` (`offer.ts:98-106`) |
 | "SEO didn't work before" | "You've seen the report before paying. And every Monday the email shows how your pages are doing, so you're never guessing." | `offer.ts:37` |
 | "I can do it with ChatGPT" | "You can. The question is whether you'll research, write, check and publish up to 7 pages every week." | `offer.ts:36` |
 | "Is this AI spam?" | "No. Claude, an AI model, writes each page from your site and linked sources. A page that fails its checks twice never goes live." | `landing.faq.spam.a`, `report.ts:658` |
 | "Will Google penalise AI pages?" | "No. Google has said that using AI to write pages isn't against its rules. What it acts on is pages churned out in bulk just to game search, with nothing new in them, however they were written. ReachKit writes each page from facts on your own site and linked public sources. It holds back any page with an invented fact or one that repeats a page you already have. And it only writes a new page when it has something the top results don't already say." Then send the written answer (§7). | seo-master on #2693; §7 |
 | "I'm not technical" | "It's set up in about 10 minutes, and we can do it together on this call. It's one setting where you bought your web address." | `landing.faq.start.a`, `report.ts:667` |
-| "I'm on WordPress" | "Not among the first 50. I'm starting with sites that connect by subdomain. Can I come back to you later?" | Owner D8, widened to all 50 on #2698; WordPress publishing is off on production (SPEC §5 *DNS only at launch*, `docs/SPEC.md:255`) |
+| "I'm on WordPress" | "Not yet. I'm starting with sites that connect by subdomain. Can I come back to you later?" | Owner D8, widened on #2698; WordPress publishing is off on production (SPEC §5 *DNS only at launch*) |
 | "Do I have to approve every page?" | "No. Each page goes live by itself after a waiting time. You can edit or stop it first, or do nothing." | `landing.plan.control.line`, `landing.ts:67` |
-| "Can I get a refund?" | "You read your report and a first page before you pay. Payments aren't refunded unless the law requires it. Cancel any time and you're not charged again. Every page can be downloaded." | D2; Terms §4 (`chrome.ts:197`); `report.ts:678`; `settings.content.export`, `settings.ts:769` |
+| "Can I get a refund?" | "Yes. Not worth it to you in your first 30 days? Reply to any of our emails and we refund your first payment in full. After that, cancel any time in Settings and you're not charged again. Every page can be downloaded." | `offer.guarantee.line`, `pricing.faq.refund.a` (`offer.ts:106-108`); Terms §4; `settings.content.export` (`settings.ts:567`) |
 | "My site is in German" | "Sites in Germany, Austria and Switzerland get pages in German. The dashboard and emails are in English." | `landing.faq.german.short`, `report.ts:680`; `icp-and-sources.md` |
 
 ## 7. "Will Google penalise AI pages?": the written answer
@@ -211,7 +212,7 @@ site's facts." Not true of every page today: a page with no fact from the site, 
 pages, carry no AI note (seo-master on #2693; 2 of 13 articles on our own `content.reachkit.app`).
 Add it back only when #1127 lands with the note on every published page.
 
-**DE (draft, not used for the first 50: the German push is dropped, D10; kept for later):**
+**DE (draft, not used for now: the German push is dropped, D10; kept for later):**
 
 > „Nein. Google sagt selbst, dass KI beim Schreiben nicht gegen seine Regeln verstößt. Google geht
 > gegen Seiten vor, die massenhaft und ohne Mehrwert erstellt werden, nur um die Suche
