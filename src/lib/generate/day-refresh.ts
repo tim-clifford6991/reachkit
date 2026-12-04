@@ -57,7 +57,8 @@ export async function refreshedInCode(siteId: string, o: Opportunity, say = true
 const notMended = (siteId: string, o: Opportunity, why: "no_live" | "unchanged" | "no_pack" | "held"): null => (console.log(JSON.stringify({ event: "page_not_mended", siteId, opportunityId: o.id, why })), null);
 type Mended = { version: DraftRow; body: string; checked: Extract<RecheckOutcome, { kind: "checked" }> };
 type Meta = Record<string, unknown>;
-const metaOf = (meta: unknown): Meta => (typeof meta === "object" && meta !== null ? (meta as Meta) : {});
+// A fact's correction marks only its own version: a later mend or snippet of the page is a day's page.
+const metaOf = (meta: unknown): Meta => (typeof meta === "object" && meta !== null ? Object.fromEntries(Object.entries(meta).filter(([key]) => key !== "correction")) : {});
 
 /** The live page's mended new version under today's battery, written nowhere. `null` where nothing changed or there
  *  is nothing the battery may check. */

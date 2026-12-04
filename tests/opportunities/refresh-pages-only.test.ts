@@ -54,7 +54,6 @@ function page(a: { url: string; search: string; age: number } & Partial<OwnLiveP
       acceptance: { form: "top20", query: search },
     } as unknown as Opportunity,
     declined: false,
-    facts: [],
     marketFacts: [],
     readings: [12, 12, 12],
     seen: true,
@@ -84,7 +83,7 @@ beforeEach(() => {
     ...memoryStore(state),
     async refreshInputs(): Promise<RefreshInputs> {
       fullReads += 1;
-      return { pages: PAGES, pools: { siteText: [], market: [], searches: [], ranked: [] } };
+      return { pages: PAGES, pools: { market: [], searches: [], ranked: [] } };
     },
   });
 });

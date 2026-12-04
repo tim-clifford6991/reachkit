@@ -406,7 +406,7 @@ export function memoryStore(state: MemoryState): OpportunityStore {
     },
 
     async refreshInputs() {
-      return { pages: state.livePages ?? [], pools: { siteText: [], market: [] } };
+      return { pages: state.livePages ?? [], pools: { market: [] } };
     },
 
     async clustersAt() {

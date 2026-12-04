@@ -16,20 +16,14 @@ export interface MachineDraft extends DraftView {
   hardRulesPassed: boolean;
   /** `drafts.transitions`, append-only, read here only for whether the page ever entered review. */
   transitions: readonly TransitionRecord[];
+  /** An undated version correcting a changed fact on a live page (SPEC §7): no day's page, so no day ceiling holds it. */
+  correction?: boolean;
 }
 
 /** The seam for the veto leaf's predicate: approved and due. */
 export interface PublishableRule {
   becomesPublishable(draft: DraftView, at: Date): boolean;
 }
-
-/** The refusing rule, kept because it proves the guard is load-bearing: with it and every other guard open,
- *  `approved → publishing` must be refused at `publishable_and_due`. Unused in `src/`, it is the test's only failure. */
-export const PUBLISHABLE_RULE_NOT_BUILT: PublishableRule = Object.freeze({
-  becomesPublishable(): boolean {
-    return false;
-  },
-});
 
 /** Everything a guard may reach for, injected so each stays pure and a test needs no database. */
 export interface GuardDeps {
@@ -148,7 +142,7 @@ export const GUARD_FNS: Readonly<Record<GuardId, (c: GuardContext) => Promise<bo
     },
 
     async within_ceilings(c: GuardContext): Promise<boolean> {
-      return c.deps.hasCeilingRoom(c.draft.siteId, c.at);
+      return c.draft.correction === true || c.deps.hasCeilingRoom(c.draft.siteId, c.at);
     },
 
     async destination_working(c: GuardContext): Promise<boolean> {

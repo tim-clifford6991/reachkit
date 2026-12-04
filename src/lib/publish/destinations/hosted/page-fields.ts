@@ -17,10 +17,10 @@ export function readSectionHeading(meta: Record<string, unknown> | null, key: st
   return found === undefined ? null : emptyToNull(found.heading);
 }
 
-/** The date a mended version keeps (SPEC §7): a version that only repaired its predecessor in code is dated as it, so
- *  its updated date, `dateModified` and `lastmod` do not move. `null` for every other version. */
+/** The date a version shows (SPEC §7): a fact's correction is dated when its words went out; a version that only
+ *  repaired its predecessor in code is dated as it, so its dates do not move. `null` for every other version. */
 export function datedAt(meta: Record<string, unknown> | null): Date | null {
-  const raw = meta?.datedAs;
+  const raw = meta?.correctedAt ?? meta?.datedAs;
   if (typeof raw !== "string") return null;
   const at = new Date(raw);
   return Number.isNaN(at.getTime()) ? null : at;

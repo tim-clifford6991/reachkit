@@ -77,7 +77,6 @@ export interface OwnLivePage {
   /** SPEC §6 (D60): this version has had `INTENT_UNMET_WEEKS` weekly verdicts and none found it working, neither in
    *  the top 20 for its search nor cited for its prompt. Absent reads as not so. */
   unmet?: boolean;
-  facts: readonly RecordedPassage[];
   marketFacts: readonly RecordedPassage[];
   /** What a link back is chosen from: the title, the live body, whether the customer edited this version, and whether
    *  they stopped a refresh of this page. Absent reads as an untitled, empty, untouched page. */
@@ -121,8 +120,6 @@ export interface OwnLivePage {
 }
 
 export interface RefreshPools {
-  /** The site's own pages as they were last read, newest reading last. */
-  siteText: readonly { url: string; text: string; measuredAt: Date }[];
   /** Every market claim the site's drafts recorded. */
   market: readonly (RecordedPassage & { readAt: Date })[];
   /** The searches the current report measured, which an unmet page with no measured search is retargeted among (D60). */
@@ -140,20 +137,10 @@ function squashed(text: string): string {
   return text.replace(/\s+/g, " ").trim().toLowerCase();
 }
 
-/** Whether either pool holds a fact newer than this version of the page. */
+/** Whether the market pool holds a fact newer than this version of the page; a changed business fact is corrected in
+ *  place (`@/lib/fact-changes`), never refreshed. */
 function hasNewerFact(page: OwnLivePage, pools: RefreshPools): boolean {
   const since = page.publishedAt.getTime();
-  const latest = new Map<string, { text: string; measuredAt: Date }>();
-  for (const reading of pools.siteText) latest.set(reading.url, reading);
-  const replaced = page.facts.some((fact) => {
-    const reading = latest.get(fact.url);
-    return (
-      reading !== undefined &&
-      reading.measuredAt.getTime() > since &&
-      !squashed(reading.text).includes(squashed(fact.passage))
-    );
-  });
-  if (replaced) return true;
   const cited = new Set(page.marketFacts.map((fact) => fact.url));
   const carried = new Set(page.marketFacts.map((fact) => squashed(fact.passage)));
   return pools.market.some(
@@ -493,7 +480,6 @@ export async function ownLivePages(siteId: string): Promise<OwnLivePage[]> {
       row: readOpportunity(opportunity),
       declined: declined.get(publication.id) ?? false,
       unmet: unmetAfter(judged.get(publication.id)),
-      facts: passagesOf(meta.facts),
       marketFacts: passagesOf(meta.marketFacts),
       title: (publication.drafts?.title ?? "").trim(),
       markdown: publication.drafts?.body_md ?? "",
@@ -548,11 +534,10 @@ export function unmetAfter(judged: { weeks: number; worked: boolean } | undefine
 
 export async function readRefreshInputs(siteId: string): Promise<RefreshInputs> {
   const pages = await ownLivePages(siteId);
-  return { pages, pools: pages.length === 0 ? { siteText: [], market: [] } : await readPools(siteId) };
+  return { pages, pools: pages.length === 0 ? { market: [] } : await readPools(siteId) };
 }
 
 async function readPools(siteId: string): Promise<RefreshPools> {
-  const { readMeasuredText } = await import("@/lib/measure/text");
   const drafts = await untyped()
     .from<{ meta: Record<string, unknown> | null }>("drafts")
     .select("meta")
@@ -570,7 +555,7 @@ async function readPools(siteId: string): Promise<RefreshPools> {
       : report.questions.value.map((question) => ({ keyword: question.search.keyword, volume: question.search.volume }));
   // The ranked rows the pass already bought, which `close` reads.
   const ranked = (report?.ownRankedRows ?? []).map((row) => ({ keyword: row.keyword, url: row.url, position: row.position }));
-  return { siteText: await readMeasuredText({ siteId }), market, searches, ranked };
+  return { market, searches, ranked };
 }
 
 /** Writes the refresh of every live page of ours that is due, after the Monday verdicts and before readiness; returns

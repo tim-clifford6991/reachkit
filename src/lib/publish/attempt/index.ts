@@ -332,14 +332,16 @@ async function renderedPage(draftId: string): Promise<RenderedPage | null> {
     return { ...page, bodyMd: "", slug: slugOfUrl(updateOf) ?? "", updateOf, metadataOnly };
   }
 
-  if (opportunity?.family === "improve") {
-    const stored = opportunity.target_ref;
+  // A fact's correction is a new version of the live page it names, whatever its topic's family (SPEC §7).
+  const corrects = (page.meta as { correction?: { at?: unknown } }).correction?.at;
+  if (opportunity?.family === "improve" || typeof corrects === "string") {
+    const stored = typeof corrects === "string" ? corrects : opportunity?.target_ref;
     if (typeof stored !== "string" || stored.length === 0) return null;
     // SPEC §7: updated at the host it answers at now, as the stored address may name a moved host the adapter refuses.
     const updateOf = (await storedAddressesNow(data.site_id))(stored);
     const slug = slugOfUrl(updateOf) ?? "";
     // SPEC §7: a retarget's address says its new search, in the site's language; a refresh keeps its address.
-    const moveTo = isRetarget(evidenceOf(opportunity)) ? slugify(opportunity.target_query ?? "", page.site?.language) : "";
+    const moveTo = typeof corrects !== "string" && opportunity !== null && isRetarget(evidenceOf(opportunity)) ? slugify(opportunity.target_query ?? "", page.site?.language) : "";
     return { ...page, slug, updateOf, ...(moveTo === "" || moveTo === slug ? {} : { moveTo }) };
   }
 

@@ -62,7 +62,6 @@ function page(slug: string, age: number, over: Partial<OwnLivePage>): OwnLivePag
       createdAt: MONDAY,
     } as unknown as Opportunity,
     declined: false,
-    facts: [],
     marketFacts: [],
     title: slug,
     markdown: "",
@@ -82,7 +81,7 @@ beforeEach(() => {
   setOpportunityStore({
     ...memoryStore(state),
     async refreshInputs(): Promise<RefreshInputs> {
-      return { pages: [UNFOUND, STRONG, NEXT], pools: { siteText: [], market: [], searches: [], ranked: [] } };
+      return { pages: [UNFOUND, STRONG, NEXT], pools: { market: [], searches: [], ranked: [] } };
     },
   });
   setGenerateStore(generateMemory());
