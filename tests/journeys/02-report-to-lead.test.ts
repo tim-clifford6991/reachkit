@@ -419,7 +419,7 @@ describe('"Email me the full page" → lead → first page → a follow-up that 
     // Every touch is sent the week's pages; only touch 1's sentence states them.
     for (const [index, touch] of touches.entries()) {
       expect(touch.to).toEqual([NORMALISED]);
-      expect(touch.html).toContain(`mail.nurture.body.${index + 1}(${DOMAIN},${WEEK_PLAN.days})`);
+      expect(touch.html).toContain(`mail.nurture.body.${index + 1}(${DOMAIN},${WEEK_PLAN.days},`);
     }
 
     // Three and no fourth: the row is terminal and later runs send nothing.

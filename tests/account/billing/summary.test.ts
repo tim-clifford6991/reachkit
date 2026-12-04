@@ -54,6 +54,7 @@ describe("REQ-076 c1 — what the card reads", () => {
       cancelledAt: null,
       pagesOfflineOn: null,
       planStatus: "active",
+      subscriptionId: "sub_u1",
       invoicesVia: "portal",
     });
   });

@@ -2,7 +2,8 @@
 // month on one scale. How it works and Pricing draw the same comparison.
 import type React from "react";
 import { Building2, Clock4, Sparkles, User } from "lucide-react";
-import { PRICE_EUR_CENTS } from "@/lib/config/constants";
+import { priceAt, priceCentsAt } from "@/lib/account/offer/launch";
+import { now } from "@/lib/config/now";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { CostBars } from "@/ui/charts";
 import { AGENCY_BENCHMARK } from "./specimen";
@@ -33,7 +34,7 @@ const SCALE_MAX = 1000;
 /** Short, or with `caption`: no covers row and no chart, the chart's source
  *  moved under the cards. */
 export function ThreeWays(p: { caption?: string; short?: boolean } = {}): React.JSX.Element {
-  const price = copy("price.amount");
+  const price = priceAt(now());
   const short = p.short === true || p.caption !== undefined;
   const rows = short ? ROWS.filter((row) => row !== "covers") : ROWS;
   const source = (
@@ -42,7 +43,7 @@ export function ThreeWays(p: { caption?: string; short?: boolean } = {}): React.
     </a>
   );
   const vars = { price, fee: AGENCY_BENCHMARK.fee, jobs: JOBS.length };
-  const ours = PRICE_EUR_CENTS / 100;
+  const ours = priceCentsAt(now()) / 100;
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-3">

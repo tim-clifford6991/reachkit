@@ -371,7 +371,7 @@ export async function composeRetentionPreview(
   const mail = await (async () => {
     switch (kind) {
       case "payment-failed":
-        return (await import("../../../src/lib/mail/templates/payment-failed")).buildPaymentFailed();
+        return (await import("../../../src/lib/mail/templates/payment-failed")).buildPaymentFailed({ price: "€49" });
       case "cancellation":
         return (await import("../../../src/lib/mail/templates/cancellation")).buildCancellation({
           accessEndsOn: "2026-10-08",

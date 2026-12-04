@@ -27,7 +27,8 @@
 // Clearing the window clears both notice stamps with it. A customer who
 // resumed was told a day that is no longer going to happen; if they leave
 // again they are owed both notices afresh, about the new day.
-import { env } from "@/lib/config/env";
+import { now } from "@/lib/config/now";
+import { priceIdAt } from "../checkout/price-id";
 import { stripe } from "../stripe/client";
 import { paidThroughOf } from "./period";
 import { recordedStatus } from "./status";
@@ -62,12 +63,11 @@ export async function resumeSubscription(userId: string): Promise<ResumeResult> 
       existing !== null && existing.status !== "canceled"
         ? // Still inside the paid period: un-cancelling is the whole of it.
           await stripe().subscriptions.update(existing.id, { cancel_at_period_end: false })
-        : // Past the date: a new subscription on the same customer, at the
-          // same one price. `STRIPE_PRICE_ID` is the price every surface
-          // sells (BUILD §13, ADR-052) — there is no second price to pick.
+        : // Past the date: a new subscription on the same customer, priced on
+          // its own day, exactly as a checkout started now would be.
           await stripe().subscriptions.create({
             customer: account.stripe_customer_id,
-            items: [{ price: env.STRIPE_PRICE_ID, quantity: 1 }],
+            items: [{ price: priceIdAt(now()), quantity: 1 }],
           });
   } catch {
     console.warn(JSON.stringify({ event: "billing_resume", outcome: "vendor" }));

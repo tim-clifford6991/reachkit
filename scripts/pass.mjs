@@ -74,6 +74,7 @@ const NO_KEYS = {
   STRIPE_SECRET_KEY: "replay",
   STRIPE_WEBHOOK_SECRET: "replay",
   STRIPE_PRICE_ID: "replay",
+  STRIPE_LIST_PRICE_ID: "price_list_fixture",
   RESEND_API_KEY: "replay",
   MAIL_FROM: "replay@example.com",
   DATAFORSEO_LOGIN: "replay",

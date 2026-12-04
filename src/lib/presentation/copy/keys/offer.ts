@@ -40,12 +40,8 @@ export const OFFER_COPY = Object.freeze({
   // Board PubReport (issue 1724, drafted): the offer where the report found pages to write.
   "offer.found.heading": "We Write These Pages for You",
   "offer.found.line": "Written from facts on your own site. All on autopilot.",
-  /** The **control's** own label, and the one the approved set draws on it:
-   *  "Start ReachKit €49" (11a). The button carries the price because the
-   *  set puts it there — the amount is REQ-022 c1's €49, written into the words rather
-   *  than composed beside them, so the control cannot say one price while
-   *  the card above it says another. */
-  "offer.start.priced": "Start ReachKit €49",
+  // The control carries the price a checkout started now is sold, through its slot.
+  "offer.start.priced": "Start ReachKit {price}",
   "offer.cadence.visits": "See the visits your new pages bring, every Monday.",
 
   // ── The same four terms, in S4's own words (issue #369) ──────────────
@@ -84,34 +80,47 @@ export const OFFER_COPY = Object.freeze({
   // The visitor's network is past the checkout limit, which is counted per clock hour.
   "offer.checkout.refused.limit": "Your network has started too many checkouts this hour. Checkout works again within the hour, or now on another connection, like mobile data.",
 
-  // The first-50 offer: figures are slots ({of} OFFER_SPOTS, {minutes} SETUP_MINUTES, {price} price.amount); {endsOn} is the UTC day, so no zone prints 1 Feb.
-  "offer.banner.pace": "Up to {weekPages} pages a week, {price} a month",
+  // The launch offer: every figure and date is a slot from `constants/offer.ts` and `account/offer/launch.ts`.
+  "offer.name": "Get Found Launch",
   "offer.banner.promise": "Set up in about {minutes} minutes, or we do it with you",
-  "offer.spots.before": "Open to the first {of} customers until {endsOn}",
-  "offer.spots.left": "{left} of {of} spots left until {endsOn}",
-  "offer.spots.taken": "All {of} spots are taken. ReachKit is {price} a month, cancel any time.",
-  "offer.spots.ended": "Our offer for the first {of} customers has ended. ReachKit is {price} a month, cancel any time.",
+  "offer.launch.line": "Launch price: start by {endsOn}, keep {price} a month as long as you stay. New customers pay {listPrice} from {listFrom}.",
+  "offer.launch.days": "Launch price ends in {days} days. Start by {endsOn} to keep {price} a month for as long as you stay.",
+  "offer.launch.last": "Launch price ends within 24 hours. Start before 23:59 UTC to keep {price} a month for as long as you stay.",
+  "offer.bar.before": "Launch price until {endsOn}",
+  "offer.bar.days": "Launch price ends in {days} days",
+  "offer.bar.last": "Launch price ends within 24 hours",
   "offer.banner.see": "See the Offer",
   "offer.banner.label": "Offer",
-  "offer.card.title": "First {of} Customers",
-  "offer.card.until": "Until {endsOn}",
-  "offer.card.setup": "The founder sets you up personally, on a 15-minute call if you want one",
-  "offer.card.video": "A short video of your report, explained by the founder",
+  "offer.card.badge": "{name}",
+  "offer.card.now.title": "Start by {endsOn}",
+  "offer.card.now.desc": "a month, for as long as you stay",
+  "offer.card.later.title": "Start from {listFrom}",
+  "offer.card.later.line": "New customers pay {listPrice} a month from {listFrom}.",
+  "offer.card.why": "We’re launching. Our first customers shape ReachKit, so they keep this price and get the founder’s time.",
+  "offer.card.until": "Start by 23:59 UTC on {endsOnFull} for the launch price and the founder’s extras. This date won’t move.",
+  "offer.card.title": "Also for Launch Customers",
+  "offer.card.video": "A video of your report from the founder, within a day of starting",
   "offer.card.checkins": "We check in with you after two weeks and after a month",
   "offer.card.email": "Email the founder directly, any time",
-  "offer.card.left": "{left} of {of} spots left",
-  "offer.card.lock": "It stays {price} for as long as you stay",
+  "offer.guarantee.title": "{guaranteeDays}-Day Money Back",
+  "offer.guarantee.line": "Not worth it to you in your first {guaranteeDays} days? Reply to any of our emails and we refund your first payment in full.",
+  "pricing.faq.refund.q": "Can I Get My Money Back?",
+  "pricing.faq.refund.a": "Yes: within {guaranteeDays} days, reply to any of our emails for your first payment back. After that, cancel any time in Settings and you’re not charged again.",
   "offer.promise.call": "Set up in about {minutes} minutes, or we do it with you on a call",
   "offer.before.title": "Before You Pay",
   "offer.before.read": "Read your report and first page before you pay",
   "offer.before.export": "Download all your pages any time",
-  // A spot holder's Settings › Billing rows and setup's help line; the line's help half is for every buyer.
-  "offer.billing.spot": "One of our first {of} customers",
-  "offer.billing.lock": "Your price stays {price} a month for as long as you stay.",
+  // A launch customer's Settings › Billing rows and setup's help line; the line's help half is for every buyer.
+  "offer.billing.spot": "Launch customer",
+  "offer.billing.lock": "Your price stays {price} a month while this subscription runs.",
+  "offer.billing.ends": "Your {price} launch price ends with this subscription on {date}. Resume before then to keep it.",
   "offer.billing.since": "Customer since",
   "offer.billing.checkin": "Next check-in",
   "offer.founder": "Email the Founder",
-  "offer.setup.lock": "One of our first {of} customers: {price} a month for as long as you stay.",
+  "offer.setup.lock": "You’re a launch customer: your price stays {price} a month as long as you stay.",
   "offer.setup.help": "Stuck? We’ll do it with you on a call, at no cost.",
   "offer.setup.book": "Book 15 Minutes",
+  // The price a lead or former customer is offered at send time: the launch price before the end, the plain one after.
+  "mail.offer.price": "{price} a month when you start by {endsOn}, cancel any time",
+  "mail.offer.plain": "{price} a month, cancel any time",
 }) satisfies CopyPartition;

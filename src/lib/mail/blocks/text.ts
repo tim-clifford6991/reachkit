@@ -100,7 +100,7 @@ export function renderBlocksText(blocks: readonly MailBlock[]): {
         );
         break;
       case "action":
-        parts.push(actionLine(copy(block.label), block.href));
+        parts.push(actionLine(copy(block.label, block.labelVars), block.href));
         break;
       case "notice":
         parts.push(copy(block.text, block.vars));

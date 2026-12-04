@@ -256,7 +256,7 @@ async function advanceLead(
     return { advanced: false, reason: "finished" };
   }
 
-  const mail = buildNurture({ email: lead.email, domain: lead.domain, touch });
+  const mail = buildNurture({ email: lead.email, domain: lead.domain, touch, at: now });
   const result = await sendEmail({
     kind: "nurture",
     to: lead.email,

@@ -36,6 +36,7 @@ runs:
           echo "STRIPE_SECRET_KEY=sk_test_fixture"
           echo "STRIPE_WEBHOOK_SECRET=whsec_fixture"
           echo "STRIPE_PRICE_ID=price_fixture"
+          echo "STRIPE_LIST_PRICE_ID=price_list_fixture"
           echo "RESEND_API_KEY=re_fixture"
           echo "MAIL_FROM=hello@reachkit.example"
           echo "DATAFORSEO_LOGIN=fixture"

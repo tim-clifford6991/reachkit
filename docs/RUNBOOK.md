@@ -80,7 +80,7 @@ Never register a self-hosted runner on this repository while it is public.
 | Database | one Supabase project, `reachkit` (`kleepxxddbcnfsfwudoe`), Postgres 17, us-east-1, **Pro plan** since 2026-11-29 (ruling 108, #2722): 8 GB disk included, 250 GB uncached egress a month, 7 daily backups. The Spend Cap is on by default; whether it stays on is the owner's open choice. The org is Vercel-Marketplace-managed: uninstalling that integration would delete the org and the database; the exit path is a transfer to a Supabase-managed org |
 | Jobs | Inngest app `reachkit`, registered at `https://reachkit.app/api/jobs` |
 | Mail | Resend, sending domain `reachkit.app`; `MAIL_FROM` is `hello@reachkit.app` (§6) |
-| Payments | Stripe: one product `ReachKit`, one €49/month tax-inclusive price bound as `STRIPE_PRICE_ID`, Stripe Tax off; webhook `/api/stripe/webhook`; customer portal on. Production's three Stripe bindings are live-mode values; the preview target, which `dev.reachkit.app` answers on, carries the test-mode trio and its own test webhook |
+| Payments | Stripe: one product `ReachKit`, two monthly tax-inclusive prices, the €49 launch price bound as `STRIPE_PRICE_ID` and the €79 list price bound as `STRIPE_LIST_PRICE_ID` (checkout sells the list price from `LAUNCH_ENDS_AT`), Stripe Tax off; webhook `/api/stripe/webhook`; customer portal on. Production's four Stripe bindings are live-mode values; the preview target, which `dev.reachkit.app` answers on, carries the test-mode four and its own test webhook |
 | Hosted CMS | customers point `content.{their-domain}` at `HOSTED_EDGE_CNAME_TARGET` (`edge.reachkit.app`); per-customer domains are added through the Vercel Domains API. The dogfood's hosted host is `content.reachkit.app` (owner, #1045), attached only through the product's own Check, never by hand |
 | Local | `npm run dev` on `http://localhost:3000`, bindings from `.env.local` (names in `.env.example`) |
 
@@ -97,8 +97,8 @@ Each setting is the owner's, in live and in test mode separately unless it says 
 - **The price:** `unit_amount 4900` · `eur` · `month` · `tax_behavior inclusive`, the four fields
   `scripts/check-price.mjs` compares on every build. They are immutable on a Stripe price: a wrong
   one is fixed with a new price, never an edit.
-- **The three Stripe bindings move together.** `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID` and
-  `STRIPE_WEBHOOK_SECRET` are replaced as one, on both targets, then redeployed. A live key with a
+- **The four Stripe bindings move together.** `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`,
+  `STRIPE_LIST_PRICE_ID` and `STRIPE_WEBHOOK_SECRET` are replaced as one, on both targets, then redeployed. A live key with a
   test price fails the build; a crossed webhook secret is silent until a payment's webhook answers
   `400` with `{"event":"stripe_webhook","outcome":"signature"}`, and the account opens a day late
   from the provisioning backstop.
@@ -133,7 +133,7 @@ dashboard acts, in `docs/walk/refund.md`.
 A full refund or an opened dispute ends access at once (SPEC §3): the webhook cancels the
 subscription, then sets `paid_through` to now. The endpoint must subscribe to `charge.refunded` and
 `charge.dispute.created`. A partial refund changes nothing. A dispute won later restores nothing by itself.
-To restore access by hand: in Stripe, open the customer and create a subscription on the live price.
+To restore access by hand: in Stripe, open the customer and create a subscription on the Price the customer was on.
 Its `invoice.paid` finds the account by customer id and sets the plan to active. Then clear the
 hosted-retention clock so the pages stay up:
 `update sites set hosted_serving_ends_at = null, hosting_end_notice_at = null, hosting_end_reminder_at = null where user_id = '<id>';`
@@ -149,7 +149,7 @@ Sensitive rows are write-only. Agents never see a value.
 
 | Where it lives | Names |
 |---|---|
-| Vercel, both targets | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID`, `RESEND_API_KEY`, `MAIL_FROM`, `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD`, `ANTHROPIC_API_KEY`, `NANO_API_KEY`, `INNGEST_SIGNING_KEY`, `INNGEST_EVENT_KEY`, `IP_HASH_SALT`, `KILL_SWITCH`, `OWNER_EMAILS`, `NEXT_PUBLIC_APP_URL`, `HOSTED_EDGE_CNAME_TARGET`, `VERCEL_API_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_TEAM_ID`, `POSTHOG_API_KEY`, `POSTHOG_HOST`, `ANTHROPIC_ADMIN_KEY` (optional), `RESEND_WEBHOOK_SECRET` (optional; unset refuses every mail webhook), `BOX_TRIGGER_SECRET` (optional; unset refuses every `/api/ops/trigger` call; set it or leave it absent, never blank, which fails the boot) |
+| Vercel, both targets | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID`, `STRIPE_LIST_PRICE_ID`, `RESEND_API_KEY`, `MAIL_FROM`, `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD`, `ANTHROPIC_API_KEY`, `NANO_API_KEY`, `INNGEST_SIGNING_KEY`, `INNGEST_EVENT_KEY`, `IP_HASH_SALT`, `KILL_SWITCH`, `OWNER_EMAILS`, `NEXT_PUBLIC_APP_URL`, `HOSTED_EDGE_CNAME_TARGET`, `VERCEL_API_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_TEAM_ID`, `POSTHOG_API_KEY`, `POSTHOG_HOST`, `ANTHROPIC_ADMIN_KEY` (optional), `RESEND_WEBHOOK_SECRET` (optional; unset refuses every mail webhook), `BOX_TRIGGER_SECRET` (optional; unset refuses every `/api/ops/trigger` call; set it or leave it absent, never blank, which fails the boot) |
 | Vercel, dev and preview only | `HOSTED_TEST_HOST` (ignored on production) |
 | The owner's shell only, never Vercel | `DATABASE_URL` (Supabase → Project Settings → Database) |
 | Nowhere | `RK_FIXED_NOW`, a test fixture; a real deployment refuses to boot with it |
@@ -965,8 +965,9 @@ the error after it names the binding, never a value.
 2. **`FixedClockRefused`:** unset `RK_FIXED_NOW`.
 3. **`MissingJobsBindings`:** paste `INNGEST_SIGNING_KEY` and `INNGEST_EVENT_KEY` on that target.
 4. **The build failed on the price:** the build log's `price_check` line. `PriceObjectMismatch` names
-   the field: build a new price to the spec and repoint `STRIPE_PRICE_ID`. `PriceObjectUnknown` means
-   the price is not in the key's Stripe mode (§2). A Stripe outage logs `"outcome":"unchecked"` and
+   the binding and the field: build a new price to that binding's spec and repoint it (`STRIPE_PRICE_ID`
+   or `STRIPE_LIST_PRICE_ID`). `PriceObjectUnknown` names the binding whose price is not in the key's
+   Stripe mode (§2). A Stripe outage logs `"outcome":"unchecked"` and
    the build goes on.
 5. **Nothing in the log is a boot check:** has the Supabase project paused (§2)?
 

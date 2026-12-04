@@ -9,6 +9,7 @@ export const ENV_FIXTURE: Readonly<Record<string, string>> = Object.freeze({
   STRIPE_SECRET_KEY: "sk_fixture",
   STRIPE_WEBHOOK_SECRET: "whsec_fixture",
   STRIPE_PRICE_ID: "price_fixture",
+  STRIPE_LIST_PRICE_ID: "price_list_fixture",
   RESEND_API_KEY: "re_fixture",
   // #81: a mailbox at a host `NEXT_PUBLIC_APP_URL` does not name, so a
   // re-derived From cannot pass `tests/mail/vendor/vendor.test.ts`.

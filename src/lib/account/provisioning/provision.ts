@@ -35,9 +35,7 @@
 // replay branch opens it.
 import { recordCheckoutFacts, type CheckoutFacts } from "../checkout/record";
 import { capture } from "@/lib/analytics";
-import { takeSpot } from "@/lib/account/offer/spots";
 import { reportPaid } from "@/lib/mail/ops/paid";
-import { recordOpsEvent } from "@/lib/ops/events";
 import { accountStore } from "../store";
 import { handleSecondPurchase } from "./duplicates";
 import { convertLead } from "./lead-conversion";
@@ -57,8 +55,7 @@ export interface ProvisionResult {
   readonly openedAt?: number;
 }
 
-/** `paidAt` is when the payment completed, where the caller knows it (the webhook event); else now. */
-export async function provisionFromPayment(sessionId: string, paidAt?: Date): Promise<ProvisionResult> {
+export async function provisionFromPayment(sessionId: string): Promise<ProvisionResult> {
   // 1. The facts the session collected, recorded before anything is
   //    created. A session that did not complete stops here and opens
   //    nothing (REQ-024 c2).
@@ -77,7 +74,7 @@ export async function provisionFromPayment(sessionId: string, paidAt?: Date): Pr
   //    mints a link for a known address and so kills the one already sent.
   const store = accountStore();
   const seen = await store.accountByCheckoutSession(sessionId);
-  if (seen.ok && seen.account !== null) return replayOf(sessionId, seen.account, facts, paidAt);
+  if (seen.ok && seen.account !== null) return replayOf(sessionId, seen.account, facts);
   const inserted = await store.insertAccount({
     email: facts.email,
     checkoutSessionId: sessionId,
@@ -90,7 +87,7 @@ export async function provisionFromPayment(sessionId: string, paidAt?: Date): Pr
 
   if (!inserted.ok && inserted.conflict === "checkout_session_id") {
     const existing = await store.accountByCheckoutSession(sessionId);
-    return replayOf(sessionId, existing.ok ? existing.account : null, facts, paidAt);
+    return replayOf(sessionId, existing.ok ? existing.account : null, facts);
   }
 
   if (!inserted.ok && inserted.conflict === "email") {
@@ -131,9 +128,6 @@ export async function provisionFromPayment(sessionId: string, paidAt?: Date): Pr
     opened = opening.ok || !opening.transient;
   }
 
-  // 2c. The offer spot.
-  await holdSpot(sessionId, userId, facts, paidAt);
-
   // 3. The site. Its domain is the report's, or null where there was no
   //    report — never anything derived from how the buyer paid.
   const domain = await domainOfPurchase(facts.origin);
@@ -157,7 +151,7 @@ export async function provisionFromPayment(sessionId: string, paidAt?: Date): Pr
   // provisioned account look unprovisioned.
   await capture("paid", { subject: userId });
   // Only the account's first opening tells the owner, so a redelivery or a retried provisioning mails nothing.
-  await reportPaid({ userId, domain });
+  await reportPaid({ subscriptionId: facts.subscriptionId, domain });
 
   return { userId, siteId, created: true, signIn, openedAt: facts.openedAt, retry: !opened };
 }
@@ -167,11 +161,8 @@ export async function provisionFromPayment(sessionId: string, paidAt?: Date): Pr
 async function replayOf(
   sessionId: string,
   account: { id: string } | null,
-  facts: CheckoutFacts,
-  paidAt: Date | undefined
+  facts: CheckoutFacts
 ): Promise<ProvisionResult> {
-  // A delivery that stopped before the spot was written, or failed to write it, finishes it here.
-  if (account !== null) await holdSpot(sessionId, account.id, facts, paidAt);
   const opened = account === null || facts.subscriptionId === null || (await openIfMissing(account.id, facts.subscriptionId));
   const site = account === null ? null : await accountStore().siteForAccount(account.id);
   logProvision({ sessionId, outcome: "replay" });
@@ -183,14 +174,6 @@ async function replayOf(
     openedAt: facts.openedAt,
     retry: !opened,
   };
-}
-
-/** The offer spot, judged at the payment's own time. A failed write is the owner's to see, never the buyer's. */
-async function holdSpot(sessionId: string, userId: string, facts: CheckoutFacts, paidAt: Date | undefined): Promise<void> {
-  const spot = await takeSpot({ userId, subscriptionId: facts.subscriptionId, email: facts.email, livemode: facts.livemode, at: paidAt });
-  if (spot !== "failed") return;
-  logProvision({ sessionId, outcome: "offer_spot_failed" });
-  await recordOpsEvent("offer_spot_failed", "offer_spot", `…${sessionId.slice(-6)}`);
 }
 
 /** Opens the subscription unless an account already holds it; false only where a redelivery could succeed. */

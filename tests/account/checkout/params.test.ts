@@ -13,7 +13,7 @@ applyEnvFixture();
 const { checkoutParams, CHECKOUT_PARAM_KEYS } = await import("@/lib/account/checkout/params");
 const { PRICE_CURRENCY } = await import("@/lib/config/constants");
 
-const params = checkoutParams();
+const params = checkoutParams(new Date("2026-12-10T12:00:00Z"));
 
 describe('REQ-022 c2/c3 — "€49 is charged again, with no per-page, per-scan, per-competitor or any other usage-based amount added to it" and "there is exactly one" plan', () => {
   it("mode is subscription", () => {
@@ -27,6 +27,11 @@ describe('REQ-022 c2/c3 — "€49 is charged again, with no per-page, per-scan,
 
   it("the line item is the configured price and nothing minted here", () => {
     expect(params.line_items[0].price).toBe(ENV_FIXTURE.STRIPE_PRICE_ID);
+  });
+
+  it("sells the launch Price to the last millisecond before the end and the list Price from it", () => {
+    expect(checkoutParams(new Date("2027-01-15T23:59:59.999Z")).line_items[0].price).toBe(ENV_FIXTURE.STRIPE_PRICE_ID);
+    expect(checkoutParams(new Date("2027-01-16T00:00:00.000Z")).line_items[0].price).toBe(ENV_FIXTURE.STRIPE_LIST_PRICE_ID);
   });
 
   it("allow_promotion_codes is false — a promotion code is a second price", () => {
@@ -90,6 +95,6 @@ describe("the object is frozen, and re-derived per call rather than shared", () 
   });
 
   it("two calls are equal — one derivation, so both surfaces ask the same thing", () => {
-    expect(checkoutParams()).toEqual(checkoutParams());
+    expect(checkoutParams(new Date("2026-12-10T12:00:00Z"))).toEqual(checkoutParams(new Date("2026-12-10T12:00:00Z")));
   });
 });

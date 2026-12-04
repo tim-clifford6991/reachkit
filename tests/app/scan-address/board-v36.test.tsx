@@ -70,7 +70,6 @@ describe.each(Object.entries(REPORTS))("the %s report", (_, report) => {
     expect(price.classList.contains("bg-base-100")).toBe(true);
     expect(price.closest("section")!.classList.contains("bg-(--accent-bg)")).toBe(true);
     expect(price.querySelector(".divider")).not.toBeNull();
-    expect(price.querySelector("svg.lucide-shield-check")).toBeNull();
   });
 
   it("Site fixes and Do it yourself are bordered cards, each icon in a tinted tile; the first page's badge is the green free", () => {

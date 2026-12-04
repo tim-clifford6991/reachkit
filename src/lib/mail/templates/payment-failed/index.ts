@@ -1,5 +1,4 @@
 // SPEC §8, Retention — the `payment-failed` mail. Every sentence is a key, and `sendEmail` refuses an empty subject or body.
-import { PRICE_EUR_CENTS } from "@/lib/config/constants";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { appHref, type RetentionMail } from "../../retention/mail";
 
@@ -10,14 +9,14 @@ const STOPS = "mail.paymentFailed.stops" satisfies CopyKey;
 const PREHEADER = "mail.paymentFailed.preheader" satisfies CopyKey;
 const ACTION = "mail.paymentFailed.action" satisfies CopyKey;
 
-/** The renewal failed: the way to the billing tab, which needs no other settings read. */
-export function buildPaymentFailed(): RetentionMail {
+/** The renewal failed: the customer's own price, and the way to the billing tab. */
+export function buildPaymentFailed(a: { price: string }): RetentionMail {
   return {
     subject: SUBJECT,
     preheader: PREHEADER,
     blocks: [
       { block: "heading", text: HEADING },
-      { block: "paragraph", text: LINE, vars: { price: `€${PRICE_EUR_CENTS / 100}` } },
+      { block: "paragraph", text: LINE, vars: { price: a.price } },
       { block: "paragraph", text: STOPS },
       { block: "action", label: ACTION, href: appHref("/app/settings/account#billing") },
     ],

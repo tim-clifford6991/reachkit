@@ -125,6 +125,7 @@ export type MailBlock =
   | {
       readonly block: "action";
       readonly label: CopyKey;
+      readonly labelVars?: CopyVars;
       readonly href: string;
       /** `primary` (the default) is S20's one solid fill; `secondary` is the outlined second thing a reader may do. */
       readonly variant?: "primary" | "secondary";

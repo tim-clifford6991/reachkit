@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { SITE_PROFILE, WORDPRESS_CONNECT } from "@/lib/config/constants";
+import { priceAt } from "@/lib/account/offer/launch";
+import { now } from "@/lib/config/now";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { parseDomain } from "@/lib/scan/domain";
 import { ScanForm } from "../_landing/ScanForm";
@@ -383,7 +385,7 @@ function LearnLoop(p: { steps?: Icons["steps"] } = {}): React.JSX.Element {
       <div className="rounded-box bg-base-200 flex min-w-0 flex-col gap-1 p-4 text-sm">
         <p>{copy("library.close.part")}</p>
         <p className="flex flex-wrap items-center gap-x-1">
-          <span>{copy("landing.price.terms", { price: copy("price.amount") })}</span>
+          <span>{copy("landing.price.terms", { price: priceAt(now()) })}</span>
           <Link href={HOW_HREF} className="link link-primary inline-flex items-center gap-1">
             {copy("landing.hero.how")}
             <ArrowRight size={14} strokeWidth={1.75} aria-hidden />
@@ -409,7 +411,7 @@ export function YourPart(): React.JSX.Element {
       <p className={line}>
         <Wallet size={20} strokeWidth={1.75} aria-hidden className={icon} />
         <span>
-          <strong>{copy("library.close.price.lead", { price: copy("price.amount") })}</strong> {copy("library.close.price.rest")}
+          <strong>{copy("library.close.price.lead", { price: priceAt(now()) })}</strong> {copy("library.close.price.rest")}
           <Link href={HOW_HREF} className="link link-primary ms-1 inline-flex min-h-11 items-center gap-1 font-semibold no-underline">
             {copy("landing.hero.how")}
             <ArrowRight size={14} strokeWidth={1.75} aria-hidden />

@@ -100,6 +100,13 @@ describe("REQ-076 c6 — resume after the date", () => {
     ]);
   });
 
+  it("an account resumed after the launch ends is created on the list Price", async () => {
+    vi.setSystemTime(new Date("2027-01-16T00:00:00.000Z"));
+    cancelled({ paidThrough: new Date("2027-01-01T00:00:00.000Z"), subscriptionEnded: true });
+    await resumeSubscription("u1");
+    expect(at(vendor.subscriptionsCreated).items).toEqual([{ price: env.STRIPE_LIST_PRICE_ID, quantity: 1 }]);
+  });
+
   it("REQ-097 c3 — no card is asked for: the customer's payment method is Stripe's", async () => {
     const paidThrough = new Date(NOW.getTime() - 10 * DAY);
     cancelled({ paidThrough, subscriptionEnded: true });

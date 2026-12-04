@@ -31,6 +31,8 @@ import { ThreeWays } from "../_how/compare";
 import { Head } from "../_library/head";
 import { AsWeRead, PageWithSources, QuestionList, WeekOfPages, WhatToExpect, WhoGetsThem, YourPart } from "../_how/visuals";
 import { OfferLine } from "../_chrome/OfferLine";
+import { priceAt } from "@/lib/account/offer/launch";
+import { now } from "@/lib/config/now";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.how);
 
@@ -49,7 +51,8 @@ const BODY = "text-base-content/70";
 const SMALL = "text-base-content/70 text-sm";
 const ICON = { size: 16, strokeWidth: 1.75, "aria-hidden": true } as const;
 
-const PRICE = (): string => copy("price.amount");
+// Read at build; the redeploy after the launch ends turns it to the list price.
+const PRICE = (): string => priceAt(now());
 const weekPages = { weekPages: F.weekPages };
 /** The week a customer first sees the work: their first. */
 const FIRST_WEEK = { week: 1 };
@@ -285,7 +288,7 @@ export default function HowItWorksPage(): React.JSX.Element {
           <ValueFigure />
           <form action={startCheckout} data-testid={CHECKOUT_TEST_ID}>
             <button type="submit" className="btn btn-primary">
-              {copy("offer.start.priced")}
+              {copy("offer.start.priced", { price: PRICE() })}
             </button>
           </form>
         </Section>

@@ -85,7 +85,7 @@ const ENV_FIXTURE: Record<string, string> = {
   SUPABASE_SERVICE_ROLE_KEY: SERVICE_ROLE_KEY,
   STRIPE_SECRET_KEY: "sk_test_fixture",
   STRIPE_WEBHOOK_SECRET: "whsec_fixture",
-  STRIPE_PRICE_ID: "price_fixture",
+  STRIPE_PRICE_ID: "price_fixture", STRIPE_LIST_PRICE_ID: "price_list_fixture",
   RESEND_API_KEY: "re_fixture",
   MAIL_FROM: "hello@reachkit.example",
   DATAFORSEO_LOGIN: "dfs-login-fixture",

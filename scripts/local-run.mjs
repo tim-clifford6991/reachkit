@@ -37,6 +37,7 @@ export const NO_KEYS = {
   STRIPE_SECRET_KEY: "panel",
   STRIPE_WEBHOOK_SECRET: "panel",
   STRIPE_PRICE_ID: "panel",
+  STRIPE_LIST_PRICE_ID: "price_list_fixture",
   RESEND_API_KEY: "panel",
   MAIL_FROM: "panel@example.com",
   IP_HASH_SALT: "panel",

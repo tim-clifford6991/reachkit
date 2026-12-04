@@ -459,7 +459,7 @@ export function ReportView(p: {
     writtenPage?: WrittenPage;
     hasLogo?: boolean;
   };
-  offer?: Pick<NonNullable<Parameters<typeof PricingCard>[0]>, "refused" | "spots">;
+  offer?: Pick<NonNullable<Parameters<typeof PricingCard>[0]>, "refused">;
 }): React.JSX.Element {
   const { report, notice, control, correction } = p.state;
   const measuredOn = writePageDate(report.verdict.measuredAt, null);

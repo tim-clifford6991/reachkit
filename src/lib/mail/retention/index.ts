@@ -1,6 +1,8 @@
 // SPEC §8, Retention — the sequence the maintenance tick runs: three triggers, each touch stopped when its condition resolves.
 // Due at send time, never queued: each send re-reads the row and re-asks `rules.ts`, so a payment or resume leaves nothing to cancel.
 // Stamped only after the mail left; a touch that did not send keeps its stamp unset and logs why. The hosting-end notice is `account/billing`'s.
+import { planOfUser } from "@/lib/account/billing";
+import { euros } from "@/lib/account/offer/launch";
 import { formatMailDate } from "../blocks/format";
 import { sendEmail, type SendResult } from "../send";
 import { buildCancellation } from "../templates/cancellation";
@@ -13,7 +15,7 @@ export type RetentionKind = "payment-failed" | "cancellation" | "win-back";
 
 export type RetentionOutcome =
   | { sent: true; kind: RetentionKind }
-  | { sent: false; kind: RetentionKind; reason: "not-due" | Extract<SendResult, { sent: false }>["reason"] };
+  | { sent: false; kind: RetentionKind; reason: "not-due" | "price-unread" | Extract<SendResult, { sent: false }>["reason"] };
 
 function logTouch(a: { kind: RetentionKind; subjectId: string; outcome: string }): void {
   console.log(JSON.stringify({ event: "retention_touch", ...a }));
@@ -58,7 +60,13 @@ export async function sendPaymentFailed(userId: string, now: Date = new Date()):
   const account = await store.account(userId);
   if (account === null || !paymentFailedDue(account)) return notDue(kind, userId);
 
-  const mail = buildPaymentFailed();
+  // A price that could not be read is never guessed: no stamp, so the next run sends it.
+  const plan = await planOfUser(userId);
+  if (plan === null) {
+    logTouch({ kind, subjectId: userId, outcome: "price-unread" });
+    return { sent: false, kind, reason: "price-unread" };
+  }
+  const mail = buildPaymentFailed({ price: euros(plan.cents) });
   const result = await sendEmail({ kind, to: account.email, event: `${userId}/${account.paidThrough.toISOString()}`, ...mail });
   if (!result.sent) return withheld(kind, userId, result);
   await store.stampAccount(userId, "payment_failed_mailed_at", now);
@@ -87,7 +95,7 @@ export async function sendWinback(userId: string, now: Date = new Date()): Promi
   if (account === null || !winbackDue({ account, now })) return notDue(kind, userId);
 
   // Besides a resume, the address-wide opt-out stops the win-back: `sendEmail` asks the suppression store for this kind.
-  const mail = buildWinback({ email: account.email });
+  const mail = buildWinback({ email: account.email, at: now });
   const result = await sendEmail({ kind, to: account.email, event: userId, ...mail });
   if (!result.sent) return withheld(kind, userId, result);
   await store.stampAccount(userId, "winback_sent_at", now);

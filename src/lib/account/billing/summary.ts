@@ -68,6 +68,8 @@ export interface BillingSummary {
   /** What Stripe last said about the subscription. Displayed here; the
    *  gate reads its `past_due` through the store. */
   readonly planStatus: string;
+  /** The subscription the customer's own price is read from (`plan-price.ts`). */
+  readonly subscriptionId: string | null;
   /** REQ-097 c1: the invoices are on the portal, and the card offers a
    *  control to it rather than a list of its own. A literal, so a second
    *  destination cannot be introduced by a call site. */
@@ -103,6 +105,7 @@ export async function billingSummary(userId: string): Promise<BillingSummaryResu
       cancelledAt: account.cancelled_at === null ? null : new Date(account.cancelled_at),
       pagesOfflineOn: hosted === undefined ? null : hostedServingEndsAt(hosted),
       planStatus: account.plan_status,
+      subscriptionId: account.stripe_subscription_id,
       invoicesVia: "portal",
     },
   };

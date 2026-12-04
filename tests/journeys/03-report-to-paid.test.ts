@@ -97,7 +97,7 @@ const { checkoutParams } = await import("../../src/lib/account/checkout/params")
 const { setStripe } = await import("../../src/lib/account/stripe/client");
 const { setAccountStore } = await import("../../src/lib/account/store");
 const { setBillingStore } = await import("../../src/lib/account/billing/store");
-const { hasActiveAccess } = await import("../../src/lib/account/billing");
+const { hasActiveAccess, planOf } = await import("../../src/lib/account/billing");
 const { setIdentityStore } = await import("../../src/lib/account/identity/store");
 const { setIdentityAuth } = await import("../../src/lib/account/identity/auth");
 const { deadLinkPath, LANDING_QUERY_KEY } = await import("../../src/lib/account/identity/addresses");
@@ -218,7 +218,7 @@ function theBuyerPays(sessionId: string): void {
   });
   vendor.subscriptions.set(
     SUBSCRIPTION_ID,
-    subscriptionDouble({ id: SUBSCRIPTION_ID, customer: CUSTOMER_ID, periodEnd: PAID_THROUGH })
+    subscriptionDouble({ id: SUBSCRIPTION_ID, customer: CUSTOMER_ID, periodEnd: PAID_THROUGH, price: { id: "price_fixture", unit_amount: 4900, startedAt: new Date("2026-11-02T10:00:00.000Z") } })
   );
 }
 
@@ -409,7 +409,7 @@ describe("Start → Checkout → webhook → magic link → /setup (JN-002 steps
     // The price on REQ-022 c1's terms, the four rows, the one control and
     // the cancel line — the same component `/pricing` renders, which is
     // what makes the two surfaces state one set of terms.
-    expect(html).toContain("price.amount");
+    expect(html).toContain("offer.card.now.title");
     expect(html).toContain("price.interval");
     expect(html).toContain("offer.cadence.page");
     expect(html).toContain("offer.veto.window");
@@ -433,7 +433,7 @@ describe("Start → Checkout → webhook → magic link → /setup (JN-002 steps
     if (!fromReport.ok || !scanless.ok) throw new Error("unreachable");
 
     const [report, pricing] = vendor.created as Record<string, unknown>[];
-    const params = checkoutParams();
+    const params = checkoutParams(new Date());
     for (const created of [report, pricing]) {
       for (const key of Object.keys(params)) {
         expect(created?.[key], key).toEqual(params[key as keyof typeof params]);
@@ -482,10 +482,10 @@ describe("Start → Checkout → webhook → magic link → /setup (JN-002 steps
   });
 
   it("step 2 — one payment becomes one account, one site on the report's domain, and one open subscription", async () => {
-    db.singles.set("offer_spots", { place: 7, taken_at: "2026-11-02T10:00:00.000Z" });
     await untilTheAccountIsOpen();
-    // The owner is told once, in the next digest: the domain and the spot.
-    expect(paidRows()).toEqual([{ kind: "owner-digest", read: "paid", code: "acme.com spot 7" }]);
+    // The owner is told once, in the next digest: the domain, and a launch customer read from their own Stripe Price.
+    expect(paidRows()).toEqual([{ kind: "owner-digest", read: "paid", code: "acme.com launch customer" }]);
+    expect(await planOf(SUBSCRIPTION_ID)).toEqual({ cents: 4900, launch: true, startedAt: new Date("2026-11-02T10:00:00.000Z") });
 
     expect(accounts.users).toHaveLength(1);
     const user = accounts.users[0];

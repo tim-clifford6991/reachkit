@@ -14,6 +14,8 @@ import Stripe from "stripe";
 
 export interface StripeDoubleState {
   price: Record<string, unknown> | null;
+  /** The Price behind the fixture's `STRIPE_LIST_PRICE_ID`; it matches its spec unless a case breaks it. */
+  listPrice: Record<string, unknown> | null;
   priceError: Error | null;
   sessions: Map<string, Record<string, unknown>>;
   sessionCreateError: Error | null;
@@ -50,6 +52,7 @@ export interface StripeDoubleState {
 export function newStripeDouble(): StripeDoubleState {
   return {
     price: null,
+    listPrice: { unit_amount: 7900, currency: "eur", recurring: { interval: "month" }, tax_behavior: "inclusive" },
     priceError: null,
     sessions: new Map(),
     sessionCreateError: null,
@@ -125,13 +128,16 @@ export function subscriptionDouble(a: {
   periodEnd: Date;
   status?: string;
   cancelAtPeriodEnd?: boolean;
+  /** The Price the subscription is on, and when it started. */
+  price?: { id: string; unit_amount: number; startedAt: Date };
 }): Record<string, unknown> {
   return {
     id: a.id,
     customer: a.customer,
     status: a.status ?? "active",
     cancel_at_period_end: a.cancelAtPeriodEnd ?? false,
-    items: { data: [{ current_period_end: Math.floor(a.periodEnd.getTime() / 1000) }] },
+    items: { data: [{ current_period_end: Math.floor(a.periodEnd.getTime() / 1000), ...(a.price && { price: { id: a.price.id, unit_amount: a.price.unit_amount } }) }] },
+    ...(a.price && { start_date: Math.floor(a.price.startedAt.getTime() / 1000) }),
   };
 }
 
@@ -164,10 +170,11 @@ function resourceMissing(what: string): Error {
 export function stripeDouble(state: StripeDoubleState): Stripe {
   const double = {
     prices: {
-      retrieve: async () => {
+      retrieve: async (id: string) => {
         raise(state.priceError);
-        if (state.price === null) throw resourceMissing("price");
-        return state.price;
+        const price = id === "price_list_fixture" ? state.listPrice : state.price;
+        if (price === null) throw resourceMissing("price");
+        return price;
       },
       create: async (params: Record<string, unknown>) => {
         state.pricesCreated.push(params);
