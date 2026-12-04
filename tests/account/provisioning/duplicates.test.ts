@@ -26,6 +26,8 @@ const { setLeadStore } = await import("@/lib/mail/leads/store");
 const { memoryAccountStore, newMemoryAccounts } = await import("../memory-store");
 const { memoryStore, newMemoryState } = await import("../../mail/leads/memory-store");
 const { newStripeDouble, stripeDouble } = await import("../stripe-double");
+const { setOfferStore } = await import("@/lib/account/offer/places");
+type OfferStore = import("@/lib/account/offer/places").OfferStore;
 
 let accounts = newMemoryAccounts();
 let vendor = newStripeDouble();
@@ -182,5 +184,39 @@ describe("second purchase — a different session from an address that already h
     sendCalls.length = 0;
     await provisionFromPayment("cs_two");
     expect(sendCalls).toHaveLength(1);
+  });
+});
+
+describe("founder places: a live paid checkout started before the end takes the lowest free place, 1 to 20; provisioning never waits on it", () => {
+  type Row = { place: number; user_id: string; subscription_id: string; taken_at: Date };
+  // The table's two unique keys: one held row per place, one row per subscription.
+  const memoryPlaces = (rows: Row[], fail = { next: false }): OfferStore => ({
+    heldPlaces: async () => (fail.next ? null : rows.map((r) => ({ place: r.place, takenAt: r.taken_at }))),
+    insert: async (row) => (rows.some((r) => r.subscription_id === row.subscription_id) ? "subscription" : rows.some((r) => r.place === row.place) ? "place" : (rows.push({ ...row, taken_at: new Date() }), "taken")),
+    heldBy: async (userId) => rows.filter((r) => r.user_id === userId).map((r) => ({ place: r.place, takenAt: r.taken_at }))[0] ?? null,
+  });
+  const held = (n: number): Row[] => Array.from({ length: n }, (_, i) => ({ place: i + 1, user_id: `u${i + 1}`, subscription_id: `sub_${i + 1}`, taken_at: new Date() }));
+  const buy = async (id: string, patch: Record<string, unknown> = {}, email = `${id}@x.example`) => (vendor.sessions.set(id, session(id, { livemode: true, created: Date.parse("2026-12-10T00:00:00Z") / 1000, customer_details: { email }, ...patch })), (await provisionFromPayment(id)).userId !== null);
+  afterEach(() => setOfferStore(null));
+
+  it("one place per business; none for a redelivery, an owner, test mode or a checkout opened at the end; a failed write is held on the replay", async () => {
+    const [rows, fail] = [[] as Row[], { next: true }];
+    setOfferStore(memoryPlaces(rows, fail));
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const opened = [await buy("cs_a", {}, "founder@acme.example")];
+    const failedFirst = rows.length === 0;
+    fail.next = false;
+    opened.push(await buy("cs_a", {}, "founder@acme.example"), await buy("cs_a", {}, "founder@acme.example"), await buy("cs_again", {}, "founder@acme.example"));
+    opened.push(await buy("cs_owner", {}, "Owner@Example.com"), await buy("cs_test", { livemode: false }), await buy("cs_late", { created: Date.parse("2027-01-16T00:00:00Z") / 1000 }));
+    expect({ opened: opened.every(Boolean), failedFirst, places: rows.map((r) => [r.place, r.subscription_id]) }).toEqual({ opened: true, failedFirst: true, places: [[1, "sub_cs_a"]] });
+  });
+
+  it("two payments at once never share a place, and the 21st is full", async () => {
+    for (const [before, after] of [[0, [1, 2]], [19, [20]]] as const) {
+      const rows = held(before);
+      setOfferStore(memoryPlaces(rows));
+      expect((await Promise.all([buy(`cs_x${before}`), buy(`cs_y${before}`)])).every(Boolean)).toBe(true);
+      expect(rows.slice(before).map((r) => r.place).sort()).toEqual(after);
+    }
   });
 });

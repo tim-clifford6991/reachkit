@@ -1,4 +1,4 @@
-// src/lib/config/constants/offer.ts — the launch offer: when the launch price ends, the list price, the money back. Imports nothing.
+// src/lib/config/constants/offer.ts — the launch offer: when the launch price ends, the list price, the money back, the founder places. Imports nothing.
 
 /** The first instant of the list price: a checkout started before it is sold the launch price. Never moved. */
 export const LAUNCH_ENDS_AT = "2027-01-16T00:00:00Z" as const;
@@ -6,6 +6,8 @@ export const LAUNCH_ENDS_AT = "2027-01-16T00:00:00Z" as const;
 export const LIST_PRICE_EUR_CENTS = 7900 as const;
 /** Every buyer may ask for their first payment back this many days after it, refunded by hand. */
 export const GUARANTEE_DAYS = 30 as const;
+/** The founder's extras go to this many live paid checkouts started before `LAUNCH_ENDS_AT`; never raised, never freed. */
+export const OFFER_PLACES = 20 as const;
 /** The founder's free booking link; empty until the owner makes one, and "Book 15 Minutes" is drawn only when it is set. */
 export const OFFER_BOOKING_URL: string = "";
 /** The founder checks in with a launch customer this many days after their subscription started. */

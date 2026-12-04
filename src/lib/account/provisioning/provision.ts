@@ -35,7 +35,9 @@
 // replay branch opens it.
 import { recordCheckoutFacts, type CheckoutFacts } from "../checkout/record";
 import { capture } from "@/lib/analytics";
+import { takePlace } from "@/lib/account/offer/places";
 import { reportPaid } from "@/lib/mail/ops/paid";
+import { recordOpsEvent } from "@/lib/ops/events";
 import { accountStore } from "../store";
 import { handleSecondPurchase } from "./duplicates";
 import { convertLead } from "./lead-conversion";
@@ -128,6 +130,9 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
     opened = opening.ok || !opening.transient;
   }
 
+  // 2c. The founder place.
+  const place = await holdPlace(sessionId, userId, facts);
+
   // 3. The site. Its domain is the report's, or null where there was no
   //    report — never anything derived from how the buyer paid.
   const domain = await domainOfPurchase(facts.origin);
@@ -151,7 +156,7 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
   // provisioned account look unprovisioned.
   await capture("paid", { subject: userId });
   // Only the account's first opening tells the owner, so a redelivery or a retried provisioning mails nothing.
-  await reportPaid({ subscriptionId: facts.subscriptionId, domain });
+  await reportPaid({ place, subscriptionId: facts.subscriptionId, domain });
 
   return { userId, siteId, created: true, signIn, openedAt: facts.openedAt, retry: !opened };
 }
@@ -163,6 +168,8 @@ async function replayOf(
   account: { id: string } | null,
   facts: CheckoutFacts
 ): Promise<ProvisionResult> {
+  // A delivery that stopped before the place was written, or failed to write it, finishes it here.
+  if (account !== null) await holdPlace(sessionId, account.id, facts);
   const opened = account === null || facts.subscriptionId === null || (await openIfMissing(account.id, facts.subscriptionId));
   const site = account === null ? null : await accountStore().siteForAccount(account.id);
   logProvision({ sessionId, outcome: "replay" });
@@ -174,6 +181,16 @@ async function replayOf(
     openedAt: facts.openedAt,
     retry: !opened,
   };
+}
+
+/** The founder place, judged at when the checkout opened, the instant its price was set by. A failed write is the owner's to see, never the buyer's. */
+async function holdPlace(sessionId: string, userId: string, facts: CheckoutFacts): Promise<number | null> {
+  const at = new Date(facts.openedAt * 1000);
+  const place = await takePlace({ userId, subscriptionId: facts.subscriptionId, email: facts.email, livemode: facts.livemode, at });
+  if (place !== "failed") return typeof place === "number" ? place : null;
+  logProvision({ sessionId, outcome: "offer_place_failed" });
+  await recordOpsEvent("offer_place_failed", "offer_spots", `…${sessionId.slice(-6)}`);
+  return null;
 }
 
 /** Opens the subscription unless an account already holds it; false only where a redelivery could succeed. */

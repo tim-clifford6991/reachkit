@@ -23,6 +23,7 @@ const { registerSubscriptionHandler } = await import("@/lib/account/provisioning
 const { setStripe } = await import("@/lib/account/stripe/client");
 const { memoryBillingStore, newMemoryBilling, account, site, storedUser } = await import("./memory-store");
 const { newStripeDouble, stripeDouble, stripeErrors, subscriptionDouble } = await import("../stripe-double");
+const { placesTaken, setOfferStore } = await import("@/lib/account/offer/places");
 
 let state = newMemoryBilling();
 let vendor = newStripeDouble();
@@ -439,5 +440,15 @@ describe("SPEC §3 — a full refund or an opened dispute ends access at once", 
     const missing = charge("charge.dispute.created", { id: "dp_2", charge: "ch_missing" });
     expect([await deliver(charge("charge.refunded", { id: "ch_1", customer: "cus_u1", refunded: false })), await deliver(missing), await deliver(FULL)]).toEqual([200, 200, 500]);
     expect(storedUser(state)).toMatchObject({ paid_through: later.toISOString(), plan_status: "active", cancelled_at: null });
+  });
+
+  it("a full refund, a dispute and a cancel never free a founder place", async () => {
+    const rows = [{ place: 1, user_id: "u1", subscription_id: "sub_1", taken_at: NOW }];
+    const before = structuredClone(rows);
+    setOfferStore({ heldPlaces: async () => rows.map((r) => ({ place: r.place, takenAt: r.taken_at })), insert: async () => "failed", heldBy: async () => null });
+    paying({ paidThrough: later });
+    for (const e of [FULL, charge("charge.dispute.created", { id: "dp_1", charge: "ch_1" }), subscriptionEvent({ type: "customer.subscription.deleted", periodEnd: later, status: "canceled" })]) await deliver(e);
+    expect({ rows, count: await placesTaken() }).toEqual({ rows: before, count: { taken: 1, left: 19, of: 20 } });
+    setOfferStore(null);
   });
 });
