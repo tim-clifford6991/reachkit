@@ -59,6 +59,7 @@ The speed-first test policy (owner, 2026-11-08, https://github.com/tim-clifford6
 
 - `blocked-on-owner` is not built around. What a ruling, this page, SPEC or DESIGN answers is decided, with its basis recorded on the issue. Anything else is asked on the issue, and the session stops.
 - Never ship `TODO(copy)` (#759): draft the string in the voice of `src/lib/presentation/copy/keys/` and name every new or changed string in the pull request body.
+- **Copy sells first** (owner, 2026-12-04). Every surface a stranger meets before paying exists to make them want to start: the landing, the report, pricing, how-it-works, the offer line, and the nurture and win-back mails. Lead with what they get. Everything said is true. A caveat, a condition, a limit or a list of what ReachKit does not do never sits in a selling position; a limit a buyer must know is said once, in the FAQ or the Terms. A line that reads as a reason not to start is a defect. growth-marketing writes these strings before the build and the issue carries them; no other role invents one.
 - Never a fifth gate.
 - Agents at once: as many as the box's free memory allows, keeping at least 2,500 MB free. The old cap of 4 was set for the local heavy runs that rule 6 retired (coordinator, 2026-11-21, under the owner's 2026-11-22 ruling that the coordinator decides the most efficient path).
 
