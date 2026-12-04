@@ -248,6 +248,23 @@ describe(`no overflow, no clipping, axe clean — ${routes.length} route(s) × $
     }
   }
 
+  // The launch offer's later arms: a page served before them reaches them only through the browser's clock.
+  const offerRoutes = routes.filter((r) => r.path === "/" || r.path === "/pricing" || r.path === routes.find((s) => s.path.startsWith("/scan/"))?.path);
+  for (const [arm, at] of [["last week", "2027-01-11T12:00:00Z"], ["after", "2027-01-16T01:00:00Z"]] as const) {
+    for (const route of offerRoutes) {
+      for (const width of [NO_OVERFLOW_WIDTHS[0], NO_OVERFLOW_WIDTHS[2]]) {
+        it(
+          `${route.path} @ ${width}px, the launch offer ${arm}`,
+          async () => {
+            const found = await withPage(width, async (page) => (await page.clock.setFixedTime(new Date(at)), reportOn(page, route, urlFor(route), "light")), headersFor(route));
+            expect(found, `${route.path} at ${width}px, ${arm}:\n${found.join("\n")}`).toEqual([]);
+          },
+          PER_ROUTE_BROWSER_MS,
+        );
+      }
+    }
+  }
+
   it("every defect it still excuses is still there — a row nothing matched is one to delete", () => {
     // What keeps `KNOWN_ON_MAIN` from becoming a skip list. Each row names a
     // defect on `main` and an open issue; when that issue is done the defect
