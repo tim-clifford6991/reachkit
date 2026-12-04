@@ -90,6 +90,9 @@ const TERM_LINES: Readonly<Record<OfferTerms, () => readonly string[]>> = {
 };
 
 
+/** daisyUI dims a stat's title and description below the contrast floor; this is the page's own muted text. */
+const MUTED = "text-base-content/70 whitespace-normal";
+
 /** The launch price beside the list price new customers pay from the end, the reason, and the fixed date. */
 function LaunchPrice(p: { left?: boolean }): React.JSX.Element {
   return (
@@ -97,18 +100,19 @@ function LaunchPrice(p: { left?: boolean }): React.JSX.Element {
       <span className="badge badge-soft badge-primary">{copy("offer.card.badge", { name: copy("offer.name") })}</span>
       <div className="stats stats-horizontal w-full">
         <div className="stat px-3 whitespace-normal">
-          <div className="stat-title whitespace-normal">{copy("offer.card.now.title", LAUNCH_SLOTS)}</div>
+          <div className={`stat-title ${MUTED}`}>{copy("offer.card.now.title", LAUNCH_SLOTS)}</div>
           <div className="stat-value">
             <Num figure>{LAUNCH_SLOTS.price}</Num>
           </div>
-          <div className="stat-desc whitespace-normal">{copy("offer.card.now.desc")}</div>
+          <div className={`stat-desc ${MUTED}`}>{copy("offer.card.now.desc")}</div>
         </div>
-        <div className="stat text-base-content/70 px-3 whitespace-normal">
-          <div className="stat-title whitespace-normal">{copy("offer.card.later.title", LAUNCH_SLOTS)}</div>
-          <div className="stat-value text-3xl">
+        {/* The list price is quieter than the launch price, never struck through. */}
+        <div className="stat px-3 whitespace-normal">
+          <div className={`stat-title ${MUTED}`}>{copy("offer.card.later.title", LAUNCH_SLOTS)}</div>
+          <div className={`stat-value text-3xl ${MUTED}`}>
             <Num figure>{LAUNCH_SLOTS.listPrice}</Num>
           </div>
-          <div className="stat-desc whitespace-normal">{copy("price.interval")}</div>
+          <div className={`stat-desc ${MUTED}`}>{copy("price.interval")}</div>
         </div>
       </div>
       <p className="text-base-content/70 text-xs">{copy("offer.card.why")}</p>
