@@ -5,7 +5,6 @@
 import type { Language } from "@/lib/locale/locales";
 import { figuresIn } from "@/lib/market/prompts/misstated";
 import { namesSite, says } from "@/lib/measure/drivers";
-import { figuresOf } from "@/lib/generate/rules/figures";
 import { sentencesOf } from "@/lib/generate/rules/text";
 import type { FactChange } from "./detect";
 
@@ -51,7 +50,8 @@ export function mentionIn(text: string, place: Place, change: FactChange, whose:
   const own = new Set(stated.flatMap((figure) => figure.values));
   if (fresh.length > 0 && fresh.every((figure) => figure.values.some((value) => own.has(value)))) return null;
   if (rivalOnly(text, whose)) return null;
-  const compares = whose.rivals.some((rival) => says(text, rival)) || /%/.test(text) || figuresOf(text, language).filter((figure) => !/^\d{4}$/.test(figure.raw)).length > 1;
+  // It computes or compares with the figure where it names a rival, gives a share, or states another of its kind.
+  const compares = whose.rivals.some((rival) => says(text, rival)) || /%/.test(text) || figuresIn(text, language, true).filter((figure) => figure.kind === change.kind).length > 1;
   const swap = !compares && stated.length === 1 && fresh.length === 1;
   const fix = swap ? { swap: text.replace(stated[0]!.raw, fresh[0]!.raw) } : compares && (place === "body" || place === "answer") ? "drop" : "call";
   return { place, text, set: change.key, fix };
