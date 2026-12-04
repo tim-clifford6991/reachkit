@@ -118,7 +118,7 @@ export async function correctPage(a: {
   const { transition } = await import("@/lib/publish/machine");
   const aside = async (why: string): Promise<PageOutcome> => {
     await store.patchDraft(draftId, { cost_cents: call.cents });
-    await transition(draftId, "needs_attention", { kind: "system", job: "draft/generate" }, { reason: why.startsWith("rules:") ? why : `step_failed:fact_${why}` });
+    await transition(draftId, "needs_attention", { kind: "system", job: "draft/generate" }, { reason: why.startsWith("rules:") ? (why as `rules:${string}`) : (`step_failed:fact_${why}` as const) });
     console.log(JSON.stringify({ event: "fact_not_corrected", siteId: a.siteId, url: a.url, draftId, why }));
     return { draftId, outcome: `left:${why}`, cents: call.cents };
   };

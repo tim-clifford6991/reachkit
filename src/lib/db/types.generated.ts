@@ -340,8 +340,8 @@ export type Database = {
           created_at: string
           kind: string
           now: string
-          old: Json
-          pages: Json
+          old: NonNullable<Json>
+          pages: NonNullable<Json>
           read_at: string
           scan_id: string
           set_key: string
@@ -355,8 +355,8 @@ export type Database = {
           created_at?: string
           kind: string
           now: string
-          old: Json
-          pages?: Json
+          old: NonNullable<Json>
+          pages?: NonNullable<Json>
           read_at: string
           scan_id: string
           set_key: string
@@ -370,8 +370,8 @@ export type Database = {
           created_at?: string
           kind?: string
           now?: string
-          old?: Json
-          pages?: Json
+          old?: NonNullable<Json>
+          pages?: NonNullable<Json>
           read_at?: string
           scan_id?: string
           set_key?: string
