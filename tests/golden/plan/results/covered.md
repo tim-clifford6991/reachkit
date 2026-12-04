@@ -5,3 +5,8 @@ meeting scheduling software pricing: placed
 top software for scheduling in meetings: placed, update of https://savvycal.com/blog/best
 scheduling tool: placed, update of https://savvycal.com/blog/best
 meeting scheduler tool: placed, update of https://savvycal.com/blog/tools
+calendly meeting scheduling: placed, update of https://savvycal.com/blog/alternatives
+calendly pricing: placed
+what is calendly: placed
+calendly vs acuity scheduling: placed
+acuity scheduling alternatives: placed
