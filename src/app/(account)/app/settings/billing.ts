@@ -37,7 +37,6 @@
 // digit survives, which is the same assertion #107 made about `FromStripe`,
 // re-aimed at the shape the ruling left.
 import type { CopyKey } from "@/lib/presentation/copy";
-import { PRICE_COPY_KEYS } from "@/lib/account/checkout/copy-keys";
 
 /** Whether the plan is running or has been cancelled. It selects which of
  *  `cancel` / `resume` the card offers. It is `users.cancelled_at` — the
@@ -52,11 +51,6 @@ export function paymentFailedOf(planStatus: string): boolean | null {
   if (planStatus === "past_due") return true;
   return planStatus === "active" || planStatus === "canceled" ? false : null;
 }
-
-/** The price, through the three keys every price surface already speaks it
- *  through. Re-exported rather than re-listed: two lists of price keys is
- *  how two surfaces come to quote two prices. */
-export const PRICE_KEYS: readonly CopyKey[] = PRICE_COPY_KEYS;
 
 /** REQ-097 criterion 6's answer when the billing surface cannot be produced
  *  (issue #136): the customer is told "that billing cannot be reached, that

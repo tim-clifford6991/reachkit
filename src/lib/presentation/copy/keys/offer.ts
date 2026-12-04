@@ -16,7 +16,7 @@
 // offerTerms(), never written into the sentence here.
 //
 // 2026-09-04: the owner ruled on seven of the nine (WO-041 `## Log`, this
-// date's ruling) — `price.amount`, `price.interval`, `offer.start` and the
+// date's ruling) — `price.interval`, `offer.start` and the
 // four `offer.cadence.*`/`offer.veto.*` slotted lines — filled verbatim,
 // byte for byte, and no longer owner-owed. `offer.cancel_self_service` was
 // not part of this ruling.
@@ -29,7 +29,6 @@
 import type { CopyPartition } from "../registry.ts";
 
 export const OFFER_COPY = Object.freeze({
-  "price.amount": "€49",
   "price.interval": "a month",
   "offer.cadence.page": "Up to {weekPages} pages a week, new or updated",
   "offer.cadence.movement": "A Monday email shows what went live and how your pages are doing.",

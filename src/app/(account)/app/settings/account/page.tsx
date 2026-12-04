@@ -59,7 +59,6 @@ async function Month(): Promise<React.JSX.Element> {
       got={month.got}
       context={{
         timeZone: month.timeZone,
-        price: copy("price.amount"),
         planned,
         // `live` does not depend on the stop window, so no settings read is needed.
         first: nextPageOf(shell, 0).live,

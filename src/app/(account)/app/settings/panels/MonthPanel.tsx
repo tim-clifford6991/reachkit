@@ -12,7 +12,6 @@ const INK = "text-base-content/70";
 /** What the tiles need beyond the stored month. */
 export interface MonthContext {
   timeZone: string;
-  price: string;
   /** The days this week with a page still to go live; `null` where Plan could not be read. */
   planned: readonly DayKey[] | null;
   /** When the first page goes live, where none has yet. */
@@ -61,7 +60,7 @@ export function MonthPanel(p: { got: MonthGot | null; context: MonthContext }): 
   }
   const ends = [dayMonth(got.from, context.timeZone), dayMonth(got.to, context.timeZone)];
   // The period's two ends are dates, so they alone are mono.
-  const period = copy("settings.month.period", { from: "\u0000", to: "\u0000", price: context.price }).split("\u0000");
+  const period = copy("settings.month.period", { from: "\u0000", to: "\u0000" }).split("\u0000");
 
   return (
     <section className={CARD} data-testid="billing-month">
