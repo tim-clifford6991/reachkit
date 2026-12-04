@@ -1,6 +1,8 @@
 # R12: Day-14 and day-30 check-ins and the referral ask
 
-**Audience:** one of the first 50 customers, 14 and 30 days after paying. **Message:** "Here's what went live
+**Audience:** a launch customer (started by 23:59 UTC on 15 Jan 2027), 14 and 30 days after
+paying. The check-ins are a launch extra (`offer.card.checkins`, `offer.ts:103`; due dates from
+`founderDates`, `OFFER_CHECKIN_DAYS` = 14 and 30). **Message:** "Here's what went live
 on your site, and I'm here." **Call to action:** day 14, reply with one thing to change; day 30,
 introduce one owner who should see their own report. Sent by the owner, one to one (WhatsApp,
 LinkedIn or email, whichever they used to reach you).
@@ -74,9 +76,9 @@ Stopping a page also keeps that topic away for four weeks (`TOPIC_REST_DAYS` = 2
 >
 > Thanks for being one of the first. A quick favour: who else do you know who owns a business
 > website and never has time for marketing? Could you send them this link, or introduce us:
-> https://reachkit.app/?ref=referral {Only while spots are left (until 31 Jan 2027): "I'll
-> set them up personally too, the same way."} {After that: "They can run the free scan on their
-> own site and see what you saw."}
+> https://reachkit.app/?ref=referral {Only until 23:59 UTC on 15 Jan 2027: "If they start by
+> 15 Jan, they get the launch price too."} {After that: "They can run the free scan on their own
+> site and see what you saw."}
 
 **If they say something good**, ask once:
 
@@ -87,7 +89,10 @@ Write their exact words and their yes in the private lead tracker. A quote never
 reachkit.app without the owner's ruling and the customer's consent.
 
 **If they're unhappy:** no referral ask. Ask what would make it worth €49 to them, note it, and
-answer the reason, not with a discount:
+answer the reason, not with a discount. If they are still inside 30 days of their first payment,
+say the money back plainly, once: "If it's not worth it to you, reply to any of our emails and I
+refund your first payment in full." (`offer.guarantee.line`, `offer.ts:106`). Refund by hand
+(`docs/walk/refund.md`); access ends with the refund.
 
 | Their reason | Your answer |
 |---|---|
@@ -95,7 +100,7 @@ answer the reason, not with a discount:
 | Something technical | `/app/issues` or the connection, fixed together |
 | Business closed or changing | Let them go with the cancel line below |
 
-No coupon and no pause: one plan, and the second-month credit (D3) is on hold. If they want to stop:
+No coupon and no pause: one plan, and the second-month credit (old D3) is cut. If they want to stop:
 
 > Cancel any time in Settings; you're not charged again. Your export of every page stays
 > available. You keep access to the end of the month you've paid for, and pages we host stay up
@@ -104,8 +109,10 @@ No coupon and no pause: one plan, and the second-month credit (D3) is on hold. I
 Evidence: `landing.faq.stop.short` (`report.ts:678`); Terms §4 and §6 (`legal.terms.body`,
 `src/lib/presentation/copy/keys/chrome.ts:197`); `HOSTED_RETENTION_DAYS` = 30
 (`src/lib/config/constants/costs.ts:306`), with the notice from
-`src/lib/account/billing/hosting-notices.ts`. Payments aren't refunded unless the law requires it
-(Terms §4; README rule 1).
+`src/lib/account/billing/hosting-notices.ts`. Apart from the first payment's 30-day money back,
+payments aren't refunded unless the law requires it (Terms §4). A launch customer who cancels and
+later restarts pays the price current then, so say it if they ask: "Cancel and come back after
+15 Jan, and it's €79." (Terms §4 *Launch price lock*).
 
 ## The referral itself
 
@@ -114,7 +121,7 @@ Evidence: `landing.faq.stop.short` (`report.ts:678`); Terms §4 and §6 (`legal.
 | They want to refer someone | Thank them. An introduction (a message to both of you) or the link `https://reachkit.app/?ref=referral` works best. If they give you a name instead, ask: "Can I say you sent me?" |
 | You write to the person | Warm opener (`scripts.md` §1), first line: "{customer} said you might like this." Link with `?ref=referral` |
 | The person runs a scan | Same path as everyone: walkthrough, offer, call |
-| They pay | Tell the customer who referred them: "{name} joined, thank you." No reward exists: one plan, no credits or add-ons (SPEC §1 *One plan*; D6 defers any partner or affiliate scheme) |
+| They pay | Tell the customer who referred them: "{name} joined, thank you." No reward exists: one plan, no credits or add-ons (SPEC §1 *One plan*; D6 defers any partner or affiliate scheme). They get the launch price only if they start by 23:59 UTC on 15 Jan 2027 |
 
 ## What to measure
 

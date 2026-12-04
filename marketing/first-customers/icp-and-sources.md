@@ -1,4 +1,4 @@
-# Who the first 50 are, and where to find them
+# Who the first customers are, and where to find them
 
 ## Criteria: Hormozi's starving crowd
 
@@ -11,21 +11,21 @@ ReachKit, plus the two tests our product adds (can they set it up, will they be 
 | Purchasing power | Pays €49 a month by card without asking anyone | Already pays for software, ads or a freelancer | Hobby site, no-budget nonprofit, pre-launch with nothing to sell |
 | Easy to target | The decider is the founder or owner | You know them or someone who does; active on LinkedIn or X | A marketing team, an agency or enterprise buying in the way |
 | Growing | Their category is asked about in AI answers | New or crowded category, recent launch, hiring | Dying category, winding down |
-| Can set it up | Controls DNS for their domain, so a subdomain can point at us | Built the site themselves or has a technical cofounder | Locked site builder with no DNS or subdomain access; **a WordPress-run site scores 0 for the first 50 (D8)** |
+| Can set it up | Controls DNS for their domain, so a subdomain can point at us | Built the site themselves or has a technical cofounder | Locked site builder with no DNS or subdomain access; **a WordPress-run site scores 0 for now (D8)** |
 | Case study | Will share before and after | Has an audience: a newsletter, posts in public | Wants to stay anonymous (fine as a customer) |
 
 **Score** pain, purchasing power, easy to target, can set it up and case study at 0, 1 or 2 each.
-Contact 8–10 first, 6–7 second, below 6 not in the first 50. A WordPress-run site scores 0 on
-"can set it up" and is not pitched to the first 50 (owner D8, 2026-11-15, widened on #2698).
+Contact 8–10 first, 6–7 second, below 6 not now. A WordPress-run site scores 0 on "can set it up"
+and is not pitched for now (owner D8, 2026-11-15, widened on #2698).
 
 **Segment order** (reach per owner-hour, from the growth plan):
 
 1. Owner-run SaaS, software and online businesses (EN)
-2. Consultants, accountants, coaches and small agencies (many on WordPress: those are not among the first 50, D8)
+2. Consultants, accountants, coaches and small agencies (many on WordPress: those are not pitched for now, D8)
 3. Local services, shops and hospitality, reached directly (the route through the web designer
    who runs their site is deferred to Phase 2, D6)
-All four in English-speaking countries (owner D10, 2026-11-15). German businesses (DE, AT, CH) are
-dropped from the first 50.
+All in English-speaking countries (owner D10, 2026-11-15). German businesses (DE, AT, CH) are not
+pitched in the launch.
 
 ## Where to find them: the Core Four
 
@@ -54,7 +54,7 @@ is offered as a gift.
 | BuiltWith or Wappalyzer | WordPress, small business, last blog post over 6 months ago | Lists or the browser extension |
 | Google Maps by category and city | 4.5★+, 50+ reviews, weak site: good but hard to find | By hand (the Places API is spend: owner's go) |
 | G2, Capterra, Shopify App Store, WordPress plugin directory | Small vendors with few reviews in crowded categories | Vendor page → site → founder |
-| ~~Web designer and agency directories (Clutch, Dribbble, Webflow and WordPress expert lists)~~ | ~~Agencies of 1–5 running 10+ small-business sites~~ | Deferred to Phase 2 (D6): no partner channel in the first 50 |
+| ~~Web designer and agency directories (Clutch, Dribbble, Webflow and WordPress expert lists)~~ | ~~Agencies of 1–5 running 10+ small-business sites~~ | Deferred to Phase 2 (D6): no partner channel now |
 | IHK Berlin, BNI chapters, coworking Slacks, founder WhatsApp groups | Members are owners | Attend, give value, ask for introductions |
 
 ### 3. Content: the lead magnet already exists
@@ -72,5 +72,8 @@ Only after 10 paying. The €150 Google Search test with its stop rule is in the
 ## The numbers (assumptions, replace with actuals in the README's Progress table)
 
 About 1,000 outreach actions → about 300 replies → about 150 scans → about 50 paying. That needs
-roughly one in three scans to buy, which only the hand-held first-50 offer makes plausible. At the
-Rule of 100 it is about 10 working days of outreach, spread over the weeks to 31 Jan 2027 in `playbook.md`.
+roughly one in three scans to buy, which only a hand-held offer makes plausible: the founder's
+video, check-ins and email, and the 30-day money back (`offer.md`). At the Rule of 100 it is about
+10 working days of outreach. The launch price ends at 23:59 UTC on 15 Jan 2027, so the outreach in
+`playbook.md` §4 is packed into the weeks before it. These are assumptions, not targets told to
+anyone.

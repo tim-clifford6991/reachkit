@@ -1,57 +1,69 @@
-# First customers: the first 50
+# First customers: the Get Found Launch
 
-The living plan for ReachKit's first 50 paying customers. The `growth-marketing` agent reads this
+The living plan for ReachKit's first paying customers. The `growth-marketing` agent reads this
 folder first for any acquisition, offer, outreach or launch work, and updates it in the same pull
 request as the work it changes. Nothing here overrides `docs/SPEC.md`, `docs/PROCESS.md`, #2513 or
-the owner's rulings on #2299 and #2513; where they disagree, they win and this folder is fixed.
+the owner's rulings on #2299, #2513 and #3645; where they disagree, they win and this folder is
+fixed.
 
 | File | Holds |
 |---|---|
 | `README.md` | Goal, status, open owner decisions, readiness gates, change log |
-| `icp-and-sources.md` | Who the first 50 are, how to score them, where to find them |
-| `offer.md` | The Grand Slam offer: value equation, stack, name, scarcity, urgency, the setup promise, partner offer (deferred, D6) |
-| `playbook.md` | Tactics: how to build the offer, how to pitch it, the resources to make, the timeline |
+| `offer.md` | The Get Found Launch offer: what it is, the words to use and never use, the naming convention, value equation, stack, urgency, the money back, partner offer (deferred, D6) |
+| `icp-and-sources.md` | Who the first customers are, how to score them, where to find them |
+| `playbook.md` | Tactics: the pitch, the resources to make, the timeline to 15 Jan 2027 |
 | `scripts.md` | R4: outreach scripts (EN), follow-ups and the call agenda |
-| `offer-sheet.md` | R5: the one-page offer sheet, one to one only |
+| `offer-sheet.md` | R5: the one-page offer sheet, one to one only, valid to 15 Jan 2027 |
 | `walkthrough-video.md` | R6: the 5-minute report walkthrough template |
 | `setup-call.md` | R8: the setup-call checklist, checked against `/setup` |
 | `social-posts.md` | R10: six LinkedIn and X posts, one finding each, and the posting calendar |
 | `check-ins.md` | R12: day-14 and day-30 check-ins and the referral ask |
 | `price-anchors.md` | R14: sourced price anchors for the stack |
+| `launch.md` | R15: the launch post (LinkedIn, X), the last-week post and the founder note |
+| `lead-mail-launch-ends.md` | R16: draft copy of the lead mail "Launch price ends 15 Jan", and who would build it |
+| `lead-week.md` | R17: one week of leads, ten minutes a day, no ad spend |
 | `leads.csv` | The lead tracker's columns (the owner keeps the filled copy private, never in the repo). `entity_type`: `company`, `sole_trader` or `partnership`, blank until known. `opted_out_on`: the date they said no; never contact again |
 
 Method: Alex Hormozi, *$100M Offers* (value equation, starving crowd, problems → solutions,
 trim and stack, MAGIC naming, scarcity, urgency, bonuses, guarantees) and *$100M Leads*
 (the Core Four, lead magnets, ACA warm outreach, the Rule of 100, lead getters). The CLOSER
-sales frame is from his sales training.
+sales frame is from his sales training. Applied to ReachKit by commercialization on #3645
+(`Offer, Hormozi pass`).
 
 ## Goal
 
-50 paying customers on €49 a month, each with a page live on their own domain, without buying
-attention first, by the end of 31 Jan 2027 UTC. Interim targets: 10 paying after the first week
-of outreach, 25 after the third.
+50 paying customers, each with a page live on their own domain, without buying attention first.
+This is an internal goal: it is never said to a customer, and it is not a cap or a count. Everyone
+whose subscription starts by 23:59 UTC on Friday 15 Jan 2027 is a launch customer on €49 a month
+for as long as they stay; new customers pay €79 a month from 16 Jan 2027. The goal is reviewed on
+16 Jan 2027.
 
-## The three rules this plan works inside
+## The rules this plan works inside
 
-1. **No money-back guarantee on any public page; nothing refunded by itself** (SPEC, owner
-   2026-11-06, #2452 and #2448). The setup promise, "Set up in about 10 minutes, or we do it with
-   you on a call", may stand in public (owner 2026-11-20, #2981). The refund line and any credit
-   stay one to one, and each needs the owner's yes.
+1. **The 30-day money back** (owner, 2026-12-04, #3645 ruling 4; SPEC §1 *30-day money back*).
+   Every buyer may ask for their first payment back within 30 days, once per business; the owner
+   refunds by hand (`docs/walk/refund.md`) and access ends. It may be said in public and one to
+   one, in its own words. In the product it never sits in a mail. The setup promise, "Set up in
+   about 10 minutes, or we do it with you on a call", may stand in public too.
 2. **Every free scan is a public card on `/scans`** (SPEC §2). We never scan a prospect's site for
    them. We show what AI says about their market by asking an AI by hand, and they run the scan.
-3. **English first** (owner, 2026-11-15, D10). The first 50 are English-speaking businesses in
-   English-speaking countries. The German push is dropped from the first 50. No cold email for
-   now (D11): the researched leads are reached by a LinkedIn connection plus a message, and by
-   public posts. Anyone who says no is never contacted again (`opted_out_on` in the tracker).
+3. **English first** (owner, 2026-11-15, D10). English-speaking businesses in English-speaking
+   countries. No cold email for now (D11): the researched leads are reached by a LinkedIn
+   connection plus a message, and by public posts. Anyone who says no is never contacted again
+   (`opted_out_on` in the tracker).
+4. **Customer words** (owner, 2026-12-04, #3645; replaces the 2026-11-20 words of #2981). Say
+   "Get Found Launch" as the name, "launch price" and "launch customer", "€49 a month if you start by
+   23:59 UTC on 15 Jan 2027, kept for as long as you stay", "new customers pay €79 a month from
+   16 Jan 2027", and "Set up in about 10 minutes, or we do it with you on a call". Never "spots",
+   "first 50", a count, "was", "% off", a saving or annual figure, €79 struck through or without
+   "new customers", a ranking promise or a result in a number of days. The date never moves. The
+   full list is `offer.md` › *Words*.
+5. **Offer names** follow the naming convention in `offer.md` (owner, 2026-12-04, #3645 ruling 5).
+6. **No compliance or legal step** (owner, 2026-12-04, #3645 rulings 2 and 3; #3646). What keeps a
+   claim true still applies: the price really rises on the date, the date is one constant, the money
+   back is honoured, every figure has a source.
 
-4. **Customer words** (owner, 2026-11-20, #2981). Say "first 50 customers", "{left} of 50 spots
-   left until 31 Jan 2027" and "Set up in about 10 minutes, or we do it with you on a call". One
-   pool, one end date: no batches, sizes or interim dates. "Founder" (the person) is fine; the
-   adjective for the offer, a promise of certainty and a delivery deadline in hours are not used
-   (the exact words are on #2994). The price-lock line waits for Terms §4 (#2993).
-
-The pace wording is "up to 7 pages a week, new or updated" until SPEC §1 *The pace* takes the
-owner's 11-10 "publish daily" ruling (#2513).
+The pace wording is "up to 7 pages a week, new or updated" until SPEC §1 *The pace* changes (#2513).
 
 ## Aggregate figures across stored scans
 
@@ -69,29 +81,33 @@ below holds. None has been posted.
 
 | # | Gate | Status |
 |---|---|---|
-| G1 | A stranger walk on a customer's domain, subdomain connects only (D8). WordPress-run sites are not walked, pitched or set up for any of the 50 | open |
+| G1 | A stranger walk on a customer's domain, subdomain connects only (D8). WordPress-run sites are not walked, pitched or set up for now | open |
 | G2 | 7 of 7 pages a day for 7 days in a row (#2498) | open |
-| G3 | Legal sign-offs: #1614 and the DPA lawyer review | **dropped as a gate 11-15 (D9): no lawyer and no compliance gate before revenue** |
+| G3 | Legal sign-offs: #1614 and the DPA lawyer review | **dropped as a gate 11-15 (D9); compliance removed as a concept and a gate 2026-12-04 (#3645, #3646)** |
 | G4 | Daily spend ceiling ruled for outreach and launch days (about 80 full-cost scans a day today) | closed 11-15 by D5: ceiling unchanged, outreach staggered |
 | G5 | Pace wording in SPEC §1 matches the 11-10 ruling | open |
 
-Warm outreach may start now. Strangers are not asked to pay until G1 and G2 are closed.
+Warm outreach may start now. Strangers are not pushed to pay (signal openers, the walkthrough offer to a stranger) until G1 and G2 are closed. The public site sells to anyone since 2026-12-04, so when the launch post goes out is D13.
 
 ## Open owner decisions
 
 | # | Decision | Recommended | Status |
 |---|---|---|---|
-| D1 | Price lock for the first 50: €49 a month while they stay | Yes | **ruled 11-15: yes. Not said to customers until Terms §4 carries it (#2993, held by owner ruling 57, 2026-11-20)** |
-| D2 | The setup promise, plus "read your report and first page before you pay" | Yes | **ruled 11-15; lifted 2026-11-20 (#2981): the promise is "Set up in about 10 minutes, or we do it with you on a call", public, never worded as a certainty. The refund line stays one to one** |
-| D3 | Credit: no page live in 7 days → second month free (Stripe coupon by hand) | Hold | **ruled 11-15: hold; gate re-worded 2026-11-20 (#2994, owner ruling 57): hold until G1 and G2 prove a first page live within a week of setup** |
-| D4 | Scarcity and end date | Yes | **replaced 2026-11-20 (owner, by selector; #2299, #2994): one pool of 50 spots, open until the end of 31 Jan 2027 UTC or until taken. No sizes or interim close dates anywhere, the owner's outreach scripts included** |
+| D1 | Price lock: €49 a month while they stay | Yes | **replaced 2026-12-04 (#3645 rulings 1 and 3): every subscription started by 23:59 UTC on 15 Jan 2027 keeps €49 while it runs. Live in Terms §4 *Launch price lock* and said to customers** |
+| D2 | The setup promise, plus "read your report and first page before you pay" | Yes | **ruled 11-15, lifted 2026-11-20 (#2981); the refund line replaced 2026-12-04 (#3645 ruling 4): a 30-day money back on the first payment, every buyer, said in public in its own words** |
+| D3 | Credit: no page live in 7 days → second month free | Hold | **cut 2026-12-04 (#3645, the Hormozi pass's defaults)** |
+| D4 | Scarcity and end date | Yes | **replaced 2026-12-04 (#3645 rulings 1, 2, 3 and the defaults of ruling 4): no count, no cap, no spots anywhere; one date, 23:59 UTC on Fri 15 Jan 2027, never moved; €79 a month for new customers from 16 Jan 2027** |
 | D5 | Raise the daily scan ceiling on outreach days (G4) | Size with commercialization | **ruled 11-15: keep 1,000¢; launch in small steps, no day planned past ~80 scans; Product Hunt waits** |
-| D6 | Partner (web designer) terms: setup help only, or a credit | Setup help only until commercialization rules | **ruled 11-15: no partner or affiliate channel in the first 50; deferred to Phase 2 or later. Simple direct sales and first revenue** |
-| D7 | A "how did you hear about us" field or a fourth analytics event | Ask by hand for the first 50 | **ruled 11-15: tagged links per channel (`?ref=`), table below; storing the ref is a separate engineering issue** |
-| D8 | WordPress sites in the first 50 | Skip | **ruled 11-15: skipped at first; widened the same day to all 50 (#2698). G1 tests subdomain connects only; WordPress-run sites are not pitched or set up, and score 0 on "can set it up"** |
-| D9 | Lawyer and compliance work before revenue | — | **ruled 11-15 (#2698): none for now. The plan is not gated on trust-compliance; no lawyer. What keeps a claim true still applies (price anchors, urgency, the refund wording, the price lock mailed after payment)** |
-| D10 | Market | — | **ruled 11-15 (#2698): English-speaking countries and businesses first. The German push is dropped from the first 50; January's outreach stays, in English** |
+| D6 | Partner (web designer) terms | Setup help only until commercialization rules | **ruled 11-15: no partner or affiliate channel now; deferred to Phase 2 or later** |
+| D7 | A "how did you hear about us" field or a fourth analytics event | Ask by hand | **ruled 11-15: tagged links per channel (`?ref=`), table below; stored since #2692** |
+| D8 | WordPress sites | Skip | **ruled 11-15, widened the same day (#2698): WordPress-run sites are not pitched or set up for now, and score 0 on "can set it up"** |
+| D9 | Lawyer and compliance work before revenue | — | **ruled 11-15 (#2698): none. 2026-12-04 (#3645 rulings 2 and 3, #3646): compliance removed as a concept and a gate until the owner brings it back** |
+| D10 | Market | — | **ruled 11-15 (#2698): English-speaking countries and businesses first. The German push waits** |
 | D11 | Cold email | — | **ruled 11-15 (#2698): none for now. The 111 researched leads are reached by LinkedIn (connection plus message) and public posts** |
+| D12 | Offer naming | — | **ruled 2026-12-04 (#3645 ruling 5): the convention in `offer.md` › *Naming convention*; Get Found Launch is the first name** |
+| D13 | When the launch post goes out (`launch.md`), while G1, G2 and the sell milestone (#3313) are open | **Post on Tue 8 Dec 2026.** The offer is already on every public page, the date does not move, and each week of waiting spends one of the six weeks. The pause rule (`playbook.md` §4) still stops outreach if a customer has no page live within a week | **open** |
+| D14 | The lead mail "Launch price ends 15 Jan" (`lead-mail-launch-ends.md`): the privacy notice today allows only the three nurture follow-ups and the win-back mail | **Yes: add this one mail to the privacy notice in the pull request that builds it (customer-success and an engineer), and send it once on Mon 11 Jan 2027 09:00 UTC** | **open** |
+| D15 | Anyone already told the old offer in writing ("first 50", "spots", "31 Jan 2027") | **Check the sent messages. If any went out, send that person one line with the new date before 8 Dec.** Checkout sells €79 from 16 Jan by code, with no coupon, so a 31 Jan promise cannot be kept after 15 Jan | **open; the Progress table shows 0 contacts, so likely none** |
 
 ## Channel links (D7)
 
@@ -118,11 +134,30 @@ and write it in `heard_from` in the private tracker. The three analytics events 
 
 ## Progress
 
-| Date | Contacts | Replies | Scans run | Calls | Paying | Set up in about 10 minutes, or a call |
-|---|---|---|---|---|---|---|
-| 2026-11-15 | 0 | 0 | 0 | 0 | 0 | — |
+| Date | Contacts | Replies | Scans run | Calls | Paying | Set up in about 10 minutes, or a call | Refunds asked | Scan-to-paid (week) |
+|---|---|---|---|---|---|---|---|---|
+| 2026-11-15 | 0 | 0 | 0 | 0 | 0 | — | — | — |
+| 2026-12-04 (Get Found Launch live) | — | — | — | — | 0 | — | — | — |
+
+Scan-to-paid is the week's payments ÷ the week's scans, from the two queries in `docs/RUNBOOK.md`
+§8. The name's first four weeks set the baseline for the rename rule (`offer.md` › *Naming
+convention*).
 
 ## Change log
+
+- 2026-12-04 (#3645, live as `b892fa3d8`): every file moved to the Get Found Launch offer: €49 a
+  month for a subscription started by 23:59 UTC on Fri 15 Jan 2027, kept while it runs; €79 a month
+  for new customers from 16 Jan 2027; a 30-day money back on the first payment for every buyer;
+  launch extras (report video, two check-ins, the founder's email); the setup call for every buyer;
+  no count, cap or spots. Removed from every file: "first 50", "spots", `{left}`, "31 Jan 2027",
+  the 30-Day Kickstart name, "Payments aren't refunded" as the refund answer, the held price-lock
+  notes, "VAT included" (not printed on any live surface; the Prices are tax-inclusive) and the
+  old trust-compliance citations. `offer.md` rewritten around the live offer, with the words to use
+  and never use, and the naming convention (owner ruling 5, D12). D1–D4 and D9 updated; D12 ruled;
+  D13–D15 opened. New: `launch.md` (R15), `lead-mail-launch-ends.md` (R16, copy only),
+  `lead-week.md` (R17). The playbook timeline runs to 15 Jan 2027. The Progress table gains refunds
+  and scan-to-paid. `setup-call.md`: Checkout asks only for email and card (SPEC §3), and the terms
+  mail carries the lock and the money back. Rules 5 and 6 added.
 
 - 2026-11-20 (#2994; owner rulings on #2981, D4 replaced on #2299, ruling 57 on #2722): the
   outreach material speaks of the first 50 customers, spots left and a 10-minute setup. D4 is one
