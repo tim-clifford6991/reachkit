@@ -443,12 +443,9 @@ describe("SPEC §3 — a full refund or an opened dispute ends access at once", 
   });
 
   it("a full refund, a dispute and a cancel never free a founder place", async () => {
-    const rows = [{ place: 1, user_id: "u1", subscription_id: "sub_1", taken_at: NOW }];
-    const before = structuredClone(rows);
-    setOfferStore({ heldPlaces: async () => rows.map((r) => ({ place: r.place, takenAt: r.taken_at })), insert: async () => "failed", heldBy: async () => null });
+    setOfferStore({ heldPlaces: async () => [{ place: 1, takenAt: NOW }], insert: async () => "failed", heldBy: async () => null });
     paying({ paidThrough: later });
     for (const e of [FULL, charge("charge.dispute.created", { id: "dp_1", charge: "ch_1" }), subscriptionEvent({ type: "customer.subscription.deleted", periodEnd: later, status: "canceled" })]) await deliver(e);
-    expect({ rows, count: await placesTaken() }).toEqual({ rows: before, count: { taken: 1, left: 19, of: 20 } });
-    setOfferStore(null);
+    expect(await placesTaken().finally(() => setOfferStore(null))).toEqual({ taken: 1, left: 19, of: 20 });
   });
 });
