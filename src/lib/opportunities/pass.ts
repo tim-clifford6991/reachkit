@@ -53,7 +53,7 @@ async function knownGateFor(a: { siteId: string; report: StoredReport; market: D
   const names = productsOf(a.report.domain, a.market ?? null);
   // A list or comparison is also matched on the products its page compares, which its search's words may not share.
   const products = { names, pages: await store.knownContentNear({ siteId: a.siteId, query: names.join(" or ") }) };
-  const match = (c: Candidate, pages: readonly KnownPage[] | undefined, title?: string | null) => (pages === undefined ? null : alreadyCovered({ query: c.targetQuery ?? "", title, ...(contentTypeOf(c) === "listicle" ? { products } : {}) }, pages, a.market));
+  const match = (c: Candidate, pages: readonly KnownPage[] | undefined, title?: string | null) => (pages === undefined ? null : alreadyCovered({ query: c.targetQuery ?? "", title, names, ...(contentTypeOf(c) === "listicle" ? { products } : {}) }, pages, a.market));
   return {
     covered: (candidate) => match(candidate, near.get((candidate.targetQuery ?? "").trim().toLowerCase())),
     read: async (candidate) => (candidate.targetQuery === null ? null : match(candidate, await store.knownContentNear({ siteId: a.siteId, query: candidate.targetQuery }), candidate.title)),

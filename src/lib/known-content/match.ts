@@ -29,6 +29,8 @@ export interface PlannedTopic {
   title?: string | null;
   /** The searches the collapse ruled the same question as this one. */
   absorbed?: readonly string[];
+  /** The business and its tracked rivals, whatever the topic's type: the alternatives to one of them are one question. */
+  names?: readonly string[];
   /** A list or comparison topic only: the business and its tracked rivals, which such a page compares, and the pages naming them. */
   products?: { names: readonly string[]; pages: readonly KnownPage[] };
 }
@@ -47,6 +49,18 @@ function sameProducts(topic: PlannedTopic, page: KnownPage): boolean {
   const mine = asked.length >= 2 ? asked : all;
   const named = all.filter((product) => page.headings.some((heading) => namesBrand(heading, product)));
   return mine.length >= 3 && mine.filter((p) => !named.includes(p)).length <= 1 && named.filter((p) => !mine.includes(p)).length <= 1;
+}
+
+/** The one product a text asks the alternatives to, or `null`. */
+function alternativesTo(text: string, names: readonly string[]): string | null {
+  const named = SHAPES.alternatives.test(text.toLowerCase()) ? names.filter((name) => namesBrand(text, name)) : [];
+  return named.length === 1 ? named[0]! : null;
+}
+
+/** A page whose title asks for the alternatives to the one product this topic asks them for, whatever the topic's type. */
+function sameAlternatives(topic: PlannedTopic, page: KnownPage): boolean {
+  const asked = alternativesTo(page.title, topic.names ?? []);
+  return asked !== null && textsOf(topic).some((text) => alternativesTo(text, topic.names ?? []) === asked);
 }
 
 function textsOf(topic: PlannedTopic): string[] {
@@ -128,7 +142,7 @@ function better(page: KnownPage, than: KnownPage): boolean {
 
 /**
  * Whether the site already covers this topic: a page close enough in words (the market's list, price or definition question
- * in any wording among them), or else a live page on the same products.
+ * in any wording among them), or else a live page on the same products, or a page asking for the same one product's alternatives.
  *
  * One threshold, `KNOWN_CONTENT.COVERED_MIN`, read here and nowhere else:
  * the rule is "never write the same page twice", not a per-customer
@@ -137,6 +151,6 @@ function better(page: KnownPage, than: KnownPage): boolean {
 export function alreadyCovered(topic: PlannedTopic, pages: readonly KnownPage[], market?: MarketWords | null): KnownMatch | null {
   const closest = closestKnown(topic, pages, market);
   if (closest !== null && closest.score >= KNOWN_CONTENT.COVERED_MIN) return closest;
-  const [same] = [...pages, ...(topic.products?.pages ?? [])].filter((page) => sameProducts(topic, page)).sort((a, b) => (better(a, b) ? -1 : better(b, a) ? 1 : 0));
+  const [same] = [...pages, ...(topic.products?.pages ?? [])].filter((page) => sameProducts(topic, page) || sameAlternatives(topic, page)).sort((a, b) => (better(a, b) ? -1 : better(b, a) ? 1 : 0));
   return same === undefined ? null : { page: same, score: pageScore(topic, same, market) };
 }

@@ -311,7 +311,12 @@ describe("a reworded roundup of the products a live roundup names is that page's
     const single = newMemoryState({ profile: site.profile, market: site.market, now: AT, rows: [row("single", "keyword_page", "meeting scheduler tool")], report: { domain: "savvycal.com" } as never, knownContent: [{ ...list, ref: "tools", url: "https://savvycal.com/blog/tools", title: "Meeting scheduler apps compared: which one to pick" } as never] });
     setOpportunityStore(memoryStore(single));
     await assessReadiness(SITE_ID, { at: AT, now: AT });
-    await expect([...state.rows, ...reordered.rows, ...partial.rows, ...single.rows].map((r) => `${r.target_query}: ${r.ready ? "placed" : `held, ${r.unready_reason}`}${r.family === "improve" ? `, update of ${r.target_ref}` : ""}`).join("\n") + "\n").toMatchFileSnapshot("./results/covered.md");
+    // Production, 2 Dec: a rival's alternatives under another type and search, against a live page on that rival's alternatives.
+    const [rival, other] = site.market.rivals.map((r) => r.name.toLowerCase()), alternatives = { ...list, ref: "alt", url: "https://savvycal.com/blog/alternatives", title: `6 ${rival} alternatives for consultants (2026)` };
+    const alts = newMemoryState({ profile: site.profile, market: site.market, now: AT, rows: [{ ...row("alt", "keyword_page", `${rival} meeting scheduling`), title: `${rival} Alternatives for Meeting Scheduling` }, row("rival-price", "keyword_page", `${rival} pricing`), row("rival-what", "keyword_page", `what is ${rival}`), row("rival-pair", "comparison_page", `${rival} vs ${other}`), row("other-alt", "comparison_page", `${other} alternatives`)], report: { domain: "savvycal.com" } as never, knownContent: [alternatives as never] });
+    setOpportunityStore(memoryStore(alts));
+    await assessReadiness(SITE_ID, { at: AT, now: AT });
+    await expect([...state.rows, ...reordered.rows, ...partial.rows, ...single.rows, ...alts.rows].map((r) => `${r.target_query}: ${r.ready ? "placed" : `held, ${r.unready_reason}`}${r.family === "improve" ? `, update of ${r.target_ref}` : ""}`).join("\n") + "\n").toMatchFileSnapshot("./results/covered.md");
   });
 });
 

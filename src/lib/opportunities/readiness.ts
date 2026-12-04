@@ -80,7 +80,7 @@ function ownRankedOf(report: StoredReport | null): number | null {
   return own.value;
 }
 
-/** The page the site already has on each row's topic, fetched by every search the row answers; an unreadable index refuses no topic. */
+/** The page the site already has on each row's topic, fetched by every search the row answers and its title; an unreadable index refuses no topic. */
 async function coveredTopics(siteId: string, rows: readonly Opportunity[], market: MarketConclusion | null, domain: string | null): Promise<Map<string, KnownMatch>> {
   const out = new Map<string, KnownMatch>();
   const { alreadyCovered, productsOf } = await import("@/lib/known-content/match");
@@ -92,8 +92,8 @@ async function coveredTopics(siteId: string, rows: readonly Opportunity[], marke
     if (row.family === "improve" || row.family === "fix") continue;
     const query = row.targetQuery ?? "";
     if (query.trim() === "") continue;
-    const near = [...new Map((await Promise.all([query, ...row.absorbedQueries].map((q) => store.knownContentNear({ siteId, query: q })))).flat().map((page) => [`${page.source}:${page.ref}`, page])).values()];
-    const match = alreadyCovered({ query, title: row.title, absorbed: row.absorbedQueries, ...(contentTypeOf(row) === "listicle" ? { products } : {}) }, near, market);
+    const near = [...new Map((await Promise.all([query, row.title ?? "", ...row.absorbedQueries].filter((q) => q.trim() !== "").map((q) => store.knownContentNear({ siteId, query: q })))).flat().map((page) => [`${page.source}:${page.ref}`, page])).values()];
+    const match = alreadyCovered({ query, title: row.title, absorbed: row.absorbedQueries, names, ...(contentTypeOf(row) === "listicle" ? { products } : {}) }, near, market);
     if (match !== null) out.set(row.id, match);
   }
   return out;
