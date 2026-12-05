@@ -288,7 +288,7 @@ export async function main(opts: Options): Promise<number> {
   const cost = ledger.contextFor(1);
   const started = Date.now();
   try {
-    const facts = allowedFacts(await readAllFacts({ siteId: SITE_ID, scanId: report.scanId, target: topic }), []);
+    const facts = allowedFacts(await readAllFacts({ siteId: SITE_ID, target: topic }), []);
     const links = [
       ...siteLinkTargets({ domain: opts.site, inventory, query: topic, selfUrl: live?.url ?? null }),
       ...clusterLinkTargets([]),
