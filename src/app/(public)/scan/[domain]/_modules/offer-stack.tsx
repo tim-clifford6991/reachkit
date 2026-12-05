@@ -81,7 +81,7 @@ function HowValued(p: { served: LaunchState; taken?: number | null }): React.JSX
         <Linked k={HOW.check} links={{ webfx: V.check }} />
         <ByLaunch
           served={p.served}
-          launch={<ByPlaces served={p.taken} open={<Linked k={HOW.extras} links={{ ahrefs: { name: V.pages.name, url: AGENCY_BENCHMARK.url } }} />} gone={null} />}
+          launch={<ByPlaces served={p.taken} open={<Linked k={HOW.extras} links={{ ahrefs: { name: V.extras.name, url: AGENCY_BENCHMARK.url } }} />} gone={null} />}
           after={null}
         />
       </div>

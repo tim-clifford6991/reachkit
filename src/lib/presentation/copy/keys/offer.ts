@@ -104,7 +104,7 @@ export const OFFER_COPY = Object.freeze({
   "offer.stack.total": "{workTotal} of work every month, for {price}.",
   "offer.stack.how": "How we value the work",
   "offer.stack.how.basis": "From what each part costs elsewhere, at the low end.",
-  "offer.stack.how.pages": "A page: {pageUsd}, about {pageValue}, counted at one page a week. It is the average AI-written post in an {ahrefs} survey of {marketers} marketers ({pageYear}).",
+  "offer.stack.how.pages": "An AI-written page averages {pageUsd}, about {pageValue}, in the {ahrefs} of {marketers} marketers ({pageYear}). We count one page a week, though we write up to {weekPages}.",
   "offer.stack.how.watch": "Tracking in ChatGPT and Google: {watchValue} a month, {otterly}’s Lite plan.",
   "offer.stack.how.check": "A site check: from {checkLow}, about {checkValue} ({webfx}).",
   "offer.stack.how.extras": "A founder hour: {hourUsd}, about {extrasValue} ({ahrefs}).",

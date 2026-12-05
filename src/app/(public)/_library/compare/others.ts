@@ -88,7 +88,7 @@ export const OTHERS: readonly Comparison[] = [
     ],
     checked: CHECKED,
     sources: [
-      { label: "GummySearch home page, closing notice", href: "https://gummysearch.com/" },
+      { label: "GummySearch closing notice", href: "https://gummysearch.com/" },
       { label: "GummySearch closing announcement", href: "https://gummysearch.com/closing-time/" },
       { label: "GummySearch alternatives", href: "https://gummysearch.com/gummysearch-alternatives/" },
     ],
@@ -132,7 +132,7 @@ export const OTHERS: readonly Comparison[] = [
     checked: CHECKED,
     sources: [
       { label: "Similarweb home page", href: "https://www.similarweb.com/" },
-      { label: "Similarweb, our data", href: "https://www.similarweb.com/corp/ourdata/" },
+      { label: "Similarweb data sources", href: "https://www.similarweb.com/corp/ourdata/" },
     ],
   },
   {
@@ -303,7 +303,7 @@ export const OTHERS: readonly Comparison[] = [
     ],
     checked: CHECKED,
     sources: [
-      { label: "Appfigures help, keyword performance", href: "https://help.appfigures.com/en/article/keyword-performance-9f0ocx/" },
+      { label: "Appfigures help on search terms", href: "https://help.appfigures.com/en/article/keyword-performance-9f0ocx/" },
       { label: "Appfigures help centre", href: "https://help.appfigures.com/" },
     ],
   },
