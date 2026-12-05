@@ -1,6 +1,8 @@
 // SPEC §7 *Refreshes of our own pages* (owner ruling 2, 2026-12-04): a corrected page whose title, H1 or table stated
 // the changed figure is rewritten around the new one, beside the seven days and never in place of one. At most one a
 // site-local week and one a set, written by the update writer inside the date's one draft cap, after its own page.
+import { CAPS } from "@/lib/config/constants";
+import { DAY_PAGE_C, dayOpensAt, openDayCost } from "@/lib/generate/cost";
 import { generateStore } from "@/lib/generate/store";
 import { claimForDraft, opportunityById } from "@/lib/opportunities";
 import { pastRefreshFloor } from "@/lib/opportunities/derive/known";
@@ -20,13 +22,21 @@ export async function rewriteChangedFact(a: { siteId: string; hour: Date; now: D
     // A write is stamped on its page before any spend, so a retried or second tick this week finds it and buys nothing.
     const zone = site.timeZone ?? "UTC", since = weekStartInstant({ weekStart: weekStartFor({ at: a.now, zone }), zone }).toISOString();
     if (sets.some((set) => set.pages.some((page) => (page.rewroteAt ?? "") >= since))) return "this_week";
+    // Room is a whole attempt: the date's context holds one page below its cap, so less left than that waits, unclaimed.
+    const opened = await dayOpensAt(a.siteId, a.hour);
+    if (opened === null || opened >= CAPS.DRAFT_C - DAY_PAGE_C) return "no_room";
     const [own, stopped] = await Promise.all([opportunityStore().refreshPages(a.siteId), stoppedRefreshes(a.siteId)]);
     const ranked = [];
     // One a set: a set any of whose pages was taken by the lane, or planned by Monday, is not offered again.
     for (const set of sets.filter((one) => one.pages.every((page) => page.rewrite === undefined))) {
       for (const page of set.pages) {
         const live = own.find((each) => addressKey(each.url) === addressKey(page.url));
-        if (page.about === undefined || live === undefined || live.edited === true || live.takenDown === true || stopped.has(addressKey(page.url))) continue;
+        if (page.about === undefined) continue;
+        if (live === undefined || live.edited === true || live.takenDown === true || stopped.has(addressKey(page.url))) {
+          // A row this lane claimed for a page that is no longer its to rewrite is closed, never left queued without a draft.
+          if (page.row !== undefined && (await opportunityStore().byId(page.row))?.status === "queued") await opportunityStore().markDone(page.row);
+          continue;
+        }
         const version = await store.liveVersionAt(a.siteId, page.url);
         const meta = (version?.draft.meta ?? {}) as { correction?: { sets?: unknown }; datedAs?: unknown };
         // Only once its correction is live, and past §6's floor from the date the page carries.
@@ -50,7 +60,7 @@ export async function rewriteChangedFact(a: { siteId: string; hour: Date; now: D
     const { COLLECT, askDayResearch } = await import("@/lib/generate/research-queue");
     if ((await askDayResearch({ siteId: a.siteId, opportunityId: id, writeAs: opportunity.writeAs, now: a.now, since: a.hour, waitMs: COLLECT.askMs })) > 0) return "research_pending";
     await mark({ rewroteAt: a.now.toISOString() });
-    const [{ writeFallback }, { openDayCost }] = await Promise.all([import("@/lib/generate"), import("@/lib/generate/cost")]);
+    const { writeFallback } = await import("@/lib/generate");
     // The date's one draft context, after its own page: the lane spends only what the date left.
     const { outcome, spent } = await openDayCost({ scanId: report.scanId, siteId: a.siteId, since: a.hour }, async (cost) => {
       const before = cost.spentCents();

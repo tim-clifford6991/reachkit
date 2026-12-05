@@ -23,6 +23,7 @@ import { dueApprovals, enterReview, publishDueAt } from "@/lib/publish/attempt/w
 import { textRowOf } from "@/lib/measure/text-store";
 import { rewriteChangedFact } from "@/lib/fact-changes/rewrite";
 import { CAPS } from "@/lib/config/constants";
+import { DAY_PAGE_C } from "@/lib/generate/cost";
 import { transition } from "@/lib/publish/machine";
 import { addressKey, stoppedRefreshes } from "@/lib/opportunities/refresh";
 
@@ -251,6 +252,10 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     const spent = () => db.rows("fetches").filter((row) => row.scan_id === scan).map((row) => Number(row.cost_cents));
     db.seed("fetches", [...db.rows("fetches"), { id: "cap", scan_id: "scan-1", cost_cents: CAPS.DAILY_SITE_C }]);
     createMock.mockClear();
+    // The date's own page left less than one attempt: the lane waits, with no row, no stamp and no cost.
+    db.seed("fetches", [...db.rows("fetches"), { id: "own", site_id: "s1", scan_id: "scan-1", activity: "draft", created_at: "2026-12-09T05:10:00.000Z", cost_cents: CAPS.DRAFT_C - DAY_PAGE_C + 1 }]);
+    expect([await tick("2026-12-09T05:00:00.000Z"), createMock.mock.calls.length, spent(), db.rows("opportunities").length, (set.pages as Row[])[0]!.rewroteAt]).toEqual(["no_room", 0, [], 1, undefined]);
+    db.seed("fetches", db.rows("fetches").filter((row) => row.id !== "own"));
     expect([await tick("2026-12-09T05:00:00.000Z"), createMock.mock.calls.length, spent(), (set.pages as Row[])[0]!.rewroteAt]).toEqual(["no_room", 0, [], undefined]);
     db.seed("fetches", db.rows("fetches").filter((row) => row.id !== "cap"));
     const wrote = await tick("2026-12-09T06:00:00.000Z"), calls = createMock.mock.calls.length;
