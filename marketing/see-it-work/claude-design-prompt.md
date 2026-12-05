@@ -56,9 +56,9 @@ Sentence case, two lines at most, about 32 characters per line, in Plus Jakarta 
 | 0:11–0:15 | A vertical list of named steps, each ticking in turn: "Reading your site", "Finding your market and competitors", "Working out your score". **No spinner, no percentage, no progress bar, no countdown.** `[MASCOT]` busily reads. | (the three step names) | (music only) |
 | 0:15–0:20 | A report card. A ring-shaped dial fills in the primary colour. **Do not show any number in the dial**: leave the centre blurred or as a soft dot. Beside it, the small text "of 100". | Your Visibility Score | You get your Visibility Score: how easy you are to find, |
 | 0:20–0:25 | The report scrolls. First a card titled "Who buyers pick instead" with three grey blurred rows labelled "Competitors". Then a card titled "Your first page, free" with a small green "free" badge. | Who buyers pick instead → Your first page, free | who buyers pick instead, and your first page, free. |
-| 0:25–0:32 | A primary button "Start Now for €49 a Month" is pressed. A simple checkout card slides in with **only** an email field and a card field. | €49 a month · VAT included · cancel any time | Want it done for you? One plan. Forty-nine euros a month, VAT included. No account first. |
+| 0:25–0:32 | A primary button "Start Now for €49 a Month" is pressed. A simple checkout card slides in with **only** an email field and a card field. | €537 of work every month, for €49. | Want it done for you? One plan. Forty-nine euros a month, VAT included. No account first. |
 | 0:32–0:39 | Three short bars labelled "Site", "Details", "Connect" fill one by one. On "Connect", `[MASCOT]` hands over a sticky note showing one line of settings. | About 10 minutes, once | Answer a few questions and connect your site. About ten minutes, once. That's your part. |
-| 0:39–0:52 | **The vacation.** `[MASCOT]` leans back and relaxes. Beside it, a week of day cards flips one at a time to green "Live" badges: Live, Live, Live, then a grey "Tomorrow". A browser window shows the address "content.yourdomain.com" and a fresh, clean article page, with **no ReachKit logo on that page**. | Up to 7 pages a week, new or updated. Never filler. → Each page waits 24 hours before it goes live. Edit it, stop it, or do nothing. | Then ReachKit researches your market and writes pages from facts on your own site. They go live on your website, up to seven a week. Stop any page, or do nothing. |
+| 0:39–0:52 | **The vacation.** `[MASCOT]` leans back and relaxes. Beside it, a week of day cards flips one at a time to green "Live" badges: Live, Live, Live, then a grey "Tomorrow". A browser window shows the address "content.yourdomain.com" and a fresh, clean article page, with **no ReachKit logo on that page**. | Up to 7 pages a week, new or updated. → Each page waits 24 hours before it goes live. Edit it, stop it, or do nothing. | Then ReachKit researches your market and writes pages from facts on your own site. They go live on your website, up to seven a week. Stop any page, or do nothing. |
 | 0:52–0:56 | An inbox. An email titled "The Monday email" arrives, showing "pages live" and "planned this week". Two chips light up: "Google" and "AI answers". **No numbers, charts with values, or ranking positions.** | You get found | Every Monday, an email shows what went live, and where you sit on Google and in AI answers. |
 | 0:56–1:00 | **End card.** White background, ReachKit wordmark top left, `[MASCOT]` pointing at one large primary button. | Run your free scan · reachkit.app | Run your free scan at reachkit.app. |
 
@@ -70,8 +70,8 @@ Sentence case, two lines at most, about 32 characters per line, in Plus Jakarta 
 | 0:02–0:05 | "yourdomain.com: not mentioned" highlighted | If you're not in the answer, that buyer never meets you. | Are you in the answer? |
 | 0:05–0:10 | Type "yourdomain.com", press "Scan my site", the steps tick | free · no account · under a minute | Find out with a free scan. Under a minute. |
 | 0:10–0:15 | The dial fills (no number), then "Your first page, free" | Your Visibility Score | See your Visibility Score, and your first page, free. |
-| 0:15–0:19 | "Start Now for €49 a Month" opens checkout (email and card only) | €49 a month · VAT included · cancel any time | Then one plan, forty-nine euros a month. |
-| 0:19–0:26 | `[MASCOT]` relaxes, day cards flip Live, Live, Tomorrow | Up to 7 pages a week, new or updated. Never filler. | ReachKit writes pages for your site and puts them live. Stop any page, or do nothing. |
+| 0:15–0:19 | "Start Now for €49 a Month" opens checkout (email and card only) | €537 of work every month, for €49. | Then one plan, forty-nine euros a month. |
+| 0:19–0:26 | `[MASCOT]` relaxes, day cards flip Live, Live, Tomorrow | Up to 7 pages a week, new or updated. | ReachKit writes pages for your site and puts them live. Stop any page, or do nothing. |
 | 0:26–0:30 | End card | Run your free scan · reachkit.app | Run your free scan at reachkit.app. |
 
 **Cut-down, 15 s, 9:16**
@@ -80,7 +80,7 @@ Sentence case, two lines at most, about 32 characters per line, in Plus Jakarta 
 |---|---|---|---|
 | 0:00–0:02 | The phone hook | Buyers ask AI what to use. | Your buyers ask AI what to use. |
 | 0:02–0:06 | Type "yourdomain.com", press "Scan my site", the dial fills (no number) | free · no account · under a minute | See if they find you. Free scan, under a minute. |
-| 0:06–0:11 | `[MASCOT]` relaxes, day cards flip Live, Live, Tomorrow | Up to 7 pages a week, new or updated. Never filler. | Then ReachKit puts pages live on your site, on autopilot. |
+| 0:06–0:11 | `[MASCOT]` relaxes, day cards flip Live, Live, Tomorrow | Up to 7 pages a week, new or updated. | Then ReachKit puts pages live on your site, on autopilot. |
 | 0:11–0:15 | End card | Run your free scan · reachkit.app | Run your free scan at reachkit.app. |
 
 ### End card (all three)

@@ -23,9 +23,9 @@
 | 0:11–0:15 | The scanning screen. The named stages tick by in order: "Reading your site", then "Finding your market and competitors", then "Working out your score". | (the stage names, as drawn) | (music only) |
 | 0:15–0:20 | The report. The Visibility Score dial fills. **No numeral is shown** (blurred or held as a dot), and "of 100" sits beside it. | **Your Visibility Score** · "of 100" | "You get your Visibility Score: how easy you are to find," |
 | 0:20–0:25 | The report scrolls to the competitors, labelled "Competitors" with names blurred, then to the card **Your first page, free**. | **Who buyers pick instead** → **Your first page, free** | "who buyers pick instead, and your first page, free." |
-| 0:25–0:32 | The report's price close. A cursor presses **Start Now for €49 a Month**. Stripe Checkout slides in with only an email field and a card field. | **€49 a month · VAT included · cancel any time** *(video-only line, built from `price.amount` + `landing.plan.terms`)* | "Want it done for you? One plan. Forty-nine euros a month, VAT included. No account first." |
+| 0:25–0:32 | The report's price close. A cursor presses **Start Now for €49 a Month**. Stripe Checkout slides in with only an email field and a card field. | **€537 of work every month, for €49.** *(live: `offer.stack.total`)* | "Want it done for you? One plan. Five hundred thirty-seven euros of work, for forty-nine a month." |
 | 0:32–0:39 | Setup, with the three bars **Site · Details · Connect** filling one by one. `[MASCOT]` hands over a sticky note showing the one DNS record. | **About 10 minutes, once** | "Answer a few questions and connect your site. About ten minutes, once. That's your part." |
-| **0:39–0:52 THE VACATION** | `[MASCOT]` leans back: hammock, deck chair, or whatever fits the mascot. Beside it, This week's day cards flip one at a time, each with a badge: **Live**, **Live**, **Live**, **Tomorrow**. A browser tab opens at `content.yourdomain.com` showing a fresh page. | **Up to 7 pages a week, new or updated. Never filler.** → **Each page waits 24 hours before it goes live. Edit it, stop it, or do nothing.** | "Then ReachKit researches your market and writes pages from facts on your own site. They go live on your website, up to seven a week. Stop any page, or do nothing." |
+| **0:39–0:52 THE VACATION** | `[MASCOT]` leans back: hammock, deck chair, or whatever fits the mascot. Beside it, This week's day cards flip one at a time, each with a badge: **Live**, **Live**, **Live**, **Tomorrow**. A browser tab opens at `content.yourdomain.com` showing a fresh page. | **Up to 7 pages a week, new or updated.** → **Each page waits 24 hours before it goes live. Edit it, stop it, or do nothing.** | "Then ReachKit researches your market and writes pages from facts on your own site. They go live on your website, up to seven a week. Stop any page, or do nothing." |
 | 0:52–0:56 | An inbox. The Monday email arrives with "pages live" and "planned this week". Two small chips, **Google** and **AI answers**, light up. | **You get found** | "Every Monday, an email shows what went live, and where you sit on Google and in AI answers." |
 | **0:56–1:00 END CARD** | A clean card in the reachkit theme. `[MASCOT]` points at the button. The ReachKit wordmark sits top left. | **Run your free scan** *(video-only CTA)* · **reachkit.app** | "Run your free scan at reachkit.app." |
 
@@ -57,8 +57,8 @@ and your first page, free.
 Want it done for you? One plan.
 
 00:28.500 --> 00:32.000
-€49 a month, VAT included.
-No account first.
+€537 of work,
+for €49 a month.
 
 00:32.000 --> 00:39.000
 Answer a few questions and connect your site.
@@ -92,8 +92,8 @@ Keep text in the centre 1080×1420 safe area, away from the platform UI at the t
 | 0:02–0:05 | "yourdomain.com: not mentioned" is highlighted. | **If you're not in the answer, that buyer never meets you.** | "Are you in the answer?" |
 | 0:05–0:10 | Type `yourdomain.com`, press **Scan my site**, the stages tick. | **free · no account · under a minute** | "Find out with a free scan. Under a minute." |
 | 0:10–0:15 | The score dial fills (no numeral), then **Your first page, free**. | **Your Visibility Score** | "See your Visibility Score, and your first page, free." |
-| 0:15–0:19 | **Start Now for €49 a Month** opens Checkout. | **€49 a month · VAT included · cancel any time** | "Then one plan, forty-nine euros a month." |
-| 0:19–0:26 | `[MASCOT]` relaxes. Day cards flip **Live**, **Live**, **Tomorrow**. | **Up to 7 pages a week, new or updated. Never filler.** | "ReachKit writes pages for your site and puts them live. Stop any page, or do nothing." |
+| 0:15–0:19 | **Start Now for €49 a Month** opens Checkout. | **€537 of work every month, for €49.** | "Then one plan, forty-nine euros a month." |
+| 0:19–0:26 | `[MASCOT]` relaxes. Day cards flip **Live**, **Live**, **Tomorrow**. | **Up to 7 pages a week, new or updated.** | "ReachKit writes pages for your site and puts them live. Stop any page, or do nothing." |
 | 0:26–0:30 | End card. | **Run your free scan** · **reachkit.app** | "Run your free scan at reachkit.app." |
 
 ## C. Cut-down: 15 s, 9:16
@@ -102,7 +102,7 @@ Keep text in the centre 1080×1420 safe area, away from the platform UI at the t
 |---|---|---|---|
 | **0:00–0:02 HOOK** | The AI answer names others. `[MASCOT]` frowns. | **Buyers ask AI what to use.** | "Your buyers ask AI what to use." |
 | 0:02–0:06 | Type `yourdomain.com`, press **Scan my site**, the score dial fills. | **free · no account · under a minute** | "See if they find you. Free scan, under a minute." |
-| 0:06–0:11 | `[MASCOT]` relaxes. Day cards flip **Live**, **Live**, **Tomorrow**. | **Up to 7 pages a week, new or updated. Never filler.** | "Then ReachKit puts pages live on your site, on autopilot." |
+| 0:06–0:11 | `[MASCOT]` relaxes. Day cards flip **Live**, **Live**, **Tomorrow**. | **Up to 7 pages a week, new or updated.** | "Then ReachKit puts pages live on your site, on autopilot." |
 | 0:11–0:15 | End card. | **Run your free scan** · **reachkit.app** | "Run your free scan at reachkit.app." |
 
 The 30 s and 15 s captions are the VO lines above, timed to the same cells. Claude Design exports a `.vtt` for each cut.
@@ -111,7 +111,6 @@ The 30 s and 15 s captions are the VO lines above, timed to the same cells. Clau
 
 | Line | Built from | Why it holds |
 |---|---|---|
-| "€49 a month · VAT included · cancel any time" | `price.amount` (`offer.ts:33`) + `landing.plan.terms` (`landing.ts:69`) | The same facts, joined on one line |
 | "Run your free scan" | `landing.start.cta` "Scan my site for free" (`report.ts:577`) | The owner's CTA wording for this brief |
 | "yourdomain.com: not mentioned" | `landing.feature.ai.you` "{you}: not mentioned" (`report.ts:633`), filled with `landing.field.placeholder` | The live pattern, with the placeholder domain |
 | VO "Are you in the answer?" (30 s only) | `landing.why.sub` (`report.ts:574`) | A question form of the live line |
