@@ -6,9 +6,9 @@ import type { WeeklyOutcome } from "./run";
 
 /** Whether the site's row is marked a test site; only the service role sets it. */
 export async function isTestSite(siteId: string): Promise<boolean> {
-  const { data, error } = await dbAdmin().from("sites").select("is_test").eq("id", siteId).maybeSingle();
+  const { data, error } = await dbAdmin().from("sites").select("is_test").eq("id", siteId);
   if (error !== null) throw new Error(`weekly rerun: could not read the site: ${error.message}`);
-  return data?.is_test === true;
+  return data[0]?.is_test === true;
 }
 
 /** Whether the test sites' shared day, or the product's, has no room left; a day that cannot be read has none.
