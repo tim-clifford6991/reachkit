@@ -6,7 +6,7 @@
 // for a search still on the queue reads its task at 0¢ (the vendor seam adopts it) until it is ready. The write
 // step's research then makes the same reads from the cache. A read still not ready by then is no research, and the
 // pack's own check writes no page: it never falls back to a live SERP.
-import { RESEARCH } from "@/lib/config/constants";
+import { CACHE_WINDOWS_D, RESEARCH } from "@/lib/config/constants";
 import { withCostContext, type CostContext } from "@/lib/costs";
 import { readCache } from "@/lib/costs/cache";
 import { languageOfText } from "@/lib/locale/read";
@@ -59,11 +59,11 @@ export async function askDayResearch(a: { siteId: string; opportunityId: string;
   return openDayCost({ scanId: report.scanId, siteId: a.siteId, since: a.since ?? a.now }, async (cost) => {
     let waiting = 0;
     const onFailure = (failed: { taskId?: string }) => void (waiting += failed.taskId === undefined ? 0 : 1);
-    // A held study search with no credible host buys the Google News search on its subject beside the reads, for the write to read; one
-    // that comes back during this ask is waited on for one more round, so the live news read never follows the queue's wait.
+    // A held study search with no credible host buys the Google News search on its subject beside the reads, held as long as the organic
+    // search it replaced; one that comes back during this ask waits one more round, so the live news read never follows the queue's wait.
     const credible = async (): Promise<ReturnType<typeof newsReads>> => {
       const study = reads[1] === undefined || cost.capHit() ? null : await cachedSerp(reads[1], DRAFT_POLICY_VERSION).catch(() => null);
-      return study === null || study.organic.some((row) => credibleAt(row.url, locale.language)) ? [] : newsReads({ siteId: a.siteId, locale, recent: { searches: [studySubject(asked)] } });
+      return study === null || study.organic.some((row) => credibleAt(row.url, locale.language)) ? [] : newsReads({ siteId: a.siteId, locale, recent: { searches: [studySubject(asked)] } }).map((read) => ({ ...read, freshnessDays: CACHE_WINDOWS_D.serp }));
     };
     const before = await credible();
     // Together, since every read waits to the one `untilMs`; the update's read never holds the day's own write.
