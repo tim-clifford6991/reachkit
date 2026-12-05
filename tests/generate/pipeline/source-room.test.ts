@@ -28,6 +28,13 @@ describe("a directory and a vendor's blog are never original for a method word e
     expect(facts.map((each) => [each.tier, each.secondHand, each.ageAt, each.publishedAt])).toEqual([["review", undefined, undefined, undefined], ["other", true, undefined, undefined]]);
     expect(citedIndependent(facts, (url) => url === blog)).toBe(0);
   });
+  it("never tiers a followed page original where it attributes the figure to someone else, in any trade or language (production, 5 Dec: a vendor's blog quoting Reuters)", () => {
+    const via = (url: string, passage: string) => ({ ...fact(url, 0), passage, via: "https://repeater.example/a", publishedAt: "2025-03-01" }) as MarketFact;
+    const read = (language: "en" | "de", ...pairs: [string, string][]) => tiered(pairs.map(([url, passage]) => via(url, passage)), { rivals: [], products: [], language, pages: [], capped: new Set() }).map((each) => [each.tier, each.secondHand, each.publishedAt]);
+    expect(read("en", ["https://www.semrush.com/blog/chatgpt", "ChatGPT had over 400 million weekly active users as of February 2025, according to Reuters."], ["https://example.com/study", "Our panel of 1,200 users grew 40% in 2025."])).toEqual([["other", true, undefined], ["original", undefined, "2025-03-01"]]);
+    expect(read("en", ["https://www.checkatrade.com/blog/cost-guides/boiler-cost", "A new boiler costs £2,500 on average in 2025, according to the Heating and Hotwater Industry Council."], ["https://www.hhic.org.uk/sales-2025", "Members installed 1,600,000 gas boilers across the UK in 2025."])).toEqual([["other", true, undefined], ["original", undefined, "2025-03-01"]]);
+    expect(read("de", ["https://www.backportal.example/brotpreise", "Laut Statistischem Bundesamt stieg der Brotpreis 2025 um 4,5%."], ["https://www.destatis.de/DE/Presse/brot", "Der Brotpreis stieg 2025 gegenüber dem Vorjahr um 4,5%."])).toEqual([["other", true, undefined], ["primary", undefined, "2025-03-01"]]);
+  });
 });
 
 describe("a study page is credible by its host, never by a tier one passage earned", () => {
