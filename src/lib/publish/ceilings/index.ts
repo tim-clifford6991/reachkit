@@ -40,9 +40,8 @@ export async function ceilingRoom(siteId: string, at: Date): Promise<CeilingRoom
 }
 
 /** A version that is no day's page (SPEC §7): undated, and correcting a changed fact or rewritten around one. */
-export function outsideOf(row: { scheduled_for?: string | null; correction?: unknown; rewrite?: unknown }): "correction" | "rewrite" | undefined {
-  return row.scheduled_for != null ? undefined : row.correction != null ? "correction" : row.rewrite != null ? "rewrite" : undefined;
-}
+export const outsideOf = (row: { scheduled_for?: string | null; correction?: unknown; rewrite?: unknown }): "correction" | "rewrite" | undefined =>
+  row.scheduled_for != null ? undefined : row.correction != null ? "correction" : row.rewrite != null ? "rewrite" : undefined;
 
 const UNREADABLE = Symbol("unreadable");
 
