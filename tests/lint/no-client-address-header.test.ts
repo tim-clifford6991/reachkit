@@ -6,8 +6,8 @@ import { ESLint } from "eslint";
 const ROOT = path.resolve(__dirname, "../..");
 const RULE = "local/no-client-address-header";
 const ESLINT_BOOT_MS = 30_000;
-// A real route: type-aware linting under src/app only parses a file its TypeScript project knows.
-const ROUTE = "src/app/api/health/route.ts";
+// Outside src/app and src/jobs, so no case waits for the type-aware TypeScript project to boot.
+const ROUTE = "src/lib/fixture/route.ts";
 
 async function ruleHits(source: string, filePath: string): Promise<number> {
   const eslint = new ESLint({ cwd: ROOT });
