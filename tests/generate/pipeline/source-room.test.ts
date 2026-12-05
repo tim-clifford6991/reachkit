@@ -40,6 +40,10 @@ describe("a study page is credible by its host, never by a tier one passage earn
     const spa = "https://www.searchenginejournal.com/win-generative-engine-optimization-peecai-spa/550612/", text = "How to win generative engine optimization with Peec AI. claim 0";
     expect([credibleAt(spa, "en"), tiered([fact(spa, 0)], { rivals, products: rivals, names: [{ domain: "peec.ai", name: "Peec AI" }], language: "en", pages: [{ url: spa, text }], capped: new Set() })[0]?.tier]).toEqual([false, "vendor"]);
   });
+  it("tiers a news-search page on an unlisted host publication, and a wire or sponsored one not (production, 1–5 Dec: 0 independent)", () => {
+    const urls = ["https://www.lohud.com/story/ai-search-1", "https://www.einpresswire.com/article/1/geo", "https://adage.com/sponsored/geo-2"], news = urls.map((url) => ({ ...fact(url, 0), source: "News" }));
+    expect(tiered(news, { rivals, products: rivals, language: "en", pages: urls.map((url) => ({ url, text: "claim 0" })), capped: new Set() }).map((each) => each.tier)).toEqual(["publication", "wire", "other"]);
+  });
   it("tiers SE Ranking's own roundup of tools (production, 25 Nov) as its vendor's, and a third party's roundup review", () => {
     const own = "https://visible.seranking.com/blog/best-generative-engine-optimization-tools/", third = "https://example-reviews.com/best-geo-tools", text = "SE Visible by SE Ranking, Otterly AI and Peec AI compared. claim 0";
     const byline = "https://other-reviews.com/geo", pages = [{ url: own, text }, { url: third, text }, { url: byline, text: "Other Reviews tested Otterly AI and Peec AI. claim 0" }], names = [{ domain: "otterly.ai", name: "Otterly AI" }, { domain: "peec.ai", name: "Peec AI" }];

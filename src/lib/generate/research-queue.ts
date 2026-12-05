@@ -24,7 +24,7 @@ import { cachedSerp, serpOrganic } from "@/lib/vendors/dataforseo/serp";
 import { DRAFT_POLICY_VERSION, openDayCost } from "./cost";
 import { competitorOf, targetSearches } from "./pipeline";
 import { builtFromOutside, fellTo, ownTypeOf, researchedAs, typeTheResearchFills, type ResearchRead } from "./standard";
-import { compares, credibleAt, credibleSearch, namedIn, studySubject } from "./pipeline/source-tier";
+import { compares, credibleAt, namedIn, studySubject } from "./pipeline/source-tier";
 import { NO_RESEARCH, RESEARCH_READ_SOURCE, fetchBody, newsReads, readFresh, researchMarket, researchSerps, rivalPage, sitemapOf, storedAsk, type MarketResearch } from "./pipeline/research";
 import { knowledgeTexts, shares, topicWords } from "./pipeline/pack";
 import { alikeHeadings } from "./rules/headings";
@@ -59,13 +59,16 @@ export async function askDayResearch(a: { siteId: string; opportunityId: string;
   return openDayCost({ scanId: report.scanId, siteId: a.siteId, since: a.since ?? a.now }, async (cost) => {
     let waiting = 0;
     const onFailure = (failed: { taskId?: string }) => void (waiting += failed.taskId === undefined ? 0 : 1);
+    // A held study search with no credible host buys the Google News search on its subject beside the reads, for the write to read; one
+    // that comes back during this ask is waited on for one more round, so the live news read never follows the queue's wait.
+    const credible = async (): Promise<ReturnType<typeof newsReads>> => {
+      const study = reads[1] === undefined || cost.capHit() ? null : await cachedSerp(reads[1], DRAFT_POLICY_VERSION).catch(() => null);
+      return study === null || study.organic.some((row) => credibleAt(row.url, locale.language)) ? [] : newsReads({ siteId: a.siteId, locale, recent: { searches: [studySubject(asked)] } });
+    };
+    const before = await credible();
     // Together, since every read waits to the one `untilMs`; the update's read never holds the day's own write.
-    await Promise.all([...reads.map((read) => serpOrganic(cost, { ...read, onFailure })), ...beside.map((read) => serpOrganic(cost, read)), ...news.map((read) => serpNews(cost, read))]);
-    // A study search with no credible host among its results posts the credible one beside it, for the write to read; waited on as the topic's own, since the queue answers in minutes.
-    const study = reads[1] === undefined ? null : await cachedSerp(reads[1], DRAFT_POLICY_VERSION).catch(() => null);
-    const credible = study === null || study.organic.some((row) => credibleAt(row.url, locale.language)) ? undefined : credibleSearch(reads[1]!, studySubject(asked));
-    if (credible !== undefined && !cost.capHit()) await serpOrganic(cost, { ...credible, onFailure });
-    return waiting;
+    await Promise.all([...reads.map((read) => serpOrganic(cost, { ...read, onFailure })), ...beside.map((read) => serpOrganic(cost, read)), ...[...news, ...before].map((read) => serpNews(cost, read))]);
+    return waiting + (before.length === 0 && (await credible()).length > 0 ? 1 : 0);
   });
 }
 

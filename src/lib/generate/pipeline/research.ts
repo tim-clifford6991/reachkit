@@ -86,11 +86,11 @@ import { googleWrapper, isPlatformDomain, nameLetters, registrableDomain } from 
 import type { Locale } from "@/lib/locale/locales";
 import type { NewsRow, SerpOrganicRow } from "@/lib/vendors/dataforseo/types";
 import { inTurn, newestCredible, ownPagesFirst } from "./claims";
-import { byTier, cappedSites, compares, credibleAt, credibleSearch, hostOf, mixOf, namedIn, pressWire, primaryAddress, rivalsInScope, sameSite, studySubject, tiered, withRoom, type SourceMix, type SourceTier } from "./source-tier";
+import { byTier, cappedSites, compares, credibleAt, hostOf, mixOf, namedIn, pressWire, primaryAddress, rivalsInScope, sameSite, studySubject, tiered, withRoom, type SourceMix, type SourceTier } from "./source-tier";
 import { readClaims } from "./claims-read";
 import { sourcedBlocks, toOriginals, type SourcedBlock } from "./original";
 import { datedOf, datesOf, type ClaimDates, type PageDates } from "./dated";
-import { keywordOverview, serpOrganic } from "@/lib/vendors/dataforseo";
+import { keywordOverview, serpNews, serpOrganic } from "@/lib/vendors/dataforseo";
 import { cachedNews } from "@/lib/vendors/dataforseo/news";
 import { DRAFT_POLICY_VERSION } from "../cost";
 
@@ -678,21 +678,20 @@ export async function researchMarket(
   const skipped = new Set<string>();
   const found: (ReadPage & Wanted)[] = recent === null ? [] : [...recent.pages];
   // Nobody's sales page, no paid press-release wire, and no site the week already cites enough; its readable results in their order.
-  const eligible = (row: SerpOrganicRow): boolean => notOurs(row.url) && googleWrapper(row.url) === null && !pressWire(row.url) && !taken.has(row.url) && ![...inForce, ...rivalDomains, ...capped].some((rival) => sameSite(hostOf(row.url), rival));
-  const readRows = async (read: SerpRead): Promise<{ rows: number; pages: ReadPage[] }> => {
-    const serp = await serpOrganic(c, read), rows = serp.kind === "unmeasured" ? [] : serp.value.organic;
+  const eligible = (row: { url: string }): boolean => notOurs(row.url) && googleWrapper(row.url) === null && !pressWire(row.url) && !taken.has(row.url) && ![...inForce, ...rivalDomains, ...capped].some((rival) => sameSite(hostOf(row.url), rival));
+  const readRows = async (rows: readonly (SerpOrganicRow | NewsRow)[]): Promise<{ rows: number; pages: (ReadPage & { source?: string })[] }> => {
     for (const site of rows.map((row) => registrableDomain(row.url) ?? hostOf(row.url))) if (capped.has(site)) skipped.add(site);
-    return { rows: rows.length, pages: (await Promise.all(rows.filter(eligible).map((row) => fetchPage(row.url, row.publishedAt)))).flatMap((read) => (read === null ? [] : [read.page])) };
+    return { rows: rows.length, pages: (await Promise.all(rows.filter(eligible).map((row) => fetchPage(row.url, row.publishedAt).then((read) => (read === null ? [] : [{ ...read.page, ...("source" in row ? { source: row.source } : {}) }]))))).flat() };
   };
   if (studyRead !== undefined && !c.capHit()) {
     // A primary source leads, then a page that says how it found what it found (a survey, a sample), in the search's order otherwise.
     const primary = (url: string): boolean => a.guidance === true && primaryAddress(url, rivalDomains);
     const rank = (page: ReadPage): number => (primary(page.url) ? 2 : 0) + (languagePack(a.locale.language).studyMethod.test(page.text) ? 1 : 0);
-    const studyReads = (await readRows(studyRead)).pages.sort((x, y) => rank(y) - rank(x)), studies = studyReads.slice(0, RESEARCH.studies);
-    // No credible study page: a credible one already read takes the second slot, else the first readable result of one search on credible hosts.
+    const study = await serpOrganic(c, studyRead), studyReads = (await readRows(study.kind === "unmeasured" ? [] : study.value.organic)).pages.sort((x, y) => rank(y) - rank(x)), studies = studyReads.slice(0, RESEARCH.studies);
+    // No credible study page: a credible one already read takes the second slot, else the first readable result of a Google News search on the subject, kept with its publisher.
     const credible = (page: ReadPage): boolean => credibleAt(page.url, a.locale.language, [...inForce, ...rivalDomains]);
-    const search = credibleSearch(studyRead, studySubject({ target, market: a.marketWords?.[0], options: a.options }));
-    const held = studies.some(credible) ? undefined : [...studyReads.slice(RESEARCH.studies), ...readable.slice(RESEARCH.topResults).map((read) => read.page)].find(credible), searched = studies.some(credible) || held !== undefined || c.capHit() ? null : await readRows(search), backup = held ?? searched?.pages.find(credible);
+    const search = newsReads({ ...a, recent: { searches: [studySubject({ target, market: a.marketWords?.[0], options: a.options })] } })[0]!;
+    const held = studies.some(credible) ? undefined : [...studyReads.slice(RESEARCH.studies), ...readable.slice(RESEARCH.topResults).map((read) => read.page)].find(credible), searched = studies.some(credible) || held !== undefined || c.capHit() ? null : await serpNews(c, search).then((rows) => readRows(rows.kind === "unmeasured" ? [] : rows.value)), backup = held ?? searched?.pages[0];
     if (!studies.some(credible) && backup === undefined) console.warn(JSON.stringify({ event: "draft_credible_none", siteId: a.siteId, query: search.query, rows: searched?.rows ?? 0, read: searched?.pages.length ?? 0, refused: searched === null }));
     found.push(...[...studies.slice(0, backup === undefined ? RESEARCH.studies : RESEARCH.studies - 1), ...(backup === undefined ? [] : [backup])].map((page) => ({ ...page, kind: primary(page.url) ? ("primary" as const) : ("study" as const) })));
   }
