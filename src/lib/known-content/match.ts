@@ -104,7 +104,9 @@ function sameSubject(mine: string, theirs: string, market: MarketWords): number 
   if ([mine, theirs].some((text) => SHAPES.comparison.test(text.toLowerCase()))) return 0;
   const buyer = new Set(contentTokens(market.buyer));
   const subject = (text: string) => contentTokens(text.toLowerCase().replace(NOT_SUBJECT, " ")).filter((token) => !buyer.has(token)).join(" ");
-  const score = topicSimilarity(subject(mine), subject(theirs));
+  const [a, b] = [subject(mine), subject(theirs)];
+  // No subject word on a side is no evidence of one subject.
+  const score = a === "" || b === "" ? 0 : topicSimilarity(a, b);
   return score >= KNOWN_CONTENT.COVERED_MIN ? score : 0;
 }
 
@@ -126,8 +128,9 @@ const ADVICE = /\b(?:strateg(?:y|ies)|ways?|tips?)\b/;
 const LIST = /\b(?:best|top|compared|comparisons?|vs|versus|alternatives?)\b|\b(?:which|how to)\b.*\b(?:pick|choose)\b/;
 // A product noun alone is a list only where the text asks no price or definition of it.
 const PRODUCTS = /\b(?:tools|software|platforms|apps|trackers|checkers)\b/;
-// The type named once asks which to pick too, unless the text asks how to use one.
+// The type named once asks which to pick too, unless the text asks how to use one or what, why or whether of one.
 const PRODUCT = /\b(?:tool|platform|app|tracker|checker)\b/;
+const ASKS_OF_ONE = /^\W*(?:what|why|when|where|does|do|can|should|is|are)\b/;
 const NARROWS = /\blow[- ]cost\b|\bcost[- ]effective\b|\b(?:under|below|less than|up to|cheaper than)\s+\S+/g;
 // What a text asks and of which kind of product, and its year: the rest is its subject.
 const NOT_SUBJECT = new RegExp(`\\b(?:${MEASURE}|${IMPROVE}|what|is|are|means?|meaning|definition|prices?|pricing|costs?|best|top|which|how|to|compar\\w*|strateg(?:y|ies)|ways?|tips?|pick|choose|(?:tool|software|platform|service|option|app|tracker|checker|product)s?)\\b|\\b(?:19|20)\\d\\d\\b`, "g");
@@ -143,7 +146,7 @@ function kindsOf(text: string): Kind[] {
   const howTo = SHAPES.howTo.test(lower) || HOW_TO.test(lower), task = lower.replace(SHAPES.howTo, " ").replace(HOW_TO, " ");
   const tasks = TASKS.filter((t) => (howTo || (t.kind === "improve" && ADVICE.test(lower))) && t.words.test(task)).map((t) => t.kind);
   const kinds: Kind[] = [...KINDS.filter((k) => k.words.test(asked)).slice(0, 1).map((k) => k.kind), ...tasks];
-  return kinds.length > 0 ? kinds : PRODUCTS.test(lower) || (PRODUCT.test(lower) && !howTo) ? ["list"] : [];
+  return kinds.length > 0 ? kinds : PRODUCTS.test(lower) || (PRODUCT.test(lower) && !howTo && !ASKS_OF_ONE.test(lower)) ? ["list"] : [];
 }
 
 /**
