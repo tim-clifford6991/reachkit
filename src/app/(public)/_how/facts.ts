@@ -18,3 +18,6 @@ export const HOW_FACTS = Object.freeze({
   /** The results on Google's first page. */
   googleFirstPage: 10,
 });
+
+/** ReachKit's own content site: pages it wrote and published for itself. */
+export const OWN_PAGES_URL = "https://content.reachkit.app";

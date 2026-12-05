@@ -444,7 +444,7 @@ export const REPORT_COPY = Object.freeze({
   "method.blocked-readers.snippet-pages": "AI answers can’t quote these pages:",
   "method.blocked-readers.training-choice": "Your robots.txt keeps {crawlers} out. That only stops AI training, so we don’t count it.",
   "method.missing-pages.title": "Write the Missing Pages",
-  "method.missing-pages.body": "You don’t need ReachKit for any of this.",
+  "method.missing-pages.body": "Follow the steps below, or let ReachKit write and publish these pages every week.",
   "method.missing-pages.step.1": "Answer the buyer’s question in the first lines.",
   "method.missing-pages.step.2": "Back it with facts from your own site, each one linked.",
   "method.missing-pages.step.3": "Put it on your own website, at a plain address.",
@@ -482,7 +482,7 @@ export const REPORT_COPY = Object.freeze({
   // True to the nurture sequence: at most NURTURE_MAX_TOUCHES follow-ups, each with a one-click opt-out.
   "free-page.consent": "We’ll email this report and this page, then up to {touches} short notes. Unsubscribe in one click.",
   "free-page.submit": "Email Me This Report",
-  "free-page.absent": "No free page this time. We found nothing worth writing.",
+  "free-page.absent": "This scan found no page to write for free. Once you start, we research your market in depth and plan your first week.",
 
   "place.report.first-page.rival": "No competitor yet",
   "presence.holder.source": "not a competitor",
@@ -539,7 +539,6 @@ export const REPORT_COPY = Object.freeze({
   "landing.hero.assurance": "free · no account · under a minute",
   "landing.hero.how": "See how it works",
   /** The pace (owner, A1, 2026-10-19). The number is `WEEK_PLAN.days`. */
-  "landing.pace": "Up to {weekPages} pages a week, new or updated. Never filler.",
   "landing.how.full": "How it works, in full",
 
 
@@ -606,14 +605,14 @@ export const REPORT_COPY = Object.freeze({
   "landing.faq.start.a": "A website. After you pay, copy one line into your domain’s settings to connect it.",
   "landing.faq.german.q": "Does it work in German?",
   "landing.faq.german.a": "Yes. Sites in {germanCountries} are checked and written in German. Sites in {englishCountries}, and everywhere else, get English.",
-  "landing.faq.trial.q": "Why is there no free trial?",
-  "landing.faq.trial.a": "The scan and your first page are free, so you see the work first. Then it’s one plan at {price} a month.",
+  "landing.faq.trial.q": "Can I see the work before I pay?",
+  "landing.faq.trial.a": "Yes. Your scan and first page are free, with no account.",
   /** The landing's short answers; How it works and Pricing keep the full ones above. */
   "landing.faq.approve.short": "No. Each page goes live by itself {hours} hours after it is written. You can edit or stop it first.",
   "landing.faq.results.short": "Pages go live in week 1. Google takes weeks to months; each Monday email shows how your pages are doing.",
   "landing.faq.stop.short": "Cancel any time in Settings; you’re not charged again. Your export of every page stays available.",
   "landing.faq.german.short": "Yes, sites in {germanCountries} are checked and written in German. Everywhere else gets English.",
-  "landing.faq.trial.short": "The scan and your first page are free, so you see the work first.",
+  "landing.faq.trial.short": "Yes. Your scan and first page are free, with no account.",
   "landing.faq.more": "See all questions",
   "landing.close.assurance": "free · no account · under a minute",
 

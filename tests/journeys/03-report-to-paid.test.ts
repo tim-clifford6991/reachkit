@@ -411,8 +411,8 @@ describe("Start → Checkout → webhook → magic link → /setup (JN-002 steps
     // what makes the two surfaces state one set of terms.
     expect(html).toContain("offer.card.now.title");
     expect(html).toContain("price.interval");
-    expect(html).toContain("offer.cadence.page");
-    expect(html).toContain("offer.veto.window");
+    expect(html).toContain("offer.stack.pages.title");
+    expect(html).toContain("offer.pricing.veto");
     expect(html).toContain("offer.start");
     expect(html).toContain("pricing.plan.cancel");
 

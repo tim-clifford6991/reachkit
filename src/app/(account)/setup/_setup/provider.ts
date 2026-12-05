@@ -74,7 +74,10 @@ const currentFounder = cache(async function currentFounder(): Promise<{
  * card opens seeking and `POST /api/setup/rivals` concludes, once the
  * founder has given an address.
  */
-export const readSetupScreen = cache(async function readSetupScreen(): Promise<SetupScreenModel & { launchPrice: string | null; publishTime: string | null }> {
+/** The offer lines on setup: the buyer's launch price, their founder place, and whether they started just after the last went. */
+export type SetupOffer = { launchPrice: string | null; founderPlace: number | null; late: boolean };
+
+export const readSetupScreen = cache(async function readSetupScreen(): Promise<SetupScreenModel & SetupOffer & { publishTime: string | null }> {
   const founder = await currentFounder();
   // Started first and never awaited alone, so the price read adds no wait; a failed read draws no launch line.
   const holding = import("@/lib/account/billing").then(({ planOfUser }) => planOfUser(founder.userId)).catch(() => null);
@@ -119,7 +122,16 @@ export const readSetupScreen = cache(async function readSetupScreen(): Promise<S
     ...(await passFor(founder.siteId)),
   });
   const plan = await holding;
-  return { ...model, launchPrice: plan?.launch === true ? euros(plan.cents) : null, publishTime: await publishTimeOf(founder.siteId) };
+  const launched = plan?.launch === true ? plan : null;
+  // Keyed by the place, never the clock; until the webhook has written it, no place line is drawn.
+  const held = await import("@/lib/account/offer/places").then(({ founderPlaceOf }) => founderPlaceOf(founder.userId, launched?.startedAt ?? null)).catch(() => null);
+  return {
+    ...model,
+    launchPrice: launched === null ? null : euros(launched.cents),
+    founderPlace: held?.place?.place ?? null,
+    late: held?.late === true,
+    publishTime: await publishTimeOf(founder.siteId),
+  };
 });
 
 /** The site's publish time as "4:00 PM", for the week Connect promises; an unread row is `null`, never a guess. */

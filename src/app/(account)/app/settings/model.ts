@@ -120,6 +120,8 @@ export type BillingFacts =
       surfaceHref: string;
       /** The customer's own price from Stripe; `null` where it could not be read. */
       plan: PlanPrice | null;
+      /** The founder place this account holds, and whether it started just after the last went; `null` where it could not be read. */
+      founder: { place: { place: number; takenAt: Date } | null; late: boolean } | null;
     }
   | { readable: false; surfaceHref: string };
 
@@ -393,10 +395,13 @@ export function localeChoices(current: Locale, alsoServes: readonly string[]): s
 /** The billing card from its facts alone, so the billing tab needs no other read. */
 export function billingSummaryOf(billing: BillingFacts, timeZone: string, now: Date): BillingSummary {
   const plan = billing.readable ? billing.plan : null;
-  const taken = plan?.launch === true && billing.readable && billing.state !== "ended" ? plan.startedAt : null;
+  const live = billing.readable && billing.state !== "ended";
+  const taken = plan?.launch === true && live ? plan.startedAt : null;
+  // A founder place is kept whatever the clock says; only its holder has check-ins.
+  const place = live ? (billing.founder?.place ?? null) : null;
   // Only the next check-in is drawn, and it stays until its own day has ended in the account's zone.
   const day = (at: Date) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
-  const checkIn = taken === null ? undefined : founderDates(taken).checkIns.find((at) => day(at) >= day(now));
+  const checkIn = place === null ? undefined : founderDates(place.takenAt).checkIns.find((at) => day(at) >= day(now));
   return billing.readable
     ? {
         readable: true,
@@ -411,6 +416,8 @@ export function billingSummaryOf(billing: BillingFacts, timeZone: string, now: D
         surfaceHref: billing.surfaceHref,
         price: plan === null ? null : euros(plan.cents),
         customerSince: taken === null ? null : formatDayDate(taken, timeZone),
+        place: place?.place ?? null,
+        late: taken !== null && billing.founder?.late === true,
         nextCheckIn: checkIn === undefined || billing.state !== "active" ? null : formatDayDate(checkIn, timeZone),
       }
     : { readable: false, surfaceHref: billing.surfaceHref };

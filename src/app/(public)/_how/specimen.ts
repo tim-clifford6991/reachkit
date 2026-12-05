@@ -19,7 +19,7 @@ export const REASON_COPY: Readonly<Record<Reason, CopyKey>> = {
 };
 
 export interface PlannedDay {
-  readonly kind: "new" | "update" | "skip";
+  readonly kind: "new" | "update";
   readonly title: string;
   readonly reason: string;
   readonly state: "live" | "waiting" | "planned";
@@ -120,7 +120,7 @@ const HARBOR: Example = {
     { kind: "update", title: "Drain cleaning in Austin: prices and what’s included", reason: "A competitor answers this today.", state: "planned" },
     { kind: "new", title: "Why a water heater pops, and when to call", reason: "Asked to AI every week.", state: "planned" },
     { kind: "update", title: "Water heater repair in Austin", reason: "Your page is far down; update it.", state: "planned" },
-    { kind: "skip", title: "", reason: "", state: "planned" },
+    { kind: "new", title: "Burst pipe at night: what to do first", reason: "", state: "planned" },
   ],
   pagePath: "/slab-leak-repair-cost",
   page: {
@@ -193,7 +193,7 @@ const TIDYSLOT: Example = {
     { kind: "update", title: "Booking software pricing for small teams", reason: "A competitor answers this today.", state: "planned" },
     { kind: "new", title: "Shared team availability in one link", reason: "Asked to AI every week.", state: "planned" },
     { kind: "update", title: "Booking links for teams", reason: "Your page is far down; update it.", state: "planned" },
-    { kind: "skip", title: "", reason: "", state: "planned" },
+    { kind: "new", title: "Booking apps for small teams, compared", reason: "", state: "planned" },
   ],
   pagePath: "/stop-double-bookings",
   page: {

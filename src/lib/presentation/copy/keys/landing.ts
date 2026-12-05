@@ -33,7 +33,7 @@ export const LANDING_COPY = Object.freeze({
   "landing.glance.free": "Free report",
   "landing.inside.autopilot": "Autopilot on",
   /** The hero's app picture: its figures are an example business's, never a forecast (SPEC §4). */
-  "landing.inside.caption": "Example: {business}’s Overview, a sample business. Its figures are not a forecast, and your numbers will differ.",
+  "landing.inside.caption": "Example: {business}’s Overview, a sample business.",
   "landing.inside.research": "Research",
   "landing.inside.new": "New page",
   "landing.inside.done": "Done",

@@ -138,7 +138,7 @@ export default function LandingPage(props: {
   const words = scanFormWords();
   return (
     <>
-    <OfferLine pitch see />
+    <OfferLine see />
     <Surface
       arms={{
         compact: {
@@ -279,12 +279,7 @@ export default function LandingPage(props: {
                     <span className="text-base-content/70">{copy("landing.plan.terms")}</span>
                     <ByLaunch
                       served={launchState(now())}
-                      launch={
-                        <>
-                          <span>{copy("offer.card.now.desc")}</span>
-                          <span className="text-base-content/70">{copy("offer.card.later.line", LAUNCH_SLOTS)}</span>
-                        </>
-                      }
+                      launch={<span className="font-semibold">{copy("offer.card.later.line", LAUNCH_SLOTS)}</span>}
                       after={null}
                     />
                     <span className="flex items-center gap-2 font-semibold">

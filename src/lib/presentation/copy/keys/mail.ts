@@ -84,9 +84,9 @@ export const MAIL_COPY = Object.freeze({
   "mail.nurture.subject.1": "The rest of your pages",
   "mail.nurture.subject.2": "What changes once the pages ship",
   "mail.nurture.subject.3": "One last note about your report",
-  "mail.nurture.body.1": "You have page 1 for {domain}. ReachKit takes it from here. Up to {weekPages} pages a week, new or updated, published for you. Each goes live on its own unless you stop it first. {offer}.",
+  "mail.nurture.body.1": "ReachKit can publish up to {weekPages} pages a week for {domain}, new or updated. It’s {offer}.",
   "mail.nurture.body.2": "Every page ReachKit writes for {domain} targets one search your competitors already answer. Each Monday it scans your market again and shows how your pages are doing.",
-  "mail.nurture.body.3": "This is the last follow-up about {domain}. Your report and your first page stay yours. When you want the rest written and published, ReachKit is {offer}.",
+  "mail.nurture.body.3": "Your report for {domain} stays yours, and ReachKit can publish the rest. It’s {offer}.",
 
   // BUILD §4.3's setup reminder (REQ-025 c6); the last three ask a stamped founder who is not live to connect (R15).
   "mail.setupReminder.subject": "Finish setup for your first page",
@@ -533,7 +533,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.weekly.rival.added": "New competitor: {rival}. {reason}",
   "mail.weekly.rival.dropped": "We no longer compare you with {rival}.",
   "mail.weekly.action": "Open Your Overview",
-  "mail.nurture.action": "Start ReachKit {price}",
+  "mail.nurture.action": "Start Now for {price} a Month",
 
   // ── The one mail nobody outside this company ever receives (issue #329,
   // BUILD §6.5): the owner, told that the product's daily spend crossed a
@@ -630,7 +630,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.cancellation.line": "You keep full access until {accessEndsOn}, and nothing more is charged.",
   "mail.winback.subject": "Your ReachKit settings are still saved",
   "mail.winback.preheader": "Resume and we start writing again.",
-  "mail.winback.line": "ReachKit can start writing and publishing pages for your site again: up to {weekPages} pages a week, new or updated, each going live on its own unless you stop it first. {offer}.",
+  "mail.winback.line": "Resume and we publish up to {weekPages} pages a week again, new or updated. It’s {offer}.",
   "mail.winback.action": "Resume ReachKit",
   "mail.reason.winback": "Sent once, {days} days after your access ended. No more mail follows.",
 }) satisfies CopyPartition;

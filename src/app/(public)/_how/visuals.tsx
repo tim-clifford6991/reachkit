@@ -246,53 +246,45 @@ export function WeekCard(e: Example, foot: React.ReactNode): React.JSX.Element {
           <span className="badge badge-soft badge-success badge-sm">{copy("how.week.auto")}</span>
         </p>
         <ol className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          {e.plan.map((day, i) =>
-            day.kind === "skip" ? (
-              <li key={days[i]} className="rounded-box border-base-300 flex min-w-0 flex-col gap-1 border border-dashed p-3">
-                <span className="num text-base-content/70 text-xs">{days[i]}</span>
-                <span className="text-base-content/70 text-sm">{copy("how.week.skip")}</span>
-                <span className={SMALL}>{copy("how.week.skip.why")}</span>
-              </li>
-            ) : (
-              <li
-                key={days[i]}
-                className={`rounded-box flex min-w-0 flex-col gap-2 border p-3 ${day.state === "waiting" ? "border-primary bg-primary/5" : "border-base-300"}`}
-              >
-                <span className="num text-base-content/70 text-xs">{days[i]}</span>
-                <PageSketch primary={day.state === "waiting"} />
-                <span className="badge badge-ghost badge-sm gap-1 self-start">
-                  {day.kind === "update" ? <RefreshCw size={12} strokeWidth={1.75} aria-hidden /> : null}
-                  {copy(day.kind === "new" ? "how.week.new" : "how.week.update")}
-                </span>
-                <span className="text-sm font-semibold">{day.title}</span>
-                <span className="mt-auto flex flex-wrap items-center gap-1">
-                  {day.state === "live" ? <LiveBadge at={LIVE_AT} /> : null}
-                  {day.state === "planned" ? (
-                    <span className="badge badge-ghost badge-sm gap-1">
-                      <Calendar size={12} strokeWidth={1.75} aria-hidden />
-                      {copy("how.week.planned")}
+          {e.plan.map((day, i) => (
+            <li
+              key={days[i]}
+              className={`rounded-box flex min-w-0 flex-col gap-2 border p-3 ${day.state === "waiting" ? "border-primary bg-primary/5" : "border-base-300"}`}
+            >
+              <span className="num text-base-content/70 text-xs">{days[i]}</span>
+              <PageSketch primary={day.state === "waiting"} />
+              <span className="badge badge-ghost badge-sm gap-1 self-start">
+                {day.kind === "update" ? <RefreshCw size={12} strokeWidth={1.75} aria-hidden /> : null}
+                {copy(day.kind === "new" ? "how.week.new" : "how.week.update")}
+              </span>
+              <span className="text-sm font-semibold">{day.title}</span>
+              <span className="mt-auto flex flex-wrap items-center gap-1">
+                {day.state === "live" ? <LiveBadge at={LIVE_AT} /> : null}
+                {day.state === "planned" ? (
+                  <span className="badge badge-ghost badge-sm gap-1">
+                    <Calendar size={12} strokeWidth={1.75} aria-hidden />
+                    {copy("how.week.planned")}
+                  </span>
+                ) : null}
+                {day.state === "waiting" ? (
+                  <>
+                    <span className="flex items-center gap-1 text-xs">
+                      <Clock size={12} strokeWidth={1.75} aria-hidden />
+                      {copy("how.week.waiting", { time: LIVE_AT })}
                     </span>
-                  ) : null}
-                  {day.state === "waiting" ? (
-                    <>
-                      <span className="flex items-center gap-1 text-xs">
-                        <Clock size={12} strokeWidth={1.75} aria-hidden />
-                        {copy("how.week.waiting", { time: LIVE_AT })}
-                      </span>
-                      <span className="badge badge-ghost badge-sm gap-1">
-                        <Pencil size={12} strokeWidth={1.75} aria-hidden />
-                        {copy("how.week.edit")}
-                      </span>
-                      <span className="badge badge-ghost badge-sm text-warning gap-1">
-                        <CircleStop size={12} strokeWidth={1.75} aria-hidden />
-                        {copy("how.week.stop")}
-                      </span>
-                    </>
-                  ) : null}
-                </span>
-              </li>
-            )
-          )}
+                    <span className="badge badge-ghost badge-sm gap-1">
+                      <Pencil size={12} strokeWidth={1.75} aria-hidden />
+                      {copy("how.week.edit")}
+                    </span>
+                    <span className="badge badge-ghost badge-sm text-warning gap-1">
+                      <CircleStop size={12} strokeWidth={1.75} aria-hidden />
+                      {copy("how.week.stop")}
+                    </span>
+                  </>
+                ) : null}
+              </span>
+            </li>
+          ))}
         </ol>
         {foot}
       </div>

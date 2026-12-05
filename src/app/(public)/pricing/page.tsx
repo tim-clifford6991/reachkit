@@ -1,16 +1,15 @@
 // src/app/(public)/pricing/page.tsx — BUILD §4.1 module 6, REQ-021 c4/c5 (issue #19)
 //
-// The one price surface away from any report (board Pricing): the plan card
-// and what ReachKit doesn't do, what to expect from week 1, the comparison
-// with the other ways, the questions asked before paying, and the free scan
-// for anyone not ready yet.
+// The one price surface away from any report (board Pricing): what a buyer
+// can count on beside the head, the plan card full width under it, what to
+// expect from week 1, the comparison with the other ways, the questions
+// asked before paying, and the free scan for anyone not ready yet.
 //
 // Served static (owner R-B, 2026-11-07): a refused checkout's marker is read
 // in the browser (`./refused.tsx`).
 //
-// The offer is `PricingCard`, the report's own component in its `pricing`
-// wording, so the two surfaces state the same price and one Start (REQ-021
-// c4). Its control begins a scanless checkout and nothing is asked before it.
+// The offer is `PricingCard`, the report's own component, so the two
+// surfaces state the same price and one Start (REQ-021 c4). Its control begins a scanless checkout and nothing is asked before it.
 // The scan field at the foot is the landing's own form, a second path that
 // asks for a website and never for an account.
 //
@@ -18,21 +17,22 @@
 // price from the launch rule at build.
 import React from "react";
 import type { Metadata } from "next";
-import { Check, CircleCheck, CircleStop, Clock4, Eye, Gift, Mail, Pen, Plug, Search, ShieldCheck, Store, Timer, TrendingUp, X, type LucideIcon } from "lucide-react";
+import { Award, Check, CircleCheck, CircleStop, Clock4, Eye, Gift, Globe, Mail, Pen, Plug, Search, ShieldCheck, Store, Timer, TrendingUp, type LucideIcon } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { SETUP_MINUTES, WEEK_PLAN } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { PricingCard, REFUSED_IN_QUERY } from "../scan/[domain]/_modules/pricing";
 import { ScanForm } from "../_landing/ScanForm";
 import { scanFormWords } from "../_landing/scan-form-words";
-import { HOW_FACTS as F } from "../_how/facts";
+import { HOW_FACTS as F, OWN_PAGES_URL } from "../_how/facts";
 import { ThreeWays } from "../_how/compare";
 import { Head } from "../_library/head";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
 import { startCheckout } from "./actions";
 import { OfferLine } from "../_chrome/OfferLine";
-import { LAUNCH_SLOTS, priceAt } from "@/lib/account/offer/launch";
+import { LAUNCH_SLOTS, launchState, priceAt } from "@/lib/account/offer/launch";
+import { ByLaunch } from "../_chrome/launch-leaf";
 import { now } from "@/lib/config/now";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.pricing);
@@ -88,52 +88,33 @@ function FreeFirst(): React.JSX.Element {
   );
 }
 
-/** What the plan leaves out. */
-const NOT_DONE: readonly CopyKey[] = [
-  "pricing.all.not.maps",
-  "how.value.not.ads",
-  "how.value.not.social",
-  "how.value.not.perplexity",
-  "how.value.not.sites",
-  "how.value.not.promise",
-];
-
-/** Under the card: the one list of what the plan leaves out. */
-function NotDone(): React.JSX.Element {
-  return (
-    <div className="rounded-box bg-base-200 flex flex-col gap-2 p-4">
-      <h3 className="text-sm font-semibold">{copy("pricing.all.not")}</h3>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-        {NOT_DONE.map((key) => (
-          <li key={key} className="flex items-center gap-1">
-            <X size={14} strokeWidth={1.75} aria-hidden />
-            {copy(key)}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-/** What a visitor can count on before paying, under the head's lead. */
+/** What a visitor can count on before paying, beside the head, then proof they can read now. */
 function BeforeYouPay(): React.JSX.Element {
   const lines = [
     copy("offer.before.read"),
-    copy("offer.promise.call", { minutes: String(SETUP_MINUTES) }),
+    copy("offer.banner.promise", { minutes: String(SETUP_MINUTES) }),
     copy("pricing.plan.cancel"),
     copy("offer.before.export"),
   ];
   return (
-    <div className="flex flex-col gap-2">
-      <h2 className="text-base font-semibold">{copy("offer.before.title")}</h2>
-      <ul className="flex flex-col gap-1.5">
-        {lines.map((line) => (
-          <li key={line} className="flex items-start gap-2">
-            <Check size={16} strokeWidth={1.75} className="text-success mt-1 shrink-0" aria-hidden />
-            {line}
-          </li>
-        ))}
-      </ul>
+    <div className="card card-border bg-base-100">
+      <div className="card-body gap-2">
+        <h2 className="text-base font-semibold">{copy("offer.before.title")}</h2>
+        <ul className="flex flex-col gap-1.5">
+          {lines.map((line) => (
+            <li key={line} className="flex items-start gap-2">
+              <Check size={16} strokeWidth={1.75} className="text-success mt-1 shrink-0" aria-hidden />
+              {line}
+            </li>
+          ))}
+        </ul>
+        <a href={OWN_PAGES_URL} className="link link-primary inline-flex min-h-6 items-center">
+          {copy("offer.before.own")}
+        </a>
+        <a href="/scans" className="link link-primary inline-flex min-h-6 items-center">
+          {copy("offer.before.scans")}
+        </a>
+      </div>
     </div>
   );
 }
@@ -162,8 +143,7 @@ function FromWeekOne(): React.JSX.Element {
               <div className={`timeline-middle rounded-field grid size-9 place-items-center ${step.ours ? "bg-success/10 text-success" : "bg-primary/10 text-primary"}`}>
                 <step.icon size={18} strokeWidth={1.75} aria-hidden />
               </div>
-              {/* The last step is dashed: some pages get there, not every one. */}
-              <div className={`timeline-end mb-4 ms-3 flex min-w-0 flex-col ${i === steps.length - 1 ? "rounded-box border-primary/30 border border-dashed px-3 py-1.5" : ""}`}>
+              <div className="timeline-end mb-4 ms-3 flex min-w-0 flex-col">
                 <span className="font-bold">{step.at}</span>
                 <span className="text-sm">{step.what}</span>
               </div>
@@ -176,7 +156,7 @@ function FromWeekOne(): React.JSX.Element {
   );
 }
 
-type Question = { q: CopyKey; a: CopyKey; icon: LucideIcon; vars?: Record<string, string | number> };
+type Question = { q: CopyKey; a: CopyKey; icon: LucideIcon; vars?: Record<string, string | number>; launch?: true };
 
 /** The questions asked before paying, in the landing's words. */
 function questions(): readonly Question[] {
@@ -187,25 +167,28 @@ function questions(): readonly Question[] {
     vars,
   });
   return [
-    landing("trial", Gift, { price: price() }),
+    landing("trial", Gift),
     landing("start", Plug),
     landing("approve", Pen, { hours: F.windowHours }),
     landing("results", Clock4),
     { q: "landing.faq.stop.q", a: "landing.faq.stop.short", icon: CircleStop },
-    { q: "pricing.faq.refund.q", a: "pricing.faq.refund.a", icon: ShieldCheck, vars: LAUNCH_SLOTS },
     landing("any", Store),
+    { q: "pricing.faq.sites.q", a: "pricing.faq.sites.a", icon: Globe, vars: weekPages },
+    // Said only while the launch runs: from the end there are no places.
+    ...(launchState(now()).arm === "after" ? [] : [{ q: "pricing.faq.places.q", a: "pricing.faq.places.a", icon: Award, vars: LAUNCH_SLOTS, launch: true } as const]),
+    { q: "pricing.faq.refund.q", a: "pricing.faq.refund.a", icon: ShieldCheck, vars: LAUNCH_SLOTS },
   ];
 }
 
 export default function PricingPage(): React.JSX.Element {
   return (
     <>
-    <OfferLine pitch see={false} />
+    <OfferLine see={false} />
     <Surface
       arms={{
         compact: {
           kind: "declared",
-          note: "full-width bands: the head and its price card, week 1, the comparison, the questions, the closing card; each capped at max-w-6xl",
+          note: "full-width bands: the head beside what to count on, the price card under it, week 1, the comparison, the questions, the closing card; each capped at max-w-6xl",
         },
         medium: { kind: "same-as-below" },
         wide: { kind: "same-as-below" },
@@ -218,19 +201,13 @@ export default function PricingPage(): React.JSX.Element {
             top={<p className="eyebrow">{copy("chrome.nav.pricing")}</p>}
             title={copy("pricing.title")}
             mark={copy("pricing.title.mark")}
-            lead={
-              <>
-                <p className={LEAD}>{copy("pricing.subline", weekPages)}</p>
-                <BeforeYouPay />
-              </>
-            }
-            aside={
-              <div className="flex min-w-0 flex-col gap-4">
-                <PricingCard startAction={startCheckout} terms="pricing" refused={REFUSED_IN_QUERY} free={<FreeFirst />} />
-                <NotDone />
-              </div>
-            }
+            lead={<p className={LEAD}>{copy("pricing.subline", weekPages)}</p>}
+            aside={<BeforeYouPay />}
           />
+          {/* Full width under the head, so Start sits near the top of the page at every width. */}
+          <div className="mt-8 lg:mt-12">
+            <PricingCard startAction={startCheckout} refused={REFUSED_IN_QUERY} free={<FreeFirst />} />
+          </div>
         </section>
 
         <Section
@@ -244,12 +221,13 @@ export default function PricingPage(): React.JSX.Element {
         </Section>
 
         <Section id="compare" eyebrow={copy("pricing.compare.eyebrow")} title={copy("pricing.compare.title", { price: price() })}>
-          <ThreeWays caption={copy("pricing.compare.limit")} />
+          <ThreeWays />
         </Section>
 
         <Section id="before" title={copy("pricing.faq.title")}>
           <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2 lg:gap-x-4">
-            {questions().map((item, i, all) => (
+            {questions().map((item, i, all) => {
+              const question = (
               <details
                 key={item.q}
                 // An odd last question spans both columns, so the grid has no hole.
@@ -266,7 +244,9 @@ export default function PricingPage(): React.JSX.Element {
                   <p>{copy(item.a, item.vars)}</p>
                 </div>
               </details>
-            ))}
+              );
+              return item.launch === true ? <ByLaunch key={item.q} served={launchState(now())} launch={question} after={null} /> : question;
+            })}
           </div>
         </Section>
 

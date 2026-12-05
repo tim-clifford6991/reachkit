@@ -71,6 +71,25 @@ export async function takePlace(a: { userId: string; subscriptionId: string | nu
   }
 }
 
+/** How long the CDN keeps the count: a buyer who started within this of the last place going may have seen one left. */
+export const COUNT_KEPT_S = 240;
+
+/** The account's founder place, or whether a launch-priced buyer (`startedAt`) started inside the count's cache after the last one went;
+ *  `null` where it could not be read, so neither line is drawn. */
+export async function founderPlaceOf(userId: string, startedAt: Date | null): Promise<{ place: { place: number; takenAt: Date } | null; late: boolean } | null> {
+  try {
+    const held = await offerStore().heldBy(userId);
+    if (held !== null || startedAt === null) return { place: held, late: false };
+    const all = await offerStore().heldPlaces();
+    if (all === null) return null;
+    if (all.length < OFFER_PLACES) return { place: null, late: false };
+    const last = Math.max(...all.map((row) => row.takenAt.getTime()));
+    return { place: null, late: startedAt.getTime() <= last + COUNT_KEPT_S * 1000 };
+  } catch {
+    return null;
+  }
+}
+
 /** The count every page reads; `null` where the table could not be read, never `left: 0`. */
 export async function placesTaken(): Promise<{ taken: number; left: number; of: number } | null> {
   const held = await offerStore().heldPlaces().catch(() => null);

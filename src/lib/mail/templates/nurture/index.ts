@@ -18,7 +18,7 @@ function offerHref(): string {
 /** The price a mail sent at `at` offers: the launch price and its date before the end, the list price after it. */
 export function offerPriceAt(at: Date): string {
   if (launchState(at).arm === "after") return copy("mail.offer.plain", { price: priceAt(at) });
-  return copy("mail.offer.price", { price: LAUNCH_SLOTS.price, endsOn: LAUNCH_SLOTS.endsOn });
+  return copy("mail.offer.price", LAUNCH_SLOTS);
 }
 
 /** 1, 2 or 3 — REQ-010 c9's "at most three", stated as a type. */

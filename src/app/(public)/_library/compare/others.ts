@@ -230,9 +230,9 @@ export const OTHERS: readonly Comparison[] = [
     title: "ReachKit vs Google Search Console",
     description:
       "Search Console is Google's free view of your site in Search. ReachKit adds competitors and AI answers, then puts pages live to grow your reach.",
-    summary: "Use Search Console, it is free. ReachKit adds competitors, AI answers and pages every week.",
+    summary: "Search Console shows Google’s view. ReachKit adds competitors, AI answers and pages every week.",
     intro:
-      `You should have Google Search Console. It is free, it comes from Google, and nothing else shows how Google sees your site. ReachKit does not connect to it and does not replace it. ReachKit adds what Search Console does not show: which competitors are on the first page instead of you, whether AI answers mention you, and up to ${P.weekPages} pages a week, new or updated, to change that.`,
+      `You should have Google Search Console. It is free, it comes from Google, and nothing else shows how Google sees your site. ReachKit works beside it, with nothing to connect. ReachKit adds what Search Console does not show: which competitors are on the first page instead of you, whether AI answers mention you, and up to ${P.weekPages} pages a week, new or updated, to change that.`,
     theirs: {
       heading: "What Search Console does well",
       paragraphs: [
@@ -273,7 +273,7 @@ export const OTHERS: readonly Comparison[] = [
     title: "ReachKit vs Appfigures",
     description:
       "Appfigures tracks apps in the App Store and Google Play. ReachKit does not read app stores: it checks and grows how buyers find your website.",
-    summary: "Appfigures is for apps in the stores. ReachKit is for your website. Different jobs.",
+    summary: "Appfigures tracks apps in the stores. ReachKit checks and grows how buyers find your site.",
     intro:
       `These are different jobs. Appfigures is app store data: keyword ranks, download and revenue estimates, and competing apps in the App Store and Google Play. ReachKit does not read app stores at all. It checks whether buyers find your website on Google and in AI answers, and writes up to ${P.weekPages} pages a week, new or updated, to change that. If your business lives in the stores, use Appfigures; if your website is how buyers find you, use ReachKit.`,
     theirs: {

@@ -73,6 +73,7 @@ export async function readBilling(userId: string): Promise<BillingFacts> {
   if (!summary.ok || !summary.value.ok) return { readable: false, surfaceHref: BILLING_SURFACE };
   const { planOf } = await import("@/lib/account/billing");
   const plan = await planOf(summary.value.summary.subscriptionId);
+  const founder = await import("@/lib/account/offer/places").then(({ founderPlaceOf }) => founderPlaceOf(userId, plan?.launch === true ? plan.startedAt : null)).catch(() => null);
   return {
     readable: true,
     state: summary.value.summary.state,
@@ -81,6 +82,7 @@ export async function readBilling(userId: string): Promise<BillingFacts> {
     paymentFailed: paymentFailedOf(summary.value.summary.planStatus),
     surfaceHref: BILLING_SURFACE,
     plan,
+    founder,
   };
 }
 
