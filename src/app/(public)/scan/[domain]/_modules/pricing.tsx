@@ -65,14 +65,14 @@ function LaunchPrice(p: { served: LaunchState; center: boolean }): React.JSX.Ele
       </h3>
       {/* Two figures, the launch price first; never struck through: the difference is carried by size, order and words. */}
       <div className="stats stats-horizontal w-full">
-        <div className="stat px-3 whitespace-normal">
+        <div className="stat px-3 py-1 whitespace-normal">
           <div className={`stat-title ${MUTED}`}>{copy("offer.card.now.title", LAUNCH_SLOTS)}</div>
           <div className="stat-value text-primary">
             <Num figure>{LAUNCH_SLOTS.price}</Num>
           </div>
           <div className="stat-desc text-base-content font-semibold whitespace-normal">{copy("offer.card.now.desc", LAUNCH_SLOTS)}</div>
         </div>
-        <div className="stat px-3 whitespace-normal">
+        <div className="stat px-3 py-1 whitespace-normal">
           <div className={`stat-title ${MUTED}`}>{copy("offer.card.later.title")}</div>
           <div className="stat-value text-base-content text-3xl">
             <Num figure>{LAUNCH_SLOTS.listPrice}</Num>
@@ -111,7 +111,7 @@ function Guarantee(): React.JSX.Element {
     <p className="flex items-start gap-2 text-sm">
       <ShieldCheck size={18} strokeWidth={1.75} aria-hidden className="text-success mt-0.5 shrink-0" />
       <span>
-        <span className="font-semibold">{copy("offer.guarantee.title", LAUNCH_SLOTS)}</span> {`${copy("offer.guarantee.line", LAUNCH_SLOTS)} ${copy("offer.guarantee.keep")}`}
+        <span className="block font-semibold">{copy("offer.guarantee.title", LAUNCH_SLOTS)}</span> {`${copy("offer.guarantee.line", LAUNCH_SLOTS)} ${copy("offer.guarantee.keep")}`}
       </span>
     </p>
   );
@@ -229,13 +229,10 @@ export function PricingCard(
     </>
   ) : (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="card-title">
-          <BrandMark />
-          {copy("chrome.wordmark")}
-        </h2>
-        <span className="badge badge-soft badge-primary font-semibold">{copy("pricing.plan.badge")}</span>
-      </div>
+      <h2 className="card-title">
+        <BrandMark />
+        {copy("chrome.wordmark")}
+      </h2>
       <ByLaunch served={at} launch={<span className="badge badge-soft badge-primary self-start">{copy("offer.card.badge", { name: copy("offer.name") })}</span>} after={null} />
       <h3 className="text-2xl font-bold text-balance">{copy("offer.card.found.title")}</h3>
       <p className="max-w-prose">{copy("offer.card.lead", { minutes: String(SETUP_MINUTES) })}</p>
