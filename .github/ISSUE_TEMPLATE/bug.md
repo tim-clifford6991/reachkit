@@ -7,18 +7,17 @@ labels: bug
 ## What happens
 <!-- Steps, URL, what you saw. -->
 
-## What should happen
-<!-- Cite docs/SPEC.md if it is specced. -->
+## Root cause
+<!-- One sentence. -->
 
-## Surfaces
-<!-- scan, content, app, public — which this breaks. -->
+## Change
+<!-- The smallest change that removes it. -->
 
-## Invariants
-<!-- The condition that failed. An example of #1454, #1127, #1457 or #1458 is a comment on that issue, not a new one. -->
+## Deletes
+<!-- What this removes. `nothing` needs a reason. -->
+
+## Conditions
+<!-- Numbered, each with its proof under docs/PROCESS.md rule 6. -->
 
 ## Overlaps
-<!-- SPEC sections and open issues read. What was left alone, and why. -->
-
-## Done when
-<!-- What you can click on the live site, and the check that fails if it returns. -->
-- [ ]
+<!-- Open issues and pull requests read. -->

@@ -6,7 +6,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const SCRIPT = path.resolve(__dirname, "../../scripts/drift-audit.mjs");
-const SECTIONS = "## Conditions\nnone\n\n## Overlaps\nnone\n\n## Surfaces\nnone\n\n";
+const SECTIONS = ["Root cause", "Change", "Deletes", "Conditions", "Overlaps"].map((h) => `## ${h}\nnone\n\n`).join("");
 
 function audit(footer: string) {
   const r = spawnSync(process.execPath, [SCRIPT, "--strict", "--require-pr-body"], {

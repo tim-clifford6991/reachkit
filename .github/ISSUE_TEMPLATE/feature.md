@@ -7,21 +7,17 @@ labels: feature
 ## What
 <!-- One sentence: what the user can do after this lands. -->
 
-## Why
-<!-- Why this is on the path to MVP. Skip if obvious. -->
+## Root cause
+<!-- One sentence: why the user cannot do it today. -->
 
-## Surfaces
-<!-- scan, content, app, public — which this changes. -->
+## Change
+<!-- The smallest change that gives it. -->
 
-## Invariants
-<!-- The condition that must stay true. An example of #1454, #1127, #1457 or #1458 is a comment on that issue, not a new one. -->
+## Deletes
+<!-- What this removes. `nothing` needs a reason. -->
+
+## Conditions
+<!-- Numbered, each with its proof under docs/PROCESS.md rule 6. -->
 
 ## Overlaps
-<!-- SPEC sections and open issues read. What was left alone, and why. -->
-
-## SPEC
-<!-- `docs/SPEC.md` section (its rulings include `docs/spec/decisions/`), or "bug in already-specified behaviour — no docs edit". -->
-
-## Done when
-<!-- Observable on the live site, and the check that fails if it breaks. -->
-- [ ]
+<!-- Open issues and pull requests read. -->

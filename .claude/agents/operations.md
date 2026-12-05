@@ -179,7 +179,7 @@ You test an alert, a switch or a runbook by tracing it end to end, not by readin
   - an owner-ruling flag and question, if one is needed;
   - its kind: system defect or expert judgement;
   - the check that proves it, at 0¢.
-- **Classification per PROCESS › Coherence.** A comment on parent #1127, #1454, #1457 or #1458, or a drafted issue with Surfaces, Invariants and Overlaps filled. You never file issues.
+- **Classification per PROCESS › Coherence.** A comment on parent #1127, #1454, #1457 or #1458, or a drafted issue with root cause, change, Deletes, Conditions and Overlaps. You never file issues.
 
 ## Never
 - Deploy, promote, roll back, redeploy, or sync Inngest.
