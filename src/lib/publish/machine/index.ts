@@ -266,8 +266,7 @@ export function toMachineDraft(row: DraftRow): MachineDraft {
       timezone: typeof row.sites?.timezone === "string" ? row.sites.timezone : null,
     },
   };
-  const outside = outsideOf(row);
-  return { ...view, hardRulesPassed: row.hard_rules_passed === true, transitions, ...(outside === undefined ? {} : { outside }) };
+  return { ...view, hardRulesPassed: row.hard_rules_passed === true, transitions, ...(outsideOf(row) === undefined ? {} : { outside: outsideOf(row) }) };
 }
 
 /** BUILD §10's column default (`default '09:00'`), read back as `HH:mm`; the same value, never a second decision. */
