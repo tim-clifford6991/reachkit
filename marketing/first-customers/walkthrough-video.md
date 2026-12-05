@@ -37,7 +37,7 @@ report. One video per prospect, sent with script 3 in `scripts.md` within 24 hou
 | 2:40–3:40 | *Pages you're missing* (`report.missing.title`, `report.ts:846`) | "This is the part I'd care about. These are questions your buyers ask that no page of yours answers. The top one: '{topic}', searched {volume} times a month, answered today by {holder}. Each is a page we'd write and put on your site." |
 | 3:40–4:05 | The free first page, opened from "Get your first page free" (`report.offer.free-path`, `report.ts:837`) | "You can read the first one free, right here. It's written from facts on your own site." Scroll a few lines. Skip this row if their report has no first page. |
 | 4:05–4:25 | The top one or two site fixes | "Two things on your site worth fixing anyway: {fix 1}, {fix 2}. That's free advice, whatever you decide." |
-| 4:25–5:00 | The offer at the foot of the report (the Get Found Launch card); then your face full screen | "Here's what I'd suggest. ReachKit writes up to 7 pages a week, new or updated, and publishes them on your site, and each Monday you get an email with what went live and how your pages are doing. It's set up in about 10 minutes, or I do it with you on a call. We're launching: start by 23:59 UTC on 15 Jan 2027 and you keep €49 a month for as long as you stay. New customers pay €79 from 16 Jan. And if it's not worth it in your first 30 days, reply to any of our emails and we refund your first payment. The link to book 15 minutes is in my message." |
+| 4:25–5:00 | The offer at the foot of the report (the Get Found Launch card: the stack, "€537 of work every month, for €49.", the price, the founder's extras); then your face full screen | "Here's what I'd suggest. ReachKit writes up to 7 pages a week, new or updated, and publishes them on your site. It watches Google and AI answers every Monday, and checks your whole site. That's €537 of work every month, for €49. Setup takes about 10 minutes, and we do the rest. We're launching: start by 23:59 UTC on 15 Jan 2027 and you lock in €49 for as long as you stay, €360 a year below what new customers pay. The first 20 customers also get me: a setup call, a video like this one, two check-ins and my email. And the 30-Day Worth-It Guarantee covers your first month. Press Start Now for €49 a Month, right here." |
 
 **On-screen text** (optional, as captions in the recorder):
 
@@ -46,7 +46,7 @@ report. One video per prospect, sent with script 3 in `scripts.md` within 24 hou
 | 0:00 | Your report: {domain} |
 | 0:55 | Who gets your buyers |
 | 2:40 | Pages you're missing |
-| 4:25 | Book 15 minutes: link in the message |
+| 4:25 | €537 of work every month, for €49 |
 
 ## If the report is unusual
 
@@ -63,12 +63,15 @@ report. One video per prospect, sent with script 3 in `scripts.md` within 24 hou
 The report's order (headline, score, *Who gets your buyers* over the AI and Google cards, *Pages
 you're missing*, the top fixes, then the offer) is SPEC §2 *Report order*. Every phrase in quotes
 above is a live copy key in `src/lib/presentation/copy/keys/report.ts` (lines 846–886) or the offer
-keys in `offer.ts:34-42`. "About 10 minutes, or on a call" is `offer.promise.call`
-(`offer.ts:109`) and `setup.step.time` (`setup.ts:322`). The launch price, the date and €79 for
-new customers are `offer.launch.line`, `offer.card.later.line` and `offer.card.until`
-(`offer.ts:86-100`) and Terms §4; the money back is `offer.guarantee.line` (`offer.ts:106`).
+keys in `src/lib/presentation/copy/keys/offer.ts`. "About 10 minutes, and we do the rest" is
+`offer.banner.promise` (`offer.ts:62`). The stack and €537 are `offer.stack.*` (`offer.ts:108-123`).
+The launch price, the date, €360 and €79 for new customers are `offer.launch.line`,
+`offer.card.save.title`, `offer.card.later.*` and `offer.card.until` (`offer.ts:63-79`, `:124`) and
+Terms §4; the founder's extras are `offer.extras.*` (`offer.ts:129-145`); the guarantee is
+`offer.guarantee.*` (`offer.ts:80-81`); the button is `offer.start.priced` (`offer.ts:40`).
 
-**After 23:59 UTC on 15 Jan 2027** the last row changes: drop the launch sentence and say "One
-plan, €79 a month, cancel any time, and 30 days to ask for your first payment back." The report
-video stays a launch extra for those who started by 15 Jan (`offer.card.video`); a walkthrough for a
-prospect after that date is the owner's choice, not part of the offer.
+**Once all 20 founder places are taken** (`/pricing` says "All 20 founder places are taken"), drop
+the founder sentence. **After 23:59 UTC on 15 Jan 2027** drop the launch sentences too and say
+"€537 of work every month, for €79, and the 30-Day Worth-It Guarantee." The report video after
+payment ("Your Report, Explained", `offer.extras.video.*`) is a founder's extra for the 20 place
+holders; this pre-sale walkthrough is the owner's choice for any prospect.

@@ -73,7 +73,8 @@ Only after 10 paying. The €150 Google Search test with its stop rule is in the
 
 About 1,000 outreach actions → about 300 replies → about 150 scans → about 50 paying. That needs
 roughly one in three scans to buy, which only a hand-held offer makes plausible: the founder's
-video, check-ins and email, and the 30-day money back (`offer.md`). At the Rule of 100 it is about
+setup call, video, check-ins and email for the first 20, and the 30-Day Worth-It Guarantee
+(`offer.md`). At the Rule of 100 it is about
 10 working days of outreach. The launch price ends at 23:59 UTC on 15 Jan 2027, so the outreach in
 `playbook.md` §4 is packed into the weeks before it. These are assumptions, not targets told to
 anyone.

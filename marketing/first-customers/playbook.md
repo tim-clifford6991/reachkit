@@ -6,12 +6,13 @@ without the owner's go.
 
 ## 1. Build the offer (in order)
 
-1. **The offer is live** (#3645, 2026-12-04): €49 kept for as long as you stay for a subscription
-   started by 23:59 UTC on 15 Jan 2027, €79 for new customers from 16 Jan, a 30-day money back for
-   every buyer, the launch extras. Done.
+1. **The offer is live** (#3645 and #3656, 2026-12-04): €537 of work every month, for €49, locked
+   for as long as you stay for a subscription started by 23:59 UTC on 15 Jan 2027; €79 for new
+   customers from 16 Jan; the 30-Day Worth-It Guarantee for every buyer; the founder's extras (setup
+   call, report video, two check-ins, direct email) for the first 20. Done.
 2. **Prove delivery before pushing strangers.** Close G1 (friendly businesses on subdomain connects
    only; no WordPress-run sites for now, D8) and G2 (7 of 7 days). Time both setups: that time is
-   the "about 10 minutes, or a call" claim, or the claim changes.
+   the "about 10 minutes" claim, or the claim changes.
 3. **Write the proof.** Our own site's report and live pages are the one example we may show. Never
    present our own site as a customer. Capture screenshots: the score, the competitors named, a
    live page, a Monday mail, the offer card.
@@ -29,11 +30,11 @@ without the owner's go.
 | 1 | Day 0 | Founder note or ACA opener (warm), or signal opener (LinkedIn) | A reply |
 | 2 | On reply | Link to the free scan; they run it on their own domain | A scan |
 | 3 | Within 24 h of the scan | 5-minute recorded walkthrough of their report | Belief |
-| 4 | Same message | The Get Found Launch offer and a link to book 15 minutes | A call or a payment |
-| 5 | The call | CLOSER (below), then setup on the same call if they pay | Paid and connected |
-| 6 | Within a day of paying (launch customers) | The report video from the founder (`walkthrough-video.md`; a customer who already had one gets a short one on their first page) | Belief kept |
+| 4 | Same message | The Get Found Launch offer: Start Now for €49 a Month, or book 15 minutes | A payment or a call |
+| 5 | The call | CLOSER (below); a founder-place holder is set up on the same call | Paid and connected |
+| 6 | Within a day of paying (first 20) | The report video from the founder (`walkthrough-video.md`; a customer who already had one gets a short one on their first page) | Belief kept |
 | 7 | Within a week of setup | First page live; check it in `/app/review`. The product's first-live mail carries the link, so message them only if it is late (then call) | Activation |
-| 8 | Day 14, day 30 (launch customers) | Check-in; ask for a referral and a quote | Retention, referral |
+| 8 | Day 14, day 30 (first 20) | Check-in; ask for a referral and a quote | Retention, referral |
 
 Follow up no-replies at day 3 and day 7, then stop. Hormozi: most sales come after follow-ups.
 
@@ -54,11 +55,10 @@ The full set, with follow-ups, the call agenda and the evidence for each claim, 
 
 **After the scan (with the walkthrough video)**
 > Here's a 5-minute walkthrough of your report. The short version: {one gap}. ReachKit writes and
-> publishes pages to close it, up to 7 a week, on your own site. Set up in about 10 minutes, or I do
-> it with you on a call. Start by 23:59 UTC on 15 Jan 2027 and you keep €49 a month for as long as
-> you stay, with a video of your report, two check-ins and my email; new customers pay €79 from
-> 16 Jan. Not worth it in your first 30 days? You get your first payment back. Book 15 minutes:
-> {link}, or start here: {report}.
+> publishes pages to close it, up to 7 a week, on your own site. €537 of work every month, for €49.
+> Start by 23:59 UTC on 15 Jan 2027 and you lock in €49 for as long as you stay; new customers pay
+> €79 from 16 Jan. The first 20 also get me: a setup call, a video of their report, two check-ins
+> and my email. 30-Day Worth-It Guarantee. Start here: {report}, or book 15 minutes: {link}.
 
 **Referral ask (day 30)**
 > Glad it's working. Who else do you know who owns a business website and hates marketing? Send
@@ -76,20 +76,20 @@ Full version: `check-ins.md`.
 | Overview past pain | "What have you tried? What happened?" |
 | Sell the vacation | Their pages live, their name in answers as the goal, one mail a Monday. Not the machinery |
 | Explain away concerns | The objections below |
-| Reinforce the decision | Pay on the call, set up on the call in about 10 minutes; 30 days to ask for the first payment back; each page goes live on its day, by itself, once the site is connected |
+| Reinforce the decision | Pay on the call; first 20 set up on the call; the 30-Day Worth-It Guarantee; first pages live in week 1 |
 
 ### Objections
 
 | They say | Answer (true today) |
 |---|---|
-| "Too expensive" | Compare with the stack, not zero: in one survey of 213 freelance writers (data from about 2021), the most common rate for a 1,500-word post was $250–399 (`price-anchors.md` A1); a month of ReachKit is €49 at the launch price, and its pages are written by AI |
-| "I'll think about it" | "What would you need to see? The launch price ends at 23:59 UTC on 15 Jan 2027 and the date won't move. And you have 30 days to ask for your first payment back." |
-| "SEO didn't work before" | The report is the proof before you pay; the Monday mail measures it every week; the 30-day money back if it's not worth it |
+| "Too expensive" | Compare with the stack, not zero: €537 of work every month, for €49 (`price-anchors.md`) |
+| "I'll think about it" | "What would you need to see? €49 is locked for anyone who starts by 23:59 UTC on 15 Jan 2027, €360 a year below what new customers pay, and the date won't move. The 30-Day Worth-It Guarantee covers your first month." |
+| "SEO didn't work before" | The report is the proof before you pay; the Monday mail measures it every week; the 30-Day Worth-It Guarantee if it's not worth it |
 | "I can do it with ChatGPT" | You can; the question is whether you will write and publish up to 7 pages every week |
 | "Will Google penalise AI pages?" | `scripts.md` §6 and §7 (seo-master, #2693) |
-| "I'm not technical" | Set up in about 10 minutes; we do it together on this call |
+| "I'm not technical" | Set up in about 10 minutes, and we do the rest; the first 20 do it with the founder on a call |
 | "I'm on WordPress" | "Not yet, I'm starting with sites that connect by subdomain. Can I come back to you later?" (D8). WordPress publishing is off on production today |
-| "Can I get a refund?" | "Yes. Not worth it to you in your first 30 days? Reply to any of our emails and we refund your first payment in full." |
+| "Can I get a refund?" | "Yes, the 30-Day Worth-It Guarantee. Not worth it to you in your first 30 days? Reply to any of our emails and we refund your first payment in full." |
 | "Will the price go up for me?" | "Not if you start by 15 Jan: it stays €49 for as long as that subscription runs. If you cancel and come back after 15 Jan, it's the price then." (Terms §4) |
 
 ## 3. Resources to create
@@ -100,16 +100,16 @@ Full version: `check-ins.md`.
 | R2 | 30+ warm contacts, scored | Owner | LinkedIn export, phone | open; `lead-week.md` Day 1 makes 20 a week |
 | R3 | 200 leads with a recorded AI-answer gap, reached on LinkedIn (D11) | Owner (or agent research) | README rule 2 | 111 researched (private tracker); AI-answer gaps to record |
 | R4 | Scripts EN | Agent | Owner's voice edit | drafted: `scripts.md`, Get Found Launch words (#3645) |
-| R5 | One-page offer sheet (PDF or private page) | Agent | — | drafted: `offer-sheet.md`, Get Found Launch, valid to 15 Jan 2027 (one to one only: it names a vendor's price, A3) |
+| R5 | One-page offer sheet (PDF or private page) | Agent | — | drafted: `offer-sheet.md`, Get Found Launch, the `/pricing` figures, valid to 15 Jan 2027 |
 | R6 | Walkthrough video template: what to show in 5 minutes | Agent | — | drafted: `walkthrough-video.md`; owner records |
-| R7 | Booking link (Cal.com or Calendly free) | Owner | — | open. `OFFER_BOOKING_URL` is empty, so "Book 15 Minutes" is not drawn in setup until it exists |
-| R8 | Setup-call checklist | Agent | G1 timings | drafted: `setup-call.md`; timings from G1 open |
+| R7 | Booking link (Cal.com or Calendly free) | Owner | — | open. `OFFER_BOOKING_URL` is empty, so a founder-place holder sees "Email the Founder" in setup instead of "Book 15 Minutes" until it exists |
+| R8 | Founder Setup Call checklist (first 20) | Agent | G1 timings | drafted: `setup-call.md`; timings from G1 open |
 | R9 | Proof pack: our own report and live pages, screenshots | Owner | G2 | open |
 | R10 | 6 LinkedIn and X posts, one finding each | Agent | — | drafted: `social-posts.md` (our own report and pages only) |
 | R11 | Partner one-pager for web designers | Agent | D6 | deferred to Phase 2 (D6) |
 | R12 | Check-in and referral messages (day 14, day 30) | Agent | — | drafted: `check-ins.md`, launch words |
 | R13 | "See it work" video (#1030) | Owner records | — | open |
-| R14 | Sourced price anchors for the stack | Agent | — | done: `price-anchors.md` |
+| R14 | Cost-elsewhere values and the €537 total | Agent | — | done: `price-anchors.md`, the `/pricing` figures (#3656 ruling 1) |
 | R15 | The launch post (LinkedIn, X), the last-week post and the founder note | Agent | D13 | drafted: `launch.md` |
 | R16 | Lead mail "Launch price ends 15 Jan" | Agent drafts; customer-success and an engineer build | D14 | drafted copy: `lead-mail-launch-ends.md`; not built |
 | R17 | One week of leads, ten minutes a day | Agent | — | drafted: `lead-week.md` |
@@ -127,7 +127,7 @@ they are never told to a customer.
 | 4 | Mon 28 Dec | Lighter: holidays. Follow-ups only | — | — |
 | 5 | Mon 4 Jan 2027 | `lead-week.md` again: businesses plan the year | Lead mail built if D14 is yes | — |
 | 6 | Mon 11 Jan | Last week: the site counts down; the last-week post (`launch.md`); the lead mail (if built) on Mon 11 Jan 09:00 UTC | — | Launch customers counted at 23:59 UTC on Fri 15 Jan |
-| After | Sat 16 Jan | Launch material stops. €79 for new customers. Launch customers keep their extras (video, check-ins, email) | Offer sheet and scripts for €79 | — |
+| After | Sat 16 Jan | Launch material stops. €79 for new customers. The founder-place holders keep their extras (video, check-ins, email) | Offer sheet and scripts for €79, under a new name (`offer.md` › *Naming convention*) | — |
 
 **Pause rule:** if a paying customer has no page live within a week of setup, or a P0 is open,
 new outreach pauses until it is fixed. A stalled week waits; it is not pushed with more outreach.
@@ -135,8 +135,8 @@ The date does not move for a pause.
 
 ## 5. What to measure weekly
 
-Contacts, replies, scans, calls, paying, set up in about 10 minutes or on a call (README Progress
-table), plus where each payer heard of us: the `?ref=` channel link, stored with the scan (README ›
+Contacts, replies, scans, calls, paying, founder places taken, set up by themselves or on a founder
+call (README Progress table), plus where each payer heard of us: the `?ref=` channel link, stored with the scan (README ›
 Channel links, #2692), and asked by hand for a purchase that reads `(none)` (D7). Refunds asked for
-under the 30-day money back, from Stripe. The deciding number to 15 Jan is every paying customer set
-up (in about 10 minutes, or on a call) with a first page live within a week of setup: 100%.
+under the 30-Day Worth-It Guarantee, from Stripe. The deciding number to 15 Jan is every paying
+customer set up with a first page live within a week of setup: 100%.

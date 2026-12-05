@@ -32,7 +32,7 @@ The video shows the result and the free time. It does not show the machinery. Te
 | 2. Problem | 2–7 s | Mild sting | "If you're not in the answer, that buyer never meets you." |
 | 3. Free scan | 7–15 s | "That's easy." | Type `yourdomain.com`, press *Scan my site*, the named stages tick. |
 | 4. Report | 15–25 s | "Now I see it." | The Visibility Score, who buyers pick instead, your first page proposed free. |
-| 5. One plan | 25–32 s | "That's fair." | *Start ReachKit €49*, then Stripe Checkout asks for a card and email only. |
+| 5. One plan | 25–32 s | "That's fair." | *Start Now for €49 a Month*, then Stripe Checkout asks for a card and email only. |
 | 6. Your part | 32–39 s | "Ten minutes? Fine." | Setup: Site · Details · Connect, "About 10 minutes, once". |
 | 7. The vacation | 39–52 s | Relief | `[MASCOT]` relaxes while the week fills: *Live*, *Live*, *Tomorrow*. |
 | 8. Found | 52–56 s | Pride | The Monday email, plus Google and AI-answer tracking. "You get found." |

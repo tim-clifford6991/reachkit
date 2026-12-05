@@ -1,8 +1,12 @@
 # R8: Setup-call checklist
 
-**Audience:** the owner, on a 15-minute call with a new customer. The setup call is for every
-buyer, not only launch customers (`offer.promise.call`, `offer.ts:109`). **Message to them:** "Set
-up in about 10 minutes, or we do it with you on a call." **Outcome:** paid and set up on the call;
+**Audience:** the owner, on the Founder Setup Call: 15 minutes, one of the founder's extras for the
+first 20 customers who start by 15 Jan 2027 (`offer.extras.call.*`, `src/lib/presentation/copy/keys/offer.ts:134-136`;
+`OFFER_CALL_MINUTES`). A founder-place holder reads "Stuck? We'll set it up with you on a call." on
+`/setup` (`offer.setup.help`, `offer.ts:102`). Every other buyer reads "Stuck? Email us at
+hello@reachkit.app and we'll help you finish." (`offer.setup.help.all`, `offer.ts:99`); answer that
+mail the same day, by mail. **Message to them:** "We connect your site with you on a 15-minute
+call." **Outcome:** set up on the call;
 the site's setting entered (it can take a few hours to show); first page live within a week of
 setup (the playbook's pause rule).
 
@@ -33,14 +37,18 @@ Checked against the real flow on 2026-11-15: `src/app/(account)/setup/**` and
 
 ### 1. Pay (2 min)
 
-- [ ] They press Start on their report (the offer at its foot), or on `/pricing`.
+Most holders have paid before the call (the place is theirs from the moment their checkout is
+paid). If they book first, start here; otherwise go to step 2.
+
+- [ ] They press **Start Now for €49 a Month** on their report (the offer at its foot), or on `/pricing`.
 - [ ] Stripe Checkout asks for email and card, and a billing address only where Stripe needs it;
       no account first (SPEC §3 *Checkout asks for card and email*). Let them fill it; don't guess.
 - [ ] Stripe shows the amount before they pay: €49 a month if checkout starts by 23:59 UTC on
       15 Jan 2027, €79 a month after (SPEC §3 *Two live Prices, one sold*). After paying they land
-      on `/setup`, signed in (SPEC §3 *Checkout lands signed in*). A launch customer reads "You're a
-      launch customer: your price stays €49 a month as long as you stay." on setup
-      (`offer.setup.lock`, `offer.ts:120`).
+      on `/setup`, signed in (SPEC §3 *Checkout lands signed in*). A founder-place holder reads "You
+      have founder place {place} of 20. Your price stays €49 a month." (`offer.setup.place`,
+      `offer.ts:98`); a launch customer after the 20th reads "You're a launch customer: your price
+      stays €49 a month as long as you stay." (`offer.setup.lock`, `offer.ts:97`).
 
 ### 2. Step 1, Site: "Is this your business?" (2 min)
 
@@ -132,24 +140,25 @@ Don't offer this path on a call until the flag is on.
 
 - [ ] "Where did you hear about ReachKit?" → `heard_from` in `leads.csv` (D7; the `?ref=` tag is
       stored only with a scan started from the landing, #2692).
-- [ ] Book nothing else. A launch customer: tell them the report video comes within a day and the
-      day-14 check-in after that (`founderDates`; the owner's paid mail lists both dates).
+- [ ] Book nothing else. Tell them the report video comes within a day and the day-14 check-in
+      after that (`founderDates`; the owner's paid mail lists both dates).
 - [ ] Note the time each step took (table below).
 
 ## After the call (same day)
 
-- [ ] Send a plain mail by hand, from your own mailbox, confirming the terms. For a launch
-      customer: "You're a launch customer: your price stays €49 a month for as long as this
-      subscription runs. I'll send a video of your report within a day, check in after two weeks
-      and after a month, and you can email me directly. Not worth it to you in your first 30 days?
-      Reply to any of our emails and we refund your first payment in full. Cancel any time in
-      Settings." For a customer who started from 16 Jan 2027, drop the first two sentences. Note
-      "terms mailed {date}" in `notes` in the private `leads.csv`.
+- [ ] Send a plain mail by hand, from your own mailbox, confirming the terms. For a founder-place
+      holder: "You have founder place {place} of 20, and your price stays €49 a month for as long as
+      this subscription runs. I'll send a video of your report within a day, check in after two
+      weeks and after a month, and you can email me directly, any time. 30-Day Worth-It Guarantee:
+      not worth it to you in your first 30 days? Reply to any of our emails and we refund your first
+      payment in full. Cancel any time in Settings." For a launch customer without a place, drop the
+      place and the second sentence. Note "terms mailed {date}" in `notes` in the private
+      `leads.csv`.
 - [ ] Within a week of setup: check `/app/review` › Pages for their first live page. The product's
       first-live email already carries the link, so a message from you is optional and must add
       something the email doesn't (e.g. "That's page one; the next lands {day}"). Not live within a
       week → call them and fix it together.
-- [ ] Update the Progress table in the README (paying; set up in about 10 minutes, or on a call).
+- [ ] Update the Progress table in the README (paying; set up by themselves or on a founder call).
 - [ ] Mark `paid`, `set_up_by` (`self` or `call`) and `first_live_on` in the private `leads.csv`.
 
 ## When it goes wrong

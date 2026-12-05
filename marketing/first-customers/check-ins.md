@@ -1,7 +1,8 @@
 # R12: Day-14 and day-30 check-ins and the referral ask
 
-**Audience:** a launch customer (started by 23:59 UTC on 15 Jan 2027), 14 and 30 days after
-paying. The check-ins are a launch extra (`offer.card.checkins`, `offer.ts:103`; due dates from
+**Audience:** a founder-place holder (one of the first 20 customers to start by 23:59 UTC on 15 Jan
+2027), 14 and 30 days after paying. The check-ins are a founder's extra ("Founder Check-ins",
+`offer.extras.checkins.*`, `src/lib/presentation/copy/keys/offer.ts:140-142`; due dates from
 `founderDates`, `OFFER_CHECKIN_DAYS` = 14 and 30). **Message:** "Here's what went live
 on your site, and I'm here." **Call to action:** day 14, reply with one thing to change; day 30,
 introduce one owner who should see their own report. Sent by the owner, one to one (WhatsApp,
@@ -90,8 +91,8 @@ reachkit.app without the owner's ruling and the customer's consent.
 
 **If they're unhappy:** no referral ask. Ask what would make it worth €49 to them, note it, and
 answer the reason, not with a discount. If they are still inside 30 days of their first payment,
-say the money back plainly, once: "If it's not worth it to you, reply to any of our emails and I
-refund your first payment in full." (`offer.guarantee.line`, `offer.ts:106`). Refund by hand
+say the guarantee plainly, once: "That's what the Worth-It Guarantee is for: reply to any of our
+emails and I refund your first payment in full." (`offer.guarantee.*`, `offer.ts:80-81`). Refund by hand
 (`docs/walk/refund.md`); access ends with the refund.
 
 | Their reason | Your answer |
@@ -109,7 +110,7 @@ No coupon and no pause: one plan, and the second-month credit (old D3) is cut. I
 Evidence: `landing.faq.stop.short` (`report.ts:678`); Terms §4 and §6 (`legal.terms.body`,
 `src/lib/presentation/copy/keys/chrome.ts:197`); `HOSTED_RETENTION_DAYS` = 30
 (`src/lib/config/constants/costs.ts:306`), with the notice from
-`src/lib/account/billing/hosting-notices.ts`. Apart from the first payment's 30-day money back,
+`src/lib/account/billing/hosting-notices.ts`. Apart from the first payment's 30-Day Worth-It Guarantee,
 payments aren't refunded unless the law requires it (Terms §4). A launch customer who cancels and
 later restarts pays the price current then, so say it if they ask: "Cancel and come back after
 15 Jan, and it's €79." (Terms §4 *Launch price lock*).
@@ -121,7 +122,7 @@ later restarts pays the price current then, so say it if they ask: "Cancel and c
 | They want to refer someone | Thank them. An introduction (a message to both of you) or the link `https://reachkit.app/?ref=referral` works best. If they give you a name instead, ask: "Can I say you sent me?" |
 | You write to the person | Warm opener (`scripts.md` §1), first line: "{customer} said you might like this." Link with `?ref=referral` |
 | The person runs a scan | Same path as everyone: walkthrough, offer, call |
-| They pay | Tell the customer who referred them: "{name} joined, thank you." No reward exists: one plan, no credits or add-ons (SPEC §1 *One plan*; D6 defers any partner or affiliate scheme). They get the launch price only if they start by 23:59 UTC on 15 Jan 2027 |
+| They pay | Tell the customer who referred them: "{name} joined, thank you." No reward exists: one plan, no credits or add-ons (SPEC §1 *One plan*; D6 defers any partner or affiliate scheme). Until 23:59 UTC on 15 Jan 2027 they lock in €49 a month like everyone else, and get a founder place if one is left |
 
 ## What to measure
 
