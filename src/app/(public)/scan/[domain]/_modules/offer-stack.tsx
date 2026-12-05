@@ -132,7 +132,7 @@ export function StartLeft(p: { taken?: number | null }): React.JSX.Element {
 /** The sources, open and after Start; the extras' own goes with the extras at the end. */
 export function Sources(p: { served: LaunchState }): React.JSX.Element {
   const source = (key: CopyKey, url: string): React.JSX.Element => (
-    <a key={key} href={url} className="link link-hover" target="_blank" rel="noopener">
+    <a key={key} href={url} className="link link-hover min-h-6" target="_blank" rel="noopener">
       {copy(key, SLOTS)}
     </a>
   );
