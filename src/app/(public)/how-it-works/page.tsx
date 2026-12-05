@@ -11,7 +11,7 @@
 import type React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Building2, FileText, MessageSquare, RefreshCw, Sparkles, TrendingUp, X } from "lucide-react";
+import { ArrowRight, Building2, FileText, MessageSquare, RefreshCw, ShieldCheck, Sparkles, TrendingUp } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { HOSTED_RETENTION_DAYS } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
@@ -31,7 +31,9 @@ import { ThreeWays } from "../_how/compare";
 import { Head } from "../_library/head";
 import { AsWeRead, PageWithSources, QuestionList, WeekOfPages, WhatToExpect, WhoGetsThem, YourPart } from "../_how/visuals";
 import { OfferLine } from "../_chrome/OfferLine";
-import { priceAt } from "@/lib/account/offer/launch";
+import { LAUNCH_SLOTS, launchState, priceAt } from "@/lib/account/offer/launch";
+import { ByLaunch } from "../_chrome/launch-leaf";
+import { OWN_PAGES_URL } from "../_how/facts";
 import { now } from "@/lib/config/now";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.how);
@@ -189,32 +191,18 @@ function Top(): React.JSX.Element {
   );
 }
 
-const NOT_INCLUDED: readonly CopyKey[] = [
-  "how.value.not.maps",
-  "how.value.not.ads",
-  "how.value.not.social",
-  "how.value.not.perplexity",
-  "how.value.not.sites",
-  "how.value.not.promise",
-];
-
-/** The comparison both pages draw, then what the plan leaves out. */
-function ValueFigure(): React.JSX.Element {
+/** Under Start: the money back, then ReachKit's own pages as proof. */
+function StartFoot(): React.JSX.Element {
   return (
-    <figure className="flex min-w-0 flex-col gap-3">
-      <ThreeWays short />
-      <div className="rounded-box bg-base-200 flex flex-col gap-2 p-4">
-        <p className="text-sm font-semibold">{copy("how.value.not")}</p>
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          {NOT_INCLUDED.map((key) => (
-            <li key={key} className="flex items-center gap-1">
-              <X size={14} strokeWidth={1.75} aria-hidden />
-              {copy(key)}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </figure>
+    <div className="flex flex-col items-start gap-2 text-sm">
+      <span className="flex items-center gap-2 font-semibold">
+        <ShieldCheck size={18} strokeWidth={1.75} aria-hidden className="text-success shrink-0" />
+        {copy("offer.guarantee.title", LAUNCH_SLOTS)}
+      </span>
+      <a href={OWN_PAGES_URL} className="link link-primary inline-flex min-h-6 items-center">
+        {copy("offer.before.own")}
+      </a>
+    </div>
   );
 }
 
@@ -230,6 +218,7 @@ function questions(): readonly Question[] {
   return [
     landing("stop", { days: String(HOSTED_RETENTION_DAYS) }),
     landing("any"),
+    { q: "pricing.faq.sites.q", a: "pricing.faq.sites.a", vars: weekPages },
     landing("german", measuredCountryLists()),
   ];
 }
@@ -238,7 +227,7 @@ function questions(): readonly Question[] {
 export default function HowItWorksPage(): React.JSX.Element {
   return (
     <>
-    <OfferLine pitch see />
+    <OfferLine see />
     <Surface
       arms={{
         compact: {
@@ -285,12 +274,16 @@ export default function HowItWorksPage(): React.JSX.Element {
         </Section>
 
         <Section id="value" band title={copy("how.value.title", { price: PRICE() })} body={copy("how.value.body")} wide>
-          <ValueFigure />
+          <ThreeWays />
           <form action={startCheckout} data-testid={CHECKOUT_TEST_ID}>
-            <button type="submit" className="btn btn-primary">
-              {copy("offer.start.priced", { price: PRICE() })}
-            </button>
+            {/* The label follows the browser's clock, so it turns to the list price at the end before any redeploy. */}
+            <ByLaunch
+              served={launchState(now())}
+              launch={<button type="submit" className="btn btn-primary">{copy("offer.start.priced", { price: LAUNCH_SLOTS.price })}</button>}
+              after={<button type="submit" className="btn btn-primary">{copy("offer.start.priced", { price: LAUNCH_SLOTS.listPrice })}</button>}
+            />
           </form>
+          <StartFoot />
         </Section>
 
         <Section id="faq" title={copy("landing.faq.heading")} wide>

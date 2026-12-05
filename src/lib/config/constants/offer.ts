@@ -8,7 +8,9 @@ export const LIST_PRICE_EUR_CENTS = 7900 as const;
 export const GUARANTEE_DAYS = 30 as const;
 /** The founder's extras go to this many live paid checkouts started before `LAUNCH_ENDS_AT`; never raised, never freed. */
 export const OFFER_PLACES = 20 as const;
-/** The founder's free booking link; empty until the owner makes one, and "Book 15 Minutes" is drawn only when it is set. */
+/** The founder's setup call, in minutes. */
+export const OFFER_CALL_MINUTES = 15 as const;
+/** The founder's free booking link; empty until the owner makes one, and "Book {callMinutes} Minutes" is drawn only when it is set. */
 export const OFFER_BOOKING_URL: string = "";
 /** The founder checks in with a launch customer this many days after their subscription started. */
 export const OFFER_CHECKIN_DAYS = [14, 30] as const;
@@ -19,3 +21,14 @@ export const founderDates = (takenAt: Date): { video: Date; checkIns: Date[] } =
   video: new Date(takenAt.getTime() + OFFER_VIDEO_DAYS * 86_400_000),
   checkIns: OFFER_CHECKIN_DAYS.map((days) => new Date(takenAt.getTime() + days * 86_400_000)),
 });
+/** What each part of the offer costs elsewhere, at the low end of each source; the card's values and footnotes are computed from these. */
+export const OFFER_VALUES = Object.freeze({
+  /** An AI-written post's average cost; counted at one page a week. */
+  pages: { usd: 131, marketers: 879, year: 2025, url: "https://ahrefs.com/blog/ai-content-is-5x-cheaper-than-human-content/" },
+  /** Otterly.AI's Lite plan, before tax, as read on `readOn`. */
+  watch: { eur: 29, readOn: "2026-12-04", url: "https://otterly.ai/pricing" },
+  /** A one-off site audit's common band; the low end is used. Re-read 2026-12-04. */
+  check: { lowUsd: 101, highUsd: 750, businesses: 250, url: "https://www.webfx.com/seo/pricing/how-much-does-seo-audit-cost/" },
+  /** One founder hour at the floor of the most common SEO hourly rate (`AGENCY_BENCHMARK`'s survey). */
+  extras: { hourUsd: 75 },
+} as const);

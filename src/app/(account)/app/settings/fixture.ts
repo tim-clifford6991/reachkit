@@ -55,6 +55,7 @@ const FIXTURE_BILLING: BillingFacts = Object.freeze({
   surfaceHref: "https://billing.stripe.com/p/session/fixture",
   // A launch customer, so the layout sweep measures the longest card.
   plan: { cents: 4900, launch: true, startedAt: new Date("2026-09-05T09:00:00.000Z") },
+  founder: { place: { place: 3, takenAt: new Date("2026-09-05T09:00:00.000Z") }, late: false },
 });
 
 export const FIXTURE_SETTINGS_FACTS: SettingsFacts = Object.freeze({

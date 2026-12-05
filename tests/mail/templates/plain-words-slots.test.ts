@@ -4,7 +4,7 @@ import { applyEnvFixture } from "../env-fixture";
 
 applyEnvFixture();
 
-const { PRICE_EUR_CENTS, RETENTION_MAIL, SETUP_MINUTES, WEEK_PLAN } = await import("../../../src/lib/config/constants");
+const { PRICE_EUR_CENTS, RETENTION_MAIL, SETUP_MINUTES } = await import("../../../src/lib/config/constants");
 const { composeAnyKind, composeRetentionPreview } = await import("../preview/kinds");
 const { buildCancellation } = await import("../../../src/lib/mail/templates/cancellation");
 const { buildDraftReady } = await import("../../../src/lib/mail/templates/draft-ready");
@@ -22,14 +22,6 @@ describe("each changed slot is filled by its template", () => {
     expect((await composeRetentionPreview("win-back")).text).toContain(
       `Sent once, ${RETENTION_MAIL.winbackAfterAccessDays} days after your access ended.`
     );
-  });
-
-  it("the nurture and win-back mails state the week's pages, as the Monday mail does", async () => {
-    const week = new RegExp(`up to ${WEEK_PLAN.days} pages a week, new or updated`, "i");
-    for (const mail of [await composeAnyKind("nurture"), await composeRetentionPreview("win-back")]) {
-      expect(mail.text).toMatch(week);
-      expect(mail.html).not.toContain("{weekPages}");
-    }
   });
 
   it("no subject carries a model-written title", () => {

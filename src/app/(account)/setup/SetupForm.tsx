@@ -40,7 +40,8 @@ import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from
 import { useRouter } from "next/navigation";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { Clock4, ExternalLink } from "lucide-react";
-import { OFFER_BOOKING_URL } from "@/lib/config/constants";
+import { GUARANTEE_DAYS, OFFER_BOOKING_URL } from "@/lib/config/constants";
+import { LAUNCH_SLOTS } from "@/lib/account/offer/launch";
 import { Surface } from "@/ui/layout";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import {
@@ -146,7 +147,7 @@ function statedCategory(state: SetupState): string | null {
   return state.market.state === "stated" ? state.market.category : null;
 }
 
-export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string | null; publishTime?: string | null } }): React.JSX.Element {
+export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string | null; founderPlace?: number | null; late?: boolean; publishTime?: string | null } }): React.JSX.Element {
   const router = useRouter();
   const defaults = preselected(p.model.cards);
 
@@ -407,21 +408,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
     <div className={FRAME}>
       <SetupHeader step={step}>
         {step === "site" ? (
-          // Every buyer is offered the call; only a launch customer is told their price stays. One sentence, so it flows inline.
-          <p className="min-w-0 text-(length:--t-sm) text-base-content/80 wrap-anywhere" data-testid="setup-offer">
-            {`${[p.model.launchPrice == null ? null : copy("offer.setup.lock", { price: p.model.launchPrice }), copy("offer.setup.help")].filter((part) => part !== null).join(" ")} `}
-            {OFFER_BOOKING_URL === "" ? (
-              <a className="link link-primary" href={`mailto:${copy("chrome.footer.contact.address")}`}>
-                {copy("offer.founder")}
-              </a>
-            ) : (
-              <a className="link link-primary inline-flex items-center gap-1" href={OFFER_BOOKING_URL} target="_blank" rel="noopener">
-                {copy("offer.setup.book")}
-                <ExternalLink aria-hidden size={16} strokeWidth={1.75} />
-                <span className="sr-only">{copy("draft.live.new-tab")}</span>
-              </a>
-            )}
-          </p>
+          <SetupOffer launchPrice={p.model.launchPrice ?? null} place={p.model.founderPlace ?? null} late={p.model.late === true} />
         ) : null}
         {step === "check" && started !== null ? (
           <p className="text-(length:--t-sm) text-base-content/80" role="status" data-testid="setup-check-status">
@@ -550,4 +537,44 @@ function hostedLabel(model: SetupScreenModel): string {
     throw new Error("SetupForm: the hosted destination must always carry a subdomain label.");
   }
   return hosted.label;
+}
+
+/** The site step's offer line, keyed by the founder place, never the clock: a holder is offered the call, everyone else an email. */
+function SetupOffer(p: { launchPrice: string | null; place: number | null; late: boolean }): React.JSX.Element {
+  const address = copy("chrome.footer.contact.address");
+  const mail = (label: string): React.JSX.Element => (
+    <a className="link link-primary" href={`mailto:${address}`}>
+      {label}
+    </a>
+  );
+  if (p.place !== null) {
+    return (
+      <p className="min-w-0 text-(length:--t-sm) text-base-content/80 wrap-anywhere" data-testid="setup-offer">
+        {`${copy("offer.setup.place", { ...LAUNCH_SLOTS, place: String(p.place), price: p.launchPrice ?? LAUNCH_SLOTS.price })} ${copy("offer.setup.help")} `}
+        {OFFER_BOOKING_URL === "" ? (
+          mail(copy("offer.founder"))
+        ) : (
+          <a className="link link-primary inline-flex items-center gap-1" href={OFFER_BOOKING_URL} target="_blank" rel="noopener">
+            {copy("offer.setup.book", LAUNCH_SLOTS)}
+            <ExternalLink aria-hidden size={16} strokeWidth={1.75} />
+            <span className="sr-only">{copy("draft.live.new-tab")}</span>
+          </a>
+        )}
+      </p>
+    );
+  }
+  // The address sits inside the sentence, so the sentence is split around it to draw it as a link.
+  const [before = "", after = ""] = copy("offer.setup.help.all", { address: "\u0000" }).split("\u0000");
+  const lead = [
+    p.launchPrice === null ? null : copy("offer.setup.lock", { price: p.launchPrice }),
+    p.launchPrice === null || !p.late ? null : copy("offer.setup.late", { price: p.launchPrice, guaranteeDays: String(GUARANTEE_DAYS) }),
+  ].filter((part) => part !== null);
+  return (
+    <p className="min-w-0 text-(length:--t-sm) text-base-content/80 wrap-anywhere" data-testid="setup-offer">
+      {lead.map((part) => `${part} `).join("")}
+      {before}
+      {mail(address)}
+      {after}
+    </p>
+  );
 }

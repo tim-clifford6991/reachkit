@@ -294,7 +294,12 @@ export function FreePageAbsent(p: { cutOff?: boolean; domain?: CanonicalDomain }
               {copy("control.retry-part")}
             </button>
           </div>
-        ) : null}
+        ) : (
+          // Nothing to retry: the way on is the offer at the report's close.
+          <a href="#start" className="link link-primary inline-flex min-h-6 items-center self-start text-sm">
+            {copy("offer.banner.see")}
+          </a>
+        )}
       </div>
     </section>
   );

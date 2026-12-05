@@ -3,7 +3,7 @@
 **ReachKit refunds nothing by itself** (owner, 2026-11-06, `docs/SPEC.md` §3 Nothing refunded by itself):
 the plan is month to month, and a cancel keeps access to the end of the paid period. These steps are
 for a refund made by hand, such as one the law requires, the tester's own, or the 30-day money back
-on a first payment (`docs/SPEC.md` §1 *30-day money back*). Only the owner can do
+on a first payment (`docs/SPEC.md` §1 *30-day money back and founder places*). Only the owner can do
 them, because each one is an act in a vendor dashboard. Do them after the walk has ended, including
 step 7 (the stopped page), so the refund does not cut the walk short.
 

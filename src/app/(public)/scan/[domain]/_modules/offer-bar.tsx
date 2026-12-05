@@ -9,14 +9,14 @@ import { useLaunch } from "../../../_chrome/launch-leaf";
 import type { LaunchWords } from "../../../_chrome/offer-sentence";
 import { CHECKOUT_QUERY_KEY, refusalIn, type CheckoutRefusal } from "../../../pricing/state";
 
-/** The page's solid buttons: the bar is one too, so it shows only once one has scrolled away and while none is on screen. */
+/** The page's solid buttons: the bar is one too, so it never shows while one is on screen. */
 const SOLID = "main .btn-primary:not(.btn-soft, .btn-outline, .btn-ghost, .btn-link)";
 
 /** The bar's Start: busy while its checkout opens, at its label's width. */
 export function BarStart(p: { label: string }): React.JSX.Element {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className="btn btn-primary relative min-h-11 shrink-0" disabled={pending} aria-busy={pending || undefined}>
+    <button type="submit" className="btn btn-primary btn-block relative min-h-11" disabled={pending} aria-busy={pending || undefined}>
       {/* Transparent, not invisible: the label stays the button's name while it is busy. */}
       <span className={pending ? "opacity-0" : undefined}>{p.label}</span>
       {pending && <span aria-hidden className="loading loading-spinner loading-xs absolute" />}
@@ -47,11 +47,13 @@ export function OfferBar(p: {
     const check = (): void => {
       frame = 0;
       const boxes = Array.from(document.querySelectorAll(SOLID), (el) => el.getBoundingClientRect()).filter((box) => box.width > 0);
-      // Once the page's own action has scrolled away above, and while no solid button is on screen.
+      // Once the page's own action has scrolled away above or the offer card's top is in view, and while no solid button is on screen.
       const passed = boxes.some((box) => box.bottom <= 0);
+      const card = document.querySelector("[data-offer-card]")?.getBoundingClientRect();
+      const reached = card !== undefined && card.top < window.innerHeight;
       const onScreen = boxes.some((box) => box.bottom > 0 && box.top < window.innerHeight);
       setAt((was) => was ?? { body: document.body, refused });
-      setShown(passed && !onScreen);
+      setShown((passed || reached) && !onScreen);
     };
     const soon = (): void => {
       if (frame === 0) frame = requestAnimationFrame(check);
@@ -84,7 +86,7 @@ export function OfferBar(p: {
 
   // Drawn only once mounted, so the browser's clock decides: from the end no launch words are drawn.
   const arm = armOf(launch);
-  const urgent = arm === "lastWeek" || arm === "last";
+  const urgent = arm === "count" || arm === "last";
   const line = arm === "after" ? p.words.promise : p.words[arm].replace(DAYS_SLOT, String(launch.days));
 
   return (
@@ -98,12 +100,12 @@ export function OfferBar(p: {
             ref={bar}
             data-nosnippet
             data-testid="offer-bar"
-            className={`bg-base-100 border-base-300 fixed inset-x-0 bottom-0 z-20 items-center justify-between gap-3 border-t px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden ${shown ? "flex" : "hidden"}`}
+            className={`bg-base-100 border-base-300 fixed inset-x-0 bottom-0 z-20 flex-col items-stretch gap-2 border-t px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden ${shown ? "flex" : "hidden"}`}
           >
             {at.refused ? (
-              <p className="text-error min-w-0 text-sm">{p.words.refused[at.refused]}</p>
+              <p className="text-error min-w-0 text-center text-sm">{p.words.refused[at.refused]}</p>
             ) : (
-              <p className={`flex min-w-0 items-center gap-1.5 text-sm ${urgent ? "font-semibold" : ""}`}>
+              <p className={`flex min-w-0 items-center justify-center gap-1.5 text-center text-sm ${urgent ? "font-semibold" : ""}`}>
                 {urgent && <Clock size={16} strokeWidth={1.75} aria-hidden className="shrink-0" />}
                 {line}
               </p>

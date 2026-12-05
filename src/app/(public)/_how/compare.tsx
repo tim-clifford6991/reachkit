@@ -1,11 +1,10 @@
 // The three ways to get pages written, side by side, and what each costs a
-// month on one scale. How it works and Pricing draw the same comparison.
+// month. How it works and Pricing draw the same comparison.
 import type React from "react";
 import { Building2, Clock4, Sparkles, User } from "lucide-react";
-import { priceAt, priceCentsAt } from "@/lib/account/offer/launch";
+import { priceAt } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
-import { CostBars } from "@/ui/charts";
 import { AGENCY_BENCHMARK } from "./specimen";
 
 const ICON = { size: 20, strokeWidth: 1.75, "aria-hidden": true } as const;
@@ -21,29 +20,17 @@ const JOBS: readonly CopyKey[] = [
 
 /** Each way's header tile and job chips: whose work it is reads at a glance, amber for yours, solid for ours. */
 const WAYS = [
-  { name: "how.value.diy", icon: User, jobs: "how.value.diy.jobs", time: "how.value.diy.time", covers: "how.value.diy.covers", cost: "how.value.diy.cost", chip: "badge-warning badge-soft" },
-  { name: "how.value.agency", icon: Building2, jobs: "how.value.agency.jobs", time: "how.value.agency.time", covers: "how.value.agency.covers", cost: "how.value.agency.cost", chip: "badge-ghost" },
-  { name: "chrome.wordmark", icon: Sparkles, jobs: "how.value.ours.jobs", time: "how.value.ours.time", covers: "how.value.ours.covers", cost: "landing.price.month", chip: "badge-primary" },
+  { name: "how.value.diy", icon: User, jobs: "how.value.diy.jobs", time: "how.value.diy.time", cost: "how.value.diy.cost", chip: "badge-warning badge-soft" },
+  { name: "how.value.agency", icon: Building2, jobs: "how.value.agency.jobs", time: "how.value.agency.time", cost: "how.value.agency.cost", chip: "badge-ghost" },
+  { name: "chrome.wordmark", icon: Sparkles, jobs: "how.value.ours.jobs", time: "how.value.ours.time", cost: "landing.price.month", chip: "badge-primary" },
 ] as const;
 
-const ROWS = ["jobs", "time", "covers", "cost"] as const;
+const ROWS = ["jobs", "time", "cost"] as const;
 
-/** The chart's one scale, in the currency each fee is written in. */
-const SCALE_MAX = 1000;
-
-/** Short, or with `caption`: no covers row and no chart, the chart's source
- *  moved under the cards. */
-export function ThreeWays(p: { caption?: string; short?: boolean } = {}): React.JSX.Element {
+/** The three ways side by side, with the agency fee's source under them. */
+export function ThreeWays(): React.JSX.Element {
   const price = priceAt(now());
-  const short = p.short === true || p.caption !== undefined;
-  const rows = short ? ROWS.filter((row) => row !== "covers") : ROWS;
-  const source = (
-    <a href={AGENCY_BENCHMARK.url} className="link" target="_blank" rel="noopener">
-      {copy("how.value.source", { providers: AGENCY_BENCHMARK.providers, year: AGENCY_BENCHMARK.year })}
-    </a>
-  );
   const vars = { price, fee: AGENCY_BENCHMARK.fee, jobs: JOBS.length };
-  const ours = priceCentsAt(now()) / 100;
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-3">
@@ -62,7 +49,7 @@ export function ThreeWays(p: { caption?: string; short?: boolean } = {}): React.
                 <h3 className="text-base font-semibold">{copy(way.name)}</h3>
               </div>
               <div className="divide-base-200 flex flex-col divide-y px-4.5 pt-1.5 pb-4.5">
-                {rows.map((row) => (
+                {ROWS.map((row) => (
                   <div key={row} className="flex flex-col gap-1 py-2.5">
                     <p className="flex flex-col gap-0.5">
                       <span className="text-base-content/70 text-xs font-bold tracking-wider uppercase">{copy(`how.value.${row}` as CopyKey, vars)}</span>
@@ -90,34 +77,11 @@ export function ThreeWays(p: { caption?: string; short?: boolean } = {}): React.
           );
         })}
       </div>
-      {!short ? (
-        <figure className="card card-border bg-base-100 min-w-0">
-          <div className="card-body gap-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="text-base font-semibold">{copy("how.value.chart")}</h3>
-              <span className="text-base-content/70 text-xs">{copy("how.value.chart.scale", { min: 0, max: SCALE_MAX.toLocaleString("en-US") })}</span>
-            </div>
-            <CostBars
-              max={SCALE_MAX}
-              rows={[
-                {
-                  name: copy("how.value.agency"),
-                  value: copy("how.value.chart.agency", { fee: AGENCY_BENCHMARK.fee }),
-                  span: [AGENCY_BENCHMARK.low, AGENCY_BENCHMARK.high],
-                },
-                { name: copy("how.value.diy"), value: copy("how.value.diy.time"), span: null },
-                { name: copy("chrome.wordmark"), value: copy("how.value.ours.cost", vars), span: [0, ours], you: true },
-              ]}
-            />
-            <figcaption className="text-base-content/70 text-xs">{source}</figcaption>
-          </div>
-        </figure>
-      ) : (
-        <p className="text-base-content/70 text-sm">
-          {p.caption === undefined ? null : `${p.caption} `}
-          {source}
-        </p>
-      )}
+      <p className="text-base-content/70 text-sm">
+        <a href={AGENCY_BENCHMARK.url} className="link" target="_blank" rel="noopener">
+          {copy("how.value.source", { providers: AGENCY_BENCHMARK.providers, year: AGENCY_BENCHMARK.year })}
+        </a>
+      </p>
     </div>
   );
 }

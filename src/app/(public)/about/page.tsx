@@ -93,7 +93,7 @@ const STEPS: readonly { n: number; href: string; title: CopyKey; line: CopyKey; 
   { n: 4, href: `${HOW}#found`, title: "how.step.4.title", line: "how.step.4.line", Icon: TrendingUp },
 ];
 
-const NEVER: readonly CopyKey[] = ["how.never.invent", "how.never.hide", "about.never.promise", "about.never.filler"];
+const NEVER: readonly CopyKey[] = ["how.never.invent", "how.never.hide", "about.never.filler"];
 const ALWAYS: readonly { key: CopyKey; Icon: LucideIcon }[] = [
   { key: "about.rules.source", Icon: LinkIcon },
   { key: "about.rules.checks", Icon: ShieldCheck },

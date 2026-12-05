@@ -94,6 +94,9 @@ export interface BillingCard {
   price: string | null;
   /** A launch customer's start day and next check-in, written in the customer's zone; `null` for anyone else. */
   customerSince: string | null;
+  /** The founder place held, or `null`; `late` where a launch customer started just after the last place went. */
+  place: number | null;
+  late: boolean;
   nextCheckIn: string | null;
   /** REQ-097 c1's one destination: Stripe's own billing surface, where the
    *  card, the invoices, the billing address, the VAT number and cancelling

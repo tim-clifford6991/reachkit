@@ -11,7 +11,7 @@ import { useAction } from "./useAction";
 import { SettingLine } from "./SettingRow";
 import type { BillingSummary } from "../billing";
 import { CARD, CARD_BODY, CARD_FOOT, CARD_LEAD, CARD_TITLE, TARGET } from "../frame";
-import { WEEK_PLAN } from "@/lib/config/constants";
+import { GUARANTEE_DAYS, OFFER_PLACES, WEEK_PLAN } from "@/lib/config/constants";
 
 /** REQ-097 c6's three statements, one key each, so the owner can write each one. */
 const BILLING_UNREADABLE_KEYS: readonly CopyKey[] = [
@@ -41,10 +41,11 @@ export function BillingPanel(p: { billing: BillingSummary }): React.JSX.Element 
   const spot = (
     <>
       <span className="badge badge-ghost badge-sm h-auto min-h-5 wrap-anywhere" data-testid="billing-spot">
-        {copy("offer.billing.spot")}
+        {billing.readable && billing.place !== null ? copy("offer.billing.place", { place: String(billing.place), places: String(OFFER_PLACES) }) : copy("offer.billing.spot")}
       </span>
       <span className="text-sm wrap-anywhere">
         {cancelled && billing.readable ? copy("offer.billing.ends", { price: amount ?? "", date: billing.accessUntil }) : copy("offer.billing.lock", { price: amount ?? "" })}
+        {billing.readable && billing.late ? ` ${copy("offer.setup.late", { price: amount ?? "", guaranteeDays: String(GUARANTEE_DAYS) })}` : null}
       </span>
     </>
   );
