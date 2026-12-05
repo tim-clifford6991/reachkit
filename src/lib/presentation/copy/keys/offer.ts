@@ -32,7 +32,7 @@ export const OFFER_COPY = Object.freeze({
   "price.interval": "a month",
   // Issue 1068, board R12-2: the price close's heading on the report.
   // Drafted; the owner corrects the wording.
-  "offer.close.heading": "Gain Ground Every Week",
+  "offer.close.heading": "Get Found on Google and AI",
   // Board PubReport (issue 1724, drafted): the offer where the report found pages to write.
   "offer.found.heading": "We Write These Pages for You",
   "offer.found.line": "Written from facts on your own site. All on autopilot.",
@@ -97,7 +97,7 @@ export const OFFER_COPY = Object.freeze({
   "offer.setup.lock": "You’re a launch customer: your price stays {price} a month as long as you stay.",
   "offer.setup.place": "You have founder place {place} of {places}. Your price stays {price} a month.",
   "offer.setup.help.all": "Stuck? Email us at {address} and we’ll help you finish.",
-  "offer.setup.late": "The last founder place went just before you started. You keep {price} a month, the full plan and the {guaranteeDays}-day guarantee.",
+  "offer.setup.late": "You keep the full plan and the {guaranteeDays}-Day Worth-It Guarantee. The founder places filled up just before you started.",
   "offer.billing.place": "Founder place {place} of {places}",
   "offer.setup.help": "Stuck? We’ll set it up with you on a call.",
   "offer.setup.book": "Book {callMinutes} Minutes",
@@ -154,6 +154,6 @@ export const OFFER_COPY = Object.freeze({
   "pricing.faq.sites.a": "Each plan covers one website and up to {weekPages} pages a week.",
   "pricing.faq.places.q": "Who gets the founder’s extras?",
   "pricing.faq.places.a": "The first {places} customers to start by {endsOn}, and a place is never reopened. Everyone who starts by then keeps {price} a month and the full plan.",
-  "mail.offer.price": "{price} a month, not {listPrice}, if you start by {endsOn}",
+  "mail.offer.price": "{price} a month, not {listPrice}, if you start by {endsOn}, saving {yearSaving} a year",
   "mail.offer.plain": "{price} a month, everything included",
 }) satisfies CopyPartition;
