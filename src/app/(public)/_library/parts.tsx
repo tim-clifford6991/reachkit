@@ -383,7 +383,6 @@ function LearnLoop(p: { steps?: Icons["steps"] } = {}): React.JSX.Element {
         <figcaption className={SMALL}>{copy("library.close.example", { business: EXAMPLES.plumber.business })}</figcaption>
       </figure>
       <div className="rounded-box bg-base-200 flex min-w-0 flex-col gap-1 p-4 text-sm">
-        <p>{copy("library.close.part")}</p>
         <p className="flex flex-wrap items-center gap-x-1">
           <span>{copy("landing.price.terms", { price: priceAt(now()) })}</span>
           <Link href={HOW_HREF} className="link link-primary inline-flex items-center gap-1">
@@ -396,18 +395,12 @@ function LearnLoop(p: { steps?: Icons["steps"] } = {}): React.JSX.Element {
   );
 }
 
-/** Your part and the price, without the loop's figure. */
-export function YourPart(): React.JSX.Element {
+/** The price, without the loop's figure. */
+export function PlanLine(): React.JSX.Element {
   const line = "flex min-w-0 flex-[1_1_17rem] items-start gap-2.5";
   const icon = "text-primary mt-0.5 flex-none";
   return (
     <div className="rounded-box bg-base-200 flex min-w-0 flex-wrap gap-x-10 gap-y-3 px-5 py-4">
-      <p className={line}>
-        <User size={20} strokeWidth={1.75} aria-hidden className={icon} />
-        <span>
-          <strong>{copy("library.close.part.label")}</strong> {copy("library.close.part.do")}
-        </span>
-      </p>
       <p className={line}>
         <Wallet size={20} strokeWidth={1.75} aria-hidden className={icon} />
         <span>
@@ -483,7 +476,7 @@ export function WeeklyLoop(p: { w: WeeklyWords; icons?: Icons; short?: true; ban
       </div>
       <WeeklyCard w={w} icons={p.icons} />
       {p.children}
-      {p.short ? <YourPart /> : <LearnLoop steps={p.icons?.steps} />}
+      {p.short ? <PlanLine /> : <LearnLoop steps={p.icons?.steps} />}
     </section>
   );
 }

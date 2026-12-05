@@ -56,7 +56,7 @@ export function llmsText(origin: string): string {
   return [
     `# ${copy("chrome.wordmark")}`,
     "",
-    `> ${copy("landing.subline")}`,
+    `> ${copy("meta.landing.description", { weekPages: HOW_FACTS.weekPages })}`,
     "",
     copy("about.why.problem"),
     "",

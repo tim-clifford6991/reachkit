@@ -1,9 +1,9 @@
 // src/app/(public)/pricing/page.tsx — BUILD §4.1 module 6, REQ-021 c4/c5 (issue #19)
 //
-// The one price surface away from any report (board Pricing): what a buyer
-// can count on beside the head, the plan card full width under it, what to
-// expect from week 1, the comparison with the other ways, the questions
-// asked before paying, and the free scan for anyone not ready yet.
+// The one price surface away from any report (board Pricing): the head with
+// the free report's link, the plan card full width under it, the comparison
+// with the other ways, the questions asked before paying, and the free scan
+// for anyone not ready yet.
 //
 // Served static (owner R-B, 2026-11-07): a refused checkout's marker is read
 // in the browser (`./refused.tsx`).
@@ -17,14 +17,14 @@
 // price from the launch rule at build.
 import React from "react";
 import type { Metadata } from "next";
-import { Award, Check, CircleCheck, CircleStop, Clock4, Eye, Gift, Globe, Mail, Pen, Plug, Search, ShieldCheck, Store, Timer, TrendingUp, type LucideIcon } from "lucide-react";
+import { Award, CircleStop, Clock4, Gift, Globe, Pen, ShieldCheck, Store, type LucideIcon } from "lucide-react";
 import { Surface } from "@/ui/layout";
-import { SETUP_MINUTES, WEEK_PLAN } from "@/lib/config/constants";
+import { WEEK_PLAN } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { PricingCard, REFUSED_IN_QUERY } from "../scan/[domain]/_modules/pricing";
 import { ScanForm } from "../_landing/ScanForm";
 import { scanFormWords } from "../_landing/scan-form-words";
-import { HOW_FACTS as F, OWN_PAGES_URL } from "../_how/facts";
+import { HOW_FACTS as F } from "../_how/facts";
 import { ThreeWays } from "../_how/compare";
 import { Head } from "../_library/head";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
@@ -46,15 +46,11 @@ const LEAD = "text-base-content/70 max-w-2xl text-lg";
 const price = (): string => priceAt(now());
 const weekPages = { weekPages: WEEK_PLAN.days };
 
-/** One section: its eyebrow, its title and lead, then what it shows. */
+/** One section: its eyebrow and title, then what it shows. */
 function Section(p: {
   id: string;
   eyebrow?: string;
   title: string;
-  body?: string;
-  band?: boolean;
-  /** What it shows sits beside the heading at desktop, not under it. */
-  beside?: boolean;
   children: React.ReactNode;
 }): React.JSX.Element {
   const heading = `${p.id}-h`;
@@ -62,13 +58,12 @@ function Section(p: {
     <section
       id={p.id}
       aria-labelledby={heading}
-      className={`border-base-300 scroll-mt-16 border-t py-12 lg:py-20 ${p.band === true ? "bg-base-100" : ""}`}
+      className="border-base-300 scroll-mt-16 border-t py-12 lg:py-20"
     >
-      <div className={`${INNER} grid grid-cols-1 items-start gap-8 ${p.beside === true ? "lg:grid-cols-2 lg:gap-12" : ""}`}>
+      <div className={`${INNER} grid grid-cols-1 items-start gap-8`}>
         <div className="flex flex-col gap-3">
           {p.eyebrow === undefined ? null : <p className="eyebrow">{p.eyebrow}</p>}
           <h2 id={heading}>{p.title}</h2>
-          {p.body === undefined ? null : <p className={LEAD}>{p.body}</p>}
         </div>
         {p.children}
       </div>
@@ -88,72 +83,6 @@ function FreeFirst(): React.JSX.Element {
   );
 }
 
-/** What a visitor can count on before paying, beside the head, then proof they can read now. */
-function BeforeYouPay(): React.JSX.Element {
-  const lines = [
-    copy("offer.before.read"),
-    copy("offer.banner.promise", { minutes: String(SETUP_MINUTES) }),
-  ];
-  return (
-    <div className="card card-border bg-base-100">
-      <div className="card-body gap-2">
-        <h2 className="text-base font-semibold">{copy("offer.before.title")}</h2>
-        <ul className="flex flex-col gap-1.5">
-          {lines.map((line) => (
-            <li key={line} className="flex items-start gap-2">
-              <Check size={16} strokeWidth={1.75} className="text-success mt-1 shrink-0" aria-hidden />
-              {line}
-            </li>
-          ))}
-        </ul>
-        <a href={OWN_PAGES_URL} className="link link-primary inline-flex min-h-6 items-center">
-          {copy("offer.before.own")}
-        </a>
-        <a href="/scans" className="link link-primary inline-flex min-h-6 items-center">
-          {copy("offer.before.scans")}
-        </a>
-      </div>
-    </div>
-  );
-}
-
-function FromWeekOne(): React.JSX.Element {
-  // The first three steps are ReachKit's own work, so they read as done; the rest wait on Google.
-  const steps = [
-    { at: copy("pricing.months.day1.at"), what: copy("pricing.months.day1.what"), icon: Timer, ours: true },
-    { at: copy("pricing.months.day2.at"), what: copy("pricing.months.day2.what"), icon: CircleCheck, ours: true },
-    { at: copy("pricing.months.monday.at"), what: copy("pricing.months.monday.what"), icon: Mail, ours: true },
-    ...([["found", Search], ["showing", Eye], ["top", TrendingUp]] as const).map(([step, icon]) => ({
-      at: copy(`how.when.${step}.at`),
-      what: copy(`how.when.${step}.what`),
-      icon,
-      ours: false,
-    })),
-  ];
-  return (
-    <div className="card card-border bg-base-100 min-w-0">
-      <div className="card-body gap-3">
-        <h3 className="text-base font-semibold">{copy("pricing.months.title")}</h3>
-        <ul className="timeline timeline-vertical timeline-compact timeline-snap-icon min-w-0 [&>li]:[--timeline-col-start:0]">
-          {steps.map((step, i) => (
-            <li key={step.at}>
-              {i > 0 ? <hr className="bg-base-300 w-px" /> : null}
-              <div className={`timeline-middle rounded-field grid size-9 place-items-center ${step.ours ? "bg-success/10 text-success" : "bg-primary/10 text-primary"}`}>
-                <step.icon size={18} strokeWidth={1.75} aria-hidden />
-              </div>
-              <div className="timeline-end mb-4 ms-3 flex min-w-0 flex-col">
-                <span className="font-bold">{step.at}</span>
-                <span className="text-sm">{step.what}</span>
-              </div>
-              {i < steps.length - 1 ? <hr className="bg-base-300 w-px" /> : null}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
-
 type Question = { q: CopyKey; a: CopyKey; icon: LucideIcon; vars?: Record<string, string | number>; launch?: true };
 
 /** The questions asked before paying, in the landing's words. */
@@ -166,7 +95,6 @@ function questions(): readonly Question[] {
   });
   return [
     landing("trial", Gift),
-    landing("start", Plug),
     landing("approve", Pen, { hours: F.windowHours }),
     landing("results", Clock4),
     { q: "landing.faq.stop.q", a: "landing.faq.stop.short", icon: CircleStop },
@@ -186,7 +114,7 @@ export default function PricingPage(): React.JSX.Element {
       arms={{
         compact: {
           kind: "declared",
-          note: "full-width bands: the head beside what to count on, the price card under it, week 1, the comparison, the questions, the closing card; each capped at max-w-6xl",
+          note: "full-width bands: the head, the price card under it, the comparison, the questions, the closing card; each capped at max-w-6xl",
         },
         medium: { kind: "same-as-below" },
         wide: { kind: "same-as-below" },
@@ -199,24 +127,21 @@ export default function PricingPage(): React.JSX.Element {
             top={<p className="eyebrow">{copy("chrome.nav.pricing")}</p>}
             title={copy("pricing.title")}
             mark={copy("pricing.title.mark")}
-            lead={<p className={LEAD}>{copy("pricing.subline", weekPages)}</p>}
-            aside={<BeforeYouPay />}
+            lead={
+              <>
+                <p className={LEAD}>{copy("pricing.subline", weekPages)}</p>
+                {/* A link, not a button: the card's Start stays the section's one solid primary. */}
+                <a href={`#${START_ID}`} className="link link-primary inline-flex min-h-6 items-center">
+                  {copy("pricing.close.title")}
+                </a>
+              </>
+            }
           />
           {/* Full width under the head, so Start sits near the top of the page at every width. */}
           <div className="mt-8 lg:mt-6">
             <PricingCard startAction={startCheckout} refused={REFUSED_IN_QUERY} free={<FreeFirst />} />
           </div>
         </section>
-
-        <Section
-          id="week1"
-          band
-          beside
-          title={copy("pricing.first.title")}
-          body={copy("pricing.first.body")}
-        >
-          <FromWeekOne />
-        </Section>
 
         <Section id="compare" eyebrow={copy("pricing.compare.eyebrow")} title={copy("pricing.compare.title", { price: price() })}>
           <ThreeWays />
@@ -238,8 +163,13 @@ export default function PricingPage(): React.JSX.Element {
                   </span>
                   {copy(item.q)}
                 </summary>
-                <div className="collapse-content text-base-content/70 ps-16 text-sm">
-                  <p>{copy(item.a, item.vars)}</p>
+                <div className="collapse-content text-base-content/70 flex flex-col gap-2 ps-16 text-sm">
+                  {/* An answer's line breaks are its paragraphs. */}
+                  {copy(item.a, item.vars)
+                    .split("\n")
+                    .map((line) => (
+                      <p key={line}>{line}</p>
+                    ))}
                 </div>
               </details>
               );

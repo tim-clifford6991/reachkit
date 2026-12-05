@@ -319,7 +319,7 @@ export const SETUP_COPY = Object.freeze({
   "setup.step.check": "Details",
   "setup.step.publishing": "Connect",
 
-  "setup.step.time": "The three steps take about 10 minutes.",
+  "setup.step.time": "Two quick checks, then one line to paste.",
 
   /** One question per step — the screen's `<h1>`. */
   "setup.step.site.question": "Is This Your Business?",

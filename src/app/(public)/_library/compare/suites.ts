@@ -21,7 +21,7 @@ export const SUITES: readonly Comparison[] = [
       heading: "What Ahrefs does well",
       paragraphs: [
         "Ahrefs runs on its own web data, collected over more than ten years. Site Explorer shows what any site ranks for and who links to it. Keywords Explorer researches searches. Rank Tracker follows positions, Site Audit crawls a site for technical issues, and Brand Radar tracks how a brand appears in AI chatbots.",
-        "There is a free plan, Ahrefs Free, for data on your own site, plus free SEO tools and an AI visibility checker. On 2026-12-05, paid plans started with Starter at €27 a month, and Lite, at €119 a month, added Site Explorer, Keywords Explorer, Rank Tracker, Site Audit and Brand Radar for one user.",
+        "There is a free plan, Ahrefs Free, for data on your own site, plus free SEO tools and an AI visibility checker. In December 2026, paid plans started with Starter at €27 a month, and Lite, at €119 a month, added Site Explorer, Keywords Explorer, Rank Tracker, Site Audit and Brand Radar for one user.",
         "If SEO is your job, or you run campaigns for clients, that depth is worth what it costs.",
       ],
     },
@@ -87,7 +87,7 @@ export const SUITES: readonly Comparison[] = [
     pickUs: [
       "You want to know who Google and AI send your buyers to.",
       "You want pages put live for you, not a longer list.",
-      "You want one plan with nothing to set up.",
+      "You want one plan that does the work for you.",
     ],
     checked: CHECKED,
     sources: [{ label: "Semrush free SEO Checker", href: "https://www.semrush.com/siteaudit/" }],
@@ -172,7 +172,7 @@ export const SUITES: readonly Comparison[] = [
     pickUs: [
       "You want your budget spent on pages, not more data.",
       "You do not want to write or put anything live yourself.",
-      "You want one plan with nothing to set up.",
+      "You want one plan that does the work for you.",
     ],
     checked: CHECKED,
     sources: [{ label: "Ubersuggest product page", href: "https://neilpatel.com/ubersuggest/" }],
@@ -235,7 +235,7 @@ export const SUITES: readonly Comparison[] = [
       paragraphs: [
         "SE Ranking tracks rankings daily, 2,000 keywords on Core and 5,000 on Growth. Around that sit a website audit, an on-page checker, keyword research, competitor research, backlink monitoring, a content editor and local rank tracking.",
         "It has moved into AI search. SE Visible follows how a brand appears in ChatGPT, Gemini, Perplexity and AI Overviews, and an AI visibility add-on tracks more prompts. The Agency Pack adds white-label reports and client seats.",
-        "On 2026-12-05, Core was €109 a month and Growth €235, both less on annual billing. There is a 14 day free trial with no credit card.",
+        "In December 2026, Core was €109 a month and Growth €235, both less on annual billing. There is a 14 day free trial with no credit card.",
       ],
     },
     does: ["choose", "results"],

@@ -4,8 +4,8 @@ import type { CopyPartition } from "../registry.ts";
 
 export const LANDING_COPY = Object.freeze({
   /** The why badge over the hero's title, and the title's catch words: a substring of `landing.headline`. */
-  "landing.hero.why": "Buyers Ask AI What to Use",
-  "landing.headline.mark": "Get Found",
+  "landing.hero.why": "Buyers Ask ChatGPT Who to Choose",
+  "landing.headline.mark": "Mentioned in ChatGPT",
   /** Every other public head's catch words, each a substring of its title key (DESIGN *Catch words*). */
   "how.headline.mark": "Gets You Found",
   "pricing.title.mark": "Everything Included",
@@ -15,7 +15,7 @@ export const LANDING_COPY = Object.freeze({
   "gallery.heading.mark": "in the Open",
   /** The offer under the field, one tick line each. */
   "landing.hero.offer.free": "Free scan and first page",
-  "landing.hero.offer.price": "Then up to {weekPages} pages a week that help buyers find you, {price} a month",
+  "landing.hero.offer.price": "Then {price} a month, everything included",
   /** The count of sites scanned, drawn only from a stored count of 100 or more. */
   "landing.hero.proof.scanned": "{count}+ sites scanned",
   "landing.hero.proof.scanned.line": "with the free scan",
@@ -55,8 +55,6 @@ export const LANDING_COPY = Object.freeze({
   "landing.plan.site.line": "Your whole site checked for problems, with the fix for each.",
   "landing.plan.tracking": "Google and ChatGPT Tracking",
   "landing.plan.tracking.line": "Where your pages sit in Google, and which ones Google’s AI and ChatGPT link to.",
-  "landing.plan.time": "Your Part",
-  "landing.plan.time.line": "Answer a few questions and connect your site. That’s all.",
   "landing.plan.control": "Edit or Stop Any Page",
   "landing.plan.control.line": "Each page waits {hours} hours before it goes live. Edit it, stop it, or do nothing.",
   "landing.plan.one": "One Plan, Everything in It",
@@ -64,9 +62,7 @@ export const LANDING_COPY = Object.freeze({
   /** The article band under the questions: one line under its heading, and each card's way in. */
   "landing.articles.sub": "ReachKit wrote and published each article, the same way it works for you.",
   "landing.articles.read": "Read",
-  // The short Learn close (canvas v36): your part and the price, each with its label in bold.
-  "library.close.part.label": "Your part:",
-  "library.close.part.do": "answer a few questions and connect your site.",
+  // The short Learn close (canvas v36): the price, its lead in bold.
   "library.close.price.lead": "{price} a month.",
   "library.close.price.rest": "One plan. Cancel any time.",
 }) satisfies CopyPartition;

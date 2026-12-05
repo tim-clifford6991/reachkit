@@ -129,6 +129,7 @@ export const PUBLIC_ROUTE_SEO = Object.freeze({
     title: "meta.compare.title",
     description: "meta.compare.description",
     indexable: true,
+    vars: { count: String(COMPARISONS.length) },
   },
   comparison: {
     route: "/compare/{tool}",

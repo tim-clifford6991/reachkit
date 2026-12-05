@@ -1,7 +1,7 @@
 // Issue 1458 — an answer page, at the address v2 published. The question
 // is the heading, the answer comes before any product is named, then the
 // free tiers drawn to one scale, each product's card, where ReachKit fits,
-// the questions people ask next, and the sources with their date.
+// the questions people ask next, and the sites its facts came from.
 import type React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -13,7 +13,7 @@ import { publicMetadata } from "../../_seo/metadata";
 import { JsonLd, articleSchemas, homeCrumb } from "../../_seo/structured";
 import { ANSWERS, answerOf, longDate } from "../../_library";
 import { BAND, BODY, CARD, LearnClose, LibraryPage, Pick, Tile, WeeklyLoop } from "../../_library/parts";
-import { Sources } from "../../_library/sources";
+import { FactsFrom } from "../../_library/sources";
 
 /** Every answer is known at build; any other address is a 404. */
 export const dynamicParams = false;
@@ -36,7 +36,6 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 const PAGE_TEST_ID = "answer";
-const SOURCES_ID = "src";
 const LABEL = "text-base-content/70 text-xs font-semibold tracking-wide uppercase";
 const SMALL = "text-base-content/70 text-sm";
 const ICON = { size: 16, strokeWidth: 1.75, "aria-hidden": true } as const;
@@ -105,10 +104,7 @@ export default async function AnswerPage({ params }: Params): Promise<React.JSX.
       />
       <p className={`${SMALL} flex flex-wrap items-center gap-x-2`}>
         <CalendarCheck {...ICON} />
-        <span>{copy("library.checked", { date: longDate(a.checked) })}</span>
-        <a href={`#${SOURCES_ID}`} className="link link-primary inline-flex min-h-11 items-center">
-          {copy("library.sources")}
-        </a>
+        <span>{copy("library.checked.at", { date: longDate(a.checked) })}</span>
       </p>
 
       <section className={`flex min-w-0 flex-col gap-4 ${BAND}`}>
@@ -191,7 +187,7 @@ export default async function AnswerPage({ params }: Params): Promise<React.JSX.
           </details>
         ))}
       </section>
-      <Sources checked={a.checked} sources={a.sources} id={SOURCES_ID} oneLine />
+      <FactsFrom sources={a.sources} />
       <LearnClose variant="answer" />
     </LibraryPage>
   );

@@ -23,7 +23,7 @@ export const CHECKERS: readonly Comparison[] = [
       paragraphs: [
         "The free SEO Analyzer takes a URL and reports what the page does well and where it falls short. You can download the report as a PDF, print it or share it. The page itself says the plugin gives more advanced reports inside WordPress.",
         "The free plugin is a real plugin, not a trial. Rank Math's pricing page lists an analysis tool with 30+ tests, Google Search Console integration, 18 schema types, a 404 monitor, automated image SEO, a keyword rank tracker and a one-click import from Yoast SEO. The checks sit beside the post, so you fix a missing meta description while you write it.",
-        "The paid plans are cheap for what they hold. On 2026-12-05 PRO was €7.99 a month billed annually, renewing at €8.99, with Business at €24.99 and Agency at €54.99 a month, all billed annually and before VAT.",
+        "The paid plans are cheap for what they hold. In December 2026, PRO was €7.99 a month billed annually, renewing at €8.99, with Business at €24.99 and Agency at €54.99 a month, all billed annually and before VAT.",
       ],
     },
     does: ["results"],
@@ -68,7 +68,7 @@ export const CHECKERS: readonly Comparison[] = [
       paragraphs: [
         "Breadth. Its page-level audit covers more than 70 SEO factors, and the score comes back as a percentage with passed, failed and warning counts, so you see the shape of the problem at a glance.",
         "The product around it goes further: a backlinks checker, a keyword position tracker with competitor comparison, automated monitoring that its page says catches issues within 24 hours, branded reports for clients or teams, and a view of how your brand appears in ChatGPT, Claude and Gemini.",
-        "On 2026-12-05 the plans were Basic at $39, Webmaster at $69 and Professional at $129 a month, or $29, $49 and $99 a month billed yearly, with a 7-day free trial.",
+        "In December 2026, the plans were Basic at $39, Webmaster at $69 and Professional at $129 a month, or $29, $49 and $99 a month billed yearly, with a 7-day free trial.",
       ],
     },
     does: ["results"],
@@ -194,7 +194,7 @@ export const CHECKERS: readonly Comparison[] = [
       paragraphs: [
         "The report is well structured. It gives sub-scores for meta information, page quality, page and link structure, server configuration and external signals, then a prioritised task list with clear recommendations. It says what its bands mean: 80% and above is a strong foundation, 30% to 79% is room to improve.",
         "The suite around it is broad: ranking monitoring in Google Search including AI Overviews, backlink monitoring and uptime monitoring.",
-        "The free Basic plan gives 5 checks a day. On 2026-12-05 Premium was €59.90 a month for 50 a day, Professional €99.90 for 100 and Agency €209.90 for 200, before VAT, each with a 14-day free trial.",
+        "The free Basic plan gives 5 checks a day. In December 2026, Premium was €59.90 a month for 50 a day, Professional €99.90 for 100 and Agency €209.90 for 200, before VAT, each with a 14-day free trial.",
       ],
     },
     does: ["results"],
@@ -285,7 +285,7 @@ export const CHECKERS: readonly Comparison[] = [
       paragraphs: [
         "The online checker is free and needs no email. It checks title tags, meta descriptions and headings, content structure, technical health such as HTTPS, canonicals, sitemap and robots.txt, and broken links and 404 errors.",
         "Its page is honest about its limits: it is great for spotting common issues, but SEO is bigger than just checks.",
-        "The Premium plugin gives feedback as you write in WordPress, suggests internal links, previews posts on Facebook and X, and can draft titles and meta descriptions for you to review. On 2026-12-05 it was €118.80 a year before VAT.",
+        "The Premium plugin gives feedback as you write in WordPress, suggests internal links, previews posts on Facebook and X, and can draft titles and meta descriptions for you to review. In December 2026, it was €118.80 a year before VAT.",
       ],
     },
     does: [],

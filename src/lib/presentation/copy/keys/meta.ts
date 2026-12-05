@@ -37,11 +37,11 @@ import type { CopyPartition } from "../registry.ts";
 
 export const META_COPY = Object.freeze({
   /* ── The two screens a stranger arrives at ────────────────────────── */
-  "meta.landing.title": "Get found on Google and ChatGPT · ReachKit",
+  "meta.landing.title": "Mentioned in ChatGPT, found on Google · ReachKit",
   /** Spent twice: the landing's `<meta name="description">` and the web
    *  manifest's `description`, which describe the same product to two
    *  readers. Read from one key rather than written twice (rule 2.4). */
-  "meta.landing.description": "Free scan, no account: see who Google and its AI answers pick instead of you. Then ReachKit publishes up to {weekPages} pages a week, new or updated, tracked on Google and ChatGPT.",
+  "meta.landing.description": "Free scan: see who Google and its AI answers name instead of you. Then ReachKit publishes up to {weekPages} pages a week and tracks you in ChatGPT and Google.",
   "meta.pricing.title": "Pricing · {price} a month · ReachKit",
   "meta.pricing.description": "One plan at {price} a month: up to {weekPages} pages a week for your site, new or updated, a weekly scan of your market, and time to stop any page before it goes live.",
 
@@ -86,8 +86,8 @@ export const META_COPY = Object.freeze({
   "meta.about.title": "About · ReachKit",
   "meta.about.description": "Who builds ReachKit and why, and the rules it keeps about what it publishes.",
   // Issue 1458: the pages Google still ranks from earlier versions. An article's own title and description are its data; the two slots below carry them.
-  "meta.compare.title": "Compare · ReachKit",
-  "meta.compare.description": "How ReachKit compares with AI writing tools, Google research tools and page checkers: what each does well, what ReachKit does instead, and when to pick which.",
+  "meta.compare.title": "ReachKit vs {count} SEO, AI tools",
+  "meta.compare.description": "How ReachKit compares with AI writing tools, research tools and page checkers. What each does well, what ReachKit does instead, and which to pick.",
   "meta.teardowns.title": "Teardowns · ReachKit",
   "meta.teardowns.description": "How real products present themselves to buyers on Google and in AI answers, read from the outside, dated and revised.",
   "meta.tools.title": "Free SEO tools · ReachKit",

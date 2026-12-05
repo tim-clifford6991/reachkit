@@ -85,12 +85,12 @@ export const MAIL_COPY = Object.freeze({
   "mail.nurture.subject.2": "Take on searches your competitors answer",
   "mail.nurture.subject.3": "Let us publish your other pages",
   "mail.nurture.body.1": "ReachKit can publish up to {weekPages} pages a week for {domain}, new or updated. It’s {offer}.",
-  "mail.nurture.body.2": "Every page ReachKit writes for {domain} targets one search your competitors already answer. Each Monday it scans your market again and shows how your pages are doing.",
+  "mail.nurture.body.2": "Each page ReachKit writes for {domain} answers a question your competitors answer today. Every Monday we ask ChatGPT and Google again, and show who they name.",
   "mail.nurture.body.3": "Your report for {domain} stays yours, and ReachKit can publish the rest. It’s {offer}.",
 
   // BUILD §4.3's setup reminder (REQ-025 c6); the last three ask a stamped founder who is not live to connect (R15).
   "mail.setupReminder.subject": "Finish setup for your first page",
-  "mail.setupReminder.body": "It takes about {setupMinutes} minutes. Then we write your first page.",
+  "mail.setupReminder.body": "Check what we found and paste one line. Then your first page goes live.",
   "mail.setupReminder.preheader": "Your first page starts after setup.",
   // Headings are Title Case and subjects sentence case (SPEC §1), so a kind headed by its news has its own heading key.
   "mail.setupReminder.heading": "Finish Setup for Your First Page",

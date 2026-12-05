@@ -38,7 +38,6 @@ export const LAUNCH_SLOTS = Object.freeze({
   endsOnFull: utc(END_MS - 1, true),
   listFrom: utc(END_MS, true),
   guaranteeDays: String(GUARANTEE_DAYS),
-  saving: euros(LIST_PRICE_EUR_CENTS - PRICE_EUR_CENTS),
   yearSaving: euros(12 * (LIST_PRICE_EUR_CENTS - PRICE_EUR_CENTS)),
   places: String(OFFER_PLACES),
   callMinutes: String(OFFER_CALL_MINUTES),

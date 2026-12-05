@@ -25,9 +25,9 @@ import {
   Tile,
   Trademarks,
   Trail,
-  YourPart,
+  PlanLine,
 } from "../../_library/parts";
-import { Sources } from "../../_library/sources";
+import { CheckedLine } from "../../_library/sources";
 import { OfferLine } from "../../_chrome/OfferLine";
 
 /** Every comparison is known at build; any other address is a 404. */
@@ -247,7 +247,7 @@ export default async function ComparisonPage({ params }: Params): Promise<React.
           <h2 id="comparison-instead">{copy("compare.item.instead")}</h2>
           <p>{copy("compare.item.instead.lead", FIGURES)}</p>
         </div>
-        <YourPart />
+        <PlanLine />
       </section>
 
       <section className={`flex min-w-0 flex-col gap-3 ${BAND}`} aria-labelledby="comparison-side">
@@ -300,7 +300,7 @@ export default async function ComparisonPage({ params }: Params): Promise<React.
         </p>
       </section>
 
-      <Sources checked={c.checked} sources={c.sources} oneLine />
+      <CheckedLine checked={c.checked} sources={c.sources} />
       <LearnClose variant="compare-tool" />
       <Trademarks />
       <BackLink href={INDEX} label={MORE} />

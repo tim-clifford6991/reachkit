@@ -13,7 +13,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Building2, FileText, MessageSquare, RefreshCw, ShieldCheck, Sparkles, TrendingUp } from "lucide-react";
 import { Surface } from "@/ui/layout";
-import { HOSTED_RETENTION_DAYS } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { HARD_RULES } from "@/lib/generate/rules/types";
 import { FIELD_SECTION_ID } from "../_landing/sections";
@@ -27,7 +26,6 @@ import { BUSINESS_KIND_NAMES } from "@/lib/market/kinds";
 import { KIND_ICON, KIND_WORD } from "../scans/kinds";
 import { HOW_FACTS as F } from "../_how/facts";
 import { EXAMPLES } from "../_how/specimen";
-import { ThreeWays } from "../_how/compare";
 import { Head } from "../_library/head";
 import { AsWeRead, PageWithSources, QuestionList, WeekOfPages, WhatToExpect, WhoGetsThem, YourPart } from "../_how/visuals";
 import { OfferLine } from "../_chrome/OfferLine";
@@ -208,7 +206,7 @@ function StartFoot(): React.JSX.Element {
 
 type Question = { q: CopyKey; a: CopyKey; vars?: Record<string, string | number> };
 
-/** The questions: the landing's full answers, word for word. */
+/** The questions, in the landing's words. */
 function questions(): readonly Question[] {
   const landing = (id: string, vars?: Question["vars"]): Question => ({
     q: `landing.faq.${id}.q` as CopyKey,
@@ -216,10 +214,10 @@ function questions(): readonly Question[] {
     vars,
   });
   return [
-    landing("stop", { days: String(HOSTED_RETENTION_DAYS) }),
+    landing("stop"),
     landing("any"),
     { q: "pricing.faq.sites.q", a: "pricing.faq.sites.a", vars: weekPages },
-    landing("german", measuredCountryLists()),
+    { q: "landing.faq.german.q", a: "landing.faq.german.short", vars: measuredCountryLists() },
   ];
 }
 
@@ -274,7 +272,6 @@ export default function HowItWorksPage(): React.JSX.Element {
         </Section>
 
         <Section id="value" band title={copy("how.value.title", { price: PRICE() })} body={copy("how.value.body")} wide>
-          <ThreeWays />
           <form action={startCheckout} data-testid={CHECKOUT_TEST_ID}>
             {/* The label follows the browser's clock, so it turns to the list price at the end before any redeploy. */}
             <ByLaunch
