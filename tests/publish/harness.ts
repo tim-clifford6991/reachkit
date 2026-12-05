@@ -191,6 +191,7 @@ export function fakeDb(): FakeDb {
     db.queries.push(query);
     let ordering: { column: string; ascending: boolean }[] = [];
     let cap: number | null = null;
+    let skip = 0;
     let inserted: Row[] | null = null;
     let insertError: { message: string; code?: string } | null = null;
 
@@ -204,7 +205,7 @@ export function fakeDb(): FakeDb {
           return (av < bv ? -1 : av > bv ? 1 : 0) * (order.ascending ? 1 : -1);
         });
       }
-      if (cap !== null) out = out.slice(0, cap);
+      if (cap !== null) out = out.slice(skip, skip + cap);
       return out.map((row) => embed(db, table, query.columns ?? "", row));
     }
 
@@ -292,6 +293,10 @@ export function fakeDb(): FakeDb {
       },
       limit(count: number) {
         cap = count;
+        return self;
+      },
+      range(from: number, to: number) {
+        [skip, cap] = [from, to - from + 1];
         return self;
       },
       insert(values: Row) {

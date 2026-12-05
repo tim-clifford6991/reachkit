@@ -58,6 +58,7 @@ interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
   in(column: string, values: readonly string[]): MinimalQueryBuilder<T>;
   order(column: string, options: { ascending: boolean }): MinimalQueryBuilder<T>;
   limit(count: number): MinimalQueryBuilder<T>;
+  range(from: number, to: number): MinimalQueryBuilder<T>;
 }
 interface MinimalClient {
   from<T>(table: string): MinimalQueryBuilder<T>;
@@ -118,26 +119,38 @@ async function horizon(a: { siteId: string; recent?: number }): Promise<{ scanId
   return { scanIds: [...new Set([...own.map((row) => row.id), ...(free.data ?? []).map((row) => row.id)])] };
 }
 
-/** Reads kept per page and source: the newest can be a refusal or an empty shell, which holds no text. */
-const NEWEST_ROWS = 2;
+/** The rows one response holds at most (PostgREST's `max_rows`): a longer listing is read page by page. */
+const PAGE = 1000;
+/** Reads of a page whose text is fetched at a time, and the rounds tried: the newest can be a refusal or an empty shell. */
+const NEWEST_ROWS = 2, ROUNDS = 3;
 
-/** Each page as it stands now: its newest own and rendered reads across every scan of the site and the free scans of
- *  its domain, whichever scan last read it (a re-run inside the own-page window reads only a few pages again). The
- *  listing is payload-free and the text is fetched by key for the kept rows only; `url` narrows it to one page. */
+/** Each page as it stands now: its newest reads with text across every scan of the site and the free scans of its
+ *  domain, whichever scan last read it (a re-run inside the own-page window reads only a few pages again). The listing
+ *  is payload-free, newest first, paged; the text is fetched by key for the kept rows only; `url` narrows it to one page. */
 async function newestText(siteId: string, url?: string): Promise<MeasuredText[]> {
   const { scanIds } = await horizon({ siteId });
   if (scanIds.length === 0) return [];
   const client = dbAdmin() as unknown as MinimalClient;
-  const listing = client.from<FetchRead & { cache_key: string; created_at: string }>("fetches").select("id, scan_id, source, cache_key, created_at").in("source", [OWN_FETCH_SOURCE, RENDERED_FETCH_SOURCE]).in("scan_id", scanIds);
-  const rows = fetchRows(await (url === undefined ? listing : listing.in("cache_key", [url, url.endsWith("/") ? url.slice(0, -1) : `${url}/`])));
-  const held = new Map<string, number>();
-  const newest = rows.sort((x, y) => Date.parse(y.created_at) - Date.parse(x.created_at)).filter((row) => {
-    const key = `${row.source} ${row.cache_key.replace(/\/+$/, "")}`, count = held.get(key) ?? 0;
-    held.set(key, count + 1);
-    return count < NEWEST_ROWS;
-  });
-  const stored = await storedText(client as unknown as TextClient, newest);
-  return [...stored.values()].filter((text) => text !== null).sort(compareMeasuredText);
+  type Listed = FetchRead & { cache_key: string };
+  const byPage = new Map<string, Listed[]>();
+  for (let from = 0, more = true; more; from += PAGE) {
+    const listing = client.from<Listed>("fetches").select("id, scan_id, source, cache_key").in("source", [OWN_FETCH_SOURCE, RENDERED_FETCH_SOURCE]).in("scan_id", scanIds);
+    const rows = fetchRows(await (url === undefined ? listing : listing.in("cache_key", [url, url.endsWith("/") ? url.slice(0, -1) : `${url}/`])).order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, from + PAGE - 1));
+    for (const row of rows) {
+      const page = row.cache_key.replace(/\/+$/, "");
+      byPage.set(page, [...(byPage.get(page) ?? []), row]);
+    }
+    more = rows.length === PAGE;
+  }
+  const out: MeasuredText[] = [];
+  let open = [...byPage.values()];
+  for (let round = 0; round < ROUNDS && open.length > 0; round++) {
+    const take = (reads: readonly Listed[]) => reads.slice(round * NEWEST_ROWS, (round + 1) * NEWEST_ROWS);
+    const stored = await storedText(client as unknown as TextClient, open.flatMap(take));
+    out.push(...[...stored.values()].filter((text) => text !== null));
+    open = open.filter((reads) => take(reads).every((row) => !stored.get(row.id)?.text));
+  }
+  return out.sort(compareMeasuredText);
 }
 
 /** One page's newest stored read that has text, customer pages only: the read a recorded passage is checked on. */

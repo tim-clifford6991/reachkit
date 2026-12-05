@@ -52,6 +52,7 @@ function fetchesBuilder() {
     gte: (column: string, value: unknown) => (filters.push({ op: "gte", column, value }), self),
     order: () => self,
     limit: () => self,
+    range: () => self,
     single: () => Promise.resolve({ data: null, error: null }),
     then(resolve: (value: { data: unknown[]; error: null }) => unknown) {
       if (verb === "insert") return Promise.resolve({ data: [], error: null }).then(resolve);
