@@ -20,11 +20,11 @@ reports low memory, swap, load, leaked processes and heavy work in the main chec
 scripts/box.mjs` (`npm run box`) reports worktrees and leftovers by hand; `--clean` never removes a
 worktree.
 
-**Deploys.** `rk-deployer` (`/root/ops/reachkit/bin/deployer.sh`) deploys every SHA of `main` to dev,
-runs `scripts/smoke.sh --free` against it, and takes a SHA to production only once that check reads
-`pass` (`state/dev-check.<sha>`), with no batching (owner 2026-10-31, `PROD_EVERY_S=0`). Once
-production is Ready it `PUT`s `https://reachkit.app/api/jobs` to sync Inngest and runs the same check
-against production (`state/prod-check.last`). A red check files or comments on one
+**Deploys.** `rk-deployer` (`/root/ops/reachkit/bin/deployer.sh`) takes main's head to production
+once per UTC day when `main` moved since the last production deploy, or sooner when the last production
+check was red. There is no standing dev build and no dev check in front of production (owner 2026-11-25).
+Once production is Ready it `PUT`s `https://reachkit.app/api/jobs` to sync Inngest and runs
+`scripts/smoke.sh --free` against production (`state/prod-check.last`). A red check files or comments on one
 `[deploy] production check red` issue. The box's changes to these scripts are the patches in
 `docs/ops/` (with dry cases `deployer-dry.sh` and `redeploy-dry.sh`); to recreate a script, apply them
 in date order.
@@ -32,7 +32,7 @@ in date order.
 | Command | Does |
 |---|---|
 | `bash /root/ops/reachkit/bin/deploy-dev-once.sh` | deploys the tip of `main` to dev, when dev has not moved after a merge |
-| `bash /root/ops/reachkit/bin/redeploy.sh --reason "<why>"` | deploys main's head to production by hand; refuses (exit 3) while `state/deploy-prod.inflight` is under 30 min old |
+| `bash /root/ops/reachkit/bin/redeploy.sh --reason "<why>"` | deploys main's head to production by hand, after a reviewed merge; a night's merges go in one deploy. Refuses (exit 3) while `state/deploy-prod.inflight` is under 30 min old, and (exit 4) while the Vercel budget pauses at the cap and under $1.50 of it is left (`state/vercel-budget-next.json`); `--urgent` overrides the budget refusal |
 
 Every production deploy is one line in `/root/ops/reachkit/state/prod-redeploy.log`: UTC time,
 target, SHA, deployment id, trigger and reason. `state/deploy-prod.sha` is the last Ready production
@@ -73,7 +73,7 @@ Never register a self-hosted runner on this repository while it is public.
 | | |
 |---|---|
 | Rule | one Vercel project, one Supabase project, one set of bindings (owner, 2026-09-08) — no duplicate projects, environments or databases |
-| Vercel | team `timclifford` (`team_lFEcKlyuKD5risdEnak7iRIm`), **Pro plan** since 2026-11-07 (#2477); project **`reachkit`** (`prj_QJUivDYYshplvV0enuc2oZNIjcnd`), production branch `main`, Node 24, Next.js preset, no root directory. Spend Management (team, Settings, Billing) is the owner's: notify at the amount and do not auto-pause, because a pause is an outage: every request answers 503 [`DEPLOYMENT_PAUSED`](https://vercel.com/docs/errors/DEPLOYMENT_PAUSED). Hobby's soft-block of 2026-11-07 answered 402 |
+| Vercel | team `timclifford` (`team_lFEcKlyuKD5risdEnak7iRIm`), **Pro plan** since 2026-11-07 (#2477); project **`reachkit`** (`prj_QJUivDYYshplvV0enuc2oZNIjcnd`), production branch `main`, Node 24, Next.js preset, no root directory. Spend Management (team, Settings, Billing) is the owner's: an $80 on-demand budget with pause on (owner, 2026-12-05). A pause is an outage: every request answers 503 [`DEPLOYMENT_PAUSED`](https://vercel.com/docs/errors/DEPLOYMENT_PAUSED) (#3686). The hourly `rk-vercel-budget` read (`/root/ops/reachkit/bin/vercel-budget-next.mjs`) opens one `[ops] Vercel on-demand budget at 90%` issue per billing cycle at 90% of the budget and changes no Vercel setting. Hobby's soft-block of 2026-11-07 answered 402 |
 | Production | `reachkit.app` (and `www.`) |
 | Development host | `dev.reachkit.app` — the same project, bound to `main`, and the same database. It is where the owner steers; it is not a separate environment |
 | Preview | none; Git deployments are off |
