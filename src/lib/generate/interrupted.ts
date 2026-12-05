@@ -40,8 +40,8 @@ export function withFirstAsk(row: WaitingRow & { readonly meta: unknown }, now: 
   return Number.isNaN(askedAt(row)) ? { ...(typeof row.meta === "object" && row.meta !== null ? row.meta : {}), [ASKED]: now.toISOString() } : null;
 }
 
-/** The restart's first ask, kept through a rewrite that replaces `meta`. */
+/** The restart's first ask and a fact rewrite's marker, kept through a rewrite that replaces `meta`. */
 export function carriedMark(meta: unknown): Record<string, unknown> {
   const kept = typeof meta === "object" && meta !== null ? (meta as Record<string, unknown>) : {};
-  return ASKED in kept ? { [ASKED]: kept[ASKED] } : {};
+  return Object.fromEntries([ASKED, "factRewrite"].filter((key) => key in kept).map((key) => [key, kept[key]]));
 }

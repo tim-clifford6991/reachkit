@@ -13,6 +13,17 @@ export interface SetPage {
   scan: string;
   /** The live version a page left for the customer stands as, so the mail can link it. */
   live?: string;
+  /** On a corrected page whose title, H1 or a table cell stated the old figure: the mentions corrected, its rank's weight. */
+  about?: number;
+  /** The version that rewrote the page around the new figure, or `planned` where Monday's refresh holds the page. */
+  rewrite?: string;
+}
+
+/** The applied sets, newest first, with the sentence each now reads and its pages. */
+export async function appliedSets(siteId: string): Promise<{ key: string; now: string; pages: SetPage[] }[]> {
+  const { data, error } = await dbAdmin().from("fact_changes").select("set_key, now, pages, applied_at").eq("site_id", siteId).not("applied_at", "is", null).order("applied_at", { ascending: false });
+  if (error) throw new Error(`fact-changes: could not read the applied sets: ${error.message}`);
+  return (data ?? []).map((row) => ({ key: row.set_key, now: row.now, pages: Array.isArray(row.pages) ? (row.pages as unknown as SetPage[]) : [] }));
 }
 
 /** Claims each set once; a set already stored is left as it is. */
