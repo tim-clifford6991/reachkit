@@ -86,7 +86,7 @@ export const ANSWERS: readonly Answer[] = [
       rows: [
         ["Shows who sits above you on Google", "Shows who sits above you, and whether AI answers mention you"],
         ["Updates weekly or daily", "Checks Google and AI answers again every Monday"],
-        ["You decide what to write, and write it", `Up to ${P.weekPages} pages a week go live on your website. Never filler.`],
+        ["You decide what to write, and write it", `Up to ${P.weekPages} pages a week, written for you and live on your website.`],
       ],
       pickThem: {
         name: "Seobility or Moz",
