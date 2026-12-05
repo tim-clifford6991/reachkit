@@ -26,6 +26,8 @@ import { mentionsOn } from "@/lib/fact-changes/match";
 import eur49 from "../../golden/fact-changes/set-eur-49-main.json";
 import { dueApprovals, enterReview, publishDueAt } from "@/lib/publish/attempt/window";
 import { textRowOf } from "@/lib/measure/text-store";
+import { rewriteChangedFact } from "@/lib/fact-changes/rewrite";
+import { CAPS } from "@/lib/config/constants";
 
 const ZONE = "America/New_York";
 
@@ -239,6 +241,25 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     expect(await stopFactChange(token)).toMatchObject({ ok: false, reason: "used" });
     await pass("2026-12-14T05:00:00.000Z");
     expect([versions().length, await weekNotices("s1", "scan-3")]).toEqual([1, []]);
+  });
+
+  it.runIf(email !== "owner@example.com")("its page about the fact is rewritten once a site-week, only from what the date left: none at the site's cap, then one write over two ticks and a second day", async () => {
+    Object.assign(await entered(), { state: "published" });
+    const scan = report().scanId, set = db.rows("fact_changes")[0]!;
+    db.seed("scans", [...db.rows("scans"), { id: scan, site_id: "s1", domain: "reachkit.app" }]);
+    db.seed("publications", [...db.rows("publications"), { id: "p-fix", site_id: "s1", draft_id: versions()[0]!.id, live_url: LIVE, published_at: "2026-12-08T09:00:00.000Z", unpublished_at: null, destination: "hosted" }]);
+    Object.assign(set, { applied_at: "2026-12-07T05:00:00.000Z", pages: (set.pages as Row[]).map((one) => ({ ...one, about: 1 })) });
+    Object.assign(db.rows("opportunities")[0]!, { evidence: { family: "write", query: "aeo vs geo", volume: { kind: "measured", value: 90, at: "2026-11-30T00:00:00.000Z" } } });
+    const tick = (at: string) => rewriteChangedFact({ siteId: "s1", hour: new Date(at), now: new Date(at) });
+    const spent = () => db.rows("fetches").filter((row) => row.scan_id === scan).map((row) => Number(row.cost_cents));
+    db.seed("fetches", [...db.rows("fetches"), { id: "cap", scan_id: "scan-1", cost_cents: CAPS.DAILY_SITE_C }]);
+    createMock.mockClear();
+    expect([await tick("2026-12-09T05:00:00.000Z"), createMock.mock.calls.length, spent(), (set.pages as Row[])[0]!.rewroteAt]).toEqual(["no_room", 0, [], undefined]);
+    db.seed("fetches", db.rows("fetches").filter((row) => row.id !== "cap"));
+    await tick("2026-12-09T06:00:00.000Z");
+    const calls = createMock.mock.calls.length;
+    expect([await tick("2026-12-09T07:00:00.000Z"), await tick("2026-12-10T05:00:00.000Z"), calls > 0, createMock.mock.calls.length]).toEqual(["this_week", "this_week", true, calls]);
+    expect([db.rows("opportunities").filter((row) => row.type === "refresh_page").length, spent().reduce((x, y) => x + y, 0) <= CAPS.DRAFT_C]).toEqual([1, true]);
   });
 
   it.runIf(email !== "owner@example.com")("the customer's edit of the live page during the window wins: its change never publishes", async () => {
