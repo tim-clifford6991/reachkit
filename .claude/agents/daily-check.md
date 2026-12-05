@@ -33,9 +33,11 @@ For each one, report the evidence and PASS / FAIL / NO-DATA. NO-DATA is not a fa
 3. **Generation:** `draft_days` per site. Count outcomes and reasons. A `no_page` with a rule or `step_failed` reason is a FAIL; name the reason. Report `drafts` created and their `state`, and `rule_failures` grouped by rule.
    - **Research:** from `get_runtime_logs`, the `draft_researched` and `draft_research_failed` lines of 24 h. A draft the type ladder moves logs one per type tried, so keep the last `skipped` line of each `opportunity`, then count by outcome: researched (no `skipped`), failed, or `skipped` with its reason (`type`, `held`, `cap`). A `type` skip whose opportunity's `target_query` reads as a how-to (the `guide` and `guideStart` words in `src/lib/locale/language/`) is a WARN; name the query.
 4. **Posting and serving:** new `publications`; live hosted pages answer 200 (sample up to 3 from the sitemap); the sitemap and RSS answer 200; a page that should be live is not 404 or 410.
+   - `announced_at` is the WebSub hub ping, 0¢ and never a mail: print it as "hub ping {time}". A stamp later than the publish time is the one-time re-announce of a page Google has not crawled after 7 days, named as such and never a mail risk or a WARN. Duplicate mails are judged in item 5 only.
 5. **Mails:** the mail and job tables show sends, or show none due; `job_error_mails` rows (each one is an incident).
 6. **Jobs:**
-   - every cron job's `job_runs` row ran within its expected cadence, with `last_outcome` ok, ran or skipped;
+   - cadence is read from `job_runs` only: every cron job's row ran within its expected cadence, with `last_outcome` ok, ran or skipped;
+   - `job_days.invocations` counts calls to `/api/jobs`, one per step, never runs, so it is never compared with runs due. Print it as calls per tick (the calls whose `site_id` is null ÷ the ticks in the window; an idle `scan/rescore` reads about 4) and the per-site run calls apart. None of it is a WARN, except a job whose calls per tick more than double against the report 7 days earlier on a day with no deploy (item 7): that WARN names the job as a cost signal;
    - an event job (`trigger: { kind: "event" }` in `src/jobs/`) whose `last_run_at` is before the window is "idle since {date} (last: {outcome}, {error})", never FAIL on that past outcome; {error} is its latest `job_error_mails.error_name`, or "none recorded". One that ran inside the window is judged as a cron job is;
    - no `stale_alerted_at` in 24 h;
    - Vercel runtime errors in 24 h (`get_runtime_errors`).
