@@ -1,9 +1,11 @@
 // SPEC §7 *The content standard*: which rivals' own pages a page reads, and where each read page stands as a source.
 // Judged from its address and its words, in code, at 0¢.
+import { RESEARCH } from "@/lib/config/constants";
 import { languagePack, SHAPES } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import { brandOf } from "@/lib/market/questions/select";
 import { nameLetters, registrableDomain } from "@/lib/market/rivals/domains";
+import { topicWords } from "@/lib/opportunities/intent";
 import type { MarketFact } from "./research";
 
 export type SourceTier = "primary" | "original" | "publication" | "review" | "vendor" | "other" | "wire";
@@ -12,13 +14,7 @@ export const TIERS: readonly SourceTier[] = ["primary", "original", "publication
 /** No outside site is cited on more of a site's pages in one committed week. */
 const WEEK_PAGES_PER_SITE = 3;
 
-export function hostOf(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "").toLowerCase();
-  } catch {
-    return "";
-  }
-}
+export const hostOf = (url: string): string => (URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, "").toLowerCase() : "");
 
 export const sameSite = (host: string, domain: string): boolean => host === domain || host.endsWith(`.${domain}`);
 const siteOf = (url: string): string => registrableDomain(url) ?? hostOf(url);
@@ -33,16 +29,10 @@ const DOCS_SEGMENT_RE = /^(?:docs|documentation|help|support|developers?|kb|hc|k
 /** Whether an address is a platform's or an authority's own documentation: a `primary` source. A rival's own help
  *  page is not one — a rival is read for what it sells, never as the authority on a task. */
 export function primaryAddress(url: string, rivals: readonly string[] = []): boolean {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return false;
-  }
   const host = hostOf(url);
   if (host === "" || rivals.some((rival) => sameSite(host, rival))) return false;
   if (AUTHORITY_HOST_RE.test(host) || DOCS_LABEL_RE.test(host.split(".")[0] ?? "")) return true;
-  return DOCS_SEGMENT_RE.test(parsed.pathname.split("/").filter(Boolean)[0]?.toLowerCase() ?? "");
+  return DOCS_SEGMENT_RE.test(new URL(url).pathname.split("/").filter(Boolean)[0]?.toLowerCase() ?? "");
 }
 
 // A paid press-release wire, by its name in the address or the syndicated text: the seller's own word, never independent.
@@ -108,10 +98,15 @@ export function studySubject(a: { target: string; market?: string; options?: boo
   return market || (rest.length === 0 || name.trim() === "" ? a.target : [`"${name.trim()}"`, ...rest.map((part) => part.trim())].filter(Boolean).join(" "));
 }
 
-/** The pages behind a site's stored market changes (the news its weekly pass already bought), dated inside a year, newest first, each with its publisher. */
-export function marketNewsRows(weeks: readonly { changes: unknown[] }[], today: Date): { url: string; publishedAt: string; source: string }[] {
-  const since = new Date(today.getTime() - 365 * 86_400_000).toISOString().slice(0, 10), claims = weeks.flatMap((week) => (week.changes as { claims?: { url: string; publisher: string; publishedAt: string }[] }[]).flatMap((change) => change.claims ?? []));
-  return [...new Map(claims.filter((claim) => claim.publishedAt >= since).sort((x, y) => y.publishedAt.localeCompare(x.publishedAt)).map((claim) => [claim.url, { url: claim.url, publishedAt: claim.publishedAt, source: claim.publisher }])).values()];
+/** The pages behind a site's stored market changes (the news its weekly pass already bought), dated inside `newsMaxAgeDays`, each with its publisher: most words shared with `subject` first (a ranking, none dropped), then newest. */
+export function marketNewsRows(weeks: readonly { changes: unknown[] }[], today: Date, subject: string): { url: string; publishedAt: string; source: string }[] {
+  const since = new Date(today.getTime() - RESEARCH.newsMaxAgeDays * 86_400_000).toISOString().slice(0, 10), words = topicWords(subject), claims = weeks.flatMap((week) => (week.changes as { title?: string; claims?: { url: string; publisher: string; publishedAt: string; quote?: string }[] }[]).flatMap((change) => (change.claims ?? []).map((claim) => ({ ...claim, shared: [...topicWords(`${change.title ?? ""} ${claim.quote ?? ""}`)].filter((word) => words.has(word)).length }))));
+  return [...new Map(claims.filter((claim) => claim.publishedAt >= since).sort((x, y) => y.shared - x.shared || y.publishedAt.localeCompare(x.publishedAt)).map((claim) => [claim.url, { url: claim.url, publishedAt: claim.publishedAt, source: claim.publisher }])).values()];
+}
+
+/** Each site's first page before any site's second, otherwise in their order: two slots go to two sites wherever two are read. */
+export function bySite<T extends { url: string }>(pages: readonly T[], seen = new Map<string, number>()): T[] {
+  return pages.map((page) => ({ page, nth: seen.set(siteOf(page.url), (seen.get(siteOf(page.url)) ?? -1) + 1).get(siteOf(page.url))! })).sort((x, y) => x.nth - y.nth).map(({ page }) => page);
 }
 
 /** Each claim with its tier, and `capped` where its site already fills the week; a rival's own page is never capped. `names` are the

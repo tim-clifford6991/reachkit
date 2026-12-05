@@ -86,7 +86,7 @@ import { googleWrapper, isPlatformDomain, nameLetters, registrableDomain } from 
 import type { Locale } from "@/lib/locale/locales";
 import type { NewsRow } from "@/lib/vendors/dataforseo/types";
 import { inTurn, newestCredible, ownPagesFirst } from "./claims";
-import { byTier, cappedSites, compares, credibleAt, hostOf, mixOf, namedIn, pressWire, primaryAddress, marketNewsRows, rivalsInScope, sameSite, studySubject, tiered, withRoom, type SourceMix, type SourceTier } from "./source-tier";
+import { byTier, bySite, cappedSites, compares, credibleAt, hostOf, mixOf, namedIn, pressWire, primaryAddress, marketNewsRows, rivalsInScope, sameSite, studySubject, tiered, withRoom, type SourceMix, type SourceTier } from "./source-tier";
 import { readClaims } from "./claims-read";
 import { sourcedBlocks, toOriginals, type SourcedBlock } from "./original";
 import { datedOf, datesOf, type ClaimDates, type PageDates } from "./dated";
@@ -683,8 +683,8 @@ export async function researchMarket(
     const credible = (page: ReadPage): boolean => credibleAt(page.url, a.locale.language, [...inForce, ...rivalDomains]);
     const search = { ...newsReads({ ...a, recent: { searches: [studySubject({ target, market: compares({ target, options: a.options }) ? a.marketWords?.[0] : undefined, options: a.options })] } })[0]!, freshnessDays: CACHE_WINDOWS_D.serp };
     const held = studies.some(credible) ? undefined : [...studyReads.slice(RESEARCH.studies), ...readable.slice(RESEARCH.topResults).map((read) => read.page)].find(credible), searched = studies.some(credible) || held !== undefined || c.capHit() ? null : await serpNews(c, search).then((rows) => readRows(rows.kind === "unmeasured" ? [] : rows.value));
-    const fallback = searched === null || searched.pages.length > 0 ? null : await readRows(marketNewsRows(await (await import("@/lib/scan/weekly/store")).readMarketChanges({ siteIds: [a.siteId], from: new Date(a.today.getTime() - 35 * 86_400_000).toISOString().slice(0, 10) }).catch(() => []), a.today));
-    const backups = held === undefined ? [...(searched?.pages ?? []), ...(fallback?.pages ?? [])].slice(0, RESEARCH.studies) : [held];
+    const fallback = searched === null || searched.pages.length > 0 ? null : await readRows(marketNewsRows(await (await import("@/lib/scan/weekly/store")).readMarketChanges({ siteIds: [a.siteId], from: new Date(a.today.getTime() - RESEARCH.marketChangesDays * 86_400_000).toISOString().slice(0, 10) }).catch(() => []), a.today, target));
+    const backups = held === undefined ? [...(searched?.pages ?? []), ...bySite(fallback?.pages ?? [])].slice(0, RESEARCH.studies) : [held];
     studiesFrom = held !== undefined || backups.length === 0 ? "study" : searched!.pages.length > 0 ? "news" : "market_changes";
     if (!studies.some(credible) && backups.length === 0) console.warn(JSON.stringify({ event: "draft_credible_none", siteId: a.siteId, query: search.query, rows: searched?.rows ?? 0, read: searched?.pages.length ?? 0, refused: searched === null, fallback: fallback?.pages.length ?? 0 }));
     found.push(...[...studies.slice(0, RESEARCH.studies - backups.length), ...backups].map((page) => ({ ...page, kind: primary(page.url) ? ("primary" as const) : ("study" as const) })));
