@@ -9,7 +9,8 @@ import { ARROW_NUDGE, CARD_LIFT } from "@/ui/lift";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
 import { cardLines, COMPARISONS, COMPARISON_GROUPS, type Comparison } from "../_library";
-import { BAND, CompareCard, GROUP_ICON, LearnClose, LibraryPage, Tile, Trademarks, YourPart } from "../_library/parts";
+import { BAND, CompareCard, GROUP_ICON, LearnClose, LibraryPage, ScanJump, Tile, Trademarks, YourPart } from "../_library/parts";
+import { OfferLine } from "../_chrome/OfferLine";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.compare);
 
@@ -60,11 +61,18 @@ export default function ComparePage(): React.JSX.Element {
     (g) => g.entries.length > 0
   );
   return (
+    <>
+    <OfferLine see />
     <LibraryPage
       testId={PAGE_TEST_ID}
       title={copy("compare.title")}
       mark={copy("compare.title.mark")}
-      lead={<p className="text-lg">{copy("compare.lead")}</p>}
+      lead={
+        <>
+          <p className="text-lg">{copy("compare.lead")}</p>
+          <ScanJump />
+        </>
+      }
       aside={<CompareCard />}
       wide
     >
@@ -113,5 +121,6 @@ export default function ComparePage(): React.JSX.Element {
       <LearnClose variant="compare" />
       <Trademarks />
     </LibraryPage>
+    </>
   );
 }

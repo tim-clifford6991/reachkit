@@ -21,12 +21,14 @@ import {
   LearnClose,
   LibraryPage,
   Pick,
+  ScanJump,
   Tile,
   Trademarks,
   Trail,
   YourPart,
 } from "../../_library/parts";
 import { Sources } from "../../_library/sources";
+import { OfferLine } from "../../_chrome/OfferLine";
 
 /** Every comparison is known at build; any other address is a 404. */
 export const dynamicParams = false;
@@ -206,13 +208,20 @@ export default async function ComparisonPage({ params }: Params): Promise<React.
   const wordmark = copy("chrome.wordmark");
 
   return (
+    <>
+    <OfferLine see />
     <LibraryPage
       testId={PAGE_TEST_ID}
       title={c.heading ?? c.title}
       trail={
         <Trail label={copy("compare.item.trail")} href={INDEX} index={copy(EYEBROW)} here={group === undefined ? undefined : copy(group.name)} />
       }
-      lead={<p className="text-lg">{c.intro}</p>}
+      lead={
+        <>
+          <p className="text-lg">{c.intro}</p>
+          <ScanJump />
+        </>
+      }
       aside={
         <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-1">
           <Pick title={<h2 className="text-xl">{copy("compare.item.pick.them", { name: c.name })}</h2>} items={c.pickThem} Icon={GROUP_ICON[c.group]} />
@@ -296,5 +305,6 @@ export default async function ComparisonPage({ params }: Params): Promise<React.
       <Trademarks />
       <BackLink href={INDEX} label={MORE} />
     </LibraryPage>
+    </>
   );
 }
