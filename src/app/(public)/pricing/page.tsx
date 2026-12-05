@@ -163,8 +163,13 @@ export default function PricingPage(): React.JSX.Element {
                   </span>
                   {copy(item.q)}
                 </summary>
-                <div className="collapse-content text-base-content/70 ps-16 text-sm">
-                  <p>{copy(item.a, item.vars)}</p>
+                <div className="collapse-content text-base-content/70 flex flex-col gap-2 ps-16 text-sm">
+                  {/* An answer's line breaks are its paragraphs. */}
+                  {copy(item.a, item.vars)
+                    .split("\n")
+                    .map((line) => (
+                      <p key={line}>{line}</p>
+                    ))}
                 </div>
               </details>
               );
