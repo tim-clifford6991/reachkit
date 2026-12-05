@@ -16,8 +16,6 @@
 // **The `draft-ready` mail is sent**, and the stop link the veto tests redeem is read back out of it.
 // **The copy registry is a fixture**, as in journeys 02–04: `copy()` refuses an owner-owed key; `COPY` stays real.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-// The fixture site is a test site, so the owner's test write runs for it (`WEEKLY_RERUN_SITES`, read once at import).
-vi.hoisted(() => void (process.env.WEEKLY_RERUN_SITES = "22222222-2222-4222-8222-222222222222"));
 import { captureMail } from "./harness";
 import { textRowOf } from "@/lib/measure/text-store";
 import { actionsFor } from "@/app/(account)/app/calendar/actions";
@@ -427,7 +425,7 @@ beforeEach(async () => {
   payingCustomer();
 
   db.seed("users", [{ id: USER_ID, email: EMAIL, notify: null }]);
-  db.seed("sites", [{ id: SITE_ID, user_id: USER_ID, domain: SITE_DOMAIN, mode: "autopilot", veto_hours: VETO.defaultHours, publish_time: null, publishing_enabled: true, timezone: TIME_ZONE }]);
+  db.seed("sites", [{ id: SITE_ID, user_id: USER_ID, domain: SITE_DOMAIN, mode: "autopilot", veto_hours: VETO.defaultHours, publish_time: null, publishing_enabled: true, timezone: TIME_ZONE, is_test: true }]);
   db.seed("destinations", [{ id: DEST_ID, site_id: SITE_ID, kind: "wordpress", health: "ok", config: seal({ baseUrl: WP_BASE, username: "reachkit", applicationPassword: "abcd efgh ijkl mnop" }) }]);
   db.seed("drafts", []);
   db.seed("publications", []);

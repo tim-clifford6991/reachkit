@@ -1,21 +1,19 @@
-// The box's one way to start reachkit.app's re-run or test write: its own secret, the owner's daily caps, and a payload no caller composes.
+// The box's one way to start a named test site's re-run or test write: its own secret, the owner's daily caps, and a payload no caller composes.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { env } from "@/lib/config/env";
 import { dbAdmin } from "@/lib/db";
 import { tellOwner } from "@/lib/mail/ops/incident";
-import { isTestSite } from "@/lib/scan/weekly/rerun";
 import { localDay, weekStartFor } from "@/lib/scan/weekly/week";
 
-const SITE_DOMAIN = "reachkit.app";
 const CLAIM = "box_trigger";
 const OCCASION = "box-trigger";
 const CAP = { rerun: 2, test: 4 } as const;
 const RAN = { rerun: "weekly_rerun", test: "draft_test" } as const;
 
 const Body = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("rerun"), early: z.literal(true).optional(), mail: z.literal(true).optional() }),
-  z.strictObject({ kind: z.literal("test"), date: z.iso.date().optional() }),
+  z.strictObject({ kind: z.literal("rerun"), domain: z.string().min(1), early: z.literal(true).optional(), mail: z.literal(true).optional() }),
+  z.strictObject({ kind: z.literal("test"), domain: z.string().min(1), date: z.iso.date().optional() }),
 ]);
 type Kind = keyof typeof CAP;
 
@@ -63,11 +61,10 @@ async function accepted(body: z.infer<typeof Body>, now: Date, send: Send): Prom
   const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
   if (minute >= 450 && minute < 510) return { status: 409, body: { error: "quiet_window" } };
   const db = dbAdmin();
-  const sites = await db.from("sites").select("id, domain, timezone").eq("domain", SITE_DOMAIN);
+  const sites = await db.from("sites").select("id, domain, timezone").eq("domain", body.domain).eq("is_test", true);
   if (sites.error !== null) throw new Error(`box trigger: could not read the site: ${sites.error.message}`);
-  const listed = sites.data.filter((row) => isTestSite(row.id));
-  if (listed.length !== 1) return { status: 409, body: { error: "not_a_test_site" } };
-  const site = { id: listed[0]!.id, domain: listed[0]!.domain ?? SITE_DOMAIN, zone: listed[0]!.timezone ?? "UTC" };
+  if (sites.data.length !== 1) return { status: 409, body: { error: "not_a_test_site" } };
+  const site = { id: sites.data[0]!.id, domain: body.domain, zone: sites.data[0]!.timezone ?? "UTC" };
   const kind: Kind = body.kind;
 
   const claimed = await db.from("ops_events").select("id", { count: "exact", head: true })

@@ -1,20 +1,26 @@
-// A listed test site's week measured again on a fresh weekly budget, so the owner can evaluate a pass as often as needed. Temporary.
+// A test site's week measured again on a fresh weekly budget, so the owner can evaluate a pass as often as needed. Temporary.
 // The re-run measures on a row of its own, so its `WEEK` budget starts at 0¢, and takes the week only once it finishes.
-import { env } from "@/lib/config/env";
 import { dbAdmin } from "@/lib/db";
 import { recordOpsEvent } from "@/lib/ops/events";
 import type { WeeklyOutcome } from "./run";
 
-/** Whether the site is on the owner's server-side list; unset, none is. */
-export function isTestSite(siteId: string): boolean {
-  return env.WEEKLY_RERUN_SITES.includes(siteId);
+/** Whether the site's row is marked a test site; only the service role sets it. */
+export async function isTestSite(siteId: string): Promise<boolean> {
+  const { data, error } = await dbAdmin().from("sites").select("is_test").eq("id", siteId).maybeSingle();
+  if (error !== null) throw new Error(`weekly rerun: could not read the site: ${error.message}`);
+  return data?.is_test === true;
 }
 
-/** Whether the site's or the product's day has no room left; a day that cannot be read has none. */
+/** Whether the test sites' shared day, or the product's, has no room left; a day that cannot be read has none.
+ *  Every test site's spend is summed against one site's cap, so the owner's tests never use up the product's day. */
 export async function dayRefused(siteId: string, now: Date): Promise<boolean> {
   const daily = await import("@/lib/costs/daily");
-  const [site, day, ceiling] = await Promise.all([daily.readSiteDaySpendCents(siteId, now), daily.readDaySpendCents(now), daily.readDayCeilingCents(now)]);
-  return site === null || day === null || daily.siteCeilingReached(site) || daily.ceilingReached(day, ceiling);
+  const tests = await dbAdmin().from("sites").select("id").eq("is_test", true);
+  if (tests.error !== null) return true;
+  const ids = [...new Set([siteId, ...tests.data.map((row) => row.id)])];
+  const [sites, day, ceiling] = await Promise.all([Promise.all(ids.map((id) => daily.readSiteDaySpendCents(id, now))), daily.readDaySpendCents(now), daily.readDayCeilingCents(now)]);
+  if (sites.includes(null) || day === null) return true;
+  return daily.siteCeilingReached(sites.reduce<number>((sum, cents) => sum + (cents ?? 0), 0)) || daily.ceilingReached(day, ceiling);
 }
 
 /** One ops row per re-run, coded by its week since a code holds 40 characters, its key in the read: what came of it and every cent its row's ledger carries. */

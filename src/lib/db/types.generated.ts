@@ -1684,6 +1684,7 @@ export type Database = {
           hosting_end_notice_at: string | null
           hosting_end_reminder_at: string | null
           id: string
+          is_test: boolean
           language: string | null
           market: Json | null
           mode: string
@@ -1720,6 +1721,7 @@ export type Database = {
           hosting_end_notice_at?: string | null
           hosting_end_reminder_at?: string | null
           id?: string
+          is_test?: boolean
           language?: string | null
           market?: Json | null
           mode?: string
@@ -1756,6 +1758,7 @@ export type Database = {
           hosting_end_notice_at?: string | null
           hosting_end_reminder_at?: string | null
           id?: string
+          is_test?: boolean
           language?: string | null
           market?: Json | null
           mode?: string

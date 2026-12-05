@@ -236,16 +236,17 @@ events: `weekly/refresh/subject` with `first: true` when a setup completes (`src
 `publish/verify` after a publication (`src/jobs/engine.ts`), and `scan/finish-reads` after a free
 pass that left searches unread (`src/lib/scan/run.ts`).
 
-#### The box's trigger: reachkit.app's re-run and test write
+#### The box's trigger: a test site's re-run and test write
 
 `POST /api/ops/trigger` (`src/lib/ops/trigger.ts`) sends only the two test-site events below, only
-for the one `sites` row whose domain is `reachkit.app` and whose id is in `WEEKLY_RERUN_SITES`, and
-builds the payload and key itself. The body is `{"kind":"rerun"}`, optionally with `"early":true`
-(next Monday's week) and `"mail":true` (send the Monday mail again, once per re-run row), or `{"kind":"test"}`, optionally with `"date":"YYYY-MM-DD"` (site-local today to
+for the one `sites` row whose domain is the body's `"domain"` and whose `is_test` is true, and
+builds the payload and key itself. A test site is a `sites` row with `is_test` true, set only by the
+service role (never a customer). The body is `{"kind":"rerun","domain":"<domain>"}`, optionally with `"early":true`
+(next Monday's week) and `"mail":true` (send the Monday mail again, once per re-run row), or `{"kind":"test","domain":"<domain>"}`, optionally with `"date":"YYYY-MM-DD"` (site-local today to
 today+7; else the earliest open planned date from tomorrow, else tomorrow). Refusals, all at 0¢ and
 before any claim: no or wrong secret 401 (unset secret: every call), any other body 400,
-`KILL_SWITCH` 423, 07:30–08:30 UTC 409 `quiet_window`, no listed site 409 `not_a_test_site`, over the
-day's cap 429 `{kind, count, cap}`. The cap is **2 re-runs and 4 test writes a UTC day**, counted from
+`KILL_SWITCH` 423, 07:30–08:30 UTC 409 `quiet_window`, no test site with that domain 409 `not_a_test_site`, over the
+day's cap 429 `{kind, count, cap}`. The cap is **2 re-runs and 4 test writes a UTC day per test site**, counted from
 `ops_events` rows of kind `box_trigger` (code `rerun:<weekStart>:<n>` or `test:<publishDate>:<n>`,
 read `{key}`), each claimed before its send through `box_trigger_claim`, which counts the day's claims and inserts under one lock; `<n>` is one more than any
 key already stored for that week or date. A conflicting claim answers 409 `retry`, a claim that
@@ -257,7 +258,7 @@ day.
 ```bash
 curl -sS -X POST https://reachkit.app/api/ops/trigger \
   -H "Authorization: Bearer $(cat /root/ops/reachkit/secrets/box-trigger.secret)" \
-  -H 'content-type: application/json' -d '{"kind":"test"}'
+  -H 'content-type: application/json' -d '{"kind":"test","domain":"reachkit.app"}'
 ```
 
 Never `-v`, never `echo` the secret, never put it in a command logged to an issue. To rotate it, write a
@@ -284,23 +285,24 @@ Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reach
   `not_next_week` before spend; a second send for the same week is `already_measured` at 0¢. Never
   send it without `early` and with `at` in the future: that claims next week and plans from that
   Monday, not from the first unwritten date.
-- **A test site's week, measured again on a fresh budget** (temporary). Only a site whose id is in
-  the Vercel value `WEEKLY_RERUN_SITES` (comma-separated site ids, set by the owner; unset, no site
-  qualifies) may re-run; any other is refused `not_a_test_site` at 0¢. The owner sends
+- **A test site's week, measured again on a fresh budget** (temporary). Only a test site (`sites.is_test`)
+  may re-run; any other is refused `not_a_test_site` at 0¢. A test site needs no payment: its re-run
+  skips the access check, and every other path (the Monday pass, the 08:03 write, publishing) keeps it. The owner sends
   `weekly/refresh/subject` with `{siteId, domain, zone, weekStart: <the site's current local
   Monday>, at: <now, ISO>, rerun: true, key: "weekly:<siteId>:<weekStart>:rerun:<n>"}`, a new `<n>`
   each time (the same key twice is one run), and `mail: true` only to send the Monday mail again.
   It measures on a row of its own under a fresh `WEEK_C` 59¢; the week's row is replaced only when it finishes, so a failed re-run leaves
   the week as it was. The plan recommits from the first unwritten date, and `market_changes` and
-  `publication_weeks` are written again. `DAILY_SITE_C` and the product's day ceiling still apply:
-  a day already at either is refused `spend_ceiling` before spend. Each re-run writes one
+  `publication_weeks` are written again. **All test sites share one day**: their
+  spend summed is held to one site's `DAILY_SITE_C` 550¢, beside the product's day ceiling, so the owner's
+  tests never use up the product's day; a day at either, or one that cannot be read, is refused `spend_ceiling` before spend. Each re-run writes one
   `ops_events` row of kind `weekly_rerun`, code its key, read `{weekStart, scanId, cents, outcome}`.
   Add `early: true` with next Monday's `weekStart` to re-run an early pass.
 - **A test site's page for a date, written now** (temporary). The owner sends `draft/generate/subject`
   with `{siteId, publishDate: <the site-local date, YYYY-MM-DD>, hour: <now, ISO>, test: true,
   key: "draft:<siteId>:<publishDate>:test:<n>"}`, a new `<n>` each time (the same key twice is one
-  run). Only a site in `WEEKLY_RERUN_SITES` may; any other is refused `not_a_test_site` at 0¢, and a
-  day already at `DAILY_SITE_C` or the product's day ceiling is refused `spend_ceiling` before spend.
+  run). Only a test site (`sites.is_test`) may; any other is refused `not_a_test_site` at 0¢, and a
+  day already at the test sites' shared `DAILY_SITE_C` or the product's day ceiling is refused `spend_ceiling` before spend.
   It runs the date's plan row, research, write and rules under a fresh `DRAFT_C` 250¢, and saves the
   page as a **test draft**: undated, `meta.test: true`, moving no topic, taken `in_review` (or
   `needs_attention` when the rules stop it) and then `skipped` by `draft/test`, so it never
