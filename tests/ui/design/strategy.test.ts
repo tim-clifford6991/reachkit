@@ -15,7 +15,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { entries, isExempt, keyFileCounts, retiredIn, SOFT, TITLE_KEY, violations } from "../../../scripts/lib/plain-words.mjs";
+import { entries, isExempt, keyFileCounts, LONG_TITLES, retiredIn, SOFT, TITLE_KEY, violations } from "../../../scripts/lib/plain-words.mjs";
 import { read, SRC_DIR, walkFiles } from "./vocabulary";
 
 const KEYS = path.resolve(import.meta.dirname, "../../../src/lib/presentation/copy/keys");
@@ -115,7 +115,7 @@ describe("UI strategy: titles and retired names (#1463)", () => {
     expect(titles.length).toBeGreaterThan(50);
     const offenders = titles.flatMap((entry) => {
       const { dash, words } = titleWords(entry.sentence);
-      return dash || words.length > 6 ? [`${entry.key} (${words.length}${dash ? ", em-dash" : ""}): ${entry.sentence}`] : [];
+      return dash || words.length > (LONG_TITLES[entry.key] ?? 6) ? [`${entry.key} (${words.length}${dash ? ", em-dash" : ""}): ${entry.sentence}`] : [];
     });
     expect(offenders).toEqual([]);
   });

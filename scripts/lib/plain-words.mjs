@@ -3,6 +3,9 @@
 // docs/SPEC.md §0 Plain words holds the rules this counts.
 
 export const LIMITS = { sentence: 15, heading: 6, paragraph: 2 };
+// Owner ruling 2026-12-05 (#3695): the compare index title, and its title tag, may run to seven words.
+/** @type {Readonly<Record<string, number>>} */
+export const LONG_TITLES = Object.freeze({ "compare.title": 7, "meta.compare.title": 7 });
 
 // One entry per match: the key, its value, and where the value's literal sits in the file.
 export const ENTRY_RE = /"([\w$.-]+)"\s*:\s*"((?:[^"\\]|\\.)*)"/g;
@@ -187,7 +190,7 @@ export function violations(text, { key = "", heading = false } = {}) {
   const out = [];
   if (heading) {
     const n = wordCount(normalise(text));
-    if (n > LIMITS.heading) out.push({ rule: "heading", n });
+    if (n > (LONG_TITLES[key] ?? LIMITS.heading)) out.push({ rule: "heading", n });
   } else {
     const aria = key.includes(".aria");
     for (const p of paragraphs(text)) {
