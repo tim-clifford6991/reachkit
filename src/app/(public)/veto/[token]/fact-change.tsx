@@ -13,6 +13,8 @@ import { CHIP, Told, refusal, split, type Read } from "./arms";
 import { StopButton } from "./StopButton";
 
 const ELLIPSIS = "…";
+// A changed fact never shows on This Week, so its arms sign in without promising it.
+const SIGN_IN = (): string => copy("chrome.nav.signin");
 
 const day = (at: Date, zone: string): string => formatMailDayMonth(localDay(at, zone));
 
@@ -34,13 +36,13 @@ export function FactChange(p: { token: string; read: FactStopRead | null; presse
   const read = p.read, reason = asRead(read);
   if (read === null || !read.ok || reason !== null) {
     const { head, line, icon } = refusal(reason ?? "unknown");
-    if (read?.ok === false && read.reason === "used" && p.pressed) return <Told confirmed head={copy("publish.veto.done.head")} line={null} message={copy("publish.veto.fact.done", { old: read.set.old })} page={null} />;
+    if (read?.ok === false && read.reason === "used" && p.pressed) return <Told confirmed head={copy("publish.veto.done.head")} line={null} message={copy("publish.veto.fact.done", { old: read.set.old })} page={null} signIn={SIGN_IN()} />;
     const message = read?.ok === false && read.reason === "used" ? copy("publish.veto.fact.used") : read?.ok === false && read.reason === "closed" && read.at !== null ? copy("publish.veto.fact.closed", { date: day(read.at, read.zone) }) : line;
-    return <Told head={head} message={message} icon={icon} page={null} />;
+    return <Told head={head} message={message} icon={icon} page={null} signIn={SIGN_IN()} />;
   }
 
   // A paused site's time will not hold, so the read gives none and none is said.
-  const { set, n } = read, words = set.now.split(/\s+/);
+  const { set, n } = read, words = set.now.split(/\s+/), path = new URL(set.source).pathname;
   const when = set.at === null ? null : `${day(set.at, set.zone)}, ${formatTime(set.at, set.zone)}`;
   const form = (
     <form action={stop} className="flex flex-col gap-2">
@@ -56,7 +58,7 @@ export function FactChange(p: { token: string; read: FactStopRead | null; presse
         <dd className="min-w-0 break-words">
           <q className="me-1">{words.length > 25 ? `${words.slice(0, 25).join(" ")}${ELLIPSIS}` : set.now}</q>
           <a href={set.source} className="link link-primary break-all">
-            {new URL(set.source).pathname}
+            {path === "/" ? copy("mail.weekly.fact.home") : path}
           </a>
         </dd>
         <dt className="text-base-content/70">{copy("publish.veto.fact.row.old")}</dt>

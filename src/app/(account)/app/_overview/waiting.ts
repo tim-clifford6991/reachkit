@@ -26,7 +26,6 @@
 // and `store.ts` is behind `provider.ts`'s lazy import.
 import type { Measured } from "@/lib/measure/measured";
 import type { CopyKey } from "@/lib/presentation/copy";
-import { BAND_LABELS } from "@/lib/presentation/bands";
 // By file, never through a barrel: this reaches one type union and must not
 // pull the opportunities store behind a screen that needs none of it.
 import type { Winnability } from "@/lib/opportunities/types";
@@ -91,9 +90,8 @@ export interface WaitingPage {
   stageKey: CopyKey;
   goesLiveAt: Date | null;
   reason: WaitingReason;
-  /** The chips beside the stage: new page or update, and the band this
-   *  search falls in where the pass read one. Keys, never words. */
-  badges: readonly CopyKey[];
+  /** Whether this page updates one the site already has. */
+  update: boolean;
   lead: string;
   readerHost: string | null;
   /** The one address both controls act on: *Read it* opens it, *Stop this
@@ -120,18 +118,13 @@ const STAGE_KEY: Readonly<Record<WaitingStage, CopyKey>> = Object.freeze({
  *     own page not standing high enough.
  */
 export function readWaitingPage(facts: WaitingPageFacts): WaitingPage {
-  const badges: CopyKey[] = [
-    facts.update ? "overview.waiting.badge.update" : "overview.waiting.badge.new",
-  ];
-  if (facts.target !== null) badges.push(BAND_LABELS.winnability[facts.target.winnability]);
-
   return {
     draftId: facts.draftId,
     title: facts.title,
     stageKey: STAGE_KEY[facts.stage],
     goesLiveAt: facts.goesLiveAt,
     reason: reasonOf(facts.target),
-    badges,
+    update: facts.update,
     lead: facts.lead,
     readerHost: facts.readerHost,
     href: `/app/draft/${facts.draftId}`,

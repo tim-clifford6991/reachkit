@@ -8,6 +8,7 @@ import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { formatDateTime, formatShortDay, formatTime } from "../_shell/format";
 import { writtenLine } from "../_shell/written";
 import { addDays, dayKeyOf } from "../calendar/dates";
+import { KindChip } from "../calendar/DayCard";
 import { StopThisPage } from "./StopThisPage";
 import type { WaitingPage } from "./waiting";
 
@@ -62,6 +63,7 @@ export function WaitingPageCard(p: {
               <When goesLiveAt={page.goesLiveAt} timeZone={p.timeZone} now={p.now} />
             </p>
           )}
+          {page.update ? <div className="flex"><KindChip update /></div> : null}
           <p className="line-clamp-2 min-w-0 font-bold" title={page.title} data-testid="overview-waiting-title">
             {page.title}
           </p>
@@ -74,7 +76,7 @@ export function WaitingPageCard(p: {
           <StopThisPage draftId={page.draftId} />
         </div>
         <p className="basis-full text-xs text-base-content/70" data-testid="overview-stop-note">
-          {copy("overview.today.stop-note")}
+          {copy(page.update ? "overview.today.stop-note.update" : "overview.today.stop-note")}
         </p>
       </div>
     </section>

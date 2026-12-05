@@ -66,27 +66,6 @@ describe("the one-sentence reason names what the page is for", () => {
   });
 });
 
-describe("the chips say what kind of page it is and what its chances are", () => {
-  it("a new page carries its band beside it", () => {
-    expect(readWaitingPage(facts()).badges).toEqual([
-      "overview.waiting.badge.new",
-      "band.winnability.winnable",
-    ]);
-  });
-
-  it("an update says so instead", () => {
-    expect(readWaitingPage(facts({ update: true })).badges[0]).toBe(
-      "overview.waiting.badge.update"
-    );
-  });
-
-  it("a Fix page draws no band — nothing measured one for it", () => {
-    expect(readWaitingPage(facts({ target: null })).badges).toEqual([
-      "overview.waiting.badge.new",
-    ]);
-  });
-});
-
 describe("both controls act on the page itself", () => {
   it("Read it opens the draft the card is about", () => {
     expect(readWaitingPage(facts()).href).toBe("/app/draft/draft-1");

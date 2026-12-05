@@ -408,7 +408,7 @@ async function waitingPageFacts(
   const row = data?.[0];
   if (error !== null || row === undefined) return null;
 
-  const [target, readerHost] = await Promise.all([
+  const [{ target, update }, readerHost] = await Promise.all([
     waitingTargetOf(row.opportunity_id, now),
     readerHostOf(site.siteId),
   ]);
@@ -424,31 +424,29 @@ async function waitingPageFacts(
     // never a default counted here.
     goesLiveAt: goesLiveAtOf(row),
     target,
-    // SPEC §7 (2026-09-20)'s known-content rule decides update-or-new at
-    // writing time; until #928 records it on the row, a page in review is a
-    // new page, which is what every page ReachKit writes today is.
-    update: false,
+    update,
     lead: leadOf(row.body_md),
     readerHost,
   };
 }
 
 /** What the pass measured about the search a page in review is written to
- *  win. `null` for a Fix page — which has no market target at all — and for
- *  a draft whose opportunity could not be read. */
+ *  win, `null` for a Fix page and for an opportunity that could not be read;
+ *  and whether it updates a page the site has, by the draft screen's own test. */
 async function waitingTargetOf(
   opportunityId: string | null,
   now: Date
-): Promise<WaitingTarget | null> {
-  if (opportunityId === null) return null;
+): Promise<{ target: WaitingTarget | null; update: boolean }> {
+  if (opportunityId === null) return { target: null, update: false };
   // Lazily, the way this file already reaches `supplyDepth`: a static import
   // of a `@/lib/db`-reaching module from here hangs the job tests.
   const { explainChoice } = await import("@/lib/opportunities/derive/explain");
   const choice = await explainChoice(opportunityId).catch(() => null);
-  if (choice === null) return null;
+  if (choice === null) return { target: null, update: false };
   const { pageTargetOf } = await import("../_shell/page-target");
   const { askedAs, doneWhen } = await import("../calendar/store");
   const evidence = choice.evidence;
+  const update = evidence.family === "improve" || evidence.family === "fix";
   const search = evidence.family === "fix" ? "" : evidence.query;
   const target = pageTargetOf({
     choice,
@@ -456,8 +454,8 @@ async function waitingTargetOf(
     doneWhen: doneWhen(choice),
     at: now,
   });
-  if (target === null) return null;
-  return {
+  if (target === null) return { target: null, update };
+  return { update, target: {
     search: target.search,
     volume: target.volume,
     winnability: target.winnability,
@@ -466,7 +464,7 @@ async function waitingTargetOf(
     // target is the customer's own page, so nobody else holds it.
     answeredTodayBy:
       (evidence.family === "write" || evidence.family === "earn") && evidence.rival !== null ? [evidence.rival.domain] : [],
-  };
+  } };
 }
 
 /** The address readers reach a page at, where the site's destination has one

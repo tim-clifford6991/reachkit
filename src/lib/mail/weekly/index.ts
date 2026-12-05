@@ -127,8 +127,8 @@ export async function sendWeeklyDigest(a: {
   const head = { greeting, ...(connect === undefined ? {} : { connect }), ...(needsYou === undefined ? {} : { needsYou }) };
   const { mail, measurement } =
     account.kind === "not_measured"
-      ? // No numbers: the whole-mail line already says the week was not measured.
-        { mail: buildWeekly({ ...head, next: unmeasured("undeterminable", now) }), measurement: { state: "none", nextDueOn: account.nextDueOn } as const }
+      ? // No numbers: the whole-mail line already says the week was not measured; a changed fact is still told.
+        { mail: buildWeekly({ ...head, ...(await unmeasuredFacts(a.siteId, week.id, now)), unmeasured: true, next: unmeasured("undeterminable", now) }), measurement: { state: "none", nextDueOn: account.nextDueOn } as const }
       : {
           mail: buildWeekly({ ...head, ...(calendar === undefined ? {} : { calendar }), ...(await measuredWeek({ siteId: a.siteId, domain: recipient.domain, weekStart: a.weekStart, scanId: week.id, zone, now })) }),
           measurement: measurementStateOf(account),
@@ -291,6 +291,12 @@ async function pagesLiveLastWeek(siteId: string, weekStart: string, zone: string
         update: opportunity?.family === "improve" || opportunity?.family === "fix" || becameUpdate(row.drafts?.meta),
       };
     });
+}
+
+/** An unmeasured week's one part of what we did: this pass's changed facts, which are counts of our own pages, not readings. */
+async function unmeasuredFacts(siteId: string, scanId: string, now: Date): Promise<{ did?: WeeklyDid }> {
+  const facts = await factsOf(siteId, scanId).catch((): WeeklyFact[] => []);
+  return facts.length === 0 ? {} : { did: { at: now, pages: [], facts } };
 }
 
 /** This week's changed facts, each at its first go-live in the site's own day and clock. Fails soft: no line, not no mail. */
