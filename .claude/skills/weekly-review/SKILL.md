@@ -47,10 +47,10 @@ Run the commands in the table yourself, one plain command each, then give each l
 1. **Already filed?** `gh issue list --state open --search "<key words>"`. If an open issue covers it, the report names that issue.
 2. **An example of a registry parent** (#1454 scan, #1127 content, #1457 app, #1458 public): the report names that parent.
 3. **A word, a label or a screen** against the strategy in `docs/DESIGN.md`: a proposed issue that extends `tests/ui/design/strategy.test.ts` or the layout gate.
-4. **A new condition**: a proposed issue with Conditions, Invariants, Surfaces and Overlaps filled.
+4. **A new condition**: a proposed issue with root cause, change, Deletes, Conditions and Overlaps.
 5. **A production failure on the paying path**: a proposed issue labelled `P0`.
 
-Rank the findings by harm to a paying customer, then by lines removed. Each carries its Conditions, Surfaces, Overlaps and evidence.
+Rank the findings by harm to a paying customer, then by lines removed. Each carries its root cause, Conditions, Overlaps and evidence.
 
 ## 3. Republish "ReachKit this week"
 

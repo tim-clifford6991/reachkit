@@ -8,7 +8,7 @@ This page states the approach of the open `simplify` tracking issue (#2513) and 
 
 ### 1. Rules and rulings
 
-`docs/SPEC.md` holds one table of current rules per section (owner C7, 2026-11-08): `name | block/warn | outcome protected | ruling`. Once a section's table has landed, an owner ruling edits its row, with the date and the ruling, in the same pull request, and no new decision file is added for that section. Until then a ruling is a dated decision file, `docs/spec/decisions/YYYY-MM-DD-<issue>.md`, headed by its section (`node scripts/spec-decisions.mjs new <issue> <§n>`); a file that supersedes another names it on a `replaces:` line.
+`docs/SPEC.md` holds one table of current rules per section (owner C7, 2026-11-08): `name | block/warn | outcome protected | ruling`. An owner ruling edits its row, with the date and the ruling, in the same pull request; no decision file is added.
 
 A rule may stop a topic or a page for five reasons only, the five `block` rows of `docs/SPEC.md` §0 (owner, 2026-11-23, #2722 rulings 97 and 98): a duplicate of a live or planned page; not a buyer's search for what the business sells; a claim no stored source supports; harm (the law, a platform's terms, or the customer's no); a spend or volume cap. Each reason is checked once, where the pipeline needs it; every other rule is a ranking weight or is deleted. A sixth reason needs an owner ruling, and an incident fix never adds one. An issue or pull request that adds or changes a check that can stop a topic or a page names, under Conditions, the reason it enforces and the one check it extends. `blockRules` in `scripts/budgets.json` is 5 for §0 and 0 elsewhere, and `scripts/hygiene.mjs` fails any other count. `specRows` there is the count of every row in SPEC's tables, block and warn; it only goes down, so a pull request that removes a row lowers it in the same change, and a definition, a screen's content or a process step is not a row (owner, 2026-11-23, #2722 ruling 99.3).
 
@@ -16,7 +16,7 @@ A rule may stop a topic or a page for five reasons only, the five `block` rows o
 
 The queue is the wave table in #2513. Labels decide order, with `urgent` and `now` before everything else; `Post Launch` is not started (owner 2026-11-06 and 2026-11-09; D5's held performance issues are now Post Launch, except #2478, which is un-parked). The GitHub milestone is not a queue.
 
-An issue is Ready when it carries Conditions, Invariants, Surfaces and Overlaps. The product manager writes it and classifies owner feedback before a worktree exists; the session that classifies does not also implement.
+**Shortest path.** An issue states the root cause in one sentence, the smallest change that removes it, and what it deletes ("nothing" needs a reason). A second fix on the same path within 7 days stops for one architect simplification read, which may replace rules with one judged step. Conditions and their proofs live in the issue and close with it. SPEC changes only when an outcome changes. The product manager writes issues and classifies owner feedback before a worktree exists; the session that classifies does not also implement.
 
 ### 3. Space and the one loop
 
@@ -48,7 +48,7 @@ An ordinary pull request is opened as a draft (rule 6, Where checks run), marked
 The speed-first test policy (owner, 2026-11-08, https://github.com/tim-clifford6991/reachkit/issues/2513#issuecomment-6728550219):
 
 - A test is required only for money (checkout, webhooks, the paid check, cost caps), data loss (delete, unpublish, migrations, database access rules), one duplicate-run case per production job, and one case for a bug that reached production.
-- Everything else is proven in the pull request body: a free replay of stored scans, a golden diff, one case added to an existing journey, or the free smoke run on dev after merge.
+- Everything else is proven in the pull request body: a free replay of stored scans, a golden diff, one case added to an existing journey, or the production check after deploy.
 - Never write a test that mocks our own modules, renders markup or checks copy, icons or styling, reads `src` or `docs` as text, or pins a ruling number.
 - Test lines changed are at most a third of `src` lines changed. A pull request without money in it adds zero test lines.
 - `tests/archive/` holds the old suite, outside the runner, typecheck, lint and CI. A test outside the safety net that goes red only because code moved goes there in the same pull request; it is not repaired. The archive is deleted when the owner says the new system has proven itself.
@@ -76,7 +76,7 @@ Owner, 2026-11-15 (#2712): "ensure for any future UX improvements or fixes, teh 
 
 ### Coherence
 
-A pull request body has `Conditions`, `Overlaps` and `Surfaces`, and `audit` fails one that is missing or empty; `none` is a real answer. Each condition names its proof under rule 6.
+A pull request body has `Root cause`, `Change`, `Deletes`, `Conditions` and `Overlaps`; `audit` fails one missing or empty, and `none` is a real answer.
 
 | Parent | Surface | Condition | Check |
 |---|---|---|---|

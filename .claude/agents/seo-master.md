@@ -63,5 +63,5 @@ Write a report to `/root/ops/reachkit/reports/seo-<topic>-<YYYY-MM-DD>.md`. Then
   - the code area it lands in;
   - the proof under `docs/PROCESS.md` rule 6, at 0¢: a replay of stored rows or a golden diff, and a test only where rule 6 requires one;
   - its overlaps with SPEC rulings and open issues (`gh issue list`).
-- **Classification per `docs/PROCESS.md` › Coherence:** an example of an existing registry parent (#1127 content, #1454 scan, #1457 app, #1458 public) is a comment on that parent; a new condition is an issue with Surfaces, Invariants and Overlaps filled.
+- **Classification per `docs/PROCESS.md` › Coherence:** an example of an existing registry parent (#1127 content, #1454 scan, #1457 app, #1458 public) is a comment on that parent; a new condition is an issue with root cause, change, Deletes, Conditions and Overlaps.
 - **No issue filing.** Draft issue text where useful; draft the issue text in the comment and stop.

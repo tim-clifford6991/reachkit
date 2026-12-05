@@ -203,10 +203,11 @@ if (!coherenceText) {
   }
 }
 
+const PR_SECTIONS = ["Root cause", "Change", "Deletes", "Conditions", "Overlaps"];
 for (const [rel, needles] of [
-  [".github/pull_request_template.md", ["## Conditions", "## Overlaps", "## Surfaces"]],
-  [".github/ISSUE_TEMPLATE/feature.md", ["## Surfaces", "## Invariants", "## Overlaps"]],
-  [".github/ISSUE_TEMPLATE/bug.md", ["## Surfaces", "## Invariants", "## Overlaps"]],
+  [".github/pull_request_template.md", PR_SECTIONS.map((s) => `## ${s}`)],
+  [".github/ISSUE_TEMPLATE/feature.md", ["## Root cause", "## Change", "## Deletes", "## Conditions"]],
+  [".github/ISSUE_TEMPLATE/bug.md", ["## Root cause", "## Change", "## Deletes", "## Conditions"]],
   ["CLAUDE.md", ["Coherence"]],
   ["docs/DESIGN.md", ["tests/ui/design/strategy.test.ts"]],
 ]) {
@@ -229,7 +230,7 @@ if (process.argv.includes("--require-pr-body")) {
   if (!body.trim()) {
     add("coherence", "MISSING", "pull request", "body is empty", true);
   } else {
-    for (const heading of ["Conditions", "Overlaps", "Surfaces"]) {
+    for (const heading of PR_SECTIONS) {
       const filled = sectionBody(body, heading);
       if (filled == null) add("coherence", "MISSING", `## ${heading}`, `no such section in a body of ${body.length} characters`, true);
       else if (!filled) add("coherence", "MISSING", `## ${heading}`, `empty, or still only the template note, in a body of ${body.length} characters`, true);

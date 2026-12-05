@@ -1,8 +1,8 @@
 # reachkit
 
-Read `README.md` (nine features, what delivered means), then `docs/PROCESS.md` › Current, including Coherence: the rules, the queue, the space, the gates, spend and tests. Then only the `docs/SPEC.md` section you are changing. UI: `docs/DESIGN.md`. Operating the box and the vendors: `docs/RUNBOOK.md`. The owner tests live on `dev.reachkit.app`.
+Read `README.md` (nine features, what delivered means), then `docs/PROCESS.md` › Current, including Coherence. Then only the `docs/SPEC.md` section you are changing. UI: `docs/DESIGN.md`. Operating the box and the vendors: `docs/RUNBOOK.md`.
 
-Ship the paying path. Prefer a library over new code.
+Ship the paying path by the shortest change: root cause, smallest fix, what it deletes (`docs/PROCESS.md` rule 2).
 
 ## Don't
 
