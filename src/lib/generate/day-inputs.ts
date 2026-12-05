@@ -71,13 +71,13 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
   // The customer's own passages, the pages that speak to the target first
   // (issue 900), minus the ones they switched off (#927).
   const facts = allowedFacts(
-    await readAllFacts({ siteId: a.siteId, scanId: report.scanId, target: targetSearches(opportunity)[0] }),
+    await readAllFacts({ siteId: a.siteId, target: targetSearches(opportunity)[0] }),
     confirmed.factsOff
   );
   // What no page may repeat whole (issue 1249): the site's demo phrases —
   // the ones kept with its knowledge base ride in `factsOff`.
   const demoPhrases = [
-    ...(await readDemoPhrases({ siteId: a.siteId, scanId: report.scanId }).catch(() => [])),
+    ...(await readDemoPhrases({ siteId: a.siteId }).catch(() => [])),
     ...confirmed.factsOff,
   ];
 

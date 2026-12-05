@@ -39,11 +39,7 @@ export interface RecordedFact {
  * `readAt` is an ISO string because the value is jsonb: a `Date` would be
  * serialised by whatever the driver happened to do with it.
  */
-export function recordedFactValue(fact: GroundedFact): {
-  passage: string;
-  url: string;
-  readAt: string;
-} {
+export function recordedFactValue(fact: GroundedFact): { passage: string; url: string; readAt: string } {
   return { passage: fact.passage, url: fact.url, readAt: fact.readAt.toISOString() };
 }
 
@@ -54,16 +50,8 @@ export function recordedFactValue(fact: GroundedFact): {
  */
 export function readRecordedFact(value: unknown): RecordedFact | null {
   if (typeof value !== "object" || value === null) return null;
-  const { passage, url, readAt } = value as {
-    passage?: unknown;
-    url?: unknown;
-    readAt?: unknown;
-  };
+  const { passage, url, readAt } = value as { passage?: unknown; url?: unknown; readAt?: unknown };
   if (typeof passage !== "string" || passage.trim() === "") return null;
   const read = typeof readAt === "string" ? new Date(readAt) : null;
-  return {
-    passage,
-    url: typeof url === "string" ? url : "",
-    readAt: read === null || Number.isNaN(read.getTime()) ? null : read,
-  };
+  return { passage, url: typeof url === "string" ? url : "", readAt: read === null || Number.isNaN(read.getTime()) ? null : read };
 }

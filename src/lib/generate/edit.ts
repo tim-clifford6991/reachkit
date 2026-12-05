@@ -255,7 +255,7 @@ async function recheck(
     // writer and the editor both open.
     const { refusedPassages } = await import("./voice/confirmed");
     const facts = allowedFacts(
-      await readAllFacts({ siteId: a.siteId, scanId: report.scanId }),
+      await readAllFacts({ siteId: a.siteId }),
       await refusedPassages({ siteId: a.siteId })
     );
     const recordedFact = readRecordedFact(row.grounded_fact);

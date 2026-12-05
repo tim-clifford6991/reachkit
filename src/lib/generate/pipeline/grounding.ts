@@ -33,7 +33,7 @@
 // **One page is never the whole grounding.** The pages are taken in turn, one passage each per round, the pages that
 // share the target search's words first, so the facts come from as many pages as there are and speak to the question.
 import nlp from "compromise";
-import { readLatestMeasuredText, readMeasuredText, type MeasuredText } from "@/lib/measure/text";
+import { readLatestMeasuredText, readMeasuredText, readPageText, type MeasuredText } from "@/lib/measure/text";
 import { isReadForFacts } from "@/lib/site-profile/knowledge/priority";
 import { readReportPage } from "./report-facts";
 import type { GroundedFact } from "../rules/types";
@@ -191,6 +191,17 @@ export function fitFactRead<T extends { text: string; source: { kind: "page"; ur
   return key !== null && facts.some(({ fact, sourceText }) => urlKey(fact.url) === key && checkGrounding({ grounded: { ...fact, passage: fit.text }, sourceText }) === null) ? fit : null;
 }
 
+/** A row's recorded passage among today's allowed facts, else on its own page's newest stored read, whichever scan read it
+ *  last (hard rule 1): the picker's horizon and filters choose new passages only. Undefined where the page no longer says
+ *  it or the customer switched it off. */
+export async function recordedRead(siteId: string, recorded: { passage: string; url: string }, facts: readonly SourcedFact[] = []): Promise<SourcedFact | undefined> {
+  const { refusedPassages } = await import("../voice/confirmed"), today = facts.find((sourced) => sourced.fact.passage === recorded.passage);
+  if (today !== undefined || (await refusedPassages({ siteId })).includes(recorded.passage)) return today;
+  const says = (page: MeasuredText | null) => page !== null && urlKey(page.url) === urlKey(recorded.url) && checkGrounding({ grounded: { ...recorded, readAt: page.measuredAt }, sourceText: page.text }) === null;
+  const own = await readPageText(siteId, recorded.url), page = says(own) ? own : await readReportPage(siteId);
+  return page === null || !says(page) ? undefined : { fact: { url: recorded.url, readAt: page.measuredAt, passage: recorded.passage }, sourceText: page.text, ...(page === own ? {} : { report: true as const }) };
+}
+
 /** Each URL's newest read only (hard rule 1's source): a sentence an older read had is not on the page now, and a passage
  *  carries the date of the read that says it. An empty shell's read replaces no read that has text. */
 export function newestReads<P extends { url: string; text: string; measuredAt: Date }>(pages: readonly P[]): P[] {
@@ -202,7 +213,6 @@ export function newestReads<P extends { url: string; text: string; measuredAt: D
 
 export interface FactRead {
   siteId: string;
-  scanId?: string;
   /** The search the page is being written for, where the caller knows it.
    *  Only an ordering: a page that shares none of its words is still offered,
    *  after the ones that do (issue 900). */
@@ -223,7 +233,7 @@ export interface FactRead {
  */
 export async function readAllFacts(a: FactRead): Promise<SourcedFact[]> {
   const [measured, report] = await Promise.all([
-    a.latest ? readLatestMeasuredText(a.siteId) : readMeasuredText({ siteId: a.siteId, scanId: a.scanId, customerOnly: true }),
+    a.latest ? readLatestMeasuredText(a.siteId) : readMeasuredText({ siteId: a.siteId, newest: true, customerOnly: true }),
     readReportPage(a.siteId),
   ]);
   const own = sitePassages(aboutTheQuestionFirst(newestReads(measured), a.target));
@@ -259,8 +269,8 @@ export async function readAllFacts(a: FactRead): Promise<SourcedFact[]> {
  * elements said. None of it is the business speaking, and a generated page
  * that repeats a line of it is stopped (`../rules/demo.ts`).
  */
-export async function readDemoPhrases(a: { siteId: string; scanId?: string }): Promise<string[]> {
-  const measured = await readMeasuredText({ siteId: a.siteId, scanId: a.scanId });
+export async function readDemoPhrases(a: { siteId: string }): Promise<string[]> {
+  const measured = await readMeasuredText({ siteId: a.siteId, newest: true });
   return [...new Set(measured.flatMap((page) => [...(page.examples ?? [])]))];
 }
 

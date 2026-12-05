@@ -62,7 +62,7 @@ import type { PackNeed } from "../templates";
 import { profileItemsUsed } from "../voice/profile-block";
 import { buildComparisonSet, ownVersions } from "./comparison";
 import { layoutPage, withClosing, type LaidPage } from "./compose";
-import type { SourcedFact } from "./grounding";
+import { recordedRead, type SourcedFact } from "./grounding";
 import { packStatements, type ContextPack } from "./pack";
 import { batteryBasis, checkPage, storedClaim } from "./battery";
 import { FIX_OWED, owedParts, tryFix, type FixStop } from "./fix-call";
@@ -204,7 +204,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
   // Issue 1478: a rewrite's calls are its row's from the first one.
   if (existing !== null) await c.forDraft?.(existing.id);
   const recorded = existing === null ? null : readRecordedFact(existing.grounded_fact);
-  const pinned = recorded === null ? undefined : a.facts.find((sourced) => sourced.fact.passage === recorded.passage);
+  const pinned = recorded === null ? undefined : await recordedRead(a.siteId, recorded, a.facts);
   if (existing !== null && recorded !== null && pinned === undefined) return lostFact(a.siteId, existing);
   // The `fix` step writes nothing: it fixes the write its row holds, and with none held it buys none.
   const owed = a.fixStep === "owed" ? owedParts(existing?.meta) : null;
@@ -498,11 +498,15 @@ function recordedRepairs(meta: unknown): RepairRecord[] {
   return Array.isArray(value) ? (value as RepairRecord[]) : [];
 }
 
-/** Hard rule 1 on a rewrite: the passage the row records is no longer on
- *  the customer's pages, and the trigger will not let the row stand on
- *  another. The failure is recorded on that row and counted like any other,
- *  so the caller rests it where the customer can see why. */
-async function lostFact(siteId: string, row: DraftRow): Promise<GenerateOutcome> {
+/** A rewrite whose recorded passage left its page is rested before it buys anything: hard rule 1 cannot pass again. */
+export async function lostBeforeRewrite(row: DraftRow): Promise<number | null> {
+  const recorded = readRecordedFact(row.grounded_fact);
+  return recorded === null || (await recordedRead(row.site_id, recorded)) !== undefined ? null : (await lostFact(row.site_id, row)).attempt;
+}
+
+/** Hard rule 1 on a rewrite: the passage the row records is no longer on its page, and the trigger will not let the row
+ *  stand on another. Recorded on that row and counted like any other, so the caller rests it where the customer sees why. */
+async function lostFact(siteId: string, row: DraftRow): Promise<Extract<GenerateOutcome, { reason: "rules" }>> {
   const failed: RuleFailure[] = [{ rule: "grounding" }];
   const attempt = row.hard_rule_attempts + 1;
   await generateStore().patchDraft(row.id, { rule_failures: failed, hard_rule_attempts: Math.min(attempt, MOST_ATTEMPTS), hard_rules_passed: false });

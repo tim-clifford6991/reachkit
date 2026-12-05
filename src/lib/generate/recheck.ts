@@ -19,7 +19,7 @@ import { readRecordedFact } from "./fact";
 import { batteryBasis, checkPage, siteRulesOf, type BatteryBasis, type CheckedPage } from "./pipeline/battery";
 import { buildComparisonSet, ownVersions } from "./pipeline/comparison";
 import { fitDescription } from "./pipeline/compose";
-import { allowedFacts, readAllFacts, readDemoPhrases, type SourcedFact } from "./pipeline/grounding";
+import { allowedFacts, readAllFacts, readDemoPhrases, recordedRead, type SourcedFact } from "./pipeline/grounding";
 import type { ContextPack } from "./pipeline/pack";
 import { withoutBrokenPairs, withoutClaimed, withoutUnfit, withoutWriterNotes } from "./pipeline/repair";
 import { languagePack } from "@/lib/locale/language";
@@ -102,10 +102,7 @@ export async function checkStoredAt0(row: DraftRow, body: string, world: Recheck
   const recorded = readRecordedFact(row.grounded_fact);
   if (body === "" || pack === null || recorded === null) return { kind: "skipped", reason: "no_page" };
   const meta = metaOf(row);
-  const grounding = world.facts.find((sourced) => sourced.fact.passage === recorded.passage) ?? {
-    fact: { passage: recorded.passage, url: recorded.url, readAt: recorded.readAt ?? new Date(0) },
-    sourceText: "",
-  };
+  const grounding = (await recordedRead(row.site_id, recorded, world.facts)) ?? { fact: { passage: recorded.passage, url: recorded.url, readAt: recorded.readAt ?? new Date(0) }, sourceText: "" };
   const basis = batteryBasis({ pack, opportunity: world.opportunity, site: world.site, facts: world.facts, grounding, ...(world.demoPhrases === undefined ? {} : { demoPhrases: world.demoPhrases }) });
   const stopped = readRecordedRules(row.rule_failures) ?? [];
   const { page, markdown, fixes } = mend(row, body, pack, basis, stopped);
@@ -243,8 +240,8 @@ export async function releaseStoppedDate(a: { siteId: string; publishDate: strin
 /** The site's own sets as the battery reads them: its rules, the facts it allows, and the demo text it must not repeat. */
 export async function siteSets(siteId: string, site: SiteFacts, report: StoredReport): Promise<Pick<RecheckWorld, "site" | "facts" | "demoPhrases">> {
   const confirmed = await confirmedForWriting({ siteId, domain: site.domain });
-  const facts = allowedFacts(await readAllFacts({ siteId, scanId: report.scanId }), confirmed.factsOff);
-  const demoPhrases = [...(await readDemoPhrases({ siteId, scanId: report.scanId }).catch(() => [])), ...confirmed.factsOff];
+  const facts = allowedFacts(await readAllFacts({ siteId }), confirmed.factsOff);
+  const demoPhrases = [...(await readDemoPhrases({ siteId }).catch(() => [])), ...confirmed.factsOff];
   return { site: siteRulesOf(site, report, await (await import("./day-refresh")).newSite(siteId, new Date())), facts, demoPhrases };
 }
 
