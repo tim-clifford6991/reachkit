@@ -1,0 +1,236 @@
+done-for-you website content serviceAI Visibility Analytics for Local Service Businesses
+published 28 Nov 2026 · by Tim, ReachKit Founder based in Berlin, Germany13 min read
+Written with AI from 23 facts on reachkit.app, checked against 16 rules before publishing. Sources are listed below.
+On this page
+How do you measure AI search visibility?
+What are the best AI search optimization tools?
+How were these options compared?
+What does ReachKit do and cost?
+What does Profound offer, and who is it for?
+What does Peec AI measure, and what does it cost?
+What does Otterly track, and how cheap is it?
+What does Analyze AI include for its price?
+What is the best tool for generative engine optimization?
+How does ReachKit get a local service business seen in AI search?
+Questions buyers ask
+What tools can I use for answer engine optimization?
+How can I improve my visibility in AI search results?
+How do I optimize my content for generative engines?
+Sources
+The short answer
+AI visibility analytics shows whether ChatGPT, Google AI and similar tools name your business or a competitor. Otterly, Peec AI, Analyze AI and Profound mainly track prompts across AI engines, from €29 a month up to custom enterprise pricing. ReachKit, our own option, costs €49 a month and also writes and publishes pages.
+
+
+Key takeaways
+Tracking tools such as Otterly, Peec AI and Analyze AI report how often AI answers mention you, priced by prompts and engines.
+Otterly's Lite plan is the cheapest entry at €29 a month and covers 4 of its 7 tracked AI engines.
+Profound now sells brands Enterprise plans with custom pricing after retiring its Starter and Growth plans in September 2026.
+ReachKit costs €49 a month on one plan and writes up to 7 pages a week as well as checking AI answers every Monday.
+If you want to do the fixing yourself and only need the numbers, a pure tracker fits better than a service that writes pages.
+
+
+How do you measure AI search visibility?
+
+You measure AI search visibility by asking AI tools the questions your buyers ask and counting how often the answers name you, link to you, or name a competitor instead. For a local service business, the tool you choose should do that for the questions people in your town and trade ask, and tell you what to do about the result.
+
+Check each option against these criteria:
+
+Which AI engines it checks. ChatGPT and Google's AI answers are where most of your buyers will ask, so make sure both are covered before you pay for more.
+How prompts are priced. Most trackers sell a set number of prompts a month, so count how many questions your business really needs watched.
+What it measures. A Scalenut article on GEO trends says to track brand mentions, linked citations, answer accuracy, and traffic or conversions from AI experiences.
+Whether it acts on the data. A dashboard tells you where you stand, and someone still has to write the pages that change it.
+Who it is built for. Several of these tools are sold to marketing teams and SEO agencies, which changes the price and the effort expected of you.
+
+NoGood's March 2026 roundup of AI visibility tools weighted AI engine coverage at 25% of its score, which shows how much reviewers lean on engine count. For a plumber or a dental practice, coverage of the two engines your buyers use beats coverage of seven they do not. We have a separate guide on how to measure brand visibility in AI answers if you want to check by hand first.
+
+What are the best AI search optimization tools?
+
+The main AI search optimization tools for a small business are ReachKit, Profound, Peec AI, Otterly and Analyze AI, and they split into trackers and doers. The table below compares each on its entry price and what its own page says it does, with ReachKit first because we publish this page; every cell links to the page it came from.
+
+Option
+Pricing
+What it does
+
+
+ReachKit
+€49 a month
+New or updated pages
+
+Profound
+Enterprise, price on request
+Profound brings AI visibility, traffic analytics…
+
+Peec AI
+Starter, $95 a month
+Peec AI measures your brand's AI visibility as the percentage of AI…
+
+Otterly
+Lite, €29 a month
+Tracks all 7 major AI search engines.
+
+Analyze AI
+Growth, $99 a month
+Growth: You get 3 AI engines (ChatGPT, Google AI Mode, Perplexity)…
+
+
+
+Prices are shown in the currency each vendor publishes; none is converted.
+
+Prices last checked 22 November 2026.
+
+The prices are the clearest difference. ReachKit's one plan is €49 a month.
+
+The second difference is what you get for the money. Peec AI, Otterly and Analyze AI report on AI answers: percentages, engines, prompts. Analyze AI's Growth plan also includes content writing workflows, and Profound groups visibility, traffic analytics and content workflows on one platform. ReachKit researches your market, then writes and puts pages live on your site, and reports on them in a Monday email.
+
+Read the table as a shortlist by budget and by how much work you want to do yourself. If you already have someone to write pages, a tracker gives them the numbers. If you are the owner doing everything, look at which option does the writing. A wider list of tools sits in our best AI search visibility tools for founders comparison.
+
+How were these options compared?
+
+We compared these options from each one's own pricing and product pages, read in late November 2026, against the criteria above: engines covered, how prompts are priced, what is measured, and whether the tool acts on what it finds. We did not try or test any of the products, so every claim here is what the vendor's own page states, linked where it appears.
+
+ReachKit publishes this page and is one of the five options compared, so we have put our own row first and named where a rival is the better pick.
+
+We also ran the target question through AI answers ourselves. In our measurements on 24 November 2026, both AI answers on this subject named a competitor. That result is the reason a local business owner should check their own questions before choosing any tool: what we saw for our subject is likely to differ from what buyers see for yours.
+
+Where a vendor sells several plans, we name the plan each figure belongs to. A starter plan's limits are true of that plan only, and larger plans add prompts, engines or seats. Where a page gave no price, as with Profound's Enterprise plans, we say what the page says and leave it there.
+
+What does ReachKit do and cost?
+
+ReachKit researches your business and competitors, then writes and publishes pages on your site each week so buyers find you on Google and in AI answers. It costs €49 a month on one plan with no tiers, and the scan and first page are free.
+
+The work runs on a weekly cycle. Every Monday we ask Google's AI and ChatGPT your buyers' questions and show whether they name you or a competitor, and we watch up to 5 competitors. Then we plan up to 7 pages for the week, new or updated, written only from facts on your site and linked sources.
+
+Each faces up to 16 checks, and anything invented is held back. How it works
+Each page goes live by itself 24 hours after it is written, and you can stop any page in that window. Our audience includes local services, shops, restaurants and venues, so a roofer or a physiotherapy clinic is the kind of business we write for.
+
+The limit is scope. ReachKit checks Google's AI and ChatGPT, while trackers such as Otterly cover more engines. Our pricing page also notes that an agency often also handles your Maps listing, ads and links, and those are jobs ReachKit does not list. If your Maps listing is your main source of calls, you will still need to manage it yourself.
+
+We think €49 a month is low for five jobs done each week: research, choose, write, publish and check results.
+
+What does Profound offer, and who is it for?
+
+Profound is an AI visibility platform for brands with a team, and its pricing for brands is now custom. Its features page says it brings AI visibility, traffic analytics, and content workflows into a single platform so your team can monitor, measure, and act on your AI search presence from one place.
+
+The pricing changed recently. Profound's pricing page says it retired its Starter and Growth plans for brands in September 2026, and that the $399 and $499 prices tied to those plans are no longer available for new subscriptions. It now offers Enterprise plans with custom pricing based on your team's needs, and Profound Agents are priced on a credit model where credits are used each time an Agent runs.
+
+Its strength is depth of data. The same features page describes Prompt Volumes, drawn from what it calls 1.3B+ real user conversations, which can show what your audience asks AI. Enterprise plans have tailored prompt tracking.
+
+Profound suits a multi-location service group or a franchise with a marketing team that wants one platform for tracking, traffic and content. The limit for a single local business is the buying process: with no published price for brands, you start with a sales conversation and a plan sized for a team, which is more than an owner running one location will usually need. Our Profound alternatives page covers other routes.
+
+What does Peec AI measure, and what does it cost?
+
+Peec AI measures how often AI answers mention your brand, and its entry plan costs $95 a month. Its AI visibility page defines your visibility as the percentage of AI responses that mention your brand.
+
+That single number is useful. If you run a cleaning company and want to know whether AI names you in a share of answers that grows month on month, a percentage is easy to follow and easy to compare against a rival.
+
+Peec AI's pricing page lists three monthly plans:
+
+The Starter plan costs $95 a month and is pitched at SEO and content managers getting started with AI search visibility.
+The Pro plan costs $245 a month for SEO teams that need more detailed tracking and insights.
+The Advanced plan costs $495 a month for marketing teams managing multiple projects with deeper reporting.
+
+Peec AI suits a service business with a marketing manager, or an agency watching several clients, that already writes its own content and wants a clear measure of share of voice.
+
+The limit is the buyer it describes. Each plan on its pricing page is written for SEO managers, SEO teams or marketing teams, so an owner without one will get the measurement and still need someone to act on it. At $95 a month for Starter, it also costs nearly double ReachKit's single plan.
+
+What does Otterly track, and how cheap is it?
+
+Otterly tracks your brand across AI search engines and has the lowest entry price here, at €29 a month on its Lite plan. Its features page says it tracks all 7 major AI search engines: ChatGPT, Google AI Overviews, Google AI Mode, Gemini, Perplexity, Microsoft Copilot and Claude.
+
+The plans on Otterly's pricing page are sized by prompts and credits:
+
+Lite costs €29 a month for solo marketers and small teams, with 16 prompts, 4 of 7 AI engines and daily checks.
+Standard costs €189 a month for SMEs and marketing teams, with 120 prompts and 4 of 7 engines.
+Premium costs €489 a month for mid-sized companies and agencies, with 403 prompts and daily or weekly checks.
+
+The same features page offers a free trial with no credit card required and says Otterly is used by 40,000+ marketing professionals.
+
+Otterly suits an owner who wants to watch a small set of questions cheaply, such as an electrician tracking a handful of questions like the best emergency electrician in their city, and who will write any pages themselves.
+
+The limit sits in the plan. Lite covers 16 prompts and 4 of the 7 engines, so the full engine list on the features page is not what the cheapest plan checks. For more questions you move to Standard at €189 a month. We cover other options in our Otterly alternatives page.
+
+What does Analyze AI include for its price?
+
+Analyze AI is an AI search analytics platform whose Growth plan costs $99 a month and adds content workflows to tracking. Its pricing page describes Growth as for teams getting started with AI search visibility and optimization, with a free trial.
+
+The Growth plan is detailed on that page. You get 3 AI engines (ChatGPT, Google AI Mode and Perplexity), 25 tracked prompts daily, 50 ad hoc prompts, one Content Writer workflow and one Content Optimizer workflow. It also lists unlimited competitor tracking, AI traffic analytics with GA4, weekly recommendations, a 15-minute onboarding call, priority support and unlimited seats.
+
+The Pro plan costs $250 a month for growing teams that need more AI coverage and content workflows, with 4 AI engines and 100 ad hoc prompts.
+
+Analyze AI suits a local business with an in-house person who will use the tools: the GA4 traffic link lets you see visits from AI answers, and the content workflows help that person write. Unlimited seats help if several staff share the work.
+
+The limit is that the workflows assist writing rather than publishing pages for you, so the time to research, write and post stays with your team. NoGood's March 2026 roundup also notes a standalone $99 per month plan that includes only one domain and 25 prompts, which matters if you run several sites.
+
+What is the best tool for generative engine optimization?
+
+The best tool for generative engine optimization depends on who will do the work after the numbers arrive. If you want reports and will write pages yourself, choose a tracker; if you want pages written and put live each week, choose a service that does both.
+
+Match your case to an option:
+
+Pick Otterly if your budget is tight and you only want to watch a few questions, since its Lite plan at €29 a month is cheaper than ReachKit and offers a free trial.
+Pick Peec AI if you have a marketing manager who wants one clear share of voice percentage to report each month.
+Pick Analyze AI if you have staff who will write content and want AI traffic tied to GA4, plus unlimited seats on its Growth plan.
+Pick Profound if you run a multi-location group with a marketing team that wants a single enterprise platform and prompt volume data.
+Pick ReachKit if you are the owner, have no one to write pages, and want them researched, written and live every week for €49 a month.
+
+A local service owner with little time is the case we fit. A business that already pays a writer or an agency is better served by Peec AI or Analyze AI, which give that person sharper data. For the answer engine side of this, see our best answer engine optimization services comparison.
+
+How does ReachKit get a local service business seen in AI search?
+
+ReachKit gets a local service business seen in AI search by finding the questions buyers ask where competitors appear and you do not, then writing pages on your site for the ones you can win. We work on getting your business found on Google and in AI answers, and every page starts from what your site already says.
+
+The steps are set out on our how it works page. First we read your website: what you sell, who buys, and where. We find searches where competitors show up and you don't. Then every week we write and publish pages that help buyers find you.
+
+Your pages go live in week 1, and each Monday email shows where they stand. Pricing
+The Monday email also shows the visits your new pages bring. For a local business that means you can see whether a page on a question such as which boiler repair company to call in your area is drawing visitors.
+
+To start, you answer a few questions and connect your site. The scan and your first page are free, so you see the work first. The scan shows the Google searches buyers in your market make, who is on the first page, and whether AI answers mention you. If you already use Google's own reports, our page on ReachKit vs Google Search Console explains what each one shows.
+
+Best generative engine optimization tool: 6 options compared
+What is AEO? Answer engine optimization in one page
+
+Run the free scan and see who AI answers name instead of you, then check the plan on our pricing page.
+
+Questions buyers ask
+
+What tools can I use for answer engine optimization?
+
+Trackers such as Otterly, Peec AI and Analyze AI report how often AI answers mention your brand, and Profound adds content workflows for teams. Services such as ReachKit research your market and write pages for you. Choose by whether you want data or finished pages.
+
+How can I improve my visibility in AI search results?
+
+Find the questions your buyers ask AI where a competitor is named and you are not, then publish pages that answer them from facts on your site. Check again each week to see whether the answers change.
+
+How do I optimize my content for generative engines?
+
+A Scalenut article describes GEO as improving how your content and brand appear in AI answers, including mentions and source citations. Write pages that answer real buyer questions plainly, back each claim with a source, and track mentions, citations and traffic from AI.
+
+Sources
+
+Top 10 AI Visibility Tools for Optimization in 2026 NoGood · updated October 2026 · read on 23 Nov 2026
+Pricing Profound · published November 2026 · read on 27 Nov 2026
+Pricing for Peec AI - AI Search Platform for Marketing teams and SEO agencies · no date found · read on 27 Nov 2026
+OtterlyAI Pricing - Transparent & Simple · no date found · read on 27 Nov 2026
+Pricing - AI Search Analytics Platform · no date found · read on 27 Nov 2026
+The Complete AEO Platform Profound · no date found · read on 27 Nov 2026
+Peec AI - AI Visibility and Share of Voice Tracking · no date found · read on 22 Nov 2026
+Generative Engine Optimization Features OtterlyAI Platform · no date found · read on 27 Nov 2026
+Outdated GEO Plan? 8 Trends in Generative Engine Optimization · published October 2026 · read on 24 Nov 2026
+
+Source: reachkit.app/how-it-works · retrieved 24 Nov 2026.
+About ReachKit
+Get their website found by buyers searching on Google and asking AI tools like ChatGPT, by having new pages written and published automatically
+Written by Tim
+
+Visit reachkit.app
+
+
+More guides from ReachKit
+Best Answer Engine Optimization Services for AI Visibility
+Best AI Search Visibility Tools for Founders (2026)
+What Is AI Search Brand Visibility and How to Build It
+
+
+ReachKit
+Articles
+AI Visibility Analytics for Local Service Businesses

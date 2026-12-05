@@ -22,15 +22,16 @@ const TABLE_ROW = /^[ \t]*\|.*\|[ \t]*$/;
 const wordsOf = (markdown: string): string => renderOf(markdown).replace(/\s+/g, " ").trim();
 const swapAll = (text: string, from: string, to: string): string => text.split(from).join(to);
 
-/** The live words with each mention fixed: swapped, rewritten, or dropped where it is a sentence; what none fixed is left. */
+/** The live words with each mention fixed: swapped, rewritten, or dropped where it compares; what none fixed is left. */
 export function corrected(words: LiveWords, mentions: readonly Mention[], rewritten: ReadonlyMap<string, string>, language: Language): { words: LiveWords; left: Mention[] } {
   let { title, heading, description, body } = words;
   let faq = words.faq.map((pair) => ({ ...pair }));
   const drops: string[] = [], left: Mention[] = [];
   for (const mention of mentions) {
     const to = typeof mention.fix === "object" ? mention.fix.swap : rewritten.get(mention.text);
-    if (to === undefined && mention.place === "body") drops.push(wordsOf(mention.text));
-    else if (to === undefined && mention.place === "answer") faq = faq.map((pair) => ({ ...pair, answer: pair.answer.replace(mention.text, "").replace(/\s+/g, " ").trim() })).filter((pair) => pair.answer !== "");
+    // Only a sentence that computes or compares with the figure is dropped; one no rewrite fixed is left as it stands.
+    if (to === undefined && mention.fix === "drop" && mention.place === "body") drops.push(wordsOf(mention.text));
+    else if (to === undefined && mention.fix === "drop" && mention.place === "answer") faq = faq.map((pair) => ({ ...pair, answer: pair.answer.replace(mention.text, "").replace(/\s+/g, " ").trim() })).filter((pair) => pair.answer !== "");
     else if (to === undefined) left.push(mention);
     else if (mention.place === "title") title = to;
     else if (mention.place === "heading") heading = to;
@@ -125,8 +126,7 @@ export async function correctPage(a: {
   // A version that throws before review is set aside, so it never holds its page as `generating`.
   return corrects().catch((error: unknown) => (entered ? Promise.reject(error) : aside("error")));
   async function corrects(): Promise<PageOutcome> {
-    const calls = first.left.map((mention) => mention.text).concat(a.mentions.filter((mention) => mention.fix === "call" && (mention.place === "body" || mention.place === "answer")).map((mention) => mention.text));
-    const call = await rewritten({ scanId: a.scanId, draftId, priorCents: a.priorCents, spans: [...new Set(calls)], changes: a.changes, language: a.language, locale: a.locale });
+    const call = await rewritten({ scanId: a.scanId, draftId, priorCents: a.priorCents, spans: [...new Set(first.left.map((mention) => mention.text))], changes: a.changes, language: a.language, locale: a.locale });
     cents = call.cents;
     const done = corrected(a.words, a.mentions, call.texts, a.language);
     if (done.left.length > 0) return aside([...new Set(done.left.map((mention) => mention.place))].join(","));
