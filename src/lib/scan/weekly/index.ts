@@ -14,6 +14,6 @@ export { isWeeklyDue, localClock, nextDueAfter, weekKey, weekStartFor } from "./
 // The shell's "Week n" counts through `weeksAlreadyStamped`, so "a week was measured" has one meaning and one spelling (`weekKey`).
 export { weeksAlreadyStamped } from "./store";
 // Overview's series is a window of weeks: `readWeekScans` reads the trailing window in one round trip.
-export type { WeekScan } from "./store";
+export type { WeekScan, WeekReport, WindowScan } from "./store";
 export { readWeekScan, readWeekScans } from "./store";
 export { readPromptWindow } from "./prompts";

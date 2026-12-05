@@ -81,7 +81,6 @@ import { unmeasured, measured, type Measured } from "@/lib/measure/measured";
 import type { RivalSize } from "@/lib/market/rivals/rival-size";
 import { trackedRivals } from "@/lib/market/rivals/tracked";
 import { readDeepReport } from "@/lib/scan/deep/report";
-import type { StoredReport } from "@/lib/scan/report";
 import { shownReading, shownScore } from "@/lib/scan/shown-score";
 import { shownLimitingOf } from "@/lib/measure/verdict";
 import {
@@ -89,7 +88,8 @@ import {
   previousWeekStart,
   readWeekScans,
   weekStartFor,
-  type WeekScan,
+  type WeekReport,
+  type WindowScan,
 } from "@/lib/scan/weekly";
 import type { AddressWaiting, AnswerEngine, LastLive, OverviewFacts } from "./model";
 import { CALENDAR_DAY_ZONE } from "./week";
@@ -186,7 +186,7 @@ const MS_PER_WEEK = 7 * 86_400_000;
  * The newest deep scan, not the first: a customer whose market was
  * re-measured by a second deep pass is shown the reading that stands.
  */
-type DeepPass = { value: Measured<number>; on: Date; report: StoredReport };
+type DeepPass = { value: Measured<number>; on: Date; report: WeekReport };
 
 async function deepPassReading(siteId: string): Promise<DeepPass | undefined> {
   const deep = await readDeepReport(siteId);
@@ -259,7 +259,7 @@ interface WeekDrafts {
  * asked — the free pass buys the AI Overview alone, and that is what its
  * line says.
  */
-function enginesMeasured(report: StoredReport | null): readonly AnswerEngine[] {
+function enginesMeasured(report: WeekReport | null): readonly AnswerEngine[] {
   return enginesAsked(report?.aiAnswers?.rows ?? []);
 }
 
@@ -543,7 +543,7 @@ function mondayOf(weekStart: string): Date {
 /** The customer's own ranked count for a week — §4.5's "searches you appear
  *  in", already `Measured` on the report and carried across as it is. A
  *  week whose pass did not reach it says so itself. */
-function ownRankedOf(report: StoredReport | null, at: Date): Measured<number> {
+function ownRankedOf(report: WeekReport | null, at: Date): Measured<number> {
   return report === null ? unmeasured<number>("not_attempted", at) : report.ownRanked;
 }
 
@@ -554,7 +554,7 @@ function ownRankedOf(report: StoredReport | null, at: Date): Measured<number> {
  *  the two are different facts and the matrix draws them differently — a
  *  blank cell against an empty one — so a week whose pass never reached the
  *  AI answers must not read as a miss. */
-function presentInAnswers(report: StoredReport | null): boolean | null {
+function presentInAnswers(report: WeekReport | null): boolean | null {
   if (report === null || report.aiAnswers === null) return null;
   // Issue 869: a section whose questions were all unmeasured is not a week
   // that measured nobody. `customerCitations` is counted over the answers
@@ -591,7 +591,7 @@ interface WeeklyFacts {
   /** The newest measured week's report, whose technical issues are the ones
    *  the customer is shown — Monday's re-check, never a stale week's. Week
    *  0's before the first Monday. */
-  latest: StoredReport | null;
+  latest: WeekReport | null;
   /** The deep pass's AI-answer reading, as the window's week-0 cell. */
   aiWeekZero?: { weekStart: Date; present: boolean | null };
   /** The deep pass's searches reading, where it is week 0 — what the first
@@ -612,8 +612,8 @@ function standingOf(
 ): {
   measured: readonly string[];
   first: number;
-  weekZero: { report: StoredReport; weekStart: string } | null;
-  latest: StoredReport | null;
+  weekZero: { report: WeekReport; weekStart: string } | null;
+  latest: WeekReport | null;
 } {
   const measured = weeks.filter((week) => scans.get(week)?.report != null);
   const first = weeks.findIndex((week) => scans.has(week));
@@ -746,7 +746,7 @@ async function weeklySeries(
 /** §6.6's sizing for one rival in one week, or nothing. The entries are
  *  keyed by domain and the array is short (at most five tracked rivals), so
  *  the lookup is a find rather than a map built per week. */
-function sizingFor(report: StoredReport | null, domain: string): RivalSize | undefined {
+function sizingFor(report: WeekReport | null, domain: string): RivalSize | undefined {
   if (report === null || report.rivalSizes.kind === "unmeasured") return undefined;
   return report.rivalSizes.value.find((size) => size.domain === domain);
 }
@@ -760,7 +760,7 @@ function rivalCountOf(size: RivalSize | undefined): number | undefined {
 }
 
 /** The customer's own count for a week, where the pass measured one. */
-function ownCountOf(report: StoredReport | null): number | undefined {
+function ownCountOf(report: WeekReport | null): number | undefined {
   if (report === null || report.ownRanked.kind === "unmeasured") return undefined;
   return report.ownRanked.value;
 }
@@ -783,10 +783,10 @@ function ownCountOf(report: StoredReport | null): number | undefined {
 function seriesFor(a: {
   domain: string;
   weeks: readonly string[];
-  scans: ReadonlyMap<string, WeekScan>;
+  scans: ReadonlyMap<string, WindowScan>;
   warm: boolean;
   /** Week 0's report, read before the window's weeks. */
-  lead: StoredReport | null;
+  lead: WeekReport | null;
 }): number[] {
   const points: number[] = [];
   const reports = [a.lead, ...a.weeks.map((week) => a.scans.get(week)?.report ?? null)];
@@ -816,10 +816,10 @@ function seriesFor(a: {
 async function rivalFacts(a: {
   siteId: string;
   weeks: readonly string[];
-  scans: ReadonlyMap<string, WeekScan>;
-  latest: StoredReport | null;
-  previous: StoredReport | null;
-  lead: StoredReport | null;
+  scans: ReadonlyMap<string, WindowScan>;
+  latest: WeekReport | null;
+  previous: WeekReport | null;
+  lead: WeekReport | null;
   now: Date;
 }): Promise<RivalFacts> {
   const own = a.latest === null ? unmeasured<number>("not_attempted", a.now) : a.latest.ownRanked;
@@ -974,7 +974,7 @@ async function addressWaiting(siteId: string): Promise<AddressWaiting | null> {
  *  newest stored report — Monday's, or the deep pass before the first
  *  Monday. A fault fixed before Monday reads as a zero on that report and so
  *  is not here. Nothing is re-checked for the screen. */
-function issuesWaiting(report: StoredReport | null): readonly WaitingItem[] {
+function issuesWaiting(report: WeekReport | null): readonly WaitingItem[] {
   if (report === null) return [];
   return waitingIssues(report.siteIssues, { measuredAt: report.verdict.measuredAt });
 }
