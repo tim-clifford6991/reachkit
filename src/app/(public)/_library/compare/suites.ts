@@ -46,7 +46,7 @@ export const SUITES: readonly Comparison[] = [
       "You want pages going live every week without writing them.",
       "You want one price and nothing to configure.",
     ],
-    checked: CHECKED,
+    checked: "2026-12-05",
     sources: [
       { label: "Ahrefs home page", href: "https://ahrefs.com/" },
       { label: "Ahrefs pricing", href: "https://ahrefs.com/pricing" },
@@ -234,7 +234,7 @@ export const SUITES: readonly Comparison[] = [
       heading: "What SE Ranking does well",
       paragraphs: [
         "SE Ranking tracks rankings daily, 2,000 keywords on Core and 5,000 on Growth. Around that sit a website audit, an on-page checker, keyword research, competitor research, backlink monitoring, a content editor and local rank tracking.",
-        "It has moved into AI search. SE Visible follows how a brand appears in ChatGPT, Gemini, Perplexity and AI Overviews, and an AI Search add-on tracks more prompts. The Agency Pack adds white-label reports and client seats.",
+        "It has moved into AI search. SE Visible follows how a brand appears in ChatGPT, Gemini, Perplexity and AI Overviews, and an AI visibility add-on tracks more prompts. The Agency Pack adds white-label reports and client seats.",
         "On 2026-12-05, Core was €109 a month and Growth €235, both less on annual billing. There is a 14 day free trial with no credit card.",
       ],
     },
@@ -258,7 +258,7 @@ export const SUITES: readonly Comparison[] = [
       "You would rather put pages live than watch positions.",
       "You want one price with no add-ons.",
     ],
-    checked: CHECKED,
+    checked: "2026-12-05",
     sources: [
       { label: "SE Ranking home page", href: "https://seranking.com/" },
       { label: "SE Ranking pricing", href: "https://seranking.com/subscription.html" },
