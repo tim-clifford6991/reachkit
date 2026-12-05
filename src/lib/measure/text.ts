@@ -58,6 +58,7 @@ interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
   in(column: string, values: readonly string[]): MinimalQueryBuilder<T>;
   order(column: string, options: { ascending: boolean }): MinimalQueryBuilder<T>;
   limit(count: number): MinimalQueryBuilder<T>;
+  range(from: number, to: number): MinimalQueryBuilder<T>;
 }
 interface MinimalClient {
   from<T>(table: string): MinimalQueryBuilder<T>;
@@ -90,51 +91,72 @@ async function customerPages(
   return withoutOurPages(pages, await readOurPages(whose));
 }
 
-/** Every page measured for `siteId` — or for one of its scans, when
- *  `scanId` is given — as rendered text. One indexed read of `scans`, one
- *  of `fetches`; no fetch, no write. */
-export async function readMeasuredText(a: { siteId: string; scanId?: string; recent?: number } & TextRead): Promise<MeasuredText[]> {
-  return customerPages(await measuredText(a), a, { siteId: a.siteId });
+/** Every page measured for `siteId` as rendered text; with `newest`, only each page's newest reads (`newestText`).
+ *  Indexed reads of `scans` and `fetches`; no fetch, no write. */
+export async function readMeasuredText(a: { siteId: string; recent?: number; newest?: true } & TextRead): Promise<MeasuredText[]> {
+  if (a.newest) return customerPages(await newestText(a.siteId), a, { siteId: a.siteId });
+  const { scanIds } = await horizon(a);
+  return customerPages(scanIds.length === 0 ? [] : await textOfScans(scanIds), a, { siteId: a.siteId });
 }
 
-async function measuredText(a: { siteId: string; scanId?: string; recent?: number }): Promise<MeasuredText[]> {
+/** The site's scans, plus the free scans of their domain, which served its cached reads. */
+async function horizon(a: { siteId: string; recent?: number }): Promise<{ scanIds: string[] }> {
   const client = dbAdmin();
-
-  let scansQuery = client.from("scans").select("id, domain").eq("site_id", a.siteId);
-  if (a.scanId !== undefined) scansQuery = scansQuery.eq("id", a.scanId);
+  const scansQuery = client.from("scans").select("id, domain").eq("site_id", a.siteId);
   // `recent` reads only the newest scans of each kind, so the read does not grow with the site's history.
   const scans = await (a.recent === undefined ? scansQuery : scansQuery.order("created_at", { ascending: false }).limit(a.recent));
   if (scans.error) {
     throw new Error(`text.ts: read from scans failed: ${scans.error.message}`);
   }
   const own = scans.data ?? [];
-  if (own.length === 0) return [];
-
-  // The free scans of this site's domain, which served its cached reads.
+  if (own.length === 0) return { scanIds: [] };
   const domains = [...new Set(own.map((row) => row.domain))];
   const freeQuery = client.from("scans").select("id").eq("tier", "free").in("domain", domains);
   const free = await (a.recent === undefined ? freeQuery : freeQuery.order("created_at", { ascending: false }).limit(a.recent));
   if (free.error) {
     throw new Error(`text.ts: read from scans failed: ${free.error.message}`);
   }
-  const scanIds = [...new Set([...own.map((row) => row.id), ...(free.data ?? []).map((row) => row.id)])];
+  return { scanIds: [...new Set([...own.map((row) => row.id), ...(free.data ?? []).map((row) => row.id)])] };
+}
 
-  const text = await textOfScans(scanIds);
-  // A scan whose pages are all an empty shell says as little as one with no
-  // page (issue 1374): the rendered reads are the rows of the pass that
-  // bought them.
-  if (text.some((page) => page.text !== "") || a.scanId === undefined) return text;
+/** The rows one response holds at most (PostgREST's `max_rows`): a longer listing is read page by page. */
+const PAGE = 1000;
+/** Reads of a page whose text is fetched at a time, and the rounds tried: the newest can be a refusal or an empty shell. */
+const NEWEST_ROWS = 2, ROUNDS = 3;
 
-  // A pass measured again now (issue 837) runs inside the own-document window
-  // of the site's earlier pass, so every page it read was served from that
-  // pass's rows and it ledgered none of its own. Its pages are then the ones
-  // the site's other scans of the same domain wrote — never another site's.
-  const siblings = await client.from("scans").select("id").eq("site_id", a.siteId).in("domain", domains);
-  if (siblings.error) {
-    throw new Error(`text.ts: read from scans failed: ${siblings.error.message}`);
+/** Each page as it stands now: its newest reads with text across every scan of the site and the free scans of its
+ *  domain, whichever scan last read it (a re-run inside the own-page window reads only a few pages again). The listing
+ *  is payload-free, newest first, paged; the text is fetched by key for the kept rows only; `url` narrows it to one page. */
+async function newestText(siteId: string, url?: string): Promise<MeasuredText[]> {
+  const { scanIds } = await horizon({ siteId });
+  if (scanIds.length === 0) return [];
+  const client = dbAdmin() as unknown as MinimalClient;
+  type Listed = FetchRead & { cache_key: string };
+  const byPage = new Map<string, Listed[]>();
+  for (let from = 0, more = true; more; from += PAGE) {
+    const listing = client.from<Listed>("fetches").select("id, scan_id, source, cache_key").in("source", [OWN_FETCH_SOURCE, RENDERED_FETCH_SOURCE]).in("scan_id", scanIds);
+    const rows = fetchRows(await (url === undefined ? listing : listing.in("cache_key", [url, url.endsWith("/") ? url.slice(0, -1) : `${url}/`])).order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, from + PAGE - 1));
+    for (const row of rows) {
+      const page = row.cache_key.replace(/\/+$/, "");
+      byPage.set(page, [...(byPage.get(page) ?? []), row]);
+    }
+    more = rows.length === PAGE;
   }
-  const wider = (siblings.data ?? []).map((row) => row.id).filter((id) => !scanIds.includes(id));
-  return wider.length === 0 ? text : textOfScans([...scanIds, ...wider]);
+  const out: MeasuredText[] = [];
+  let open = [...byPage.values()];
+  for (let round = 0; round < ROUNDS && open.length > 0; round++) {
+    const take = (reads: readonly Listed[]) => reads.slice(round * NEWEST_ROWS, (round + 1) * NEWEST_ROWS);
+    const stored = await storedText(client as unknown as TextClient, open.flatMap(take));
+    out.push(...[...stored.values()].filter((text) => text !== null));
+    open = open.filter((reads) => take(reads).every((row) => !stored.get(row.id)?.text));
+  }
+  return out.sort(compareMeasuredText);
+}
+
+/** One page's newest stored read that has text, customer pages only: the read a recorded passage is checked on. */
+export async function readPageText(siteId: string, url: string): Promise<MeasuredText | null> {
+  const pages = await customerPages(await newestText(siteId, url), { customerOnly: true }, { siteId });
+  return pages.filter((page) => page.text !== "").at(-1) ?? null;
 }
 
 /** At most one own and one rendered read for each page a full crawl reads. */

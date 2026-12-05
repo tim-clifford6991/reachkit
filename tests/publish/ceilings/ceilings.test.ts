@@ -165,7 +165,7 @@ describe("a changed fact's corrections, run twice (SPEC §7)", () => {
   const page = dogfood.drafts.find((row) => row.id.startsWith("b8c28f61"))!;
   const read = (id: string, scan: string, at: string, sentence: string) => {
     const html = `<html><head><title>Pricing</title></head><body><main><h1>Pricing</h1><p>${sentence}</p></main></body></html>`;
-    const fetch = { id, scan_id: scan, source: "egress.safeFetch", cost_cents: 0, payload: { url: "https://reachkit.app/pricing", status: 200, html, bytes: html.length, readAt: at } };
+    const fetch = { id, scan_id: scan, source: "egress.safeFetch", cache_key: "https://reachkit.app/pricing", created_at: at, cost_cents: 0, payload: { url: "https://reachkit.app/pricing", status: 200, html, bytes: html.length, readAt: at } };
     return [fetch, { fetch_id: id, scan_id: scan, text_version: "t1", ...textRowOf(fetch.source, fetch.payload) }] as const;
   };
   const pass = (now: string) => correctChangedFacts({ siteId: "s1", domain: "reachkit.app", scanId: "scan-2", now: new Date(now), untilMs: Date.now() + 60_000 });
