@@ -20,10 +20,10 @@ Launch (`offer.md`).
 |---|---|
 | Link the scan with the channel tag: `https://reachkit.app/?ref={channel}` (README › Channel links) | D7. The landing stores the tag with the scan (#2692); a purchase from `/pricing` reads none, so also ask "where did you hear of us?" and write it in `heard_from` |
 | Never scan their site for them; they run it | Every scan is a public card on `/scans` (SPEC §2 *Gallery lists every report*, `docs/SPEC.md:162`) |
-| Say "up to 7 pages a week, new or updated", never "a page a day" | SPEC §1 *The pace*; `offer.stack.pages.line` (`src/lib/presentation/copy/keys/offer.ts:112`) |
-| The guarantee and the setup promise may be said anywhere, each in its own words: "30-Day Worth-It Guarantee: not worth it to you in your first 30 days? Reply to any of our emails and we refund your first payment in full." and "Set up in about 10 minutes, and we do the rest" | `offer.guarantee.*`, `offer.banner.promise` (`offer.ts:80-81`, `offer.ts:62`); README rule 1 |
-| The setup call, the report video, the check-ins and the direct email are the founder's extras: say "for the first 20 customers", or the "{left} of 20 left" `/pricing` shows that day. Never promise them to every buyer | `offer.extras.*` (`offer.ts:129-146`); `pricing.faq.places.a` (`offer.ts:156`) |
-| Say "launch price" and "launch customer". €79 only with "new customers". The saving only against it: "€30 less", "save €360 every year you stay". Never "spots", "first 50", "was", "%" | README › *Customer words*; `offer.md` › *Words* |
+| Say "up to 7 pages a week", never "a page a day" | SPEC §1 *The pace*; `offer.stack.pages.line` (`src/lib/presentation/copy/keys/offer.ts:98`) |
+| The guarantee and the setup line may be said anywhere, each in its own words: "30-Day Worth-It Guarantee: not worth it in 30 days? Reply to any email for your money back." and "Your part: one line in your domain settings." Never a setup time in minutes | `offer.guarantee.*` (`offer.ts:74-75`), `landing.hero.offer.part` (`offer.ts:118`); README rule 1 |
+| The setup call, the report video, the check-ins and the direct line are the founder's extras: say "for the first 20", or the "{left} of 20 left" `/pricing` shows that day. Never promise them to every buyer | `offer.extras.line` (`offer.ts:115`); `pricing.faq.places.a` (`offer.ts:123`) |
+| Say "launch price" and "launch customer". €79 only with "new customers". The saving only where you show the card ("Save €360 Every Year You Stay"). Never "spots", "first 50", "was", "%" | README › *Customer words*; `offer.md` › *Words*; owner ruling 3, 2026-12-05 (#3695) |
 | Lead with what they get. A limit is said once, when asked | PROCESS rule 7 *Copy sells first* |
 | Name no rival product; a prospect's own rivals from their own report are fine | `offer.md` |
 | No promised ranking, mention or result | `landing.faq.results.short` (`report.ts:677`): "Google takes weeks to months" |
@@ -96,38 +96,36 @@ with a price, and the first with the offer. Record the video with `walkthrough-v
 > You came up in {n} of {m}. {One gap in their words, e.g. "Nobody on your site answers 'how much
 > does a bathroom refit cost'."}
 >
-> ReachKit closes that gap for you: up to 7 pages a week, new or updated, written from facts on
-> your own site and published there. Each Monday an email shows what went live and what's next.
-> Setup takes about 10 minutes, then it runs on its own.
+> ReachKit closes that gap for you: up to 7 pages a week, written from facts on your own site and
+> put live there. Each Monday an email shows what went live and what's next. Your part: one line in
+> your domain settings.
 >
-> That's €537 of work every month, for €49. We're launching, so start by 23:59 UTC on 15 Jan 2027
-> and you lock in €49 for as long as you stay: €360 a year below the €79 new customers pay from
-> 16 Jan. The first 20 customers also get me: a 15-minute setup call, a video of their report, two
-> check-ins and my direct email. And the 30-Day Worth-It Guarantee: not worth it in your first
-> 30 days? Reply to any of our emails and we refund your first payment in full.
+> That's €537 of work every month, for €49. Start by 23:59 UTC on 15 Jan 2027 and it's €49 a month
+> while you stay; new customers pay €79 from 16 Jan. The first 20 customers also get me: a 15-minute
+> setup call, a video of their report, check-ins and my direct line. And the 30-Day Worth-It
+> Guarantee: not worth it in 30 days? Reply to any email for your money back.
 >
 > Start now for €49 a month, straight from your report: https://reachkit.app/scan/{domain}
 > Or book 15 minutes with me first: {booking}
 
-Evidence (`offer.ts` unless named): pace (`offer.stack.pages.line`, `:112`), facts from their site
-(`setup.business.assurance`, `setup.ts:371`), Monday email (`pricing.plan.mail`, `chrome.ts:71`),
-about 10 minutes then on its own (`offer.card.lead`, `:107`), €537 (`offer.stack.total`, `:123`),
-the launch price, €360 and €79 for new customers (`offer.launch.line`, `offer.card.save.title`,
-`offer.card.later.*`, `:63-77`, `:124`; Terms §4), the founder's extras for the first 20
-(`offer.extras.*`, `:129-145`), the guarantee (`offer.guarantee.*`, `:80-81`). After they pay, confirm the terms in a plain mail by hand
+Evidence (`offer.ts` unless named): pace (`offer.stack.pages.line`, `:98`), facts from their site
+(`setup.business.assurance`, `setup.ts`), Monday email (`pricing.plan.mail`, `chrome.ts:71`),
+one line in your domain settings (`landing.hero.offer.part`, `:118`), €537 (`offer.stack.total`,
+`:104`), the launch price and €79 for new customers (`offer.launch.line`, `offer.card.now.desc`,
+`:62`, `:71`; Terms §4), the founder's extras for the first 20 (`offer.extras.line`, `:115`;
+`pricing.faq.places.a`, `:123`), the guarantee (`offer.guarantee.*`, `:74-75`). After they pay, confirm the terms in a plain mail by hand
 (`setup-call.md` › After the call).
 
 **If they ask "what if it doesn't work?"**
 
 > You've already read your report, and your first page is free before you pay. Then you have the
-> 30-Day Worth-It Guarantee: not worth it to you in your first 30 days, reply to any of our emails
-> and we refund your first payment in full, and you keep a download of every page we wrote. Setup takes about
-> 10 minutes, and we do the rest. Your first pages go live in week 1, and each Monday email shows
-> how they're doing.
+> 30-Day Worth-It Guarantee: not worth it in 30 days, reply to any email for your money back, and
+> you keep a download of every page we wrote. Your part is one line in your domain settings. Your
+> first pages go live in week 1, and each Monday email shows how they're doing.
 
 Evidence: the free page (`landing.faq.trial.a`, `report.ts:594`); the guarantee and the download
-(`offer.guarantee.line`, `.keep`, `offer.ts:81-82`; Terms §4); about 10 minutes, and we do the rest
-(`offer.banner.promise`, `offer.ts:62`); week 1 (`offer.card.start.now`, `offer.ts:127`).
+(`offer.guarantee.line`, `pricing.faq.refund.a`, `offer.ts:75-77`; Terms §4); one line
+(`landing.hero.offer.part`, `offer.ts:118`); week 1 (`landing.faq.results.a`, `report.ts:584`).
 
 ## 4. Follow-up, day 3 (no reply)
 
@@ -154,8 +152,8 @@ To a no-reply after the walkthrough:
 
 After a walkthrough:
 
-> Hi {name}, last note from me. Start by 23:59 UTC on 15 Jan 2027 and you lock in €49 a month for
-> as long as you stay, €360 a year below what new customers pay. Your report is always at
+> Hi {name}, last note from me. Start by 23:59 UTC on 15 Jan 2027 and it's €49 a month for as long
+> as you stay; new customers pay €79 from 16 Jan. Your report is always at
 > https://reachkit.app/scan/{domain}.
 
 ## 6. The call agenda (15 minutes, CLOSER)
@@ -168,25 +166,25 @@ and their row in the private `leads.csv`.
 | 0–1 | Clarify | "What made you run the scan?" Let them talk. |
 | 1–3 | Label | "So buyers ask about {category}, they're sent to {rival A}, and you don't have time to write. Is that it?" |
 | 3–5 | Overview past pain | "What have you tried? What happened?" (agency, freelancer, writing it yourself, ChatGPT) |
-| 5–8 | Sell the vacation | "Here's what changes: pages go live on your own site every week, up to 7, new or updated, written from facts on your site. You can edit or stop any page before it goes live, or do nothing. Each Monday an email shows what went live and where it sits in Google and AI answers. Your part is a few questions and one setting, which we do now." |
+| 5–8 | Sell the vacation | "Here's what changes: pages go live on your own site every week, up to 7, new or updated, written from facts on your site. You can edit or stop any page before it goes live, or do nothing. Each Monday an email shows what went live and where it sits in Google and AI answers. Your part is one line in your domain settings, which we do now." |
 | 8–11 | Explain away concerns | Objections below |
-| 11–15 | Reinforce | "Want to start? Press Start Now for €49 a Month on your report. If you're one of the first 20, we connect your site together right now." Then `setup-call.md`. Past the 20th: "Setup takes about 10 minutes, and we do the rest; email me if you get stuck." |
+| 11–15 | Reinforce | "Want to start? Press Start Now for €49 a Month on your report. If you're one of the first 20, we connect your site together right now." Then `setup-call.md`. Past the 20th: "Your part is one line in your domain settings; email me if you get stuck." |
 
 ### Objections (answers true today)
 
 | They say | Answer | Evidence |
 |---|---|---|
-| "Too expensive" | "An AI-written post costs about €117 elsewhere. At one a week that's €508 a month, and the weekly watch of Google and AI answers is another €29. That's €537 of work every month, for €49." | `price-anchors.md`; `offer.stack.total` (`offer.ts:123`) |
-| "I'll think about it" | "Sure. What would you need to see? One thing to know: €49 is locked for anyone who starts by 23:59 UTC on 15 Jan 2027, and that date won't move. New customers pay €79 from 16 Jan, so it's €360 a year. And the 30-Day Worth-It Guarantee covers your first month." | `offer.card.until`, `offer.card.later.*`, `offer.card.save.title`, `offer.guarantee.*` (`offer.ts:75-81`, `:124`) |
+| "Too expensive" | "An AI-written page costs about €117 elsewhere. At one a week that's €508 a month, and checking ChatGPT and Google every Monday is another €29. That's €537 of work every month, for €49." | `price-anchors.md`; `offer.stack.total` (`offer.ts:104`) |
+| "I'll think about it" | "Sure. What would you need to see? One thing to know: €49 is locked for anyone who starts by 23:59 UTC on 15 Jan 2027, and that date won't move. New customers pay €79 from 16 Jan. And the 30-Day Worth-It Guarantee covers your first month." | `offer.card.until`, `offer.card.now.desc`, `offer.guarantee.*` (`offer.ts:71-75`); `LAUNCH_ENDS_AT` |
 | "SEO didn't work before" | "You've seen the report before paying. And every Monday the email shows how your pages are doing, so you're never guessing." | `how.found.body`; `pricing.plan.mail` (`chrome.ts:71`) |
-| "I can do it with ChatGPT" | "You can. The question is whether you'll research, write, check and publish up to 7 pages every week." | `offer.stack.pages.line` (`offer.ts:112`) |
+| "I can do it with ChatGPT" | "You can. The question is whether you'll research, write, check and publish up to 7 pages every week." | `offer.stack.pages.line` (`offer.ts:98`) |
 | "Is this AI spam?" | "No. Claude, an AI model, writes each page from your site and linked sources. A page that fails its checks twice never goes live." | `landing.faq.spam.a`, `report.ts:658` |
 | "Will Google penalise AI pages?" | "No. Google has said that using AI to write pages isn't against its rules. What it acts on is pages churned out in bulk just to game search, with nothing new in them, however they were written. ReachKit writes each page from facts on your own site and linked public sources. It holds back any page with an invented fact or one that repeats a page you already have. And it only writes a new page when it has something the top results don't already say." Then send the written answer (§7). | seo-master on #2693; §7 |
-| "I'm not technical" | "You don't need to be. Setup takes about 10 minutes, and we do the rest: it's one setting where you bought your web address. If you're one of the first 20, I do it with you on a call." | `landing.faq.start.a`; `offer.banner.promise`, `offer.extras.call.line` (`offer.ts:62`, `:136`) |
+| "I'm not technical" | "You don't need to be. Your part is one line in your domain settings, where you bought your web address. If you're one of the first 20, I do it with you on a call." | `landing.faq.start.a` (`report.ts:590`); `landing.hero.offer.part`, `offer.extras.line` (`offer.ts:115-118`) |
 | "I'm on WordPress" | "Not yet. I'm starting with sites that connect by subdomain. Can I come back to you later?" | Owner D8, widened on #2698; WordPress publishing is off on production (SPEC §5 *DNS only at launch*) |
 | "Do I have to approve every page?" | "No. Each page goes live by itself after a waiting time. You can edit or stop it first, or do nothing." | `landing.plan.control.line`, `landing.ts:67` |
-| "Can I get a refund?" | "Yes, that's the 30-Day Worth-It Guarantee. Not worth it to you in your first 30 days? Reply to any of our emails and we refund your first payment in full. You keep a download of every page we wrote." | `offer.guarantee.*`, `pricing.faq.refund.a` (`offer.ts:80-84`); Terms §4 |
-| "Who gets the setup call?" | "The first 20 customers who start by 15 Jan. It's me, so it stops at 20, and a place is never reopened. Everyone who starts by then keeps €49 a month and the full plan." | `pricing.faq.places.a` (`offer.ts:156`); `offer.extras.why` (`offer.ts:133`) |
+| "Can I get a refund?" | "Yes, that's the 30-Day Worth-It Guarantee. Not worth it in 30 days? Reply to any email for your money back. You keep a download of every page we wrote." | `offer.guarantee.*`, `pricing.faq.refund.a` (`offer.ts:74-77`); Terms §4 |
+| "Who gets the setup call?" | "The first 20 customers who start by 15 Jan. It's me, so it stops at 20, and a place is never reopened. Everyone who starts by then keeps €49 a month." | `pricing.faq.places.a` (`offer.ts:123`); `OFFER_PLACES` |
 | "My site is in German" | "Sites in Germany, Austria and Switzerland get pages in German. The dashboard and emails are in English." | `landing.faq.german.short`, `report.ts:680`; `icp-and-sources.md` |
 
 ## 7. "Will Google penalise AI pages?": the written answer

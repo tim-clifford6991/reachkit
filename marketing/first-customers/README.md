@@ -44,8 +44,8 @@ get the founder's extras. The goal is reviewed on 16 Jan 2027.
    *30-day money back*). Every buyer may ask for their first payment back within 30 days, once per
    business; the owner refunds by hand (`docs/walk/refund.md`) and access ends. It may be said in
    public and one to one, in its own words. In the product it never sits in a mail. The setup
-   promise for every buyer is "Set up in about 10 minutes, and we do the rest"; the setup call is a
-   founder's extra for the first 20 only (#3656).
+   line for every buyer is "Your part: one line in your domain settings", with no time in minutes
+   (#3695); the setup call is a founder's extra for the first 20 only (#3656).
 2. **Every free scan is a public card on `/scans`** (SPEC §2). We never scan a prospect's site for
    them. We show what AI says about their market by asking an AI by hand, and they run the scan.
 3. **English first** (owner, 2026-11-15, D10). English-speaking businesses in English-speaking
@@ -53,12 +53,12 @@ get the founder's extras. The goal is reviewed on 16 Jan 2027.
    connection plus a message, and by public posts. Anyone who says no is never contacted again
    (`opted_out_on` in the tracker).
 4. **Customer words** (owner, 2026-12-04, #3645 and #3656). Say "Get Found Launch" as the name,
-   "launch price" and "launch customer", "€537 of work every month, for €49", "lock in €49 a month
-   if you start by 23:59 UTC on 15 Jan 2027, kept for as long as you stay", "new customers pay €79 a
-   month from 16 Jan 2027", "save €360 every year you stay", "the founder's extras, for the first
-   20 customers", "30-Day Worth-It Guarantee", "Set up in about 10 minutes, and we do the rest" and
-   "Start Now for €49 a Month". A saving is said only against the €79 new customers pay from
-   16 Jan. Never "spots", "first 50", a guessed count, "was", "%", €79 struck through or without
+   "launch price" and "launch customer", "€537 of work every month, for €49", "start by 23:59 UTC on
+   15 Jan 2027: €49 a month while you stay", "new customers pay €79 a month from 16 Jan 2027", "the
+   founder's extras, for the first 20", "30-Day Worth-It Guarantee", "Your part: one line in your
+   domain settings" and "Start Now for €49 a Month". The saving ("Save €360 Every Year You Stay") is
+   said once, on the card, and only where the card is shown (#3695 ruling 3). No exchange rate, no
+   setup time in minutes, "answer a few questions" or "nothing to set up". Never "spots", "first 50", a guessed count, "was", "%", €79 struck through or without
    "new customers", a ranking promise or a result in a number of days. The date never moves. The
    full list is `offer.md` › *Words*.
 5. **Offer names** follow the naming convention in `offer.md` (owner, 2026-12-04, #3645 ruling 5).
@@ -100,7 +100,7 @@ Warm outreach may start now. Strangers are not pushed to pay (signal openers, th
 | # | Decision | Recommended | Status |
 |---|---|---|---|
 | D1 | Price lock: €49 a month while they stay | Yes | **replaced 2026-12-04 (#3645 rulings 1 and 3): every subscription started by 23:59 UTC on 15 Jan 2027 keeps €49 while it runs. Live in Terms §4 *Launch price lock* and said to customers** |
-| D2 | The setup promise, plus "read your report and first page before you pay" | Yes | **ruled 11-15, lifted 2026-11-20 (#2981); the refund line replaced 2026-12-04 (#3645 ruling 4): a 30-day money back on the first payment, every buyer, named the 30-Day Worth-It Guarantee (#3656). The setup promise is now "Set up in about 10 minutes, and we do the rest"; the call is a founder's extra for the first 20 (#3656)** |
+| D2 | The setup promise, plus "read your report and first page before you pay" | Yes | **ruled 11-15, lifted 2026-11-20 (#2981); the refund line replaced 2026-12-04 (#3645 ruling 4): a 30-day money back on the first payment, every buyer, named the 30-Day Worth-It Guarantee (#3656). The setup line is now "Your part: one line in your domain settings" (#3695, replacing "Set up in about 10 minutes, and we do the rest"); the call is a founder's extra for the first 20 (#3656)** |
 | D3 | Credit: no page live in 7 days → second month free | Hold | **cut 2026-12-04 (#3645, the Hormozi pass's defaults)** |
 | D4 | Scarcity and end date | Yes | **replaced 2026-12-04 (#3645): one date, 23:59 UTC on Fri 15 Jan 2027, never moved; €79 a month for new customers from 16 Jan 2027. Scarcity ruled the same day on #3656: the founder's extras (setup call, report video, two check-ins, direct email) for the first 20 customers, a place never freed; counted from production (`offer_spots`), shown as "{left} of 20 left" from 5 taken** |
 | D5 | Raise the daily scan ceiling on outreach days (G4) | Size with commercialization | **ruled 11-15: keep 1,000¢; launch in small steps, no day planned past ~80 scans; Product Hunt waits** |
@@ -150,6 +150,17 @@ Scan-to-paid is the week's payments ÷ the week's scans, from the two queries in
 convention*).
 
 ## Change log
+
+- 2026-12-05 (#3697; the lean offer as live on `main` `0ec1368fc` after #3695 / PR #3700): every
+  file in `first-customers/` and `see-it-work/` quotes the lean offer. The setup line is "Your part:
+  one line in your domain settings", with no minutes anywhere ("about 5 minutes" stays only where a
+  file quotes the web-person mail). No exchange rate and no footnotes: `price-anchors.md` keeps each
+  euro value and the €537 total (owner ruling 1 of 2026-12-05) and points to the card's fold-out
+  "How we value the work". The banner is "Start by 15 Jan: €49 a month while you stay. €79 for new
+  customers after."; the saving is said once, on the card. The founder's extras are one line plus
+  the count. The headline is "Get Mentioned in ChatGPT and Found on Google". The offer sheet and the
+  stack in `offer.md` are re-drawn from the live card. Rule 4, D2 and the playbook's setup-timing
+  step are updated.
 
 - 2026-12-05 (#3659; the offer as live on `main` `2f5e01a63` after #3656): every file matches
   `/pricing` word for word. The setup call is a founder's extra for the first 20 customers, and no

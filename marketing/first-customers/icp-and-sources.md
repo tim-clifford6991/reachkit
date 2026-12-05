@@ -7,7 +7,7 @@ ReachKit, plus the two tests our product adds (can they set it up, will they be 
 
 | Test | Must have | Strong signal | Disqualify |
 |---|---|---|---|
-| Pain | Gets customers from search and knows it | Rivals are named in ChatGPT or Google answers and they are not; complains about "not being on Google"; stale blog | All work from referrals, no wish to be found |
+| Pain | Gets customers from search and knows it | Rivals are mentioned in ChatGPT or Google answers and they are not; complains about "not being on Google"; stale blog | All work from referrals, no wish to be found |
 | Purchasing power | Pays €49 a month by card without asking anyone | Already pays for software, ads or a freelancer | Hobby site, no-budget nonprofit, pre-launch with nothing to sell |
 | Easy to target | The decider is the founder or owner | You know them or someone who does; active on LinkedIn or X | A marketing team, an agency or enterprise buying in the way |
 | Growing | Their category is asked about in AI answers | New or crowded category, recent launch, hiring | Dying category, winding down |

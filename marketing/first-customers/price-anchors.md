@@ -7,11 +7,13 @@ The rule (owner ruling 1, 2026-12-04, #3656; replaces this file's old "never add
 **each item carries what it costs elsewhere, at the low end of its source, and the monthly items add
 up to one total.** Pages are counted at one a week, never at the plan's seven. These are the
 figures `/pricing` and the report close print today; they are computed from `OFFER_VALUES`
-(`src/lib/config/constants/offer.ts:26-36`) in `src/app/(public)/scan/[domain]/_modules/offer-stack.tsx:13-40`,
-so no copy key types one. Say them exactly as the card does.
+(`src/lib/config/constants/offer.ts`) in `src/app/(public)/scan/[domain]/_modules/offer-stack.tsx`,
+so no copy key types one. Say them exactly as the card does. Owner ruling 1 of 2026-12-05 (#3695)
+keeps each euro value and the total, and removes the exchange-rate line, the footnotes and the
+source titles from the card: the sources sit in the card's closed fold-out "How we value the work".
 
-€79, the price new customers pay from 16 Jan 2027, is not an anchor. The saving is said only
-against it: €30 a month, €360 a year, never "was", never struck through, never a percentage.
+€79, the price new customers pay from 16 Jan 2027, is not an anchor. The saving is said once, on
+the card ("Save €360 Every Year You Stay"), and never as "was", a strike or a percentage.
 
 ## Owner to do
 
@@ -21,30 +23,32 @@ against it: €30 a month, €360 a year, never "was", never struck through, nev
 
 ## The figures (live on `/pricing`, read 2026-12-05)
 
-Dollar figures are shown in euros at 1.1206 dollars to the euro (`USD_PER_EUR`, ECB rate of
-2026-10-09), rounded to the euro.
+Three of the four figures come from dollar sources. The code converts them (`USD_PER_EUR` in
+`src/lib/config/constants/costs.ts`); no page, sheet or message states the rate. Where a source is
+named, say its own figure with "about €…" beside it, as the fold-out does.
 
-| # | Stack item (card title) | Cost elsewhere | Source (the card's footnote) | How it is counted |
+| # | Card row | Cost elsewhere | Source (the fold-out's words) | How it is counted |
 |---|---|---|---|---|
-| 1 | Pages Written and Published for You | **€508 a month** | "Ahrefs survey of 879 marketers, 2025: an AI-written post costs $131 on average. That's €117 a page, counted at one page a week." https://ahrefs.com/blog/ai-content-is-5x-cheaper-than-human-content/ | $131 → €117 a page × 4.345 weeks = €508. One page a week, never × 7 |
-| 2 | Google and AI Answers, Watched Weekly | **€29 a month** | "Otterly.AI's Lite plan for AI answer tracking, before tax, read 4 Dec 2026." https://otterly.ai/pricing | The cheapest plan of that vendor, as listed |
-| 3 | Your Whole Site Checked | **€90, once** | "A site audit commonly costs $101 to $750; we use the low end. WebFX survey of 250 US businesses." https://www.webfx.com/seo/pricing/how-much-does-seo-audit-cost/ | $101 → €90. Once, so not in the monthly total |
-| 4 | The Founder's Extras (first 20) | **€67, once** | "One founder hour at $75, the low end of the most common fee. Ahrefs survey of 439 providers, 2024." | $75 → €67. One value for the four extras; no source prices a video or a check-in alone. Once, so not in the total |
-| — | **Total** | **€537 of work every month, for €49** | `offer.stack.total` (`src/lib/presentation/copy/keys/offer.ts:123`) | Items 1 + 2 only: €508 + €29 |
+| 1 | Up to 7 pages a week, written and put live on your site | **€508 a month** | "A page: $131, about €117, counted at one page a week. It is the average AI-written post in an Ahrefs survey of 879 marketers (2025)." https://ahrefs.com/blog/ai-content-is-5x-cheaper-than-human-content/ | $131 → €117 a page × 4.345 weeks = €508. One page a week, never × 7 |
+| 2 | ChatGPT and Google checked every Monday, for you and up to 5 competitors | **€29 a month** | "Tracking in ChatGPT and Google: €29 a month, Otterly.AI's Lite plan." https://otterly.ai/pricing | The cheapest plan of that vendor, as listed in euros; no conversion |
+| 3 | Your whole site checked, with a fix for each problem | **€90, once** | "A site check: from $101, about €90 (WebFX)." https://www.webfx.com/seo/pricing/how-much-does-seo-audit-cost/ | $101 → €90, the low end of $101 to $750. Once, so not in the monthly total |
+| 4 | The Founder's Extras (first 20) | **€67, once** | "A founder hour: $75, about €67 (Ahrefs)." Shown only while places are left | $75 → €67, the low end of the most common fee (Ahrefs survey of 439 providers, 2024). One value for the four extras. Once, so not in the total |
+| — | **Total** | **€537 of work every month, for €49** | `offer.stack.total` (`src/lib/presentation/copy/keys/offer.ts:104`) | Items 1 + 2 only: €508 + €29 |
 
 Not valued, because no source prices them alone: the Monday email, the 24 hours to stop any page,
-the download of every page, the setup time. They sit under "Also Included" with no figure.
+the download of every page, the setup. The Monday email and "Edit or stop any page before it goes
+live" are card rows with no figure.
 
 ## How to say it (the stack, then the price)
 
-> "Here's what you get every month. Pages written and published for you: an AI-written post costs
-> about €117 elsewhere, so at one a week that's €508 a month. Google and AI answers watched every
-> Monday, with up to 5 competitors: a tracker alone is €29 a month. That's €537 of work every month,
-> for €49. Your whole site checked is on top, and an audit like that starts at about €90. Start by
-> 15 Jan and you lock in €49 for as long as you stay: €360 a year below the €79 new customers pay
+> "Here's what you get every month. Up to 7 pages a week, written and put live on your site: an
+> AI-written page costs about €117 elsewhere, so even at one a week that's €508 a month. ChatGPT
+> and Google checked every Monday, for you and up to 5 competitors: a tracker alone is €29 a month.
+> That's €537 of work every month, for €49. Your whole site checked is on top, and a check like that
+> starts at about €90. Start by 15 Jan and it's €49 a month while you stay. New customers pay €79
 > from 16 Jan."
 
-Name the sources when asked; the card prints them under the price. Never say ReachKit equals or
+Name the sources when asked; the card holds them in its closed fold-out "How we value the work". Never say ReachKit equals or
 replaces a writer, an agency or a tracker: it does that work, for €49.
 
 ## Retired lines
@@ -57,3 +61,4 @@ replaces a writer, an agency or a tracker: it does that work, for €49.
 | A3 "€29 to €489 a month" | The card uses the low end only: €29 |
 | A4 Peec AI "$95 to $495" | Not on the card; dropped |
 | A5 "43% paid $101–750" | Replaced by the card's low end, €90 once |
+| "Dollar prices are shown in euros at 1.1206 dollars to the euro." and footnotes ¹–⁴ | Removed from the card by owner ruling 1 of 2026-12-05 (#3695); the sources sit in the fold-out |

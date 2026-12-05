@@ -11,8 +11,9 @@ without the owner's go.
    customers from 16 Jan; the 30-Day Worth-It Guarantee for every buyer; the founder's extras (setup
    call, report video, two check-ins, direct email) for the first 20. Done.
 2. **Prove delivery before pushing strangers.** Close G1 (friendly businesses on subdomain connects
-   only; no WordPress-run sites for now, D8) and G2 (7 of 7 days). Time both setups: that time is
-   the "about 10 minutes" claim, or the claim changes.
+   only; no WordPress-run sites for now, D8) and G2 (7 of 7 days). Time both setups. The public
+   claim names no time ("Your part: one line in your domain settings", #3695); the timings stay
+   internal.
 3. **Write the proof.** Our own site's report and live pages are the one example we may show. Never
    present our own site as a customer. Capture screenshots: the score, the competitors named, a
    live page, a Monday mail, the offer card.
@@ -56,9 +57,9 @@ The full set, with follow-ups, the call agenda and the evidence for each claim, 
 **After the scan (with the walkthrough video)**
 > Here's a 5-minute walkthrough of your report. The short version: {one gap}. ReachKit writes and
 > publishes pages to close it, up to 7 a week, on your own site. €537 of work every month, for €49.
-> Start by 23:59 UTC on 15 Jan 2027 and you lock in €49 for as long as you stay; new customers pay
-> €79 from 16 Jan. The first 20 also get me: a setup call, a video of their report, two check-ins
-> and my email. 30-Day Worth-It Guarantee. Start here: {report}, or book 15 minutes: {link}.
+> Start by 23:59 UTC on 15 Jan 2027 and it's €49 a month while you stay; new customers pay €79
+> from 16 Jan. The first 20 also get me: a setup call, a video of their report, check-ins and a
+> direct line. 30-Day Worth-It Guarantee. Start here: {report}, or book 15 minutes: {link}.
 
 **Referral ask (day 30)**
 > Glad it's working. Who else do you know who owns a business website and hates marketing? Send
@@ -83,13 +84,13 @@ Full version: `check-ins.md`.
 | They say | Answer (true today) |
 |---|---|
 | "Too expensive" | Compare with the stack, not zero: €537 of work every month, for €49 (`price-anchors.md`) |
-| "I'll think about it" | "What would you need to see? €49 is locked for anyone who starts by 23:59 UTC on 15 Jan 2027, €360 a year below what new customers pay, and the date won't move. The 30-Day Worth-It Guarantee covers your first month." |
+| "I'll think about it" | "What would you need to see? €49 is locked for anyone who starts by 23:59 UTC on 15 Jan 2027, new customers pay €79 from 16 Jan, and the date won't move. The 30-Day Worth-It Guarantee covers your first month." |
 | "SEO didn't work before" | The report is the proof before you pay; the Monday mail measures it every week; the 30-Day Worth-It Guarantee if it's not worth it |
 | "I can do it with ChatGPT" | You can; the question is whether you will write and publish up to 7 pages every week |
 | "Will Google penalise AI pages?" | `scripts.md` §6 and §7 (seo-master, #2693) |
-| "I'm not technical" | Set up in about 10 minutes, and we do the rest; the first 20 do it with the founder on a call |
+| "I'm not technical" | "Your part: one line in your domain settings"; the first 20 do it with the founder on a call |
 | "I'm on WordPress" | "Not yet, I'm starting with sites that connect by subdomain. Can I come back to you later?" (D8). WordPress publishing is off on production today |
-| "Can I get a refund?" | "Yes, the 30-Day Worth-It Guarantee. Not worth it to you in your first 30 days? Reply to any of our emails and we refund your first payment in full." |
+| "Can I get a refund?" | "Yes, the 30-Day Worth-It Guarantee. Not worth it in 30 days? Reply to any email for your money back." |
 | "Will the price go up for me?" | "Not if you start by 15 Jan: it stays €49 for as long as that subscription runs. If you cancel and come back after 15 Jan, it's the price then." (Terms §4) |
 
 ## 3. Resources to create

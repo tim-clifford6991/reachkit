@@ -91,8 +91,8 @@ reachkit.app without the owner's ruling and the customer's consent.
 
 **If they're unhappy:** no referral ask. Ask what would make it worth €49 to them, note it, and
 answer the reason, not with a discount. If they are still inside 30 days of their first payment,
-say the guarantee plainly, once: "That's what the Worth-It Guarantee is for: reply to any of our
-emails and I refund your first payment in full." (`offer.guarantee.*`, `offer.ts:80-81`). Refund by hand
+say the guarantee plainly, once: "That's what the Worth-It Guarantee is for: reply to any email for
+your money back." (`offer.guarantee.*`, `offer.ts:74-75`). Refund by hand
 (`docs/walk/refund.md`); access ends with the refund.
 
 | Their reason | Your answer |

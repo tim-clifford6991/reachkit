@@ -16,8 +16,8 @@ Checked against the real flow on 2026-11-15: `src/app/(account)/setup/**` and
 ## Owner to do
 
 - [ ] Run this checklist on G1's first friendly business and write the real times in the timing
-      table at the end. If the three steps take longer than about 10 minutes, the "about 10 minutes"
-      claim in `offer.md`, `offer-sheet.md` and `scripts.md` changes.
+      table at the end. The public claim names no time ("Your part: one line in your domain
+      settings", #3695); if the one line turns out harder than that for a buyer, tell growth-marketing.
 - [x] **G1's walks** (owner D8, 2026-11-15): subdomain connects only. WordPress sites are skipped
       for now (widened on #2698): don't pitch or set up a WordPress-run site. (WordPress publishing is
       also off on production: `WORDPRESS_CONNECT = false`, `src/lib/config/constants/publish.ts:231`;
@@ -52,8 +52,8 @@ paid). If they book first, start here; otherwise go to step 2.
 
 ### 2. Step 1, Site: "Is this your business?" (2 min)
 
-The step bar reads **Site · Details · Connect**. This step alone says "The three steps take about
-10 minutes." (`setup.step.time`, `setup.ts:396`).
+The step bar reads **Site · Details · Connect**. This step alone says "Two quick checks, then one
+line to paste." (`setup.step.time`, `setup.ts:322`).
 
 - [ ] "Your website": their address, already filled from the report. "Change" if wrong.
 - [ ] "Where your buyers are": country and language. **Pages are written in this language**
@@ -150,8 +150,8 @@ Don't offer this path on a call until the flag is on.
       holder: "You have founder place {place} of 20, and your price stays €49 a month for as long as
       this subscription runs. I'll send a video of your report within a day, check in after two
       weeks and after a month, and you can email me directly, any time. 30-Day Worth-It Guarantee:
-      not worth it to you in your first 30 days? Reply to any of our emails and we refund your first
-      payment in full. Cancel any time in Settings." For a launch customer without a place, drop the
+      not worth it in 30 days? Reply to any email for your money back. Cancel any time in
+      Settings." For a launch customer without a place, drop the
       place and the second sentence. Note "terms mailed {date}" in `notes` in the private
       `leads.csv`.
 - [ ] Within a week of setup: check `/app/review` › Pages for their first live page. The product's
