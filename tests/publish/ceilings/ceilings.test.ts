@@ -211,7 +211,7 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
   // This fixture fails today's battery in the fake world, so its version is brought to where a passing one stands.
   const entered = async () => {
     await pass("2026-12-07T05:00:00.000Z");
-    const version = Object.assign(versions()[0]!, { state: "generating", hard_rules_passed: true, rule_failures: null, transitions: [], approved_at: null });
+    const version = Object.assign(versions()[0]!, { state: "generating", hard_rules_passed: true, rule_failures: null, transitions: [], approved_at: null }) as Row & { id: string };
     expect(await enterReview({ draftId: version.id, at: new Date("2026-12-07T05:00:00.000Z") })).toEqual({ kind: "entered", told: true });
     const set = db.rows("fact_changes")[0]!;
     set.pages = (set.pages as Row[]).map((one) => ({ ...one, outcome: "corrected" }));
