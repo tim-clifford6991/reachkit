@@ -471,7 +471,7 @@ export const REPORT_COPY = Object.freeze({
 
   "place.report.first-page.rival": "No competitor yet",
   "presence.holder.source": "not a competitor",
-  "landing.headline": "Get Found Where Your Competitors Are and Customers Search",
+  "landing.headline": "Get Named in ChatGPT and Found on Google",
   "landing.field.label": "Your website",
   "landing.submit.label": "Scan My Site",
   "landing.problem.empty": "Type your website’s address, like example.com.",
@@ -491,13 +491,13 @@ export const REPORT_COPY = Object.freeze({
   // below are those slots, in that order, with the numbering kept in the
   // comments so the owner's list and this file cannot drift.
   //
-  // `landing.headline` above is the tagline and is **approved** — BUILD §3
-  // verbatim, the one string on this page approved before the rest. The
-  // keys here carry the owner's approved sentences (2026-09-10, #459).
+  // `landing.headline` above is the tagline, set by the owner's rulings of
+  // 2026-12-05 (#3695). The keys here carry the owner's approved sentences
+  // (2026-09-10, #459).
   //
   // L7–L10 were the demo video block. Issue 1396 replaced the frame with
   // *What happens every day* (`landing.day.*` in `chrome.ts`).
-  "landing.subline": "We research your business and competitors, then write pages that get you found, on autopilot.",
+  "landing.subline": "We write the pages and put them live on your site, up to {weekPages} a week.",
   "landing.why.heading": "Why Is This Important?",
   "landing.why.sub": "If you’re not in the answer, that buyer never meets you.",
   "landing.start.eyebrow": "How it works",
@@ -583,13 +583,12 @@ export const REPORT_COPY = Object.freeze({
   "landing.faq.results.q": "How long until I see results?",
   "landing.faq.results.a": "Your pages go live in week 1. Each Monday email shows what went live and how your pages are doing.",
   "landing.faq.stop.q": "What if I want to stop?",
-  "landing.faq.stop.a": "Cancel any time from Settings, and you’re not charged again. Section four of our Terms says when your access ends. Pages on the blog address we run for you stay live for {days} days after your access ends, and we email you a week before they stop. Your export of every page stays available, with no end date.",
+  "landing.faq.stop.a": "Cancel any time in Settings, and you’re not charged again. You keep a download of every page.",
   "landing.faq.any.q": "Will it work for my business?",
   "landing.faq.any.a": "Yes, if it has a website: a local service, shop, restaurant, firm, software or creator. We help your website where buyers search and ask AI, not your Google Maps listing.",
   "landing.faq.start.q": "What do I need to start?",
-  "landing.faq.start.a": "A website. After you pay, copy one line into your domain’s settings to connect it.",
+  "landing.faq.start.a": "A website. After you pay, check what we found and paste one line into your domain settings. That’s all.",
   "landing.faq.german.q": "Does it work in German?",
-  "landing.faq.german.a": "Yes. Sites in {germanCountries} are checked and written in German. Sites in {englishCountries}, and everywhere else, get English.",
   "landing.faq.trial.q": "Can I see the work before I pay?",
   "landing.faq.trial.a": "Yes. Your scan and first page are free, with no account.",
   /** The landing's short answers; How it works and Pricing keep the full ones above. */

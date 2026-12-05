@@ -30,7 +30,7 @@ export function BarStart(p: { label: string }): React.JSX.Element {
  */
 export function OfferBar(p: {
   served: LaunchState;
-  words: LaunchWords & { promise: string; refused: Record<CheckoutRefusal, string> };
+  words: LaunchWords & { refused: Record<CheckoutRefusal, string> };
   /** A refusal's line is drawn in place of the offer line, so it never makes the bar taller; `query` reads it from the address. */
   refused: CheckoutRefusal | null | "query" | undefined;
   start: { launch: React.ReactNode; after: React.ReactNode };
@@ -87,7 +87,8 @@ export function OfferBar(p: {
   // Drawn only once mounted, so the browser's clock decides: from the end no launch words are drawn.
   const arm = armOf(launch);
   const urgent = arm === "count" || arm === "last";
-  const line = arm === "after" ? p.words.promise : p.words[arm].replace(DAYS_SLOT, String(launch.days));
+  // From the end the bar holds Start alone.
+  const line = arm === "after" ? null : p.words[arm].replace(DAYS_SLOT, String(launch.days));
 
   return (
     <>
@@ -104,7 +105,7 @@ export function OfferBar(p: {
           >
             {at.refused ? (
               <p className="text-error min-w-0 text-center text-sm">{p.words.refused[at.refused]}</p>
-            ) : (
+            ) : line === null ? null : (
               <p className={`flex min-w-0 items-center justify-center gap-1.5 text-center text-sm ${urgent ? "font-semibold" : ""}`}>
                 {urgent && <Clock size={16} strokeWidth={1.75} aria-hidden className="shrink-0" />}
                 {line}

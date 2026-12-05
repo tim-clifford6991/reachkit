@@ -55,7 +55,6 @@ import { KIND_ICON, KIND_WORD } from "./scans/kinds";
 import { BUSINESS_KIND_NAMES } from "@/lib/market/kinds";
 import { FAQ_SECTION_ID, FIELD_SECTION_ID, HOW_SECTION_ID, PRICE_SECTION_ID, SECTION_HEADING, WHY_SECTION_ID } from "./_landing/sections";
 import { HOW_FACTS } from "./_how/facts";
-import { SETUP_MINUTES } from "@/lib/config/constants";
 import { PUBLIC_ROUTE_SEO } from "./_seo/routes";
 import { staticMetadata } from "./_seo/metadata";
 import { JsonLd, homeSchemas } from "./_seo/structured";
@@ -81,8 +80,8 @@ const STEPS = [
 /** The offer under the field, one tick line each. */
 const offer = (): readonly string[] => [
   copy("landing.hero.offer.free"),
-  copy("landing.hero.offer.price", { weekPages: WEEK_PAGES, price: PRICE() }),
-  copy("offer.banner.promise", { minutes: String(SETUP_MINUTES) }),
+  copy("landing.hero.offer.price", { price: PRICE() }),
+  copy("landing.hero.offer.part"),
 ];
 
 /** The questions and their short answers, in the board's order; How it
@@ -164,7 +163,7 @@ export default function LandingPage(props: {
               </p>
               {/* The mark's inline box is taller than t-hero's line, so the padding holds it inside the title. */}
               <h1 className="t-hero py-1.5">{marked(copy("landing.headline"), copy("landing.headline.mark"))}</h1>
-              <p className="text-lg text-base-content/70">{copy("landing.subline")}</p>
+              <p className="text-lg text-base-content/70">{copy("landing.subline", { weekPages: WEEK_PAGES })}</p>
               <div className="w-full">
                 {prefill === undefined ? (
                   <Suspense fallback={<ScanForm hero words={words} />}>
@@ -174,10 +173,11 @@ export default function LandingPage(props: {
                   <ScanForm hero initial={prefill} words={words} />
                 )}
               </div>
-              <ul className="flex flex-col items-center gap-1.5">
+              {/* Centred as a block, left-aligned inside, each check on its line's first row when it wraps. */}
+              <ul className="flex flex-col gap-1.5 text-left">
                 {offer().map((line) => (
-                  <li key={line} className="text-base-content flex items-center gap-2 text-base font-semibold">
-                    <Check size={20} strokeWidth={1.75} className="text-success shrink-0" aria-hidden />
+                  <li key={line} className="text-base-content flex items-start gap-2 text-base font-semibold">
+                    <Check size={20} strokeWidth={1.75} className="text-success mt-0.5 shrink-0" aria-hidden />
                     {line}
                   </li>
                 ))}

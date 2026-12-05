@@ -4,8 +4,8 @@ import { applyEnvFixture } from "../env-fixture";
 
 applyEnvFixture();
 
-const { PRICE_EUR_CENTS, RETENTION_MAIL, SETUP_MINUTES } = await import("../../../src/lib/config/constants");
-const { composeAnyKind, composeRetentionPreview } = await import("../preview/kinds");
+const { PRICE_EUR_CENTS, RETENTION_MAIL } = await import("../../../src/lib/config/constants");
+const { composeRetentionPreview } = await import("../preview/kinds");
 const { buildCancellation } = await import("../../../src/lib/mail/templates/cancellation");
 const { buildDraftReady } = await import("../../../src/lib/mail/templates/draft-ready");
 const { buildFirstPage } = await import("../../../src/lib/mail/templates/first-page");
@@ -13,10 +13,6 @@ const { renderBlocksText } = await import("../../../src/lib/mail/blocks/text");
 const { COPY } = await import("../../../src/lib/presentation/copy");
 
 describe("each changed slot is filled by its template", () => {
-  it("the setup reminder states the setup time", async () => {
-    expect((await composeAnyKind("setup-reminder")).text).toContain(`It takes about ${SETUP_MINUTES} minutes.`);
-  });
-
   it("payment failed states the price, and win-back counts its days from the end of access", async () => {
     expect((await composeRetentionPreview("payment-failed")).text).toContain(`Your latest €${PRICE_EUR_CENTS / 100} payment`);
     expect((await composeRetentionPreview("win-back")).text).toContain(

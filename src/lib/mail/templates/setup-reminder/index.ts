@@ -1,7 +1,6 @@
 // BUILD §4.3 — asks a founder who paid to finish setup, as a block list only (ADR-040).
 // The sign-in link to the setup screen is the whole mail (REQ-025 c6), so `href` is passed in and an unissued link sends nothing (`reminders.ts`).
 // No opt-out (`stoppable: false`): an unsubscribe that reached it would strand a paying customer outside the product (ADR-042).
-import { SETUP_MINUTES } from "@/lib/config/constants";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { MailBlock } from "../../blocks/types";
 
@@ -49,7 +48,7 @@ export function buildSetupReminder(a: { signInHref: string; connect?: ConnectPen
       // Opens on its subject line, as the other sequence mails do.
       { block: "heading", text: HEADING },
       ...(a.connect === undefined
-        ? [{ block: "paragraph", text: BODY, vars: { setupMinutes: String(SETUP_MINUTES) } } as const]
+        ? [{ block: "paragraph", text: BODY } as const]
         : connectBlocks(a.connect)),
       { block: "action", label: a.connect === undefined ? ACTION : CONNECT_ACTION, href: a.signInHref },
     ],

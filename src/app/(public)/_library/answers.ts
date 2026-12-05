@@ -61,7 +61,7 @@ export const ANSWERS: readonly Answer[] = [
         },
       ],
       caption:
-        "From each product's own pages, checked 15 October 2026. ReachKit's searches are the ones your buyers make, chosen for you.",
+        "From each product's own pages. ReachKit's searches are the ones your buyers make, chosen for you.",
     },
     sections: [
       {

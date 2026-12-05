@@ -4,7 +4,7 @@
 // `/how-it-works`, `/about` and the landing's *What happens every day* fill
 // their sentences' slots from here, so a figure is never typed into copy:
 // change a constant and the page says the new number.
-import { BATTERY, SETUP_MINUTES, TRACKED_PROMPTS, VETO, WEEK_PLAN } from "@/lib/config/constants";
+import { BATTERY, TRACKED_PROMPTS, VETO, WEEK_PLAN } from "@/lib/config/constants";
 import { HARD_RULES } from "@/lib/generate/rules/types";
 
 export const HOW_FACTS = Object.freeze({
@@ -14,7 +14,6 @@ export const HOW_FACTS = Object.freeze({
   weekPages: WEEK_PLAN.days,
   checks: HARD_RULES.length,
   windowHours: VETO.defaultHours,
-  setupMinutes: SETUP_MINUTES,
   /** The results on Google's first page. */
   googleFirstPage: 10,
 });

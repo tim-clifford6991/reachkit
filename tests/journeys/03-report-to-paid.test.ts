@@ -409,9 +409,9 @@ describe("Start → Checkout → webhook → magic link → /setup (JN-002 steps
     // The price on REQ-022 c1's terms, the four rows, the one control and
     // the cancel line — the same component `/pricing` renders, which is
     // what makes the two surfaces state one set of terms.
-    expect(html).toContain("offer.card.now.title");
-    expect(html).toContain("offer.card.later.desc");
-    expect(html).toContain("offer.stack.pages.title");
+    expect(html).toContain("offer.card.now.desc");
+    expect(html).toContain("offer.stack.pages.line");
+    expect(html).toContain("offer.stack.total");
     expect(html).toContain("offer.pricing.veto");
     expect(html).toContain("offer.start");
     expect(html).toContain("pricing.plan.cancel");

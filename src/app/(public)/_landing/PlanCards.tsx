@@ -1,6 +1,6 @@
-// What the one plan gets you, as the board's eight cards: a tile, a title and one line each.
+// What the one plan gets you, as seven cards: a tile, a title and one line each.
 import type React from "react";
-import { CircleStop, FilePlus, Link, Mail, Sparkles, Timer, Users, Wrench } from "lucide-react";
+import { CircleStop, FilePlus, Link, Mail, Sparkles, Users, Wrench } from "lucide-react";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { HOW_FACTS } from "../_how/facts";
 
@@ -17,7 +17,6 @@ const CARDS: readonly PlanCard[] = [
   { title: "landing.plan.rivals", line: "landing.plan.rivals.line", Icon: Users },
   { title: "landing.plan.site", line: "landing.plan.site.line", Icon: Wrench },
   { title: "landing.plan.tracking", line: "landing.plan.tracking.line", Icon: Sparkles },
-  { title: "landing.plan.time", line: "landing.plan.time.line", Icon: Timer },
   { title: "landing.plan.control", line: "landing.plan.control.line", Icon: CircleStop },
 ];
 
@@ -28,14 +27,14 @@ const VARS = {
   hours: String(HOW_FACTS.windowHours),
 };
 
-/** A phone draws each card as a row, tile beside the words; wider, four columns whose rows align across a line. */
+/** A phone draws each card as a row, tile beside the words; wider, four columns whose rows align across a line, the first card two wide so seven fill two rows. */
 export function PlanCards(): React.JSX.Element {
   return (
     <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-4 lg:gap-5">
       {CARDS.map(({ title, line, Icon }) => (
         <li
           key={title}
-          className="card card-border bg-base-100 grid min-w-0 grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3.5 gap-y-1 px-4.5 py-4 lg:row-span-3 lg:grid-cols-1 lg:grid-rows-subgrid lg:gap-y-3 lg:p-6"
+          className="card card-border bg-base-100 grid min-w-0 grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3.5 gap-y-1 px-4.5 py-4 lg:row-span-3 lg:grid-cols-1 lg:grid-rows-subgrid lg:gap-y-3 lg:p-6 lg:first:col-span-2"
         >
           <span className="rounded-field bg-primary/10 text-primary row-span-2 grid size-10 place-items-center lg:row-span-1">
             <Icon size={20} strokeWidth={1.75} aria-hidden />

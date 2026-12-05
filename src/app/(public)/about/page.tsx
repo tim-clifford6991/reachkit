@@ -237,12 +237,6 @@ export default async function AboutPage(): Promise<React.JSX.Element> {
               ))}
             </ol>
             <div className="rounded-box bg-base-200 flex flex-col gap-2 p-4 text-sm">
-              <p className="flex items-start gap-2">
-                <User {...ICON} className="text-primary mt-0.5 shrink-0" />
-                <span>
-                  <strong>{copy("library.close.part.label")}</strong> {copy("library.close.part.do")}
-                </span>
-              </p>
               <p className="flex items-start gap-2" data-testid={DISCLOSURE_TEST_ID}>
                 <Sparkles {...ICON} className="text-primary mt-0.5 shrink-0" />
                 <span>{copy("how.disclosure")}</span>
