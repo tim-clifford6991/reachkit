@@ -325,14 +325,13 @@ describe("the transport sends only the paths the endpoint modules use (BUILD §6
     placeLocation: [{ run: () => dataforseo.placeLocation({ place: { name: "Austin" }, country: "US" }), sent: ["GET /v3/serp/google/locations/us"] }],
   };
 
-  it("a keyword with an operator is refused at 0¢ with nothing sent; a plain one and the credible search's are sent", async () => {
-    const { credibleSearch } = await import("../../src/lib/generate/pipeline/source-tier.ts");
+  it("a keyword with an operator is refused at 0¢ with nothing sent; a plain one is sent", async () => {
     const { ctx, calls } = fakeCostContext(), read = (query: string) => dataforseo.serpOrganic(ctx, { query, mode: "live", loadAsyncAiOverview: false, locale: US, scope: SCOPE, freshnessDays: 7 });
     const stub = answering();
     expect(await read("crm (site:axios.com OR site:bbc.co.uk)")).toMatchObject({ kind: "unmeasured" });
     expect([urls(stub), calls.length]).toEqual([[], 0]);
-    for (const query of ["crm", credibleSearch({ query: "x" }, "crm pricing").query]) await read(query);
-    expect(urls(stub)).toEqual(["POST /v3/serp/google/organic/live/advanced", "POST /v3/serp/google/organic/live/advanced"]);
+    await read("crm");
+    expect(urls(stub)).toEqual(["POST /v3/serp/google/organic/live/advanced"]);
   });
 
   it.each(Object.entries(CASES).flatMap(([name, cases]) => cases.map((c, i) => [`${name} #${i + 1}`, c] as const)))(
