@@ -37,7 +37,7 @@ import type { CopyPartition } from "../registry.ts";
 
 export const META_COPY = Object.freeze({
   /* ── The two screens a stranger arrives at ────────────────────────── */
-  "meta.landing.title": "Get named in ChatGPT and found on Google · ReachKit",
+  "meta.landing.title": "Mentioned in ChatGPT, found on Google · ReachKit",
   /** Spent twice: the landing's `<meta name="description">` and the web
    *  manifest's `description`, which describe the same product to two
    *  readers. Read from one key rather than written twice (rule 2.4). */
@@ -86,7 +86,7 @@ export const META_COPY = Object.freeze({
   "meta.about.title": "About · ReachKit",
   "meta.about.description": "Who builds ReachKit and why, and the rules it keeps about what it publishes.",
   // Issue 1458: the pages Google still ranks from earlier versions. An article's own title and description are its data; the two slots below carry them.
-  "meta.compare.title": "ReachKit vs {count} SEO and AI tools",
+  "meta.compare.title": "ReachKit vs {count} SEO, AI tools",
   "meta.compare.description": "How ReachKit compares with AI writing tools, research tools and page checkers. What each does well, what ReachKit does instead, and which to pick.",
   "meta.teardowns.title": "Teardowns · ReachKit",
   "meta.teardowns.description": "How real products present themselves to buyers on Google and in AI answers, read from the outside, dated and revised.",

@@ -94,13 +94,14 @@ export function Stack(p: { served: LaunchState; taken?: number | null }): React.
   const total = (price: string): string => copy("offer.stack.total", { ...SLOTS, price });
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-end gap-2">
+      {/* Header and rows sit inside the extras box's padding, so every value shares one right edge. */}
+      <div className="flex items-end gap-2 px-4">
         <h3 className="text-lg font-semibold">{copy("offer.stack.title")}</h3>
         <span className="text-base-content/70 ms-auto self-end text-xs">{copy("offer.stack.costs")}</span>
       </div>
       <ul className="list">
         {ROWS.map((row) => (
-          <li key={row.line} className="list-row px-0">
+          <li key={row.line} className="list-row px-4">
             <span className="list-col-grow min-w-0">{copy(row.line, SLOTS)}</span>
             {row.value === undefined ? null : <span className={VALUE}>{copy(row.value, SLOTS)}</span>}
           </li>
@@ -123,8 +124,7 @@ export function Extras(p: { taken?: number | null }): React.JSX.Element {
       served={p.taken}
       gone={<p className="text-sm">{copy("offer.extras.gone", SLOTS)}</p>}
       open={
-        // Pulled out by its own padding, so its value shares the stack's right edge.
-        <div className="rounded-box bg-base-200 -mx-4 flex flex-col gap-3 p-4">
+        <div className="rounded-box bg-base-200 flex flex-col gap-3 p-4">
           <div className="flex items-start gap-4">
             <p className="min-w-0 flex-1">{copy("offer.extras.line", SLOTS)}</p>
             <span className={VALUE}>{copy("offer.extras.value", SLOTS)}</span>

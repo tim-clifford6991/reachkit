@@ -453,7 +453,7 @@ export const CHROME_COPY = Object.freeze({
   "library.close.glance": "{business}’s report. For software, {software}’s report shows the same three numbers.",
   "library.close.scan.domain": "Scan {domain} for free",
   "compare.eyebrow": "Compare",
-  "compare.title": "ReachKit vs {count} SEO and AI Tools",
+  "compare.title": "ReachKit vs {count} SEO, AI Tools",
   "compare.lead": "What each tool does well, what ReachKit does instead, and when to pick which.",
   "compare.jump": "{count} comparisons",
   "compare.group.suite": "Google Research Suites",

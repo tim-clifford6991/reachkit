@@ -471,7 +471,7 @@ export const REPORT_COPY = Object.freeze({
 
   "place.report.first-page.rival": "No competitor yet",
   "presence.holder.source": "not a competitor",
-  "landing.headline": "Get Named in ChatGPT and Found on Google",
+  "landing.headline": "Get Mentioned in ChatGPT and Found on Google",
   "landing.field.label": "Your website",
   "landing.submit.label": "Scan My Site",
   "landing.problem.empty": "Type your website’s address, like example.com.",
