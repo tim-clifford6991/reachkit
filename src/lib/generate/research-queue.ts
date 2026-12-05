@@ -6,7 +6,7 @@
 // for a search still on the queue reads its task at 0¢ (the vendor seam adopts it) until it is ready. The write
 // step's research then makes the same reads from the cache. A read still not ready by then is no research, and the
 // pack's own check writes no page: it never falls back to a live SERP.
-import { CACHE_WINDOWS_D, RESEARCH } from "@/lib/config/constants";
+import { RESEARCH } from "@/lib/config/constants";
 import { withCostContext, type CostContext } from "@/lib/costs";
 import { readCache } from "@/lib/costs/cache";
 import { languageOfText } from "@/lib/locale/read";
@@ -24,8 +24,8 @@ import { cachedSerp, serpOrganic } from "@/lib/vendors/dataforseo/serp";
 import { DRAFT_POLICY_VERSION, openDayCost } from "./cost";
 import { competitorOf, targetSearches } from "./pipeline";
 import { builtFromOutside, fellTo, ownTypeOf, researchedAs, typeTheResearchFills, type ResearchRead } from "./standard";
-import { compares, credibleAt, namedIn, studySubject } from "./pipeline/source-tier";
-import { NO_RESEARCH, RESEARCH_READ_SOURCE, fetchBody, newsReads, readFresh, researchMarket, researchSerps, rivalPage, sitemapOf, storedAsk, type MarketResearch } from "./pipeline/research";
+import { compares, credibleAt, holds as holdsIn, namedIn, topicStems } from "./pipeline/source-tier";
+import { NO_RESEARCH, RESEARCH_READ_SOURCE, fetchBody, newsReads, readFresh, researchMarket, researchSerps, rivalPage, sitemapOf, storedAsk, studyNews, type MarketResearch } from "./pipeline/research";
 import { knowledgeTexts, shares, topicWords } from "./pipeline/pack";
 import { alikeHeadings } from "./rules/headings";
 import { namedRivals } from "./rules/rivals";
@@ -61,10 +61,7 @@ export async function askDayResearch(a: { siteId: string; opportunityId: string;
     const onFailure = (failed: { taskId?: string }) => void (waiting += failed.taskId === undefined ? 0 : 1);
     // A held study search with no credible host buys the Google News search on its subject beside the reads, held as long as the organic
     // search it replaced; one that comes back during this ask waits one more round, so the live news read never follows the queue's wait.
-    const credible = async () => {
-      const study = reads[1] === undefined || cost.capHit() ? null : await cachedSerp(reads[1], DRAFT_POLICY_VERSION).catch(() => null);
-      return study === null || study.organic.some((row) => credibleAt(row.url, locale.language)) ? [] : newsReads({ siteId: a.siteId, locale, recent: { searches: [studySubject({ ...asked, market: compares(asked) ? asked.market : "" })] } }).map((read) => ({ ...read, freshnessDays: CACHE_WINDOWS_D.serp }));
-    };
+    const credible = async () => ((await (reads[1] === undefined || cost.capHit() ? null : cachedSerp(reads[1], DRAFT_POLICY_VERSION).catch(() => null)))?.organic.some((row) => credibleAt(row.url, locale.language)) !== false ? [] : [studyNews(asked)]);
     const before = await credible();
     // Together, since every read waits to the one `untilMs`; the update's read never holds the day's own write.
     await Promise.all([...reads.map((read) => serpOrganic(cost, { ...read, onFailure })), ...beside.map((read) => serpOrganic(cost, read)), ...[...news, ...before].map((read) => serpNews(cost, read))]);
@@ -155,9 +152,7 @@ export async function researchHeld(siteId: string, rows: readonly WeekRow[], now
   const facts = own === null ? null : [...own.passages, ...knowledgeTexts(own.profile?.knowledge)];
   const others = new Set((site?.rivals ?? []).flatMap((rival) => registrableDomain(rival) ?? []));
   const foreign = (url: string) => (site === null || !isOwnDomain(url, site.domain)) && !others.has(registrableDomain(url) ?? "") && !isListingAddress(url) && !isMarketplaceHost(url) && !isPlatformDomain(url);
-  const words = (text: string) => new Set(stemKey(text, locale.language).split(" ").filter((word) => word !== ""));
-  // At least half of `topic`'s words are in `text`.
-  const holds = (topic: Set<string>, text: string, said = words(text)) => topic.size > 0 && [...topic].filter((word) => said.has(word)).length * 2 >= topic.size;
+  const words = (text: string) => topicStems(text, locale.language), holds = (topic: Set<string>, text: string) => holdsIn(topic, text, locale.language);
   const oldest = now.getUTCFullYear() - RESEARCH.statisticMaxAgeYears;
   const cached = async (url: string) => ((await readCache({ source: RESEARCH_READ_SOURCE, cacheKey: url, policyVersion: DRAFT_POLICY_VERSION, freshnessDays: RESEARCH.freshnessDays }))?.payload as ReadPage | undefined) ?? (cost === undefined ? undefined : readFresh(cost, url));
   // A rival's own pages that read, found as research finds it (D56): its home page's links, then its sitemap.

@@ -3,7 +3,7 @@
 import { RESEARCH } from "@/lib/config/constants";
 import { languagePack, SHAPES } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
-import { brandOf } from "@/lib/market/questions/select";
+import { brandOf, stemKey } from "@/lib/market/questions/select";
 import { nameLetters, registrableDomain } from "@/lib/market/rivals/domains";
 import { topicWords } from "@/lib/opportunities/intent";
 import type { MarketFact } from "./research";
@@ -90,12 +90,19 @@ export function rivalsInScope(inForce: readonly string[], a: { searches: readonl
   return inForce.filter((domain) => named.has(domain) || (listed !== null && !listed.has(domain)));
 }
 
-/** What the study search is about: on a page that compares, its market alone, else with no market the target with its product's name
- *  quoted so a name that is also words ("analyze ai") is searched as a name; on any other page the target, named with its market. */
-export function studySubject(a: { target: string; market?: string; options?: boolean }): string {
-  const market = (a.market ?? "").trim(), [name = "", ...rest] = a.target.toLowerCase().split(SHAPES.comparison);
-  if (!compares(a)) return market === "" || a.target.toLowerCase().includes(market.toLowerCase()) ? a.target : `${a.target} ${market}`;
+/** What the study search is about: on a page that compares, its market alone, else with no market the target with its product's name quoted so a name that is also words ("analyze ai") is searched as a name; on any other page its topic words in order, without the pack's function, generic, provider, list, price and year words, with its market only where fewer than two remain. */
+export function studySubject(a: { target: string; market?: string; options?: boolean; language: Language }): string {
+  const market = (a.market ?? "").trim(), [name = "", ...rest] = a.target.toLowerCase().split(SHAPES.comparison), pack = languagePack(a.language), { agency, solution, best, asksPrice } = pack.shapes, topic = said(a.target).replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:${[agency, solution, best, asksPrice].join("|")})(?![\\p{L}\\p{N}])`, "gu"), " ").split(/\s+/).filter((word) => word !== "" && !pack.stopWords.has(word) && !pack.genericTokens.has(word) && !/^\d{4}$/.test(word));
+  if (!compares(a)) return [...topic, ...(topic.length < 2 && market !== "" ? [market] : [])].join(" ") || a.target;
   return market || (rest.length === 0 || name.trim() === "" ? a.target : [`"${name.trim()}"`, ...rest.map((part) => part.trim())].filter(Boolean).join(" "));
+}
+// A text's topic words, stemmed; a page or story fits a topic where it holds at least half of its words.
+export const topicStems = (text: string, language: Language): Set<string> => new Set(stemKey(text, language).split(" ").filter((word) => word !== ""));
+export const holds = (topic: ReadonlySet<string>, text: string, language: Language, said = topicStems(text, language)): boolean => topic.size > 0 && [...topic].filter((word) => said.has(word)).length * 2 >= topic.size;
+/** The study slots: the page's own study pages that keep theirs (credible, or stating their method), then the stories whose title fits `subject`, then its other study pages; and the stories off the subject, kept to follow every other claim. */
+export function studySlots<T extends { title: string; text: string }>(studies: readonly T[], stories: readonly T[], a: { credible: (page: T) => boolean; subject: string; language: Language }): [T[], T[]] {
+  const keeps = (page: T) => a.credible(page) || languagePack(a.language).studyMethod.test(page.text), topic = topicStems(a.subject, a.language), fits = (page: T) => holds(topic, page.title, a.language)
+  return [[...studies.filter(keeps), ...stories.filter(fits), ...studies.filter((page) => !keeps(page))].slice(0, RESEARCH.studies), stories.filter((page) => !fits(page))];
 }
 
 /** The pages behind a site's stored market changes (the news its weekly pass already bought), dated inside `newsMaxAgeDays`, each with its publisher: most words shared with `subject` first (a ranking, none dropped), then newest. */
@@ -162,9 +169,9 @@ export function citedIndependent(claims: readonly Pick<MarketFact, "url" | "tier
   return new Set(claims.filter((claim) => cited(claim.url) && TIERS.indexOf(claim.tier ?? "other") <= TIERS.indexOf("review")).map((claim) => siteOf(claim.url))).size;
 }
 
-/** Best tier first and a capped site's claims after every other, each tier in the order `within` gives it. */
-export function byTier<T extends { tier?: SourceTier; capped?: true }>(facts: readonly T[], within: (facts: T[]) => T[] = (same) => same): T[] {
-  const at = (fact: T): number => (fact.capped === true ? TIERS.length : TIERS.indexOf(fact.tier ?? "other"));
+/** Best tier first and a capped site's or an off-subject story's claims after every other, each tier in the order `within` gives it. */
+export function byTier<T extends { tier?: SourceTier; capped?: true; offSubject?: true }>(facts: readonly T[], within: (facts: T[]) => T[] = (same) => same): T[] {
+  const at = (fact: T): number => (fact.capped === true || fact.offSubject === true ? TIERS.length : TIERS.indexOf(fact.tier ?? "other"));
   return [...TIERS.keys(), TIERS.length].flatMap((rank) => within(facts.filter((fact) => at(fact) === rank)));
 }
 

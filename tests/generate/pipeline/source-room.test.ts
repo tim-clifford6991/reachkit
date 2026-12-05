@@ -1,7 +1,7 @@
 // SPEC §7 *Two pools of facts*: in production a list of alternatives cited 24 of 24 claims off the rivals' own pages, 0 independent.
 import { describe, expect, it } from "vitest";
 import type { MarketFact } from "../../../src/lib/generate/pipeline/research";
-import { bySite, byTier, citedIndependent, credibleAt, marketNewsRows, tiered, withRoom } from "../../../src/lib/generate/pipeline/source-tier";
+import { bySite, byTier, citedIndependent, credibleAt, marketNewsRows, studySlots, studySubject, tiered, withRoom } from "../../../src/lib/generate/pipeline/source-tier";
 
 const rivals = ["otterly.ai", "peec.ai", "tryprofound.com", "tryanalyze.ai"];
 const fact = (url: string, at: number, product?: string) => ({ url, passage: `claim ${at}`, kind: product === undefined ? "study" : "rival_pricing", ...(product === undefined ? {} : { product }) }) as unknown as MarketFact;
@@ -58,5 +58,12 @@ describe("a study page is credible by its host, never by a tier one passage earn
   it("fills the two study slots from two sites when another site's story is read (production, 5 Dec: one site could fill both)", () => {
     const pages = ["https://www.techrepublic.com/a", "https://techrepublic.com/b", "https://www.theverge.com/c"].map((url) => ({ url }));
     expect(bySite(pages).slice(0, 2).map((page) => page.url)).toEqual(["https://www.techrepublic.com/a", "https://www.theverge.com/c"]);
+  });
+  it("gives a study page that states its method the slot, then a story on the subject, and ranks off-subject stories' claims last (production, 5 Dec: market news led the pack)", () => {
+    const page = (url: string, title: string, text = "") => ({ url, title, text }), method = page("https://example.com/survey", "Blog report", "We surveyed 400 small businesses."), plain = page("https://example.com/post", "Blog post");
+    const fits = page("https://news.example/a", "Small business owners turn to automated blog writing"), off = page("https://www.techrepublic.com/a", "Google Reveals AI Overviews and AI Mode Click Data");
+    const subject = studySubject({ target: "automated blog writing for small business", market: "content marketing service", language: "en" });
+    expect(studySlots([plain, method], [fits, off], { credible: () => false, subject, language: "en" }).map((pages) => pages.map((each) => each.url))).toEqual([[method.url, fits.url], [off.url]]);
+    expect(byTier([{ url: off.url, tier: "publication" as const, offSubject: true as const }, { url: method.url, tier: "other" as const }]).map((fact) => fact.url)).toEqual([method.url, off.url]);
   });
 });
