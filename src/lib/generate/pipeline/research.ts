@@ -86,7 +86,7 @@ import { googleWrapper, isPlatformDomain, nameLetters, registrableDomain } from 
 import type { Locale } from "@/lib/locale/locales";
 import type { NewsRow } from "@/lib/vendors/dataforseo/types";
 import { inTurn, newestCredible, ownPagesFirst } from "./claims";
-import { byTier, bySite, cappedSites, compares, credibleAt, hostOf, mixOf, namedIn, pressWire, primaryAddress, marketNewsRows, rivalsInScope, sameSite, studySubject, tiered, withRoom, type SourceMix, type SourceTier } from "./source-tier";
+import { byTier, bySite, cappedSites, compares, credibleAt, hostOf, mixOf, namedIn, pressWire, primaryAddress, marketNewsRows, rivalsInScope, sameSite, studySlots, studySubject, tiered, withRoom, type SourceMix, type SourceTier } from "./source-tier";
 import { readClaims } from "./claims-read";
 import { sourcedBlocks, toOriginals, type SourcedBlock } from "./original";
 import { datedOf, datesOf, type ClaimDates, type PageDates } from "./dated";
@@ -518,14 +518,14 @@ export const newsReads = (a: { siteId: string; locale: Locale; recent: { searche
   [...new Set(a.recent.searches.map((term) => term.trim()).filter((term) => term !== ""))].slice(0, RESEARCH.newsSearches).map((query) => ({ query, locale: a.locale, scope: { site: a.siteId }, freshnessDays: CACHE_WINDOWS_D.news, resolveRedirects: true as const }));
 
 type SerpRead = Parameters<typeof serpOrganic>[1];
+/** The Google News read on a page's study subject: the queue's pre-buy and the write's fallback ask it by this one key. */
+export const studyNews = (a: { siteId: string; locale: Locale; target: string; market?: string; options?: boolean }) => ({ ...newsReads({ ...a, recent: { searches: [studySubject({ ...a, language: a.locale.language })] } })[0]!, freshnessDays: CACHE_WINDOWS_D.serp });
 
-/** The target's SERP and its study or guidance search, named with the market so a brand that is also a word finds the product (an
- *  update's one SERP is its target's): on the normal queue, whose links are not `goto` redirects. A draft's earlier job step posts the same reads. */
+/** The target's SERP and its study search on its topic, or a task's guidance search (an update's one SERP is its target's): on the normal queue, whose links are not `goto` redirects. A draft's earlier job step posts the same reads. */
 export function researchSerps(a: { siteId: string; locale: Locale; target: string; market?: string; guidance?: boolean; recent?: unknown; study?: boolean; options?: boolean }, waitMs: number): SerpRead[] {
   const base = { locale: a.locale, mode: "std", untilMs: Date.now() + waitMs, loadAsyncAiOverview: false, scope: { site: a.siteId }, freshnessDays: CACHE_WINDOWS_D.serp } as const;
-  const language = languagePack(a.locale.language), subject = studySubject(a);
-  // The study search asks Google for the past year at the same price; the guidance and the target's own SERP are not filtered.
-  const study = a.guidance === true ? { query: language.guidanceSearch(subject) } : { query: language.studySearch(subject), searchParam: "&tbs=qdr:y" };
+  // A task's guidance is asked as typed; the study search asks for the past year at the same price; the target's own SERP is not filtered.
+  const study = a.guidance === true && SHAPES.guide.test(a.target.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()) ? { query: languagePack(a.locale.language).guidanceSearch(a.target) } : { query: languagePack(a.locale.language).studySearch(studySubject({ ...a, language: a.locale.language })), searchParam: "&tbs=qdr:y" };
   return [{ ...base, query: a.target }, ...(a.recent === undefined && a.study !== false ? [{ ...base, ...study }] : [])];
 }
 
@@ -676,18 +676,15 @@ export async function researchMarket(
   };
   if (studyRead !== undefined && !c.capHit()) {
     // A primary source leads, then a page that says how it found what it found (a survey, a sample), in the search's order otherwise.
-    const primary = (url: string): boolean => a.guidance === true && primaryAddress(url, rivalDomains);
-    const rank = (page: ReadPage): number => (primary(page.url) ? 2 : 0) + (languagePack(a.locale.language).studyMethod.test(page.text) ? 1 : 0);
+    const primary = (url: string): boolean => a.guidance === true && primaryAddress(url, rivalDomains), method = (page: ReadPage): boolean => languagePack(a.locale.language).studyMethod.test(page.text), rank = (page: ReadPage): number => (primary(page.url) ? 2 : 0) + (method(page) ? 1 : 0);
     const study = await serpOrganic(c, studyRead), studyReads = (await readRows(study.kind === "unmeasured" ? [] : study.value.organic)).pages.sort((x, y) => rank(y) - rank(x)), studies = studyReads.slice(0, RESEARCH.studies);
-    // No credible study page: a credible one already read takes the second slot, else up to both slots go to the readable results of a Google News search on the subject, in its order, kept with their publishers; where it reads none, the pages behind the market news the weekly pass already bought, at 0¢.
-    const credible = (page: ReadPage): boolean => credibleAt(page.url, a.locale.language, [...inForce, ...rivalDomains]);
-    const search = { ...newsReads({ ...a, recent: { searches: [studySubject({ target, market: compares({ target, options: a.options }) ? a.marketWords?.[0] : undefined, options: a.options })] } })[0]!, freshnessDays: CACHE_WINDOWS_D.serp };
-    const held = studies.some(credible) ? undefined : [...studyReads.slice(RESEARCH.studies), ...readable.slice(RESEARCH.topResults).map((read) => read.page)].find(credible), searched = studies.some(credible) || held !== undefined || c.capHit() ? null : await serpNews(c, search).then((rows) => readRows(rows.kind === "unmeasured" ? [] : rows.value));
-    const fallback = searched === null || searched.pages.length > 0 ? null : await readRows(marketNewsRows(await (await import("@/lib/scan/weekly/store")).readMarketChanges({ siteIds: [a.siteId], from: new Date(a.today.getTime() - RESEARCH.marketChangesDays * 86_400_000).toISOString().slice(0, 10) }).catch(() => []), a.today, target));
-    const backups = held === undefined ? [...(searched?.pages ?? []), ...bySite(fallback?.pages ?? [])].slice(0, RESEARCH.studies) : [held];
+    // No study page that keeps its slot: a credible one already read joins them, else the readable results of a Google News search on the subject, in its order, kept with their publishers; where it reads none, the pages behind the market news the weekly pass already bought, at 0¢.
+    const credible = (page: ReadPage): boolean => credibleAt(page.url, a.locale.language, [...inForce, ...rivalDomains]), keeps = (page: ReadPage): boolean => credible(page) || method(page);
+    const search = studyNews({ ...a, target, market: a.marketWords?.[0] }), held = studies.some(credible) ? undefined : [...studyReads.slice(RESEARCH.studies), ...readable.slice(RESEARCH.topResults).map((read) => read.page)].find(credible), searched = studies.some(keeps) || held !== undefined || c.capHit() ? null : await serpNews(c, search).then((rows) => readRows(rows.kind === "unmeasured" ? [] : rows.value));
+    const fallback = searched === null || searched.pages.length > 0 ? null : await readRows(marketNewsRows(await (await import("@/lib/scan/weekly/store")).readMarketChanges({ siteIds: [a.siteId], from: new Date(a.today.getTime() - RESEARCH.marketChangesDays * 86_400_000).toISOString().slice(0, 10) }).catch(() => []), a.today, target)), backups = [...(searched?.pages ?? []), ...bySite(fallback?.pages ?? [])].slice(0, RESEARCH.studies);
     studiesFrom = held !== undefined || backups.length === 0 ? "study" : searched!.pages.length > 0 ? "news" : "market_changes";
-    if (!studies.some(credible) && backups.length === 0) console.warn(JSON.stringify({ event: "draft_credible_none", siteId: a.siteId, query: search.query, rows: searched?.rows ?? 0, read: searched?.pages.length ?? 0, refused: searched === null, fallback: fallback?.pages.length ?? 0 }));
-    found.push(...[...studies.slice(0, RESEARCH.studies - backups.length), ...backups].map((page) => ({ ...page, kind: primary(page.url) ? ("primary" as const) : ("study" as const) })));
+    if (!studies.some(keeps) && held === undefined && backups.length === 0) console.warn(JSON.stringify({ event: "draft_credible_none", siteId: a.siteId, query: search.query, rows: searched?.rows ?? 0, read: searched?.pages.length ?? 0, refused: searched === null, fallback: fallback?.pages.length ?? 0 }));
+    found.push(...studySlots([...studies, ...(held === undefined ? [] : [held])], backups, { credible, subject: search.query, language: a.locale.language }).map((page) => ({ ...page, kind: primary(page.url) ? ("primary" as const) : ("study" as const) })));
   }
 
   // 2b. A Q&A's related searches measured before the claim calls, so a ceiling met there does not cost the page its
