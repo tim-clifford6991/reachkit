@@ -320,7 +320,7 @@ describe("the transport sends only the paths the endpoint modules use (BUILD §6
         sent: ["POST /v3/ai_optimization/chat_gpt/llm_scraper/task_post", "GET /v3/ai_optimization/chat_gpt/llm_scraper/task_get/advanced/task-id-fixture"],
       },
     ],
-    serpNews: [{ run: () => dataforseo.serpNews(fakeCostContext().ctx, { query: "crm", locale: US, scope: SCOPE, freshnessDays: 1 }), sent: ["POST /v3/serp/google/news/live/advanced"] }],
+    serpNews: [{ run: () => dataforseo.serpNews(fakeCostContext().ctx, { query: "crm", locale: US, scope: SCOPE, freshnessDays: 1, searchParam: "&tbs=qdr:w" }), sent: ["POST /v3/serp/google/news/live/advanced"] }],
     renderedPage: [{ run: () => dataforseo.renderedPage(fakeCostContext().ctx, { url: "https://example.com/", freshnessDays: 7 }), sent: ["POST /v3/on_page/instant_pages", "POST /v3/on_page/raw_html"] }],
     placeLocation: [{ run: () => dataforseo.placeLocation({ place: { name: "Austin" }, country: "US" }), sent: ["GET /v3/serp/google/locations/us"] }],
   };

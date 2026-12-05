@@ -9,11 +9,13 @@ import { envelope, fakeCostContext, setEnvFixture, stubVendorFetch } from "./har
 
 let news: typeof import("../../src/lib/vendors/dataforseo/news.ts");
 let constants: typeof import("../../src/lib/config/constants.ts");
+let research: typeof import("../../src/lib/generate/pipeline/research.ts");
 
 beforeAll(async () => {
   setEnvFixture();
   news = await import("../../src/lib/vendors/dataforseo/news.ts");
   constants = await import("../../src/lib/config/constants.ts");
+  research = await import("../../src/lib/generate/pipeline/research.ts");
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -38,11 +40,12 @@ describe("the news search returns dated results, in order, with who published th
   it("asks once, live, ten deep, at the price book's figure, and keeps only what it dates", async () => {
     const stub = stubVendorFetch(() => envelope(RESULT));
     const fake = fakeCostContext("DRAFT");
-    const found = await news.serpNews(fake.ctx, { locale: { country: "US", language: "en" }, query: "ai answer visibility", scope: { site: "site-1" }, freshnessDays: constants.CACHE_WINDOWS_D.news });
+    const found = await news.serpNews(fake.ctx, { locale: { country: "US", language: "en" }, query: "ai answer visibility", scope: { site: "site-1" }, freshnessDays: constants.CACHE_WINDOWS_D.news, searchParam: "&tbs=qdr:m" });
 
     expect(stub.requests.map((request) => request.url)).toEqual(["https://api.dataforseo.com/v3/serp/google/news/live/advanced"]);
     expect(stub.tasks[0]).toEqual({
       keyword: "ai answer visibility",
+      search_param: "&tbs=qdr:m",
       location_name: "United States",
       language_code: "en",
       depth: 10,
@@ -58,16 +61,22 @@ describe("the news search returns dated results, in order, with who published th
 
   it("a search with no results is a measured nothing, and a shape it does not know is not a result", async () => {
     stubVendorFetch(() => envelope({ keyword: "x", items: null }));
-    const none = await news.serpNews(fakeCostContext("DRAFT").ctx, { locale: { country: "US", language: "en" }, query: "x", scope: { site: "site-1" }, freshnessDays: 1 });
+    const none = await news.serpNews(fakeCostContext("DRAFT").ctx, { locale: { country: "US", language: "en" }, query: "x", scope: { site: "site-1" }, freshnessDays: 1, searchParam: "&tbs=qdr:w" });
     expect(none).toMatchObject({ kind: "zero", value: [] });
     expect(news.parseNews("not a result")).toBeUndefined();
   });
 
-  it("a read that asks for Google's goto links resolved says so to the vendor, and is cached apart from one that did not", async () => {
-    const stub = stubVendorFetch(() => envelope(RESULT));
-    const fake = fakeCostContext("DRAFT");
-    await news.serpNews(fake.ctx, { locale: { country: "US", language: "en" }, query: "q", scope: { site: "site-1" }, freshnessDays: 1, resolveRedirects: true });
-    expect(stub.tasks[0]).toMatchObject({ keyword: "q", resolve_goto_urls: true });
-    expect(fake.calls[0]?.cacheKey).toMatch(/\|goto$/);
+  const US = { country: "US", language: "en" } as const;
+  // The weekly pass's form byte for byte, an insights page's month, and the study news for a SaaS, a trade and a German bakery.
+  it.each([
+    ["weekly", () => ({ query: "q", locale: US, scope: { site: "site-1" }, freshnessDays: 1, resolveRedirects: true as const, searchParam: "&tbs=qdr:w" as const }), "q", "w", /^q\|United States\|en\|site:site-1\|goto\|w$/],
+    ["insights", () => research.newsReads({ siteId: "s", locale: US, recent: { searches: ["ai search optimization"] } })[0]!, "ai search optimization", "m", null],
+    ...([[US, "leading competitor analysis tools for ai search optimization", "leading competitor analysis ai search optimization study survey findings"], [US, "how much does an emergency plumber cost", "emergency plumber study survey findings"], [{ country: "DE", language: "de" } as const, "Sauerteigbrot vom Bäcker", "sauerteigbrot bäcker Studie Umfrage Ergebnisse"]] as const).map(([locale, target, keyword]) => [target, () => research.studyNews({ siteId: "s", locale, target, market: "x" }), keyword, "y", null] as const),
+  ])("%s asks a windowed, resolved, ten-deep news search", async (_, read, keyword, window, key) => {
+    const stub = stubVendorFetch(() => envelope(RESULT)), fake = fakeCostContext("DRAFT"), asked = read();
+    await news.serpNews(fake.ctx, asked);
+    expect(stub.tasks[0]).toEqual({ keyword, search_param: `&tbs=qdr:${window}`, resolve_goto_urls: true, location_name: asked.locale.country === "DE" ? "Germany" : "United States", language_code: asked.locale.language, depth: 10 });
+    expect(fake.calls[0]?.cacheKey).toMatch(key ?? new RegExp(`\\|goto\\|${window}$`));
+    if (window === "y") expect(research.researchSerps({ siteId: "s", locale: asked.locale, target: _, market: "x" }, 0)[1]).toMatchObject({ query: keyword, searchParam: asked.searchParam });
   });
 });
