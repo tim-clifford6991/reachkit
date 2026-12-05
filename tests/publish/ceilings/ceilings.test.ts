@@ -211,15 +211,15 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
   // This fixture fails today's battery in the fake world, so its version is brought to where a passing one stands.
   const entered = async () => {
     await pass("2026-12-07T05:00:00.000Z");
-    const version = Object.assign(versions()[0]!, { state: "generating", hard_rules_passed: true, rule_failures: null, transitions: [], approved_at: null }) as Row & { id: string };
-    expect(await enterReview({ draftId: version.id, at: new Date("2026-12-07T05:00:00.000Z") })).toEqual({ kind: "entered", told: true });
+    const version = Object.assign(versions()[0]!, { state: "generating", hard_rules_passed: true, rule_failures: null, transitions: [], approved_at: null });
+    expect(await enterReview({ draftId: String(version.id), at: new Date("2026-12-07T05:00:00.000Z") })).toEqual({ kind: "entered", told: true });
     const set = db.rows("fact_changes")[0]!;
     set.pages = (set.pages as Row[]).map((one) => ({ ...one, outcome: "corrected" }));
     return version;
   };
 
   it.runIf(email !== "owner@example.com")("waits out one window with no page-ready mail, and its one link stops the whole set and keeps the topic", async () => {
-    const version = await entered(), goes = (await publishDueAt(version.id))!.at.getTime();
+    const version = await entered(), goes = (await publishDueAt(String(version.id)))!.at.getTime();
     expect([version.state, goes >= Date.parse("2026-12-08T05:00:00.000Z")]).toEqual(["in_review", true]);
     expect(await dueApprovals(new Date(goes - 60_000))).toEqual([]);
     expect(version.told ?? null).toBeNull();
