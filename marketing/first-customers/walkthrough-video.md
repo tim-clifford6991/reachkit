@@ -37,7 +37,7 @@ report. One video per prospect, sent with script 3 in `scripts.md` within 24 hou
 | 2:40–3:40 | *Pages you're missing* (`report.missing.title`, `report.ts:846`) | "This is the part I'd care about. These are questions your buyers ask that no page of yours answers. The top one: '{topic}', searched {volume} times a month, answered today by {holder}. Each is a page we'd write and put on your site." |
 | 3:40–4:05 | The free first page, opened from "Get your first page free" (`report.offer.free-path`, `report.ts:837`) | "You can read the first one free, right here. It's written from facts on your own site." Scroll a few lines. Skip this row if their report has no first page. |
 | 4:05–4:25 | The top one or two site fixes | "Two things on your site worth fixing anyway: {fix 1}, {fix 2}. That's free advice, whatever you decide." |
-| 4:25–5:00 | The offer at the foot of the report (the Get Found Launch card: the stack, "€537 of work every month, for €49.", the price, the founder's extras); then your face full screen | "Here's what I'd suggest. ReachKit writes up to 7 pages a week, new or updated, and publishes them on your site. It watches Google and AI answers every Monday, and checks your whole site. That's €537 of work every month, for €49. Setup takes about 10 minutes, and we do the rest. We're launching: start by 23:59 UTC on 15 Jan 2027 and you lock in €49 for as long as you stay, €360 a year below what new customers pay. The first 20 customers also get me: a setup call, a video like this one, two check-ins and my email. And the 30-Day Worth-It Guarantee covers your first month. Press Start Now for €49 a Month, right here." |
+| 4:25–5:00 | The offer at the foot of the report (the Get Found Launch card: the five rows with their values, "€537 of work every month, for €49.", the founder's extras line, the price); then your face full screen | "Here's what I'd suggest. ReachKit writes up to 7 pages a week and puts them live on your site. It checks ChatGPT and Google every Monday, for you and up to 5 competitors, and checks your whole site. That's €537 of work every month, for €49. Your part: one line in your domain settings. Start by 23:59 UTC on 15 Jan 2027 and it's €49 a month while you stay; new customers pay €79 from 16 Jan. The first 20 customers also get me: a setup call, a video like this one, check-ins and a direct line. And the 30-Day Worth-It Guarantee covers your first month. Press Start Now for €49 a Month, right here." |
 
 **On-screen text** (optional, as captions in the recorder):
 
@@ -63,12 +63,12 @@ report. One video per prospect, sent with script 3 in `scripts.md` within 24 hou
 The report's order (headline, score, *Who gets your buyers* over the AI and Google cards, *Pages
 you're missing*, the top fixes, then the offer) is SPEC §2 *Report order*. Every phrase in quotes
 above is a live copy key in `src/lib/presentation/copy/keys/report.ts` (lines 846–886) or the offer
-keys in `src/lib/presentation/copy/keys/offer.ts`. "About 10 minutes, and we do the rest" is
-`offer.banner.promise` (`offer.ts:62`). The stack and €537 are `offer.stack.*` (`offer.ts:108-123`).
-The launch price, the date, €360 and €79 for new customers are `offer.launch.line`,
-`offer.card.save.title`, `offer.card.later.*` and `offer.card.until` (`offer.ts:63-79`, `:124`) and
-Terms §4; the founder's extras are `offer.extras.*` (`offer.ts:129-145`); the guarantee is
-`offer.guarantee.*` (`offer.ts:80-81`); the button is `offer.start.priced` (`offer.ts:40`).
+keys in `src/lib/presentation/copy/keys/offer.ts`. "Your part: one line in your domain settings" is
+`landing.hero.offer.part` (`offer.ts:118`). The rows and €537 are `offer.stack.*` (`offer.ts:96-104`).
+The launch price, the date and €79 for new customers are `offer.launch.line`, `offer.card.now.desc`
+and `offer.card.until` (`offer.ts:62-73`) and Terms §4; the founder's extras are `offer.extras.line`
+(`offer.ts:115`); the guarantee is `offer.guarantee.*` (`offer.ts:74-75`); the button is
+`offer.start.priced` (`offer.ts:40`).
 
 **Once all 20 founder places are taken** (`/pricing` says "All 20 founder places are taken"), drop
 the founder sentence. **After 23:59 UTC on 15 Jan 2027** drop the launch sentences too and say

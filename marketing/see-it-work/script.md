@@ -24,7 +24,7 @@
 | 0:15–0:20 | The report. The Visibility Score dial fills. **No numeral is shown** (blurred or held as a dot), and "of 100" sits beside it. | **Your Visibility Score** · "of 100" | "You get your Visibility Score: how easy you are to find," |
 | 0:20–0:25 | The report scrolls to the competitors, labelled "Competitors" with names blurred, then to the card **Your first page, free**. | **Who buyers pick instead** → **Your first page, free** | "who buyers pick instead, and your first page, free." |
 | 0:25–0:32 | The report's price close. A cursor presses **Start Now for €49 a Month**. Stripe Checkout slides in with only an email field and a card field. | **€537 of work every month, for €49.** *(live: `offer.stack.total`)* | "Want it done for you? One plan. Five hundred thirty-seven euros of work, for forty-nine a month." |
-| 0:32–0:39 | Setup, with the three bars **Site · Details · Connect** filling one by one. `[MASCOT]` hands over a sticky note showing the one DNS record. | **About 10 minutes, once** | "Answer a few questions and connect your site. About ten minutes, once. That's your part." |
+| 0:32–0:39 | Setup, with the three bars **Site · Details · Connect** filling one by one. `[MASCOT]` hands over a sticky note showing the one DNS record. | **One line to paste** | "Check what we found, then paste one line. That's your part." |
 | **0:39–0:52 THE VACATION** | `[MASCOT]` leans back: hammock, deck chair, or whatever fits the mascot. Beside it, This week's day cards flip one at a time, each with a badge: **Live**, **Live**, **Live**, **Tomorrow**. A browser tab opens at `content.yourdomain.com` showing a fresh page. | **Up to 7 pages a week, new or updated.** → **Each page waits 24 hours before it goes live. Edit it, stop it, or do nothing.** | "Then ReachKit researches your market and writes pages from facts on your own site. They go live on your website, up to seven a week. Stop any page, or do nothing." |
 | 0:52–0:56 | An inbox. The Monday email arrives with "pages live" and "planned this week". Two small chips, **Google** and **AI answers**, light up. | **You get found** | "Every Monday, an email shows what went live, and where you sit on Google and in AI answers." |
 | **0:56–1:00 END CARD** | A clean card in the reachkit theme. `[MASCOT]` points at the button. The ReachKit wordmark sits top left. | **Run your free scan** *(video-only CTA)* · **reachkit.app** | "Run your free scan at reachkit.app." |
@@ -61,8 +61,8 @@ Want it done for you? One plan.
 for €49 a month.
 
 00:32.000 --> 00:39.000
-Answer a few questions and connect your site.
-About ten minutes, once. That's your part.
+Check what we found, then paste one line.
+That's your part.
 
 00:39.000 --> 00:45.500
 Then ReachKit researches your market and

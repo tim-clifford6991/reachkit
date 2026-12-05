@@ -18,7 +18,7 @@ Any small business owner with a website: local services, shops, hospitality, pro
 
 > **Your business gets found on Google and in AI answers, and you don't lift a finger.**
 
-The video shows the result and the free time. It does not show the machinery. Ten minutes once, then new pages go live on your own website while you do something else.
+The video shows the result and the free time. It does not show the machinery. One line to paste, once, then new pages go live on your own website while you do something else.
 
 ## The one call to action
 
@@ -33,7 +33,7 @@ The video shows the result and the free time. It does not show the machinery. Te
 | 3. Free scan | 7–15 s | "That's easy." | Type `yourdomain.com`, press *Scan my site*, the named stages tick. |
 | 4. Report | 15–25 s | "Now I see it." | The Visibility Score, who buyers pick instead, your first page proposed free. |
 | 5. One plan | 25–32 s | "That's fair." | *Start Now for €49 a Month*, then Stripe Checkout asks for a card and email only. |
-| 6. Your part | 32–39 s | "Ten minutes? Fine." | Setup: Site · Details · Connect, "About 10 minutes, once". |
+| 6. Your part | 32–39 s | "One line? Fine." | Setup: Site · Details · Connect, "Two quick checks, then one line to paste." |
 | 7. The vacation | 39–52 s | Relief | `[MASCOT]` relaxes while the week fills: *Live*, *Live*, *Tomorrow*. |
 | 8. Found | 52–56 s | Pride | The Monday email, plus Google and AI-answer tracking. "You get found." |
 | 9. End card | 56–60 s | Act | **Run your free scan · reachkit.app** |

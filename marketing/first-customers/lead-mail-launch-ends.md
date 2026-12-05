@@ -3,8 +3,8 @@
 **Audience:** people who asked for the free page for their domain, gave an email address, and have
 not bought. A free scan on its own takes no email (SPEC §1 *One field*), so a person who only ran a
 scan cannot be mailed; they see the launch line on their report instead (`offer.launch.days`).
-**Single message:** lock in €49 a month by 23:59 UTC on 15 Jan 2027 and save €360 every year you
-stay. **Call to action:** one button, "Start Now for €49 a Month", to their own report.
+**Single message:** start by 23:59 UTC on 15 Jan 2027 and it's €49 a month while you stay; new
+customers pay €79 from 16 Jan. (The saving is said once, on the card the button opens: #3695 ruling 3.) **Call to action:** one button, "Start Now for €49 a Month", to their own report.
 
 **This file is copy only.** growth-marketing drafts the words. Nothing is built or sent from here.
 
@@ -61,10 +61,10 @@ Every figure and date is a slot (`LAUNCH_SLOTS`, `priceAt`); none is typed.
 | Key | Text |
 |---|---|
 | `mail.launchEnds.subject` | Lock in {price} a month by {endsOn} |
-| `mail.launchEnds.preheader` | Start by 23:59 UTC on {endsOnFull} and save {yearSaving} every year you stay. |
+| `mail.launchEnds.preheader` | Start by 23:59 UTC on {endsOnFull}: {price} a month while you stay. |
 | `mail.launchEnds.heading` | Lock In {price} a Month by {endsOn} |
 | `mail.launchEnds.line` | You asked for a free page for {domain}. ReachKit can publish up to {weekPages} pages a week there, new or updated. |
-| `mail.launchEnds.price` | Start by 23:59 UTC on {endsOnFull} to lock in {price} a month. New customers pay {listPrice} a month from {listFrom}, so you save {yearSaving} a year. |
+| `mail.launchEnds.price` | Start by 23:59 UTC on {endsOnFull}: {price} a month while you stay. New customers pay {listPrice} a month from {listFrom}. |
 | `mail.launchEnds.close` | Your report and first page stay yours either way. This is our only mail about the date. |
 | `mail.launchEnds.action` | reuse `mail.nurture.action` (`mail.ts:536`): "Start Now for {price} a Month" |
 | `mail.reason.launchEnds` | Sent once, because you asked for a free page for {domain}. Opt out of all follow-up: one link, every domain, for good. |
@@ -78,8 +78,8 @@ Rendered on 11 Jan, it reads:
 > You asked for a free page for example.com. ReachKit can publish up to 7 pages a week there, new
 > or updated.
 >
-> Start by 23:59 UTC on 15 Jan 2027 to lock in €49 a month. New customers pay €79 a month from
-> 16 Jan 2027, so you save €360 a year.
+> Start by 23:59 UTC on 15 Jan 2027: €49 a month while you stay. New customers pay €79 a month
+> from 16 Jan 2027.
 >
 > Your report and first page stay yours either way. This is our only mail about the date.
 >
@@ -93,13 +93,12 @@ reader's own pages are.)
 
 | Mail | Says | This mail |
 |---|---|---|
-| Touch 1, 24 h, "The rest of your pages" (`mail.nurture.body.1`, `mail.ts:87`) | Up to 7 pages a week, new or updated; the price and the date | One line of what they get, then the time, the zone and the €360 a year |
+| Touch 1, 24 h, "The rest of your pages" (`mail.nurture.body.1`, `mail.ts:87`) | Up to 7 pages a week, new or updated; the price and the date | One line of what they get, then the time and the zone of the end |
 | Touch 2, 72 h, "What changes once the pages ship" (`mail.nurture.body.2`, `mail.ts:88`) | Each page targets a search competitors answer; the Monday scan | Nothing about how it works |
 | Touch 3, 168 h, "One last note about your report" (`mail.nurture.body.3`, `mail.ts:89`) | Report stays yours; ReachKit can publish the rest; the price | Says it is the one mail about the date. Its "stay yours" line is the reassurance it closes on |
 
-The new facts are the time and zone of the end, and the €360 a year. A nurture mail sent before
-16 Jan says "€49 a month, not €79, if you start by 15 Jan" (`mail.offer.price`, `offer.ts:157`), but
-none names the time or the yearly saving, and a lead whose touches ended before 4 Dec has never seen
+The new fact is the time and zone of the end. A nurture mail sent before 16 Jan says "€49 a month,
+not €79, if you start by 15 Jan" (`mail.offer.price`, `offer.ts:124`), but none names the time, and a lead whose touches ended before 4 Dec has never seen
 the date at all.
 
 The founder's extras are left out on purpose: a mail never mentions places (#3656 `Selling copy,

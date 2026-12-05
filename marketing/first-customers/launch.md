@@ -31,9 +31,9 @@ offer card the moment their report is done.
 
 A screenshot of the offer card on `https://reachkit.app/pricing` at phone width (about 390 px),
 cropped to three things: the **Get Found Launch** badge with "Get Found on Google and AI", the line
-**"€537 of work every month, for €49."**, and **"Save €360 Every Year You Stay"** with "Start by
-15 Jan · €49" beside "New Customers · €79". Nothing drawn on it: no arrow, no strike, no circle on
-€79.
+**"€537 of work every month, for €49."**, and **"Save €360 Every Year You Stay"** over "€49 a
+month · Yours for as long as you stay. New customers pay €79 from 16 Jan 2027." Nothing drawn on it:
+no arrow, no strike, no circle on €79.
 
 Route: `/pricing`, the one offer component (`src/app/(public)/scan/[domain]/_modules/pricing.tsx`
 with `offer-stack.tsx`, drawn on `/pricing` and the report close).
@@ -48,16 +48,15 @@ with `offer-stack.tsx`, drawn on `/pricing` and the report close).
 >
 > I built ReachKit so it can be. Every week it writes pages that answer what your buyers ask Google
 > and AI, from facts on your own site, and publishes them there. Up to 7 a week, new or updated.
-> Setup takes about 10 minutes, then it runs on its own. You never write a word.
+> Your part: one line in your domain settings. You never write a word.
 >
 > It's launch week, so I've done something slightly unhinged:
 > → €537 of work every month, for €49.
 > → Start by 23:59 UTC on Friday 15 Jan 2027 and that €49 is locked for as long as you stay. New
->   customers pay €79 from 16 Jan. That's €360 a year you keep.
+>   customers pay €79 from 16 Jan.
 > → The first 20 customers also get me: a setup call, a video of their report, two check-ins and
 >   my direct email. I do each one myself, so it stops at 20.
-> → 30-Day Worth-It Guarantee. Not worth it in your first 30 days? Reply to any of our emails and
->   we refund your first payment in full.
+> → 30-Day Worth-It Guarantee. Not worth it in 30 days? Reply to any email for your money back.
 >
 > The date won't move. Not even if you ask nicely.
 >
@@ -67,7 +66,7 @@ with `offer-stack.tsx`, drawn on `/pricing` and the report close).
 
 ## X: the launch post (250 characters, the link counted as 23)
 
-> Someone is asking ChatGPT who to hire for what you do. It's naming somebody.
+> Someone is asking ChatGPT who to hire for what you do. It's mentioning somebody.
 >
 > ReachKit writes pages so it can be you. €537 of work every month, for €49 if you start by
 > 15 Jan. New customers pay €79.
@@ -76,8 +75,8 @@ with `offer-stack.tsx`, drawn on `/pricing` and the report close).
 
 ## The last-week post (Monday 11 Jan 2027 only; optional)
 
-On Mon 11 Jan the site itself says "5 days left to lock in €49 a month, not €79"
-(`offer.launch.days`, `offer.ts:64`). Post once, that day only: the "5" is true only then. Same
+On Mon 11 Jan the site itself says "5 days left: €49 a month while you stay. €79 for new customers
+after." (`offer.launch.days`, `offer.ts:63`). Post once, that day only: the "5" is true only then. Same
 visual, taken that morning (the card then shows "5 Days Left to Save €360").
 
 **LinkedIn**
@@ -87,8 +86,8 @@ visual, taken that morning (the card then shows "5 Days Left to Save €360").
 > That's how long €49 a month has left. At 23:59 UTC on Friday 15 Jan it's gone. From Saturday,
 > new customers pay €79. The people who started by Friday? Still €49, for as long as they stay.
 >
-> Start by Friday: pages written and published on your site every week, Google and AI answers
-> watched every Monday, your whole site checked. €537 of work every month, for €49, locked for as
+> Start by Friday: up to 7 pages a week written and put live on your site, ChatGPT and Google
+> checked every Monday, your whole site checked. €537 of work every month, for €49, locked for as
 > long as you stay. 30-Day Worth-It Guarantee.
 >
 > Run the free scan first. Under a minute:
@@ -120,7 +119,7 @@ to again.
 
 **Shorter (WhatsApp):**
 
-> Hey {name}! I just launched ReachKit. Free scan shows who ChatGPT and Google send your buyers to.
+> Hey {name}! I just launched ReachKit. Free scan shows who Google and its AI send your buyers to.
 > Run it on {domain}? https://reachkit.app/?ref=whatsapp. €49 a month, locked, if you start by
 > 15 Jan.
 
@@ -133,16 +132,16 @@ run the scan, the next message is `scripts.md` §3, with the walkthrough video.
 
 | Claim | Source (`src/lib/presentation/copy/keys/offer.ts` unless named) |
 |---|---|
-| Get Found Launch; Get Found on Google and AI | `offer.name` (`:61`); `offer.card.found.title` (`:106`) |
-| Every week we write and publish pages; about 10 minutes, then it runs on its own | `offer.card.lead` (`:107`) |
-| Up to 7 a week, new or updated, live on your site | `offer.stack.pages.line` (`:112`); SPEC §1 *The pace* |
-| From facts on your own site; you never write a word | `offer.found.line` (`:38`); `landing.plan.time.line` (`landing.ts:59`) |
-| €537 of work every month, for €49 | `offer.stack.total` (`:123`); `price-anchors.md` |
-| €49 locked for as long as you stay; start by 23:59 UTC on 15 Jan 2027; €79 for new customers from 16 Jan; €360 a year | `offer.launch.line` (`:63`); `offer.card.save.title` (`:124`); `offer.setup.lock` (`:97`); `offer.card.until` (`:79`); `LAUNCH_ENDS_AT`, `LIST_PRICE_EUR_CENTS` (`src/lib/config/constants/offer.ts:4-6`); Terms §4 |
-| The first 20: setup call, report video, two check-ins, direct email; stops at 20 | `offer.extras.*` (`:129-145`); `offer.extras.why` (`:133`) |
-| 30-Day Worth-It Guarantee | `offer.guarantee.title`, `.line` (`:80-81`); Terms §4 |
-| The date won't move | `offer.card.until` (`:79`) |
-| 5 days left on Mon 11 Jan | `offer.launch.days` (`:64`); `launchState` rounds up whole days to `LAUNCH_ENDS_AT` (`src/lib/account/offer/launch.ts`) |
+| Get Found Launch; Get Found on Google and AI | `offer.name` (`:61`); `offer.card.found.title` (`:95`) |
+| Your part: one line in your domain settings | `landing.hero.offer.part` (`:118`); `pricing.plan.cancel` (`chrome.ts:72`) |
+| Up to 7 a week, written and put live on your site; ChatGPT and Google checked every Monday | `offer.stack.pages.line`, `.watch.line` (`:98-100`); SPEC §1 *The pace* |
+| From facts on your own site; you never write a word | `offer.found.line` (`:38`); `how.part.body` (`chrome.ts:290`) |
+| €537 of work every month, for €49 | `offer.stack.total` (`:104`); `price-anchors.md` |
+| €49 locked for as long as you stay; start by 23:59 UTC on 15 Jan 2027; €79 for new customers from 16 Jan | `offer.launch.line` (`:62`); `offer.card.now.desc` (`:71`); `offer.setup.lock` (`:86`); `offer.card.until` (`:73`); `LAUNCH_ENDS_AT`, `LIST_PRICE_EUR_CENTS` (`src/lib/config/constants/offer.ts:4-6`); Terms §4 |
+| The first 20: setup call, report video, check-ins, direct line; stops at 20 | `offer.extras.line` (`:115`); `pricing.faq.places.a` (`:123`); `OFFER_PLACES` |
+| 30-Day Worth-It Guarantee | `offer.guarantee.title`, `.line` (`:74-75`); Terms §4 |
+| The date won't move | `LAUNCH_ENDS_AT` ("Never moved", `src/lib/config/constants/offer.ts:3-4`) |
+| 5 days left on Mon 11 Jan | `offer.launch.days` (`:63`); `launchState` rounds up whole days to `LAUNCH_ENDS_AT` (`src/lib/account/offer/launch.ts`) |
 | Who Google and AI send your buyers to | `report.buyers.title` (`report.ts`) |
 | Under a minute, no account | `landing.hero.assurance` (`report.ts:524`) |
 
