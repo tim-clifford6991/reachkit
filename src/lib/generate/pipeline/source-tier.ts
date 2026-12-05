@@ -108,6 +108,12 @@ export function studySubject(a: { target: string; market?: string; options?: boo
   return market || (rest.length === 0 || name.trim() === "" ? a.target : [`"${name.trim()}"`, ...rest.map((part) => part.trim())].filter(Boolean).join(" "));
 }
 
+/** The pages behind a site's stored market changes (the news its weekly pass already bought), dated inside a year, newest first, each with its publisher. */
+export function marketNewsRows(weeks: readonly { changes: unknown[] }[], today: Date): { url: string; publishedAt: string; source: string }[] {
+  const since = new Date(today.getTime() - 365 * 86_400_000).toISOString().slice(0, 10), claims = weeks.flatMap((week) => (week.changes as { claims?: { url: string; publisher: string; publishedAt: string }[] }[]).flatMap((change) => change.claims ?? []));
+  return [...new Map(claims.filter((claim) => claim.publishedAt >= since).sort((x, y) => y.publishedAt.localeCompare(x.publishedAt)).map((claim) => [claim.url, { url: claim.url, publishedAt: claim.publishedAt, source: claim.publisher }])).values()];
+}
+
 /** Each claim with its tier, and `capped` where its site already fills the week; a rival's own page is never capped. `names` are the
  *  products' names, so a third party's page that names two of them is a review or comparison site. */
 export function tiered(facts: readonly MarketFact[], a: { rivals: readonly string[]; products: readonly string[]; names?: readonly { domain: string; name?: string | null }[]; language: Language; pages: readonly { url: string; text: string }[]; capped: ReadonlySet<string> }): MarketFact[] {

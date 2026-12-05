@@ -63,7 +63,7 @@ export async function askDayResearch(a: { siteId: string; opportunityId: string;
     // search it replaced; one that comes back during this ask waits one more round, so the live news read never follows the queue's wait.
     const credible = async () => {
       const study = reads[1] === undefined || cost.capHit() ? null : await cachedSerp(reads[1], DRAFT_POLICY_VERSION).catch(() => null);
-      return study === null || study.organic.some((row) => credibleAt(row.url, locale.language)) ? [] : newsReads({ siteId: a.siteId, locale, recent: { searches: [studySubject(asked)] } }).map((read) => ({ ...read, freshnessDays: CACHE_WINDOWS_D.serp }));
+      return study === null || study.organic.some((row) => credibleAt(row.url, locale.language)) ? [] : newsReads({ siteId: a.siteId, locale, recent: { searches: [studySubject({ ...asked, market: compares(asked) ? asked.market : "" })] } }).map((read) => ({ ...read, freshnessDays: CACHE_WINDOWS_D.serp }));
     };
     const before = await credible();
     // Together, since every read waits to the one `untilMs`; the update's read never holds the day's own write.

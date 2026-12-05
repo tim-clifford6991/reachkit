@@ -84,9 +84,9 @@ import { queryKey } from "@/lib/opportunities/cluster";
 import { askedOfReport } from "@/lib/opportunities/derive/topics";
 import { googleWrapper, isPlatformDomain, nameLetters, registrableDomain } from "@/lib/market/rivals/domains";
 import type { Locale } from "@/lib/locale/locales";
-import type { NewsRow, SerpOrganicRow } from "@/lib/vendors/dataforseo/types";
+import type { NewsRow } from "@/lib/vendors/dataforseo/types";
 import { inTurn, newestCredible, ownPagesFirst } from "./claims";
-import { byTier, cappedSites, compares, credibleAt, hostOf, mixOf, namedIn, pressWire, primaryAddress, rivalsInScope, sameSite, studySubject, tiered, withRoom, type SourceMix, type SourceTier } from "./source-tier";
+import { byTier, cappedSites, compares, credibleAt, hostOf, mixOf, namedIn, pressWire, primaryAddress, marketNewsRows, rivalsInScope, sameSite, studySubject, tiered, withRoom, type SourceMix, type SourceTier } from "./source-tier";
 import { readClaims } from "./claims-read";
 import { sourcedBlocks, toOriginals, type SourcedBlock } from "./original";
 import { datedOf, datesOf, type ClaimDates, type PageDates } from "./dated";
@@ -359,15 +359,10 @@ export interface NamedProduct {
  *  own label ("Wix", "Visit Wix") or the whole domain ("Peec AI" for
  *  peec.ai). `null` where no run of it does. */
 function productName(label: string, domain: string): string | null {
-  const words = label.split(/\s+/).filter(Boolean);
-  const spelled = new Set([brandOf(domain), nameLetters(domain)]);
-  let best: string | null = null;
+  const words = label.split(/\s+/).filter(Boolean), spelled = new Set([brandOf(domain), nameLetters(domain)]);
   for (let from = 0; from < words.length; from++) {
-    for (let to = from + 1; to <= Math.min(words.length, from + 4); to++) {
-      const run = words.slice(from, to).join(" ");
-      if (spelled.has(nameLetters(run)) && (best === null || run.length > best.length)) best = run;
-    }
-    if (best !== null) return best.replace(/[.,:;!?)]+$/, "");
+    const best = [4, 3, 2, 1].map((size) => words.slice(from, from + size).join(" ")).find((run) => spelled.has(nameLetters(run)));
+    if (best !== undefined) return best.replace(/[.,:;!?)]+$/, "");
   }
   return null;
 }
@@ -426,10 +421,6 @@ export function storedTopTen(report: StoredReport, searches: readonly string[]):
   const at = report.questions.value.findIndex((question) => wanted.has(question.search.keyword.trim().toLowerCase()));
   const serp = at === -1 ? undefined : report.serps[at];
   return serp === undefined || serp.kind === "unmeasured" ? [] : serp.value.organic.map((row) => row.url).filter((url) => googleWrapper(url) === null);
-}
-
-function logResearch(detail: Record<string, string | number | boolean | null>): void {
-  console.log(JSON.stringify({ event: "draft_researched", ...detail }));
 }
 
 const NEWS_FIT_SCHEMA = z.strictObject({
@@ -675,24 +666,27 @@ export async function researchMarket(
   //    are nobody's sales page, a primary source first; a credible one where none of the two is.
   const taken = new Set(topTen);
   const recent = a.recent === undefined ? null : await recentPages(c, { ...a, recent: a.recent }, notOurs, taken);
-  const skipped = new Set<string>();
+  const skipped = new Set<string>(); let studiesFrom: "news" | "market_changes" | "study" | null = null;
   const found: (ReadPage & Wanted)[] = recent === null ? [] : [...recent.pages];
   // Nobody's sales page, no paid press-release wire, and no site the week already cites enough; its readable results in their order.
   const eligible = (row: { url: string }): boolean => notOurs(row.url) && googleWrapper(row.url) === null && !pressWire(row.url) && !taken.has(row.url) && ![...inForce, ...rivalDomains, ...capped].some((rival) => sameSite(hostOf(row.url), rival));
-  const readRows = async (rows: readonly (SerpOrganicRow | NewsRow)[]): Promise<{ rows: number; pages: (ReadPage & { source?: string })[] }> => {
+  const readRows = async (rows: readonly { url: string; publishedAt?: string; source?: string }[]): Promise<{ rows: number; pages: (ReadPage & { source?: string })[] }> => {
     for (const site of rows.map((row) => registrableDomain(row.url) ?? hostOf(row.url))) if (capped.has(site)) skipped.add(site);
-    return { rows: rows.length, pages: (await Promise.all(rows.filter(eligible).map((row) => fetchPage(row.url, row.publishedAt).then((read) => (read === null ? [] : [{ ...read.page, ...("source" in row ? { source: row.source } : {}) }]))))).flat() };
+    return { rows: rows.length, pages: (await Promise.all(rows.filter(eligible).map((row) => fetchPage(row.url, row.publishedAt).then((read) => (read === null ? [] : [{ ...read.page, ...(row.source === undefined ? {} : { source: row.source }) }]))))).flat() };
   };
   if (studyRead !== undefined && !c.capHit()) {
     // A primary source leads, then a page that says how it found what it found (a survey, a sample), in the search's order otherwise.
     const primary = (url: string): boolean => a.guidance === true && primaryAddress(url, rivalDomains);
     const rank = (page: ReadPage): number => (primary(page.url) ? 2 : 0) + (languagePack(a.locale.language).studyMethod.test(page.text) ? 1 : 0);
     const study = await serpOrganic(c, studyRead), studyReads = (await readRows(study.kind === "unmeasured" ? [] : study.value.organic)).pages.sort((x, y) => rank(y) - rank(x)), studies = studyReads.slice(0, RESEARCH.studies);
-    // No credible study page: a credible one already read takes the second slot, else up to both slots go to the readable results of a Google News search on the subject, in its order, kept with their publishers.
+    // No credible study page: a credible one already read takes the second slot, else up to both slots go to the readable results of a Google News search on the subject, in its order, kept with their publishers; where it reads none, the pages behind the market news the weekly pass already bought, at 0¢.
     const credible = (page: ReadPage): boolean => credibleAt(page.url, a.locale.language, [...inForce, ...rivalDomains]);
-    const search = { ...newsReads({ ...a, recent: { searches: [studySubject({ target, market: a.marketWords?.[0], options: a.options })] } })[0]!, freshnessDays: CACHE_WINDOWS_D.serp };
-    const held = studies.some(credible) ? undefined : [...studyReads.slice(RESEARCH.studies), ...readable.slice(RESEARCH.topResults).map((read) => read.page)].find(credible), searched = studies.some(credible) || held !== undefined || c.capHit() ? null : await serpNews(c, search).then((rows) => readRows(rows.kind === "unmeasured" ? [] : rows.value)), backups = held === undefined ? (searched?.pages ?? []).slice(0, RESEARCH.studies) : [held];
-    if (!studies.some(credible) && backups.length === 0) console.warn(JSON.stringify({ event: "draft_credible_none", siteId: a.siteId, query: search.query, rows: searched?.rows ?? 0, read: searched?.pages.length ?? 0, refused: searched === null }));
+    const search = { ...newsReads({ ...a, recent: { searches: [studySubject({ target, market: compares({ target, options: a.options }) ? a.marketWords?.[0] : undefined, options: a.options })] } })[0]!, freshnessDays: CACHE_WINDOWS_D.serp };
+    const held = studies.some(credible) ? undefined : [...studyReads.slice(RESEARCH.studies), ...readable.slice(RESEARCH.topResults).map((read) => read.page)].find(credible), searched = studies.some(credible) || held !== undefined || c.capHit() ? null : await serpNews(c, search).then((rows) => readRows(rows.kind === "unmeasured" ? [] : rows.value));
+    const fallback = searched === null || searched.pages.length > 0 ? null : await readRows(marketNewsRows(await (await import("@/lib/scan/weekly/store")).readMarketChanges({ siteIds: [a.siteId], from: new Date(a.today.getTime() - 35 * 86_400_000).toISOString().slice(0, 10) }).catch(() => []), a.today));
+    const backups = held === undefined ? [...(searched?.pages ?? []), ...(fallback?.pages ?? [])].slice(0, RESEARCH.studies) : [held];
+    studiesFrom = held !== undefined || backups.length === 0 ? "study" : searched!.pages.length > 0 ? "news" : "market_changes";
+    if (!studies.some(credible) && backups.length === 0) console.warn(JSON.stringify({ event: "draft_credible_none", siteId: a.siteId, query: search.query, rows: searched?.rows ?? 0, read: searched?.pages.length ?? 0, refused: searched === null, fallback: fallback?.pages.length ?? 0 }));
     found.push(...[...studies.slice(0, RESEARCH.studies - backups.length), ...backups].map((page) => ({ ...page, kind: primary(page.url) ? ("primary" as const) : ("study" as const) })));
   }
 
@@ -749,12 +743,12 @@ export async function researchMarket(
     ...(pending ? { pending: true as const } : {}),
     mix: mixOf(ordered, { siteId: a.siteId, cappedSkipped: skipped.size, minimum }),
   };
-  logResearch({
+  console.log(JSON.stringify({ event: "draft_researched",
     siteId: a.siteId,
     pagesRead: pages.length,
     topResults: pages.filter((page) => page.kind === "top_result").length,
     rivalPages: pages.filter((page) => page.kind === "rival_pricing" || page.kind === "rival_features").length,
-    studies: pages.filter((page) => page.kind === "study").length,
+    studies: pages.filter((page) => page.kind === "study").length, studiesFrom,
     primary: pages.filter((page) => page.kind === "primary").length,
     recent: pages.filter((page) => page.kind === "recent").length,
     newsOffMarket: recent === null ? null : recent.news.filter((result) => !result.onMarket).length, newsHeld: recent === null ? null : recent.held,
@@ -766,6 +760,6 @@ export async function researchMarket(
     baseline,
     peopleAlsoAsk: asked === null ? null : asked.peopleAlsoAsk.length,
     relatedSearches: asked === null ? null : asked.related.length,
-  });
+  }));
   return { ...research, ...(asked === null ? {} : { asked }) };
 }
