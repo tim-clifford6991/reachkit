@@ -48,6 +48,7 @@
 import type { LinkRecord } from "./links-panel";
 import { now as clock } from "@/lib/config/now";
 import { dbAdmin } from "@/lib/db";
+import { copy } from "@/lib/presentation/copy";
 import { readRecordedFact } from "@/lib/generate/fact";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { readPack } from "@/lib/generate/pipeline/pack";
@@ -574,7 +575,7 @@ export async function readDraftRow(a: {
     // Read after the row above proved this account owns the draft, like the
     // page record: asking first would answer about a page the caller may
     // not see.
-    target: await targetOf(row.opportunity_id),
+    target: rewriteWhy(await targetOf(row.opportunity_id), row.meta),
     // After the same ownership proof: what the site already has, and the closest of it to this page.
     knownCheck: await knownCheckFor({
       siteId: a.site.siteId,
@@ -585,6 +586,15 @@ export async function readDraftRow(a: {
     // Read after the row above proved this account owns the draft, like the page record and the target.
     ruleFacts: await ruleFactsOf(a.site.siteId, row.opportunity_id),
   };
+}
+
+/** A fact rewrite's why: the sentence it was built around, cut at 25 words. */
+function rewriteWhy(target: DraftTarget, meta: unknown): DraftTarget {
+  const said = (meta as { factRewrite?: { now?: unknown } } | null)?.factRewrite?.now;
+  if (target.kind !== "target" || typeof said !== "string" || said.trim() === "") return target;
+  const words = said.trim().split(/\s+/);
+  const line = copy("calendar.reason.fact-changed", { new: words.length > 25 ? `${words.slice(0, 25).join(" ")}…` : words.join(" ") });
+  return { ...target, why: { fit: null, rival: null, ...target.why, factRewrite: line } };
 }
 
 /** The newest publication of this draft that went live, with its weekly reading and counted visits, or `null`. */

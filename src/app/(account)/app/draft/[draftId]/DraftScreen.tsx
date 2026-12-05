@@ -749,7 +749,7 @@ export function DraftScreen(p: {
   const n = wordCount(bodyMd);
   // Near enough to read at a glance: the nearest hundred from 200, else the nearest ten.
   const words = copy("draft.words", { words: formatCount(n >= 200 ? Math.round(n / 100) * 100 : Math.round(n / 10) * 10) });
-  const why = view.target.kind === "target" ? whySentenceOf(view.target.why?.planReason) : view.target.kind === "fix" ? copy("draft.target.fix") : null;
+  const why = view.target.kind === "target" ? (view.target.why?.factRewrite ?? whySentenceOf(view.target.why?.planReason)) : view.target.kind === "fix" ? copy("draft.target.fix") : null;
   const checks = checkList({ grounded, claim, recorded: recordedChecks, known: view.knownCheck });
   const links = linksOnPage(bodyMd, { domain: view.domain, record: view.linkRecord ?? NO_LINK_RECORD });
   const publishesAt = view.doNothing.publishesAt;
