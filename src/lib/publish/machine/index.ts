@@ -7,6 +7,7 @@
 // A refusal is a value, never an exception, and its `state` is the one the page still holds.
 import type { StopReason } from "../record/needs-you";
 import { governingVetoHours } from "../settings/veto";
+import { outsideOf } from "../ceilings";
 import { publishDb } from "../db";
 import type { Actor, DraftView, State, ToldRecord, TransitionRecord } from "../types";
 import {
@@ -141,7 +142,7 @@ export async function transition<To extends State>(
 
   log({ draftId, from, to, actor: by.kind, outcome: "moved" });
   // The recheck's retire, a test draft's end and a stopped fact's change leave the topic as it was: the live page stays.
-  const retired = to === "skipped" && (draft.correction === true || (by.kind === "system" && (by.job === "draft/recheck" || by.job === "draft/test")));
+  const retired = to === "skipped" && (draft.outside === "correction" || (by.kind === "system" && (by.job === "draft/recheck" || by.job === "draft/test")));
   if ((to === "skipped" && !retired) || (from === "needs_attention" && to === "in_review")) {
     await settleOpportunityOf(draftId, from, to, at);
   }
@@ -215,6 +216,7 @@ interface DraftRow {
   publishable_since: string | null;
   scheduled_for?: string | null;
   correction?: unknown;
+  rewrite?: unknown;
   sites?: {
     mode?: string | null;
     veto_hours?: number | null;
@@ -229,7 +231,7 @@ export async function machineDraftFor(draftId: string): Promise<MachineDraft | n
   const { data, error } = await publishDb()
     .from<DraftRow>("drafts")
     .select(
-      "id, site_id, state, veto_deadline, approved_at, approved_by, told, transitions, hard_rules_passed, publishable_since, scheduled_for, correction:meta->correction, sites(mode, veto_hours, publish_time, timezone)"
+      "id, site_id, state, veto_deadline, approved_at, approved_by, told, transitions, hard_rules_passed, publishable_since, scheduled_for, correction:meta->correction, rewrite:meta->factRewrite, sites(mode, veto_hours, publish_time, timezone)"
     )
     .eq("id", draftId)
     .single();
@@ -264,7 +266,7 @@ export function toMachineDraft(row: DraftRow): MachineDraft {
       timezone: typeof row.sites?.timezone === "string" ? row.sites.timezone : null,
     },
   };
-  return { ...view, hardRulesPassed: row.hard_rules_passed === true, transitions, ...(row.correction != null && row.scheduled_for == null ? { correction: true } : {}) };
+  return { ...view, hardRulesPassed: row.hard_rules_passed === true, transitions, ...(outsideOf(row) === undefined ? {} : { outside: outsideOf(row) }) };
 }
 
 /** BUILD §10's column default (`default '09:00'`), read back as `HH:mm`; the same value, never a second decision. */

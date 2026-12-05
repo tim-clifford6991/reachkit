@@ -21,6 +21,11 @@ import { correctChangedFacts } from "@/lib/fact-changes";
 import { editWins, stopFactChange, weekNotices } from "@/lib/fact-changes/stop";
 import { dueApprovals, enterReview, publishDueAt } from "@/lib/publish/attempt/window";
 import { textRowOf } from "@/lib/measure/text-store";
+import { rewriteChangedFact } from "@/lib/fact-changes/rewrite";
+import { CAPS } from "@/lib/config/constants";
+import { DAY_PAGE_C } from "@/lib/generate/cost";
+import { transition } from "@/lib/publish/machine";
+import { addressKey, stoppedRefreshes } from "@/lib/opportunities/refresh";
 
 const ZONE = "America/New_York";
 
@@ -234,6 +239,39 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     expect(await stopFactChange(token)).toMatchObject({ ok: false, reason: "used" });
     await pass("2026-12-14T05:00:00.000Z");
     expect([versions().length, await weekNotices("s1", "scan-3")]).toEqual([1, []]);
+  });
+
+  it.runIf(email !== "owner@example.com")("its page about the fact is rewritten once a site-week, only from what the date left: none at the site's cap, then one write over two ticks and a second day", async () => {
+    Object.assign(await entered(), { state: "published" });
+    const scan = report().scanId, set = db.rows("fact_changes")[0]!;
+    db.seed("scans", [...db.rows("scans"), { id: scan, site_id: "s1", domain: "reachkit.app" }]);
+    db.seed("publications", [...db.rows("publications"), { id: "p-fix", site_id: "s1", draft_id: versions()[0]!.id, live_url: LIVE, published_at: "2026-12-08T09:00:00.000Z", unpublished_at: null, destination: "hosted" }]);
+    Object.assign(set, { applied_at: "2026-12-07T05:00:00.000Z", pages: (set.pages as Row[]).map((one) => ({ ...one, about: 1 })) });
+    Object.assign(db.rows("opportunities")[0]!, { evidence: { family: "write", query: "aeo vs geo", volume: { kind: "measured", value: 90, at: "2026-11-30T00:00:00.000Z" } } });
+    const tick = (at: string) => rewriteChangedFact({ siteId: "s1", hour: new Date(at), now: new Date(at) });
+    const spent = () => db.rows("fetches").filter((row) => row.scan_id === scan).map((row) => Number(row.cost_cents));
+    db.seed("fetches", [...db.rows("fetches"), { id: "cap", scan_id: "scan-1", cost_cents: CAPS.DAILY_SITE_C }]);
+    createMock.mockClear();
+    // The date's own page left less than one attempt: the lane waits, with no row, no stamp and no cost.
+    db.seed("fetches", [...db.rows("fetches"), { id: "own", site_id: "s1", scan_id: "scan-1", activity: "draft", created_at: "2026-12-09T05:10:00.000Z", cost_cents: CAPS.DRAFT_C - DAY_PAGE_C + 1 }]);
+    expect([await tick("2026-12-09T05:00:00.000Z"), createMock.mock.calls.length, spent(), db.rows("opportunities").length, (set.pages as Row[])[0]!.rewroteAt]).toEqual(["no_room", 0, [], 1, undefined]);
+    db.seed("fetches", db.rows("fetches").filter((row) => row.id !== "own"));
+    expect([await tick("2026-12-09T05:00:00.000Z"), createMock.mock.calls.length, spent(), (set.pages as Row[])[0]!.rewroteAt]).toEqual(["no_room", 0, [], undefined]);
+    db.seed("fetches", db.rows("fetches").filter((row) => row.id !== "cap"));
+    const wrote = await tick("2026-12-09T06:00:00.000Z"), calls = createMock.mock.calls.length;
+    expect([await tick("2026-12-09T07:00:00.000Z"), await tick("2026-12-10T05:00:00.000Z"), calls > 0, createMock.mock.calls.length]).toEqual(["this_week", "this_week", true, calls]);
+    expect([db.rows("opportunities").filter((row) => row.type === "refresh_page").length, spent().reduce((x, y) => x + y, 0) <= CAPS.DRAFT_C]).toEqual([1, true]);
+    // Its stop dismisses the rewrite's own row, leaves the live page's row as it was and keeps the page out of later refreshes.
+    // The test writer saves no page, so the version the lane leaves in review is seeded on the row the tick wrote from.
+    const lane = Object.assign(db.rows("opportunities").find((row) => row.type === "refresh_page")!, { status: "queued" });
+    db.seed("drafts", [...db.rows("drafts"), { ...versions()[0]!, id: "d-rw", state: "in_review", opportunity_id: lane.id, meta: { factRewrite: { set: set.set_key, now: "x" } }, transitions: [] }]);
+    await transition("d-rw", "skipped", { kind: "customer", userId: "u1" }, { at: new Date("2026-12-09T08:00:00.000Z") });
+    expect([wrote, ...db.rows("opportunities").map((row) => [row.type, row.status]), (await stoppedRefreshes("s1")).has(addressKey(LIVE))]).toEqual(["not_passed", ["keyword_page", "done"], ["refresh_page", "dismissed"], true]);
+    // One a set: a second live, corrected page of the same set is not offered the next week.
+    const { rewrite, rewroteAt, row, ...first } = (db.rows("fact_changes")[0]!.pages as Row[])[0]!;
+    db.seed("publications", [...db.rows("publications"), { id: "p-two", site_id: "s1", draft_id: versions()[0]!.id, live_url: `${LIVE}-2`, published_at: "2026-12-08T09:00:00.000Z", unpublished_at: null, destination: "hosted" }]);
+    (db.rows("fact_changes")[0]!.pages as Row[]).push({ ...first, url: `${LIVE}-2` });
+    expect([rewrite !== undefined, rewroteAt !== undefined, row !== undefined, await tick("2026-12-16T05:00:00.000Z")]).toEqual([true, true, true, "none"]);
   });
 
   it.runIf(email !== "owner@example.com")("the customer's edit of the live page during the window wins: its change never publishes", async () => {

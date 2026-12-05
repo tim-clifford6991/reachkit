@@ -116,6 +116,8 @@ async function draftSite(input: JobInput): Promise<Outcome> {
         ? { siteId, publishDate, outcome: "no_page", reason: result.degraded, at }
         : { siteId, publishDate, outcome: "drafted", reason: result.instead ?? null, at }
     );
+    // A changed fact's rewrite, beside the seven days: only after the date's own page, from what the date left.
+    if (!("degraded" in result)) await step("fact-rewrite", async () => (await import("@/lib/fact-changes/rewrite")).rewriteChangedFact({ siteId, hour, now: input.now }));
     // Last, so a page the recheck rescued or the review let through is seen and nothing it covered is mailed.
     if (site !== null) await step("alert", () => alertSiteDay({ site, hour }));
     return "degraded" in result ? { outcome: "degraded", subjectId: siteId, step: result.degraded } : { outcome: "ran", subjectId: siteId };

@@ -29,7 +29,7 @@ export async function ceilingRoom(siteId: string, at: Date): Promise<CeilingRoom
   if (zone === UNREADABLE) return unreadable(siteId, "sites");
   const timeZone = zone ?? "UTC";
 
-  // A page counts even if later unpublished: the day it went out is used. A fact's correction is no day's page.
+  // A page counts even if later unpublished: the day it went out is used. A fact's correction or rewrite is no day's page.
   const published = await publishedSince(siteId, startOfLocalDay(at, timeZone));
   if (published === UNREADABLE) return unreadable(siteId, "publications");
 
@@ -38,6 +38,10 @@ export async function ceilingRoom(siteId: string, at: Date): Promise<CeilingRoom
   }
   return { room: true };
 }
+
+/** A version that is no day's page (SPEC §7): undated, and correcting a changed fact or rewritten around one. */
+export const outsideOf = (row: { scheduled_for?: string | null; correction?: unknown; rewrite?: unknown }): "correction" | "rewrite" | undefined =>
+  row.scheduled_for != null ? undefined : row.correction != null ? "correction" : row.rewrite != null ? "rewrite" : undefined;
 
 const UNREADABLE = Symbol("unreadable");
 
@@ -61,13 +65,13 @@ async function siteTimeZone(siteId: string): Promise<string | null | typeof UNRE
 
 async function publishedSince(siteId: string, from: Date): Promise<Date[] | typeof UNREADABLE> {
   const { data, error } = await publishDb()
-    .from<{ published_at: string | null; drafts?: { scheduled_for: string | null; correction: unknown } | null }>("publications")
-    .select("published_at, drafts(scheduled_for, correction:meta->correction)")
+    .from<{ published_at: string | null; drafts?: Parameters<typeof outsideOf>[0] | null }>("publications")
+    .select("published_at, drafts(scheduled_for, correction:meta->correction, rewrite:meta->factRewrite)")
     .eq("site_id", siteId)
     .gte("published_at", from.toISOString());
   if (error !== null || data === null) return UNREADABLE;
   return data
-    .filter((row) => row.drafts?.correction == null || row.drafts.scheduled_for != null)
+    .filter((row) => outsideOf(row.drafts ?? {}) === undefined)
     .map((row) => row.published_at)
     .filter((value): value is string => typeof value === "string")
     .map((value) => new Date(value));
