@@ -144,7 +144,7 @@ export function tiered(facts: readonly MarketFact[], a: { rivals: readonly strin
     if (wire.has(fact.url) || byAddress === "wire") return "wire";
     if (paid.has(fact.url)) return paid.get(fact.url)!;
     if (fact.kind === "primary" || byAddress === "primary") return "primary";
-    if (fact.via !== undefined) return "original";
+    if (fact.via !== undefined && fact.secondHand !== true) return "original";
     if (a.products.some((product) => sameSite(host, product)) || (byAddress === undefined && ownRoundup.has(fact.url))) return "vendor";
     if (!review.has(fact.url) && fact.secondHand !== true && methodBeside(fact)) return "original";
     if (byAddress !== undefined && fact.secondHand !== true) return byAddress;
@@ -157,7 +157,7 @@ export function tiered(facts: readonly MarketFact[], a: { rivals: readonly strin
 /** A passage that reports another party's finding is second-hand, and undated: its page's date is not the finding's.
  *  A news story's attribution is its own reporting, dated by the story. */
 function secondHanded(fact: MarketFact, reported: RegExp): MarketFact {
-  if (fact.product !== undefined || fact.via !== undefined || fact.kind === "recent" || (fact.secondHand !== true && !reported.test(fact.passage))) return fact;
+  if (fact.product !== undefined || fact.kind === "recent" || (fact.secondHand !== true && !reported.test(fact.passage))) return fact;
   return Object.fromEntries(Object.entries({ ...fact, secondHand: true }).filter(([key]) => !["publishedAt", "modifiedAt", "datedBy", "ageAt"].includes(key))) as unknown as MarketFact;
 }
 

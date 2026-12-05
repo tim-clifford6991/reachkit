@@ -28,6 +28,11 @@ describe("a directory and a vendor's blog are never original for a method word e
     expect(facts.map((each) => [each.tier, each.secondHand, each.ageAt, each.publishedAt])).toEqual([["review", undefined, undefined, undefined], ["other", true, undefined, undefined]]);
     expect(citedIndependent(facts, (url) => url === blog)).toBe(0);
   });
+  it("never tiers a followed page original where it attributes the figure to someone else (production, 5 Dec: a vendor's blog quoting Reuters)", () => {
+    const via = (url: string, passage: string) => ({ ...fact(url, 0), passage, via: "https://llmrefs.com/a", publishedAt: "2025-03-01" }) as MarketFact;
+    const quoted = via("https://www.semrush.com/blog/chatgpt", "ChatGPT had over 400 million weekly active users as of February 2025, according to Reuters."), stated = via("https://example.com/study", "Our panel of 1,200 users grew 40% in 2025.");
+    expect(tiered([quoted, stated], { rivals, products: rivals, language: "en", pages: [], capped: new Set() }).map((each) => [each.tier !== "original", each.secondHand, each.publishedAt])).toEqual([[true, true, undefined], [false, undefined, "2025-03-01"]]);
+  });
 });
 
 describe("a study page is credible by its host, never by a tier one passage earned", () => {
