@@ -77,21 +77,23 @@ function pageTexts(page: KnownPage): string[] {
  *  texts, either side. Where both name the site's market, also as the market's own words read them. */
 export function pageScore(topic: PlannedTopic, page: KnownPage, market?: MarketWords | null): number {
   let best = 0;
+  // Once typed, the title is the question: a titled topic's searches are only its keywords, too weak for the subject route.
+  const titled = (topic.title ?? "").trim() !== "";
   for (const mine of textsOf(topic)) {
     for (const theirs of pageTexts(page)) {
-      const score = Math.max(topicSimilarity(mine, theirs), inMarketWords(mine, theirs, market));
+      const score = Math.max(topicSimilarity(mine, theirs), inMarketWords(mine, theirs, market, !titled || mine === topic.title));
       if (score > best) best = score;
     }
   }
   return best;
 }
 
-function inMarketWords(mine: string, theirs: string, market: MarketWords | null | undefined): number {
+function inMarketWords(mine: string, theirs: string, market: MarketWords | null | undefined, asks: boolean): number {
   if (market == null) return 0;
   const [a, b] = [marketTokens(mine, market), marketTokens(theirs, market)];
   const [kinds, others] = [kindsOf(mine), kindsOf(theirs)];
   const shared = kinds.some((kind) => others.includes(kind));
-  if (!a.joined || !b.joined) return shared ? sameSubject(mine, theirs, market) : 0;
+  if (!a.joined || !b.joined) return shared && asks ? sameSubject(mine, theirs, market) : 0;
   const score = topicSimilarity(a.tokens.join(" "), b.tokens.join(" "));
   // The market's price page, its definition, its list or its how-to answers every rewording of that one question (ruling 110).
   if (shared) return Math.max(score, KNOWN_CONTENT.COVERED_MIN);
