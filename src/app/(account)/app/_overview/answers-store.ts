@@ -8,8 +8,8 @@
 //
 // **What is read, and whose rows it is:**
 //
-//   the passes    §11's stored weekly scans — `readWeekScans` over the
-//                 last `ANSWER_RATE_WEEKS` Mondays, one read, not four
+//   the passes    §11's stored weekly scans — `readWeekScans` over
+//                 Overview's own window, its last `ANSWER_RATE_WEEKS` Mondays counted
 //   the answers   each pass's own `AiAnswersSection` (`src/lib/scan/
 //                 report.ts`) — the twelve questions and, per question,
 //                 §6.2's three engine columns
@@ -32,10 +32,10 @@
 // and an empty week would lower the four-week rate as though twelve
 // questions had been asked and every one of them ignored the site.
 import { dbAdmin } from "@/lib/db";
-import { ANSWER_RATE_WEEKS } from "@/lib/config/constants";
+import { ANSWER_RATE_WEEKS, OVERVIEW_TRAILING_WEEKS } from "@/lib/config/constants";
 import { classifyReferences } from "@/lib/measure/drivers";
-import type { AnswerCell, StoredReport } from "@/lib/scan/report";
-import { previousWeekStart, readWeekScans, weekStartFor } from "@/lib/scan/weekly";
+import type { AnswerCell } from "@/lib/scan/report";
+import { previousWeekStart, readWeekScans, weekStartFor, type WeekReport } from "@/lib/scan/weekly";
 import type { AnswerEngine } from "@/lib/opportunities/types";
 import {
   ANSWER_ENGINES,
@@ -82,10 +82,11 @@ export function markOf(cell: AnswerCell, ownDomain: string): AnswerMark {
 export async function readAnswerFacts(site: AnswersSite, at: Date): Promise<AnswersFacts> {
   // One list of Mondays, computed once: three readings of the same window
   // is three chances for the rate, the grid and the date to mean three
-  // different sets of weeks.
-  const weekStarts = windowWeeks(at, site.timeZone);
+  // different sets of weeks. Overview's whole window is read, so this is the read its series already made this request.
+  const trailing = windowWeeks(at, site.timeZone);
+  const weekStarts = trailing.slice(-ANSWER_RATE_WEEKS);
   const [scans, pages] = await Promise.all([
-    readWeekScans({ siteId: site.siteId, weekStarts }),
+    readWeekScans({ siteId: site.siteId, weekStarts: trailing }),
     // A page we could not read is a page the row does not link to; the
     // question is still drawn, and its marks are still true. So this one
     // degrades rather than propagating — unlike the passes, which are the
@@ -118,11 +119,11 @@ export async function readAnswerFacts(site: AnswersSite, at: Date): Promise<Answ
   };
 }
 
-/** The window's Mondays, oldest first, in the site's own zone — the same
+/** Overview's window of Mondays, oldest first, in the site's own zone — the same
  *  `week_start` strings the weekly pass stamps its rows with. */
 function windowWeeks(at: Date, timeZone: string): string[] {
   const weeks: string[] = [weekStartFor({ at, zone: timeZone })];
-  for (let back = 1; back < ANSWER_RATE_WEEKS; back += 1) {
+  for (let back = 1; back < OVERVIEW_TRAILING_WEEKS; back += 1) {
     weeks.unshift(previousWeekStart(weeks[0] as string));
   }
   return weeks;
@@ -139,7 +140,7 @@ function mondayOf(weekStart: string): Date {
  *  AI-answers section at all — a week that is absent from the window rather
  *  than a week of twelve misses. */
 function questionsOf(
-  report: StoredReport | null,
+  report: WeekReport | null,
   ownDomain: string,
   pages: ReadonlyMap<string, AnswerPage>
 ): readonly AnswerQuestion[] | null {
@@ -179,7 +180,7 @@ function questionsOf(
  * carries as "this week tracked the twelve alone".
  */
 function pageQuestionsOf(
-  report: StoredReport | null,
+  report: WeekReport | null,
   ownDomain: string,
   pages: ReadonlyMap<string, AnswerPage>
 ): readonly AnswerQuestion[] {
@@ -203,7 +204,7 @@ function pageQuestionsOf(
 /** The newest pass in the window that stored a verdict, as its own
  *  measurement date. `null` where the window read none. */
 function newest(
-  scans: ReadonlyMap<string, { report: StoredReport | null }>,
+  scans: ReadonlyMap<string, { report: WeekReport | null }>,
   weeks: readonly string[]
 ): Date | null {
   for (let i = weeks.length - 1; i >= 0; i -= 1) {

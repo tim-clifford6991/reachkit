@@ -4,6 +4,7 @@
 // `releaseWeek` marks a reportless claim `failed` and keeps it (`fetches.scan_id` references it); `claimWeek` retakes it on the next tick, and
 // readers treat `failed` as no week. A `done` or `degraded` row is never retried.
 // `scans.week_start` and `scans.finished_at` are not in the generated `Database` type, so every query uses one narrow cast against a local row shape.
+import { cache } from "react";
 import { dbAdmin } from "@/lib/db";
 import { readStoredReport, type StoredReport } from "../report";
 
@@ -213,30 +214,34 @@ export async function readWeekScan(a: { siteId: string; weekStart: string }): Pr
   };
 }
 
+/** The report paths the window's readers use; a reader that needs another adds it here. `robots` is the one the upgrade from version 12 reads. */
+const WEEK_PATHS = ["version", "domain", "verdict", "robots", "ownRanked", "aiAnswers", "pageQuestions", "presence", "serps", "rivalSizes", "siteIssues", "measuredCategory", "locale", "prompts"] as const;
+// A stored `null` and an absent key read alike through a path; only these may be absent, and only they are left out where null.
+const ABSENT_WHERE_NULL: ReadonlySet<string> = new Set(["locale", "prompts"]);
+export type WeekReport = Pick<StoredReport, (typeof WEEK_PATHS)[number]>;
+export interface WindowScan { readonly scanId: string; readonly status: string; readonly report: WeekReport | null }
+
+function weekReportOf(row: Record<string, unknown>): WeekReport | null {
+  if (row.version === null || row.version === undefined) return null;
+  return readStoredReport(Object.fromEntries(WEEK_PATHS.filter((path) => !(ABSENT_WHERE_NULL.has(path) && row[path] === null)).map((path) => [path, row[path]])));
+}
+
+// Cached per request on the window's spelling, so Overview's readers of one window share one read.
+const readWindow = cache(async (siteId: string, weekStarts: string): Promise<ReadonlyMap<string, WindowScan>> => {
+  const { data, error } = await untyped()
+    .from<Record<string, unknown> & { id: string; week_start: string; status: string }>("scans")
+    .select(`id, week_start, status, ${WEEK_PATHS.map((path) => `${path}:report->${path}`).join(", ")}`)
+    .eq("site_id", siteId)
+    .eq("tier", "weekly")
+    .in("week_start", weekStarts.split(","));
+  if (error) throw new Error(`weekly: could not read the weeks: ${error.message}`);
+  return new Map((data ?? []).filter(isAWeek).map((row): [string, WindowScan] => [row.week_start, { scanId: row.id, status: row.status, report: weekReportOf(row) }]));
+});
+
 /** Several of one site's weeks in one read, so Overview's series costs one round trip. Only weeks with a row come back: an absent week is a break
  *  in the series, and inventing an entry would be a reading where no measurement was made. An empty `weekStarts` asks nothing. */
-export async function readWeekScans(a: {
-  siteId: string;
-  weekStarts: readonly string[];
-}): Promise<ReadonlyMap<string, WeekScan>> {
-  if (a.weekStarts.length === 0) return new Map();
-  const { data, error } = await untyped()
-    .from<WeekRow>("scans")
-    .select("id, week_start, status, report")
-    .eq("site_id", a.siteId)
-    .eq("tier", "weekly")
-    .in("week_start", a.weekStarts);
-  if (error) throw new Error(`weekly: could not read the weeks: ${error.message}`);
-
-  const weeks = new Map<string, WeekScan>();
-  for (const row of (data ?? []).filter(isAWeek)) {
-    weeks.set(row.week_start, {
-      scanId: row.id,
-      status: row.status,
-      report: row.report === null || row.report === undefined ? null : readStoredReport(row.report),
-    });
-  }
-  return weeks;
+export async function readWeekScans(a: { siteId: string; weekStarts: readonly string[] }): Promise<ReadonlyMap<string, WindowScan>> {
+  return a.weekStarts.length === 0 ? new Map() : readWindow(a.siteId, a.weekStarts.join(","));
 }
 
 /** The zone one site's Monday is decided in, or `null` where the customer
