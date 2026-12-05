@@ -61,7 +61,7 @@ export async function askDayResearch(a: { siteId: string; opportunityId: string;
     const onFailure = (failed: { taskId?: string }) => void (waiting += failed.taskId === undefined ? 0 : 1);
     // A held study search with no credible host buys the Google News search on its subject beside the reads, held as long as the organic
     // search it replaced; one that comes back during this ask waits one more round, so the live news read never follows the queue's wait.
-    const credible = async (): Promise<ReturnType<typeof newsReads>> => {
+    const credible = async () => {
       const study = reads[1] === undefined || cost.capHit() ? null : await cachedSerp(reads[1], DRAFT_POLICY_VERSION).catch(() => null);
       return study === null || study.organic.some((row) => credibleAt(row.url, locale.language)) ? [] : newsReads({ siteId: a.siteId, locale, recent: { searches: [studySubject(asked)] } }).map((read) => ({ ...read, freshnessDays: CACHE_WINDOWS_D.serp }));
     };
