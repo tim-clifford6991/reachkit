@@ -9,7 +9,7 @@ import { applyEnvFixture } from "../mail/env-fixture";
 import { REST_URL, SERVICE_ROLE_KEY, loopbackFetch, psql, psqlRows } from "./substrate";
 
 const MIGRATIONS = path.resolve(import.meta.dirname, "../../supabase/migrations");
-const APPLIED = ["00000000000001_baseline.sql", "00000000000002_rls.sql", "00000000000004_sites_timezone_column.sql", "20261103150000_jobs_ops_events.sql", "20261127120000_jobs_box_trigger_claims.sql"];
+const APPLIED = ["00000000000001_baseline.sql", "00000000000002_rls.sql", "00000000000004_sites_timezone_column.sql", "20260903080000_fetches.sql", "20260909200000_fetches_daily_spend.sql", "20260910090000_fetches_money.sql", "20260918120000_fetches_site_spend.sql", "20261103150000_jobs_ops_events.sql", "20261127120000_jobs_box_trigger_claims.sql", "20261205120000_sites_is_test.sql"];
 
 function run(sql: string): void {
   psql(["-v", "ON_ERROR_STOP=1", "-c", sql]);
@@ -26,13 +26,13 @@ function resetSchema(): void {
 let events: typeof import("@/lib/ops/events");
 let trigger: typeof import("@/lib/ops/trigger");
 const SITE = "00000000-0000-4000-8000-0000000000b0";
+const DOMAIN = "test-one.example.com";
 
 beforeAll(async () => {
   applyEnvFixture();
   process.env.SUPABASE_URL = REST_URL;
   process.env.SUPABASE_SERVICE_ROLE_KEY = SERVICE_ROLE_KEY;
   globalThis.fetch = loopbackFetch as unknown as typeof fetch;
-  process.env.WEEKLY_RERUN_SITES = SITE;
   events = await import("@/lib/ops/events");
   trigger = await import("@/lib/ops/trigger");
   resetSchema();
@@ -92,14 +92,20 @@ describe("ops_events — the daily check's count of failed Settings reads", () =
 describe("the box trigger: its own secret, the owner's daily caps, one send per claimed key", () => {
   const sent: string[] = [];
   const call = (body: object, secret: string | undefined, authorization = "Bearer s") =>
-    trigger.boxTrigger({ authorization, secret, read: async () => JSON.stringify(body), now: new Date("2026-11-10T12:00:00Z"), send: async (_job, out) => void sent.push(...out.map((e) => e.key)) });
+    trigger.boxTrigger({ authorization, secret, read: async () => JSON.stringify({ domain: DOMAIN, ...body }), now: new Date("2026-11-10T12:00:00Z"), send: async (_job, out) => void sent.push(...out.map((e) => e.key)) });
   const claims = () => value("select count(*) from ops_events where kind = 'box_trigger';");
 
   it("an unset or a wrong secret answers 401, claims nothing and sends nothing", async () => {
     run(`insert into users (email, plan_status) values ('owner@example.com', 'active');
-      insert into sites (id, user_id, domain, timezone) select '${SITE}', id, 'reachkit.app', 'UTC' from users;`);
+      insert into sites (id, user_id, domain, timezone, is_test) select '${SITE}', id, '${DOMAIN}', 'UTC', true from users;
+      insert into sites (user_id, domain, timezone) select id, 'customer.example.com', 'UTC' from users;`);
     expect((await call({ kind: "test" }, undefined)).status).toBe(401);
     expect((await call({ kind: "test" }, "s", "Bearer t")).status).toBe(401);
+    expect([claims(), sent.length]).toEqual(["0", 0]);
+  });
+
+  it("a domain that is not a test site answers 409, claims nothing and sends nothing", async () => {
+    for (const domain of ["customer.example.com", "unknown.example.com"]) expect(await call({ kind: "rerun", domain }, "s")).toMatchObject({ status: 409, body: { error: "not_a_test_site" } });
     expect([claims(), sent.length]).toEqual(["0", 0]);
   });
 
@@ -116,5 +122,20 @@ describe("the box trigger: its own secret, the owner's daily caps, one send per 
     expect(await call({ kind: "test", date: "2026-11-12" }, "s")).toMatchObject({ status: 429, body: { kind: "test", count: 4, cap: 4 } });
     expect(value(`set role service_role; select box_trigger_claim('${SITE}', 'test:2026-11-12:1', '{}', '2026-11-11T12:00:00Z', 4);`)).toBe("held");
     expect(sent.filter((key) => key === `draft:${SITE}:2026-11-12:test:1`)).toHaveLength(1);
+  });
+});
+
+describe("the test sites' shared day", () => {
+  it("two test sites each under one site's cap, together at it, refuse a third's test write at 0¢", async () => {
+    const [{ CAPS }, { dayRefused }, { writeTestDraft }] = await Promise.all([import("@/lib/config/constants"), import("@/lib/scan/weekly/rerun"), import("@/lib/generate/test-draft")]);
+    const [two, third, half] = ["00000000-0000-4000-8000-0000000000b2", "00000000-0000-4000-8000-0000000000b3", Math.ceil(CAPS.DAILY_SITE_C / 2)];
+    const spend = (site: string, cents: number) => run(`with s as (insert into scans (site_id, domain, tier, status) values ('${site}', 'x.example.com', 'weekly', 'done') returning id)
+      insert into fetches (scan_id, source, cache_key, policy_version, cost_cents, reserved_cents, payload) select id, 'vendor', 'k', 1, ${cents}, ${cents}, '{}'::jsonb from s;`);
+    run(`insert into sites (id, user_id, domain, is_test) select v.id::uuid, u.id, v.id || '.example.com', true from users u, (values ('${two}'), ('${third}')) v(id);`);
+    spend(SITE, half);
+    expect(await dayRefused(third, new Date())).toBe(false);
+    spend(two, CAPS.DAILY_SITE_C - half);
+    expect(await writeTestDraft({ siteId: third, publishDate: "2026-12-06", key: "k", now: new Date(), step: (_name, body) => body() })).toEqual({ outcome: "spend_ceiling", draftId: null });
+    expect(value(`select read::jsonb->>'cents' from ops_events where kind = 'draft_test' and site_id = '${third}';`)).toBe("0");
   });
 });
