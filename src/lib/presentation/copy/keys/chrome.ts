@@ -68,7 +68,6 @@ export const CHROME_COPY = Object.freeze({
   /* ── The pricing page (board Pricing) ─────────────────────────────── */
   "pricing.title": "One Plan, Everything Included",
   "pricing.subline": "Up to {weekPages} pages a week on your site, new or updated. Your progress every Monday. Cancel any time.",
-  "pricing.plan.badge": "One plan",
   "pricing.plan.mail": "A Monday email: what went live and what’s next",
   "pricing.plan.cancel": "Cancel any time from Settings.",
   "pricing.plan.unsure": "Want proof before you pay?",

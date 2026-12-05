@@ -93,8 +93,6 @@ function BeforeYouPay(): React.JSX.Element {
   const lines = [
     copy("offer.before.read"),
     copy("offer.banner.promise", { minutes: String(SETUP_MINUTES) }),
-    copy("pricing.plan.cancel"),
-    copy("offer.before.export"),
   ];
   return (
     <div className="card card-border bg-base-100">
@@ -195,7 +193,7 @@ export default function PricingPage(): React.JSX.Element {
       }}
     >
       <main className="flex flex-col">
-        <section id="top" aria-labelledby="top-h" className={`${INNER} scroll-mt-16 py-12 lg:py-16`}>
+        <section id="top" aria-labelledby="top-h" className={`${INNER} scroll-mt-16 py-12 lg:pt-8 lg:pb-16`}>
           <Head
             id="top-h"
             top={<p className="eyebrow">{copy("chrome.nav.pricing")}</p>}
@@ -205,7 +203,7 @@ export default function PricingPage(): React.JSX.Element {
             aside={<BeforeYouPay />}
           />
           {/* Full width under the head, so Start sits near the top of the page at every width. */}
-          <div className="mt-8 lg:mt-12">
+          <div className="mt-8 lg:mt-6">
             <PricingCard startAction={startCheckout} refused={REFUSED_IN_QUERY} free={<FreeFirst />} />
           </div>
         </section>
