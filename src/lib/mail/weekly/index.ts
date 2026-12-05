@@ -299,12 +299,13 @@ async function factsOf(siteId: string, scanId: string): Promise<WeeklyFact[]> {
   const [notices, on, locale] = await Promise.all([weekNotices(siteId, scanId), isPublishingOn(siteId).catch(() => true), readStoredLocale(siteId).catch(() => null)]);
   const clock = (at: Date, zone: string) => formatMailClock(new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at));
   return notices.map((fact) => {
-    const path = new URL(fact.source).pathname, words = fact.now.split(/\s+/);
+    // The line closes the quote with its own full stop.
+    const path = new URL(fact.source).pathname, said = fact.now.replace(/\.\s*$/, ""), words = said.split(/\s+/);
     return {
       page: path === "/" ? copy("mail.weekly.fact.home") : path,
       href: fact.source,
       // The site's own words, cut whole at a word, never reworded.
-      new: words.length > 25 ? `${words.slice(0, 25).join(" ")}…` : fact.now,
+      new: words.length > 25 ? `${words.slice(0, 25).join(" ")}…` : said,
       n: fact.n,
       ...(fact.at === null ? {} : { when: { day: formatMailDayMonth(localDay(fact.at, fact.zone)), time: clock(fact.at, fact.zone) } }),
       paused: !on,
