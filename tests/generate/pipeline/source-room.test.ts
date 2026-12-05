@@ -1,7 +1,7 @@
 // SPEC §7 *Two pools of facts*: in production a list of alternatives cited 24 of 24 claims off the rivals' own pages, 0 independent.
 import { describe, expect, it } from "vitest";
 import type { MarketFact } from "../../../src/lib/generate/pipeline/research";
-import { byTier, citedIndependent, credibleAt, marketNewsRows, tiered, withRoom } from "../../../src/lib/generate/pipeline/source-tier";
+import { bySite, byTier, citedIndependent, credibleAt, marketNewsRows, tiered, withRoom } from "../../../src/lib/generate/pipeline/source-tier";
 
 const rivals = ["otterly.ai", "peec.ai", "tryprofound.com", "tryanalyze.ai"];
 const fact = (url: string, at: number, product?: string) => ({ url, passage: `claim ${at}`, kind: product === undefined ? "study" : "rival_pricing", ...(product === undefined ? {} : { product }) }) as unknown as MarketFact;
@@ -51,8 +51,12 @@ describe("a study page is credible by its host, never by a tier one passage earn
   });
   it("fills a study slot from a stored market change when the news search fails (production, 5 Dec: 0 publication)", () => {
     const claim = (url: string, publishedAt: string) => ({ url, publisher: new URL(url).hostname, publishedAt, quote: "q" });
-    const rows = marketNewsRows([{ changes: [{ claims: [claim("https://www.lohud.com/old", "2024-11-01"), claim("https://www.lohud.com/a", "2026-11-20")] }] }], new Date("2026-12-05"));
+    const rows = marketNewsRows([{ changes: [{ claims: [claim("https://www.lohud.com/old", "2024-11-01"), claim("https://www.lohud.com/a", "2026-11-20")] }] }], new Date("2026-12-05"), "geo tools");
     expect(rows.map((row) => row.url)).toEqual(["https://www.lohud.com/a"]);
     expect(tiered([{ ...fact(rows[0]!.url, 0), source: rows[0]!.source }], { rivals, products: rivals, language: "en", pages: [{ url: rows[0]!.url, text: "claim 0" }], capped: new Set() })[0]!.tier).toBe("publication");
+  });
+  it("fills the two study slots from two sites when another site's story is read (production, 5 Dec: one site could fill both)", () => {
+    const pages = ["https://www.techrepublic.com/a", "https://techrepublic.com/b", "https://www.theverge.com/c"].map((url) => ({ url }));
+    expect(bySite(pages).slice(0, 2).map((page) => page.url)).toEqual(["https://www.techrepublic.com/a", "https://www.theverge.com/c"]);
   });
 });

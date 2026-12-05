@@ -312,6 +312,10 @@ export const RESEARCH = Object.freeze({
   readTimeoutMs: 10_000,
   /** A public page read today is not read again inside this window. */
   freshnessDays: 7,
+  /** A page whose own news search reads nothing falls back on the market changes its site's weekly passes stored over this many days (five weeks), */
+  marketChangesDays: 35,
+  /** of stories published inside this many days. */
+  newsMaxAgeDays: 365,
 } as const);
 
 /** SPEC §7 — a refresh closes the gap to the pages above it. The research
