@@ -68,7 +68,7 @@ export const CHECKERS: readonly Comparison[] = [
       paragraphs: [
         "Breadth. Its page-level audit covers more than 70 SEO factors, and the score comes back as a percentage with passed, failed and warning counts, so you see the shape of the problem at a glance.",
         "The product around it goes further: a backlinks checker, a keyword position tracker with competitor comparison, automated monitoring that its page says catches issues within 24 hours, branded reports for clients or teams, and a view of how your brand appears in ChatGPT, Claude and Gemini.",
-        "On 2026-10-15 the plans were Basic at $39, Webmaster at $69 and Professional at $129 a month, or $29, $49 and $99 a month billed yearly, with a 7-day free trial.",
+        "On 2026-12-05 the plans were Basic at $39, Webmaster at $69 and Professional at $129 a month, or $29, $49 and $99 a month billed yearly, with a 7-day free trial.",
       ],
     },
     does: ["results"],
@@ -92,7 +92,7 @@ export const CHECKERS: readonly Comparison[] = [
       "You want to see which searches you lose, and to whom.",
       "You want pages put live for you, not another list to work through.",
     ],
-    checked: CHECKED,
+    checked: "2026-12-05",
     sources: [
       { label: "SEO Site Checkup home page", href: "https://seositecheckup.com/" },
       { label: "SEO Site Checkup pricing", href: "https://seositecheckup.com/pricing" },
