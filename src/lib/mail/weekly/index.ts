@@ -22,12 +22,12 @@ import { scheduledPagesFor } from "@/lib/publish/record";
 import { becameUpdate, critical, needsYouOf, setAsideOf } from "@/lib/publish/record/needs-you";
 import { fromMail } from "@/lib/publish/reads/count";
 import { firstsIn, readVisits } from "@/lib/publish/reads/visits";
-import { heldPages } from "@/lib/publish/switch";
+import { heldPages, isPublishingOn } from "@/lib/publish/switch";
 import { pauseTokenFor } from "@/lib/publish/switch/pause-link";
 import { readPublishingSettings } from "@/lib/publish/settings/settings";
 import { accountForWeek, weekStartFor, type UnmeasuredPart } from "@/lib/scan/weekly";
 import { localDay } from "@/lib/scan/weekly/week";
-import { formatMailClock } from "../blocks/format";
+import { formatMailClock, formatMailDayMonth } from "../blocks/format";
 import { unsubscribeTokenFor } from "../notifications/unsubscribe";
 import type { MeasurementState } from "../shell/compose";
 import { sendEmail } from "../send";
@@ -37,6 +37,7 @@ import {
   type WeeklyCalendar,
   type WeeklyDid,
   type WeeklyDidPage,
+  type WeeklyFact,
   type WeeklyNeedsYou,
   type WeeklyNext,
   type WeeklyResults,
@@ -129,7 +130,7 @@ export async function sendWeeklyDigest(a: {
       ? // No numbers: the whole-mail line already says the week was not measured.
         { mail: buildWeekly({ ...head, next: unmeasured("undeterminable", now) }), measurement: { state: "none", nextDueOn: account.nextDueOn } as const }
       : {
-          mail: buildWeekly({ ...head, ...(calendar === undefined ? {} : { calendar }), ...(await measuredWeek({ siteId: a.siteId, domain: recipient.domain, weekStart: a.weekStart, zone, now })) }),
+          mail: buildWeekly({ ...head, ...(calendar === undefined ? {} : { calendar }), ...(await measuredWeek({ siteId: a.siteId, domain: recipient.domain, weekStart: a.weekStart, scanId: week.id, zone, now })) }),
           measurement: measurementStateOf(account),
         };
 
@@ -206,13 +207,14 @@ async function measuredWeek(a: {
   siteId: string;
   domain: string;
   weekStart: string;
+  scanId: string;
   zone: string;
   now: Date;
 }): Promise<{ did: WeeklyDid; results?: WeeklyResults; next: Measured<readonly WeeklyNext[]> }> {
   const { siteId, weekStart, zone, now } = a;
   // Overview's own reads over the same rows, read at the send; a failed read draws no results, never zeros.
   const week = weekStartFor({ at: now, zone });
-  const [rows, published, pages, setAside, market, next, firsts] = await Promise.all([
+  const [rows, published, pages, setAside, market, next, firsts, facts] = await Promise.all([
     readTileRows({ siteId, domain: a.domain, week }).catch(() => null),
     readPublishedPages(siteId, now).catch(() => null),
     pagesLiveLastWeek(siteId, weekStart, zone).catch(() => []),
@@ -220,6 +222,7 @@ async function measuredWeek(a: {
     marketChangesSince(siteId, weekStart),
     theWeek(siteId, weekStart, now),
     firstsIn({ siteId, from: plusDays(weekStart, -7), to: weekStart }).catch(() => null),
+    factsOf(siteId, a.scanId).catch((): WeeklyFact[] => []),
   ]);
   const pass = rows?.passes.find((each) => each.weekStart === weekStart);
   const asked = pass === undefined ? null : askedOf(pass);
@@ -229,6 +232,7 @@ async function measuredWeek(a: {
     ...(setAside === undefined ? {} : { setAside }),
     market,
     ...(asked === null || asked.searches === 0 ? {} : { checked: asked }),
+    ...(facts.length === 0 ? {} : { facts }),
   };
   const firstDay = next.kind === "unmeasured" ? undefined : next.value[0]?.day;
   if (rows === null || published === null) return { did, next };
@@ -276,7 +280,8 @@ async function pagesLiveLastWeek(siteId: string, weekStart: string, zone: string
     .gte("published_at", `${plusDays(lastWeek, -1)}T00:00:00Z`);
   if (error !== null) return [];
   return (data ?? [])
-    .filter((row) => row.live_url !== null && row.unpublished_at === null && weekStartFor({ at: new Date(row.published_at), zone }) === lastWeek)
+    // A fact's change was told the Monday it was found, so it is no page of last week's.
+    .filter((row) => row.live_url !== null && row.unpublished_at === null && (row.drafts?.meta as { correction?: unknown } | null)?.correction == null && weekStartFor({ at: new Date(row.published_at), zone }) === lastWeek)
     .sort((x, y) => x.published_at.localeCompare(y.published_at))
     .map((row) => {
       const opportunity = row.drafts?.opportunities ?? null;
@@ -286,6 +291,30 @@ async function pagesLiveLastWeek(siteId: string, weekStart: string, zone: string
         update: opportunity?.family === "improve" || opportunity?.family === "fix" || becameUpdate(row.drafts?.meta),
       };
     });
+}
+
+/** This week's changed facts, each at its first go-live in the site's own day and clock. Fails soft: no line, not no mail. */
+async function factsOf(siteId: string, scanId: string): Promise<WeeklyFact[]> {
+  const { weekNotices } = await import("@/lib/fact-changes/stop");
+  const [notices, on, locale] = await Promise.all([weekNotices(siteId, scanId), isPublishingOn(siteId).catch(() => true), readStoredLocale(siteId).catch(() => null)]);
+  const clock = (at: Date, zone: string) => formatMailClock(new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at));
+  return notices.map((fact) => {
+    const path = new URL(fact.source).pathname, words = fact.now.split(/\s+/);
+    return {
+      page: path === "/" ? copy("mail.weekly.fact.home") : path,
+      href: fact.source,
+      // The site's own words, cut whole at a word, never reworded.
+      new: words.length > 25 ? `${words.slice(0, 25).join(" ")}…` : fact.now,
+      n: fact.n,
+      ...(fact.at === null ? {} : { when: { day: formatMailDayMonth(localDay(fact.at, fact.zone)), time: clock(fact.at, fact.zone) } }),
+      paused: !on,
+      done: fact.done,
+      ...(fact.stopPath === null ? {} : { stopHref: appHref(fact.stopPath) }),
+      old: fact.old,
+      left: fact.left.slice(0, 3).map((page) => ({ search: pageTitle(page.title?.trim() || nameOf(null, page.url), locale?.language), href: appHref(`/app/draft/${encodeURIComponent(page.live)}`) })),
+      k: fact.left.length,
+    };
+  });
 }
 
 /** Pages the daily re-check set aside in the seven days before `weekStart`, so each is told on exactly one Monday, and

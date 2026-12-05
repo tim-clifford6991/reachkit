@@ -1,8 +1,7 @@
 // SPEC §7 *Refreshes of our own pages* (owner rulings 1, 3 and 4, 2026-12-04): a fact the business changed on its own
 // site is corrected in place on every live page of ours that states it, once per set, outside the seven dated days
-// and outside "one page a day". Where the veto window is 0 h the versions enter review at once; elsewhere the set is
-// stored with its pages and nothing is written, until the customer has a window to see it in.
-import { isOwnerSite } from "@/lib/account/owner";
+// and outside "one page a day". Every version enters review in this step, so the set takes one window from this step's
+// clock, and the Monday mail that follows it is the set's one notice, with its one stop (`./stop.ts`).
 import { siteRulesOf } from "@/lib/generate/pipeline/battery";
 import { siteSets } from "@/lib/generate/recheck";
 import { generateStore } from "@/lib/generate/store";
@@ -48,9 +47,10 @@ export async function correctChangedFacts(a: { siteId: string; domain: string; s
     const [site, report] = await Promise.all([store.siteFacts(a.siteId), store.latestReport(a.siteId)]);
     if (site === null || report === null) return { left: 0 };
     const whose: Whose = { name: siteRulesOf(site, report).businessName, domain: a.domain, rivals: rivalNames(site.rivals) };
-    const [open, stopped, stored] = await Promise.all([isOwnerSite(a.siteId), stoppedRefreshes(a.siteId), setPages(a.siteId, changes.map((change) => change.key))]);
+    const [stopped, stored, world] = await Promise.all([stoppedRefreshes(a.siteId), setPages(a.siteId, changes.map((change) => change.key)), siteSets(a.siteId, site, report)]);
     const pages = new Map(changes.map((change) => [change.key, new Map((stored.get(change.key) ?? []).map((page) => [page.url, page]))]));
-    const world = open ? await siteSets(a.siteId, site, report) : null;
+    // The window opens at this step's own clock, never the pass's earlier one, so it runs from the mail's moment.
+    const opened = new Date(Math.max(a.now.getTime(), Date.now()));
     let left = 0;
     for (const url of [...new Set((await store.livePages(a.siteId)).map((page) => page.url))]) {
       if (Date.now() > a.untilMs) {
@@ -68,26 +68,26 @@ export async function correctChangedFacts(a: { siteId: string; domain: string; s
       const mentions = mentionsOn(words, due, whose, language);
       const touched = due.filter((change) => mentions.some((mention) => mention.set === change.key));
       if (touched.length === 0) continue;
-      const record = (outcome: { draftId: string | null; outcome: string; cents: number }) => {
+      const record = (outcome: { draftId: string | null; outcome: string; cents: number; live?: string }) => {
         for (const change of touched) pages.get(change.key)!.set(url, { url, ...outcome, cents: (tried(change)?.cents ?? 0) + outcome.cents, tries: (tried(change)?.tries ?? 0) + (outcome.draftId === null ? 0 : 1), scan: a.scanId });
       };
       // The customer's words, and a page whose refresh they stopped, are theirs: listed, never corrected.
-      const why = typeof meta.first_edited_at === "string" ? "edited" : stopped.has(addressKey(url)) ? "stopped" : world === null ? "window" : null;
-      if (why !== null || world === null) {
-        record({ draftId: null, outcome: `left:${why}`, cents: 0 });
+      const why = typeof meta.first_edited_at === "string" ? "edited" : stopped.has(addressKey(url)) ? "stopped" : null;
+      if (why !== null) {
+        record({ draftId: null, outcome: `left:${why}`, cents: 0, live: live.draft.id });
         continue;
       }
       const corrected = async () => {
         const opportunity = await opportunityById(live.draft.opportunity_id);
         if (opportunity === null) return { draftId: null, outcome: "left:no_topic", cents: 0 };
-        return correctPage({ siteId: a.siteId, scanId: a.scanId, url, live, words, mentions: mentions.filter((mention) => touched.some((change) => change.key === mention.set)), changes: touched, world: { ...world, opportunity, now: a.now }, language, locale, now: a.now, priorCents: Math.max(0, ...touched.map((change) => tried(change)?.cents ?? 0)) });
+        return correctPage({ siteId: a.siteId, scanId: a.scanId, url, live, words, mentions: mentions.filter((mention) => touched.some((change) => change.key === mention.set)), changes: touched, world: { ...world, opportunity, now: a.now }, language, locale, now: opened, priorCents: Math.max(0, ...touched.map((change) => tried(change)?.cents ?? 0)) });
       };
       // One page that cannot be corrected leaves the rest to be.
       record(await corrected().catch((error: unknown) => (console.warn(JSON.stringify({ event: "fact_not_corrected", siteId: a.siteId, url, why: error instanceof Error ? error.message : "error" })), { draftId: null, outcome: "left:error", cents: 0 })));
     }
     for (const change of changes) {
       const kept: SetPage[] = [...pages.get(change.key)!.values()];
-      await storePages(a.siteId, change.key, kept, open && kept.some((page) => page.outcome === "corrected") ? a.now : null);
+      await storePages(a.siteId, change.key, kept, kept.some((page) => page.outcome === "corrected") ? opened : null);
     }
     return { left };
   } catch (error) {

@@ -42,6 +42,8 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Check, CircleQuestionMark, CircleStop, Clock, Info, Lock, MessageCircleWarning, type LucideIcon } from "lucide-react";
 import { StopButton } from "./StopButton";
+import { FactChange } from "./fact-change";
+import { isFactStopToken, previewFactStop } from "@/lib/fact-changes/stop";
 import { copy } from "@/lib/presentation/copy";
 import { previewVetoLink, redeemVetoLink, vetoLinkPath } from "@/lib/publish/publishable";
 import type { PreviewResult, VetoPreview } from "@/lib/publish/publishable";
@@ -555,6 +557,8 @@ export default async function VetoPage(p: {
 }): Promise<React.JSX.Element> {
   const { token } = await p.params;
   const query = p.searchParams === undefined ? {} : await p.searchParams;
+  // A changed fact's stop spans many pages, so it has its own arms.
+  if (isFactStopToken(token)) return <Surface arms={ARMS}><FactChange token={token} pressed={query[DONE] !== undefined} read={await withDeadline(previewFactStop(token)).catch(() => null)} /></Surface>;
   const result = await preview(token);
 
   // The done arm is told by two things agreeing: the reader came back from

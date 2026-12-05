@@ -402,7 +402,7 @@ async function waitingPageFacts(
     }>("drafts")
     .select("id, title, body_md, opportunity_id, veto_deadline, told, created_at, sites(language)")
     .eq("site_id", site.siteId)
-    .eq("state", "in_review")
+    .eq("state", "in_review").is("meta->correction", null)
     .order("created_at", { ascending: true })
     .limit(1);
   const row = data?.[0];
@@ -498,11 +498,11 @@ async function waitingItems(siteId: string): Promise<readonly WaitingItem[]> {
       transitions: unknown;
       meta: unknown;
     }>("drafts")
-    // `transitions` is why the page needs them (issue 880), read off the
-    // same append-only column §9 records every move on; `meta`, whether it holds the customer's words.
+    // `transitions` is why the page needs them, off the column §9 records every move on; `meta`, whose words it holds.
     .select("id, state, title, created_at, veto_deadline, transitions, meta")
     .eq("site_id", siteId)
-    .in("state", ["in_review", "needs_attention"])
+    // A fact's change is told once, in the Monday mail, never as one alert a page.
+    .in("state", ["in_review", "needs_attention"]).is("meta->correction", null)
     .order("created_at", { ascending: true });
   if (error !== null || data === null) return [];
   return data.map((row) => ({

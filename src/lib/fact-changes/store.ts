@@ -11,6 +11,8 @@ export interface SetPage {
   tries: number;
   /** The pass that last tried it: a page left is tried again only at a later pass. */
   scan: string;
+  /** The live version a page left for the customer stands as, so the mail can link it. */
+  live?: string;
 }
 
 /** Claims each set once; a set already stored is left as it is. */
@@ -32,14 +34,14 @@ export async function storePages(siteId: string, key: string, pages: readonly Se
   if (error) throw new Error(`fact-changes: could not store a set's pages: ${error.message}`);
 }
 
-/** The sets a version at this page's topic already holds, in any state but stopped or set aside. */
+/** The sets a version at this page's topic already holds, in any state but set aside: a stopped one is the customer's no. */
 export async function setsHeld(siteId: string, opportunityId: string): Promise<Set<string>> {
   const { data, error } = await dbAdmin().from("drafts").select("state, correction:meta->correction").eq("site_id", siteId).eq("opportunity_id", opportunityId);
   if (error) throw new Error(`fact-changes: could not read the page's versions: ${error.message}`);
   const held = new Set<string>();
   for (const row of (data ?? []) as unknown as { state: string; correction: { sets?: unknown } | null }[]) {
     const sets: unknown = row.correction?.sets;
-    if (row.state === "needs_attention" || row.state === "skipped" || !Array.isArray(sets)) continue;
+    if (row.state === "needs_attention" || !Array.isArray(sets)) continue;
     for (const key of sets) if (typeof key === "string") held.add(key);
   }
   return held;

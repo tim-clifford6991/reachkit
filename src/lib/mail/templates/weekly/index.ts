@@ -23,6 +23,14 @@ const CONNECT_ACTION = "mail.weekly.connect.action" satisfies CopyKey;
 const DID = "mail.weekly.did" satisfies CopyKey;
 const DID_ITEM = { new: "mail.weekly.did.item.new", update: "mail.weekly.did.item.update" } as const satisfies Record<string, CopyKey>;
 const DID_CHECKED = "mail.weekly.did.checked" satisfies CopyKey;
+const FACT = {
+  now: "mail.weekly.fact.now",
+  pending: { one: "mail.weekly.fact.pending.one", many: "mail.weekly.fact.pending" },
+  paused: { one: "mail.weekly.fact.paused.one", many: "mail.weekly.fact.paused" },
+  done: { one: "mail.weekly.fact.done.one", many: "mail.weekly.fact.done" },
+  stop: "mail.weekly.fact.stop",
+  left: { one: "mail.weekly.fact.left.one", many: "mail.weekly.fact.left.many", item: "mail.weekly.fact.left.item", more: "mail.weekly.fact.left.more" },
+} as const satisfies Record<string, CopyKey | Record<string, CopyKey>>;
 const SET_ASIDE = {
   replaced: { one: "mail.weekly.setAside.one", many: "mail.weekly.setAside.many" },
   unreplaced: { one: "mail.weekly.setAside.one.unreplaced", many: "mail.weekly.setAside.many.unreplaced" },
@@ -127,6 +135,29 @@ export interface WeeklyDid {
   readonly market?: readonly { readonly line: CopyKey; readonly vars: CopyVars }[];
   /** This week's pass: Google searches read and AI questions asked; said only when no page went live. */
   readonly checked?: { readonly searches: number; readonly questions: number };
+  /** Each fact the business changed that this week's pass set our pages to match (SPEC §7). */
+  readonly facts?: readonly WeeklyFact[];
+}
+
+/** One changed fact: where the business changed it, its new words, and the pages we change or left. */
+export interface WeeklyFact {
+  /** The source page's path, or its home page's name. */
+  readonly page: string;
+  readonly href: string;
+  readonly new: string;
+  /** The pages we change; 0 where every page was left. */
+  readonly n: number;
+  /** The first go-live, in the site's day and clock; absent where none is known. */
+  readonly when?: { readonly day: string; readonly time: string };
+  readonly paused: boolean;
+  /** The window is 0 h: said in the past tense, with no stop. */
+  readonly done: boolean;
+  readonly stopHref?: string;
+  /** The old figure, as the site wrote it. */
+  readonly old: string;
+  /** The first pages left, each by its search and its own screen; `k` counts them all. */
+  readonly left: readonly { readonly search: string; readonly href: string }[];
+  readonly k: number;
 }
 
 /** Overview's four tiles at send time, and the days their lines name. */
@@ -228,6 +259,7 @@ function didBlocks(did: WeeklyDid, calendar: WeeklyCalendar | undefined): readon
   if (aside?.n === 1) lines.push({ block: "paragraph", text: SET_ASIDE[aside.arm].one });
   else if (aside !== undefined && aside.n > 1) lines.push({ block: "paragraph", text: SET_ASIDE[aside.arm].many, vars: { n: String(aside.n) } });
   for (const change of did.market ?? []) lines.push({ block: "paragraph", text: change.line, vars: change.vars });
+  for (const fact of did.facts ?? []) lines.push({ block: "list", items: measured(factRows(fact), did.at), emptyLine: DID });
   if (rows.length === 0 && did.checked !== undefined) {
     lines.push({ block: "paragraph", text: DID_CHECKED, vars: { searches: String(did.checked.searches), questions: String(did.checked.questions) } });
   }
@@ -236,6 +268,24 @@ function didBlocks(did: WeeklyDid, calendar: WeeklyCalendar | undefined): readon
     { block: "heading", level: 2, text: DID },
     ...(rows.length === 0 ? [] : [{ block: "list", items: measured(rows, did.at), emptyLine: DID } as const]),
     ...lines,
+  ];
+}
+
+/** One fact's paragraph: its line with its Stop, then the pages left, three by name and the rest counted. A clause it
+ *  cannot state truly (no page changed, no known time, publishing paused) is dropped, never written as 0. */
+function factRows(f: WeeklyFact): ListRow[] {
+  const vars = { page: f.page, new: f.new }, size = f.n === 1 ? "one" : "many";
+  const line: ListRow =
+    f.n === 0 || (!f.done && (f.paused || f.when === undefined))
+      ? { label: FACT.now, vars }
+      : f.done
+        ? { label: FACT.done[size], vars: { ...vars, n: String(f.n) } }
+        : { label: FACT.pending[size], vars: { ...vars, n: String(f.n), day: f.when!.day, time: f.when!.time } };
+  return [
+    { ...line, href: f.href, ...(!f.done && f.paused && f.n > 0 ? { detail: [{ text: FACT.paused[size], vars: { n: String(f.n) } }] } : {}), ...(f.stopHref === undefined || f.n === 0 ? {} : { links: [{ label: FACT.stop, href: f.stopHref }] }) },
+    ...(f.k === 0 ? [] : [{ label: f.k === 1 ? FACT.left.one : FACT.left.many, vars: { k: String(f.k), old: f.old } }]),
+    ...f.left.slice(0, WRITTEN_OUT).map((page) => ({ label: FACT.left.item, vars: { search: page.search }, href: page.href })),
+    ...(f.k > WRITTEN_OUT ? [{ label: FACT.left.more, vars: { m: String(f.k - WRITTEN_OUT) } }] : []),
   ];
 }
 

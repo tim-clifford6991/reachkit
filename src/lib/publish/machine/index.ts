@@ -140,8 +140,8 @@ export async function transition<To extends State>(
   }
 
   log({ draftId, from, to, actor: by.kind, outcome: "moved" });
-  // The recheck's retire and a test draft's end leave the topic as it was, so a topic since un-rested stays un-rested.
-  const retired = to === "skipped" && by.kind === "system" && (by.job === "draft/recheck" || by.job === "draft/test");
+  // The recheck's retire, a test draft's end and a stopped fact's change leave the topic as it was: the live page stays.
+  const retired = to === "skipped" && (draft.correction === true || (by.kind === "system" && (by.job === "draft/recheck" || by.job === "draft/test")));
   if ((to === "skipped" && !retired) || (from === "needs_attention" && to === "in_review")) {
     await settleOpportunityOf(draftId, from, to, at);
   }
