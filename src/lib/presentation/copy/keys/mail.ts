@@ -82,8 +82,8 @@ export const MAIL_COPY = Object.freeze({
   // The three touches (c9). One subject and one line each; the touch is
   // carried by the key, never by a conditional inside a template.
   "mail.nurture.subject.1": "The rest of your pages",
-  "mail.nurture.subject.2": "What changes once the pages ship",
-  "mail.nurture.subject.3": "One last note about your report",
+  "mail.nurture.subject.2": "Take on searches your competitors answer",
+  "mail.nurture.subject.3": "Let us publish your other pages",
   "mail.nurture.body.1": "ReachKit can publish up to {weekPages} pages a week for {domain}, new or updated. It’s {offer}.",
   "mail.nurture.body.2": "Every page ReachKit writes for {domain} targets one search your competitors already answer. Each Monday it scans your market again and shows how your pages are doing.",
   "mail.nurture.body.3": "Your report for {domain} stays yours, and ReachKit can publish the rest. It’s {offer}.",
@@ -628,8 +628,8 @@ export const MAIL_COPY = Object.freeze({
   "mail.cancellation.preheader": "Nothing more is charged.",
   "mail.cancellation.resume": "Changed your mind? Press Resume my plan in Settings › Account.",
   "mail.cancellation.line": "You keep full access until {accessEndsOn}, and nothing more is charged.",
-  "mail.winback.subject": "Your ReachKit settings are still saved",
-  "mail.winback.preheader": "Resume and we start writing again.",
+  "mail.winback.subject": "Your pages can go live again",
+  "mail.winback.preheader": "Your settings are saved. Resume and we start writing again.",
   "mail.winback.line": "Resume and we publish up to {weekPages} pages a week again, new or updated. It’s {offer}.",
   "mail.winback.action": "Resume ReachKit",
   "mail.reason.winback": "Sent once, {days} days after your access ended. No more mail follows.",

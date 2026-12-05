@@ -15,7 +15,7 @@ export const LANDING_COPY = Object.freeze({
   "gallery.heading.mark": "in the Open",
   /** The offer under the field, one tick line each. */
   "landing.hero.offer.free": "Free scan and first page",
-  "landing.hero.offer.price": "Then up to {weekPages} pages a week, {price} a month",
+  "landing.hero.offer.price": "Then up to {weekPages} pages a week that help buyers find you, {price} a month",
   /** The count of sites scanned, drawn only from a stored count of 100 or more. */
   "landing.hero.proof.scanned": "{count}+ sites scanned",
   "landing.hero.proof.scanned.line": "with the free scan",
@@ -44,7 +44,7 @@ export const LANDING_COPY = Object.freeze({
   "landing.mail.row": "{day} · New page · live today, {time}",
   /** *What {price} a month gets you*: each card a title and one line, then the price band; its terms are the wording `landing.trust` shipped. */
   "landing.plan.pages": "Up to {weekPages} Pages a Week",
-  "landing.plan.pages.line": "New or updated. Never filler.",
+  "landing.plan.pages.line": "New or updated, and live on your own site.",
   "landing.plan.facts": "Facts From Your Site",
   "landing.plan.facts.line": "Every fact linked to its source. Up to {checks} checks before a page goes live.",
   "landing.plan.mail": "An Email Every Monday",

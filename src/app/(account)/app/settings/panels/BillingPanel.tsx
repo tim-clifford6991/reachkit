@@ -45,7 +45,7 @@ export function BillingPanel(p: { billing: BillingSummary }): React.JSX.Element 
       </span>
       <span className="text-sm wrap-anywhere">
         {cancelled && billing.readable ? copy("offer.billing.ends", { price: amount ?? "", date: billing.accessUntil }) : copy("offer.billing.lock", { price: amount ?? "" })}
-        {billing.readable && billing.late ? ` ${copy("offer.setup.late", { price: amount ?? "", guaranteeDays: String(GUARANTEE_DAYS) })}` : null}
+        {billing.readable && billing.late && !cancelled ? ` ${copy("offer.setup.late", { price: amount ?? "", guaranteeDays: String(GUARANTEE_DAYS) })}` : null}
       </span>
     </>
   );
