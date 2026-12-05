@@ -15,8 +15,12 @@ export interface SetPage {
   live?: string;
   /** On a corrected page whose title, H1 or a table cell stated the old figure: the mentions corrected, its rank's weight. */
   about?: number;
-  /** The version that rewrote the page around the new figure, or `planned` where Monday's refresh holds the page. */
+  /** The version that rewrote the page around the new figure, `unwritten` where a paid write saved none, or `planned`
+   *  where Monday's refresh holds the page; and when its write began, the lane's one a week. */
   rewrite?: string;
+  rewroteAt?: string;
+  /** The rewrite's own refresh row, once made. */
+  row?: string;
 }
 
 /** The applied sets, newest first, with the sentence each now reads and its pages. */
