@@ -23,7 +23,7 @@ export const CHECKERS: readonly Comparison[] = [
       paragraphs: [
         "The free SEO Analyzer takes a URL and reports what the page does well and where it falls short. You can download the report as a PDF, print it or share it. The page itself says the plugin gives more advanced reports inside WordPress.",
         "The free plugin is a real plugin, not a trial. Rank Math's pricing page lists an analysis tool with 30+ tests, Google Search Console integration, 18 schema types, a 404 monitor, automated image SEO, a keyword rank tracker and a one-click import from Yoast SEO. The checks sit beside the post, so you fix a missing meta description while you write it.",
-        "The paid plans are cheap for what they hold. On 2026-10-15 PRO was €7.99 a month billed annually, renewing at €8.99, with Business at €24.99 and Agency at €54.99 a month, all billed annually and before VAT.",
+        "The paid plans are cheap for what they hold. On 2026-12-05 PRO was €7.99 a month billed annually, renewing at €8.99, with Business at €24.99 and Agency at €54.99 a month, all billed annually and before VAT.",
       ],
     },
     does: ["results"],
@@ -282,7 +282,7 @@ export const CHECKERS: readonly Comparison[] = [
       paragraphs: [
         "The online checker is free and needs no email. It checks title tags, meta descriptions and headings, content structure, technical health such as HTTPS, canonicals, sitemap and robots.txt, and broken links and 404 errors.",
         "Its page is honest about its limits: it is great for spotting common issues, but SEO is bigger than just checks.",
-        "The Premium plugin gives feedback as you write in WordPress, suggests internal links, previews posts on Facebook and X, and can draft titles and meta descriptions for you to review. On 2026-10-15 it was €118.80 a year before VAT.",
+        "The Premium plugin gives feedback as you write in WordPress, suggests internal links, previews posts on Facebook and X, and can draft titles and meta descriptions for you to review. On 2026-12-05 it was €118.80 a year before VAT.",
       ],
     },
     does: [],
