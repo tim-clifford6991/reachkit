@@ -518,14 +518,14 @@ export const newsReads = (a: { siteId: string; locale: Locale; recent: { searche
   [...new Set(a.recent.searches.map((term) => term.trim()).filter((term) => term !== ""))].slice(0, RESEARCH.newsSearches).map((query) => ({ query, locale: a.locale, scope: { site: a.siteId }, freshnessDays: CACHE_WINDOWS_D.news, resolveRedirects: true as const, searchParam: "&tbs=qdr:m" as const }));
 
 type SerpRead = Parameters<typeof serpOrganic>[1];
-/** A page's study search, its subject and the pack's study words for the past year at the same price: its organic study read asks it, and so does its Google News read, which the queue's pre-buy and the write's fallback ask by one key. */
-const studyAsk = (a: { locale: Locale; target: string; market?: string; options?: boolean }) => ({ query: languagePack(a.locale.language).studySearch(studySubject({ ...a, language: a.locale.language })), searchParam: "&tbs=qdr:y" as const });
-export const studyNews = (a: { siteId: string; locale: Locale; target: string; market?: string; options?: boolean }) => ({ ...studyAsk(a), locale: a.locale, scope: { site: a.siteId }, freshnessDays: CACHE_WINDOWS_D.serp, resolveRedirects: true as const });
+/** The Google News read on a page's study subject, without the study words the organic read adds, for the past year: the queue's pre-buy and the write's fallback ask it by this one key. */
+export const studyNews = (a: { siteId: string; locale: Locale; target: string; market?: string; options?: boolean }) => ({ query: studySubject({ ...a, language: a.locale.language }), locale: a.locale, scope: { site: a.siteId }, freshnessDays: CACHE_WINDOWS_D.serp, resolveRedirects: true as const, searchParam: "&tbs=qdr:y" as const });
 
-/** The target's SERP, unfiltered, and its study search on its topic, or a task's guidance search as typed (an update's one SERP is its target's): on the normal queue, whose links are not `goto` redirects. A draft's earlier job step posts the same reads. */
+/** The target's SERP and its study search on its topic, or a task's guidance search (an update's one SERP is its target's): on the normal queue, whose links are not `goto` redirects. A draft's earlier job step posts the same reads. */
 export function researchSerps(a: { siteId: string; locale: Locale; target: string; market?: string; guidance?: boolean; recent?: unknown; study?: boolean; options?: boolean }, waitMs: number): SerpRead[] {
   const base = { locale: a.locale, mode: "std", untilMs: Date.now() + waitMs, loadAsyncAiOverview: false, scope: { site: a.siteId }, freshnessDays: CACHE_WINDOWS_D.serp } as const;
-  const study = a.guidance === true && SHAPES.guide.test(a.target.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()) ? { query: languagePack(a.locale.language).guidanceSearch(a.target) } : studyAsk(a);
+  // A task's guidance is asked as typed; the study search asks for the past year at the same price; the target's own SERP is not filtered.
+  const study = a.guidance === true && SHAPES.guide.test(a.target.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()) ? { query: languagePack(a.locale.language).guidanceSearch(a.target) } : { query: languagePack(a.locale.language).studySearch(studySubject({ ...a, language: a.locale.language })), searchParam: "&tbs=qdr:y" };
   return [{ ...base, query: a.target }, ...(a.recent === undefined && a.study !== false ? [{ ...base, ...study }] : [])];
 }
 
