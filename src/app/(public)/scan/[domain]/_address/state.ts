@@ -44,7 +44,9 @@ export type AddressRefusal =
    *  figure invented to fill the sentence would be the one part of a
    *  refusal that was not true. ADR-011: our own stop outranks every other
    *  cause that is also true, and is never dressed as one of them. */
-  | { reason: "stopped" };
+  | { reason: "stopped" }
+  /** The report or admission could not be read: no removal, no pause, and no wait anyone can name. */
+  | { reason: "unavailable" };
 
 /** At most one line ever renders (REQ-001 c14/c16, REQ-003 c12). `null`
  *  is an arm of the switch, not a missing value. */

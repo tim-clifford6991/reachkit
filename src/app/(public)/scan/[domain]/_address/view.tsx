@@ -107,14 +107,26 @@ export function AddressView(p: {
           heading={refusalHeading(state.refusal)}
           lines={[refusalLine(state.refusal)]}
           actions={
-            <>
-              <Link href={EXAMPLE_REPORT} className="btn btn-soft btn-primary btn-sm">
-                {copy("control.example-report")}
-              </Link>
-              <Link href="/" className="btn btn-ghost btn-sm">
-                {copy("control.back-to-start")}
-              </Link>
-            </>
+            state.refusal.reason === "unavailable" ? (
+              // A plain reload of this address through admission, which starts nothing a browser reload would not; never prefetched.
+              <>
+                <Link href={`/scan/${state.domain}`} prefetch={false} className="btn btn-soft btn-primary btn-sm">
+                  {copy("chrome.error.app.retry")}
+                </Link>
+                <Link href={EXAMPLE_REPORT} className="btn btn-ghost btn-sm">
+                  {copy("control.example-report")}
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link href={EXAMPLE_REPORT} className="btn btn-soft btn-primary btn-sm">
+                  {copy("control.example-report")}
+                </Link>
+                <Link href="/" className="btn btn-ghost btn-sm">
+                  {copy("control.back-to-start")}
+                </Link>
+              </>
+            )
           }
         />
       );

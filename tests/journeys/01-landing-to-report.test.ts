@@ -543,3 +543,28 @@ describe("issue #792 — a day ledger nobody can read starts no free scan", () =
     }
   }, 30_000);
 });
+
+describe("a database that cannot be read shows the report as unavailable, never removed or paused", () => {
+  it("the address resolves to the unavailable refusal and starts no scan", async () => {
+    db.answer = (query) => {
+      if (query.verb === "select") throw new Error("stubbed read failure");
+      return null;
+    };
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const logged = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    try {
+      const { resolveAddress } = await import("../../src/app/(public)/scan/[domain]/_address/resolve");
+      const { networkKeyOf } = await import("../../src/lib/scan/admission");
+      const state = await resolveAddress({
+        rawSegment: DOMAIN,
+        network: networkKeyOf(new Headers({ "x-forwarded-for": "203.0.113.98" })),
+        now: READ_AT,
+      });
+      expect(state).toEqual({ kind: "refused", domain: DOMAIN, refusal: { reason: "unavailable" } });
+      expect(db.queries.filter((q) => q.table === "scans" && q.verb === "insert")).toEqual([]);
+    } finally {
+      warned.mockRestore();
+      logged.mockRestore();
+    }
+  });
+});

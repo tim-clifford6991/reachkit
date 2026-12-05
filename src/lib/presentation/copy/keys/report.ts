@@ -128,21 +128,6 @@ export const REPORT_COPY = Object.freeze({
   // and shipped under the owner ruling of 2026-09-16 (#759); the owner
   // corrects the wording.
   "notice.market-unread": "We couldn’t work out this site’s market. Scan again in a minute.",
-  "notice.refused.network-limit": "Your network has used this hour’s free scans. Scan again in {wait}.",
-  // Issue 885's two free-path bounds. Drafted in this registry’s voice and
-  // shipped under the owner ruling of 2026-09-16 (#759); the owner corrects
-  // the wording. Neither borrows `network-limit`’s sentence: that one names
-  // the hour and the five, and the day bound is neither — and the domain
-  // bound is not about the visitor’s network at all, so a sentence that
-  // said "from your network" would be telling a stranger they had done
-  // something they had not.
-  "notice.refused.network-day-limit": "Your network has used today’s free scans. Scan again in {wait}.",
-  "notice.refused.domain-day-limit": "This site has had today’s free scans. Scan again in {wait}.",
-  "notice.refused.scan-running": "A scan from your network is still running. Try again in about {wait}.",
-  // #104. ReachKit's own stop, in writing — the one refusal the visitor
-  // did not cause and the only one that names no wait, because nobody can
-  // say when we start again (ADR-011).
-  "notice.refused.stopped": "Free scans are paused for now. Every report stays open to read.",
   "control.rescan-age": "Scan Again",
   "control.rescan-incomplete": "Scan What’s Missing",
   "control.retry": "Scan Again",
@@ -621,38 +606,11 @@ export const REPORT_COPY = Object.freeze({
      stranger did not mean to land on. Each is now an icon tile, a
      heading, a line and at least one control (`src/app/_quiet/`), and
      these are the headings and the controls the 2026-09-20 board draws
-     for them.
-
-     **A refusal that carries a wait states it in the heading.** The
-     approved refusal sentences below (`notice.refused.*`) already end
-     with the wait, and they are unchanged — the heading is what a reader
-     sees first, and "you can scan again in 38 minutes" is the answer to
-     the only question they have. The sentence beneath it says why.
-     `notice.refused.stopped` names no wait and so takes the second
-     heading, which promises no time nobody can name (ADR-011).
+     for them. The refusal headings and lines live in `refused.ts`.
 
      Every sentence here is **drafted** under the owner's 2026-09-16
      ruling (#759), in this registry's voice, and named in the PR body so
      the owner can correct it. */
-  /** One heading per refusal reason: **what happened**, never when.
-   *
-   *  The first draft put the wait in the heading ("You can scan again in 37
-   *  min") over the approved sentence, which ends with the same clause —
-   *  the card said one thing twice (owner, 2026-09-21). The heading takes
-   *  the other half of the message instead, and the approved line below it
-   *  is unchanged and still carries the time.
-   *
-   *  One key per reason rather than one shared line, on the footing
-   *  `notice.refused.*` already stands on: the reasons are not each other.
-   *  A network that has spent its hour is not an address that has been
-   *  measured enough, and neither is a scan that is simply still running.
-   *  `refusal.ts` maps them with `satisfies`, so a sixth reason fails the
-   *  build until it has a heading here too. */
-  "quiet.refused.head.network-limit": "Too Many Scans From Your Network",
-  "quiet.refused.head.network-day-limit": "No Free Scans Left Today",
-  "quiet.refused.head.domain-day-limit": "No More Scans of This Site Today",
-  "quiet.refused.head.scan-running": "A Scan Is Already Running",
-  "quiet.refused.head.stopped": "Free Scanning Is Paused",
   "quiet.cooldown.head": "We Couldn’t Finish Scanning This Site",
   "quiet.removed.head": "This Report Was Removed",
   "control.scan-another": "Scan a Different Site",
