@@ -184,8 +184,10 @@ export function buildWeekly(a: {
   connect?: { readonly host: string; readonly href: string; readonly text?: CopyKey };
   /** The one critical thing waiting on the customer, where there is one. */
   needsYou?: WeeklyNeedsYou;
-  /** Absent on a week that measured nothing: the whole-mail line says so once, and no number is stated. */
+  /** Absent on a week that measured nothing, or only its facts there: the whole-mail line says so once, and no number is stated. */
   did?: WeeklyDid;
+  /** The week measured nothing, whatever `did` holds: a changed fact is still told, and no measured line moves. */
+  unmeasured?: boolean;
   /** Absent where the week measured nothing or the tiles' rows could not be read. */
   results?: WeeklyResults;
   /** In date order. `unmeasured` omits the section; measured-empty states the supply's empty line, never padded. */
@@ -197,7 +199,7 @@ export function buildWeekly(a: {
   const blocked = a.needsYou !== undefined || a.connect !== undefined;
   const first = FIRSTS.find((event) => a.results?.[event] === true);
   const subject = subjectOf(blocked, first, a.did, g);
-  const measuredWeek = a.did !== undefined;
+  const measuredWeek = a.did !== undefined && a.unmeasured !== true;
   return {
     ...subject,
     preheader: blocked ? PREHEADER.blocked : first !== undefined ? PREHEADER[first] : PREHEADER.week,

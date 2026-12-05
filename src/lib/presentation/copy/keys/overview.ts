@@ -142,8 +142,6 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.waiting.why.search": "This page is written to win “{search}”.",
   // A Fix page has no market target at all (SPEC §9).
   "overview.waiting.why.fix": "This page fixes something on your own site that is holding your pages back.",
-  "overview.waiting.badge.new": "New page",
-  "overview.waiting.badge.update": "Update",
   // The screen's second control. "Stop this page" is the product's word on
   // every screen and in every mail (SPEC §4 · §7, 2026-09-20); "veto" stays
   // internal.
@@ -402,6 +400,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.today.eyebrow.tomorrow": "Goes live tomorrow at {time}",
   "overview.today.eyebrow.on": "Goes live {day} at {time}",
   "overview.today.stop-note": "Stop: it won’t go live, and we won’t write this topic again. Tomorrow’s page is not affected.",
+  "overview.today.stop-note.update": "Stop: your live page stays as it is, and we won’t write this topic again. Tomorrow’s page is not affected.",
   // A page published since the last reading is left out of each step's count.
   "overview.ladder.unread": "{k} not checked yet",
   // ── The head, this week's pages, the site-fix line and the states without

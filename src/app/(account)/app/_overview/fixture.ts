@@ -211,7 +211,7 @@ export const FIXTURE_OVERVIEW_FACTS: OverviewFacts = Object.freeze({
       winnability: "winnable" as const,
       answeredTodayBy: Object.freeze(["bigcompetitor.com"]),
     }),
-    update: false,
+    update: true,
     lead: "Most teams compare onboarding tools on price first and switch within a year. The three questions below sort the shortlist faster, and none of them is about the monthly fee.",
     readerHost: "content.example.com",
   }),

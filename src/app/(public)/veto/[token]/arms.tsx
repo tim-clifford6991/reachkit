@@ -129,10 +129,10 @@ export function pagePanel(p: { domain: string | null; title: string | null; exce
 }
 
 /** The quiet way into the plan: a signed-out reader reaches it through `/signin`. */
-export function signInLink(): React.JSX.Element {
+export function signInLink(label?: string): React.JSX.Element {
   return (
     <Link href={SIGN_IN_PATH} className="btn btn-soft btn-primary min-h-11 self-start">
-      {copy("publish.veto.calendar")}
+      {label ?? copy("publish.veto.calendar")}
     </Link>
   );
 }
@@ -161,6 +161,8 @@ export function Told(p: {
   icon?: LucideIcon;
   /** The line under Stopped; `null` where the message says it all. */
   line?: string | null;
+  /** The sign-in control's words, where the arm's subject never shows on This Week. */
+  signIn?: string;
 }): React.JSX.Element {
   const Icon = p.icon ?? null;
   return split(
@@ -190,7 +192,7 @@ export function Told(p: {
         {p.message}
       </p>
       {/* `/signin`, not the plan (#937): this page takes no session, so a link into the app hit a wall. */}
-      {signInLink()}
+      {signInLink(p.signIn)}
     </>,
     p.page === null ? null : pagePanel({ stopped: p.confirmed === true, ...p.page })
   );
