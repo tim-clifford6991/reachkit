@@ -22,10 +22,11 @@ export async function rewriteChangedFact(a: { siteId: string; hour: Date; now: D
     if (sets.some((set) => set.pages.some((page) => (page.rewroteAt ?? "") >= since))) return "this_week";
     const [own, stopped] = await Promise.all([opportunityStore().refreshPages(a.siteId), stoppedRefreshes(a.siteId)]);
     const ranked = [];
-    for (const set of sets) {
+    // One a set: a set any of whose pages was taken by the lane, or planned by Monday, is not offered again.
+    for (const set of sets.filter((one) => one.pages.every((page) => page.rewrite === undefined))) {
       for (const page of set.pages) {
         const live = own.find((each) => addressKey(each.url) === addressKey(page.url));
-        if (page.about === undefined || page.rewrite !== undefined || live === undefined || live.edited === true || live.takenDown === true || stopped.has(addressKey(page.url))) continue;
+        if (page.about === undefined || live === undefined || live.edited === true || live.takenDown === true || stopped.has(addressKey(page.url))) continue;
         const version = await store.liveVersionAt(a.siteId, page.url);
         const meta = (version?.draft.meta ?? {}) as { correction?: { sets?: unknown }; datedAs?: unknown };
         // Only once its correction is live, and past §6's floor from the date the page carries.
