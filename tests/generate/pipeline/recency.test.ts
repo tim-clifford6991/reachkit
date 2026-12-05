@@ -35,4 +35,8 @@ describe("the newest credible source on a subject is cited first", () => {
     expect(dates).toEqual({ publishedAt: "2025-07-22", datedBy: "jsonld" });
     expect(withSources("See [it](https://x.example/a).", [{ url: "https://x.example/a", title: "A", readAt: now, timeliness: "dated", ...dates }], { language: "en", tag: "en-GB", timeZone: "UTC" })).toMatch(/· published July 2025 ·/);
   });
+  it("never runs a title's two parts together (production, 5 Dec: 'Pricing | Profound' printed 'Pricing Profound')", () => {
+    const url = "https://www.tryprofound.com/pricing";
+    expect(withSources(`See [it](${url}).`, [{ url, title: "Pricing | Profound", readAt: now }], { language: "en", tag: "en-GB", timeZone: "UTC" })).toMatch(/\[Pricing, Profound\]\(/);
+  });
 });
