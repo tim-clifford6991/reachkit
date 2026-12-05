@@ -8,6 +8,7 @@
 // same. A partition imports `CopyPartition` back with `import type`, which
 // is erased, so the apparent import cycle is not a runtime one.
 import { REPORT_COPY } from "./keys/report.ts";
+import { REFUSED_COPY } from "./keys/refused.ts";
 import { OVERVIEW_COPY } from "./keys/overview.ts";
 import { OVERVIEW_PAGES_COPY } from "./keys/overview-pages.ts";
 import { CALENDAR_COPY } from "./keys/calendar.ts";
@@ -31,6 +32,7 @@ export type CopyPartition = Readonly<Record<string, string>>;
 
 const ENTRIES = {
   ...REPORT_COPY,
+  ...REFUSED_COPY,
   ...OVERVIEW_COPY,
   ...OVERVIEW_PAGES_COPY,
   ...CALENDAR_COPY,

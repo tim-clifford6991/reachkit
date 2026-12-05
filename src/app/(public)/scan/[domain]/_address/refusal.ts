@@ -21,6 +21,7 @@ const REFUSAL_KEY = {
   "domain-day-limit": "notice.refused.domain-day-limit",
   "scan-running": "notice.refused.scan-running",
   stopped: "notice.refused.stopped",
+  unavailable: "notice.refused.unavailable",
 } as const satisfies Record<AddressRefusal["reason"], CopyKey>;
 
 /** One heading per reason, the same shape and the same totality guarantee
@@ -32,6 +33,7 @@ const REFUSAL_HEAD = {
   "domain-day-limit": "quiet.refused.head.domain-day-limit",
   "scan-running": "quiet.refused.head.scan-running",
   stopped: "quiet.refused.head.stopped",
+  unavailable: "quiet.refused.head.unavailable",
 } as const satisfies Record<AddressRefusal["reason"], CopyKey>;
 
 const SECONDS_PER_MINUTE = 60;
@@ -49,7 +51,7 @@ function formatWait(retryAfterSeconds: number): string {
  *  nobody can say when we start again — so its line takes no slot and
  *  there is no figure to invent for it (ADR-011). */
 export function refusalLine(refusal: AddressRefusal): string {
-  if (refusal.reason === "stopped") return copy(REFUSAL_KEY[refusal.reason]);
+  if (!("retryAfterSeconds" in refusal)) return copy(REFUSAL_KEY[refusal.reason]);
   return copy(REFUSAL_KEY[refusal.reason], { wait: formatWait(refusal.retryAfterSeconds) });
 }
 

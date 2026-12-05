@@ -78,19 +78,10 @@ function refusalOf(admission: Exclude<Admission, { admit: true }>, now: Date): A
       return { reason: "scan-running", retryAfterSeconds: inFlightWaitSeconds(admission.runningSince, now) };
     case "switched_off":
       return { reason: "stopped" };
+    // Admission fails closed on a read it cannot answer; row 2 already asked the removal table directly, so here it is an unread database, never a removal or a pause.
     case "removed":
-      // Admission fails **closed** on the removal read: a read it cannot
-      // answer refuses the scan, because spending on a domain that might
-      // be removed is the worse mistake. That is right for its decision
-      // and wrong for this one — row 2 above has already asked the
-      // question directly, so reaching here means the table said no or
-      // could not be reached. Either way no scan will run and the visitor
-      // did not cause it, which is our own stop, not a removal.
-      return { reason: "stopped" };
     case "unreadable":
-      // A bound admission could not read (issue 792): no scan runs, and
-      // the visitor did not cause it — our own stop, like the removal read.
-      return { reason: "stopped" };
+      return { reason: "unavailable" };
     case "cooldown":
       return null;
   }
@@ -170,7 +161,8 @@ function noticeFor(a: {
   if (a.report.onPage.kind === "unmeasured" && a.report.onPage.because === BOT_PROTECTION) {
     return { kind: "bot_protected" };
   }
-  if (a.refusal !== null) return { kind: "refused", refusal: a.refusal };
+  // "We can't show this report" would be false beside the report that was shown.
+  if (a.refusal !== null && a.refusal.reason !== "unavailable") return { kind: "refused", refusal: a.refusal };
   if (a.correctionFailed) return { kind: "correction_failed" };
   if (a.report.stoppedReason === "site_unreadable") return { kind: "site_unreadable" };
   // Issue 898: the site read and its market did not, so there is no
@@ -249,13 +241,12 @@ export async function resolveAddress(a: {
   // guessing are both wrong — `starting` would spend money on a domain
   // that may already have a report, and rendering nothing would answer a
   // report address with an unhandled error, which REQ-001 c5 forbids
-  // absolutely. What is true is that we cannot serve a report and the
-  // visitor did not cause it, which is our own stop.
+  // absolutely. What is true is that we cannot serve this report now.
   let report: StoredReport | null;
   try {
     report = await readShownReport(domain);
   } catch {
-    return { kind: "refused", domain, refusal: { reason: "stopped" } };
+    return { kind: "refused", domain, refusal: { reason: "unavailable" } };
   }
   if (report !== null) {
     const correction = correctionStateOf(report);
