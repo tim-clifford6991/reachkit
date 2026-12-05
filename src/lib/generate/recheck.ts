@@ -76,10 +76,9 @@ const metaOf = (row: DraftRow): Meta => (typeof row.meta === "object" && row.met
 const packOf = (row: DraftRow): ContextPack | null => (metaOf(row).pack as ContextPack | undefined) ?? null;
 const builtAt = (row: DraftRow): number => Date.parse(packOf(row)?.builtAt ?? "");
 
-/** Why a stored row is not re-checked, or `null` where it is. */
+/** Why a stored row is not re-checked, or `null` where it is; a fact's correction is retried only by its own step's tries. */
 export function candidacy(row: DraftRow, now: Date): NotCandidate | null {
   if (row.state !== "needs_attention") return "not_stopped";
-  // A fact's correction is retried only by its own step, within its tries; a `skipped` one reads as the customer's no.
   if (metaOf(row).correction !== undefined) return "correction";
   const moves = Array.isArray(row.transitions) ? (row.transitions as Partial<TransitionRecord>[]) : [];
   if (moves.some((move) => move?.to === "in_review")) return "entered_review";
@@ -200,17 +199,13 @@ export function retiredUnread(row: DraftRow, now: Date): string | null {
 /** The reason a read row that still fails is set aside with, or `null` where it passed or was not read. A title held
  *  for its promise figure has no clean exit (OR4), so it fails as its title. */
 export function retiredFor(outcome: RecheckOutcome): string | null {
-  if (outcome.kind === "held") return "retired:title";
-  return outcome.kind === "checked" && !outcome.passed ? `retired:${stoppedBy(outcome).join(",")}` : null;
+  return outcome.kind === "held" ? "retired:title" : outcome.kind === "checked" && !outcome.passed ? `retired:${stoppedBy(outcome).join(",")}` : null;
 }
 
-/** The stops a checked page that did not pass fails, and none where it passed. */
+/** The stops a checked page fails, never a warning; with none, the check that could not run at 0¢, as the record names it. */
 export function stoppedBy(outcome: Extract<RecheckOutcome, { kind: "checked" }>): string[] {
-  if (outcome.passed) return [];
-  // A warning never sets a page aside, so it never names why.
-  const rules = [...new Set(outcome.failed.filter((failure) => stops(failure)).map((failure) => failure.rule))];
-  // No rule failed: a check could not run at 0¢, and the record names which.
-  return rules.length > 0 ? rules : [outcome.fit !== "passed" ? "fit_claim" : "do_not_claim"];
+  const rules = outcome.passed ? [] : [...new Set(outcome.failed.filter((failure) => stops(failure)).map((failure) => failure.rule))];
+  return rules.length > 0 || outcome.passed ? rules : [outcome.fit !== "passed" ? "fit_claim" : "do_not_claim"];
 }
 
 /** The fit check's stored verdict, kept only for the sentences today's reading still asks about. `undefined` where no
@@ -263,8 +258,7 @@ async function rescue(a: { siteId: string; publishDate: string; now: Date }): Pr
   }
   const rows = shortOf.filter((row) => candidacy(row, a.now) === null).sort((x, y) => builtAt(y) - builtAt(x));
   if (rows.length === 0) return null;
-  const site = await store.siteFacts(a.siteId);
-  const report = await store.latestReport(a.siteId);
+  const [site, report] = [await store.siteFacts(a.siteId), await store.latestReport(a.siteId)];
   if (site === null || report === null) return null;
 
   const sets = await siteSets(a.siteId, site, report);
