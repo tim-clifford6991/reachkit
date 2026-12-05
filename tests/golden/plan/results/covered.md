@@ -10,3 +10,8 @@ calendly pricing: placed
 what is calendly: placed
 calendly vs acuity scheduling: placed
 acuity scheduling alternatives: placed
+meeting scheduler startups: how to pick the right one: placed, update of https://savvycal.com/blog/tools
+how to choose a wedding photographer: placed
+how to monitor visits to your calendar scheduling tool: placed, update of https://savvycal.com/blog/measure
+how to get appointment booking software cited by chatgpt: placed
+how to measure team productivity: placed

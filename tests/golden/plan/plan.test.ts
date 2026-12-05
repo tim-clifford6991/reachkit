@@ -316,7 +316,11 @@ describe("a reworded roundup of the products a live roundup names is that page's
     const alts = newMemoryState({ profile: site.profile, market: site.market, now: AT, rows: [{ ...row("alt", "keyword_page", `${rival} meeting scheduling`), title: `${rival} Alternatives for Meeting Scheduling` }, row("rival-price", "keyword_page", `${rival} pricing`), row("rival-what", "keyword_page", `what is ${rival}`), row("rival-pair", "comparison_page", `${rival} vs ${other}`), row("other-alt", "comparison_page", `${other} alternatives`)], report: { domain: "savvycal.com" } as never, knownContent: [alternatives as never] });
     setOpportunityStore(memoryStore(alts));
     await assessReadiness(SITE_ID, { at: AT, now: AT });
-    await expect([...state.rows, ...reordered.rows, ...partial.rows, ...single.rows, ...alts.rows].map((r) => `${r.target_query}: ${r.ready ? "placed" : `held, ${r.unready_reason}`}${r.family === "improve" ? `, update of ${r.target_ref}` : ""}`).join("\n") + "\n").toMatchFileSnapshot("./results/covered.md");
+    // Production, 4 Dec: a how-to-pick and a how-to-monitor in other words, against a live which-to-pick list and a live how-to-measure.
+    const howTo = newMemoryState({ profile: site.profile, market: site.market, now: AT, rows: [row("pick", "keyword_page", "meeting scheduler startups: how to pick the right one"), row("pick-out", "keyword_page", "how to choose a wedding photographer"), row("monitor", "keyword_page", "how to monitor visits to your calendar scheduling tool"), row("cited", "keyword_page", "how to get appointment booking software cited by chatgpt"), row("measure-out", "keyword_page", "how to measure team productivity")], report: { domain: "savvycal.com" } as never, knownContent: [{ ...list, ref: "tools", url: "https://savvycal.com/blog/tools", title: "Meeting scheduler apps compared: which one to pick" } as never, { ...list, ref: "measure", url: "https://savvycal.com/blog/measure", title: "How to measure appointment scheduling software adoption" } as never] });
+    setOpportunityStore(memoryStore(howTo));
+    await assessReadiness(SITE_ID, { at: AT, now: AT });
+    await expect([...state.rows, ...reordered.rows, ...partial.rows, ...single.rows, ...alts.rows, ...howTo.rows].map((r) => `${r.target_query}: ${r.ready ? "placed" : `held, ${r.unready_reason}`}${r.family === "improve" ? `, update of ${r.target_ref}` : ""}`).join("\n") + "\n").toMatchFileSnapshot("./results/covered.md");
   });
 });
 
