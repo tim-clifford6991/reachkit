@@ -5,6 +5,7 @@
 //
 // The archived plan is WO-211.
 import "../../generate/env";
+import { readdirSync, readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, installSiteSpendRpc, installTransitionRpc, type Row } from "../harness";
 import { toolUseMessage } from "../../llm/fixtures";
@@ -19,6 +20,10 @@ vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create: crea
 import { ceilingRoom, startOfLocalDay, startOfNextLocalDay } from "@/lib/publish/ceilings";
 import { correctChangedFacts } from "@/lib/fact-changes";
 import { editWins, stopFactChange, weekNotices } from "@/lib/fact-changes/stop";
+import { corrected } from "@/lib/fact-changes/correct";
+import { factChanges, lastTwoReads, type FactChange } from "@/lib/fact-changes/detect";
+import { mentionsOn } from "@/lib/fact-changes/match";
+import eur49 from "../../golden/fact-changes/set-eur-49-main.json";
 import { dueApprovals, enterReview, publishDueAt } from "@/lib/publish/attempt/window";
 import { textRowOf } from "@/lib/measure/text-store";
 
@@ -179,10 +184,10 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     installTransitionRpc(db);
     installSiteSpendRpc(db);
     db.rpcs.set("fetches_spend_since", () => 0);
-    createMock.mockReset().mockResolvedValue(toolUseMessage({ spans: Array.from({ length: 12 }, (_, id) => ({ id, text: "ReachKit is €49 a month if you start by 15 Jan 2027, and €79 for new customers from 16 Jan." })) }, 300, 60, "generate_fact_correct"));
+    createMock.mockReset().mockResolvedValue(toolUseMessage({ spans: Array.from({ length: 12 }, (_, id) => ({ id, text: "ReachKit is €59 a month if you start by 15 Jan 2027, and €79 for new customers from 16 Jan." })) }, 300, 60, "generate_fact_correct"));
     const [first, firstText] = read("f-0", "scan-1", "2026-11-23T04:00:00.000Z", "ReachKit is €49 a month.");
     const [old, oldText] = read("f-1", "scan-1", "2026-11-30T04:00:00.000Z", "ReachKit is €49 a month.");
-    const [now, nowText] = read("f-2", "scan-2", "2026-12-07T04:00:00.000Z", "ReachKit is €49 a month if you start by 15 Jan 2027, and €79 for new customers from 16 Jan.");
+    const [now, nowText] = read("f-2", "scan-2", "2026-12-07T04:00:00.000Z", "ReachKit is €59 a month if you start by 15 Jan 2027, and €79 for new customers from 16 Jan.");
     db.seed("users", [{ id: "u1", email }]);
     db.seed("sites", [site({ user_id: "u1", domain: "reachkit.app", publish_time: "09:00", competitors: ["otterly.ai", "Profound"] })]);
     db.seed("destinations", [{ id: "d1", site_id: "s1", kind: "hosted", deleted_at: null }]);
@@ -242,5 +247,32 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     expect([version.state, await dueApprovals(new Date("2026-12-20T00:00:00.000Z"))]).toEqual(["skipped", []]);
     expect(db.rows("fact_changes")[0]!.pages).toMatchObject([{ outcome: "left:edited", live: page.id }]);
     expect(db.rows("publications").map((row) => [row.id, row.unpublished_at])).toEqual([["p-live", null]]);
+  });
+});
+
+// The stale-facts step on ReachKit's own site at 0¢ (`tests/golden/fact-changes/`): the 30 Nov and 5 Dec reads of /pricing
+// give the week's sets, and each hosted article is corrected with no rewrite returned, as an unmeasured call leaves it.
+// The €49 set main raised on the same reads shows what a sentence sent to the model becomes.
+describe("stale facts on reachkit.app", () => {
+  const here = (file: string) => new URL(`../../golden/fact-changes/${file}`, import.meta.url).pathname;
+  const pricing = "https://reachkit.app/pricing", old = readFileSync(here("pricing-2026-11-30.txt"), "utf8");
+  const reads = [{ url: pricing, text: old, at: new Date("2026-11-23") }, { url: pricing, text: old, at: new Date("2026-11-30") }, { url: pricing, text: readFileSync(here("pricing-2026-12-05.txt"), "utf8"), at: new Date("2026-12-05") }];
+  const whose = { name: "ReachKit", domain: "reachkit.app", rivals: ["Analyze AI", "Peec AI", "Otterly", "Profound", "AEO Engine"] };
+
+  it("golden: raises only the figure /pricing no longer states and drops no sentence it could not rewrite", async () => {
+    const sets = factChanges("reachkit", lastTwoReads(reads), "en");
+    const out = ["# Stale facts on reachkit.app", "", ...sets.map((set) => `- Set: ${set.kind} / ${set.unit} / old ${JSON.stringify(set.old)}`)];
+    for (const file of readdirSync(here("pages")).sort()) {
+      const body = readFileSync(here(`pages/${file}`), "utf8");
+      out.push("", `## ${file.replace(/\.txt$/, "")}`, "");
+      for (const [name, of] of [["Sets", sets], ["Main's €49 set", [eur49 as FactChange]]] as const) {
+        const words = { title: "", heading: null, description: null, faq: [], body }, mentions = mentionsOn(words, of, whose, "en");
+        const done = corrected(words, mentions, new Map(), "en"), now = done.words.body.split("\n"), lines = body.split("\n");
+        const kept = mentions.filter((m) => m.fix === "call").filter((m) => done.words.body.includes(m.text)).length;
+        out.push(`${name}:`, ...mentions.map((m) => `- ${m.place} ${typeof m.fix === "object" ? "swap" : m.fix}: ${m.text.trim()}`));
+        out.push(`- Lines changed: ${lines.filter((line) => !now.includes(line)).length} of ${lines.length}; call sentences kept: ${kept}; left: ${[...new Set(done.left.map((m) => m.place))].join(",") || "none"}`);
+      }
+    }
+    await expect(out.join("\n") + "\n").toMatchFileSnapshot(here("facts.md"));
   });
 });

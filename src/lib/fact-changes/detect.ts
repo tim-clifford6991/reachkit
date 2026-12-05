@@ -1,7 +1,7 @@
 // A fact the business changed on its own site: each figure-bearing sentence of a page's older read that its newer read
 // no longer holds and an earlier read also held, paired with the newer sentences sharing at least half the words of the
-// shorter, kept where a price's or a count's value, currency or unit moved, or one was added or removed. The same
-// figures reworded are no change, and a figure no two reads stated (a counter) is no fact.
+// shorter, kept where a price's or a count's value the newer read no longer states anywhere. The same figures reworded,
+// or a figure still stated beside a new one, are no change, and a figure no two reads stated (a counter) is no fact.
 // Pure: no I/O, no clock, no model call.
 import { createHash } from "node:crypto";
 import type { Language } from "@/lib/locale/locales";
@@ -64,10 +64,7 @@ export function changesIn(before: PageRead, after: PageRead, language: Language,
       const arrived = added.filter((sentence) => !paired.includes(sentence) && of(sentence).some((figure) => figure.values.some((value) => !said.has(`${unit}|${value}`))));
       const now = { text: [...paired, ...arrived].map((sentence) => sentence.text).join("\n"), figures: [...paired, ...arrived].flatMap((sentence) => sentence.figures) };
       const oldValues = [...new Set(of(was).flatMap((figure) => figure.values))], newValues = new Set(of(now).flatMap((figure) => figure.values));
-      if (oldValues.length === newValues.size && oldValues.every((value) => newValues.has(value))) continue;
-      const gone = oldValues.filter((value) => !newValues.has(value) && !stated.has(`${unit}|${value}`));
-      // A figure kept beside a new one (one price becoming two) still states only part of what is now true.
-      const old = gone.length > 0 ? gone : newValues.size > oldValues.length ? oldValues : [];
+      const old = oldValues.filter((value) => !newValues.has(value) && !stated.has(`${unit}|${value}`));
       if (old.length === 0) continue;
       const [kind, key] = unit.split("|") as [Figure["kind"], string];
       out.push({ kind, unit: key, old, was: was.text, now: now.text, url: after.url, readAt: after.at.toISOString() });
