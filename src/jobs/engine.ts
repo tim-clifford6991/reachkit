@@ -432,9 +432,8 @@ async function reviewWritten(outcome: DayPageOutcome, now: Date, since = now, cl
 // and one obligation the leaf cannot discharge itself, since `src/lib/**`
 // may not import `src/jobs/**`: asking for the +24h check. It is asked on
 // every delivery that has an address, the fact `verify_due_at` is written
-// from (BP-049), and again by `requestDueChecks` each hour, since this send
-// can fail after the page is `published` and no attempt returns to it. The
-// job's `publicationId` key and the recorded outcome keep it to one check.
+// from (BP-049). A lost send or run is caught by `runDueChecks` each hour,
+// and the recorded outcome keeps it to one check.
 //
 // **Neither a hold nor a failure throws.** A held page is §9 working — the switch is off, a ceiling is reached, the
 // claim needs re-checking — and the page keeps its state and resumes in the order it was held. A failure has already
@@ -579,13 +578,12 @@ export async function repairMovedPages(now: Date): Promise<{ readonly moved: num
   }
 }
 
-/** Asks again for each check that is due and unrecorded; a failure here never stops the hour's publishing. */
-export async function requestDueChecks(now: Date): Promise<void> {
-  try {
-    const [{ dueNow }, { sendJobEvent }] = await Promise.all([import("@/lib/publish/verify/due"), import("./client")]);
-    for (const publicationId of await dueNow(100, now)) await sendJobEvent("publish/verify", { publicationId });
-  } catch (error) {
-    console.log(JSON.stringify({ event: "verify_request_failed", error: error instanceof Error ? error.name : "unknown" }));
+/** Runs the three oldest checks 30 minutes past due, so an outage costs an hour, not another 24 h sleep; the margin
+ *  leaves a run waking at its due moment unraced, and a failure here never stops the hour's publishing. */
+export async function runDueChecks(now: Date): Promise<void> {
+  const { dueNow } = await import("@/lib/publish/verify/due");
+  for (const publicationId of await dueNow(3, new Date(now.getTime() - 1_800_000)).catch(() => [])) {
+    await verifyLive({ publicationId }).catch((error: unknown) => console.log(JSON.stringify({ event: "verify_request_failed", error: error instanceof Error ? error.name : "unknown" })));
   }
 }
 

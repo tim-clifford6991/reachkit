@@ -1012,11 +1012,8 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       // The live page, as the check finds it a day later.
       livePage.html = `<html><head><title>${PAGE_BODY.title}</title></head><body>${CLEAN_MARKDOWN}</body></html>`;
 
-      // No request for the check was sent at delivery, as when that send fails: the hourly sweep asks for it.
-      await engine.requestDueChecks(new Date());
-      expect(jobEvents).toEqual([{ name: "publish/verify", data: { publicationId: published.publicationId } }]);
-      const run = await engine.verifyLive({ publicationId: published.publicationId });
-      expect(run).toEqual({ done: true });
+      // The day's run was lost in an outage and the check is 30 minutes overdue: the hourly sweep runs it, sending no event.
+      await engine.runDueChecks(new Date(Date.parse(String(db.rows("publications")[0]?.verify_due_at)) + 1_800_000));
 
       // One recorded check, in the column whose null is what makes the row due.
       const row = db.rows("publications")[0];
@@ -1032,8 +1029,8 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       const second = await engine.verifyLive({ publicationId: published.publicationId });
       expect(second).toEqual({ done: true });
       expect(inbox.filter((mail) => mail.subject.startsWith("mail.published"))).toHaveLength(1);
-      await engine.requestDueChecks(new Date());
-      expect(jobEvents).toHaveLength(1);
+      await engine.runDueChecks(new Date());
+      expect(jobEvents).toHaveLength(0);
 
       // The telling that goes with it: one mail, to the account that owns the site, in every arm of the check.
       const mails = inbox.filter((mail) => mail.subject.startsWith("mail.published"));

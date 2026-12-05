@@ -238,13 +238,14 @@ describe("dueNow — a recorded outcome is never due again (ADR-085)", () => {
     }
   });
 
-  it("selects on the recorded outcome and the due moment and on nothing else — no backoff, no attempt counter", async () => {
+  it("selects on the recorded outcome, a page still up and the due moment and on nothing else — no backoff, no attempt counter", async () => {
     db.seed("publications", [publication()]);
     await dueNow(5, AFTER_DUE);
     const query = db.queries.at(-1)!;
     expect(query.table).toBe("publications");
     expect(query.filters.map((f) => `${f.op}:${f.column}`)).toEqual([
       "is-null:verify",
+      "is-null:unpublished_at",
       "lte:verify_due_at",
     ]);
   });
