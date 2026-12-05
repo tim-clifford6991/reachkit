@@ -14,9 +14,9 @@ export const SUITES: readonly Comparison[] = [
     title: "ReachKit vs Ahrefs",
     description:
       `Ahrefs is a deep SEO data platform for professionals. ReachKit scans your site for free, then puts up to ${P.weekPages} pages a week live for you.`,
-    summary: "Ahrefs gives search experts the data. ReachKit does the work for a founder.",
+    summary: "Ahrefs gives search experts the data. ReachKit does the work for you.",
     intro:
-      "Ahrefs is one of the largest SEO data platforms there is, and it is built for people whose job is search. ReachKit is built for a founder who owns a small company website and knows nothing about SEO. If you want to research keywords and backlinks yourself, pick Ahrefs. If you want to see where buyers go instead of you and have pages put live to change it, pick ReachKit.",
+      "Ahrefs is one of the largest SEO data platforms there is, and it is built for people whose job is search. ReachKit is built for a business owner with no time to learn SEO. If you want to research keywords and backlinks yourself, pick Ahrefs. If you want to see where buyers go instead of you and have pages put live to change it, pick ReachKit.",
     theirs: {
       heading: "What Ahrefs does well",
       paragraphs: [
@@ -59,9 +59,9 @@ export const SUITES: readonly Comparison[] = [
     title: "ReachKit vs Semrush",
     description:
       "Semrush's free SEO Checker grades a site once a day. ReachKit's free scan shows who Google and AI send buyers to, then puts pages live.",
-    summary: "Semrush checks more things. ReachKit shows who wins your buyers and puts pages live to change it.",
+    summary: "Semrush checks hundreds of site issues. ReachKit shows who wins your buyers and puts pages live to change it.",
     intro:
-      "Semrush offers a free SEO Checker at semrush.com/siteaudit, powered by its Site Audit, and on raw coverage it checks more than ReachKit does. ReachKit's free scan looks at something else as well: the Google searches buyers in your market make, who is on the first page, and whether AI answers mention you. If you want the widest audit of what is wrong with a site, pick Semrush. If you want pages put live to win those searches, pick ReachKit.",
+      "Semrush offers a free SEO Checker at semrush.com/siteaudit, powered by its Site Audit, which checks hundreds of technical and on-page issues. ReachKit's free scan looks at something else as well: the Google searches buyers in your market make, who is on the first page, and whether AI answers mention you. If you want the widest audit of what is wrong with a site, pick Semrush. If you want pages put live to win those searches, pick ReachKit.",
     theirs: {
       heading: "What Semrush does well",
       paragraphs: [
@@ -145,7 +145,7 @@ export const SUITES: readonly Comparison[] = [
       "Ubersuggest is affordable keyword research, a site audit and AI visibility tracking. ReachKit spends your budget on pages put live for you.",
     summary: "Ubersuggest gives you affordable data about Google. ReachKit turns your budget into pages that go live every week.",
     intro:
-      "Ubersuggest, from Neil Patel, made SEO data affordable, and it now tracks AI search visibility too. ReachKit competes for the same founder budget with a different product: not cheaper data, but the work itself. If you want to research keywords and audit a large site, pick Ubersuggest. If you want pages written and put live for you, pick ReachKit.",
+      "Ubersuggest, from Neil Patel, made SEO data affordable, and it now tracks AI search visibility too. For the same budget, ReachKit offers something else: not cheaper data, but the work itself. If you want to research keywords and audit a large site, pick Ubersuggest. If you want pages written and put live for you, pick ReachKit.",
     theirs: {
       heading: "What Ubersuggest does well",
       paragraphs: [
@@ -226,10 +226,10 @@ export const SUITES: readonly Comparison[] = [
     group: "suite",
     title: "ReachKit vs SE Ranking",
     description:
-      "SE Ranking is a full SEO platform with daily rank tracking and agency reports. ReachKit puts pages live every week for one founder's site.",
-    summary: "SE Ranking tracks where sites sit on Google every day, for professionals. ReachKit puts pages live to move you up.",
+      "SE Ranking is a full SEO platform with daily rank tracking and agency reports. ReachKit puts pages live on your site every week.",
+    summary: "SE Ranking tracks where sites sit on Google every day, for professionals. ReachKit puts pages live on your site every week.",
     intro:
-      "SE Ranking is a complete SEO platform, with daily rank tracking at its core, plus audits, backlinks, competitor research and AI search tracking. It is a strong choice for agencies. ReachKit asks a different question: does a founder need daily positions, or pages that change them? If you run SEO for clients, pick SE Ranking. If you own one site and want the work done, pick ReachKit.",
+      "SE Ranking is a complete SEO platform, with daily rank tracking at its core, plus audits, backlinks, competitor research and AI search tracking. It is a strong choice for agencies. ReachKit asks a different question: do you need daily positions, or new pages every week? If you run SEO for clients, pick SE Ranking. If you own one site and want the work done, pick ReachKit.",
     theirs: {
       heading: "What SE Ranking does well",
       paragraphs: [
@@ -273,7 +273,7 @@ export const SUITES: readonly Comparison[] = [
       "Moz finds your true search competitors and compares up to 3 in Keyword Gap. ReachKit shows who wins your searches, then puts pages live.",
     summary: "Moz gives you deep competitor data. ReachKit shows who wins your buyers and puts pages live to win them back.",
     intro:
-      "Moz's competitive research page is titled Free SEO Competitive Analysis Tool, and it lets you enter any domain. ReachKit's free scan also shows the competitors Google puts on the first page instead of you, but it is not a research tool. If you want to study competitors' keywords, content and links, pick Moz. If you want pages put live to win the searches they win, pick ReachKit.",
+      "Moz's competitive research page is titled Free SEO Competitive Analysis Tool, and it lets you enter any domain. ReachKit's free scan also shows the competitors Google puts on the first page instead of you. If you want to study competitors' keywords, content and links, pick Moz. If you want pages put live to win the searches they win, pick ReachKit.",
     theirs: {
       heading: "What Moz does well",
       paragraphs: [

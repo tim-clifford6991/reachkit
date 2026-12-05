@@ -60,7 +60,7 @@ export const OTHERS: readonly Comparison[] = [
       "GummySearch, a Reddit research tool, closed on 30 November 2025. ReachKit checks whether buyers find your site on Google and in AI answers.",
     summary: "GummySearch closed in November 2025. ReachKit checks and grows how buyers find your site.",
     intro:
-      "GummySearch has closed. Its own site says it shut down on 30 November 2025, to comply with Reddit's API policies, which forbid commercial applications. It was a research tool for Reddit, and ReachKit never did that job. If you came here looking for a GummySearch replacement for Reddit research, its site keeps a list of alternatives.",
+      `GummySearch has closed. Its own site says it shut down on 30 November 2025, to comply with Reddit's API policies, which forbid commercial applications. It was a research tool for Reddit. If you came here looking for a GummySearch replacement for Reddit research, its site keeps a list of alternatives. When buyers search Google or ask AI, ReachKit checks whether they find you. Then it writes up to ${P.weekPages} pages a week, new or updated.`,
     theirs: {
       heading: "What GummySearch did well",
       paragraphs: [
@@ -80,7 +80,6 @@ export const OTHERS: readonly Comparison[] = [
     pickThem: [
       "GummySearch has closed, so it cannot be picked today.",
       "For Reddit research, start from the alternatives its site lists.",
-      "ReachKit does not read Reddit, so it is not a replacement.",
     ],
     pickUs: [
       "You know buyers want what you sell, but they find competitors.",
@@ -103,7 +102,7 @@ export const OTHERS: readonly Comparison[] = [
       "Similarweb estimates traffic and market share across the web. ReachKit checks your own site on Google and in AI answers, then puts pages live.",
     summary: "Similarweb maps whole markets. ReachKit checks your own site and puts pages live to grow it.",
     intro:
-      `Similarweb is a digital data platform: traffic, channels and market share for millions of websites and apps. ReachKit is much narrower. It checks whether buyers find your one site on Google and in AI answers, and then writes up to ${P.weekPages} pages a week, new or updated, to change that. If you need to size a market or benchmark large competitors, pick Similarweb. If you own a small company site and buyers are not finding it, pick ReachKit.`,
+      `Similarweb is a digital data platform: traffic, channels and market share for millions of websites and apps. ReachKit starts from your own site. It checks whether buyers find it on Google and in AI answers. Then it writes up to ${P.weekPages} pages a week, new or updated. If you need to size a market or benchmark large competitors, pick Similarweb. If you own a small company site and buyers are not finding it, pick ReachKit.`,
     theirs: {
       heading: "What Similarweb does well",
       paragraphs: [
@@ -190,7 +189,7 @@ export const OTHERS: readonly Comparison[] = [
       "Surfer helps you write and score articles for Google and AI search. ReachKit picks the topics and writes the pages, and they go live every week.",
     summary: "Surfer helps you write each page. ReachKit chooses and writes your pages, and they go live every week.",
     intro:
-      `Surfer is a writing tool: you bring a topic and a draft, and it guides the draft with search data. ReachKit is for a founder who does not want to write at all. It checks where buyers find your competitors instead of you, then writes up to ${P.weekPages} pages a week, new or updated, from your own site. If you or a writer produce content and want each piece to compete, Surfer fits. If nobody on your team writes, ReachKit does it.`,
+      `Surfer is a writing tool: you bring a topic and a draft, and it guides the draft with search data. ReachKit is for the business owner who wants the writing done. It checks where buyers find your competitors instead of you, then writes up to ${P.weekPages} pages a week, new or updated, from your own site. If you or a writer produce content and want each piece to compete, Surfer fits. If nobody on your team writes, ReachKit does it.`,
     theirs: {
       heading: "What Surfer does well",
       paragraphs: [
@@ -272,10 +271,10 @@ export const OTHERS: readonly Comparison[] = [
     group: "data",
     title: "ReachKit vs Appfigures",
     description:
-      "Appfigures tracks apps in the App Store and Google Play. ReachKit does not read app stores: it checks and grows how buyers find your website.",
+      "Appfigures tracks apps in the App Store and Google Play. ReachKit checks and grows how buyers find your website on Google and in AI answers.",
     summary: "Appfigures tracks apps in the stores. ReachKit checks and grows how buyers find your site.",
     intro:
-      `Appfigures is app store data: keyword ranks, download and revenue estimates, and competing apps in the App Store and Google Play. ReachKit does not read app stores at all. It checks whether buyers find your website on Google and in AI answers, and writes up to ${P.weekPages} pages a week, new or updated, to change that. If your business lives in the stores, use Appfigures; if your website is how buyers find you, use ReachKit.`,
+      `Appfigures is app store data: keyword ranks, download and revenue estimates, and competing apps in the App Store and Google Play. ReachKit works on your website. It checks whether buyers find your website on Google and in AI answers, and writes up to ${P.weekPages} pages a week, new or updated, to change that. If your business lives in the stores, use Appfigures; if your website is how buyers find you, use ReachKit.`,
     theirs: {
       heading: "What Appfigures does well",
       paragraphs: [

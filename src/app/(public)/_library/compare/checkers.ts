@@ -32,7 +32,7 @@ export const CHECKERS: readonly Comparison[] = [
       { label: "Works without WordPress", reachkit: true, them: "Partly: the web analyzer only" },
       { label: "Checks inside the post editor", reachkit: false, them: true },
       { label: "Google Search Console connection", reachkit: false, them: true },
-      { label: "Keyword rank tracking", reachkit: "Partly: your market's searches only", them: true },
+      { label: "Keyword rank tracking", reachkit: "Partly: your market's searches, every Monday", them: true },
       { label: "Checks whether AI answers mention you", reachkit: true, them: "Partly: tracks traffic from AI search" },
       { label: "Puts pages live every week for you", reachkit: true, them: false },
       { label: "Price", reachkit: `${P.price} a month`, them: "Free plugin, paid plans from €7.99 a month" },
@@ -62,7 +62,7 @@ export const CHECKERS: readonly Comparison[] = [
       "SEO Site Checkup grades a page on 70+ factors, one free check a day. ReachKit's free scan reads your market and lists technical issues.",
     summary: "A broad page grader with monitoring and client reports. ReachKit shows who gets your buyers and puts pages live.",
     intro:
-      "SEO Site Checkup grades a page against a long list of technical factors and returns a percentage score with passed, failed and warning counts. Around it sits a full toolset: backlinks, rank tracking, monitoring and white-label reports. ReachKit is narrower on the page and wider on the market. Its free scan shows which searches buyers make, who shows up instead of you and which technical issues to fix, and the paid plan puts pages live every week.",
+      "SEO Site Checkup grades a page against a long list of technical factors and returns a percentage score with passed, failed and warning counts. Around it sits a full toolset: backlinks, rank tracking, monitoring and white-label reports. Where SEO Site Checkup grades the page, ReachKit starts from your market. Its free scan shows which searches buyers make, who shows up instead of you and which technical issues to fix, and the paid plan puts pages live every week.",
     theirs: {
       heading: "What SEO Site Checkup does well",
       paragraphs: [
@@ -111,7 +111,7 @@ export const CHECKERS: readonly Comparison[] = [
     theirs: {
       heading: "What Website Grader does well",
       paragraphs: [
-        "It is free and broad. HubSpot describes it as a free online tool that grades your site against key metrics like performance, mobile readiness, SEO and security. Speed and security are things a founder rarely checks, and a slow or insecure site loses buyers before anything else matters.",
+        "It is free and broad. HubSpot describes it as a free online tool that grades your site against key metrics like performance, mobile readiness, SEO and security. Speed and security are things an owner rarely checks, and a slow or insecure site loses buyers before anything else matters.",
         "It is written for beginners. The page explains in plain words why speed matters, what helps SEO, such as indexed pages, alt text and meta data, and points to a HubSpot Academy course on web optimisation for the next step.",
       ],
     },
@@ -147,7 +147,7 @@ export const CHECKERS: readonly Comparison[] = [
       "Screaming Frog's SEO Spider crawls 500 URLs free on your desktop. ReachKit's free scan runs in the browser and reads your market too.",
     summary: "A desktop program that reads every page of a site, for professionals. ReachKit shows who gets your buyers and puts pages live.",
     intro:
-      `The Screaming Frog SEO Spider is a desktop crawler for Windows, macOS and Linux that walks your whole site and audits it for over 300 SEO issues. It is a professional instrument and one of the best known in SEO. ReachKit's free scan runs in the browser, reads up to ${P.pages} pages for the common technical issues, and adds what a crawl cannot see: the searches buyers make and who shows up instead of you. For a large site or a migration, you want the crawler.`,
+      `The Screaming Frog SEO Spider is a desktop crawler for Windows, macOS and Linux that walks your whole site and audits it for over 300 SEO issues. It is a professional instrument and one of the best known in SEO. ReachKit's free scan runs in the browser, reads up to ${P.pages} pages for the common technical issues, and adds what a crawl cannot see: the searches buyers make and who shows up instead of you. The paid plan then writes up to ${P.weekPages} pages a week, new or updated.`,
     theirs: {
       heading: "What Screaming Frog does well",
       paragraphs: [
@@ -173,7 +173,7 @@ export const CHECKERS: readonly Comparison[] = [
     ],
     pickUs: [
       "You do not want to install and set up a desktop app.",
-      "Your site is small and the common issues are enough.",
+      "Your site is small and you want its issues listed in under a minute.",
       "You want pages put live for you, not a spreadsheet to work through.",
     ],
     checked: CHECKED,
@@ -202,7 +202,7 @@ export const CHECKERS: readonly Comparison[] = [
       { label: "Free check", reachkit: true, them: "Partly: 5 a day" },
       { label: "Sub-scores per part of the page", reachkit: false, them: true },
       { label: "Server configuration and backlink checks", reachkit: false, them: true },
-      { label: "Ranking monitoring", reachkit: "Partly: your market's searches only", them: true },
+      { label: "Ranking monitoring", reachkit: "Partly: your market's searches, every Monday", them: true },
       { label: "Checks whether AI answers mention you", reachkit: true, them: "Partly: rankings in AI Overviews" },
       { label: "Puts pages live every week for you", reachkit: true, them: false },
       { label: "Price", reachkit: `${P.price} a month`, them: "Free, paid plans from $69.90 a month" },
@@ -317,10 +317,10 @@ export const CHECKERS: readonly Comparison[] = [
     group: "checker",
     title: "ReachKit vs Sitechecker",
     description:
-      "Sitechecker checks your home page free in seconds, inside a platform for agencies. ReachKit is built for one founder and one site.",
+      `Sitechecker checks your home page free in seconds, inside a platform for agencies. ReachKit scans up to ${P.pages} pages free, then puts pages live every week.`,
     summary: "A free home page check inside an agency platform. ReachKit shows who gets your buyers and puts pages live.",
     intro:
-      `Sitechecker's free check reads your home page for broken links, content issues and page speed, and its page promises the report in 2 seconds without sign up. Behind it is a platform built for agencies that manage many client sites. ReachKit is built for one founder with one site: its free scan lists technical issues across up to ${P.pages} pages and shows the searches buyers make and who shows up instead of you.`,
+      `Sitechecker's free check reads your home page for broken links, content issues and page speed, and its page promises the report in 2 seconds without sign up. Behind it is a platform built for agencies that manage many client sites. ReachKit is built for the business owner. Its free scan lists technical issues across up to ${P.pages} pages. It also shows the searches buyers make and who shows up instead of you.`,
     theirs: {
       heading: "What Sitechecker does well",
       paragraphs: [
@@ -334,7 +334,7 @@ export const CHECKERS: readonly Comparison[] = [
       { label: "Pages in the free check", reachkit: "Up to 100", them: "Your home page" },
       { label: "Page speed", reachkit: "Partly: flags slow pages", them: true },
       { label: "Many sites and white label", reachkit: false, them: true },
-      { label: "Rank tracking", reachkit: "Partly: your market's searches only", them: true },
+      { label: "Rank tracking", reachkit: "Partly: your market's searches, every Monday", them: true },
       { label: "Checks whether AI answers mention you", reachkit: true, them: true },
       { label: "Puts pages live every week for you", reachkit: true, them: false },
     ],
@@ -360,7 +360,7 @@ export const CHECKERS: readonly Comparison[] = [
       "DebugBear's free SEO checker reads one page, robots.txt and llms.txt beside its speed monitoring. ReachKit reads your market and your pages.",
     summary: "A free page checker beside speed monitoring. ReachKit shows who gets your buyers and puts pages live.",
     intro:
-      `DebugBear's free Website SEO Checker reads one page and reports on what search engines and AI agents need from it. It sits beside DebugBear's main product, monitoring of site speed and Core Web Vitals. ReachKit does not monitor speed. Its free scan lists technical issues across up to ${P.pages} pages and shows the searches buyers in your market make and who shows up instead of you. The paid plan writes up to ${P.weekPages} pages a week, new or updated.`,
+      `DebugBear's free Website SEO Checker reads one page and reports on what search engines and AI agents need from it. It sits beside DebugBear's main product, monitoring of site speed and Core Web Vitals. ReachKit's free scan lists technical issues across up to ${P.pages} pages and shows the searches buyers in your market make and who shows up instead of you. The paid plan writes up to ${P.weekPages} pages a week, new or updated.`,
     theirs: {
       heading: "What DebugBear does well",
       paragraphs: [
