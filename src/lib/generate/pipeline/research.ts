@@ -513,13 +513,13 @@ async function recentPages(
   };
 }
 
-/** A *current insights* page's news searches, each term once, with Google's links resolved: the day's asking step buys them. */
+/** A *current insights* page's news searches, each term once, from the past month, with Google's links resolved: the day's asking step buys them. */
 export const newsReads = (a: { siteId: string; locale: Locale; recent: { searches: readonly string[] } }) =>
-  [...new Set(a.recent.searches.map((term) => term.trim()).filter((term) => term !== ""))].slice(0, RESEARCH.newsSearches).map((query) => ({ query, locale: a.locale, scope: { site: a.siteId }, freshnessDays: CACHE_WINDOWS_D.news, resolveRedirects: true as const }));
+  [...new Set(a.recent.searches.map((term) => term.trim()).filter((term) => term !== ""))].slice(0, RESEARCH.newsSearches).map((query) => ({ query, locale: a.locale, scope: { site: a.siteId }, freshnessDays: CACHE_WINDOWS_D.news, resolveRedirects: true as const, searchParam: "&tbs=qdr:m" as const }));
 
 type SerpRead = Parameters<typeof serpOrganic>[1];
-/** The Google News read on a page's study subject: the queue's pre-buy and the write's fallback ask it by this one key. */
-export const studyNews = (a: { siteId: string; locale: Locale; target: string; market?: string; options?: boolean }) => ({ ...newsReads({ ...a, recent: { searches: [studySubject({ ...a, language: a.locale.language })] } })[0]!, freshnessDays: CACHE_WINDOWS_D.serp });
+/** The Google News read on a page's study subject, without the study words the organic read adds, for the past year: the queue's pre-buy and the write's fallback ask it by this one key. */
+export const studyNews = (a: { siteId: string; locale: Locale; target: string; market?: string; options?: boolean }) => ({ query: studySubject({ ...a, language: a.locale.language }), locale: a.locale, scope: { site: a.siteId }, freshnessDays: CACHE_WINDOWS_D.serp, resolveRedirects: true as const, searchParam: "&tbs=qdr:y" as const });
 
 /** The target's SERP and its study search on its topic, or a task's guidance search (an update's one SERP is its target's): on the normal queue, whose links are not `goto` redirects. A draft's earlier job step posts the same reads. */
 export function researchSerps(a: { siteId: string; locale: Locale; target: string; market?: string; guidance?: boolean; recent?: unknown; study?: boolean; options?: boolean }, waitMs: number): SerpRead[] {

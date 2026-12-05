@@ -75,14 +75,14 @@ export async function serpNews(
     /** The vendor follows Google's `goto` links to the publisher's address (`resolve_goto_urls`), for a caller that can
      *  wait `VENDOR.resolvedNewsAbortMs`; a link it cannot follow comes back wrapped. */
     resolveRedirects?: true;
-    /** Only what Google dates in the past seven days (`tbs=qdr:w`), for a caller that wants what happened, not what ranks. */
-    pastWeek?: true;
+    /** Only what Google dates inside the caller's window (`tbs=qdr:` week, month or year): every news read asks one. */
+    searchParam: `&tbs=qdr:${"w" | "m" | "y"}`;
   }
 ): Promise<Measured<NewsRow[]>> {
   if (operatorRefused(SOURCE, a.query)) return unmeasured("undeterminable", new Date());
   let reused = false;
   const cacheKey = newsCacheKey(a);
-  const fields = { keyword: a.query, ...(a.pastWeek ? { search_param: "&tbs=qdr:w" } : {}) };
+  const fields = { keyword: a.query, search_param: a.searchParam };
   const rows = await ledgered<NewsRow>(c, {
     source: SOURCE,
     cacheKey,
@@ -106,7 +106,7 @@ export async function serpNews(
   return rows;
 }
 
-const newsCacheKey = (a: Parameters<typeof serpNews>[1]): string => `${a.query}|${localeCacheKey(a.locale)}|${scopeKey(a.scope)}${a.resolveRedirects ? "|goto" : ""}${a.pastWeek ? "|w" : ""}`;
+const newsCacheKey = (a: Parameters<typeof serpNews>[1]): string => `${a.query}|${localeCacheKey(a.locale)}|${scopeKey(a.scope)}${a.resolveRedirects ? "|goto" : ""}|${a.searchParam.slice(-1)}`;
 
 /** The news `serpNews` would serve from the ledger for the same read, at 0¢ and with no vendor call; `null` where none is held. */
 export async function cachedNews(a: Parameters<typeof serpNews>[1], policyVersion: number): Promise<NewsRow[] | null> {

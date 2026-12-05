@@ -106,7 +106,7 @@ export async function buyMarketChanges(
   const rows: (NewsRow & { query: string })[] = [];
   // At once, since each waits on the vendor following Google's links; a link it could not follow names no publisher and is skipped alone.
   const reads = c.capHit() ? [] : await Promise.all(counts.queries.map((query) =>
-    serpNews(c, { query, locale: a.locale, scope: { site: a.siteId }, freshnessDays: a.again ? 0 : CACHE_WINDOWS_D.news, resolveRedirects: true, pastWeek: true })));
+    serpNews(c, { query, locale: a.locale, scope: { site: a.siteId }, freshnessDays: a.again ? 0 : CACHE_WINDOWS_D.news, resolveRedirects: true, searchParam: "&tbs=qdr:w" })));
   reads.forEach((news, at) => {
     if (news.kind === "unmeasured") return;
     for (const row of news.value) if (googleWrapper(row.url) === null && inWindow(row.publishedAt) && !a.notOurs.has(publisherOf(row)) && !rows.some((held) => held.url === row.url)) rows.push({ ...row, query: counts.queries[at]! });
