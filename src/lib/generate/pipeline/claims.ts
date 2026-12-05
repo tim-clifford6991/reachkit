@@ -32,10 +32,10 @@ const RIVAL_KIND = { price: "rival_pricing", product: "rival_features" } as cons
  *  a rival's own page is kept as what it states — its price, or what the
  *  product does — and is not kept where it states neither (D56). */
 export function admittedClaims(
-  claims: readonly z.infer<typeof CLAIMS_SCHEMA>["claims"][number][],
+  claims: readonly (Omit<z.infer<typeof CLAIMS_SCHEMA>["claims"][number], "ownFinding"> & { ownFinding?: boolean })[],
   pages: readonly (ReadPage & Wanted)[],
   today: Date,
-  rivals: readonly string[] = []
+  rivals: readonly string[] = [], judged: z.infer<typeof CLAIMS_SCHEMA>["pages"] = []
 ): MarketFact[] {
   const floor = today.getUTCFullYear() - RESEARCH.statisticMaxAgeYears;
   const out: MarketFact[] = [];
@@ -58,6 +58,7 @@ export function admittedClaims(
     const held = perPage.get(page.url) ?? 0;
     if (held >= RESEARCH.claimsPerPage) continue;
     perPage.set(page.url, held + 1);
+    const label = judged.find((each) => each.page === claim.page), judgement = { ...(label === undefined ? {} : { source: label.source, onSubject: label.onSubject }), ...(claim.ownFinding === undefined ? {} : { ownFinding: claim.ownFinding }) };
     out.push({
       url: page.url,
       title: page.title,
@@ -67,7 +68,7 @@ export function admittedClaims(
       ...(page.product === undefined ? {} : { product: page.product, plan }),
       ...(about === undefined ? {} : { about }),
       ...aged({ ...datesOf(page), passage, timeliness: timeliness(claim.about, page.kind, passage) }, claim.year),
-      ...(page.source === undefined ? {} : { source: page.source }),
+      ...(page.source === undefined ? {} : { source: page.source }), ...(Object.keys(judgement).length === 0 ? {} : { judged: judgement }),
     });
   }
   return out;

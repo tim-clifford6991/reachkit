@@ -25,9 +25,12 @@ export const CLAIMS_SCHEMA = z.strictObject({
       /** Issue 1485: the domain of the one of `rivals` the claim is about,
        *  or null. */
       rival: z.string().nullable(),
+      /** False where the page reports another party's figure. */ ownFinding: z.boolean(),
     })
   ),
+  /** Each page's kind of source and whether it is about `search`: recorded on its claims, ranking only. */ pages: z.array(z.strictObject({ page: z.number().int(), source: z.enum(["official", "publication", "study", "seller", "list", "other"]), onSubject: z.boolean() })),
 });
+export type SourceLabel = z.infer<typeof CLAIMS_SCHEMA>["pages"][number]["source"];
 
 /** The claims call of the research step, on pages already read: a few pages a call, each claim kept only where its
  *  page says it, at most `RESEARCH.calls` calls (SPEC §7, D41: "two for research"), and a call that times out tried
@@ -67,7 +70,8 @@ export async function readClaims(
           "least one claim from that page about it where the page states its price or what it does. Say what each claim is `about`: " +
           "`price` where it states what the product whose page it is on costs, or how it is priced; `product` " +
           "where it says what that product does, includes or limits; `other` for anything else — a customer " +
-          "count, a slogan, a statistic about the market or about another company's product." +
+          "count, a slogan, a statistic about the market or about another company's product. Give each claim's `ownFinding`: false where the page reports a figure or finding another party published, true where it is the page's own. In `pages` give every page its `source`: `official` for a government, regulator, standards body, trade body or public institution's own page; `publication` for an independent newspaper or magazine's reporting; " +
+          "`study` for a dated study that states its own method and reports its own finding, whoever publishes it, and a marketplace's own data only where the page states the count its figure rests on; `seller` for a business writing about what it sells, a cost guide with no stated count, and any sponsored or partner post, which is its sponsor's word; `list` for a roundup or directory of products or businesses; `other` for anything else. Give each page `onSubject`: true only where the page itself is about what `search` asks, not merely its wider market." +
           (market ? " Read a page marked `study` for what it found about `market`, whether or not it names `search`." : ""),
         search: a.search,
         ...(market ? { market } : {}),
@@ -77,7 +81,7 @@ export async function readClaims(
       },
     });
     if (answer.kind === "unmeasured") return { lost: batch, because: answer.because ?? answer.reason };
-    facts.push(...admittedClaims(answer.value.claims, batch, a.today, a.rivals));
+    facts.push(...admittedClaims(answer.value.claims, batch, a.today, a.rivals, answer.value.pages));
     return { lost: [], because: "" };
   };
   // Together, batches and halves alike, so a retry adds one call's time and never two to the job's ceiling.

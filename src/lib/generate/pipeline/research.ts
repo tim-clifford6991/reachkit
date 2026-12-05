@@ -87,7 +87,7 @@ import type { Locale } from "@/lib/locale/locales";
 import type { NewsRow } from "@/lib/vendors/dataforseo/types";
 import { inTurn, newestCredible, ownPagesFirst } from "./claims";
 import { byTier, bySite, cappedSites, compares, credibleAt, hostOf, mixOf, namedIn, pressWire, primaryAddress, marketNewsRows, rivalsInScope, sameSite, studySlots, studySubject, tiered, withRoom, type SourceMix, type SourceTier } from "./source-tier";
-import { readClaims } from "./claims-read";
+import { readClaims, type SourceLabel } from "./claims-read";
 import { sourcedBlocks, toOriginals, type SourcedBlock } from "./original";
 import { datedOf, datesOf, type ClaimDates, type PageDates } from "./dated";
 import { keywordOverview, serpNews, serpOrganic } from "@/lib/vendors/dataforseo";
@@ -122,8 +122,8 @@ export interface MarketFact extends ClaimDates {
   /** A statistic whose linked original could not be read or did not state it: cited where it was repeated. */
   secondHand?: true;
   tier?: SourceTier;
-  /** Ranked last: `capped` where its site is already cited on the week's limit of the site's pages, `offSubject` where it was read off a news or market story whose title does not fit the page's subject. */
-  capped?: true; offSubject?: true;
+  /** Ranked last: `capped` where its site is already cited on the week's limit of the site's pages, `offSubject` where it was read off a news or market story whose title does not fit the page's subject. `judged` is the claims call's label of its page (`source`, `onSubject`) and of the claim (`ownFinding`), recorded for ranking; absent is not judged. */
+  capped?: true; offSubject?: true; judged?: { source?: SourceLabel; onSubject?: boolean; ownFinding?: boolean };
 }
 
 /** A product whose own pages were read: what a comparison table may name. */
