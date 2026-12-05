@@ -72,6 +72,20 @@ export interface RepairRecord {
   cleared: boolean;
   /** The sentences the repair dropped, where it records them (issue 2375). */
   dropped?: string[];
+  /** Why a repair did not clear its rule, so a stop is read off its row: it edited nothing, or the rule's failures it left;
+   *  for a rival figure, the sentences stating it and the rivals the check read. */
+  unchanged?: true;
+  left?: (NonNullable<RuleFailure["detail"]> | RuleFailure)[];
+  sentences?: string[];
+  rivals?: string[];
+}
+
+/** One rule's record, from the failures the repaired text `again` still has (`null`: the repair edited nothing). */
+export function repairRecordOf(rule: HardRule, dropped: string[] | undefined, repaired: string, again: readonly RuleFailure[] | null, rivals: readonly string[]): RepairRecord {
+  const left = (again ?? []).filter((failure) => failure.rule === rule).map((failure) => failure.detail ?? failure);
+  const figures = left.flatMap((detail) => ("figure" in detail && typeof detail.figure === "string" && detail.figure !== "" ? [detail.figure] : []));
+  const said = rule === "rival_claim" ? { sentences: sentencesOf(repaired).filter((s) => figures.some((figure) => numeralRe(figure).test(s.text))).slice(0, NOTE_SENTENCES_MAX).map((s) => s.raw), rivals: [...rivals] } : {};
+  return { rule, cleared: again !== null && left.length === 0, ...(dropped === undefined ? {} : { dropped }), ...(again === null ? { unchanged: true as const } : left.length === 0 ? {} : { left, ...said }) };
 }
 
 export interface RepairInputs {
@@ -98,17 +112,9 @@ const TABLE_RULE_RE = /^[ \t|:-]+$/;
 const MARKER_RE = /^[ \t]*(?:>[ \t]?|#{1,6}[ \t]+|(?:[-*+]|\d+[.)])[ \t]+)/;
 const NOTE_SENTENCES_MAX = 5;
 
-function collapse(text: string): string {
-  return text.replace(/\s+/g, " ").trim();
-}
-
-function wordsOf(markdownFragment: string): string {
-  return collapse(renderOf(markdownFragment));
-}
-
-function escaped(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
+const collapse = (text: string): string => text.replace(/\s+/g, " ").trim();
+const wordsOf = (markdownFragment: string): string => collapse(renderOf(markdownFragment));
+const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** The numeral standing alone — not the "12" inside "120" or "1.25", and
  *  not the "2" glued into "B2B" (issue 1507). */
@@ -116,11 +122,7 @@ function numeralRe(raw: string): RegExp {
   return new RegExp(`(?<![\\p{L}\\d.,])${escaped(raw)}(?![\\p{L}\\d])`, "u");
 }
 
-interface Edit {
-  from: number;
-  to: number;
-  text: string;
-}
+interface Edit { from: number; to: number; text: string }
 
 function applyEdits(markdown: string, edits: readonly Edit[]): string {
   let out = markdown;
@@ -242,11 +244,7 @@ export function repairMechanical(markdown: string, rules: readonly HardRule[], i
 }
 
 /** `repairMechanical`, with the sentences each rule's repair dropped where it records them. */
-export function repairRecorded(
-  markdown: string,
-  rules: readonly HardRule[],
-  inputs: RepairInputs
-): { markdown: string; dropped: Partial<Record<HardRule, string[]>> } {
+export function repairRecorded(markdown: string, rules: readonly HardRule[], inputs: RepairInputs): { markdown: string; dropped: Partial<Record<HardRule, string[]>> } {
   const dropped: Partial<Record<HardRule, string[]>> = {};
   const language = inputs.prose?.language, leaned = (text: string) => (language === undefined ? [] : leaningSections(text, language));
   let out = markdown;

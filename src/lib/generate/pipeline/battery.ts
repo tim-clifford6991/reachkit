@@ -23,7 +23,7 @@ import { ageDays } from "./claims";
 import { sourcingUrls } from "./original";
 import { packStatements, type ContextPack, type PackClaim } from "./pack";
 import { fittedTemplate } from "../standard";
-import { repairable, repairRecorded, type RepairRecord } from "./repair";
+import { repairable, repairRecorded, repairRecordOf, type RepairRecord } from "./repair";
 import { stops } from "../record";
 import { reportFactsAllowed } from "./report-scope";
 import { withSources } from "./sources";
@@ -227,11 +227,7 @@ export async function checkPage(
     // The verdict stands for the sentences the repaired page still asks about; no fit call is bought again.
     const fit = stillAsked(outcome.fit, reading(repaired));
     const again = repaired === writer ? null : await read(repaired, lay(repaired), fit);
-    const still = new Set(again === null ? [] : again.failed.map((failure) => failure.rule));
-    for (const rule of tried) {
-      const dropped = mended.dropped[rule];
-      repairs.push({ rule, cleared: again !== null && !still.has(rule), ...(dropped === undefined ? {} : { dropped }) });
-    }
+    for (const rule of tried) repairs.push(repairRecordOf(rule, mended.dropped[rule], repaired, again?.failed ?? null, b.site.rivals));
     const headingsKept = outcome.fit.state === "failed" ? outcome.fit.sentences.filter((sentence) => headingsOf(writer).includes(sentence)) : [];
     console.log(JSON.stringify({ event: "draft_repaired", siteId: at.siteId, draftId: at.draftId, repairs, ...(headingsKept.length === 0 ? {} : { headingsKept }) }));
     const narrower = (before: Set<HardRule>, now: Set<HardRule>): boolean => now.size < before.size && [...now].every((rule) => before.has(rule));
