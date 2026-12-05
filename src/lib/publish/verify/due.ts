@@ -85,13 +85,14 @@ export type { DispositionRow };
 /** The columns `dispositionOf` reads, for a caller selecting the row itself. */
 export const DISPOSITION_COLUMNS = COLUMNS;
 
-/** Publications whose check is due, oldest first, over the partial index `idx_publications_verify_due`. Only `verify is
- *  null` and the due moment: a recorded row is gone for ever, and a crashed run leaves its row due, so the job is idempotent. */
+/** Publications whose check is due, oldest first, over the partial index `idx_publications_verify_due`: a recorded row is
+ *  gone for ever, a crashed run leaves its row due, and a page taken down never records, so it must not hold a slot. */
 export async function dueNow(limit: number, now: Date = new Date()): Promise<string[]> {
   const { data, error } = await publishDb()
     .from<{ id: string }>("publications")
     .select("id")
     .is("verify", null)
+    .is("unpublished_at", null)
     .lte("verify_due_at", now.toISOString())
     .order("verify_due_at", { ascending: true })
     .limit(limit);
