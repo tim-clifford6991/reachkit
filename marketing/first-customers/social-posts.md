@@ -2,7 +2,7 @@
 
 **Audience:** owners of small businesses with a website: local services, shops, hospitality,
 professional services, software and creators. Mostly the owner's own network on LinkedIn and X,
-from 30 Nov 2026, when outreach starts.
+from 9 Dec 2026, the day after the launch post.
 **Message, every post:** "You can see, free, who Google and AI send your buyers to instead of you."
 **Call to action, every post:** run the free scan on your own site:
 `https://reachkit.app/?ref=linkedin` on LinkedIn, `https://reachkit.app/?ref=x` on X (README ›
@@ -19,7 +19,8 @@ Our own site is never presented as a customer.
 - [ ] **On the morning of each post, open `https://reachkit.app/scan/reachkit.app`** and check the
       numbers in that post against it. The report quoted here was scanned on 9 Nov 2026. If it has
       been scanned again, use the new numbers or skip the post; never post a number the report
-      no longer shows.
+      no longer shows. On 2026-12-05 it reads 18 of 100, not 16: posts 1 to 3 need the new
+      numbers before they go out.
 - [ ] Take the screenshots named under each post (they are also part of R9, the proof pack).
       Crop to the card named; leave out the "We read you as" block.
 - [ ] Post 3 times a week from the calendar below. You post; nothing here is posted by an agent.
@@ -32,7 +33,8 @@ Our own site is never presented as a customer.
 | One finding, one ask: the free scan | Simplicity; playbook §3 (R10) |
 | Say "up to 7 pages a week, new or updated". Never "a page a day", and nothing that implies a daily count, such as a run of days in a row | SPEC §1 *The pace* (`docs/SPEC.md:94`); `offer.cadence.page` (`src/lib/presentation/copy/keys/offer.ts:36`) |
 | Name no rival product. Say "the biggest name in our market" | `offer.md`; `scripts.md` rules |
-| No ranking or result promised. The setup promise and the 30-day money back may be said, each in its own words. These six posts ask for a scan, not a payment, so they name neither the price nor the offer; the launch post does (`launch.md`) | README rule 1; `about.never.promise` (`chrome.ts:390`); Terms §7 |
+| No ranking or result promised. These six posts ask for a scan, not a payment, so they name neither the price nor the offer; the launch post does (`launch.md`) | README rule 1; Terms §7 |
+| Lead with what the reader gets; never a line that reads as a reason not to start | PROCESS rule 7 *Copy sells first* |
 | No other company's report, ever | SPEC §1 *Our own report only* |
 | A figure across many scans only when it is true as stated: no site, business or person named (rivals in AI answers included); at least 20 sites behind every figure and every slice; the population stated as "Of {N} sites scanned with ReachKit between {d1} and {d2}"; the owner's, test and fixture scans and removed domains excluded; the query, date and N kept with the post. Never call the sample "businesses" in general | README › *Aggregate figures across stored scans* |
 | Never scan a reader's site for them; they run it | README rule 2 |
@@ -163,41 +165,40 @@ another site.
 
 ---
 
-## Post 4: The free report tells you how to fix it yourself
+## Post 4: The fix list, or the fix
 
-**Finding:** the report's do-it-yourself steps end with "You don't need ReachKit for any of this."
-**Visual:** screenshot of the "Do it yourself, free" block (Let AI in · Write the missing pages ·
-Make pages AI can quote).
+**Finding:** our own site's report lists the questions no page of ours answers, then says: "Follow
+the steps below, or let ReachKit write and publish these pages every week."
+**Visual:** screenshot of the "Pages you're missing" block with that line and the steps under it.
 
 **LinkedIn**
 
-> A free report that only says "you need us" isn't worth much.
+> My own report told me exactly what was wrong with my site. Then it gave me two options.
 >
-> So ours tells you how to fix it yourself. From my own site's report:
+> Option 1: follow the steps. Let AI in. Write the missing pages. Make each one easy to quote.
 >
-> 1. Let AI in: check your robots.txt so AI tools can read your site.
-> 2. Write the missing pages: answer the buyer's question in the first lines, back it with facts
->    from your own site.
-> 3. Make pages AI can quote: turn each heading into a question a buyer asks, with a direct
->    2 or 3 sentence answer under it.
+> Option 2: "let ReachKit write and publish these pages every week."
 >
-> And then, in the report itself: "You don't need ReachKit for any of this."
+> I built the thing, so you can guess which one I picked. Up to 7 pages a week, new or updated,
+> live on my own site, while I do literally anything else.
 >
-> If you'd rather not do it yourself, that's what we're for. Either way, start with your own
-> report, free: https://reachkit.app/?ref=linkedin
+> Your report shows your missing pages and both options. Free, under a minute:
+> https://reachkit.app/?ref=linkedin
 
 **X**
 
-> Our free report ends its fix list with: "You don't need ReachKit for any of this."
+> My report listed the pages my site is missing. Then: "Follow the steps below, or let ReachKit
+> write and publish these pages every week."
 >
-> Let AI in. Write the missing pages. Make them easy to quote.
+> Guess which one I picked.
 >
-> Get your own list, free: https://reachkit.app/?ref=x
+> Get your list, free: https://reachkit.app/?ref=x
 
-**Evidence:** `reachkit.app/scan/reachkit.app`, "Do it yourself, free": "Let AI in", "Write the
-missing pages", "You don't need ReachKit for any of this.", "Answer the buyer's question in the
-first lines.", "Make pages AI can quote", "Turn each heading into a question a buyer asks.",
-"Put a direct answer of 2 or 3 sentences under it."
+**Evidence:** `method.missing-pages.body` (`src/lib/presentation/copy/keys/report.ts:432`), shown
+on `reachkit.app/scan/reachkit.app` (read 2026-12-05); "Let AI in" (`check.ai-readers.fix`,
+`report.ts:417`); the pace (`offer.stack.pages.line`, `offer.ts:112`). The old post quoted "You
+don't need ReachKit for any of this.", which is no longer on the report (#3656) and read as a
+reason not to start.
 
 ---
 
@@ -280,17 +281,20 @@ live 24 hours after it is written, unless you stop it").
 
 ## Calendar (the first two weeks of outreach)
 
-Mon, Wed and Fri, around 08:30 Berlin time on LinkedIn; the same day on X. Two weeks, one round of
-six. Repeat the round once, from Mon 14 Dec, only with fresh numbers from the report on that day.
+Mon, Wed and Fri, around 08:30 Berlin time on LinkedIn; the same day on X. Moved on 2026-12-05 to
+start after the launch post (none had been posted). One round of six; repeat it in the week of
+4 Jan 2027 only with fresh numbers from the report on that day.
 
 | Date | Post | Channel tag |
 |---|---|---|
-| Mon 30 Nov 2026 (outreach starts) | 1. A tidy website is not a found website | `linkedin`, `x` |
-| Wed 2 Dec | 2. AI names a few businesses | `linkedin`, `x` |
-| Fri 4 Dec | 3. The questions nobody on your site answers | `linkedin`, `x` |
-| Mon 7 Dec | 4. The free report tells you how to fix it yourself | `linkedin`, `x` |
-| Wed 9 Dec | 5. Every fact from your own site | `linkedin`, `x` |
-| Fri 11 Dec | 6. Old pages kept fresh | `linkedin`, `x` |
+| Tue 8 Dec 2026 | The launch post (`launch.md`, D13) | `linkedin`, `x` |
+| Wed 9 Dec | 1. A tidy website is not a found website | `linkedin`, `x` |
+| Fri 11 Dec | 2. AI names a few businesses | `linkedin`, `x` |
+| Mon 14 Dec | 3. The questions nobody on your site answers | `linkedin`, `x` |
+| Wed 16 Dec | 4. The fix list, or the fix | `linkedin`, `x` |
+| Fri 18 Dec | 5. Every fact from your own site | `linkedin`, `x` |
+| Mon 21 Dec | 6. Old pages kept fresh | `linkedin`, `x` |
+| Mon 11 Jan 2027 | The last-week post (`launch.md`) | `linkedin`, `x` |
 
 **What to measure** (Progress table, weekly): free scans and payments tagged `linkedin` or `x`
 (stored since #2692; the two queries in `docs/RUNBOOK.md` §8), plus payers who say "LinkedIn" or "X"
@@ -304,7 +308,7 @@ stop the posts and put the time into warm messages instead.
 |---|---|
 | "Can you scan my site?" | "Run it yourself here, it takes under a minute: {link with the channel tag}. Happy to walk you through the result." (README rule 2) |
 | "Is my report public?" | "Yes: every free report is listed in our scan library. If you want yours taken down, email remove@reachkit.app." (SPEC §2 *Gallery lists every report*, `docs/SPEC.md:162`; site footer) |
-| "What does it cost?" | Until 23:59 UTC on 15 Jan 2027: "The scan and report are free. Writing and publishing the pages is €49 a month if you start by 15 Jan, and you keep that price for as long as you stay. New customers pay €79 from 16 Jan. Cancel any time." From 16 Jan: "The scan and report are free. Writing and publishing the pages is €79 a month, cancel any time." (`offer.launch.line`, `offer.ts:86`; `landing.plan.terms`, `landing.ts:63`) |
+| "What does it cost?" | Until 23:59 UTC on 15 Jan 2027: "The scan and report are free. Then it's €537 of work every month, for €49, locked for as long as you stay if you start by 15 Jan. New customers pay €79 from 16 Jan. The first 20 customers also get a setup call with me. Cancel any time." From 16 Jan: "The scan and report are free. Then it's €537 of work every month, for €79. Cancel any time." (`offer.stack.total`, `offer.launch.line`, `offer.extras.first`, `offer.ts:123`, `:63`, `:131`; `landing.plan.terms`, `landing.ts:63`) |
 | "Will Google penalise AI pages?" | "No. Google has said that using AI to write pages isn't against its rules. What it acts on is pages churned out in bulk just to game search, with nothing new in them, however they were written. ReachKit writes each page from facts on your own site and linked public sources, holds back any page with an invented fact or one that repeats an existing page, and only writes a new page when it has something the top results don't already say." Offer the written answer by message (`scripts.md` §7). Never say "no penalty" or "Google can't detect AI" (seo-master, #2693) |
-| "Does this guarantee I rank?" | "No. Google takes weeks to months, and not every page reaches the first page. The Monday email shows how your pages are doing. What we do offer: if it's not worth it to you in your first 30 days, you get your first payment back." (`/how-it-works` "What to expect, when"; Terms §7; `offer.guarantee.line`, `offer.ts:106`) |
-| "Can I get my money back?" | "Yes: in your first 30 days, reply to any of our emails and we refund your first payment in full." (`pricing.faq.refund.a`, `offer.ts:108`) |
+| "Does this guarantee I rank?" | "Here's what we do guarantee: if it's not worth it to you in your first 30 days, you get your first payment back. That's the 30-Day Worth-It Guarantee. Google sets rankings and takes weeks to months, and every Monday email shows where each page sits." (`offer.guarantee.*`, `offer.ts:80-81`; `how.when.top.what`; Terms §7) |
+| "Can I get my money back?" | "Yes, within 30 days: reply to any email for your first payment back. You keep a download of every page we wrote." (`pricing.faq.refund.a`, `offer.ts:84`) |

@@ -34,8 +34,9 @@ writing to them.
 ## Rules for the week
 
 - One ask per message: the free scan. The price and the date are the reason, never the ask.
-- Say the launch words only (`offer.md` › *Words*): €49 kept for as long as you stay if they start by
-  23:59 UTC on 15 Jan 2027; €79 for new customers from 16 Jan. No count, no saving figure.
+- Say the launch words only (`offer.md` › *Words*): €537 of work every month, for €49, locked for as
+  long as you stay if they start by 23:59 UTC on 15 Jan 2027; €79 for new customers from 16 Jan
+  (€360 a year); the founder's extras for the first 20. No guessed count, no "was", no "%".
 - Anyone who says no: `opted_out_on` in the tracker, and never write again.
 - From 16 Jan 2027 the founder note's last paragraph and the launch post are false: stop them.
 

@@ -2,9 +2,13 @@
 
 **Audience:** owners of small businesses with a website (local services, shops, hospitality,
 professional services, software, creators) in the owner's own network on LinkedIn and X, and the
-people the owner messages one to one. **Single message:** "We're launching: start by 15 Jan and
-keep €49 a month for as long as you stay." **Call to action, every piece:** run the free scan on
-your own site. One link, no second ask.
+people the owner messages one to one. **Single message:** "Get found on Google and AI: €537 of
+work every month, for €49, if you start by 15 Jan." **Call to action, every piece:** run the free
+scan on your own site. One link, no second ask.
+
+**Tone** (owner, 2026-12-03): dramatic, extreme, not serious. The drama is in the framing; every
+fact, figure and date is exactly what `/pricing` prints. Nothing invented: no customer, no result,
+no count.
 
 The price is the reason to act this week; the scan is the one thing asked. The reader sees the
 offer card the moment their report is done.
@@ -13,84 +17,88 @@ offer card the moment their report is done.
 
 - [ ] **Decide when to post** (README D13). Recommended: Tuesday 8 Dec 2026, about 08:30 Berlin
       time, LinkedIn first, then X the same morning.
-- [ ] Edit each piece into your own voice. They are drafts. Keep the date, the time zone, the two
-      prices and the words "new customers" exactly as they are.
-- [ ] Take one screenshot for the visual (below) on the morning you post.
+- [ ] Edit each piece into your own voice. They are drafts. Keep the figures, the date, the time
+      zone and the words "new customers" exactly as they are.
+- [ ] On the morning you post, open `/pricing`. If it shows "{left} of 20 founder places left",
+      you may swap "The first 20 customers" for that line, as shown. If it shows "All 20 founder
+      places are taken", delete the founder line.
+- [ ] Take the screenshot for the visual (below) that morning.
 - [ ] You post and send. Nothing here is posted or sent by an agent.
-- [ ] Reply to comments with the table in `social-posts.md` › *Replies* (its "What does it cost?"
-      and "Can I get my money back?" rows carry the launch words).
+- [ ] Reply to comments with the table in `social-posts.md` › *Replies*.
 - [ ] Do not post or send any piece after 23:59 UTC on 15 Jan 2027. From 16 Jan it is false.
 
 ## The visual (both posts)
 
-A screenshot of the offer card on `https://reachkit.app/pricing` at phone width (about 390 px):
-the **Get Found Launch** badge, "Start by 15 Jan · €49 · a month, for as long as you stay" beside
-"Start from 16 Jan 2027 · €79 · a month", and the line "Start by 23:59 UTC on 15 Jan 2027 for the
-launch price and the founder's extras. This date won't move." Crop above the feature list.
-Nothing drawn on it: no arrow, no strike, no circle on €79.
+A screenshot of the offer card on `https://reachkit.app/pricing` at phone width (about 390 px),
+cropped to three things: the **Get Found Launch** badge with "Get Found on Google and AI", the line
+**"€537 of work every month, for €49."**, and **"Save €360 Every Year You Stay"** with "Start by
+15 Jan · €49" beside "New Customers · €79". Nothing drawn on it: no arrow, no strike, no circle on
+€79.
 
-Route: `/pricing`, the one offer component (`src/app/(public)/scan/[domain]/_modules/pricing.tsx`,
-drawn on `/pricing` and the report close).
+Route: `/pricing`, the one offer component (`src/app/(public)/scan/[domain]/_modules/pricing.tsx`
+with `offer-stack.tsx`, drawn on `/pricing` and the report close).
 
 ---
 
 ## LinkedIn: the launch post
 
-> ReachKit has a launch price, and it ends on a fixed date.
+> Right now, somebody is asking ChatGPT who to hire for exactly what you do.
 >
-> What it does: when your buyers ask Google or ChatGPT what to use, the businesses that get named
-> are the ones with pages that answer the question. ReachKit writes those pages from facts on your
-> own site and publishes them there, up to 7 a week, new or updated. You don't write a word.
+> It's answering. With a name. Is it yours?
 >
-> The launch price:
-> → €49 a month if you start by 23:59 UTC on Friday 15 Jan 2027, and you keep it for as long as
->   you stay.
-> → New customers pay €79 a month from 16 Jan. The date won't move.
-> → Launch customers also get a video of their report from me, two check-ins and my direct email.
+> I built ReachKit so it can be. Every week it writes pages that answer what your buyers ask Google
+> and AI, from facts on your own site, and publishes them there. Up to 7 a week, new or updated.
+> Setup takes about 10 minutes, then it runs on its own. You never write a word.
 >
-> For every customer: set up in about 10 minutes, or we do it with you on a call. And if it's not
-> worth it to you in your first 30 days, reply to any of our emails and we refund your first
-> payment in full.
+> It's launch week, so I've done something slightly unhinged:
+> → €537 of work every month, for €49.
+> → Start by 23:59 UTC on Friday 15 Jan 2027 and that €49 is locked for as long as you stay. New
+>   customers pay €79 from 16 Jan. That's €360 a year you keep.
+> → The first 20 customers also get me: a setup call, a video of their report, two check-ins and
+>   my direct email. I do each one myself, so it stops at 20.
+> → 30-Day Worth-It Guarantee. Not worth it in your first 30 days? Reply to any of our emails and
+>   we refund your first payment in full.
 >
-> Start with the free scan. It shows who Google and AI send your buyers to today, and the
-> questions no page of yours answers. Under a minute, no account:
+> The date won't move. Not even if you ask nicely.
+>
+> Start with the free scan. Under a minute, no account, and it shows who Google and AI send your
+> buyers to instead of you:
 > https://reachkit.app/?ref=linkedin
 
-## X: the launch post (272 characters, the link counted as 23)
+## X: the launch post (250 characters, the link counted as 23)
 
-> ReachKit launch price: €49/month if you start by 15 Jan, kept for as long as you stay. New
-> customers pay €79 from 16 Jan.
+> Someone is asking ChatGPT who to hire for what you do. It's naming somebody.
 >
-> It writes pages that answer what your buyers ask Google and AI, and publishes them on your own
-> site.
+> ReachKit writes pages so it can be you. €537 of work every month, for €49 if you start by
+> 15 Jan. New customers pay €79.
 >
-> Start with a free scan: https://reachkit.app/?ref=x
+> Free scan, under a minute: https://reachkit.app/?ref=x
 
-## The last-week post (from Mon 11 Jan 2027; optional)
+## The last-week post (Monday 11 Jan 2027 only; optional)
 
-The site itself counts down from 23:59 UTC on 8 Jan ("Launch price ends in {days} days",
-`offer.launch.days`, `offer.ts:87`). Post once in that week, on Monday 11 Jan, and never after 15
-Jan. Same visual, taken that morning (the card then shows the count).
+On Mon 11 Jan the site itself says "5 days left to lock in €49 a month, not €79"
+(`offer.launch.days`, `offer.ts:64`). Post once, that day only: the "5" is true only then. Same
+visual, taken that morning (the card then shows "5 Days Left to Save €360").
 
 **LinkedIn**
 
-> The ReachKit launch price ends at 23:59 UTC this Friday, 15 Jan.
+> 5 days.
 >
-> Start by then and it's €49 a month for as long as you stay, with a video of your report from me,
-> two check-ins and my direct email. New customers pay €79 a month from 16 Jan. The date won't
-> move.
+> That's how long €49 a month has left. At 23:59 UTC on Friday 15 Jan it's gone. From Saturday,
+> new customers pay €79. The people who started by Friday? Still €49, for as long as they stay.
 >
-> Not sure yet? Run the free scan first. It shows who Google and AI send your buyers to, in under a
-> minute: https://reachkit.app/?ref=linkedin
+> Start by Friday: pages written and published on your site every week, Google and AI answers
+> watched every Monday, your whole site checked. €537 of work every month, for €49, locked for as
+> long as you stay. 30-Day Worth-It Guarantee.
+>
+> Run the free scan first. Under a minute:
+> https://reachkit.app/?ref=linkedin
 
-**X** (245 characters)
+**X** (174 characters, the link counted as 23)
 
-> The ReachKit launch price ends at 23:59 UTC on Fri 15 Jan.
+> 5 days left to lock in €49 a month for ReachKit. Friday 23:59 UTC it ends. New customers pay €79.
 >
-> Start by then: €49/month for as long as you stay.
-> New customers pay €79 from 16 Jan. The date won't move.
->
-> See who Google and AI send your buyers to first, free: https://reachkit.app/?ref=x
+> €537 of work every month, for €49. Free scan first: https://reachkit.app/?ref=x
 
 ---
 
@@ -101,42 +109,46 @@ website. Before the launch post or the same day. One per person, written to them
 to a group. Anyone who says no goes in `opted_out_on` in the private tracker and is never written
 to again.
 
-> Hi {name}, quick one: I've launched ReachKit. It writes pages that answer what buyers ask Google
-> and ChatGPT, and publishes them on your own site every week.
+> Hi {name}! I've launched ReachKit. Every week it writes pages that answer what buyers ask Google
+> and ChatGPT, and publishes them on your own site.
 >
-> Would you run the free scan on {domain}? It takes under a minute and shows who Google and AI
-> send your buyers to: https://reachkit.app/?ref={channel}
+> Would you run the free scan on {domain}? Under a minute, and it shows who Google and AI send your
+> buyers to: https://reachkit.app/?ref={channel}
 >
-> If you like what you see: start by 15 Jan and it's €49 a month for as long as you stay (new
-> customers pay €79 from 16 Jan), and I'll set it up with you.
+> If you like it: start by 15 Jan and it's €49 a month for as long as you stay (new customers pay
+> €79). The first 20 get me on a setup call, and I'd love you to be one of them.
 
 **Shorter (WhatsApp):**
 
-> Hey {name}! I've just launched ReachKit. Free scan shows who ChatGPT and Google send your buyers
-> to. Run it on {domain}? https://reachkit.app/?ref=whatsapp. Launch price €49/month if you start
-> by 15 Jan.
+> Hey {name}! I just launched ReachKit. Free scan shows who ChatGPT and Google send your buyers to.
+> Run it on {domain}? https://reachkit.app/?ref=whatsapp. €49 a month, locked, if you start by
+> 15 Jan.
 
 `{channel}` is the tag from README › *Channel links*: `whatsapp`, `linkedin` or `email`. After they
 run the scan, the next message is `scripts.md` §3, with the walkthrough video.
 
 ---
 
-## Evidence (live on production, read 2026-12-04)
+## Evidence (live on production, `main` `2f5e01a63`, `/pricing` read 2026-12-05)
 
-| Claim | Source |
+| Claim | Source (`src/lib/presentation/copy/keys/offer.ts` unless named) |
 |---|---|
-| Get Found Launch; €49 kept for as long as you stay; start by 23:59 UTC on 15 Jan 2027; €79 for new customers from 16 Jan 2027; the date won't move | `offer.name`, `offer.launch.line`, `offer.card.now.*`, `offer.card.later.line`, `offer.card.until` (`src/lib/presentation/copy/keys/offer.ts:84-100`); `LAUNCH_ENDS_AT`, `LIST_PRICE_EUR_CENTS` (`src/lib/config/constants/offer.ts:4-6`); `/pricing` read on production 2026-12-04 |
-| Video, two check-ins, direct email | `offer.card.video`, `.checkins`, `.email` (`offer.ts:102-104`) |
-| Set up in about 10 minutes, or on a call | `offer.promise.call` (`offer.ts:109`) |
-| 30 days, first payment refunded in full | `offer.guarantee.line` (`offer.ts:106`); Terms §4 |
-| Up to 7 a week, new or updated | `offer.cadence.page` (`offer.ts:34`); SPEC §1 *The pace* |
-| From facts on your own site; you don't write a word | `offer.found.line` (`offer.ts:42`); `landing.plan.time.line` (`landing.ts:59`) |
-| Who Google and AI send your buyers to; questions no page answers | `report.buyers.title` (`report.ts:762`); `report.top.offer` (`report.ts:759`) |
-| Under a minute, no account | `landing.hero.assurance` (`report.ts:539`) |
+| Get Found Launch; Get Found on Google and AI | `offer.name` (`:61`); `offer.card.found.title` (`:106`) |
+| Every week we write and publish pages; about 10 minutes, then it runs on its own | `offer.card.lead` (`:107`) |
+| Up to 7 a week, new or updated, live on your site | `offer.stack.pages.line` (`:112`); SPEC §1 *The pace* |
+| From facts on your own site; you never write a word | `offer.found.line` (`:38`); `landing.plan.time.line` (`landing.ts:59`) |
+| €537 of work every month, for €49 | `offer.stack.total` (`:123`); `price-anchors.md` |
+| €49 locked for as long as you stay; start by 23:59 UTC on 15 Jan 2027; €79 for new customers from 16 Jan; €360 a year | `offer.launch.line` (`:63`); `offer.card.save.title` (`:124`); `offer.setup.lock` (`:97`); `offer.card.until` (`:79`); `LAUNCH_ENDS_AT`, `LIST_PRICE_EUR_CENTS` (`src/lib/config/constants/offer.ts:4-6`); Terms §4 |
+| The first 20: setup call, report video, two check-ins, direct email; stops at 20 | `offer.extras.*` (`:129-145`); `offer.extras.why` (`:133`) |
+| 30-Day Worth-It Guarantee | `offer.guarantee.title`, `.line` (`:80-81`); Terms §4 |
+| The date won't move | `offer.card.until` (`:79`) |
+| 5 days left on Mon 11 Jan | `offer.launch.days` (`:64`); `launchState` rounds up whole days to `LAUNCH_ENDS_AT` (`src/lib/account/offer/launch.ts`) |
+| Who Google and AI send your buyers to | `report.buyers.title` (`report.ts`) |
+| Under a minute, no account | `landing.hero.assurance` (`report.ts:524`) |
 
-Never in these pieces: a ranking or a result in a number of days, a saving figure or percentage,
-"was", €79 without "new customers", a count of customers or spots, a customer name or quote (there
-are none yet).
+Never in these pieces: a ranking or a result in a number of days, "was", a percentage, €79 struck
+through or without "new customers", a guessed count of places, a customer name or quote (there are
+none yet).
 
 ## What to measure
 

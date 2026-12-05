@@ -9,16 +9,16 @@ fixed.
 | File | Holds |
 |---|---|
 | `README.md` | Goal, status, open owner decisions, readiness gates, change log |
-| `offer.md` | The Get Found Launch offer: what it is, the words to use and never use, the naming convention, value equation, stack, urgency, the money back, partner offer (deferred, D6) |
+| `offer.md` | The Get Found Launch offer: what it is, the words to use and never use, the naming convention, value equation, the €537 stack, urgency, the founder's extras for the first 20, the 30-Day Worth-It Guarantee, partner offer (deferred, D6) |
 | `icp-and-sources.md` | Who the first customers are, how to score them, where to find them |
 | `playbook.md` | Tactics: the pitch, the resources to make, the timeline to 15 Jan 2027 |
 | `scripts.md` | R4: outreach scripts (EN), follow-ups and the call agenda |
-| `offer-sheet.md` | R5: the one-page offer sheet, one to one only, valid to 15 Jan 2027 |
+| `offer-sheet.md` | R5: the one-page offer sheet, one to one, the same figures as `/pricing`, valid to 15 Jan 2027 |
 | `walkthrough-video.md` | R6: the 5-minute report walkthrough template |
-| `setup-call.md` | R8: the setup-call checklist, checked against `/setup` |
+| `setup-call.md` | R8: the Founder Setup Call checklist (first 20 customers), checked against `/setup` |
 | `social-posts.md` | R10: six LinkedIn and X posts, one finding each, and the posting calendar |
 | `check-ins.md` | R12: day-14 and day-30 check-ins and the referral ask |
-| `price-anchors.md` | R14: sourced price anchors for the stack |
+| `price-anchors.md` | R14: what each item costs elsewhere and the €537 monthly total, as `/pricing` prints them |
 | `launch.md` | R15: the launch post (LinkedIn, X), the last-week post and the founder note |
 | `lead-mail-launch-ends.md` | R16: draft copy of the lead mail "Launch price ends 15 Jan", and who would build it |
 | `lead-week.md` | R17: one week of leads, ten minutes a day, no ad spend |
@@ -35,31 +35,37 @@ sales frame is from his sales training. Applied to ReachKit by commercialization
 50 paying customers, each with a page live on their own domain, without buying attention first.
 This is an internal goal: it is never said to a customer, and it is not a cap or a count. Everyone
 whose subscription starts by 23:59 UTC on Friday 15 Jan 2027 is a launch customer on €49 a month
-for as long as they stay; new customers pay €79 a month from 16 Jan 2027. The goal is reviewed on
-16 Jan 2027.
+for as long as they stay; new customers pay €79 a month from 16 Jan 2027. The first 20 of them also
+get the founder's extras. The goal is reviewed on 16 Jan 2027.
 
 ## The rules this plan works inside
 
-1. **The 30-day money back** (owner, 2026-12-04, #3645 ruling 4; SPEC §1 *30-day money back*).
-   Every buyer may ask for their first payment back within 30 days, once per business; the owner
-   refunds by hand (`docs/walk/refund.md`) and access ends. It may be said in public and one to
-   one, in its own words. In the product it never sits in a mail. The setup promise, "Set up in
-   about 10 minutes, or we do it with you on a call", may stand in public too.
+1. **The 30-Day Worth-It Guarantee** (owner, 2026-12-04, #3645 ruling 4, named on #3656; SPEC §1
+   *30-day money back*). Every buyer may ask for their first payment back within 30 days, once per
+   business; the owner refunds by hand (`docs/walk/refund.md`) and access ends. It may be said in
+   public and one to one, in its own words. In the product it never sits in a mail. The setup
+   promise for every buyer is "Set up in about 10 minutes, and we do the rest"; the setup call is a
+   founder's extra for the first 20 only (#3656).
 2. **Every free scan is a public card on `/scans`** (SPEC §2). We never scan a prospect's site for
    them. We show what AI says about their market by asking an AI by hand, and they run the scan.
 3. **English first** (owner, 2026-11-15, D10). English-speaking businesses in English-speaking
    countries. No cold email for now (D11): the researched leads are reached by a LinkedIn
    connection plus a message, and by public posts. Anyone who says no is never contacted again
    (`opted_out_on` in the tracker).
-4. **Customer words** (owner, 2026-12-04, #3645; replaces the 2026-11-20 words of #2981). Say
-   "Get Found Launch" as the name, "launch price" and "launch customer", "€49 a month if you start by
-   23:59 UTC on 15 Jan 2027, kept for as long as you stay", "new customers pay €79 a month from
-   16 Jan 2027", and "Set up in about 10 minutes, or we do it with you on a call". Never "spots",
-   "first 50", a count, "was", "% off", a saving or annual figure, €79 struck through or without
+4. **Customer words** (owner, 2026-12-04, #3645 and #3656). Say "Get Found Launch" as the name,
+   "launch price" and "launch customer", "€537 of work every month, for €49", "lock in €49 a month
+   if you start by 23:59 UTC on 15 Jan 2027, kept for as long as you stay", "new customers pay €79 a
+   month from 16 Jan 2027", "save €360 every year you stay", "the founder's extras, for the first
+   20 customers", "30-Day Worth-It Guarantee", "Set up in about 10 minutes, and we do the rest" and
+   "Start Now for €49 a Month". A saving is said only against the €79 new customers pay from
+   16 Jan. Never "spots", "first 50", a guessed count, "was", "%", €79 struck through or without
    "new customers", a ranking promise or a result in a number of days. The date never moves. The
    full list is `offer.md` › *Words*.
 5. **Offer names** follow the naming convention in `offer.md` (owner, 2026-12-04, #3645 ruling 5).
-6. **No compliance or legal step** (owner, 2026-12-04, #3645 rulings 2 and 3; #3646). What keeps a
+6. **Copy sells first** (owner, 2026-12-04; `docs/PROCESS.md` rule 7). Every line a stranger
+   reads makes them want to start: lead with what they get; a limit is said once, where asked. A
+   line that reads as a reason not to start is a defect. growth-marketing writes these lines.
+7. **No compliance or legal step** (owner, 2026-12-04, #3645 rulings 2 and 3; #3646). What keeps a
    claim true still applies: the price really rises on the date, the date is one constant, the money
    back is honoured, every figure has a source.
 
@@ -94,9 +100,9 @@ Warm outreach may start now. Strangers are not pushed to pay (signal openers, th
 | # | Decision | Recommended | Status |
 |---|---|---|---|
 | D1 | Price lock: €49 a month while they stay | Yes | **replaced 2026-12-04 (#3645 rulings 1 and 3): every subscription started by 23:59 UTC on 15 Jan 2027 keeps €49 while it runs. Live in Terms §4 *Launch price lock* and said to customers** |
-| D2 | The setup promise, plus "read your report and first page before you pay" | Yes | **ruled 11-15, lifted 2026-11-20 (#2981); the refund line replaced 2026-12-04 (#3645 ruling 4): a 30-day money back on the first payment, every buyer, said in public in its own words** |
+| D2 | The setup promise, plus "read your report and first page before you pay" | Yes | **ruled 11-15, lifted 2026-11-20 (#2981); the refund line replaced 2026-12-04 (#3645 ruling 4): a 30-day money back on the first payment, every buyer, named the 30-Day Worth-It Guarantee (#3656). The setup promise is now "Set up in about 10 minutes, and we do the rest"; the call is a founder's extra for the first 20 (#3656)** |
 | D3 | Credit: no page live in 7 days → second month free | Hold | **cut 2026-12-04 (#3645, the Hormozi pass's defaults)** |
-| D4 | Scarcity and end date | Yes | **replaced 2026-12-04 (#3645 rulings 1, 2, 3 and the defaults of ruling 4): no count, no cap, no spots anywhere; one date, 23:59 UTC on Fri 15 Jan 2027, never moved; €79 a month for new customers from 16 Jan 2027** |
+| D4 | Scarcity and end date | Yes | **replaced 2026-12-04 (#3645): one date, 23:59 UTC on Fri 15 Jan 2027, never moved; €79 a month for new customers from 16 Jan 2027. Scarcity ruled the same day on #3656: the founder's extras (setup call, report video, two check-ins, direct email) for the first 20 customers, a place never freed; counted from production (`offer_spots`), shown as "{left} of 20 left" from 5 taken** |
 | D5 | Raise the daily scan ceiling on outreach days (G4) | Size with commercialization | **ruled 11-15: keep 1,000¢; launch in small steps, no day planned past ~80 scans; Product Hunt waits** |
 | D6 | Partner (web designer) terms | Setup help only until commercialization rules | **ruled 11-15: no partner or affiliate channel now; deferred to Phase 2 or later** |
 | D7 | A "how did you hear about us" field or a fourth analytics event | Ask by hand | **ruled 11-15: tagged links per channel (`?ref=`), table below; stored since #2692** |
@@ -104,8 +110,8 @@ Warm outreach may start now. Strangers are not pushed to pay (signal openers, th
 | D9 | Lawyer and compliance work before revenue | — | **ruled 11-15 (#2698): none. 2026-12-04 (#3645 rulings 2 and 3, #3646): compliance removed as a concept and a gate until the owner brings it back** |
 | D10 | Market | — | **ruled 11-15 (#2698): English-speaking countries and businesses first. The German push waits** |
 | D11 | Cold email | — | **ruled 11-15 (#2698): none for now. The 111 researched leads are reached by LinkedIn (connection plus message) and public posts** |
-| D12 | Offer naming | — | **ruled 2026-12-04 (#3645 ruling 5): the convention in `offer.md` › *Naming convention*; Get Found Launch is the first name** |
-| D13 | When the launch post goes out (`launch.md`), while G1, G2 and the sell milestone (#3313) are open | **Post on Tue 8 Dec 2026.** The offer is already on every public page, the date does not move, and each week of waiting spends one of the six weeks. The pause rule (`playbook.md` §4) still stops outreach if a customer has no page live within a week | **open** |
+| D12 | Offer naming | — | **ruled 2026-12-04 (#3645 ruling 5): a reason-why word + "Get Found" + a bundle word; audience words only in ads; no result time; a name ends when its reason ends; rename after about 90 days or a two-week sag in scan-to-paid. Written out in `offer.md` › *Naming convention*; Get Found Launch is the first name** |
+| D13 | When the launch post goes out (`launch.md`), while G1, G2 and the sell milestone (#3313) are open | **Post on Tue 8 Dec 2026.** The offer is already on every public page, the date does not move, and each week of waiting spends one of the six weeks and leaves founder places to strangers. The pause rule (`playbook.md` §4) still stops outreach if a customer has no page live within a week | **open** |
 | D14 | The lead mail "Launch price ends 15 Jan" (`lead-mail-launch-ends.md`): the privacy notice today allows only the three nurture follow-ups and the win-back mail | **Yes: add this one mail to the privacy notice in the pull request that builds it (customer-success and an engineer), and send it once on Mon 11 Jan 2027 09:00 UTC** | **open** |
 | D15 | Anyone already told the old offer in writing ("first 50", "spots", "31 Jan 2027") | **Check the sent messages. If any went out, send that person one line with the new date before 8 Dec.** Checkout sells €79 from 16 Jan by code, with no coupon, so a 31 Jan promise cannot be kept after 15 Jan | **open; the Progress table shows 0 contacts, so likely none** |
 
@@ -134,16 +140,32 @@ and write it in `heard_from` in the private tracker. The three analytics events 
 
 ## Progress
 
-| Date | Contacts | Replies | Scans run | Calls | Paying | Set up in about 10 minutes, or a call | Refunds asked | Scan-to-paid (week) |
-|---|---|---|---|---|---|---|---|---|
-| 2026-11-15 | 0 | 0 | 0 | 0 | 0 | — | — | — |
-| 2026-12-04 (Get Found Launch live) | — | — | — | — | 0 | — | — | — |
+| Date | Contacts | Replies | Scans run | Calls | Paying | Founder places taken (of 20) | Set up (self / founder call) | Refunds asked | Scan-to-paid (week) |
+|---|---|---|---|---|---|---|---|---|---|
+| 2026-11-15 | 0 | 0 | 0 | 0 | 0 | — | — | — | — |
+| 2026-12-04 (Get Found Launch live) | — | — | — | — | 0 | 0 | — | — | — |
 
 Scan-to-paid is the week's payments ÷ the week's scans, from the two queries in `docs/RUNBOOK.md`
 §8. The name's first four weeks set the baseline for the rename rule (`offer.md` › *Naming
 convention*).
 
 ## Change log
+
+- 2026-12-05 (#3659; the offer as live on `main` `2f5e01a63` after #3656): every file matches
+  `/pricing` word for word. The setup call is a founder's extra for the first 20 customers, and no
+  file promises it, the video, the check-ins or the direct email to every buyer; every buyer keeps
+  "Set up in about 10 minutes, and we do the rest", €49 locked, the full plan and the 30-Day
+  Worth-It Guarantee (the new name of the money back). `price-anchors.md`: the "never add them up"
+  rule is replaced by owner ruling 1 on #3656 (a cost-elsewhere value at the low end of each source,
+  pages at one a week, one total: €537 of work every month, for €49); the old anchors A1–A5 are
+  retired for the card's four sourced figures. The saving is now said, only against the €79 new
+  customers pay from 16 Jan (€30 a month, €360 a year); never "was", a strike or "%". The button is
+  "Start Now for €49 a Month". `offer.md` gains the full naming convention (D12). The launch posts
+  are rewritten in the owner's tone (dramatic, extreme, not serious) and re-checked against PROCESS
+  rule 7 *Copy sells first*, now README rule 6; the lead mail "Launch price ends 15 Jan" is
+  rewritten to lead with what they keep and drops the extras (a mail never names places). Lines that
+  read as a reason not to start were rewritten across `scripts.md`, `playbook.md` and
+  `social-posts.md`. D2, D4 and D12 updated; the Progress table counts founder places.
 
 - 2026-12-04 (#3645, live as `b892fa3d8`): every file moved to the Get Found Launch offer: €49 a
   month for a subscription started by 23:59 UTC on Fri 15 Jan 2027, kept while it runs; €79 a month
