@@ -35,7 +35,7 @@ const squash = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N
 const isSiteName = (part: string, labels: string[]): boolean => [labels.join(""), labels.slice(0, -1).join(""), labels.at(-2)].includes(squash(part));
 
 /** A title's first part, with the next where the first alone would not say whose page it is; the host when it has none. */
-function linkText(source: CitedSource, keepNext: boolean): string {
+function linkText(source: Pick<CitedSource, "url" | "title">, keepNext: boolean): string {
   const [first, next] = source.title.replace(/[[\]]/g, " ").split(SEPARATOR_RE).map((part) => part.replace(/\s+/g, " ").trim()).filter(Boolean);
   return first === undefined ? hostOf(source.url) : next !== undefined && (keepNext || !first.includes(" ") || isSiteName(first, hostOf(source.url).split("."))) ? `${first}, ${next}` : first;
 }
@@ -49,7 +49,7 @@ function cut(text: string): string {
 }
 
 /** Each source's link text, no two alike: a shared first part keeps its next, and a later twin adds its address's last segment. */
-function linkTexts(sources: readonly CitedSource[]): string[] {
+function linkTexts(sources: readonly Pick<CitedSource, "url" | "title">[]): string[] {
   const own = sources.map((source) => linkText(source, false));
   const texts = sources.map((source, at) => cut(own.indexOf(own[at]!) === own.lastIndexOf(own[at]!) ? own[at]! : linkText(source, true)));
   return texts.map((text, at) => {
@@ -64,25 +64,24 @@ function safeHref(url: string): string {
 }
 
 const HEADING_RE = /^[ \t]*#{1,6}[ \t]+(.*?)[ \t]*#*[ \t]*$/;
+const ITEM_RE = /^[ \t]*[-*][ \t]+\[(.*)\]\(([^)\s]+)\)(.*)$/;
 
-/** The body without a sources section — the model's, or an earlier call's. */
-function withoutSources(markdown: string, say: typeof copy): string {
+/** The body without a sources section — the model's, or an earlier call's — and that section's lines. */
+function withoutSources(markdown: string, say: typeof copy): { body: string; list: string[] } {
   const lines = markdown.split("\n");
   const at = lines.findIndex((line) => isSourcesHeading(HEADING_RE.exec(line)?.[1] ?? "\n", say));
-  if (at === -1) return markdown;
+  if (at === -1) return { body: markdown, list: [] };
   const next = lines.findIndex((line, index) => index > at && HEADING_RE.test(line));
-  return [...lines.slice(0, at), ...(next === -1 ? [] : lines.slice(next))].join("\n");
+  return { body: [...lines.slice(0, at), ...(next === -1 ? [] : lines.slice(next))].join("\n"), list: lines.slice(at + 1, next === -1 ? undefined : next) };
 }
 
-/**
- * The body, ending with the list of the market pages it cites. Idempotent:
- * a body that already ends with the list is given the same one again, so it
- * can be re-run after a repair moved a citation. A body that cites no market
- * page gets no list.
- */
-export function withSources(markdown: string, sources: readonly CitedSource[], as: SourcesAs): string {
+/** The body, ending with the list of the market pages it cites; idempotent, so it can be re-run after a repair moved a
+ *  citation. A body that cites none gets no list. A stored page's list may cite pages its pack never read, so with
+ *  `keepStored` each stored line the body still links and no source holds follows them, its date as written. */
+export function withSources(markdown: string, sources: readonly CitedSource[], as: SourcesAs, keepStored = false): string {
   const say: typeof copy = (key, vars) => copyIn(as.language, key, vars);
-  const body = withoutSources(markdown, say).replace(/\s+$/, "");
+  const { body: unlisted, list } = withoutSources(markdown, say);
+  const body = unlisted.replace(/\s+$/, "");
   const linked = new Set(linksOf(body).map(urlKey));
   const cited: CitedSource[] = [];
   // A page is dated by the first of its claims that keeps the page's date: a second-hand claim keeps none.
@@ -93,14 +92,16 @@ export function withSources(markdown: string, sources: readonly CitedSource[], a
     if (at === -1) cited.push(source);
     else if (!hasDate(cited[at]!) && hasDate(source)) cited[at] = source;
   }
-  if (cited.length === 0) return body === markdown.replace(/\s+$/, "") ? markdown : `${body}\n`;
-  const labels = linkTexts(cited);
+  const held = new Set(cited.map((source) => urlKey(source.url)));
+  const kept = (keepStored ? list : []).map((line) => ITEM_RE.exec(line) ?? ["", "", "", ""]).filter(([, , url]) => linked.has(urlKey(url!) ?? "\n") && !held.has(urlKey(url!)) && held.add(urlKey(url!)));
+  if (cited.length + kept.length === 0) return body === markdown.replace(/\s+$/, "") ? markdown : `${body}\n`;
+  const labels = linkTexts([...cited, ...kept.map(([, title, url]) => ({ title: title!, url: url! }))]);
   const items = cited.map((source, at) => {
     const dated = sourceDate(source);
     const own = dated === null ? [] : [dated === "undated" ? say("body.sources.undated") : say(`body.sources.${dated.said}`, { month: whenSaid(dated.at, as.language) })];
     const read = say("body.sources.read", { date: writePageDate(source.readAt, as.timeZone, as.tag) });
     return `- ${[`[${labels[at]}](${safeHref(source.url)})`, ...own, read].join(" · ")}`;
-  });
+  }).concat(kept.map(([, , url, after], at) => `- [${labels[cited.length + at]}](${safeHref(url!)})${after}`));
   return `${body}\n\n## ${say("body.sources.heading")}\n\n${items.join("\n")}\n`;
 }
 
@@ -124,13 +125,8 @@ export function currenciesOf(cell: string): Set<string> {
   return new Set([...renderOf(cell).matchAll(CURRENCY_RE)].map((match) => CURRENCY_NAME[match[0]] ?? match[0]));
 }
 
-/** One table, complete, or `null` where nothing worth a table is left.
- *
- *  A table may list its products down the side or across the top, so the
- *  pass does not assume which: while a cell is empty, the row or column with
- *  the largest share of empty cells is taken out — a product nothing is
- *  known about, or a criterion most products do not state — and on a tie the
- *  one that costs fewer filled cells. */
+/** One table, complete, or `null` where nothing worth a table is left: while a cell is empty, the row or column with the
+ *  largest share of empty cells goes (products may run either way), on a tie the one that costs fewer filled cells. */
 function completeTable(lines: readonly string[]): string[] | null {
   const header = cellsOf(lines[0]!);
   const delimiter = cellsOf(lines[1]!);

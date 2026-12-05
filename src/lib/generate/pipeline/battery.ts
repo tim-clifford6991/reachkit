@@ -83,7 +83,10 @@ export function batteryBasis(a: {
   const names = [site.businessName ?? "", site.domain.split(".")[0] ?? "", ...site.rivals];
   const passages = [...pack.facts.map((fact) => fact.passage), ...packStatements(pack), ...(pack.fitFact === undefined ? [] : [pack.fitFact.passage])];
   const cited = pack.claims.map((claim) => ({ ...claim, readAt: new Date(claim.readAt) }));
-  const withList = (markdown: string): string => withSources(markdown, cited, { language: pack.locale?.language ?? "en", tag: pack.locale === undefined ? PAGE_LOCALE : localeTag(pack.locale), timeZone: site.timeZone ?? null });
+  const listAs = { language: pack.locale?.language ?? "en", tag: pack.locale === undefined ? PAGE_LOCALE : localeTag(pack.locale), timeZone: site.timeZone ?? null };
+  const withList = (markdown: string): string => withSources(markdown, cited, listAs);
+  // A stored page laid again keeps the sources its body still links that its pack does not hold.
+  const withStoredList = (markdown: string): string => withSources(markdown, cited, listAs, true);
   const brief = {
     facts: passages,
     queries: searches,
@@ -101,7 +104,7 @@ export function batteryBasis(a: {
   };
   /** What `cites_market` holds the page to, as the writer is told it. */
   const citesMin = sourcesNeed(pack.type, pack.own);
-  return { ...a, template, length, noRoomFor, short, room, pageType, table, searches, names, passages, withList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > 183 ? [{ url: claim.url, ageAt: claim.ageAt }] : [])), rivalsNamed: namedRivals(site.rivals, pack.business.market) };
+  return { ...a, template, length, noRoomFor, short, room, pageType, table, searches, names, passages, withList, withStoredList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > 183 ? [{ url: claim.url, ageAt: claim.ageAt }] : [])), rivalsNamed: namedRivals(site.rivals, pack.business.market) };
 }
 
 export type BatteryBasis = ReturnType<typeof batteryBasis>;
@@ -196,7 +199,7 @@ export async function checkPage(
   at: { siteId: string; draftId: string; comparison: ComparisonSet; broken?: Set<HardRule>; fit?: FitVerdict; lay?: (writer: string) => string },
   settled = false
 ) {
-  const lay = at.lay ?? b.withList;
+  const lay = at.lay ?? b.withStoredList;
   const read = (text: string, laid: string, fit?: FitVerdict) => runHardRules(c, batteryInputs(b, page, text, at.comparison, settled, fit, laid));
   let writer = written;
   let markdown = at.lay?.(written) ?? written;
