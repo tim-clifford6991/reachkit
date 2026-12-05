@@ -1,25 +1,5 @@
-// SPEC §7 (2026-09-29, *Two pools of facts*; issue 1135) — what code holds a
-// finished body to once the market pool exists.
-//
-// **The sources list is written by code, never by the model.** A market fact
-// is cited inline, as a link beside the sentence that uses it; the page then
-// ends with a *Sources* list naming every such page, with the date it was
-// read and, where it was found, the source's own date. It is built from the links the body carries and the facts the brief
-// chose, so it cannot name a page the body does not cite or miss one it does.
-//
-// **A table never ships with an empty cell** (owner, 2026-10-02, round 1:
-// "we need a clear way to generate such tables ensuring all information is
-// filled and not ignored"). The research step reads each product's own
-// pricing and feature pages and retries once; what still cannot be read is
-// left out here rather than printed as "not stated": the product, or the
-// criterion, with the largest share of empty cells is taken out until none
-// is left. **A price keeps its own currency** (owner, D56; issue 1282):
-// nothing here converts, because no rate is a fact in either pool, and a
-// column whose prices are in more than one currency stands as its vendors
-// publish them.
-//
-// Both are pure passes over the body's Markdown, in the grammar the one
-// renderer parses.
+// SPEC §7: code, never the model, writes a page's sources list from the links its body carries, and no
+// table ships with an empty cell; a price keeps its own currency, since no rate is a fact in either pool.
 import type { Language } from "@/lib/locale/locales";
 import { copy } from "@/lib/presentation/copy";
 import { copyIn } from "@/lib/presentation/copy/translated";
@@ -46,9 +26,37 @@ export interface SourcesAs {
   timeZone: string | null;
 }
 
-function safeLabel(label: string): string {
-  const text = label.replace(/[[\]|]/g, "").replace(/\s+/g, " ").trim();
-  return text.length > 120 ? `${text.slice(0, 117).trimEnd()}…` : text;
+const SEPARATOR_RE = /\s*\|\s*|\s+[-–—·]\s+/;
+const TRAILING_RE = /[\s,:;\-–—·]+$/u;
+const hostOf = (url: string): string => URL.parse(url)?.hostname.replace(/^www\./, "") ?? url;
+const squash = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+// "Peec AI" names peec.ai: the host's labels, with or without its ending, ignoring case and spaces.
+const isSiteName = (part: string, labels: string[]): boolean => [labels.join(""), labels.slice(0, -1).join(""), labels.at(-2)].includes(squash(part));
+
+/** A title's first part, with the next where the first alone would not say whose page it is; the host when it has none. */
+function linkText(source: CitedSource, keepNext: boolean): string {
+  const [first, next] = source.title.replace(/[[\]]/g, " ").split(SEPARATOR_RE).map((part) => part.replace(/\s+/g, " ").trim()).filter(Boolean);
+  return first === undefined ? hostOf(source.url) : next !== undefined && (keepNext || !first.includes(" ") || isSiteName(first, hostOf(source.url).split("."))) ? `${first}, ${next}` : first;
+}
+
+/** At most 60 characters, cut at a word, never ending on a separator or an open bracket. */
+function cut(text: string): string {
+  if (text.length <= 60) return text;
+  let kept = (text.slice(0, 61).replace(/\s*\S*$/, "") || text.slice(0, 60)).replace(TRAILING_RE, "");
+  if (kept.lastIndexOf("(") > kept.lastIndexOf(")")) kept = kept.slice(0, kept.lastIndexOf("(")).replace(TRAILING_RE, "");
+  return `${kept}…`;
+}
+
+/** Each source's link text, no two alike: a shared first part keeps its next, and a later twin adds its address's last segment. */
+function linkTexts(sources: readonly CitedSource[]): string[] {
+  const own = sources.map((source) => linkText(source, false));
+  const texts = sources.map((source, at) => cut(own.indexOf(own[at]!) === own.lastIndexOf(own[at]!) ? own[at]! : linkText(source, true)));
+  return texts.map((text, at) => {
+    if (texts.indexOf(text) === at) return text;
+    const segment = URL.parse(sources[at]!.url)?.pathname.split("/").filter(Boolean).at(-1) ?? "";
+    return cut(`${text.replace(/…$/, "")} ${segment.replace(/(?:%[0-9a-f]{2}|[-_+])+/gi, " ")}`.trim());
+  });
 }
 
 function safeHref(url: string): string {
@@ -86,11 +94,12 @@ export function withSources(markdown: string, sources: readonly CitedSource[], a
     else if (!hasDate(cited[at]!) && hasDate(source)) cited[at] = source;
   }
   if (cited.length === 0) return body === markdown.replace(/\s+$/, "") ? markdown : `${body}\n`;
-  const items = cited.map((source) => {
+  const labels = linkTexts(cited);
+  const items = cited.map((source, at) => {
     const dated = sourceDate(source);
     const own = dated === null ? [] : [dated === "undated" ? say("body.sources.undated") : say(`body.sources.${dated.said}`, { month: whenSaid(dated.at, as.language) })];
     const read = say("body.sources.read", { date: writePageDate(source.readAt, as.timeZone, as.tag) });
-    return `- ${[`[${safeLabel(source.title)}](${safeHref(source.url)})`, ...own, read].join(" · ")}`;
+    return `- ${[`[${labels[at]}](${safeHref(source.url)})`, ...own, read].join(" · ")}`;
   });
   return `${body}\n\n## ${say("body.sources.heading")}\n\n${items.join("\n")}\n`;
 }
