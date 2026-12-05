@@ -688,12 +688,12 @@ export async function researchMarket(
     const primary = (url: string): boolean => a.guidance === true && primaryAddress(url, rivalDomains);
     const rank = (page: ReadPage): number => (primary(page.url) ? 2 : 0) + (languagePack(a.locale.language).studyMethod.test(page.text) ? 1 : 0);
     const study = await serpOrganic(c, studyRead), studyReads = (await readRows(study.kind === "unmeasured" ? [] : study.value.organic)).pages.sort((x, y) => rank(y) - rank(x)), studies = studyReads.slice(0, RESEARCH.studies);
-    // No credible study page: a credible one already read takes the second slot, else the first readable result of a Google News search on the subject, kept with its publisher.
+    // No credible study page: a credible one already read takes the second slot, else up to both slots go to the readable results of a Google News search on the subject, in its order, kept with their publishers.
     const credible = (page: ReadPage): boolean => credibleAt(page.url, a.locale.language, [...inForce, ...rivalDomains]);
     const search = { ...newsReads({ ...a, recent: { searches: [studySubject({ target, market: a.marketWords?.[0], options: a.options })] } })[0]!, freshnessDays: CACHE_WINDOWS_D.serp };
-    const held = studies.some(credible) ? undefined : [...studyReads.slice(RESEARCH.studies), ...readable.slice(RESEARCH.topResults).map((read) => read.page)].find(credible), searched = studies.some(credible) || held !== undefined || c.capHit() ? null : await serpNews(c, search).then((rows) => readRows(rows.kind === "unmeasured" ? [] : rows.value)), backup = held ?? searched?.pages[0];
-    if (!studies.some(credible) && backup === undefined) console.warn(JSON.stringify({ event: "draft_credible_none", siteId: a.siteId, query: search.query, rows: searched?.rows ?? 0, read: searched?.pages.length ?? 0, refused: searched === null }));
-    found.push(...[...studies.slice(0, backup === undefined ? RESEARCH.studies : RESEARCH.studies - 1), ...(backup === undefined ? [] : [backup])].map((page) => ({ ...page, kind: primary(page.url) ? ("primary" as const) : ("study" as const) })));
+    const held = studies.some(credible) ? undefined : [...studyReads.slice(RESEARCH.studies), ...readable.slice(RESEARCH.topResults).map((read) => read.page)].find(credible), searched = studies.some(credible) || held !== undefined || c.capHit() ? null : await serpNews(c, search).then((rows) => readRows(rows.kind === "unmeasured" ? [] : rows.value)), backups = held === undefined ? (searched?.pages ?? []).slice(0, RESEARCH.studies) : [held];
+    if (!studies.some(credible) && backups.length === 0) console.warn(JSON.stringify({ event: "draft_credible_none", siteId: a.siteId, query: search.query, rows: searched?.rows ?? 0, read: searched?.pages.length ?? 0, refused: searched === null }));
+    found.push(...[...studies.slice(0, RESEARCH.studies - backups.length), ...backups].map((page) => ({ ...page, kind: primary(page.url) ? ("primary" as const) : ("study" as const) })));
   }
 
   // 2b. A Q&A's related searches measured before the claim calls, so a ceiling met there does not cost the page its
