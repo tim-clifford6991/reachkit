@@ -73,6 +73,7 @@ export async function startLiveEdit(a: LiveEdit): Promise<LiveEditOutcome> {
   if (waiting !== null) return { ok: false, refused: "pending_version", draftId: waiting.id };
 
   const { transition } = await import("@/lib/publish/machine");
+  await (await import("@/lib/fact-changes/stop")).editWins(a.siteId, a.liveDraftId, by, at);
   for (const refresh of refreshes) {
     for (const draft of refresh.drafts) {
       if (draft.state === "planned") await transition(draft.id, "skipped", by, { at, reason: "live_edit" });
@@ -90,9 +91,8 @@ export async function startLiveEdit(a: LiveEdit): Promise<LiveEditOutcome> {
   const opportunity = created[0];
   if (opportunity === undefined) return { ok: false, refused: "pending_version", draftId: null };
 
-  // The live version's dating is its own, and the new words are what move it.
-  delete meta.datedAs;
-  delete meta.mendOf;
+  // The live version's dating and its fact's change are its own, and the new words are what move it.
+  for (const key of ["datedAs", "mendOf", "correction", "correctedAt"]) delete meta[key];
   const draftId = await store.insertDraft({
     site_id: a.siteId,
     opportunity_id: opportunity.id,

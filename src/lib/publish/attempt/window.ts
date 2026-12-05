@@ -137,13 +137,14 @@ interface WaitingRow {
   site_id: string;
   state: string;
   veto_deadline: string | null;
+  correction?: unknown;
 }
 
 /** Pages due now: in review with the window run out (approved here) or approved, each told and publishable and due. */
 export async function dueApprovals(now: Date): Promise<readonly DueApproval[]> {
   const waiting = await publishDb()
     .from<WaitingRow>("drafts")
-    .select("id, site_id, state, veto_deadline")
+    .select("id, site_id, state, veto_deadline, correction:meta->correction")
     .in("state", ["in_review", "approved"]);
   if (waiting.error !== null) {
     throw new Error(`publish/window: could not read the pages in review: ${waiting.error.message}`);
@@ -166,9 +167,9 @@ async function approveIfDue(row: WaitingRow, now: Date): Promise<DueApproval | n
   // Disconnected since it entered review: it returns once the customer reconnects.
   if (destination === null) return null;
 
-  // Window still open: the one moment a missed mail is worth retrying.
+  // Window still open: the one moment a missed mail is worth retrying; a fact's change is told in the Monday mail.
   if (row.state === "in_review" && (row.veto_deadline === null || new Date(row.veto_deadline) > now)) {
-    await tell(row.id, destination.kind, now);
+    if (row.correction == null) await tell(row.id, destination.kind, now);
     return null;
   }
 
@@ -187,7 +188,7 @@ async function approveIfDue(row: WaitingRow, now: Date): Promise<DueApproval | n
 export async function dueApproval(draftId: string, now: Date): Promise<DueApproval | null> {
   const { data, error } = await publishDb()
     .from<WaitingRow>("drafts")
-    .select("id, site_id, state, veto_deadline")
+    .select("id, site_id, state, veto_deadline, correction:meta->correction")
     .eq("id", draftId)
     .in("state", ["in_review", "approved"])
     .limit(1);

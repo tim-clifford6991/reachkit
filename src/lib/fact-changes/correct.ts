@@ -108,7 +108,7 @@ export async function correctPage(a: {
   const store = generateStore();
   const meta = (typeof a.live.draft.meta === "object" && a.live.draft.meta !== null ? a.live.draft.meta : {}) as Record<string, unknown>;
   const first = corrected(a.words, a.mentions, new Map(), a.language);
-  const marker = { sets: a.changes.map((change) => change.key), at: a.url, changes: a.changes.map(({ old, was, now, url, readAt }) => ({ old, was, now, url, readAt })) };
+  const marker = { sets: a.changes.map((change) => change.key), at: a.url, from: a.live.draft.id, changes: a.changes.map(({ old, was, now, url, readAt }) => ({ old, was, now, url, readAt })) };
   const factsUsed = Array.isArray(meta.factsUsed) ? meta.factsUsed.map((fact) => resourced(fact, a.changes, a.language)) : meta.factsUsed;
   const versionMeta = { ...meta, heading: first.words.heading, description: first.words.description, faq: first.words.faq, factsUsed, datedAs: typeof meta.datedAs === "string" ? meta.datedAs : a.live.publishedAt.toISOString(), correction: marker };
   const grounded = resourced(a.live.draft.grounded_fact, a.changes, a.language);

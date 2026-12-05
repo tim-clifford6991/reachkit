@@ -18,6 +18,8 @@ vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create: crea
 
 import { ceilingRoom, startOfLocalDay, startOfNextLocalDay } from "@/lib/publish/ceilings";
 import { correctChangedFacts } from "@/lib/fact-changes";
+import { editWins, stopFactChange, weekNotices } from "@/lib/fact-changes/stop";
+import { dueApprovals, enterReview, publishDueAt } from "@/lib/publish/attempt/window";
 import { textRowOf } from "@/lib/measure/text-store";
 
 const ZONE = "America/New_York";
@@ -160,7 +162,7 @@ describe("issue #792 — a ceiling that cannot be counted holds, never counts no
   });
 });
 
-describe("a changed fact's corrections, run twice (SPEC §7)", () => {
+describe.each(["owner@example.com", "customer@example.com"])("a changed fact's corrections for %s, run twice (SPEC §7)", (email) => {
   const LIVE = "https://content.reachkit.app/aeo-vs-geo";
   const page = dogfood.drafts.find((row) => row.id.startsWith("b8c28f61"))!;
   const read = (id: string, scan: string, at: string, sentence: string) => {
@@ -181,7 +183,7 @@ describe("a changed fact's corrections, run twice (SPEC §7)", () => {
     const [first, firstText] = read("f-0", "scan-1", "2026-11-23T04:00:00.000Z", "ReachKit is €49 a month.");
     const [old, oldText] = read("f-1", "scan-1", "2026-11-30T04:00:00.000Z", "ReachKit is €49 a month.");
     const [now, nowText] = read("f-2", "scan-2", "2026-12-07T04:00:00.000Z", "ReachKit is €49 a month if you start by 15 Jan 2027, and €79 for new customers from 16 Jan.");
-    db.seed("users", [{ id: "u1", email: "owner@example.com" }]);
+    db.seed("users", [{ id: "u1", email }]);
     db.seed("sites", [site({ user_id: "u1", domain: "reachkit.app", publish_time: "09:00", competitors: ["otterly.ai", "Profound"] })]);
     db.seed("destinations", [{ id: "d1", site_id: "s1", kind: "hosted", deleted_at: null }]);
     db.seed("scans", [{ id: "scan-1", site_id: "s1", domain: "reachkit.app", created_at: "2026-11-30T04:00:00.000Z" }, { id: "scan-2", site_id: "s1", domain: "reachkit.app", created_at: "2026-12-07T04:00:00.000Z", report: report() }]);
@@ -194,8 +196,9 @@ describe("a changed fact's corrections, run twice (SPEC §7)", () => {
 
   it("stores one set, one undated version of the page and one call; a later run after it publishes adds nothing", async () => {
     await pass("2026-12-07T05:00:00.000Z");
+    const deadline = versions()[0]?.veto_deadline;
     await pass("2026-12-07T05:10:00.000Z");
-    expect([db.rows("fact_changes").length, versions().length, createMock.mock.calls.length]).toEqual([1, 1, 1]);
+    expect([db.rows("fact_changes").length, versions().length, createMock.mock.calls.length, versions()[0]?.veto_deadline]).toEqual([1, 1, 1, deadline]);
     expect(versions().map((row) => [row.scheduled_for, (row.meta as { datedAs?: string }).datedAs])).toEqual([[null, "2026-10-25T07:00:00.000Z"]]);
     const version = versions()[0]!;
     Object.assign(version, { state: "published" });
@@ -203,5 +206,41 @@ describe("a changed fact's corrections, run twice (SPEC §7)", () => {
     expect(await ceilingRoom("s1", new Date("2026-12-07T15:00:00.000Z"))).toEqual({ room: true });
     await pass("2026-12-08T05:00:00.000Z");
     expect([db.rows("fact_changes").length, versions().length, createMock.mock.calls.length]).toEqual([1, 1, 1]);
+  });
+
+  // This fixture fails today's battery in the fake world, so its version is brought to where a passing one stands.
+  const entered = async () => {
+    await pass("2026-12-07T05:00:00.000Z");
+    const version = Object.assign(versions()[0]!, { state: "generating", hard_rules_passed: true, rule_failures: null, transitions: [], approved_at: null });
+    expect(await enterReview({ draftId: String(version.id), at: new Date("2026-12-07T05:00:00.000Z") })).toEqual({ kind: "entered", told: true });
+    const set = db.rows("fact_changes")[0]!;
+    set.pages = (set.pages as Row[]).map((one) => ({ ...one, outcome: "corrected" }));
+    return version;
+  };
+
+  it.runIf(email !== "owner@example.com")("waits out one window with no page-ready mail, and its one link stops the whole set and keeps the topic", async () => {
+    const version = await entered(), goes = (await publishDueAt(String(version.id)))!.at.getTime();
+    expect([version.state, goes >= Date.parse("2026-12-08T05:00:00.000Z")]).toEqual(["in_review", true]);
+    expect(await dueApprovals(new Date(goes - 60_000))).toEqual([]);
+    expect(version.told ?? null).toBeNull();
+    expect((await dueApprovals(new Date(goes))).map((due) => due.draftId)).toEqual([version.id]);
+    // Read back inside its window for the Monday line and the stop.
+    Object.assign(version, { state: "in_review", approved_at: null, approved_by: null });
+    const [notice] = await weekNotices("s1", "scan-2");
+    expect([notice?.n, notice?.done]).toEqual([1, false]);
+    const token = decodeURIComponent(notice!.stopPath!.slice("/veto/".length)), topic = { ...db.rows("opportunities")[0] };
+    expect(await stopFactChange(token)).toMatchObject({ ok: false, reason: "used" });
+    expect([version.state, db.rows("opportunities")[0]]).toEqual(["skipped", topic]);
+    expect(await stopFactChange(token)).toMatchObject({ ok: false, reason: "used" });
+    await pass("2026-12-14T05:00:00.000Z");
+    expect([versions().length, await weekNotices("s1", "scan-3")]).toEqual([1, []]);
+  });
+
+  it.runIf(email !== "owner@example.com")("the customer's edit of the live page during the window wins: its change never publishes", async () => {
+    const version = await entered();
+    await editWins("s1", page.id, { kind: "customer", userId: "u1" }, new Date("2026-12-07T06:00:00.000Z"));
+    expect([version.state, await dueApprovals(new Date("2026-12-20T00:00:00.000Z"))]).toEqual(["skipped", []]);
+    expect(db.rows("fact_changes")[0]!.pages).toMatchObject([{ outcome: "left:edited", live: page.id }]);
+    expect(db.rows("publications").map((row) => [row.id, row.unpublished_at])).toEqual([["p-live", null]]);
   });
 });

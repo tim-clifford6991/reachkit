@@ -40,11 +40,14 @@ import type React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { Check, CircleQuestionMark, CircleStop, Clock, Info, Lock, MessageCircleWarning, type LucideIcon } from "lucide-react";
+import { Clock, Info, MessageCircleWarning } from "lucide-react";
 import { StopButton } from "./StopButton";
+import { CHIP, DOT, EYEBROW, SIGN_IN_PATH, Told, pagePanel, refusal, signInLink, split, type Read } from "./arms";
+import { FactChange } from "./fact-change";
+import { isFactStopToken, previewFactStop } from "@/lib/fact-changes/stop";
 import { copy } from "@/lib/presentation/copy";
 import { previewVetoLink, redeemVetoLink, vetoLinkPath } from "@/lib/publish/publishable";
-import type { PreviewResult, VetoPreview } from "@/lib/publish/publishable";
+import type { VetoPreview } from "@/lib/publish/publishable";
 import type { PlanReason } from "@/lib/opportunities/types";
 import { whyLineOf } from "@/app/(account)/app/calendar/card-lines";
 import { writtenDay } from "@/lib/opportunities/why";
@@ -108,19 +111,6 @@ async function withDeadline<T>(work: Promise<T>): Promise<T> {
   }
 }
 
-/**
- * What the token is bound to, or why it cannot be shown.
- *
- * The unknown arm is the honest one for a read that failed or hung: its line
- * says this is not a link ReachKit can act on, and a link it could not act on
- * is exactly what the reader is holding.
- */
-/** A veto link, or the Monday mail's link to a page not written yet. */
-type Read =
-  | { ok: true; preview: Omit<VetoPreview, "draftId"> }
-  | Exclude<PreviewResult, { ok: true }>
-  | { ok: false; reason: "written" };
-
 async function preview(token: string): Promise<Read> {
   try {
     return isPlannedStopToken(token)
@@ -183,54 +173,6 @@ const ARMS = {
  *  done arm renders only where the token also reads back as spent, so a
  *  `?done=1` on a live link shows the ask saying it is not stopped yet, and stops nothing. */
 const DONE = "done";
-
-/** The split, named once — the same two halves `/signin` draws. With no
- *  page to show (a refusal names none) the left half is the whole width. */
-const SPLIT = "grid grid-cols-1 lg:grid-cols-2";
-const SINGLE = "grid grid-cols-1";
-const HALF = "flex items-center justify-center px-4 py-12 sm:px-8 lg:px-18 lg:py-16";
-/** The accent half: a tint carrying the screen's own ink, never opacity on
- *  a saturated ground (the #937 contrast note on `/signin`). */
-const PANEL = `${HALF} bg-primary/10`;
-/** The interaction half: the white of the board, not the page ground. */
-const FORM_HALF = `${HALF} bg-base-100`;
-const COLUMN = "flex w-full max-w-100 flex-col gap-5";
-const PANEL_COLUMN = "flex w-full max-w-lg flex-col gap-5";
-const EYEBROW = "flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-base-content/70";
-/** The stopped arm's mark: a success-tinted square, as `R7-S5` draws it. */
-const CHIP = "grid size-12 flex-none place-items-center rounded-box";
-const CHIP_OK = `${CHIP} bg-success/10 text-success`;
-/** A link that could not be spent is not good news: a neutral square. */
-const CHIP_QUIET = `${CHIP} bg-base-200 text-base-content/70`;
-/** The window's two ends are dots, as the board draws them, not numbered steps. */
-const DOT = "";
-
-/**
- * The heading and line for a link that cannot be spent; only a spent link
- * says "Stopped", because only there was something stopped. Total over `VetoRefusal` — a
- * refusal that grows a fifth member fails to compile here rather than
- * falling through to a blank page.
- *
- * `expired` and `not_in_review` share a line. To the person holding the link
- * they are one fact — the moment to stop this page has passed — and the
- * difference between them is a fact about the page that this screen holds no
- * session to be told.
- */
-function refusal(reason: Exclude<Read, { ok: true }>["reason"]): { head: string; line: string; icon: LucideIcon } {
-  switch (reason) {
-    case "used":
-      return { head: copy("publish.veto.used.head"), line: copy("publish.veto.alreadyUsed"), icon: CircleStop };
-    case "expired":
-    case "not_in_review":
-      return { head: copy("publish.veto.closed.head"), line: copy("publish.veto.expired"), icon: Clock };
-    case "written":
-      return { head: copy("publish.veto.closed.head"), line: copy("publish.veto.written"), icon: Clock };
-    case "set_aside":
-      return { head: copy("publish.veto.set-aside.head"), line: copy("publish.veto.set-aside"), icon: Clock };
-    case "unknown":
-      return { head: copy("publish.veto.unknown.head"), line: copy("publish.veto.unknown"), icon: CircleQuestionMark };
-  }
-}
 
 /** The locale this page writes its moment and its volume in. DECISIONS
  *  2026-08-28 — "MVP is US-English only: one `SERP_LOCATION` constant" —
@@ -309,77 +251,6 @@ function writeSearch(query: string, volume: number | null): React.JSX.Element {
         <span className="ms-1">{copy("publish.veto.ask.row.volume", { volume: new Intl.NumberFormat(PAGE_LOCALE).format(volume) })}</span>
       )}
     </>
-  );
-}
-
-/** Where a reader who has stopped a page is sent to reach their plan.
- *  Written here rather than imported: the sign-in screen's own copy of it
- *  lives in a Client Component, and a server page reaching into one for a
- *  string would pull the client module into this route's graph. */
-const SIGN_IN_PATH = "/signin";
-
-/**
- * The split: the interaction on the left, and — where there is a page to
- * show — that page on the accent half. A helper returning markup rather than
- * a component, so the two arms stay the only components this file draws.
- */
-function split(left: React.ReactNode, panel: React.ReactNode | null): React.JSX.Element {
-  return (
-    <div className={panel === null ? SINGLE : SPLIT}>
-      <main className={FORM_HALF}>
-        <div className={COLUMN}>{left}</div>
-      </main>
-      {panel}
-    </div>
-  );
-}
-
-/**
- * The accent half: the page itself in a daisyUI `mockup-browser`, from the
- * draft the token is bound to. A draft that carries none of the three gets no
- * half. The opening is quoted as plain text, never rendered: this page has no session.
- */
-function pagePanel(p: { domain: string | null; title: string | null; excerpt: string | null; stopped?: boolean }): React.JSX.Element | null {
-  if (p.domain === null && p.title === null && p.excerpt === null) return null;
-  return (
-    <aside className={PANEL} data-testid="veto-panel">
-      <div className={PANEL_COLUMN}>
-        <div className="mockup-browser bg-base-100 shadow-(--shadow-card)">
-          <div className="mockup-browser-toolbar">
-            {/* The address is clamped by the box that holds it, in the UI
-                face: a site name can be any length. */}
-            <div className="border-base-300 bg-base-100 flex w-full min-w-0 items-center gap-2 rounded-full border px-3 py-1 text-sm">
-              <Lock size={16} strokeWidth={1.75} className="flex-none" aria-hidden />
-              <span className="truncate">{p.domain ?? ""}</span>
-            </div>
-          </div>
-          <div className="border-base-300 flex flex-col gap-2 border-t p-4">
-            {p.stopped ? (
-              <span className="badge badge-ghost gap-1 self-start">
-                <CircleStop size={16} strokeWidth={1.75} aria-hidden />
-                {copy("publish.veto.panel.stopped")}
-              </span>
-            ) : null}
-            {/* The page as it will read, not a heading of this screen. */}
-            {p.title === null ? null : <p className={`font-bold ${p.stopped ? "text-base-content/70" : ""}`} data-testid="veto-page-title">{p.title}</p>}
-            {p.excerpt === null ? null : (
-              <p className="text-base-content/70 text-sm" data-testid="veto-excerpt">
-                {p.excerpt}
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
-    </aside>
-  );
-}
-
-/** The quiet way into the plan: a signed-out reader reaches it through `/signin`. */
-function signInLink(): React.JSX.Element {
-  return (
-    <Link href={SIGN_IN_PATH} className="btn btn-soft btn-primary min-h-11 self-start">
-      {copy("publish.veto.calendar")}
-    </Link>
   );
 }
 
@@ -492,69 +363,14 @@ function Ask(p: { token: string; it: Omit<VetoPreview, "draftId">; failed?: bool
   );
 }
 
-/**
- * The done arm, and the refusals that wear its shape.
- *
- * **The done arm is `R7-S5`**: a success mark, `Stopped` as the heading,
- * the line saying the page won't go live, what happens instead, and the
- * quiet control — beside the page that was stopped. It earns the success
- * tint: it answers something the reader has just done.
- *
- * **A refusal is a line, not a tinted block**: a link that was already used
- * or has expired is not a success, and warn is edge and ink, never a fill.
- * `unknown` and `expired` name no draft, so they draw no page beside them.
- */
-function Told(p: {
-  head: string;
-  message: string;
-  /** The page the token was bound to — only a spent token has one. */
-  page: { title: string | null; domain: string | null; excerpt: string | null } | null;
-  /** The reader pressed the control and it worked. A refusal reaches this
-   *  component with `confirmed` unset. */
-  confirmed?: boolean;
-  /** A refusal's neutral mark, where the board draws one. */
-  icon?: LucideIcon;
-}): React.JSX.Element {
-  const Icon = p.icon ?? null;
-  return split(
-    <>
-      {p.confirmed ? (
-        <>
-          <span className={CHIP_OK} data-tone="ok" data-testid="veto-told">
-            <Check size={20} strokeWidth={1.75} aria-hidden />
-          </span>
-          <div role="status" className="flex flex-col gap-2">
-            <h1>{p.head}</h1>
-            <p>{copy("publish.veto.done.line")}</p>
-          </div>
-        </>
-      ) : (
-        // As in `Ask` (#328): with no title in this column, the head is the screen's `<h1>`.
-        <>
-          {Icon === null ? null : (
-            <span className={CHIP_QUIET} data-testid="veto-refused-chip">
-              <Icon size={20} strokeWidth={1.75} aria-hidden />
-            </span>
-          )}
-          <h1 className="text-xl">{p.head}</h1>
-        </>
-      )}
-      <p data-testid="veto-message">
-        {p.message}
-      </p>
-      {/* `/signin`, not the plan (#937): this page takes no session, so a link into the app hit a wall. */}
-      {signInLink()}
-    </>,
-    p.page === null ? null : pagePanel({ stopped: p.confirmed === true, ...p.page })
-  );
-}
-
 export default async function VetoPage(p: {
   params: TokenParams | Promise<TokenParams>;
   searchParams?: Query | Promise<Query>;
 }): Promise<React.JSX.Element> {
   const { token } = await p.params;
   const query = p.searchParams === undefined ? {} : await p.searchParams;
+  // A changed fact's stop spans many pages, so it has its own arms.
+  if (isFactStopToken(token)) return <Surface arms={ARMS}><FactChange token={token} pressed={query[DONE] !== undefined} read={await withDeadline(previewFactStop(token)).catch(() => null)} /></Surface>;
   const result = await preview(token);
 
   // The done arm is told by two things agreeing: the reader came back from
