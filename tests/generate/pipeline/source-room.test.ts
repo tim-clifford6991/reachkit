@@ -59,10 +59,11 @@ describe("a study page is credible by its host, never by a tier one passage earn
     const pages = ["https://www.techrepublic.com/a", "https://techrepublic.com/b", "https://www.theverge.com/c"].map((url) => ({ url }));
     expect(bySite(pages).slice(0, 2).map((page) => page.url)).toEqual(["https://www.techrepublic.com/a", "https://www.theverge.com/c"]);
   });
-  it("gives a study page that states its method the slot, and two stories off the page's subject after it (production, 5 Dec: market news took both slots)", () => {
-    const study = { url: "https://example.com/blog-survey", title: "Small business blogging report", text: "We surveyed 400 small businesses about their blogs." };
-    const stories = [{ url: "https://www.techrepublic.com/a", title: "Google Reveals AI Overviews and AI Mode Click Data", text: "" }, { url: "https://www.theverge.com/b", title: "Google made it easier to find your favorite websites in Search", text: "" }];
+  it("gives a study page that states its method the slot, then a story on the subject, and ranks off-subject stories' claims last (production, 5 Dec: market news led the pack)", () => {
+    const page = (url: string, title: string, text = "") => ({ url, title, text }), method = page("https://example.com/survey", "Blog report", "We surveyed 400 small businesses."), plain = page("https://example.com/post", "Blog post");
+    const fits = page("https://news.example/a", "Small business owners turn to automated blog writing"), off = page("https://www.techrepublic.com/a", "Google Reveals AI Overviews and AI Mode Click Data");
     const subject = studySubject({ target: "automated blog writing for small business", market: "content marketing service", language: "en" });
-    expect(studySlots([study], stories, { credible: () => false, subject, language: "en" }).map((page) => page.url)).toEqual([study.url, ...stories.map((story) => story.url)]);
+    expect(studySlots([plain, method], [fits, off], { credible: () => false, subject, language: "en" }).map((pages) => pages.map((each) => each.url))).toEqual([[method.url, fits.url], [off.url]]);
+    expect(byTier([{ url: off.url, tier: "publication" as const, offSubject: true as const }, { url: method.url, tier: "other" as const }]).map((fact) => fact.url)).toEqual([method.url, off.url]);
   });
 });

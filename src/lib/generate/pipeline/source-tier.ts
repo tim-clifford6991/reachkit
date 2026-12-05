@@ -99,10 +99,10 @@ export function studySubject(a: { target: string; market?: string; options?: boo
 // A text's topic words, stemmed; a page or story fits a topic where it holds at least half of its words.
 export const topicStems = (text: string, language: Language): Set<string> => new Set(stemKey(text, language).split(" ").filter((word) => word !== ""));
 export const holds = (topic: ReadonlySet<string>, text: string, language: Language, said = topicStems(text, language)): boolean => topic.size > 0 && [...topic].filter((word) => said.has(word)).length * 2 >= topic.size;
-/** The study slots: the page's own study pages that keep theirs (credible, or stating their method), then the stories whose title fits `subject`, then its other study pages; a story off the subject follows them, never dropped. */
-export function studySlots<T extends { title: string; text: string }>(studies: readonly T[], stories: readonly T[], a: { credible: (page: T) => boolean; subject: string; language: Language }): T[] {
+/** The study slots: the page's own study pages that keep theirs (credible, or stating their method), then the stories whose title fits `subject`, then its other study pages; and the stories off the subject, kept to follow every other claim. */
+export function studySlots<T extends { title: string; text: string }>(studies: readonly T[], stories: readonly T[], a: { credible: (page: T) => boolean; subject: string; language: Language }): [T[], T[]] {
   const keeps = (page: T) => a.credible(page) || languagePack(a.language).studyMethod.test(page.text), topic = topicStems(a.subject, a.language), fits = (page: T) => holds(topic, page.title, a.language)
-  return [...[...studies.filter(keeps), ...stories.filter(fits), ...studies.filter((page) => !keeps(page))].slice(0, RESEARCH.studies), ...stories.filter((page) => !fits(page))];
+  return [[...studies.filter(keeps), ...stories.filter(fits), ...studies.filter((page) => !keeps(page))].slice(0, RESEARCH.studies), stories.filter((page) => !fits(page))];
 }
 
 /** The pages behind a site's stored market changes (the news its weekly pass already bought), dated inside `newsMaxAgeDays`, each with its publisher: most words shared with `subject` first (a ranking, none dropped), then newest. */
@@ -169,9 +169,9 @@ export function citedIndependent(claims: readonly Pick<MarketFact, "url" | "tier
   return new Set(claims.filter((claim) => cited(claim.url) && TIERS.indexOf(claim.tier ?? "other") <= TIERS.indexOf("review")).map((claim) => siteOf(claim.url))).size;
 }
 
-/** Best tier first and a capped site's claims after every other, each tier in the order `within` gives it. */
-export function byTier<T extends { tier?: SourceTier; capped?: true }>(facts: readonly T[], within: (facts: T[]) => T[] = (same) => same): T[] {
-  const at = (fact: T): number => (fact.capped === true ? TIERS.length : TIERS.indexOf(fact.tier ?? "other"));
+/** Best tier first and a capped site's or an off-subject story's claims after every other, each tier in the order `within` gives it. */
+export function byTier<T extends { tier?: SourceTier; capped?: true; offSubject?: true }>(facts: readonly T[], within: (facts: T[]) => T[] = (same) => same): T[] {
+  const at = (fact: T): number => (fact.capped === true || fact.offSubject === true ? TIERS.length : TIERS.indexOf(fact.tier ?? "other"));
   return [...TIERS.keys(), TIERS.length].flatMap((rank) => within(facts.filter((fact) => at(fact) === rank)));
 }
 
