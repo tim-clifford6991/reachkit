@@ -8,6 +8,7 @@ import { dbAdmin } from "@/lib/db";
 import { siteLocale } from "@/lib/locale/site";
 import { figuresIn, type Figure } from "@/lib/market/prompts/misstated";
 import { vetoLinkPath } from "@/lib/publish/publishable/veto";
+import { isPublishingOn } from "@/lib/publish/switch";
 import type { Actor } from "@/lib/publish/types";
 import { setPages, storePages, type SetPage } from "./store";
 
@@ -98,7 +99,8 @@ export async function previewFactStop(token: string): Promise<FactStopRead> {
     return { ok: false, reason: "closed", at: Number.isFinite(at) ? new Date(at) : null, zone: set.zone };
   }
   const n = set.versions.filter((version) => version.state === "in_review").length;
-  if (n > 0) return { ok: true, set, n };
+  // While publishing is off no go-live time holds, so none is given.
+  if (n > 0) return { ok: true, set: (await isPublishingOn(read!.siteId)) ? set : { ...set, at: null }, n };
   const written = set.pages.filter((page) => page.draftId !== null);
   if (written.some((page) => page.outcome === "left:stopped") && written.every((page) => page.outcome === "left:stopped" || page.outcome === "left:edited")) return { ok: false, reason: "used", set };
   return set.versions.some((version) => version.state === "approved") ? { ok: false, reason: "closed", at: set.at, zone: set.zone } : { ok: false, reason: "unknown" };

@@ -143,7 +143,6 @@ export interface WeeklyDid {
 export interface WeeklyFact {
   /** The source page's path, or its home page's name. */
   readonly page: string;
-  readonly href: string;
   readonly new: string;
   /** The pages we change; 0 where every page was left. */
   readonly n: number;
@@ -282,7 +281,7 @@ function factRows(f: WeeklyFact): ListRow[] {
         ? { label: FACT.done[size], vars: { ...vars, n: String(f.n) } }
         : { label: FACT.pending[size], vars: { ...vars, n: String(f.n), day: f.when!.day, time: f.when!.time } };
   return [
-    { ...line, href: f.href, ...(!f.done && f.paused && f.n > 0 ? { detail: [{ text: FACT.paused[size], vars: { n: String(f.n) } }] } : {}), ...(f.stopHref === undefined || f.n === 0 ? {} : { links: [{ label: FACT.stop, href: f.stopHref }] }) },
+    { ...line, ...(!f.done && f.paused && f.n > 0 ? { detail: [{ text: FACT.paused[size], vars: { n: String(f.n) } }] } : {}), ...(f.stopHref === undefined || f.n === 0 ? {} : { links: [{ label: FACT.stop, href: f.stopHref }] }) },
     ...(f.k === 0 ? [] : [{ label: f.k === 1 ? FACT.left.one : FACT.left.many, vars: { k: String(f.k), old: f.old } }]),
     ...f.left.slice(0, WRITTEN_OUT).map((page) => ({ label: FACT.left.item, vars: { search: page.search }, href: page.href })),
     ...(f.k > WRITTEN_OUT ? [{ label: FACT.left.more, vars: { m: String(f.k - WRITTEN_OUT) } }] : []),
