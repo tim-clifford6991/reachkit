@@ -48,7 +48,6 @@
 import type { LinkRecord } from "./links-panel";
 import { now as clock } from "@/lib/config/now";
 import { dbAdmin } from "@/lib/db";
-import { copy } from "@/lib/presentation/copy";
 import { readRecordedFact } from "@/lib/generate/fact";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { readPack } from "@/lib/generate/pipeline/pack";
@@ -66,7 +65,7 @@ import { pageRecordFor } from "@/lib/publish/record";
 import { standingAtRead } from "./stage";
 import { readingOf } from "@/lib/measure/page-reading";
 import { readVisits } from "@/lib/publish/reads/visits";
-import { plannedUpdateOf } from "./planned";
+import { plannedUpdateOf, rewriteWhy } from "./planned";
 import { verdict } from "@/lib/opportunities/verdicts/verdict";
 import { takeDownStanding } from "@/lib/publish/take-down/standing";
 import { askedAs, doneWhen } from "../../calendar/store";
@@ -586,15 +585,6 @@ export async function readDraftRow(a: {
     // Read after the row above proved this account owns the draft, like the page record and the target.
     ruleFacts: await ruleFactsOf(a.site.siteId, row.opportunity_id),
   };
-}
-
-/** A fact rewrite's why: the sentence it was built around, cut at 25 words. */
-function rewriteWhy(target: DraftTarget, meta: unknown): DraftTarget {
-  const said = (meta as { factRewrite?: { now?: unknown } } | null)?.factRewrite?.now;
-  if (target.kind !== "target" || typeof said !== "string" || said.trim() === "") return target;
-  const words = said.trim().split(/\s+/);
-  const line = copy("calendar.reason.fact-changed", { new: words.length > 25 ? `${words.slice(0, 25).join(" ")}…` : words.join(" ") });
-  return { ...target, why: { fit: null, rival: null, ...target.why, factRewrite: line } };
 }
 
 /** The newest publication of this draft that went live, with its weekly reading and counted visits, or `null`. */
