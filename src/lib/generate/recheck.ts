@@ -46,7 +46,7 @@ const REFUSED: CostContext = {
   degraded: () => false,
 };
 
-export type NotCandidate = "not_stopped" | "entered_review" | "edited" | "no_page" | "not_rules" | "stale";
+export type NotCandidate = "not_stopped" | "correction" | "entered_review" | "edited" | "no_page" | "not_rules" | "stale";
 
 export interface RecheckWorld {
   site: SiteRuleInputs;
@@ -79,6 +79,8 @@ const builtAt = (row: DraftRow): number => Date.parse(packOf(row)?.builtAt ?? ""
 /** Why a stored row is not re-checked, or `null` where it is. */
 export function candidacy(row: DraftRow, now: Date): NotCandidate | null {
   if (row.state !== "needs_attention") return "not_stopped";
+  // A fact's correction is retried only by its own step, within its tries; a `skipped` one reads as the customer's no.
+  if (metaOf(row).correction !== undefined) return "correction";
   const moves = Array.isArray(row.transitions) ? (row.transitions as Partial<TransitionRecord>[]) : [];
   if (moves.some((move) => move?.to === "in_review")) return "entered_review";
   if (metaOf(row).first_edited_at !== undefined) return "edited";
@@ -199,12 +201,16 @@ export function retiredUnread(row: DraftRow, now: Date): string | null {
  *  for its promise figure has no clean exit (OR4), so it fails as its title. */
 export function retiredFor(outcome: RecheckOutcome): string | null {
   if (outcome.kind === "held") return "retired:title";
-  if (outcome.kind === "skipped" || outcome.passed) return null;
+  return outcome.kind === "checked" && !outcome.passed ? `retired:${stoppedBy(outcome).join(",")}` : null;
+}
+
+/** The stops a checked page that did not pass fails, and none where it passed. */
+export function stoppedBy(outcome: Extract<RecheckOutcome, { kind: "checked" }>): string[] {
+  if (outcome.passed) return [];
   // A warning never sets a page aside, so it never names why.
   const rules = [...new Set(outcome.failed.filter((failure) => stops(failure)).map((failure) => failure.rule))];
   // No rule failed: a check could not run at 0¢, and the record names which.
-  const causes = rules.length > 0 ? rules : [outcome.fit !== "passed" ? "fit_claim" : "do_not_claim"];
-  return `retired:${causes.join(",")}`;
+  return rules.length > 0 ? rules : [outcome.fit !== "passed" ? "fit_claim" : "do_not_claim"];
 }
 
 /** The fit check's stored verdict, kept only for the sentences today's reading still asks about. `undefined` where no

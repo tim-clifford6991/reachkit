@@ -7,7 +7,7 @@ import { CAPS } from "@/lib/config/constants";
 import { withCostContext } from "@/lib/costs";
 import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
 import { withoutUnfit } from "@/lib/generate/pipeline/repair";
-import { checkStoredAt0, type RecheckWorld } from "@/lib/generate/recheck";
+import { checkStoredAt0, stoppedBy, type RecheckWorld } from "@/lib/generate/recheck";
 import { renderOf } from "@/lib/generate/rules/text";
 import { generateStore, type DraftRow } from "@/lib/generate/store";
 import type { Language, Locale } from "@/lib/locale/locales";
@@ -131,17 +131,23 @@ export async function correctPage(a: {
     const done = corrected(a.words, a.mentions, call.texts, a.language);
     if (done.left.length > 0) return aside([...new Set(done.left.map((mention) => mention.place))].join(","));
     const version: DraftRow = { ...a.live.draft, id: draftId, title: done.words.title, grounded_fact: grounded, rule_failures: null, hard_rule_attempts: 0, meta: { ...versionMeta, heading: done.words.heading, description: done.words.description, faq: done.words.faq } };
-    const checked = await checkStoredAt0(version, done.words.body, { ...a.world, now: a.now, versionsAt: { url: a.url, draftIds: await store.versionsAt(a.siteId, a.url) } });
+    const world = { ...a.world, now: a.now, versionsAt: { url: a.url, draftIds: await store.versionsAt(a.siteId, a.url) } };
+    const checked = await checkStoredAt0(version, done.words.body, world);
     if (checked.kind !== "checked") return aside(checked.kind === "held" ? "title" : "no_page");
-    await store.patchDraft(draftId, { ...checked.patch, title: done.words.title, cost_cents: call.cents });
-    if (!checked.passed) return aside(`rules:${checked.failed.map((failure) => failure.rule).join(",")}`);
+    // Only a stop the correction adds holds back its true figure; one its live page fails today too is inherited.
+    const own = stoppedBy(checked);
+    const liveRun = own.length === 0 ? null : await checkStoredAt0({ ...a.live.draft, rule_failures: null, hard_rule_attempts: 0 }, a.words.body, world);
+    const inherited = liveRun?.kind === "checked" ? own.filter((rule) => stoppedBy(liveRun).includes(rule)) : [];
+    const meta = { ...(checked.patch.meta as Record<string, unknown>), ...(inherited.length === 0 ? {} : { correction: { ...marker, inherited } }) };
+    await store.patchDraft(draftId, { ...checked.patch, meta, hard_rules_passed: own.length === inherited.length, title: done.words.title, cost_cents: call.cents });
+    if (own.length > inherited.length) return aside(`rules:${own.filter((rule) => !inherited.includes(rule)).join(",")}`);
     const { enterReview, publishDueAt } = await import("@/lib/publish/attempt/window");
     const entry = await enterReview({ draftId, at: a.now });
     if (entry.kind !== "entered") return aside(entry.reason);
     entered = true;
     // The engines' date is the moment the corrected words go out; the planner's stays the live version's.
     const due = await publishDueAt(draftId);
-    if (due !== null) await store.patchDraft(draftId, { meta: { ...(checked.patch.meta as Record<string, unknown>), correctedAt: due.at.toISOString() } });
+    if (due !== null) await store.patchDraft(draftId, { meta: { ...meta, correctedAt: due.at.toISOString() } });
     console.log(JSON.stringify({ event: "fact_corrected", siteId: a.siteId, url: a.url, draftId, sets: marker.sets, cents: call.cents }));
     return { draftId, outcome: "corrected", cents: call.cents };
   }
