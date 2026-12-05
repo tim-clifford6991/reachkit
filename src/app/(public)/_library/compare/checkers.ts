@@ -47,7 +47,7 @@ export const CHECKERS: readonly Comparison[] = [
       "You want to know which searches buyers make and who wins them.",
       "You would rather have the pages written and put live for you.",
     ],
-    checked: CHECKED,
+    checked: "2026-12-05",
     sources: [
       { label: "Rank Math SEO Analyzer", href: "https://rankmath.com/tools/seo-analyzer/" },
       { label: "Rank Math pricing", href: "https://rankmath.com/pricing/" },
@@ -194,7 +194,7 @@ export const CHECKERS: readonly Comparison[] = [
       paragraphs: [
         "The report is well structured. It gives sub-scores for meta information, page quality, page and link structure, server configuration and external signals, then a prioritised task list with clear recommendations. It says what its bands mean: 80% and above is a strong foundation, 30% to 79% is room to improve.",
         "The suite around it is broad: ranking monitoring in Google Search including AI Overviews, backlink monitoring and uptime monitoring.",
-        "The free Basic plan gives 5 checks a day. On 2026-10-15 Premium was $69.90 a month for 50 a day, Professional $109.90 for 100 and Agency $239.90 for 200, before VAT, each with a 14-day free trial.",
+        "The free Basic plan gives 5 checks a day. On 2026-12-05 Premium was €59.90 a month for 50 a day, Professional €99.90 for 100 and Agency €209.90 for 200, before VAT, each with a 14-day free trial.",
       ],
     },
     does: ["results"],
@@ -205,7 +205,7 @@ export const CHECKERS: readonly Comparison[] = [
       { label: "Ranking monitoring", reachkit: "Partly: your market's searches, every Monday", them: true },
       { label: "Checks whether AI answers mention you", reachkit: true, them: "Partly: rankings in AI Overviews" },
       { label: "Puts pages live every week for you", reachkit: true, them: false },
-      { label: "Price", reachkit: `${P.price} a month`, them: "Free, paid plans from $69.90 a month" },
+      { label: "Price", reachkit: `${P.price} a month`, them: "Free, paid plans from €59.90 a month" },
     ],
     pickThem: [
       "You want a sub-scored page report with a task list.",
@@ -217,8 +217,11 @@ export const CHECKERS: readonly Comparison[] = [
       "You want issues listed across your site in one free scan.",
       "You want pages going live for you every week.",
     ],
-    checked: CHECKED,
-    sources: [{ label: "Seobility SEO Checker", href: "https://www.seobility.net/en/seocheck/" }],
+    checked: "2026-12-05",
+    sources: [
+      { label: "Seobility SEO Checker", href: "https://www.seobility.net/en/seocheck/" },
+      { label: "Seobility pricing", href: "https://www.seobility.net/en/pricing/" },
+    ],
   },
   {
     slug: "seoptimer",
@@ -305,7 +308,7 @@ export const CHECKERS: readonly Comparison[] = [
       "You want to know which searches buyers make and who wins them.",
       "You want pages written and put live for you.",
     ],
-    checked: CHECKED,
+    checked: "2026-12-05",
     sources: [
       { label: "Yoast online SEO checker", href: "https://yoast.com/tools/seo-checker/" },
       { label: "Yoast SEO plugin and Premium price", href: "https://yoast.com/wordpress/plugins/seo/" },
@@ -317,7 +320,7 @@ export const CHECKERS: readonly Comparison[] = [
     group: "checker",
     title: "ReachKit vs Sitechecker",
     description:
-      `Sitechecker checks your home page free in seconds, inside a platform for agencies. ReachKit scans up to ${P.pages} pages free, then puts pages live every week.`,
+      `Sitechecker checks your home page free, inside an agency platform. ReachKit scans up to ${P.pages} pages free, and its plan puts pages live every week.`,
     summary: "A free home page check inside an agency platform. ReachKit shows who gets your buyers and puts pages live.",
     intro:
       `Sitechecker's free check reads your home page for broken links, content issues and page speed, and its page promises the report in 2 seconds without sign up. Behind it is a platform built for agencies that manage many client sites. ReachKit is built for the business owner. Its free scan lists technical issues across up to ${P.pages} pages. It also shows the searches buyers make and who shows up instead of you.`,

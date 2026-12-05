@@ -274,7 +274,7 @@ export const OTHERS: readonly Comparison[] = [
       "Appfigures tracks apps in the App Store and Google Play. ReachKit checks and grows how buyers find your website on Google and in AI answers.",
     summary: "Appfigures tracks apps in the stores. ReachKit checks and grows how buyers find your site.",
     intro:
-      `Appfigures is app store data: keyword ranks, download and revenue estimates, and competing apps in the App Store and Google Play. ReachKit works on your website. It checks whether buyers find your website on Google and in AI answers, and writes up to ${P.weekPages} pages a week, new or updated, to change that. If your business lives in the stores, use Appfigures; if your website is how buyers find you, use ReachKit.`,
+      `Appfigures is app store data: keyword ranks, download and revenue estimates, and competing apps in the App Store and Google Play. ReachKit works on your website. Every Monday it checks whether buyers find you on Google and in AI answers. Then it puts up to ${P.weekPages} new or updated pages a week live. Use Appfigures for the stores, and ReachKit to be found on the web.`,
     theirs: {
       heading: "What Appfigures does well",
       paragraphs: [

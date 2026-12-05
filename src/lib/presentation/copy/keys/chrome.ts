@@ -451,7 +451,7 @@ export const CHROME_COPY = Object.freeze({
   "library.close.loop.1.line": "What buyers search and ask AI, and who they find instead of you.",
   "library.close.loop.2.title": "We pick the week’s pages",
   "library.close.loop.2.when": "up to {weekPages} a week",
-  "library.close.loop.2.line": "New pages, or updates to ones you have. Never filler.",
+  "library.close.loop.2.line": "New pages, or updates to ones you have, for what buyers ask.",
   "library.close.loop.3.title": "Your pages go live",
   "library.close.loop.3.when": "on your website",
   "library.close.loop.3.line": "Written from facts on your own site. Edit or stop any page first.",
