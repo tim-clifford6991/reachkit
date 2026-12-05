@@ -77,21 +77,23 @@ function pageTexts(page: KnownPage): string[] {
  *  texts, either side. Where both name the site's market, also as the market's own words read them. */
 export function pageScore(topic: PlannedTopic, page: KnownPage, market?: MarketWords | null): number {
   let best = 0;
+  // Once typed, the title is the question: a titled topic's searches are only its keywords, too weak for the subject route.
+  const titled = (topic.title ?? "").trim() !== "";
   for (const mine of textsOf(topic)) {
     for (const theirs of pageTexts(page)) {
-      const score = Math.max(topicSimilarity(mine, theirs), inMarketWords(mine, theirs, market));
+      const score = Math.max(topicSimilarity(mine, theirs), inMarketWords(mine, theirs, market, !titled || mine === topic.title));
       if (score > best) best = score;
     }
   }
   return best;
 }
 
-function inMarketWords(mine: string, theirs: string, market: MarketWords | null | undefined): number {
+function inMarketWords(mine: string, theirs: string, market: MarketWords | null | undefined, asks: boolean): number {
   if (market == null) return 0;
   const [a, b] = [marketTokens(mine, market), marketTokens(theirs, market)];
   const [kinds, others] = [kindsOf(mine), kindsOf(theirs)];
   const shared = kinds.some((kind) => others.includes(kind));
-  if (!a.joined || !b.joined) return shared ? sameSubject(mine, theirs, market) : 0;
+  if (!a.joined || !b.joined) return shared && asks ? sameSubject(mine, theirs, market) : 0;
   const score = topicSimilarity(a.tokens.join(" "), b.tokens.join(" "));
   // The market's price page, its definition, its list or its how-to answers every rewording of that one question (ruling 110).
   if (shared) return Math.max(score, KNOWN_CONTENT.COVERED_MIN);
@@ -104,7 +106,9 @@ function sameSubject(mine: string, theirs: string, market: MarketWords): number 
   if ([mine, theirs].some((text) => SHAPES.comparison.test(text.toLowerCase()))) return 0;
   const buyer = new Set(contentTokens(market.buyer));
   const subject = (text: string) => contentTokens(text.toLowerCase().replace(NOT_SUBJECT, " ")).filter((token) => !buyer.has(token)).join(" ");
-  const score = topicSimilarity(subject(mine), subject(theirs));
+  const [a, b] = [subject(mine), subject(theirs)];
+  // No subject word on a side is no evidence of one subject.
+  const score = a === "" || b === "" ? 0 : topicSimilarity(a, b);
   return score >= KNOWN_CONTENT.COVERED_MIN ? score : 0;
 }
 
@@ -126,8 +130,9 @@ const ADVICE = /\b(?:strateg(?:y|ies)|ways?|tips?)\b/;
 const LIST = /\b(?:best|top|compared|comparisons?|vs|versus|alternatives?)\b|\b(?:which|how to)\b.*\b(?:pick|choose)\b/;
 // A product noun alone is a list only where the text asks no price or definition of it.
 const PRODUCTS = /\b(?:tools|software|platforms|apps|trackers|checkers)\b/;
-// The type named once asks which to pick too, unless the text asks how to use one.
+// The type named once asks which to pick too, unless the text asks how to use one or what, why or whether of one.
 const PRODUCT = /\b(?:tool|platform|app|tracker|checker)\b/;
+const ASKS_OF_ONE = /^\W*(?:what|why|when|where|does|do|can|should|is|are)\b/;
 const NARROWS = /\blow[- ]cost\b|\bcost[- ]effective\b|\b(?:under|below|less than|up to|cheaper than)\s+\S+/g;
 // What a text asks and of which kind of product, and its year: the rest is its subject.
 const NOT_SUBJECT = new RegExp(`\\b(?:${MEASURE}|${IMPROVE}|what|is|are|means?|meaning|definition|prices?|pricing|costs?|best|top|which|how|to|compar\\w*|strateg(?:y|ies)|ways?|tips?|pick|choose|(?:tool|software|platform|service|option|app|tracker|checker|product)s?)\\b|\\b(?:19|20)\\d\\d\\b`, "g");
@@ -143,7 +148,7 @@ function kindsOf(text: string): Kind[] {
   const howTo = SHAPES.howTo.test(lower) || HOW_TO.test(lower), task = lower.replace(SHAPES.howTo, " ").replace(HOW_TO, " ");
   const tasks = TASKS.filter((t) => (howTo || (t.kind === "improve" && ADVICE.test(lower))) && t.words.test(task)).map((t) => t.kind);
   const kinds: Kind[] = [...KINDS.filter((k) => k.words.test(asked)).slice(0, 1).map((k) => k.kind), ...tasks];
-  return kinds.length > 0 ? kinds : PRODUCTS.test(lower) || (PRODUCT.test(lower) && !howTo) ? ["list"] : [];
+  return kinds.length > 0 ? kinds : PRODUCTS.test(lower) || (PRODUCT.test(lower) && !howTo && !ASKS_OF_ONE.test(lower)) ? ["list"] : [];
 }
 
 /**
