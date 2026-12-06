@@ -251,7 +251,7 @@ export interface HostedIdentity {
   offer?: { category: string; place: string | null; region?: string | null } | null;
 }
 
-interface IdentityRow {
+export interface IdentityRow {
   domain: string;
   site_name: string | null;
   home_title: string | null;
@@ -295,23 +295,24 @@ export async function hostedIdentity(a: { siteId: string; domain: string }): Pro
         .then((read) => (read.error === null ? mainSiteOf(read.data?.[0]?.main_site ?? null) : null))
         .catch(() => null),
     ]);
-    const row = profile.data?.[0];
-    const claim = Array.isArray(row?.claims)
-      ? row.claims.find((entry): entry is string => typeof entry === "string" && entry.trim() !== "")
-      : undefined;
-    const market = marketOf(site.data?.[0]?.market);
-    const job = emptyToNull(edits?.job ?? null) ?? market.job;
-    return {
-      // The main site's own Organization name where given, so page and markup never contradict it; else the stored brand.
-      name: mainSite?.organization.name ?? (row === undefined ? null : storedSiteName(row, row.home_title)) ?? a.domain,
-      logoType: emptyToNull(row?.logo_type ?? null),
-      line: job ?? emptyToNull(claim ?? null),
-      ...(mainSite === null ? {} : { mainSite }),
-      ...(market.offer === null ? {} : { offer: market.offer }),
-    };
+    return identityOfRows({ domain: a.domain, profile: profile.data?.[0], market: site.data?.[0]?.market, job: edits?.job ?? null, mainSite });
   } catch {
     return fallback;
   }
+}
+
+/** The identity off its stored rows, pure, so the scorecard (`scripts/panel/score.ts`) draws the page the host does. */
+export function identityOfRows({ domain, profile: row, market: stored, job, mainSite }: { domain: string; profile: IdentityRow | undefined; market: unknown; job: string | null; mainSite: MainSite | null }): HostedIdentity {
+  const claim = Array.isArray(row?.claims) ? row.claims.find((entry): entry is string => typeof entry === "string" && entry.trim() !== "") : undefined;
+  const market = marketOf(stored);
+  return {
+    // The main site's own Organization name where given, so page and markup never contradict it; else the stored brand.
+    name: mainSite?.organization.name ?? (row === undefined ? null : storedSiteName(row, row.home_title)) ?? domain,
+    logoType: emptyToNull(row?.logo_type ?? null),
+    line: emptyToNull(job) ?? market.job ?? emptyToNull(claim ?? null),
+    ...(mainSite === null ? {} : { mainSite }),
+    ...(market.offer === null ? {} : { offer: market.offer }),
+  };
 }
 
 /** Every live hosted page, newest first, on `host`: the sitemap is exactly this list and the render finds its page in

@@ -220,7 +220,7 @@ export function HostedHeader({ business, ping = false }: { business: HostedBusin
 
 /** The place the adopted market stores, with its region where one is stored
  *  and the name does not already carry it; `null` where none is stored. */
-function servesOf(business: HostedBusiness): string | null {
+export function servesOf(business: HostedBusiness): string | null {
   const place = business.offer?.place ?? null;
   if (place === null) return null;
   const region = business.offer?.region ?? null;
