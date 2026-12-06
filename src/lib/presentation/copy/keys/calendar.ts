@@ -386,6 +386,7 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.reason.asked.where": "Google shows this question with the results for “{term}”, seen {date}.",
   "calendar.reason.ai-gap.prompt": "Asked “{prompt}”, AI answers mention {competitor} and not you.",
   "calendar.reason.fit-fact": "Your site says: “{passage}”. This page builds on it.",
+  "calendar.reason.fact-changed": "Your site now says “{new}”. This rewrite builds the page around it.",
   "calendar.reason.angle": "Its angle: {promise}. {gap} of Google’s top 5 results promise the same.",
   "calendar.reason.angle.one": "Its angle: {promise}. 1 of Google’s top 5 results makes the same promise.",
   "calendar.reason.angle.none": "Its angle: {promise}. None of Google’s top 5 results promise it.",

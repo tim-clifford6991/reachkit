@@ -306,7 +306,7 @@ export async function regenerateRestarted(a: { siteId: string; draftId: string; 
 
 /** A page the day's fallback writes in its one cost context (SPEC §7): an update from the day's research, or a row's
  *  owed fix. Its one fix call is the pipeline's own. `now` is the run's due hour. */
-export async function writeFallback(page: PageInput & { publishDate: string }, now: Date, day?: CostContext, since = now): Promise<DayPageOutcome> {
+export async function writeFallback(page: PageInput, now: Date, day?: CostContext, since = now): Promise<DayPageOutcome> {
   const write = (cost: CostContext) => writePage({ ...page, attempts: 1 }, cost);
   const outcome = day === undefined ? await openDayCost({ scanId: page.report.scanId, siteId: page.siteId, since }, write) : await write(day);
   await settle(outcome, page.opportunity.id, now, page.site);

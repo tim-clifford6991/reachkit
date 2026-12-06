@@ -16,8 +16,8 @@ export interface MachineDraft extends DraftView {
   hardRulesPassed: boolean;
   /** `drafts.transitions`, append-only, read here only for whether the page ever entered review. */
   transitions: readonly TransitionRecord[];
-  /** An undated version correcting a changed fact on a live page (SPEC §7): no day's page, so no day ceiling holds it. */
-  correction?: boolean;
+  /** An undated version correcting a changed fact on a live page, or rewritten around one (SPEC §7): no day's page, so no day ceiling holds it. */
+  outside?: "correction" | "rewrite";
 }
 
 /** The seam for the veto leaf's predicate: approved and due. */
@@ -142,7 +142,7 @@ export const GUARD_FNS: Readonly<Record<GuardId, (c: GuardContext) => Promise<bo
     },
 
     async within_ceilings(c: GuardContext): Promise<boolean> {
-      return c.draft.correction === true || c.deps.hasCeilingRoom(c.draft.siteId, c.at);
+      return c.draft.outside !== undefined || c.deps.hasCeilingRoom(c.draft.siteId, c.at);
     },
 
     async destination_working(c: GuardContext): Promise<boolean> {

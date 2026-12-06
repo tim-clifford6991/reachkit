@@ -113,6 +113,8 @@ export interface TargetWhy {
   readonly rival: string | null;
   /** The points the committed week placed it by (`opportunities.plan_reason`). */
   readonly planReason?: PlanReason | null;
+  /** A rewrite around a fact the business changed: its why, the new sentence it was built around. */
+  readonly factRewrite?: string;
 }
 
 export type DraftTarget =

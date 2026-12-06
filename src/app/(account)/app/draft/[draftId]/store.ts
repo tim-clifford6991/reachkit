@@ -65,7 +65,7 @@ import { pageRecordFor } from "@/lib/publish/record";
 import { standingAtRead } from "./stage";
 import { readingOf } from "@/lib/measure/page-reading";
 import { readVisits } from "@/lib/publish/reads/visits";
-import { plannedUpdateOf } from "./planned";
+import { plannedUpdateOf, rewriteWhy } from "./planned";
 import { verdict } from "@/lib/opportunities/verdicts/verdict";
 import { takeDownStanding } from "@/lib/publish/take-down/standing";
 import { askedAs, doneWhen } from "../../calendar/store";
@@ -574,7 +574,7 @@ export async function readDraftRow(a: {
     // Read after the row above proved this account owns the draft, like the
     // page record: asking first would answer about a page the caller may
     // not see.
-    target: await targetOf(row.opportunity_id),
+    target: rewriteWhy(await targetOf(row.opportunity_id), row.meta),
     // After the same ownership proof: what the site already has, and the closest of it to this page.
     knownCheck: await knownCheckFor({
       siteId: a.site.siteId,
