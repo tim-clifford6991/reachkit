@@ -29,7 +29,7 @@ export interface FactChange {
 export type ChangedPage = { after: PageRead; gone: { text: string; figures: Figure[] }[]; now: string[] };
 
 /** One answer of the call, by the page's number in its input. */
-export type Answer = { page: number; kind: Figure["kind"]; unit: string; old: string[]; now: string };
+export type Answer = { page: number; kind: Figure["kind"]; unit: string; old: readonly string[]; now: string };
 
 const squash = (text: string): string => text.replace(/\s+/g, " ").trim();
 const fold = (text: string): string => squash(text).toLowerCase();
