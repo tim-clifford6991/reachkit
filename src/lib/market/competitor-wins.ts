@@ -1,4 +1,4 @@
-// SPEC §6 *A competitor wins, the site is absent*: a question a competitor in force is mentioned, linked, cited or ranked
+// SPEC §6 *Where topics come from*: a question a competitor in force is mentioned, linked, cited or ranked
 // on and the site is not becomes an `ai_gap` topic, titled as the buyer asks it. Pure, 0¢: the answers are a healthy
 // pass's stored reading, the wordings the site's own stored SERPs, the ranked rows the rivals' sizing cached.
 import { PLAN_DEPTH } from "@/lib/config/constants";

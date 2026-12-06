@@ -1,4 +1,4 @@
-// SPEC §7 *A page's screen* — where its regions stand, spelled once so the screen and its waiting state cannot differ.
+// SPEC §7 *This week and a page's screen* — where its regions stand, spelled once so the screen and its waiting state cannot differ.
 //
 // The head, the rail, then the tabs, in that order in the document, which is the order a phone draws them in. From
 // `lg` the screen fits the viewport as This Week's does: the head and the tabs make one column of about two thirds,

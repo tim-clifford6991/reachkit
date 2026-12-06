@@ -1,4 +1,4 @@
-// SPEC §7 *Five stages* — what a day's write reads once for the day, before any topic's pack is built.
+// SPEC §7 *Every day has new or updated content* — what a day's write reads once for the day, before any topic's pack is built.
 import { siteLocale } from "@/lib/locale/site";
 import { sitePagesFor, type Opportunity } from "@/lib/opportunities";
 import type { StoredReport } from "@/lib/scan/report";

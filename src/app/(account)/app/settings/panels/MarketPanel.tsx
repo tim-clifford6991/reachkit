@@ -1,4 +1,4 @@
-// SPEC §4 *Market and competitors* and *A changed market is measured now*: the website, the market and the country
+// SPEC §4 *A changed market is measured now*: the website, the market and the country
 // each change in a dialog through `../change-actions.ts`, the only writers of a declared answer. A changed market
 // starts a pass at once and says so; a website change lands at the weekly pass, dated before the Save.
 "use client";

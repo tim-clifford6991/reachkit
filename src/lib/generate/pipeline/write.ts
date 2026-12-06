@@ -259,7 +259,7 @@ const GAPS_TASK =
 const STALE_PRICES_TASK =
   `The live page states rival prices read more than ${RIVAL_PRICE_MAX_AGE_D} days ago: state each rival's price as \`pack.claims\` now give it, and drop a rival price no claim in \`pack\` states.`;
 
-/** SPEC §6 *A competitor wins, the site is absent*: the competitor a question's `ai_gap` row was found winning, which research reads first. */
+/** SPEC §6 *Where topics come from*: the competitor a question's `ai_gap` row was found winning, which research reads first. */
 export function competitorOf(o: Pick<Opportunity, "evidence">): string | null {
   return o.evidence.family === "write" ? (o.evidence.win?.competitor ?? null) : null;
 }

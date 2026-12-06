@@ -1,4 +1,4 @@
-// SPEC §7 *A page's screen* — the page's notes as daisyUI tabs above the article (WAI-ARIA tabs: arrows, Home and
+// SPEC §7 *This week and a page's screen* — the page's notes as daisyUI tabs above the article (WAI-ARIA tabs: arrows, Home and
 // End move; the tab is in `?tab=`, so a link or Back opens the same one). Every panel stays in the document so each
 // tab's `aria-controls` names a real element; only the chosen one is shown.
 "use client";

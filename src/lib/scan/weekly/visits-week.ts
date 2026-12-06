@@ -1,4 +1,4 @@
-// SPEC §6 *The Monday owner digest*: each paying hosted site's visits for the week before, by source, and the Search Console
+// SPEC §6 *The owner's digest*: each paying hosted site's visits for the week before, by source, and the Search Console
 // clicks on its live pages. Stored rows only, 0¢; counts only, never a visitor or a referrer.
 import { AI_BLOG_ENGINES, WEEK_PLAN } from "@/lib/config/constants";
 import type { MarketWeek } from "@/lib/mail/templates/ops/incident";

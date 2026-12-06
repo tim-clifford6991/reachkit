@@ -140,7 +140,7 @@ function readParts({ type, read, demand }: ReadHalf): PartMark[] {
 /** Whether a page must show a buyer asks it: documentation or an offering on a search with no measured volume. */
 export const mustShowDemand = (o: Pick<Opportunity, "volume">, type: ContentType): boolean => (o.volume?.kind ?? "unmeasured") === "unmeasured" && (type === "documentation" || type === "offering");
 
-/** SPEC §7 *How the type is decided* (owner, 2026-11-17, #2722): the owner's ladder, top down. */
+/** The owner's ladder for a page's type, top down (owner, 2026-11-17). */
 const LADDER: readonly ContentType[] = ["listicle", "how_to", "qa", "documentation"];
 /** The first organic results read for vendors' own pages: at least half of them make a results page a vendor one. */
 const VENDOR_TOP = 5;

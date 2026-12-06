@@ -1,4 +1,4 @@
-// SPEC §7 *Five stages* (owner, 2026-11-17, #2809) — a draft's research SERPs, asked in job steps before the write.
+// SPEC §7 *Strong, recent sources* (owner, 2026-11-17, #2809) — a draft's research SERPs, asked in job steps before the write.
 //
 // DataForSEO's live and high-priority SERPs link only Google's `google.com/goto` redirects, which no read can follow;
 // the normal standard queue returns the pages themselves, but in minutes, longer than one job step may wait. So the

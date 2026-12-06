@@ -91,10 +91,10 @@ const TIER_MODEL_IDS: Readonly<Record<Tier, string>> = Object.freeze({
   // Market inference, rivals, terms, searches and business fit: the one
   // judgement tier, sent the fixed request with thinking off (`FIXED_REQUEST`).
   sonnet: "claude-sonnet-5",
-  // The page and its fix (SPEC §7, *Five stages*). Opus 5.5 refuses a
+  // The page and its fix (SPEC §0 *Strongest models*). Opus 5.5 refuses a
   // sampling parameter and always thinks — `FIXED_REQUEST`, `TIER_EFFORT`.
   writer: "claude-opus-5-5",
-  // The research step's claims reading of outside pages (SPEC §7, *Five stages*): on the cited pages it quoted 2% off
+  // The research step's claims reading of outside pages (SPEC §0 *Strongest models*): on the cited pages it quoted 2% off
   // its page against Haiku 4.5's 13%, and answered inside its 20 s at p95. It thinks only between tools (`TIER_THINKING`).
   research: "claude-sonnet-5-5",
 });
