@@ -1,7 +1,7 @@
 // SPEC §6, issue 1478 — the owner's cost page, at `/app/costs`.
 //
 // What each site cost, each UTC day and the week, estimated beside billed,
-// with what the vendors' own accounts say and D34's two euros a day judged
+// with what the vendors' own accounts say and the test sites' day judged
 // on billed spend. Every figure is a sum of the rows `readCostPage` reads
 // (`src/lib/costs/site-day.ts`), so each equals the rows it came from.
 //

@@ -13,7 +13,7 @@
 //
 // They are warned about when they differ by more than 10% or by more than
 // 10¢, and not compared where the production ledger was not read. The
-// testing budget's €2 a day is judged on the box's own spend log, at the
+// test sites' day is judged on the box's own spend log, at the
 // vendor's charge where a row carries one; billed is account-wide, so it
 // includes production and is printed beside the cap, never against it.
 //
@@ -22,8 +22,7 @@
 import { TEST_DAY_EUR, USD_PER_EUR } from "@/lib/config/constants";
 import { ACTIVE_CPU_BUDGET_CPU_HOURS_PER_MONTH, monthDaysRead, TARGET } from "../vendor-snapshot.mjs";
 
-/** D34: €2 a day across all live testing, and where the warning starts —
- *  the pin the owner's cost page reads too (issue 1478). */
+/** The test sites' day and where its warning starts, as the owner's cost page reads them. */
 export const DAY_CAP_EUR = TEST_DAY_EUR.cap;
 export const DAY_WARN_EUR = TEST_DAY_EUR.warn;
 /** Billed and recorded are warned about past either of these (issue 1408). */
@@ -118,7 +117,7 @@ export interface DayLine {
   day: string;
   dataforseo: VendorDay;
   ai: VendorDay;
-  /** The box's own spend that day, from its spend log: what D34 caps. */
+  /** The box's own spend that day, from its spend log: what the test day caps. */
   judgedCents: number;
   state: "ok" | "warn" | "over";
 }
@@ -324,11 +323,11 @@ export function render(report: CostsReport): string {
   const billedOnly = (line: VendorDay): string => (line.billed === null ? "not known" : money(line.billed));
   lines.push(
     "",
-    `  Against the €${DAY_CAP_EUR} a day D34 allows (${money(report.capCents)}): ${both(today.judgedCents)}, the box's spend log`,
-    `  Billed, account-wide, includes production: DataForSEO ${billedOnly(today.dataforseo)}, AI ${billedOnly(today.ai)}. Not held against D34.`
+    `  Against the test sites' €${DAY_CAP_EUR.toFixed(2)} a day (${money(report.capCents)}): ${both(today.judgedCents)}, the box's spend log`,
+    `  Billed, account-wide, includes production: DataForSEO ${billedOnly(today.dataforseo)}, AI ${billedOnly(today.ai)}. Not held against the cap.`
   );
-  if (today.state === "over") lines.push(`  OVER: today's spend has reached €${DAY_CAP_EUR}. Stop and ask the owner before another live call (D34).`);
-  if (today.state === "warn") lines.push(`  WARNING: today's spend is past €${DAY_WARN_EUR.toFixed(2)} of the €${DAY_CAP_EUR} a day D34 allows.`);
+  if (today.state === "over") lines.push(`  OVER: today's spend has reached €${DAY_CAP_EUR.toFixed(2)}. Stop and ask the owner before another live call.`);
+  if (today.state === "warn") lines.push(`  WARNING: today's spend is past €${DAY_WARN_EUR.toFixed(2)} of the test sites' €${DAY_CAP_EUR.toFixed(2)} a day.`);
 
   if (report.byIssue.length > 0) {
     lines.push("", "  Test spend from the box today, by issue (recorded):");
@@ -343,7 +342,7 @@ export function render(report: CostsReport): string {
       ...(["dataforseo", "ai"] as const)
         .filter((vendor) => day[vendor].billed !== null && day[vendor].production === null)
         .map((vendor) => `${NAMES[vendor]} billed ${money(day[vendor].billed!)}; ${UNCOMPARED}`),
-      ...(day.state === "over" ? [`over €${DAY_CAP_EUR}`] : []),
+      ...(day.state === "over" ? [`over €${DAY_CAP_EUR.toFixed(2)}`] : []),
     ];
     lines.push(`  ${day.day.padEnd(11)} ${cell(day.dataforseo)} ${cell(day.ai)} ${both(day.judgedCents)}${notes.length === 0 ? "" : `  ${notes.join("; ")}`}`);
   }

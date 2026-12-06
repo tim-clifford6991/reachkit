@@ -1,7 +1,7 @@
 // tests/costs/spend-log.test.ts — SPEC §6 (owner, D57, issue 1286; issue 1408).
 //
 // `npm run costs`: what the vendors billed beside what we recorded, and the
-// day judged against D34's €2. Driven on fixture rows and a scratch file:
+// day judged against the test sites' day. Driven on fixture rows and a scratch file:
 // nothing is bought and the box's own logs are not touched.
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { reconcile, render, type LedgerRow, type Snapshot, type SpendRow } from "../../scripts/costs/report";
 import { appendSpend, readSpend } from "../../scripts/spend-log.mjs";
 import { readCostReport, readUserData } from "../../scripts/vendor-snapshot.mjs";
-import { USD_PER_EUR } from "../../src/lib/config/constants";
+import { CAPS } from "../../src/lib/config/constants";
 
 const FIXTURE = path.join(import.meta.dirname, "fixtures/spend.jsonl");
 const NOW = new Date("2026-10-06T12:00:00.000Z");
@@ -21,7 +21,7 @@ afterEach(() => {
   delete process.env.RK_SPEND_LOG;
 });
 
-describe("npm run costs — billed beside recorded, against €2 a day", () => {
+describe("npm run costs — billed beside recorded, against the test sites' day", () => {
   it("reads billed from the balance drop between the day's readings, with a deposit added back", () => {
     const report = reconcile({
       spend: spend(),
@@ -79,14 +79,14 @@ describe("npm run costs — billed beside recorded, against €2 a day", () => {
     expect(text).not.toContain("no admin key");
     expect(text).toContain("Billed, account-wide, includes production: DataForSEO not known, AI 500.00¢");
 
-    // €2 is converted at the pinned rate, and a row's own vendor charge counts over its estimate.
-    const cap = 2 * USD_PER_EUR.rate * 100;
+    // The test day is held in US cents, and a row's own vendor charge counts over its estimate.
+    const cap = CAPS.TEST_DAY_C;
     const row = (cents: number, charged: number | null = null): SpendRow => ({ at: "2026-10-06T10:00:00.000Z", issue: "1", script: "pass", source: "serp/google/organic", cents, billed: charged });
     const at = (rows: SpendRow[]) => reconcile({ spend: rows, ledger: [], snapshots: [], adminKey: true, now: NOW });
     expect(at([row(cap - 1)]).today.state).toBe("warn");
     expect(at([row(cap + 1)]).today.state).toBe("over");
     expect(at([row(1, cap + 1)]).today.state).toBe("over");
-    expect(render(at([row(cap + 1)]))).toContain("OVER: today's spend has reached €2. Stop and ask the owner");
+    expect(render(at([row(cap + 1)]))).toContain("OVER: today's spend has reached €8.92. Stop and ask the owner");
   });
 
   it("falls back to the vendor's own day total where no reading stands at the day's opening", () => {

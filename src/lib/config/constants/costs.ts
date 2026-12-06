@@ -95,9 +95,7 @@ export const VENDOR_LOW = Object.freeze({ runwayDays: 14, floorC: 1000 } as cons
  * US dollars for one euro.
  *
  * Every figure the product records is a US cent, the currency both vendors
- * bill in. The one euro figure is the testing budget's two euros a day
- * (`docs/PROCESS.md`, *Testing budget*), and `npm run costs` converts it
- * with this rate to judge the day.
+ * bill in. `npm run costs` judges the test sites' day in euros with this rate.
  *
  * `rate` is the European Central Bank's euro foreign exchange reference
  * rate for `asOf`: https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml.
@@ -110,11 +108,10 @@ export const USD_PER_EUR = Object.freeze({
   source: "ECB euro foreign exchange reference rate",
 } as const);
 
-/** The testing budget (`docs/PROCESS.md`, *Testing budget*), in euros: two a
- *  day across all live testing, judged on what the vendors billed where it
- *  is known, with a warning at one and a half. Read by `npm run costs` and the
- *  owner's cost page. */
-export const TEST_DAY_EUR = Object.freeze({ cap: 2, warn: 1.5 } as const);
+/** The test sites' day, `CAPS.TEST_DAY_C`, in euros: judged on what the vendors billed where it is known, with a
+ *  warning at three quarters. Read by `npm run costs` and the owner's cost page. */
+const TEST_DAY_CAP_EUR = CAPS.TEST_DAY_C / 100 / USD_PER_EUR.rate;
+export const TEST_DAY_EUR = Object.freeze({ cap: TEST_DAY_CAP_EUR, warn: TEST_DAY_CAP_EUR * 0.75 } as const);
 
 /** What one site's month brings in, in euro cents, net of sales tax:
  *  `PRICE_EUR_CENTS` with 21% tax taken out. The owner's cost page sets each
