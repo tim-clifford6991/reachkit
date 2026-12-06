@@ -5,8 +5,8 @@
 // market facts are read here, at writing time, from public pages: the
 // target's top results out of the stored top ten, the **own** pricing and
 // feature pages of each rival the page is about (`./source-tier.ts`), and the
-// first usable result of each search the title call wrote for the page's
-// sources. Each claim carries its source's tier.
+// results of the title call's searches for its sources that the picking call
+// chose (`./source-pick.ts`). Each claim carries its source's tier.
 // *Current insights* (D48, issue 1259) buys a search of the news in place of
 // the studies: what the market's category and its synonyms published inside
 // 30 days, each result with the date the search gives it and its source.
@@ -84,8 +84,9 @@ import { googleWrapper, isPlatformDomain, nameLetters, registrableDomain } from 
 import type { Locale } from "@/lib/locale/locales";
 import type { NewsRow } from "@/lib/vendors/dataforseo/types";
 import { inTurn, newestCredible, ownPagesFirst } from "./claims";
-import { byTier, bySite, cappedSites, compares, hostOf, mixOf, namedIn, pressWire, rivalsInScope, sameSite, tiered, withRoom, type SourceMix, type SourceTier } from "./source-tier";
+import { byTier, cappedSites, compares, hostOf, mixOf, namedIn, pressWire, rivalsInScope, sameSite, tiered, withRoom, type SourceMix, type SourceTier } from "./source-tier";
 import { readClaims, type SourceLabel } from "./claims-read";
+import { pickSources } from "./source-pick";
 import { sourcedBlocks, toOriginals, type SourcedBlock } from "./original";
 import { datedOf, datesOf, type ClaimDates, type PageDates } from "./dated";
 import { keywordOverview, serpOrganic } from "@/lib/vendors/dataforseo";
@@ -655,23 +656,18 @@ export async function researchMarket(
   // Each product's first page before any product's second, so the claim calls reach every option.
   const rivalReads = a.options === true ? [0, 1].flatMap((at) => rivalRows.flatMap((rows) => (rows[at] === undefined ? [] : [rows[at]]))) : rivalRows.flat();
 
-  // 2. Each of the page's own searches, read for its first usable result that is nobody's sales page.
+  // 2. The results of the page's own searches the picking call says are strong sources on its subject.
   const taken = new Set(topTen);
   const recent = a.recent === undefined ? null : await recentPages(c, { ...a, recent: a.recent }, notOurs, taken);
   const skipped = new Set<string>();
   const found: (ReadPage & Wanted)[] = recent === null ? [] : [...recent.pages];
   // Nobody's sales page, no paid press-release wire, and no site the week already cites enough.
   const eligible = (row: { url: string }): boolean => notOurs(row.url) && googleWrapper(row.url) === null && !pressWire(row.url) && !taken.has(row.url) && ![...inForce, ...rivalDomains, ...capped].some((rival) => sameSite(hostOf(row.url), rival));
-  const siteOf = (url: string): string => registrableDomain(url) ?? hostOf(url);
-  for (const read of c.capHit() ? [] : lookReads) {
-    const serp = await serpOrganic(c, read), organic = serp.kind === "unmeasured" ? [] : serp.value.organic;
-    for (const site of organic.map((row) => siteOf(row.url))) if (capped.has(site)) skipped.add(site);
-    // A site another search already gave the page goes after every other site.
-    const page = (await Promise.all(bySite(organic.filter(eligible), new Map(found.map((each) => [siteOf(each.url), 0]))).slice(0, RESEARCH.topResults).map((row) => fetchPage(row.url, row.publishedAt)))).find((each) => each != null);
-    if (page == null) continue;
-    found.push({ ...page.page, kind: "study" });
-    taken.add(page.page.url);
-  }
+  // Today's order across the searches: each one's first result, then each one's second.
+  const results = (c.capHit() ? [] : await Promise.all(lookReads.map((read) => serpOrganic(c, read)))).flatMap((serp) => (serp.kind === "unmeasured" ? [] : serp.value.organic)).sort((x, y) => x.position - y.position);
+  for (const site of results.map((row) => registrableDomain(row.url) ?? hostOf(row.url))) if (capped.has(site)) skipped.add(site);
+  const picked = await pickSources(c, { locale: a.locale, search: target, results: [...new Map(results.filter(eligible).map((row) => [row.url, row])).values()] });
+  for (const read of await Promise.all(picked.map((row) => fetchPage(row.url, row.publishedAt)))) if (read !== null) found.push({ ...read.page, kind: "study" });
 
   // 2b. A Q&A's related searches measured before the claim calls, so a ceiling met there does not cost the page its
   //     questions. A SERP with neither list leaves what the scan and the plan saw buyers ask, held to the market later.

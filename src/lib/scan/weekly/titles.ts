@@ -32,7 +32,7 @@ const SCHEMA = z.strictObject({
   ),
 });
 
-const TASK = [`Each of \`searches\` is a page this business will write this week. For each, give \`angles\`: ${ANGLE_ASK.pages}`, ANGLE_ASK.title, "A search with `news` is a page on that event: its title leads with `news.event` and a figure `news.claims` state, then the reader's outcome (\"{Event} Cut {What} {Figure}: How to …\"), and never this business's product, cadence or method.", "Give each search `look`: at most three Google searches, in this site's language and country (`locale`, else US English), that would find an independent publication, an official or primary page, or a dated study stating its method, about that page's own subject."].join(" ");
+const TASK = [`Each of \`searches\` is a page this business will write this week. For each, give \`angles\`: ${ANGLE_ASK.pages}`, ANGLE_ASK.title, "A search with `news` is a page on that event: its title leads with `news.event` and a figure `news.claims` state, then the reader's outcome (\"{Event} Cut {What} {Figure}: How to …\"), and never this business's product, cadence or method.", "Give each search `look`: at most three Google searches, in this site's language and country (`locale`, else US English), each for one fact the page needs backed (a figure, a rule, a date or a finding on its own subject), worded as a newspaper, an official body or a researcher would title the page that publishes it, never as a buyer comparing products, prices or opinions."].join(" ");
 const RETRY = [
   TASK,
   "Each search's `rejected` angles failed the `gates` named: term, it does not lead with the search's main noun phrase; banned, a hype word, a trope or a word said twice; claim, a clause about this business after the search's words, with or without a break, what it sells or promises, or a buyer the site does not state; promise_figure, a price leading a page not about price, or a news page's title without its event and a figure its claims state; pattern, the pattern does not fit the search; names, it names what no source writes; rival, it names a rival the search does not; restates, it adds nothing to the search; ask, it drops a word the search asks for, or the question it asks; fact, its passage was not shown. Give new angles that pass them.",
@@ -106,7 +106,7 @@ async function angleTitles(c: CostContext, siteId: string, rows: readonly Opport
     return { search: search.query, sources: [...sources, ...(news.hot === undefined ? [] : [news.hot.event, ...news.hot.claims])], ranks: search.ranks, rivals, offering, language: locale.language, ...news, ...(knowledge == null ? {} : { passages: knowledge.length }) };
   };
   // A page with no searches for its sources is asked once, its title kept where it passes.
-  const unlooked = (row: OpportunityRow): boolean => { const evidence = readOpportunity(row).evidence; return (evidence.family === "write" || evidence.family === "earn") && evidence.look === undefined; };
+  const unlooked = (row: OpportunityRow): boolean => { const evidence = readOpportunity(row).evidence; return (evidence.family === "write" || evidence.family === "earn") && evidence.lookFor === undefined; };
   const searches = all.filter((search) => staleTitle(search.row.title ?? "", context(search)) || unlooked(search.row));
   if (searches.length === 0) return { titled: 0, unreached: [] };
   const ask = (task: string, list: readonly Record<string, unknown>[]) =>
@@ -158,7 +158,7 @@ async function angleTitles(c: CostContext, siteId: string, rows: readonly Opport
   for (const [i, search] of searches.entries()) {
     const read = readOpportunity(search.row).evidence;
     if (search.query.trim() === "" || (read.family !== "write" && read.family !== "earn")) continue;
-    const evidence = { ...read, look: looks.get(i) ?? read.look ?? [] };
+    const evidence = { ...read, lookFor: looks.get(i) ?? read.lookFor ?? [] };
     const stored = (search.row.title ?? "").trim();
     // A stored claim is challenged by the best angle that neither claims nor restates its search, wherever the model ranked it.
     const unclaimed = storedFaults(stored, context(search)).includes("claim") ? repairedAngle((proposed.get(i) ?? []).filter((each) => claimsNothing(angleGates(each, context(search)))), context(search)) : null;

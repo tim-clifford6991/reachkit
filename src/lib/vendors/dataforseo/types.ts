@@ -76,6 +76,8 @@ export interface SerpOrganicRow {
   title: string;
   /** The day Google dates the result (its `timestamp`), where it shows one. */
   publishedAt?: string;
+  /** The text Google shows under the result (its `description`), where it shows one. */
+  snippet?: string;
   /** Google sent the result through its redirect and the response named no site for it: the row is nobody's. */
   unresolved?: true;
 }

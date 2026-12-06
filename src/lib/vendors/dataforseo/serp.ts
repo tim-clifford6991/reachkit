@@ -123,8 +123,8 @@ export function parseSerp(result: unknown): SerpResult[] | undefined {
       if (position === undefined || !domain) continue;
       const url = asString(item.url) ?? "";
       const host = resolvedHost({ domain, url, breadcrumb: asString(item.breadcrumb), websiteName: asString(item.website_name) });
-      const dated = /^\d{4}-\d{2}-\d{2}/.exec(asString(item.timestamp) ?? "")?.[0];
-      organic.push({ position, domain: host ?? "", url, title: asString(item.title) ?? "", ...(dated === undefined ? {} : { publishedAt: dated }), ...(host === null ? { unresolved: true as const } : {}) });
+      const dated = /^\d{4}-\d{2}-\d{2}/.exec(asString(item.timestamp) ?? "")?.[0], snippet = asString(item.description)?.trim();
+      organic.push({ position, domain: host ?? "", url, title: asString(item.title) ?? "", ...(dated === undefined ? {} : { publishedAt: dated }), ...(snippet ? { snippet } : {}), ...(host === null ? { unresolved: true as const } : {}) });
     } else if (item.type === "ai_overview") {
       aiOverview = parseAiOverview(item);
     } else if (item.type === "people_also_ask") {
