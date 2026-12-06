@@ -82,11 +82,11 @@ describe("against the vendors", () => {
   });
 });
 
-describe("the two euros a day", () => {
+describe("the test sites' day", () => {
   it("judges each day on billed spend where it is known", () => {
     const today = page.capDays[0];
     expect(today).toMatchObject({ day: "2026-10-17", judgedCents: 27, state: "ok" });
-    const over = costPage({ now: NOW, rows: [line({ day: "2026-10-17", estimated_cents: "300.0000" })], vendorDays: [], domains: new Map() });
+    const over = costPage({ now: NOW, rows: [line({ day: "2026-10-17", estimated_cents: "1100.0000" })], vendorDays: [], domains: new Map() });
     expect(over.capDays[0]?.state).toBe("over");
   });
 });
