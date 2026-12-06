@@ -25,6 +25,7 @@ import { sendOnboardingMails } from "@/lib/mail/onboarding";
 import { resolvesInDns } from "@/lib/egress/dns";
 import { applySetupChoice } from "@/lib/publish/setup/apply";
 import { hostFor } from "@/lib/publish/destinations/hosted/label";
+import { writePlace } from "@/lib/market/infer/stored";
 import type { SetupProgressState, SetupStepSave, SetupStore, SetupSubmission } from "../submit";
 import type { SetupStepId } from "../steps";
 import type { BusinessList } from "@/lib/site-profile/business/types";
@@ -111,34 +112,6 @@ async function writeLocale(siteId: string, key: string | undefined): Promise<voi
     await writeSiteLocale(siteId, locale);
   } catch (error) {
     console.warn(JSON.stringify({ event: "setup_locale_unwritten", siteId, detail: String(error) }));
-  }
-}
-
-/**
- * The founder's answer about where the business serves (SPEC §6, owner D67,
- * issue 1318). It wins over anything read, and it stands: no pass replaces
- * it. Empty is the answer that it sells nationally or online. Absent — the
- * field was never touched — writes nothing, and a pass reads the site. A
- * write that fails writes nothing either, for the same reason `writeLocale`
- * gives.
- */
-async function writePlace(siteId: string, answer: string | undefined): Promise<void> {
-  if (answer === undefined) return;
-  try {
-    const [{ placeOf }, { readSiteMarket, writeSiteMarket }] = await Promise.all([
-      import("@/lib/locale/place"),
-      import("@/lib/market/infer/stored"),
-    ]);
-    const site = await readSiteMarket(siteId);
-    if (site === null) return;
-    const place = placeOf(answer);
-    const held = site.stored.area;
-    // The same place keeps the search vendor's name for it.
-    const same = place !== null && held?.place !== null && held?.place !== undefined && held.place.name.toLowerCase() === place.name.toLowerCase();
-    const area = same ? { ...held!, by: "founder" as const } : { place, by: "founder" as const };
-    await writeSiteMarket(siteId, { stored: { ...site.stored, area } });
-  } catch (error) {
-    console.warn(JSON.stringify({ event: "setup_place_unwritten", siteId, detail: String(error) }));
   }
 }
 

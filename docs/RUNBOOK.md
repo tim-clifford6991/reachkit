@@ -236,7 +236,7 @@ events: `weekly/refresh/subject` with `first: true` when a setup completes (`src
 `publish/verify` after a publication (`src/jobs/engine.ts`), and `scan/finish-reads` after a free
 pass that left searches unread (`src/lib/scan/run.ts`).
 
-#### The box's trigger: a test site's re-run and test write
+#### The box's trigger: adding a test site, its re-run and test write
 
 `POST /api/ops/trigger` (`src/lib/ops/trigger.ts`) sends only the two test-site events below, only
 for the one `sites` row whose domain is the body's `"domain"` and whose `is_test` is true, and
@@ -259,6 +259,24 @@ day.
 curl -sS -X POST https://reachkit.app/api/ops/trigger \
   -H "Authorization: Bearer $(cat /root/ops/reachkit/secrets/box-trigger.secret)" \
   -H 'content-type: application/json' -d '{"kind":"test","domain":"reachkit.app"}'
+```
+
+**Adding a test site.** `{"kind":"site","domain":"<domain>","country":"<GB|IE|US|AU|CA|DE|AT|CH>","zone":"<IANA zone>","place":"<city>"}`
+(`src/lib/ops/test-site.ts`; `place` only where the business serves a city or town) adds a real business's public site as an
+unpaid test site and sends its first pass once. The account is the first `OWNER_EMAILS` address with `+test-<first 8 hex of
+sha256(domain)>` on its local part, `plan_status` `canceled` and no access; every mail goes there, never to the business.
+The site has `is_test`, the zone, setup done and no destination, so nothing is published, pinged or mailed to the business.
+After the shared refusals, all at 0¢ and before any write: any non-test site with that domain 409 `not_a_test_site`, four
+test sites already (`reachkit.app` counts) 409 `test_sites_full`, the test sites' shared day full 429 `spend_ceiling`.
+Accepted is 202 `{siteId, key}` (claim `site:<UTC date>:1`, cap 1); a domain already a test site creates and sends nothing,
+200 `{siteId, created: false}`, or 429 while today's claim is held. Cost: the first pass at most 150¢ (300¢ if it measures
+again), then about 35¢ a weekly re-run and 20–45¢ a test page. **No real business's domain goes in the repository, its tests,
+this page or an issue**; the coordinator names them to the owner outside it, and nobody opens `/scan/{domain}` for a test site.
+
+```bash
+curl -sS -X POST https://reachkit.app/api/ops/trigger \
+  -H "Authorization: Bearer $(cat /root/ops/reachkit/secrets/box-trigger.secret)" \
+  -H 'content-type: application/json' -d '{"kind":"site","domain":"example.com","country":"GB","zone":"Europe/London","place":"Leeds"}'
 ```
 
 Never `-v`, never `echo` the secret, never put it in a command logged to an issue. To rotate it, write a
