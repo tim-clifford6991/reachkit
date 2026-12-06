@@ -1,4 +1,4 @@
-// SPEC §6 *The Monday owner digest*: each paying site's line on the daily promise. The week before is read from its
+// SPEC §6 *The owner's digest*: each paying site's line on the daily promise. The week before is read from its
 // pages and `draft_days`, the coming week's supply from the Monday commit's `week_research` row. Stored rows only, 0¢.
 import { WEEK_PLAN } from "@/lib/config/constants";
 import type { MarketWeek } from "@/lib/mail/templates/ops/incident";

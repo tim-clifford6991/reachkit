@@ -33,7 +33,7 @@ function inputFor(a: { siteId: string; report: StoredReport; hostedHost: string 
   return { siteId, scanId: report.scanId, report, ownRanked: report.ownRanked, rankedCounts: rankedCountsOf(report), hostedHost, inventory, market: a.market ?? null, knowledge: a.knowledge ?? null, competitors, prompts, ...(a.known === undefined ? {} : { known: a.known }) };
 }
 
-/** SPEC §6 *A competitor wins, the site is absent*: each competitor's ranked rows its sizing cached, 0¢; a miss reads as nothing read. */
+/** SPEC §6 *Where topics come from*: each competitor's ranked rows its sizing cached, 0¢; a miss reads as nothing read. */
 export const cachedRivalRows = (siteId: string) => async (domains: readonly string[]): Promise<NonNullable<DeriveInput["rivalRows"]>> => {
   const locale = await siteLocale(siteId);
   const read = await Promise.all([...new Set(domains)].map(async (domain) => [domain, await storedRivalRows({ domain, locale, policyVersion: FREE_SCAN_POLICY_VERSION })] as const));
