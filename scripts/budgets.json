@@ -1,14 +1,14 @@
 {
   "citations": 3725,
-  "bytes": { "docs/SPEC.md": 69896, ".claude/agents": 118377 },
-  "testFiles": { "live": 581, "layout": 15 },
+  "bytes": { "docs/SPEC.md": 69896, ".claude/agents": 118086 },
+  "testFiles": { "live": 580, "layout": 15 },
   "lines": {
     "fileMax": 600,
     "areas": { "src/lib/opportunities": 9000, "src/lib/generate": 17010, "src/lib/publish": 12876 },
     "tests": { "share": 0.3333, "floor": 200 }
   },
   "ratchets": { "dbAdminCasts": 81, "minimalClients": 63, "fixtureBranches": 32, "timeoutCopies": 3 },
-  "lists": { "hardRules": 16, "stoppingRules": 8, "mechanicalRules": 5, "pipelineSteps": 5, "planStops": 18 },
+  "lists": { "hardRules": 16, "stoppingRules": 8, "mechanicalRules": 5, "pipelineSteps": 5, "planStops": 15 },
   "oneCheck": {
     "predicates": { "src/app/(account)/app/draft/[draftId]/store.ts": 1, "src/lib/known-content/index.ts": 1, "src/lib/known-content/match.ts": 3, "src/lib/opportunities/choose.ts": 6, "src/lib/opportunities/live-topics.ts": 1, "src/lib/opportunities/pass.ts": 1, "src/lib/opportunities/readiness.ts": 1 },
     "floor": {},

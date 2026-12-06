@@ -306,12 +306,12 @@ function checkBudgets(texts) {
   // A scheduled or box run reports on main and has no pull request base, so it skips every line rule.
   const diffed = !wantIssue && run("git", ["-C", ROOT, "rev-parse", "--verify", "-q", "HEAD^1"]).ok;
   const diff = (...extra) => run("git", ["-C", ROOT, "diff", "--no-renames", "HEAD^1", ...extra], { maxBuffer: 32 * 1024 * 1024 });
-  const added = diffed ? diff("--name-only", "--diff-filter=A").stdout.split("\n").filter((rel) => /^docs\/spec\/decisions\/\d{4}-\d{2}-\d{2}-/.test(rel)) : [];
-  const decided = !diffed || added.length > 0;
+  const ruled = diffed ? diff("-U0", "--", "docs/SPEC.md").stdout.split("\n").filter((l) => /^\+\|.*\|\s*owner\b[^|]*\|\s*$/.test(l)) : [];
+  const decided = !diffed || ruled.length > 0;
   for (const finding of budgetFindings({ budgets, base, files: texts, decided })) add("repo", finding);
   const baseSpec = diffed ? run("git", ["-C", ROOT, "show", "HEAD^1:docs/SPEC.md"]) : null;
   const rules = { head: blockRules(readRel("docs/SPEC.md") ?? ""), base: baseSpec?.ok ? blockRules(baseSpec.stdout) : null };
-  for (const finding of blockRuleFindings({ budget: budgets?.blockRules, ...rules, named: added.map(readRel).join("\n") })) add("repo", finding);
+  for (const finding of blockRuleFindings({ budget: budgets?.blockRules, ...rules, named: ruled.join("\n") })) add("repo", finding);
   const size = (rel) => { const at = path.join(ROOT, rel); return !existsSync(at) ? 0 : lstatSync(at).isDirectory() ? readdirSync(at).reduce((n, f) => n + size(path.join(rel, f)), 0) : lstatSync(at).size; };
   for (const finding of [...byteFindings({ budget: budgets?.bytes, size }), ...testFileFindings({ budget: budgets?.testFiles, files: texts.map((t) => t.rel) })]) add("repo", finding);
   const grep = (token) => run("git", ["-C", ROOT, "grep", "-l", "-F", token, "HEAD^1", "--", "src"]).stdout.split("\n").filter(Boolean).map((l) => l.slice(7));

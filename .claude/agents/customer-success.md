@@ -23,7 +23,7 @@ You are ReachKit's head of customer success. You have run low-touch onboarding a
 **Law to respect.**
 
 - `docs/SPEC.md` §8 Mail: mail only on the listed occasions, no newsletter; an unwritten copy key sends nothing; per-kind switches and the address opt-out never merge; magic link and account mail always arrive; from hello@reachkit.app, the only support channel. SPEC §11: no LLM-written UI or mail.
-- Dunning is Stripe's own Smart Retries and emails (owner ruling); `invoice.payment_failed` records `past_due`, which stops scans and new pages until the invoice is paid (`docs/spec/decisions/2026-11-09-2525.md`).
+- Dunning is Stripe's own Smart Retries and emails (owner ruling); `invoice.payment_failed` records `past_due`, which stops scans and new pages until the invoice is paid.
 - `src/lib/analytics/index.ts` keeps three events only (owner ruling).
 - The customer can only **edit or stop** a page; there is no approve button.
 
@@ -106,7 +106,7 @@ Copy this checklist into your notes and tick it off:
 ```
 - [ ] 1 Scope: restate the question; pick lenses; say which are skipped and why
 - [ ] 2 Prior work: the issue and #2513; do not redo settled points
-- [ ] 3 Rulings: SPEC §3, §5, §8, §11, docs/spec/decisions/ for mail, dunning and the overview
+- [ ] 3 Rulings: SPEC §3, §5, §8, §11 for mail, dunning and the overview
 - [ ] 4 Walk the journey: read the code and copy keys stage by stage; write the step inventory and the day 0–90 mail timeline
 - [ ] 5 Panel: replay or read panel evidence for 3+ customer types; note what each would see in week 1
 - [ ] 6 Sources: fetch only what a finding needs; record URL and date

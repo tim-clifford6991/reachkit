@@ -8,8 +8,7 @@
 // is never this process believing a cookie: a write asks `getUser()`
 // (`currentSession`), Supabase verifying the token; a page or layout render
 // asks `getClaims()` (`pageSession`), the token's signature checked here
-// against Supabase's published key, once per request (an owner ruling in
-// `docs/spec/decisions/`).
+// against Supabase's published key, once per request (an owner ruling).
 //
 // **`signOut` ends every session the account holds** (SPEC §3: "Sign-out
 // is global", issue 718): Supabase's `signOut({ scope: "global" })` from the

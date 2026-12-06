@@ -1,12 +1,10 @@
 #!/usr/bin/env node
-// Deterministic drift audit: docs/SPEC.md and its dated rulings under
-// docs/spec/decisions/ ↔ src ↔ tests. It reads files and compares them; it
+// Deterministic drift audit: docs/SPEC.md ↔ src ↔ tests. It reads files and compares them; it
 // has no opinions and never reads the clock.
 // Exit 1 on a hard finding, or on any non-OK row under --strict.
 // --root <dir> audits another checkout.
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import path from "node:path";
-import { readDecisions, specSections } from "./spec-decisions.mjs";
 import { blockRules } from "./lib/budgets.mjs";
 import { ENTRY_RE } from "./lib/plain-words.mjs";
 
@@ -17,10 +15,8 @@ const ROOT = rootAt > 0
 const strict = process.argv.includes("--strict");
 const read = (p) => (existsSync(path.join(ROOT, p)) ? readFileSync(path.join(ROOT, p), "utf8") : null);
 const spec = read("docs/SPEC.md") ?? "";
-// Owner 2026-10-18, #1525: a dated ruling is its own file. Every reader of
-// the spec reads SPEC.md and those files as one text, each named by its file; DESIGN.md holds the screen rules SPEC moved there.
-const decisions = readDecisions(ROOT);
-const sources = [{ file: "docs/SPEC.md", text: spec }, { file: "docs/DESIGN.md", text: read("docs/DESIGN.md") ?? "" }, ...decisions.map((d) => ({ file: d.file, text: d.body }))];
+// DESIGN.md holds the screen rules SPEC moved there, so every reader of the spec reads both.
+const sources = [{ file: "docs/SPEC.md", text: spec }, { file: "docs/DESIGN.md", text: read("docs/DESIGN.md") ?? "" }];
 
 function walk(dir, pred, out = []) {
   const abs = path.join(ROOT, dir);
@@ -123,20 +119,9 @@ const bad = new Set();
 for (const m of markers) {
   if (!isRealDate(+m[1], +m[2], +m[3])) bad.add(`${m[1]}-${m[2]}-${m[3]}`);
 }
-for (const date of [...bad].sort()) add("rulings", "MALFORMED", date, "dated ruling marker in docs/SPEC.md or a decision file is not a real calendar date", true);
+for (const date of [...bad].sort()) add("rulings", "MALFORMED", date, "dated ruling marker in docs/SPEC.md or docs/DESIGN.md is not a real calendar date", true);
 const dates = new Set(markers.map((m) => `${m[1]}-${m[2]}-${m[3]}`));
 add("rulings", "OK", "docs/SPEC.md", `${markers.length} dated ruling marker(s), ${dates.size} distinct date(s), ${bad.size} malformed`);
-
-// A decision file names a real date, its issue, and a section SPEC.md has.
-const sectionIds = new Set(specSections(spec).map((s) => s.id));
-for (const d of decisions) {
-  if (d.problems.length) add("rulings", "MALFORMED", d.file, d.problems.join("; "), true);
-  else if (!sectionIds.has(d.section)) add("rulings", "MISSING", d.file, `section ${d.section} is not a heading of docs/SPEC.md`, true);
-  else add("rulings", "OK", d.file, `${d.section}, #${d.issue}`);
-  for (const target of d.replaces) {
-    if (existsSync(path.join(ROOT, target))) add("rulings", "MISMATCH", d.file, `replaces ${target}, which still exists; delete it`);
-  }
-}
 
 // scripts/hygiene.mjs holds each count to its budget in scripts/budgets.json.
 for (const [id, names] of blockRules(spec)) add("rules", "OK", id, `${names.length} block rule(s)`);

@@ -113,7 +113,7 @@ Copy this checklist into your working notes and tick it off:
 ```
 - [ ] 1 Scope: restate the question; note which lenses apply and why others are skipped
 - [ ] 2 Prior work: read the issue and #2513; do not redo settled points
-- [ ] 3 Rulings: grep docs/SPEC.md and docs/spec/decisions/ for the relevant dated rulings; list any you may challenge
+- [ ] 3 Rulings: grep docs/SPEC.md for the relevant dated rulings; list any you may challenge
 - [ ] 4 Code and copy: read the files in the table for the surfaces in scope; curl GET the live pages
 - [ ] 5 Numbers: rebuild the economics or funnel model from rows and the costs report; show the formulas
 - [ ] 6 Sources: fetch at most what you need; record URL, date and the claim it supports

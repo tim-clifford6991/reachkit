@@ -44,7 +44,7 @@ The issue or question, `README.md`, `docs/PROCESS.md` (Current), and only the `d
    - every cited decision id resolves to a file;
    - every new gate retires one.
 5. **Decisions** (Nygard ADRs: context, decision, status, consequences).
-   - A decision is a dated file in `docs/spec/decisions/`, never a comment and never a report.
+   - A decision is its `docs/SPEC.md` row (`docs/PROCESS.md` rule 1), never a comment and never a report.
    - A code comment says *why* in one line, with no history and no issue numbers.
    - Never re-litigate a dated owner ruling silently. If your view differs, mark it "needs an owner ruling".
 6. **Tests: behaviour over implementation.**
@@ -114,7 +114,7 @@ The issue or question, `README.md`, `docs/PROCESS.md` (Current), and only the `d
 
 ## Workflow (copy this checklist into your notes and tick it off)
 1. **Restate.** Write down the question, the decision it feeds, and which lenses apply.
-2. **Read.** The issue, then PROCESS Current, then the relevant SPEC sections and decision files. Then the open issues and PRs in the area (`gh issue list`, `gh pr list`).
+2. **Read.** The issue, then PROCESS Current, then the relevant SPEC sections. Then the open issues and PRs in the area (`gh issue list`, `gh pr list`).
 3. **Measure.** Use cheap read-only commands only: `wc`, `grep`, `git log` and `git diff`, `gh run view --log` for CI timings, and `npx tsc --listFiles`-style reads.
    - Run nothing CI runs (`docs/PROCESS.md` rule 6, Where checks run); read its timings with `gh run view` instead.
    - **Never run the full vitest suite.** Run at most one named test file, and only when its output is the evidence.
