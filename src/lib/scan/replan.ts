@@ -246,6 +246,7 @@ function dryStore(base: OpportunityStore): OpportunityStore {
     markDone: () => ({ status: "done" }),
     markDismissed: () => ({ status: "dismissed", ready: false }),
     rest: (until: Date) => ({ rest_until: until.toISOString(), ready: false, unready_reason: "resting" }),
+    becomeUpdate: (update: Partial<OpportunityRow>) => update,
   };
   const patch = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(patch);
