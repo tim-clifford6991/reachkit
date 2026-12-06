@@ -246,7 +246,7 @@ service role (never a customer). The body is `{"kind":"rerun","domain":"<domain>
 today+7; else the earliest open planned date from tomorrow, else tomorrow). Refusals, all at 0¢ and
 before any claim: no or wrong secret 401 (unset secret: every call), any other body 400,
 `KILL_SWITCH` 423, 07:30–08:30 UTC 409 `quiet_window`, no test site with that domain 409 `not_a_test_site`, over the
-day's cap 429 `{kind, count, cap}`. The cap is **2 re-runs and 4 test writes a UTC day per test site**, counted from
+day's cap 429 `{kind, count, cap}`. The cap is **2 re-runs and 8 test writes a UTC day per test site**, counted from
 `ops_events` rows of kind `box_trigger` (code `rerun:<weekStart>:<n>` or `test:<publishDate>:<n>`,
 read `{key}`), each claimed before its send through `box_trigger_claim`, which counts the day's claims and inserts under one lock; `<n>` is one more than any
 key already stored for that week or date. A conflicting claim answers 409 `retry`, a claim that
