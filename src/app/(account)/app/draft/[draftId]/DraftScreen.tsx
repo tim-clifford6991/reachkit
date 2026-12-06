@@ -1,4 +1,4 @@
-// SPEC §7 *A page's screen* — its one client component: the head, the rail with Edit and Stop, and the page's notes
+// SPEC §7 *This week and a page's screen* — its one client component: the head, the rail with Edit and Stop, and the page's notes
 // as tabs above the article (plates F4b/F8), the grounded-fact highlight with its source line, Markdown edit with
 // live preview in the Page tab, and a back link to This Week.
 //

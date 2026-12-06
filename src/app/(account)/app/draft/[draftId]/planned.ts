@@ -1,4 +1,4 @@
-// SPEC §7 *A page's screen* — the open update the committed plan holds for a live page, which How It's Doing names
+// SPEC §7 *This week and a page's screen* — the open update the committed plan holds for a live page, which How It's Doing names
 // beside "Not moving". Stored rows only.
 import { addressOf } from "@/lib/measure/page-reading";
 import { whySentenceOf } from "../../calendar/card-lines";

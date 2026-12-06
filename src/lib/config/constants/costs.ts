@@ -136,7 +136,7 @@ export const INFERENCE_PRICE_BOOK = Object.freeze({
    *  market, rival and business-fit judgements (SPEC §6). */
   sonnet: Object.freeze({ inCentsPerM: 200, outCentsPerM: 1000 } as const),
   /** `claude-opus-5-5`'s list price per million tokens, in cents: the tier a
-   *  customer's page and its fix are written on (SPEC §7, *Five stages*).
+   *  customer's page and its fix are written on (SPEC §0 *Strongest models*).
    *  4 US dollars in and 20 out per million tokens, the standard price on
    *  https://platform.claude.com/docs/en/about-claude/pricing. */
   writer: Object.freeze({ inCentsPerM: 400, outCentsPerM: 2000 } as const),
