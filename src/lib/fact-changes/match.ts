@@ -33,7 +33,7 @@ export interface Whose {
   rivals: readonly string[];
 }
 
-const TABLE_ROW = /^[ \t]*\|.*\|[ \t]*$/;
+export const TABLE_ROW = /^[ \t]*\|.*\|[ \t]*$/;
 const TABLE_RULE = /^[ \t|:-]+$/;
 
 /** Whether a place is the business's: it names no rival, or names the business beside one. */
