@@ -13,8 +13,8 @@ import { readHeading } from "@/lib/publish/destinations/hosted/page-fields";
 import { readingIn } from "@/lib/presentation/copy/reader";
 import { readCitations, runsOf, sentencesIn } from "@/lib/generate/citations";
 import { readPack, type ContextPack } from "@/lib/generate/pipeline/pack";
-import { aged, ageDays } from "@/lib/generate/pipeline/claims";
-import { firstHand } from "@/lib/generate/pipeline/source-tier";
+import { citedIndependent } from "@/lib/generate/pipeline/source-tier";
+import { urlKey } from "@/lib/generate/links/select";
 import { costCentsFor, tierBinding } from "@/lib/llm/tiers";
 import { inlineText, parseMarkdown } from "@/lib/publish/render/markdown";
 import { appendSpend } from "../spend-log.mjs";
@@ -48,8 +48,6 @@ type Answer = boolean | null;
 /** No when either half is no, unknown when either is unknown. */
 const both = (a: Answer, b: Answer): Answer => (a === false || b === false ? false : a === null || b === null ? null : true);
 
-/** The owner's recency line: a figure over twelve months old gives way to a newer one (2026-11-22). */
-const WINDOW_D = 365;
 const FIGURE_RE = /\p{N}/u;
 
 const sentencesOf = (body: string): string[] => runsOf(parseMarkdown(body)).flatMap(({ run }) => sentencesIn(run).map((sentence) => inlineText(sentence)));
@@ -57,19 +55,13 @@ const sentencesOf = (body: string): string[] => runsOf(parseMarkdown(body)).flat
 /** The code's answers, from the row alone: the same row always gives the same answers. */
 export function counted(row: ScoredRow): { strong: Answer; sourced: Answer; pairs: Answer; readable: Answer; best: Answer } {
   const meta = (row.meta ?? {}) as Record<string, unknown>, pack = readPack(row.meta), citations = readCitations(row.meta);
-  const cited = new Set((citations?.entries ?? []).filter((entry) => entry.used > 0 && entry.kind === "public").map((entry) => entry.url));
-  const strong = new Set(
-    (pack?.claims ?? [])
-      .filter((claim) => cited.has(claim.url))
-      .filter(firstHand)
-      .filter((claim) => (ageDays(aged(claim).ageAt, new Date(pack!.builtAt)) ?? Infinity) <= WINDOW_D)
-      .map((claim) => claim.url)
-  );
+  // The pipeline's own count (`meta.pack.mix.independent`): no source is refused for its date alone (SPEC §7).
+  const cited = new Set((citations?.entries ?? []).filter((entry) => entry.used > 0).map((entry) => urlKey(entry.url)));
   const texts = sentencesOf(row.body_md);
   // A sentence stating a figure is a claim; the stored output numbers each sentence's source, `null` where it has none.
   const sourced = citations === null || citations.sentences.length !== texts.length ? null : texts.every((text, at) => !FIGURE_RE.test(text) || citations.sentences[at] !== null);
   // The writer copies the weekly plan's reason for the move it took onto the draft; none means the plan did not place it.
-  return { strong: pack === null ? null : strong.size >= 2, sourced, pairs: readFaq(meta).length > 0, readable: readable(row, meta), best: typeof meta.why === "object" && meta.why !== null };
+  return { strong: pack === null ? null : citedIndependent(pack.claims, (url) => cited.has(urlKey(url))) >= 2, sourced, pairs: readFaq(meta).length > 0, readable: readable(row, meta), best: typeof meta.why === "object" && meta.why !== null };
 }
 
 type Node = Record<string, unknown>;
