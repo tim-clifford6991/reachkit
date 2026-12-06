@@ -8,7 +8,7 @@ import type { SourceLabel } from "./claims-read";
 import type { MarketFact } from "./research";
 
 export type SourceTier = "primary" | "original" | "publication" | "review" | "vendor" | "other" | "wire";
-/** Best first: the order a pack deals its claims in. Every tier above `vendor` is independent. */
+/** Best first: the order a pack deals its claims in, which is the trust rank. */
 export const TIERS: readonly SourceTier[] = ["primary", "original", "publication", "review", "vendor", "other", "wire"];
 /** No outside site is cited on more of a site's pages in one committed week. */
 const WEEK_PAGES_PER_SITE = 3;
@@ -89,12 +89,12 @@ function secondHanded(fact: MarketFact, reported: RegExp): MarketFact {
   return Object.fromEntries(Object.entries({ ...fact, secondHand: true }).filter(([key]) => !["publishedAt", "modifiedAt", "datedBy", "ageAt"].includes(key))) as unknown as MarketFact;
 }
 
-/** A strong source (SPEC §7 *The content standard*): `primary`, `original` or `publication`, on the page's subject. */
-const strong = (claim: Pick<MarketFact, "tier" | "judged">): boolean => TIERS.indexOf(claim.tier ?? "other") <= TIERS.indexOf("publication") && claim.judged?.onSubject !== false;
+/** A counted source (SPEC §7 *Strong, recent sources*): a claim its site states first-hand, on the page's subject, whoever publishes it. */
+export const firstHand = (claim: Pick<MarketFact, "secondHand" | "judged" | "offSubject">): boolean => claim.secondHand !== true && claim.judged?.ownFinding !== false && claim.judged?.onSubject !== false && claim.offSubject !== true;
 
-/** Distinct strong sites among the claims whose address the written page cites. */
-export function citedIndependent(claims: readonly Pick<MarketFact, "url" | "tier" | "judged">[], cited: (url: string) => boolean): number {
-  return new Set(claims.filter((claim) => cited(claim.url) && strong(claim)).map((claim) => siteOf(claim.url))).size;
+/** Distinct counted sites among the claims whose address the written page cites. */
+export function citedIndependent(claims: readonly Pick<MarketFact, "url" | "secondHand" | "judged" | "offSubject">[], cited: (url: string) => boolean): number {
+  return new Set(claims.filter((claim) => cited(claim.url) && firstHand(claim)).map((claim) => siteOf(claim.url))).size;
 }
 
 /** Best tier first and a capped site's or an off-subject page's claims after every other, each tier in the order `within` gives it. */
@@ -131,7 +131,7 @@ export async function cappedSites(siteId: string, own: string, day: string): Pro
 export interface SourceMix {
   tiers: Record<SourceTier, number>;
   domains: number;
-  /** Distinct strong sites. */
+  /** Distinct sites cited first-hand on the page's subject. */
   independent: number;
   rivalClaims: number;
   cappedSkipped: number;
@@ -140,7 +140,7 @@ export interface SourceMix {
 /** The mix of `facts`, warned on (never stopped on) below the page's minimum of independent sites. */
 export function mixOf(facts: readonly MarketFact[], a: { siteId: string; cappedSkipped: number; minimum: number }): SourceMix {
   const tiers = Object.fromEntries(TIERS.map((tier) => [tier, facts.filter((fact) => (fact.tier ?? "other") === tier).length])) as Record<SourceTier, number>;
-  const independent = new Set(facts.filter(strong).map((fact) => siteOf(fact.url))).size;
+  const independent = new Set(facts.filter(firstHand).map((fact) => siteOf(fact.url))).size;
   const mix = { tiers, domains: new Set(facts.map((fact) => siteOf(fact.url))).size, independent, rivalClaims: facts.filter((fact) => fact.product !== undefined).length, cappedSkipped: a.cappedSkipped };
   if (independent < a.minimum) console.warn(JSON.stringify({ event: "draft_sources_few", siteId: a.siteId, independent, minimum: a.minimum }));
   return mix;

@@ -14,6 +14,7 @@ import { readingIn } from "@/lib/presentation/copy/reader";
 import { readCitations, runsOf, sentencesIn } from "@/lib/generate/citations";
 import { readPack, type ContextPack } from "@/lib/generate/pipeline/pack";
 import { aged, ageDays } from "@/lib/generate/pipeline/claims";
+import { firstHand } from "@/lib/generate/pipeline/source-tier";
 import { costCentsFor, tierBinding } from "@/lib/llm/tiers";
 import { inlineText, parseMarkdown } from "@/lib/publish/render/markdown";
 import { appendSpend } from "../spend-log.mjs";
@@ -47,8 +48,6 @@ type Answer = boolean | null;
 /** No when either half is no, unknown when either is unknown. */
 const both = (a: Answer, b: Answer): Answer => (a === false || b === false ? false : a === null || b === null ? null : true);
 
-/** The independent kinds of source a page is strong on: the claims call's label where it gave one, else the address tier. */
-const STRONG_LABEL = new Set(["official", "publication", "study"]), STRONG_TIER = new Set(["primary", "original", "publication"]);
 /** The owner's recency line: a figure over twelve months old gives way to a newer one (2026-11-22). */
 const WINDOW_D = 365;
 const FIGURE_RE = /\p{N}/u;
@@ -62,7 +61,7 @@ export function counted(row: ScoredRow): { strong: Answer; sourced: Answer; pair
   const strong = new Set(
     (pack?.claims ?? [])
       .filter((claim) => cited.has(claim.url))
-      .filter((claim) => (claim.judged?.source === undefined ? STRONG_TIER.has(claim.tier ?? "other") && claim.offSubject !== true : STRONG_LABEL.has(claim.judged.source) && claim.judged.onSubject === true))
+      .filter(firstHand)
       .filter((claim) => (ageDays(aged(claim).ageAt, new Date(pack!.builtAt)) ?? Infinity) <= WINDOW_D)
       .map((claim) => claim.url)
   );
@@ -111,7 +110,7 @@ const JUDGE_TOOL: Anthropic.Tool = {
     properties: {
       title: { type: "boolean", description: "The title is a specific question or need a buyer would put to an AI assistant or a search engine, not a generic topic." },
       business: { type: "boolean", description: "The page is grounded in this business's own profile and offer, and presents the business where a buyer would expect it." },
-      matches: { type: "boolean", description: "Every outside claim the page makes says what that source's quoted passage says." },
+      matches: { type: "boolean", description: "Every outside claim the page makes says what its source's quoted passage says, and cites the party that published it first-hand (a business for its own offer, a figure's original publisher), or else the most trusted listed source that states it." },
       pairs: { type: "boolean", description: "Each of the page's question-and-answer pairs answers its question in the answer's first sentence." },
       why: { type: "string", description: "One sentence on any no." },
     },
