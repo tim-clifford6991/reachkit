@@ -6,13 +6,13 @@
 //   node scripts/this-week.mjs --github <file.json> --spend-log <file> --ref main --root <dir>
 //
 // Shipped is read from git (squash-merge subjects on --ref), Decided from
-// docs/spec/decisions/ and the dated History lines of PROCESS and RUNBOOK,
+// the dated History lines of PROCESS and RUNBOOK,
 // Found / Next / Health from GitHub, and Spend from the box's spend log.
 // `--github` takes the GitHub answers from a file instead of `gh`. It reads
 // only; it never writes to GitHub and never makes a paid call. A source that
 // cannot be read is printed as not read, never as nothing.
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { readSpend, spendLogPath } from "./spend-log.mjs";
@@ -39,20 +39,10 @@ export function shipped(root, ref, since, until) {
     });
 }
 
-/** Decision files dated in the window, and dated History lines in PROCESS and RUNBOOK. */
+/** Dated History lines in PROCESS and RUNBOOK, inside the window. */
 export function decided(root, since, until) {
   const inWindow = (day) => day >= since && day <= until;
   const rows = [];
-  const dir = path.join(root, "docs/spec/decisions");
-  for (const name of existsSync(dir) ? readdirSync(dir).sort() : []) {
-    const m = /^(\d{4}-\d{2}-\d{2})-(\d+)(?:-[\w-]+)?\.md$/.exec(name);
-    if (!m || !inWindow(m[1])) continue;
-    const text = readFileSync(path.join(dir, name), "utf8");
-    const section = /^section:\s*(\S+)/m.exec(text)?.[1] ?? null;
-    const body = text.replace(/^---[\s\S]*?---\s*/, "");
-    const ruling = /\*\*(.+?)\*\*/.exec(body)?.[1] ?? body.split("\n").find((l) => l.trim())?.trim() ?? name;
-    rows.push({ day: m[1], where: section ? `SPEC ${section}` : "SPEC", what: ruling, issue: Number(m[2]) });
-  }
   for (const [doc, where] of [["docs/PROCESS.md", "PROCESS"], ["docs/RUNBOOK.md", "RUNBOOK"]]) {
     const file = path.join(root, doc);
     if (!existsSync(file)) continue;

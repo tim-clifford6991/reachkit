@@ -30,7 +30,7 @@ Nothing runs silently. Every number has a one-line explanation. Progress is visi
 | Surface | Code | Spec and boards |
 |---|---|---|
 | Landing, scan, report, pricing, legal, quiet pages | `src/app/(public)/**` (`_landing`, `scan`, `scans`, `pricing`, `_legal`, `veto`, `opt-out`, `signin`) | `docs/DESIGN.md` › Boards table; renders `docs/design/boards/<id>/<id>.jpg` (Read can show the image) |
-| App shell and screens | `src/app/(account)/app/**` (`_shell`, `_overview`, `calendar`, `draft`, `issues`, `settings`, `costs`, `(tabs)/{search,ai-answers,rivals}`) | `docs/SPEC.md` §4, §7, and dated files in `docs/spec/decisions/` |
+| App shell and screens | `src/app/(account)/app/**` (`_shell`, `_overview`, `calendar`, `draft`, `issues`, `settings`, `costs`, `(tabs)/{search,ai-answers,rivals}`) | `docs/SPEC.md` §4, §7 |
 | Hosted customer pages | `src/app/(hosted)/**`, `src/lib/publish/render/**` | boards R13-H1, R13-H2 |
 | Every UI string | `src/lib/presentation/copy/keys/*.ts` (keyed registry) | `tests/ui/design/strategy.test.ts` |
 | Mail | `src/lib/mail/{templates,shell,weekly,published,draft-ready,retention,leads,setup}` | boards R5-M1, R5-M2; `src/lib/mail/shell/tokens.ts` |
@@ -53,7 +53,7 @@ Nothing runs silently. Every number has a one-line explanation. Progress is visi
   - Use the screen names in DESIGN.md › Names: Plan, not calendar; Competitors, not rivals.
   - A title is at most six words, with no em-dash.
   - Never use a retired name (`AI Visibility`, `findability`, `rival(s)`, …).
-- **Boards and the SPEC.** A board fixes structure and wording, not pixels. A dated SPEC line wins over a board. Changing a board, or anything DESIGN.md states, needs an owner ruling (a file in `docs/spec/decisions/`). Mark such recommendations "needs owner ruling".
+- **Boards and the SPEC.** A board fixes structure and wording, not pixels. A dated SPEC line wins over a board. Changing a board, or anything DESIGN.md states, needs an owner ruling. Mark such recommendations "needs owner ruling".
 
 ## Audit lenses (use the ones the question touches; name the lens on each finding)
 1. **Five-second test and personas.** Walk the screen as a named panel persona: a plumber on a phone, a German bakery owner reading English as a second language, a SaaS founder, a shop owner.
@@ -144,7 +144,7 @@ Nothing runs silently. Every number has a one-line explanation. Progress is visi
 
 ## Workflow
 1. **Restate the question.** Name the surfaces and the personas affected.
-2. **Read the law.** Read `docs/DESIGN.md`, the screen's board render, and the SPEC lines and decision files for that screen (`grep -n` the screen name in `docs/SPEC.md` and `docs/spec/decisions/`).
+2. **Read the law.** Read `docs/DESIGN.md`, the screen's board render, and the SPEC rows for that screen (`grep -n` the screen name in `docs/SPEC.md`).
 3. **Read the implementation.** Read the route, its `frame.ts` or `present.ts`, its copy keys, and its mail template. Note the states it has: loading, empty, error, busy, stopped, first day.
 4. **Walk the flow.** Use the lenses, at 390 and 1280, as two or three personas. Write each finding as an observation and its evidence, then the lens and principle it breaks, then who it hurts.
 5. **Check the boundaries.**

@@ -1,4 +1,4 @@
-// "ReachKit this week" is built from git, the decision files, GitHub answers
+// "ReachKit this week" is built from git, the History lines, GitHub answers
 // and the box spend log, all fixtures in a temporary checkout. A source it
 // could not read is said to be not read, never shown as nothing.
 import { spawnSync } from "node:child_process";
@@ -22,9 +22,6 @@ function checkout() {
     mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     writeFileSync(path.join(root, rel), text);
   };
-  write("docs/spec/decisions/2026-10-01-900.md", "---\nsection: §7\n---\n\n2026-10-01  **An old ruling** (owner, #900).\n");
-  write("docs/spec/decisions/2026-10-16-1001.md", "---\nsection: §6\n---\n\n2026-10-16  **A plumber's service asked for in its town is commercial** (owner, #1001).\n");
-  write("docs/spec/decisions/README.md", "# Dated SPEC rulings\n");
   write("docs/PROCESS.md", "# Process\n\n## History\n\n2026-10-17  **One weekly review run** (owner, C7, #1002). Stated in Current.\n\n2026-09-01  **Older** (owner, #1).\n");
   write("spend.jsonl", [
     { at: "2026-10-15T09:00:00.000Z", issue: "1001", script: "panel", source: "serp/google/organic", cents: 2.5, billed: 2 },
@@ -71,7 +68,6 @@ describe("ReachKit this week", () => {
     expect(section("Shipped")).toContain("- **billing** (1)\n  - a failed month read never breaks the Billing tab (#1001)");
     expect(section("Shipped")).toContain("- **other** (1)\n  - a pull request runs only the tests it reaches (#1003)");
     expect(section("Shipped")).not.toContain("#900");
-    expect(section("Decided")).toContain("- 2026-10-16 SPEC §6: A plumber's service asked for in its town is commercial (#1001)");
     expect(section("Decided")).toContain("- 2026-10-17 PROCESS: One weekly review run (#1002)");
     expect(section("Decided")).not.toMatch(/old ruling|Older/);
     expect(section("Found")).toContain("Delete the second date helper (#1100)");

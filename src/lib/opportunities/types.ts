@@ -303,7 +303,7 @@ export type PageType = "product" | "market_comparison" | "answer";
 
 export type OpportunityStatus = "open" | "queued" | "done" | "dismissed";
 
-/** Why a row may not fill a day, as handles: the six `eligible()` answers (owner ruling C6, 2026-10-19), plus the
+/** Why a row may not fill a day, as handles: the `eligible()` answers (owner ruling C6, 2026-10-19), plus the
  *  state of a row nothing has assessed yet. The database's check constraint still admits the handles merged away,
  *  which only rows not assessed since keep. The words a screen shows are the copy registry's, never these. */
 export type UnreadyReason =
@@ -315,19 +315,11 @@ export type UnreadyReason =
    *  site's own pages already covers (#928). Absorbs `already_covered`. */
   | "destination_cannot_address"
   /** The business is not the answer: a stored fit below the gate. */
-  | "low_fit"
-  /** No longer assigned: an unscored row is ready and ranks as a 2. */
-  | "fit_unscored"
-  /** No longer assigned: a closed footprint is the `no_footprint` points part. */
-  | "out_of_reach"
-  /** No longer assigned: a site whose pages ground no fact is written from research (owner, #2511). */
-  | "no_grounding_fact";
+  | "low_fit";
 
 export const UNREADY_REASONS: readonly UnreadyReason[] = Object.freeze([
   "not_assessed", "resting", "destination_cannot_address",
-  "low_fit", "fit_unscored",
-  "out_of_reach",
-  "no_grounding_fact",
+  "low_fit",
 ]);
 
 export interface Opportunity {

@@ -35,7 +35,7 @@ function numbers(value, at = "", out = new Map()) {
 }
 
 // `base` is budgets.json as the base commit holds it, or null where that commit has none.
-// A lines number changes only beside a dated decision file the same pull request adds.
+// A lines number changes only beside an owner ruling the same pull request adds to a docs/SPEC.md row (docs/PROCESS.md rule 1).
 export function budgetFindings({ budgets, base, files, decided = false }) {
   const findings = [];
   if (typeof budgets?.citations !== "number") {
@@ -53,13 +53,13 @@ export function budgetFindings({ budgets, base, files, decided = false }) {
   const now = numbers(budgets);
   for (const key of was.keys()) {
     if (key.startsWith("lines.") && !now.has(key) && !decided) {
-      findings.push(`scripts/budgets.json removes ${key} without a new docs/spec/decisions/ file`);
+      findings.push(`scripts/budgets.json removes ${key} without an owner ruling in a docs/SPEC.md row`);
     }
   }
   for (const [key, value] of now) {
     if (key.startsWith("lines.")) {
       if (was.has(key) && value !== was.get(key) && !decided) {
-        findings.push(`scripts/budgets.json changes ${key} from ${was.get(key)} to ${value} without a new docs/spec/decisions/ file`);
+        findings.push(`scripts/budgets.json changes ${key} from ${was.get(key)} to ${value} without an owner ruling in a docs/SPEC.md row`);
       }
     } else if (!key.startsWith("blockRules.") && was.has(key) && value > was.get(key)) {
       findings.push(`scripts/budgets.json raises ${key} from ${was.get(key)} to ${value}; a budget only goes down`);
@@ -106,8 +106,8 @@ export function testFileFindings({ budget, files }) {
   });
 }
 
-// Only the owner makes a rule block: a section's count equals its budget, and rises only beside a new decision file that names each new row.
-// `base` and `head` map §n to its block row names, `base` null where no pull request base exists; `named` is the added decision files' text.
+// Only the owner makes a rule block: a section's count equals its budget, and rises only where each new row carries an owner ruling.
+// `base` and `head` map §n to its block row names, `base` null where no pull request base exists; `named` is the added SPEC rows that carry an owner ruling.
 export function blockRuleFindings({ budget, base, head, named }) {
   const findings = [];
   const isNamed = (n) => new RegExp(`(?:^|[^\\w-])${n.replace(/`/g, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:[^\\w-]|$)`).test(named);
@@ -116,7 +116,7 @@ export function blockRuleFindings({ budget, base, head, named }) {
     const was = base?.get(id) ?? [];
     if (!base || names.length <= was.length) continue;
     for (const name of names.filter((n) => !was.includes(n) && !isNamed(n))) {
-      findings.push(`docs/SPEC.md ${id} adds the block rule ${name}; only an owner ruling in a new docs/spec/decisions/ file that names it may`);
+      findings.push(`docs/SPEC.md ${id} adds the block rule ${name}; only an owner ruling in its row may`);
     }
   }
   return findings;
