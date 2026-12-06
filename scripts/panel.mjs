@@ -13,6 +13,12 @@
 //   npm run panel -- --env-file ../../.env.local --continue --cap-cents 300   # run the sites today's run did not reach
 //   npm run panel -- --recheck --date 2026-10-07                       # judge a stored run again: 0¢, no database
 //   npm run panel -- --env-file ../../.env.local --keep     # leave the local database up
+//   npm run panel -- --select --days 7                      # the scorecard's read-only export query
+//   npm run panel -- --score pages.json --list              # the numbered links the owner marks good or bad
+//   npm run panel -- --score pages.json --env-file ../../.env.local --marks marks.txt   # the scorecard, judge up to 40¢
+//   npm run panel -- --score pages.json --no-judge          # the four counted questions only: 0¢, no key
+//
+// `--score` is `scripts/panel/score.ts`: no database, no row written.
 //
 // It runs live, up to `--cap-cents` (default 100) for the whole panel, and
 // writes each paid call to the box's spend log (D57). It prints each site's
@@ -44,6 +50,7 @@ const flag = (name, fallback) => {
 };
 
 async function main() {
+  if (argv.includes("--select") || argv.includes("--score")) return scorecard();
   const capCents = Number(flag("--cap-cents", "100"));
   if (!(capCents > 0)) throw new Error("--cap-cents takes a number of cents above 0.");
   const date = flag("--date", new Date().toISOString().slice(0, 10));
@@ -61,6 +68,20 @@ async function main() {
   } finally {
     await close();
     if (!options.recheck && !argv.includes("--keep")) substrateDown(ROOT);
+  }
+}
+
+async function scorecard() {
+  const judge = argv.includes("--score") && !argv.includes("--no-judge") && !argv.includes("--list");
+  bindings(judge ? path.resolve(ROOT, flag("--env-file", ".env.local")) : null);
+  const { module: score, close } = await loadTs(ROOT, "/scripts/panel/score.ts");
+  try {
+    if (argv.includes("--select")) return void console.log(score.selectSql(Number(flag("--days", "7"))));
+    const capCents = Number(flag("--cap-cents", "40"));
+    if (!(capCents > 0)) throw new Error("--cap-cents takes a number of cents above 0.");
+    return await score.score({ file: path.resolve(flag("--score", "")), capCents, judge, marks: flag("--marks", null), list: argv.includes("--list") });
+  } finally {
+    await close();
   }
 }
 
