@@ -83,10 +83,10 @@ function segmentsOf(run: readonly Inline[]): Inline[][] {
   }, []);
 }
 
-const sentencesIn = (run: readonly Inline[]): Inline[][] => segmentsOf(run).filter((segment) => !blank(segment));
+export const sentencesIn = (run: readonly Inline[]): Inline[][] => segmentsOf(run).filter((segment) => !blank(segment));
 
 /** The runs that hold sentences, in reading order, each with where it sits in the blocks. */
-function runsOf(blocks: readonly Block[]): { block: number; item: number | null; run: readonly Inline[] }[] {
+export function runsOf(blocks: readonly Block[]): { block: number; item: number | null; run: readonly Inline[] }[] {
   // The list is in the page's language, which a stored body does not name.
   const sources = new Set(Object.keys(LANGUAGES).map((language) => copyIn(language as Language, "body.sources.heading").toLowerCase()));
   const out: { block: number; item: number | null; run: readonly Inline[] }[] = [];
