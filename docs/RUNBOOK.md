@@ -312,8 +312,8 @@ Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reach
   It measures on a row of its own under a fresh `WEEK_C` 59¢; the week's row is replaced only when it finishes, so a failed re-run leaves
   the week as it was. The plan recommits from the first unwritten date, and `market_changes` and
   `publication_weeks` are written again. **All test sites share one day**: their
-  spend summed is held to `CAPS.TEST_DAY_C` 1,000¢, and a run starts only while the product's day ceiling keeps one page's
-  room (`DAY_PAGE_C`), so a scheduled morning page is still written; a day at either, or one that cannot be read, is refused `spend_ceiling` before spend. Each re-run writes one
+  spend summed is held to `CAPS.TEST_DAY_C` 1,000¢: a run starts only while that day and the product's ceiling each keep its
+  whole budget (`RUN_MAX_C`: 300¢ a pass, 250¢ a test write) plus one `DRAFT_C` page, so a scheduled morning page is still written; a day at either, or one that cannot be read, is refused `spend_ceiling` before spend. Each re-run writes one
   `ops_events` row of kind `weekly_rerun`, code its key, read `{weekStart, scanId, cents, outcome}`.
   Add `early: true` with next Monday's `weekStart` to re-run an early pass.
 - **A test site's page for a date, written now** (temporary). The owner sends `draft/generate/subject`

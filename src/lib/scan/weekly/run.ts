@@ -14,7 +14,7 @@ import { topUpSpend } from "@/lib/market/questions/top-up-buy";
 import { FREE_SCAN_POLICY_VERSION } from "../ceilings";
 import { accountForWeek, type UnmeasuredPart } from "./account";
 import { hasActiveAccess } from "@/lib/account/billing";
-import { dayRefused, isTestSite } from "./rerun";
+import { dayRefused, isTestSite, RUN_MAX_C } from "./rerun";
 import { claimRerun, claimWeek, readSiteZone, releaseWeek, supersedeWeek } from "./store";
 import { reportSupplyFailed, runScan, spendOnStoredReport } from "../run";
 import type { ScanStatus } from "../store";
@@ -83,7 +83,7 @@ export async function claimWeekly(a: WeeklyPass): Promise<WeeklyClaim | Refused>
   const category = await readSiteCategory(a.siteId);
 
   // The site's day and the product's are the re-run's runaway guard, read before its row is claimed.
-  if (a.rerun !== undefined && (await dayRefused(a.siteId, a.now))) return refuse(a.siteId, "spend_ceiling");
+  if (a.rerun !== undefined && (await dayRefused(a.siteId, a.now, RUN_MAX_C.scan))) return refuse(a.siteId, "spend_ceiling");
   const claim = a.rerun !== undefined ? await claimRerun(a) : await claimWeek({ siteId: a.siteId, domain: a.domain, weekStart });
   if (!claim.claimed) return refuse(a.siteId, "already_measured");
   return { scanId: claim.scanId, weekStart, zone, ...(claim.retaken === true ? { retaken: true as const } : {}), ...(category === undefined ? {} : { category }) };

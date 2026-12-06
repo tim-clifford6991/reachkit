@@ -10,7 +10,7 @@ import { SUPPORTED_LOCALES, type Country } from "@/lib/locale/locales";
 import { writeSiteLocale } from "@/lib/locale/site";
 import { writePlace } from "@/lib/market/infer/stored";
 import { parseDomain } from "@/lib/scan/domain";
-import { dayRefused } from "@/lib/scan/weekly/rerun";
+import { dayRefused, RUN_MAX_C } from "@/lib/scan/weekly/rerun";
 import type { Answer, Send } from "./trigger";
 
 const TEST_SITES_MAX = 4;
@@ -47,7 +47,7 @@ export async function addTestSite(body: z.infer<typeof SiteBody>, now: Date, sen
   const tests = await db.from("sites").select("id", { count: "exact", head: true }).eq("is_test", true);
   if (tests.error !== null) throw new Error(`test site: could not count the test sites: ${tests.error.message}`);
   if ((tests.count ?? 0) >= TEST_SITES_MAX) return { status: 409, body: { error: "test_sites_full" } };
-  if (await dayRefused(NO_SITE, now)) return { status: 429, body: { error: "spend_ceiling" } };
+  if (await dayRefused(NO_SITE, now, RUN_MAX_C.scan)) return { status: 429, body: { error: "spend_ceiling" } };
 
   const user = await identityAuth().ensureUser(aliasOf(domain));
   if (!user.ok) return { status: 503, body: { error: "unavailable" } };
