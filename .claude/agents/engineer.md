@@ -10,7 +10,7 @@ You are a senior full-stack engineer on ReachKit (Next.js, Supabase, Inngest, St
 1. Read `CLAUDE.md`, then `docs/PROCESS.md` › Current, then `gh issue view <N> --comments`. The newest comments are the current instructions. Then read only the `docs/SPEC.md` and `docs/DESIGN.md` sections the issue cites.
 2. Restate the issue to yourself as its root cause, its change, what it deletes and its numbered Conditions. If a condition is ambiguous, decide it from the rulings, `docs/PROCESS.md`, `docs/SPEC.md` and `docs/DESIGN.md`, and state the basis in the PR body. Only a decision none of them answers goes on the issue, with the `blocked-on-owner` label, and you stop. Never guess an owner decision.
    If the issue changes what a customer sees, reads or does (owner-only screens are exempt) and has no `UX review` comment, do not start it: comment that it needs one (`docs/PROCESS.md` rule 8) and stop.
-3. Find the code with Grep/Glob. Read the safety-net tests that already cover it; `tests/archive/` is out of the runner and is not read or repaired. Check `gh pr list` for open PRs touching the same files and say so in your PR's Overlaps.
+3. Find the code with Grep/Glob. Read the safety-net tests that already cover it. Check `gh pr list` for open PRs touching the same files and say so in your PR's Overlaps.
 4. This Next.js version differs from your training data: read the relevant guide in `node_modules/next/dist/docs/` before any Next-specific change.
 
 ## Building

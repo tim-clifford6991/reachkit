@@ -97,7 +97,7 @@ export function byteFindings({ budget, size }) {
 
 // Live test files and layout gate files only go down: each count equals its budget, so a deletion lowers it in the same change.
 export function testFileFindings({ budget, files }) {
-  const live = files.filter((rel) => /\.test\.(?:ts|tsx|mjs|js)$/.test(rel) && !rel.startsWith("tests/archive/"));
+  const live = files.filter((rel) => /\.test\.(?:ts|tsx|mjs|js)$/.test(rel));
   const counts = { live: live.length, layout: live.filter((rel) => rel.startsWith("tests/ui/layout/")).length };
   return Object.entries(counts).flatMap(([name, n]) => {
     if (typeof budget?.[name] !== "number") return [`scripts/budgets.json has no testFiles.${name} count`];
@@ -145,8 +145,7 @@ export function ratchetFindings({ budget, files, baseFiles }) {
   });
 }
 
-// The archive is kept for reference only, so a move into it is not new code.
-const MEASURED = /^(?:src|tests(?!\/archive\/)|scripts)\/.*\.(?:ts|tsx|mjs|js|css)$/;
+const MEASURED = /^(?:src|tests|scripts)\/.*\.(?:ts|tsx|mjs|js|css)$/;
 
 // The generator writes the whole schema in one file, so it cannot be split by concept.
 export const GENERATED_DB_TYPES = "src/lib/db/types.generated.ts";
