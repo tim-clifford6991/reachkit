@@ -279,6 +279,13 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     expect([rewrite !== undefined, rewroteAt !== undefined, row !== undefined, await tick("2026-12-16T05:00:00.000Z")]).toEqual([true, true, true, "none"]);
   });
 
+  it("a correction whose re-check would cut a sentence the change never touched leaves its live page whole", async () => {
+    const claim = "ReachKit publishes one page a day, from your own site's facts, at €49 a month including VAT.";
+    Object.assign(db.rows("sites")[0]!, { do_not_claim: [claim] });
+    await pass("2026-12-07T05:00:00.000Z");
+    expect([(db.rows("fact_changes")[0]!.pages as Row[])[0]!.outcome, versions().map((row) => row.state), db.rows("drafts").find((row) => row.id === page.id)!.body_md]).toEqual(["left:repair", ["needs_attention"], page.body_md]);
+  });
+
   it.runIf(email !== "owner@example.com")("the customer's edit of the live page during the window wins: its change never publishes", async () => {
     const version = await entered();
     await editWins("s1", page.id, { kind: "customer", userId: "u1" }, new Date("2026-12-07T06:00:00.000Z"));
@@ -297,7 +304,7 @@ describe("stale facts on reachkit.app", () => {
   const reads = [{ url: pricing, text: old, at: new Date("2026-11-23") }, { url: pricing, text: old, at: new Date("2026-11-30") }, { url: pricing, text: readFileSync(here("pricing-2026-12-05.txt"), "utf8"), at: new Date("2026-12-05") }];
   const whose = { name: "ReachKit", domain: "reachkit.app", rivals: ["Analyze AI", "Peec AI", "Otterly", "Profound", "AEO Engine"] };
 
-  it("golden: raises only the figure /pricing no longer states and drops no sentence it could not rewrite", async () => {
+  it("golden: raises only the figure /pricing no longer states and leaves every sentence it could not rewrite", async () => {
     const sets = factChanges("reachkit", lastTwoReads(reads), "en");
     const out = ["# Stale facts on reachkit.app", "", ...sets.map((set) => `- Set: ${set.kind} / ${set.unit} / old ${JSON.stringify(set.old)}`)];
     for (const file of readdirSync(here("pages")).sort()) {
@@ -305,7 +312,7 @@ describe("stale facts on reachkit.app", () => {
       out.push("", `## ${file.replace(/\.txt$/, "")}`, "");
       for (const [name, of] of [["Sets", sets], ["Main's €49 set", [eur49 as FactChange]]] as const) {
         const words = { title: "", heading: null, description: null, faq: [], body }, mentions = mentionsOn(words, of, whose, "en");
-        const done = corrected(words, mentions, new Map(), "en"), now = done.words.body.split("\n"), lines = body.split("\n");
+        const done = corrected(words, mentions, new Map()), now = done.words.body.split("\n"), lines = body.split("\n");
         const kept = mentions.filter((m) => m.fix === "call").filter((m) => done.words.body.includes(m.text)).length;
         out.push(`${name}:`, ...mentions.map((m) => `- ${m.place} ${typeof m.fix === "object" ? "swap" : m.fix}: ${m.text.trim()}`));
         out.push(`- Lines changed: ${lines.filter((line) => !now.includes(line)).length} of ${lines.length}; call sentences kept: ${kept}; left: ${[...new Set(done.left.map((m) => m.place))].join(",") || "none"}`);
