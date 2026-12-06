@@ -198,9 +198,7 @@ export const DE: LanguagePack = {
   forBuyerSearch: (name, buyer) => `${name} für ${buyer}`,
   jobSearch: (job) => `wie kann man ${job}`,
   datedLines: { updated: "zuletzt aktualisiert|aktualisiert|stand", published: "veröffentlicht|erschienen" },
-  studySearch: (target) => `${target} Studie Umfrage Ergebnisse`,
   reported: /^(?!.*\b(?:wir|unsere?[mnrs]?)\b).*(?:\blaut\b|\bzufolge\b|\b(?:berichtet|berichtete|fand|ergab|schätzt|schätzte|zeigte|kam zu dem Schluss),? dass\b)/is,
-  guidanceSearch: (target) => `${target} offizielle Anleitung`,
   businessHeading: (name) => `So macht es ${name}`,
   ownData: {
     answers(date, count, total, counted, named) {

@@ -1,9 +1,7 @@
 // SPEC §7 *The content standard*: which rivals' own pages a page reads, and where each read page stands as a source.
-// The address decides a rival's, a wire's or a government's or academy's page; the claims call's label decides the rest, at 0¢.
-import { RESEARCH } from "@/lib/config/constants";
+// The address decides a rival's or a wire's page; the claims call's label decides the rest, at 0¢.
 import { languagePack, SHAPES } from "@/lib/locale/language";
-import type { Language, Place } from "@/lib/locale/locales";
-import { withoutPlace } from "@/lib/locale/place";
+import type { Language } from "@/lib/locale/locales";
 import { brandOf, stemKey } from "@/lib/market/questions/select";
 import { nameLetters, registrableDomain } from "@/lib/market/rivals/domains";
 import type { SourceLabel } from "./claims-read";
@@ -19,16 +17,6 @@ export const hostOf = (url: string): string => (URL.canParse(url) ? new URL(url)
 
 export const sameSite = (host: string, domain: string): boolean => host === domain || host.endsWith(`.${domain}`);
 const siteOf = (url: string): string => registrableDomain(url) ?? hostOf(url);
-
-// A government's, an intergovernmental body's or an academy's own host, read off the address alone, for every business.
-const AUTHORITY_HOST_RE =
-  /(?:^|\.)(?:gov(?:\.[a-z]{2})?|gouv\.[a-z]{2}|gob\.[a-z]{2}|govt\.[a-z]{2}|gv\.at|admin\.ch|bund\.de|europa\.eu|gc\.ca|canada\.ca|nhs\.uk|int|edu(?:\.[a-z]{2})?|ac\.[a-z]{2})$/;
-
-/** Whether an address is a government's or an academy's own, a `primary` source; never a rival's. */
-export function primaryAddress(url: string, rivals: readonly string[] = []): boolean {
-  const host = hostOf(url);
-  return host !== "" && !rivals.some((rival) => sameSite(host, rival)) && AUTHORITY_HOST_RE.test(host);
-}
 
 // A paid press-release wire, by its name in the address or the syndicated text: the seller's own word, never independent.
 const WIRE_RE = /(?<![a-z])(?:pr ?newswire|business ?wire|globe ?newswire|accesswire|ein ?presswire|einnews|ab ?newswire|getnews|newsfile ?corp|prweb|openpr|prlog|issuewire|marketersmedia|send2press|24-7pressrelease|presswire)(?![a-z])/i;
@@ -64,21 +52,9 @@ export function rivalsInScope(inForce: readonly string[], a: { searches: readonl
   return inForce.filter((domain) => named.has(domain) || (listed !== null && !listed.has(domain)));
 }
 
-/** What the study search is about, without the site's own place (a study is national; the vendor already reads in the place): on an "X alternatives" or "X vs Y" page, its market alone, else with no market the target with its product's name quoted so a name that is also words ("analyze ai") is searched as a name; on any other page its topic words in order, without the pack's function, generic, provider, list, price and year words, with its market only where fewer than two remain and it is not that one word. */
-export function studySubject(a: { target: string; market?: string; language: Language; locale?: { place?: Place } }): string {
-  const target = a.locale?.place === undefined ? a.target : withoutPlace(a.target, a.locale.place), market = (a.market ?? "").trim(), [name = "", ...rest] = target.toLowerCase().split(SHAPES.comparison), pack = languagePack(a.language), { agency, solution, best, asksPrice } = pack.shapes, topic = said(target).replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:${[agency, solution, best, asksPrice].join("|")})(?![\\p{L}\\p{N}])`, "gu"), " ").split(/\s+/).filter((word) => word !== "" && !pack.stopWords.has(word) && !pack.genericTokens.has(word) && !/^\d{4}$/.test(word));
-  if (!compares({ target })) return [...topic, ...(topic.length < 2 && market !== "" && !topic.some((word) => stemKey(word, a.language) === stemKey(market, a.language)) ? [market] : [])].join(" ") || target;
-  return market || (rest.length === 0 || name.trim() === "" ? target : [`"${name.trim()}"`, ...rest.map((part) => part.trim())].filter(Boolean).join(" "));
-}
 // A text's topic words, stemmed; a page fits a topic where it holds at least half of its words.
 export const topicStems = (text: string, language: Language): Set<string> => new Set(stemKey(text, language).split(" ").filter((word) => word !== ""));
 export const holds = (topic: ReadonlySet<string>, text: string, language: Language, said = topicStems(text, language)): boolean => topic.size > 0 && [...topic].filter((word) => said.has(word)).length * 2 >= topic.size;
-
-/** The pages behind a site's stored market changes (the news its weekly pass already bought), dated inside `newsMaxAgeDays`, each with its publisher, newest first. */
-export function marketNewsRows(weeks: readonly { changes: unknown[] }[], today: Date): { url: string; publishedAt: string; source: string }[] {
-  const since = new Date(today.getTime() - RESEARCH.newsMaxAgeDays * 86_400_000).toISOString().slice(0, 10), claims = weeks.flatMap((week) => (week.changes as { claims?: { url: string; publisher: string; publishedAt: string }[] }[]).flatMap((change) => change.claims ?? []));
-  return [...new Map(claims.filter((claim) => claim.publishedAt >= since).sort((x, y) => y.publishedAt.localeCompare(x.publishedAt)).map((claim) => [claim.url, { url: claim.url, publishedAt: claim.publishedAt, source: claim.publisher }])).values()];
-}
 
 /** Each site's first page before any site's second, otherwise in their order: two slots go to two sites wherever two are read. */
 export function bySite<T extends { url: string }>(pages: readonly T[], seen = new Map<string, number>()): T[] {
@@ -96,7 +72,7 @@ export function tiered(facts: readonly MarketFact[], a: { rivals: readonly strin
     const host = hostOf(fact.url), judged = fact.judged;
     if (fact.product !== undefined || [...a.rivals, ...a.products].some((each) => sameSite(host, each))) return "vendor";
     if (wire.has(fact.url) || pressWire(fact.url)) return "wire";
-    if (fact.kind === "primary" || primaryAddress(fact.url)) return "primary";
+    if (fact.kind === "primary") return "primary";
     if (fact.via !== undefined && fact.secondHand !== true) return "original";
     if (judged?.source === undefined) return fact.tier ?? "other";
     return judged.source === "study" && judged.ownFinding === true && fact.secondHand !== true ? "original" : LABELED[judged.source];
