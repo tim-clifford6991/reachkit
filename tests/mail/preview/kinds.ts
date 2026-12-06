@@ -263,27 +263,27 @@ const DID_PAGES = ["water heater repair austin", "drain cleaning cost austin", "
   update: i === 2,
 }));
 const DUE = "2026-10-26";
-const tile = (key: Tile["key"], n: number | null, m: number | null, change: Tile["change"]): Tile => ({ key, n, of: m === null ? { kind: "due" } : { kind: "count", m }, change, series: null });
+const tile = (key: Tile["key"], n: number | null, m: number | null, change: Tile["change"], mentioned?: Tile["mentioned"]): Tile => ({ key, n, of: m === null ? { kind: "due" } : { kind: "count", m }, ...(mentioned === undefined ? {} : { mentioned }), change, series: null });
 
 /** The four weeks `mail:samples` renders (SPEC §8): every tile rose; only a page did; a hard week with a fall and a
  *  short plan; and a site's first week, waiting on its address, before anything was counted. */
 export const SAMPLE_WEEKS = {
   gains: {
     did: { at: AT, pages: DID_PAGES, setAside: { n: 2, arm: "updated" } },
-    tiles: [tile("pages", 12, 12, { kind: "up", n: 1 }), tile("google", 8, 12, { kind: "up", n: 3 }), tile("ai", 6, 40, { kind: "up", n: 2 })],
+    tiles: [tile("pages", 12, 12, { kind: "up", n: 1 }), tile("google", 8, 12, { kind: "up", n: 3 }), tile("ai", 6, 12, null, { k: 6, n: 40 })],
   },
   page: {
     did: { at: AT, pages: DID_PAGES.slice(0, 1) },
-    tiles: [tile("pages", 13, 13, { kind: "up", n: 1 }), tile("google", 8, 13, { kind: "same" }), tile("ai", 5, 40, { kind: "down", n: 1 })],
+    tiles: [tile("pages", 13, 13, { kind: "up", n: 1 }), tile("google", 8, 13, { kind: "same" }), tile("ai", 5, 13, null, { k: 5, n: 40 })],
   },
   hard: {
     did: { at: AT, pages: [], setAside: { n: 1, arm: "unreplaced" }, checked: { searches: 12, questions: 12 } },
-    tiles: [tile("pages", 5, 5, { kind: "same" }), tile("google", 3, 5, { kind: "down", n: 1 }), tile("ai", 0, 36, { kind: "first", at: AT })],
+    tiles: [tile("pages", 5, 5, { kind: "same" }), tile("google", 3, 5, { kind: "down", n: 1 }), tile("ai", 0, 5, null, { k: 0, n: 36 })],
     days: 4,
   },
   first: {
     did: { at: AT, pages: DID_PAGES.slice(0, 1), setAside: { n: 1, arm: "unreplaced" } },
-    tiles: [tile("pages", 1, 1, { kind: "first", at: AT }), tile("google", null, null, { kind: "due" }), tile("ai", null, null, { kind: "due" })],
+    tiles: [tile("pages", 1, 1, { kind: "first", at: AT }), tile("google", null, null, { kind: "due" }), tile("ai", 0, 1, null)],
     blocked: true,
   },
 } as const satisfies Record<string, { did: WeeklyDid; tiles: readonly Tile[]; days?: number; blocked?: boolean }>;

@@ -1,5 +1,5 @@
-// SPEC §4 (plate O3) — Linked by AI's detail below its head: one row per page
-// question asked in the window, a mark per engine asked, the page it belongs
+// SPEC §4 (plate O3) — the AI tile's detail below its head: one row per page an AI app
+// read or whose question was asked in the window, a mark per engine asked, the page it belongs
 // to and who else the answer named. A table from `md`, one row per question
 // on a phone. "AI rank position", sentiment and a share of voice are never shown.
 import type React from "react";
@@ -13,15 +13,17 @@ import { formatShortDay } from "../_shell/format";
 import { AI_MARK, type AiMark } from "./ai-mark";
 import type { AiQuestionRow, AiQuestions } from "./ai-pages";
 import { rowClass } from "./frame";
-import { AI_WINDOW_WEEKS, type AiAnswers } from "@/lib/measure/results";
+import { AI_WINDOW_WEEKS, type AiAnswers, type Tile } from "@/lib/measure/results";
 import { formatCount } from "./present";
 import { ShowAll } from "./ShowAll";
 
 const INK = "text-base-content/70";
 
-/** The head's lead: the tile's own figure. */
-export const aiLead = (answers: AiAnswers): string =>
-  copy("overview.ai.lead", { k: formatCount(answers.k), n: formatCount(answers.n), weeks: formatCount(AI_WINDOW_WEEKS) });
+/** The head's lead: the tile's figure and the mentions beneath it; none where either was not counted. */
+export function aiLead(tile: Tile | undefined, answers: AiAnswers | null): string | null {
+  if (tile?.n == null || tile.of.kind !== "count" || answers === null) return null;
+  return copy("overview.ai.lead", { r: formatCount(tile.n), m: formatCount(tile.of.m), k: formatCount(answers.k), n: formatCount(answers.n), weeks: formatCount(AI_WINDOW_WEEKS) });
+}
 
 export function Mark(p: { mark: AiMark }): React.JSX.Element {
   const { icon: Icon, key } = AI_MARK[p.mark];
@@ -34,7 +36,7 @@ export function Mark(p: { mark: AiMark }): React.JSX.Element {
 }
 
 function Question(p: { row: AiQuestionRow; timeZone: string }): React.JSX.Element {
-  const from = copy("overview.ai.from", { search: p.row.search, date: formatShortDay(p.row.lastAsked, p.timeZone) });
+  const from = p.row.lastAsked === null ? p.row.search : copy("overview.ai.from", { search: p.row.search, date: formatShortDay(p.row.lastAsked, p.timeZone) });
   // The wording is shown only beside the search it came from.
   const pair = p.row.wording === null ? null : renderQuestion({ wording: p.row.wording, provenance: from });
   return (

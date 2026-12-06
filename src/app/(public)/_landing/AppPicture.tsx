@@ -5,7 +5,6 @@ import type React from "react";
 import { Clock4, CircleStop, Eye } from "lucide-react";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { FLOAT } from "@/ui/lift";
-import { AI_WINDOW_WEEKS } from "@/lib/measure/results";
 import { EXAMPLES, EXAMPLE_TILES, LIVE_AT, weekDays, type PlannedDay } from "../_how/specimen";
 
 /** Bound to names: the copy sweep reads a bare JSX string as voice. */
@@ -68,11 +67,13 @@ export function AppPicture(): React.JSX.Element {
                   <span className="card-body min-w-0 gap-1.5 p-3">
                     <span className="min-w-0 text-sm font-semibold">{copy(name)}</span>
                     <span className="text-3xl leading-snug font-semibold tabular-nums">{tile.n}</span>
-                    <span className="text-base-content/70 text-sm">{key === "pages" ? copy(of, { total: m }) : copy(of, key === "ai" ? { n: m, weeks: String(AI_WINDOW_WEEKS) } : { m })}</span>
+                    <span className="text-base-content/70 text-sm">{key === "pages" ? copy(of, { total: m }) : copy(of, { m })}</span>
                     {"clicks" in tile ? <span className="text-base-content/70 text-sm">{copy("overview.tile.visits.clicks", { c: String(tile.clicks) })}</span> : null}
-                    <span className={`text-sm ${tile.up > 0 ? "text-success" : "text-base-content/70"}`}>
-                      {tile.up > 0 ? copy("overview.tile.change.up", { n: String(tile.up) }) : copy("overview.tile.change.same")}
-                    </span>
+                    {"up" in tile ? (
+                      <span className={`text-sm ${tile.up > 0 ? "text-success" : "text-base-content/70"}`}>
+                        {tile.up > 0 ? copy("overview.tile.change.up", { n: String(tile.up) }) : copy("overview.tile.change.same")}
+                      </span>
+                    ) : null}
                   </span>
                 </li>
               );

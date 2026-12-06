@@ -220,7 +220,7 @@ async function TilesRow(p: { read: ReturnType<typeof readTiles>; dates: React.Co
   return tiles === null ? null : (
     <>
       <Tiles model={tiles} dates={p.dates} />
-      <TilesHow noConsole={tiles.google.shown.kind === "no-console"} read={tiles.tiles.some((tile) => tile.read !== undefined)} />
+      <TilesHow noConsole={tiles.google.shown.kind === "no-console"} />
     </>
   );
 }

@@ -1,6 +1,6 @@
-// SPEC §4 (plate O3) — each live page whose own question was asked: the
-// question, what the answers did with it over the window, and one mark per engine. Pure; the
-// pages are the AI tile's own window (`tiles.ts`); the tile's figure is `aiAnswersOf` over the panel; these rows are each page's own evidence, never in its N.
+// SPEC §4 (plate O3) — each live page an AI app read in 28 days (the tile's figure) or whose own question was asked: the
+// question, what the answers did with it over the window, and one mark per engine. Pure; the mentions beneath the tile
+// are `aiAnswersOf` over the panel; these rows are each page's own evidence, never in its N.
 import { pageLadderOf } from "@/lib/measure/page-ladder";
 import { addressOf, type PlaceReport } from "@/lib/measure/page-reading";
 import type { PublishedPage } from "@/lib/measure/published";
@@ -18,8 +18,8 @@ export interface AiPageRow {
   address: string;
   /** The page's own question as the pass asked it; `null` where the pass kept none for its address. */
   question: AnswerQuestion | null;
-  /** What the answers did with it over the window: the one count it is in. */
-  mark: Exclude<AiMark, "unchecked">;
+  /** What the answers did with it over the window; "unchecked" where an AI app read it but its question was not asked. */
+  mark: AiMark;
 }
 
 export interface AiPages {
@@ -28,16 +28,16 @@ export interface AiPages {
   weeks: number;
 }
 
-const MARK_RANK: Readonly<Record<AiPageRow["mark"], number>> = { links: 0, mentions: 1, none: 2 };
+const MARK_RANK: Readonly<Record<AiPageRow["mark"], number>> = { links: 0, mentions: 1, none: 2, unchecked: 3 };
 
-/** The window's pages, one row per address; `null` where none was asked. */
-export function aiPagesFor(all: readonly PublishedPage[], pageQuestions: readonly AnswerQuestion[], now: Date, window: AiWindow | null): AiPages | null {
-  if (window === null) return null;
+/** The window's pages and those an AI app read (`read`, publication ids), one row per address; `null` where there are none. */
+export function aiPagesFor(all: readonly PublishedPage[], pageQuestions: readonly AnswerQuestion[], now: Date, window: AiWindow, read: readonly string[]): AiPages | null {
   const asked = new Set(window.asked);
+  const opened = new Set(read);
   const one = new Map<string, PublishedPage>();
   for (const page of all) {
     const address = page.url === null ? null : addressOf(page.url);
-    if (address !== null && page.publishedAt <= now && asked.has(address) && !one.has(address)) one.set(address, page);
+    if (address !== null && page.publishedAt <= now && (asked.has(address) || opened.has(page.id)) && !one.has(address)) one.set(address, page);
   }
   if (one.size === 0) return null;
   const linked = new Set(window.linked);
@@ -53,7 +53,7 @@ export function aiPagesFor(all: readonly PublishedPage[], pageQuestions: readonl
       href: row?.href ?? null,
       address,
       question: byAddress.get(address) ?? null,
-      mark: linked.has(address) ? "links" : mentioned.has(address) ? "mentions" : "none",
+      mark: linked.has(address) ? "links" : mentioned.has(address) ? "mentions" : asked.has(address) ? "none" : "unchecked",
     };
   });
   rows.sort((a, b) => MARK_RANK[a.mark] - MARK_RANK[b.mark] || a.title.localeCompare(b.title));
@@ -65,7 +65,8 @@ export interface AiQuestionRow {
   page: AiPageRow;
   wording: GeneratedText | null;
   search: string;
-  lastAsked: Date;
+  /** `null` where the page was read but its question not asked. */
+  lastAsked: Date | null;
   marks: Readonly<Partial<Record<AnswerEngine, AiMark>>>;
   best: AiMark;
   /** The rivals the latest answers named; `null` where their text was not read, which is not "no one". */
@@ -100,8 +101,8 @@ function markOf(cell: Cell, address: string, domain: string): AiMark {
 export function aiQuestionsOf(pages: AiPages | null, passes: readonly TilePass[], domain: string): AiQuestions | null {
   const sorted = [...passes].sort((x, y) => x.weekStart.localeCompare(y.weekStart));
   const week = sorted.at(-1)?.weekStart;
-  if (pages === null || week === undefined) return null;
-  const inWindow = sorted.filter((pass) => inAiWindow(pass, week));
+  if (pages === null) return null;
+  const inWindow = week === undefined ? [] : sorted.filter((pass) => inAiWindow(pass, week));
   const asked = inWindow.flatMap((pass) => (pass.report.pageQuestions?.rows ?? []).map((row) => ({ engines: cellsOf(row) })));
   const measured = enginesAsked(asked);
   const engines = ENGINE_ORDER.filter((engine) => measured.includes(engine));
@@ -114,7 +115,7 @@ export function aiQuestionsOf(pages: AiPages | null, passes: readonly TilePass[]
         for (const { engine, cell } of cellsOf(row)) weeks.set(engine, [...(weeks.get(engine) ?? []), markOf(cell, page.address, domain)]);
       }
     }
-    if (latest === null) return [];
+    if (latest === null) return page.mark === "unchecked" ? [{ page, wording: null, search: page.question?.search ?? page.title, lastAsked: null, marks: {}, best: "unchecked", rivals: null }] : [];
     const marks = Object.fromEntries(engines.map((engine) => [engine, bestMark(weeks.get(engine) ?? [])]));
     const read = cellsOf(latest.row).filter((cell) => cell.rivals !== undefined);
     const stored = (latest.row.question as { wording?: GeneratedText }).wording;
@@ -130,6 +131,6 @@ export function aiQuestionsOf(pages: AiPages | null, passes: readonly TilePass[]
       },
     ];
   });
-  rows.sort((a, b) => SORT[a.best] - SORT[b.best] || b.lastAsked.getTime() - a.lastAsked.getTime());
+  rows.sort((a, b) => SORT[a.best] - SORT[b.best] || (b.lastAsked?.getTime() ?? 0) - (a.lastAsked?.getTime() ?? 0));
   return { engines, rows, weeks: pages.weeks, checkedAt: inWindow.length === 0 ? null : new Date(inWindow.at(-1)!.at) };
 }

@@ -1,4 +1,4 @@
-// SPEC §4 *Overview's four tiles* — each tile's name, "of" line and change line as copy keys, so Overview
+// SPEC §4 *Overview's four tiles* — each tile's name, "of" line, line beneath and change line as copy keys, so Overview
 // and the Monday mail say every state in the same words; each surface brings its own number and date formats.
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { AI_WINDOW_WEEKS, type Tile, type TileChange, type TileKey } from "./results";
@@ -50,14 +50,23 @@ export function ofWords(tile: Tile, f: Pick<TileFormat, "count" | "date">): Said
     case "unread":
       return { text: "overview.tile.change.unread", vars: { what: copy(TILE_UNREAD[tile.key]) } };
     case "wordpress":
-      return { text: "overview.tile.visits.wordpress" };
+      return { text: tile.key === "ai" ? "overview.tile.ai.wordpress" : "overview.tile.visits.wordpress" };
     case "window":
       return of.since === null ? { text: "overview.tile.visits.of" } : { text: "overview.tile.visits.since", vars: { date: f.date(of.since) } };
   }
   const m = f.count(of.m);
   if (tile.key === "google" && (of.u ?? 0) > 0) return { text: "overview.tile.google.of.unchecked", vars: { m, u: f.count(of.u!) } };
   if (tile.key === "pages") return { text: "overview.tile.pages.of", vars: { total: m } };
-  return { text: OF[tile.key === "ai" ? "ai" : "google"], vars: { m, n: m, weeks: f.count(AI_WINDOW_WEEKS) } };
+  return { text: OF[tile.key === "ai" ? "ai" : "google"], vars: { m } };
+}
+
+/** The line under the figure: the AI answers that mentioned the site, or Visits' clicks through (none while clicks are off or no visit was counted). */
+export function underWords(tile: Tile, f: Pick<TileFormat, "count">): Said | null {
+  const said = tile.mentioned;
+  if (said !== undefined) return { text: "overview.tile.ai.mentioned", vars: { k: f.count(said.k), n: f.count(said.n), weeks: f.count(AI_WINDOW_WEEKS) } };
+  const c = tile.clicks;
+  if (c == null || !tile.n) return null;
+  return c === 0 ? { text: "overview.tile.visits.clicks.none" } : c === 1 ? { text: "overview.tile.visits.clicks.one" } : { text: "overview.tile.visits.clicks", vars: { c: f.count(c) } };
 }
 
 /** `due` is the next Monday's check; `goLive` the next page's go-live, `null` where none is set. */
