@@ -28,7 +28,7 @@ export const CLAIMS_SCHEMA = z.strictObject({
       /** False where the page reports another party's figure. */ ownFinding: z.boolean(),
     })
   ),
-  /** Each page's kind of source and whether it is about `search`: recorded on its claims, ranking only. */ pages: z.array(z.strictObject({ page: z.number().int(), source: z.enum(["official", "publication", "study", "seller", "list", "other"]), onSubject: z.boolean() })),
+  /** Each page's kind of source and whether it states something citable on `search`: recorded on its claims, ranking only. */ pages: z.array(z.strictObject({ page: z.number().int(), source: z.enum(["official", "publication", "study", "seller", "list", "other"]), onSubject: z.boolean() })),
 });
 export type SourceLabel = z.infer<typeof CLAIMS_SCHEMA>["pages"][number]["source"];
 
@@ -69,7 +69,7 @@ export async function readClaims(
           "`price` where it states what the product whose page it is on costs, or how it is priced; `product` " +
           "where it says what that product does, includes or limits; `other` for anything else — a customer " +
           "count, a slogan, a statistic about the market or about another company's product. Give each claim's `ownFinding`: false where the page reports a figure or finding another party published, true where it is the page's own. In `pages` give every page its `source`: `official` for a government, regulator, standards body, trade body or public institution's own page; `publication` for an independent newspaper or magazine's reporting; " +
-          "`study` for a dated study that states its own method and reports its own finding, whoever publishes it, and a marketplace's own data only where the page states the count its figure rests on; `seller` for a business writing about what it sells, a cost guide with no stated count, and any sponsored or partner post, which is its sponsor's word; `list` for a roundup or directory of products or businesses; `other` for anything else. Give each page `onSubject`: true only where the page itself is about what `search` asks, not merely its wider market.",
+          "`study` for a dated study that states its own method and reports its own finding, whoever publishes it, and a marketplace's own data only where the page states the count its figure rests on; `seller` for a business writing about what it sells, a cost guide with no stated count, and any sponsored or partner post, which is its sponsor's word; `list` for a roundup or directory of products or businesses; `other` for anything else. Give each page `onSubject`: true where it states something a writer answering `search` could cite on what `search` asks, a compared option's own page included; false where it only covers the wider market.",
         search: a.search,
         rivals: a.rivals,
         today: a.today.toISOString().slice(0, 10),
