@@ -4,7 +4,7 @@
 // figure is a sum of `cost_site_day` rows (the ledger, grouped) or of
 // `vendor_days` rows, so each one equals the rows it was read from.
 // Money stays in US cents, the ledger's unit, until a figure is set against
-// a euro one: D34's two euros a day and a site's month against its net
+// a euro one: the test sites' day and a site's month against its net
 // price, converted at `USD_PER_EUR`.
 //
 // A billed figure is never read as zero where it is missing: a cell carries
