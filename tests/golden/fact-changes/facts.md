@@ -15,10 +15,10 @@ Main's €49 set:
 Up to 7 pages a week, new or updated, published to your site
 - body call: For a small business, we would spend the first €49 on pages before paying more for daily prompt counts, because a report with no new page leaves the answer unchanged.
 - body call: ReachKit handles research, choosing, writing, publishing and checking results each week for €49 a month.
-- body drop: We do all 5 jobs every week for €49 a month, while an agency typically charges $501 to $1,000 a month, and doing it yourself costs hours of your time every week.
+- body call: We do all 5 jobs every week for €49 a month, while an agency typically charges $501 to $1,000 a month, and doing it yourself costs hours of your time every week.
 - body call: Compare what €49 a month covers on our pricing page, then start with the free scan.
 - body call: ReachKit writes and publishes up to 7 pages a week for €49 a month to change those answers.
-- Lines changed: 1 of 167; call sentences kept: 7; left: body
+- Lines changed: 0 of 167; call sentences kept: 8; left: body
 
 ## best-ai-visibility-analytics-for-search-optimization
 
@@ -79,16 +79,16 @@ Sets:
 - Lines changed: 0 of 184; call sentences kept: 0; left: none
 Main's €49 set:
 - body call: ReachKit costs €49 a month for up to 7 pages a week, new or updated, written from facts on your own site.
-- body drop: Entry price
+- body call: Entry price
 €49 a month, everything included
 $1,597 a month
 - body call: If what you lack is pages that answer the questions your buyers ask AI, ReachKit puts those live for €49 a month.
-- body drop: ReachKit is one plan at €49 a month, everything included, and AEO Engine's managed tiers start at $1,597 a month.
-- body drop: ReachKit does all five jobs (research, choose, write, publish and check results) every week for €49 a month, while agencies charge $501–$1,000 a month, and doing it yourself takes hours of your time every week.
+- body call: ReachKit is one plan at €49 a month, everything included, and AEO Engine's managed tiers start at $1,597 a month.
+- body call: ReachKit does all five jobs (research, choose, write, publish and check results) every week for €49 a month, while agencies charge $501–$1,000 a month, and doing it yourself takes hours of your time every week.
 - body call: A single plan at €49 a month is a cost you can test for a few weeks against what the Monday email shows, and drop if the pages are not doing their job.
 - body call: €49 a month covers the research, the choice of questions, the writing, the publishing and the weekly check, with no separate fee for extra pages or reports.
 - body call: See the €49 plan and what your first week looks like on our Pricing page.
-- Lines changed: 5 of 184; call sentences kept: 5; left: body
+- Lines changed: 0 of 184; call sentences kept: 8; left: body
 
 ## what-is-the-difference-between-answer-engine-optimization-and-generative-engine-optimization
 

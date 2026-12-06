@@ -1,14 +1,13 @@
 // One live page corrected for the facts its business changed: a new version at its address, never an edit of the live
-// row (ADR-080), with each mention swapped or dropped in code at 0¢, and only what code cannot fix sent to one small
-// call capped at `PAGE_CALL_C`. The version keeps its live version's `datedAs`, so no planner clock restarts, and enters
+// row (ADR-080), with each mention swapped in code at 0¢, only what code cannot fix sent to one small call capped at
+// `PAGE_CALL_C`, and no sentence, row, answer or question removed. The version keeps its live version's `datedAs`, so no planner clock restarts, and enters
 // review on today's battery like any other version.
 import { z } from "zod";
 import { CAPS } from "@/lib/config/constants";
 import { withCostContext } from "@/lib/costs";
 import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
-import { withoutUnfit } from "@/lib/generate/pipeline/repair";
 import { checkStoredAt0, stoppedBy, type RecheckWorld } from "@/lib/generate/recheck";
-import { renderOf } from "@/lib/generate/rules/text";
+import { renderOf, sentencesOf } from "@/lib/generate/rules/text";
 import { generateStore, type DraftRow } from "@/lib/generate/store";
 import type { Language, Locale } from "@/lib/locale/locales";
 import { figuresIn } from "@/lib/market/prompts/misstated";
@@ -20,19 +19,20 @@ export const PAGE_CALL_C = 2;
 
 const TABLE_ROW = /^[ \t]*\|.*\|[ \t]*$/;
 const wordsOf = (markdown: string): string => renderOf(markdown).replace(/\s+/g, " ").trim();
+const unitsOf = (markdown: string): Set<string> => {
+  const lines = markdown.split("\n");
+  return new Set([...sentencesOf(lines.map((line) => (TABLE_ROW.test(line) ? "" : line)).join("\n")).map((sentence) => sentence.text), ...lines.filter((line) => TABLE_ROW.test(line)).map(wordsOf)]);
+};
 const swapAll = (text: string, from: string, to: string): string => text.split(from).join(to);
 
-/** The live words with each mention fixed: swapped, rewritten, or dropped where it compares; what none fixed is left. */
-export function corrected(words: LiveWords, mentions: readonly Mention[], rewritten: ReadonlyMap<string, string>, language: Language): { words: LiveWords; left: Mention[] } {
+/** The live words with each mention fixed: swapped or rewritten; what neither fixed is left as it stands. */
+export function corrected(words: LiveWords, mentions: readonly Mention[], rewritten: ReadonlyMap<string, string>): { words: LiveWords; left: Mention[] } {
   let { title, heading, description, body } = words;
   let faq = words.faq.map((pair) => ({ ...pair }));
-  const drops: string[] = [], left: Mention[] = [];
+  const left: Mention[] = [];
   for (const mention of mentions) {
     const to = typeof mention.fix === "object" ? mention.fix.swap : rewritten.get(mention.text);
-    // Only a sentence that computes or compares with the figure is dropped; one no rewrite fixed is left as it stands.
-    if (to === undefined && mention.fix === "drop" && mention.place === "body") drops.push(wordsOf(mention.text));
-    else if (to === undefined && mention.fix === "drop" && mention.place === "answer") faq = faq.map((pair) => ({ ...pair, answer: pair.answer.replace(mention.text, "").replace(/\s+/g, " ").trim() })).filter((pair) => pair.answer !== "");
-    else if (to === undefined) left.push(mention);
+    if (to === undefined) left.push(mention);
     else if (mention.place === "title") title = to;
     else if (mention.place === "heading") heading = to;
     else if (mention.place === "description") description = to;
@@ -40,10 +40,7 @@ export function corrected(words: LiveWords, mentions: readonly Mention[], rewrit
     else if (mention.place === "cell") body = body.split("\n").map((line) => (TABLE_ROW.test(line) ? swapAll(line, mention.text, to) : line)).join("\n");
     else body = swapAll(body, mention.text, to);
   }
-  const dropped = withoutUnfit(body, drops, language);
-  // A sentence the answer box cannot lose stays, and so the page is not yet true.
-  left.push(...mentions.filter((mention) => mention.place === "body" && drops.includes(wordsOf(mention.text)) && !dropped.dropped.includes(wordsOf(mention.text))));
-  return { words: { title, heading, description, faq, body: dropped.markdown }, left };
+  return { words: { title, heading, description, faq, body }, left };
 }
 
 /** A recorded source that states an old figure, read again as the new sentence and the page it was read on. */
@@ -70,7 +67,7 @@ export async function rewritten(a: { scanId: string; draftId: string; priorCents
       instructions: ["task"],
       locale: a.locale,
       input: {
-        task: "Each span is from a live page of this business and states a figure the business has since changed on its own site. Rewrite each span so it states what `now` says instead: change only the figures and the words that qualify them, keep every other word, the Markdown and the links as they are, and state no figure `now` does not state. Return every span by its id.",
+        task: "Each span is from a live page of this business and states a figure the business has since changed on its own site. Rewrite each span so it states what `now` says instead: change only the figures and the words that qualify them, keep every other word, the Markdown and the links as they are, and state no figure `now` does not state. Where a span compares with or computes from the figure, state the comparison with the new figure, or state the new figure without the computed words. Return every span by its id.",
         now: a.changes.map((change) => ({ sentence: change.now, page: change.url })),
         spans: a.spans.map((text, id) => ({ id, text })),
       },
@@ -108,7 +105,7 @@ export async function correctPage(a: {
 }): Promise<PageOutcome> {
   const store = generateStore();
   const meta = (typeof a.live.draft.meta === "object" && a.live.draft.meta !== null ? a.live.draft.meta : {}) as Record<string, unknown>;
-  const first = corrected(a.words, a.mentions, new Map(), a.language);
+  const first = corrected(a.words, a.mentions, new Map());
   const marker = { sets: a.changes.map((change) => change.key), at: a.url, from: a.live.draft.id, changes: a.changes.map(({ old, was, now, url, readAt }) => ({ old, was, now, url, readAt })) };
   const factsUsed = Array.isArray(meta.factsUsed) ? meta.factsUsed.map((fact) => resourced(fact, a.changes, a.language)) : meta.factsUsed;
   const versionMeta = { ...meta, heading: first.words.heading, description: first.words.description, faq: first.words.faq, factsUsed, datedAs: typeof meta.datedAs === "string" ? meta.datedAs : a.live.publishedAt.toISOString(), correction: marker };
@@ -128,12 +125,15 @@ export async function correctPage(a: {
   async function corrects(): Promise<PageOutcome> {
     const call = await rewritten({ scanId: a.scanId, draftId, priorCents: a.priorCents, spans: [...new Set(first.left.map((mention) => mention.text))], changes: a.changes, language: a.language, locale: a.locale });
     cents = call.cents;
-    const done = corrected(a.words, a.mentions, call.texts, a.language);
+    const done = corrected(a.words, a.mentions, call.texts);
     if (done.left.length > 0) return aside([...new Set(done.left.map((mention) => mention.place))].join(","));
     const version: DraftRow = { ...a.live.draft, id: draftId, title: done.words.title, grounded_fact: grounded, rule_failures: null, hard_rule_attempts: 0, meta: { ...versionMeta, heading: done.words.heading, description: done.words.description, faq: done.words.faq } };
     const world = { ...a.world, now: a.now, versionsAt: { url: a.url, draftIds: await store.versionsAt(a.siteId, a.url) } };
     const checked = await checkStoredAt0(version, done.words.body, world);
     if (checked.kind !== "checked") return aside(checked.kind === "held" ? "title" : "no_page");
+    // The battery's repairs may cut words the change never touched; a correction keeps the live page whole instead.
+    const kept = unitsOf(checked.patch.body_md ?? ""), faq = (checked.patch.meta as { faq?: { question: string; answer: string }[] }).faq ?? [];
+    if ([...unitsOf(done.words.body)].some((unit) => !kept.has(unit)) || done.words.faq.some((pair) => !faq.some((kept) => kept.question === pair.question && kept.answer === pair.answer))) return aside("repair");
     // Only a stop the correction adds holds back its true figure; one its live page fails today too is inherited.
     const own = stoppedBy(checked);
     const liveRun = own.length === 0 ? null : await checkStoredAt0({ ...a.live.draft, rule_failures: null, hard_rule_attempts: 0 }, a.words.body, world);

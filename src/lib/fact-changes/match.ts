@@ -1,6 +1,6 @@
 // Where a live page states a changed figure as the business's own, and how each place is corrected: a swap where the
-// place gives that one figure and the new sentence one of the same kind and unit, a dropped sentence where it computes
-// or compares with it, and otherwise the words the one small call rewrites. A place that names a rival and not the
+// place gives that one figure and the new sentence one of the same kind and unit, and otherwise the words the one small
+// call rewrites; nothing is ever removed. A place that names a rival and not the
 // business states the rival's figure and is never touched. Pure: no I/O, no clock, no model call.
 import type { Language } from "@/lib/locale/locales";
 import { figuresIn } from "@/lib/market/prompts/misstated";
@@ -24,7 +24,7 @@ export interface Mention {
   place: Place;
   text: string;
   set: string;
-  fix: { swap: string } | "drop" | "call";
+  fix: { swap: string } | "call";
 }
 
 export interface Whose {
@@ -54,7 +54,7 @@ export function mentionIn(text: string, place: Place, change: FactChange, whose:
   // count of the same thing.
   const compares = whose.rivals.some((rival) => says(text, rival)) || /%/.test(text) || figuresIn(text, language, true).filter((figure) => figure.kind === change.kind && (change.kind === "price" || figure.key === change.unit)).length > 1;
   const swap = !compares && stated.length === 1 && new Set(fresh.flatMap((figure) => figure.values)).size === 1;
-  const fix = swap ? { swap: text.replace(stated[0]!.raw, fresh[0]!.raw) } : compares && (place === "body" || place === "answer") ? "drop" : "call";
+  const fix = swap ? { swap: text.replace(stated[0]!.raw, fresh[0]!.raw) } : ("call" as const);
   return { place, text, set: change.key, fix };
 }
 
@@ -88,9 +88,9 @@ export function mentionsOn(words: LiveWords, changes: readonly FactChange[], who
   ];
   const out: Mention[] = [];
   for (const { place, text } of places) {
-    // One place is corrected once: a swap fixes one set, so a place two sets name is dropped or rewritten whole.
+    // One place is corrected once: a swap fixes one set, so a place two sets name is rewritten whole.
     const found = changes.map((change) => mentionIn(text, place, change, whose, language)).filter((mention) => mention !== null);
-    const mention = found.length < 2 ? found[0] : { ...found[0]!, fix: found.some((each) => each.fix === "drop") ? ("drop" as const) : ("call" as const) };
+    const mention = found.length < 2 ? found[0] : { ...found[0]!, fix: "call" as const };
     if (mention !== undefined && !out.some((held) => held.place === place && held.text === text)) out.push(mention);
   }
   return out;
