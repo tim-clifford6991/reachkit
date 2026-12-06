@@ -15,9 +15,9 @@ export async function isTestSite(siteId: string): Promise<boolean> {
 /** The most one box-triggered run may spend: a first pass or re-run that measures again, and a test write. */
 export const RUN_MAX_C = Object.freeze({ scan: 2 * CAPS.DEEP_C, write: CAPS.DRAFT_C } as const);
 
-/** Whether a run spending up to `runC` would leave the test sites' shared day, or the product's, without one full page
- *  (`CAPS.DRAFT_C`); a day that cannot be read has none. Checked only at the start, so the run's whole budget is counted
- *  then, and a scheduled morning page always finds a page's room however far a started run goes. */
+/** Whether a run spending up to `runC` would take the test sites' shared day past `CAPS.TEST_DAY_C`, or leave the product's
+ *  day without one full page (`CAPS.DRAFT_C`); a day that cannot be read has none. Checked only at the start, so the run's
+ *  whole budget is counted then, and a scheduled morning page always finds a page's room however far a started run goes. */
 export async function dayRefused(siteId: string, now: Date, runC: number): Promise<boolean> {
   const daily = await import("@/lib/costs/daily");
   const tests = await dbAdmin().from("sites").select("id").eq("is_test", true);
@@ -25,8 +25,7 @@ export async function dayRefused(siteId: string, now: Date, runC: number): Promi
   const ids = [...new Set([siteId, ...tests.data.map((row) => row.id)])];
   const [sites, day, ceiling] = await Promise.all([Promise.all(ids.map((id) => daily.readSiteDaySpendCents(id, now))), daily.readDaySpendCents(now), daily.readDayCeilingCents(now)]);
   if (sites.includes(null) || day === null) return true;
-  const held = runC + CAPS.DRAFT_C;
-  return sites.reduce<number>((sum, cents) => sum + (cents ?? 0), 0) + held > CAPS.TEST_DAY_C || day + held > ceiling;
+  return sites.reduce<number>((sum, cents) => sum + (cents ?? 0), 0) + runC > CAPS.TEST_DAY_C || day + runC + CAPS.DRAFT_C > ceiling;
 }
 
 /** One ops row per re-run, coded by its week since a code holds 40 characters, its key in the read: what came of it and every cent its row's ledger carries. */
