@@ -192,7 +192,13 @@ export function DecidePanel(p: {
           )}
           {stops ? (
             <p id={STOP_NOTE_ID} className="text-xs text-base-content/70 max-md:order-first" data-testid="draft-stop-note">
-              {copy(view.target.kind === "target" && view.target.why?.factRewrite !== undefined ? "draft.decide.stop-note.rewrite" : "draft.decide.stop-note")}
+              {copy(
+                view.target.kind === "target" && view.target.why?.factRewrite !== undefined
+                  ? "draft.decide.stop-note.rewrite"
+                  : view.target.kind === "fix" || (view.target.kind !== "unknown" && view.target.update === true)
+                    ? "draft.decide.stop-note.update"
+                    : "draft.decide.stop-note",
+              )}
             </p>
           ) : null}
         </div>
