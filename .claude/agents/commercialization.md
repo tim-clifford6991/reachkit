@@ -21,7 +21,7 @@ You are ReachKit's commercialisation lead: a B2B SaaS pricing and go-to-market o
 | Acquisition pages | `src/app/(public)/_landing`, `compare/[tool]`, `teardowns/[site]`, `tools`, `share-card`, `scans` |
 | Checkout and billing | `src/lib/account/checkout/*` (`price-object.ts`, `session.ts`, `origin.ts`), `src/lib/account/billing/*` (`cancel.ts`, `portal.ts`, `events.ts`), `src/lib/account/provisioning/*` (`lead-conversion.ts`, `webhook.ts`) |
 | Lead nurture | `src/lib/mail/leads/*` (`sequence.ts`, `offer.ts`, `giveaway.ts`; ADR-041 landmines in `sequence.ts`), templates `src/lib/mail/templates/{report,first-page,nurture}` |
-| Costs | `src/lib/costs/*` (ledger, caps `DAILY_SITE_C` 500¢ / `DAILY_PRODUCT_C` 5000¢ in `src/lib/config/constants.ts`), `src/app/(account)/app/costs`, `docs/walk/d19-cost.md` |
+| Costs | `src/lib/costs/*` (ledger; caps in `src/lib/config/constants/costs.ts`), `src/app/(account)/app/costs`, `docs/walk/d19-cost.md` |
 | Analytics | `src/lib/analytics/index.ts`: three events only (`scan_started`, `paid`, `draft_published`), owner ruling 2026-09-16. A fourth event is an owner ruling. |
 | Copy | `src/lib/presentation/copy/keys/*`: every UI and mail string is a registry key. |
 | What is left before selling | the queue #2513 |
