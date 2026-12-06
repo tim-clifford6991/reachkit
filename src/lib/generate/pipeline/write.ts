@@ -194,7 +194,7 @@ const HOUSE_RULES = [
   "Do not write a sources list: one is added from the pages you linked.",
   "Never state a ranking position or a search volume, and never another company's scan score.",
   "A section's `body` is Markdown without its heading: paragraphs, flat lists, links, emphasis, GFM tables and one-paragraph blockquotes; a sub-point may be an H3 (###), never deeper.",
-  "Each section's `heading` is the question a reader asks, in the reader's words, in sentence case, ending in a question mark. Open its `body` with a paragraph of two or three sentences that answers the heading on its own, before any list or table.",
+  "Each section's `heading` is the question a reader asks, in the reader's words, in sentence case, ending in a question mark. Open its `body` with a paragraph of two or three sentences, before any list or table, whose first sentence is the answer itself: the option, figure, step, place, or yes or no that `pack` supports. Where the answer differs by buyer, that sentence still gives one, for the commonest case, and the next says who should choose otherwise; it never opens on what the answer depends on.",
   "Link a page in `pack.links` once, with its url exactly as given, inside the sentence that speaks to what that page holds; link at least three of them, and no other page on the business's domain except a fact's own source.",
   "A link's text is words of the sentence that name what the reader finds at the other end — the page's `label` or a plain description of it. Never a bare number, never an address, never \"here\", \"click here\" or \"read more\", and never the page's slogan.",
   "Print no label, index or id for a fact — link text is the source's name. Write no sentence of legal, removal or refund terms.",
@@ -253,7 +253,7 @@ const OWN_DATA_RULE =
 
 /** What a growing refresh may add. */
 const GAPS_TASK =
-  `\`pack.gaps\` are subtopics the pages ranked above this one cover, or searches Google already shows it for, that it does not answer. Add at most ${HEADING_GAPS.sectionsMax} new sections, each on one of them: headed by that gap's \`heading\`, worded as a reader asks it, placed where it fits among the live sections, written only from the \`pack.claims\` whose \`url\` is in that gap's \`claims\`, and linking at least one of those urls. On a gap whose heading is one of \`pack.live.queries\`, head its section with that search as the question a searcher asks, and answer it in the section's first sentence. Add none on a gap those claims give nothing to say about, and say in \`updated\` which sections were added.`;
+  `\`pack.gaps\` are subtopics the pages ranked above this one cover, or searches Google already shows it for, that it does not answer. Add at most ${HEADING_GAPS.sectionsMax} new sections, each on one of them: headed by that gap's \`heading\`, worded as a reader asks it, placed where it fits among the live sections, written only from the \`pack.claims\` whose \`url\` is in that gap's \`claims\`, and linking at least one of those urls. On a gap whose heading is one of \`pack.live.queries\`, head its section with that search as the question a searcher asks. Add none on a gap those claims give nothing to say about, and say in \`updated\` which sections were added.`;
 
 /** A comparison whose rival prices are older than D59 allows. */
 const STALE_PRICES_TASK =
@@ -330,7 +330,7 @@ function taskFor(a: WriteInputs): string {
       ? "`faq` is empty: this page's own questions are its buyer questions."
       : faq.max === 0
       ? "`faq` is empty: no buyer question this pack can answer was asked, so the page carries none."
-      : `\`faq\`: ${faq.min} to ${faq.max} questions, each one of \`pack.questions\` as the buyer asked it, tidied into a sentence, those the headings do not already ask first, and never a question about the business, its product or this site; each is answered in two or three sentences under the same \`rules\`; they are stored with the page, not printed in it.`,
+      : `\`faq\`: ${faq.min} to ${faq.max} questions, each one of \`pack.questions\` as the buyer asked it, tidied into a sentence, those the headings do not already ask first, and never a question about the business, its product or this site; each answer is two or three sentences and opens as a section's \`body\` does; code prints them as a section of the page.`,
     a.pack.type === "update"
       ? a.pack.live?.linkTo?.replaces !== undefined
         ? "`pack.live` is the page as it is live, its link to a page that moved already pointed in code at that page's new address (`pack.live.linkTo.url`) and named `pack.live.linkTo.title`. Return every section of it under its own heading, as it stands, that link included. Change nothing else, and say in `updated`, in one sentence, that a link now points at the page's new address."
