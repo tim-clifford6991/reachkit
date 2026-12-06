@@ -791,7 +791,6 @@ export default tseslint.config(
     rules: { "@typescript-eslint/no-floating-promises": "error", "@typescript-eslint/no-misused-promises": "error" },
   },
   {
-    // The archive is kept for reference only; nothing builds, runs or lints it.
-    ignores: [".next/**", "node_modules/**", "coverage/**", "src/**/*.generated.ts", "tests/archive/**"],
+    ignores: [".next/**", "node_modules/**", "coverage/**", "src/**/*.generated.ts"],
   }
 );
