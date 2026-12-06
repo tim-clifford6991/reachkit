@@ -85,6 +85,7 @@ const DB = [
   /^src\/lib\/generate\/test-draft\.ts$/,
   /^src\/lib\/account\/billing\/index\.ts$/,
   /^src\/lib\/account\/lifecycle\/purge\.ts$/,
+  /^src\/lib\/account\/identity\/auth\.ts$/,
   /^scripts\/daily-check\/(settings-reads|runway)\.mjs$/,
   /^scripts\/local-run\.mjs$/,
   /^tests\/ui\/layout\/seed-rows\.ts$/,
