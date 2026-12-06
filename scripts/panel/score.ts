@@ -147,10 +147,10 @@ async function judge(row: ScoredRow, ledger: { spent: number; capCents: number }
   const message = await new Anthropic({ apiKey: binding.apiKey, timeout: 180_000, maxRetries: 2 }).messages.create({
     model: binding.modelId,
     max_tokens: MAX_TOKENS,
-    // A forced tool and thinking do not go together on this tier.
-    thinking: { type: "disabled" },
+    // As `llm()` asks the tier: its effort or thinking where its model cannot turn thinking off, else thinking off.
+    ...(binding.thinking !== undefined ? { thinking: { type: binding.thinking } as unknown as Anthropic.ThinkingConfigParam } : binding.effort !== undefined ? { output_config: { effort: binding.effort } } : { thinking: { type: "disabled" as const } }),
     tools: [JUDGE_TOOL],
-    tool_choice: { type: "tool", name: JUDGE_TOOL.name },
+    tool_choice: binding.forcesTool ? { type: "tool", name: JUDGE_TOOL.name } : { type: "auto" },
     messages: [{ role: "user", content: prompt }],
   });
   const cents = costCentsFor("writer", message.usage.input_tokens, message.usage.output_tokens);
