@@ -19,10 +19,11 @@ import { ShowAll } from "./ShowAll";
 
 const INK = "text-base-content/70";
 
-/** The head's lead: the tile's figure and the mentions beneath it; none where either was not counted. */
+/** The head's lead: the tile's figure and the mentions beneath it, each only where it was counted; none where neither was. */
 export function aiLead(tile: Tile | undefined, answers: AiAnswers | null): string | null {
-  if (tile?.n == null || tile.of.kind !== "count" || answers === null) return null;
-  return copy("overview.ai.lead", { r: formatCount(tile.n), m: formatCount(tile.of.m), k: formatCount(answers.k), n: formatCount(answers.n), weeks: formatCount(AI_WINDOW_WEEKS) });
+  const read = tile?.n == null || tile.of.kind !== "count" ? null : copy("overview.ai.lead.read", { r: formatCount(tile.n), m: formatCount(tile.of.m) });
+  const mentioned = answers === null ? null : copy("overview.ai.lead.mentioned", { k: formatCount(answers.k), n: formatCount(answers.n), weeks: formatCount(AI_WINDOW_WEEKS) });
+  return [read, mentioned].filter((line) => line !== null).join(" ") || null;
 }
 
 export function Mark(p: { mark: AiMark }): React.JSX.Element {
