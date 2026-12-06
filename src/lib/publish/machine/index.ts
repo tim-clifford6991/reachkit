@@ -203,7 +203,7 @@ function log(line: TransitionLog): void {
   console.log(JSON.stringify({ event: "publish_transition", ...line }));
 }
 
-interface DraftRow {
+type DraftRow = Parameters<typeof outsideOf>[0] & {
   id: string;
   site_id: string;
   state: string;
@@ -214,16 +214,13 @@ interface DraftRow {
   transitions: unknown;
   hard_rules_passed: boolean | null;
   publishable_since: string | null;
-  scheduled_for?: string | null;
-  correction?: unknown;
-  rewrite?: unknown;
   sites?: {
     mode?: string | null;
     veto_hours?: number | null;
     publish_time?: string | null;
     timezone?: string | null;
   } | null;
-}
+};
 
 /** The draft as the machine reads it, exported so the `draft-ready` mail reads the pair and told record through the same
  *  select and mapping, never a second answer to "what was this customer told?". */
