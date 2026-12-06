@@ -74,7 +74,9 @@ async function main() {
 async function scorecard() {
   const judge = argv.includes("--score") && !argv.includes("--no-judge") && !argv.includes("--list");
   bindings(judge ? path.resolve(ROOT, flag("--env-file", ".env.local")) : null);
-  const { module: score, close } = await loadTs(ROOT, "/scripts/panel/score.ts");
+  // The hosted article's own render draws the page; Next's font loader runs only inside Next, and no font is drawn here.
+  const fonts = { find: /^next\/font\/local$/, replacement: path.join(ROOT, "scripts/panel/font.ts") };
+  const { module: score, close } = await loadTs(ROOT, "/scripts/panel/score.ts", [fonts]);
   try {
     if (argv.includes("--select")) return void console.log(score.selectSql(Number(flag("--days", "7"))));
     const capCents = Number(flag("--cap-cents", "40"));

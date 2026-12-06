@@ -1,10 +1,16 @@
 // scripts/panel/score.ts — `npm run panel -- --score <pages.json>`: whether a week's pages are good. Seven yes/no
-// questions a page (owner, 2026-12-06, #3741 ruling 1): four counted from the stored row at 0¢, three asked of one
-// judge call at the writer tier; a page is good when all seven are yes. It reads an export of stored rows (`--select`
-// prints the read-only query), so it holds no production key, and it never writes a row.
+// questions a page, the owner's definition (2026-12-06): five counted from the stored row at 0¢ (two of them halves),
+// four asked of one judge call at the writer tier; a page is good when all seven are yes. It reads an export of stored
+// rows (`--select` prints the read-only query), so it holds no production key, and it never writes a row.
 import Anthropic from "@anthropic-ai/sdk";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { CAPS } from "@/lib/config/constants";
+import { createElement, Fragment } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ArticleHead, HostedArticle, type Resolved } from "@/app/(hosted)/hosted-page/[[...slug]]/article";
+import { readDescription, readFaq, type HostedPage } from "@/lib/publish/destinations/hosted";
+import { readHeading } from "@/lib/publish/destinations/hosted/page-fields";
+import { readingIn } from "@/lib/presentation/copy/reader";
 import { readCitations, runsOf, sentencesIn } from "@/lib/generate/citations";
 import { readPack, type ContextPack } from "@/lib/generate/pipeline/pack";
 import { aged, ageDays } from "@/lib/generate/pipeline/claims";
@@ -12,10 +18,13 @@ import { costCentsFor, tierBinding } from "@/lib/llm/tiers";
 import { inlineText, parseMarkdown } from "@/lib/publish/render/markdown";
 import { appendSpend } from "../spend-log.mjs";
 
-/** One exported row: a test site's draft and its first live publication's day in the site's own time zone. */
+/** One exported row: a site's draft and its first live publication's day in the site's own time zone. */
 export interface ScoredRow {
   id: string;
+  site_id?: string;
   domain: string;
+  /** The site's stored category: the kind of business the card reports by. */
+  category?: string | null;
   title: string | null;
   body_md: string;
   meta: unknown;
@@ -25,12 +34,18 @@ export interface ScoredRow {
   published_day: string | null;
 }
 
-/** The read-only export, run by the coordinator: every test site's written drafts of the last `days` days. */
-export const selectSql = (days: number): string =>
-  `select coalesce(json_agg(p order by p.scheduled_for, p.id), '[]') from (select d.id, s.domain, d.title, d.body_md, d.meta, d.scheduled_for, d.cost_cents, pu.live_url, (pu.published_at at time zone coalesce(s.timezone, 'UTC'))::date as published_day from drafts d join sites s on s.id = d.site_id left join lateral (select live_url, published_at from publications where draft_id = d.id and published_at is not null order by published_at limit 1) pu on true where s.is_test and d.body_md is not null and d.scheduled_for between current_date - ${Math.floor(days)} and current_date - 1) p;`;
+/** Pages a site gives the panel at most, so no one site outweighs the rest. */
+export const PER_SITE = 4;
 
-export const QUESTIONS = ["strong sources", "claims sourced", "on its day", "under DRAFT_C", "about the offer", "claims match", "worth reading"] as const;
+/** The read-only export, run by the coordinator: the newest written drafts of the last `days` days of every site with
+ *  one, test and paying alike, so a new customer joins with its first page and there is no list to keep. */
+export const selectSql = (days: number): string =>
+  `select coalesce(json_agg(p order by p.scheduled_for, p.id), '[]') from (select d.id, s.id as site_id, s.domain, s.category, d.title, d.body_md, d.meta, d.scheduled_for, d.cost_cents, pu.live_url, (pu.published_at at time zone coalesce(s.timezone, 'UTC'))::date as published_day, row_number() over (partition by s.id order by d.scheduled_for desc, d.id) as nth from drafts d join sites s on s.id = d.site_id left join lateral (select live_url, published_at from publications where draft_id = d.id and published_at is not null order by published_at limit 1) pu on true where d.body_md is not null and d.scheduled_for between current_date - ${Math.floor(days)} and current_date - 1) p where p.nth <= ${PER_SITE};`;
+
+export const QUESTIONS = ["targeted title", "about this business", "strong sources", "claims hold", "q&a pairs", "machine-readable", "day's best move"] as const;
 type Answer = boolean | null;
+/** No when either half is no, unknown when either is unknown. */
+const both = (a: Answer, b: Answer): Answer => (a === false || b === false ? false : a === null || b === null ? null : true);
 
 /** The independent kinds of source a page is strong on: the claims call's label where it gave one, else the address tier. */
 const STRONG_LABEL = new Set(["official", "publication", "study"]), STRONG_TIER = new Set(["primary", "original", "publication"]);
@@ -40,9 +55,9 @@ const FIGURE_RE = /\p{N}/u;
 
 const sentencesOf = (body: string): string[] => runsOf(parseMarkdown(body)).flatMap(({ run }) => sentencesIn(run).map((sentence) => inlineText(sentence)));
 
-/** Questions 1 to 4, from the row alone: the same row always gives the same answers. */
-export function counted(row: ScoredRow): [Answer, Answer, Answer, Answer] {
-  const pack = readPack(row.meta), citations = readCitations(row.meta);
+/** The code's answers, from the row alone: the same row always gives the same answers. */
+export function counted(row: ScoredRow): { strong: Answer; sourced: Answer; pairs: Answer; readable: Answer; best: Answer } {
+  const meta = (row.meta ?? {}) as Record<string, unknown>, pack = readPack(row.meta), citations = readCitations(row.meta);
   const cited = new Set((citations?.entries ?? []).filter((entry) => entry.used > 0 && entry.kind === "public").map((entry) => entry.url));
   const strong = new Set(
     (pack?.claims ?? [])
@@ -54,21 +69,53 @@ export function counted(row: ScoredRow): [Answer, Answer, Answer, Answer] {
   const texts = sentencesOf(row.body_md);
   // A sentence stating a figure is a claim; the stored output numbers each sentence's source, `null` where it has none.
   const sourced = citations === null || citations.sentences.length !== texts.length ? null : texts.every((text, at) => !FIGURE_RE.test(text) || citations.sentences[at] !== null);
-  return [pack === null ? null : strong.size >= 2, sourced, row.published_day === row.scheduled_for, Number(row.cost_cents) <= CAPS.DRAFT_C];
+  // The writer copies the weekly plan's reason for the move it took onto the draft; none means the plan did not place it.
+  return { strong: pack === null ? null : strong.size >= 2, sourced, pairs: readFaq(meta).length > 0, readable: readable(row, meta), best: typeof meta.why === "object" && meta.why !== null };
+}
+
+type Node = Record<string, unknown>;
+const named = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
+const dated = (value: unknown): boolean => typeof value === "string" && !Number.isNaN(Date.parse(value));
+
+/** Whether the page as the hosted article renders it carries valid structured data for its type (FAQ where it has
+ *  pairs), a description, the business's name and its dates; a draft not yet live is drawn on its scheduled day. */
+export function readable(row: ScoredRow, meta: Record<string, unknown>): boolean {
+  const at = new Date(`${row.published_day ?? row.scheduled_for}T00:00:00Z`), canonical = row.live_url ?? `https://${row.domain}/${row.id}`;
+  const name = readPack(row.meta)?.business?.name ?? row.domain, faq = readFaq(meta);
+  const record = { opportunityId: row.id, targetQuery: row.title ?? "", measuredOn: null, mode: "autopilot" as const, liveUrl: canonical };
+  const page: HostedPage = { publicationId: row.id, siteId: row.id, slug: row.id, title: row.title ?? "", heading: readHeading(meta), description: readDescription(meta), publisher: { name: row.domain, category: null, timeZone: null }, byline: null, offering: meta.contentType === "offering", publishedAt: at, firstPublishedAt: at, liveUrl: canonical, record, bodyMd: row.body_md, faq, grounded: null, made: null };
+  const resolved: Resolved = { page, canonical, others: [], business: { name, logoType: null, line: null, domain: row.domain } };
+  const html = readingIn(() => renderToStaticMarkup(createElement(Fragment, null, createElement(ArticleHead, { resolved }), createElement(HostedArticle, { resolved }))));
+  try {
+    const nodes = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].flatMap(([, json]) => {
+      const data = JSON.parse(json!) as Node;
+      return (data["@graph"] as Node[] | undefined) ?? [data];
+    });
+    const main = nodes.find((node) => node["@type"] === "BlogPosting" || node["@type"] === "WebPage");
+    const asked = nodes.find((node) => node["@type"] === "FAQPage");
+    return (
+      main !== undefined && named(main.headline ?? main.name) && dated(main.datePublished) && dated(main.dateModified) && (main.publisher as Node | undefined)?.name === name &&
+      (faq.length === 0 || (Array.isArray(asked?.mainEntity) && asked.mainEntity.length > 0)) &&
+      /<meta name="description" content="[^"]+"/.test(html)
+    );
+  } catch {
+    return false;
+  }
 }
 
 const JUDGE_TOOL: Anthropic.Tool = {
   name: "scorecard",
-  description: "Answer the three questions about the page.",
+  description: "Answer the four questions about the page.",
   input_schema: {
     type: "object",
     properties: {
-      offer: { type: "boolean", description: "The page is about what this business sells, for someone who might buy it." },
-      matches: { type: "boolean", description: "Every claim the page makes from a source says what that source's quoted passage says." },
-      worth: { type: "boolean", description: "A buyer who searched the page's subject would find it worth reading to the end." },
+      title: { type: "boolean", description: "The title is a specific question or need a buyer would put to an AI assistant or a search engine, not a generic topic." },
+      business: { type: "boolean", description: "The page is grounded in this business's own profile and offer, and presents the business where a buyer would expect it." },
+      matches: { type: "boolean", description: "Every outside claim the page makes says what that source's quoted passage says." },
+      pairs: { type: "boolean", description: "Each of the page's question-and-answer pairs answers its question in the answer's first sentence." },
       why: { type: "string", description: "One sentence on any no." },
     },
-    required: ["offer", "matches", "worth", "why"],
+    required: ["title", "business", "matches", "pairs", "why"],
   },
 };
 const MAX_TOKENS = 600;
@@ -85,15 +132,18 @@ export function judgePrompt(row: ScoredRow, pack: ContextPack | null): string {
     "",
     `=== THE PAGE: ${row.title ?? ""}`,
     row.body_md.trim(),
+    "",
+    "=== ITS QUESTIONS AND ANSWERS",
+    ...readFaq((row.meta ?? {}) as Record<string, unknown>).map((pair) => `Q: ${pair.question}\nA: ${pair.answer}`),
   ].join("\n");
 }
 
 /** The judge may spend up to the cap: a call whose most it could cost would cross it is never made. */
 export const mayCall = (spent: number, most: number, capCents: number): boolean => spent + most <= capCents;
 
-async function judge(row: ScoredRow, ledger: { spent: number; capCents: number }): Promise<[Answer, Answer, Answer, string]> {
+async function judge(row: ScoredRow, ledger: { spent: number; capCents: number }): Promise<[Answer, Answer, Answer, Answer, string]> {
   const pack = readPack(row.meta), prompt = judgePrompt(row, pack), binding = tierBinding("writer");
-  if (!mayCall(ledger.spent, costCentsFor("writer", Math.ceil(prompt.length / 3), MAX_TOKENS), ledger.capCents)) return [null, null, null, "cap reached"];
+  if (!mayCall(ledger.spent, costCentsFor("writer", Math.ceil(prompt.length / 3), MAX_TOKENS), ledger.capCents)) return [null, null, null, null, "cap reached"];
   const message = await new Anthropic({ apiKey: binding.apiKey, timeout: 180_000, maxRetries: 2 }).messages.create({
     model: binding.modelId,
     max_tokens: MAX_TOKENS,
@@ -108,7 +158,7 @@ async function judge(row: ScoredRow, ledger: { spent: number; capCents: number }
   appendSpend({ script: "panel-score", source: `anthropic/${binding.modelId}`, cents, domain: row.domain });
   const use = message.content.find((block) => block.type === "tool_use"), input = use?.type === "tool_use" ? (use.input as Record<string, unknown>) : {};
   const yes = (value: unknown): Answer => (typeof value === "boolean" ? value : null);
-  return [yes(input.offer), yes(input.matches), yes(input.worth), String(input.why ?? "")];
+  return [yes(input.title), yes(input.business), yes(input.matches), yes(input.pairs), String(input.why ?? "")];
 }
 
 /** The owner's marks, one line a page: its number and good or bad. */
@@ -121,22 +171,50 @@ export const linkOf = (row: ScoredRow): string => row.live_url ?? `https://reach
 
 const mark = (answer: Answer): string => (answer === null ? "?" : answer ? "yes" : "no");
 
+/** How the public card names a site: its kind of business and an id prefix, never its domain. */
+export const siteOf = (row: ScoredRow): string => `${row.category?.trim() || "kind unknown"} ${(row.site_id ?? createHash("sha256").update(row.domain).digest("hex")).slice(0, 8)}`;
+
+/** The judge's order: each site's first page, then each one's second, so a cap that runs out leaves every site sampled. */
+export function evenly(rows: readonly ScoredRow[]): ScoredRow[] {
+  const turn = new Map<string, number>(), nth = rows.map((row) => {
+    const n = turn.get(siteOf(row)) ?? 0;
+    turn.set(siteOf(row), n + 1);
+    return n;
+  });
+  return rows.map((row, at) => ({ row, n: nth[at]! })).sort((a, b) => a.n - b.n).map(({ row }) => row);
+}
+
 export async function score(o: { file: string; capCents: number; judge: boolean; marks: string | null; list: boolean; say?: (line: string) => void }): Promise<number> {
   const say = o.say ?? console.log, rows = JSON.parse(readFileSync(o.file, "utf8")) as ScoredRow[];
   if (o.list) {
     rows.forEach((row, at) => say(`${at + 1} ${linkOf(row)}`));
     return 0;
   }
-  const ledger = { spent: 0, capCents: o.capCents }, verdicts: (boolean | null)[] = [];
-  say(`| # | page | ${QUESTIONS.join(" | ")} | verdict | why |`);
+  const ledger = { spent: 0, capCents: o.capCents }, verdicts: (boolean | null)[] = [], judged = new Map<ScoredRow, Awaited<ReturnType<typeof judge>>>();
+  for (const row of o.judge ? evenly(rows) : []) judged.set(row, await judge(row, ledger));
+  const tallied = [...QUESTIONS, "claims sourced (code)", "pairs present (code)"], groups = new Map<string, { pages: number; good: number; yes: number[] }>();
+  // The table names no site: `--list` is the private file that maps each number to its page.
+  say(`| # | site | ${QUESTIONS.join(" | ")} | verdict | why |`);
   say(`|${" --- |".repeat(QUESTIONS.length + 4)}`);
   for (const [at, row] of rows.entries()) {
-    const [o5, o6, o7, why] = o.judge ? await judge(row, ledger) : [null, null, null, "not judged"];
-    const answers = [...counted(row), o5, o6, o7];
+    const [title, business, matches, pairs, why] = judged.get(row) ?? [null, null, null, null, o.judge ? "cap reached" : "not judged"];
+    const code = counted(row);
+    const answers = [title, business, code.strong, both(code.sourced, matches), both(code.pairs, pairs), code.readable, code.best];
     const verdict = answers.includes(false) ? false : answers.includes(null) ? null : true;
     verdicts.push(verdict);
-    say(`| ${at + 1} | ${row.domain} ${row.scheduled_for} ${linkOf(row)} | ${answers.map(mark).join(" | ")} | ${verdict === null ? "unknown" : verdict ? "good" : "bad"} | ${why} |`);
+    for (const key of ["all sites", `kind: ${siteOf(row).replace(/ \S+$/, "")}`, `site: ${siteOf(row)}`]) {
+      const group = groups.get(key) ?? { pages: 0, good: 0, yes: tallied.map(() => 0) };
+      group.pages += 1;
+      group.good += verdict === true ? 1 : 0;
+      [...answers, code.sourced, code.pairs].forEach((answer, n) => (group.yes[n]! += answer === true ? 1 : 0));
+      groups.set(key, group);
+    }
+    // Claims and pairs show the code's half, then the judge's.
+    const cells = answers.map((answer, n) => (n === 3 ? `${mark(code.sourced)}/${mark(matches)}` : n === 4 ? `${mark(code.pairs)}/${mark(pairs)}` : mark(answer)));
+    say(`| ${at + 1} | ${siteOf(row)} ${row.scheduled_for} | ${cells.join(" | ")} | ${verdict === null ? "unknown" : verdict ? "good" : "bad"} | ${why} |`);
   }
+  say(`\n| group | pages | good | ${tallied.join(" | ")} |\n|${" --- |".repeat(tallied.length + 3)}`);
+  for (const [key, group] of groups) say(`| ${key} | ${group.pages} | ${group.good} | ${group.yes.join(" | ")} |`);
   say(`\n${verdicts.filter((v) => v === true).length} of ${rows.length} good. Judge spent ${ledger.spent.toFixed(2)}¢ of ${o.capCents}¢.`);
   const marks = o.marks !== null && existsSync(o.marks) ? readMarks(readFileSync(o.marks, "utf8")) : new Map<number, boolean>();
   if (marks.size === 0) {

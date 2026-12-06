@@ -48,7 +48,7 @@ An ordinary pull request is opened as a draft (rule 6, Where checks run), marked
 The speed-first test policy (owner, 2026-11-08):
 
 - A test is required only for money (checkout, webhooks, the paid check, cost caps), data loss (delete, unpublish, migrations, database access rules), one duplicate-run case per production job, and one case for a bug that reached production.
-- Everything else is proven in the pull request body: a free replay of stored scans, a golden diff, one case added to an existing journey, or the production check after deploy. A change to what a page says is proven by the page scorecard before and after, on unlike kinds of business, in place of a proof table per condition (owner, 2026-12-05 and 2026-12-06).
+- Everything else is proven in the pull request body: a free replay of stored scans, a golden diff, one case added to an existing journey, or the production check after deploy. A change to what a page says is proven by the page scorecard before and after, in place of a proof table per condition: the owner's seven questions of every site's newest written pages, test and paying alike, by site and by kind of business (owner, 2026-12-05 and 2026-12-06).
 - Never write a test that mocks our own modules, renders markup or checks copy, icons or styling, reads `src` or `docs` as text, or pins a ruling number.
 - Test lines changed are at most a third of `src` lines changed. A pull request without money in it adds zero test lines.
 

@@ -85,7 +85,7 @@ export function substrateDown(root) {
 
 /** A TypeScript module of the repository, loaded through its Vite with the
  *  `@/` alias, and the server to close after. */
-export async function loadTs(root, file) {
+export async function loadTs(root, file, alias = []) {
   const { createServer } = await import("vite");
   const server = await createServer({
     configFile: false,
@@ -93,7 +93,7 @@ export async function loadTs(root, file) {
     appType: "custom",
     logLevel: "error",
     server: { middlewareMode: true, hmr: false, watch: null },
-    resolve: { alias: [{ find: /^@\//, replacement: `${path.join(root, "src")}/` }] },
+    resolve: { alias: [{ find: /^@\//, replacement: `${path.join(root, "src")}/` }, ...alias] },
   });
   return { module: await server.ssrLoadModule(file), close: () => server.close() };
 }
