@@ -1,4 +1,4 @@
-// SPEC §4 *Market and competitors*: who the site is measured against, each with its first-page and AI-answer
+// SPEC §5 *ReachKit identifies the market and rivals*: who the site is measured against, each with its first-page and AI-answer
 // figures from the Competitors tab's readers, then the site itself. Add and remove go through `addRival` and
 // `removeRival` on the server, under setup's rules; the set is never sent from the browser.
 "use client";
