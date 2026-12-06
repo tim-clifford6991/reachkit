@@ -233,6 +233,7 @@ export type Evidence =
       fitFact?: FitFact | null;
       /** The angle the topic keeps (`market/questions/angle.ts`); `null` where none passed, absent where judged before. */
       angle?: TopicAngle | null;
+      look?: string[]; // The title call's searches for this page's sources; absent where not yet asked.
       hot?: { claims: HotClaim[]; reason?: HotReason; changes?: boolean; weak?: HotEvent["weak"] }; // A timely page's event: the reports its pack cites, its reason, whether it changes what a buyer does, why it ranks lower.
     }
   | {
@@ -257,13 +258,12 @@ export type Evidence =
       source: { surface: "ai_answer" | "search_result"; ref: string };
       rival: { domain: string };
       asset: EarnAsset;
-      /** issue 867. Absent on a row derived before it. */
-      target?: TargetFacts;
-      /** As a Write row's. */
-      shape?: "offering";
+      target?: TargetFacts; // Absent on a row derived before it.
+      shape?: "offering"; // As a Write row's.
       trend?: ReadTrend;
       fitFact?: FitFact | null;
       angle?: TopicAngle | null;
+      look?: string[];
     };
 
 /** §7's acceptance test, verbatim: "top 20 for Q" / "named on question P" / "gate passes". Written once at creation

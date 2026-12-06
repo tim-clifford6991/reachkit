@@ -245,15 +245,14 @@ export const TITLE = Object.freeze({
 
 
 /** SPEC §7 (*Two pools of facts*) — the research step's bounds. Chosen,
- *  except where the ruling names the figure: "at most two primary studies
- *  found by one search", and "a market statistic older than three years is
- *  not used". The rest are sized so the step stays a fraction of
+ *  except where the ruling names the figure: "a market statistic older than
+ *  three years is not used". The rest are sized so the step stays a fraction of
  *  `CAPS.DRAFT_C`: thirteen pages of `readWords` words are four small-tier
  *  calls, about 7¢. */
 export const RESEARCH = Object.freeze({
   /** The target's top results that are read, from the stored top ten. */
   topResults: 3,
-  /** How long a queued SERP of the target or its guidance is waited for, inside the draft step's 300 s. */
+  /** How long a queued SERP of the target or one of its searches is waited for, inside the draft step's 300 s. */
   queueWaitS: 90,
   /** The named rivals whose own pricing and feature pages are read. */
   rivals: 4,
@@ -274,8 +273,8 @@ export const RESEARCH = Object.freeze({
    *  addresses of it, from this many sitemaps of an index. */
   sitemaps: 3,
   sitemapUrls: 2000,
-  /** Ruled: at most two, found by one search. */
-  studies: 2,
+  /** The searches the title call writes for a page's sources, each read for its first usable result. */
+  looks: 3,
   /** Ruled: a statistic older than this many years is not used. */
   statisticMaxAgeYears: 3,
   /** A page is read for claims up to this many words. */
@@ -312,10 +311,6 @@ export const RESEARCH = Object.freeze({
   readTimeoutMs: 10_000,
   /** A public page read today is not read again inside this window. */
   freshnessDays: 7,
-  /** A page whose own news search reads nothing falls back on the market changes its site's weekly passes stored over this many days (five weeks), */
-  marketChangesDays: 35,
-  /** of stories published inside this many days. */
-  newsMaxAgeDays: 365,
 } as const);
 
 /** SPEC §7 — a refresh closes the gap to the pages above it. The research

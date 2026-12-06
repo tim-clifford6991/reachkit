@@ -38,7 +38,7 @@ export type SourceLabel = z.infer<typeof CLAIMS_SCHEMA>["pages"][number]["source
 export async function readClaims(
   c: CostContext,
   pages: readonly (ReadPage & Wanted)[],
-  a: { locale: Locale; search: string; market?: string; rivals: readonly string[]; today: Date; siteId?: string; page?: string; calls?: number }
+  a: { locale: Locale; search: string; rivals: readonly string[]; today: Date; siteId?: string; page?: string; calls?: number }
 ): Promise<MarketFact[]> {
   const facts: MarketFact[] = [];
   const calls = a.calls ?? RESEARCH.calls;
@@ -47,8 +47,6 @@ export async function readClaims(
   const batches = Array.from({ length: Math.min(calls, read.length) }, (_, call) => read.filter((_, at) => at % calls === call));
   const claimsOf = async (batch: readonly (ReadPage & Wanted)[]) => {
     if (c.capHit()) return { lost: batch, because: "cap" };
-    // A study is read for what it found about the market, which a comparison's own words seldom match.
-    const market = batch.some((page) => page.kind === "study") ? a.market : undefined;
     const answer = await llm(c, {
       site: "generate.research",
       tier: "research",
@@ -71,13 +69,11 @@ export async function readClaims(
           "`price` where it states what the product whose page it is on costs, or how it is priced; `product` " +
           "where it says what that product does, includes or limits; `other` for anything else — a customer " +
           "count, a slogan, a statistic about the market or about another company's product. Give each claim's `ownFinding`: false where the page reports a figure or finding another party published, true where it is the page's own. In `pages` give every page its `source`: `official` for a government, regulator, standards body, trade body or public institution's own page; `publication` for an independent newspaper or magazine's reporting; " +
-          "`study` for a dated study that states its own method and reports its own finding, whoever publishes it, and a marketplace's own data only where the page states the count its figure rests on; `seller` for a business writing about what it sells, a cost guide with no stated count, and any sponsored or partner post, which is its sponsor's word; `list` for a roundup or directory of products or businesses; `other` for anything else. Give each page `onSubject`: true only where the page itself is about what `search` asks, not merely its wider market." +
-          (market ? " Read a page marked `study` for what it found about `market`, whether or not it names `search`." : ""),
+          "`study` for a dated study that states its own method and reports its own finding, whoever publishes it, and a marketplace's own data only where the page states the count its figure rests on; `seller` for a business writing about what it sells, a cost guide with no stated count, and any sponsored or partner post, which is its sponsor's word; `list` for a roundup or directory of products or businesses; `other` for anything else. Give each page `onSubject`: true only where the page itself is about what `search` asks, not merely its wider market.",
         search: a.search,
-        ...(market ? { market } : {}),
         rivals: a.rivals,
         today: a.today.toISOString().slice(0, 10),
-        pages: batch.map((page, index) => ({ page: index + 1, url: page.url, text: page.text, ...(market && page.kind === "study" ? { study: true } : {}) })),
+        pages: batch.map((page, index) => ({ page: index + 1, url: page.url, text: page.text })),
       },
     });
     if (answer.kind === "unmeasured") return { lost: batch, because: answer.because ?? answer.reason };

@@ -23,7 +23,7 @@ import { serpNews } from "@/lib/vendors/dataforseo";
 import { cachedSerp, serpOrganic } from "@/lib/vendors/dataforseo/serp";
 import { DRAFT_POLICY_VERSION, openDayCost } from "./cost";
 import { competitorOf, targetSearches } from "./pipeline";
-import { builtFromOutside, fellTo, ownTypeOf, researchedAs, typeTheResearchFills, type ResearchRead } from "./standard";
+import { fellTo, ownTypeOf, researchedAs, typeTheResearchFills, type ResearchRead } from "./standard";
 import { compares, holds as holdsIn, namedIn, topicStems } from "./pipeline/source-tier";
 import { NO_RESEARCH, RESEARCH_READ_SOURCE, fetchBody, newsReads, readFresh, researchMarket, researchSerps, rivalPage, sitemapOf, storedAsk, type MarketResearch } from "./pipeline/research";
 import { knowledgeTexts, shares, topicWords } from "./pipeline/pack";
@@ -49,7 +49,7 @@ export async function askDayResearch(a: { siteId: string; opportunityId: string;
   const locale = await siteLocale(a.siteId);
   const as = type === null ? null : researchedAs(type, own);
   const writingFor = site === null ? null : siteWritingMarket(site, report);
-  const asked = { siteId: a.siteId, locale, target: target ?? "", market: writingFor?.category ?? "", guidance: as !== null && builtFromOutside(as), options: as === "listicle" };
+  const asked = { siteId: a.siteId, locale, target: target ?? "", look: o === null ? undefined : lookOf(o) };
   const reads = as === null || !TEMPLATES[as].research || target === undefined || (await (await import("./day-refresh")).refreshedInCode(a.siteId, o!, false)) ? [] : researchSerps({ ...asked, ...(as === "insights" ? { recent: true } : {}) }, a.waitMs);
   // A resolved news read takes minutes, so the day's first ask buys it in its own step and the write reads it from the cache; a collect round never buys it again.
   const news = as !== "insights" || reads.length === 0 || writingFor === null || a.waitMs !== COLLECT.askMs ? [] : newsReads({ siteId: a.siteId, locale, recent: { searches: recentTerms(o!, writingFor) } });
@@ -64,6 +64,9 @@ export async function askDayResearch(a: { siteId: string; opportunityId: string;
     return waiting;
   });
 }
+
+/** The searches the title call wrote for a page's sources. */
+export const lookOf = (o: Pick<Opportunity, "evidence">): readonly string[] | undefined => (o.evidence.family === "write" || o.evidence.family === "earn" ? o.evidence.look : undefined);
 
 /** A *current insights* page's news terms: its market, else its target, and the market's other names. */
 const recentTerms = (o: Opportunity, writingFor: Pick<WritingMarket, "category" | "synonyms">): string[] => [writingFor.category === "" ? (targetSearches(o)[0] ?? "") : writingFor.category, ...writingFor.synonyms];
@@ -118,8 +121,7 @@ export async function researchFor(
           today: new Date(),
           // Every page that is researched reads what buyers ask beside its target, for its headings.
           questions: true,
-          // A how-to or a Q&A is built from cited outside facts, so its one search reads the target's own guidance.
-          guidance: builtFromOutside(as), study: as !== "update",
+          look: lookOf(o), study: as !== "update",
           ...(as === "insights"
             ? { recent: { searches: recentTerms(o, writingFor), days: RESEARCH.recentDays, market: writingFor } }
             : {}),

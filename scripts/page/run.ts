@@ -40,7 +40,6 @@ import { clusterLinkTargets, siteLinkTargets } from "@/lib/generate/links/select
 import { generateDraft, targetSearches, type GenerateOutcome } from "@/lib/generate/pipeline";
 import { allowedFacts, readAllFacts } from "@/lib/generate/pipeline/grounding";
 import { buildPack, type ContextPack } from "@/lib/generate/pipeline/pack";
-import { builtFromOutside } from "@/lib/generate/standard";
 import { newsReads, researchMarket, storedAsk, type MarketResearch } from "@/lib/generate/pipeline/research";
 import { serpNews } from "@/lib/vendors/dataforseo";
 import { readRecordedRules, readRecordedVerdict } from "@/lib/generate/record";
@@ -357,8 +356,7 @@ export async function main(opts: Options): Promise<number> {
             // Issue 1390: every page that is researched reads what buyers
           // ask beside its target, for its headings.
           questions: true,
-            // Issue 1486: a how-to or a Q&A reads the target's own guidance.
-            guidance: builtFromOutside(type), sources: sourcesNeed(type),
+            sources: sourcesNeed(type),
             ...(type === "insights" ? { recent: { searches: [category, ...writingFor.synonyms], days: RESEARCH.recentDays, market: writingFor } } : {}),
           });
       cached = { research, researchCents: ledger.spentCents() };

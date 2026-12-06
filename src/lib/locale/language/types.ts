@@ -176,15 +176,10 @@ export interface LanguagePack {
   forBuyerSearch(name: string, buyer: string): string;
   /** The search for the job a product is hired for. */
   jobSearch(job: string): string;
-  /** The search that finds original research about a target: a study or survey that states its own findings. */
-  studySearch(target: string): string;
   /** How a page's visible line says when it was updated and when published, as regex alternations (SPEC §7). */
   datedLines: { updated: string; published: string };
   /** How a followed original's sentence, which no model call reads, reports another party's finding ("according to X", "X reported that"), never in the first person. */
   reported: RegExp;
-  /** The search that finds a target's own guidance: the platform's or the
-   *  authority's documentation of the task (issue 1486). */
-  guidanceSearch(target: string): string;
 
   // ── A generated page's own words ────────────────────────────────────────
   /** The heading code gives a business section the writer left out (owner P3, 2026-11-16). */
