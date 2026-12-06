@@ -28,7 +28,7 @@ The current offer is `docs/SPEC.md` §1. `marketing/first-customers/` is the liv
 |---|---|
 | Claims and wording | `src/lib/presentation/copy/keys/*` (every live string), `docs/SPEC.md` (one table of current rules per section) |
 | Screens to film | `src/app/(public)/**`, `src/app/(account)/app/**`, `docs/design/boards/canvas/*` (design boards) |
-| Process | `docs/PROCESS.md`, #2513 and the owner rulings on it |
+| Process | `docs/PROCESS.md` |
 | SEO questions | hand off to `seo-master`; do not answer them yourself |
 | Pricing and positioning | `commercialization` owns them; align, don't override |
 

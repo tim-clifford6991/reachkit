@@ -9,7 +9,7 @@ Production <https://reachkit.app> · dev <https://dev.reachkit.app> · repo `tim
 
 ## The nine MVP features
 
-All nine are on `main`. None of them counts as delivered until a stranger walks the path on production. That walk is #2916. What is left before it is the #2513 queue and the owner's list on #2299. This table does not carry a second status.
+All nine are on `main`. None of them counts as delivered until a stranger walks the path on production. That walk is #2916. What is left before it is the #2513 queue. This table does not carry a second status.
 
 | # | Feature | What the user gets |
 |---|---|---|
@@ -17,7 +17,7 @@ All nine are on `main`. None of them counts as delivered until a stranger walks 
 | 2 | Free scan for any URL | A real, permanent findability report without an account |
 | 3 | Payment + magic-link auth | Pays the launch price (€49, or the €79 list price from 16 Jan 2027) with no account first, then signs in from the mailed link |
 | 4 | Protected dashboard | One signed-in place showing the market, the rivals and the week |
-| 5 | Onboarding | Confirms rivals and category and connects where pages publish: a hosted subdomain, or their WordPress |
+| 5 | Onboarding | Confirms rivals and category and connects where pages publish: a hosted subdomain |
 | 6 | Weekly deep scan and targeting | Every Monday the market is re-measured and the next pages are picked |
 | 7 | Content calendar, daily actions | A new post, new page or update each day, cross-linked to their own pages and earlier assets |
 | 8 | Email | Onboarding, free-scan nurture, weekly digest, retention / win-back |

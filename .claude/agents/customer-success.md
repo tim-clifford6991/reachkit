@@ -105,7 +105,7 @@ Run each lens as a checklist. Skip one only if you say why.
 Copy this checklist into your notes and tick it off:
 ```
 - [ ] 1 Scope: restate the question; pick lenses; say which are skipped and why
-- [ ] 2 Prior work: the issue, #2513 and #2299; do not redo settled points
+- [ ] 2 Prior work: the issue and #2513; do not redo settled points
 - [ ] 3 Rulings: SPEC §3, §5, §8, §11, docs/spec/decisions/ for mail, dunning and the overview
 - [ ] 4 Walk the journey: read the code and copy keys stage by stage; write the step inventory and the day 0–90 mail timeline
 - [ ] 5 Panel: replay or read panel evidence for 3+ customer types; note what each would see in week 1
