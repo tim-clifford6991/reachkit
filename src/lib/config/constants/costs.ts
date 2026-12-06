@@ -258,6 +258,8 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   /** `{ results: { result, about }[] }` over at most
    *  `RESEARCH.recentJudged` news results: ~12 a result. */
   "generate.news_fit": 400,
+  /** `{ read: number[] }`, at most `RESEARCH.looks` result numbers: ~15 needed. */
+  "generate.source_pick": 128,
   /** `{ changes, sensitive, angles: string[] }`, at most three searches of under fifteen words. */
   "generate.hot_angle": 300,
   "generate.fit_check": 512,
@@ -314,6 +316,8 @@ export const INFERENCE_ATTEMPTS: Readonly<Partial<Record<keyof typeof INFERENCE_
   "topic-fit": 1,
   // Missed titles are asked again at the site's next daily run.
   "topic-title": 1,
+  // A missed pick reads the results in their order.
+  "generate.source_pick": 1,
   "rival-inference": 1,
 });
 

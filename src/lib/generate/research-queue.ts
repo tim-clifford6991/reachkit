@@ -66,7 +66,7 @@ export async function askDayResearch(a: { siteId: string; opportunityId: string;
 }
 
 /** The searches the title call wrote for a page's sources. */
-export const lookOf = (o: Pick<Opportunity, "evidence">): readonly string[] | undefined => (o.evidence.family === "write" || o.evidence.family === "earn" ? o.evidence.look : undefined);
+export const lookOf = (o: Pick<Opportunity, "evidence">): readonly string[] | undefined => (o.evidence.family === "write" || o.evidence.family === "earn" ? o.evidence.lookFor : undefined);
 
 /** A *current insights* page's news terms: its market, else its target, and the market's other names. */
 const recentTerms = (o: Opportunity, writingFor: Pick<WritingMarket, "category" | "synonyms">): string[] => [writingFor.category === "" ? (targetSearches(o)[0] ?? "") : writingFor.category, ...writingFor.synonyms];

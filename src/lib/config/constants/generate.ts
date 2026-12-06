@@ -273,7 +273,7 @@ export const RESEARCH = Object.freeze({
    *  addresses of it, from this many sitemaps of an index. */
   sitemaps: 3,
   sitemapUrls: 2000,
-  /** The searches the title call writes for a page's sources, each read for its first usable result. */
+  /** The searches the title call writes for a page's sources, and the results of them the picking call reads. */
   looks: 3,
   /** Ruled: a statistic older than this many years is not used. */
   statisticMaxAgeYears: 3,
