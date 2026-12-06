@@ -9,7 +9,7 @@ import { addTestSite, SiteBody } from "./test-site";
 
 const CLAIM = "box_trigger";
 const OCCASION = "box-trigger";
-const CAP = { rerun: 2, test: 4 } as const;
+const CAP = { rerun: 2, test: 8 } as const;
 const RAN = { rerun: "weekly_rerun", test: "draft_test" } as const;
 
 const Body = z.discriminatedUnion("kind", [

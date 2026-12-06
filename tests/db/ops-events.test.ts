@@ -117,10 +117,10 @@ describe("the box trigger: its own secret, the owner's daily caps, one send per 
     expect(sent).toHaveLength(2);
   });
 
-  it("the fifth test write answers 429; a repeat of a held claim is refused, so its key is sent once", async () => {
-    for (let i = 0; i < 4; i++) expect((await call({ kind: "test", date: "2026-11-12" }, "s")).status).toBe(202);
-    expect(await call({ kind: "test", date: "2026-11-12" }, "s")).toMatchObject({ status: 429, body: { kind: "test", count: 4, cap: 4 } });
-    expect(value(`set role service_role; select box_trigger_claim('${SITE}', 'test:2026-11-12:1', '{}', '2026-11-11T12:00:00Z', 4);`)).toBe("held");
+  it("the ninth test write answers 429; a repeat of a held claim is refused, so its key is sent once", async () => {
+    for (let i = 0; i < 8; i++) expect((await call({ kind: "test", date: "2026-11-12" }, "s")).status).toBe(202);
+    expect(await call({ kind: "test", date: "2026-11-12" }, "s")).toMatchObject({ status: 429, body: { kind: "test", count: 8, cap: 8 } });
+    expect(value(`set role service_role; select box_trigger_claim('${SITE}', 'test:2026-11-12:1', '{}', '2026-11-11T12:00:00Z', 8);`)).toBe("held");
     expect(sent.filter((key) => key === `draft:${SITE}:2026-11-12:test:1`)).toHaveLength(1);
   });
 });
