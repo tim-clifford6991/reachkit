@@ -86,12 +86,13 @@ export function blockRules(spec, kind = /^block$/) {
   return out;
 }
 
-// SPEC's rows only fall: the count equals `specRows`, so a pull request that removes a row lowers the budget with it.
-export function specRowFindings({ budget, spec }) {
-  const rows = [...blockRules(spec, /^(?:block|warn)$/).values()].flat().length;
-  if (typeof budget !== "number") return ["scripts/budgets.json has no specRows count"];
-  if (rows === budget) return [];
-  return [rows > budget ? `docs/SPEC.md has ${rows} rule rows, over specRows ${budget} in scripts/budgets.json; the count only goes down` : `docs/SPEC.md has ${rows} rule rows; lower specRows in scripts/budgets.json from ${budget} to ${rows}`];
+// Each `bytes` figure caps a file's or a folder's size, so a rule is not met by writing longer text; `size` returns a path's bytes.
+export function byteFindings({ budget, size }) {
+  if (!budget) return ["scripts/budgets.json has no bytes budget"];
+  return Object.entries(budget).flatMap(([rel, cap]) => {
+    const n = size(rel);
+    return n <= cap ? [] : [`${rel} has ${n} bytes, over bytes["${rel}"] ${cap} in scripts/budgets.json; it only goes down`];
+  });
 }
 
 // Live test files and layout gate files only go down: each count equals its budget, so a deletion lowers it in the same change.
