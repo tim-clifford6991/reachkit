@@ -9,7 +9,7 @@ import { applyEnvFixture } from "../mail/env-fixture";
 import { REST_URL, SERVICE_ROLE_KEY, loopbackFetch, psql, psqlRows } from "./substrate";
 
 const MIGRATIONS = path.resolve(import.meta.dirname, "../../supabase/migrations");
-const APPLIED = ["00000000000001_baseline.sql", "00000000000002_rls.sql", "00000000000004_sites_timezone_column.sql", "20260903080000_fetches.sql", "20260909200000_fetches_daily_spend.sql", "20260910090000_fetches_money.sql", "20260918120000_fetches_site_spend.sql", "20261103150000_jobs_ops_events.sql", "20261127120000_jobs_box_trigger_claims.sql", "20261205120000_sites_is_test.sql"];
+const APPLIED = ["00000000000001_baseline.sql", "00000000000002_rls.sql", "00000000000004_sites_timezone_column.sql", "20260906090000_users_billing_columns.sql", "20260906090200_sites_provisioning_columns.sql", "20260906120000_users_subscription_columns.sql", "20260906130000_sites_setup.sql", "20260903080000_fetches.sql", "20260909200000_fetches_daily_spend.sql", "20260910090000_fetches_money.sql", "20260918120000_fetches_site_spend.sql", "20261103150000_jobs_ops_events.sql", "20261002120000_sites_market.sql", "20261007120000_sites_locale.sql", "20261127120000_jobs_box_trigger_claims.sql", "20261205120000_sites_is_test.sql"];
 
 function run(sql: string): void {
   psql(["-v", "ON_ERROR_STOP=1", "-c", sql]);
@@ -96,9 +96,9 @@ describe("the box trigger: its own secret, the owner's daily caps, one send per 
   const claims = () => value("select count(*) from ops_events where kind = 'box_trigger';");
 
   it("an unset or a wrong secret answers 401, claims nothing and sends nothing", async () => {
-    run(`insert into users (email, plan_status) values ('owner@example.com', 'active');
-      insert into sites (id, user_id, domain, timezone, is_test) select '${SITE}', id, '${DOMAIN}', 'UTC', true from users;
-      insert into sites (user_id, domain, timezone) select id, 'customer.example.com', 'UTC' from users;`);
+    run(`insert into users (email, plan_status) values ('owner@example.com', 'active'), ('customer@example.com', 'active');
+      insert into sites (id, user_id, domain, timezone, is_test) select '${SITE}', id, '${DOMAIN}', 'UTC', true from users where email = 'owner@example.com';
+      insert into sites (user_id, domain, timezone) select id, 'customer.example.com', 'UTC' from users where email = 'customer@example.com';`);
     expect((await call({ kind: "test" }, undefined)).status).toBe(401);
     expect((await call({ kind: "test" }, "s", "Bearer t")).status).toBe(401);
     expect([claims(), sent.length]).toEqual(["0", 0]);
@@ -125,13 +125,25 @@ describe("the box trigger: its own secret, the owner's daily caps, one send per 
   });
 });
 
+describe("the box trigger adds a test site", () => {
+  it("refuses a customer's domain with nothing written; two concurrent calls leave one account, one site and one send", async () => {
+    const sent: string[] = [], USER = "00000000-0000-4000-8000-0000000000c1";
+    (await import("@/lib/account/identity/auth")).setIdentityAuth({ ensureUser: async () => ({ ok: true, userId: USER }) } as unknown as import("@/lib/account/identity/auth").IdentityAuth);
+    const call = (domain: string) => trigger.boxTrigger({ authorization: "Bearer s", secret: "s", read: async () => JSON.stringify({ kind: "site", domain, country: "GB", zone: "Europe/London" }), now: new Date("2026-11-10T12:00:00Z"), send: async (_job, out) => void sent.push(...out.map((e) => e.key)) });
+    expect(await call("customer.example.com")).toMatchObject({ status: 409, body: { error: "not_a_test_site" } });
+    expect([value(`select count(*) from users where id = '${USER}';`), sent.length]).toEqual(["0", 0]);
+    await Promise.all([call("new.example.com"), call("new.example.com")]);
+    expect([value(`select count(*) from users where id = '${USER}';`), value("select count(*) from sites where domain = 'new.example.com' and is_test;"), sent]).toEqual(["1", "1", [`first:${value("select id from sites where domain = 'new.example.com';")}`]]);
+  });
+});
+
 describe("the test sites' shared day", () => {
   it("two test sites each under one site's cap, together at it, refuse a third's test write at 0¢", async () => {
     const [{ CAPS }, { dayRefused }, { writeTestDraft }] = await Promise.all([import("@/lib/config/constants"), import("@/lib/scan/weekly/rerun"), import("@/lib/generate/test-draft")]);
     const [two, third, half] = ["00000000-0000-4000-8000-0000000000b2", "00000000-0000-4000-8000-0000000000b3", Math.ceil(CAPS.DAILY_SITE_C / 2)];
     const spend = (site: string, cents: number) => run(`with s as (insert into scans (site_id, domain, tier, status) values ('${site}', 'x.example.com', 'weekly', 'done') returning id)
       insert into fetches (scan_id, source, cache_key, policy_version, cost_cents, reserved_cents, payload) select id, 'vendor', 'k', 1, ${cents}, ${cents}, '{}'::jsonb from s;`);
-    run(`insert into sites (id, user_id, domain, is_test) select v.id::uuid, u.id, v.id || '.example.com', true from users u, (values ('${two}'), ('${third}')) v(id);`);
+    run(`with u as (insert into users (id, email, plan_status) select v.id::uuid, v.id || '@example.com', 'active' from (values ('${two}'), ('${third}')) v(id) returning id) insert into sites (id, user_id, domain, is_test) select id, id, id || '.example.com', true from u;`);
     spend(SITE, half);
     expect(await dayRefused(third, new Date())).toBe(false);
     spend(two, CAPS.DAILY_SITE_C - half);

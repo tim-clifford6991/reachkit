@@ -243,3 +243,21 @@ export async function markOverride(siteId: string, field: "category" | "rivals",
     );
   }
 }
+
+/** The founder's or the owner's answer about where the business serves (SPEC §6, D67). It wins over anything read and no
+ *  pass replaces it; empty means nationally or online, absent writes nothing, and a failed write writes nothing either. */
+export async function writePlace(siteId: string, answer: string | undefined): Promise<void> {
+  if (answer === undefined) return;
+  try {
+    const site = await readSiteMarket(siteId);
+    if (site === null) return;
+    const place = placeOf(answer);
+    const held = site.stored.area;
+    // The same place keeps the search vendor's name for it.
+    const same = place !== null && held?.place !== null && held?.place !== undefined && held.place.name.toLowerCase() === place.name.toLowerCase();
+    const area = same ? { ...held!, by: "founder" as const } : { place, by: "founder" as const };
+    await writeSiteMarket(siteId, { stored: { ...site.stored, area } });
+  } catch (error) {
+    console.warn(JSON.stringify({ event: "place_unwritten", siteId, detail: String(error) }));
+  }
+}
