@@ -40,7 +40,7 @@ Pinned numbers live in `src/lib/config/constants.ts`. Each section states the ou
 | Stop: harm | block | The law, a platform's terms (hidden text, text addressed to a machine), a sensitive event, or the customer's no (stop, dismiss, do-not-claim, take-down). | owner, 2026-11-23, #2722 rulings 97–98 |
 | Stop: cap | block | A spend or volume cap: the week's 7 + 3, the cost ledgers, one publish a day. Each figure lives once in `src/lib/config/constants/costs.ts`: the product's day (`DAILY_PRODUCT_CEILING`, 1,000¢ plus 100¢ a paying site), and per site one week's 59¢ (`CAPS.WEEK_C`). A date's `CAPS.DRAFT_C` paces a day's pages and is never why a day has none; the site's (`CAPS.DAILY_SITE_C`) and the product's daily ceilings are. | owner, 2026-11-23, #2722 rulings 97–98; owner ruling 102.4, 2026-11-24, #2722; figures folded from §0 *Daily spend ceiling* (owner D7, 2026-10-19) and *Weekly cap 40¢* (owner W1, 2026-10-20) |
 | Rules rank, judgement reads meaning | warn | Everything outside the five stops is a ranking weight or is deleted: the weekly pass always returns the best seven pages it can, whatever their fit. A rule that judges meaning is one model judgement per reason; code keeps only the hard guarantees (caps, verbatim quotes, numerals found in a source, duplicates, markup safety, no-publish). | owner rulings 97–99, 2026-11-23, #2722; owner ruling 2, 2026-12-06, #3741 |
-| Strongest models | warn | Every judging and writing step runs on the strongest models, with thinking on. A model change never raises a cap; a page that would pass one comes back to the owner with its measured cost. | owner ruling 3, 2026-12-06, #3741 |
+| Model tiers | warn | A step changes model only when the page scorecard shows it scoring better, with the cost beside it. A model change never raises a cap. | owner, 2026-12-06 |
 
 ## §1 Landing and marketing
 
@@ -271,4 +271,4 @@ What the MVP does not build or use.
 
 What waits on the owner, and how the product stands until then.
 
-- **Recovery.** Production is on Supabase Pro with 7 daily backups (owner ruling 108, 2026-11-24; `docs/RUNBOOK.md` §9), and dev shares that one database. Migrations are expand-only, a data fix is reversible and reviewed by release QA before it runs, no publication row is deleted, and recovery is roll-forward only. Point-in-time recovery and a restore drill are the owner's to turn on. (owner, 2026-09-18, #887; owner R18, 2026-10-22, #334)
+- **Recovery.** Production is on Supabase Pro with 7 daily backups (owner ruling 108, 2026-11-24; `docs/RUNBOOK.md` §9), and dev shares that one database. Migrations are expand-only, a data fix is reversible and reviewed by release QA before it runs, no publication row is deleted, and recovery is roll-forward only. No restore drill or point-in-time recovery for now (owner, 2026-12-06). (owner, 2026-09-18, #887; owner R18, 2026-10-22, #334)

@@ -9,7 +9,7 @@ Production <https://reachkit.app> · dev <https://dev.reachkit.app> · repo `tim
 
 ## The nine MVP features
 
-All nine are on `main`. None of them counts as delivered until a stranger walks the path on production. That walk is #2916. What is left before it is the #2513 queue. This table does not carry a second status.
+All nine are on `main`. The gate to selling is the sell milestone #3313 (owner, 2026-12-06); the stranger walk #2916 is `Post Launch`. What is left before it is the #2513 queue. This table does not carry a second status.
 
 | # | Feature | What the user gets |
 |---|---|---|
