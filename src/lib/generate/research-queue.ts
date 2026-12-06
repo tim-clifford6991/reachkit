@@ -24,8 +24,8 @@ import { cachedSerp, serpOrganic } from "@/lib/vendors/dataforseo/serp";
 import { DRAFT_POLICY_VERSION, openDayCost } from "./cost";
 import { competitorOf, targetSearches } from "./pipeline";
 import { builtFromOutside, fellTo, ownTypeOf, researchedAs, typeTheResearchFills, type ResearchRead } from "./standard";
-import { compares, credibleAt, holds as holdsIn, namedIn, topicStems } from "./pipeline/source-tier";
-import { NO_RESEARCH, RESEARCH_READ_SOURCE, fetchBody, newsReads, readFresh, researchMarket, researchSerps, rivalPage, sitemapOf, storedAsk, studyNews, type MarketResearch } from "./pipeline/research";
+import { compares, holds as holdsIn, namedIn, topicStems } from "./pipeline/source-tier";
+import { NO_RESEARCH, RESEARCH_READ_SOURCE, fetchBody, newsReads, readFresh, researchMarket, researchSerps, rivalPage, sitemapOf, storedAsk, type MarketResearch } from "./pipeline/research";
 import { knowledgeTexts, shares, topicWords } from "./pipeline/pack";
 import { alikeHeadings } from "./rules/headings";
 import { namedRivals } from "./rules/rivals";
@@ -59,13 +59,9 @@ export async function askDayResearch(a: { siteId: string; opportunityId: string;
   return openDayCost({ scanId: report.scanId, siteId: a.siteId, since: a.since ?? a.now }, async (cost) => {
     let waiting = 0;
     const onFailure = (failed: { taskId?: string }) => void (waiting += failed.taskId === undefined ? 0 : 1);
-    // A held study search with no credible host buys the Google News search on its subject beside the reads, held as long as the organic
-    // search it replaced; one that comes back during this ask waits one more round, so the live news read never follows the queue's wait.
-    const credible = async () => ((await (reads[1] === undefined || cost.capHit() ? null : cachedSerp(reads[1], DRAFT_POLICY_VERSION).catch(() => null)))?.organic.some((row) => credibleAt(row.url, locale.language)) !== false ? [] : [studyNews(asked)]);
-    const before = await credible();
     // Together, since every read waits to the one `untilMs`; the update's read never holds the day's own write.
-    await Promise.all([...reads.map((read) => serpOrganic(cost, { ...read, onFailure })), ...beside.map((read) => serpOrganic(cost, read)), ...[...news, ...before].map((read) => serpNews(cost, read))]);
-    return waiting + (before.length === 0 && (await credible()).length > 0 ? 1 : 0);
+    await Promise.all([...reads.map((read) => serpOrganic(cost, { ...read, onFailure })), ...beside.map((read) => serpOrganic(cost, read)), ...news.map((read) => serpNews(cost, read))]);
+    return waiting;
   });
 }
 

@@ -1,12 +1,12 @@
 // SPEC §7 *The content standard*: which rivals' own pages a page reads, and where each read page stands as a source.
-// Judged from its address and its words, in code, at 0¢.
+// The address decides a rival's, a wire's or a government's or academy's page; the claims call's label decides the rest, at 0¢.
 import { RESEARCH } from "@/lib/config/constants";
 import { languagePack, SHAPES } from "@/lib/locale/language";
 import type { Language, Place } from "@/lib/locale/locales";
 import { withoutPlace } from "@/lib/locale/place";
 import { brandOf, stemKey } from "@/lib/market/questions/select";
 import { nameLetters, registrableDomain } from "@/lib/market/rivals/domains";
-import { topicWords } from "@/lib/opportunities/intent";
+import type { SourceLabel } from "./claims-read";
 import type { MarketFact } from "./research";
 
 export type SourceTier = "primary" | "original" | "publication" | "review" | "vendor" | "other" | "wire";
@@ -20,47 +20,20 @@ export const hostOf = (url: string): string => (URL.canParse(url) ? new URL(url)
 export const sameSite = (host: string, domain: string): boolean => host === domain || host.endsWith(`.${domain}`);
 const siteOf = (url: string): string => registrableDomain(url) ?? hostOf(url);
 
-// What an address says about who wrote the page: a government's or an intergovernmental body's own host, or a host
-// or first path segment that names documentation, help or support. Read off the address alone, for every business.
+// A government's, an intergovernmental body's or an academy's own host, read off the address alone, for every business.
 const AUTHORITY_HOST_RE =
-  /(?:^|\.)(?:gov(?:\.[a-z]{2})?|gouv\.[a-z]{2}|gob\.[a-z]{2}|govt\.[a-z]{2}|gv\.at|admin\.ch|bund\.de|europa\.eu|gc\.ca|canada\.ca|nhs\.uk|int)$/;
-const DOCS_LABEL_RE = /^(?:docs|developers?|support|help|learn|kb|documentation)$/;
-const DOCS_SEGMENT_RE = /^(?:docs|documentation|help|support|developers?|kb|hc|knowledge-base|guidelines|guidance)$/;
+  /(?:^|\.)(?:gov(?:\.[a-z]{2})?|gouv\.[a-z]{2}|gob\.[a-z]{2}|govt\.[a-z]{2}|gv\.at|admin\.ch|bund\.de|europa\.eu|gc\.ca|canada\.ca|nhs\.uk|int|edu(?:\.[a-z]{2})?|ac\.[a-z]{2})$/;
 
-/** Whether an address is a platform's or an authority's own documentation: a `primary` source. A rival's own help
- *  page is not one — a rival is read for what it sells, never as the authority on a task. */
+/** Whether an address is a government's or an academy's own, a `primary` source; never a rival's. */
 export function primaryAddress(url: string, rivals: readonly string[] = []): boolean {
   const host = hostOf(url);
-  if (host === "" || rivals.some((rival) => sameSite(host, rival))) return false;
-  if (AUTHORITY_HOST_RE.test(host) || DOCS_LABEL_RE.test(host.split(".")[0] ?? "")) return true;
-  return DOCS_SEGMENT_RE.test(new URL(url).pathname.split("/").filter(Boolean)[0]?.toLowerCase() ?? "");
+  return host !== "" && !rivals.some((rival) => sameSite(host, rival)) && AUTHORITY_HOST_RE.test(host);
 }
 
 // A paid press-release wire, by its name in the address or the syndicated text: the seller's own word, never independent.
 const WIRE_RE = /(?<![a-z])(?:pr ?newswire|business ?wire|globe ?newswire|accesswire|ein ?presswire|einnews|ab ?newswire|getnews|newsfile ?corp|prweb|openpr|prlog|issuewire|marketersmedia|send2press|24-7pressrelease|presswire)(?![a-z])/i;
 export const pressWire = (url: string, text = ""): boolean => WIRE_RE.test(url) || WIRE_RE.test(text);
 
-// General publications and analysts by their names, then review platforms, that a bot can read: an outside page here is independent by its host.
-const PUBLICATIONS = ["searchengineland.com", "searchenginejournal.com", "digiday.com", "techcrunch.com", "theverge.com", "axios.com", "bbc.co.uk", "pewresearch.org", "forrester.com", "gartner.com"], REVIEWS = ["g2.com", "capterra.com", "trustradius.com", "omr.com"];
-// A sponsor's paid post on a publication or review host, or on any news-search host, by its address or a line near the top: its sponsor's word.
-const SPONSORED_PATH_RE = /\/(?:sponsored|sponsored-content|partner|partner-content|brandvoice)(?:\/|$)|-spa(?:\/|$)/i;
-const SPONSORED_TEXT_RE = /\b(?:sponsored by|in partnership with)\b/i;
-const sponsored = (url: string, text = "", news = false): boolean => {
-  const host = hostOf(url);
-  if (!news && ![...PUBLICATIONS, ...REVIEWS].some((each) => sameSite(host, each))) return false;
-  return SPONSORED_PATH_RE.test(new URL(url).pathname) || SPONSORED_TEXT_RE.test(text.slice(0, 1_000));
-};
-
-/** The tier an address alone gives a page's first-hand claims, or none where only its words can say. */
-export function addressTier(url: string, language: Language, rivals: readonly string[] = []): SourceTier | undefined {
-  const host = hostOf(url), on = (hosts: readonly string[]): boolean => hosts.some((each) => sameSite(host, each));
-  if (on(rivals) || pressWire(url)) return on(rivals) ? "vendor" : "wire";
-  if (sponsored(url)) return undefined;
-  return primaryAddress(url) || languagePack(language).officialHosts.test(host) ? "primary" : on(PUBLICATIONS) ? "publication" : on(REVIEWS) ? "review" : undefined;
-}
-
-/** How far either side of a claim's passage its page may state the method it was found by. */
-const BESIDE = 400;
 const said = (search: string): string => search.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 /** The products a search names, in their order: a run of up to four of its words that spells the product's stored
@@ -97,19 +70,14 @@ export function studySubject(a: { target: string; market?: string; language: Lan
   if (!compares({ target })) return [...topic, ...(topic.length < 2 && market !== "" && !topic.some((word) => stemKey(word, a.language) === stemKey(market, a.language)) ? [market] : [])].join(" ") || target;
   return market || (rest.length === 0 || name.trim() === "" ? target : [`"${name.trim()}"`, ...rest.map((part) => part.trim())].filter(Boolean).join(" "));
 }
-// A text's topic words, stemmed; a page or story fits a topic where it holds at least half of its words.
+// A text's topic words, stemmed; a page fits a topic where it holds at least half of its words.
 export const topicStems = (text: string, language: Language): Set<string> => new Set(stemKey(text, language).split(" ").filter((word) => word !== ""));
 export const holds = (topic: ReadonlySet<string>, text: string, language: Language, said = topicStems(text, language)): boolean => topic.size > 0 && [...topic].filter((word) => said.has(word)).length * 2 >= topic.size;
-/** The study slots: the page's own study pages that keep theirs (credible, or stating their method), then the stories whose title fits `subject`, then its other study pages; and the stories off the subject, kept to follow every other claim. */
-export function studySlots<T extends { title: string; text: string }>(studies: readonly T[], stories: readonly T[], a: { credible: (page: T) => boolean; subject: string; language: Language }): [T[], T[]] {
-  const keeps = (page: T) => a.credible(page) || languagePack(a.language).studyMethod.test(page.text), topic = topicStems(a.subject, a.language), fits = (page: T) => holds(topic, page.title, a.language)
-  return [[...studies.filter(keeps), ...stories.filter(fits), ...studies.filter((page) => !keeps(page))].slice(0, RESEARCH.studies), stories.filter((page) => !fits(page))];
-}
 
-/** The pages behind a site's stored market changes (the news its weekly pass already bought), dated inside `newsMaxAgeDays`, each with its publisher: most words shared with `subject` first (a ranking, none dropped), then newest. */
-export function marketNewsRows(weeks: readonly { changes: unknown[] }[], today: Date, subject: string): { url: string; publishedAt: string; source: string }[] {
-  const since = new Date(today.getTime() - RESEARCH.newsMaxAgeDays * 86_400_000).toISOString().slice(0, 10), words = topicWords(subject), claims = weeks.flatMap((week) => (week.changes as { title?: string; claims?: { url: string; publisher: string; publishedAt: string; quote?: string }[] }[]).flatMap((change) => (change.claims ?? []).map((claim) => ({ ...claim, shared: [...topicWords(`${change.title ?? ""} ${claim.quote ?? ""}`)].filter((word) => words.has(word)).length }))));
-  return [...new Map(claims.filter((claim) => claim.publishedAt >= since).sort((x, y) => y.shared - x.shared || y.publishedAt.localeCompare(x.publishedAt)).map((claim) => [claim.url, { url: claim.url, publishedAt: claim.publishedAt, source: claim.publisher }])).values()];
+/** The pages behind a site's stored market changes (the news its weekly pass already bought), dated inside `newsMaxAgeDays`, each with its publisher, newest first. */
+export function marketNewsRows(weeks: readonly { changes: unknown[] }[], today: Date): { url: string; publishedAt: string; source: string }[] {
+  const since = new Date(today.getTime() - RESEARCH.newsMaxAgeDays * 86_400_000).toISOString().slice(0, 10), claims = weeks.flatMap((week) => (week.changes as { claims?: { url: string; publisher: string; publishedAt: string }[] }[]).flatMap((change) => change.claims ?? []));
+  return [...new Map(claims.filter((claim) => claim.publishedAt >= since).sort((x, y) => y.publishedAt.localeCompare(x.publishedAt)).map((claim) => [claim.url, { url: claim.url, publishedAt: claim.publishedAt, source: claim.publisher }])).values()];
 }
 
 /** Each site's first page before any site's second, otherwise in their order: two slots go to two sites wherever two are read. */
@@ -117,60 +85,43 @@ export function bySite<T extends { url: string }>(pages: readonly T[], seen = ne
   return pages.map((page) => ({ page, nth: seen.set(siteOf(page.url), (seen.get(siteOf(page.url)) ?? -1) + 1).get(siteOf(page.url))! })).sort((x, y) => x.nth - y.nth).map(({ page }) => page);
 }
 
-/** Each claim with its tier, and `capped` where its site already fills the week; a rival's own page is never capped. `names` are the
- *  products' names, so a third party's page that names two of them is a review or comparison site. */
-export function tiered(facts: readonly MarketFact[], a: { rivals: readonly string[]; products: readonly string[]; names?: readonly { domain: string; name?: string | null }[]; language: Language; pages: readonly { url: string; text: string }[]; capped: ReadonlySet<string> }): MarketFact[] {
-  const pack = languagePack(a.language);
-  // A page's own study is stated beside the finding, never by a method word in its footer or a ratings blurb.
-  const text = new Map(a.pages.map((page) => [page.url, page.text.replace(/\s+/g, " ")])), at = (fact: MarketFact): number => text.get(fact.url)?.indexOf(fact.passage) ?? -1;
-  const methodBeside = (fact: MarketFact): boolean => pack.studyMethod.test(at(fact) < 0 ? fact.passage : text.get(fact.url)!.slice(Math.max(0, at(fact) - BESIDE), at(fact) + fact.passage.length + BESIDE));
+/** The tier the claims call's label gives a page's claim; a study is `original` only for the page's own finding. */
+const LABELED: Record<SourceLabel, SourceTier> = { official: "primary", publication: "publication", study: "other", seller: "vendor", list: "review", other: "other" };
+
+/** Each claim with its tier, `capped` where its site already fills the week and `offSubject` where the call judged its page off the
+ *  page's subject; a rival's own page is neither. A claim with no label keeps the tier it was stored with. */
+export function tiered(facts: readonly MarketFact[], a: { rivals: readonly string[]; products: readonly string[]; language: Language; pages: readonly { url: string; text: string }[]; capped: ReadonlySet<string> }): MarketFact[] {
   const wire = new Set(a.pages.filter((page) => pressWire(page.url, page.text)).map((page) => page.url));
-  const products = [...a.products.map((domain) => ({ domain })), ...(a.names ?? [])];
-  const review = new Set(a.pages.filter((page) => new Set(namedIn(page.text, products)).size >= 2).map((page) => page.url));
-  // A roundup off a listed review or publication host whose own name stands as one of its options, an item beside another product's
-  // (never a byline or "At X we tested…"), is that seller's word.
-  const ownListed = (page: { url: string; text: string }): boolean =>
-    page.text.split(/(?<!\d)[.!?](?=\s|$)/).some((sentence) => {
-      const items = sentence.split(/[,;\n•·|]|\s(?:and|or|vs\.?|und|oder)\s/i), own = [{ domain: siteOf(page.url) }];
-      return items.some((item) => namedIn(item, own).length > 0 && namedIn(item, products).length === 0) && items.some((item) => namedIn(item, products).length > 0);
-    });
-  const ownRoundup = new Set(a.pages.filter((page) => review.has(page.url) && ownListed(page)).map((page) => page.url));
-  const paid = new Map(a.pages.filter((page) => sponsored(page.url, page.text)).map((page) => [page.url, namedIn(page.text, products).length > 0 ? "vendor" : "other"] as const));
-  // A site two or more other sites cite as their original is a publisher.
-  const citers = new Map<string, Set<string>>();
-  for (const fact of facts) if (fact.via !== undefined) citers.set(siteOf(fact.url), (citers.get(siteOf(fact.url)) ?? new Set()).add(siteOf(fact.via)));
   const tierOf = (fact: MarketFact): SourceTier => {
-    const host = hostOf(fact.url), byAddress = addressTier(fact.url, a.language, a.rivals);
-    if (fact.product !== undefined || byAddress === "vendor") return "vendor";
-    if (wire.has(fact.url) || byAddress === "wire") return "wire";
-    if (paid.has(fact.url)) return paid.get(fact.url)!;
-    if (fact.kind === "primary" || byAddress === "primary") return "primary";
+    const host = hostOf(fact.url), judged = fact.judged;
+    if (fact.product !== undefined || [...a.rivals, ...a.products].some((each) => sameSite(host, each))) return "vendor";
+    if (wire.has(fact.url) || pressWire(fact.url)) return "wire";
+    if (fact.kind === "primary" || primaryAddress(fact.url)) return "primary";
     if (fact.via !== undefined && fact.secondHand !== true) return "original";
-    if (a.products.some((product) => sameSite(host, product)) || (byAddress === undefined && ownRoundup.has(fact.url))) return "vendor";
-    if (!review.has(fact.url) && fact.secondHand !== true && methodBeside(fact)) return "original";
-    if (byAddress !== undefined && fact.secondHand !== true) return byAddress;
-    if (fact.kind === "recent" || (fact.source !== undefined && !sponsored(fact.url, text.get(fact.url), true)) || (citers.get(siteOf(fact.url))?.size ?? 0) >= 2) return "publication";
-    return review.has(fact.url) ? "review" : "other";
+    if (judged?.source === undefined) return fact.tier ?? "other";
+    return judged.source === "study" && judged.ownFinding === true && fact.secondHand !== true ? "original" : LABELED[judged.source];
   };
-  return facts.map((read) => secondHanded(read, pack.reported)).map((fact) => ({ ...fact, tier: tierOf(fact), ...(fact.product === undefined && a.capped.has(siteOf(fact.url)) ? { capped: true as const } : {}) }));
+  const own = (fact: MarketFact): boolean => fact.product === undefined;
+  return facts.map((read) => secondHanded(read, languagePack(a.language).reported)).map((fact) => ({ ...fact, tier: tierOf(fact), ...(own(fact) && a.capped.has(siteOf(fact.url)) ? { capped: true as const } : {}), ...(own(fact) && fact.judged?.onSubject === false ? { offSubject: true as const } : {}) }));
 }
 
-/** A passage that reports another party's finding is second-hand, and undated: its page's date is not the finding's.
- *  A news story's attribution is its own reporting, dated by the story. */
+/** A claim the call judged another party's finding, or a followed original's sentence that attributes its figure (no call reads
+ *  it), is second-hand, and undated: its page's date is not the finding's. A news story's attribution is its own reporting. */
 function secondHanded(fact: MarketFact, reported: RegExp): MarketFact {
-  if (fact.product !== undefined || fact.kind === "recent" || (fact.secondHand !== true && !reported.test(fact.passage))) return fact;
+  const reports = fact.via === undefined ? fact.judged?.ownFinding === false : reported.test(fact.passage);
+  if (fact.product !== undefined || fact.kind === "recent" || (fact.secondHand !== true && !reports)) return fact;
   return Object.fromEntries(Object.entries({ ...fact, secondHand: true }).filter(([key]) => !["publishedAt", "modifiedAt", "datedBy", "ageAt"].includes(key))) as unknown as MarketFact;
 }
 
-/** A study page that stands as credible by its address alone: its first-hand claims tier primary or publication. */
-export const credibleAt = (url: string, language: Language, rivals: readonly string[] = []): boolean => ["primary", "publication"].includes(addressTier(url, language, rivals) ?? "other");
+/** A strong source (SPEC §7 *The content standard*): `primary`, `original` or `publication`, on the page's subject. */
+const strong = (claim: Pick<MarketFact, "tier" | "judged">): boolean => TIERS.indexOf(claim.tier ?? "other") <= TIERS.indexOf("publication") && claim.judged?.onSubject !== false;
 
-/** Distinct sites at `review` or better among the claims whose address the written page cites. */
-export function citedIndependent(claims: readonly Pick<MarketFact, "url" | "tier">[], cited: (url: string) => boolean): number {
-  return new Set(claims.filter((claim) => cited(claim.url) && TIERS.indexOf(claim.tier ?? "other") <= TIERS.indexOf("review")).map((claim) => siteOf(claim.url))).size;
+/** Distinct strong sites among the claims whose address the written page cites. */
+export function citedIndependent(claims: readonly Pick<MarketFact, "url" | "tier" | "judged">[], cited: (url: string) => boolean): number {
+  return new Set(claims.filter((claim) => cited(claim.url) && strong(claim)).map((claim) => siteOf(claim.url))).size;
 }
 
-/** Best tier first and a capped site's or an off-subject story's claims after every other, each tier in the order `within` gives it. */
+/** Best tier first and a capped site's or an off-subject page's claims after every other, each tier in the order `within` gives it. */
 export function byTier<T extends { tier?: SourceTier; capped?: true; offSubject?: true }>(facts: readonly T[], within: (facts: T[]) => T[] = (same) => same): T[] {
   const at = (fact: T): number => (fact.capped === true || fact.offSubject === true ? TIERS.length : TIERS.indexOf(fact.tier ?? "other"));
   return [...TIERS.keys(), TIERS.length].flatMap((rank) => within(facts.filter((fact) => at(fact) === rank)));
@@ -204,7 +155,7 @@ export async function cappedSites(siteId: string, own: string, day: string): Pro
 export interface SourceMix {
   tiers: Record<SourceTier, number>;
   domains: number;
-  /** Distinct sites at `review` or better. */
+  /** Distinct strong sites. */
   independent: number;
   rivalClaims: number;
   cappedSkipped: number;
@@ -213,7 +164,7 @@ export interface SourceMix {
 /** The mix of `facts`, warned on (never stopped on) below the page's minimum of independent sites. */
 export function mixOf(facts: readonly MarketFact[], a: { siteId: string; cappedSkipped: number; minimum: number }): SourceMix {
   const tiers = Object.fromEntries(TIERS.map((tier) => [tier, facts.filter((fact) => (fact.tier ?? "other") === tier).length])) as Record<SourceTier, number>;
-  const independent = new Set(facts.filter((fact) => TIERS.indexOf(fact.tier ?? "other") <= TIERS.indexOf("review")).map((fact) => siteOf(fact.url))).size;
+  const independent = new Set(facts.filter(strong).map((fact) => siteOf(fact.url))).size;
   const mix = { tiers, domains: new Set(facts.map((fact) => siteOf(fact.url))).size, independent, rivalClaims: facts.filter((fact) => fact.product !== undefined).length, cappedSkipped: a.cappedSkipped };
   if (independent < a.minimum) console.warn(JSON.stringify({ event: "draft_sources_few", siteId: a.siteId, independent, minimum: a.minimum }));
   return mix;
