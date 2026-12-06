@@ -21,9 +21,8 @@ import { ceilingRoom, startOfLocalDay, startOfNextLocalDay } from "@/lib/publish
 import { correctChangedFacts } from "@/lib/fact-changes";
 import { editWins, stopFactChange, weekNotices } from "@/lib/fact-changes/stop";
 import { corrected } from "@/lib/fact-changes/correct";
-import { factChanges, lastTwoReads, type FactChange } from "@/lib/fact-changes/detect";
+import { changedPages, factChanges, lastTwoReads, type Answer } from "@/lib/fact-changes/detect";
 import { mentionsOn } from "@/lib/fact-changes/match";
-import eur49 from "../../golden/fact-changes/set-eur-49-main.json";
 import { dueApprovals, enterReview, publishDueAt } from "@/lib/publish/attempt/window";
 import { textRowOf } from "@/lib/measure/text-store";
 import { rewriteChangedFact } from "@/lib/fact-changes/rewrite";
@@ -189,7 +188,8 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     installTransitionRpc(db);
     installSiteSpendRpc(db);
     db.rpcs.set("fetches_spend_since", () => 0);
-    createMock.mockReset().mockResolvedValue(toolUseMessage({ spans: Array.from({ length: 12 }, (_, id) => ({ id, text: "ReachKit is €59 a month if you start by 15 Jan 2027, and €79 for new customers from 16 Jan." })) }, 300, 60, "generate_fact_correct"));
+    const dated = "ReachKit is €59 a month if you start by 15 Jan 2027, and €79 for new customers from 16 Jan.";
+    createMock.mockReset().mockImplementation(async (request: { tools?: { name: string }[] }) => request.tools?.[0]?.name === "generate_fact_change" ? toolUseMessage({ changes: [{ page: 0, kind: "price", unit: "€", old: ["49"], now: dated }] }, 300, 60, "generate_fact_change") : toolUseMessage({ spans: Array.from({ length: 12 }, (_, id) => ({ id, text: dated })) }, 300, 60, "generate_fact_correct"));
     const [first, firstText] = read("f-0", "scan-1", "2026-11-23T04:00:00.000Z", "ReachKit is €49 a month.");
     const [old, oldText] = read("f-1", "scan-1", "2026-11-30T04:00:00.000Z", "ReachKit is €49 a month.");
     const [now, nowText] = read("f-2", "scan-2", "2026-12-07T04:00:00.000Z", "ReachKit is €59 a month if you start by 15 Jan 2027, and €79 for new customers from 16 Jan.");
@@ -204,18 +204,18 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     db.seed("publications", [{ id: "p-live", site_id: "s1", draft_id: page.id, live_url: LIVE, published_at: "2026-10-25T07:00:00.000Z", unpublished_at: null, destination: "hosted" }]);
   });
 
-  it("stores one set, one undated version of the page and one call; a later run after it publishes adds nothing", async () => {
+  it("stores one set, one undated version of the page, one detection call and one correction call; a later run after it publishes adds nothing", async () => {
     await pass("2026-12-07T05:00:00.000Z");
     const deadline = versions()[0]?.veto_deadline;
     await pass("2026-12-07T05:10:00.000Z");
-    expect([db.rows("fact_changes").length, versions().length, createMock.mock.calls.length, versions()[0]?.veto_deadline]).toEqual([1, 1, 1, deadline]);
+    expect([db.rows("fact_changes").length, versions().length, createMock.mock.calls.length, versions()[0]?.veto_deadline]).toEqual([1, 1, 2, deadline]);
     expect(versions().map((row) => [row.scheduled_for, (row.meta as { datedAs?: string }).datedAs])).toEqual([[null, "2026-10-25T07:00:00.000Z"]]);
     const version = versions()[0]!;
     Object.assign(version, { state: "published" });
     db.seed("publications", [...db.rows("publications"), { id: "p-fix", site_id: "s1", draft_id: version.id, live_url: LIVE, published_at: "2026-12-07T09:00:00.000Z", unpublished_at: null, destination: "hosted" }]);
     expect(await ceilingRoom("s1", new Date("2026-12-07T15:00:00.000Z"))).toEqual({ room: true });
     await pass("2026-12-08T05:00:00.000Z");
-    expect([db.rows("fact_changes").length, versions().length, createMock.mock.calls.length]).toEqual([1, 1, 1]);
+    expect([db.rows("fact_changes").length, versions().length, createMock.mock.calls.length]).toEqual([1, 1, 2]);
   });
 
   // This fixture fails today's battery in the fake world, so its version is brought to where a passing one stands.
@@ -302,27 +302,29 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
   });
 });
 
-// The stale-facts step on ReachKit's own site at 0¢ (`tests/golden/fact-changes/`): the 30 Nov and 5 Dec reads of /pricing
-// give the week's sets, and each hosted article is corrected with no rewrite returned, as an unmeasured call leaves it.
-// The €49 set main raised on the same reads shows what a sentence sent to the model becomes.
-describe("stale facts on reachkit.app", () => {
+// The stale-facts step at 0¢ (`tests/golden/fact-changes/`): reachkit.app's 30 Nov and 5 Dec reads of /pricing and a
+// bakery's German price cut, each with the detection call's recorded answer and one answer code drops (a value no lost
+// sentence states, a sentence the read does not), and each page corrected with no rewrite returned, as an unmeasured call leaves it.
+describe("stale facts from recorded answers", () => {
   const here = (file: string) => new URL(`../../golden/fact-changes/${file}`, import.meta.url).pathname;
-  const pricing = "https://reachkit.app/pricing", old = readFileSync(here("pricing-2026-11-30.txt"), "utf8");
-  const reads = [{ url: pricing, text: old, at: new Date("2026-11-23") }, { url: pricing, text: old, at: new Date("2026-11-30") }, { url: pricing, text: readFileSync(here("pricing-2026-12-05.txt"), "utf8"), at: new Date("2026-12-05") }];
-  const whose = { name: "ReachKit", domain: "reachkit.app", rivals: ["Analyze AI", "Peec AI", "Otterly", "Profound", "AEO Engine"] };
+  const read = (url: string, texts: string[]) => texts.map((text, n) => ({ url, text, at: new Date(Date.UTC(2026, 10, 23 + 6 * n)) }));
+  const old = readFileSync(here("pricing-2026-11-30.txt"), "utf8"), was = "Roggenbrot 750 g: 4,20 €.", cut = "Roggenbrot 750 g: jetzt 3,50 €, statt 4,20 €.";
+  const sites = [
+    { name: "reachkit.app", language: "en", reads: read("https://reachkit.app/pricing", [old, old, readFileSync(here("pricing-2026-12-05.txt"), "utf8")]), whose: { name: "ReachKit", domain: "reachkit.app", rivals: ["Analyze AI", "Peec AI", "Otterly", "Profound", "AEO Engine"] },
+      answers: [{ page: 0, kind: "price", unit: "€", old: ["49"], now: "Start by 15 Jan: €49 a month while you stay. €79 for new customers after." }, { page: 0, kind: "count", unit: "customer", old: ["50"], now: "The first 20 customers who start by 15 Jan." }, { page: 0, kind: "price", unit: "€", old: ["79"], now: "€79 for new customers after." }, { page: 0, kind: "price", unit: "€", old: ["49"], now: "€59 a month." }],
+      pages: readdirSync(here("pages")).sort().map((file) => [file.replace(/\.txt$/, ""), readFileSync(here(`pages/${file}`), "utf8")]) },
+    { name: "a bakery", language: "de", reads: read("https://baeckerei-example.de/preise", [was, was, cut]), whose: { name: "Bäckerei Example", domain: "baeckerei-example.de", rivals: [] },
+      answers: [{ page: 0, kind: "price", unit: "€", old: ["4.2"], now: cut }, { page: 0, kind: "price", unit: "€", old: ["3.5"], now: cut }], pages: [["roggenbrot", "Unser Roggenbrot kostet 4,20 € und hält fünf Tage.\n\nEin Brötchen kostet 0,60 €."]] },
+  ] as const;
 
-  it("golden: raises only the figure /pricing no longer states and leaves every sentence it could not rewrite", async () => {
-    const sets = factChanges("reachkit", lastTwoReads(reads), "en");
-    const out = ["# Stale facts on reachkit.app", "", ...sets.map((set) => `- Set: ${set.kind} / ${set.unit} / old ${JSON.stringify(set.old)}`)];
-    for (const file of readdirSync(here("pages")).sort()) {
-      const body = readFileSync(here(`pages/${file}`), "utf8");
-      out.push("", `## ${file.replace(/\.txt$/, "")}`, "");
-      for (const [name, of] of [["Sets", sets], ["Main's €49 set", [eur49 as FactChange]]] as const) {
-        const words = { title: "", heading: null, description: null, faq: [], body }, mentions = mentionsOn(words, of, whose, "en");
-        const done = corrected(words, mentions, new Map()), now = done.words.body.split("\n"), lines = body.split("\n");
-        const kept = mentions.filter((m) => m.fix === "call").filter((m) => done.words.body.includes(m.text)).length;
-        out.push(`${name}:`, ...mentions.map((m) => `- ${m.place} ${typeof m.fix === "object" ? "swap" : m.fix}: ${m.text.trim()}`));
-        out.push(`- Lines changed: ${lines.filter((line) => !now.includes(line)).length} of ${lines.length}; call sentences kept: ${kept}; left: ${[...new Set(done.left.map((m) => m.place))].join(",") || "none"}`);
+  it("golden: the sets the answers make, every mention sent to the call, and no line changed but a swap without a rewrite", async () => {
+    const out = ["# Stale facts from recorded answers"];
+    for (const site of sites) {
+      const sets = factChanges(site.name, changedPages(lastTwoReads(site.reads), site.language), site.answers as readonly Answer[]);
+      out.push("", `# ${site.name}`, "", ...sets.map((set) => `- Set: ${set.kind} / ${set.unit} / old ${JSON.stringify(set.old)} / now: ${set.now}`));
+      for (const [name, body] of site.pages) {
+        const words = { title: "", heading: null, description: null, faq: [], body }, mentions = mentionsOn(words, sets, site.whose, site.language);
+        out.push("", `## ${name}`, "", ...mentions.map((m) => `- ${m.place} ${typeof m.fix === "object" ? "swap" : m.fix}: ${m.text.trim()}`), `- Lines changed (swaps only): ${body.split("\n").filter((line) => !corrected(words, mentions, new Map()).words.body.split("\n").includes(line)).length} of ${body.split("\n").length}`);
       }
     }
     await expect(out.join("\n") + "\n").toMatchFileSnapshot(here("facts.md"));

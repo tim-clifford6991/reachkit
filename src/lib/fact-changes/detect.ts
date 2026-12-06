@@ -1,20 +1,15 @@
-// A fact the business changed on its own site: each figure-bearing sentence of a page's older read that its newer read
-// no longer holds and an earlier read also held, paired with the newer sentences sharing at least half the words of the
-// shorter, kept where a price's or a count's value the newer read no longer states anywhere. The same figures reworded,
-// or a figure still stated beside a new one, are no change, and a figure no two reads stated (a counter) is no fact.
-// Pure: no I/O, no clock, no model call.
+// A fact the business changed on its own site: code finds each page whose newer read lost a figure sentence an earlier
+// read also held (a figure no two reads stated is a counter, no fact), and one small call per site and pass judges what a
+// new buyer is no longer offered as it was, whether the value is gone, stated only as a former one, or bounded by a date.
+// Code keeps an answer only where the newer read states its sentence word for word and a lost sentence states its values.
 import { createHash } from "node:crypto";
-import type { Language } from "@/lib/locale/locales";
+import { z } from "zod";
+import type { CostContext } from "@/lib/costs";
+import type { Language, Locale } from "@/lib/locale/locales";
 import { figuresIn, type Figure } from "@/lib/market/prompts/misstated";
-import { topicWords } from "@/lib/opportunities/intent";
-import { sameTopic } from "@/lib/scan/weekly/market-changes";
 
 /** One stored read of one page: its words, and when they were read. */
-export interface PageRead {
-  url: string;
-  text: string;
-  at: Date;
-}
+export type PageRead = { url: string; text: string; at: Date };
 
 /** One changed fact, as one set: the figures pages state that are no longer true, and the sentence now true. */
 export interface FactChange {
@@ -30,83 +25,77 @@ export interface FactChange {
   readAt: string;
 }
 
+/** A page whose newer read lost a figure sentence: the lost sentences and the newer read's figure sentences. */
+export type ChangedPage = { after: PageRead; gone: { text: string; figures: Figure[] }[]; now: string[] };
+
+/** One answer of the call, by the page's number in its input. */
+export type Answer = { page: number; kind: Figure["kind"]; unit: string; old: string[]; now: string };
+
 const squash = (text: string): string => text.replace(/\s+/g, " ").trim();
 const fold = (text: string): string => squash(text).toLowerCase();
-const tag = (figure: Pick<Figure, "kind" | "key" | "values">): string => `${figure.kind}|${figure.key}|${figure.values.join("/")}`;
+const hash = (parts: readonly string[]): string => createHash("sha256").update(parts.join("|")).digest("hex").slice(0, 32);
 
 /** A read's sentences that state a figure. */
-function figureSentences(text: string, language: Language): { text: string; figures: Figure[] }[] {
-  return text
-    .split(/\n+/)
-    .flatMap((line) => line.split(/(?<=[.!?])\s+/))
-    .map(squash)
-    .map((sentence) => ({ text: sentence, figures: figuresIn(sentence, language) }))
-    .filter((sentence) => sentence.figures.length > 0);
-}
+const figureSentences = (text: string, language: Language): { text: string; figures: Figure[] }[] =>
+  text.split(/\n+/).flatMap((line) => line.split(/(?<=[.!?])\s+/)).map(squash).map((sentence) => ({ text: sentence, figures: figuresIn(sentence, language) })).filter((sentence) => sentence.figures.length > 0);
 
-/** Where the older read and the newer read of one page state a figure differently. */
-export function changesIn(before: PageRead, after: PageRead, language: Language, seen: readonly string[]): Omit<FactChange, "key">[] {
-  const all = figureSentences(before.text, language), newer = figureSentences(after.text, language);
-  const older = all.filter((sentence) => seen.some((text) => text.includes(fold(sentence.text))));
-  const said = new Set(all.flatMap((sentence) => sentence.figures.flatMap((figure) => figure.values.map((value) => tag({ ...figure, values: [value] })))));
-  const kept = new Set(newer.map((sentence) => fold(sentence.text)));
-  const added = newer.filter((sentence) => !older.some((was) => fold(was.text) === fold(sentence.text)));
-  // A value is gone only where the whole new read no longer states it.
-  const stated = new Set(newer.flatMap((sentence) => sentence.figures.flatMap((figure) => figure.values.map((value) => tag({ ...figure, values: [value] })))));
-  const out: Omit<FactChange, "key">[] = [];
-  for (const was of older.filter((sentence) => !kept.has(fold(sentence.text)))) {
-    const words = topicWords(was.text);
-    const paired = added.filter((sentence) => sameTopic(words, topicWords(sentence.text)));
-    if (paired.length === 0) continue;
-    for (const unit of new Set(was.figures.map((figure) => `${figure.kind}|${figure.key}`))) {
-      const of = (sentence: { figures: Figure[] }) => sentence.figures.filter((figure) => `${figure.kind}|${figure.key}` === unit);
-      // A value of the same kind the page newly states is part of what is now true, even in a sentence of its own.
-      const arrived = added.filter((sentence) => !paired.includes(sentence) && of(sentence).some((figure) => figure.values.some((value) => !said.has(`${unit}|${value}`))));
-      const now = { text: [...paired, ...arrived].map((sentence) => sentence.text).join("\n"), figures: [...paired, ...arrived].flatMap((sentence) => sentence.figures) };
-      const oldValues = [...new Set(of(was).flatMap((figure) => figure.values))], newValues = new Set(of(now).flatMap((figure) => figure.values));
-      const old = oldValues.filter((value) => !newValues.has(value) && !stated.has(`${unit}|${value}`));
-      if (old.length === 0) continue;
-      const [kind, key] = unit.split("|") as [Figure["kind"], string];
-      out.push({ kind, unit: key, old, was: was.text, now: now.text, url: after.url, readAt: after.at.toISOString() });
-    }
+/** The pages the call reads, one an address (its newest read), by address, within 12,000 characters. */
+export function changedPages(reads: readonly { before: PageRead; after: PageRead; seen: readonly string[] }[], language: Language): ChangedPage[] {
+  const pages = new Map<string, ChangedPage>();
+  for (const { before, after, seen } of [...reads].sort((x, y) => x.after.at.getTime() - y.after.at.getTime())) {
+    const newer = figureSentences(after.text, language), kept = new Set(newer.map((sentence) => fold(sentence.text)));
+    const gone = figureSentences(before.text, language).filter((sentence) => !kept.has(fold(sentence.text)) && seen.some((text) => text.includes(fold(sentence.text))));
+    if (gone.length > 0) pages.set(after.url, { after, gone, now: newer.map((sentence) => sentence.text) });
   }
-  return out;
+  let room = 12_000;
+  return [...pages.values()].sort((x, y) => (x.after.url < y.after.url ? -1 : 1)).filter((page) => (room -= JSON.stringify([page.gone.map((s) => s.text), page.now]).length) >= 0);
 }
 
-/** The week's sets: one per fact, however many of the site's pages state the new sentence, from the first by address. */
-export function factChanges(siteId: string, reads: readonly { before: PageRead; after: PageRead; seen: readonly string[] }[], language: Language): FactChange[] {
+/** The sets the call's answers make: each kept where the newer read states its sentence and a lost sentence its values. */
+export function factChanges(siteId: string, pages: readonly ChangedPage[], answers: readonly Answer[]): FactChange[] {
   const sets = new Map<string, FactChange>();
-  for (const pair of [...reads].sort((x, y) => (x.after.url < y.after.url ? -1 : x.after.url > y.after.url ? 1 : 0))) {
-    for (const change of changesIn(pair.before, pair.after, language, pair.seen)) {
-      const now = figuresIn(change.now, language).filter((figure) => figure.kind === change.kind && figure.key === change.unit).flatMap((figure) => figure.values);
-      const key = createHash("sha256").update([siteId, change.kind, change.unit, change.old.join("/"), [...new Set(now)].sort().join("/")].join("|")).digest("hex").slice(0, 32);
-      // One fact read on several pages is one set, its new sentences each page's; a bare figure is no sentence.
-      const held = sets.get(key);
-      const lines = [...new Set([...(held?.now.split("\n") ?? []), ...change.now.split("\n")])];
-      sets.set(key, { key, ...(held ?? change), now: lines.join("\n") });
-    }
+  for (const answer of answers) {
+    const page = pages[answer.page];
+    if (page === undefined || answer.now.trim() === "" || !squash(page.after.text).includes(squash(answer.now))) continue;
+    const mine = (figure: Figure) => figure.kind === answer.kind && figure.key === answer.unit;
+    const was = page.gone.filter((sentence) => sentence.figures.some((figure) => mine(figure) && figure.values.some((value) => answer.old.includes(value))));
+    const old = [...new Set(answer.old)].filter((value) => was.some((sentence) => sentence.figures.some((figure) => mine(figure) && figure.values.includes(value)))).sort();
+    if (old.length === 0) continue;
+    const key = hash([siteId, page.after.url, answer.kind, answer.unit, old.join("/"), hash([page.after.text])]);
+    sets.set(key, { key, kind: answer.kind, unit: answer.unit, old, was: was.map((sentence) => sentence.text).join(" "), now: squash(answer.now), url: page.after.url, readAt: page.after.at.toISOString() });
   }
-  return [...sets.values()].map((set) => {
-    const lines = set.now.split("\n"), worded = lines.filter((line) => /\p{L}{2,}/u.test(line));
-    return { ...set, now: (worded.length > 0 ? worded : lines).join(" ") };
-  });
+  return [...sets.values()];
 }
 
-/** Each page's newest read beside its last read whose words differ, with the words of the reads before that; a page
- *  read once, or empty, has no change to show. */
+const SCHEMA = z.strictObject({ changes: z.array(z.strictObject({ page: z.number().int(), kind: z.enum(["price", "count"]), unit: z.string(), old: z.array(z.string()), now: z.string() })) });
+
+const TASK =
+  "Each of `pages` is a page of this business's own site: `gone` are figure sentences an earlier read of it held and its newest read no longer does, each with the figures read in it, and `now` the newest read's figure sentences. " +
+  "Give `changes`: each figure of a `gone` sentence that a new buyer is no longer offered as it was, because the newest read no longer states it, states it only as a former value (was, instead of, struck through), or bounds it by an end date beside another value. " +
+  "Give its page, kind and unit and its old values exactly as listed in `figures`, and as `now` the sentence or sentences of `now` that state what a new buyer gets instead, copied word for word. " +
+  "A figure added beside unchanged ones, and the same figures reworded, are no change. Give none where none changed.";
+
+/** The pages' changes, by one `nano` call that a retried round of the same pass is served at 0¢; none where it fails. */
+export async function askedChanges(c: CostContext, a: { siteId: string; pages: readonly ChangedPage[]; locale: Locale }): Promise<FactChange[]> {
+  if (a.pages.length === 0) return [];
+  const { llm } = await import("@/lib/llm");
+  const pages = a.pages.map((page, n) => ({ page: n, gone: page.gone.map((s) => ({ sentence: s.text, figures: s.figures.map((f) => ({ kind: f.kind, unit: f.key, values: f.values })) })), now: page.now }));
+  const answer = await llm(c, { site: "generate.fact_change", tier: "nano", schema: SCHEMA, instructions: ["task"], locale: a.locale, input: { task: TASK, pages } });
+  return answer.kind === "unmeasured" ? [] : factChanges(a.siteId, a.pages, answer.value.changes);
+}
+
+/** Each page's newest read beside its last read whose words differ, with the words of the reads before that, while the
+ *  newest is the first or second read of its words; a page read once, or empty, has no change to show. */
 export function lastTwoReads(reads: readonly (PageRead & { rendered?: true })[]): { before: PageRead; after: PageRead; seen: string[] }[] {
   const byPage = new Map<string, PageRead[]>();
-  for (const read of reads) {
-    if (read.text.trim() === "") continue;
-    const at = `${read.rendered === true ? "r" : "o"}|${read.url}`;
-    byPage.set(at, [...(byPage.get(at) ?? []), read]);
-  }
+  const of = (read: PageRead & { rendered?: true }) => `${read.rendered === true ? "r" : "o"}|${read.url}`;
+  for (const read of reads.filter((one) => one.text.trim() !== "")) byPage.set(of(read), [...(byPage.get(of(read)) ?? []), read]);
   const out: { before: PageRead; after: PageRead; seen: string[] }[] = [];
   for (const held of byPage.values()) {
     const sorted = [...held].sort((x, y) => x.at.getTime() - y.at.getTime()), after = sorted.at(-1)!;
     let at = sorted.length - 2;
     while (at >= 0 && fold(sorted[at]!.text) === fold(after.text)) at--;
-    if (at >= 0) out.push({ before: sorted[at]!, after, seen: sorted.slice(0, at).map((read) => fold(read.text)) });
+    if (at >= 0 && sorted.length - at <= 3) out.push({ before: sorted[at]!, after, seen: sorted.slice(0, at).map((read) => fold(read.text)) });
   }
   return out;
 }
