@@ -64,6 +64,8 @@ export const CAPS = Object.freeze({
    *  pages and is never why a day has none: past it, each attempt of a date with no page opens with one page's room. */
   DRAFT_C: 250,
   DAILY_SITE_C: 550,
+  /** The test sites' one shared day, summed across them, while the owner proves sources on them (owner, 2026-12-06). */
+  TEST_DAY_C: 1000,
 } as const);
 
 /** Cents of `CAPS.WEEK_C` the weekly pass, its typing and its top-up leave unspent, so the steps that must run after

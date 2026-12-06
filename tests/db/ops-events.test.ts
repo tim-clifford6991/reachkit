@@ -138,16 +138,28 @@ describe("the box trigger adds a test site", () => {
 });
 
 describe("the test sites' shared day", () => {
-  it("two test sites each under one site's cap, together at it, refuse a third's test write at 0¢", async () => {
-    const [{ CAPS }, { dayRefused }, { writeTestDraft }] = await Promise.all([import("@/lib/config/constants"), import("@/lib/scan/weekly/rerun"), import("@/lib/generate/test-draft")]);
-    const [two, third, half] = ["00000000-0000-4000-8000-0000000000b2", "00000000-0000-4000-8000-0000000000b3", Math.ceil(CAPS.DAILY_SITE_C / 2)];
+  it("a test write starts only while its whole budget fits the shared 1,000¢ and leaves the product's day a page; one started at the product's last allowed moment still leaves the morning page DRAFT_C", async () => {
+    const [{ CAPS }, { dayRefused, RUN_MAX_C }, { writeTestDraft }, daily] = await Promise.all([import("@/lib/config/constants"), import("@/lib/scan/weekly/rerun"), import("@/lib/generate/test-draft"), import("@/lib/costs/daily")]);
+    const [two, third, now] = ["00000000-0000-4000-8000-0000000000b2", "00000000-0000-4000-8000-0000000000b3", new Date()];
     const spend = (site: string, cents: number) => run(`with s as (insert into scans (site_id, domain, tier, status) values ('${site}', 'x.example.com', 'weekly', 'done') returning id)
       insert into fetches (scan_id, source, cache_key, policy_version, cost_cents, reserved_cents, payload) select id, 'vendor', 'k', 1, ${cents}, ${cents}, '{}'::jsonb from s;`);
     run(`with u as (insert into users (id, email, plan_status) select v.id::uuid, v.id || '@example.com', 'active' from (values ('${two}'), ('${third}')) v(id) returning id) insert into sites (id, user_id, domain, is_test) select id, id, id || '.example.com', true from u;`);
-    spend(SITE, half);
-    expect(await dayRefused(third, new Date())).toBe(false);
-    spend(two, CAPS.DAILY_SITE_C - half);
-    expect(await writeTestDraft({ siteId: third, publishDate: "2026-12-06", key: "k", now: new Date(), step: (_name, body) => body() })).toEqual({ outcome: "spend_ceiling", draftId: null });
+    const shared = async () => (await Promise.all(value("select string_agg(id::text, ' ') from sites where is_test;")!.split(" ").map((id) => daily.readSiteDaySpendCents(id, now)))).reduce<number>((sum, cents) => sum + cents!, 0);
+    // One paying site, as with reachkit.app alone: the product's day is 1,100¢, and it binds before the test day.
+    daily.registerPayingSiteCounter(async () => 1);
+    const ceiling = await daily.readDayCeilingCents(now);
+    spend(SITE, ceiling - RUN_MAX_C.write - CAPS.DRAFT_C - (await daily.readDaySpendCents(now))!);
+    expect([daily.siteCeilingReached(CAPS.DAILY_SITE_C), await dayRefused(third, now, RUN_MAX_C.write)]).toEqual([true, false]);
+    // That run spends its whole budget, and the morning page still finds a full page in the product's day.
+    spend(third, RUN_MAX_C.write);
+    expect(ceiling - (await daily.readDaySpendCents(now))!).toBeGreaterThanOrEqual(CAPS.DRAFT_C);
+    // A product day wide enough that only the test day refuses: a write starts at 750¢ shared and not one cent later.
+    daily.registerPayingSiteCounter(async () => 20);
+    spend(two, CAPS.TEST_DAY_C - RUN_MAX_C.write - (await shared()));
+    expect(await dayRefused(third, now, RUN_MAX_C.write)).toBe(false);
+    spend(two, 1);
+    expect(await writeTestDraft({ siteId: third, publishDate: "2026-12-06", key: "k", now, step: (_name, body) => body() })).toEqual({ outcome: "spend_ceiling", draftId: null });
     expect(value(`select read::jsonb->>'cents' from ops_events where kind = 'draft_test' and site_id = '${third}';`)).toBe("0");
+    daily.registerPayingSiteCounter(null);
   });
 });
