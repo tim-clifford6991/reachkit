@@ -312,15 +312,15 @@ Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reach
   It measures on a row of its own under a fresh `WEEK_C` 59¢; the week's row is replaced only when it finishes, so a failed re-run leaves
   the week as it was. The plan recommits from the first unwritten date, and `market_changes` and
   `publication_weeks` are written again. **All test sites share one day**: their
-  spend summed is held to one site's `DAILY_SITE_C` 550¢, beside the product's day ceiling, so the owner's
-  tests never use up the product's day; a day at either, or one that cannot be read, is refused `spend_ceiling` before spend. Each re-run writes one
+  spend summed is held to `CAPS.TEST_DAY_C` 1,000¢, and a run starts only while the product's day ceiling keeps one page's
+  room (`DAY_PAGE_C`), so a scheduled morning page is still written; a day at either, or one that cannot be read, is refused `spend_ceiling` before spend. Each re-run writes one
   `ops_events` row of kind `weekly_rerun`, code its key, read `{weekStart, scanId, cents, outcome}`.
   Add `early: true` with next Monday's `weekStart` to re-run an early pass.
 - **A test site's page for a date, written now** (temporary). The owner sends `draft/generate/subject`
   with `{siteId, publishDate: <the site-local date, YYYY-MM-DD>, hour: <now, ISO>, test: true,
   key: "draft:<siteId>:<publishDate>:test:<n>"}`, a new `<n>` each time (the same key twice is one
   run). Only a test site (`sites.is_test`) may; any other is refused `not_a_test_site` at 0¢, and a
-  day already at the test sites' shared `DAILY_SITE_C` or the product's day ceiling is refused `spend_ceiling` before spend.
+  day already at the test sites' shared `TEST_DAY_C` or the product's day ceiling is refused `spend_ceiling` before spend.
   It runs the date's plan row, research, write and rules under a fresh `DRAFT_C` 250¢, and saves the
   page as a **test draft**: undated, `meta.test: true`, moving no topic, taken `in_review` (or
   `needs_attention` when the rules stop it) and then `skipped` by `draft/test`, so it never

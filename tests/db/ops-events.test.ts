@@ -138,16 +138,21 @@ describe("the box trigger adds a test site", () => {
 });
 
 describe("the test sites' shared day", () => {
-  it("two test sites each under one site's cap, together at it, refuse a third's test write at 0¢", async () => {
-    const [{ CAPS }, { dayRefused }, { writeTestDraft }] = await Promise.all([import("@/lib/config/constants"), import("@/lib/scan/weekly/rerun"), import("@/lib/generate/test-draft")]);
-    const [two, third, half] = ["00000000-0000-4000-8000-0000000000b2", "00000000-0000-4000-8000-0000000000b3", Math.ceil(CAPS.DAILY_SITE_C / 2)];
+  it("two test sites past one customer's 550¢ day write on, and at the shared 1,000¢ a third's test write is refused at 0¢", async () => {
+    const [{ CAPS }, { dayRefused }, { writeTestDraft }, daily] = await Promise.all([import("@/lib/config/constants"), import("@/lib/scan/weekly/rerun"), import("@/lib/generate/test-draft"), import("@/lib/costs/daily")]);
+    const [two, third] = ["00000000-0000-4000-8000-0000000000b2", "00000000-0000-4000-8000-0000000000b3"];
     const spend = (site: string, cents: number) => run(`with s as (insert into scans (site_id, domain, tier, status) values ('${site}', 'x.example.com', 'weekly', 'done') returning id)
       insert into fetches (scan_id, source, cache_key, policy_version, cost_cents, reserved_cents, payload) select id, 'vendor', 'k', 1, ${cents}, ${cents}, '{}'::jsonb from s;`);
     run(`with u as (insert into users (id, email, plan_status) select v.id::uuid, v.id || '@example.com', 'active' from (values ('${two}'), ('${third}')) v(id) returning id) insert into sites (id, user_id, domain, is_test) select id, id, id || '.example.com', true from u;`);
-    spend(SITE, half);
+    // A product day wide enough that only the test sites' own day can refuse.
+    daily.registerPayingSiteCounter(async () => 20);
+    spend(SITE, CAPS.DAILY_SITE_C);
+    expect([daily.siteCeilingReached((await daily.readSiteDaySpendCents(SITE, new Date()))!), await dayRefused(third, new Date())]).toEqual([true, false]);
+    spend(two, CAPS.TEST_DAY_C - CAPS.DAILY_SITE_C - 1);
     expect(await dayRefused(third, new Date())).toBe(false);
-    spend(two, CAPS.DAILY_SITE_C - half);
+    spend(two, 1);
     expect(await writeTestDraft({ siteId: third, publishDate: "2026-12-06", key: "k", now: new Date(), step: (_name, body) => body() })).toEqual({ outcome: "spend_ceiling", draftId: null });
     expect(value(`select read::jsonb->>'cents' from ops_events where kind = 'draft_test' and site_id = '${third}';`)).toBe("0");
+    daily.registerPayingSiteCounter(null);
   });
 });
