@@ -19,7 +19,6 @@ export const PAGE_CALL_C = 2;
 
 const TABLE_ROW = /^[ \t]*\|.*\|[ \t]*$/;
 const wordsOf = (markdown: string): string => renderOf(markdown).replace(/\s+/g, " ").trim();
-/** A body's sentences and table rows as the reader reads them. */
 const unitsOf = (markdown: string): Set<string> => {
   const lines = markdown.split("\n");
   return new Set([...sentencesOf(lines.map((line) => (TABLE_ROW.test(line) ? "" : line)).join("\n")).map((sentence) => sentence.text), ...lines.filter((line) => TABLE_ROW.test(line)).map(wordsOf)]);
@@ -133,8 +132,8 @@ export async function correctPage(a: {
     const checked = await checkStoredAt0(version, done.words.body, world);
     if (checked.kind !== "checked") return aside(checked.kind === "held" ? "title" : "no_page");
     // The battery's repairs may cut words the change never touched; a correction keeps the live page whole instead.
-    const kept = unitsOf(checked.patch.body_md ?? ""), faq = (checked.patch.meta as { faq?: unknown[] }).faq ?? [];
-    if ([...unitsOf(done.words.body)].some((unit) => !kept.has(unit)) || faq.length < done.words.faq.length) return aside("repair");
+    const kept = unitsOf(checked.patch.body_md ?? ""), faq = (checked.patch.meta as { faq?: { question: string; answer: string }[] }).faq ?? [];
+    if ([...unitsOf(done.words.body)].some((unit) => !kept.has(unit)) || done.words.faq.some((pair) => !faq.some((kept) => kept.question === pair.question && kept.answer === pair.answer))) return aside("repair");
     // Only a stop the correction adds holds back its true figure; one its live page fails today too is inherited.
     const own = stoppedBy(checked);
     const liveRun = own.length === 0 ? null : await checkStoredAt0({ ...a.live.draft, rule_failures: null, hard_rule_attempts: 0 }, a.words.body, world);

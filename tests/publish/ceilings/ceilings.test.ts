@@ -286,6 +286,13 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     expect([(db.rows("fact_changes")[0]!.pages as Row[])[0]!.outcome, versions().map((row) => row.state), db.rows("drafts").find((row) => row.id === page.id)!.body_md]).toEqual(["left:repair", ["needs_attention"], page.body_md]);
   });
 
+  it("a correction whose re-check would cut a sentence from a FAQ answer, keeping its pair and no sources list, leaves its live page whole", async () => {
+    const live = db.rows("drafts")[0]!, [first, ...rest] = (live.meta as { faq: { question: string; answer: string }[] }).faq;
+    Object.assign(live, { body_md: String(live.body_md).split("\n").filter((line) => !/read on/.test(line)).join("\n"), meta: { ...(live.meta as Row), faq: [{ ...first!, answer: `${first!.answer} The sources given do not say more.` }, ...rest] } });
+    await pass("2026-12-07T05:00:00.000Z");
+    expect([(db.rows("fact_changes")[0]!.pages as Row[])[0]!.outcome, versions().map((row) => row.state)]).toEqual(["left:repair", ["needs_attention"]]);
+  });
+
   it.runIf(email !== "owner@example.com")("the customer's edit of the live page during the window wins: its change never publishes", async () => {
     const version = await entered();
     await editWins("s1", page.id, { kind: "customer", userId: "u1" }, new Date("2026-12-07T06:00:00.000Z"));
