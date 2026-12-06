@@ -2,7 +2,8 @@
 // Judged from its address and its words, in code, at 0¢.
 import { RESEARCH } from "@/lib/config/constants";
 import { languagePack, SHAPES } from "@/lib/locale/language";
-import type { Language } from "@/lib/locale/locales";
+import type { Language, Place } from "@/lib/locale/locales";
+import { withoutPlace } from "@/lib/locale/place";
 import { brandOf, stemKey } from "@/lib/market/questions/select";
 import { nameLetters, registrableDomain } from "@/lib/market/rivals/domains";
 import { topicWords } from "@/lib/opportunities/intent";
@@ -90,11 +91,11 @@ export function rivalsInScope(inForce: readonly string[], a: { searches: readonl
   return inForce.filter((domain) => named.has(domain) || (listed !== null && !listed.has(domain)));
 }
 
-/** What the study search is about: on a page that compares, its market alone, else with no market the target with its product's name quoted so a name that is also words ("analyze ai") is searched as a name; on any other page its topic words in order, without the pack's function, generic, provider, list, price and year words, with its market only where fewer than two remain. */
-export function studySubject(a: { target: string; market?: string; options?: boolean; language: Language }): string {
-  const market = (a.market ?? "").trim(), [name = "", ...rest] = a.target.toLowerCase().split(SHAPES.comparison), pack = languagePack(a.language), { agency, solution, best, asksPrice } = pack.shapes, topic = said(a.target).replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:${[agency, solution, best, asksPrice].join("|")})(?![\\p{L}\\p{N}])`, "gu"), " ").split(/\s+/).filter((word) => word !== "" && !pack.stopWords.has(word) && !pack.genericTokens.has(word) && !/^\d{4}$/.test(word));
-  if (!compares(a)) return [...topic, ...(topic.length < 2 && market !== "" ? [market] : [])].join(" ") || a.target;
-  return market || (rest.length === 0 || name.trim() === "" ? a.target : [`"${name.trim()}"`, ...rest.map((part) => part.trim())].filter(Boolean).join(" "));
+/** What the study search is about, without the site's own place (a study is national; the vendor already reads in the place): on an "X alternatives" or "X vs Y" page, its market alone, else with no market the target with its product's name quoted so a name that is also words ("analyze ai") is searched as a name; on any other page its topic words in order, without the pack's function, generic, provider, list, price and year words, with its market only where fewer than two remain and it is not that one word. */
+export function studySubject(a: { target: string; market?: string; language: Language; locale?: { place?: Place } }): string {
+  const target = a.locale?.place === undefined ? a.target : withoutPlace(a.target, a.locale.place), market = (a.market ?? "").trim(), [name = "", ...rest] = target.toLowerCase().split(SHAPES.comparison), pack = languagePack(a.language), { agency, solution, best, asksPrice } = pack.shapes, topic = said(target).replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:${[agency, solution, best, asksPrice].join("|")})(?![\\p{L}\\p{N}])`, "gu"), " ").split(/\s+/).filter((word) => word !== "" && !pack.stopWords.has(word) && !pack.genericTokens.has(word) && !/^\d{4}$/.test(word));
+  if (!compares({ target })) return [...topic, ...(topic.length < 2 && market !== "" && !topic.some((word) => stemKey(word, a.language) === stemKey(market, a.language)) ? [market] : [])].join(" ") || target;
+  return market || (rest.length === 0 || name.trim() === "" ? target : [`"${name.trim()}"`, ...rest.map((part) => part.trim())].filter(Boolean).join(" "));
 }
 // A text's topic words, stemmed; a page or story fits a topic where it holds at least half of its words.
 export const topicStems = (text: string, language: Language): Set<string> => new Set(stemKey(text, language).split(" ").filter((word) => word !== ""));
