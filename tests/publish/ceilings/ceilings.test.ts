@@ -180,6 +180,7 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     return [fetch, { fetch_id: id, scan_id: scan, text_version: "t1", ...textRowOf(fetch.source, fetch.payload) }] as const;
   };
   const pass = (now: string) => correctChangedFacts({ siteId: "s1", domain: "reachkit.app", scanId: "scan-2", now: new Date(now), untilMs: Date.now() + 60_000 });
+  let dated = "";
   const versions = () => db.rows("drafts").filter((row) => (row.meta as { correction?: unknown } | null)?.correction !== undefined);
 
   beforeEach(() => {
@@ -188,7 +189,7 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     installTransitionRpc(db);
     installSiteSpendRpc(db);
     db.rpcs.set("fetches_spend_since", () => 0);
-    const dated = "ReachKit is €59 a month if you start by 15 Jan 2027, and €79 for new customers from 16 Jan.";
+    dated = "ReachKit is €59 a month if you start by 15 Jan 2027, and €79 for new customers from 16 Jan.";
     createMock.mockReset().mockImplementation(async (request: { tools?: { name: string }[] }) => request.tools?.[0]?.name === "generate_fact_change" ? toolUseMessage({ changes: [{ page: 0, kind: "price", unit: "€", old: ["49"], now: dated }] }, 300, 60, "generate_fact_change") : toolUseMessage({ spans: Array.from({ length: 12 }, (_, id) => ({ id, text: dated })) }, 300, 60, "generate_fact_correct"));
     const [first, firstText] = read("f-0", "scan-1", "2026-11-23T04:00:00.000Z", "ReachKit is €49 a month.");
     const [old, oldText] = read("f-1", "scan-1", "2026-11-30T04:00:00.000Z", "ReachKit is €49 a month.");
@@ -202,6 +203,18 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     db.seed("opportunities", [{ id: page.opportunity_id, site_id: "s1", family: "write", type: "keyword_page", status: "done", target_query: "aeo vs geo", target_ref: "aeo-vs-geo", proposed_slug: "aeo-vs-geo", evidence: { family: "write", query: "aeo vs geo" }, acceptance: { form: "top20", query: "aeo vs geo" } }]);
     db.seed("drafts", [{ ...page, site_id: "s1", state: "published", scheduled_for: "2026-10-25" }]);
     db.seed("publications", [{ id: "p-live", site_id: "s1", draft_id: page.id, live_url: LIVE, published_at: "2026-10-25T07:00:00.000Z", unpublished_at: null, destination: "hosted" }]);
+  });
+
+  it("a third read of the same changed text asks no call and raises no set", async () => {
+    const later = [read("f-3", "scan-2", "2026-12-08T04:00:00.000Z", dated), read("f-4", "scan-2", "2026-12-09T04:00:00.000Z", dated)];
+    db.seed("fetches", [...db.rows("fetches"), ...later.map(([fetch]) => fetch)]);
+    db.seed("fetch_text", [...db.rows("fetch_text"), ...later.map(([, text]) => text)]);
+    expect([await pass("2026-12-09T05:00:00.000Z"), createMock.mock.calls.length, db.rows("fact_changes").length]).toEqual([{ left: 0 }, 0, 0]);
+  });
+
+  it.each([["a malformed answer", { changes: "none" }], ["an answer code drops", { changes: [{ page: 0, kind: "price", unit: "€", old: ["49"], now: "€59 a month." }] }]])("%s raises no set and the pass completes", async (_, answer) => {
+    createMock.mockReset().mockResolvedValue(toolUseMessage(answer, 300, 60, "generate_fact_change"));
+    expect([await pass("2026-12-07T05:00:00.000Z"), db.rows("fact_changes").length, versions().length]).toEqual([{ left: 0 }, 0, 0]);
   });
 
   it("stores one set, one undated version of the page, one detection call and one correction call; a later run after it publishes adds nothing", async () => {
