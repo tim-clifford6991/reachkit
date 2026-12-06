@@ -40,7 +40,7 @@
 // worktree.
 import path from "node:path";
 import process from "node:process";
-import { bindings, loadTs, substrateDown, substrateUp } from "./local-run.mjs";
+import { bindings, loadTs, substrateDown, substrateUp, vendorKeys } from "./local-run.mjs";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const argv = process.argv.slice(2);
@@ -73,8 +73,12 @@ async function main() {
 
 async function scorecard() {
   const judge = argv.includes("--score") && !argv.includes("--no-judge") && !argv.includes("--list");
-  bindings(judge ? path.resolve(ROOT, flag("--env-file", ".env.local")) : null);
-  const { module: score, close } = await loadTs(ROOT, "/scripts/panel/score.ts");
+  // No database, judged or not: the hosted render it draws through names one, so it is one that reaches nothing.
+  bindings(null);
+  if (judge) Object.assign(process.env, vendorKeys(path.resolve(ROOT, flag("--env-file", ".env.local"))));
+  // The hosted article's own render draws the page; Next's font loader runs only inside Next, and no font is drawn here.
+  const fonts = { find: /^next\/font\/local$/, replacement: path.join(ROOT, "scripts/panel/font.ts") };
+  const { module: score, close } = await loadTs(ROOT, "/scripts/panel/score.ts", [fonts]);
   try {
     if (argv.includes("--select")) return void console.log(score.selectSql(Number(flag("--days", "7"))));
     const capCents = Number(flag("--cap-cents", "40"));
