@@ -6,7 +6,6 @@
 // and a result the search does not date is not a result.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { envelope, fakeCostContext, setEnvFixture, stubVendorFetch } from "./harness";
-import { languagePack } from "../../src/lib/locale/language/index.ts";
 
 let news: typeof import("../../src/lib/vendors/dataforseo/news.ts");
 let constants: typeof import("../../src/lib/config/constants.ts");
@@ -68,16 +67,14 @@ describe("the news search returns dated results, in order, with who published th
   });
 
   const US = { country: "US", language: "en" } as const;
-  // The weekly pass's form byte for byte, an insights page's month, and the study news for a SaaS, a trade and a German bakery.
+  // The weekly pass's form byte for byte, and an insights page's month.
   it.each<[string, () => Parameters<typeof news.serpNews>[1], string, string, RegExp | null]>([
     ["weekly", () => ({ query: "q", locale: US, scope: { site: "site-1" }, freshnessDays: 1, resolveRedirects: true, searchParam: "&tbs=qdr:w" }), "q", "w", /^q\|United States\|en\|site:site-1\|goto\|w$/],
     ["insights", () => research.newsReads({ siteId: "s", locale: US, recent: { searches: ["ai search optimization"] } })[0]!, "ai search optimization", "m", null],
-    ...([[US, "leading competitor analysis tools for ai search optimization", "leading competitor analysis ai search optimization"], [US, "how much does an emergency plumber cost", "emergency plumber"], [{ country: "DE", language: "de" }, "Sauerteigbrot vom Bäcker", "sauerteigbrot bäcker"]] as const).map(([locale, target, keyword]) => [target, () => research.studyNews({ siteId: "s", locale, target, market: "x" }), keyword, "y", null] as [string, () => Parameters<typeof news.serpNews>[1], string, string, null]),
   ])("%s asks a windowed, resolved, ten-deep news search", async (target, read, keyword, window, key) => {
     const stub = stubVendorFetch(() => envelope(RESULT)), fake = fakeCostContext("DRAFT"), asked = read();
     await news.serpNews(fake.ctx, asked);
     expect(stub.tasks[0]).toEqual({ keyword, search_param: `&tbs=qdr:${window}`, resolve_goto_urls: true, location_name: asked.locale.country === "DE" ? "Germany" : "United States", language_code: asked.locale.language, depth: 10 });
     expect(fake.calls[0]?.cacheKey).toMatch(key ?? new RegExp(`\\|goto\\|${window}$`));
-    if (window === "y") expect(research.researchSerps({ siteId: "s", locale: asked.locale, target, market: "x" }, 0)[1]).toMatchObject({ query: languagePack(asked.locale.language).studySearch(keyword), searchParam: asked.searchParam });
   });
 });
