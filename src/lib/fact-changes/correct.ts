@@ -1,46 +1,47 @@
 // One live page corrected for the facts its business changed: a new version at its address, never an edit of the live
 // row (ADR-080), with each mention swapped in code at 0¢, only what code cannot fix sent to one small call capped at
-// `PAGE_CALL_C`, and no sentence, row, answer or question removed. The version keeps its live version's `datedAs`, so no planner clock restarts, and enters
-// review on today's battery like any other version.
+// `PAGE_CALL_C`, and nothing else changed. It keeps its live version's `datedAs`, so no planner clock restarts, and enters
+// review on today's battery's verdict like any other version, never on the battery's repaired markdown.
 import { z } from "zod";
 import { CAPS } from "@/lib/config/constants";
 import { withCostContext } from "@/lib/costs";
 import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
 import { checkStoredAt0, stoppedBy, type RecheckWorld } from "@/lib/generate/recheck";
-import { renderOf, sentencesOf } from "@/lib/generate/rules/text";
 import { generateStore, type DraftRow } from "@/lib/generate/store";
 import type { Language, Locale } from "@/lib/locale/locales";
 import { figuresIn } from "@/lib/market/prompts/misstated";
 import type { FactChange } from "./detect";
-import type { LiveWords, Mention } from "./match";
+import { TABLE_ROW, type LiveWords, type Mention } from "./match";
 
 /** The most one page's correction call may spend, in cents, inside the site's day (owner, 2026-12-04). */
 export const PAGE_CALL_C = 2;
 
-const TABLE_ROW = /^[ \t]*\|.*\|[ \t]*$/;
-const wordsOf = (markdown: string): string => renderOf(markdown).replace(/\s+/g, " ").trim();
-const unitsOf = (markdown: string): Set<string> => {
-  const lines = markdown.split("\n");
-  return new Set([...sentencesOf(lines.map((line) => (TABLE_ROW.test(line) ? "" : line)).join("\n")).map((sentence) => sentence.text), ...lines.filter((line) => TABLE_ROW.test(line)).map(wordsOf)]);
-};
 const swapAll = (text: string, from: string, to: string): string => text.split(from).join(to);
 
-/** The live words with each mention fixed: swapped or rewritten; what neither fixed is left as it stands. */
-export function corrected(words: LiveWords, mentions: readonly Mention[], rewritten: ReadonlyMap<string, string>): { words: LiveWords; left: Mention[] } {
+const mapped = (words: LiveWords, f: (text: string) => string): LiveWords => ({ title: f(words.title), heading: words.heading === null ? null : f(words.heading), description: words.description === null ? null : f(words.description), faq: words.faq.map((pair) => ({ question: f(pair.question), answer: f(pair.answer) })), body: f(words.body) });
+
+/** The live words with each mention fixed: swapped or rewritten; what neither fixed is left as it stands. Each fixed
+ *  place is marked first, so `whole` holds only where putting each original span back gives the live words byte for byte. */
+export function corrected(words: LiveWords, mentions: readonly Mention[], rewritten: ReadonlyMap<string, string>): { words: LiveWords; left: Mention[]; whole: boolean } {
   let { title, heading, description, body } = words;
   let faq = words.faq.map((pair) => ({ ...pair }));
-  const left: Mention[] = [];
+  const left: Mention[] = [], spans: { from: string; to: string }[] = [];
   for (const mention of mentions) {
     const to = typeof mention.fix === "object" ? mention.fix.swap : rewritten.get(mention.text);
-    if (to === undefined) left.push(mention);
-    else if (mention.place === "title") title = to;
-    else if (mention.place === "heading") heading = to;
-    else if (mention.place === "description") description = to;
-    else if (mention.place === "question" || mention.place === "answer") faq = faq.map((pair) => ({ question: swapAll(pair.question, mention.text, to), answer: swapAll(pair.answer, mention.text, to) }));
-    else if (mention.place === "cell") body = body.split("\n").map((line) => (TABLE_ROW.test(line) ? swapAll(line, mention.text, to) : line)).join("\n");
-    else body = swapAll(body, mention.text, to);
+    if (to === undefined) {
+      left.push(mention);
+      continue;
+    }
+    const mark = `\u0000${spans.push({ from: mention.text, to }) - 1}\u0000`;
+    if (mention.place === "title") title = mark;
+    else if (mention.place === "heading") heading = mark;
+    else if (mention.place === "description") description = mark;
+    else if (mention.place === "question" || mention.place === "answer") faq = faq.map((pair) => ({ question: swapAll(pair.question, mention.text, mark), answer: swapAll(pair.answer, mention.text, mark) }));
+    else if (mention.place === "cell") body = body.split("\n").map((line) => (TABLE_ROW.test(line) ? swapAll(line, mention.text, mark) : line)).join("\n");
+    else body = swapAll(body, mention.text, mark);
   }
-  return { words: { title, heading, description, faq, body }, left };
+  const marked = { title, heading, description, faq, body }, put = (side: "from" | "to") => mapped(marked, (text) => text.replace(/\u0000(\d+)\u0000/g, (_, n: string) => spans[Number(n)]![side]));
+  return { words: put("to"), left, whole: JSON.stringify(put("from")) === JSON.stringify(mapped(words, (text) => text)) };
 }
 
 /** A recorded source that states an old figure, read again as the new sentence and the page it was read on. */
@@ -126,20 +127,18 @@ export async function correctPage(a: {
     const call = await rewritten({ scanId: a.scanId, draftId, priorCents: a.priorCents, spans: [...new Set(first.left.map((mention) => mention.text))], changes: a.changes, language: a.language, locale: a.locale });
     cents = call.cents;
     const done = corrected(a.words, a.mentions, call.texts);
-    if (done.left.length > 0) return aside([...new Set(done.left.map((mention) => mention.place))].join(","));
-    const version: DraftRow = { ...a.live.draft, id: draftId, title: done.words.title, grounded_fact: grounded, rule_failures: null, hard_rule_attempts: 0, meta: { ...versionMeta, heading: done.words.heading, description: done.words.description, faq: done.words.faq } };
+    if (done.left.length > 0 || !done.whole) return aside(done.whole ? [...new Set(done.left.map((mention) => mention.place))].join(",") : "spans");
+    const words = { ...versionMeta, heading: done.words.heading, description: done.words.description, faq: done.words.faq };
+    const version: DraftRow = { ...a.live.draft, id: draftId, title: done.words.title, grounded_fact: grounded, rule_failures: null, hard_rule_attempts: 0, meta: words };
     const world = { ...a.world, now: a.now, versionsAt: { url: a.url, draftIds: await store.versionsAt(a.siteId, a.url) } };
     const checked = await checkStoredAt0(version, done.words.body, world);
     if (checked.kind !== "checked") return aside(checked.kind === "held" ? "title" : "no_page");
-    // The battery's repairs may cut words the change never touched; a correction keeps the live page whole instead.
-    const kept = unitsOf(checked.patch.body_md ?? ""), faq = (checked.patch.meta as { faq?: { question: string; answer: string }[] }).faq ?? [];
-    if ([...unitsOf(done.words.body)].some((unit) => !kept.has(unit)) || done.words.faq.some((pair) => !faq.some((kept) => kept.question === pair.question && kept.answer === pair.answer))) return aside("repair");
     // Only a stop the correction adds holds back its true figure; one its live page fails today too is inherited.
     const own = stoppedBy(checked);
     const liveRun = own.length === 0 ? null : await checkStoredAt0({ ...a.live.draft, rule_failures: null, hard_rule_attempts: 0 }, a.words.body, world);
     const inherited = liveRun?.kind === "checked" ? own.filter((rule) => stoppedBy(liveRun).includes(rule)) : [];
-    const meta = { ...(checked.patch.meta as Record<string, unknown>), ...(inherited.length === 0 ? {} : { correction: { ...marker, inherited } }) };
-    await store.patchDraft(draftId, { ...checked.patch, meta, hard_rules_passed: own.length === inherited.length, title: done.words.title, cost_cents: call.cents });
+    const meta = { ...words, checks: (checked.patch.meta as { checks?: unknown }).checks, ...(inherited.length === 0 ? {} : { correction: { ...marker, inherited } }) };
+    await store.patchDraft(draftId, { body_md: done.words.body, meta, claim_check: checked.patch.claim_check, rule_failures: checked.patch.rule_failures, hard_rules_passed: own.length === inherited.length, title: done.words.title, cost_cents: call.cents });
     if (own.length > inherited.length) return aside(`rules:${own.filter((rule) => !inherited.includes(rule)).join(",")}`);
     const { enterReview, publishDueAt } = await import("@/lib/publish/attempt/window");
     const entry = await enterReview({ draftId, at: a.now });
