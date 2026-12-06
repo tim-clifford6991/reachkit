@@ -67,7 +67,6 @@ describe("the news search returns dated results, in order, with who published th
   });
 
   const US = { country: "US", language: "en" } as const;
-  // The weekly pass's form byte for byte, and an insights page's month.
   it.each<[string, () => Parameters<typeof news.serpNews>[1], string, string, RegExp | null]>([
     ["weekly", () => ({ query: "q", locale: US, scope: { site: "site-1" }, freshnessDays: 1, resolveRedirects: true, searchParam: "&tbs=qdr:w" }), "q", "w", /^q\|United States\|en\|site:site-1\|goto\|w$/],
     ["insights", () => research.newsReads({ siteId: "s", locale: US, recent: { searches: ["ai search optimization"] } })[0]!, "ai search optimization", "m", null],

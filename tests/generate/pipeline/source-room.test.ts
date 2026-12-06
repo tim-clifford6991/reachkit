@@ -35,9 +35,6 @@ describe("a page's tier and the strong count follow the claims call's label, aft
     expect(read("en", ["https://www.checkatrade.com/blog/cost-guides/boiler-cost", "A new boiler costs £2,500 on average in 2025, according to the Heating and Hotwater Industry Council."], ["https://www.hhic.org.uk/sales-2025", "Members installed 1,600,000 gas boilers across the UK in 2025."])).toEqual([["other", true, undefined], ["original", undefined, "2025-03-01"]]);
     expect(read("de", ["https://www.backportal.example/brotpreise", "Laut Statistischem Bundesamt stieg der Brotpreis 2025 um 4,5%."], ["https://www.destatis.de/DE/Presse/brot", "Der Brotpreis stieg 2025 gegenüber dem Vorjahr um 4,5%."])).toEqual([["other", true, undefined], ["original", undefined, "2025-03-01"]]);
   });
-});
-
-describe("a study slot is filled from the news the weekly pass already bought", () => {
   it("reads the stored stories inside the news window, newest first (production, 5 Dec: 0 publication)", () => {
     const claim = (url: string, publishedAt: string) => ({ url, publisher: new URL(url).hostname, publishedAt, quote: "q" });
     const rows = marketNewsRows([{ changes: [{ claims: [claim("https://paper.example/old", "2024-11-01"), claim("https://paper.example/a", "2026-11-20"), claim("https://paper.example/b", "2026-11-28")] }] }], new Date("2026-12-05"));
