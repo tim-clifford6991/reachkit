@@ -103,14 +103,14 @@ Pinned numbers live in `src/lib/config/constants.ts`. Each section states the ou
 
 ## §4 Dashboard
 
-**User gets** `/app` after sign-in. Nav: Overview, This week, Settings only. Overview opens with today's page, then four tiles (Pages Live, On Google, AI Answers Mentioning You, Visits to Your Pages) that each open their detail, then this week and at most two “needs you” items. Each detail opens under *Back to Overview* and the tile row.
+**User gets** `/app` after sign-in. Nav: Overview, This week, Settings only. Overview opens with today's page, then four tiles (Pages Live, On Google, Pages Read by AI Apps, Visits to Your Pages) that each open their detail, then this week and at most two “needs you” items. Each detail opens under *Back to Overview* and the tile row.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
 | Stored rows only | warn | Every screen reads stored measurements and draft and publication rows. Nothing is recomputed or bought for the screen. | SPEC |
 | A figure opens what it counts | warn | Every figure opens exactly the items it counts, read through one selector the figure and its screen share. | owner, 2026-10-15, #1457 |
-| One fixed number per tile | warn | Each Overview tile has one headline number, defined the same for every customer at every age. Pages on Google is "{k} of {m} live": a live page counts once Google has indexed it or shown it on any search. AI Answers Mentioning You is "{k} of {N} answers" over 4 weeks, N the panel answers alone, branded questions left out. | owner rulings 70, 72, 73, 2026-11-22, #2722 |
-| Visits are people | warn | Visits counts people's visits, those that click through from AI apps included. AI bots reading a page show on the AI tile and are never added to Visits; fetches, visits and mentions are never merged into one number. No AI rank position and no sentiment is shown. | owner ruling 82, 2026-11-22, #3237; 2026-09-20, #908 |
+| One fixed number per tile | warn | Each Overview tile has one headline number, defined the same for every customer at every age. Pages on Google is "{k} of {m} live": a live page counts once Google has indexed it or shown it on any search. Pages Read by AI Apps is "{k} of {m} live": pages an AI app fetched to answer someone in 28 days (§7); under it, "Mentioned in {k} of {N} AI answers" over 4 weeks, N unbranded panel answers. | owner rulings 70, 72, 73, 2026-11-22, #2722; owner ruling 1, 2026-12-06, #3313 |
+| Visits are people | warn | Visits counts people's visits, those that click through from AI apps included. Fetches, visits and mentions are never merged into one number. No AI rank position and no sentiment is shown. | owner ruling 82, 2026-11-22, #3237; 2026-09-20, #908 |
 | Headline numbers stay on healthy passes | warn | A pass that failed its own health check is left out of the rolling figures; with fewer than two healthy weeks the count and sample show with no percentage or trend. | owner D58, D64, 2026-10-06, #1287, #1301 |
 | Stopped means stopped | warn | "ReachKit stopped its own work" is said only when the kill switch is engaged or the day's spend ceiling is reached, with no vendor or cap detail. A degraded pass is not a stop, and a market too small to measure is its own state. | owner, 2026-09-17, #841 |
 | A changed market is measured now | warn | A market the founder changes starts a pass at once, and every line about it says so with roughly what it costs, never a Monday date. A refused start says why in one line. | owner, 2026-09-17, #866, #837 |

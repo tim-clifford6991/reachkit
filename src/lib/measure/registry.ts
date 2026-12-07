@@ -83,8 +83,8 @@ const LIST = (
       id: "overview-ai-reads",
       shown: { on: "tile", key: "overview-tile-ai-reads" },
       definition:
-        "Times an answer engine fetched a hosted page to answer someone over the last {BLOG_READS_WINDOW_D} days, beside the week before where one was counted; training crawlers and search indexers are not counted. Only on a hosted blog with a page live; anywhere else there is no figure.",
-      source: "src/lib/publish/reads/model.ts#assembleBlogReads",
+        "Distinct live pages an AI app fetched to answer someone over the last {VISITS_WINDOW_D} days; training crawlers, search indexers and ReachKit's own asking are not counted. Only on a hosted site with a page live; anywhere else there is no figure.",
+      source: "src/lib/publish/reads/visits.ts#visitsOf",
       cadence: "As the pages are read.",
     },
     {

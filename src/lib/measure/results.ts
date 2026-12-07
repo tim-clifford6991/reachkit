@@ -1,5 +1,5 @@
 // SPEC §4 *Overview's four tiles* — each tile's figure, its change on the week
-// before and its 6-week series, from stored rows. Overview's tiles and the Monday
+// before and its 6-week series where it has one, from stored rows. Overview's tiles and the Monday
 // mail's results both read it. Pure; a week no healthy pass read is a gap, never 0.
 import { PROPERTY_NEW_D } from "@/lib/config/constants";
 import { googleStateOf } from "@/lib/measure/ladder";
@@ -102,8 +102,8 @@ export interface Tile {
   shown?: GoogleShown;
   /** Visits' clicks through beneath its figure; `null` while clicks are off. */
   clicks?: number | null;
-  /** The AI tile's live pages an AI app read in 28 days; absent where the visits were not read. */
-  read?: number;
+  /** The AI tile's line beneath: the panel answers that mentioned or linked the site; absent before the first healthy pass read one. */
+  mentioned?: { k: number; n: number };
   change: TileChange | null;
   /** Oldest first; `null` is a week with no healthy pass, or on Visits a week with no row. */
   series: readonly (number | null)[] | null;
@@ -174,7 +174,7 @@ export function namesSite(cell: unknown, domain: string): boolean {
   return c?.kind === "answered" && (c.named === true || classifyReferences(c.citedDomains ?? [], domain).mentioned);
 }
 
-/** The AI tile's one figure: the window's answered, unbranded panel answers on AI Overview, AI Mode and ChatGPT, and those that mentioned or
+/** The AI tile's line beneath: the window's answered, unbranded panel answers on AI Overview, AI Mode and ChatGPT, and those that mentioned or
  *  linked the site; `named` is the sites each of those answers named or cited, which the competitors' counts read over the same N. */
 export interface AiAnswers {
   k: number;
@@ -204,16 +204,9 @@ export function aiWindowOf(passes: readonly TilePass[], pages: readonly TilePage
   return { asked, linked, mentioned: new Set([...named].filter((address) => !linked.has(address))) };
 }
 
-/** The window ending at `week`'s panel answers, over the weeks that asked its newest set, and the questions they answered; with `only`, those
- *  questions alone. `answers` is `null` where no healthy pass in it read one. A question that names the site proves nothing, so it is left out;
- *  a page's own question is that page's evidence, never the panel's. */
-function answersIn(passes: readonly TilePass[], week: string, domain: string, only?: ReadonlySet<string>): { answers: AiAnswers | null; asked: Set<string> } {
-  const asked = new Set<string>();
-  const counts = (question: string): boolean => {
-    if (only !== undefined && !only.has(question)) return false;
-    asked.add(question);
-    return true;
-  };
+/** The window ending at `week`'s panel answers, over the weeks that asked its newest set; `null` where no healthy pass in it read one.
+ *  A question that names the site proves nothing, so it is left out; a page's own question is that page's evidence, never the panel's. */
+export function aiAnswersOf(passes: readonly TilePass[], week: string, domain: string): AiAnswers | null {
   let k = 0;
   const named: (readonly string[])[] = [];
   const window = passes.filter((pass) => inAiWindow(pass, week)).sort((x, y) => x.weekStart.localeCompare(y.weekStart));
@@ -223,36 +216,23 @@ function answersIn(passes: readonly TilePass[], week: string, domain: string, on
     for (const answer of prompts?.answers ?? []) {
       const kind = kinds.get(answer.promptId);
       // Only a panel item counts: a template week's prompts, branded ones included, are no panel answer.
-      if (kind !== "search" || !counts(`prompt:${answer.promptId}`)) continue;
+      if (kind !== "search") continue;
       named.push(answer.rivals);
       if (namesOrLinks({ namesCustomer: answer.linked, ...(answer.named ? { named: true as const } : {}) })) k += 1;
     }
     for (const { search, cell } of pass.overview ?? []) {
       const c = cell as { kind?: string; citedDomains?: readonly string[] };
-      if (c.kind !== "answered" || textNamesSite(search, prompts?.siteName ?? null, domain) || !counts(`overview:${search}`)) continue;
+      if (c.kind !== "answered" || textNamesSite(search, prompts?.siteName ?? null, domain)) continue;
       named.push(c.citedDomains ?? []);
       if (namesOrLinks(cell as Parameters<typeof namesOrLinks>[0])) k += 1;
     }
   }
-  return { answers: named.length === 0 ? null : { k, n: named.length, named }, asked };
+  return named.length === 0 ? null : { k, n: named.length, named };
 }
 
 /** How many of the panel's answers named or cited each domain: the competitors' AI counts, on the tile's own N. */
 export function namedCount(answers: AiAnswers, domain: string): number {
   return answers.named.filter((hosts) => classifyReferences(hosts, domain).cited).length;
-}
-
-export const aiAnswersOf = (passes: readonly TilePass[], week: string, domain: string): AiAnswers | null => answersIn(passes, week, domain).answers;
-
-/** Against the window before, on the questions both answered: unread where the latest is not healthy, first where they share none. */
-function aiChange(passes: readonly TilePass[], domain: string): TileChange {
-  const latest = passes.at(-1)!;
-  if (!latest.healthy) return { kind: "unread" };
-  const prior = passes.slice(0, -1).filter((pass) => pass.healthy && aiAnswersOf(passes, pass.weekStart, domain) !== null).at(-1);
-  const now = answersIn(passes, latest.weekStart, domain).asked;
-  const both = new Set(prior === undefined ? [] : [...answersIn(passes, prior.weekStart, domain).asked].filter((question) => now.has(question)));
-  if (prior === undefined || both.size === 0) return { kind: "first", at: new Date(latest.at) };
-  return diff(answersIn(passes, latest.weekStart, domain, both).answers!.k, answersIn(passes, prior.weekStart, domain, both).answers!.k);
 }
 
 export function tilesOf(a: {
@@ -314,24 +294,6 @@ export function tilesOf(a: {
             series: seriesOf(passes, a.week, googleValue),
           };
 
-  // AI answers mentioning you: each week is its own window's figure, and a week that asked an older set is a gap.
-  const newest = new Set(newestSet(passes.filter((pass) => pass.healthy), (pass) => pass.prompts));
-  const current = passes.filter((pass) => !pass.healthy || newest.has(pass));
-  const aiValue = (pass: TilePass): number | null => aiAnswersOf(current, pass.weekStart, a.domain)?.k ?? null;
-  const answers = latest === undefined ? null : aiAnswersOf(current, latest.weekStart, a.domain);
-  const ai: Tile =
-    live === 0
-      ? none("ai")
-      : answers === null
-        ? due("ai")
-        : {
-            key: "ai",
-            n: answers.k,
-            of: { kind: "count", m: answers.n },
-            change: aiChange(current, a.domain),
-            series: seriesOf(current, a.week, aiValue),
-          };
-
   // Visits: the 28 days' count, and its line from the weekly rows; against the four closed weeks before the latest, once all were counted.
   const v = a.visits;
   const visits: Tile =
@@ -349,9 +311,22 @@ export function tilesOf(a: {
               change: visitsChange(v),
               series: v.weeks.filter((n) => n !== null).length < 2 ? null : v.weeks,
             };
-  const read = live === 0 || v == null || v === "wordpress" ? undefined : v.aiRead.filter((id) => standing(a.pages, t).some((page) => page.id === id)).length;
 
-  return { tiles: [pages, google, read === undefined ? ai : { ...ai, read }, visits] };
+  // Pages Read by AI Apps: the standing live pages an AI app fetched in 28 days. No change or line: mentions are another measure, and no weekly reads figure is stored.
+  const answers = latest === undefined ? null : aiAnswersOf(passes, latest.weekStart, a.domain);
+  const ai: Tile =
+    live === 0
+      ? none("ai")
+      : {
+          key: "ai",
+          n: v == null || v === "wordpress" ? null : v.aiRead.filter((id) => standing(a.pages, t).some((page) => page.id === id)).length,
+          of: v === "wordpress" ? { kind: "wordpress" } : v == null ? { kind: "unread" } : { kind: "count", m: live },
+          ...(answers === null ? {} : { mentioned: { k: answers.k, n: answers.n } }),
+          change: null,
+          series: null,
+        };
+
+  return { tiles: [pages, google, ai, visits] };
 }
 
 /** Against the four closed weeks before the latest, once each was counted; a first count while the window is still filling, else no line. */

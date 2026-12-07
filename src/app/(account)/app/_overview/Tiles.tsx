@@ -12,7 +12,7 @@ import { ARROW_NUDGE, CARD_LIFT } from "@/ui/lift";
 import { Box, Waiting } from "../_shell/skeletons";
 import { REGION } from "./frame";
 import { AI_WINDOW_WEEKS, type Tile, type TileChange, type TileKey, type TilesModel } from "@/lib/measure/results";
-import { changeWords, ofWords, TILE_NAME, TILE_UNREAD } from "@/lib/measure/results-words";
+import { changeWords, ofWords, TILE_NAME, TILE_UNREAD, underWords } from "@/lib/measure/results-words";
 
 export const TILE_HREF: Readonly<Record<TileKey, string>> = {
   pages: "/app/pages",
@@ -67,14 +67,6 @@ function shownLine(tile: Tile, d: TileDates): string | null {
   return date === null ? copy("overview.tile.google.visited.not-in", { c }) : copy("overview.tile.google.visited", { c, date });
 }
 
-/** Visits' clicks through, and the AI tile's pages read: the line beneath the of-line. */
-function underLine(tile: Tile): string | null {
-  if (tile.read !== undefined) return tile.read === 0 ? copy("overview.tile.ai.read.none") : tile.read === 1 ? copy("overview.tile.ai.read.one") : copy("overview.tile.ai.read", { x: formatCount(tile.read) });
-  const c = tile.clicks;
-  if (c == null || !tile.n) return null;
-  return c === 0 ? copy("overview.tile.visits.clicks.none") : c === 1 ? copy("overview.tile.visits.clicks.one") : copy("overview.tile.visits.clicks", { c: formatCount(c) });
-}
-
 function changeLine(key: TileKey, change: TileChange, d: TileDates): string | null {
   const said = changeWords(key, change, d, { count: formatCount, date: (at) => formatDate(at, d.timeZone), day: (at) => formatShortDay(at, d.timeZone) });
   return said === null ? null : copy(said.text, said.vars);
@@ -102,7 +94,8 @@ export function Tiles(p: { model: TilesModel; dates: TileDates }): React.JSX.Ele
         {p.model.tiles.map((tile) => {
           const Icon = ICON[tile.key];
           const change = tile.change === null ? null : changeLine(tile.key, tile.change, p.dates);
-          const shown = shownLine(tile, p.dates) ?? underLine(tile);
+          const under = underWords(tile, { count: formatCount });
+          const shown = shownLine(tile, p.dates) ?? (under === null ? null : copy(under.text, under.vars));
           return (
             <li key={tile.key} className="flex min-w-0">
               <Link className={`${CARD} ${LIFT}`} href={TILE_HREF[tile.key]} data-testid={`overview-tile-${tile.key}`}>
@@ -199,7 +192,7 @@ export function DetailTilesSkeleton(): React.JSX.Element {
 }
 
 /** The closed account of what each tile counts. */
-export function TilesHow(p: { noConsole: boolean; read: boolean }): React.JSX.Element {
+export function TilesHow(p: { noConsole: boolean }): React.JSX.Element {
   return (
     <details className="collapse collapse-arrow card-border min-w-0 bg-base-100" data-testid="overview-tiles-how">
       <summary className="collapse-title font-semibold">{copy("overview.tiles.how.title")}</summary>
@@ -207,8 +200,8 @@ export function TilesHow(p: { noConsole: boolean; read: boolean }): React.JSX.El
         <p>{copy("overview.tiles.how.pages")}</p>
         <p>{copy("overview.tiles.how.google")}</p>
         {p.noConsole ? <p>{copy("overview.tiles.how.google.no-console")}</p> : null}
+        <p>{copy("overview.tiles.how.ai.read")}</p>
         <p>{`${copy("overview.tiles.how.ai", { weeks: formatCount(AI_WINDOW_WEEKS) })} ${copy("overview.tiles.how.ai.other")}`}</p>
-        {p.read ? <p>{copy("overview.tiles.how.ai.read")}</p> : null}
         <p>{copy("overview.tiles.how.visits")}</p>
         <p>{copy("overview.tiles.how.visits.floor")}</p>
         <p>{copy("overview.tiles.how.change")}</p>

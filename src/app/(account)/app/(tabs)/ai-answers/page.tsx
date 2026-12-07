@@ -1,10 +1,10 @@
 // SPEC §4 (plate O3) — the AI tile's detail: back to Overview, the tiles with
-// this one current, the head and its lead, then each page question asked in
-// the last four weeks.
+// this one current, the head and its lead, then each page an AI app read in
+// 28 days or whose question was asked in the last four weeks.
 //
 // **Every read is a stored one, and the tile's own**: the lead states the
-// tile's own figure (`aiAnswersOf`). No measurement, vendor call or model call
-// happens on render.
+// tile's figure and the mentions beneath it (`aiAnswersOf`). No measurement,
+// vendor call or model call happens on render.
 //
 // **It declares no `Surface`**: the shell's own layout owns this route's
 // screen root.
@@ -27,7 +27,7 @@ export default async function AiAnswersTabPage(p: { searchParams: Promise<Record
   // Unread rows are an error, never the first-check line.
   if (tiles === null) throw new Error("ai-answers: tiles unreadable");
   const model = tiles.questions;
-  const shown = model !== null && model.rows.length > 0 && model.engines.length > 0 ? model : null;
+  const shown = model !== null && model.rows.length > 0 ? model : null;
 
   return (
     <div className={OVERVIEW} data-testid="ai-answers-tab">
@@ -35,7 +35,7 @@ export default async function AiAnswersTabPage(p: { searchParams: Promise<Record
       <TabHead
         title={copy("overview.tile.ai-answers.label")}
         testId="ai-answers"
-        lead={tiles.answers === null ? null : aiLead(tiles.answers)}
+        lead={aiLead(tiles.tiles.find((tile) => tile.key === "ai"), tiles.answers)}
         measured={
           shown?.checkedAt == null ? null : (
             <p className="text-base-content/70" data-testid="ai-answers-measured">

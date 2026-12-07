@@ -6,7 +6,7 @@
 import { env } from "@/lib/config/env";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import type { Tile } from "@/lib/measure/results";
-import { changeWords, ofWords, TILE_NAME, type TileFormat } from "@/lib/measure/results-words";
+import { changeWords, ofWords, TILE_NAME, underWords, type TileFormat } from "@/lib/measure/results-words";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { localDay } from "@/lib/scan/weekly/week";
 import { formatMailDayMonth, formatMailWeekday } from "../../blocks/format";
@@ -48,7 +48,6 @@ const NEXT_ALL = "mail.weekly.next.all" satisfies CopyKey;
 const NEXT_FEW = { one: "mail.weekly.next.few.one", many: "mail.weekly.next.few" } as const satisfies Record<string, CopyKey>;
 const PACE = "mail.weekly.pace" satisfies CopyKey;
 /** Visits' clicks line, in the tile's own words. */
-const CLICKS = { none: "overview.tile.visits.clicks.none", one: "overview.tile.visits.clicks.one", many: "overview.tile.visits.clicks" } as const satisfies Record<string, CopyKey>;
 
 /** The subject is the first of these that applies (owner E). */
 const SUBJECT = {
@@ -290,7 +289,7 @@ function factRows(f: WeeklyFact): ListRow[] {
   ];
 }
 
-/** Overview's four tiles, each with its figure, of line and change line, and Visits' clicks through beneath. */
+/** Overview's four tiles, each with its figure, of line, change line and the line beneath, in the tile's own words. */
 function resultBlocks(r: WeeklyResults): readonly MailBlock[] {
   // A change's date is an instant, read in the site's zone; the due and go-live days are already its days, held at noon UTC.
   const f: TileFormat = { count: String, date: (at) => formatMailDayMonth(localDay(at, r.zone)), day: (at) => formatMailDayMonth(at.toISOString().slice(0, 10)) };
@@ -298,7 +297,7 @@ function resultBlocks(r: WeeklyResults): readonly MailBlock[] {
   const row = (tile: Tile): StatRow => {
     const of = ofWords(tile, f);
     const change = tile.change === null ? null : changeWords(tile.key, tile.change, dates, f);
-    const lines = [change, clicksWords(tile)].filter((line) => line !== null);
+    const lines = [change, underWords(tile, f)].filter((line) => line !== null);
     const detail = lines.length === 0 ? {} : { detail: lines };
     // Not counted yet is the tile's dash: its of line stands where the figure would.
     if (tile.n === null) return { label: TILE_NAME[tile.key], value: unmeasured("not_attempted", r.at), format: "integer", unmeasuredLine: of.text, ...(of.vars === undefined ? {} : { unmeasuredVars: of.vars }), ...detail };
@@ -306,13 +305,6 @@ function resultBlocks(r: WeeklyResults): readonly MailBlock[] {
   };
   const items = r.tiles.map(row);
   return items.length === 0 ? [] : [{ block: "heading", level: 2, text: RESULTS }, { block: "stats", shape: "tiles", items }];
-}
-
-/** Visits' clicks through, as Overview's tile says them: none while clicks are off or no visit was counted. */
-function clicksWords(tile: Tile): { text: CopyKey; vars?: CopyVars } | null {
-  const c = tile.clicks;
-  if (c == null || !tile.n) return null;
-  return c === 0 ? { text: CLICKS.none } : c === 1 ? { text: CLICKS.one } : { text: CLICKS.many, vars: { c: String(c) } };
 }
 
 /** "This week's pages": title, the first pages with why and two links, a link to Plan, and a short week said as such. */
