@@ -3,6 +3,8 @@
 // and outside "one page a day". Every version enters review in this step, so the set takes one window from this step's
 // clock, and the Monday mail that follows it is the set's one notice, with its one stop (`./stop.ts`).
 import { siteRulesOf } from "@/lib/generate/pipeline/battery";
+import { withCostContext } from "@/lib/costs";
+import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
 import { siteSets } from "@/lib/generate/recheck";
 import { generateStore } from "@/lib/generate/store";
 import { siteLocale } from "@/lib/locale/site";
@@ -10,7 +12,7 @@ import { readMeasuredText } from "@/lib/measure/text";
 import { opportunityById } from "@/lib/opportunities";
 import { addressKey, stoppedRefreshes } from "@/lib/opportunities/refresh";
 import { correctPage } from "./correct";
-import { factChanges, lastTwoReads, type FactChange } from "./detect";
+import { askedChanges, changedPages, lastTwoReads, type FactChange } from "./detect";
 import { mentionsOn, type LiveWords, type Whose } from "./match";
 import { claimSets, setPages, setsHeld, storePages, type SetPage } from "./store";
 
@@ -39,7 +41,7 @@ export async function correctChangedFacts(a: { siteId: string; domain: string; s
   try {
     const locale = await siteLocale(a.siteId), { language } = locale;
     const reads = (await readMeasuredText({ siteId: a.siteId, customerOnly: true, recent: RECENT_SCANS })).map((read) => ({ url: read.url, text: read.text, at: read.measuredAt, ...(read.rendered === true ? { rendered: true as const } : {}) }));
-    const changes = factChanges(a.siteId, lastTwoReads(reads), language);
+    const changes = await withCostContext({ scanId: a.scanId, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" }, (cost) => askedChanges(cost, { siteId: a.siteId, pages: changedPages(lastTwoReads(reads), language), locale }));
     if (changes.length === 0) return { left: 0 };
     await claimSets(a.siteId, a.scanId, changes);
     for (const change of changes) console.log(JSON.stringify({ event: "fact_change_set", siteId: a.siteId, set: change.key, kind: change.kind, old: change.old, was: change.was, now: change.now, url: change.url }));
