@@ -8,8 +8,8 @@
 //     that is on the site. A `www.` home or a language path (`/de/`) is the
 //     address the hosted pages link back to, never the bare domain that
 //     redirects there;
-//   · **the main site's own Organization** — the `@id`, `name` and `logo` its
-//     JSON-LD declares, so the hosted pages reuse the `@id` and never state a
+//   · **the main site's own Organization** — the `@id`, `name`, `logo` and
+//     specific type (`Plumber`) its JSON-LD declares, so the hosted pages reuse the `@id` and never state a
 //     name or logo that contradicts it;
 //   · **`sameAs`** — the profile pages the home page itself links to, and the
 //     Organization's own `sameAs`. Never invented: a profile the site does not
@@ -34,7 +34,7 @@ import { parse } from "node-html-parser";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { isOurPage, type OurPages } from "@/lib/known-content/ours";
 import { pageHeadingPhrases, pagePathWords } from "@/lib/locale/language";
-import { phoneOf, type BookKind, type MainSite, type MainSiteAction, type MainSiteLink } from "./main-site-row";
+import { declaredType, phoneOf, type BookKind, type MainSite, type MainSiteAction, type MainSiteLink } from "./main-site-row";
 import { httpUrl, profilesOn } from "./profiles";
 import { SITE_PROFILE } from "@/lib/config/constants";
 import { identityOf } from "@/lib/business/identity";
@@ -48,9 +48,6 @@ interface PageLinks {
   unfollowed?: readonly string[];
   about?: { text: string; profiles: readonly string[] };
 }
-
-/** Types a business's own entity is declared as. */
-const ORGANIZATION_TYPE_RE = /(?:Organization|Corporation|Business|Store|Service)$/;
 
 const hostKey = (host: string): string => host.trim().toLowerCase().replace(/^www\./, "").replace(/\.$/, "");
 
@@ -106,14 +103,17 @@ function schemaNodes(html: string): Record<string, unknown>[] {
   return out;
 }
 
+const typesOf = (node: Record<string, unknown>): unknown[] => (Array.isArray(node["@type"]) ? node["@type"] : [node["@type"]]);
+
+// The one schema.org type list, so a `Plumber` or `Bakery` node is the business's own entity too.
 function isOrganization(node: Record<string, unknown>): boolean {
-  const types = Array.isArray(node["@type"]) ? node["@type"] : [node["@type"]];
-  return types.some((type) => typeof type === "string" && ORGANIZATION_TYPE_RE.test(type));
+  const kind = identityOf(typesOf(node).filter((type): type is string => typeof type === "string"))?.kind;
+  return kind === "local_business" || kind === "organization";
 }
 
 /** The main site's own Organization: the one whose `@id` says so where
  *  there are several, else the first. */
-function organizationOf(html: string, home: string): { node: Record<string, unknown> | null; id: string | null; name: string | null; logo: string | null } {
+function organizationOf(html: string, home: string): { node: Record<string, unknown> | null } & MainSite["organization"] {
   const organizations = schemaNodes(html).filter(isOrganization);
   const node =
     organizations.find((candidate) => typeof candidate["@id"] === "string" && /#organi[sz]ation$/i.test(candidate["@id"])) ??
@@ -126,7 +126,7 @@ function organizationOf(html: string, home: string): { node: Record<string, unkn
     typeof logoValue === "object" && logoValue !== null && !Array.isArray(logoValue)
       ? httpUrl((logoValue as Record<string, unknown>).url ?? (logoValue as Record<string, unknown>).contentUrl, home)
       : httpUrl(logoValue, home);
-  return { node, id: httpUrl(node["@id"], home), name, logo };
+  return { node, id: httpUrl(node["@id"], home), name, logo, ...declaredType(typesOf(node)) };
 }
 
 /** The profiles the home page links to, then the Organization's own. */
@@ -281,7 +281,7 @@ export function readMainSite(a: {
   const ours = a.ours;
   return {
     home,
-    organization: { id: organization.id, name: organization.name, logo: organization.logo },
+    organization: { id: organization.id, name: organization.name, logo: organization.logo, ...(organization.type === undefined ? {} : { type: organization.type }) },
     sameAs: html === "" ? [] : profilesOf(html, home, organization.node),
     // Issue 1509: the site's own about and team pages, never one of ours.
     aboutPages: a.pages

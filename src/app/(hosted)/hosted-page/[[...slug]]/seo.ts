@@ -13,7 +13,7 @@ import type { Language } from "@/lib/locale/locales";
 import { copy, copyInto, readerLanguage, readerTag } from "@/lib/presentation/copy/reader";
 import type { HostedListing, HostedPage } from "@/lib/publish/destinations/hosted";
 import { OG_SIZE } from "@/app/(public)/_seo/og-card";
-import { INDEX_PATH, LOGO_PATH, mainSiteOf, type HostedBusiness } from "./chrome";
+import { INDEX_PATH, LOGO_PATH, mainSiteOf, servesOf, type HostedBusiness } from "./chrome";
 import { pageAuthorOf } from "./author";
 import { FEED_PATH, indexHref } from "./present";
 
@@ -121,14 +121,14 @@ export function jsonLd(schema: Record<string, unknown>): string {
 }
 
 /** The author the page prints. A page with no recorded byline prints the
- *  business's name, and is authored by the business; a recorded one is the
- *  founder's own name, with their line where they gave one, the business
- *  they work for as the one Organization the publisher is (issue 1509), and
+ *  business's name, and is authored by the publisher, named by its `@id`
+ *  alone; a recorded one is the founder's own name, with their line where
+ *  they gave one, the business they work for as the one Organization the publisher is (issue 1509), and
  *  the main site's page and profiles of theirs where it has them. */
 function authorOf(byline: string | null, business: HostedBusiness): Record<string, unknown> {
   const person = pageAuthorOf(byline, business);
   if (person === null) {
-    return { "@type": "Organization", "@id": organizationIdOf(business), name: business.name, url: mainSiteOf(business) };
+    return { "@id": organizationIdOf(business) };
   }
   return {
     "@type": "Person",
@@ -148,20 +148,24 @@ export function organizationIdOf(business: HostedBusiness): string {
   return business.mainSite?.organization.id ?? `${mainSiteOf(business)}#organization`;
 }
 
-/** The business in the header, as the main site states it: its `@id`, its
- *  canonical home, its own logo where its markup names one (else the kept
- *  logo), and the profiles the main site itself links to — never one it
- *  does not. */
+/** The business in the header, as the main site states it: its `@id` and
+ *  type (`Plumber`), its canonical home, its own logo where its markup names
+ *  one (else the kept logo), and the profiles the main site itself links to
+ *  — never one it does not. Its line and the place it serves are the about
+ *  card's, so a same-named business elsewhere is told apart by visible text. */
 function publisherOf(business: HostedBusiness, origin: string): Record<string, unknown> {
   const declaredLogo = business.mainSite?.organization.logo ?? null;
+  const place = servesOf(business);
   const sameAs = business.mainSite?.sameAs ?? [];
   // Every hosted page's header shows the stored number, written as here.
   const telephone = business.mainSite?.phone ?? null;
   return {
-    "@type": "Organization",
+    "@type": business.mainSite?.organization.type ?? "Organization",
     "@id": organizationIdOf(business),
     name: business.name,
     url: mainSiteOf(business),
+    ...(business.line === null ? {} : { description: business.line }),
+    ...(place === null ? {} : { areaServed: { "@type": "Place", name: place } }),
     ...(declaredLogo !== null
       ? { logo: { "@type": "ImageObject", url: declaredLogo } }
       : business.logoType === null

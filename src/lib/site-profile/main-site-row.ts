@@ -1,8 +1,9 @@
 // SPEC §7 (2026-10-18, issue 1511) — `site_profiles.main_site`, the shape
 // the scan stores (`./main-site.ts`) and the hosted pages read.
 //
-// A leaf with no imports: the hosted store reads it, and that store is
-// reached from the middleware's bundle.
+// A leaf that imports only the import-free type list: the hosted store reads
+// it, and that store is reached from the middleware's bundle.
+import { identityOf, type IdentityType } from "@/lib/business/identity";
 
 /** Whether the main site's own pages link the content host. */
 export type MainSiteLink = "linked" | "not_followed" | "not_linked";
@@ -27,8 +28,9 @@ export interface MainSite {
   /** The main site's canonical home. */
   home: string;
   /** What the main site's own Organization markup declares, each `null`
-   *  where it declares none. */
-  organization: { id: string | null; name: string | null; logo: string | null };
+   *  where it declares none; `type` only where it is more specific than
+   *  `Organization`, and absent on a reading stored before. */
+  organization: { id: string | null; name: string | null; logo: string | null; type?: IdentityType };
   /** The profile pages the main site itself links to. */
   sameAs: readonly string[];
   /** Issue 1509: the main site's own about and team pages, each with its
@@ -78,7 +80,7 @@ export function mainSiteOf(value: unknown): MainSite | null {
   const states: readonly MainSiteLink[] = ["linked", "not_followed", "not_linked"];
   return {
     home: row.home,
-    organization: { id: text(organization.id), name: text(organization.name), logo: text(organization.logo) },
+    organization: { id: text(organization.id), name: text(organization.name), logo: text(organization.logo), ...declaredType([organization.type]) },
     sameAs: Array.isArray(row.sameAs) ? row.sameAs.filter((entry): entry is string => isHttp(entry)) : [],
     aboutPages: Array.isArray(row.aboutPages)
       ? row.aboutPages.flatMap((entry) => {
@@ -106,6 +108,12 @@ export function mainSiteOf(value: unknown): MainSite | null {
       : [],
     phone: phoneOf(row.phone),
   };
+}
+
+/** The publisher type a node's `@type`s declare: a business or an organization more specific than `Organization`. */
+export function declaredType(types: readonly unknown[]): { type?: IdentityType } {
+  const identity = identityOf(types.filter((type): type is string => typeof type === "string"));
+  return identity === null || identity.kind === "person" || identity.type === "Organization" ? {} : { type: identity.type };
 }
 
 /** A number as a page may show it: digits with the usual separators, and
