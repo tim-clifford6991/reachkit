@@ -250,6 +250,11 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     expect([db.rows("fact_changes").length, versions().length, version.state]).toEqual([2, 1, "in_review"]);
   });
 
+  it.runIf(email !== "owner@example.com").each([["no page", () => db.seed("fetch_text", db.rows("fetch_text").filter((row) => row.fetch_id === "f-2"))], ["another page", () => Object.assign(db.rows("fact_changes")[0]!, { source_url: "https://reachkit.app/other" })]] as const)("a pass that judges %s leaves the set's waiting version in review", async (_, unjudged) => {
+    const version = await entered(); unjudged(); db.seed("fetches", db.rows("fetches").filter((row) => row.source !== "generate.fact_change")); createMock.mockResolvedValue(toolUseMessage({ changes: [] }, 300, 60, "generate_fact_change")); await pass("2026-12-08T05:00:00.000Z");
+    expect(version.state).toBe("in_review");
+  });
+
   it.runIf(email !== "owner@example.com")("a waiting version whose set a later judgement does not confirm is set aside, and its live page stays byte for byte", async () => {
     const version = await entered(), live = structuredClone(db.rows("drafts").find((row) => row.id === page.id)!);
     db.seed("fetches", db.rows("fetches").filter((row) => row.source !== "generate.fact_change")); createMock.mockResolvedValue(toolUseMessage({ changes: [] }, 300, 60, "generate_fact_change")); await pass("2026-12-08T05:00:00.000Z");

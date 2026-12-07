@@ -118,14 +118,15 @@ export async function stopFactChange(token: string): Promise<FactStopRead> {
   return previewFactStop(token);
 }
 
-/** A pass's judgement re-checks what waits: each correction still in review whose every set this judgement no longer
- *  confirms (no change of the same kind, unit and old values) is set aside by the system; a published page is never touched. */
-export async function setAsideUnconfirmed(siteId: string, changes: readonly FactChange[]): Promise<void> {
+/** A pass's judgement re-checks what waits: each correction still in review whose every set was found on a page this
+ *  pass judged and is not confirmed by it (no change of the same kind, unit and old values) is set aside by the system.
+ *  A set whose page went unjudged keeps its version waiting; a published page is never touched. */
+export async function setAsideUnconfirmed(siteId: string, changes: readonly FactChange[], judged: readonly string[]): Promise<void> {
   const same = (row: { kind: string; unit: string; old: unknown }) => changes.some((change) => change.kind === row.kind && change.unit === row.unit && Array.isArray(row.old) && [...(row.old as string[])].sort().join("/") === change.old.join("/"));
-  const [sets, waiting] = await Promise.all([dbAdmin().from("fact_changes").select("set_key, kind, unit, old").eq("site_id", siteId), dbAdmin().from("drafts").select("id, state, veto_deadline, correctedAt:meta->>correctedAt, correction:meta->correction").eq("site_id", siteId).eq("state", "in_review")]);
+  const [sets, waiting] = await Promise.all([dbAdmin().from("fact_changes").select("set_key, kind, unit, old, source_url").eq("site_id", siteId), dbAdmin().from("drafts").select("id, state, veto_deadline, correctedAt:meta->>correctedAt, correction:meta->correction").eq("site_id", siteId).eq("state", "in_review")]);
   if (sets.error || waiting.error) throw new Error(`fact-changes: could not read what waits: ${(sets.error ?? waiting.error)!.message}`);
-  const confirmed = new Set((sets.data ?? []).filter(same).map((row) => row.set_key));
-  const versions = ((waiting.data ?? []) as unknown as Version[]).filter((version) => Array.isArray(version.correction?.sets) && version.correction.sets.length > 0 && !version.correction.sets.some((key) => confirmed.has(key as string)));
+  const unconfirmed = new Set((sets.data ?? []).filter((row) => judged.includes(row.source_url) && !same(row)).map((row) => row.set_key));
+  const versions = ((waiting.data ?? []) as unknown as Version[]).filter((version) => Array.isArray(version.correction?.sets) && version.correction.sets.length > 0 && version.correction.sets.every((key) => unconfirmed.has(key as string)));
   await stopVersions(siteId, versions, { kind: "system", job: "weekly/refresh" }, "left:stopped");
 }
 
