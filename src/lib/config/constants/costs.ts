@@ -324,6 +324,10 @@ export const INFERENCE_ATTEMPTS: Readonly<Partial<Record<keyof typeof INFERENCE_
   "rival-inference": 1,
 });
 
+/** A call site whose answer is a judgement of its input alone, served again for the same input inside this many days:
+ *  a changed fact is judged once per change, however often the site is read. */
+export const INFERENCE_REUSE_D: Readonly<Partial<Record<keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, number>>> = Object.freeze({ "generate.fact_change": 90 });
+
 export const CACHE_WINDOWS_D = Object.freeze({
   own: 7, rival: 30, serp: 30, suggestions: 30,
   /** The news search of *current insights* (SPEC §7, D48): what a market

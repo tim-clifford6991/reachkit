@@ -7,7 +7,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { transformJSONSchema } from "@anthropic-ai/sdk/lib/transform-json-schema";
 import { createHash } from "node:crypto";
 import { z, type ZodType } from "zod";
-import { INFERENCE_ATTEMPTS, INFERENCE_INPUT_RESERVE, INFERENCE_MAX_OUTPUT_TOKENS, INFERENCE_MAX_RETRIES, INFERENCE_TEMPERATURE } from "@/lib/config/constants";
+import { INFERENCE_ATTEMPTS, INFERENCE_INPUT_RESERVE, INFERENCE_MAX_OUTPUT_TOKENS, INFERENCE_MAX_RETRIES, INFERENCE_REUSE_D, INFERENCE_TEMPERATURE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import { costCentsFor, tierBinding, type Tier, type TierBinding } from "./tiers";
@@ -546,10 +546,10 @@ export async function llm<T>(
   const result = await c.recordFetch<AttemptOutcome>({
     source: call.site,
     cacheKey,
-    // No stale model answer is ever served back, while the call keeps `recordFetch`'s cache-first, ledger-always shape.
-    freshnessDays: 0,
+    // No stale model answer is ever served back, but for a site whose answer depends on its input alone (`INFERENCE_REUSE_D`).
+    freshnessDays: INFERENCE_REUSE_D[call.site] ?? 0,
     // A weekly pass's retried step is served the answers its dead attempt settled; anywhere else a model call is always asked.
-    ...(c.cap === "WEEK" ? { sameScan: true as const, unusable: (outcome: unknown) => (outcome as AttemptOutcome).parseOutcome !== "success" } : {}),
+    ...(c.cap === "WEEK" || INFERENCE_REUSE_D[call.site] !== undefined ? { ...(INFERENCE_REUSE_D[call.site] === undefined ? { sameScan: true as const } : {}), unusable: (outcome: unknown) => (outcome as AttemptOutcome).parseOutcome !== "success" } : {}),
     costCents: attemptCents,
     settleCents: (outcome) => costCentsFor(call.tier, outcome.tokensIn, outcome.tokensOut),
     run: async (more) => {

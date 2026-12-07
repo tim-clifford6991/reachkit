@@ -84,8 +84,8 @@ export async function askedChanges(c: CostContext, a: { siteId: string; pages: r
   return answer.kind === "unmeasured" ? [] : factChanges(a.siteId, a.pages, answer.value.changes);
 }
 
-/** Each page's newest read beside its last read whose words differ, with the words of the reads before that, while the
- *  newest is the first or second read of its words; a page read once, or empty, has no change to show. */
+/** Each page's newest read beside its last read whose words differ, with the words of the reads before that; a page read
+ *  once, or empty, has no change to show. */
 export function lastTwoReads(reads: readonly (PageRead & { rendered?: true })[]): { before: PageRead; after: PageRead; seen: string[] }[] {
   const byPage = new Map<string, PageRead[]>();
   const of = (read: PageRead & { rendered?: true }) => `${read.rendered === true ? "r" : "o"}|${read.url}`;
@@ -95,7 +95,7 @@ export function lastTwoReads(reads: readonly (PageRead & { rendered?: true })[])
     const sorted = [...held].sort((x, y) => x.at.getTime() - y.at.getTime()), after = sorted.at(-1)!;
     let at = sorted.length - 2;
     while (at >= 0 && fold(sorted[at]!.text) === fold(after.text)) at--;
-    if (at >= 0 && sorted.length - at <= 3) out.push({ before: sorted[at]!, after, seen: sorted.slice(0, at).map((read) => fold(read.text)) });
+    if (at >= 0) out.push({ before: sorted[at]!, after, seen: sorted.slice(0, at).map((read) => fold(read.text)) });
   }
   return out;
 }
