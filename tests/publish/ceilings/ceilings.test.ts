@@ -292,18 +292,24 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     expect([rewrite !== undefined, rewroteAt !== undefined, row !== undefined, await tick("2026-12-16T05:00:00.000Z")]).toEqual([true, true, true, "none"]);
   });
 
+  const unchangedButSpans = (version: Row, live: Row) => String(live.body_md).split("\n").filter((line) => !line.includes("€49")).every((line) => String(version.body_md).split("\n").includes(line));
+
   it("a correction whose re-check would cut a sentence the change never touched leaves its live page whole", async () => {
-    const claim = "ReachKit publishes one page a day, from your own site's facts, at €49 a month including VAT.";
-    Object.assign(db.rows("sites")[0]!, { do_not_claim: [claim] });
+    const claim = "Our pricing page covers what is included.", live = db.rows("drafts")[0]!, before = String(live.body_md);
+    Object.assign(live, { body_md: `${before}\n\n${claim}` }); Object.assign(db.rows("sites")[0]!, { do_not_claim: [claim] });
     await pass("2026-12-07T05:00:00.000Z");
-    expect([(db.rows("fact_changes")[0]!.pages as Row[])[0]!.outcome, versions().map((row) => row.state), db.rows("drafts").find((row) => row.id === page.id)!.body_md]).toEqual(["left:repair", ["needs_attention"], page.body_md]);
+    expect([String(versions()[0]!.body_md).includes(claim), unchangedButSpans(versions()[0]!, live), live.body_md]).toEqual([true, true, `${before}\n\n${claim}`]);
+  });
+
+  it("a correction whose rewritten span the re-check would cut, a do-not-claim sentence, is set aside and its live row unchanged", async () => {
+    Object.assign(db.rows("sites")[0]!, { do_not_claim: [dated] }); await pass("2026-12-07T05:00:00.000Z"); expect([(db.rows("fact_changes")[0]!.pages as Row[])[0]!.outcome, versions().map((row) => row.state), db.rows("drafts").find((row) => row.id === page.id)!.body_md]).toEqual(["left:repair", ["needs_attention"], page.body_md]);
   });
 
   it("a correction whose re-check would cut a sentence from a FAQ answer, keeping its pair and no sources list, leaves its live page whole", async () => {
-    const live = db.rows("drafts")[0]!, [first, ...rest] = (live.meta as { faq: { question: string; answer: string }[] }).faq;
-    Object.assign(live, { body_md: String(live.body_md).split("\n").filter((line) => !/read on/.test(line)).join("\n"), meta: { ...(live.meta as Row), faq: [{ ...first!, answer: `${first!.answer} The sources given do not say more.` }, ...rest] } });
+    const live = db.rows("drafts")[0]!, [first, ...rest] = (live.meta as { faq: { question: string; answer: string }[] }).faq, faq = [{ ...first!, answer: `${first!.answer} The sources given do not say more.` }, ...rest];
+    Object.assign(live, { meta: { ...(live.meta as Row), faq } });
     await pass("2026-12-07T05:00:00.000Z");
-    expect([(db.rows("fact_changes")[0]!.pages as Row[])[0]!.outcome, versions().map((row) => row.state)]).toEqual(["left:repair", ["needs_attention"]]);
+    expect([(versions()[0]!.meta as { faq: unknown[] }).faq.length, (versions()[0]!.meta as { faq: { answer: string }[] }).faq[0]!.answer.endsWith("The sources given do not say more."), unchangedButSpans(versions()[0]!, live)]).toEqual([faq.length, true, true]);
   });
 
   it.runIf(email !== "owner@example.com")("the customer's edit of the live page during the window wins: its change never publishes", async () => {
