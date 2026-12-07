@@ -90,7 +90,7 @@ function secondHanded(fact: MarketFact, reported: RegExp): MarketFact {
 }
 
 /** A counted source (SPEC §7 *Strong, recent sources*): a claim its site states first-hand, on the page's subject, whoever publishes it. */
-export const firstHand = (claim: Pick<MarketFact, "secondHand" | "judged" | "offSubject">): boolean => claim.secondHand !== true && claim.judged?.ownFinding !== false && claim.judged?.onSubject !== false && claim.offSubject !== true;
+export const firstHand = (claim: Pick<MarketFact, "secondHand" | "judged" | "offSubject">): boolean => claim.secondHand !== true && claim.judged?.ownFinding !== false && claim.offSubject !== true;
 
 /** Distinct counted sites among the claims whose address the written page cites. */
 export function citedIndependent(claims: readonly Pick<MarketFact, "url" | "secondHand" | "judged" | "offSubject">[], cited: (url: string) => boolean): number {
