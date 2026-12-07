@@ -179,7 +179,12 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     const fetch = { id, scan_id: scan, source: "egress.safeFetch", cache_key: "https://reachkit.app/pricing", created_at: at, cost_cents: 0, payload: { url: "https://reachkit.app/pricing", status: 200, html, bytes: html.length, readAt: at } };
     return [fetch, { fetch_id: id, scan_id: scan, text_version: "t1", ...textRowOf(fetch.source, fetch.payload) }] as const;
   };
-  const pass = (now: string) => correctChangedFacts({ siteId: "s1", domain: "reachkit.app", scanId: "scan-2", now: new Date(now), untilMs: Date.now() + 60_000 });
+  // The ledger's `created_at` is the column's default in production; the fake stores none, so each pass stamps it.
+  const pass = (now: string, scanId = "scan-2") => (db.rows("fetches").forEach((row) => void (row.created_at ??= new Date().toISOString())), correctChangedFacts({ siteId: "s1", domain: "reachkit.app", scanId, now: new Date(now), untilMs: Date.now() + 60_000 }));
+  const readLater = (text: string, id = "f-3") => {
+    const [fetch, row] = read(id, "scan-3", `2026-12-1${id.slice(2)}T04:00:00.000Z`, text);
+    db.seed("scans", [...db.rows("scans"), { id: "scan-3", site_id: "s1", domain: "reachkit.app", created_at: "2026-12-14T04:00:00.000Z" }]); db.seed("fetches", [...db.rows("fetches"), fetch]); db.seed("fetch_text", [...db.rows("fetch_text"), row]);
+  };
   let dated = "";
   const versions = () => db.rows("drafts").filter((row) => (row.meta as { correction?: unknown } | null)?.correction !== undefined);
 
@@ -205,11 +210,9 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     db.seed("publications", [{ id: "p-live", site_id: "s1", draft_id: page.id, live_url: LIVE, published_at: "2026-10-25T07:00:00.000Z", unpublished_at: null, destination: "hosted" }]);
   });
 
-  it("a third read of the same changed text asks no call and raises no set", async () => {
-    const later = [read("f-3", "scan-2", "2026-12-08T04:00:00.000Z", dated), read("f-4", "scan-2", "2026-12-09T04:00:00.000Z", dated)];
-    db.seed("fetches", [...db.rows("fetches"), ...later.map(([fetch]) => fetch)]);
-    db.seed("fetch_text", [...db.rows("fetch_text"), ...later.map(([, text]) => text)]);
-    expect([await pass("2026-12-09T05:00:00.000Z"), createMock.mock.calls.length, db.rows("fact_changes").length]).toEqual([{ left: 0 }, 0, 0]);
+  it("a pass on the third read of a changed text raises its set, and a later pass is served the stored answer", async () => {
+    readLater(dated); readLater(dated, "f-4"); await pass("2026-12-14T05:00:00.000Z", "scan-3"); await pass("2026-12-15T05:00:00.000Z", "scan-3");
+    expect([createMock.mock.calls.filter(([request]) => request.tools?.[0]?.name === "generate_fact_change").length, db.rows("fact_changes").length]).toEqual([1, 1]);
   });
 
   it.each([["a malformed answer", { changes: "none" }], ["an answer code drops", { changes: [{ page: 0, kind: "price", unit: "€", old: ["49"], now: "€59 a month." }] }]])("%s raises no set and the pass completes", async (_, answer) => {
@@ -240,6 +243,12 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     set.pages = (set.pages as Row[]).map((one) => ({ ...one, outcome: "corrected" }));
     return version;
   };
+
+  it.runIf(email !== "owner@example.com")("a set stored under the old key format, its version in review, raised again makes no second version", async () => {
+    const version = await entered(), key = "a6de437b9f8ff11da5b8d13090a15c7c";
+    Object.assign(db.rows("fact_changes")[0]!, { set_key: key }); Object.assign((version.meta as { correction: Row }).correction, { sets: [key] }); await pass("2026-12-14T05:00:00.000Z");
+    expect([db.rows("fact_changes").length, versions().length]).toEqual([2, 1]);
+  });
 
   it.runIf(email !== "owner@example.com")("waits out one window with no page-ready mail, and its one link stops the whole set and keeps the topic", async () => {
     const version = await entered(), goes = (await publishDueAt(String(version.id)))!.at.getTime();

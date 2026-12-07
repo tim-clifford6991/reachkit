@@ -64,9 +64,10 @@ export async function correctChangedFacts(a: { siteId: string; domain: string; s
       const meta = (typeof live.draft.meta === "object" && live.draft.meta !== null ? live.draft.meta : {}) as Record<string, unknown>;
       const words = liveWords(live.draft.title, live.draft.body_md ?? "", meta);
       const held = await setsHeld(a.siteId, live.draft.opportunity_id);
+      if (held.open) continue;
       const tried = (change: FactChange) => pages.get(change.key)?.get(url);
       const spent = (page: SetPage | undefined) => page?.draftId != null && page.outcome.startsWith("left:") && (page.tries >= TRIES || page.scan === a.scanId);
-      const due = changes.filter((change) => !held.has(change.key) && !spent(tried(change)));
+      const due = changes.filter((change) => !held.keys.has(change.key) && !spent(tried(change)));
       const mentions = mentionsOn(words, due, whose, language);
       const touched = due.filter((change) => mentions.some((mention) => mention.set === change.key));
       if (touched.length === 0) continue;
