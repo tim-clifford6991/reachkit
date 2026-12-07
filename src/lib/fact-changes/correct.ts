@@ -22,17 +22,17 @@ const mapped = (words: LiveWords, f: (text: string) => string): LiveWords => ({ 
 
 /** The live words with each mention fixed: swapped or rewritten; what neither fixed is left as it stands. Each fixed
  *  place is marked first, so `whole` holds only where putting each original span back gives the live words byte for byte. */
-export function corrected(words: LiveWords, mentions: readonly Mention[], rewritten: ReadonlyMap<string, string>): { words: LiveWords; left: Mention[]; whole: boolean } {
+export function corrected(words: LiveWords, mentions: readonly Mention[], rewritten: ReadonlyMap<string, string>): { words: LiveWords; left: Mention[]; whole: boolean; spans: { place: Mention["place"]; from: string; to: string }[] } {
   let { title, heading, description, body } = words;
   let faq = words.faq.map((pair) => ({ ...pair }));
-  const left: Mention[] = [], spans: { from: string; to: string }[] = [];
+  const left: Mention[] = [], spans: { place: Mention["place"]; from: string; to: string }[] = [];
   for (const mention of mentions) {
     const to = typeof mention.fix === "object" ? mention.fix.swap : rewritten.get(mention.text);
     if (to === undefined) {
       left.push(mention);
       continue;
     }
-    const mark = `\u0000${spans.push({ from: mention.text, to }) - 1}\u0000`;
+    const mark = `\u0000${spans.push({ place: mention.place, from: mention.text, to }) - 1}\u0000`;
     if (mention.place === "title") title = mark;
     else if (mention.place === "heading") heading = mark;
     else if (mention.place === "description") description = mark;
@@ -41,7 +41,7 @@ export function corrected(words: LiveWords, mentions: readonly Mention[], rewrit
     else body = swapAll(body, mention.text, mark);
   }
   const marked = { title, heading, description, faq, body }, put = (side: "from" | "to") => mapped(marked, (text) => text.replace(/\u0000(\d+)\u0000/g, (_, n: string) => spans[Number(n)]![side]));
-  return { words: put("to"), left, whole: JSON.stringify(put("from")) === JSON.stringify(mapped(words, (text) => text)) };
+  return { words: put("to"), left, spans, whole: JSON.stringify(put("from")) === JSON.stringify(mapped(words, (text) => text)) };
 }
 
 /** A recorded source that states an old figure, read again as the new sentence and the page it was read on. */
@@ -133,6 +133,10 @@ export async function correctPage(a: {
     const world = { ...a.world, now: a.now, versionsAt: { url: a.url, draftIds: await store.versionsAt(a.siteId, a.url) } };
     const checked = await checkStoredAt0(version, done.words.body, world);
     if (checked.kind !== "checked") return aside(checked.kind === "held" ? "title" : "no_page");
+    // The verdict is on the battery's mended copy, so a span this correction wrote that the mending cut was never judged.
+    const texts = (body: string, faq: readonly { question: string; answer: string }[]) => [body, ...faq.flatMap((pair) => [pair.question, pair.answer])].join("\u0000");
+    const judged = texts(checked.patch.body_md ?? "", (checked.patch.meta as { faq?: { question: string; answer: string }[] }).faq ?? []), ours = texts(done.words.body, done.words.faq);
+    if (done.spans.some((span) => !["title", "heading", "description"].includes(span.place) && judged.split(span.to).length < ours.split(span.to).length)) return aside("repair");
     // Only a stop the correction adds holds back its true figure; one its live page fails today too is inherited.
     const own = stoppedBy(checked);
     const liveRun = own.length === 0 ? null : await checkStoredAt0({ ...a.live.draft, rule_failures: null, hard_rule_attempts: 0 }, a.words.body, world);
