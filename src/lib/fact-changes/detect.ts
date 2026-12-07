@@ -25,8 +25,9 @@ export interface FactChange {
   readAt: string;
 }
 
-/** A page whose newer read lost a figure sentence: the lost sentences and the newer read's figure sentences. */
-export type ChangedPage = { after: PageRead; gone: { text: string; figures: Figure[] }[]; now: string[] };
+/** A page whose newer read lost a figure sentence: the lost sentences, the newer read's figure sentences, and each
+ *  `kind|unit|value` the older read stated. */
+export type ChangedPage = { after: PageRead; gone: { text: string; figures: Figure[] }[]; now: string[]; said: string[] };
 
 /** One answer of the call, by the page's number in its input. */
 export type Answer = { page: number; kind: Figure["kind"]; unit: string; old: readonly string[]; now: string };
@@ -44,23 +45,28 @@ export function changedPages(reads: readonly { before: PageRead; after: PageRead
   const pages = new Map<string, ChangedPage>();
   for (const { before, after, seen } of [...reads].sort((x, y) => x.after.at.getTime() - y.after.at.getTime())) {
     const newer = figureSentences(after.text, language), kept = new Set(newer.map((sentence) => fold(sentence.text)));
-    const gone = figureSentences(before.text, language).filter((sentence) => !kept.has(fold(sentence.text)) && seen.some((text) => text.includes(fold(sentence.text))));
-    if (gone.length > 0) pages.set(after.url, { after, gone, now: newer.map((sentence) => sentence.text) });
+    const older = figureSentences(before.text, language), said = older.flatMap((sentence) => sentence.figures.flatMap((figure) => figure.values.map((value) => `${figure.kind}|${figure.key}|${value}`)));
+    const gone = older.filter((sentence) => !kept.has(fold(sentence.text)) && seen.some((text) => text.includes(fold(sentence.text))));
+    if (gone.length > 0) pages.set(after.url, { after, gone, now: newer.map((sentence) => sentence.text), said });
   }
   let room = 12_000;
   return [...pages.values()].sort((x, y) => (x.after.url < y.after.url ? -1 : 1)).filter((page) => (room -= JSON.stringify([page.gone.map((s) => s.text), page.now]).length) >= 0);
 }
 
-/** The sets the call's answers make: each kept where the newer read states its sentence and a lost sentence its values. */
-export function factChanges(siteId: string, pages: readonly ChangedPage[], answers: readonly Answer[]): FactChange[] {
+/** The sets the call's answers make: each kept where the newer read states its sentence, a lost sentence its values, and
+ *  the change is one: `now` states a figure of its kind and unit, and each old value is stated nowhere in the newer read,
+ *  or stated in `now` beside a value of its unit the older read never stated (a date's bound, a former price). */
+export function factChanges(siteId: string, pages: readonly ChangedPage[], answers: readonly Answer[], language: Language): FactChange[] {
   const sets = new Map<string, FactChange>();
   for (const answer of answers) {
     const page = pages[answer.page];
     if (page === undefined || answer.now.trim() === "" || !squash(page.after.text).includes(squash(answer.now))) continue;
     const mine = (figure: Figure) => figure.kind === answer.kind && figure.key === answer.unit;
     const was = page.gone.filter((sentence) => sentence.figures.some((figure) => mine(figure) && figure.values.some((value) => answer.old.includes(value))));
-    const old = [...new Set(answer.old)].filter((value) => was.some((sentence) => sentence.figures.some((figure) => mine(figure) && figure.values.includes(value)))).sort();
-    if (old.length === 0) continue;
+    const fresh = figuresIn(answer.now, language).filter(mine).flatMap((figure) => figure.values), stated = new Set(page.now.flatMap((sentence) => figuresIn(sentence, language).filter(mine).flatMap((figure) => figure.values)));
+    const replaced = fresh.some((value) => !page.said.includes(`${answer.kind}|${answer.unit}|${value}`));
+    const old = [...new Set(answer.old)].filter((value) => was.some((sentence) => sentence.figures.some((figure) => mine(figure) && figure.values.includes(value))) && (!stated.has(value) || (fresh.includes(value) && replaced))).sort();
+    if (fresh.length === 0 || old.length === 0) continue;
     const key = hash([siteId, page.after.url, answer.kind, answer.unit, old.join("/"), hash([page.after.text])]);
     sets.set(key, { key, kind: answer.kind, unit: answer.unit, old, was: was.map((sentence) => sentence.text).join(" "), now: squash(answer.now), url: page.after.url, readAt: page.after.at.toISOString() });
   }
@@ -75,13 +81,13 @@ const TASK =
   "Give its page, kind and unit and its old values exactly as listed in `figures`, and as `now` the sentence or sentences of `now` that state what a new buyer gets instead, copied word for word. " +
   "A figure added beside unchanged ones, and the same figures reworded, are no change. Give none where none changed.";
 
-/** The pages' changes, by one `nano` call that a retried round of the same pass is served at 0¢; none where it fails. */
-export async function askedChanges(c: CostContext, a: { siteId: string; pages: readonly ChangedPage[]; locale: Locale }): Promise<FactChange[]> {
+/** The pages' changes, by one `nano` call that a retried round of the same pass is served at 0¢; `null` where it failed. */
+export async function askedChanges(c: CostContext, a: { siteId: string; pages: readonly ChangedPage[]; locale: Locale }): Promise<FactChange[] | null> {
   if (a.pages.length === 0) return [];
   const { llm } = await import("@/lib/llm");
   const pages = a.pages.map((page, n) => ({ page: n, gone: page.gone.map((s) => ({ sentence: s.text, figures: s.figures.map((f) => ({ kind: f.kind, unit: f.key, values: f.values })) })), now: page.now }));
   const answer = await llm(c, { site: "generate.fact_change", tier: "nano", schema: SCHEMA, instructions: ["task"], locale: a.locale, input: { task: TASK, pages } });
-  return answer.kind === "unmeasured" ? [] : factChanges(a.siteId, a.pages, answer.value.changes);
+  return answer.kind === "unmeasured" ? null : factChanges(a.siteId, a.pages, answer.value.changes, a.locale.language);
 }
 
 /** Each page's newest read beside its last read whose words differ, with the words of the reads before that; a page read

@@ -89,3 +89,12 @@ $1,597 a month
 
 - body call: Unser Roggenbrot kostet 4,20 € und hält fünf Tage.
 - Lines changed (swaps only): 0 of 3
+
+# a plumber
+
+- Set: price / £ / old ["60"] / now: Call-out fee: £75.
+
+## boiler-repair
+
+- body swap: Our call-out fee is £60, and prices were checked on 15 October 2026.
+- Lines changed (swaps only): 1 of 1

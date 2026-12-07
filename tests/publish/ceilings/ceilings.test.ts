@@ -244,10 +244,21 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     return version;
   };
 
-  it.runIf(email !== "owner@example.com")("a set stored under the old key format, its version in review, raised again makes no second version", async () => {
+  it.runIf(email !== "owner@example.com")("a set stored under the old key format, its version in review, raised again is confirmed: it waits on, with no second version", async () => {
     const version = await entered(), key = "a6de437b9f8ff11da5b8d13090a15c7c";
     Object.assign(db.rows("fact_changes")[0]!, { set_key: key }); Object.assign((version.meta as { correction: Row }).correction, { sets: [key] }); await pass("2026-12-14T05:00:00.000Z");
-    expect([db.rows("fact_changes").length, versions().length]).toEqual([2, 1]);
+    expect([db.rows("fact_changes").length, versions().length, version.state]).toEqual([2, 1, "in_review"]);
+  });
+
+  it.runIf(email !== "owner@example.com").each([["no page", () => db.seed("fetch_text", db.rows("fetch_text").filter((row) => row.fetch_id === "f-2"))], ["another page", () => Object.assign(db.rows("fact_changes")[0]!, { source_url: "https://reachkit.app/other" })]] as const)("a pass that judges %s leaves the set's waiting version in review", async (_, unjudged) => {
+    const version = await entered(); unjudged(); db.seed("fetches", db.rows("fetches").filter((row) => row.source !== "generate.fact_change")); createMock.mockResolvedValue(toolUseMessage({ changes: [] }, 300, 60, "generate_fact_change")); await pass("2026-12-08T05:00:00.000Z");
+    expect(version.state).toBe("in_review");
+  });
+
+  it.runIf(email !== "owner@example.com")("a waiting version whose set a later judgement does not confirm is set aside, and its live page stays byte for byte", async () => {
+    const version = await entered(), live = structuredClone(db.rows("drafts").find((row) => row.id === page.id)!);
+    db.seed("fetches", db.rows("fetches").filter((row) => row.source !== "generate.fact_change")); createMock.mockResolvedValue(toolUseMessage({ changes: [] }, 300, 60, "generate_fact_change")); await pass("2026-12-08T05:00:00.000Z");
+    expect([version.state, db.rows("drafts").find((row) => row.id === page.id), db.rows("publications").map((row) => [row.id, row.unpublished_at])]).toEqual(["skipped", live, [["p-live", null]]]);
   });
 
   it.runIf(email !== "owner@example.com")("waits out one window with no page-ready mail, and its one link stops the whole set and keeps the topic", async () => {
@@ -339,16 +350,18 @@ describe("stale facts from recorded answers", () => {
   const old = readFileSync(here("pricing-2026-11-30.txt"), "utf8"), was = "Roggenbrot 750 g: 4,20 €.", cut = "Roggenbrot 750 g: jetzt 3,50 €, statt 4,20 €.";
   const sites = [
     { name: "reachkit.app", language: "en", reads: read("https://reachkit.app/pricing", [old, old, readFileSync(here("pricing-2026-12-05.txt"), "utf8")]), whose: { name: "ReachKit", domain: "reachkit.app", rivals: ["Analyze AI", "Peec AI", "Otterly", "Profound", "AEO Engine"] },
-      answers: [{ page: 0, kind: "price", unit: "€", old: ["49"], now: "Start by 15 Jan: €49 a month while you stay. €79 for new customers after." }, { page: 0, kind: "count", unit: "customer", old: ["50"], now: "The first 20 customers who start by 15 Jan." }, { page: 0, kind: "price", unit: "€", old: ["79"], now: "€79 for new customers after." }, { page: 0, kind: "price", unit: "€", old: ["49"], now: "€59 a month." }],
+      answers: [{ page: 0, kind: "price", unit: "€", old: ["49"], now: "Start by 15 Jan: €49 a month while you stay. €79 for new customers after." }, { page: 0, kind: "count", unit: "customer", old: ["50"], now: "The first 20 customers who start by 15 Jan." }, { page: 0, kind: "price", unit: "€", old: ["79"], now: "€79 for new customers after." }, { page: 0, kind: "price", unit: "€", old: ["49"], now: "€59 a month." }, { page: 0, kind: "count", unit: "minute", old: ["15"], now: "The founder connects your site with you on a 15-minute call." }, { page: 0, kind: "count", unit: "customer", old: ["50"], now: "Up to 7 pages a week, live on your site." }],
       pages: readdirSync(here("pages")).sort().map((file) => [file.replace(/\.txt$/, ""), readFileSync(here(`pages/${file}`), "utf8")]) },
     { name: "a bakery", language: "de", reads: read("https://baeckerei-example.de/preise", [was, was, cut]), whose: { name: "Bäckerei Example", domain: "baeckerei-example.de", rivals: [] },
       answers: [{ page: 0, kind: "price", unit: "€", old: ["4.2"], now: cut }, { page: 0, kind: "price", unit: "€", old: ["3.5"], now: cut }], pages: [["roggenbrot", "Unser Roggenbrot kostet 4,20 € und hält fünf Tage.\n\nEin Brötchen kostet 0,60 €."]] },
+    { name: "a plumber", language: "en", reads: read("https://plumber-example.co.uk/prices", ["Call-out fee: £60.\nPrices checked on 15 October 2026.", "Call-out fee: £60.\nPrices checked on 15 October 2026.", "Call-out fee: £75.\nPrices checked on 5 December 2026."]), whose: { name: "Example Plumbing", domain: "plumber-example.co.uk", rivals: [] },
+      answers: [{ page: 0, kind: "price", unit: "£", old: ["60"], now: "Call-out fee: £75." }, { page: 0, kind: "count", unit: "october", old: ["15"], now: "Prices checked on 5 December 2026." }], pages: [["boiler-repair", "Our call-out fee is £60, and prices were checked on 15 October 2026."]] },
   ] as const;
 
   it("golden: the sets the answers make, every mention sent to the call, and no line changed but a swap without a rewrite", async () => {
     const out = ["# Stale facts from recorded answers"];
     for (const site of sites) {
-      const sets = factChanges(site.name, changedPages(lastTwoReads(site.reads), site.language), site.answers as readonly Answer[]);
+      const sets = factChanges(site.name, changedPages(lastTwoReads(site.reads), site.language), site.answers as readonly Answer[], site.language);
       out.push("", `# ${site.name}`, "", ...sets.map((set) => `- Set: ${set.kind} / ${set.unit} / old ${JSON.stringify(set.old)} / now: ${set.now}`));
       for (const [name, body] of site.pages) {
         const words = { title: "", heading: null, description: null, faq: [], body }, mentions = mentionsOn(words, sets, site.whose, site.language);
