@@ -10,6 +10,7 @@ import { figuresIn, type Figure } from "@/lib/market/prompts/misstated";
 import { vetoLinkPath } from "@/lib/publish/publishable/veto";
 import { isPublishingOn } from "@/lib/publish/switch";
 import type { Actor } from "@/lib/publish/types";
+import type { FactChange } from "./detect";
 import { setPages, storePages, type SetPage } from "./store";
 
 const HKDF_INFO = "reachkit/fact-change-stop-token/v1";
@@ -115,6 +116,17 @@ export async function stopFactChange(token: string): Promise<FactStopRead> {
   await stopVersions(siteId, read.set.versions.filter((version) => version.state === "in_review"), by, "left:stopped");
   console.log(JSON.stringify({ event: "fact_change_stopped", siteId, set: read.set.key }));
   return previewFactStop(token);
+}
+
+/** A pass's judgement re-checks what waits: each correction still in review whose every set this judgement no longer
+ *  confirms (no change of the same kind, unit and old values) is set aside by the system; a published page is never touched. */
+export async function setAsideUnconfirmed(siteId: string, changes: readonly FactChange[]): Promise<void> {
+  const same = (row: { kind: string; unit: string; old: unknown }) => changes.some((change) => change.kind === row.kind && change.unit === row.unit && Array.isArray(row.old) && [...(row.old as string[])].sort().join("/") === change.old.join("/"));
+  const [sets, waiting] = await Promise.all([dbAdmin().from("fact_changes").select("set_key, kind, unit, old").eq("site_id", siteId), dbAdmin().from("drafts").select("id, state, veto_deadline, correctedAt:meta->>correctedAt, correction:meta->correction").eq("site_id", siteId).eq("state", "in_review")]);
+  if (sets.error || waiting.error) throw new Error(`fact-changes: could not read what waits: ${(sets.error ?? waiting.error)!.message}`);
+  const confirmed = new Set((sets.data ?? []).filter(same).map((row) => row.set_key));
+  const versions = ((waiting.data ?? []) as unknown as Version[]).filter((version) => Array.isArray(version.correction?.sets) && version.correction.sets.length > 0 && !version.correction.sets.some((key) => confirmed.has(key as string)));
+  await stopVersions(siteId, versions, { kind: "system", job: "weekly/refresh" }, "left:stopped");
 }
 
 /** The customer's edit of a live page wins: any change of that page still in review is stopped, and the page is left. */
