@@ -211,7 +211,7 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
   });
 
   it("a pass on the third read of a changed text raises its set, and a later pass is served the stored answer", async () => {
-    readLater(dated); readLater(dated, "f-4"); await pass("2026-12-14T05:00:00.000Z", "scan-3"); await pass("2026-12-15T05:00:00.000Z", "scan-3");
+    readLater(dated); readLater(dated, "f-4"); await pass("2026-12-14T05:00:00.000Z", "scan-3"); db.seed("scans", [...db.rows("scans"), { id: "scan-4", site_id: "s1", domain: "reachkit.app", created_at: "2026-12-15T04:00:00.000Z" }]); await pass("2026-12-15T05:00:00.000Z", "scan-4");
     expect([createMock.mock.calls.filter(([request]) => request.tools?.[0]?.name === "generate_fact_change").length, db.rows("fact_changes").length]).toEqual([1, 1]);
   });
 
