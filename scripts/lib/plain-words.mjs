@@ -83,6 +83,8 @@ export const RETIRED = [
   { name: "freshness", pattern: /\b(?:freshness|fresh content ranks)\b/i },
   { name: "lastmod", pattern: /\b(?:lastmod|IndexNow|re-?crawl)/i },
   { name: "improved your rankings", pattern: /\bimproved your rankings?\b/i },
+  // Two prices and no ladder (SPEC §1 *Two prices*): the second sale is gone.
+  { name: "Kickstart", pattern: /\bKickstart\b/i },
 ];
 
 /** Rule 4 words that still have hits: counted by the ratchet, never banned outright yet. */

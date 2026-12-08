@@ -4,6 +4,7 @@
 // stays out of the public bundle.
 import type React from "react";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { OFFER_PLACES } from "@/lib/config/constants";
 import { LEFT_SLOT, launchState, phaseAt, placesSaid, type LaunchState, type Phase } from "@/lib/account/offer/launch";
 
 const beats = new Set<() => void>();
@@ -118,8 +119,9 @@ export function ByPlaces(p: { served?: number | null; open: React.ReactNode; gon
   return <>{placesSaid(taken ?? null)?.kind === "gone" ? p.gone : p.open}</>;
 }
 
-/** The places left in words, in its own `span`; nothing while unread or once all are taken. */
-export function PlacesText(p: { served?: number | null; left: string; className: string }): React.JSX.Element | null {
+/** The places left in words, in its own `span`: `all` while none is taken; nothing while unread or once all are taken. */
+export function PlacesText(p: { served?: number | null; left: string; all: string; className: string }): React.JSX.Element | null {
   const said = placesSaid(useTaken(p.served) ?? null);
-  return said?.kind === "left" ? <span className={p.className}>{p.left.replace(LEFT_SLOT, String(said.left))}</span> : null;
+  if (said?.kind !== "left") return null;
+  return <span className={p.className}>{said.left === OFFER_PLACES ? p.all : p.left.replace(LEFT_SLOT, String(said.left))}</span>;
 }

@@ -18,6 +18,6 @@ describe("the phone offer bar", () => {
     };
     walk(PricingCard({ startAction: action }));
     // Each phase's card Start and bar Start.
-    expect(forms).toEqual(Array(6).fill(action));
+    expect(forms).toEqual(Array(4).fill(action));
   });
 });

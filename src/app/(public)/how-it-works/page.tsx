@@ -11,7 +11,7 @@
 import type React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Building2, FileText, MessageSquare, RefreshCw, ShieldCheck, Sparkles, TrendingUp } from "lucide-react";
+import { ArrowRight, Building2, FileText, MessageSquare, RefreshCw, Sparkles, TrendingUp } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { HARD_RULES } from "@/lib/generate/rules/types";
@@ -28,10 +28,8 @@ import { HOW_FACTS as F } from "../_how/facts";
 import { EXAMPLES } from "../_how/specimen";
 import { Head } from "../_library/head";
 import { AsWeRead, PageWithSources, QuestionList, WeekOfPages, WhatToExpect, WhoGetsThem, YourPart } from "../_how/visuals";
-import { launchState, offerSlots, priceAt } from "@/lib/account/offer/launch";
-import { ByLaunch } from "../_chrome/launch-leaf";
+import { PriceBand, PriceHeading } from "../scan/[domain]/_modules/pricing";
 import { OWN_PAGES_URL } from "../_how/facts";
-import { now } from "@/lib/config/now";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.how);
 
@@ -43,6 +41,8 @@ const SCAN_TEST_ID = "how-scan";
 const CHECKOUT_TEST_ID = "how-checkout";
 const SCAN_HREF = `/#${FIELD_SECTION_ID}`;
 const KINDS_ID = "how-kinds";
+/** The closing scan field, linked under Start. */
+const START_ID = "start";
 
 const INNER = "mx-auto w-full max-w-6xl px-4";
 const LABEL = "text-xs font-semibold uppercase tracking-wide text-primary";
@@ -50,8 +50,6 @@ const BODY = "text-base-content/70";
 const SMALL = "text-base-content/70 text-sm";
 const ICON = { size: 16, strokeWidth: 1.75, "aria-hidden": true } as const;
 
-// Read at build; the redeploy after the launch ends turns it to the list price.
-const PRICE = (): string => priceAt(now());
 const weekPages = { weekPages: F.weekPages };
 /** The week a customer first sees the work: their first. */
 const FIRST_WEEK = { week: 1 };
@@ -85,7 +83,7 @@ function ScanCta(): React.JSX.Element {
 function Section(p: {
   id: string;
   eyebrow?: string;
-  title: string;
+  title: React.ReactNode;
   body?: string;
   /** The picture under the text, full width, rather than beside it. */
   wide?: boolean;
@@ -188,21 +186,6 @@ function Top(): React.JSX.Element {
   );
 }
 
-/** Under Start: the money back, then ReachKit's own pages as proof. */
-function StartFoot(): React.JSX.Element {
-  return (
-    <div className="flex flex-col items-start gap-2 text-sm">
-      <span className="flex items-center gap-2 font-semibold">
-        <ShieldCheck size={18} strokeWidth={1.75} aria-hidden className="text-success shrink-0" />
-        {copy("offer.guarantee.title", offerSlots(now()))}
-      </span>
-      <a href={OWN_PAGES_URL} className="link link-primary inline-flex min-h-6 items-center">
-        {copy("offer.before.own")}
-      </a>
-    </div>
-  );
-}
-
 type Question = { q: CopyKey; a: CopyKey; vars?: Record<string, string | number> };
 
 /** The questions, in the landing's words. */
@@ -268,16 +251,10 @@ export default function HowItWorksPage(): React.JSX.Element {
           {YourPart(EXAMPLE)}
         </Section>
 
-        <Section id="value" band title={copy("how.value.title", { price: PRICE() })} body={copy("how.value.body")} wide>
-          <form action={startCheckout} data-testid={CHECKOUT_TEST_ID}>
-            {/* The label follows the browser's clock, so it turns to the list price at the end before any redeploy. */}
-            <ByLaunch
-              served={launchState(now())}
-              launch={<button type="submit" className="btn btn-primary">{copy("offer.start.priced", { price: offerSlots(now()).price })}</button>}
-              after={<button type="submit" className="btn btn-primary">{copy("offer.start.priced", { price: offerSlots(now()).listPrice })}</button>}
-            />
-          </form>
-          <StartFoot />
+        <Section id="value" band title={<PriceHeading />} body={copy("how.value.body")}>
+          <div className="w-full max-w-md" data-testid={CHECKOUT_TEST_ID}>
+            <PriceBand startAction={startCheckout} scanFirst={`#${START_ID}`} />
+          </div>
         </Section>
 
         <Section id="faq" title={copy("landing.faq.heading")} wide>
@@ -291,9 +268,13 @@ export default function HowItWorksPage(): React.JSX.Element {
               </details>
             ))}
           </div>
+          {/* Proof sits after the questions, so nothing above leads away from Start. */}
+          <a href={OWN_PAGES_URL} className="link link-primary inline-flex min-h-6 items-center self-start">
+            {copy("offer.before.own")}
+          </a>
         </Section>
 
-        <Section id="start" band title={copy("landing.close.heading")}>
+        <Section id={START_ID} band title={copy("landing.close.heading")}>
           <div className="flex min-w-0 flex-col gap-2" data-testid={SCAN_TEST_ID}>
             <ScanForm words={scanFormWords(copy("landing.start.cta"))} />
             <p className="font-mono text-xs text-base-content/70">{copy("landing.hero.assurance")}</p>

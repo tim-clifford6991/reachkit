@@ -14,7 +14,7 @@ function bannerWords(): BannerWords {
     return {
       phase: sale.phase,
       ends: sale.ends,
-      name: copy("offer.banner.name", { name: copy(sale.name) }),
+      name: copy("offer.banner.name", { name: copy(sale.name, offerSlots(new Date(sale.ends - 1))) }),
       price: copy("offer.banner.price", { price }),
       lastPrice: copy("offer.banner.last.price", { price }),
       timer: copy("offer.banner.timer", { endsOn: offerSlots(new Date(sale.ends - 1)).endsOn }),

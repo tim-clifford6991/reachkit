@@ -1,7 +1,7 @@
-// The Stripe Price a subscription started at a moment is sold: the launch Price before `LAUNCH_ENDS_AT`, the list Price from it.
-import { LAUNCH_ENDS_AT } from "@/lib/config/constants";
+// The Stripe Price a subscription started at a moment is sold: the launch Price in the launch phase, the list Price after it.
+import { phaseAt } from "@/lib/account/offer/launch";
 import { env } from "@/lib/config/env";
 
 export function priceIdAt(at: Date): string {
-  return at.getTime() < Date.parse(LAUNCH_ENDS_AT) ? env.STRIPE_PRICE_ID : env.STRIPE_LIST_PRICE_ID;
+  return phaseAt(at).phase === "launch" ? env.STRIPE_PRICE_ID : env.STRIPE_LIST_PRICE_ID;
 }
