@@ -109,13 +109,11 @@ export const writeLeadPage: DraftWriter = async (a) => {
       links: [],
       now: new Date(),
     });
-  // SPEC §2: a pack short of its type's template writes a Q&A, held to what the template asks, never to what a new page must add.
-  // A how-to needs outside sources a lead's pack never holds (SPEC §7), so its page is the Q&A, held to every need but those sources.
-  const lacks = (built: ReturnType<typeof packOf>) => (built.type === "qa" ? built.missing.filter((need) => need !== "outside_sources") : built.missing);
-  const first = packOf(decided);
-  const pack = lacks(first).length === 0 || decided === "qa" ? first : packOf("qa");
-  if (lacks(pack).length > 0) {
-    log({ leadId: a.leadId, outcome: "pack_short", type: pack.type, missing: lacks(pack).join(",") });
+  // SPEC §2: a short pack takes the first template the site's own facts can hold: offering where it states its price, else documentation.
+  let pack = packOf(decided);
+  for (const type of ["offering", "documentation"] as const) if (pack.missing.length > 0) pack = packOf(type);
+  if (pack.missing.length > 0) {
+    log({ leadId: a.leadId, outcome: "pack_short", type: pack.type, missing: pack.missing.join(",") });
     return REFUSED;
   }
   const type = pack.type;

@@ -19,6 +19,7 @@ import { fromStored } from "@/lib/presentation/generated";
 import type { FreePageSection, StoredReport } from "@/lib/scan/report";
 import { comparePrecedence } from "./cluster";
 import type { Candidate } from "./derive/candidate";
+import { brandsOf, rivalBrandOnly, rivalNamesOf, rivalPriceOf } from "./derive/topics";
 import { holderOf, sourceReadingOf, writeCandidates } from "./derive/write";
 import { OUTSIZED, type Opportunity, type Winnability } from "./types";
 import { pointsOf, volumeOrder } from "./rank/points";
@@ -45,13 +46,12 @@ export function rankedFreePages(report: Omit<StoredReport, "freePage">): Candida
     report.rivalSizes.kind === "unmeasured" ? [] : report.rivalSizes.value,
     report.verdict.measuredAt
   );
-  const { candidates } = writeCandidates({
-    siteId: "",
-    scanId: report.scanId,
-    report: { ...report, freePage: null },
-    ownRanked,
-    rankedCounts,
-  });
+  const whole = { ...report, freePage: null };
+  const { candidates } = writeCandidates({ siteId: "", scanId: report.scanId, report: whole, ownRanked, rankedCounts });
+  // A rival's brand or own price is the paid path's to drop; here it only goes last. Domains first, so "rankscale ai" is rankscale.ai.
+  const own = brandsOf({ report: whole, market: null }).own;
+  const rivals = [...(report.rivals.kind === "unmeasured" ? [] : report.rivals.value.map(({ domain }) => ({ name: domain, domain }))), ...rivalNamesOf({ report: whole, market: null })];
+  const rivalsOnly = (query: string | null): number => query !== null && (rivalBrandOnly(query, { market: null, own, rivals: rivals.map(({ name }) => name) }) || rivalPriceOf(query, { own, ownSearched: false, rivals }) !== null) ? 1 : 0;
 
   const ranked = candidates
     .map((candidate) => {
@@ -60,12 +60,12 @@ export function rankedFreePages(report: Omit<StoredReport, "freePage">): Candida
       const unread = !sized && candidate.type === "keyword_page" && unsized;
       const band: Winnability = sized || unread || (candidate.fitBand === OUTSIZED && !unsized) ? (candidate.fitBand ?? OUTSIZED) : demandBand({ volume: volumeOf(candidate), ownRanked });
       const { points } = pointsOf(candidate, { cited: new Set() });
-      return { candidate, band, points };
+      return { candidate, band, points, rival: rivalsOnly(candidate.targetQuery) };
     })
     .filter((entry) => entry.band !== "not-yet")
     .sort(
       (a, b) =>
-        comparePrecedence(a.candidate, b.candidate) ||
+        a.rival - b.rival || comparePrecedence(a.candidate, b.candidate) ||
         BAND_ORDER[a.band] - BAND_ORDER[b.band] ||
         b.points - a.points ||
         volumeOrder(b.candidate) - volumeOrder(a.candidate)

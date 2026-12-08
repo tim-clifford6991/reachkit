@@ -295,13 +295,13 @@ export async function resolveAddress(a: {
   return { kind: "starting", domain };
 }
 
-/** R26: the scan's free page once it is written, read on every render. Any
+/** R26: the scan's free page once it is written, read on every render; a refused one is no longer offered. Any
  *  other state, or a read that fails, is the facts list alone. */
-async function writtenPageOf(report: StoredReport): Promise<{ writtenPage?: WrittenPage }> {
+async function writtenPageOf(report: StoredReport): Promise<{ report?: StoredReport; writtenPage?: WrittenPage }> {
   if (!report.freePage) return {};
   try {
     const read = await leadStore().scanFirstPage(report.scanId);
-    if (!read.ok || read.page?.state !== "written") return {};
+    if (!read.ok || read.page?.state !== "written") return read.ok && read.page?.state === "refused" ? { report: { ...report, freePage: null } } : {};
     return { writtenPage: { title: read.page.title, markdown: read.page.markdown } };
   } catch {
     return {};

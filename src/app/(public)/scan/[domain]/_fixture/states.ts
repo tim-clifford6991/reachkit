@@ -539,6 +539,7 @@ const FIXTURE_ARMS: Readonly<Record<string, (domain: CanonicalDomain) => Address
       control: { kind: "none" },
       correction: { offered: true, as: "first" },
     }),
+    "page-refused.example.com": () => ({ kind: "report", report: { ...FIXTURE_REPORT, freePage: null }, notice: null, control: { kind: "none" }, correction: { offered: true, as: "first" } }),
     "cold-start.example.com": () => ({
       kind: "report",
       report: FIXTURE_COLD_START_REPORT,
