@@ -35,7 +35,7 @@ export function CopyPage(p: {
 
   return (
     <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
-      <button type="button" className="btn btn-soft btn-primary w-full sm:w-auto" onClick={() => void copyPage()} data-testid="first-page-copy">
+      <button type="button" className="btn btn-ghost btn-sm self-start" onClick={() => void copyPage()} data-testid="first-page-copy">
         <Copy size={16} strokeWidth={1.75} aria-hidden />
         {said === "done" ? p.words.copied : p.words.label}
       </button>
