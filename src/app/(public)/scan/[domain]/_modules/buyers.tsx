@@ -23,24 +23,23 @@ export function linkedMost(ai: AiAnswersSection): { domain: string; count: numbe
   return best;
 }
 
-/** One count: the figure, "of" its searches, and what it counts; a competitor's domain is clamped with its whole name on `title`. */
+/** One count: the figure, "of" its searches, and what it counts. A domain never breaks or clamps, so its tile grows to it and wraps. */
 function Count(p: { n: number; of: number; label: string; domain?: string }): React.JSX.Element {
   const [before = "", after = ""] = p.label.split(SLOT);
   return (
-    <li className="rounded-box bg-base-200 flex min-w-0 flex-col gap-0.5 px-3 py-2">
+    <li className="rounded-box bg-base-200 flex flex-1 basis-28 flex-col gap-0.5 px-3 py-2">
       <p className="flex items-baseline gap-1.5">
         <span className="text-3xl leading-none">
           <Num figure>{p.n}</Num>
         </span>
         <span className="text-base-content/70 text-sm">{copy("report.count.of", { total: String(p.of) })}</span>
       </p>
-      {/* The domain takes its own line, so its clamp is the tile's width and never pushes past it. */}
-      <p className="min-w-0 text-xs font-semibold">
+      <p className="text-xs font-semibold">
         {p.domain === undefined ? p.label : (
           <>
             {before}
-            <span className="block min-w-0 *:inline-block">
-              <Num clamp={p.domain}>{p.domain}</Num>
+            <span className="block">
+              <Num>{p.domain}</Num>
             </span>
             {after}
           </>
@@ -58,7 +57,7 @@ export function BuyerCounts(p: { ai: AiAnswersSection | null; presence: Presence
   const google = presence !== null && presence.measuredSearches > 0 ? presence : null;
   if (answered === null && google === null) return null;
   return (
-    <ul className="grid grid-cols-3 gap-2 md:col-span-full xl:col-span-1 xl:w-md" data-testid="report-counts">
+    <ul className="flex flex-wrap gap-2 md:col-span-full xl:col-span-1 xl:max-w-md" data-testid="report-counts">
       {google === null ? null : <Count n={google.you.top10Count} of={google.measuredSearches} label={copy("report.count.google")} />}
       {answered === null ? null : <Count n={answered.customerCitations} of={answered.answeredSearches} label={copy("report.count.ai")} />}
       {answered === null || rival === null ? null : (
