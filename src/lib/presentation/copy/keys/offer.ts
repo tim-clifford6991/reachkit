@@ -70,6 +70,7 @@ export const OFFER_COPY = Object.freeze({
   "offer.banner.label": "Offer",
   "offer.card.badge": "{name}",
   "offer.card.now.desc": "Yours for as long as you stay. New customers pay {listPrice} from {listFrom}.",
+  "offer.card.now.ladder": "Yours for as long as you stay. New customers pay {listPrice} from {listFrom}, then {standingPrice} from {standingFrom}.",
   "offer.card.later.line": "New customers pay {listPrice} a month from {listFrom}.",
   "offer.card.until": "Start by 23:59 UTC on {endsOnFull}.",
   "offer.guarantee.title": "{guaranteeDays}-Day Worth-It Guarantee",
@@ -89,8 +90,8 @@ export const OFFER_COPY = Object.freeze({
   "offer.setup.place": "Founding Place {place} Is Yours.",
   "offer.setup.place.line": "{price} a month, locked while you stay. Next: your setup call.",
   "offer.setup.help.all": "Stuck? Email us at {address} and we’ll help you finish.",
-  "offer.setup.late": "You keep the full plan and the {guaranteeDays}-Day Worth-It Guarantee. The founder places filled up just before you started.",
-  "offer.billing.place": "Founder place {place} of {places}",
+  "offer.setup.late": "You keep the full plan and the {guaranteeDays}-Day Worth-It Guarantee. The founding places filled up just before you started.",
+  "offer.billing.place": "Founding place {place} of {places}",
   "offer.setup.book": "Book My Setup Call",
   // The price a lead or former customer is offered at send time: the launch price before the end, the plain one after.
   // The pricing card, top to bottom: what you get, its cost elsewhere, how that is valued, the founder's extras, and the price.

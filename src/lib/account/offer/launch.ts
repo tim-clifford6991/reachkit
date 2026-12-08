@@ -21,14 +21,14 @@ const SALES = [
   { phase: "launch", name: "offer.name.launch", cents: PRICE_EUR_CENTS, ends: Date.parse(FOUNDING_ENDS_AT) },
   { phase: "kickstart", name: "offer.name.kickstart", cents: KICKSTART_PRICE_EUR_CENTS, ends: Date.parse(KICKSTART_ENDS_AT) },
 ] as const;
+const [LAUNCH, KICKSTART] = SALES;
 
 export type Phase = (typeof SALES)[number]["phase"] | "standing";
 
 /** The phase at `at` as fixed UTC instants, with its sale: the open one, or the last once all have ended. */
 export function phaseAt(at: Date): { phase: Phase; sale: (typeof SALES)[number]; nextCents: number } {
-  const [launch, kickstart] = SALES;
-  if (at.getTime() < launch.ends) return { phase: launch.phase, sale: launch, nextCents: kickstart.cents };
-  return { phase: at.getTime() < kickstart.ends ? kickstart.phase : "standing", sale: kickstart, nextCents: LIST_PRICE_EUR_CENTS };
+  if (at.getTime() < LAUNCH.ends) return { phase: LAUNCH.phase, sale: LAUNCH, nextCents: KICKSTART.cents };
+  return { phase: at.getTime() < KICKSTART.ends ? KICKSTART.phase : "standing", sale: KICKSTART, nextCents: LIST_PRICE_EUR_CENTS };
 }
 
 /** `days` is whole days left to `ends`, rounded up, and only meaningful before it. */
@@ -69,6 +69,18 @@ export function offerSlots(at: Date) {
     callMinutes: String(OFFER_CALL_MINUTES),
   };
 }
+
+/** The whole ladder as fixed figures, for text that must hold in every phase and never reads a clock. */
+export const LADDER_SLOTS = Object.freeze({
+  launchPrice: euros(LAUNCH.cents),
+  launchEnds: utc(LAUNCH.ends - 1, true),
+  kickstartPrice: euros(KICKSTART.cents),
+  kickstartFrom: utc(LAUNCH.ends, true),
+  kickstartEnds: utc(KICKSTART.ends - 1, true),
+  standingPrice: euros(LIST_PRICE_EUR_CENTS),
+  standingFrom: utc(KICKSTART.ends, true),
+  guaranteeDays: String(GUARANTEE_DAYS),
+});
 
 /** The price a checkout started at `at` is sold, as printed. */
 export const priceAt = (at: Date): string => euros(priceCentsAt(at));

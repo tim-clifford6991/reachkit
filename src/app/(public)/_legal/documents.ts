@@ -10,8 +10,7 @@
 // no branch in the renderer to extend.
 import { Ban, Cookie, Database, Download, type LucideIcon } from "lucide-react";
 import { ERASURE_DAYS } from "@/lib/config/constants";
-import { offerSlots } from "@/lib/account/offer/launch";
-import { now } from "@/lib/config/now";
+import { LADDER_SLOTS } from "@/lib/account/offer/launch";
 import type { CopyKey } from "@/lib/presentation/copy";
 
 /** The three sentences a legal page is made of: its title, the date the
@@ -57,10 +56,7 @@ export const TERMS: LegalDocument = Object.freeze({
   title: "legal.terms.title",
   updated: "legal.terms.updated",
   body: "legal.terms.body",
-  // Read when the page is built, so the price lock names the sale on sale then.
-  get vars() {
-    return offerSlots(now());
-  },
+  vars: LADDER_SLOTS,
   path: "/terms",
 });
 
