@@ -40,6 +40,13 @@ const FIXTURE_MARKDOWN = [
   "No. Each tool here keeps your events until you choose to move them.",
 ].join("\n\n");
 
+/** The notes' arm: a section written from one page, one from four (three named, one counted), and one from none. */
+const FIXTURE_BUILT = (domain: string): FreePageSection["built"] => [
+  { heading: "What to look for", from: [`https://${domain}/pricing`] },
+  { heading: "Six tools compared", from: ["/features", "/integrations", "/docs/events", "/blog/warehouse"].map((path) => `https://${domain}${path}`) },
+  { heading: "Questions buyers ask", from: [] },
+];
+
 function written(report: StoredReport, title: string, markdown: string): Extract<FirstPageState, { kind: "written" }> {
   return {
     kind: "written",
@@ -56,6 +63,10 @@ function written(report: StoredReport, title: string, markdown: string): Extract
 
 const FIXTURES: Readonly<Record<string, () => FirstPageState>> = {
   "example-written": () => written(FIXTURE_REPORT, FIXTURE_REPORT.freePage?.title.text ?? "", FIXTURE_MARKDOWN),
+  "example-notes": () => {
+    const page = written(FIXTURE_REPORT, FIXTURE_REPORT.freePage?.title.text ?? "", FIXTURE_MARKDOWN);
+    return { ...page, section: page.section === null ? null : { ...page.section, built: FIXTURE_BUILT(page.domain) } };
+  },
   "example-writing": () => ({ kind: "writing", domain: FIXTURE_REPORT.domain, scanId: FIXTURE_REPORT.scanId }),
   "example-failed": () => ({ kind: "failed", domain: FIXTURE_REPORT.domain, cause: FIRST_PAGE_UNAVAILABLE_COPY["writing-failed"] }),
   "example-removed": () => ({ kind: "removed", domain: "removed.example.com" }),

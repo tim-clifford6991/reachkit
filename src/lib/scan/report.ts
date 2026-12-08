@@ -163,12 +163,12 @@ export interface FreePageSection {
   slug: GeneratedText;
   /** The search the page targets and its monthly volume: the page's own target, not a per-question volume. */
   target: { keyword: string; volume: number };
-  /** The rival this page is written to overtake, where there is one. */
-  beats: string | null;
+  beats: string | null; // the rival this page is written to overtake, where there is one
   /** The opportunity type, rendered as written by the copy key for it. */
   format: string;
   /** How many pages the scan found in total — "page 1 of {N}". */
   totalPages: number;
+  built?: readonly { heading: string; from: readonly string[] }[]; // each H2 of the written page and the urls it was written from
 }
 
 /** What `GET /scan/{domain}` renders. One date governs the whole blob:

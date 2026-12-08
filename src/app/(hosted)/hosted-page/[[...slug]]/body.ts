@@ -33,8 +33,15 @@ export function readingMinutes(bodyMd: string): number {
   return Math.max(1, Math.round(words / WORDS_A_MINUTE));
 }
 
-/** A stored body as its hosted page draws it, under a frame's own `<h2>` title, so the screen's `<h1>` stays the only one. */
-export function framedBodyHtml(a: { bodyMd: string; title: string; say: Say }): string {
+/** A stored body as its hosted page draws it, under a frame's own `<h2>` title, so the screen's `<h1>` stays the only one; cut
+ *  before each section's heading, so a note can stand beside each: the opening first, then each section with its heading's text. */
+export function framedSections(a: { bodyMd: string; title: string; say: Say }): { heading: string | null; html: string }[] {
   const blocks = withoutRepeatedTitle(labelledIn(parseMarkdown(a.bodyMd), a.say), a.title);
-  return toHtml(withHeadingIds(demoteHeadings(headingsUnderTitle(blocks))).blocks, HOSTED_BODY_CLASSES);
+  const cut: { heading: string | null; blocks: Block[] }[] = [{ heading: null, blocks: [] }];
+  for (const block of withHeadingIds(demoteHeadings(headingsUnderTitle(blocks))).blocks) {
+    // Under the frame's title a section's own heading is an `<h3>`.
+    if (block.kind === "heading" && block.level === 3) cut.push({ heading: inlineText(block.children), blocks: [] });
+    cut.at(-1)!.blocks.push(block);
+  }
+  return cut.filter((part) => part.blocks.length > 0).map((part) => ({ heading: part.heading, html: toHtml(part.blocks, HOSTED_BODY_CLASSES) }));
 }

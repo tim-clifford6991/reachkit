@@ -88,8 +88,8 @@ export const EXTRA_SEGMENT_VALUES: Readonly<Record<string, readonly string[]>> =
   "[tool]": ["seobility-competitor-analysis"],
   /** The report that measured nothing: one button, no price, no bar; and the report whose free page was refused. */
   "[domain]": ["unread.example.com", "page-refused.example.com"],
-  /** The free page being written, not written, and taken down (a redirect to its report's removed answer). */
-  "[leadId]": ["example-writing", "example-failed", "example-removed"],
+  /** The free page with its section notes, being written, not written, and taken down (a redirect to its report's removed answer). */
+  "[leadId]": ["example-notes", "example-writing", "example-failed", "example-removed"],
 };
 
 /** The query a page is swept with, where its bare address only redirects or a query changes its lines. */
@@ -120,6 +120,7 @@ export const ROUTE_REFERENCE: Readonly<Record<string, `S${number}`>> = {
   "/scan/page-refused.example.com": "S2",
   /** REFERENCE: S2 — Free report, the nearest approved screen: a lead's free page beside the report's price card (#3822) */
   "/first-page/example-written": "S2",
+  "/first-page/example-notes": "S2",
   "/first-page/example-writing": "S2",
   "/first-page/example-failed": "S2",
   "/first-page/example-removed": "S2",
