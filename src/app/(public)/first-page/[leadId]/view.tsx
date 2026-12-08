@@ -1,15 +1,16 @@
 // The free page's screen (boards rDraftA, rDraftPhone, rDraftStates): the header, the article as its hosted page draws it in a browser
 // frame, the report's searches, and the report's price card beside them; one DOM order, the phone's, with the card placed at `lg`.
 import type React from "react";
+import { Fragment } from "react";
 import Link from "next/link";
-import { Clock } from "lucide-react";
+import { Clock, Link as LinkIcon } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
 import { copyInto } from "@/lib/presentation/copy/reader";
 import { hostFor } from "@/lib/publish/destinations/hosted/label";
 import { parseMarkdown, renderMarkdownHtml } from "@/lib/publish/render/markdown";
 import { Surface } from "@/ui/layout";
 import { QuietCardBody, QuietPage } from "@/app/_quiet/QuietCard";
-import { framedBodyHtml, readingMinutes, withoutRepeatedTitle } from "@/app/(hosted)/hosted-page/[[...slug]]/body";
+import { framedSections, readingMinutes, withoutRepeatedTitle } from "@/app/(hosted)/hosted-page/[[...slug]]/body";
 import { startReportCheckout } from "../../scan/[domain]/_address/checkout";
 import { MissingPagesList } from "../../scan/[domain]/_modules/missing-pages";
 import { PriceCard } from "../../scan/[domain]/_modules/pricing";
@@ -17,6 +18,54 @@ import { CopyPage } from "./copy-page";
 import type { FirstPageState } from "./state";
 
 type Written = Extract<FirstPageState, { kind: "written" }>;
+type Section = NonNullable<Written["section"]>;
+
+/** How many of a section's pages a note names before it counts the rest. */
+const NOTE_PAGES = 3;
+/** At `xl` the frame's own grid holds the notes' column; its chrome moves onto the article's cells so the notes sit outside it. */
+const NOTED = "xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:gap-x-6 xl:overflow-visible xl:rounded-none xl:border-0 xl:bg-transparent";
+const CELL = "xl:col-start-2 xl:border-x xl:border-base-300 xl:bg-base-100";
+
+/** A source address as host and path, never a link: nothing leads the reader off their page. */
+const addressOf = (url: string): string => {
+  try {
+    const at = new URL(url);
+    return `${at.hostname.replace(/^www\./, "")}${at.pathname.replace(/\/+$/, "")}`;
+  } catch {
+    return url;
+  }
+};
+
+/** One section's note: the opening says its search, a section the pages it was written from, and one with none says so. */
+function Note(p: { heading: string | null; section: Section; built: NonNullable<Section["built"]>; pad: string }): React.JSX.Element {
+  const from = p.built.find((entry) => entry.heading === p.heading)?.from ?? [];
+  const rest = from.length - NOTE_PAGES;
+  const [before = "", after = ""] = copy("free-page.source", { source: "\n" }).split("\n");
+  const line = "text-base-content/70 text-sm";
+  return (
+    <div className={`flex min-w-0 flex-col gap-1 px-5 pt-6 md:px-8 xl:col-start-1 xl:px-0 ${p.pad}`}>
+      {p.heading === null ? (
+        <p className={line}>{copy("first-page.note.search", { search: p.section.target.keyword, volume: p.section.target.volume.toLocaleString("en-US") })}</p>
+      ) : from.length === 0 ? (
+        <p className={line}>{copy("first-page.note.none")}</p>
+      ) : (
+        <>
+          {from.slice(0, NOTE_PAGES).map((url) => (
+            <p key={url} className={`${line} flex min-w-0 items-start gap-1`}>
+              <LinkIcon size={14} strokeWidth={1.75} className="mt-1 shrink-0" aria-hidden />
+              <span className="min-w-0">
+                {before}
+                <span className="font-mono break-all">{addressOf(url)}</span>
+                {after}
+              </span>
+            </p>
+          ))}
+          {rest > 0 ? <p className={line}>{rest === 1 ? copy("first-page.note.more.one") : copy("first-page.note.more", { n: rest })}</p> : null}
+        </>
+      )}
+    </div>
+  );
+}
 
 const CHIP = "badge badge-soft badge-sm h-auto min-h-6 py-1 text-start whitespace-normal";
 
@@ -87,22 +136,38 @@ function WrittenPage(p: { state: Written }): React.JSX.Element {
   const markdown = titled ? state.markdown : `# ${state.title}\n\n${state.markdown}`;
   const slug = state.section?.slug.text;
   const host = hostFor({ label: null, domain: state.domain });
+  const parts = framedSections({ bodyMd: state.markdown, title: state.title, say });
+  // A page written before the notes has no `built`: no column and no gap, never a guess.
+  const built = state.section?.built;
+  const noted = state.section !== null && built !== undefined;
+  const rows = noted ? parts : [{ heading: null, html: parts.map((part) => part.html).join("\n") }];
+  const cell = noted ? CELL : "";
   return (
     <WithOffer domain={state.domain} scanId={state.scanId}>
       <Header state={state} html={renderMarkdownHtml(markdown)} markdown={markdown} />
       <figure className="flex min-w-0 flex-col gap-2" data-testid="first-page-article">
-        <div className="mockup-browser border-base-300 bg-base-100 border">
-          <div className="mockup-browser-toolbar">
+        <div className={`mockup-browser border-base-300 bg-base-100 border ${noted ? NOTED : ""}`}>
+          <div className={`mockup-browser-toolbar ${noted ? `${CELL} xl:rounded-t-box xl:my-0 xl:border-t xl:py-3` : ""}`}>
             <div className="input h-auto w-full min-w-0 flex-wrap gap-2 py-1">
               <span className="min-w-0 font-mono break-all whitespace-normal">{slug === undefined ? host : `${host}/${slug}`}</span>
               <span className="badge badge-sm">{copy("first-page.not-live")}</span>
             </div>
           </div>
-          <div lang={state.language} className="border-base-300 flex min-w-0 flex-col gap-2 border-t px-5 py-6 md:px-8">
+          {noted ? <p className="text-primary hidden text-xs font-semibold tracking-wide uppercase xl:col-start-1 xl:block xl:pt-6">{copy("first-page.notes.heading")}</p> : null}
+          <div lang={state.language} className={`border-base-300 flex min-w-0 flex-col gap-2 border-t px-5 pt-6 md:px-8 ${cell}`}>
             <h2 className="text-2xl font-bold text-balance">{state.title}</h2>
             <p className="text-base-content/70 text-sm">{say("hosted.readingTime", { minutes: String(readingMinutes(state.markdown)) })}</p>
-            <div className="prose max-w-none" dangerouslySetInnerHTML={{ __html: framedBodyHtml({ bodyMd: state.markdown, title: state.title, say }) }} />
           </div>
+          {rows.map((part, i) => {
+            const pad = !noted ? "" : part.heading === null ? "xl:pt-2" : "xl:pt-6";
+            const last = i < rows.length - 1 ? "" : noted ? "pb-6 xl:rounded-b-box xl:border-b" : "pb-6";
+            return (
+              <Fragment key={`${i}-${part.heading ?? ""}`}>
+                {noted ? <Note heading={part.heading} section={state.section!} built={built} pad={pad} /> : null}
+                <div lang={state.language} className={`prose max-w-none min-w-0 px-5 pt-2 md:px-8 ${cell} ${pad} ${last}`} dangerouslySetInnerHTML={{ __html: part.html }} />
+              </Fragment>
+            );
+          })}
         </div>
         <figcaption className="text-base-content/70 text-xs">{copy("first-page.caption")}</figcaption>
       </figure>

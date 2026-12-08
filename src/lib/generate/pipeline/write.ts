@@ -45,11 +45,13 @@ export interface FaqEntry {
 const TITLES = z.array(z.string());
 const TAKEAWAYS = z.array(z.string());
 const SECTION = { key: z.string(), heading: z.string(), body: z.string() };
+// The free page's notes say which of the lead's own pages each section was written from; the paid call is never asked.
+const FROM = z.array(z.string());
 const ENTRY = { question: z.string(), answer: z.string() };
 const SECTIONS = z.array(z.strictObject(SECTION));
 const FAQ = z.array(z.strictObject(ENTRY));
 // A list sent as text may echo a key the template showed it (a section's `block`): the key is dropped, not the page.
-const READ = { sections: z.array(z.object({ ...SECTION, heading: z.string().nullable() })), faq: z.array(z.object(ENTRY)) };
+const READ = { sections: z.array(z.object({ ...SECTION, heading: z.string().nullable(), from: FROM.optional() })), faq: z.array(z.object(ENTRY)) };
 
 type ListName = "titles" | "takeaways" | "sections" | "faq";
 const isText = (list: ListName): boolean => list === "titles" || list === "takeaways";
@@ -92,6 +94,7 @@ const ANSWER_SCHEMA = z.strictObject({
   /** An update's note of what changed, in one sentence; empty otherwise. */
   updated: z.string(),
 });
+const FREE_SCHEMA = ANSWER_SCHEMA.extend({ sections: listOrText("sections", z.array(z.strictObject({ ...SECTION, from: FROM }))) });
 
 /** What the writer returns: the page in the template's parts. */
 export interface PageParts {
@@ -100,7 +103,7 @@ export interface PageParts {
   description: string;
   answer: string;
   takeaways: z.infer<typeof TAKEAWAYS>;
-  sections: z.infer<typeof SECTIONS>;
+  sections: (z.infer<typeof SECTIONS>[number] & { from?: string[] })[];
   closing: string;
   faq: z.infer<typeof FAQ>;
   updated: string;
@@ -150,7 +153,7 @@ function listOf<T extends z.ZodType>(list: ListName, schema: T, value: unknown):
 /** The answer as the page's parts, or `undeterminable` (`list_unread`) where
  *  a list that came back as text is not that list: that answer is never
  *  bought again, as the same input fails the same way. */
-function partsOf(answer: Measured<z.infer<typeof ANSWER_SCHEMA>>): Measured<PageParts> {
+function partsOf(answer: Measured<z.infer<typeof ANSWER_SCHEMA | typeof FREE_SCHEMA>>): Measured<PageParts> {
   if (answer.kind === "unmeasured") return answer;
   const value = answer.value;
   let unread = false;
@@ -344,6 +347,7 @@ function taskFor(a: WriteInputs): string {
             ...(a.pack.live?.cause === "stale_prices" ? [STALE_PRICES_TASK] : []),
           ].join(" ")
       : "`updated` is empty.",
+    ...(a.free === true ? ["Each section's `from` is the `url` of every `pack.facts` entry its body states, exactly as given; empty where it states none."] : []),
     "`rules` hold throughout, and `honesty` says how this business appears on the page.",
   ].join(" ");
 }
@@ -404,7 +408,7 @@ export async function writePage(c: CostContext, a: WriteInputs): Promise<Measure
     await llm(c, {
       site: a.free === true ? "generate.write_free" : "generate.write",
       tier: a.tier ?? "writer",
-      schema: ANSWER_SCHEMA,
+      schema: a.free === true ? FREE_SCHEMA : ANSWER_SCHEMA,
       input: inputFor(a),
       instructions: INSTRUCTIONS,
       ...(a.pack.locale === undefined ? {} : { locale: a.pack.locale }),

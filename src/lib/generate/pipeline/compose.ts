@@ -452,6 +452,8 @@ export interface LaidSection {
   /** How many numbered items it lists, where it lists two or more: a count
    *  the page's title may state (issue 1389, "in 5 steps"). */
   items?: number;
+  /** The free page's urls it was written from, as the writer named them. */
+  from?: readonly string[];
 }
 
 export interface LaidPage {
@@ -522,7 +524,7 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
     seen.add(key);
     const slot = slotKey(section.key);
     const body = sectionBody(section.body, heading);
-    return [{ key: slot, heading, body: slot === "business" ? withPromisesAtMost(body, a.promises) : body }];
+    return [{ key: slot, heading, body: slot === "business" ? withPromisesAtMost(body, a.promises) : body, from: section.from }];
   });
   // Issue 1521: an update keeps its live short answer where nothing it
   // says changed; the writer rewrites it only where the answer did.
@@ -537,9 +539,9 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
   const cleaned = (text: string): string => recased(sentenceCase(tidyText(collapse(text)), proper), cased);
   const unclaimed = a.unclaimed ?? ((line: string) => line);
   const description = fitDescription(tidyText(collapse(unclaimed(parts.description))), kept?.answer ?? parts.answer);
-  const laid = sections.map(({ key, heading, body }) => {
+  const laid = sections.map(({ key, heading, body, from }) => {
     const items = numberedItems(body);
-    return { key, heading, ...(items > 1 ? { items } : {}) };
+    return { key, heading, ...(items > 1 ? { items } : {}), ...(from === undefined ? {} : { from }) };
   });
   const proposed = parts.titles.map((each) => cleaned(unclaimed(each))).filter((each) => each !== "");
   const title =

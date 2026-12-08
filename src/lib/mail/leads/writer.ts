@@ -14,6 +14,8 @@ import { storedAsk } from "@/lib/generate/pipeline/research";
 import { completeTables } from "@/lib/generate/pipeline/sources";
 import { titleRuleFor } from "@/lib/generate/pipeline/title";
 import { writePage } from "@/lib/generate/pipeline/write";
+import { urlKey } from "@/lib/generate/links/select";
+import { inlineText, parseMarkdown } from "@/lib/publish/render/markdown";
 import { pickTitle } from "@/lib/generate/rules/title";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { runHardRules } from "@/lib/generate/rules";
@@ -171,10 +173,19 @@ export const writeLeadPage: DraftWriter = async (a) => {
         return REFUSED;
       }
       log({ leadId: a.leadId, outcome: "passed", type, words: bodyWords(markdown), warned: outcome.failed.map((f) => f.rule).join(","), costCents: Math.round(cost.spentCents()) });
-      return { written: true, title: laid.body.title, markdown, card };
+      return { written: true, title: laid.body.title, markdown, card: card === null ? null : { ...card, ...builtOf(markdown, laid.sections, pack.facts) } };
     }
   );
 };
+
+/** Each H2 as the stored page prints it, with the urls of the pack's facts its section named; a url the pack does not hold is
+ *  dropped. Where the H2s and the laid sections do not pair one to one, no notes, never a guess. */
+function builtOf(markdown: string, sections: readonly { from?: readonly string[] }[], facts: readonly { url: string }[]) {
+  const own = new Map(facts.map((fact) => [urlKey(fact.url) ?? "", fact.url] as const).filter(([key]) => key !== ""));
+  const headings = parseMarkdown(markdown).flatMap((block) => (block.kind === "heading" && block.level === 2 ? [inlineText(block.children)] : []));
+  if (headings.length !== sections.length) return {};
+  return { built: sections.map((section, i) => ({ heading: headings[i]!, from: [...new Set((section.from ?? []).flatMap((url) => own.get(urlKey(url) ?? "") ?? []))] })) };
+}
 
 function stepFailed(leadId: string, step: string): WriteResult {
   log({ leadId, outcome: "step_failed", step });
