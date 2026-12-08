@@ -553,14 +553,18 @@ function SetupOffer(p: { launchPrice: string | null; place: number | null; late:
         {/* A place is only taken at the Founding 20 Launch price. */}
         <strong>{copy("offer.setup.place", { place: String(p.place) })}</strong>
         {` ${copy("offer.setup.place.line", { price: p.launchPrice ?? euros(PRICE_EUR_CENTS) })} `}
+        {/* The call is promised only where it can be booked. */}
         {OFFER_BOOKING_URL === "" ? (
           mail(copy("offer.founder"))
         ) : (
-          <a className="link link-primary inline-flex items-center gap-1" href={OFFER_BOOKING_URL} target="_blank" rel="noopener">
-            {copy("offer.setup.book")}
-            <ExternalLink aria-hidden size={16} strokeWidth={1.75} />
-            <span className="sr-only">{copy("draft.live.new-tab")}</span>
-          </a>
+          <>
+            {`${copy("offer.setup.place.call")} `}
+            <a className="link link-primary inline-flex items-center gap-1" href={OFFER_BOOKING_URL} target="_blank" rel="noopener">
+              {copy("offer.setup.book")}
+              <ExternalLink aria-hidden size={16} strokeWidth={1.75} />
+              <span className="sr-only">{copy("draft.live.new-tab")}</span>
+            </a>
+          </>
         )}
       </p>
     );

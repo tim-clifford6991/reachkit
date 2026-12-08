@@ -49,7 +49,6 @@ import { headers } from "next/headers";
 import { networkKeyOf } from "@/lib/scan/admission";
 import { canonicalRedirect } from "./_address/canonical";
 import { AddressView } from "./_address/view";
-import { OfferLine } from "../../_chrome/OfferLine";
 import type { AddressState } from "./_address/state";
 import { resolveAddress } from "./_address/resolve";
 import { fixtureStateFor } from "./_fixture/states";
@@ -142,9 +141,6 @@ export default async function ScanAddressPage({
   // A refused checkout from this report's offer comes back with its marker, and the offer states it in its own line.
   const checkoutRefused = refusalIn((await searchParams)?.[CHECKOUT_QUERY_KEY]);
   return (
-    <>
-      <OfferLine see />
-      <AddressView state={state} offer={{ refused: checkoutRefused, taken: await takenNow() }} />
-    </>
+    <AddressView state={state} offer={{ refused: checkoutRefused, taken: await takenNow() }} />
   );
 }

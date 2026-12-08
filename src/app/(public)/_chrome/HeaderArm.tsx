@@ -47,7 +47,7 @@ function armHere(pathname: string | null): HeaderAction {
  * else it is a link to that field on the landing. The header's *Start free*
  * is this (SPEC §1 One field).
  */
-function ToField(p: { className: string; children: React.ReactNode }): React.JSX.Element {
+export function ToField(p: { className: string; children: React.ReactNode }): React.JSX.Element {
   return armHere(usePathname()).kind === "landing" ? (
     <button type="button" className={p.className} onClick={focusField}>
       {p.children}

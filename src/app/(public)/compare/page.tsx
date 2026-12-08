@@ -10,7 +10,6 @@ import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
 import { cardLines, COMPARISONS, COMPARISON_GROUPS, type Comparison } from "../_library";
 import { BAND, CompareCard, GROUP_ICON, LearnClose, LibraryPage, ScanJump, Tile, Trademarks, PlanLine } from "../_library/parts";
-import { OfferLine } from "../_chrome/OfferLine";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.compare);
 
@@ -61,8 +60,6 @@ export default function ComparePage(): React.JSX.Element {
     (g) => g.entries.length > 0
   );
   return (
-    <>
-    <OfferLine see />
     <LibraryPage
       testId={PAGE_TEST_ID}
       title={copy("compare.title", { count: COMPARISONS.length })}
@@ -121,6 +118,5 @@ export default function ComparePage(): React.JSX.Element {
       <LearnClose variant="compare" />
       <Trademarks />
     </LibraryPage>
-    </>
   );
 }

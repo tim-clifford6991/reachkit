@@ -2,7 +2,7 @@
 // founder's extras. Every figure is computed from `OFFER_VALUES`; no copy key types one, and no rate is printed.
 import type React from "react";
 import { OFFER_VALUES, USD_PER_EUR } from "@/lib/config/constants";
-import { DAYS_SLOT, LEFT_SLOT, euros, offerSlots, phaseAt, type LaunchState } from "@/lib/account/offer/launch";
+import { LEFT_SLOT, euros, offerSlots, phaseAt, type LaunchState } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { HOW_FACTS } from "@/app/(public)/_how/facts";
@@ -138,10 +138,3 @@ export function Extras(p: { taken?: number | null }): React.JSX.Element {
     />
   );
 }
-
-/** The save heading's three arms, for the browser leaf to pick with the reader's own day count. */
-export const saveWords = (): { before: string; count: string; last: string } => ({
-  before: copy("offer.card.save.title", slots()),
-  count: copy("offer.card.save.days.title", { ...slots(), days: DAYS_SLOT }),
-  last: copy("offer.card.save.last.title", slots()),
-});

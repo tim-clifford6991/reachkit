@@ -10,14 +10,13 @@ import {
   PRICE_EUR_CENTS,
 } from "@/lib/config/constants";
 
-const DAY_MS = 86_400_000;
-/** The day count starts this many days before a sale's end. */
-const COUNT_DAYS = 14;
+/** A sale's last hours: its clock's chips turn white and its line says so. */
+export const LAST_HOURS_MS = 72 * 3_600_000;
 /** The places left are said once this many are taken; below it, "for the first {places}". */
 const PLACES_SAID_FROM = 5;
 
 /** The two sales in order, each with its copy name; the standing price follows the last. */
-const SALES = [
+export const SALES = [
   { phase: "launch", name: "offer.name.launch", cents: PRICE_EUR_CENTS, ends: Date.parse(FOUNDING_ENDS_AT) },
   { phase: "kickstart", name: "offer.name.kickstart", cents: KICKSTART_PRICE_EUR_CENTS, ends: Date.parse(KICKSTART_ENDS_AT) },
 ] as const;
@@ -31,14 +30,11 @@ export function phaseAt(at: Date): { phase: Phase; sale: (typeof SALES)[number];
   return { phase: at.getTime() < KICKSTART.ends ? KICKSTART.phase : "standing", sale: KICKSTART, nextCents: LIST_PRICE_EUR_CENTS };
 }
 
-/** `days` is whole days left to `ends`, rounded up, and only meaningful before it. */
-export type LaunchState = { arm: "before" | "count" | "after"; days: number; ends: number };
+export type LaunchState = { arm: "before" | "after"; ends: number };
 
 /** Counted to the sale's end as one fixed moment, never the reader's local date; the browser passes the served sale's end. */
 export function launchState(at: Date, ends: number = phaseAt(at).sale.ends): LaunchState {
-  const days = Math.ceil((ends - at.getTime()) / DAY_MS);
-  if (days <= 0) return { arm: "after", days: 0, ends };
-  return { arm: days > COUNT_DAYS ? "before" : "count", days, ends };
+  return { arm: at.getTime() < ends ? "before" : "after", ends };
 }
 
 /** The monthly price of a subscription whose checkout starts at `at`. */
@@ -85,15 +81,8 @@ export const LADDER_SLOTS = Object.freeze({
 /** The price a checkout started at `at` is sold, as printed. */
 export const priceAt = (at: Date): string => euros(priceCentsAt(at));
 
-/** The slot a server-composed count string leaves for the reader's own day count. */
-export const DAYS_SLOT = "{days}";
 /** The slot a server-composed string leaves for the founder places still open. */
 export const LEFT_SLOT = "{left}";
-
-/** The arm to draw: `last` is the final day, where "1 days" would otherwise be printed. */
-export function armOf(state: LaunchState): "before" | "count" | "last" | "after" {
-  return state.arm === "count" && state.days <= 1 ? "last" : state.arm;
-}
 
 /** What the founder places say: `first` below the count's start or where it was not read, never a guessed number. */
 export function placesSaid(taken: number | null): { kind: "first" } | { kind: "left"; left: number } | { kind: "gone" } {

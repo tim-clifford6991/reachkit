@@ -28,7 +28,6 @@ import { HOW_FACTS as F } from "../_how/facts";
 import { EXAMPLES } from "../_how/specimen";
 import { Head } from "../_library/head";
 import { AsWeRead, PageWithSources, QuestionList, WeekOfPages, WhatToExpect, WhoGetsThem, YourPart } from "../_how/visuals";
-import { OfferLine } from "../_chrome/OfferLine";
 import { launchState, offerSlots, priceAt } from "@/lib/account/offer/launch";
 import { ByLaunch } from "../_chrome/launch-leaf";
 import { OWN_PAGES_URL } from "../_how/facts";
@@ -224,8 +223,6 @@ function questions(): readonly Question[] {
 
 export default function HowItWorksPage(): React.JSX.Element {
   return (
-    <>
-    <OfferLine see />
     <Surface
       arms={{
         compact: {
@@ -304,6 +301,5 @@ export default function HowItWorksPage(): React.JSX.Element {
         </Section>
       </main>
     </Surface>
-    </>
   );
 }

@@ -35,13 +35,12 @@ import { LADDER_SLOTS, launchState, offerSlots, phaseAt, type LaunchState } from
 import { now } from "@/lib/config/now";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { FLOAT } from "@/ui/lift";
-import { barWords } from "../../../_chrome/offer-sentence";
-import { ArmText, ByLaunch } from "../../../_chrome/launch-leaf";
+import { ByLaunch } from "../../../_chrome/launch-leaf";
 import { Num } from "../_address/measured";
 import { WhenRefused } from "../../../pricing/refused";
 import type { CheckoutRefusal } from "../../../pricing/state";
 import { BarStart, OfferBar } from "./offer-bar";
-import { Extras, saveWords, Stack } from "./offer-stack";
+import { Extras, Stack } from "./offer-stack";
 
 /** The static pricing page's `refused`: the marker is read in the browser. */
 export const REFUSED_IN_QUERY = "query" as const;
@@ -68,7 +67,7 @@ function LaunchPrice(p: { served: LaunchState; center: boolean }): React.JSX.Ele
   return (
     <div className={`flex flex-col gap-3 ${p.center ? "items-center text-center" : ""}`}>
       <h3 className="text-2xl font-bold text-balance">
-        <ArmText served={p.served} words={saveWords()} />
+        <ByLaunch served={p.served} launch={copy("offer.card.save.title", offerSlots(now()))} after={null} />
       </h3>
       <Figure price={offerSlots(now()).price} />
       {/* The one place on the card that prints the list price and its date, so it is never muted. */}
@@ -149,7 +148,7 @@ export function PhoneOfferBar(p: { startAction: () => Promise<void>; refused?: R
     <OfferBar
       served={served()}
       words={{
-        ...barWords(),
+        line: copy("offer.bar.before", offerSlots(now())),
         refused: { refused: copy(REFUSAL_LINE.refused), limited: copy(REFUSAL_LINE.limited) },
       }}
       refused={p.refused}

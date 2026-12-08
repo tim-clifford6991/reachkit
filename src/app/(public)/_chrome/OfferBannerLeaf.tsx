@@ -1,0 +1,85 @@
+"use client";
+// The offer banner's drawing; it holds no copy key, so the registry stays out of the public bundle.
+import type React from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { LAST_HOURS_MS, phaseAt, type Phase } from "@/lib/account/offer/launch";
+import { ToField } from "./HeaderArm";
+import { Clock, useSecond, type ClockUnits } from "./launch-leaf";
+
+type SaleWords = { phase: Phase; ends: number; name: string; price: string; lastPrice: string; timer: string };
+export type BannerWords = {
+  label: string;
+  sales: SaleWords[];
+  struck: string;
+  standard: string;
+  last: string;
+  never: string;
+  endsIn: string;
+  see: string;
+  standing: string;
+  scan: string;
+  units: ClockUnits;
+};
+
+/** Pages a person opens to stop something carry no ask. */
+const QUIET = ["/opt-out/", "/unsubscribe/", "/veto/"];
+/** The brand purple in both themes, as on the boards; `bg-primary` turns light blue in dark. */
+const BAND = "bg-(--brand) text-white";
+const LINK = "link font-bold text-white inline-flex min-h-11 items-center";
+
+export function OfferBannerLeaf(p: { builtAt: number; words: BannerWords }): React.JSX.Element | null {
+  const path = usePathname() ?? "";
+  const second = useSecond();
+  if (QUIET.some((quiet) => path.startsWith(quiet))) return null;
+  const at = second === null ? p.builtAt : second * 1000;
+  const { phase } = phaseAt(new Date(at));
+  const w = p.words;
+  const sale = w.sales.find((s) => s.phase === phase);
+  return (
+    // First in the shell's column, above the sticky header; it scrolls away.
+    <aside aria-label={w.label} data-nosnippet className={`${BAND} px-3 py-1 text-sm`}>
+      <div className="flex min-h-11 flex-wrap items-center justify-center gap-x-3.5 gap-y-0.5 text-center">
+        {sale === undefined ? (
+          <>
+            <span>{w.standing}</span>
+            <ToField className={LINK}>{w.scan}</ToField>
+          </>
+        ) : (
+          <Sale sale={sale} at={at} second={second} words={w} see={path !== "/pricing"} />
+        )}
+      </div>
+    </aside>
+  );
+}
+
+/** One sale: its name (or "Last hours."), the struck standard price, its price, the clock, and the way to the offer. */
+function Sale(p: { sale: SaleWords; at: number; second: number | null; words: BannerWords; see: boolean }): React.JSX.Element {
+  const { sale, words: w } = p;
+  const last = sale.ends - p.at <= LAST_HOURS_MS;
+  return (
+    <>
+      <span>
+        {/* A phone draws the short form: struck price, price and clock. */}
+        <span className="hidden sm:inline">{last ? w.last : sale.name} </span>
+        <span className="sr-only">{w.standard} </span>
+        <s aria-hidden className="font-bold">{w.struck}</s> <b>{last ? sale.lastPrice : sale.price}</b>
+        {last ? <span className="hidden sm:inline"> {w.never}</span> : null}
+      </span>
+      <span className="inline-flex items-center gap-1.5 font-semibold">
+        <span aria-hidden className="hidden sm:inline">
+          {w.endsIn}
+        </span>
+        <span role="timer" className="sr-only">
+          {sale.timer}
+        </span>
+        <Clock ends={sale.ends} second={p.second} units={w.units} chip={last ? "bg-white text-(--brand)" : "bg-black/20"} />
+      </span>
+      {p.see ? (
+        <Link href="/pricing" prefetch={false} className={LINK}>
+          {w.see}
+        </Link>
+      ) : null}
+    </>
+  );
+}

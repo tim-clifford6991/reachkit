@@ -30,7 +30,6 @@ import { Head } from "../_library/head";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
 import { startCheckout } from "./actions";
-import { OfferLine } from "../_chrome/OfferLine";
 import { launchState, offerSlots, phaseAt, priceAt } from "@/lib/account/offer/launch";
 import { ByLaunch } from "../_chrome/launch-leaf";
 import { now } from "@/lib/config/now";
@@ -108,8 +107,6 @@ function questions(): readonly Question[] {
 
 export default function PricingPage(): React.JSX.Element {
   return (
-    <>
-    <OfferLine see={false} />
     <Surface
       arms={{
         compact: {
@@ -197,6 +194,5 @@ export default function PricingPage(): React.JSX.Element {
         </div>
       </main>
     </Surface>
-    </>
   );
 }
