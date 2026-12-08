@@ -78,9 +78,17 @@ export async function sendCancellation(userId: string, now: Date = new Date()): 
   const store = retentionStore();
   const account = await store.account(userId);
   if (account === null || account.cancelledAt === null || !cancellationDue(account)) return notDue(kind, userId);
+  // The loss line needs the subscription's Price; an unread one is never guessed: no stamp, so the next run sends it.
+  const plan = await planOfUser(userId);
+  if (plan === null) {
+    logTouch({ kind, subjectId: userId, outcome: "price-unread" });
+    return { sent: false, kind, reason: "price-unread" };
+  }
   const site = await store.siteOf(userId);
   const mail = buildCancellation({
     accessEndsOn: formatMailDate(account.paidThrough, site?.timezone ?? null),
+    launchPrice: plan.launch ? euros(plan.cents) : null,
+    at: now,
   });
   const result = await sendEmail({ kind, to: account.email, event: `${userId}/${account.cancelledAt.toISOString()}`, ...mail });
   if (!result.sent) return withheld(kind, userId, result);

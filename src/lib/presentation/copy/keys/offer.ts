@@ -136,6 +136,7 @@ export const OFFER_COPY = Object.freeze({
   // The landing's price band and the scan wait's teaser (board OfferPhone); the teaser's clock is named for the offer, never the scan.
   "offer.locked.never": "Locked while you stay. Never again after {endsOn}.",
   "offer.teaser": "{price} a Month, Locked. Offer Ends {endsOn}",
+  "offer.teaser.standing": "{price} a Month, Locked While You Stay",
   "offer.teaser.ends": "Up to {weekPages} Pages a Week. Ends in:",
   "offer.teaser.timer": "Offer ends {endsOn}, 23:59 UTC",
   "offer.save": "Save {yearSaving} a Year. Every Year.",
@@ -176,6 +177,14 @@ export const OFFER_COPY = Object.freeze({
   "mail.deadline.last.body.2": "After today it is {listPrice} a month. That is {saving} more, every month you stay.",
   "mail.deadline.places": "Only {left} of {places} founding places were left when we sent this.",
   "mail.deadline.places.gone": "Founding places: all taken. {price} still open.",
+  // The nurture notes' inbox lines and the cancellation mail's loss lines, here because `mail.ts` is over its line cap.
+  "mail.nurture.preheader.1": "Each answers a search your buyers make today. We write them and put them live.",
+  "mail.nurture.preheader.2": "Your report for {domain} shows them. Each page we write answers a search they win.",
+  "mail.nurture.preheader.3.launch": "You add one line; we do the rest. {price} ends {endsOn}, then never again.",
+  "mail.nurture.preheader.3": "You add one line to your domain settings. We do the rest, every week.",
+  "mail.cancellation.launchPrice": "Your {price} launch price ends with this subscription on {accessEndsOn}. After {endsOn}, it never comes back.",
+  "mail.cancellation.launchPrice.standing": "Your {price} launch price ends with this subscription on {accessEndsOn}. It never comes back.",
+  "mail.cancellation.resume.keep": "To keep it, press Resume My Subscription in Settings › Account before {accessEndsOn}.",
   "mail.reason.deadline": "Sent because you scanned {domain}. One of up to {touches} short notes.",
   "library.checked.sites": "Checked on {date}: {sites}.",
   "library.checked.at": "Checked on {date}.",

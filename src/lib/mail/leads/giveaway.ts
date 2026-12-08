@@ -25,7 +25,7 @@ export type FirstPageFailure =
   | "writing-refused" // hard rules or the claim check refused it
   | "delivery-failed"; // the window closed on the page itself
 
-/** Criterion 7's "and why": a `Record`, so a cause with no key fails to compile. The report reads the same map. */
+/** Criterion 7's "and why": a `Record`, so a cause with no key fails to compile. */
 export const FIRST_PAGE_UNAVAILABLE_COPY: Readonly<Record<FirstPageFailure, CopyKey>> =
   Object.freeze({
     "no-page-to-write": "mail.firstPageUnavailable.no-page-to-write",

@@ -109,7 +109,7 @@ export const MAIL_COPY = Object.freeze({
   // What `POST /api/lead` answers with. The adapter maps each arm of
   // `captureLead()` to one of these keys and never to a sentence of its
   // own or a vendor payload (REQ-003 c10, REQ-010 c1).
-  "lead.accepted": "Got it. Your report is on its way, and your page follows when it’s written.",
+  "lead.accepted": "Your report is on its way, and your page follows within minutes. Start now and we put it live.",
   "lead.invalid_address": "That isn’t an email address. Try one like you@example.com.",
   "lead.unavailable": "We couldn’t save your email. Try again in a few minutes.",
 
@@ -135,9 +135,9 @@ export const MAIL_COPY = Object.freeze({
   // The lifetime is SPEC §3's 24 h, the OTP expiry Supabase is set to.
   "mail.magicLink.body": "One click signs you in on this device. The link works once and expires in 24 hours.",
   "mail.magicLink.action": "Sign In",
-  "mail.magicLink.paid.subject": "Payment received: your account is ready",
-  "mail.magicLink.paid.heading": "Payment Received",
-  "mail.magicLink.paid.line": "Your payment went through and your account is ready. The button below opens setup.",
+  "mail.magicLink.paid.subject": "You’re in: your first page is next",
+  "mail.magicLink.paid.heading": "You’re In",
+  "mail.magicLink.paid.line": "Two quick checks and one line to paste. Then we do the rest.",
 
   // The 15-minute chase (REQ-024 c5): the payment succeeded, and either a
   // working link or a written statement that the account is not open yet.
@@ -222,7 +222,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.weekly.connect.wordpress": "Your pages are written but can't go live on {host} yet. Connect your WordPress in Settings › Pages.",
   "mail.weekly.connect.action": "Connect Your Website",
   "mail.weekly.next": "This Week’s Pages",
-  "mail.weekly.next.none": "No new pages this week, as we found nothing worth writing. We look again next Monday.",
+  "mail.weekly.next.none": "No new page this week: none met our bar. We look again next Monday.",
   "mail.weekly.next.few": "{n} pages this week: the ones your business can answer well.",
   "mail.weekly.next.few.one": "One page this week: the one your business can answer well.",
   "mail.weekly.next.item": "{search}",
@@ -413,8 +413,8 @@ export const MAIL_COPY = Object.freeze({
   // two lines, each carrying the date it was found — a condition is only
   // ever as fresh as the last page checked on that site, and ReachKit
   // never goes back to look.
-  "mail.published.site_condition.publishes_no_sitemap": "Your site publishes no sitemap, as of {foundAt}. That is a condition of the site, not of this page, and it is yours to fix.",
-  "mail.published.site_condition.robots_blocks_site": "Your site’s robots policy blocks AI crawlers across the whole site, as of {foundAt}. That is a condition of the site, not of this page, and it is yours to change.",
+  "mail.published.site_condition.publishes_no_sitemap": "Your site has no page list for Google, as of {foundAt}. It’s a free 10-minute fix.",
+  "mail.published.site_condition.robots_blocks_site": "Your site shuts AI out, as of {foundAt}. Letting it in is a free 10-minute fix.",
 
   // ── The one `account` mail a deleted account leaves behind (issue #52)
   //
@@ -622,11 +622,11 @@ export const MAIL_COPY = Object.freeze({
   "mail.cancellation.subject": "Your subscription is cancelled",
   "mail.cancellation.heading": "Your Subscription Is Cancelled",
   "mail.cancellation.preheader": "Nothing more is charged.",
-  "mail.cancellation.resume": "Changed your mind? Press Resume my plan in Settings › Account.",
+  "mail.cancellation.resume": "Changed your mind? Press Resume My Subscription in Settings › Account before {accessEndsOn}.",
   "mail.cancellation.line": "You keep full access until {accessEndsOn}, and nothing more is charged.",
   "mail.winback.subject": "Your pages can go live again",
   "mail.winback.preheader": "Your settings are saved. Resume and we start writing again.",
   "mail.winback.line": "Resume and we publish up to {weekPages} pages a week again, new or updated. It’s {offer}.",
-  "mail.winback.action": "Resume ReachKit",
+  "mail.winback.action": "Resume My Subscription",
   "mail.reason.winback": "Sent once, {days} days after your access ended. No more mail follows.",
 }) satisfies CopyPartition;

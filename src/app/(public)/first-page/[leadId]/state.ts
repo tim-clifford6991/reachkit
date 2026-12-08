@@ -2,7 +2,7 @@
 // vendor call. Reserved ids answer with fixtures so the layout gate sweeps every state; none is a uuid, so none is a lead's.
 import type { CopyKey } from "@/lib/presentation/copy";
 import { measuredLocale, type Language } from "@/lib/locale/locales";
-import { asFailure, FIRST_PAGE_UNAVAILABLE_COPY } from "@/lib/mail/leads/giveaway";
+import { asFailure, type FirstPageFailure } from "@/lib/mail/leads/giveaway";
 import { freePageSearch, leadStore, siteBoughtFrom, type LeadRow } from "@/lib/mail/leads/store";
 import { carriedRow } from "@/lib/opportunities/choose";
 import { beatsOf } from "@/lib/opportunities/free-page";
@@ -30,6 +30,14 @@ export type FirstPageState =
   | { kind: "yours"; domain: string; search: string | null; day: string | null }
   | { kind: "live"; domain: string; search: string; url: string }
   | { kind: "failed"; domain: string; scanId: string; cause: CopyKey };
+
+/** The page's own reason lines, each ending on the ask; the mail keeps its own. */
+const CAUSE: Readonly<Record<FirstPageFailure, CopyKey>> = {
+  "no-page-to-write": "first-page.failed.no-page-to-write",
+  "writing-failed": "first-page.failed.writing-failed",
+  "writing-refused": "first-page.failed.writing-refused",
+  "delivery-failed": "first-page.failed.delivery-failed",
+};
 
 /** A lead id is `leads.id`, a v4 uuid; anything else is no lead. */
 const LEAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -73,7 +81,7 @@ const FIXTURES: Readonly<Record<string, () => FirstPageState>> = {
     return { ...page, section: page.section === null ? null : { ...page.section, built: FIXTURE_BUILT(page.domain) } };
   },
   "example-writing": () => ({ kind: "writing", domain: FIXTURE_REPORT.domain, scanId: FIXTURE_REPORT.scanId }),
-  "example-failed": () => ({ kind: "failed", domain: FIXTURE_REPORT.domain, scanId: FIXTURE_REPORT.scanId, cause: FIRST_PAGE_UNAVAILABLE_COPY["writing-failed"] }),
+  "example-failed": () => ({ kind: "failed", domain: FIXTURE_REPORT.domain, scanId: FIXTURE_REPORT.scanId, cause: CAUSE["writing-failed"] }),
   "example-removed": () => ({ kind: "removed", domain: "removed.example.com" }),
   "example-yours": () => ({ kind: "yours", domain: FIXTURE_REPORT.domain, search: FIXTURE_REPORT.freePage?.target.keyword ?? null, day: "2026-12-14" }),
   "example-live": () => ({ kind: "live", domain: FIXTURE_REPORT.domain, search: FIXTURE_REPORT.freePage?.target.keyword ?? "", url: `https://${FIXTURE_REPORT.domain}/${FIXTURE_REPORT.freePage?.slug.text ?? ""}` }),
@@ -108,7 +116,7 @@ function stateOf(lead: LeadRow, report: StoredReport | null): FirstPageState {
   }
   if (lead.first_page_state === "pending") return { kind: "writing", domain: lead.domain, scanId: lead.scan_id };
   // A bounced page is `abandoned` too: nobody holds its link, so it is told as the cause the row stored.
-  return { kind: "failed", domain: lead.domain, scanId: lead.scan_id, cause: FIRST_PAGE_UNAVAILABLE_COPY[asFailure(lead.first_page_failure)] };
+  return { kind: "failed", domain: lead.domain, scanId: lead.scan_id, cause: CAUSE[asFailure(lead.first_page_failure)] };
 }
 
 /** The state, or `null` for no such lead. An unreadable store throws: it is not "no lead". */

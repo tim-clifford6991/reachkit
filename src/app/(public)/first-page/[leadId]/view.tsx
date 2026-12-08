@@ -221,7 +221,7 @@ export function FirstPageView(p: { state: Exclude<FirstPageState, { kind: "remov
     case "failed":
       return (
         <WithOffer domain={state.domain} scanId={state.scanId}>
-          <QuietCardBody icon={Clock} heading={copy("first-page.failed.title")} lines={[copy(state.cause)]} actions={<ReportLink domain={state.domain} />} testId="first-page-failed" />
+          <QuietCardBody icon={Clock} heading={copy("first-page.failed.title")} lines={[copy(state.cause, { weekPages: WEEK_PLAN.days })]} actions={<ReportLink domain={state.domain} />} testId="first-page-failed" />
         </WithOffer>
       );
     default: {

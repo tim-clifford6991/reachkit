@@ -61,7 +61,7 @@ export const LAWS_COPY = Object.freeze({
   "next-publish.address-waiting": "Waiting for your website",
   "next-publish.paused": "Publishing is paused.",
   // The site has an invoice outstanding, so publishing waits on payment; opens with Billing's own words. Drafted; the owner corrects it.
-  "next-publish.unpaid": "Your last payment didn’t go through, so no page goes live. Pay in Settings › Billing and pages resume.",
+  "next-publish.unpaid": "Your last payment didn’t go through, so no page goes live. Pay in Settings › Account and pages resume.",
   // The paid term has ended, so publishing waits; "access has ended" is the hosting-end mail's word, and no fix is promised.
   "next-publish.ended": "Your access has ended, so no page goes live.",
   // The next page has no moment yet, so the line names its day and how far it got; its title is drawn on its own line.

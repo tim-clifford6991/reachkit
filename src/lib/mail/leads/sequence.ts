@@ -266,6 +266,8 @@ async function advanceLead(
     to: lead.email,
     event: `${lead.id}/${touch}`,
     subject: mail.subject,
+    preheader: mail.preheader,
+    preheaderVars: mail.preheaderVars,
     blocks: mail.blocks,
     reason: mail.reason,
     optOut: mail.optOut,

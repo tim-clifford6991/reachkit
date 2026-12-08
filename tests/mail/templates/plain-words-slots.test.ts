@@ -34,7 +34,7 @@ describe("each changed slot is filled by its template", () => {
 
 describe("the cancellation mail offers a way back while access runs on", () => {
   it("closes on the resume line", () => {
-    const said = renderBlocksText(buildCancellation({ accessEndsOn: "2026-11-30" }).blocks).text;
-    expect(said.endsWith(COPY["mail.cancellation.resume"])).toBe(true);
+    const said = renderBlocksText(buildCancellation({ accessEndsOn: "2026-11-30", launchPrice: null, at: new Date() }).blocks).text;
+    expect(said.endsWith(COPY["mail.cancellation.resume"].replace("{accessEndsOn}", "2026-11-30"))).toBe(true);
   });
 });
