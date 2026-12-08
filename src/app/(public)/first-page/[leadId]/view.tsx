@@ -137,9 +137,15 @@ function WrittenPage(p: { state: Written }): React.JSX.Element {
   const slug = state.section?.slug.text;
   const host = hostFor({ label: null, domain: state.domain });
   const parts = framedSections({ bodyMd: state.markdown, title: state.title, say });
-  // A page written before the notes has no `built`: no column and no gap, never a guess.
+  // No notes unless a section names a page and the drawn sections pair, in order, with the stored ones: never a guess.
   const built = state.section?.built;
-  const noted = state.section !== null && built !== undefined;
+  const headings = parts.flatMap((part) => (part.heading === null ? [] : [part.heading]));
+  const noted =
+    state.section !== null &&
+    built !== undefined &&
+    built.some((entry) => entry.from.length > 0) &&
+    built.length === headings.length &&
+    built.every((entry, i) => entry.heading === headings[i]);
   const rows = noted ? parts : [{ heading: null, html: parts.map((part) => part.html).join("\n") }];
   const cell = noted ? CELL : "";
   return (
