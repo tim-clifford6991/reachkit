@@ -276,7 +276,7 @@ export const FIGURES = {
   checks: HOW_FACTS.checks,
   windowHours: HOW_FACTS.windowHours,
   searches: HOW_FACTS.searches,
-  pages: SITE_PROFILE.MAX_PAGES,
+  pages: SITE_PROFILE.FREE_MAX_PAGES,
 };
 const LOOP = [1, 2, 3, 4] as const;
 /** Monday to Sunday, as the letters a calendar heads its columns with. */

@@ -36,6 +36,7 @@
 import type { Locale } from "@/lib/locale/locales";
 import type { CostContext } from "@/lib/costs";
 import type { Tier } from "@/lib/measure";
+import { SITE_PROFILE } from "@/lib/config/constants";
 import { crawlSite, type CrawlOutcome } from "./crawl";
 import { derivePurpose } from "./purpose";
 import { brandName, imageAlts, publishedNames } from "./site-name";
@@ -132,6 +133,7 @@ export async function buildSiteProfileWithCrawl(
     homeUrl: a.homeUrl,
     homeHtml: a.homeHtml ?? "",
     sitemaps: a.sitemaps,
+    maxPages: a.tier === "free" ? SITE_PROFILE.FREE_MAX_PAGES : SITE_PROFILE.MAX_PAGES,
     ...(ours === null ? {} : { skipHosts: ours.hosts }),
     ...(a.locale === undefined ? {} : { locale: a.locale }),
   });

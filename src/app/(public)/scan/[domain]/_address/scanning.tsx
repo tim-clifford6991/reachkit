@@ -69,7 +69,7 @@ function whatWeRead(found: StageSummary): React.ReactNode {
     <div className="flex flex-col gap-2.5">
       {found.pagesRead === undefined ? null : (
         <p className="flex items-center gap-2.5">
-          <progress aria-hidden className="progress progress-primary flex-1" value={Math.min(found.pagesRead, SITE_PROFILE.MAX_PAGES)} max={SITE_PROFILE.MAX_PAGES} />
+          <progress aria-hidden className="progress progress-primary flex-1" value={Math.min(found.pagesRead, SITE_PROFILE.FREE_MAX_PAGES)} max={SITE_PROFILE.FREE_MAX_PAGES} />
           <span className="text-sm font-semibold whitespace-nowrap">{copy("scan.filling.pages", { pages: String(found.pagesRead) })}</span>
         </p>
       )}
