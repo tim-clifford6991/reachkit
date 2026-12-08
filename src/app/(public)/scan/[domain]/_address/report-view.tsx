@@ -416,33 +416,6 @@ function MissingPagesSection(p: { pages: readonly MissingPage[] | null; freeSear
   );
 }
 
-/** The offer names the missing pages where the report measured some, and
- *  keeps a free path to the first page where there is one. */
-function offerOf(
-  report: StoredReport,
-  cards: readonly ProblemCard[]
-): { heading?: string; line?: string; free?: React.ReactNode } {
-  const missing = cards.find((card) => card.problem === "missing_pages")?.count;
-  const named = missing !== undefined && missing.kind === "measured" && missing.value > 0;
-  return {
-    ...(named
-      ? { heading: copy("offer.found.heading"), line: copy("offer.found.line") }
-      : {}),
-    ...(report.freePage === null
-      ? {}
-      : {
-          free: (
-            <p className="flex flex-wrap justify-center gap-x-1 text-sm">
-              {copy("report.offer.free-path.lead")}
-              <a href="#first-page" className="link link-hover link-primary font-semibold" data-testid="report-free-path">
-                {copy("report.offer.free-path")}
-              </a>
-            </p>
-          ),
-        }),
-  };
-}
-
 /** SPEC §2: a part is cut off when the pass stopped at one of its two ceilings, in a market that
  *  stands — not when it finished, failed, or could not read the site, nor when its market was withdrawn. */
 function cutByCeiling(report: StoredReport): boolean {
@@ -566,15 +539,12 @@ export function ReportView(p: {
             thing on the report, under the score and the two results, and
             everything longer opens from below it. Issue #785: Start buys
             from this report — its scan is the checkout's origin, so the
-            site is provisioned on this domain. #1068: the report's price
-            close spans the screen, its heading and terms beside the price. */}
+            site is provisioned on this domain. The card is `/pricing`'s own. */}
         <div id="start" className="col-span-full flex scroll-mt-20 flex-col gap-8">
           <MissingPagesSection pages={missingPages} freeSearch={report.freePage?.target.keyword ?? null} />
           <PricingCard
             startAction={startReportCheckout.bind(null, report.domain, report.scanId)}
             {...p.offer}
-            close
-            {...offerOf(report, cards)}
           />
         </div>
 

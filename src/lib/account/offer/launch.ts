@@ -12,8 +12,6 @@ import {
 
 /** A sale's last hours: its clock's chips turn white and its line says so. */
 export const LAST_HOURS_MS = 72 * 3_600_000;
-/** The places left are said once this many are taken; below it, "for the first {places}". */
-const PLACES_SAID_FROM = 5;
 
 /** The two sales in order, each with its copy name; the standing price follows the last. */
 export const SALES = [
@@ -61,6 +59,10 @@ export function offerSlots(at: Date) {
     listFrom: utc(sale.ends, true),
     guaranteeDays: String(GUARANTEE_DAYS),
     yearSaving: euros(12 * (LIST_PRICE_EUR_CENTS - sale.cents)),
+    standardPrice: euros(LIST_PRICE_EUR_CENTS),
+    percentOff: String(Math.round(100 - (100 * sale.cents) / LIST_PRICE_EUR_CENTS)),
+    /** The next sale's last UTC day, where one follows this one. */
+    nextEndsOn: sale === LAUNCH ? utc(KICKSTART.ends - 1, false) : "",
     places: String(OFFER_PLACES),
     callMinutes: String(OFFER_CALL_MINUTES),
   };
@@ -84,8 +86,8 @@ export const priceAt = (at: Date): string => euros(priceCentsAt(at));
 /** The slot a server-composed string leaves for the founder places still open. */
 export const LEFT_SLOT = "{left}";
 
-/** What the founder places say: `first` below the count's start or where it was not read, never a guessed number. */
-export function placesSaid(taken: number | null): { kind: "first" } | { kind: "left"; left: number } | { kind: "gone" } {
-  if (taken === null || taken < PLACES_SAID_FROM) return { kind: "first" };
+/** What the founder places say: the places left, or `gone`; `null` where the count was not read, never a guessed number. */
+export function placesSaid(taken: number | null): { kind: "left"; left: number } | { kind: "gone" } | null {
+  if (taken === null) return null;
   return taken >= OFFER_PLACES ? { kind: "gone" } : { kind: "left", left: OFFER_PLACES - taken };
 }

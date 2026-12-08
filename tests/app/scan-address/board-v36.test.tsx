@@ -60,18 +60,6 @@ describe.each(Object.entries(REPORTS))("the %s report", (_, report) => {
     }
   });
 
-  it("the offer is a tinted card around a white price card, its free path plain text before the link", () => {
-    const link = page.querySelector('[data-testid="report-free-path"]');
-    if (report.freePage === null) return expect(link).toBeNull();
-    expect(link).not.toBeNull();
-    expect(link!.text).toBe(copy("report.offer.free-path"));
-    expect(link!.parentNode!.text.trim().startsWith(copy("report.offer.free-path.lead"))).toBe(true);
-    const price = link!.parentNode!.parentNode!.parentNode!;
-    expect(price.classList.contains("bg-base-100")).toBe(true);
-    expect(price.closest("section")!.classList.contains("bg-(--accent-bg)")).toBe(true);
-    expect(price.querySelector(".divider")).not.toBeNull();
-  });
-
   it("Site fixes and Do it yourself are bordered cards, each icon in a tinted tile; the first page's badge is the green free", () => {
     for (const [id, icon] of [["#holds", "wrench"], ["#method", "list"]] as const) {
       const details = page.querySelector(id)!;

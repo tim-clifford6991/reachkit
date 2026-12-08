@@ -17,7 +17,7 @@
 // price from the launch rule at build.
 import React from "react";
 import type { Metadata } from "next";
-import { Award, CircleStop, Clock4, Gift, Globe, Pen, ShieldCheck, Store, type LucideIcon } from "lucide-react";
+import { Award, CircleStop, Clock4, Gift, Globe, Pen, ShieldCheck, Store, TrendingUp, Undo2, type LucideIcon } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { WEEK_PLAN } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
@@ -31,12 +31,12 @@ import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
 import { startCheckout } from "./actions";
 import { launchState, offerSlots, phaseAt, priceAt } from "@/lib/account/offer/launch";
-import { ByLaunch } from "../_chrome/launch-leaf";
+import { ByLaunch, ByPlaces } from "../_chrome/launch-leaf";
 import { now } from "@/lib/config/now";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.pricing);
 
-/** The anchor the plan card's free path and the closing field share. */
+/** The anchor of the closing field, which the head links to. */
 const START_ID = "start";
 
 const INNER = "mx-auto w-full max-w-6xl px-4";
@@ -70,19 +70,18 @@ function Section(p: {
   );
 }
 
-/** The plan card's free path: the field at the foot of this page. */
-function FreeFirst(): React.JSX.Element {
-  return (
-    <p className="border-base-300 flex flex-wrap justify-center gap-1 border-t pt-4 text-sm">
-      {copy("pricing.plan.unsure")}
-      <a href={`#${START_ID}`} className="link link-primary font-semibold">
-        {copy("pricing.plan.scan")}
-      </a>
-    </p>
-  );
-}
+type Question = { q: CopyKey; a: CopyKey; icon: LucideIcon; vars?: Record<string, string | number>; phased?: true };
 
-type Question = { q: CopyKey; a: CopyKey; icon: LucideIcon; vars?: Record<string, string | number>; launch?: true };
+/** The questions whose answer turns with the phase: each sale's own words, none at the standing price. */
+function phased(): readonly Question[] {
+  const s = offerSlots(now());
+  const vars = { ...s, nextPrice: s.listPrice };
+  const phase = phaseAt(now()).phase;
+  if (phase === "standing") return [];
+  const rise: Question = { q: "pricing.faq.rise.q", a: phase === "launch" ? "pricing.faq.rise.a.launch" : "pricing.faq.rise.a", icon: TrendingUp, vars, phased: true };
+  if (phase !== "launch") return [rise];
+  return [rise, { q: "pricing.faq.return.q", a: "pricing.faq.return.a", icon: Undo2, vars, phased: true }, { q: "pricing.faq.places.q", a: "pricing.faq.places.a", icon: Award, vars, phased: true }];
+}
 
 /** The questions asked before paying, in the landing's words. */
 function questions(): readonly Question[] {
@@ -99,8 +98,7 @@ function questions(): readonly Question[] {
     { q: "landing.faq.stop.q", a: "landing.faq.stop.short", icon: CircleStop },
     landing("any", Store),
     { q: "pricing.faq.sites.q", a: "pricing.faq.sites.a", icon: Globe, vars: weekPages },
-    // Said only in the Founding 20 Launch: from its end there are no places.
-    ...(phaseAt(now()).phase !== "launch" ? [] : [{ q: "pricing.faq.places.q", a: "pricing.faq.places.a", icon: Award, vars: offerSlots(now()), launch: true } as const]),
+    ...phased(),
     { q: "pricing.faq.refund.q", a: "pricing.faq.refund.a", icon: ShieldCheck, vars: offerSlots(now()) },
   ];
 }
@@ -136,7 +134,7 @@ export default function PricingPage(): React.JSX.Element {
           />
           {/* Full width under the head, so Start sits near the top of the page at every width. */}
           <div className="mt-8 lg:mt-6">
-            <PricingCard startAction={startCheckout} refused={REFUSED_IN_QUERY} free={<FreeFirst />} />
+            <PricingCard startAction={startCheckout} refused={REFUSED_IN_QUERY} />
           </div>
         </section>
 
@@ -158,7 +156,7 @@ export default function PricingPage(): React.JSX.Element {
                   <span className="rounded-field bg-primary/10 text-primary grid size-9 shrink-0 place-items-center">
                     <item.icon size={20} strokeWidth={1.75} aria-hidden />
                   </span>
-                  {copy(item.q)}
+                  {copy(item.q, item.vars)}
                 </summary>
                 <div className="collapse-content text-base-content/70 flex flex-col gap-2 ps-16 text-sm">
                   {/* An answer's line breaks are its paragraphs. */}
@@ -170,7 +168,9 @@ export default function PricingPage(): React.JSX.Element {
                 </div>
               </details>
               );
-              return item.launch === true ? <ByLaunch key={item.q} served={launchState(now())} launch={question} after={null} /> : question;
+              // A sale's questions go at its end; the places question goes once every place is taken.
+              const open = item.phased === true ? <ByLaunch key={item.q} served={launchState(now())} launch={question} after={null} /> : question;
+              return item.q === "pricing.faq.places.q" ? <ByPlaces key={item.q} open={open} gone={null} /> : open;
             })}
           </div>
         </Section>

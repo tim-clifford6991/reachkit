@@ -678,7 +678,6 @@ export const REPORT_COPY = Object.freeze({
 
   // SPEC §2, owner A3 and E1 (2026-10-19): the report lists every page it
   // found missing; the count is said once, in the headline (owner R12).
-  "report.offer.free-path.lead": "Not ready?",
   "report.offer.free-path": "Get Your First Page Free ↓",
   "report.missing.volume": "searched {volume} times a month",
   "report.missing.holder": "answered today by {holder}",
