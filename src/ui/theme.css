@@ -28,6 +28,8 @@
   /* Accent */
   --color-primary: #5b4be0;
   --color-primary-content: #ffffff;
+  /* The offer banner's ground, the same in both themes; white text on it is 6.0:1. */
+  --brand: #5b4be0;
   --accent-bg: #eeecfd;
   --accent-line: #ddd8fa;
 

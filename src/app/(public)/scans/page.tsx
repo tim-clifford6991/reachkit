@@ -244,7 +244,8 @@ export default async function ScansPage(props: {
       }}
     >
       <main className="flex flex-col">
-        <section className="mx-auto w-full max-w-6xl px-4 pt-10 pb-8">
+        {/* Tighter on a phone, so a whole card is on screen under the offer banner. */}
+        <section className="mx-auto w-full max-w-6xl px-4 pt-6 pb-6 sm:pt-10 sm:pb-8">
           <Head
             top={
               <p className="flex items-center gap-2">
@@ -349,7 +350,7 @@ export default async function ScansPage(props: {
           </div>
 
           <div className="bg-base-200 flex-1">
-            <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6">
+            <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-4 sm:gap-6 sm:py-6">
               <p className="text-base-content/70 text-sm md:hidden">{showing}</p>
               {shown === 0 ? (
                 <div className="flex flex-col items-center gap-2 py-12 text-center" data-testid="gallery-empty">

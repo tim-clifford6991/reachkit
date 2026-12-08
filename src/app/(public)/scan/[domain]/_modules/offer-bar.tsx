@@ -3,10 +3,8 @@
 import type React from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal, useFormStatus } from "react-dom";
-import { Clock } from "lucide-react";
-import { armOf, DAYS_SLOT, type LaunchState } from "@/lib/account/offer/launch";
+import type { LaunchState } from "@/lib/account/offer/launch";
 import { useLaunch } from "../../../_chrome/launch-leaf";
-import type { LaunchWords } from "../../../_chrome/offer-sentence";
 import { CHECKOUT_QUERY_KEY, refusalIn, type CheckoutRefusal } from "../../../pricing/state";
 
 /** The page's solid buttons: the bar is one too, so it never shows while one is on screen. */
@@ -30,7 +28,7 @@ export function BarStart(p: { label: string }): React.JSX.Element {
  */
 export function OfferBar(p: {
   served: LaunchState;
-  words: LaunchWords & { refused: Record<CheckoutRefusal, string> };
+  words: { line: string; refused: Record<CheckoutRefusal, string> };
   /** A refusal's line is drawn in place of the offer line, so it never makes the bar taller; `query` reads it from the address. */
   refused: CheckoutRefusal | null | "query" | undefined;
   start: { launch: React.ReactNode; after: React.ReactNode };
@@ -85,10 +83,9 @@ export function OfferBar(p: {
   }, [at, shown]);
 
   // Drawn only once mounted, so the browser's clock decides: from the end no launch words are drawn.
-  const arm = armOf(launch);
-  const urgent = arm === "count" || arm === "last";
+  const arm = launch.arm;
   // From the end the bar holds Start alone.
-  const line = arm === "after" ? null : p.words[arm].replace(DAYS_SLOT, String(launch.days));
+  const line = arm === "after" ? null : p.words.line;
 
   return (
     <>
@@ -106,10 +103,7 @@ export function OfferBar(p: {
             {at.refused ? (
               <p className="text-error min-w-0 text-center text-sm">{p.words.refused[at.refused]}</p>
             ) : line === null ? null : (
-              <p className={`flex min-w-0 items-center justify-center gap-1.5 text-center text-sm ${urgent ? "font-semibold" : ""}`}>
-                {urgent && <Clock size={16} strokeWidth={1.75} aria-hidden className="shrink-0" />}
-                {line}
-              </p>
+              <p className="min-w-0 text-center text-sm">{line}</p>
             )}
             {arm === "after" ? p.start.after : p.start.launch}
           </div>,

@@ -28,7 +28,6 @@ import {
   PlanLine,
 } from "../../_library/parts";
 import { CheckedLine } from "../../_library/sources";
-import { OfferLine } from "../../_chrome/OfferLine";
 
 /** Every comparison is known at build; any other address is a 404. */
 export const dynamicParams = false;
@@ -208,8 +207,6 @@ export default async function ComparisonPage({ params }: Params): Promise<React.
   const wordmark = copy("chrome.wordmark");
 
   return (
-    <>
-    <OfferLine see />
     <LibraryPage
       testId={PAGE_TEST_ID}
       title={c.heading ?? c.title}
@@ -305,6 +302,5 @@ export default async function ComparisonPage({ params }: Params): Promise<React.
       <Trademarks />
       <BackLink href={INDEX} label={MORE} />
     </LibraryPage>
-    </>
   );
 }

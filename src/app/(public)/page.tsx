@@ -59,7 +59,6 @@ import { PUBLIC_ROUTE_SEO } from "./_seo/routes";
 import { staticMetadata } from "./_seo/metadata";
 import { JsonLd, homeSchemas } from "./_seo/structured";
 import { marked } from "./_library/head";
-import { OfferLine } from "./_chrome/OfferLine";
 import { ByLaunch } from "./_chrome/launch-leaf";
 import { launchState, offerSlots, phaseAt, priceAt } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
@@ -136,8 +135,6 @@ export default function LandingPage(props: {
   const prefill = props.searchParams instanceof Promise ? undefined : props.searchParams;
   const words = scanFormWords();
   return (
-    <>
-    <OfferLine see />
     <Surface
       arms={{
         compact: {
@@ -337,7 +334,6 @@ export default function LandingPage(props: {
         <LandingOfferBar />
       </main>
     </Surface>
-    </>
   );
 }
 
