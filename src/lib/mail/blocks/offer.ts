@@ -38,9 +38,7 @@ export function bandLinesOf(at: Date): { readonly eyebrow: string; readonly name
   const { phase, sale } = phaseAt(at);
   if (phase === "standing") return null;
   const slots = offerSlots(at);
-  return {
-    eyebrow: copy("offer.banner.label"),
-    name: copy(sale.name),
-    launch: copy(BAND_NAME[phase], { places: slots.places, days: slots.guaranteeDays, avatar: "" }),
-  };
+  // The sale's name and its launch name take the same slots (the places, the guarantee's days).
+  const vars = { places: slots.places, days: slots.guaranteeDays, avatar: "" };
+  return { eyebrow: copy("offer.banner.label"), name: copy(sale.name, vars), launch: copy(BAND_NAME[phase], vars) };
 }
