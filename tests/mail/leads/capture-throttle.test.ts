@@ -6,6 +6,8 @@ import { applyEnvFixture } from "../env-fixture";
 import { memoryStore, newMemoryState, type MemoryState } from "./memory-store";
 
 applyEnvFixture();
+// Outside a request `after` has no scope; the queued send is the job's, not this suite's.
+vi.mock("next/server", () => ({ after: () => {} }));
 
 const { POST } = await import("@/app/api/lead/route");
 const { setLeadStore } = await import("@/lib/mail/leads/store");
@@ -20,8 +22,6 @@ let limiterCalls = 0;
 let state: MemoryState;
 
 function fakeTakeRateLimits(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  // The lead's first-page event is accepted by the queue.
-  if (String(input).includes("/e/")) return Promise.resolve(Response.json({ ids: ["e"], status: 200 }));
   if (!String(input).endsWith("/rest/v1/rpc/take_rate_limits")) throw new Error(`unexpected fetch ${String(input)}`);
   limiterCalls += 1;
   if (limiter === "down") return Promise.resolve(new Response("{}", { status: 503 }));

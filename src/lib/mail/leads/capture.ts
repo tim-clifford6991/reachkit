@@ -12,7 +12,8 @@ import { normaliseAddress } from "./suppress";
 export const ADDRESS_FORM = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
 
 export type CaptureResult =
-  | { captured: true; leadId: string }
+  /** `fresh` is a new row, whose first page the caller queues after answering. */
+  | { captured: true; leadId: string; fresh: boolean }
   | { captured: false; reason: "invalid-address" | "unavailable" | "limited" };
 
 /** `network` is the request's hashed client address, never a field the visitor sends. */
@@ -51,7 +52,7 @@ export async function captureLead(a: {
   // Read before this lead's row exists: an address asking again on one scan keeps its one lead, page and mail.
   const earlier = await store.leadsForAddress(email);
   const same = earlier.ok ? earlier.leads.find((lead) => lead.scan_id.toLowerCase() === a.scanId.toLowerCase()) : undefined;
-  if (same !== undefined) return { captured: true, leadId: same.id };
+  if (same !== undefined) return { captured: true, leadId: same.id, fresh: false };
 
   const inserted = await store.insertLead({
     scanId: a.scanId,
@@ -65,14 +66,7 @@ export async function captureLead(a: {
 
   // A report mail that does not go is logged by the seam and never refuses the lead.
   if (earlier.ok) await mailReport({ scanId: a.scanId, email, event: scanKey });
-  // The page is written now, not on the next tick; a failed send never refuses the lead, as the tick retries it.
-  try {
-    const { sendFirstPage } = await import("@/jobs/lead-first-page");
-    await sendFirstPage(inserted.id);
-  } catch (error) {
-    console.warn(JSON.stringify({ event: "lead_first_page_send_failed", detail: String(error) }));
-  }
 
   // Last statement in the function, and after the write: the row exists.
-  return { captured: true, leadId: inserted.id };
+  return { captured: true, leadId: inserted.id, fresh: true };
 }

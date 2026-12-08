@@ -1,5 +1,5 @@
 // BUILD §4.2 — POST /api/lead: a transport adapter and nothing else.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import {
   memoryStore,
@@ -9,6 +9,8 @@ import {
 import { codeOf } from "../../mail/leads/source";
 
 applyEnvFixture();
+// Outside a request `after` has no scope; the queued send is the job's, not this suite's.
+vi.mock("next/server", () => ({ after: () => {} }));
 
 const { POST } = await import("../../../src/app/api/lead/route");
 const { setLeadStore } = await import("../../../src/lib/mail/leads/store");
