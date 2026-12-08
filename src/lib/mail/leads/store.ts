@@ -42,7 +42,15 @@ export interface LeadRow {
   readonly first_page_failure: string | null;
   readonly first_page_title: string | null;
   readonly first_page_markdown: string | null;
+  /** Each deadline mail sent to this lead, with when: `{ open: "<iso>" }`. */
+  readonly deadline_mails: Readonly<Record<string, string>>;
 }
+
+/** What the deadline mails read of a lead: its notes, its marks, and when its report was scanned. */
+export type DeadlineLead = Pick<
+  LeadRow,
+  "id" | "email" | "domain" | "converted_at" | "sequence_state" | "sequence_started_at" | "touch_count" | "deadline_mails"
+> & { readonly scanned_at: string };
 
 /** Every column a caller writes. `email` and `domain` are written once at capture; `scan_id` is the row's identity. */
 export interface LeadPatch {
@@ -58,6 +66,7 @@ export interface LeadPatch {
   readonly first_page_failure?: string | null;
   readonly first_page_title?: string | null;
   readonly first_page_markdown?: string | null;
+  readonly deadline_mails?: Readonly<Record<string, string>>;
 }
 
 /** Nothing throws: an unreadable store is a different fact from an empty one, and collapsing them mails someone who opted out. */
@@ -86,6 +95,9 @@ export interface LeadStore {
   ): Promise<{ ok: true; leads: readonly LeadRow[] } | { ok: false }>;
 
   leadsForAddress(email: string): Promise<{ ok: true; leads: readonly LeadRow[] } | { ok: false }>;
+
+  /** Every lead whose report finished, and the domains of test sites, which get no deadline mail. */
+  deadlineAudience(): Promise<{ ok: true; leads: readonly DeadlineLead[]; testDomains: readonly string[] } | { ok: false }>;
 
   isSuppressed(email: string): Promise<{ ok: true; suppressed: boolean } | { ok: false }>;
 
@@ -124,7 +136,7 @@ interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
   insert(rows: object): MinimalQueryBuilder<T>;
   update(patch: object): MinimalQueryBuilder<T>;
   upsert(rows: object, options: object): MinimalQueryBuilder<T>;
-  eq(column: string, value: string): MinimalQueryBuilder<T>;
+  eq(column: string, value: string | boolean): MinimalQueryBuilder<T>;
   in(column: string, values: readonly unknown[]): MinimalQueryBuilder<T>;
   is(column: string, value: null): MinimalQueryBuilder<T>;
   lt(column: string, value: string): MinimalQueryBuilder<T>;
@@ -145,7 +157,10 @@ const LEAD_COLUMNS =
   "id, scan_id, email, domain, converted_at, sequence_state, sequence_started_at, " +
   "next_touch_at, touch_count, dropped_at, page_delivered_at, first_page_state, " +
   "first_page_first_attempt_at, first_page_attempts, first_page_failure, " +
-  "first_page_title, first_page_markdown";
+  "first_page_title, first_page_markdown, deadline_mails";
+
+/** A report exists to buy from (`src/lib/account/checkout/origin.ts`). */
+const FINISHED_SCANS = ["done", "degraded"] as const;
 
 /** Postgres' unique-violation class: criterion 13's index, reported as an outcome, not a failure. */
 const UNIQUE_VIOLATION = "23505";
@@ -233,6 +248,21 @@ export function supabaseLeadStore(): LeadStore {
         .eq("email", email);
       if (error) return { ok: false };
       return { ok: true, leads: data ?? [] };
+    },
+
+    async deadlineAudience() {
+      // Narrow on purpose: no page body, and the scan's status and age through its foreign key, never its report.
+      const leads = await untyped()
+        .from<Omit<DeadlineLead, "scanned_at"> & { scans: { created_at: string } }>("leads")
+        .select("id, email, domain, converted_at, sequence_state, sequence_started_at, touch_count, deadline_mails, scans!inner(created_at)")
+        .in("scans.status", FINISHED_SCANS);
+      const sites = await untyped().from<{ domain: string }>("sites").select("domain").eq("is_test", true);
+      if (leads.error || sites.error) return { ok: false };
+      return {
+        ok: true,
+        leads: (leads.data ?? []).map(({ scans, ...lead }) => ({ ...lead, scanned_at: scans.created_at })),
+        testDomains: (sites.data ?? []).map((site) => site.domain.toLowerCase()),
+      };
     },
 
     async isSuppressed(email) {

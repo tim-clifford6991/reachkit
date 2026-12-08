@@ -74,6 +74,7 @@ export function blankLead(
     first_page_failure: null,
     first_page_title: null,
     first_page_markdown: null,
+    deadline_mails: {},
     ...a,
   };
 }
@@ -140,6 +141,12 @@ export function memoryStore(state: MemoryState): LeadStore {
       if (state.failLeadRead) return { ok: false };
       const address = email.toLowerCase();
       return { ok: true, leads: state.leads.filter((lead) => lead.email.toLowerCase() === address) };
+    },
+
+    // A finished report is a stored one; these suites hold one scan per lead, so its age is not read.
+    async deadlineAudience() {
+      if (state.failLeadRead) return { ok: false };
+      return { ok: true, leads: state.leads.filter((lead) => state.reports.has(lead.scan_id)).map((lead) => ({ ...lead, scanned_at: "" })), testDomains: [] };
     },
 
     async isSuppressed(email) {

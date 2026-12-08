@@ -12,6 +12,7 @@ import {
 import { buildNurture, type NurtureTouch } from "../templates/nurture";
 import { sendEmail } from "../send";
 import { daysAfter, hoursAfter } from "./clock";
+import { sendDeadlineMails } from "./deadline";
 import { accountStore } from "@/lib/account/store";
 import { leadStore, type LeadRow } from "./store";
 import { normaliseAddress, suppressionState } from "./suppress";
@@ -64,7 +65,6 @@ export async function scheduleSequence(a: {
   const patched = await leadStore().patchLead(target.id, {
     sequence_state: "waiting",
     page_delivered_at: a.deliveredAt.toISOString(),
-    touch_count: 0,
   });
 
   if (patched.ok) {
@@ -81,16 +81,17 @@ export async function scheduleSequence(a: {
   });
 }
 
-/** The nurture job's body: three steps, in this order only, in one place. */
+/** The nurture job's body: four steps, in this order only, in one place. A deadline mail goes first, so a touch due the same day waits. */
 export async function advanceSequences(now: Date): Promise<{
   dropped: number;
   released: number;
   sent: number;
 }> {
+  const deadline = await sendDeadlineMails(now);
   const dropped = await sweep(now);
   const released = await release(now);
   const sent = await sendDueTouches(now);
-  return { dropped, released, sent };
+  return { dropped, released, sent: deadline + sent };
 }
 
 /** Step 1: `waiting` rows past `SEQUENCE_START_DEADLINE_DAYS` go to `dropped`, first and on every run, so the stored state is true. No path back. */
@@ -159,7 +160,7 @@ async function release(now: Date): Promise<number> {
     const patched = await store.patchLead(next.id, {
       sequence_state: "running",
       sequence_started_at: now.toISOString(),
-      touch_count: 0,
+      // A deadline mail sent before the release already counts as one of the three notes.
       next_touch_at: hoursAfter(now, NURTURE_H[0]).toISOString(),
     });
     if (!patched.ok) continue;
