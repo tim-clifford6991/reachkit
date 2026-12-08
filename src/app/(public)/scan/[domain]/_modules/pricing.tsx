@@ -58,7 +58,6 @@ const BONUSES = ["offer.bonus.call", "offer.bonus.video", "offer.bonus.checkins"
 
 const workSlots = () => ({
   weekPages: HOW_FACTS.weekPages,
-  questions: TRACKED_PROMPTS.PANEL,
   answers: TRACKED_PROMPTS.PANEL * TRACKED_PROMPTS.ENGINES,
   searches: PRICE_BOOK.RANKED_PAID_ROWS,
   competitors: HOW_FACTS.rivals,
@@ -192,26 +191,64 @@ function Places(p: { s: ReturnType<typeof slotsOf>; taken?: number | null; badge
       <ByPlaces
         served={p.taken}
         gone={<p className="text-center text-sm font-semibold">{copy("offer.places.gone", p.s)}</p>}
-        open={<PlacesText served={p.taken} left={copy("offer.places.left", { left: LEFT_SLOT })} className={p.badge ?? "badge badge-soft badge-warning badge-lg w-full font-semibold"} />}
+        open={<PlacesText served={p.taken} left={copy("offer.places.left", { left: LEFT_SLOT, places: p.s.places })} all={copy("offer.places.all", p.s)} className={p.badge ?? "badge badge-soft badge-warning badge-lg w-full font-semibold"} />}
       />
     </div>
   );
 }
 
+/** The money back, said under a Start. */
+export function Guarantee(): React.JSX.Element {
+  return (
+    <p className="flex items-start gap-2 text-sm">
+      <ShieldCheck size={18} strokeWidth={1.75} aria-hidden className="text-success mt-0.5 shrink-0" />
+      <span>
+        <span className="block font-semibold">{copy("offer.guarantee.title", offerSlots(now()))}</span>
+        {copy("offer.guarantee.line")}
+      </span>
+    </p>
+  );
+}
+
+/** Under Start, a quiet way to the page's scan field for anyone not ready yet. */
+const ScanFirst = (p: { href?: string }): React.ReactNode =>
+  p.href === undefined ? null : (
+    <a href={p.href} className="link link-primary inline-flex min-h-6 items-center self-start text-sm">
+      {copy("pricing.scan.first")}
+    </a>
+  );
+
 /** The landing's price heading turns with its band in the browser, so the static page never shows two prices. */
 export const PriceHeading = (): React.JSX.Element => phased((arm) => copy("landing.price.heading", slotsOf(arm)));
 
-/** The landing's price band: in a sale its name, the price block, the lock and the clock, and the launch places; standing, the plain price. */
-export function PriceBand(): React.JSX.Element {
+/** The price band: in a sale its name, the price block, the lock and the clock, and the launch places; standing, the plain price.
+ *  Given `startAction`, Start follows with the money back and `scanFirst`'s link under it. */
+export function PriceBand(p: { startAction?: () => Promise<void>; scanFirst?: string } = {}): React.JSX.Element {
   return phased((arm) => {
     const s = slotsOf(arm);
-    if (arm.ends === null || arm.name === null) return <PlainPrice s={s} />;
+    const start = p.startAction ? (
+      <>
+        <form action={p.startAction}>
+          <StartButton label={copy("offer.start.priced", s)} className="btn-lg h-auto min-h-12 py-3 text-balance" submit />
+        </form>
+        <Guarantee />
+        <ScanFirst href={p.scanFirst} />
+      </>
+    ) : null;
+    if (arm.ends === null || arm.name === null)
+      return (
+        <div className="flex flex-col gap-4">
+          <PlainPrice s={s} />
+          {start}
+        </div>
+      );
     return (
       <div className="flex flex-col gap-4">
-        <span className="badge badge-soft badge-primary">{copy(arm.name)}</span>
+        <span className="badge badge-soft badge-primary">{copy(arm.name, s)}</span>
         <SalePrice s={s} />
         <SaleClock ends={arm.ends} s={s} line={copy("offer.locked.never", s)} />
         {arm.phase === "launch" ? <Places s={s} /> : null}
+        {start}
       </div>
     );
   });
@@ -237,7 +274,7 @@ export function PriceTeaser(): React.JSX.Element {
 }
 
 /** One phase's price panel: the price, what it keeps, the clock and places in a sale, then Start and what follows it. */
-function Panel(p: { arm: (typeof ARMS)[number]; start: React.ReactNode; refused?: Refused; taken?: number | null; firstPage?: boolean }): React.JSX.Element {
+function Panel(p: { arm: (typeof ARMS)[number]; start: React.ReactNode; refused?: Refused; taken?: number | null; firstPage?: boolean; scanFirst?: string }): React.JSX.Element {
   const s = slotsOf(p.arm);
   const refusedLine = (refusal: CheckoutRefusal): React.JSX.Element => (
     <div role="alert" className="alert alert-error">
@@ -267,13 +304,8 @@ function Panel(p: { arm: (typeof ARMS)[number]; start: React.ReactNode; refused?
         refusedLine(p.refused)
       ) : null}
       {p.start}
-      <p className="flex items-start gap-2 text-sm">
-        <ShieldCheck size={18} strokeWidth={1.75} aria-hidden className="text-success mt-0.5 shrink-0" />
-        <span>
-          <span className="block font-semibold">{copy("offer.guarantee.title", s)}</span>
-          {copy("offer.guarantee.line")}
-        </span>
-      </p>
+      <Guarantee />
+      <ScanFirst href={p.scanFirst} />
       <p className="text-base-content/70 text-sm">{copy("pricing.plan.cancel")}</p>
       {p.firstPage !== false && <p className="text-base-content/70 text-center text-sm">{p.firstPage ? linked(copy("offer.free"), copy("offer.free.link")) : copy("offer.free")}</p>}
     </div>
@@ -366,6 +398,8 @@ export function PricingCard(
     firstPage?: boolean;
     /** Whether the card brings the phone bar; the report's bar is its price card's. */
     bar?: boolean;
+    /** The page's scan field, linked under Start. */
+    scanFirst?: string;
   } = {}
 ): React.JSX.Element {
   const start = (label: string): React.ReactNode => {
@@ -401,7 +435,7 @@ export function PricingCard(
           {phased((arm) => (arm.phase === "launch" ? <Bonuses taken={p.taken} /> : null))}
         </div>
         <div className="min-w-0 shrink-0 lg:w-96">
-          {phased((arm) => <Panel arm={arm} start={start(copy("offer.start.priced", slotsOf(arm)))} refused={p.refused} taken={p.taken} firstPage={p.firstPage} />)}
+          {phased((arm) => <Panel arm={arm} start={start(copy("offer.start.priced", slotsOf(arm)))} refused={p.refused} taken={p.taken} firstPage={p.firstPage} scanFirst={p.scanFirst} />)}
         </div>
       </div>
       {bar}

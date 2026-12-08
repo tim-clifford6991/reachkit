@@ -90,6 +90,7 @@ export function FreePageCard(p: {
     opportunityId: section.opportunityId,
     title: section.title,
     slug: section.slug,
+    offered: true,
   };
   // The free page is a draft the writer stored on the scan; its text is model text.
   const written =
@@ -112,7 +113,6 @@ export function FreePageCard(p: {
     <section id={FIRST_PAGE_ANCHOR} aria-labelledby="first-page-h" className="card ring-success/40 scroll-mt-20 bg-(--ok-bg) ring-1" data-testid="report-first-page">
       <div className="card-body gap-3 p-5">
         <p className="flex items-center gap-2">
-          <span className="badge badge-success badge-sm font-semibold">{copy("free-page.badge")}</span>
           <span className="text-xs font-bold tracking-widest uppercase">{copy("free-page.title")}</span>
         </p>
         <h2 id="first-page-h" className="line-clamp-1 text-2xl font-bold" title={title.text}>

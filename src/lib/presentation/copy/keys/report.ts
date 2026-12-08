@@ -9,7 +9,7 @@ export const REPORT_COPY = Object.freeze({
   // halves were not kept.
   "verdict.limiting.foundations": "Biggest gap: Website basics",
   "verdict.limiting.foundations.line": "AI and Google can’t fully read your site.",
-  "verdict.limiting.answerability": "Biggest gap: Answers questions",
+  "verdict.limiting.answerability": "Biggest gap: Answers buyers’ questions",
   "verdict.limiting.answerability.line": "Your pages don’t answer buyers’ questions directly.",
   "verdict.limiting.google": "Biggest gap: Google",
   "verdict.limiting.google.line": "You’re rarely on Google’s first page.",
@@ -79,7 +79,7 @@ export const REPORT_COPY = Object.freeze({
   // (REQ-004 c3). `.presence` names both halves at once, where a stored
   // report kept Presence and not its halves.
   "verdict.factor.foundations": "Website basics",
-  "verdict.factor.answerability": "Answers questions",
+  "verdict.factor.answerability": "Answers buyers’ questions",
   "verdict.factor.google": "Google",
   "verdict.factor.ai": "AI",
   "verdict.factor.presence": "AI and Google",
@@ -295,7 +295,6 @@ export const REPORT_COPY = Object.freeze({
   "problem.missing-pages.title": "Missing Pages",
   "problem.missing-pages.doer": "ReachKit writes",
   "problem.unquotable-pages.title": "Pages AI Can’t Quote",
-  "problem.unquotable-pages.doer": "ReachKit rewrites on WordPress",
   // The one control any fix carries (REQ-009 c2), on the paste arm only.
   "problem.paste.label": "Copy the Lines",
   // The fixes' heads, each card's one-line cause, and the *show me* link it opens. Drafted; the owner corrects them.
@@ -318,7 +317,7 @@ export const REPORT_COPY = Object.freeze({
   "check.doer.free-fix": "Free fix · 10 min",
   "check.doer.reachkit-writes": "ReachKit writes",
   "check.doer.reachkit-rewrites": "ReachKit rewrites on WordPress",
-  "check.not-run": "We couldn’t run this check. It may still need a fix.",
+  "check.not-run": "Not checked on this scan.",
   // Issue 1068: the eight checks are one list, and a grey dot is the not-run
   // line said once under it.
   "check.legend": "A grey dot means we couldn’t run that check.",
@@ -360,12 +359,12 @@ export const REPORT_COPY = Object.freeze({
   "method.blocked-readers.snippet-pages": "AI answers can’t quote these pages:",
   "method.blocked-readers.training-choice": "Your robots.txt keeps {crawlers} out. That only stops AI training, so we don’t count it.",
   "method.missing-pages.title": "Write the Missing Pages",
-  "method.missing-pages.body": "Follow the steps below, or let ReachKit write and publish these pages every week.",
+  "method.missing-pages.body": "Five steps a page, every page, every week. Or we do all five.",
   "method.missing-pages.step.1": "Answer the buyer’s question in the first lines.",
   "method.missing-pages.step.2": "Back it with facts from your own site, each one linked.",
   "method.missing-pages.step.3": "Put it on your own website, at a plain address.",
   "method.missing-pages.step.4": "Link to it from a page that already does well.",
-  "method.missing-pages.step.5": "A few pages a week is a good pace. One a week still helps.",
+  "method.missing-pages.step.5": "Repeat for every search on your list, every week.",
   "method.unquotable-pages.title": "Make Pages AI Can Quote",
   "method.unquotable-pages.body": "AI quotes pages that answer a question directly.",
   "method.unquotable-pages.step.1": "Turn each heading into a question a buyer asks.",
@@ -374,13 +373,13 @@ export const REPORT_COPY = Object.freeze({
   "method.unquotable-pages.step.4": "Keep the page’s address, so it keeps what it has earned.",
 
   // ── Module 5, the free page card (REQ-010, BUILD §4.2's trade) ────────
-  "free-page.title": "Your First Page, Written",
+  "free-page.title": "Your Free First Page",
   "free-page.badge": "Free",
   "free-page.row.target": "Answers",
   "free-page.row.searched": "Searched",
   // The page's own target volume, not the per-question volume removed on 2026-09-03.
   "free-page.searched.value": "{volume} times a month",
-  "free-page.row.beats": "Answered today by",
+  "free-page.row.beats": "Buyers find instead",
   "free-page.row.format": "Type of page",
   // Shown only once the page is written: its stored first lines, a source they cite, and what they are.
   "free-page.source": "from {source}",

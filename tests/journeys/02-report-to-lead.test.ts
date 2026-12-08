@@ -277,7 +277,7 @@ describe('"Email me the full page" → lead → first page → a follow-up that 
 
     // The title is model text and cannot reach the screen without the
     // label that says so (REQ-093 c2).
-    expect(html).toContain(`generated.page.proposed(${THE_PAGE.title})`);
+    expect(html).toContain(`generated.page.offered(${THE_PAGE.title})`);
 
     // The control trades an address for the page; the page itself is not
     // on the report (§4.2 — it is written only after the address arrives).

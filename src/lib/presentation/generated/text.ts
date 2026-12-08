@@ -76,16 +76,17 @@ export type PageIdentity =
       opportunityId: string;
       title: GeneratedText;
       slug: GeneratedText;
+      /** The report's free page, which a lead gets written on asking. */
+      offered?: boolean;
     };
 
 /** One label producer (rule 7.1): both `renderGenerated` and
  *  `generatedLabel` delegate here, so there is exactly one place that
  *  chooses between the `generated.page.*` keys. */
-function labelFor(pageTitle: string, written: boolean, edited = false): string {
+function labelFor(pageTitle: string, written: boolean, edited = false, offered = false): string {
   if (edited) return copy("generated.page.edited");
-  return written
-    ? copy("generated.page.written", { pageTitle })
-    : copy("generated.page.proposed", { pageTitle });
+  if (written) return copy("generated.page.written", { pageTitle });
+  return copy(offered ? "generated.page.offered" : "generated.page.proposed", { pageTitle });
 }
 
 /** The one sink for model text. It cannot be called without the identity of
@@ -98,7 +99,7 @@ export function renderGenerated(
   page: PageIdentity
 ): { label: string; text: string; proposed: boolean } {
   const proposed = page.state === "proposed";
-  return { label: labelFor(page.title.text, !proposed, page.state === "written" && page.edited === true), text: field.text, proposed };
+  return { label: labelFor(page.title.text, !proposed, page.state === "written" && page.edited === true, page.state === "proposed" && page.offered === true), text: field.text, proposed };
 }
 
 /** BP-019's declared helper, unchanged: the label alone, for a caller that
