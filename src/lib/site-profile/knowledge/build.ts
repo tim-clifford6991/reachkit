@@ -105,7 +105,7 @@ export async function buildKnowledge(
         domain: a.domain,
         because: "no page of the site was read into the knowledge base",
         held: held.length,
-        listed: listed.size,
+        listed: profile?.inventory.length ?? 0,
         shell,
         asked: read.asked,
         stoppedBy: read.stoppedBy,
