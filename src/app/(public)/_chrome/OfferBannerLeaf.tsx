@@ -61,8 +61,8 @@ function Sale(p: { sale: SaleWords; at: number; second: number | null; words: Ba
   const last = sale.ends - p.at <= LAST_HOURS_MS;
   return (
     <>
-      <span>
-        {/* A phone draws the short form: struck price, price and clock. */}
+      {/* A phone draws the short form, and below 390 the price takes its own line, so a late bold face never rewraps it. */}
+      <span className="max-[389px]:basis-full">
         <span className="hidden sm:inline">{last ? w.last : sale.name} </span>
         <span className="sr-only">{w.standard} </span>
         <s aria-hidden className="font-bold">{w.struck}</s> <b>{last ? sale.lastPrice : sale.price}</b>
