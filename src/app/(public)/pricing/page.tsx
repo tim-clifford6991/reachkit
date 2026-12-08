@@ -156,7 +156,7 @@ export default function PricingPage(): React.JSX.Element {
                   <span className="rounded-field bg-primary/10 text-primary grid size-9 shrink-0 place-items-center">
                     <item.icon size={20} strokeWidth={1.75} aria-hidden />
                   </span>
-                  {copy(item.q)}
+                  {copy(item.q, item.vars)}
                 </summary>
                 <div className="collapse-content text-base-content/70 flex flex-col gap-2 ps-16 text-sm">
                   {/* An answer's line breaks are its paragraphs. */}
