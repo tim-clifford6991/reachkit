@@ -20,7 +20,7 @@
 //
 // Pure, like `select.ts`, which reads this: no context, no clock, no I/O.
 import type { Place } from "@/lib/locale/locales";
-import { isLocalSearch, namesPlace } from "@/lib/locale/place";
+import { folded, isLocalSearch, namesPlace } from "@/lib/locale/place";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { malformedSearch, type NamedRival } from "./well-formed";
 
@@ -120,8 +120,16 @@ export function neverMeasured(search: string, m: MeasuredMarket): "not_our_marke
  * from there. A search that names neither is asked by the whole country.
  */
 export function localTo(search: string, place: Place): boolean {
-  if (namesPlace(search, place)) return true;
+  if (namesPlace(search, place)) return !closesElsewhere(search, place);
   return place.location !== undefined && isLocalSearch(search, place);
+}
+
+/** Another place of the same name: "dentist portland tn" for Portland, OR. Only a two-letter close is read as a region, and only
+ *  where the place's own is two letters, since no list says a longer word is one. */
+function closesElsewhere(search: string, place: Place): boolean {
+  const own = [place.region ?? "", place.location?.split(",")[1] ?? ""].map(folded);
+  const [, rest = "", last = ""] = /^(.*) (\p{L}{2})$/u.exec(folded(search)) ?? [];
+  return own.some((region) => /^\p{L}{2}$/u.test(region)) && last !== "" && !own.includes(last) && namesPlace(rest, place);
 }
 
 /** The searches of `selected` the market holds no judgement for. A market

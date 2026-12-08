@@ -80,14 +80,14 @@ function readsAsProse(sentence: string): boolean {
 
 /** The text is one block per line (`@/lib/measure/prose`): a sentence
  *  never runs across two blocks. */
-function candidateSentences(text: string): string[] {
+function candidateSentences(text: string, prose = readsAsProse): string[] {
   return text
     .split("\n")
     .flatMap((block) => block.split(SENTENCE_SPLIT_RE))
     .map((sentence) => sentence.replace(/\s+/g, " ").trim().replace(CHROME_LEAD_RE, ""))
     .filter(
       (sentence) =>
-        sentence.length >= PASSAGE_MIN_CHARS && sentence.length <= PASSAGE_MAX_CHARS && readsAsProse(sentence) && !CHROME_RE.test(sentence)
+        sentence.length >= PASSAGE_MIN_CHARS && sentence.length <= PASSAGE_MAX_CHARS && prose(sentence) && !CHROME_RE.test(sentence)
     );
 }
 
@@ -96,8 +96,8 @@ function candidateSentences(text: string): string[] {
  *  same way, so a regeneration is not a different fact by accident.
  *  Exported for readiness, which asks what kind of passage a site's pages
  *  hold before a day is planned on them (issue 478). */
-export function orderedPassages(text: string): string[] {
-  const sentences = candidateSentences(text);
+export function orderedPassages(text: string, prose = readsAsProse): string[] {
+  const sentences = candidateSentences(text, prose);
   return [
     ...sentences.filter((sentence) => NUMERAL_RE.test(sentence)),
     ...sentences.filter((sentence) => !NUMERAL_RE.test(sentence)),
@@ -124,7 +124,8 @@ export function examplePhrases(line: string): string[] {
 export function sitePassages<P extends { url: string; text: string; examples?: readonly string[] }>(
   pages: readonly P[]
 ): { page: P; passages: string[] }[] {
-  const read = pages.map((page) => ({ page, passages: orderedPassages(page.text) }));
+  // The verb check is the costly step and reads one sentence alone, so it runs once a page's passages are read: a reader that stops early skips it.
+  const read = pages.map((page) => ({ page, passages: orderedPassages(page.text, () => true) }));
   const onPages = new Map<string, Set<string>>();
   for (const { page, passages } of read) {
     for (const passage of passages) onPages.set(passage, (onPages.get(passage) ?? new Set()).add(page.url));
@@ -134,10 +135,10 @@ export function sitePassages<P extends { url: string; text: string; examples?: r
     return count >= REPEATED_ON_PAGES && count > pages.length * REPEATED_ON_SHARE;
   };
   const demo = new Set(pages.flatMap((page) => (page.examples ?? []).flatMap(examplePhrases)));
-  return read.map(({ page, passages }) => ({
-    page,
-    passages: isReadForFacts(page.url) ? passages.filter((passage) => !repeated(passage) && !demo.has(passage)) : [],
-  }));
+  return read.map(({ page, passages }) => {
+    let kept: string[] | undefined;
+    return { page, get passages() { return (kept ??= isReadForFacts(page.url) ? passages.filter((passage) => !repeated(passage) && !demo.has(passage) && readsAsProse(passage)) : []); } };
+  });
 }
 
 /** Content words, as both sides of the overlap count them. Two letters or

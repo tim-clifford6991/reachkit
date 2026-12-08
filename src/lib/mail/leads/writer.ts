@@ -18,10 +18,10 @@ import { pickTitle } from "@/lib/generate/rules/title";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { runHardRules } from "@/lib/generate/rules";
 import { renderOf } from "@/lib/generate/rules/text";
-import { contentTypeOf, type ContentType } from "@/lib/opportunities/content-type";
+import { contentTypeOf } from "@/lib/opportunities/content-type";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
 import { readDomainText, type MeasuredText } from "@/lib/measure/text";
-import { freePageOpportunity, proposedFreePage } from "@/lib/opportunities/free-page";
+import { freePageOf, freePageOpportunity, freePagePicks } from "@/lib/opportunities/free-page";
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
 import { readSiteProfile } from "@/lib/site-profile/store";
 import type { DraftWriter } from "./ports";
@@ -66,56 +66,38 @@ function factsOf(pages: readonly MeasuredText[], inventory: readonly { url: stri
   return out;
 }
 
-export const writeLeadPage: DraftWriter = async (a) => {
-  const report = await reportOf(a.scanId);
-  const pick = report === null ? null : proposedFreePage(report);
-  if (report === null || pick === null || report.market.kind === "unmeasured") {
-    log({ leadId: a.leadId, outcome: "no_pick" });
-    return FAILED;
-  }
-  const opportunity = freePageOpportunity(report, pick);
-  // Stage 1: the page's type, read off its row.
-  const decided = contentTypeOf(opportunity);
-  if (decided === null) return FAILED;
-
+/** The free page a lead is offered and the pack it is written from: the first pick whose own site's facts hold a pack, trying
+ *  its decided type, then offering, then documentation. The report's card, the mail and the writer read this one. 0¢: `buildPack` is pure. */
+export async function offeredPage(report: StoredReport) {
+  const picks = freePagePicks(report);
+  if (picks.length === 0 || report.market.kind === "unmeasured") return null;
   const pages = await readDomainText(report.domain, { customerOnly: true });
   const facts = factsOf(pages, (await readSiteProfile(report.domain).catch(() => null))?.inventory ?? []);
-  const grounding = facts[0];
-  // §8 hard rule 1 with nothing to stand on: the page cannot pass.
-  if (grounding === undefined) {
-    log({ leadId: a.leadId, outcome: "rules", failed: "grounding" });
-    return REFUSED;
-  }
-
   const profile = report.market.value.profile;
   const businessName = profile.brandTokens[0] ?? null;
   const rivals = report.rivals.kind === "unmeasured" ? [] : report.rivals.value.map((rival) => rival.domain);
   const site = { businessName, domain: report.domain, doNotClaim: [], rivals };
-
-  // Stage 2: the pack. No confirmed profile: a lead has nobody who could confirm, and the crawl's reading would put words in their mouth.
-  const packOf = (type: ContentType) =>
-    buildPack({
-      type,
-      opportunity,
-      site,
-      category: profile.category,
-      byline: businessName,
-      voice: null,
-      profile: null,
-      facts,
-      research: storedAsk(report, targetSearches(opportunity)),
-      report,
-      sitePages: [],
-      links: [],
-      now: new Date(),
-    });
-  // SPEC §2: a short pack takes the first template the site's own facts can hold: offering where it states its price, else documentation.
-  let pack = packOf(decided);
-  for (const type of ["offering", "documentation"] as const) if (pack.missing.length > 0) pack = packOf(type);
-  if (pack.missing.length > 0) {
-    log({ leadId: a.leadId, outcome: "pack_short", type: pack.type, missing: pack.missing.join(",") });
-    return REFUSED;
+  // §8 hard rule 1: with no fact to stand on, no page can pass.
+  for (const pick of facts.length === 0 ? [] : picks) {
+    const opportunity = freePageOpportunity(report, pick);
+    const decided = contentTypeOf(opportunity);
+    for (const type of decided === null ? [] : new Set([decided, "offering", "documentation"] as const)) {
+      // No confirmed profile: a lead has nobody who could confirm, and the crawl's reading would put words in their mouth.
+      const pack = buildPack({ type, opportunity, site, category: profile.category, byline: businessName, voice: null, profile: null, facts, research: storedAsk(report, targetSearches(opportunity)), report, sitePages: [], links: [], now: new Date() });
+      if (pack.missing.length === 0) return { card: freePageOf(report, pick), opportunity, pack, pages, grounding: facts[0]!, site };
+    }
   }
+  return null;
+}
+
+export const writeLeadPage: DraftWriter = async (a) => {
+  const report = await reportOf(a.scanId);
+  const offered = report === null ? null : await offeredPage(report);
+  if (report === null || offered === null) {
+    log({ leadId: a.leadId, outcome: "no_pick" });
+    return report === null ? FAILED : REFUSED;
+  }
+  const { opportunity, pack, pages, grounding, site } = offered;
   const type = pack.type;
   // The free page keeps its type's former maximum: its one call is sized to `CAPS.FREE_C`.
   const template = fittedTemplate(pack, true);
@@ -145,7 +127,7 @@ export const writeLeadPage: DraftWriter = async (a) => {
         facts: passages,
         promises: [],
         queries: targetSearches(opportunity),
-        names: [businessName ?? "", report.domain.split(".")[0] ?? "", ...rivals],
+        names: [site.businessName ?? "", report.domain.split(".")[0] ?? "", ...site.rivals],
         pickTitle: (proposed, on) => pickTitle(proposed.map((title) => pageTitle(title, pack.locale?.language)), titleRuleFor(pack, on)).chosen,
       });
       const markdown = withClosing(completeTables(laid.body.bodyMarkdown), laid.closing, `https://${report.domain}/`);
