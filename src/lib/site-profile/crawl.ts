@@ -13,8 +13,8 @@
 // read from its own declaration of itself, which is the best list there
 // is; a site with none is read by walking its links from the home page,
 // and that arm is a done-when box of its own (issue #577). Both feed one
-// frontier, sitemap first: a page the site itself lists outranks one this
-// crawl inferred from an anchor.
+// frontier, read in the site's own order: the home page's links as its
+// document gives them, then the sitemap, then each read page's links.
 //
 // **Every read is ledgered, and every read is free.** Own documents go
 // through `recordFetch` at zero cents under `OWN_FETCH_SOURCE`, exactly as
@@ -80,7 +80,7 @@ import type { Locale } from "@/lib/locale/locales";
 import { unreadPageOf } from "@/lib/measure/blank-page";
 import { proseText } from "@/lib/measure/prose";
 import { readPageFacts, type PageIssueFacts } from "@/lib/site-issues/facts";
-import { readFirstRank } from "./knowledge/priority";
+import { isReadForFacts } from "./knowledge/priority";
 import { profilesOn } from "./profiles";
 import { derivePurpose } from "./purpose";
 import { siteDocumentOf, OWN_FETCH_OPTS, OWN_FETCH_SOURCE, toStoredDocument, type StoredDocument } from "@/lib/measure/own-fetch";
@@ -273,43 +273,29 @@ async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promi
   // home is the site-wide fault §9 names, never a page skipped.
   pages.push(pageOf(home.url, home.html, site, home.fetchMs));
 
-  // The frontier: the site's own sitemap first, then the home document's
-  // links, then each read page's links behind them — and, ahead of that
-  // order, the pages that say what the business sells (SPEC §5, 2026-09-29,
-  // issue 1133): pricing, features, docs, changelog, case studies, reviews
-  // and testimonials are read first, so a crawl its clock or its hundred
-  // pages cuts short has read those.
+  // The frontier, in discovery order: the pages the business put on its
+  // home page come first in any language, and those no fact is read from wait in `last`.
   const frontier: string[] = [];
-  const rank = new Map<string, number>();
-  const rankOf = (url: string): number => {
-    let known = rank.get(url);
-    if (known === undefined) rank.set(url, (known = readFirstRank(url)));
-    return known;
-  };
+  const last: string[] = [];
   const enqueue = (raw: string, from: string): void => {
     const url = inScopeUrl(raw, from, site);
     if (url === null || skipped(url, a.skipHosts) || outside(url)) return;
     const key = dedupeKey(url);
     if (key === null || seen.has(key)) return;
     seen.add(key);
-    frontier.push(url);
+    (isReadForFacts(url) ? frontier : last).push(url);
   };
 
   // Up to `n` addresses off the front of the frontier. A query variant of a
   // path already known to ignore its query is dropped unread, and a batch
   // carries one variant of an undecided path — the rest wait for what that
   // one says.
-  //
-  // The frontier is read best first, discovery order among equals (issue
-  // 1133), so the pages that say what the business sells are the front.
   const take = (n: number): string[] => {
-    const order = frontier.map((url, i) => ({ url, i })).sort((x, y) => rankOf(x.url) - rankOf(y.url) || x.i - y.i);
-    frontier.splice(0, frontier.length, ...order.map((entry) => entry.url));
     const out: string[] = [];
     const held: string[] = [];
     const probing = new Set<string>();
-    while (out.length < n && frontier.length > 0) {
-      const url = frontier.shift();
+    while (out.length < n && frontier.length + last.length > 0) {
+      const url = frontier.shift() ?? last.shift();
       if (url === undefined) break;
       const path = withoutQuery(url);
       if (path !== null) {
@@ -329,6 +315,7 @@ async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promi
     return out;
   };
 
+  for (const href of anchorHrefs(home.html)) enqueue(href, home.url);
   const sitemap = await sitemapUrls(c, a, reader);
   // What the site itself asks to have indexed: the pages its sitemap lists.
   const listed = new Set<string>();
@@ -338,7 +325,6 @@ async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promi
     if (key !== null) listed.add(key);
     enqueue(url, home.url);
   }
-  for (const href of anchorHrefs(home.html)) enqueue(href, home.url);
 
   let stoppedBy: CrawlOutcome["stoppedBy"] = "complete";
   // A page refused only because its share of a batch's bytes was too small
@@ -346,7 +332,7 @@ async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promi
   // does not fit that either has the byte bound stopped the crawl.
   const alone: string[] = [];
 
-  while (frontier.length > 0 || alone.length > 0) {
+  while (frontier.length + last.length > 0 || alone.length > 0) {
     if (pages.length >= SITE_PROFILE.MAX_PAGES) {
       stoppedBy = "page_cap";
       break;

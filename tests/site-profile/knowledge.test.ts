@@ -17,7 +17,6 @@ const { KNOWLEDGE_BASE, PROFILE_PROMPT_CAPS } = await import("../../src/lib/conf
 const { PAGE_READING_SCHEMA, readKnowledge, readablePages } = await import("../../src/lib/site-profile/knowledge/extract");
 const { knowledgeBase } = await import("../../src/lib/site-profile/knowledge/merge");
 const { isBuyerQuestion, isSpecificAudience } = await import("../../src/lib/site-profile/knowledge/clean");
-const { readFirstRank } = await import("../../src/lib/site-profile/knowledge/priority");
 const { NO_KNOWLEDGE, founderAnswers } = await import("../../src/lib/site-profile/knowledge/types");
 const { promptProfile } = await import("../../src/lib/generate/voice/profile-block");
 
@@ -37,10 +36,6 @@ const PRICING = {
   url: "https://example.com/pricing",
   text: `${"One plan for a small business that wants pages written for it every day. ".repeat(4)}\nReachKit is €49 a month.`,
 };
-const BLOG = {
-  url: "https://example.com/blog/a-post",
-  text: "A long post about the market in general, with nothing to say about a price. ".repeat(4),
-};
 
 function cost(capped = false) {
   return { capHit: () => capped } as never;
@@ -59,23 +54,6 @@ beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => {});
 });
 
-describe("the pages that say what the business sells are read first", () => {
-  it("ranks what it costs, what it sells, who it is and what buyers ask ahead of its reference pages and the rest (issue 1314)", () => {
-    const order = ["/pricing", "/services", "/faq", "/case-studies", "/reviews", "/docs", "/changelog", "/products/blue-widget", "/blog/a-post", "/privacy"];
-    const ranks = order.map((path) => readFirstRank(`https://example.com${path}`));
-    expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
-    expect(new Set(ranks).size).toBe(order.length);
-    expect(readFirstRank("https://example.com/")).toBeLessThan(ranks[0]!);
-  });
-
-  it("asks about the pricing page before a blog post, whatever order they were read in", async () => {
-    answers({});
-    await readKnowledge(cost(), { domain: "example.com", pages: [BLOG, PRICING], previous: NO_KNOWLEDGE, now: AT });
-    const asked = llmMock.mock.calls.map((call) => (call[1] as { input: { page: { url: string } } }).input.page.url);
-    expect(asked[0]).toBe(PRICING.url);
-  });
-});
-
 describe("the read is bounded, whatever the site's size (issue 1314)", () => {
   const many = (n: number) =>
     Array.from({ length: n }, (_, i) => ({
@@ -83,12 +61,11 @@ describe("the read is bounded, whatever the site's size (issue 1314)", () => {
       text: `Page ${i} of the handbook says something of its own about setting the product up. `.repeat(90),
     }));
 
-  it("asks about the most informative twenty pages of a site of a hundred, the pricing page among them", async () => {
+  it("asks about at most twenty pages of a site of a hundred", async () => {
     answers({});
-    const read = await readKnowledge(cost(), { domain: "example.com", pages: [...many(100), PRICING], previous: NO_KNOWLEDGE, now: AT });
+    const read = await readKnowledge(cost(), { domain: "example.com", pages: many(100), previous: NO_KNOWLEDGE, now: AT });
     const asked = llmMock.mock.calls.map((call) => (call[1] as { input: { page: { url: string } } }).input.page.url);
     expect(asked.length).toBeLessThanOrEqual(KNOWLEDGE_BASE.MAX_PAGES);
-    expect(asked[0]).toBe(PRICING.url);
     expect(read.knowledge.pages.length).toBe(asked.length);
   });
 
