@@ -111,6 +111,8 @@ export interface RescoreScan {
   measured?: { pages: readonly string[]; reads: ReadonlyMap<string, PageFacts> };
   /** When the scan was asked for (`scans.created_at`): a report dated before it was dated by a cached page read, and is re-dated by it. Absent, the stored date stands. */
   startedAt?: string;
+  /** `scans.free_page_state`: a written page keeps the card it was written for, so the re-score leaves that card alone. */
+  freePageState?: string | null;
 }
 
 /** One bought AI Mode or ChatGPT answer, as `fetches` keeps it. */
@@ -307,10 +309,7 @@ export function rescoreScan(scan: RescoreScan): Rescored {
   // Foundations, from the facts and the access rules the report kept; where
   // the home page was not read there are no facts, and the stored value
   // (with why it was not read) stands.
-  const foundations =
-    r.onPage.kind === "unmeasured"
-      ? dated(stored?.foundations ?? r.verdict.factors.foundations, at)
-      : foundationsOf({ onPage: r.onPage, robots, at });
+  const foundations = r.onPage.kind === "unmeasured" ? dated(stored?.foundations ?? r.verdict.factors.foundations, at) : foundationsOf({ onPage: r.onPage, robots, at });
 
   // Content, from the stored reads of the pages it reads; where they are
   // not stored, the stored value stands.
@@ -389,7 +388,7 @@ export function rescoreScan(scan: RescoreScan): Rescored {
 
   const before = membersOf(r);
   // The run hands over the whole stored report; its type names only what a score reads.
-  const freePage = withdrawn ?? freePageChanges({ ...read, ...after, scanId: scan.id } as unknown as StoredReport);
+  const freePage = withdrawn ?? (scan.freePageState === "written" ? [] : freePageChanges({ ...read, ...after, scanId: scan.id } as unknown as StoredReport));
   const changes = [...changesOf(before, after), ...(withdrawn === null ? profileChanges(r, profile, reading) : []), ...promptChanges(r, scan), ...pageRivalChanges(r, scan), ...servedChanges(r, scan), ...freePage];
   // A new date is a change though `same` reads past dates: the whole
   // verdict is written again, every member of it carrying that date.

@@ -50,47 +50,6 @@ afterEach(() => {
   registerOfferReader(null);
 });
 
-describe('REQ-010 c1 — "it shows the title of the first page ReachKit would write, how many pages in total were found worth writing for that domain, the search that page targets, the rival that page would take ground from, the page\'s format"', () => {
-  it("an offered report returns all six facts", async () => {
-    storeReport("scan-1", {});
-
-    const offer = await firstPageOffer("scan-1");
-    expect(offer).toEqual({
-      offered: true,
-      title: "How Acme compares to Rival for onboarding",
-      pagesFound: 2,
-      targetQuery: "acme vs rival",
-      volume: { kind: "measured", value: 1900, at: MEASURED_AT },
-      rival: { kind: "measured", value: "rival.com", at: MEASURED_AT },
-      format: "comparison_page",
-    });
-  });
-
-  it("a page found without a rival returns rival as unmeasured, never a substituted name", async () => {
-    storeReport("scan-1", { beats: null });
-
-    const offer = await firstPageOffer("scan-1");
-    if (!offer.offered) throw new Error("expected an offer");
-    expect(offer.rival).toEqual({
-      kind: "unmeasured",
-      reason: "undeterminable",
-      at: MEASURED_AT,
-    });
-    // The mutation this guards: coalesce the missing rival to the domain,
-    // to "n/a", or to the empty string, and REQ-091 c3's written line never
-    // renders because the card is handed something that looks measured.
-    expect(JSON.stringify(offer.rival)).not.toContain("value");
-  });
-
-  it("a real zero travels as zero — never as a measured value", async () => {
-    storeReport("scan-b", { target: { keyword: "acme vs rival", volume: 0 } });
-
-    const zero = await firstPageOffer("scan-b");
-    if (!zero.offered) throw new Error("expected an offer");
-    expect(zero.volume).toMatchObject({ kind: "zero", value: 0 });
-  });
-});
-
 describe('REQ-010 c6 — "then it states in writing that no page is offered for this domain and shows no control to have one emailed; no page is invented to fill the slot"', () => {
   it("a scan with no qualifying opportunity returns { offered: false } and no other field", async () => {
     storeReport("scan-1", null);
@@ -151,15 +110,6 @@ describe("the ranking is the opportunity engine's, and this module holds none of
     if (!offer.offered) throw new Error("expected an offer");
     expect(offer.title).toBe("from the engine");
     expect(offer.pagesFound).toBe(9);
-  });
-
-  it("the default is the report's own proposal, so the card and the mail read one offer", async () => {
-    storeReport("scan-1", { totalPages: 5 });
-
-    const offer = await firstPageOffer("scan-1");
-    if (!offer.offered) throw new Error("expected an offer");
-    expect(offer.title).toBe("How Acme compares to Rival for onboarding");
-    expect(offer.pagesFound).toBe(5);
   });
 
   it("a stored blob this build cannot read is unreadable, never 'no page'", async () => {

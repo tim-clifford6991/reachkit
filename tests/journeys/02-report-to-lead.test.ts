@@ -80,7 +80,7 @@ const { FIXTURE_REPORT } = await import("../../src/app/(public)/scan/[domain]/_f
 const { fromStored } = await import("../../src/lib/presentation/generated");
 const { setLeadStore } = await import("../../src/lib/mail/leads/store");
 const { setAccountStore } = await import("../../src/lib/account/store");
-const { registerDraftWriter } = await import("../../src/lib/mail/leads/ports");
+const { registerDraftWriter, registerOfferReader } = await import("../../src/lib/mail/leads/ports");
 const { sendEmail } = await import("../../src/lib/mail/send");
 const { __setVendorTransportForTesting } = await import("../../src/lib/mail/vendor/resend");
 const { dueFirstPageDeliveries, deliverFirstPage } = await import(
@@ -96,7 +96,7 @@ const { POST } = await import("../../src/app/api/lead/route");
 // ── The one offer, written once ─────────────────────────────────────────
 //
 // The card on the report and the page in the mail are the same six facts
-// read twice — both from the report blob's `freePage` (#787) — so the
+// read twice — both from `offeredPage`, which reads the site's text — so the
 // journey sets both from this one constant and then asserts the founder was
 // told the same thing in both places.
 
@@ -184,6 +184,9 @@ beforeEach(() => {
   accounts = newMemoryAccounts();
   setAccountStore(memoryAccountStore(accounts));
 
+  const at = FIXTURE_REPORT.verdict.measuredAt;
+  const { title, pagesFound, targetQuery, format } = THE_PAGE;
+  registerOfferReader(async () => ({ read: true, page: { title, pagesFound, targetQuery, format, volume: { kind: "measured", value: THE_PAGE.volume, at }, rival: { kind: "measured", value: THE_PAGE.rival, at } } }));
   registerDraftWriter(async (a) => {
     draftsWritten += 1;
     return {
@@ -204,6 +207,7 @@ afterEach(() => {
   setLeadStore(null);
   setAccountStore(null);
   registerDraftWriter(null);
+  registerOfferReader(null);
   __setVendorTransportForTesting(null);
 });
 

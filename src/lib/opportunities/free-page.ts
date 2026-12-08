@@ -14,6 +14,7 @@
 //
 // **One candidate per search, and the count is of those.** "Page 1 of N" is
 // N searches with a page worth writing, never N rows for the same search.
+import { localTo } from "@/lib/market/questions/measured";
 import { brandOf } from "@/lib/market/questions/select";
 import { isSourceRow } from "@/lib/market/rivals/domains";
 import { fromStored } from "@/lib/presentation/generated";
@@ -42,7 +43,8 @@ const volumeOf = (candidate: Candidate): number => (candidate.volume === null ||
 export function rankedFreePages(report: Omit<StoredReport, "freePage">): Candidate[] {
   if (report.questions.kind === "unmeasured" || report.market.kind === "unmeasured") return [];
   const ownRanked = report.ownRanked.kind === "unmeasured" ? 0 : report.ownRanked.value;
-  const sized = report.rivalSizes.kind !== "unmeasured";
+  // Rivals measured as none sized nothing, so the band is the demand band.
+  const sized = report.rivalSizes.kind === "measured";
   const rankedCounts = rankedCountsFromSizes(
     report.rivalSizes.kind === "unmeasured" ? [] : report.rivalSizes.value,
     report.verdict.measuredAt
@@ -54,6 +56,8 @@ export function rankedFreePages(report: Omit<StoredReport, "freePage">): Candida
   const rivalsOnly = (query: string | null): number => query !== null && (rivalBrandOnly(query, { market: null, own, rivals: rivals.map(({ name }) => name) }) || rivalPriceOf(query, { own, ownSearched: false, rivals }) !== null) ? 1 : 0;
 
   const ranked = candidates
+    // The paid path's one "elsewhere" check (`neverMeasured`): a search for another place is not this business's.
+    .filter(({ targetQuery }) => report.locale?.place === undefined || targetQuery === null || localTo(targetQuery, report.locale.place))
     .map((candidate) => {
       // A keyword page over a top ten no one sized is not offered, nor is an outsized search.
       const unsized = candidate.evidence.family === "write" && candidate.evidence.target?.topTen !== undefined;
@@ -80,37 +84,26 @@ function pickOf(report: Omit<StoredReport, "freePage">, candidate: Candidate | u
   return question === undefined ? null : { candidate, question, total };
 }
 
-/** The stored pick while it is still a candidate, so a page already shown,
- *  mailed or written does not flip, and while the searches or the market it
- *  was read from are unmeasured; otherwise the best one, or none. Pure. */
-export function currentFreePage(report: StoredReport): FreePageSection | null {
-  if (report.questions.kind === "unmeasured" || report.market.kind === "unmeasured") return report.freePage;
-  const ids = rankedFreePages(report).map((candidate) => freePageId(report.scanId, candidate.targetRef));
-  return ids.includes(report.freePage?.opportunityId ?? "") ? report.freePage : freePageOf(report);
-}
-
-/** The re-score's rewrite of a stored free page: none while its pick stands. */
+/** The re-score's rewrite of a stored free page. It never picks one: only the pass's walk does. A stored card stands while it is still a
+ *  candidate, or while what it was read from is unmeasured, and one that is no longer a candidate becomes none. */
 export function freePageChanges(report: StoredReport): { path: string[]; value: unknown }[] {
-  const current = currentFreePage(report);
-  return current === report.freePage ? [] : [{ path: ["freePage"], value: current }];
+  const page = report.freePage;
+  if (page === null || report.questions.kind === "unmeasured" || report.market.kind === "unmeasured") return [];
+  return rankedFreePages(report).some((candidate) => freePageId(report.scanId, candidate.targetRef) === page.opportunityId) ? [] : [{ path: ["freePage"], value: null }];
 }
 
-/** The page the stored report proposed, as the lead reads it: the card it
- *  was shown while that is still a candidate. */
-export function proposedFreePage(report: StoredReport): FreePagePick | null {
-  const current = currentFreePage(report);
-  if (current !== report.freePage) console.log(JSON.stringify({ event: "free_page_pick", scanId: report.scanId, pick: "recomputed" }));
+/** The picks in the order the free page is tried: the stored card first while it is still a candidate. Pure. */
+export function freePagePicks(report: StoredReport): FreePagePick[] {
   const ranked = rankedFreePages(report);
-  return pickOf(report, ranked.find((candidate) => freePageId(report.scanId, candidate.targetRef) === current?.opportunityId), ranked.length);
+  const stored = (candidate: Candidate) => freePageId(report.scanId, candidate.targetRef) === report.freePage?.opportunityId;
+  return [...ranked.filter(stored), ...ranked.filter((candidate) => !stored(candidate))].flatMap((candidate) => pickOf(report, candidate, ranked.length) ?? []);
 }
 
 /** The best right-sized Write target as the report's card reads it, or `null`
  *  where it measured none. The id is the scan's and the slug's: a free report
  *  persists no opportunity row, and the card needs one identity per page. */
-export function freePageOf(report: Omit<StoredReport, "freePage">): FreePageSection | null {
-  const ranked = rankedFreePages(report);
-  const pick = pickOf(report, ranked[0], ranked.length);
-  if (pick === null) return null;
+export function freePageOf(report: Omit<StoredReport, "freePage">, pick = freePagePicks({ ...report, freePage: null })[0]): FreePageSection | null {
+  if (pick === undefined) return null;
   const { candidate } = pick;
   const evidence = candidate.evidence;
   return {

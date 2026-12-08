@@ -260,6 +260,7 @@ interface FinishRecord {
   site_id: string | null;
   is_current: boolean | null;
   cost_cents: number | string | null;
+  free_page_state: string | null;
 }
 
 /** The database, imported at the call: the engine seam reaches this module. */
@@ -272,7 +273,7 @@ export function databaseFinish(): FinishStore {
     async row(scanId) {
       const { data, error } = await (await client())
         .from<FinishRecord>("scans")
-        .select("id, domain, created_at, status, score, drivers, report, report_md5, site_id, is_current, cost_cents")
+        .select("id, domain, created_at, status, score, drivers, report, report_md5, site_id, is_current, cost_cents, free_page_state")
         .eq("id", scanId)
         .limit(1);
       if (error !== null) throw new Error(error.message);
@@ -290,6 +291,7 @@ export function databaseFinish(): FinishStore {
         report: s.report,
         siteId: s.site_id,
         isCurrent: s.is_current === true,
+        freePageState: s.free_page_state,
         // An unreadable total is the whole cap spent.
         costCents: s.cost_cents === null || !Number.isFinite(spent) ? null : spent,
       };

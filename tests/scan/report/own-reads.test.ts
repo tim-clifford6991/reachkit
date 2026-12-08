@@ -83,7 +83,7 @@ describe("the re-score's scans are read without the copy an earlier re-score kep
     expect(Object.keys(stored[0]!.report as Record_).filter((k) => KEPT.includes(k))).toEqual([]);
     const answer = await rescoreStored(db, { apply: true, version: "abc1234", at });
     expect(answer.scansWritten).toBe(1);
-    expect(answered.map((a) => a.table)).not.toContain("scans");
+    expect(answered.filter((a) => a.table === "scans" && a.columns !== "id")).toEqual([]);
     expect(rpcs.filter((c) => c.fn === "rescore_scan").map((c) => c.args.p_md5)).toEqual([md5(tables().scans![0]!.report)]);
   });
 

@@ -1,8 +1,8 @@
 // BUILD §4.2 — the two things this feature reads and does not own, as narrow ports: what to offer (§7) and the page itself (§8).
-// The defaults are real: the offer is the report's own `freePage`, so card and mail agree, and `./writer.ts` writes the page. The setters are the suites' door.
+// The defaults are real: the offer is `offeredPage`, which the report's card and `./writer.ts` read too. The setters are the suites' door.
 import { measured, measuredZero, unmeasured, type Measured } from "@/lib/measure/measured";
 import { beatsOf } from "@/lib/opportunities/free-page";
-import { readStoredReport, type StoredReport } from "@/lib/scan/report";
+import { readStoredReport, type FreePageSection, type StoredReport } from "@/lib/scan/report";
 import { leadStore } from "./store";
 
 /** What the free-page card and the giveaway mail both read. `format` is a plain string: this feature only carries it, and a copy of §7's enum would go stale. */
@@ -26,11 +26,9 @@ export type DraftWriter = (a: {
   scanId: string;
   page: OfferedPage;
 }) => Promise<
-  | { written: true; title: string; markdown: string }
+  | { written: true; title: string; markdown: string; card?: FreePageSection | null }
   | { written: false; refused: boolean }
 >;
-
-// The offer reader: projects the stored `report.freePage` and ranks nothing of its own.
 
 const defaultOfferReader: OfferReader = async (scanId) => {
   const read = await leadStore().scanReport(scanId);
@@ -38,16 +36,20 @@ const defaultOfferReader: OfferReader = async (scanId) => {
   if (read.report === null) return { read: true, page: null };
 
   let report: StoredReport;
+  let page: StoredReport["freePage"];
   try {
     report = readStoredReport(read.report);
+    // A written page keeps the card it was written for; otherwise the offer is the one the writer would write now.
+    const first = await leadStore().scanFirstPage(scanId);
+    if (!first.ok) return { read: false };
+    page = first.page?.state === "written" ? report.freePage : ((await (await import("./writer")).offeredPage(report))?.card ?? null);
   } catch {
     return { read: false };
   }
-  const page = report.freePage;
   if (page === null) return { read: true, page: null };
 
   const at = report.verdict.measuredAt;
-  const beats = beatsOf(report);
+  const beats = beatsOf({ ...report, freePage: page });
   return {
     read: true,
     page: {
@@ -63,7 +65,7 @@ const defaultOfferReader: OfferReader = async (scanId) => {
   };
 };
 
-/** §8's steps for a lead, imported on first use so reading an offer never loads the model seam. */
+/** §8's steps for a lead, imported on first use. */
 const defaultDraftWriter: DraftWriter = async (a) => {
   const { writeLeadPage } = await import("./writer");
   return writeLeadPage(a);

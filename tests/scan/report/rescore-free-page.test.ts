@@ -70,14 +70,12 @@ function storeFor(category: string) {
 
 const apply = { apply: true, version: "abc1234", at: new Date("2026-10-14T12:00:00Z") };
 
-describe("a stored free page on a job seeker's search is picked again at 0¢", () => {
-  it('a bakery\'s stored page on "baker" is re-picked, counted, and a second apply writes nothing', async () => {
+describe("a stored free page on a job seeker's search is cleared at 0¢, never picked again", () => {
+  it('a bakery\'s stored page on "baker" is cleared, never re-picked, counted, and a second apply writes nothing', async () => {
     expect(stalePick.target.keyword).toBe("baker");
     const db = storeFor("bakery");
-    expect((await rescoreStored(db.store, apply)).summary).toContain("free page re-picked: 1");
-    const repicked = freePageOf(reportFor("bakery"))!;
-    expect(repicked.target.keyword).not.toBe("baker");
-    expect(db.freePage()).toEqual(json(repicked));
+    expect((await rescoreStored(db.store, apply)).summary).toContain("free page cleared: 1");
+    expect(db.freePage()).toBeNull();
 
     expect(await rescoreStored(db.store, apply)).toMatchObject({ scansChanged: 0, scansWritten: 0 });
     expect(db.written).toHaveLength(1);
@@ -86,7 +84,7 @@ describe("a stored free page on a job seeker's search is picked again at 0¢", (
   it('a recruitment agency\'s stored page on "baker" is still a candidate, so it stands as stored', async () => {
     expect(freePageOf(reportFor("recruitment agency"))).not.toEqual(stalePick);
     const db = storeFor("recruitment agency");
-    expect((await rescoreStored(db.store, apply)).summary).toContain("free page re-picked: 0");
+    expect((await rescoreStored(db.store, apply)).summary).toContain("free page cleared: 0");
     expect(db.written.flatMap((w) => w.changes).filter((c) => c.path[0] === "freePage")).toEqual([]);
     expect(db.freePage()).toEqual(json(stalePick));
   });

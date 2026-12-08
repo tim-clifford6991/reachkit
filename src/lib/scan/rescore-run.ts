@@ -41,6 +41,7 @@ export interface StoredScanRow {
   report: unknown;
   siteId: string | null;
   isCurrent: boolean;
+  freePageState?: string | null;
 }
 
 export interface StoredSiteRow {
@@ -218,16 +219,7 @@ export function rescoreRow(
     home: report.onPage.kind === "unmeasured" ? null : homeOf(new Date(report.onPage.at).getTime(), reads),
     rendered: reads.filter((r) => r.source === "on_page/instant_pages").map((r) => ({ created_at: r.created_at, facts: r.facts })),
   };
-  const result = rescoreScan({
-    id: scan.id,
-    status: scan.status,
-    score: scan.score,
-    drivers: driversOf(scan.drivers),
-    report,
-    ...read,
-    ...said,
-    startedAt: scan.createdAt,
-  });
+  const result = rescoreScan({ id: scan.id, status: scan.status, score: scan.score, drivers: driversOf(scan.drivers), report, ...read, ...said, startedAt: scan.createdAt, freePageState: scan.freePageState ?? null });
   return { scan, report, result, read };
 }
 
@@ -372,7 +364,7 @@ function totals(rows: readonly Row[], unreadable: readonly { id: string; because
     `- Score moves on ${deltas.length}: ${up.length} up (${up.join(", ") || "none"}), ${down.length} down (${down.join(", ") || "none"})`,
     `- Score becomes unmeasured (no number): ${unscored}; becomes measured: ${scored}`,
     `- Band changes: ${count((row) => bandText(row.result.before) !== bandText(row.result.after))}`,
-    `- Rivals change: ${count(touched("rivals"))}; presence card: ${count(touched("presence"))}; AI answers: ${count(touched("aiAnswers"))}; coherence: ${count(touched("coherence"))}; free page re-picked: ${count(touched("freePage"))}`,
+    `- Rivals change: ${count(touched("rivals"))}; presence card: ${count(touched("presence"))}; AI answers: ${count(touched("aiAnswers"))}; coherence: ${count(touched("coherence"))}; free page cleared: ${count(touched("freePage"))}`,
     `- Verdict rewritten without a score move (factors, limiting factor or unread inputs): ${count((row) => touched("verdict")(row) && scoreText(row.result.before) === scoreText(row.result.after))}`,
     `- Status changes: ${count((row) => row.scan.status !== row.result.status)}`,
   ];
@@ -643,6 +635,8 @@ export function databaseRescore(client: () => Promise<MinimalClient> = adminClie
       for (let after: ScanRecord | undefined; ; ) {
         const page =
           got(await db.rpc<ScanRecord[]>("rescore_reports", { p_after_created_at: after?.created_at ?? null, p_after_id: after?.id ?? null, p_limit: PAGE })) ?? [];
+        // `rescore_reports` returns no `free_page_state`: the page's written scans are read beside it, by key.
+        const written = new Set((got(await db.from<{ id: string }>("scans").select("id").in("id", page.map((s) => s.id)).eq("free_page_state", "written")) ?? []).map((row) => row.id));
         for (const s of page) {
           out.push({
             id: s.id,
@@ -655,6 +649,7 @@ export function databaseRescore(client: () => Promise<MinimalClient> = adminClie
             report: s.report,
             siteId: s.site_id,
             isCurrent: s.is_current === true,
+            freePageState: written.has(s.id) ? "written" : null,
           });
         }
         if (page.length < PAGE) return out;

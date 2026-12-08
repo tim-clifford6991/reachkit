@@ -2,7 +2,7 @@
 // the scan measured and right-sized to the site.
 import "./env";
 import { describe, expect, it } from "vitest";
-import { beatsOf, currentFreePage, freePageOf } from "../../src/lib/opportunities/free-page";
+import { beatsOf, freePageChanges, freePageOf } from "../../src/lib/opportunities/free-page";
 import { qualifyingDemand, winnableDemand } from "../../src/lib/opportunities/winnability/bars";
 import { measured, unmeasured } from "../../src/lib/measure/measured";
 import type { SerpResult } from "../../src/lib/vendors/dataforseo/types";
@@ -95,6 +95,6 @@ describe("a stored free page is kept while what it was read from is not measured
   it("a report whose market is unmeasured keeps its stored page: not measured is never none", () => {
     const report = reportOf({ questions: [question()], serps: [serp()] });
     const page = freePageOf(report)!;
-    expect(currentFreePage({ ...report, market: unmeasured("not_attempted", AT), freePage: page })).toBe(page);
+    expect(freePageChanges({ ...report, market: unmeasured("not_attempted", AT), freePage: page })).toEqual([]);
   });
 });
