@@ -99,7 +99,7 @@ function Bonuses(p: { taken?: number | null }): React.JSX.Element {
               <li key={bonus} className="flex items-start gap-2">
                 <Gift size={16} strokeWidth={1.75} aria-hidden className="text-primary mt-1 shrink-0" />
                 <span className="flex flex-col">
-                  <span className="font-semibold">{copy(bonus)}</span>
+                  <span className="font-semibold">{copy(bonus, slots)}</span>
                   <span className="text-base-content/70 text-sm">{copy(`${bonus}.line` as CopyKey, slots)}</span>
                 </span>
               </li>
