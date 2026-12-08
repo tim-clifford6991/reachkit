@@ -337,8 +337,8 @@ describe('"Email me the full page" → lead → first page → a follow-up that 
     // It went to the one address, in the form the store holds it.
     expect(mail.to).toEqual([NORMALISED]);
 
-    // The page arrives whole, carrying the label that identifies model
-    // text, and the three facts the card showed beside it.
+    // The page's first lines arrive, carrying the label that identifies
+    // model text, and the facts the card showed beside them.
     expect(mail.html).toContain(THE_PAGE.title);
     expect(mail.html).toContain("The finished page, written for amplitude alternative.");
     expect(mail.html).toContain("mail.firstPage.target_search");

@@ -188,6 +188,13 @@ export const PUBLIC_ROUTE_SEO = Object.freeze({
     description: "meta.report.description",
     indexable: false,
   },
+  // SPEC §7: a lead's free page is read at its own unlisted link, never indexed.
+  firstPage: {
+    route: "/first-page/{leadId}",
+    title: "first-page.meta.title",
+    description: "first-page.lead",
+    indexable: false,
+  },
   veto: {
     route: "/veto/{token}",
     title: "meta.veto.title",

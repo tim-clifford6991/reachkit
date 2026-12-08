@@ -65,19 +65,19 @@ export const MAIL_COPY = Object.freeze({
   // REQ-010 criterion 7's "and why" enforceable rather than aspirational.
 
   // The page itself (REQ-010 c4).
-  "mail.firstPage.subject": "Your free page is ready",
-  "mail.firstPage.preheader": "Ready to copy onto your site.",
+  "mail.firstPage.subject": "Ready: your free page for {domain}",
+  "mail.firstPage.preheader": "Written from your own site, for a search no page of yours answers.",
   "mail.firstPage.target_search": "search it answers",
-  "mail.firstPage.first_of_n": "Here is your page, ready to copy. It's 1 of {pagesFound} pages we found for your site.",
+  "mail.firstPage.first_of_n": "It’s 1 of {pagesFound} pages we found for your site.",
 
   // The message that closes the request when no page is coming (c7), one
   // line per cause.
   "mail.firstPageUnavailable.subject": "Your free page isn't coming",
   "mail.firstPageUnavailable.preheader": "Your free report stays online.",
-  "mail.firstPageUnavailable.no-page-to-write": "We found nothing worth writing for this site, so we sent nothing. Your free report stays online.",
-  "mail.firstPageUnavailable.writing-failed": "We couldn't write your page, so we sent nothing. Your free report stays online.",
-  "mail.firstPageUnavailable.writing-refused": "Your page didn't pass our own checks, so we didn't send it. Your free report stays online.",
-  "mail.firstPageUnavailable.delivery-failed": "We couldn't deliver your page to this address. Your free report stays online.",
+  "mail.firstPageUnavailable.no-page-to-write": "This scan found no page worth writing for free. Your free report stays online.",
+  "mail.firstPageUnavailable.writing-failed": "We couldn’t write your page this time. Your free report stays online.",
+  "mail.firstPageUnavailable.writing-refused": "Your page didn’t pass our own checks, so we held it back. Your free report stays online.",
+  "mail.firstPageUnavailable.delivery-failed": "We couldn’t get your page to you in time. Your free report stays online.",
 
   // The three touches (c9). One subject and one line each; the touch is
   // carried by the key, never by a conditional inside a template.

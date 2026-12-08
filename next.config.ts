@@ -176,6 +176,8 @@ const nextConfig: NextConfig = {
         source: "/veto/:token",
         headers: [{ key: "X-Robots-Tag", value: NOINDEX }],
       },
+      // A lead's free page: unlisted, its id the only way to it.
+      { source: "/first-page/:leadId", headers: [{ key: "X-Robots-Tag", value: NOINDEX }] },
     ];
   },
 };

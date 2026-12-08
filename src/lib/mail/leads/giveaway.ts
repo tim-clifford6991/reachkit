@@ -44,7 +44,8 @@ function log(a: Record<string, unknown>): void {
   console.log(JSON.stringify({ event: "lead_first_page", ...a }));
 }
 
-function asFailure(value: string | null): FirstPageFailure {
+/** A stored cause, or the window closing where none was stored. */
+export function asFailure(value: string | null): FirstPageFailure {
   return value !== null && value in FIRST_PAGE_UNAVAILABLE_COPY
     ? (value as FirstPageFailure)
     : "delivery-failed";
@@ -139,11 +140,14 @@ export async function deliverFirstPage(leadId: string, now = new Date()): Promis
   }
 
   const mail = buildFirstPage({
+    leadId: lead.id,
     email: lead.email,
+    domain: lead.domain,
     pageTitle: title,
     markdown,
     targetQuery: offer.targetQuery,
     volume: offer.volume,
+    rival: offer.rival,
     pagesFound: offer.pagesFound,
   });
 
@@ -152,6 +156,7 @@ export async function deliverFirstPage(leadId: string, now = new Date()): Promis
     to: lead.email,
     event: lead.id,
     subject: mail.subject,
+    subjectVars: mail.subjectVars,
     preheader: mail.preheader,
     blocks: mail.blocks,
     reason: mail.reason,
