@@ -687,7 +687,7 @@ export type Database = {
         Row: {
           consented_at: string | null
           converted_at: string | null
-          deadline_mails: Json
+          deadline_mails: NonNullable<Json>
           domain: string
           draft_sent_at: string | null
           dropped_at: string | null
