@@ -92,7 +92,6 @@ export const REPORT_COPY = Object.freeze({
   // are not this key's: the category is a measured value and the
   // correction is a control. Two arms, because a scan that never
   // determined a category names none and guesses none (REQ-094 c1).
-  "report.measured-at.no-category": "Scanned {date}.",
   // Issue 715: SPEC §2 — "Measurement is US Google in English, stated in one
   // always-visible line." Owner-owed.
   "report.measurement": "Searched on Google in the US, in English.",

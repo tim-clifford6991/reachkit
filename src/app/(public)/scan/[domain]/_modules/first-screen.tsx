@@ -27,8 +27,8 @@ const UNREAD_PART: RetryPart = "ai_answers";
 
 type Offer = { refused?: React.ComponentProps<typeof PriceCard>["refused"]; taken?: number | null };
 
-/** The mark, the domain, when it was scanned, the one correction and the score chip. */
-function HeaderRow(p: { report: StoredReport; scanned: string; correction: CorrectionOffer; hasLogo: boolean; chip: boolean }): React.JSX.Element {
+/** The mark, the domain, where Google was searched (the title's line carries the date), the one correction and the score chip. */
+function HeaderRow(p: { report: StoredReport; measurement: string | null; correction: CorrectionOffer; hasLogo: boolean; chip: boolean }): React.JSX.Element {
   const shown = shownReading({ verdict: p.report.verdict }, p.report.verdict.measuredAt);
   return (
     <div className="col-span-full flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
@@ -36,7 +36,7 @@ function HeaderRow(p: { report: StoredReport; scanned: string; correction: Corre
       <span className="min-w-0 font-semibold">
         <Num clamp={p.report.domain}>{p.report.domain}</Num>
       </span>
-      <span className="text-base-content/70 text-sm">{p.scanned}</span>
+      {p.measurement === null ? null : <span className="text-base-content/70 text-sm">{p.measurement}</span>}
       <CategoryCorrection domain={p.report.domain} offer={p.correction} />
       {!p.chip || shown.kind === "unmeasured" ? null : (
         <span className={`badge badge-soft ms-auto font-semibold ${BADGE_TONE[BAND_TONE[shown.value.band]]}`}>
@@ -47,21 +47,18 @@ function HeaderRow(p: { report: StoredReport; scanned: string; correction: Corre
   );
 }
 
-/** "What Buyers See in Your Market", its marked words set apart, and the line saying what was checked and where Google was searched. */
-function Title(p: { report: StoredReport; date: string; measurement: string | null }): React.JSX.Element {
+/** "What Buyers See in Your Market", its marked words set apart, and the line saying what the shown cards checked and when. */
+function Title(p: { report: StoredReport; shown: Pick<StoredReport, "aiAnswers" | "presence">; date: string }): React.JSX.Element {
   const mark = copy("report.title.mark");
   const [before = ""] = copy("report.title").split(mark);
-  const count = p.report.presence?.measuredSearches ?? p.report.aiAnswers?.measuredSearches ?? null;
+  const count = p.shown.presence?.measuredSearches ?? p.shown.aiAnswers?.measuredSearches ?? null;
   return (
     <div className="col-span-full flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1">
       <h1 className="text-3xl font-bold md:text-4xl">
         {before}
         <span className="rounded-field text-primary inline-block bg-(--accent-bg) px-1.5 italic">{mark}</span>
       </h1>
-      <p className="text-base-content/70 min-w-0 text-sm">
-        {count === null ? null : <span>{copy("report.checked", { domain: p.report.domain, count: String(count), date: p.date })} </span>}
-        {p.measurement === null ? null : <span>{p.measurement}</span>}
-      </p>
+      {count === null ? null : <p className="text-base-content/70 min-w-0 text-sm">{copy("report.checked", { domain: p.report.domain, count: String(count), date: p.date })}</p>}
     </div>
   );
 }
@@ -109,7 +106,6 @@ export function FirstScreen(p: {
   report: StoredReport;
   /** The result cards as the report shows them: `null` where the market does not stand. */
   shown: Pick<StoredReport, "aiAnswers" | "presence">;
-  scanned: string;
   date: string;
   measurement: string | null;
   correction: CorrectionOffer;
@@ -126,19 +122,20 @@ export function FirstScreen(p: {
   const unread = nothingMeasured(p.shown, p.missing);
   return (
     <>
-      <HeaderRow report={report} scanned={p.scanned} correction={p.correction} hasLogo={p.hasLogo} chip={!unread} />
+      <HeaderRow report={report} measurement={p.measurement} correction={p.correction} hasLogo={p.hasLogo} chip={!unread} />
       {unread ? (
         <NothingMeasured domain={report.domain} cutOff={p.cutOff} />
       ) : (
         <>
-          <Title report={report} date={p.date} measurement={p.measurement} />
-          <ScoreStrip verdict={report.verdict} {...(p.rescored === undefined ? {} : { rescored: p.rescored })} counts={<BuyerCounts ai={p.shown.aiAnswers} presence={p.shown.presence} />} />
+          <Title report={report} shown={p.shown} date={p.date} />
+          {/* On a phone the free page's ask comes before the strip, so it is on the first screen under the banner and the navbar. */}
           {p.freePage === null ? null : (
             <div className="col-span-full md:hidden">
               <FreePageJump search={p.freePage.target.keyword} />
             </div>
           )}
-          <div className="col-span-full grid min-w-0 gap-5 md:grid-cols-2 md:[grid-template-areas:'page_price'_'list_list'_'tiles_tiles'] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,21rem)] xl:[grid-template-areas:'page_list_price'_'tiles_tiles_price']">
+          <ScoreStrip verdict={report.verdict} {...(p.rescored === undefined ? {} : { rescored: p.rescored })} counts={<BuyerCounts ai={p.shown.aiAnswers} presence={p.shown.presence} />} />
+          <div className="col-span-full grid min-w-0 gap-5 md:grid-cols-2 md:[grid-template-areas:'page_price'_'list_list'_'tiles_tiles'] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,23rem)] xl:[grid-template-areas:'page_list_price'_'tiles_tiles_price']">
             <div className="min-w-0 md:[grid-area:page]">
               {p.freePage === null ? (
                 <FreePageAbsent cutOff={p.cutOff} domain={report.domain} />

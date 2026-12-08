@@ -115,11 +115,6 @@ export const OFFER_COPY = Object.freeze({
   "offer.tile.report.1": "Checked every Monday",
   "offer.tile.report.2": "A weekly email",
   "offer.tile.report.3": "Your dashboard, site fixes",
-  // The report's dark price card: the four tiles in one tick each.
-  "offer.tick.write": "Up to {weekPages} Pages a Week",
-  "offer.tick.publish": "Published on Your Own Site",
-  "offer.tick.track": "ChatGPT and Google AI, Weekly",
-  "offer.tick.report": "Checked Every Monday",
   "offer.say": "Edit or stop any page. Your site, your say.",
   "offer.agency": "Agencies charge {fee} a month for this.",
   "offer.agency.source": "Ahrefs, {providers} providers, {year}.",

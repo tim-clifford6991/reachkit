@@ -309,28 +309,18 @@ export function PhoneOfferBar(p: { startAction: () => Promise<void>; refused?: R
 const DARK_CHIP = "bg-current/15 rounded-box py-2 text-center text-xl font-bold";
 const DARK_PLACES = "w-full text-center font-bold";
 
-const TICKS = ["offer.tick.write", "offer.tick.publish", "offer.tick.track", "offer.tick.report"] as const satisfies readonly CopyKey[];
-
-/** The report's dark price card (board OfferReport): the sale's name, what we do in four ticks, the price, the clock and the places, Start and
- *  the guarantee; on a phone the pinned dark bar keeps Start in reach. The surface is the page's ink, so it stays dark-on-light in both themes. */
+/** The report's dark price card (board OfferReport): the sale's name, the price, the clock and the places, Start and the guarantee; the
+ *  tiles beside it say what we do; on a phone the pinned dark bar keeps Start in reach. The surface is the page's ink, so it stays dark-on-light in both themes. */
 export function PriceCard(p: { startAction: () => Promise<void>; refused?: Refused; taken?: number | null }): React.JSX.Element {
   return (
     <section aria-labelledby="price-card" className="card bg-base-content text-base-100 h-full">
-      <div className="card-body gap-4 p-5">
+      <div className="card-body gap-3 p-5">
         {phased((arm) => (
           <span className="badge h-auto border-0 bg-(--brand) py-1 font-semibold whitespace-normal text-white">{copy(NAME[arm.phase], slotsOf(arm))}</span>
         ))}
-        <h2 id="price-card" className="text-3xl leading-tight font-bold text-balance">
+        <h2 id="price-card" className="text-2xl leading-tight font-bold text-balance">
           {copy("offer.work")}
         </h2>
-        <ul className="flex flex-col gap-1.5 font-semibold">
-          {TICKS.map((tick) => (
-            <li key={tick} className="flex items-start gap-2">
-              <CircleCheck size={18} strokeWidth={1.75} aria-hidden className="mt-0.5 shrink-0" />
-              {copy(tick, workSlots())}
-            </li>
-          ))}
-        </ul>
         {phased((arm) => {
           const s = slotsOf(arm);
           return (

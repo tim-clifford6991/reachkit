@@ -131,7 +131,7 @@ export function OfferBar(p: {
             className={`${p.pinned === true ? "bg-base-content text-base-100" : "bg-base-100 border-base-300 border-t"} fixed inset-x-0 bottom-0 z-20 flex-col items-stretch gap-2 px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden ${shown ? "flex" : "hidden"}`}
           >
             {at.refused ? (
-              <p className="text-error min-w-0 text-center text-sm">{p.words.refused[at.refused]}</p>
+              <p className={`min-w-0 text-center text-sm ${p.pinned === true ? "font-semibold" : "text-error"}`}>{p.words.refused[at.refused]}</p>
             ) : sale === undefined ? null : (
               <p className="flex flex-wrap items-center justify-center gap-x-2 text-sm">
                 <span className="sr-only">{sale.said}</span>

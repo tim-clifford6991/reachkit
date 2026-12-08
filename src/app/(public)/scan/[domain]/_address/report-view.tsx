@@ -430,8 +430,9 @@ export function ReportView(p: {
       {/* `<main>` spans the arm's tracks and its rows sit on them by `grid-cols-subgrid`; `contents` would leave no border box for the
           overflow check. `group/report` lets the phone's jump row leave once an address is sent. */}
       <main className="group/report col-span-full grid grid-cols-subgrid gap-y-5">
-        {/* REQ-001 c14: the notice and the one control that answers it sit together. A report that measured nothing keeps its notice and
-            offers its one button on the first screen instead. */}
+        {/* REQ-001 c14: the notice and the one control that answers it sit together, drawn only when there is one, so an empty row costs
+            the fold nothing. A report that measured nothing says so in its title, keeping only a refusal here. */}
+        {(unread ? notice?.kind !== "refused" : notice === null && (control.kind === "none" || control.kind === "correction_retry")) ? null : (
         <div className="col-span-full flex flex-col gap-3">
           {unread ? (
             <NoticeLine notice={notice} />
@@ -444,11 +445,11 @@ export function ReportView(p: {
             </>
           )}
         </div>
+        )}
 
         <FirstScreen
           report={report}
           shown={{ aiAnswers, presence }}
-          scanned={copy("report.measured-at.no-category", { date: measuredOn })}
           date={measuredOn}
           measurement={stands ? (measurementLine(report) ?? copy("report.measurement")) : null}
           correction={correction}
