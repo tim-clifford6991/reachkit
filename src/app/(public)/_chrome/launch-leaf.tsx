@@ -60,8 +60,8 @@ const UNITS = [
 ] as const;
 
 /**
- * Time left to `ends` as four fixed-width chips. Dashes until mounted, never a built or zero time; the figures are
- * daisyUI `countdown`, whose roll the reduced-motion rule stops. Hidden from assistive tech: the caller names the end once.
+ * Time left to `ends` as four fixed-width chips of plain figures. Dashes until mounted, never a built or zero time.
+ * Hidden from assistive tech: the caller names the end once.
  */
 export function Clock(p: { ends: number; second: number | null; units: ClockUnits; chip: string }): React.JSX.Element {
   const left = p.second === null ? null : Math.max(0, Math.floor(p.ends / 1000) - p.second);
@@ -71,17 +71,8 @@ export function Clock(p: { ends: number; second: number | null; units: ClockUnit
         const value = left === null ? null : Math.floor(left / span) % wrap;
         return (
           <span key={span} className={`rounded-md px-1.5 py-0.5 tabular-nums ${p.chip}`}>
-            {/* One line tall and two figures wide in both states, so the figures arriving move nothing. */}
-            <span className="inline-flex h-[1lh] w-[2ch] items-center justify-end align-top">
-              {value === null ? (
-                "--"
-              ) : (
-                // The figure is drawn by the countdown's own glyphs; a text node here would sit clipped under them.
-                <span className="countdown">
-                  <span style={{ "--value": value, "--digits": 2 } as React.CSSProperties} />
-                </span>
-              )}
-            </span>
+            {/* Two figures wide in both states, so the figures arriving move nothing. */}
+            <span className="inline-block w-[2ch] text-end">{value === null ? "--" : String(value).padStart(2, "0")}</span>
             {p.units[i]}
           </span>
         );

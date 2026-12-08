@@ -24,11 +24,11 @@ export type BannerWords = {
 };
 
 /** Pages a person opens to stop something carry no ask. */
-const QUIET = ["/opt-out/", "/unsubscribe/", "/veto/"];
+const QUIET = ["/opt-out/", "/unsubscribe/", "/veto/", "/pause/"];
 /** The brand purple in both themes, as on the boards; `bg-primary` turns light blue in dark. */
 const BAND = "bg-(--brand) text-white";
 /** A 44px target on a 36px row: the hit area reaches into the banner's padding. */
-const LINK = "link relative inline-flex min-h-9 items-center font-bold text-white after:absolute after:inset-x-0 after:-inset-y-1";
+const LINK = "link relative inline-flex min-h-9 items-center font-bold text-white focus-visible:outline-white! after:absolute after:inset-x-0 after:-inset-y-1";
 
 export function OfferBannerLeaf(p: { builtAt: number; words: BannerWords }): React.JSX.Element | null {
   const path = usePathname() ?? "";
@@ -65,17 +65,20 @@ function Sale(p: { sale: SaleWords; at: number; second: number | null; words: Ba
       <span className="max-[389px]:basis-full">
         <span className="hidden sm:inline">{last ? w.last : sale.name} </span>
         <span className="sr-only">{w.standard} </span>
-        <s aria-hidden className="font-bold">{w.struck}</s> <b>{last ? sale.lastPrice : sale.price}</b>
+        <s aria-hidden>{w.struck}</s> <b>{last ? sale.lastPrice : sale.price}</b>
         {last ? <span className="hidden sm:inline"> {w.never}</span> : null}
       </span>
       <span className="inline-flex items-center gap-1.5 font-semibold">
-        <span aria-hidden className="hidden sm:inline">
+        {/* Without script the clock cannot run, so the end date is shown instead. */}
+        <span aria-hidden className="hidden sm:inline noscript:hidden">
           {w.endsIn}
         </span>
-        <span role="timer" className="sr-only">
+        <span role="timer" className="sr-only noscript:not-sr-only">
           {sale.timer}
         </span>
-        <Clock ends={sale.ends} second={p.second} units={w.units} chip={last ? "bg-white text-(--brand)" : "bg-black/20"} />
+        <span className="contents noscript:hidden">
+          <Clock ends={sale.ends} second={p.second} units={w.units} chip={last ? "bg-white text-(--brand)" : "bg-black/20"} />
+        </span>
       </span>
       {p.see ? (
         <Link href="/pricing" prefetch={false} className={LINK}>
