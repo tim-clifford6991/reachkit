@@ -6,7 +6,7 @@ import { copy, type CopyKey } from "@/lib/presentation/copy";
 /** Stands in the standard price's slot so the struck figure can be cut out of its own sentence; a private-use character no copy holds. */
 const STRUCK = "";
 
-const BAND_NAME = { launch: "offer.band.launch", kickstart: "offer.band.kickstart" } as const satisfies Record<string, CopyKey>;
+const BAND_NAME = { launch: "offer.band.launch" } as const satisfies Record<string, CopyKey>;
 
 /** The price block's lines in reading order; the standard price, tag and lock line are `null` once no sale is open. */
 export interface PriceLines {
@@ -38,7 +38,7 @@ export function bandLinesOf(at: Date): { readonly eyebrow: string; readonly name
   const { phase, sale } = phaseAt(at);
   if (phase === "standing") return null;
   const slots = offerSlots(at);
-  // The sale's name and its launch name take the same slots (the places, the guarantee's days).
-  const vars = { places: slots.places, days: slots.guaranteeDays, avatar: "" };
+  // The sale's name and its launch name take the same slots.
+  const vars = { places: slots.places, avatar: "" };
   return { eyebrow: copy("offer.banner.label"), name: copy(sale.name, vars), launch: copy(BAND_NAME[phase], vars) };
 }
