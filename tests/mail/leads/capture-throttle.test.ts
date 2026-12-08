@@ -6,6 +6,8 @@ import { applyEnvFixture } from "../env-fixture";
 import { memoryStore, newMemoryState, type MemoryState } from "./memory-store";
 
 applyEnvFixture();
+// Outside a request `after` has no scope; the queued send is the job's, not this suite's.
+vi.mock("next/server", () => ({ after: () => {} }));
 
 const { POST } = await import("@/app/api/lead/route");
 const { setLeadStore } = await import("@/lib/mail/leads/store");
@@ -122,7 +124,7 @@ describe("lead capture is throttled per address, network and scan, silently", ()
   it("fails open", async () => {
     limiter = "down";
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    for (let i = 0; i < 4; i++) await lead("scan-0", "anna@example.com");
+    for (let i = 0; i < 4; i++) await lead(`scan-${i}`, "anna@example.com");
     expect(rowsFor("anna@example.com")).toBe(4);
   });
 

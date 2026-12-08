@@ -240,3 +240,13 @@ describe("the rests-on row, discharged: a permanent rejection ends the window ea
     });
   });
 });
+
+describe("lead/first-page — a duplicate run", () => {
+  it("two runs for one lead, then the tick, send one mail", async () => {
+    const { leadFirstPage } = await import("../../../src/jobs/lead-first-page");
+    state.leads = [pendingLead()];
+    for (const now of [at(0), at(MINUTE)]) await leadFirstPage.run({ data: { leadId: "lead-1" }, now });
+    await expect(dueFirstPageDeliveries(at(HOUR))).resolves.toEqual([]);
+    expect(sendCalls.map((call) => call.kind)).toEqual(["first-page"]);
+  });
+});

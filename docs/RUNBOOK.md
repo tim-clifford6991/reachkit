@@ -216,14 +216,15 @@ not in it is unreachable over HTTP. `src/jobs/client.ts` is the only file that n
 | `publish/verify` | event `publish/verify`, +24h | liveness checks on a published page | |
 | `publish/retry` | cron `0 * * * *` | claims failed pages whose retry moment has come round | ● |
 | `weekly/refresh` | cron `41 * * * *` | weekly scan per active site, gated on that site's local Monday. The tick's step is `due`; each due site is sent as `weekly/refresh/subject`, keyed `weekly:{site}:{week}`, to its own run; an hour with no site due enters no step, (`weekly-refresh-subject`, bounded as the draft one), whose steps are `measure-…`, up to three `late-answers-…` (free reads of queued answers, #1160), `search-…` and `tell-…` | (stopped inside the run, not by the runner) |
-| `lead/nurture` | cron `26 * * * *` | advances sequences over `next_touch_at` | |
+| `lead/nurture` | cron `26 * * * *` | retries the free first pages still owed, then advances sequences over `next_touch_at` | |
 | `account/maintenance` | cron `*/15 * * * *` | five due-work queries: a payment awaiting sign-in, a payment with no account, a hosting-end notice, a hosting stop, an account due for purge; and the page-html prune (§8) | |
 | `scan/rescore` | cron `7 * * * *` (hourly) | answers the oldest `rescore_runs` request: every stored scan and rival set scored again, dry or applied (issue 1433, "Re-scoring every stored scan" below). Steps: `claim`, then `answer-<id>`; `skipped` / `no-subject`, with no step entered, when a read-only check finds nothing asked or due | |
 | `scan/finish-reads` | event `scan/finish-reads` | sent by a free pass that stored a report with searches it chose and did not read (issue 1440): reads only those, once, inside the free cap the pass already spent from, and rewrites the report through `rescore_scan`. Step: `finish`; `degraded` where a search failed again, `skipped` / `no-subject` where the report has nothing left to finish. Log line `finish_reads` | ● |
+| `lead/first-page` | event `lead/first-page` | sent by `captureLead` after the insert: writes and mails that lead's free page in step `deliver`; `degraded` where nothing arrived yet, and the `lead/nurture` tick retries it. Five at once, ten starts a minute | ● |
 
-Four ids are sendable events (`src/jobs/types.ts`, `JobEvent`):
-`publish/execute`, `publish/verify`, `lead/nurture`, `scan/finish-reads`. The five clock-triggered jobs have no event;
-two of them send `…/subject` events to their own per-site runs, so eleven functions are synced.
+Five ids are sendable events (`src/jobs/types.ts`, `JobEvent`):
+`publish/execute`, `publish/verify`, `lead/nurture`, `scan/finish-reads`, `lead/first-page`. The five clock-triggered jobs have no event;
+two of them send `…/subject` events to their own per-site runs, so twelve functions are synced.
 Every mail carries `Idempotency-Key: {kind}:{digest of the mail}:{UTC day}`, so a retried send,
 or the same ops alert from a later tick that day, is one mail.
 
@@ -234,7 +235,7 @@ or the same ops alert from a later tick that day, is one mail.
 `INNGEST_SIGNING_KEY`, so it cannot be called by hand. The product itself sends these
 events: `weekly/refresh/subject` with `first: true` when a setup completes (`src/app/(account)/setup/_setup/store.ts`) and on each *Measure again* (`src/lib/scan/deep/remeasure.ts`),
 `publish/verify` after a publication (`src/jobs/engine.ts`), and `scan/finish-reads` after a free
-pass that left searches unread (`src/lib/scan/run.ts`).
+pass that left searches unread (`src/lib/scan/run.ts`), and `lead/first-page` for each new lead (`src/lib/mail/leads/capture.ts`).
 
 #### The box's trigger: adding a test site, its re-run and test write
 

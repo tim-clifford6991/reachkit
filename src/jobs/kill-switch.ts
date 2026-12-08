@@ -20,6 +20,8 @@ import type { JobId } from "./types";
 export const KILL_SWITCH_SCOPE = Object.freeze([
   // Issue 1440: it buys the searches a free scan left unread.
   "scan/finish-reads",
+  // It writes a lead's free page, which spends on a model.
+  "lead/first-page",
   "draft/generate",
   "publish/execute",
   "publish/retry",
