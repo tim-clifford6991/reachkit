@@ -2,20 +2,24 @@
 // No `pageBody` arm at all, so a half-written page never arrives wearing an apology. The cause arrives as a `CopyKey` from
 // `leads/giveaway.ts`'s map, which the report also reads. Read ADR-041 before removing the opt-out: it stops what comes next.
 import type { CopyKey } from "@/lib/presentation/copy";
-import { optOutControlFor, type LeadMail } from "../first-page";
+import { offerLine, optOutControlFor, reportHref, type LeadMail } from "../first-page";
 
 /** Named once, so the string-literal sweep never reads a key field as a written sentence. */
 const SUBJECT = "mail.firstPageUnavailable.subject" satisfies CopyKey;
 const PREHEADER = "mail.firstPageUnavailable.preheader" satisfies CopyKey;
+const ACTION = "mail.report.action" satisfies CopyKey;
 
 export function buildFirstPageUnavailable(a: {
   email: string;
+  domain: string;
   causeLine: CopyKey;
+  at?: Date;
 }): LeadMail {
   return {
     subject: SUBJECT,
     preheader: PREHEADER,
-    blocks: [{ block: "notice", text: a.causeLine }],
+    // The cause, then the day's price and the way back to the report, whose Start opens checkout.
+    blocks: [{ block: "notice", text: a.causeLine }, offerLine(a.at ?? new Date()), { block: "action", label: ACTION, href: reportHref(a.domain) }],
     optOut: optOutControlFor(a.email),
   };
 }

@@ -46,7 +46,7 @@ const NO_REASON_YET = [
 
 const BASE = {
   subject: "mail.shell.wordmark",
-  blocks: [{ block: "paragraph", text: "mail.report.body" }],
+  blocks: [{ block: "paragraph", text: "mail.report.next" }],
 } as const;
 
 describe("issue #376 — S20's footer, in both bodies", () => {

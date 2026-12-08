@@ -68,25 +68,25 @@ export const MAIL_COPY = Object.freeze({
   "mail.firstPage.subject": "Ready: your free page for {domain}",
   "mail.firstPage.preheader": "Written from your own site, for a search no page of yours answers.",
   "mail.firstPage.target_search": "search it answers",
-  "mail.firstPage.first_of_n": "It’s 1 of {pagesFound} pages we found for your site.",
+  "mail.firstPage.first_of_n": "It’s 1 of {pagesFound} pages your site is missing. We write the rest.",
 
   // The message that closes the request when no page is coming (c7), one
   // line per cause.
-  "mail.firstPageUnavailable.subject": "Your free page isn't coming",
-  "mail.firstPageUnavailable.preheader": "Your free report stays online.",
-  "mail.firstPageUnavailable.no-page-to-write": "This scan found no page worth writing for free. Your free report stays online.",
-  "mail.firstPageUnavailable.writing-failed": "We couldn’t write your page this time. Your free report stays online.",
-  "mail.firstPageUnavailable.writing-refused": "Your page didn’t pass our own checks, so we held it back. Your free report stays online.",
+  "mail.firstPageUnavailable.subject": "About your free page",
+  "mail.firstPageUnavailable.preheader": "Your report is ready, and your pages start when you do.",
+  "mail.firstPageUnavailable.no-page-to-write": "This scan found no page worth writing for free. Once you start, we research your market in depth.",
+  "mail.firstPageUnavailable.writing-failed": "We couldn’t write your page this time. Once you start, we plan your first week from a deeper look.",
+  "mail.firstPageUnavailable.writing-refused": "Your page failed our own checks, so we didn’t send it. No page goes live without passing them.",
   "mail.firstPageUnavailable.delivery-failed": "We couldn’t get your page to you in time. Your free report stays online.",
 
   // The three touches (c9). One subject and one line each; the touch is
   // carried by the key, never by a conditional inside a template.
-  "mail.nurture.subject.1": "The rest of your pages",
-  "mail.nurture.subject.2": "Take on searches your competitors answer",
-  "mail.nurture.subject.3": "Let us publish your other pages",
-  "mail.nurture.body.1": "ReachKit can publish up to {weekPages} pages a week for {domain}, new or updated. It’s {offer}.",
-  "mail.nurture.body.2": "Each page ReachKit writes for {domain} answers a question your competitors answer today. Every Monday we ask ChatGPT and Google again, and show who they name.",
-  "mail.nurture.body.3": "Your report for {domain} stays yours, and ReachKit can publish the rest. It’s {offer}.",
+  "mail.nurture.subject.1": "Your other missing pages",
+  "mail.nurture.subject.2": "Who AI mentions instead of you",
+  "mail.nurture.subject.3": "Last note: pages done for you",
+  "mail.nurture.body.1": "We write up to {weekPages} pages a week for {domain} and put them live. {offer}.",
+  "mail.nurture.body.2": "Each page we write for {domain} answers a search a competitor wins today. {offer}.",
+  "mail.nurture.body.3": "Your report stays yours. We write the rest and put it live: {offer}.",
 
   // BUILD §4.3's setup reminder (REQ-025 c6); the last three ask a stamped founder who is not live to connect (R15).
   "mail.setupReminder.subject": "Finish setup for your first page",
@@ -348,7 +348,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.draftReady.readAction": "Read the Full Page",
   "mail.draftReady.stopNote": "Stop This Page works without signing in, until the page goes live.",
   // The board already names two of the rows — `mail.draftReady.fact.search`
-  // ("search") and `.fact.answeredBy` ("answered today by"), with
+  // ("search") and `.fact.answeredBy` ("buyers find instead"), with
   // `.fact.you` for the value — and those are used as they stand. These two
   // are the rows it adds, and the two other values that row can take.
   //
@@ -505,13 +505,9 @@ export const MAIL_COPY = Object.freeze({
   "mail.report.subject.unmeasured": "{domain}: your free report",
   "mail.report.notMeasured": "Not measured",
   "mail.report.heading": "Your Report Is Ready",
-  "mail.report.preheader": "Free, and it stays online.",
-  "mail.report.body": "Your full report is free and stays online.",
-  "mail.report.action": "Open the Report",
-  // #638: the mail's next step, between the verdict and its one action.
-  // No approved sentence says what a free-report reader does next, so the
-  // key ships awaiting the owner's line.
-  "mail.report.next": "Each problem says who can fix it. The full method is there too, free.",
+  "mail.report.preheader": "Who gets your buyers, and the searches you’re missing.",
+  "mail.report.action": "Open My Report",
+  "mail.report.next": "Your free first page follows in its own email. We write the rest, every week.",
   "mail.report.fact.score": "Visibility Score",
   "mail.report.fact.aiAnswers": "AI",
   "mail.report.fact.googleSearch": "Google",
@@ -524,7 +520,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.firstPage.heading": "{title}",
   "mail.draftReady.heading": "{title}",
   "mail.draftReady.fact.search": "search",
-  "mail.draftReady.fact.answeredBy": "answered today by",
+  "mail.draftReady.fact.answeredBy": "buyers find instead",
   "mail.draftReady.fact.you": "you",
   "mail.published.action": "View the Page",
   // D28 (owner, 2026-10-02, #1185): what ReachKit changed about the market

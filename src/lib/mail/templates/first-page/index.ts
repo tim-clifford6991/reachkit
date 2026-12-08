@@ -2,12 +2,13 @@
 // own link; an unmeasured volume or rival drops its fact, never prints 0.
 // Read ADR-041 before removing the opt-out: `stoppable: false` keeps suppression off the send, but REQ-010 c11 puts the opt-out in "any of
 // these emails", so `optOut` is a required field and a lead mail without one is unrepresentable.
+import { launchState, offerSlots, priceAt } from "@/lib/account/offer/launch";
 import { env } from "@/lib/config/env";
 import type { Measured } from "@/lib/measure/measured";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { firstLinesOf } from "@/lib/presentation/first-lines";
 import { formatStat } from "../../blocks/format";
-import type { FactRow, MailBlock } from "../../blocks/types";
+import type { CopyVars, FactRow, MailBlock } from "../../blocks/types";
 import type { OptOutControl } from "../../shell/compose";
 import { optOutTokenFor } from "../../leads/optout";
 
@@ -23,6 +24,11 @@ const CAPTION = "mail.firstPage.caption" satisfies CopyKey;
 const BUTTON = "mail.firstPage.button" satisfies CopyKey;
 const FIRST_OF_ONE = "mail.firstPage.first_of_n.one" satisfies CopyKey;
 const REASON = "mail.reason.firstPage" satisfies CopyKey;
+const START = "mail.nurture.action" satisfies CopyKey;
+const PRICE = "mail.offer.price" satisfies CopyKey;
+const PRICE_PLAIN = "mail.offer.plain" satisfies CopyKey;
+const GUARANTEE = "offer.guarantee.title" satisfies CopyKey;
+const GUARANTEE_LINE = "offer.guarantee.line" satisfies CopyKey;
 
 export interface LeadMail {
   readonly subject: CopyKey;
@@ -60,6 +66,26 @@ function searchValue(a: { targetQuery: string; volume: Measured<number> }): stri
   return `${a.targetQuery} · ${formatStat(a.volume, "perMonth")}`;
 }
 
+/** The reader's own report, absolute: an inbox resolves no relative path. */
+export function reportHref(domain: string, hash = ""): string {
+  return new URL(`/scan/${encodeURIComponent(domain)}${hash}`, env.NEXT_PUBLIC_APP_URL).toString();
+}
+
+/** The day's price as its own line: the sale's price and its end while one runs, the list price after. */
+export function offerLine(at: Date): { block: "paragraph"; text: CopyKey; vars: CopyVars } {
+  if (launchState(at).arm === "after") return { block: "paragraph", text: PRICE_PLAIN, vars: { price: priceAt(at) } };
+  return { block: "paragraph", text: PRICE, vars: offerSlots(at) };
+}
+
+/** One Start to the reader's own report, whose Start opens checkout, with the guarantee under it as the offer card says it. */
+export function startBlocks(domain: string, at: Date): MailBlock[] {
+  return [
+    { block: "action", label: START, labelVars: { price: priceAt(at) }, href: reportHref(domain, "#start") },
+    { block: "paragraph", text: GUARANTEE, vars: offerSlots(at) },
+    { block: "paragraph", text: GUARANTEE_LINE },
+  ];
+}
+
 /** The page's own address on the app host, absolute: an inbox resolves no relative path. */
 export function firstPageHref(leadId: string): string {
   return new URL(`/first-page/${leadId}`, env.NEXT_PUBLIC_APP_URL).toString();
@@ -84,7 +110,10 @@ export function buildFirstPage(a: {
   volume: Measured<number>;
   rival: Measured<string>;
   pagesFound: number;
+  /** When it is sent, which decides the price it offers. */
+  at?: Date;
 }): LeadMail {
+  const at = a.at ?? new Date();
   const facts: FactRow[] = [{ label: TARGET_SEARCH, value: searchValue(a) }];
   if (a.rival.kind === "measured") facts.push({ label: ANSWERED_BY, value: a.rival.value });
   return {
@@ -101,8 +130,11 @@ export function buildFirstPage(a: {
       // The opening only, the report card's own cut; `written: true` carries the generated-text label with it.
       { block: "pageBody", pageTitle: a.pageTitle, written: true, markdown: firstLinesText(a.markdown) },
       { block: "paragraph", text: CAPTION },
-      { block: "action", label: BUTTON, href: firstPageHref(a.leadId) },
+      // Outlined, so Start stays the mail's one solid button.
+      { block: "action", label: BUTTON, href: firstPageHref(a.leadId), variant: "secondary" },
       a.pagesFound > 1 ? { block: "paragraph", text: FIRST_OF_N, vars: { pagesFound: a.pagesFound } } : { block: "paragraph", text: FIRST_OF_ONE },
+      offerLine(at),
+      ...startBlocks(a.domain, at),
     ],
     optOut: optOutControlFor(a.email),
   };

@@ -149,6 +149,7 @@ export async function deliverFirstPage(leadId: string, now = new Date()): Promis
     volume: offer.volume,
     rival: offer.rival,
     pagesFound: offer.pagesFound,
+    at: now,
   });
 
   const result = await sendEmail({
@@ -246,7 +247,9 @@ async function sendNotice(
 
   const mail = buildFirstPageUnavailable({
     email: lead.email,
+    domain: lead.domain,
     causeLine: FIRST_PAGE_UNAVAILABLE_COPY[cause],
+    at: now,
   });
   const result = await sendEmail({
     kind: "first-page-unavailable",
