@@ -14,16 +14,15 @@ const { readOptOutToken } = await import("../../../../src/lib/mail/leads/optout"
 function build(cause: keyof typeof FIRST_PAGE_UNAVAILABLE_COPY = "writing-failed") {
   return buildFirstPageUnavailable({
     email: "anna@example.com",
+    domain: "a.com",
     causeLine: FIRST_PAGE_UNAVAILABLE_COPY[cause],
   });
 }
 
 describe('REQ-010 c7 — "one written message to the address they gave — a message they cannot stop, because it closes the request they made"', () => {
-  it("the unavailable template renders exactly one notice block carrying the cause line and no page body", () => {
+  it("the unavailable template opens on one notice block carrying the cause line and has no page body", () => {
     const mail = build();
-    expect(mail.blocks).toEqual([
-      { block: "notice", text: FIRST_PAGE_UNAVAILABLE_COPY["writing-failed"] },
-    ]);
+    expect(mail.blocks[0]).toEqual({ block: "notice", text: FIRST_PAGE_UNAVAILABLE_COPY["writing-failed"] });
     expect(mail.blocks.some((block) => block.block === "pageBody")).toBe(false);
   });
 

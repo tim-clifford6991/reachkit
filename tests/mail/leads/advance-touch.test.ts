@@ -80,8 +80,10 @@ describe("the touch is composed through the real shell and handed to the send se
         block: "action",
         label: "mail.nurture.action",
         labelVars: { price: expect.any(String) },
-        href: "https://reachkit.example/pricing",
+        href: "https://reachkit.example/scan/acme.com#start",
       },
+      { block: "paragraph", text: "offer.guarantee.title", vars: expect.any(Object) },
+      { block: "paragraph", text: "offer.guarantee.line" },
     ]);
   });
 

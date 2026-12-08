@@ -179,6 +179,7 @@ export async function composePreview(kind: PreviewKind): Promise<PreviewMail> {
         },
         href: `${APP}/scan/example.com`,
         removalAddress: "remove@reachkit.app",
+        freePage: true,
       });
       return composeMail({
         kind,
@@ -436,7 +437,7 @@ export async function composeRemainingPreview(
       const { buildFirstPageUnavailable } = await import(
         "../../../src/lib/mail/templates/first-page-unavailable"
       );
-      const mail = buildFirstPageUnavailable({ email: "you@example.com", causeLine: PREVIEW_CAUSE });
+      const mail = buildFirstPageUnavailable({ email: "you@example.com", domain: "example.com", causeLine: PREVIEW_CAUSE });
       return composeMail({
         kind,
         subject: mail.subject,
