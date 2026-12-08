@@ -29,7 +29,7 @@ import { EXAMPLES } from "../_how/specimen";
 import { Head } from "../_library/head";
 import { AsWeRead, PageWithSources, QuestionList, WeekOfPages, WhatToExpect, WhoGetsThem, YourPart } from "../_how/visuals";
 import { OfferLine } from "../_chrome/OfferLine";
-import { LAUNCH_SLOTS, launchState, priceAt } from "@/lib/account/offer/launch";
+import { launchState, offerSlots, priceAt } from "@/lib/account/offer/launch";
 import { ByLaunch } from "../_chrome/launch-leaf";
 import { OWN_PAGES_URL } from "../_how/facts";
 import { now } from "@/lib/config/now";
@@ -195,7 +195,7 @@ function StartFoot(): React.JSX.Element {
     <div className="flex flex-col items-start gap-2 text-sm">
       <span className="flex items-center gap-2 font-semibold">
         <ShieldCheck size={18} strokeWidth={1.75} aria-hidden className="text-success shrink-0" />
-        {copy("offer.guarantee.title", LAUNCH_SLOTS)}
+        {copy("offer.guarantee.title", offerSlots(now()))}
       </span>
       <a href={OWN_PAGES_URL} className="link link-primary inline-flex min-h-6 items-center">
         {copy("offer.before.own")}
@@ -276,8 +276,8 @@ export default function HowItWorksPage(): React.JSX.Element {
             {/* The label follows the browser's clock, so it turns to the list price at the end before any redeploy. */}
             <ByLaunch
               served={launchState(now())}
-              launch={<button type="submit" className="btn btn-primary">{copy("offer.start.priced", { price: LAUNCH_SLOTS.price })}</button>}
-              after={<button type="submit" className="btn btn-primary">{copy("offer.start.priced", { price: LAUNCH_SLOTS.listPrice })}</button>}
+              launch={<button type="submit" className="btn btn-primary">{copy("offer.start.priced", { price: offerSlots(now()).price })}</button>}
+              after={<button type="submit" className="btn btn-primary">{copy("offer.start.priced", { price: offerSlots(now()).listPrice })}</button>}
             />
           </form>
           <StartFoot />

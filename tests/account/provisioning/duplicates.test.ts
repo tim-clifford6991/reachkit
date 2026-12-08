@@ -203,7 +203,7 @@ describe("founder places: a live paid checkout started before the end takes the 
     vi.spyOn(console, "log").mockImplementation(() => undefined);
     const opened = [await buy("cs_a", {}, me), rows.length === 0];
     fail.next = false;
-    for (const [id, patch, email] of [["cs_a", {}, me], ["cs_a", {}, me], ["cs_again", {}, me], ["cs_owner", {}, "Owner@Example.com"], ["cs_test", { livemode: false }], ["cs_late", { created: Date.parse("2027-01-16T00:00:00Z") / 1000 }]] as const) opened.push(await buy(id, patch, email));
+    for (const [id, patch, email] of [["cs_a", {}, me], ["cs_a", {}, me], ["cs_again", {}, me], ["cs_owner", {}, "Owner@Example.com"], ["cs_test", { livemode: false }], ["cs_late", { created: Date.parse("2027-01-01T00:00:00Z") / 1000 }]] as const) opened.push(await buy(id, patch, email));
     expect({ opened: opened.every(Boolean), places: rows.map((r) => [r.place, r.subscription_id]) }).toEqual({ opened: true, places: [[1, "sub_cs_a"]] });
   });
 

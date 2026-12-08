@@ -2,7 +2,8 @@
 // founder's extras. Every figure is computed from `OFFER_VALUES`; no copy key types one, and no rate is printed.
 import type React from "react";
 import { OFFER_VALUES, USD_PER_EUR } from "@/lib/config/constants";
-import { DAYS_SLOT, LAUNCH_SLOTS, LEFT_SLOT, euros, type LaunchState } from "@/lib/account/offer/launch";
+import { DAYS_SLOT, LEFT_SLOT, euros, offerSlots, phaseAt, type LaunchState } from "@/lib/account/offer/launch";
+import { now } from "@/lib/config/now";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { HOW_FACTS } from "@/app/(public)/_how/facts";
 import { AGENCY_BENCHMARK } from "@/app/(public)/_how/specimen";
@@ -32,7 +33,7 @@ export const VALUE_SLOTS = Object.freeze({
   workTotal: eur(pagesEur + V.watch.eur),
 });
 
-const SLOTS = { ...LAUNCH_SLOTS, ...VALUE_SLOTS, weekPages: HOW_FACTS.weekPages, rivals: HOW_FACTS.rivals };
+const slots = () => ({ ...offerSlots(now()), ...VALUE_SLOTS, weekPages: HOW_FACTS.weekPages, rivals: HOW_FACTS.rivals });
 const VALUE = "text-right font-semibold tabular-nums whitespace-nowrap";
 
 /** The five rows in the copy's order; the mail and veto rows carry no value. */
@@ -52,7 +53,7 @@ const AHREFS: Source = { name: V.pages.name, url: V.pages.url };
 /** A sentence whose source names are links: each named slot is filled with a marker, then split back out. */
 function Linked(p: { k: CopyKey; links: Record<string, Source> }): React.JSX.Element {
   const mark = (name: string): string => `\u0000${name}\u0000`;
-  const text = copy(p.k, { ...SLOTS, ...Object.fromEntries(Object.keys(p.links).map((name) => [name, mark(name)])) });
+  const text = copy(p.k, { ...slots(), ...Object.fromEntries(Object.keys(p.links).map((name) => [name, mark(name)])) });
   return (
     <p>
       {text.split("\u0000").map((part, i) => {
@@ -79,11 +80,13 @@ function HowValued(p: { served: LaunchState; taken?: number | null }): React.JSX
         <Linked k={HOW.pages} links={{ ahrefs: AHREFS }} />
         <Linked k={HOW.watch} links={{ otterly: V.watch }} />
         <Linked k={HOW.check} links={{ webfx: V.check }} />
-        <ByLaunch
-          served={p.served}
-          launch={<ByPlaces served={p.taken} open={<Linked k={HOW.extras} links={{ ahrefs: { name: V.extras.name, url: AGENCY_BENCHMARK.url } }} />} gone={null} />}
-          after={null}
-        />
+        {phaseAt(now()).phase === "launch" ? (
+          <ByLaunch
+            served={p.served}
+            launch={<ByPlaces served={p.taken} open={<Linked k={HOW.extras} links={{ ahrefs: { name: V.extras.name, url: AGENCY_BENCHMARK.url } }} />} gone={null} />}
+            after={null}
+          />
+        ) : null}
       </div>
     </details>
   );
@@ -91,7 +94,7 @@ function HowValued(p: { served: LaunchState; taken?: number | null }): React.JSX
 
 /** The stack as one daisyUI list, the monthly total at the arm's price, and how it is valued. */
 export function Stack(p: { served: LaunchState; taken?: number | null }): React.JSX.Element {
-  const total = (price: string): string => copy("offer.stack.total", { ...SLOTS, price });
+  const total = (price: string): string => copy("offer.stack.total", { ...slots(), price });
   return (
     <div className="flex flex-col gap-4">
       {/* Header and rows sit inside the extras box's padding, so every value shares one right edge. */}
@@ -102,15 +105,15 @@ export function Stack(p: { served: LaunchState; taken?: number | null }): React.
       <ul className="list">
         {ROWS.map((row) => (
           <li key={row.line} className="list-row px-4">
-            <span className="list-col-grow min-w-0">{copy(row.line, SLOTS)}</span>
-            {row.value === undefined ? null : <span className={VALUE}>{copy(row.value, SLOTS)}</span>}
+            <span className="list-col-grow min-w-0">{copy(row.line, slots())}</span>
+            {row.value === undefined ? null : <span className={VALUE}>{copy(row.value, slots())}</span>}
           </li>
         ))}
       </ul>
       {/* One sentence, never a sum under the value column: that column mixes monthly and one-off values. */}
       <div className="divider my-0" />
       <p className="text-xl font-bold text-balance">
-        <ByLaunch served={p.served} launch={total(LAUNCH_SLOTS.price)} after={total(LAUNCH_SLOTS.listPrice)} />
+        <ByLaunch served={p.served} launch={total(offerSlots(now()).price)} after={total(offerSlots(now()).listPrice)} />
       </p>
       <HowValued served={p.served} taken={p.taken} />
     </div>
@@ -122,14 +125,14 @@ export function Extras(p: { taken?: number | null }): React.JSX.Element {
   return (
     <ByPlaces
       served={p.taken}
-      gone={<p className="text-sm">{copy("offer.extras.gone", SLOTS)}</p>}
+      gone={<p className="text-sm">{copy("offer.extras.gone", slots())}</p>}
       open={
         <div className="rounded-box bg-base-200 flex flex-col gap-3 p-4">
           <div className="flex items-start gap-4">
-            <p className="min-w-0 flex-1">{copy("offer.extras.line", SLOTS)}</p>
-            <span className={VALUE}>{copy("offer.extras.value", SLOTS)}</span>
+            <p className="min-w-0 flex-1">{copy("offer.extras.line", slots())}</p>
+            <span className={VALUE}>{copy("offer.extras.value", slots())}</span>
           </div>
-          <PlacesText served={p.taken} words={{ first: null, left: copy("offer.extras.left", { ...SLOTS, left: LEFT_SLOT }) }} className="badge badge-soft badge-primary h-auto min-h-6 self-start" />
+          <PlacesText served={p.taken} words={{ first: null, left: copy("offer.extras.left", { ...slots(), left: LEFT_SLOT }) }} className="badge badge-soft badge-primary h-auto min-h-6 self-start" />
         </div>
       }
     />
@@ -138,7 +141,7 @@ export function Extras(p: { taken?: number | null }): React.JSX.Element {
 
 /** The save heading's three arms, for the browser leaf to pick with the reader's own day count. */
 export const saveWords = (): { before: string; count: string; last: string } => ({
-  before: copy("offer.card.save.title", SLOTS),
-  count: copy("offer.card.save.days.title", { ...SLOTS, days: DAYS_SLOT }),
-  last: copy("offer.card.save.last.title", SLOTS),
+  before: copy("offer.card.save.title", slots()),
+  count: copy("offer.card.save.days.title", { ...slots(), days: DAYS_SLOT }),
+  last: copy("offer.card.save.last.title", slots()),
 });

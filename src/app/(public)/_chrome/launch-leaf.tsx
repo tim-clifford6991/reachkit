@@ -11,9 +11,10 @@ const keyOf = (state: LaunchState): string => `${state.arm}:${state.days}`;
 
 /** The server's state while hydrating, so the markup matches; then the browser's clock. */
 export function useLaunch(served: LaunchState): LaunchState {
-  const key = useSyncExternalStore(still, () => keyOf(launchState(new Date())), () => keyOf(served));
+  // Counted to the served sale's end, so a page built in one sale hides its words once that sale is over.
+  const key = useSyncExternalStore(still, () => keyOf(launchState(new Date(), served.ends)), () => keyOf(served));
   const [arm, days] = key.split(":");
-  return { arm: arm as LaunchState["arm"], days: Number(days) };
+  return { arm: arm as LaunchState["arm"], days: Number(days), ends: served.ends };
 }
 
 /** Draws `launch` until the end and `after` from it, decided once in the browser. */

@@ -31,7 +31,7 @@
 import type React from "react";
 import { Suspense } from "react";
 import { ArrowRight, CalendarClock, ShieldCheck } from "lucide-react";
-import { LAUNCH_SLOTS, launchState, type LaunchState } from "@/lib/account/offer/launch";
+import { LADDER_SLOTS, launchState, offerSlots, phaseAt, type LaunchState } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { FLOAT } from "@/ui/lift";
@@ -70,12 +70,15 @@ function LaunchPrice(p: { served: LaunchState; center: boolean }): React.JSX.Ele
       <h3 className="text-2xl font-bold text-balance">
         <ArmText served={p.served} words={saveWords()} />
       </h3>
-      <Figure price={LAUNCH_SLOTS.price} />
+      <Figure price={offerSlots(now()).price} />
       {/* The one place on the card that prints the list price and its date, so it is never muted. */}
-      <p className="text-base-content">{copy("offer.card.now.desc", LAUNCH_SLOTS)}</p>
+      {/* In the launch the €79 step is named too, so the saving heading can be worked out from the card. */}
+      <p className="text-base-content">
+        {phaseAt(now()).phase === "launch" ? copy("offer.card.now.desc", { ...offerSlots(now()), ...LADDER_SLOTS }) : copy("offer.card.now.next", offerSlots(now()))}
+      </p>
       <p className={`flex items-start gap-2 text-sm font-semibold ${p.center ? "justify-center" : ""}`}>
         <CalendarClock size={18} strokeWidth={1.75} aria-hidden className="mt-0.5 shrink-0" />
-        {copy("offer.card.until", LAUNCH_SLOTS)}
+        {copy("offer.card.until", offerSlots(now()))}
       </p>
     </div>
   );
@@ -85,7 +88,7 @@ function LaunchPrice(p: { served: LaunchState; center: boolean }): React.JSX.Ele
 function PlainPrice(p: { center: boolean }): React.JSX.Element {
   return (
     <div className={`flex flex-col gap-3 ${p.center ? "items-center text-center" : ""}`}>
-      <Figure price={LAUNCH_SLOTS.listPrice} />
+      <Figure price={offerSlots(now()).listPrice} />
     </div>
   );
 }
@@ -96,7 +99,7 @@ function Guarantee(): React.JSX.Element {
     <p className="flex items-start gap-2 text-sm">
       <ShieldCheck size={18} strokeWidth={1.75} aria-hidden className="text-success mt-0.5 shrink-0" />
       <span>
-        <span className="block font-semibold">{copy("offer.guarantee.title", LAUNCH_SLOTS)}</span> {copy("offer.guarantee.line", LAUNCH_SLOTS)}
+        <span className="block font-semibold">{copy("offer.guarantee.title", offerSlots(now()))}</span> {copy("offer.guarantee.line", offerSlots(now()))}
       </span>
     </p>
   );
@@ -150,7 +153,7 @@ export function PhoneOfferBar(p: { startAction: () => Promise<void>; refused?: R
         refused: { refused: copy(REFUSAL_LINE.refused), limited: copy(REFUSAL_LINE.limited) },
       }}
       refused={p.refused}
-      start={{ launch: start(LAUNCH_SLOTS.price), after: start(LAUNCH_SLOTS.listPrice) }}
+      start={{ launch: start(offerSlots(now()).price), after: start(offerSlots(now()).listPrice) }}
     />
   );
 }
@@ -193,13 +196,13 @@ export function PricingCard(
       launch={
         <PriceBox
           price={<LaunchPrice served={at} center={close} />}
-          start={control(LAUNCH_SLOTS.price)}
+          start={control(offerSlots(now()).price)}
           close={close}
           refused={p.refused}
           free={p.free}
         />
       }
-      after={<PriceBox price={<PlainPrice center={close} />} start={control(LAUNCH_SLOTS.listPrice)} close={close} refused={p.refused} free={p.free} />}
+      after={<PriceBox price={<PlainPrice center={close} />} start={control(offerSlots(now()).listPrice)} close={close} refused={p.refused} free={p.free} />}
     />
   );
   const top = close ? (
@@ -209,7 +212,7 @@ export function PricingCard(
     </>
   ) : (
     <>
-      <ByLaunch served={at} launch={<span className="badge badge-soft badge-primary self-start">{copy("offer.card.badge", { name: copy("offer.name") })}</span>} after={null} />
+      <ByLaunch served={at} launch={<span className="badge badge-soft badge-primary self-start">{copy("offer.card.badge", { name: copy(phaseAt(now()).sale.name) })}</span>} after={null} />
       <h2 className="text-2xl font-bold text-balance">{copy("offer.card.found.title")}</h2>
     </>
   );
@@ -221,7 +224,7 @@ export function PricingCard(
           <div className="flex min-w-0 flex-1 flex-col gap-6">
             <div className="flex flex-col gap-4">{top}</div>
             <Stack served={at} taken={p.taken} />
-            <ByLaunch served={at} launch={<Extras taken={p.taken} />} after={null} />
+            {phaseAt(now()).phase === "launch" ? <ByLaunch served={at} launch={<Extras taken={p.taken} />} after={null} /> : null}
           </div>
           <div className={`min-w-0 shrink-0 lg:w-96 ${close ? `bg-base-100 rounded-box p-6 ${FLOAT}` : ""}`}>{box}</div>
         </div>

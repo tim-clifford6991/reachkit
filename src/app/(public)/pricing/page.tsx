@@ -31,7 +31,7 @@ import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
 import { startCheckout } from "./actions";
 import { OfferLine } from "../_chrome/OfferLine";
-import { LAUNCH_SLOTS, launchState, priceAt } from "@/lib/account/offer/launch";
+import { launchState, offerSlots, phaseAt, priceAt } from "@/lib/account/offer/launch";
 import { ByLaunch } from "../_chrome/launch-leaf";
 import { now } from "@/lib/config/now";
 
@@ -100,9 +100,9 @@ function questions(): readonly Question[] {
     { q: "landing.faq.stop.q", a: "landing.faq.stop.short", icon: CircleStop },
     landing("any", Store),
     { q: "pricing.faq.sites.q", a: "pricing.faq.sites.a", icon: Globe, vars: weekPages },
-    // Said only while the launch runs: from the end there are no places.
-    ...(launchState(now()).arm === "after" ? [] : [{ q: "pricing.faq.places.q", a: "pricing.faq.places.a", icon: Award, vars: LAUNCH_SLOTS, launch: true } as const]),
-    { q: "pricing.faq.refund.q", a: "pricing.faq.refund.a", icon: ShieldCheck, vars: LAUNCH_SLOTS },
+    // Said only in the Founding 20 Launch: from its end there are no places.
+    ...(phaseAt(now()).phase !== "launch" ? [] : [{ q: "pricing.faq.places.q", a: "pricing.faq.places.a", icon: Award, vars: offerSlots(now()), launch: true } as const]),
+    { q: "pricing.faq.refund.q", a: "pricing.faq.refund.a", icon: ShieldCheck, vars: offerSlots(now()) },
   ];
 }
 
