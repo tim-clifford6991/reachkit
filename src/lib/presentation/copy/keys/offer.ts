@@ -51,7 +51,6 @@ export const OFFER_COPY = Object.freeze({
 
   // The launch offer: every figure and date is a slot from `constants/offer.ts` and `account/offer/launch.ts`.
   "offer.name.launch": "Founding {places} Launch",
-  "offer.name.kickstart": "New Year Kickstart",
   // The offer banner (board OfferBanner): a sale's name or its last hours, the struck standard price, its price, the clock.
   "offer.banner.name": "{name}.",
   "offer.banner.standard": "Standard price {standardPrice}, now",
@@ -87,7 +86,8 @@ export const OFFER_COPY = Object.freeze({
   "offer.setup.lock.line": "Yours while you stay. Guarantee included.",
   "offer.setup.place": "Founding Place {place} Is Yours.",
   "offer.setup.place.line": "{price} a month, locked while you stay.",
-  "offer.setup.place.call": "Next: your setup call.",
+  "offer.setup.place.call": "Next: your {callMinutes}-minute setup call.",
+  "offer.setup.place.reply": "Email {address} two times that suit you, and the founder confirms one.",
   "offer.setup.help.all": "Stuck? Email us at {address} and we’ll help you finish.",
   "offer.setup.late": "You keep the full plan and the {guaranteeDays}-Day Worth-It Guarantee. The founding places filled up just before you started.",
   "offer.billing.place": "Founding place {place} of {places}",
@@ -96,7 +96,6 @@ export const OFFER_COPY = Object.freeze({
   // The offer card (boards OfferCard, OfferCardStates): the sale's name, what we do, the founder bonuses, then the price panel.
   // `{avatar}` is the one part a segment page sets, with its trailing space; `{days}` is the guarantee's month.
   "offer.band.launch": "The Founding {places} {avatar}Get Found Launch",
-  "offer.band.kickstart": "The New Year {days}-Day {avatar}Get Found Kickstart",
   "offer.band.standing": "{avatar}Get Found Autopilot",
   "offer.week": "First Pages in Week 1, Once Your Site Is Connected.",
   "offer.work": "We Do the Work. Every Week.",
@@ -136,7 +135,7 @@ export const OFFER_COPY = Object.freeze({
   "offer.locked": "Locked while you stay.",
   // The landing's price band and the scan wait's teaser (board OfferPhone); the teaser's clock is named for the offer, never the scan.
   "offer.locked.never": "Locked while you stay. Never again after {endsOn}.",
-  "offer.teaser": "{price} a Month Until {endsOn}",
+  "offer.teaser": "{price} a Month, Locked. Offer Ends {endsOn}",
   "offer.teaser.ends": "Up to {weekPages} Pages a Week. Ends in:",
   "offer.teaser.timer": "Offer ends {endsOn}, 23:59 UTC",
   "offer.save": "Save {yearSaving} a Year. Every Year.",
@@ -149,10 +148,9 @@ export const OFFER_COPY = Object.freeze({
   "offer.free": "Free before you pay: your report and first page.",
   // The words of `offer.free` the report links to its first page.
   "offer.free.link": "first page",
-  // Pricing's questions that turn with the phase: `rise` in both sales, `return` and `places` in the launch only.
+  // Pricing's questions, drawn in the launch only.
   "pricing.faq.rise.q": "Why does the price go up?",
-  "pricing.faq.rise.a.launch": "{standardPrice} is the standard price. Start early, pay less, keep it.\n{price} ends {endsOn}. {nextPrice} ends {nextEndsOn}.",
-  "pricing.faq.rise.a": "{standardPrice} is the standard price. Start early, pay less, keep it.\n{price} ends {endsOn}.",
+  "pricing.faq.rise.a.launch": "{standardPrice} is the standard price. We’re new, so early customers pay less and keep it.",
   "pricing.faq.return.q": "Will {price} come back?",
   "pricing.faq.return.a": "No. After {endsOn}, never again.\nStart by then and keep {price} while you stay.",
   "pricing.faq.places.q": "What do founding places get?",
@@ -164,19 +162,19 @@ export const OFFER_COPY = Object.freeze({
   "mail.offer.plain": "{price} a month, everything included",
   // The launch's three deadline mails; `{endsAt}` is `mail.deadline.endsAt`, and the places lines are read at send.
   "mail.deadline.endsAt": "{endsOn}, 23:59 UTC",
-  "mail.deadline.open.subject": "Open now: {price}, not {listPrice}",
+  "mail.deadline.open.subject": "{price}, not {listPrice}, until {endsOn}",
   "mail.deadline.open.body.1": "We write up to {weekPages} pages a week for {domain} and put them live.",
   "mail.deadline.open.body.2": "Start by {endsAt} and keep {price} a month while you stay.",
   "mail.deadline.open.body.3": "The first {places} to start get four founder bonuses.",
   "mail.deadline.three.subject": "3 days left for {price}",
   "mail.deadline.three.preheader": "Ends {endsAt}. After that, {price} never comes back.",
   "mail.deadline.three.body.1": "Start by {endsAt} and keep {price} a month while you stay.",
-  "mail.deadline.three.body.2": "After {endsOn} it is {nextPrice}, then {listPrice}.",
+  "mail.deadline.three.body.2": "After that it is {listPrice} a month. Start now and save {yearSaving} every year you stay.",
   "mail.deadline.last.subject": "Last day for {price}",
   "mail.deadline.last.preheader": "Ends {endsAt}. Then never again.",
   "mail.deadline.last.body.1": "Today is the last day to keep {price} a month for {domain}.",
-  "mail.deadline.last.body.2": "After {endsAt} it is {nextPrice}, and {price} never comes back.",
-  "mail.deadline.places": "{left} founding places were left when we sent this.",
+  "mail.deadline.last.body.2": "After today it is {listPrice} a month. That is {saving} more, every month you stay.",
+  "mail.deadline.places": "Only {left} of {places} founding places were left when we sent this.",
   "mail.deadline.places.gone": "Founding places: all taken. {price} still open.",
   "mail.reason.deadline": "Sent because you scanned {domain}. One of up to {touches} short notes.",
   "library.checked.sites": "Checked on {date}: {sites}.",

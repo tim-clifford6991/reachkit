@@ -162,7 +162,7 @@ describe("the buyer is not asked to tick the Terms (owner, 2026-11-07)", () => {
     expect(vendor.created).toHaveLength(2);
     for (const sent of vendor.created) {
       expect(sent).not.toHaveProperty("consent_collection");
-      expect(sent).not.toHaveProperty("custom_text");
+      expect(sent.custom_text).not.toHaveProperty("terms_of_service_acceptance");
     }
   });
 });

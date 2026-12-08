@@ -250,7 +250,7 @@ describe(`no overflow, no clipping, axe clean — ${routes.length} route(s) × $
 
   // The launch offer's later arms: a page served before them reaches them only through the browser's clock.
   const offerRoutes = routes.filter((r) => r.path === "/" || r.path === "/pricing" || r.path === routes.find((s) => s.path.startsWith("/scan/"))?.path);
-  for (const [arm, at] of [["last week", "2027-01-11T12:00:00Z"], ["after", "2027-01-16T01:00:00Z"]] as const) {
+  for (const [arm, at] of [["last week", "2026-12-29T12:00:00Z"], ["after", "2027-01-01T01:00:00Z"]] as const) {
     for (const route of offerRoutes) {
       for (const width of [NO_OVERFLOW_WIDTHS[0], NO_OVERFLOW_WIDTHS[2]]) {
         it(

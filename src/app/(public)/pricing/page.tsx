@@ -74,12 +74,10 @@ type Question = { q: CopyKey; a: CopyKey; icon: LucideIcon; vars?: Record<string
 
 /** The questions whose answer turns with the phase: each sale's own words, none at the standing price. */
 function phased(): readonly Question[] {
-  const s = offerSlots(now());
-  const vars = { ...s, nextPrice: s.listPrice };
+  const vars = offerSlots(now());
   const phase = phaseAt(now()).phase;
   if (phase === "standing") return [];
-  const rise: Question = { q: "pricing.faq.rise.q", a: phase === "launch" ? "pricing.faq.rise.a.launch" : "pricing.faq.rise.a", icon: TrendingUp, vars, phased: true };
-  if (phase !== "launch") return [rise];
+  const rise: Question = { q: "pricing.faq.rise.q", a: "pricing.faq.rise.a.launch", icon: TrendingUp, vars, phased: true };
   return [rise, { q: "pricing.faq.return.q", a: "pricing.faq.return.a", icon: Undo2, vars, phased: true }, { q: "pricing.faq.places.q", a: "pricing.faq.places.a", icon: Award, vars, phased: true }];
 }
 

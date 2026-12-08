@@ -29,9 +29,10 @@ describe('REQ-022 c2/c3 — "€49 is charged again, with no per-page, per-scan,
     expect(params.line_items[0].price).toBe(ENV_FIXTURE.STRIPE_PRICE_ID);
   });
 
-  it("sells the launch Price to the last millisecond before the end and the list Price from it", () => {
-    expect(checkoutParams(new Date("2027-01-15T23:59:59.999Z")).line_items[0].price).toBe(ENV_FIXTURE.STRIPE_PRICE_ID);
-    expect(checkoutParams(new Date("2027-01-16T00:00:00.000Z")).line_items[0].price).toBe(ENV_FIXTURE.STRIPE_LIST_PRICE_ID);
+  it("sells the launch Price through 31 Dec 23:59:59 UTC and the list Price from 1 Jan 00:00:00", () => {
+    expect(checkoutParams(new Date("2026-12-31T23:59:59.999Z")).line_items[0].price).toBe(ENV_FIXTURE.STRIPE_PRICE_ID);
+    expect(checkoutParams(new Date("2027-01-01T00:00:00.000Z")).line_items[0].price).toBe(ENV_FIXTURE.STRIPE_LIST_PRICE_ID);
+    expect(checkoutParams(new Date("2027-01-20T00:00:00.000Z")).line_items[0].price).toBe(ENV_FIXTURE.STRIPE_LIST_PRICE_ID);
   });
 
   it("allow_promotion_codes is false — a promotion code is a second price", () => {
