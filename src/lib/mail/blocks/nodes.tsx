@@ -197,7 +197,8 @@ function Facts({ rows, body }: { rows: readonly { label: string; value: string }
     <dl style={{ margin: 0 }}>
       {rows.map((item, index) => (
         <Row key={index}>
-          <Column style={{ ...FACT_CELL, fontFamily: face, color: token("--ink-2") }}>
+          {/* A label wraps only at spaces: the block's break-word would let this cell shrink and split "search" mid-word. */}
+          <Column style={{ ...FACT_CELL, fontFamily: face, color: token("--ink-2"), wordBreak: "normal" }}>
             {item.label}
           </Column>
           {/* A value with no space (a record, an address) may break anywhere rather than widen the mail; words wrap at spaces. */}

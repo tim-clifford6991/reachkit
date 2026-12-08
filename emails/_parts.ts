@@ -7,6 +7,8 @@ import { measured } from "../src/lib/measure/measured";
 import type { MailBlock } from "../src/lib/mail/blocks/types";
 
 const AT = new Date("2026-12-10T09:00:00.000Z");
+/** One reading of the offer, so the subject and the price block state the same figures. */
+const SLOTS = offerSlots(AT);
 const SITE = "https://lonestar-plumbing.example";
 
 const BLOCKS: readonly MailBlock[] = [
@@ -41,13 +43,13 @@ const BLOCKS: readonly MailBlock[] = [
     badge: "calendar.day.written",
     lang: "en",
   },
-  { block: "priceBlock", at: AT, action: { label: "offer.start.priced", labelVars: offerSlots(AT), href: "https://reachkit.example/scan/lonestar-plumbing.example#start" } },
+  { block: "priceBlock", at: AT, action: { label: "offer.start.priced", labelVars: SLOTS, href: "https://reachkit.example/scan/lonestar-plumbing.example#start" } },
 ];
 
 /** The parts mail, composed and rendered exactly as a send would be. */
 export async function composeParts() {
   const { composeMailParts } = await import("../src/lib/mail/shell/compose");
   const { renderMailHtml } = await import("../src/lib/mail/shell/render");
-  const parts = composeMailParts({ kind: "nurture", subject: "mail.deadline.open.subject", subjectVars: offerSlots(AT), blocks: BLOCKS });
+  const parts = composeMailParts({ kind: "nurture", subject: "mail.deadline.open.subject", subjectVars: SLOTS, blocks: BLOCKS });
   return { ...parts, html: await renderMailHtml(parts.document) };
 }

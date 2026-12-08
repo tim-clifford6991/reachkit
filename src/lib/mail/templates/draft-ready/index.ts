@@ -167,8 +167,8 @@ export function buildDraftReady(a: {
       block: "action",
       label: STOP_ACTION,
       href: a.stopHref,
-      // Secondary: stopping is the second thing a reader does, and two solid fills would be two primaries.
-      variant: a.readHref === undefined ? "primary" : "secondary",
+      // Always a text link: stopping is never the thing a reader is asked to do first.
+      variant: "secondary",
     });
     // The stop link needs no session until the page is live, said beside its button.
     blocks.push({ block: "notice", text: STOP_NOTE });
