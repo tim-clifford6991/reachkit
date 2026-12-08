@@ -192,7 +192,7 @@ async function reportPage(
   if (stored.page?.state === "written") {
     return { kind: "page", title: stored.page.title, markdown: stored.page.markdown, wrote: false };
   }
-  if (stored.page?.state === "refused") return { kind: "unavailable", cause: "no-page-to-write" };
+  if (stored.page?.state === "refused") return { kind: "unavailable", cause: "writing-refused" };
 
   const claim = await store.claimScanFirstPage(
     lead.scan_id,

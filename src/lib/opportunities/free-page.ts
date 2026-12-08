@@ -5,20 +5,22 @@
 // candidates are `writeCandidates`' — the same Write derivation, which keeps
 // an outsized search with its band; the one first page is never one.
 //
-// **The order.** The owner's Write type order first (`comparePrecedence`,
-// 2026-09-15), then the search's right-sized band, then §7's points. The free
-// path sizes no rival (§6.4), so a free report's competition band is
-// unmeasured; its band here is the demand band — the search against the
-// site's own footprint, which is the half of right-sizing a free scan can
-// read. A paid report's band is the full one the derivation recorded.
+// **The order.** A search that is only a rival's brand or own price last (the
+// paid path drops it; here it stays only where nothing else is), then the
+// owner's Write type order (`comparePrecedence`, 2026-09-15), the search's
+// right-sized band and §7's points. The free path sizes no rival (§6.4), so
+// its band is the demand band, the search against the site's own footprint; a
+// paid report's band is the full one the derivation recorded.
 //
 // **One candidate per search, and the count is of those.** "Page 1 of N" is
 // N searches with a page worth writing, never N rows for the same search.
+import { brandOf } from "@/lib/market/questions/select";
 import { isSourceRow } from "@/lib/market/rivals/domains";
 import { fromStored } from "@/lib/presentation/generated";
 import type { FreePageSection, StoredReport } from "@/lib/scan/report";
 import { comparePrecedence } from "./cluster";
 import type { Candidate } from "./derive/candidate";
+import { rivalBrandOnly, rivalPriceOf } from "./derive/topics";
 import { holderOf, sourceReadingOf, writeCandidates } from "./derive/write";
 import { OUTSIZED, type Opportunity, type Winnability } from "./types";
 import { pointsOf, volumeOrder } from "./rank/points";
@@ -45,13 +47,11 @@ export function rankedFreePages(report: Omit<StoredReport, "freePage">): Candida
     report.rivalSizes.kind === "unmeasured" ? [] : report.rivalSizes.value,
     report.verdict.measuredAt
   );
-  const { candidates } = writeCandidates({
-    siteId: "",
-    scanId: report.scanId,
-    report: { ...report, freePage: null },
-    ownRanked,
-    rankedCounts,
-  });
+  const { candidates } = writeCandidates({ siteId: "", scanId: report.scanId, report: { ...report, freePage: null }, ownRanked, rankedCounts });
+  // Each rival by its domain, then its brand, so "rankscale ai" is rankscale.ai; an older stored profile may hold no brand tokens.
+  const own = [brandOf(report.domain), ...(report.market.value.profile.brandTokens ?? [])].map((name) => name.toLowerCase());
+  const rivals = report.rivals.kind === "unmeasured" ? [] : report.rivals.value.flatMap(({ domain }) => [{ name: domain, domain }, { name: brandOf(domain), domain }]);
+  const rivalsOnly = (query: string | null): number => query !== null && (rivalBrandOnly(query, { market: null, own, rivals: rivals.map(({ name }) => name) }) || rivalPriceOf(query, { own, ownSearched: false, rivals }) !== null) ? 1 : 0;
 
   const ranked = candidates
     .map((candidate) => {
@@ -60,12 +60,12 @@ export function rankedFreePages(report: Omit<StoredReport, "freePage">): Candida
       const unread = !sized && candidate.type === "keyword_page" && unsized;
       const band: Winnability = sized || unread || (candidate.fitBand === OUTSIZED && !unsized) ? (candidate.fitBand ?? OUTSIZED) : demandBand({ volume: volumeOf(candidate), ownRanked });
       const { points } = pointsOf(candidate, { cited: new Set() });
-      return { candidate, band, points };
+      return { candidate, band, points, rival: rivalsOnly(candidate.targetQuery) };
     })
     .filter((entry) => entry.band !== "not-yet")
     .sort(
       (a, b) =>
-        comparePrecedence(a.candidate, b.candidate) ||
+        a.rival - b.rival || comparePrecedence(a.candidate, b.candidate) ||
         BAND_ORDER[a.band] - BAND_ORDER[b.band] ||
         b.points - a.points ||
         volumeOrder(b.candidate) - volumeOrder(a.candidate)

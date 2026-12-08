@@ -5,7 +5,7 @@
 // The title is model text and reaches the screen only through `renderGenerated`, which returns its label with it, so the card cannot show
 // the title and drop the "proposed" label (REQ-093 c2).
 import type React from "react";
-import { Gift, Link } from "lucide-react";
+import { Link } from "lucide-react";
 import { FIRST_PAGE_ANCHOR } from "../_problems/cards";
 import { NURTURE_MAX_TOUCHES } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
@@ -30,21 +30,6 @@ const FORMAT_LINE: Readonly<Record<string, CopyKey>> = Object.freeze({
   format_page: "free-page.format.format_page",
   keyword_page: "free-page.format.keyword_page",
 });
-
-function Head(p: { right?: React.ReactNode; subtitle?: React.ReactNode }): React.JSX.Element {
-  return (
-    <div className="flex items-start gap-3">
-      <span aria-hidden className="rounded-field text-primary grid size-9 shrink-0 place-items-center bg-(--accent-bg)">
-        <Gift className="size-5" strokeWidth={1.75} />
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-        <h2 className="text-xl font-bold">{copy("free-page.title")}</h2>
-        {p.subtitle ?? null}
-        {p.right ?? null}
-      </div>
-    </div>
-  );
-}
 
 /** A label and its value on one line. The value cell scrolls rather than breaking a domain mid-token, so it is a tab stop: a pane that
  *  scrolls is reachable by key. It takes the tab stop and not `role="region"`, which would cut it loose from its `dt`. */
@@ -247,9 +232,8 @@ export function FreePageJump(p: { search: string }): React.JSX.Element {
  *  written line rather than showing an empty card. */
 export function FreePageAbsent(p: { cutOff?: boolean; domain?: CanonicalDomain } = {}): React.JSX.Element {
   return (
-    <section id="first-page" className="card bg-base-100 scroll-mt-20 shadow-(--shadow-card)">
+    <section id="first-page" className="card bg-base-100 h-full scroll-mt-20 shadow-(--shadow-card)">
       <div className="card-body gap-3">
-        <Head />
         <p className="grow-0 text-sm">{copy("free-page.absent")}</p>
         {/* Only a page the pass's ceiling cut off is offered again: a scan that
             found nothing worth writing has nothing to retry (SPEC §2). This
