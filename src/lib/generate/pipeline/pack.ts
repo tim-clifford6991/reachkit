@@ -388,9 +388,8 @@ function answerable(
 
 /**
  * The questions a Q&A may answer (SPEC §7, D42; issue 1263; owner D61, issue 1295): questions buyers were seen to ask
- * — Google's "People also ask" for the target, its related searches with a measured volume, then the stored report's
- * measured questions on the current market — those sharing a word with the target first. Where too few, the first two
- * lists also hold what was read beside the market's searched terms (D62), held to every rule here.
+ * beside the page's own search — Google's "People also ask" for the target and its related searches with a measured
+ * volume — each sharing a word with the target. A page whose search shows fewer has fewer, never another search's.
  *
  * **A tracked buyer prompt is never one** (D61): templated for measuring (D19), it would ask one question seven times.
  * One question a prompt template is kept, and of two headings too alike for stage 4 (`../rules/headings.ts`), the
@@ -433,11 +432,6 @@ function buyerQuestions(a: {
     if (!rivals.some((known) => known.domain === rival.domain)) rivals.push(rival);
   }
   const buyerAsks = (text: string) => !otherSenseOfRival(text, rivals);
-  const measured = (a.report.questions.kind === "unmeasured" ? [] : a.report.questions.value)
-    .filter((question) => onMarket({ text: question.text, search: question.search.keyword }, a.market, a.target))
-    .filter((question) => free({ text: question.text, search: question.search.keyword }))
-    .map((question) => question.text)
-    .filter(buyerAsks);
   // A related search is a search, not a sentence: it is worded as the
   // question it asks, the way a measured search is (`templateQuestion`).
   // One of a word or two is a name or a topic ("hubspot", "apollo ai"), which
@@ -459,26 +453,24 @@ function buyerQuestions(a: {
   // The stored report may carry a tracked prompt among its questions; it is
   // a measuring tool wherever it is stored.
   const tracked = new Set((a.report.prompts?.asked ?? []).map((asked) => flat(asked.text)));
-  const all = [...new Set([...seen, ...measured].map((text) => text.replace(/\s+/g, " ").trim()).filter(Boolean))]
+  const all = [...new Set(seen.map((text) => text.replace(/\s+/g, " ").trim()).filter(Boolean))]
     .filter((text) => !tracked.has(flat(text)))
     .filter(printable)
     .filter((text) => answerable(text, { facts: a.facts, claims: a.claims, knowledge: a.knowledge, rivals, target: a.target }));
   const words = topicWords(a.target);
   const kept: string[] = [];
-  for (const text of [...all.filter((each) => shares(words, each)), ...all.filter((each) => !shares(words, each))]) {
+  for (const text of all.filter((each) => shares(words, each))) {
     if (!kept.some((held) => alikeHeadings(held, text))) kept.push(text);
   }
-  // Owner, 2026-11-17 (#2722): short of five on-topic buyer questions, a Q&A takes the question headings of the top
-  // pages it read, each on the topic and answered by a claim off its own page; off-topic ones only fill what is left.
-  const onTopic = kept.filter((text) => shares(words, text));
-  if (onTopic.length >= 5) return kept.slice(0, PACK.questions);
+  // Owner, 2026-11-17 (#2722): short of five, a Q&A takes the question headings of the top pages it read, each on the topic and answered by a claim off its own page.
+  if (kept.length >= 5) return kept.slice(0, PACK.questions);
   for (const page of a.headed) {
     for (const text of page.headings ?? []) {
       const answered = a.claims.some((claim) => claim.url === page.url && shares(subjectWords(text), claim.passage));
-      if (/\?\s*$/.test(text) && shares(words, text) && answered && free({ text, search: "" }) && !onTopic.some((held) => alikeHeadings(held, text))) onTopic.push(text);
+      if (/\?\s*$/.test(text) && shares(words, text) && answered && free({ text, search: "" }) && !kept.some((held) => alikeHeadings(held, text))) kept.push(text);
     }
   }
-  return [...onTopic, ...kept.filter((text) => !onTopic.includes(text))].slice(0, PACK.questions);
+  return kept.slice(0, PACK.questions);
 }
 
 /**

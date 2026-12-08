@@ -10,7 +10,7 @@ import { layoutPage, withClosing } from "@/lib/generate/pipeline/compose";
 import { sitePassages, type SourcedFact } from "@/lib/generate/pipeline/grounding";
 import { buildPack } from "@/lib/generate/pipeline/pack";
 import { fittedTemplate } from "@/lib/generate/standard";
-import { NO_RESEARCH } from "@/lib/generate/pipeline/research";
+import { storedAsk } from "@/lib/generate/pipeline/research";
 import { completeTables } from "@/lib/generate/pipeline/sources";
 import { titleRuleFor } from "@/lib/generate/pipeline/title";
 import { writePage } from "@/lib/generate/pipeline/write";
@@ -103,7 +103,7 @@ export const writeLeadPage: DraftWriter = async (a) => {
       voice: null,
       profile: null,
       facts,
-      research: NO_RESEARCH,
+      research: storedAsk(report, targetSearches(opportunity)),
       report,
       sitePages: [],
       links: [],
