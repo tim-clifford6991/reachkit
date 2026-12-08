@@ -25,7 +25,7 @@ const PLUMBER: Business = {
   name: "Riverside Plumbing",
   domain: "riversideplumbing.example",
   category: "plumbing services",
-  target: "emergency plumber near me",
+  target: "emergency plumber for a burst pipe or water heater",
   facts: [
     "Our plumbers charge $95 per hour for call-outs, with no extra fee at night.",
     "A burst pipe repair takes our plumbers about two hours on average.",
@@ -43,7 +43,7 @@ const BOARDS: Business = {
   name: "Acme",
   domain: "example.com",
   category: "project management software",
-  target: "project management software for small teams",
+  target: "task boards for small teams",
   facts: [
     "Acme's task boards show every project a small team runs.",
     "Acme imports Trello boards and their cards in one click.",
@@ -57,7 +57,7 @@ const STEUERBERATER: Business = {
   domain: "kanzlei-weber.example",
   category: "Steuerberatung",
   locale: { country: "DE", language: "de" },
-  target: "steuerberater für selbstständige",
+  target: "steuerberater für selbstständige: belege und umsatzsteuervoranmeldung",
   facts: [
     "Die Steuererklärung für Selbstständige kostet bei uns ab 450 Euro im Jahr.",
     "Belege reichen Mandanten digital über DATEV Unternehmen online ein.",

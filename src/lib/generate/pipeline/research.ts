@@ -15,10 +15,7 @@
 // 1262).
 // A Q&A (owner, D61; issue 1295) also buys the target's own SERP for
 // Google's "People also ask" and its related searches, and one keyword
-// overview that measures those searches' volume: its questions. Where that
-// leaves the Q&A short of the questions its template asks, the same two lists
-// are read beside the market's searched terms, one at a time, until it is not
-// (owner, D62; issue 1297).
+// overview that measures those searches' volume: its questions.
 // Each claim is kept with the address it was read from and the date it was
 // read, and is cited beside the sentence that uses it.
 //
@@ -68,7 +65,7 @@
 // page is written from its business facts alone, as before this step.
 import { parse } from "node-html-parser";
 import { z } from "zod";
-import { ASKED_TOPICS, CACHE_WINDOWS_D, HEADING_GAPS, RESEARCH } from "@/lib/config/constants";
+import { CACHE_WINDOWS_D, HEADING_GAPS, RESEARCH } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { safeFetch } from "@/lib/egress";
 import { llm } from "@/lib/llm";
@@ -670,10 +667,8 @@ export async function researchMarket(
   for (const read of await Promise.all(picked.map((row) => fetchPage(row.url, row.publishedAt)))) if (read !== null) found.push({ ...read.page, kind: "study" });
 
   // 2b. A Q&A's related searches measured before the claim calls, so a ceiling met there does not cost the page its
-  //     questions. A SERP with neither list leaves what the scan and the plan saw buyers ask, held to the market later.
-  const none = a.questions === true && (beside?.peopleAlsoAsk.length ?? 0) + (beside?.searches.length ?? 0) === 0;
-  const held = none ? [...askedOfReport(a.report), ...(await (await import("@/lib/opportunities/store")).opportunityStore().askedBeside(a.siteId, ASKED_TOPICS.maxAgeDays).catch(() => []))] : [];
-  const asked: BuyersAsk | null = a.questions !== true ? null : { peopleAlsoAsk: [...new Set([...(beside?.peopleAlsoAsk ?? []), ...held.flatMap((serp) => serp.peopleAlsoAsk)])], related: beside === null ? [] : await withVolume(c, a.locale, beside.searches) };
+  //     questions. Only the page's own SERP is asked: another search's questions are another page's.
+  const asked: BuyersAsk | null = a.questions !== true ? null : { peopleAlsoAsk: [...new Set(beside?.peopleAlsoAsk ?? [])], related: beside === null ? [] : await withVolume(c, a.locale, beside.searches) };
 
   // The recent pages lead on a *current insights* page: they are what it is written from, and the claim calls read the first pages only.
   const prefetched: (ReadPage & Wanted)[] = [

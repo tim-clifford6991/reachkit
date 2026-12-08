@@ -96,8 +96,7 @@ export async function heldResearch(cost: CostContext, a: { key: string; reuse: b
 
 /** Research, for the types that read public pages (SPEC §7, *Two pools of facts*; issue 1135): at most two model calls,
  *  and for *current insights* one more that holds its news to the market (issue 1262). A read that fails leaves the page
- *  to its business facts and never stops it. A Q&A its target's own SERP leaves short of questions is read beside the
- *  market's searched terms too (owner, D62; issue 1297): the pack says when it holds enough. */
+ *  to its business facts and never stops it. */
 export async function researchFor(
   cost: CostContext,
   a: { siteId: string; site: SiteFacts; report: StoredReport; draftId?: string; publishDate: string | null; fixStep?: "owe" | "owed"; o: Opportunity; type: ContentType; as: ContentType; own?: ContentType; locale: Locale; writingFor: WritingMarket }
