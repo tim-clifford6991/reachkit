@@ -90,7 +90,8 @@ export const LAWS_COPY = Object.freeze({
   // screen only through `renderGenerated`, which resolves this key for the
   // label that must ride with it. The owner's sentence, written on
   // 2026-09-10 (#460).
-  "generated.page.proposed": "free · written by ReachKit when you ask · {pageTitle}",
+  "generated.page.proposed": "proposed by ReachKit · not yet written · {pageTitle}",
+  "generated.page.offered": "free · written by ReachKit when you ask · {pageTitle}",
   "unmeasured.undeterminable": "We couldn’t check {what} this time.",
   "unmeasured.not-attempted": "We didn’t check {what}, because the check stopped early.",
   "unmeasured.not-yet": "We couldn’t check this yet.",
