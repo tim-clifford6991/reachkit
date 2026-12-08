@@ -40,7 +40,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from
 import { useRouter } from "next/navigation";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { Clock4, ExternalLink } from "lucide-react";
-import { GUARANTEE_DAYS, OFFER_BOOKING_URL, PRICE_EUR_CENTS } from "@/lib/config/constants";
+import { GUARANTEE_DAYS, OFFER_BOOKING_URL, OFFER_CALL_MINUTES, PRICE_EUR_CENTS } from "@/lib/config/constants";
 import { euros } from "@/lib/account/offer/launch";
 import { Surface } from "@/ui/layout";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
@@ -547,30 +547,37 @@ function SetupOffer(p: { launchPrice: string | null; place: number | null; late:
       {label}
     </a>
   );
+  // The address sits inside the sentence, so the sentence is split around it to draw it as a link.
+  const withMail = (key: CopyKey): React.JSX.Element => {
+    const [before = "", after = ""] = copy(key, { address: "\u0000" }).split("\u0000");
+    return (
+      <>
+        {before}
+        {mail(address)}
+        {after}
+      </>
+    );
+  };
   if (p.place !== null) {
     return (
       <p className="min-w-0 text-(length:--t-sm) text-base-content/80 wrap-anywhere" data-testid="setup-offer">
         {/* A place is only taken at the Founding 20 Launch price. */}
         <strong>{copy("offer.setup.place", { place: String(p.place) })}</strong>
         {` ${copy("offer.setup.place.line", { price: p.launchPrice ?? euros(PRICE_EUR_CENTS) })} `}
-        {/* The call is promised only where it can be booked. */}
+        {`${copy("offer.setup.place.call", { callMinutes: String(OFFER_CALL_MINUTES) })} `}
+        {/* Until a booking link exists the call is booked by email. */}
         {OFFER_BOOKING_URL === "" ? (
-          mail(copy("offer.founder"))
+          withMail("offer.setup.place.reply")
         ) : (
-          <>
-            {`${copy("offer.setup.place.call")} `}
-            <a className="link link-primary inline-flex items-center gap-1" href={OFFER_BOOKING_URL} target="_blank" rel="noopener">
-              {copy("offer.setup.book")}
-              <ExternalLink aria-hidden size={16} strokeWidth={1.75} />
-              <span className="sr-only">{copy("draft.live.new-tab")}</span>
-            </a>
-          </>
+          <a className="link link-primary inline-flex items-center gap-1" href={OFFER_BOOKING_URL} target="_blank" rel="noopener">
+            {copy("offer.setup.book")}
+            <ExternalLink aria-hidden size={16} strokeWidth={1.75} />
+            <span className="sr-only">{copy("draft.live.new-tab")}</span>
+          </a>
         )}
       </p>
     );
   }
-  // The address sits inside the sentence, so the sentence is split around it to draw it as a link.
-  const [before = "", after = ""] = copy("offer.setup.help.all", { address: "\u0000" }).split("\u0000");
   const lead =
     p.launchPrice === null
       ? null
@@ -581,9 +588,7 @@ function SetupOffer(p: { launchPrice: string | null; place: number | null; late:
     <p className="min-w-0 text-(length:--t-sm) text-base-content/80 wrap-anywhere" data-testid="setup-offer">
       {p.launchPrice === null ? null : <strong>{copy("offer.setup.lock", { price: p.launchPrice })}</strong>}
       {lead === null ? null : ` ${lead} `}
-      {before}
-      {mail(address)}
-      {after}
+      {withMail("offer.setup.help.all")}
     </p>
   );
 }

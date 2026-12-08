@@ -9,7 +9,7 @@
 import type React from "react";
 import { Suspense } from "react";
 import { CircleCheck, Gift, ShieldCheck } from "lucide-react";
-import { KICKSTART_ENDS_AT, OFFER_CHECKIN_DAYS, OFFER_VIDEO_DAYS, PRICE_BOOK, TRACKED_PROMPTS } from "@/lib/config/constants";
+import { FOUNDING_ENDS_AT, OFFER_CHECKIN_DAYS, OFFER_VIDEO_DAYS, PRICE_BOOK, TRACKED_PROMPTS } from "@/lib/config/constants";
 import { LEFT_SLOT, SALES, offerSlots, type Phase } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
@@ -29,18 +29,18 @@ type Refused = CheckoutRefusal | null | typeof REFUSED_IN_QUERY;
 /** Each refusal's line: the vendor's, or the visitor's network past the checkout limit. */
 const REFUSAL_LINE = { refused: "offer.checkout.refused", limited: "offer.checkout.refused.limit" } as const satisfies Record<CheckoutRefusal, CopyKey>;
 
-/** Each phase's slots, read at its last moment; the standing price reads the moment the last sale ends. */
+/** Each phase's slots, read at its last moment; the standing price reads the moment the sale ends. */
 const ARMS = [
   ...SALES.map((sale) => ({ phase: sale.phase as Phase, ends: sale.ends as number | null, name: sale.name as CopyKey })),
   { phase: "standing" as Phase, ends: null, name: null },
 ];
 const slotsOf = (arm: (typeof ARMS)[number]) => {
-  const s = offerSlots(new Date((arm.ends ?? Date.parse(KICKSTART_ENDS_AT)) - 1));
+  const s = offerSlots(new Date((arm.ends ?? Date.parse(FOUNDING_ENDS_AT)) - 1));
   return { ...s, price: arm.ends === null ? s.standardPrice : s.price, avatar: "", days: s.guaranteeDays };
 };
 
 const units = (): ClockUnits => [copy("offer.clock.days"), copy("offer.clock.hours"), copy("offer.clock.minutes"), copy("offer.clock.seconds")];
-const NAME: Record<Phase, CopyKey> = { launch: "offer.band.launch", kickstart: "offer.band.kickstart", standing: "offer.band.standing" };
+const NAME: Record<Phase, CopyKey> = { launch: "offer.band.launch", standing: "offer.band.standing" };
 
 /** Each arm of `draw`, by phase, picked by the browser's clock. */
 const phased = (draw: (arm: (typeof ARMS)[number]) => React.ReactNode): React.JSX.Element => (

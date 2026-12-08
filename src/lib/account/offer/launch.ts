@@ -2,8 +2,6 @@
 import {
   FOUNDING_ENDS_AT,
   GUARANTEE_DAYS,
-  KICKSTART_ENDS_AT,
-  KICKSTART_PRICE_EUR_CENTS,
   LIST_PRICE_EUR_CENTS,
   OFFER_CALL_MINUTES,
   OFFER_PLACES,
@@ -13,19 +11,15 @@ import {
 /** A sale's last hours: its clock's chips turn white and its line says so. */
 export const LAST_HOURS_MS = 72 * 3_600_000;
 
-/** The two sales in order, each with its copy name; the standing price follows the last. */
-export const SALES = [
-  { phase: "launch", name: "offer.name.launch", cents: PRICE_EUR_CENTS, ends: Date.parse(FOUNDING_ENDS_AT) },
-  { phase: "kickstart", name: "offer.name.kickstart", cents: KICKSTART_PRICE_EUR_CENTS, ends: Date.parse(KICKSTART_ENDS_AT) },
-] as const;
-const [LAUNCH, KICKSTART] = SALES;
+/** The one sale, with its copy name; the standing price follows it. */
+export const SALES = [{ phase: "launch", name: "offer.name.launch", cents: PRICE_EUR_CENTS, ends: Date.parse(FOUNDING_ENDS_AT) }] as const;
+const [LAUNCH] = SALES;
 
-export type Phase = (typeof SALES)[number]["phase"] | "standing";
+export type Phase = "launch" | "standing";
 
-/** The phase at `at` as fixed UTC instants, with its sale: the open one, or the last once all have ended. */
-export function phaseAt(at: Date): { phase: Phase; sale: (typeof SALES)[number]; nextCents: number } {
-  if (at.getTime() < LAUNCH.ends) return { phase: LAUNCH.phase, sale: LAUNCH, nextCents: KICKSTART.cents };
-  return { phase: at.getTime() < KICKSTART.ends ? KICKSTART.phase : "standing", sale: KICKSTART, nextCents: LIST_PRICE_EUR_CENTS };
+/** The phase at `at` as one fixed UTC instant; checkout, every surface and every mail read this rule. */
+export function phaseAt(at: Date): { phase: Phase; sale: (typeof SALES)[number] } {
+  return { phase: at.getTime() < LAUNCH.ends ? LAUNCH.phase : "standing", sale: LAUNCH };
 }
 
 export type LaunchState = { arm: "before" | "after"; ends: number };
@@ -49,34 +43,28 @@ const utc = (ms: number, year: boolean): string =>
 
 /** Every figure the offer's strings take through their slots at `at`: the sale's, with `listPrice` the price after it. */
 export function offerSlots(at: Date) {
-  const { sale, nextCents } = phaseAt(at);
+  const { sale } = phaseAt(at);
   return {
     price: euros(sale.cents),
-    listPrice: euros(nextCents),
+    listPrice: euros(LIST_PRICE_EUR_CENTS),
     /** The sale's last UTC day: "31 Dec". */
     endsOn: utc(sale.ends - 1, false),
     endsOnFull: utc(sale.ends - 1, true),
-    listFrom: utc(sale.ends, true),
     guaranteeDays: String(GUARANTEE_DAYS),
+    saving: euros(LIST_PRICE_EUR_CENTS - sale.cents),
     yearSaving: euros(12 * (LIST_PRICE_EUR_CENTS - sale.cents)),
     standardPrice: euros(LIST_PRICE_EUR_CENTS),
     percentOff: String(Math.round(100 - (100 * sale.cents) / LIST_PRICE_EUR_CENTS)),
-    /** The next sale's last UTC day, where one follows this one. */
-    nextEndsOn: sale === LAUNCH ? utc(KICKSTART.ends - 1, false) : "",
     places: String(OFFER_PLACES),
     callMinutes: String(OFFER_CALL_MINUTES),
   };
 }
 
-/** The whole ladder as fixed figures, for text that must hold in every phase and never reads a clock. */
+/** Both prices as fixed figures, for text that must hold in every phase and never reads a clock. */
 export const LADDER_SLOTS = Object.freeze({
   launchPrice: euros(LAUNCH.cents),
   launchEnds: utc(LAUNCH.ends - 1, true),
-  kickstartPrice: euros(KICKSTART.cents),
-  kickstartFrom: utc(LAUNCH.ends, true),
-  kickstartEnds: utc(KICKSTART.ends - 1, true),
   standingPrice: euros(LIST_PRICE_EUR_CENTS),
-  standingFrom: utc(KICKSTART.ends, true),
   guaranteeDays: String(GUARANTEE_DAYS),
 });
 
