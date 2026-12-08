@@ -20,7 +20,6 @@ import { ByPhase, ByPlaces, PlacesText, type ClockUnits } from "../../../_chrome
 import { WhenRefused } from "../../../pricing/refused";
 import type { CheckoutRefusal } from "../../../pricing/state";
 import { Deadline, OfferBar, StartButton, type BarArm } from "./offer-bar";
-import { FIRST_PAGE_ANCHOR } from "../_problems/cards";
 
 /** The static pricing page's `refused`: the marker is read in the browser. */
 export const REFUSED_IN_QUERY = "query" as const;
@@ -154,13 +153,16 @@ function SalePrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Element {
   );
 }
 
+/** The report's first page; not imported from its card, which would bring a client leaf into the landing's script. */
+const FIRST_PAGE = "#first-page";
+
 /** `text` with its words `link` linking to the report's first page. */
 function linked(text: string, link: string): React.ReactNode {
   const [before, after] = text.split(link);
   return (
     <>
       {before}
-      <a href={`#${FIRST_PAGE_ANCHOR}`} className="link">
+      <a href={FIRST_PAGE} className="link">
         {link}
       </a>
       {after}
