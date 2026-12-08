@@ -53,7 +53,7 @@ function FirstLines(p: { address: string; title: string; lines: FirstLine[]; lab
       <div className="mockup-browser border-base-300 bg-base-100 border">
         <div className="mockup-browser-toolbar">
           <div className="input h-auto w-full min-w-0 py-1">
-            <span className="min-w-0 font-mono break-all">{p.address}</span>
+            <span className="min-w-0 font-mono break-all whitespace-normal">{p.address}</span>
           </div>
         </div>
         <div className="border-base-300 flex flex-col gap-2 border-t px-5 py-4">
@@ -119,7 +119,7 @@ export function FreePageCard(p: {
           {title.text}
         </h2>
         <p className="text-base-content/70 -mt-2 flex min-w-0 flex-wrap gap-x-2 text-xs" data-testid="first-page-address">
-          <span className="min-w-0 font-mono break-all">{address}</span>
+          <span className="min-w-0 font-mono break-all whitespace-normal">{address}</span>
           <span>{slug.label}</span>
         </p>
         <dl className="flex flex-col" data-testid="first-page-facts">

@@ -18,7 +18,7 @@ import type { FirstPageState } from "./state";
 
 type Written = Extract<FirstPageState, { kind: "written" }>;
 
-const CHIP = "badge badge-soft h-auto min-h-6 py-1 text-start whitespace-normal";
+const CHIP = "badge badge-soft badge-sm h-auto min-h-6 py-1 text-start whitespace-normal";
 
 /** The report's own address, where every quiet state leads on. */
 function ReportLink(p: { domain: string }): React.JSX.Element {
@@ -58,7 +58,7 @@ function Header(p: { state: Written; html: string; markdown: string }): React.JS
       <h1 className="text-3xl font-bold text-balance md:text-4xl">{copy("first-page.title")}</h1>
       <p className="text-base-content/70">{copy("first-page.lead")}</p>
       {section === null ? null : (
-        <ul role="list" className="flex min-w-0 flex-wrap gap-2 text-sm">
+        <ul role="list" className="flex min-w-0 flex-wrap gap-1.5">
           <li className={CHIP}>{copy("first-page.chip.search", { search: section.target.keyword })}</li>
           <li className={CHIP}>{copy("report.missing.volume", { volume: section.target.volume.toLocaleString("en-US") })}</li>
           <li className={CHIP}>{beats === null ? copy("place.report.first-page.rival") : copy("first-page.chip.beats", { competitor: beats })}</li>
@@ -94,7 +94,7 @@ function WrittenPage(p: { state: Written }): React.JSX.Element {
         <div className="mockup-browser border-base-300 bg-base-100 border">
           <div className="mockup-browser-toolbar">
             <div className="input h-auto w-full min-w-0 flex-wrap gap-2 py-1">
-              <span className="min-w-0 font-mono break-all">{slug === undefined ? host : `${host}/${slug}`}</span>
+              <span className="min-w-0 font-mono break-all whitespace-normal">{slug === undefined ? host : `${host}/${slug}`}</span>
               <span className="badge badge-sm">{copy("first-page.not-live")}</span>
             </div>
           </div>
