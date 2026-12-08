@@ -1,4 +1,4 @@
-// BUILD §12 — the only vocabulary a mail template may speak: eight arms, no free-string escape hatch.
+// BUILD §12 — the only vocabulary a mail template may speak: a closed set of arms, no free-string escape hatch.
 // Every absent-able value is a `Measured<T>`, so no template formats a number or skips BUILD §12's omission; every sentence is a `CopyKey`.
 // `pageBody` carries the draft itself with what `generatedLabel()` needs, so model text never reaches a mail unlabelled (ADR-012).
 import type { Measured } from "@/lib/measure/measured";
@@ -20,6 +20,8 @@ export interface ListRow {
   readonly detail?: readonly { readonly text: CopyKey; readonly vars?: CopyVars }[];
   /** Bordered link buttons on one line under the row: text, so they work with images off. */
   readonly links?: readonly { readonly label: CopyKey; readonly vars?: CopyVars; readonly href: string }[];
+  /** A tinted status word beside the row's own line. */
+  readonly pill?: { readonly text: CopyKey; readonly vars?: CopyVars };
 }
 
 /** One row of the shell's mono `dl` between the short line and the button (UI-SPEC S20). */
@@ -127,15 +129,37 @@ export type MailBlock =
       readonly label: CopyKey;
       readonly labelVars?: CopyVars;
       readonly href: string;
-      /** `primary` (the default) is S20's one solid fill; `secondary` is the outlined second thing a reader may do. */
+      /** `primary` (the default) is the mail's one solid fill; `secondary` is a bordered text link. */
       readonly variant?: "primary" | "secondary";
     }
   | { readonly block: "notice"; readonly text: CopyKey; readonly vars?: CopyVars }
   | {
+      /** Drawn as a page in a frame; the address bar and badge only where the caller has a stored address and state. */
       readonly block: "pageBody";
       readonly pageTitle: string;
       readonly written: boolean;
       readonly markdown: string;
+      readonly address?: string;
+      readonly badge?: CopyKey;
+      /** The page's own language, set on its lines, since a German page's lines sit inside an English mail. */
+      readonly lang?: string;
+    }
+  | {
+      /** A tinted status word, never a solid fill: its text carries the state. */
+      readonly block: "pill";
+      readonly text: CopyKey;
+      readonly vars?: CopyVars;
+    }
+  | {
+      /** The sale's name, drawn only while a sale is open at `at`; the figures are `launch.ts`'s. */
+      readonly block: "offerBand";
+      readonly at: Date;
+    }
+  | {
+      /** The price at `at` on the offer's fill, with the mail's one button inside it: struck standard price and tag only in a sale. */
+      readonly block: "priceBlock";
+      readonly at: Date;
+      readonly action: { readonly label: CopyKey; readonly labelVars?: CopyVars; readonly href: string };
     };
 
 /** The arms that depend on a measurement; `shell/compose.ts`'s nothing-to-report line counts over these.

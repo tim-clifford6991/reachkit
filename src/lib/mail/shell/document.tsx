@@ -2,7 +2,7 @@
 // Layout is `react-email`'s (padding on cells, a `width:100%` card with `max-width`); colours and fonts are `tokens.ts` names and
 // every sentence arrives rendered from `compose.ts`, so this file holds no hex, font stack or `copy()` call.
 import type { ReactNode } from "react";
-import { Body, Column, Container, Head, Html, Img, Link, Preview, Row, Section, Text } from "react-email";
+import { Body, Column, Container, Font, Head, Html, Img, Link, Preview, Row, Section, Text } from "react-email";
 import { token } from "./tokens";
 
 export interface DocumentParts {
@@ -26,9 +26,10 @@ export interface DocumentParts {
   links: readonly { href: string; label: string }[];
 }
 
-/** The card's own width, and the page inset around it. Lengths, not voice. */
+/** The card's own width, the page inset around it and the card's own inset. Lengths, not voice. */
 const CARD_WIDTH = "600px";
 const PAGE_INSET = "24px 12px";
+const CARD_INSET = "24px 20px";
 
 /** `Text` ships its own size and leading, so each footer line restates the band's. */
 const FOOTER_LINE = { margin: 0, fontSize: token("--t-sm"), lineHeight: 1.5 } as const;
@@ -50,8 +51,19 @@ const LIGHT_ONLY = "light only" as const;
 /** The 96px render, so a 3× screen gets a sharp mark. */
 const MAIL_MARK_PX = 28;
 
+/** The wordmark is written beside the mark, so with images off the alt would say it twice. */
+const MARK_ALT = "";
+
 /** Written by `scripts/brand/render.mjs`. Absolute on the production host: a mail has no origin and outlives a preview. */
 const MAIL_MARK_SRC = "https://reachkit.app/brand/mark-96.png";
+
+/** The app's face, copied from `@fontsource/plus-jakarta-sans` to the same host; an inbox that loads no webfont keeps the stack's next face. */
+const APP_FACE = "Plus Jakarta Sans";
+const APP_FACE_WEIGHTS = [400, 700, 800] as const;
+const appFaceSrc = (weight: number): string => `https://reachkit.app/fonts/plus-jakarta-sans-latin-${weight}-normal.woff2`;
+/** Outlook on Windows reads `mso-font-alt`, the first of these, in place of Times New Roman. */
+const FALLBACK_FACES: ["Arial", "Helvetica", "sans-serif"] = ["Arial", "Helvetica", "sans-serif"];
+const WOFF2 = "woff2" as const;
 
 /** The card's head inside the card, as S20 draws it. A PNG with nothing behind it: most inboxes strip `<svg>`,
  *  and one that blocks images shows the alt text, never a coloured square. */
@@ -66,7 +78,7 @@ function BrandHead({ wordmark }: { wordmark: string }): ReactNode {
                 src={MAIL_MARK_SRC}
                 width={MAIL_MARK_PX}
                 height={MAIL_MARK_PX}
-                alt={wordmark}
+                alt={MARK_ALT}
                 style={{ display: "block", border: 0 }}
               />
             </Column>
@@ -150,6 +162,9 @@ export function MailDocument(parts: DocumentParts): ReactNode {
       <Head>
         <meta name={COLOR_SCHEME} content={LIGHT_ONLY} />
         <meta name={SUPPORTED_SCHEMES} content={LIGHT_ONLY} />
+        {APP_FACE_WEIGHTS.map((weight) => (
+          <Font key={weight} fontFamily={APP_FACE} fallbackFontFamily={FALLBACK_FACES} fontWeight={weight} webFont={{ url: appFaceSrc(weight), format: WOFF2 }} />
+        ))}
       </Head>
       {parts.preheader === null ? null : <Preview>{parts.preheader}</Preview>}
       <Body style={{ background: token("--bg"), margin: 0, padding: PAGE_INSET }}>
@@ -159,7 +174,7 @@ export function MailDocument(parts: DocumentParts): ReactNode {
               background: token("--color-base-100"),
               border: `1px solid ${token("--color-base-300")}`,
               borderRadius: token("--r-box"),
-              padding: "22px",
+              padding: CARD_INSET,
             }}
           >
             <BrandHead wordmark={parts.wordmark} />

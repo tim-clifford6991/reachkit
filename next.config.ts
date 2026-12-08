@@ -142,6 +142,8 @@ const nextConfig: NextConfig = {
         source: "/(.*)",
         headers: [...SECURITY_HEADERS],
       },
+      // The mail's webfont: an inbox loads it from another origin, and a browser drops a cross-origin font without this.
+      { source: "/fonts/:file*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] },
       ...MACHINE_SOURCES.map((source) => ({
         source,
         has: [{ type: "host" as const, value: MACHINE_HOSTS }],
