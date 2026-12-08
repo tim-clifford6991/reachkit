@@ -20,6 +20,7 @@ import { ByPhase, ByPlaces, PlacesText, type ClockUnits } from "../../../_chrome
 import { WhenRefused } from "../../../pricing/refused";
 import type { CheckoutRefusal } from "../../../pricing/state";
 import { Deadline, OfferBar, StartButton, type BarArm } from "./offer-bar";
+import { FIRST_PAGE_ANCHOR } from "../_problems/cards";
 
 /** The static pricing page's `refused`: the marker is read in the browser. */
 export const REFUSED_IN_QUERY = "query" as const;
@@ -30,7 +31,10 @@ type Refused = CheckoutRefusal | null | typeof REFUSED_IN_QUERY;
 const REFUSAL_LINE = { refused: "offer.checkout.refused", limited: "offer.checkout.refused.limit" } as const satisfies Record<CheckoutRefusal, CopyKey>;
 
 /** Each phase's slots, read at its last moment; the standing price reads the moment the last sale ends. */
-const ARMS = [...SALES.map((sale) => ({ phase: sale.phase as Phase, ends: sale.ends as number | null })), { phase: "standing" as Phase, ends: null }];
+const ARMS = [
+  ...SALES.map((sale) => ({ phase: sale.phase as Phase, ends: sale.ends as number | null, name: sale.name as CopyKey })),
+  { phase: "standing" as Phase, ends: null, name: null },
+];
 const slotsOf = (arm: (typeof ARMS)[number]) => {
   const s = offerSlots(new Date((arm.ends ?? Date.parse(KICKSTART_ENDS_AT)) - 1));
   return { ...s, price: arm.ends === null ? s.standardPrice : s.price, avatar: "", days: s.guaranteeDays };
@@ -90,6 +94,7 @@ function Bonuses(p: { taken?: number | null }): React.JSX.Element {
   return (
     <ByPlaces
       served={p.taken}
+      hold
       gone={null}
       open={
         <div className="rounded-box bg-base-200 flex flex-col gap-3 p-4">
@@ -123,7 +128,9 @@ function SalePrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Element {
   return (
     <div className="rounded-box flex flex-col gap-2 bg-(--brand) p-5 text-white">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold tracking-wider uppercase">{copy("offer.price.standard")}</span>
+        <span aria-hidden className="text-xs font-semibold tracking-wider uppercase">
+          {copy("offer.price.standard")}
+        </span>
         <span className="badge border-0 bg-white font-bold text-(--brand)">
           <span aria-hidden>{copy("offer.price.off", p.s)}</span>
           <span className="sr-only">{copy("offer.price.off.said", p.s)}</span>
@@ -147,6 +154,20 @@ function SalePrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Element {
   );
 }
 
+/** `text` with its words `link` linking to the report's first page. */
+function linked(text: string, link: string): React.ReactNode {
+  const [before, after] = text.split(link);
+  return (
+    <>
+      {before}
+      <a href={`#${FIRST_PAGE_ANCHOR}`} className="link">
+        {link}
+      </a>
+      {after}
+    </>
+  );
+}
+
 /** The plain standing price. */
 function PlainPrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Element {
   return (
@@ -157,8 +178,62 @@ function PlainPrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Element {
   );
 }
 
+/** A sale's clock under its line; the last hours say so. */
+function SaleClock(p: { ends: number; s: ReturnType<typeof slotsOf>; line: string; timer?: string }): React.JSX.Element {
+  const words = { ends: p.line, last: copy("offer.ends.last"), timer: p.timer ?? copy("offer.banner.timer", p.s), units: units() };
+  return <Deadline builtAt={now().getTime()} ends={p.ends} words={words} />;
+}
+
+/** The launch places left; its height is held from first paint, so what follows never moves when the count arrives. */
+function Places(p: { s: ReturnType<typeof slotsOf>; taken?: number | null }): React.JSX.Element {
+  return (
+    <div className="flex min-h-8 items-center justify-center">
+      <ByPlaces
+        served={p.taken}
+        gone={<p className="text-center text-sm font-semibold">{copy("offer.places.gone", p.s)}</p>}
+        open={<PlacesText served={p.taken} left={copy("offer.places.left", { left: LEFT_SLOT })} className="badge badge-soft badge-warning badge-lg w-full font-semibold" />}
+      />
+    </div>
+  );
+}
+
+/** The landing's price band: in a sale its name, the price block, the lock and the clock, and the launch places; standing, the plain price. */
+export function PriceBand(): React.JSX.Element {
+  return phased((arm) => {
+    const s = slotsOf(arm);
+    if (arm.ends === null || arm.name === null) return <PlainPrice s={s} />;
+    return (
+      <div className="flex flex-col gap-4">
+        <span className="badge badge-soft badge-primary">{copy(arm.name)}</span>
+        <SalePrice s={s} />
+        <SaleClock ends={arm.ends} s={s} line={copy("offer.locked.never", s)} />
+        {arm.phase === "launch" ? <Places s={s} /> : null}
+      </div>
+    );
+  });
+}
+
+/** The scan wait's teaser: what the report unlocks and the sale's clock, named for the offer; nothing to press, and nothing once the sales end. */
+export function PriceTeaser(): React.JSX.Element {
+  return phased((arm) => {
+    const s = slotsOf(arm);
+    if (arm.ends === null) return null;
+    return (
+      <section className="card border-primary bg-base-100 border-2" aria-labelledby="price-teaser">
+        <div className="card-body gap-4 p-5">
+          <h2 id="price-teaser" className="text-lg font-bold">
+            {copy("offer.teaser", s)}
+          </h2>
+          <SalePrice s={s} />
+          <SaleClock ends={arm.ends} s={s} line={copy("offer.teaser.ends", { weekPages: String(HOW_FACTS.weekPages) })} timer={copy("offer.teaser.timer", s)} />
+        </div>
+      </section>
+    );
+  });
+}
+
 /** One phase's price panel: the price, what it keeps, the clock and places in a sale, then Start and what follows it. */
-function Panel(p: { arm: (typeof ARMS)[number]; start: React.ReactNode; refused?: Refused; taken?: number | null }): React.JSX.Element {
+function Panel(p: { arm: (typeof ARMS)[number]; start: React.ReactNode; refused?: Refused; taken?: number | null; firstPage?: boolean }): React.JSX.Element {
   const s = slotsOf(p.arm);
   const refusedLine = (refusal: CheckoutRefusal): React.JSX.Element => (
     <div role="alert" className="alert alert-error">
@@ -176,21 +251,8 @@ function Panel(p: { arm: (typeof ARMS)[number]; start: React.ReactNode; refused?
             <p className="font-semibold">{copy("offer.locked")}</p>
             <p className="text-success font-semibold">{copy("offer.save", s)}</p>
           </div>
-          <Deadline
-            builtAt={now().getTime()}
-            ends={p.arm.ends}
-            words={{ ends: copy("offer.ends", s), last: copy("offer.ends.last"), timer: copy("offer.banner.timer", s), units: units() }}
-          />
-          {/* Its height is held from first paint, so Start never moves when the count arrives. */}
-          {p.arm.phase === "launch" ? (
-            <div className="flex min-h-8 items-center justify-center">
-              <ByPlaces
-                served={p.taken}
-                gone={<p className="text-center text-sm font-semibold">{copy("offer.places.gone", s)}</p>}
-                open={<PlacesText served={p.taken} left={copy("offer.places.left", { left: LEFT_SLOT })} className="badge badge-soft badge-warning badge-lg w-full font-semibold" />}
-              />
-            </div>
-          ) : null}
+          <SaleClock ends={p.arm.ends} s={s} line={copy("offer.ends", s)} />
+          {p.arm.phase === "launch" ? <Places s={s} taken={p.taken} /> : null}
         </>
       )}
       {p.refused === REFUSED_IN_QUERY ? (
@@ -209,7 +271,7 @@ function Panel(p: { arm: (typeof ARMS)[number]; start: React.ReactNode; refused?
         </span>
       </p>
       <p className="text-base-content/70 text-sm">{copy("pricing.plan.cancel")}</p>
-      <p className="text-base-content/70 text-center text-sm">{copy("offer.free")}</p>
+      <p className="text-base-content/70 text-center text-sm">{p.firstPage ? linked(copy("offer.free"), copy("offer.free.link")) : copy("offer.free")}</p>
     </div>
   );
 }
@@ -245,6 +307,8 @@ export function PricingCard(
     refused?: Refused;
     /** The founder places taken, read on the server; left out, the browser reads them once. */
     taken?: number | null;
+    /** The report's first page is drawn, so the free line links to it. */
+    firstPage?: boolean;
   } = {}
 ): React.JSX.Element {
   const start = (label: string): React.ReactNode => {
@@ -280,7 +344,7 @@ export function PricingCard(
           {phased((arm) => (arm.phase === "launch" ? <Bonuses taken={p.taken} /> : null))}
         </div>
         <div className="min-w-0 shrink-0 lg:w-96">
-          {phased((arm) => <Panel arm={arm} start={start(copy("offer.start.priced", slotsOf(arm)))} refused={p.refused} taken={p.taken} />)}
+          {phased((arm) => <Panel arm={arm} start={start(copy("offer.start.priced", slotsOf(arm)))} refused={p.refused} taken={p.taken} firstPage={p.firstPage} />)}
         </div>
       </div>
       {bar}

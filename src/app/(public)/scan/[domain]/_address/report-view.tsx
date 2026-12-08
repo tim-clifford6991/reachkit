@@ -544,7 +544,7 @@ export function ReportView(p: {
           <MissingPagesSection pages={missingPages} freeSearch={report.freePage?.target.keyword ?? null} />
           <PricingCard
             startAction={startReportCheckout.bind(null, report.domain, report.scanId)}
-            {...p.offer}
+            {...p.offer} firstPage={report.freePage !== null}
           />
         </div>
 

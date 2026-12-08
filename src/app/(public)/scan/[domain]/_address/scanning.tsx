@@ -203,6 +203,8 @@ export function ScanningView(p: {
   /** Present when the address already knew which scan is running. Absent
    *  on the `starting` arm, where the stream's own hook claims one. */
   scanId?: string;
+  /** The offer's teaser under the stages, drawn on the server: nothing to press, and gone with this screen. */
+  teaser?: React.ReactNode;
 }): React.JSX.Element {
   const stages = useScanStages({ domain: p.domain, scanId: p.scanId });
   const hasLogo = useStoredLogo(p.domain, stages.done.size);
@@ -263,6 +265,7 @@ export function ScanningView(p: {
               <ScanProgress domain={p.domain} scanId={p.scanId} stages={stages} />
             </div>
           </section>
+          {p.teaser}
         </div>
 
         <section className="flex min-w-0 flex-col gap-4" aria-labelledby="scan-filling">

@@ -22,7 +22,7 @@
 //   8. the closing band, whose one button returns to the field.
 //
 // One solid button per section (DESIGN, the calm layer): the hero's Scan,
-// the price band's and the closing band's. Every other way on is a plain link.
+// the price band's and the closing band's, all "Scan My Site". Every other way on is a plain link.
 //
 // The bands run the viewport's width (#1107), each keeping its content at
 // the footer's `max-w-6xl px-4`.
@@ -59,11 +59,9 @@ import { PUBLIC_ROUTE_SEO } from "./_seo/routes";
 import { staticMetadata } from "./_seo/metadata";
 import { JsonLd, homeSchemas } from "./_seo/structured";
 import { marked } from "./_library/head";
-import { ByLaunch } from "./_chrome/launch-leaf";
-import { launchState, offerSlots, phaseAt, priceAt } from "@/lib/account/offer/launch";
+import { offerSlots, priceAt } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
-import { PhoneOfferBar } from "./scan/[domain]/_modules/pricing";
-import { startCheckout } from "./pricing/actions";
+import { PriceBand } from "./scan/[domain]/_modules/pricing";
 
 const WEEK_PAGES = String(HOW_FACTS.weekPages);
 // The price a checkout started now is sold, read at build; the redeploy after the launch ends turns it.
@@ -76,12 +74,8 @@ const STEPS = [
   { n: "3", title: "landing.step.3.title", body: "landing.step.3.body", tag: "landing.step.3.tag", Figure: MondayCard },
 ] as const;
 
-/** The offer under the field, one tick line each. */
-const offer = (): readonly string[] => [
-  copy("landing.hero.offer.free"),
-  copy("landing.hero.offer.price", { price: PRICE() }),
-  copy("landing.hero.offer.part"),
-];
+/** The two lines under the field, one tick each. */
+const offer = (): readonly string[] => [copy("landing.hero.offer.free"), copy("landing.hero.offer.quick")];
 
 /** The questions and their short answers, in the board's order; How it
  *  works holds the full ones. *Cancel your contract* waits for the launch
@@ -160,7 +154,7 @@ export default function LandingPage(props: {
               </p>
               {/* The mark's inline box is taller than t-hero's line, so the padding holds it inside the title. */}
               <h1 className="t-hero py-1.5">{marked(copy("landing.headline"), copy("landing.headline.mark"))}</h1>
-              <p className="text-lg text-base-content/70">{copy("landing.subline", { weekPages: WEEK_PAGES })}</p>
+              <p className="text-lg text-base-content/70">{copy("landing.subline")}</p>
               <div className="w-full">
                 {prefill === undefined ? (
                   <Suspense fallback={<ScanForm hero words={words} />}>
@@ -260,32 +254,19 @@ export default function LandingPage(props: {
             <h2 className={`m-0 ${SECTION_HEADING}`}>{copy("landing.price.heading", { price: PRICE() })}</h2>
             <PlanCards />
             <div className="card border-primary bg-base-100 min-w-0 border-2" data-testid={PRICE_TEST_ID}>
-              <div className="card-body gap-5 px-5 py-8 sm:flex-row sm:items-center sm:justify-between lg:px-11 lg:py-10">
-                <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
-                  <p className="flex flex-wrap items-baseline gap-2">
-                    <span className="figure text-6xl lg:text-7xl">{PRICE()}</span>
-                    <span className="text-base-content/70 text-lg">{copy("landing.price.month")}</span>
-                    <ByLaunch
-                      served={launchState(now())}
-                      launch={<span className="badge badge-soft badge-primary self-center">{copy("offer.card.badge", { name: copy(phaseAt(now()).sale.name) })}</span>}
-                      after={null}
-                    />
-                  </p>
-                  <div className="flex flex-col gap-1">
-                    <strong className="text-lg font-bold">{copy("landing.plan.one")}</strong>
-                    <span className="text-base-content/70">{copy("landing.plan.terms")}</span>
-                    <ByLaunch
-                      served={launchState(now())}
-                      launch={<span className="font-semibold">{copy("offer.card.later.line", offerSlots(now()))}</span>}
-                      after={null}
-                    />
-                    <span className="flex items-center gap-2 font-semibold">
-                      <ShieldCheck size={18} strokeWidth={1.75} aria-hidden className="text-success shrink-0" />
-                      {copy("offer.guarantee.title", offerSlots(now()))}
-                    </span>
-                  </div>
+              <div className="card-body gap-6 px-5 py-8 lg:flex-row lg:items-center lg:gap-11 lg:px-11 lg:py-10">
+                <div className="w-full max-w-md shrink-0 lg:w-96">
+                  <PriceBand />
                 </div>
-                <FieldCta label={copy("landing.start.cta")} className="btn btn-primary btn-lg" />
+                <div className="flex flex-1 flex-col gap-1">
+                  <strong className="text-lg font-bold">{copy("landing.plan.one")}</strong>
+                  <span className="text-base-content/70">{copy("landing.plan.terms")}</span>
+                  <span className="flex items-center gap-2 font-semibold">
+                    <ShieldCheck size={18} strokeWidth={1.75} aria-hidden className="text-success shrink-0" />
+                    {copy("offer.guarantee.title", offerSlots(now()))}
+                  </span>
+                </div>
+                <FieldCta label={copy("landing.submit.label")} className="btn btn-primary btn-lg" />
               </div>
             </div>
           </div>
@@ -325,19 +306,13 @@ export default function LandingPage(props: {
             <div className="card bg-primary text-primary-content">
               <div className="card-body items-center gap-3.5 px-5 py-10 text-center lg:px-10 lg:py-16">
                 <h2 className={`m-0 ${SECTION_HEADING}`}>{copy("landing.close.heading")}</h2>
-                <FieldCta label={copy("landing.start.cta")} className="btn btn-lg bg-base-100 text-primary" />
+                <FieldCta label={copy("landing.submit.label")} className="btn btn-lg bg-base-100 text-primary" />
                 <p className="text-primary-content text-sm">{copy("landing.close.assurance")}</p>
               </div>
             </div>
           </div>
         </section>
-        <LandingOfferBar />
       </main>
     </Surface>
   );
-}
-
-/** The landing has no price card, so its phone bar starts Pricing's checkout. */
-function LandingOfferBar(): React.JSX.Element {
-  return <PhoneOfferBar startAction={startCheckout} />;
 }

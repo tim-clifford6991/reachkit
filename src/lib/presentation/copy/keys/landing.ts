@@ -13,9 +13,9 @@ export const LANDING_COPY = Object.freeze({
   "compare.title.mark": "ReachKit",
   "tools.title.mark": "Free",
   "gallery.heading.mark": "in the Open",
-  /** The offer under the field, one tick line each. */
-  "landing.hero.offer.free": "Free scan and first page",
-  "landing.hero.offer.price": "Then {price} a month, everything included",
+  /** The two lines under the field, one tick each. */
+  "landing.hero.offer.free": "Free report. Free first page.",
+  "landing.hero.offer.quick": "No account. Under a minute.",
   /** The count of sites scanned, drawn only from a stored count of 100 or more. */
   "landing.hero.proof.scanned": "{count}+ sites scanned",
   "landing.hero.proof.scanned.line": "with the free scan",

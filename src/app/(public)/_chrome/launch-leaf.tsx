@@ -95,9 +95,9 @@ const askTaken = (): Promise<number | null> =>
     .then((body) => (typeof body?.taken === "number" ? body.taken : null))
     .catch(() => null));
 
-/** The places taken: the server's count where it read one, else the page's one browser read; `null` until then. */
-export function useTaken(served?: number | null): number | null {
-  const [read, setRead] = useState<number | null>(null);
+/** The places taken: the server's count where it read one, else the page's one browser read; `undefined` until then, `null` if it failed. */
+export function useTaken(served?: number | null): number | null | undefined {
+  const [read, setRead] = useState<number | null | undefined>(undefined);
   useEffect(() => {
     if (served !== undefined) return;
     let live = true;
@@ -111,13 +111,15 @@ export function useTaken(served?: number | null): number | null {
   return served === undefined ? read : served;
 }
 
-/** Draws `open` while a founder place is left (or the count is unread), and `gone` once all are taken. */
-export function ByPlaces(p: { served?: number | null; open: React.ReactNode; gone: React.ReactNode }): React.JSX.Element {
-  return <>{placesSaid(useTaken(p.served))?.kind === "gone" ? p.gone : p.open}</>;
+/** Draws `open` while a founder place is left (or the count is unread), and `gone` once all are taken; `hold` keeps `open`'s space unseen until the count is read. */
+export function ByPlaces(p: { served?: number | null; open: React.ReactNode; gone: React.ReactNode; hold?: boolean }): React.JSX.Element {
+  const taken = useTaken(p.served);
+  if (taken === undefined && p.hold) return <div className="noscript:visible invisible">{p.open}</div>;
+  return <>{placesSaid(taken ?? null)?.kind === "gone" ? p.gone : p.open}</>;
 }
 
 /** The places left in words, in its own `span`; nothing while unread or once all are taken. */
 export function PlacesText(p: { served?: number | null; left: string; className: string }): React.JSX.Element | null {
-  const said = placesSaid(useTaken(p.served));
+  const said = placesSaid(useTaken(p.served) ?? null);
   return said?.kind === "left" ? <span className={p.className}>{p.left.replace(LEFT_SLOT, String(said.left))}</span> : null;
 }

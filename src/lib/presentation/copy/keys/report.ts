@@ -497,7 +497,7 @@ export const REPORT_COPY = Object.freeze({
   //
   // L7–L10 were the demo video block. Issue 1396 replaced the frame with
   // *What happens every day* (`landing.day.*` in `chrome.ts`).
-  "landing.subline": "We write the pages and put them live on your site, up to {weekPages} a week.",
+  "landing.subline": "We write your pages. We put them live. Every week.",
   "landing.why.heading": "Why Is This Important?",
   "landing.why.sub": "If you’re not in the answer, that buyer never meets you.",
   "landing.start.eyebrow": "How it works",

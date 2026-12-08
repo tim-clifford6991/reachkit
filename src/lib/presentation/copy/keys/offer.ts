@@ -69,12 +69,10 @@ export const OFFER_COPY = Object.freeze({
   "offer.clock.hours": "h",
   "offer.clock.minutes": "m",
   "offer.clock.seconds": "s",
-  "offer.card.badge": "{name}",
-  "offer.card.later.line": "New customers pay {listPrice} a month from {listFrom}.",
   "offer.guarantee.title": "{guaranteeDays}-Day Worth-It Guarantee",
   "offer.guarantee.line": "Full refund. Keep every page we wrote.",
   "pricing.faq.refund.q": "Can I get my money back?",
-  "pricing.faq.refund.a": "Yes, within {guaranteeDays} days: reply to any email for your first payment back. You keep a download of every page we wrote.",
+  "pricing.faq.refund.a": "Yes, within {guaranteeDays} days. Reply to any email for a full refund. Keep every page we wrote.",
   "offer.before.own": "See pages ReachKit wrote for its own site",
   // A launch customer's Settings › Billing rows and setup's help line; the line's help half is for every buyer.
   "offer.billing.spot": "Launch customer",
@@ -134,12 +132,19 @@ export const OFFER_COPY = Object.freeze({
   "offer.price.off": "−{percentOff}%",
   "offer.price.off.said": "{percentOff}% off",
   "offer.locked": "Locked while you stay.",
+  // The landing's price band and the scan wait's teaser (board OfferPhone); the teaser's clock is named for the offer, never the scan.
+  "offer.locked.never": "Locked while you stay. Never again after {endsOn}.",
+  "offer.teaser": "Your Report Unlocks {price}",
+  "offer.teaser.ends": "Up to {weekPages} Pages a Week. Ends in:",
+  "offer.teaser.timer": "Offer ends {endsOn}, 23:59 UTC",
   "offer.save": "Save {yearSaving} a Year. Every Year.",
   "offer.ends": "Ends {endsOn}. Never again.",
   "offer.ends.last": "Last hours. Then never again.",
   "offer.places.left": "{left} Founding Places Left",
   "offer.places.gone": "Founding places: all taken. {price} still open.",
   "offer.free": "Free before you pay: your report and first page.",
+  // The words of `offer.free` the report links to its first page.
+  "offer.free.link": "first page",
   // Pricing's questions that turn with the phase: `rise` in both sales, `return` and `places` in the launch only.
   "pricing.faq.rise.q": "Why does the price go up?",
   "pricing.faq.rise.a.launch": "{standardPrice} is the standard price. Start early, pay less, keep it.\n{price} ends {endsOn}. {nextPrice} ends {nextEndsOn}.",
@@ -148,7 +153,6 @@ export const OFFER_COPY = Object.freeze({
   "pricing.faq.return.a": "No. After {endsOn}, never again.\nStart by then and keep {price} while you stay.",
   "pricing.faq.places.q": "What do founding places get?",
   "pricing.faq.places.a": "Four founder bonuses: a setup call, your report on video, two check-ins, his direct email.\nOnly {places}. He does each one himself.",
-  "landing.hero.offer.part": "Your part: one line in your domain settings",
   // FAQ entry on Pricing: one website.
   "pricing.faq.sites.q": "Does one plan cover more than one website?",
   "pricing.faq.sites.a": "Each plan covers one website and up to {weekPages} pages a week.",
