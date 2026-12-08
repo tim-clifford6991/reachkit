@@ -27,14 +27,3 @@ export const founderDates = (takenAt: Date): { video: Date; checkIns: Date[] } =
   video: new Date(takenAt.getTime() + OFFER_VIDEO_DAYS * 86_400_000),
   checkIns: OFFER_CHECKIN_DAYS.map((days) => new Date(takenAt.getTime() + days * 86_400_000)),
 });
-/** What each part of the offer costs elsewhere, at the low end of each source; the card's values and their basis are computed from these. */
-export const OFFER_VALUES = Object.freeze({
-  /** An AI-written post's average cost; counted at one page a week. */
-  pages: { usd: 131, marketers: 879, year: 2025, name: "Ahrefs content survey", url: "https://ahrefs.com/blog/ai-content-is-5x-cheaper-than-human-content/" },
-  /** Otterly.AI's Lite plan, before tax, read 2026-12-04. */
-  watch: { eur: 29, name: "Otterly.AI", url: "https://otterly.ai/pricing" },
-  /** The low end of a one-off site audit's common band, re-read 2026-12-04. */
-  check: { lowUsd: 101, name: "WebFX", url: "https://www.webfx.com/seo/pricing/how-much-does-seo-audit-cost/" },
-  /** One founder hour at the floor of the most common SEO hourly rate (`AGENCY_BENCHMARK`'s survey). */
-  extras: { hourUsd: 75, name: "Ahrefs agency survey" },
-} as const);

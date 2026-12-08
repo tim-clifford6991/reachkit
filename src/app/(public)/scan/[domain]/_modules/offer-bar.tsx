@@ -1,20 +1,25 @@
 "use client";
-// The phone offer bar at the foot of Pricing and the report; it holds no copy key, so the registry stays out of the public bundle.
+// The offer card's live parts and the phone offer bar; it holds no copy key, so the registry stays out of the public bundle.
 import type React from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal, useFormStatus } from "react-dom";
-import type { LaunchState } from "@/lib/account/offer/launch";
-import { useLaunch } from "../../../_chrome/launch-leaf";
+import { Clock4 } from "lucide-react";
+import { LAST_HOURS_MS, phaseAt, type Phase } from "@/lib/account/offer/launch";
+import { Clock, useSecond, type ClockUnits } from "../../../_chrome/launch-leaf";
 import { CHECKOUT_QUERY_KEY, refusalIn, type CheckoutRefusal } from "../../../pricing/state";
 
 /** The page's solid buttons: the bar is one too, so it never shows while one is on screen. */
 const SOLID = "main .btn-primary:not(.btn-soft, .btn-outline, .btn-ghost, .btn-link)";
 
-/** The bar's Start: busy while its checkout opens, at its label's width. */
-export function BarStart(p: { label: string }): React.JSX.Element {
+/** The clock's chips: large boxes on the card, small ones in the bar. */
+const CARD_CHIP = "bg-base-200 rounded-box py-2 text-center text-xl font-bold";
+const BAR_CHIP = "bg-base-200";
+
+/** Start: busy while its checkout opens, at its label's width. */
+export function StartButton(p: { label: string; className: string; submit: boolean }): React.JSX.Element {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className="btn btn-primary btn-block relative min-h-11" disabled={pending} aria-busy={pending || undefined}>
+    <button type={p.submit ? "submit" : "button"} className={`btn btn-primary btn-block relative ${p.className}`} disabled={pending} aria-busy={pending || undefined}>
       {/* Transparent, not invisible: the label stays the button's name while it is busy. */}
       <span className={pending ? "opacity-0" : undefined}>{p.label}</span>
       {pending && <span aria-hidden className="loading loading-spinner loading-xs absolute" />}
@@ -22,18 +27,41 @@ export function BarStart(p: { label: string }): React.JSX.Element {
   );
 }
 
+/** The card's deadline line and its clock; the last hours say so. Dashes until mounted, the end date without script. */
+export function Deadline(p: { builtAt: number; ends: number; words: { ends: string; last: string; timer: string; units: ClockUnits } }): React.JSX.Element {
+  const second = useSecond();
+  const last = p.ends - (second === null ? p.builtAt : second * 1000) <= LAST_HOURS_MS;
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="flex items-center gap-2 font-semibold">
+        <Clock4 size={16} strokeWidth={1.75} aria-hidden className={last ? "text-warning" : undefined} />
+        {last ? p.words.last : p.words.ends}
+      </p>
+      <span role="timer" className="sr-only noscript:not-sr-only">
+        {p.words.timer}
+      </span>
+      <span className="noscript:hidden">
+        <Clock ends={p.ends} second={second} units={p.words.units} chip={CARD_CHIP} className="grid grid-cols-4 gap-2" />
+      </span>
+    </div>
+  );
+}
+
+/** One phase's bar: a sale's struck price, price and clock, or Start alone. */
+export type BarArm = { start: React.ReactNode; sale?: { ends: number; said: string; struck: string; price: string } };
+
 /**
- * Drawn after the footer once the page has loaded, below `md`; `start` is the card's own action in a second form,
- * labelled with the price of the arm the browser's clock decides.
+ * Drawn after the footer once the page has loaded, below `md`; each arm's Start is the card's own action in a second form.
+ * Hidden while a solid button is on screen or a text field has focus.
  */
 export function OfferBar(p: {
-  served: LaunchState;
-  words: { line: string; refused: Record<CheckoutRefusal, string> };
-  /** A refusal's line is drawn in place of the offer line, so it never makes the bar taller; `query` reads it from the address. */
+  builtAt: number;
+  arms: Record<Phase, BarArm>;
+  words: { endsIn: string; units: ClockUnits; refused: Record<CheckoutRefusal, string> };
+  /** A refusal's line is drawn in place of the price line, so it never makes the bar taller; `query` reads it from the address. */
   refused: CheckoutRefusal | null | "query" | undefined;
-  start: { launch: React.ReactNode; after: React.ReactNode };
 }): React.JSX.Element {
-  const launch = useLaunch(p.served);
+  const second = useSecond();
   const [at, setAt] = useState<{ body: HTMLElement; refused: CheckoutRefusal | null } | null>(null);
   const [shown, setShown] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
@@ -50,19 +78,20 @@ export function OfferBar(p: {
       const card = document.querySelector("[data-offer-card]")?.getBoundingClientRect();
       const reached = card !== undefined && card.top < window.innerHeight;
       const onScreen = boxes.some((box) => box.bottom > 0 && box.top < window.innerHeight);
+      // A phone's keyboard is up while a field has focus; the bar would sit on it.
+      const typing = document.activeElement?.matches("input, textarea, select, [contenteditable]") === true;
       setAt((was) => was ?? { body: document.body, refused });
-      setShown((passed || reached) && !onScreen);
+      setShown((passed || reached) && !onScreen && !typing);
     };
     const soon = (): void => {
       if (frame === 0) frame = requestAnimationFrame(check);
     };
     soon();
-    window.addEventListener("scroll", soon, { passive: true });
-    window.addEventListener("resize", soon);
+    const events = ["scroll", "resize", "focusin", "focusout"] as const;
+    for (const event of events) window.addEventListener(event, soon, { passive: true });
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", soon);
-      window.removeEventListener("resize", soon);
+      for (const event of events) window.removeEventListener(event, soon);
     };
   }, [p.refused]);
 
@@ -82,10 +111,8 @@ export function OfferBar(p: {
     return () => sized.disconnect();
   }, [at, shown]);
 
-  // Drawn only once mounted, so the browser's clock decides: from the end no launch words are drawn.
-  const arm = launch.arm;
-  // From the end the bar holds Start alone.
-  const line = arm === "after" ? null : p.words.line;
+  const arm = p.arms[phaseAt(new Date(second === null ? p.builtAt : second * 1000)).phase];
+  const sale = arm.sale;
 
   return (
     <>
@@ -93,7 +120,7 @@ export function OfferBar(p: {
       <span data-offer-bar hidden />
       {at !== null &&
         createPortal(
-          // Not a landmark: the offer line above the header is the page's one "Offer".
+          // Not a landmark: the offer banner above the header is the page's one "Offer".
           <div
             ref={bar}
             data-nosnippet
@@ -102,10 +129,16 @@ export function OfferBar(p: {
           >
             {at.refused ? (
               <p className="text-error min-w-0 text-center text-sm">{p.words.refused[at.refused]}</p>
-            ) : line === null ? null : (
-              <p className="min-w-0 text-center text-sm">{line}</p>
+            ) : sale === undefined ? null : (
+              <p className="flex flex-wrap items-center justify-center gap-x-2 text-sm">
+                <span className="sr-only">{sale.said}</span>
+                <s aria-hidden>{sale.struck}</s>
+                <b aria-hidden>{sale.price}</b>
+                <span aria-hidden>{p.words.endsIn}</span>
+                <Clock ends={sale.ends} second={second} units={p.words.units} chip={BAR_CHIP} />
+              </p>
             )}
-            {arm === "after" ? p.start.after : p.start.launch}
+            {arm.start}
           </div>,
           at.body
         )}

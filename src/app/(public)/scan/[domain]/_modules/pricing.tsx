@@ -1,46 +1,25 @@
-// BUILD §4.1 module 6 — the pricing card
+// The one offer card (boards OfferCard, OfferCardStates), on the report and on `/pricing`; only where Start goes differs.
 //
-// What you get with its cost elsewhere, the founder's extras, the price, the
-// start control and the money back. This is the one place on the report where a payment is named; nothing above
-// it is hidden, blurred, rounded down, locked or marked as available on
-// payment (REQ-004 c5), so there is no tier parameter anywhere on this
-// screen to pass.
+// The sale's name, what we do in four tiles, the founder bonuses while places are left, then the price panel, the one part
+// that changes by phase. Every phase is written on the server and the browser's clock picks one, so the card turns at a
+// sale's end without a reload. No figure is typed: each comes from the constants through a slot.
 //
-// This module mints no copy key: its sentences are `offer.ts`'s.
-//
-// The start control begins checkout (§3, §13): on the report its origin is
-// the report's scan (issue #785), on `/pricing` it is scanless.
-//
-// **It is the report's one solid primary** (DESIGN rule 1). Start keeps
-// the fill because it is the paying path; the free-page control is soft.
-//
-// daisyUI in the route: `card`, `list`, `collapse`, `badge`, `alert`, `btn`; lucide for the icons.
-//
-// `refused` is the same additive shape as `startAction`: the surface that
-// can start a checkout is the surface that can be refused one, and the line
-// belongs to the offer rather than to either page's own frame.
-//
-// 2026-09-05, issue #19: `startAction` is how the *other* surface that
-// carries this offer — `/pricing`, the scanless one — gives that control
-// its destination. REQ-021 criterion 4 says that surface states the terms
-// "on the same terms the offer at the end of a report states (criterion
-// 2)"; the strongest reading of that is one component, rendered twice, so
-// the two cannot drift by construction. Everything above the control is
-// identical either way; only where Start goes differs — the report screen
-// passes its own report-origin action (issue #785).
+// Nothing above Start is hidden, blurred, locked or marked as available on payment (REQ-004 c5). Start is the report's
+// one solid primary (DESIGN rule 1). A refused checkout's line sits on the card above the Start that will try again.
 import type React from "react";
 import { Suspense } from "react";
-import { ArrowRight, CalendarClock, ShieldCheck } from "lucide-react";
-import { LADDER_SLOTS, launchState, offerSlots, phaseAt, type LaunchState } from "@/lib/account/offer/launch";
+import { CircleCheck, Gift, ShieldCheck } from "lucide-react";
+import { KICKSTART_ENDS_AT, OFFER_CHECKIN_DAYS, OFFER_VIDEO_DAYS, PRICE_BOOK, TRACKED_PROMPTS } from "@/lib/config/constants";
+import { LEFT_SLOT, SALES, offerSlots, type Phase } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { FLOAT } from "@/ui/lift";
-import { ByLaunch } from "../../../_chrome/launch-leaf";
-import { Num } from "../_address/measured";
+import { HOW_FACTS } from "@/app/(public)/_how/facts";
+import { AGENCY_BENCHMARK } from "@/app/(public)/_how/specimen";
+import { ByPhase, ByPlaces, PlacesText, type ClockUnits } from "../../../_chrome/launch-leaf";
 import { WhenRefused } from "../../../pricing/refused";
 import type { CheckoutRefusal } from "../../../pricing/state";
-import { BarStart, OfferBar } from "./offer-bar";
-import { Extras, Stack } from "./offer-stack";
+import { Deadline, OfferBar, StartButton, type BarArm } from "./offer-bar";
 
 /** The static pricing page's `refused`: the marker is read in the browser. */
 export const REFUSED_IN_QUERY = "query" as const;
@@ -50,62 +29,137 @@ type Refused = CheckoutRefusal | null | typeof REFUSED_IN_QUERY;
 /** Each refusal's line: the vendor's, or the visitor's network past the checkout limit. */
 const REFUSAL_LINE = { refused: "offer.checkout.refused", limited: "offer.checkout.refused.limit" } as const satisfies Record<CheckoutRefusal, CopyKey>;
 
-/** One figure with its interval, in the same shape in every arm. */
-function Figure(p: { price: string }): React.JSX.Element {
+/** Each phase's slots, read at its last moment; the standing price reads the moment the last sale ends. */
+const ARMS = [...SALES.map((sale) => ({ phase: sale.phase as Phase, ends: sale.ends as number | null })), { phase: "standing" as Phase, ends: null }];
+const slotsOf = (arm: (typeof ARMS)[number]) => {
+  const s = offerSlots(new Date((arm.ends ?? Date.parse(KICKSTART_ENDS_AT)) - 1));
+  return { ...s, price: arm.ends === null ? s.standardPrice : s.price, avatar: "", days: s.guaranteeDays };
+};
+
+const units = (): ClockUnits => [copy("offer.clock.days"), copy("offer.clock.hours"), copy("offer.clock.minutes"), copy("offer.clock.seconds")];
+const NAME: Record<Phase, CopyKey> = { launch: "offer.band.launch", kickstart: "offer.band.kickstart", standing: "offer.band.standing" };
+
+/** Each arm of `draw`, by phase, picked by the browser's clock. */
+function Phased(p: { draw: (arm: (typeof ARMS)[number]) => React.ReactNode }): React.JSX.Element {
+  return <ByPhase builtAt={now().getTime()} arms={Object.fromEntries(ARMS.map((arm) => [arm.phase, p.draw(arm)]))} />;
+}
+
+const TILES = [
+  { name: "offer.tile.write", lines: ["offer.tile.write.1", "offer.tile.write.2", "offer.tile.write.3"] },
+  { name: "offer.tile.publish", lines: ["offer.tile.publish.1", "offer.tile.publish.2", "offer.tile.publish.3"] },
+  { name: "offer.tile.track", lines: ["offer.tile.track.1", "offer.tile.track.2", "offer.tile.track.3"] },
+  { name: "offer.tile.report", lines: ["offer.tile.report.1", "offer.tile.report.2", "offer.tile.report.3"] },
+] as const satisfies readonly { name: CopyKey; lines: readonly CopyKey[] }[];
+
+const BONUSES = ["offer.bonus.call", "offer.bonus.video", "offer.bonus.checkins", "offer.bonus.direct"] as const satisfies readonly CopyKey[];
+
+const workSlots = () => ({
+  weekPages: HOW_FACTS.weekPages,
+  questions: TRACKED_PROMPTS.PANEL,
+  answers: TRACKED_PROMPTS.PANEL * TRACKED_PROMPTS.ENGINES,
+  searches: PRICE_BOOK.RANKED_PAID_ROWS,
+  competitors: HOW_FACTS.rivals,
+});
+
+/** What we do every week, in four tiles; one column on a phone. */
+function Work(): React.JSX.Element {
   return (
-    <div className="flex flex-wrap items-baseline gap-2">
-      <span className="text-5xl leading-none">
-        <Num figure>{p.price}</Num>
-      </span>
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {TILES.map((tile) => (
+        <li key={tile.name} className="rounded-box flex flex-col gap-2 bg-(--accent-bg) p-4">
+          <p className="eyebrow">{copy("offer.tile.eyebrow")}</p>
+          <h3 className="text-lg font-bold">{copy(tile.name)}</h3>
+          <ul className="flex flex-col gap-1.5 text-sm">
+            {tile.lines.map((line) => (
+              <li key={line} className="flex items-start gap-2">
+                <CircleCheck size={16} strokeWidth={1.75} aria-hidden className="text-primary mt-0.5 shrink-0" />
+                {copy(line, workSlots())}
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The four founder bonuses and why there are only so many; in the launch, while a place is left. */
+function Bonuses(p: { taken?: number | null }): React.JSX.Element {
+  const s = offerSlots(now());
+  const slots = { ...s, count: BONUSES.length, videoHours: OFFER_VIDEO_DAYS * 24, firstCheckIn: OFFER_CHECKIN_DAYS[0], lastCheckIn: OFFER_CHECKIN_DAYS[1] };
+  return (
+    <ByPlaces
+      served={p.taken}
+      gone={null}
+      open={
+        <div className="rounded-box bg-base-200 flex flex-col gap-3 p-4">
+          <p className="font-bold">{copy("offer.bonuses", slots)}</p>
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {BONUSES.map((bonus) => (
+              <li key={bonus} className="flex items-start gap-2">
+                <Gift size={16} strokeWidth={1.75} aria-hidden className="text-primary mt-1 shrink-0" />
+                <span className="flex flex-col">
+                  <span className="font-semibold">{copy(bonus)}</span>
+                  <span className="text-base-content/70 text-sm">{copy(`${bonus}.line` as CopyKey, slots)}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          {copy("offer.bonuses.why", slots)
+            .split("\n")
+            .map((line) => (
+              <p key={line} className="text-base-content/70 text-sm">
+                {line}
+              </p>
+            ))}
+        </div>
+      }
+    />
+  );
+}
+
+/** The solid purple price block of a sale: the struck standard price, the tag, the sale's price; read aloud as one line. */
+function SalePrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Element {
+  return (
+    <div className="rounded-box flex flex-col gap-2 bg-(--brand) p-5 text-white">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold tracking-wider uppercase">{copy("offer.price.standard")}</span>
+        <span className="badge border-0 bg-white font-bold text-(--brand)">
+          <span aria-hidden>{copy("offer.price.off", p.s)}</span>
+          <span className="sr-only">{copy("offer.price.off.said", p.s)}</span>
+        </span>
+      </div>
+      <p className="flex flex-wrap items-baseline gap-x-3">
+        <span className="sr-only">
+          {copy("offer.banner.standard", p.s)} {p.s.price} {copy("price.interval")}
+        </span>
+        <s aria-hidden className="text-3xl decoration-2">
+          {p.s.standardPrice}
+        </s>
+        <span aria-hidden className="text-6xl leading-none font-bold">
+          {p.s.price}
+        </span>
+        <span aria-hidden className="text-sm">
+          {copy("price.interval")}
+        </span>
+      </p>
+    </div>
+  );
+}
+
+/** The plain standing price. */
+function PlainPrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Element {
+  return (
+    <p className="flex flex-wrap items-baseline gap-2">
+      <span className="text-6xl leading-none font-bold">{p.s.price}</span>
       <span className="text-base-content/70 text-sm">{copy("price.interval")}</span>
-    </div>
-  );
-}
-
-/** The saving heading, the launch price, what new customers pay from the end, and the fixed date. */
-function LaunchPrice(p: { served: LaunchState; center: boolean }): React.JSX.Element {
-  return (
-    <div className={`flex flex-col gap-3 ${p.center ? "items-center text-center" : ""}`}>
-      <h3 className="text-2xl font-bold text-balance">
-        <ByLaunch served={p.served} launch={copy("offer.card.save.title", offerSlots(now()))} after={null} />
-      </h3>
-      <Figure price={offerSlots(now()).price} />
-      {/* The one place on the card that prints the list price and its date, so it is never muted. */}
-      {/* In the launch the €79 step is named too, so the saving heading can be worked out from the card. */}
-      <p className="text-base-content">
-        {phaseAt(now()).phase === "launch" ? copy("offer.card.now.desc", { ...offerSlots(now()), ...LADDER_SLOTS }) : copy("offer.card.now.next", offerSlots(now()))}
-      </p>
-      <p className={`flex items-start gap-2 text-sm font-semibold ${p.center ? "justify-center" : ""}`}>
-        <CalendarClock size={18} strokeWidth={1.75} aria-hidden className="mt-0.5 shrink-0" />
-        {copy("offer.card.until", offerSlots(now()))}
-      </p>
-    </div>
-  );
-}
-
-/** The plain price, as every new customer pays it once the launch has ended. */
-function PlainPrice(p: { center: boolean }): React.JSX.Element {
-  return (
-    <div className={`flex flex-col gap-3 ${p.center ? "items-center text-center" : ""}`}>
-      <Figure price={offerSlots(now()).listPrice} />
-    </div>
-  );
-}
-
-/** The named money back, under Start in every arm: it is not a launch item and does not end. */
-function Guarantee(): React.JSX.Element {
-  return (
-    <p className="flex items-start gap-2 text-sm">
-      <ShieldCheck size={18} strokeWidth={1.75} aria-hidden className="text-success mt-0.5 shrink-0" />
-      <span>
-        <span className="block font-semibold">{copy("offer.guarantee.title", offerSlots(now()))}</span> {copy("offer.guarantee.line", offerSlots(now()))}
-      </span>
     </p>
   );
 }
 
-/** The price, the refusal line where there is one, Start, the money back, the cancel and setup line, and the free path. */
-function PriceBox(p: { price: React.ReactNode; start: React.ReactNode; close: boolean; refused?: Refused; free?: React.ReactNode }): React.JSX.Element {
+/** One phase's price panel: the price, what it keeps, the clock and places in a sale, then Start and what follows it. */
+function Panel(p: { arm: (typeof ARMS)[number]; start: (label: string) => React.ReactNode; refused?: Refused; taken?: number | null }): React.JSX.Element {
+  const s = slotsOf(p.arm);
   const refusedLine = (refusal: CheckoutRefusal): React.JSX.Element => (
     <div role="alert" className="alert alert-error">
       <span>{copy(REFUSAL_LINE[refusal])}</span>
@@ -113,10 +167,32 @@ function PriceBox(p: { price: React.ReactNode; start: React.ReactNode; close: bo
   );
   return (
     <div className="flex flex-col gap-4">
-      {/* The price alone: no tax wording, for every buyer. */}
-      {p.price}
-      {/* Issue #624: the vendor refused to open checkout. One written line
-          on the offer itself, above the control that will try again. */}
+      {p.arm.ends === null ? (
+        <PlainPrice s={s} />
+      ) : (
+        <>
+          <SalePrice s={s} />
+          <div className="flex flex-col gap-1">
+            <p className="font-semibold">{copy("offer.locked")}</p>
+            <p className="text-success font-semibold">{copy("offer.save", s)}</p>
+          </div>
+          <Deadline
+            builtAt={now().getTime()}
+            ends={p.arm.ends}
+            words={{ ends: copy("offer.ends", s), last: copy("offer.ends.last"), timer: copy("offer.banner.timer", s), units: units() }}
+          />
+          {/* Its height is held from first paint, so Start never moves when the count arrives. */}
+          {p.arm.phase === "launch" ? (
+            <div className="flex min-h-8 items-center justify-center">
+              <ByPlaces
+                served={p.taken}
+                gone={<p className="text-center text-sm font-semibold">{copy("offer.places.gone", s)}</p>}
+                open={<PlacesText served={p.taken} left={copy("offer.places.left", { left: LEFT_SLOT })} className="badge badge-soft badge-warning badge-lg w-full font-semibold" />}
+              />
+            </div>
+          ) : null}
+        </>
+      )}
       {p.refused === REFUSED_IN_QUERY ? (
         <Suspense fallback={null}>
           <WhenRefused lines={{ refused: refusedLine("refused"), limited: refusedLine("limited") }} />
@@ -124,108 +200,87 @@ function PriceBox(p: { price: React.ReactNode; start: React.ReactNode; close: bo
       ) : p.refused ? (
         refusedLine(p.refused)
       ) : null}
-      {p.start}
-      <Guarantee />
-      {/* The card's one setup claim, beside the moment of paying, so it is not small print. */}
-      <p className="text-center text-sm">{copy("pricing.plan.cancel")}</p>
-      {p.close && p.free !== undefined ? <div className="divider my-0" /> : null}
-      {p.free ?? null}
+      {p.start(copy("offer.start.priced", s))}
+      <p className="flex items-start gap-2 text-sm">
+        <ShieldCheck size={18} strokeWidth={1.75} aria-hidden className="text-success mt-0.5 shrink-0" />
+        <span>
+          <span className="block font-semibold">{copy("offer.guarantee.title", s)}</span>
+          {copy("offer.guarantee.line")}
+        </span>
+      </p>
+      <p className="text-base-content/70 text-sm">{copy("pricing.plan.cancel")}</p>
+      <p className="text-base-content/70 text-center text-sm">{copy("offer.free")}</p>
     </div>
   );
 }
 
-/** What a page served at `at` starts from; the leaf corrects it once in the browser. */
-const served = (): LaunchState => launchState(now());
-
 /** The phone offer bar: `startAction` is the page's own checkout start, posted from a second form. */
 export function PhoneOfferBar(p: { startAction: () => Promise<void>; refused?: Refused }): React.JSX.Element {
-  const start = (price: string): React.ReactNode => (
-    <form action={p.startAction}>
-      <BarStart label={copy("offer.start.priced", { price })} />
-    </form>
-  );
+  const arms = Object.fromEntries(
+    ARMS.map((arm): [Phase, BarArm] => {
+      const s = slotsOf(arm);
+      const start = (
+        <form action={p.startAction}>
+          <StartButton label={copy("offer.start.priced", s)} className="min-h-11" submit />
+        </form>
+      );
+      const said = `${copy("offer.banner.standard", s)} ${s.price}`;
+      return [arm.phase, { start, sale: arm.ends === null ? undefined : { ends: arm.ends, said, struck: s.standardPrice, price: s.price } }];
+    })
+  ) as Record<Phase, BarArm>;
   return (
     <OfferBar
-      served={served()}
-      words={{
-        line: copy("offer.bar.before", offerSlots(now())),
-        refused: { refused: copy(REFUSAL_LINE.refused), limited: copy(REFUSAL_LINE.limited) },
-      }}
+      builtAt={now().getTime()}
+      arms={arms}
+      words={{ endsIn: copy("offer.banner.ends"), units: units(), refused: { refused: copy(REFUSAL_LINE.refused), limited: copy(REFUSAL_LINE.limited) } }}
       refused={p.refused}
-      start={{ launch: start(offerSlots(now()).price), after: start(offerSlots(now()).listPrice) }}
     />
   );
 }
 
-/** One card in two parts, in one DOM order at every width: what you get, then the price and Start; from `lg` side by side. */
+/** One card: the name, then what we do and the price panel; from `lg` side by side, one DOM order at every width. */
 export function PricingCard(
   p: {
     startAction?: () => Promise<void>;
     refused?: Refused;
-    /** The report's price close (#1068, board `R12-2-Report`): the report's
-     *  own heading and line open the card, and the price sits in a panel. */
-    close?: boolean;
-    /** The close's heading, where the report has a sharper one than the offer's. */
-    heading?: string;
-    /** The one line under that heading. */
-    line?: string;
-    /** The free path, under Start. */
-    free?: React.ReactNode;
     /** The founder places taken, read on the server; left out, the browser reads them once. */
     taken?: number | null;
   } = {}
 ): React.JSX.Element {
-  const close = p.close === true;
-  const at = served();
-  const control = (price: string): React.ReactNode => {
-    const start = (
-      <button type={p.startAction ? "submit" : "button"} className="btn btn-primary btn-lg btn-block h-auto min-h-12 py-3 text-balance">
-        {copy("offer.start.priced", { price })}
-        <ArrowRight size={18} strokeWidth={1.75} aria-hidden />
-      </button>
-    );
-    return p.startAction ? <form action={p.startAction}>{start}</form> : start;
+  const start = (label: string): React.ReactNode => {
+    const button = <StartButton label={label} className="btn-lg h-auto min-h-12 py-3 text-balance" submit={p.startAction !== undefined} />;
+    return p.startAction ? <form action={p.startAction}>{button}</form> : button;
   };
   // Below `md` the same action, in a second form, stays in reach from the card's top.
   const bar = p.startAction ? <PhoneOfferBar startAction={p.startAction} refused={p.refused} /> : null;
-  // Until the end the launch arm; from it the plain list price, decided once more in the browser on a page built before.
-  const box = (
-    <ByLaunch
-      served={at}
-      launch={
-        <PriceBox
-          price={<LaunchPrice served={at} center={close} />}
-          start={control(offerSlots(now()).price)}
-          close={close}
-          refused={p.refused}
-          free={p.free}
-        />
-      }
-      after={<PriceBox price={<PlainPrice center={close} />} start={control(offerSlots(now()).listPrice)} close={close} refused={p.refused} free={p.free} />}
-    />
-  );
-  const top = close ? (
-    <>
-      <h2 className="text-3xl font-bold">{p.heading ?? copy("offer.close.heading")}</h2>
-      {p.line === undefined ? null : <p className="max-w-prose">{p.line}</p>}
-    </>
-  ) : (
-    <>
-      <ByLaunch served={at} launch={<span className="badge badge-soft badge-primary self-start">{copy("offer.card.badge", { name: copy(phaseAt(now()).sale.name) })}</span>} after={null} />
-      <h2 className="text-2xl font-bold text-balance">{copy("offer.card.found.title")}</h2>
-    </>
-  );
+  // Word joiners round the dash, so the fee never breaks across lines.
+  const agency = { fee: AGENCY_BENCHMARK.fee.replace("–", "\u2060–\u2060"), providers: AGENCY_BENCHMARK.providers, year: AGENCY_BENCHMARK.year };
 
   return (
-    <section data-offer-card className={close ? "card border border-(--accent-line) bg-(--accent-bg)" : `card bg-base-100 ${FLOAT}`}>
-      <div className="card-body gap-8 p-5 md:p-10">
-        <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:gap-12">
-          <div className="flex min-w-0 flex-1 flex-col gap-6">
-            <div className="flex flex-col gap-4">{top}</div>
-            <Stack served={at} taken={p.taken} />
-            {phaseAt(now()).phase === "launch" ? <ByLaunch served={at} launch={<Extras taken={p.taken} />} after={null} /> : null}
+    <section data-offer-card className={`card card-border bg-base-100 overflow-hidden ${FLOAT}`}>
+      <div className="border-base-300 border-b bg-(--accent-bg) px-5 py-6 md:px-10">
+        <h2 className="text-2xl font-bold text-balance md:text-3xl">
+          <Phased draw={(arm) => copy(NAME[arm.phase], slotsOf(arm))} />
+        </h2>
+      </div>
+      <div className="card-body gap-8 p-5 md:p-10 lg:flex-row lg:items-start lg:gap-12">
+        <div className="flex min-w-0 flex-1 flex-col gap-5">
+          <div className="flex flex-col gap-1">
+            <p className="text-2xl font-bold text-balance">{copy("offer.week")}</p>
+            <p className="text-base-content/70 font-semibold">{copy("offer.work")}</p>
           </div>
-          <div className={`min-w-0 shrink-0 lg:w-96 ${close ? `bg-base-100 rounded-box p-6 ${FLOAT}` : ""}`}>{box}</div>
+          <Work />
+          <p className="font-semibold">{copy("offer.say")}</p>
+          <p className="flex flex-wrap items-baseline gap-x-1.5">
+            <span className="font-semibold">{copy("offer.agency", agency)}</span>
+            <a href={AGENCY_BENCHMARK.url} className="link text-base-content/70 text-sm" target="_blank" rel="noopener">
+              {copy("offer.agency.source", agency)}
+            </a>
+          </p>
+          <Phased draw={(arm) => (arm.phase === "launch" ? <Bonuses taken={p.taken} /> : null)} />
+        </div>
+        <div className="min-w-0 shrink-0 lg:w-96">
+          <Phased draw={(arm) => <Panel arm={arm} start={start} refused={p.refused} taken={p.taken} />} />
         </div>
       </div>
       {bar}

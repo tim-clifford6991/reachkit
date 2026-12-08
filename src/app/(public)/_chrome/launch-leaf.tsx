@@ -4,7 +4,7 @@
 // stays out of the public bundle.
 import type React from "react";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { LEFT_SLOT, launchState, placesSaid, type LaunchState } from "@/lib/account/offer/launch";
+import { LEFT_SLOT, launchState, phaseAt, placesSaid, type LaunchState, type Phase } from "@/lib/account/offer/launch";
 
 const beats = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -49,6 +49,12 @@ export function ByLaunch(p: { served: LaunchState; launch: React.ReactNode; afte
   return <>{state.arm === "after" ? p.after : p.launch}</>;
 }
 
+/** Draws the arm of the phase at the browser's second, or at `builtAt` while hydrating, so every leaf turns in one render. */
+export function ByPhase(p: { builtAt: number; arms: Partial<Record<Phase, React.ReactNode>> }): React.JSX.Element {
+  const second = useSecond();
+  return <>{p.arms[phaseAt(new Date(second === null ? p.builtAt : second * 1000)).phase] ?? null}</>;
+}
+
 /** The units a clock prints after each figure, as written by the server. */
 export type ClockUnits = readonly [days: string, hours: string, minutes: string, seconds: string];
 /** Seconds in each unit, and how many of it the next unit up holds. */
@@ -63,10 +69,10 @@ const UNITS = [
  * Time left to `ends` as four fixed-width chips of plain figures. Dashes until mounted, never a built or zero time.
  * Hidden from assistive tech: the caller names the end once.
  */
-export function Clock(p: { ends: number; second: number | null; units: ClockUnits; chip: string }): React.JSX.Element {
+export function Clock(p: { ends: number; second: number | null; units: ClockUnits; chip: string; className?: string }): React.JSX.Element {
   const left = p.second === null ? null : Math.max(0, Math.floor(p.ends / 1000) - p.second);
   return (
-    <span aria-hidden className="inline-flex gap-1">
+    <span aria-hidden className={p.className ?? "inline-flex gap-1"}>
       {UNITS.map(({ span, wrap }, i) => {
         const value = left === null ? null : Math.floor(left / span) % wrap;
         return (
@@ -107,12 +113,11 @@ export function useTaken(served?: number | null): number | null {
 
 /** Draws `open` while a founder place is left (or the count is unread), and `gone` once all are taken. */
 export function ByPlaces(p: { served?: number | null; open: React.ReactNode; gone: React.ReactNode }): React.JSX.Element {
-  return <>{placesSaid(useTaken(p.served)).kind === "gone" ? p.gone : p.open}</>;
+  return <>{placesSaid(useTaken(p.served))?.kind === "gone" ? p.gone : p.open}</>;
 }
 
-/** The places in words, in its own `span`: `first` below the count, `left` with the places left; nothing where a state has no words. */
-export function PlacesText(p: { served?: number | null; words: { first: string | null; left: string }; className: string }): React.JSX.Element | null {
+/** The places left in words, in its own `span`; nothing while unread or once all are taken. */
+export function PlacesText(p: { served?: number | null; left: string; className: string }): React.JSX.Element | null {
   const said = placesSaid(useTaken(p.served));
-  const text = said.kind === "left" ? p.words.left.replace(LEFT_SLOT, String(said.left)) : said.kind === "first" ? p.words.first : null;
-  return text === null ? null : <span className={p.className}>{text}</span>;
+  return said?.kind === "left" ? <span className={p.className}>{p.left.replace(LEFT_SLOT, String(said.left))}</span> : null;
 }

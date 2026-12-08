@@ -68,10 +68,7 @@ export const CHROME_COPY = Object.freeze({
   /* ── The pricing page (board Pricing) ─────────────────────────────── */
   "pricing.title": "One Plan, Everything Included",
   "pricing.subline": "Up to {weekPages} pages a week, live on your site. Cancel any time.",
-  "pricing.plan.mail": "A Monday email: what went live and what’s next",
-  "pricing.plan.cancel": "Cancel any time. Setup is one line in your domain settings.",
-  "pricing.plan.unsure": "Want proof before you pay?",
-  "pricing.plan.scan": "Scan your site free first",
+  "pricing.plan.cancel": "Cancel any time. Setup: one line in your domain settings.",
   "pricing.compare.eyebrow": "How it compares",
   "pricing.compare.title": "{price} Against the Other Ways",
   "pricing.faq.title": "Questions Before You Pay",
