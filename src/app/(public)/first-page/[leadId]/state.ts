@@ -3,8 +3,10 @@
 import type { CopyKey } from "@/lib/presentation/copy";
 import { measuredLocale, type Language } from "@/lib/locale/locales";
 import { asFailure, FIRST_PAGE_UNAVAILABLE_COPY } from "@/lib/mail/leads/giveaway";
-import { leadStore, type LeadRow } from "@/lib/mail/leads/store";
+import { freePageSearch, leadStore, siteBoughtFrom, type LeadRow } from "@/lib/mail/leads/store";
+import { carriedRow } from "@/lib/opportunities/choose";
 import { beatsOf } from "@/lib/opportunities/free-page";
+import { opportunityStore, readOpportunity } from "@/lib/opportunities/store";
 import { readScanReport, type FreePageSection, type StoredReport } from "@/lib/scan/report";
 import { isDomainRemoved } from "@/lib/scan/removal";
 import { FIXTURE_REPORT } from "../../scan/[domain]/_fixture/states";
@@ -24,6 +26,9 @@ export type FirstPageState =
       language: Language;
     }
   | { kind: "writing"; domain: string; scanId: string }
+  // Paid: the site bought from this scan; `search` is its written free page's, `day` the date a row on it is planned for.
+  | { kind: "yours"; domain: string; search: string | null; day: string | null }
+  | { kind: "live"; domain: string; search: string; url: string }
   | { kind: "failed"; domain: string; cause: CopyKey };
 
 /** A lead id is `leads.id`, a v4 uuid; anything else is no lead. */
@@ -70,6 +75,8 @@ const FIXTURES: Readonly<Record<string, () => FirstPageState>> = {
   "example-writing": () => ({ kind: "writing", domain: FIXTURE_REPORT.domain, scanId: FIXTURE_REPORT.scanId }),
   "example-failed": () => ({ kind: "failed", domain: FIXTURE_REPORT.domain, cause: FIRST_PAGE_UNAVAILABLE_COPY["writing-failed"] }),
   "example-removed": () => ({ kind: "removed", domain: "removed.example.com" }),
+  "example-yours": () => ({ kind: "yours", domain: FIXTURE_REPORT.domain, search: FIXTURE_REPORT.freePage?.target.keyword ?? null, day: "2026-12-14" }),
+  "example-live": () => ({ kind: "live", domain: FIXTURE_REPORT.domain, search: FIXTURE_REPORT.freePage?.target.keyword ?? "", url: `https://${FIXTURE_REPORT.domain}/${FIXTURE_REPORT.freePage?.slug.text ?? ""}` }),
 };
 
 /** The takedown read fails open, as the report's does: an outage never tells a visitor a page was taken down. */
@@ -79,6 +86,19 @@ async function removed(domain: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** After payment: live where a live page of the site answers the free page's search (`carriedRow`, the plan's own match),
+ *  else yours, dated where a planned row holds it. A stopped page is not live, so it falls back to yours. */
+async function paid(siteId: string, domain: string): Promise<FirstPageState> {
+  const search = await freePageSearch(siteId), store = opportunityStore();
+  if (search === null) return { kind: "yours", domain, search, day: null };
+  const live = carriedRow((await store.refreshPages(siteId).catch(() => [])).map((page) => ({ ...page.row, url: page.url })), search);
+  if (live !== undefined) return { kind: "live", domain, search, url: live.url };
+  // Only a new page is "a new page"; a past date that is not live is not stated.
+  const planned = (await store.plannedRows(siteId).catch(() => [])).flatMap((row) => (row.planned_for == null ? [] : [{ ...readOpportunity(row), day: row.planned_for }])).filter((o) => o.family === "write" || o.family === "earn");
+  const day = carriedRow(planned, search)?.day ?? null;
+  return { kind: "yours", domain, search, day: day !== null && day >= new Date().toISOString().slice(0, 10) ? day : null };
 }
 
 function stateOf(lead: LeadRow, report: StoredReport | null): FirstPageState {
@@ -101,6 +121,8 @@ export async function resolveFirstPage(leadId: string): Promise<FirstPageState |
   const lead = read.lead;
   if (lead === null) return null;
   if (await removed(lead.domain)) return { kind: "removed", domain: lead.domain };
+  const site = await siteBoughtFrom(lead.scan_id);
+  if (site !== null) return paid(site, lead.domain);
   const report = lead.first_page_state === "pending" ? null : await readScanReport(lead.scan_id);
   return stateOf(lead, report);
 }

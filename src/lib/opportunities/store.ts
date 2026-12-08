@@ -172,6 +172,8 @@ export interface OpportunityStore {
   openFootprint?(siteId: string, row: string): Promise<void>;
   /** Each row's research as the cache holds it, at 0¢; absent, none is read and the week keeps the ranking's order. */
   researchHeld?(siteId: string, rows: readonly OpportunityRow[], now: Date): Promise<ReadonlyMap<string, import("@/lib/generate/standard").ResearchRead | null>>;
+  /** SPEC §5: the search the free page of the scan the site was bought from was written for; absent or `null`, none. */
+  freePageSearch?(siteId: string): Promise<string | null>;
   /** Writes a row's cluster and the searches it absorbed. */
   setCluster(opportunityId: string, clusterKey: string | null, absorbedQueries: readonly string[]): Promise<void>;
   /** The site's current stored report, or `null` where it has no readable one. */
@@ -741,6 +743,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
     claimRecommit: async (siteId, date) => (await import("@/lib/ops/events")).claimOpsEvent("week_recommitted", siteId, date, date),
     footprintOpened: async (siteId) => (await import("@/lib/ops/events")).opsEventHeld("market_footprint", siteId, "open"),
     researchHeld: async (siteId, rows, now) => (await import("@/lib/generate/research-queue")).researchHeld(siteId, rows, now),
+    freePageSearch: async (siteId) => (await import("@/lib/mail/leads/store")).freePageSearch(siteId),
     openFootprint: async (siteId, row) => void (await (await import("@/lib/ops/events")).claimOpsEvent("market_footprint", siteId, "open", row)),
 
     setReadiness: (opportunityId, reason) => updateRow("setReadiness", opportunityId, { ready: reason === null, unready_reason: reason }),
@@ -798,14 +801,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
       return data?.[0]?.hostname ?? null;
     },
 
-    async hostedOwnPages(siteId) {
-      try {
-        const { hostedOwnPagesOfSite } = await import("@/lib/publish/destinations/hosted/store");
-        return await hostedOwnPagesOfSite(siteId);
-      } catch {
-        return { host: "", slugs: [] };
-      }
-    },
+    hostedOwnPages: (siteId) => import("@/lib/publish/destinations/hosted/store").then((m) => m.hostedOwnPagesOfSite(siteId)).catch(() => ({ host: "", slugs: [] })),
 
     async knownContentNear(a) {
       try {
@@ -828,29 +824,11 @@ export function supabaseOpportunityStore(): OpportunityStore {
       }
     },
 
-    async refreshInputs(siteId) {
-      const { readRefreshInputs } = await import("./refresh");
-      return readRefreshInputs(siteId);
-    },
+    refreshInputs: async (siteId) => (await import("./refresh")).readRefreshInputs(siteId),
+    refreshPages: async (siteId) => (await import("./refresh")).ownLivePages(siteId),
+    trackedPrompts: async (siteId) => (await (await import("@/lib/market/prompts/store")).readPromptSet(siteId)).prompts,
 
-    async refreshPages(siteId) {
-      const { ownLivePages } = await import("./refresh");
-      return ownLivePages(siteId);
-    },
-
-    async trackedPrompts(siteId) {
-      const { readPromptSet } = await import("@/lib/market/prompts/store");
-      return (await readPromptSet(siteId)).prompts;
-    },
-
-    async inventoryFor(domain) {
-      try {
-        const { readSiteProfile } = await import("@/lib/site-profile/store");
-        return (await readSiteProfile(domain))?.inventory ?? [];
-      } catch {
-        return [];
-      }
-    },
+    inventoryFor: (domain) => import("@/lib/site-profile/store").then(async (m) => (await m.readSiteProfile(domain))?.inventory ?? []).catch(() => []),
 
     async profileForSite(siteId) {
       const market = (await currentOf<{ market: StoredReport["market"] | null }>(siteId, "market:report->market"))?.market;

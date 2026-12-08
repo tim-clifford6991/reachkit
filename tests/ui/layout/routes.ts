@@ -124,6 +124,8 @@ export const ROUTE_REFERENCE: Readonly<Record<string, `S${number}`>> = {
   "/first-page/example-writing": "S2",
   "/first-page/example-failed": "S2",
   "/first-page/example-removed": "S2",
+  "/first-page/example-yours": "S2",
+  "/first-page/example-live": "S2",
   /** REFERENCE: S4 — Pricing (§S4; REQ-021 c4, REQ-022) */
   "/pricing": "S4",
   /** REFERENCE: S5 — Legal, one renderer for the three routes (§S5) */

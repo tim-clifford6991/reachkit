@@ -26,26 +26,35 @@ export interface ChooseInput extends RankLoad {
   verdicts?: ReadonlyMap<string, Pick<PlanEntry, "writeAs" | "reason">>;
   /** Committed dates by row: a row the rules still rank keeps its date (a short one does not), and only the other dates are filled. */
   keep?: ReadonlyMap<string, string>;
+  /** SPEC §5: the search a site's free page was written for, on its first commit: its ready new page takes the first open date. */
+  carry?: string;
 }
 
 export interface Choice {
   committed: PlanEntry[];
   rejected: { opportunityId: string; reason: Rejection | "after_the_week" | "same_topic" | "live_twin" | "short"; short?: string[] }[];
+  carried?: { opportunityId: string } | { reason: string };
 }
 
 const TIERS = ["met", "at_margin", "queued", "short"] as const;
 
 export function choose(input: ChooseInput): Choice {
-  const ranking = rankingOf(input);
-  const rejected: Choice["rejected"] = [...ranking.rejected];
-  const ranked = byResearch(oneTopicEach(placeFixPages(ranking.scored, ranking.fixes), input, rejected), input);
+  const ranking = rankingOf(input), placed = placeFixPages(ranking.scored, ranking.fixes);
+  const rejected: Choice["rejected"] = [...ranking.rejected], rows = new Map(input.rows.map((row) => [row.id, readOpportunity(row)]));
+  // The carried row ranks first into the duplicate check, so it keeps its topic and a same-topic twin is absorbed into it.
+  const lead = input.carry === undefined ? undefined : carriedRow([...new Set([...placed.map((e) => e.opportunityId), ...rows.keys()])].flatMap((id) => rows.get(id) ?? []).filter((o) => o.family !== "fix"), input.carry), at = placed.findIndex((e) => lead !== undefined && e.opportunityId === lead.id && lead.family !== "improve");
+  const ranked = byResearch(oneTopicEach(at < 0 ? placed : [placed[at]!, ...placed.filter((_, i) => i !== at)], input, rejected), input), carried = ranked.find((e) => e.opportunityId === lead?.id);
+  const why = lead === undefined ? "not_a_candidate" : lead.family === "improve" || carried?.set?.family === "improve" ? "improve" : carried?.reason.research?.state === "short" ? "short" : (rejected.find((r) => r.opportunityId === lead.id)?.reason ?? (carried === undefined ? "not_a_candidate" : null));
+  // A row it cannot lift leaves the week exactly as without it: the duplicate stop and the standard win.
+  if (input.carry !== undefined && why !== null) return { ...choose({ ...input, carry: undefined }), carried: { reason: why } };
   const first = Math.floor(Date.parse(`${input.from}T00:00:00Z`) / DAY_MS);
   const days = input.days ?? WEEK_PLAN.days, dates = Array.from({ length: days }, (_, place) => new Date((first + place) * DAY_MS).toISOString().slice(0, 10));
   const kept = (entry: Joined) => dates.includes(input.keep?.get(entry.opportunityId) ?? "") && entry.reason.research?.state !== "short", pinned = new Map(ranked.filter(kept).map((entry) => [input.keep!.get(entry.opportunityId)!, entry]));
-  const rest = ranked.filter((entry) => !kept(entry)), dated = timelyFirst(rest.splice(0, dates.length - pinned.size)), week = [...dates.map((date) => pinned.get(date) ?? dated.shift()), ...rest.splice(0, WEEK_PLAN.spares)];
+  const lift = carried !== undefined && !kept(carried) ? [carried] : [], rest = ranked.filter((entry) => !kept(entry) && !lift.includes(entry)), dated = [...lift, ...timelyFirst(rest.splice(0, dates.length - pinned.size - lift.length))], week = [...dates.map((date) => pinned.get(date) ?? dated.shift()), ...rest.splice(0, WEEK_PLAN.spares)];
   return {
     committed: week.flatMap((entry, place) => (entry === undefined ? [] : [{ opportunityId: entry.opportunityId, place, plannedFor: dates[place] ?? null, writeAs: entry.writeAs ?? null, reason: entry.reason, ...(entry.set === undefined ? {} : { set: entry.set }) }])),
     rejected: [...rejected, ...rest.map((entry) => ({ opportunityId: entry.opportunityId, ...(entry.reason.research?.state === "short" ? { reason: "short" as const, short: entry.reason.research.short ?? [] } : { reason: "after_the_week" as const }) }))],
+    ...(carried === undefined ? {} : { carried: { opportunityId: carried.opportunityId } }),
   };
 }
 
@@ -121,6 +130,9 @@ export function liveTwinsOf(input: Pick<ChooseInput, "rows" | "live" | "topTens"
   const rejected: Choice["rejected"] = [], kept = oneTopicEach(input.rows.map((row) => ({ opportunityId: row.id }) as Ranked), input, rejected);
   return new Set([...rejected.filter((r) => r.reason === "live_twin" || (asNew && r.reason === "same_topic")), ...kept.filter((e) => asNew && e.set?.family === "improve")].map((r) => r.opportunityId));
 }
+
+/** SPEC §5: the row a free page's search names, its own target first, else the first that absorbed it. */
+export const carriedRow = <T extends Pick<Opportunity, "targetQuery" | "absorbedQueries">>(rows: readonly T[], search: string): T | undefined => rows.find((o) => queryKey(o.targetQuery ?? "") === queryKey(search)) ?? rows.find((o) => o.absorbedQueries.some((q) => queryKey(q) === queryKey(search)));
 
 const searchesOf = (o: Opportunity): string[] => [o.targetQuery ?? [], ...o.absorbedQueries].flat().map(queryKey);
 

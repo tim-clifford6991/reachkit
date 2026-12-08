@@ -23,6 +23,12 @@ export const FIRST_PAGE_COPY = Object.freeze({
   "first-page.note.more": "and {n} more pages",
   "first-page.note.more.one": "and 1 more page",
   "first-page.note.none": "Written from what buyers search, not from one of your pages.",
+  "first-page.paid.yours.title": "You’re In. Your Pages Are Next",
+  "first-page.paid.yours.dated": "Planned for {day}: a new page on “{search}”, researched and checked first.",
+  "first-page.paid.yours.line": "We research and check every page before it goes live.",
+  "first-page.paid.live.title": "Your Page Is Live",
+  "first-page.paid.live.line": "Your page on “{search}” is on your site now, researched and checked.",
+  "first-page.overview": "Open Your Overview",
 
   "mail.firstPage.lead": "We wrote this page for {domain} from your own site. It’s not live yet.",
   "mail.firstPage.caption": "The first lines, written by AI from your site.",

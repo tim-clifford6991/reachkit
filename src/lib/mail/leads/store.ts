@@ -154,6 +154,21 @@ function untyped(): MinimalClient {
   return dbAdmin() as unknown as MinimalClient;
 }
 
+/** SPEC §5: the search the free page of the scan a site was bought from was written for, or `null`. A failed read is no
+ *  page, because the search only orders the first week and never holds it up. */
+export async function freePageSearch(siteId: string): Promise<string | null> {
+  const { data, error } = await untyped().from<{ scans: { free_page_state: string | null; target: { keyword?: string } | null } | null }>("sites").select("scans!sites_provisioned_from_scan_id_fkey(free_page_state, target:report->freePage->target)").eq("id", siteId).limit(1);
+  const scan = error ? null : data?.[0]?.scans;
+  return scan?.free_page_state === "written" ? (scan.target?.keyword ?? null) : null;
+}
+
+/** The site bought from a scan's report, or `null`; a failed read throws, because it is not "not bought". */
+export async function siteBoughtFrom(scanId: string): Promise<string | null> {
+  const { data, error } = await untyped().from<{ id: string }>("sites").select("id").eq("provisioned_from_scan_id", scanId).limit(1);
+  if (error) throw new Error(`leads.siteBoughtFrom: ${error.message}`);
+  return data?.[0]?.id ?? null;
+}
+
 const LEAD_COLUMNS =
   "id, scan_id, email, domain, converted_at, sequence_state, sequence_started_at, " +
   "next_touch_at, touch_count, dropped_at, page_delivered_at, first_page_state, " +
