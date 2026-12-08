@@ -15,6 +15,7 @@
 // payment, no further field" — so a body carrying a further property is
 // rejected rather than silently ignored. A field quietly dropped here is a
 // field that could be added to the form tomorrow and reach the engine.
+import { after } from "next/server";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { captureLead } from "@/lib/mail/leads";
 import { networkKeyOf } from "@/lib/scan/admission";
@@ -72,6 +73,18 @@ export async function POST(request: Request): Promise<Response> {
     email: body.email,
     network: networkKeyOf(request.headers),
   });
+  // Queued after the answer, so a slow queue never holds the visitor; a failed send is the tick's to retry.
+  if (captured.captured && captured.fresh) {
+    const leadId = captured.leadId;
+    after(async () => {
+      try {
+        const { sendFirstPage } = await import("@/jobs/lead-first-page");
+        await sendFirstPage(leadId);
+      } catch (error) {
+        console.warn(JSON.stringify({ event: "lead_first_page_send_failed", detail: String(error) }));
+      }
+    });
+  }
   const outcome = captured.captured ? "accepted" : captured.reason;
   // The visitor's address never appears in the log line.
   console.log(JSON.stringify({ event: "api_lead", outcome, scanId: body.scanId }));

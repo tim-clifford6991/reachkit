@@ -71,6 +71,8 @@ vi.mock("@/lib/presentation/copy", async (importOriginal) => {
 // client islands reach for it. `renderToStaticMarkup` runs no effect, so
 // mocking the hook is all the server-side tree needs.
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+// Outside a request `after` has no scope; the queued send is the job's, which this journey runs itself.
+vi.mock("next/server", async (importOriginal) => ({ ...(await importOriginal<object>()), after: () => {} }));
 
 const { NURTURE_H, NURTURE_MAX_TOUCHES, SEQUENCE_START_DEADLINE_DAYS, WEEK_PLAN } = await import(
   "../../src/lib/config/constants"
