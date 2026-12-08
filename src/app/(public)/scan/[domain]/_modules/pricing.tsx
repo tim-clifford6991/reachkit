@@ -67,7 +67,7 @@ function Work(): React.JSX.Element {
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {TILES.map((tile) => (
         <li key={tile.name} className="rounded-box flex flex-col gap-2 bg-(--accent-bg) p-4">
-          <p className="eyebrow">{copy("offer.tile.eyebrow")}</p>
+          <p className="text-primary text-xs font-bold tracking-widest uppercase">{copy("offer.tile.eyebrow")}</p>
           <h3 className="text-lg font-bold">{copy(tile.name)}</h3>
           <ul className="flex flex-col gap-1.5 text-sm">
             {tile.lines.map((line) => (
