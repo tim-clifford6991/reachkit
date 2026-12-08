@@ -298,7 +298,6 @@ export const CHROME_COPY = Object.freeze({
   "how.part.window": "Optional. Each page goes live {hours} hours after it is written, unless you stop it.",
 
   // value
-  "how.value.title": "{price} a Month, Everything Included",
   "how.value.body": "One plan. No contract, and you can cancel any time.",
   "how.value.jobs": "Who does the {jobs} jobs",
   "how.value.job.research": "research",

@@ -1,7 +1,7 @@
 // src/app/(public)/pricing/page.tsx — BUILD §4.1 module 6, REQ-021 c4/c5 (issue #19)
 //
-// The one price surface away from any report (board Pricing): the head with
-// the free report's link, the plan card full width under it, the comparison
+// The one price surface away from any report (board Pricing): the head, the
+// plan card full width under it, the comparison
 // with the other ways, the questions asked before paying, and the free scan
 // for anyone not ready yet.
 //
@@ -36,7 +36,7 @@ import { now } from "@/lib/config/now";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.pricing);
 
-/** The anchor of the closing field, which the head links to. */
+/** The anchor of the closing field, which the card links to under Start. */
 const START_ID = "start";
 
 const INNER = "mx-auto w-full max-w-6xl px-4";
@@ -122,19 +122,11 @@ export default function PricingPage(): React.JSX.Element {
             top={<p className="eyebrow">{copy("chrome.nav.pricing")}</p>}
             title={copy("pricing.title")}
             mark={copy("pricing.title.mark")}
-            lead={
-              <>
-                <p className={LEAD}>{copy("pricing.subline", weekPages)}</p>
-                {/* A link, not a button: the card's Start stays the section's one solid primary. */}
-                <a href={`#${START_ID}`} className="link link-primary inline-flex min-h-6 items-center">
-                  {copy("pricing.close.title")}
-                </a>
-              </>
-            }
+            lead={<p className={LEAD}>{copy("pricing.subline", weekPages)}</p>}
           />
           {/* Full width under the head, so Start sits near the top of the page at every width. */}
           <div className="mt-8 lg:mt-6">
-            <PricingCard startAction={startCheckout} refused={REFUSED_IN_QUERY} />
+            <PricingCard startAction={startCheckout} refused={REFUSED_IN_QUERY} scanFirst={`#${START_ID}`} />
           </div>
         </section>
 

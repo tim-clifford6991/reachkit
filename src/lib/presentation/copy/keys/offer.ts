@@ -50,7 +50,7 @@ export const OFFER_COPY = Object.freeze({
   "offer.checkout.refused.limit": "Your network has started too many checkouts this hour. Checkout works again within the hour, or now on another connection, like mobile data.",
 
   // The launch offer: every figure and date is a slot from `constants/offer.ts` and `account/offer/launch.ts`.
-  "offer.name.launch": "Founding 20 Launch",
+  "offer.name.launch": "Founding {places} Launch",
   "offer.name.kickstart": "New Year Kickstart",
   // The offer banner (board OfferBanner): a sale's name or its last hours, the struck standard price, its price, the clock.
   "offer.banner.name": "{name}.",
@@ -74,6 +74,8 @@ export const OFFER_COPY = Object.freeze({
   "pricing.faq.refund.q": "Can I get my money back?",
   "pricing.faq.refund.a": "Yes, within {guaranteeDays} days: reply to any email for a full refund. Keep every page we wrote.",
   "offer.before.own": "See pages ReachKit wrote for its own site",
+  // Under Start on /pricing and how-it-works: the scan field for anyone not ready to start.
+  "pricing.scan.first": "Not sure yet? See your free report first.",
   // A launch customer's Settings › Billing rows and setup's help line; the line's help half is for every buyer.
   "offer.billing.spot": "Launch customer",
   "offer.billing.lock": "Your price stays {price} a month while this subscription runs.",
@@ -93,7 +95,7 @@ export const OFFER_COPY = Object.freeze({
   // The price a lead or former customer is offered at send time: the launch price before the end, the plain one after.
   // The offer card (boards OfferCard, OfferCardStates): the sale's name, what we do, the founder bonuses, then the price panel.
   // `{avatar}` is the one part a segment page sets, with its trailing space; `{days}` is the guarantee's month.
-  "offer.band.launch": "The Founding {places} · {days}-Day {avatar}Get Found Launch",
+  "offer.band.launch": "The Founding {places} {avatar}Get Found Launch",
   "offer.band.kickstart": "The New Year {days}-Day {avatar}Get Found Kickstart",
   "offer.band.standing": "{avatar}Get Found Autopilot",
   "offer.week": "First Pages in Week 1, Once Your Site Is Connected.",
@@ -109,12 +111,12 @@ export const OFFER_COPY = Object.freeze({
   "offer.tile.publish.3": "Google told every time",
   "offer.tile.track": "We Track",
   "offer.tile.track.1": "ChatGPT and Google AI weekly",
-  "offer.tile.track.2": "{questions} questions, {answers} answers",
+  "offer.tile.track.2": "{answers} AI answers checked weekly",
   "offer.tile.track.3": "Up to {searches} searches, {competitors} competitors",
   "offer.tile.report": "We Report",
   "offer.tile.report.1": "Checked every Monday",
   "offer.tile.report.2": "A weekly email",
-  "offer.tile.report.3": "Your dashboard, site fixes",
+  "offer.tile.report.3": "Fixes for your own site",
   "offer.say": "Edit or stop any page. Your site, your say.",
   "offer.agency": "Agencies charge {fee} a month for this.",
   "offer.agency.source": "Ahrefs, {providers} providers, {year}.",
@@ -134,13 +136,15 @@ export const OFFER_COPY = Object.freeze({
   "offer.locked": "Locked while you stay.",
   // The landing's price band and the scan wait's teaser (board OfferPhone); the teaser's clock is named for the offer, never the scan.
   "offer.locked.never": "Locked while you stay. Never again after {endsOn}.",
-  "offer.teaser": "Your Report Unlocks {price}",
+  "offer.teaser": "{price} a Month Until {endsOn}",
   "offer.teaser.ends": "Up to {weekPages} Pages a Week. Ends in:",
   "offer.teaser.timer": "Offer ends {endsOn}, 23:59 UTC",
   "offer.save": "Save {yearSaving} a Year. Every Year.",
   "offer.ends": "Ends {endsOn}. Never again.",
   "offer.ends.last": "Last hours. Then never again.",
-  "offer.places.left": "{left} Founding Places Left",
+  "offer.places.left": "Only {left} of {places} Founding Places Left",
+  // While no founding place is taken yet.
+  "offer.places.all": "Only {places} Founding Places. Never More.",
   "offer.places.gone": "Founding places: all taken. {price} still open.",
   "offer.free": "Free before you pay: your report and first page.",
   // The words of `offer.free` the report links to its first page.
