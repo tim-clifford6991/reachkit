@@ -14,6 +14,8 @@ const SOLID = "main .btn-primary:not(.btn-soft, .btn-outline, .btn-ghost, .btn-l
 /** The clock's chips: large boxes on the card, small ones in the bar. */
 const CARD_CHIP = "bg-base-200 rounded-box py-2 text-center text-xl font-bold";
 const BAR_CHIP = "bg-base-200";
+/** On the report's dark bar the chips take the text's own colour, so they hold in both themes. */
+const DARK_CHIP = "bg-current/15";
 
 /** Start: busy while its checkout opens, at its label's width. */
 export function StartButton(p: { label: string; className: string; submit: boolean }): React.JSX.Element {
@@ -28,7 +30,7 @@ export function StartButton(p: { label: string; className: string; submit: boole
 }
 
 /** The card's deadline line and its clock; the last hours say so. Dashes until mounted, the end date without script. */
-export function Deadline(p: { builtAt: number; ends: number; words: { ends: string; last: string; timer: string; units: ClockUnits } }): React.JSX.Element {
+export function Deadline(p: { builtAt: number; ends: number; words: { ends: string; last: string; timer: string; units: ClockUnits }; chip?: string }): React.JSX.Element {
   const second = useSecond();
   const last = p.ends - (second === null ? p.builtAt : second * 1000) <= LAST_HOURS_MS;
   return (
@@ -41,7 +43,7 @@ export function Deadline(p: { builtAt: number; ends: number; words: { ends: stri
         {p.words.timer}
       </span>
       <span className="noscript:hidden">
-        <Clock ends={p.ends} second={second} units={p.words.units} chip={CARD_CHIP} className="grid grid-cols-4 gap-2" />
+        <Clock ends={p.ends} second={second} units={p.words.units} chip={p.chip ?? CARD_CHIP} className="grid grid-cols-4 gap-2" />
       </span>
     </div>
   );
@@ -52,7 +54,7 @@ export type BarArm = { start: React.ReactNode; sale?: { ends: number; said: stri
 
 /**
  * Drawn after the footer once the page has loaded, below `md`; each arm's Start is the card's own action in a second form.
- * Hidden while a solid button is on screen or a text field has focus.
+ * Hidden while a solid button is on screen or a text field has focus; `pinned`, it shows at every scroll position, dark.
  */
 export function OfferBar(p: {
   builtAt: number;
@@ -60,6 +62,7 @@ export function OfferBar(p: {
   words: { endsIn: string; units: ClockUnits; refused: Record<CheckoutRefusal, string> };
   /** A refusal's line is drawn in place of the price line, so it never makes the bar taller; `query` reads it from the address. */
   refused: CheckoutRefusal | null | "query" | undefined;
+  pinned?: boolean;
 }): React.JSX.Element {
   const second = useSecond();
   const [at, setAt] = useState<{ body: HTMLElement; refused: CheckoutRefusal | null } | null>(null);
@@ -77,11 +80,11 @@ export function OfferBar(p: {
       const passed = boxes.some((box) => box.bottom <= 0);
       const card = document.querySelector("[data-offer-card]")?.getBoundingClientRect();
       const reached = card !== undefined && card.top < window.innerHeight;
-      const onScreen = boxes.some((box) => box.bottom > 0 && box.top < window.innerHeight);
+      const onScreen = p.pinned !== true && boxes.some((box) => box.bottom > 0 && box.top < window.innerHeight);
       // A phone's keyboard is up while a field has focus; the bar would sit on it.
       const typing = document.activeElement?.matches("input, textarea, select, [contenteditable]") === true;
       setAt((was) => was ?? { body: document.body, refused });
-      setShown((passed || reached) && !onScreen && !typing);
+      setShown((p.pinned === true || passed || reached) && !onScreen && !typing);
     };
     const soon = (): void => {
       if (frame === 0) frame = requestAnimationFrame(check);
@@ -93,7 +96,7 @@ export function OfferBar(p: {
       cancelAnimationFrame(frame);
       for (const event of events) window.removeEventListener(event, soon);
     };
-  }, [p.refused]);
+  }, [p.refused, p.pinned]);
 
   // The page's foot reserve is the tallest the bar has been, so it never covers the footer or a focused link.
   // Measured before paint as the bar shows, since the observer reports a frame after the bar already covers the foot.
@@ -125,7 +128,7 @@ export function OfferBar(p: {
             ref={bar}
             data-nosnippet
             data-testid="offer-bar"
-            className={`bg-base-100 border-base-300 fixed inset-x-0 bottom-0 z-20 flex-col items-stretch gap-2 border-t px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden ${shown ? "flex" : "hidden"}`}
+            className={`${p.pinned === true ? "bg-base-content text-base-100" : "bg-base-100 border-base-300 border-t"} fixed inset-x-0 bottom-0 z-20 flex-col items-stretch gap-2 px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden ${shown ? "flex" : "hidden"}`}
           >
             {at.refused ? (
               <p className="text-error min-w-0 text-center text-sm">{p.words.refused[at.refused]}</p>
@@ -135,7 +138,7 @@ export function OfferBar(p: {
                 <s aria-hidden>{sale.struck}</s>
                 <b aria-hidden>{sale.price}</b>
                 <span aria-hidden>{p.words.endsIn}</span>
-                <Clock ends={sale.ends} second={second} units={p.words.units} chip={BAR_CHIP} />
+                <Clock ends={sale.ends} second={second} units={p.words.units} chip={p.pinned === true ? DARK_CHIP : BAR_CHIP} />
               </p>
             )}
             {arm.start}

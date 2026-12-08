@@ -1,11 +1,11 @@
-// Owner ruling 2026-09-16 (issue 336) — product analytics: three events, and
-// no others.
+// Product analytics: four events, and no others; each is an owner ruling.
 //
 //   `scan_started`    a pass began, with its tier.
+//   `start_pressed`   a Start was pressed, with the surface it sits on.
 //   `paid`            a payment provisioned an account.
 //   `draft_published` a page went live at its destination.
 //
-// That is the closed set. A fourth event is a change to what this product
+// That is the closed set. Another event is a change to what this product
 // records about the people who use it, so it is an owner ruling and not a
 // call site's decision — `ANALYTICS_EVENTS` is the list, and `capture()`
 // takes no string outside it.
@@ -14,8 +14,8 @@
 // a site id — is hashed before it goes (`subjectDigest`, the twelve hex
 // characters `recipientDigest` already uses for mail), so PostHog holds a
 // stable handle for a funnel and never an address, an email or a customer's
-// site. The only property any event carries is the scan's tier, which is one
-// of three words this product chose. There is no `$ip`, no user agent and no
+// site. The only properties an event carries are the scan's tier and a
+// Start's surface, each one of a few words this product chose. There is no `$ip`, no user agent and no
 // page URL: this is a server-side capture, and `$process_person_profile` is
 // false so no person profile is built from it.
 //
@@ -28,17 +28,23 @@
 //
 // Every byte leaves through `safeFetch`, the one door (BUILD §6.4).
 import { createHash } from "node:crypto";
+import { after } from "next/server";
 import { env } from "@/lib/config/env";
 import { safeFetch } from "@/lib/egress";
 
-/** The owner's three, and nothing else (2026-09-16). */
-export const ANALYTICS_EVENTS = ["scan_started", "paid", "draft_published"] as const;
+/** The owner's four, and nothing else. */
+export const ANALYTICS_EVENTS = ["scan_started", "start_pressed", "paid", "draft_published"] as const;
 
 export type AnalyticsEvent = (typeof ANALYTICS_EVENTS)[number];
 
 /** The one property any event carries: which pass began. Closed, because a
  *  free scan and a paid one are the funnel's own two halves. */
 export type ScanTier = "free" | "deep" | "weekly";
+
+/** Where a Start was pressed; closed, and sent only from a surface that draws a Start. */
+export type StartSurface = "report" | "pricing" | "first_page" | "banner";
+
+type Properties = { subject: string; tier?: ScanTier; surface?: StartSurface };
 
 /** PostHog's default ingestion host. The vendor's own address, declared
  *  beside the one module that calls it — the idiom the Vercel and
@@ -64,7 +70,7 @@ function log(event: AnalyticsEvent, outcome: string): void {
 }
 
 /**
- * Records one of the three events.
+ * Records one of the four events.
  *
  * `subject` is hashed here — a caller passes the domain, user id or site id
  * it already holds and never a digest of its own, so there is one hashing
@@ -73,7 +79,7 @@ function log(event: AnalyticsEvent, outcome: string): void {
  */
 export async function capture(
   event: AnalyticsEvent,
-  a: { subject: string; tier?: ScanTier }
+  a: Properties
 ): Promise<boolean> {
   const key = env.POSTHOG_API_KEY;
   // A deployment that was given no key records nothing, and says so once.
@@ -96,6 +102,7 @@ export async function capture(
         // or a page, and nothing here is a person PostHog should model.
         $process_person_profile: false,
         ...(a.tier === undefined ? {} : { tier: a.tier }),
+        ...(a.surface === undefined ? {} : { surface: a.surface }),
       },
     }),
   });
@@ -107,6 +114,15 @@ export async function capture(
 
 /** The same capture, for a call site that must not wait on it at all: the
  *  send is started and its failure is already swallowed inside `capture`. */
-export function captureInBackground(event: AnalyticsEvent, a: { subject: string; tier?: ScanTier }): void {
+export function captureInBackground(event: AnalyticsEvent, a: Properties): void {
   void capture(event, a).catch(() => log(event, "threw"));
+}
+
+/** The same capture once the response is sent, so a press never waits on it; outside a request scope it starts at once. */
+export function captureAfterResponse(event: AnalyticsEvent, a: Properties): void {
+  try {
+    after(() => capture(event, a));
+  } catch {
+    captureInBackground(event, a);
+  }
 }

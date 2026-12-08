@@ -1,72 +1,5 @@
-// src/lib/presentation/copy/keys/report.ts — BP-020 decision 5, WO-041; the
-// eight landing keys added by WO-070.
-//
-// The report surface's sentences. One key seeded (WO-041 step 3): the
-// no-presence-yet line for the first page of the rival list, seeded as an
-// empty value, owner-owed (constitution §1: customer-visible strings are
-// the owner's). The block that owns the report surface fills
-// every other sentence this surface needs.
-//
-// WO-070 adds the landing page's eight keys here rather than in a
-// thirteenth partition (constitution rule 2.2/BP-020 decision 5's own
-// reasoning, applied the same way WO-249 applied it to `laws.ts`): BP-022
-// is "the leaf that owns the landing field, the report address, and
-// everything that decides what loads there" (BP-022 `## Responsibility`)
-// — one node, one partition file, so the landing headline, field label,
-// submit label and the five `DomainProblem` lines (`src/lib/scan/domain.ts`,
-// WO-051) sit beside the one key this surface already owned.
-//
-// 2026-09-04: the owner ruled on the five `DomainProblem` lines (WO-070
-// `## Log`, this date's ruling) — filled verbatim, byte for byte. All
-// eight landing keys are now supplied; none is owner-owed.
-//
-// 2026-09-04, separately: the owner also ruled on this file's other key,
-// `place.report.first-page.rival` (WO-041 `## Log`, this date's ruling) —
-// filled verbatim, byte for byte. Every key this partition declares now
-// has a string; none is owner-owed.
-//
-// 2026-09-04, separately again: WO-278 (BP-024 decision 6, rule 1.1 — see
-// `## Decision taken under rule 1.1`) adds the three `verdict.limiting.*`
-// keys `LIMITING_LINES` (`src/lib/presentation/bands.ts`) resolves — one
-// per `ScoreFactorName`. They ship owner-owed and empty: the one written
-// line REQ-004 criterion 2 requires is a customer-visible string and
-// therefore the owner's (constitution §1). No sentence is written here.
-//
-// 2026-09-04, separately again: WO-287 (owner ruling 2026-09-04, sheet 2 —
-// `registry/evidence/RULING-copy-2026-09-04.json`) fills the three
-// `verdict.limiting.*` values above, filled verbatim, byte for byte; none
-// is owner-owed any longer. The same ruling adds thirteen new keys for the
-// report address's own sentences — `removal.*`, `notice.*`, `control.*`
-// and `copy-link.label` — the gap the design-guardian named on WO-282's
-// v1 preview (its `## Log`, 2026-09-04 preview line). They land in this
-// partition rather than a thirteenth (constitution rule 2.2/BP-020
-// decision 5, the same reasoning WO-070 and WO-249 already applied here
-// and to `laws.ts`): BP-022 owns the report address, and `report.ts` is
-// its partition.
-//
-// 2026-09-05, issue #13: the free report screen's own modules — the verdict
-// strip's provenance line, the AI-answers card, the Google-presence card,
-// the three problem cards, the three DIY sections and the free-page card
-// (`BUILD.md` §4.1 modules 1 to 5, as amended by DECISIONS 2026-09-03 —
-// no driver bars, no per-question volume, no market-total footnote). They
-// land in this partition for the reason WO-070, WO-249 and WO-287 already
-// landed theirs here: BP-022 owns the report address and `report.ts` is
-// its partition (BP-020 decision 5 / constitution rule 2.2).
-//
-// Module 6, the pricing card, mints nothing: its eight sentences are
-// `offer.ts`'s `price.*`/`offer.*` keys, already ruled 2026-09-04.
-//
-// 2026-09-10, issue #459: the owner approved the drafted copy for
-// every key this partition still owed ("copy proposal approved"; proposal
-// sheet artifact 546f45a0-a996-4d25-b85e-fb03fda7b102), and the 64 approved
-// strings are applied here byte for byte. Where a note above or below says
-// a key ships owed, that was its standing before this date.
-//
-// 2026-09-11, issue #516: the two keys #459 left — `notice.site-unreadable`,
-// which #479 minted after that approval, and `landing.step.3.title`, whose
-// approved-set string promised a page a day the Autopilot brief rules out
-// (DECISIONS 2026-09-10) — carry the owner's strings of that date
-// (DECISIONS 2026-09-11), byte for byte.
+// The report address's sentences, and the landing field's: one partition for the leaf that owns both. Every string is the owner's or the
+// copywriter's, applied byte for byte.
 import type { CopyPartition } from "../registry.ts";
 
 export const REPORT_COPY = Object.freeze({
@@ -159,7 +92,6 @@ export const REPORT_COPY = Object.freeze({
   // are not this key's: the category is a measured value and the
   // correction is a control. Two arms, because a scan that never
   // determined a category names none and guesses none (REQ-094 c1).
-  "report.measured-at": "Scanned {date} · {what}.",
   "report.measured-at.no-category": "Scanned {date}.",
   // Issue 715: SPEC §2 — "Measurement is US Google in English, stated in one
   // always-visible line." Owner-owed.
@@ -443,30 +375,29 @@ export const REPORT_COPY = Object.freeze({
   "method.unquotable-pages.step.4": "Keep the page’s address, so it keeps what it has earned.",
 
   // ── Module 5, the free page card (REQ-010, BUILD §4.2's trade) ────────
-  "free-page.title": "Your First Page, Free",
-  "free-page.badge": "free",
-  // The facts list, in the board's order and words (owner R26).
-  "free-page.row.target": "answers",
-  "free-page.row.searched": "searched",
+  "free-page.title": "Your First Page, Written",
+  "free-page.badge": "Free",
+  "free-page.row.target": "Answers",
+  "free-page.row.searched": "Searched",
   // The page's own target volume, not the per-question volume removed on 2026-09-03.
   "free-page.searched.value": "{volume} times a month",
-  "free-page.row.beats": "answered today by",
-  "free-page.row.format": "type of page",
+  "free-page.row.beats": "Answered today by",
+  "free-page.row.format": "Type of page",
   // Shown only once the page is written: its stored first lines, a source they cite, and what they are.
   "free-page.source": "from {source}",
   "free-page.caption": "The first lines, written by AI from your site. We email you the full page.",
-  // The format row's value, one per Write type the report can offer (issue 787,
-  // drafted — the owner corrects the wording).
   "free-page.format.answer_page": "An answer page",
   "free-page.format.comparison_page": "A comparison page",
   "free-page.format.format_page": "A comparison, alternative, integration or template page",
   "free-page.format.keyword_page": "A page for this search",
-  // REQ-010 c2's trade: the address field and the one control beside it.
+  "free-page.inbox": "Get It in Your Inbox. Free.",
+  // The phone's first screen jumps to the field from this link.
+  "free-page.jump": "Get It Free",
   "free-page.email.label": "Your email",
   "free-page.email.placeholder": "you@yourdomain.example",
   // True to the nurture sequence: at most NURTURE_MAX_TOUCHES follow-ups, each with a one-click opt-out.
-  "free-page.consent": "We’ll email this report and this page, then up to {touches} short notes. Unsubscribe in one click.",
-  "free-page.submit": "Email Me This Report",
+  "free-page.consent": "We email this report and this page, then up to {touches} short notes. Unsubscribe in one click.",
+  "free-page.submit": "Email Me My Page",
   "free-page.absent": "This scan found no page to write for free. Once you start, we research your market in depth and plan your first week.",
 
   "place.report.first-page.rival": "No competitor yet",
@@ -676,19 +607,30 @@ export const REPORT_COPY = Object.freeze({
   // country only, so the line says so (issue 1480). Drafted (#759).
   "report.measurement.place": "Searched on Google near {place}, in {language}. Search counts are for all of {country}.",
 
-  // SPEC §2, owner A3 and E1 (2026-10-19): the report lists every page it
-  // found missing; the count is said once, in the headline (owner R12).
-  "report.offer.free-path": "Get Your First Page Free ↓",
-  "report.missing.volume": "searched {volume} times a month",
-  "report.missing.holder": "answered today by {holder}",
-  "report.missing.rest": "Topics 6 to {last}: the search each one answers",
-  "report.missing.all": "All {count}, nothing hidden.",
-  "report.missing.page": "page {n}",
-  "report.missing.free": "free · written for you",
-  "report.missing.free.read": "Read It Free ↓",
+  // The first screen (boards OfferReport, OfferReportTablet, OfferReportPhone); the AI counts say mentioned or linked (DESIGN One vocabulary).
+  "report.title": "What Buyers See in Your Market",
+  "report.title.mark": "Your Market",
+  "report.checked": "{domain} · {count} searches checked on Google and Google AI · {date}",
+  "report.chip": "Score {score} of 100",
+  "report.count.of": "of {total}",
+  "report.count.google": "On Google’s first page",
+  "report.count.ai": "Google AI answers mention you",
+  "report.count.rival": "Google AI answers link {competitor}",
+  "report.list.title": "{count} Searches. Buyers Don’t Find You.",
+  "report.list.title.one": "1 Search. Buyers Don’t Find You.",
+  "report.list.free": "1 Free",
+  "report.list.write": "{count} We Write",
+  "report.list.read": "Free. Read It",
+  "report.list.we-write": "We Write It",
+  "report.missing.volume": "{volume} searches a month",
+  "report.unread.title": "We Couldn’t Read Your Market",
+  "report.unread.line": "The scan found your site. It found no searches or competitors yet.",
+  "report.unread.ai": "AI mentions you",
+  "report.unread.google": "You on Google",
+  "report.unread.rivals": "AI mentions them",
+  "report.unread.scan": "Scan What’s Missing",
+  "report.unread.after": "One more scan, under a minute. Still free.",
   "report.rest.eyebrow": "More in your report",
-  "report.missing.title": "Pages You’re Missing",
-  "report.missing.lead": "Each one answers a question your buyers ask.",
   // Board PubReport, the report's head (canvas V22): what we read the site
   // as, the headline of who gets the buyers, and the score's parts. Drafted in the board's words; the owner corrects them.
   "report.read.as.title": "We read you as",
@@ -702,17 +644,6 @@ export const REPORT_COPY = Object.freeze({
   "report.read.as.kind.creator": "Creator or course",
   "verdict.estimate.range": "likely {low} to {high}",
   "verdict.score.split": "How This Score Is Split",
-  "verdict.score.parts": "Four parts, combined into one score. They are not added up.",
-  "verdict.score.parts.three": "Three parts, combined into one score. They are not added up.",
-  // The top names Google's AI, the one AI the free scan asks, and never sums a count over both cards.
-  "report.top.title": "{domain}: {score}/100, {verdict}",
-  "report.top.line": "Buyers who ask Google’s AI or Google about {category} see {competitor} most.",
-  "report.top.line.you-lead": "Buyers who ask Google’s AI or Google about {category} find you most.",
-  "report.top.line.none": "Buyers who ask Google’s AI or Google about {category} can’t find you yet.",
-  "report.top.ai": "Google’s AI answers mentioned you in {a} of {A}.",
-  "report.top.google": "You are on Google’s first page for {g} of {G} searches.",
-  "report.top.offer": "We found {count} questions your buyers ask that no page of yours answers.",
-  "report.top.offer.one": "We found 1 question your buyers ask that no page of yours answers.",
   "report.independent": "An independent report by ReachKit. {company} has not endorsed it.",
   "report.buyers.title": "Who Gets Your Buyers",
   "report.you": "You",

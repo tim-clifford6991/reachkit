@@ -59,7 +59,7 @@ Pinned numbers live in `src/lib/config/constants.ts`. Each section states the ou
 
 ## §2 Free scan
 
-**User gets** A scan of any domain with no account. Named stages with elapsed times (no spinner, %, scan countdown). A permanent public report: score, band, limiting factor, AI-answers card, Google-search card, technical issues (§9), the DIY method, one first-page proposal. Full first page mailed on request.
+**User gets** A scan of any domain with no account. Named stages with elapsed times (no spinner, %, scan countdown). A permanent public report: score, band, limiting factor, one first-page proposal, the missing searches and the price first; then AI-answers card, Google-search card, technical issues (§9), DIY method. Full first page mailed on request.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
@@ -77,7 +77,7 @@ Pinned numbers live in `src/lib/config/constants.ts`. Each section states the ou
 | One reading of the business | warn | One reading of what the business offers, its kind and its reach serves every surface: the customer's own words first, then the paid market, then the scan's profile. A business that serves one town is measured there only on the site's own evidence that it serves it. | owner, 2026-10-15, #1454, #1441 |
 | Re-score every stored scan | warn | After a deploy that changes scoring, competitors or markets, every stored scan is re-scored from its stored rows at 0¢, with no vendor or model call; the original is kept. A scan whose page html was pruned keeps the facts it had and is scored from those, never counted as unreadable (owner ruling 50, 2026-11-20). An automatic re-score holds where a score would move over 15 points or a scored scan would lose its number. | owner, 2026-10-14, #1426; owner, 2026-10-26, #2096 |
 | Channel tag | warn | A free scan started with an allow-listed `?ref=` stores the tag on the scan, and a payment counts under it. No cookie, no browser storage, never shown, never sent to PostHog. | owner D7, 2026-11-15, #2689 |
-| Who's first names a source | warn | Where the first result of a search is a directory or publication, the report names it and marks it as a source, not a competitor. The headline claims only what the scan observes: whom buyers "see" most. | owner ruling 103.4, 2026-11-24, #2722; owner ruling 79, 2026-11-22, #3237 |
+| Who's first names a source | warn | Where the first result of a search is a directory or publication, the report names it and marks it as a source, not a competitor. The title claims only whom buyers see. | owner ruling 103.4, 2026-11-24, #2722; owner ruling 79, 2026-11-22, #3237 |
 
 **Done when** A stranger gets a scored report from `/` with no account; the same URL is the same report a day later; a production free scan is ≤ 12¢ and ≤ 50 s; an unreadable site says so and shows no score.
 

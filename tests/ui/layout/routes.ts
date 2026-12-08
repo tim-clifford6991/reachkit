@@ -84,6 +84,8 @@ export const SEGMENT_FIXTURES: Readonly<Record<string, string>> = {
 export const EXTRA_SEGMENT_VALUES: Readonly<Record<string, readonly string[]>> = {
   /** The longest tool name in `_library/compare/suites.ts`. */
   "[tool]": ["seobility-competitor-analysis"],
+  /** The report that measured nothing: one button, no price, no bar. */
+  "[domain]": ["unread.example.com"],
 };
 
 /** The query a page is swept with, where its bare address only redirects or a query changes its lines. */
@@ -110,6 +112,7 @@ export const ROUTE_REFERENCE: Readonly<Record<string, `S${number}`>> = {
   "/": "S1",
   /** REFERENCE: S2 — Free report, states S3 (§S2, §S3; REQ-004…010) */
   "/scan/example.com": "S2",
+  "/scan/unread.example.com": "S2",
   /** REFERENCE: S4 — Pricing (§S4; REQ-021 c4, REQ-022) */
   "/pricing": "S4",
   /** REFERENCE: S5 — Legal, one renderer for the three routes (§S5) */

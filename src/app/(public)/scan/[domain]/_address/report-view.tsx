@@ -1,31 +1,9 @@
-// BUILD §4.1 — the report, whole
+// BUILD §4.1 — the report, whole (SPEC §2 *User gets*, DESIGN *Report order*).
 //
-// The six modules, at most one notice and exactly one control (or none);
-// the removal address is the public footer's. A screen composition,
-// daisyUI classes in the route (DESIGN rule 1): `alert` for the notice,
-// `btn` for the one control; every module below is its own card.
-//
-// The order is SPEC §2's of 2026-10-07 (owner, issue 1328), led since owner
-// R12 (2026-10-31) by who gets the buyers: the result and the action first,
-// everything longer closed beneath them.
-//   1. the head — what we read you as, who gets your buyers and the pages
-//      found, the biggest gap — beside the score card (board PubReport).
-//   2. who gets your buyers — two equal cards, side by side, AI · Google,
-//      each with its figure and a waffle of who was named. Each card's
-//      list is closed under the list's own name.
-//   3. the top one or two fixes, open, then the pricing card — the offer.
-//   4. three problem cards and the eight checks, closed.
-//   5. three DIY collapses.
-//   6. free page card, closed.
-//
-// **Nothing on this screen branches on payment, session or tier.** There
-// is no parameter here that could carry one, which is how REQ-004 c5's "no
-// part hidden, blurred, rounded down, locked, or marked as available on
-// payment" is discharged — by there being nothing to pass.
-//
-// A section the scan could not produce renders as a named absent section
-// with one written line (REQ-004 c10/c11) — never an empty card, never a
-// spinner — and the rest of the report stays usable.
+// The first screen sells (`_modules/first-screen.tsx`); below it, what we read the business as, the two result cards, the fixes, the
+// method and the offer card at the close. At most one notice and one control (or none). Nothing here branches on payment, session or tier:
+// one page is free and the rest are named for a customer, and nothing is blurred. A section the scan could not produce is a named absent
+// section with one written line, never an empty card or a spinner.
 import type React from "react";
 import { CircleAlert, Wrench } from "lucide-react";
 import { Surface } from "@/ui/layout";
@@ -39,17 +17,16 @@ import type { CorrectionOffer } from "@/lib/market/coherence/offer";
 import { AiAnswersAbsent, AiAnswersCard } from "../_modules/ai-answers";
 import { GooglePresenceAbsent, GooglePresenceCard } from "../_modules/google-presence";
 import { beatsOf } from "@/lib/opportunities/free-page";
-import { FreePageAbsent, FreePageCard } from "../_modules/free-page";
 import { PricingCard } from "../_modules/pricing";
-import { MissingPagesList } from "../_modules/missing-pages";
+import { FirstScreen, nothingMeasured } from "../_modules/first-screen";
 import { CheckCards, fixesOf, problemFailed, ProblemCards } from "../_problems/cards";
 import { reportChecksOf } from "../_problems/checks";
 import { MethodSections } from "../_problems/method";
-import { answerReadersOf, cardsOf, missingPagesOf, PROBLEM_ORDER, type MissingPage, type ProblemCard, type ProblemName } from "../_problems/model";
+import { answerReadersOf, cardsOf, missingPagesOf, PROBLEM_ORDER, type ProblemCard, type ProblemName } from "../_problems/model";
 import { unblockLines } from "../_problems/unblock";
 import type { AddressControl, AddressNotice, WrittenPage } from "./state";
 import { refusalLine } from "./refusal";
-import { VerdictStrip, type ReadAsChip } from "./verdict";
+import { ReadAsBlock, type ReadAsChip } from "./verdict";
 import { rescoredOf } from "./rescored";
 import { RescanControl } from "./rescan";
 import { startReportCheckout } from "./checkout";
@@ -59,7 +36,7 @@ import { whereLine } from "@/app/_business/WhatWeRead";
 import { writePageDate } from "@/lib/publish/render/byline";
 import type { BusinessUnderstanding } from "@/lib/business/types";
 import { profileOfReport, understandBusiness } from "@/lib/business/understanding";
-import { BuyersSection, HeadlineBlock } from "../_modules/buyers";
+import { BuyersSection } from "../_modules/buyers";
 import { TIMING } from "@/lib/config/constants";
 import { BOT_PROTECTION, HOME_TIMEOUT } from "@/lib/measure/challenge";
 // #103: the category has one home — the market the profile inferred.
@@ -404,18 +381,6 @@ function readAsOf(report: StoredReport, understanding: BusinessUnderstanding | n
   ];
 }
 
-/** Owner A3 (2026-10-19): the pages the report found, ahead of the offer
- *  that writes them; their count is said once, in the headline (owner R12). */
-function MissingPagesSection(p: { pages: readonly MissingPage[] | null; freeSearch: string | null }): React.JSX.Element | null {
-  if (p.pages === null || p.pages.length === 0) return null;
-  return (
-    <section className="flex min-w-0 flex-col gap-3">
-      <h2 className="text-3xl font-bold">{copy("report.missing.title")}</h2>
-      <MissingPagesList pages={p.pages} freeSearch={p.freeSearch} />
-    </section>
-  );
-}
-
 /** SPEC §2: a part is cut off when the pass stopped at one of its two ceilings, in a market that
  *  stands — not when it finished, failed, or could not read the site, nor when its market was withdrawn. */
 function cutByCeiling(report: StoredReport): boolean {
@@ -437,28 +402,24 @@ export function ReportView(p: {
   const { report, notice, control, correction } = p.state;
   const measuredOn = writePageDate(report.verdict.measuredAt, null);
   const stands = marketStands(report);
-  const measurement = stands ? measurementLine(report) : null;
   const rescored = rescoredOf(report);
   const cards = cardsOf(report, unblockLines(report.blockedAgents));
-  // The first one or two found problems, in the cards' own order, stand open above the price.
+  // The first one or two found problems, in the cards' own order, stand open under the result cards.
   const top = cards.filter(problemFailed).slice(0, 2);
   const fixes = fixesOf(cards.filter((card) => !top.includes(card)), reportChecksOf(report));
   const cutOff = cutByCeiling(report);
   const aiAnswers = stands ? report.aiAnswers : null;
   const presence = stands ? report.presence : null;
   const missingPages = missingPagesOf(report);
+  const unread = nothingMeasured({ aiAnswers, presence }, missingPages);
   const profile = profileOfReport(report);
   const understanding =
     profile === null ? null : understandBusiness({ domain: report.domain, profile, locale: measuredLocale(report) });
-  const kind = understanding?.kind == null ? null : copy(`report.read.as.kind.${understanding.kind}`);
+  // Issue #785: Start buys from this report, so its scan is the checkout's origin and the site is provisioned on this domain.
+  const start = startReportCheckout.bind(null, report.domain, report.scanId);
 
   return (
-    // ADR-093 decision 6: the report is a screen, so it is a screen root,
-    // and its three band arms are declared rather than defaulted. Compact
-    // is one column — §4.1's "two equal cards, side by side" and the
-    // three-card grid both stack. Medium is where they sit side by side.
-    // Wide adds no further structural change to this screen, so it says
-    // so rather than repeating the arm below it.
+    // A screen root with its three band arms declared: one column compact, two from medium, nothing more at wide.
     <Surface
       arms={{
         compact: { kind: "columns", count: 1 },
@@ -466,19 +427,15 @@ export function ReportView(p: {
         wide: { kind: "same-as-below" },
       }}
     >
-      {/* `<main>` spans the arm's tracks and its rows sit on them by `grid-cols-subgrid`; `contents` would leave no border box for the overflow check. */}
-      {/* The rows stretch (#1068, the calm layer's "cards in a row stretch
-          to one height"): the AI-answers and Google-search cards stand at
-          one height. It was `items-start` (#244), because daisyUI's
-          `.card-body p { flex-grow: 1 }` handed a shorter card's slack to
-          its paragraphs; every paragraph directly in those two card bodies
-          is `grow-0`, so the slack now sits under the card's last line. */}
-      <main className="col-span-full grid grid-cols-subgrid gap-y-5">
-        {/* REQ-001 c14: the notice and the one control that answers it sit
-          together, so a visitor reads what happened and what they can do
-          about it in one place. */}
+      {/* `<main>` spans the arm's tracks and its rows sit on them by `grid-cols-subgrid`; `contents` would leave no border box for the
+          overflow check. `group/report` lets the phone's jump row leave once an address is sent. */}
+      <main className="group/report col-span-full grid grid-cols-subgrid gap-y-5">
+        {/* REQ-001 c14: the notice and the one control that answers it sit together. A report that measured nothing keeps its notice and
+            offers its one button on the first screen instead. */}
         <div className="col-span-full flex flex-col gap-3">
-          {notice !== null && notice.kind === "incomplete" && control.kind === "rescan" ? (
+          {unread ? (
+            <NoticeLine notice={notice} />
+          ) : notice !== null && notice.kind === "incomplete" && control.kind === "rescan" ? (
             <IncompleteNotice domain={report.domain} unmeasured={notice.unmeasured} control={control} />
           ) : (
             <>
@@ -488,31 +445,37 @@ export function ReportView(p: {
           )}
         </div>
 
-        {/* The copy control is in the header's bar (UI-SPEC S2, issue #357),
-            once, on the screen that owns the address. */}
-        <div className="col-span-full">
-          <VerdictStrip
-            verdict={report.verdict}
-            what={kind ?? categoryOf(report.market)}
-            measuredOn={measuredOn}
-            correction={correction}
-            {...(!stands ? { measurement: null } : measurement === null ? {} : { measurement })}
-            {...(rescored === null ? {} : { rescored: { on: writePageDate(rescored.at, null), before: rescored.before } })}
-            readAs={readAsOf(report, understanding)}
-            notes={
-              <>
-                <MeasuredInLine report={report} />
-                <AlsoServesLine report={report} />
-                <MarketFromSearchLine report={report} />
-              </>
-            }
-            top={<HeadlineBlock report={report} missing={missingPages?.length ?? 0} free={report.freePage !== null} />}
-            independent={copy("report.independent", { company: understanding?.name ?? report.domain })}
-            hasLogo={p.state.hasLogo === true}
-          />
-        </div>
+        <FirstScreen
+          report={report}
+          shown={{ aiAnswers, presence }}
+          scanned={copy("report.measured-at.no-category", { date: measuredOn })}
+          date={measuredOn}
+          measurement={stands ? (measurementLine(report) ?? copy("report.measurement")) : null}
+          correction={correction}
+          hasLogo={p.state.hasLogo === true}
+          {...(rescored === null ? {} : { rescored: { on: writePageDate(rescored.at, null), before: rescored.before } })}
+          missing={missingPages}
+          freePage={report.freePage === null ? null : { ...report.freePage, beats: beatsOf(report) }}
+          written={p.state.writtenPage}
+          cutOff={cutOff}
+          startAction={start}
+          offer={p.offer}
+        />
         <FinishingReadsLine report={report} />
         <ReadsDifferentlyLine report={report} shown={p.state.readsDifferently === true} />
+
+        <p className="eyebrow col-span-full">{copy("report.rest.eyebrow")}</p>
+        <ReadAsBlock
+          readAs={readAsOf(report, understanding)}
+          independent={copy("report.independent", { company: understanding?.name ?? report.domain })}
+          notes={
+            <>
+              <MeasuredInLine report={report} />
+              <AlsoServesLine report={report} />
+              <MarketFromSearchLine report={report} />
+            </>
+          }
+        />
 
         {/* Issue 715: an absent card carries the address its retry posts
             to; the route asks `retryOffer` again from the row's own facts. */}
@@ -535,20 +498,6 @@ export function ReportView(p: {
             <ProblemCards cards={top} firstPage={report.freePage !== null} />
           </section>
         )}
-        {/* SPEC §2 (owner, 2026-10-07, issue 1328): the offer is the fourth
-            thing on the report, under the score and the two results, and
-            everything longer opens from below it. Issue #785: Start buys
-            from this report — its scan is the checkout's origin, so the
-            site is provisioned on this domain. The card is `/pricing`'s own. */}
-        <div id="start" className="col-span-full flex scroll-mt-20 flex-col gap-8">
-          <MissingPagesSection pages={missingPages} freeSearch={report.freePage?.target.keyword ?? null} />
-          <PricingCard
-            startAction={startReportCheckout.bind(null, report.domain, report.scanId)}
-            {...p.offer} firstPage={report.freePage !== null}
-          />
-        </div>
-
-        <p className="eyebrow col-span-full">{copy("report.rest.eyebrow")}</p>
 
         {/* What holds you back (#1068): the problems as cards, then SPEC
             §9's checks as one list (#570), neither listing a measured zero;
@@ -587,22 +536,12 @@ export function ReportView(p: {
           />
         </div>
 
-        {/* The giveaway is a full-width row (UI-SPEC S2). The proposal is
-            closed under the card's own name (issue 1328); a report with no
-            page to propose is not closed, because its one line is the whole
-            of what the section says. */}
-        <div className="col-span-full">
-          {report.freePage === null ? (
-            <FreePageAbsent cutOff={cutOff} domain={report.domain} />
-          ) : (
-            <FreePageCard
-              section={{ ...report.freePage, beats: beatsOf(report) }}
-              scanId={report.scanId}
-              domain={report.domain}
-              written={p.state.writtenPage}
-            />
-          )}
-        </div>
+        {/* The offer card at the close, `/pricing`'s own; its phone bar is the first screen's. None where nothing was measured. */}
+        {unread ? null : (
+          <div className="col-span-full">
+            <PricingCard startAction={start} {...p.offer} firstPage={report.freePage !== null} bar={false} />
+          </div>
+        )}
       </main>
     </Surface>
   );

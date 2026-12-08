@@ -1,27 +1,9 @@
-// BUILD §4.1 — fixture arms for dev previews, on reserved names only
+// BUILD §4.1 — fixture arms for dev previews, on reserved names only.
 //
-// **Every arm of the report address, reachable on a preview deployment
-// without a database behind it.** The screen resolves from the store
-// (#104's `resolveAddress`); this file is what a handful of *reserved*
-// domains resolve to instead, so the owner can review every state —
-// degraded, cold start, starting, scanning, refused, cooldown, removed —
-// in both themes on `dev.reachkit.app` without arranging seven real scans.
-//
-// **The gate is the point.** `fixtureStateFor` answers for a domain under
-// `example.com` and for nothing else, and returns `null` for every other
-// domain — so a real customer's address can never be served invented
-// figures, whatever this file grows to hold. `example.com` is IANA
-// reserved (RFC 2606) and cannot be registered, which is what makes the
-// gate safe to state as a suffix rather than as a list to keep in step.
-//
-// Every figure below is invented for the fixture and is labelled as such
-// by the domains it hangs on — all of them under `example.com`,
-// `example.net` and `example.org`, the IANA reserved names. No real
-// customer, rival or search appears here.
-//
-// It contains no sentence a person reads: every string is a domain, a
-// search phrase, a slug or a format handle. The screen's own sentences are
-// the copy registry's.
+// Every arm of the report address, reachable on a preview without a database: a handful of reserved domains resolve here instead of
+// the store, so every state can be reviewed in both themes. `fixtureStateFor` answers only for `example.com` and its subdomains (IANA
+// reserved, RFC 2606) and returns `null` for every other domain, so a real address is never served invented figures. Every figure here
+// is invented; no real customer, competitor or search appears. No sentence a person reads lives here: those are the copy registry's.
 import { AI_READER_AGENTS } from "@/lib/config/constants";
 import { measured, measuredZero } from "@/lib/measure/measured";
 import { fromStored } from "@/lib/presentation/generated";
@@ -305,8 +287,6 @@ export const FIXTURE_REPORT: StoredReport = {
     rivals: RIVALS.map((domain, offset) => ({ domain, cells: rivalCells(offset) })),
     rows: QUESTIONS.map((question, index) => ({ question, cell: cellFor(index), engines: enginesFor(index) })),
     coverage: "async_included",
-    // Issue 715: this pass bought its own answers, so it carries no reuse
-    // mark. `reused.example.com` below is the arm that does.
     reusedFrom: null,
   },
   presence: {
@@ -475,8 +455,6 @@ export const FIXTURE_COLD_START_REPORT: StoredReport = {
       ] as readonly EngineCell[],
     })),
     coverage: "async_included",
-    // Issue 715: this pass bought its own answers, so it carries no reuse
-    // mark. `reused.example.com` below is the arm that does.
     reusedFrom: null,
   },
   presence: {
@@ -524,6 +502,10 @@ const FIXTURE_CUT_OFF_REPORT: StoredReport = {
   stoppedReason: "time_ceiling",
 };
 
+/** `unread.example.com`: the site read and its market did not, so no searches, no competitors and no result card: the nothing-measured screen. */
+const UNREAD = { kind: "unmeasured", reason: "undeterminable", at: MEASURED_AT } as const;
+const FIXTURE_UNREAD_REPORT: StoredReport = { ...FIXTURE_DEGRADED_REPORT, market: UNREAD, questions: UNREAD };
+
 /** The fixture domains, one per arm the report route can resolve to. Any
  *  other domain resolves to the complete report above, so the screen the
  *  owner reviews first is the one a stranger actually lands on. */
@@ -548,6 +530,13 @@ const FIXTURE_ARMS: Readonly<Record<string, (domain: CanonicalDomain) => Address
       report: FIXTURE_CUT_OFF_REPORT,
       notice: { kind: "incomplete", unmeasured: ["foundations", "presence"] },
       control: { kind: "rescan", because: "incomplete" },
+      correction: { offered: true, as: "first" },
+    }),
+    "unread.example.com": () => ({
+      kind: "report",
+      report: FIXTURE_UNREAD_REPORT,
+      notice: { kind: "market_unread" },
+      control: { kind: "none" },
       correction: { offered: true, as: "first" },
     }),
     "cold-start.example.com": () => ({
