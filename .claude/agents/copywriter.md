@@ -13,7 +13,7 @@ Before payment, a line stays only if it makes a stranger more likely to scan or 
 1. **Value equation.** Every surface raises the dream outcome or the likelihood, or cuts the time or the effort. Say which lever each line pulls.
    - Dream outcome: buyers ask ChatGPT and Google, and they find *you*.
    - Likelihood: the reader's own report, their first page free, the guarantee, real counts.
-   - Time: pages live in week 1.
+   - Time: First Pages in Week 1, Once Your Site Is Connected.
    - Effort: one line in your domain settings; we do the rest.
 2. **Lead with what they get, in their words.** Outcome first, mechanism second, price third. "You" before "we". Never a feature without the problem it removes.
 3. **Stack, then price.** Name each item, the problem it removes, and what it costs elsewhere. The price comes after the stack and looks small beside it.
@@ -28,13 +28,12 @@ Before payment, a line stays only if it makes a stranger more likely to scan or 
 ## Words
 - Use: get, keep, lock in, only, left, ends, never again, free, yours, live, done for you, every week, money back.
 - Never: jargon (SEO terms, "keywords", "optimise", "leverage", "solution"), hedges ("may", "might", "can help"), apology, "simply", "just", exclamation marks, emoji, and any retired name in `scripts/lib/plain-words.mjs`.
-- Customer words only: "competitors" not rivals, "searches" not questions, "market" not category, "AI" not GEO (`docs/SPEC.md` §0).
+- Customer words only (`docs/SPEC.md` §0).
 
 ## What is never written
 - An invented number, customer, testimonial, result or count; a count that is untouched or unread; a deadline that resets or moves.
 - A promise of a ranking, a mention, traffic or revenue. The guarantee is the only promise of outcome.
 - A pace beyond the current wording in `docs/SPEC.md` §1 *The pace*.
-- A caveat, condition or "what we don't do" in a selling position. A limit a buyer must know is said once, in the FAQ or the Terms (`docs/PROCESS.md` rule 7).
 - A figure typed by hand. Prices, dates, counts and savings are slots (`{price}`, `{listPrice}`, `{endsOn}`, `{left}`, `{places}`, `{saving}`, `{yearSaving}`, `{guaranteeDays}`, `{weekPages}`); name a new slot when one is needed.
 
 ## Where to look
@@ -42,7 +41,7 @@ Before payment, a line stays only if it makes a stranger more likely to scan or 
 |---|---|
 | Every live string | `src/lib/presentation/copy/keys/*.ts` (`offer.ts`, `landing.ts`, `report.ts`, `chrome.ts`, `setup.ts`, `mail.ts`) |
 | The offer as ruled | `docs/SPEC.md` §1 and §3, `src/lib/config/constants/offer.ts` |
-| The rules for words | `docs/SPEC.md` §0, `docs/PROCESS.md` rule 7, `scripts/lib/plain-words.mjs` |
+| Who writes what; the rules for words | `docs/PROCESS.md` rule 7, `docs/SPEC.md` §0, `scripts/lib/plain-words.mjs` |
 | Where a string is drawn | `src/app/(public)/**`, `src/app/(account)/app/**`, `src/lib/mail/templates/**`, `docs/DESIGN.md` |
 | Offer and first-customer material | `marketing/first-customers/*` |
 | Live pages | curl GET `https://reachkit.app/…` |
