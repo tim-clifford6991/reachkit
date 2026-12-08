@@ -384,7 +384,7 @@ export const REPORT_COPY = Object.freeze({
   "free-page.row.format": "Type of page",
   // Shown only once the page is written: its stored first lines, a source they cite, and what they are.
   "free-page.source": "from {source}",
-  "free-page.caption": "The first lines, written by AI from your site. We email you the full page.",
+  "free-page.caption": "The first lines, written by AI from your site. We email you a link to the whole page.",
   "free-page.format.answer_page": "An answer page",
   "free-page.format.comparison_page": "A comparison page",
   "free-page.format.format_page": "A comparison, alternative, integration or template page",

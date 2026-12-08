@@ -193,16 +193,16 @@ export async function composePreview(kind: PreviewKind): Promise<PreviewMail> {
     case "first-page": {
       const { buildFirstPage } = await import("../../../src/lib/mail/templates/first-page");
       const mail = buildFirstPage({
-        email: "you@example.com",
+        leadId: "00000000-0000-4000-8000-000000000000", email: "you@example.com", domain: "example.com",
         pageTitle: "How to choose onboarding software",
         markdown: "# How to choose onboarding software\n\nThe complete page, as written.",
         targetQuery: "best onboarding tools",
-        volume: measured(2400, AT),
+        volume: measured(2400, AT), rival: measured("rival.example", AT),
         pagesFound: 14,
       });
       return composeMail({
         kind,
-        subject: mail.subject,
+        subject: mail.subject, subjectVars: mail.subjectVars,
         preheader: mail.preheader,
         blocks: mail.blocks,
         reason: mail.reason,

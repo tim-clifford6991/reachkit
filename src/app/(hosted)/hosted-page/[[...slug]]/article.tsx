@@ -12,7 +12,8 @@
 // What the page holds and why is `page.tsx`'s header, beside this file.
 import type React from "react";
 import { HOSTED_BODY_CLASSES, HOSTED_GUIDES_CLASSES } from "../body-classes";
-import { sectionAt, titleKey, whereWhenOf } from "./sections";
+import { sectionAt, whereWhenOf } from "./sections";
+import { readingMinutes, withoutRepeatedTitle } from "./body";
 import { copy, readIn, readerLanguage, readerTag, readingIn } from "@/lib/presentation/copy/reader";
 import { localeTag } from "@/lib/locale/locales";
 import { siteLocale } from "@/lib/locale/site";
@@ -196,26 +197,6 @@ function sourceLineFor(page: HostedPage): { text: string; href: string | null } 
 
 /** The id of the sources heading the page draws where its body has none. */
 const SOURCES_ID = "sources";
-
-/** The body without a leading heading that repeats the page's title (SPEC
- *  §7, 2026-09-29): the title is the page's one `<h1>`, printed above the
- *  body, and a writer that also opens the body with it prints it twice. */
-function withoutRepeatedTitle(blocks: readonly Block[], title: string): Block[] {
-  const [first, ...rest] = blocks;
-  if (first?.kind === "heading" && titleKey(inlineText(first.children)) === titleKey(title)) {
-    return rest;
-  }
-  return [...blocks];
-}
-
-/** How many words a minute the reading time assumes. */
-const WORDS_A_MINUTE = 220;
-
-/** The page's reading time in whole minutes, never less than one. */
-function readingMinutes(bodyMd: string): number {
-  const words = bodyMd.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
-  return Math.max(1, Math.round(words / WORDS_A_MINUTE));
-}
 
 /** How many related guides an article's foot shows: one row of cards. */
 const RELATED_GUIDES = 3;

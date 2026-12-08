@@ -1,0 +1,26 @@
+// BUILD §2.5 — a lead's free page at its own link, `/first-page/{leadId}`, and the mail that sends them there (Selling copy on the issue).
+// New mail keys live here because `mail.ts` is over its line cap.
+import type { CopyPartition } from "../registry.ts";
+
+export const FIRST_PAGE_COPY = Object.freeze({
+  "first-page.meta.title": "{domain} · Your free page · ReachKit",
+  "first-page.title": "Your First Page Is Written",
+  "first-page.lead": "Buyers search this, and no page on your site answers it. This one does.",
+  "first-page.chip.search": "Answers “{search}”",
+  "first-page.chip.beats": "Answered today by {competitor}",
+  "first-page.copy": "Copy the Page",
+  "first-page.copy.done": "Copied with its formatting. Paste it into your site’s editor.",
+  "first-page.copy.failed": "Your browser didn’t allow the copy. Select the page’s text and copy it instead.",
+  "first-page.not-live": "Not live yet",
+  "first-page.caption": "Written by AI from your site. This link is on no public page.",
+  "first-page.list.here": "This Page",
+  "first-page.writing.title": "We’re Writing Your Page",
+  "first-page.writing.line": "We email you when it’s written. If we can’t write it, we tell you why.",
+  "first-page.failed.title": "No Free Page to Show",
+  "first-page.report": "Open Your Report",
+
+  "mail.firstPage.lead": "We wrote this page for {domain} from your own site. It’s not live yet.",
+  "mail.firstPage.caption": "The first lines, written by AI from your site.",
+  "mail.firstPage.button": "Read My Page",
+  "mail.firstPage.first_of_n.one": "It’s the one page we found for your site.",
+}) satisfies CopyPartition;

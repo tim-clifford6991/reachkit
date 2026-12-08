@@ -10,7 +10,8 @@ import { FIRST_PAGE_ANCHOR } from "../_problems/cards";
 import { NURTURE_MAX_TOUCHES } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { fromStored, renderGenerated } from "@/lib/presentation/generated";
-import { inlineText, parseMarkdown, type Inline } from "@/lib/publish/render/markdown";
+import { firstLinesOf, type FirstLine } from "@/lib/presentation/first-lines";
+import { hostFor } from "@/lib/publish/destinations/hosted/label";
 import type { FreePageSection } from "@/lib/scan/report";
 import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { RetryPart } from "@/lib/scan/retry";
@@ -44,77 +45,15 @@ function Row(p: { label: string; children: React.ReactNode; className?: string }
   );
 }
 
-/** How much of the written page's opening the card shows: a preview, not the page. */
-const LINES_MAX_CHARS = 220;
-const ELLIPSIS = "…";
-
-type Line = { kind: "text"; text: string } | { kind: "source"; source: string };
-
-/** A cited address as the board draws it: host and path, no scheme or `www.`. */
-function sourceOf(href: string): string | null {
-  try {
-    const url = new URL(href);
-    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-    const path = url.pathname.replace(/\/+$/, "");
-    return url.hostname.replace(/^www\./, "") + path;
-  } catch {
-    return null;
-  }
-}
-
-function linesOfInlines(inlines: readonly Inline[]): Line[] {
-  return inlines.flatMap((inline): Line[] => {
-    if (inline.kind === "text" || inline.kind === "code") return [{ kind: "text", text: inline.text }];
-    if (inline.kind !== "link") return linesOfInlines(inline.children);
-    const source = sourceOf(inline.href);
-    const words = inlineText(inline.children);
-    if (source === null) return [{ kind: "text", text: words }];
-    return [...(words === inline.href || words === "" ? [] : [{ kind: "text" as const, text: `${words} ` }]), { kind: "source", source }];
-  });
-}
-
-/** The written page's opening paragraphs, its links read as sources, cut at a
- *  word under the limit and always ended with an ellipsis. */
-export function firstLinesOf(markdown: string): Line[] {
-  const paragraphs = parseMarkdown(markdown).flatMap((block) =>
-    block.kind === "paragraph" ? [block] : block.kind === "answer" ? block.children.filter((c) => c.kind === "paragraph") : []
-  );
-  const lines = paragraphs.flatMap((paragraph, i) => [
-    ...(i === 0 ? [] : [{ kind: "text" as const, text: " " }]),
-    ...linesOfInlines(paragraph.children),
-  ]);
-  const out: Line[] = [];
-  let room = LINES_MAX_CHARS;
-  for (const line of lines) {
-    if (line.kind === "source") {
-      out.push(line);
-      continue;
-    }
-    const text = line.text.replace(/\s+/g, " ");
-    if (text.length > room) {
-      const clipped = text.slice(0, room);
-      const lastSpace = clipped.lastIndexOf(" ");
-      out.push({ kind: "text", text: lastSpace > 0 ? clipped.slice(0, lastSpace) : clipped });
-      break;
-    }
-    out.push({ kind: "text", text });
-    room -= text.length;
-  }
-  const last = out.at(-1);
-  if (last?.kind === "text") out[out.length - 1] = { kind: "text", text: last.text.trimEnd() + ELLIPSIS };
-  else out.push({ kind: "text", text: ` ${ELLIPSIS}` });
-  return out;
-}
-
 /** Once written, the page's stored title and first lines in a browser frame,
  *  with the caption that says what they are (owner R26). */
-function FirstLines(p: { address: string; title: string; lines: Line[]; label: string }): React.JSX.Element {
+function FirstLines(p: { address: string; title: string; lines: FirstLine[]; label: string }): React.JSX.Element {
   return (
     <figure className="flex min-w-0 flex-col gap-2" data-testid="first-page-preview">
       <div className="mockup-browser border-base-300 bg-base-100 border">
         <div className="mockup-browser-toolbar">
-          <div className="input w-full min-w-0">
-            <span className="truncate">{p.address}</span>
+          <div className="input h-auto w-full min-w-0 py-1">
+            <span className="min-w-0 font-mono break-all whitespace-normal">{p.address}</span>
           </div>
         </div>
         <div className="border-base-300 flex flex-col gap-2 border-t px-5 py-4">
@@ -165,7 +104,8 @@ export function FreePageCard(p: {
         };
   const title = renderGenerated(written?.title ?? section.title, written ?? proposed);
   const slug = renderGenerated(section.slug, written ?? proposed);
-  const address = `${p.domain}/${slug.text}`;
+  // The hosted address the page would go live at, never a path on their own domain (SPEC §5).
+  const address = `${hostFor({ label: null, domain: p.domain })}/${slug.text}`;
   const body = written === null ? null : renderGenerated(written.body, written);
 
   return (
@@ -178,8 +118,8 @@ export function FreePageCard(p: {
         <h2 id="first-page-h" className="line-clamp-1 text-2xl font-bold" title={title.text}>
           {title.text}
         </h2>
-        <p className="text-base-content/70 -mt-2 flex flex-wrap gap-x-2 text-xs" data-testid="first-page-address">
-          <Num>{address}</Num>
+        <p className="text-base-content/70 -mt-2 flex min-w-0 flex-wrap gap-x-2 text-xs" data-testid="first-page-address">
+          <span className="min-w-0 font-mono break-all whitespace-normal">{address}</span>
           <span>{slug.label}</span>
         </p>
         <dl className="flex flex-col" data-testid="first-page-facts">

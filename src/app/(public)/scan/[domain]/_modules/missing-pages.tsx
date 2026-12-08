@@ -12,7 +12,7 @@ function tallyOf(count: number, free: boolean): string {
   return [...(free ? [copy("report.list.free")] : []), ...(rest > 0 ? [copy("report.list.write", { count: String(rest) })] : [])].join(" · ");
 }
 
-function Row(p: { page: MissingPage; n: number; free: boolean }): React.JSX.Element {
+function Row(p: { page: MissingPage; n: number; free: boolean; here?: string }): React.JSX.Element {
   return (
     <li className={`border-base-300 flex min-w-0 items-center gap-3 border-t px-4 py-2 ${p.free ? "bg-(--ok-bg)" : ""}`}>
       <span className="num text-base-content/70 w-5 shrink-0 text-xs">{p.n}</span>
@@ -26,7 +26,9 @@ function Row(p: { page: MissingPage; n: number; free: boolean }): React.JSX.Elem
           </span>
         )}
       </span>
-      {p.free ? (
+      {p.free && p.here !== undefined ? (
+        <span className="text-success shrink-0 text-sm font-semibold">{p.here}</span>
+      ) : p.free ? (
         <a href={`#${FIRST_PAGE_ANCHOR}`} className="link link-success shrink-0 text-sm font-semibold">
           {copy("report.list.read")}
         </a>
@@ -38,7 +40,12 @@ function Row(p: { page: MissingPage; n: number; free: boolean }): React.JSX.Elem
 }
 
 /** Every search the report found the site missing from, the free one first; nothing is drawn where there are none. */
-export function MissingPagesList(p: { pages: readonly MissingPage[]; freeSearch: string | null }): React.JSX.Element | null {
+export function MissingPagesList(p: {
+  pages: readonly MissingPage[];
+  freeSearch: string | null;
+  /** Row 1's words where the free page is the one on screen, so it links nowhere. */
+  here?: string;
+}): React.JSX.Element | null {
   if (p.pages.length === 0) return null;
   const free = p.freeSearch === null ? -1 : p.pages.findIndex((page) => page.search === p.freeSearch);
   const pages = free <= 0 ? p.pages : [p.pages[free]!, ...p.pages.slice(0, free), ...p.pages.slice(free + 1)];
@@ -53,7 +60,7 @@ export function MissingPagesList(p: { pages: readonly MissingPage[]; freeSearch:
       </div>
       <ol role="list" className="list-none">
         {pages.map((page, i) => (
-          <Row key={`${i}-${page.search}`} page={page} n={i + 1} free={free !== -1 && i === 0} />
+          <Row key={`${i}-${page.search}`} page={page} n={i + 1} free={free !== -1 && i === 0} here={p.here} />
         ))}
       </ol>
     </section>
