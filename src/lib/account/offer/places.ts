@@ -1,6 +1,6 @@
-// src/lib/account/offer/places.ts — the founder places: the first live paid checkouts started before the end hold one each, never freed.
+// src/lib/account/offer/places.ts — the founder places: the first live paid checkouts started before the Founding 20 Launch ends hold one each, never freed.
 // The `offer_spots` table comment still says "first-50 … freed_at on a full refund"; that is stale: nothing writes `freed_at`.
-import { LAUNCH_ENDS_AT, OFFER_PLACES } from "@/lib/config/constants";
+import { FOUNDING_ENDS_AT, OFFER_PLACES } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { dbAdmin } from "@/lib/db";
 
@@ -50,7 +50,7 @@ export type PlaceOutcome = number | "held" | "excluded" | "full" | "ended" | "fa
 export async function takePlace(a: { userId: string; subscriptionId: string | null; email: string; livemode: boolean; at: Date }): Promise<PlaceOutcome> {
   const owner = env.OWNER_EMAILS.some((address) => address.toLowerCase() === a.email.toLowerCase());
   if (!a.livemode || owner || a.subscriptionId === null) return "excluded";
-  if (a.at.getTime() >= Date.parse(LAUNCH_ENDS_AT)) return "ended";
+  if (a.at.getTime() >= Date.parse(FOUNDING_ENDS_AT)) return "ended";
   try {
     // One place per business, even when a cancel and restart brings a new subscription.
     if ((await offerStore().heldBy(a.userId)) !== null) return "held";

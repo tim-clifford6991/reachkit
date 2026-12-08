@@ -1,7 +1,7 @@
 // BUILD §4.2 — at most three touches a domain per address, at 24h, 72h and 168h, stopping on conversion or opt-out.
 // Each touch's subject and line are indexed by a touch-number type with no fourth entry, so a fourth touch does not compile.
 // The one lead kind registered `stoppable: 'opt-out'`: the address-wide suppression store exists to stop this mail.
-import { LAUNCH_SLOTS, launchState, priceAt } from "@/lib/account/offer/launch";
+import { launchState, offerSlots, priceAt } from "@/lib/account/offer/launch";
 import { WEEK_PLAN } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
@@ -15,10 +15,10 @@ function offerHref(): string {
   return new URL("/pricing", env.NEXT_PUBLIC_APP_URL).toString();
 }
 
-/** The price a mail sent at `at` offers: the launch price and its date before the end, the list price after it. */
+/** The price a mail sent at `at` offers: the sale's price and its end while one runs, the list price after. */
 export function offerPriceAt(at: Date): string {
   if (launchState(at).arm === "after") return copy("mail.offer.plain", { price: priceAt(at) });
-  return copy("mail.offer.price", LAUNCH_SLOTS);
+  return copy("mail.offer.price", offerSlots(at));
 }
 
 /** 1, 2 or 3 — REQ-010 c9's "at most three", stated as a type. */

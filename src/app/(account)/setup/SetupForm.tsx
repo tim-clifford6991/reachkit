@@ -40,8 +40,8 @@ import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from
 import { useRouter } from "next/navigation";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { Clock4, ExternalLink } from "lucide-react";
-import { GUARANTEE_DAYS, OFFER_BOOKING_URL } from "@/lib/config/constants";
-import { LAUNCH_SLOTS } from "@/lib/account/offer/launch";
+import { GUARANTEE_DAYS, OFFER_BOOKING_URL, PRICE_EUR_CENTS } from "@/lib/config/constants";
+import { euros } from "@/lib/account/offer/launch";
 import { Surface } from "@/ui/layout";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import {
@@ -550,12 +550,14 @@ function SetupOffer(p: { launchPrice: string | null; place: number | null; late:
   if (p.place !== null) {
     return (
       <p className="min-w-0 text-(length:--t-sm) text-base-content/80 wrap-anywhere" data-testid="setup-offer">
-        {`${copy("offer.setup.place", { ...LAUNCH_SLOTS, place: String(p.place), price: p.launchPrice ?? LAUNCH_SLOTS.price })} ${copy("offer.setup.help")} `}
+        {/* A place is only taken at the Founding 20 Launch price. */}
+        <strong>{copy("offer.setup.place", { place: String(p.place) })}</strong>
+        {` ${copy("offer.setup.place.line", { price: p.launchPrice ?? euros(PRICE_EUR_CENTS) })} `}
         {OFFER_BOOKING_URL === "" ? (
           mail(copy("offer.founder"))
         ) : (
           <a className="link link-primary inline-flex items-center gap-1" href={OFFER_BOOKING_URL} target="_blank" rel="noopener">
-            {copy("offer.setup.book", LAUNCH_SLOTS)}
+            {copy("offer.setup.book")}
             <ExternalLink aria-hidden size={16} strokeWidth={1.75} />
             <span className="sr-only">{copy("draft.live.new-tab")}</span>
           </a>
@@ -565,13 +567,16 @@ function SetupOffer(p: { launchPrice: string | null; place: number | null; late:
   }
   // The address sits inside the sentence, so the sentence is split around it to draw it as a link.
   const [before = "", after = ""] = copy("offer.setup.help.all", { address: "\u0000" }).split("\u0000");
-  const lead = [
-    p.launchPrice === null ? null : copy("offer.setup.lock", { price: p.launchPrice }),
-    p.launchPrice === null || !p.late ? null : copy("offer.setup.late", { price: p.launchPrice, guaranteeDays: String(GUARANTEE_DAYS) }),
-  ].filter((part) => part !== null);
+  const lead =
+    p.launchPrice === null
+      ? null
+      : p.late
+        ? copy("offer.setup.late", { guaranteeDays: String(GUARANTEE_DAYS) })
+        : copy("offer.setup.lock.line");
   return (
     <p className="min-w-0 text-(length:--t-sm) text-base-content/80 wrap-anywhere" data-testid="setup-offer">
-      {lead.map((part) => `${part} `).join("")}
+      {p.launchPrice === null ? null : <strong>{copy("offer.setup.lock", { price: p.launchPrice })}</strong>}
+      {lead === null ? null : ` ${lead} `}
       {before}
       {mail(address)}
       {after}

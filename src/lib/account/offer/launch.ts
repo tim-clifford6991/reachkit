@@ -1,26 +1,50 @@
 // The launch offer's one clock rule and its printed figures, for the server and the browser alike; it imports no database.
-import { GUARANTEE_DAYS, LAUNCH_ENDS_AT, LIST_PRICE_EUR_CENTS, OFFER_CALL_MINUTES, OFFER_PLACES, PRICE_EUR_CENTS } from "@/lib/config/constants";
+import {
+  FOUNDING_ENDS_AT,
+  GUARANTEE_DAYS,
+  KICKSTART_ENDS_AT,
+  KICKSTART_PRICE_EUR_CENTS,
+  LIST_PRICE_EUR_CENTS,
+  OFFER_CALL_MINUTES,
+  OFFER_PLACES,
+  PRICE_EUR_CENTS,
+} from "@/lib/config/constants";
 
 const DAY_MS = 86_400_000;
-const END_MS = Date.parse(LAUNCH_ENDS_AT);
-/** The day count starts this many days before the end. */
+/** The day count starts this many days before a sale's end. */
 const COUNT_DAYS = 14;
 /** The places left are said once this many are taken; below it, "for the first {places}". */
 const PLACES_SAID_FROM = 5;
 
-/** `days` is whole days left, rounded up, and only meaningful before the end. */
-export type LaunchState = { arm: "before" | "count" | "after"; days: number };
+/** The two sales in order, each with its copy name; the standing price follows the last. */
+const SALES = [
+  { phase: "launch", name: "offer.name.launch", cents: PRICE_EUR_CENTS, ends: Date.parse(FOUNDING_ENDS_AT) },
+  { phase: "kickstart", name: "offer.name.kickstart", cents: KICKSTART_PRICE_EUR_CENTS, ends: Date.parse(KICKSTART_ENDS_AT) },
+] as const;
 
-/** Decided against the end as one fixed moment, never the reader's local date. */
-export function launchState(at: Date): LaunchState {
-  const days = Math.ceil((END_MS - at.getTime()) / DAY_MS);
-  if (days <= 0) return { arm: "after", days: 0 };
-  return { arm: days > COUNT_DAYS ? "before" : "count", days };
+export type Phase = (typeof SALES)[number]["phase"] | "standing";
+
+/** The phase at `at` as fixed UTC instants, with its sale: the open one, or the last once all have ended. */
+export function phaseAt(at: Date): { phase: Phase; sale: (typeof SALES)[number]; nextCents: number } {
+  const open = SALES.findIndex((sale) => at.getTime() < sale.ends);
+  const i = open === -1 ? SALES.length - 1 : open;
+  return { phase: open === -1 ? "standing" : SALES[i].phase, sale: SALES[i], nextCents: SALES[i + 1]?.cents ?? LIST_PRICE_EUR_CENTS };
+}
+
+/** `days` is whole days left to `ends`, rounded up, and only meaningful before it. */
+export type LaunchState = { arm: "before" | "count" | "after"; days: number; ends: number };
+
+/** Counted to the sale's end as one fixed moment, never the reader's local date; the browser passes the served sale's end. */
+export function launchState(at: Date, ends: number = phaseAt(at).sale.ends): LaunchState {
+  const days = Math.ceil((ends - at.getTime()) / DAY_MS);
+  if (days <= 0) return { arm: "after", days: 0, ends };
+  return { arm: days > COUNT_DAYS ? "before" : "count", days, ends };
 }
 
 /** The monthly price of a subscription whose checkout starts at `at`. */
 export function priceCentsAt(at: Date): number {
-  return at.getTime() < END_MS ? PRICE_EUR_CENTS : LIST_PRICE_EUR_CENTS;
+  const { phase, sale } = phaseAt(at);
+  return phase === "standing" ? LIST_PRICE_EUR_CENTS : sale.cents;
 }
 
 /** A whole-euro amount as printed: "€49". */
@@ -29,19 +53,22 @@ export const euros = (cents: number): string => `€${cents / 100}`;
 const utc = (ms: number, year: boolean): string =>
   new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}), timeZone: "UTC" });
 
-/** Every figure the offer's strings take through their slots; no copy key types one. */
-export const LAUNCH_SLOTS = Object.freeze({
-  price: euros(PRICE_EUR_CENTS),
-  listPrice: euros(LIST_PRICE_EUR_CENTS),
-  /** The launch's last UTC day: "15 Jan". */
-  endsOn: utc(END_MS - 1, false),
-  endsOnFull: utc(END_MS - 1, true),
-  listFrom: utc(END_MS, true),
-  guaranteeDays: String(GUARANTEE_DAYS),
-  yearSaving: euros(12 * (LIST_PRICE_EUR_CENTS - PRICE_EUR_CENTS)),
-  places: String(OFFER_PLACES),
-  callMinutes: String(OFFER_CALL_MINUTES),
-});
+/** Every figure the offer's strings take through their slots at `at`: the sale's, with `listPrice` the price after it. */
+export function offerSlots(at: Date) {
+  const { sale, nextCents } = phaseAt(at);
+  return {
+    price: euros(sale.cents),
+    listPrice: euros(nextCents),
+    /** The sale's last UTC day: "31 Dec". */
+    endsOn: utc(sale.ends - 1, false),
+    endsOnFull: utc(sale.ends - 1, true),
+    listFrom: utc(sale.ends, true),
+    guaranteeDays: String(GUARANTEE_DAYS),
+    yearSaving: euros(12 * (LIST_PRICE_EUR_CENTS - sale.cents)),
+    places: String(OFFER_PLACES),
+    callMinutes: String(OFFER_CALL_MINUTES),
+  };
+}
 
 /** The price a checkout started at `at` is sold, as printed. */
 export const priceAt = (at: Date): string => euros(priceCentsAt(at));

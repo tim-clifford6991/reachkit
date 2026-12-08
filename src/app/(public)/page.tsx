@@ -61,7 +61,7 @@ import { JsonLd, homeSchemas } from "./_seo/structured";
 import { marked } from "./_library/head";
 import { OfferLine } from "./_chrome/OfferLine";
 import { ByLaunch } from "./_chrome/launch-leaf";
-import { LAUNCH_SLOTS, launchState, priceAt } from "@/lib/account/offer/launch";
+import { launchState, offerSlots, phaseAt, priceAt } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
 import { PhoneOfferBar } from "./scan/[domain]/_modules/pricing";
 import { startCheckout } from "./pricing/actions";
@@ -270,7 +270,7 @@ export default function LandingPage(props: {
                     <span className="text-base-content/70 text-lg">{copy("landing.price.month")}</span>
                     <ByLaunch
                       served={launchState(now())}
-                      launch={<span className="badge badge-soft badge-primary self-center">{copy("offer.card.badge", { name: copy("offer.name") })}</span>}
+                      launch={<span className="badge badge-soft badge-primary self-center">{copy("offer.card.badge", { name: copy(phaseAt(now()).sale.name) })}</span>}
                       after={null}
                     />
                   </p>
@@ -279,12 +279,12 @@ export default function LandingPage(props: {
                     <span className="text-base-content/70">{copy("landing.plan.terms")}</span>
                     <ByLaunch
                       served={launchState(now())}
-                      launch={<span className="font-semibold">{copy("offer.card.later.line", LAUNCH_SLOTS)}</span>}
+                      launch={<span className="font-semibold">{copy("offer.card.later.line", offerSlots(now()))}</span>}
                       after={null}
                     />
                     <span className="flex items-center gap-2 font-semibold">
                       <ShieldCheck size={18} strokeWidth={1.75} aria-hidden className="text-success shrink-0" />
-                      {copy("offer.guarantee.title", LAUNCH_SLOTS)}
+                      {copy("offer.guarantee.title", offerSlots(now()))}
                     </span>
                   </div>
                 </div>

@@ -57,11 +57,11 @@ import { PUBLIC_ROUTE_SEO } from "../../_seo/routes";
 import { publicMetadata } from "../../_seo/metadata";
 import { CHECKOUT_QUERY_KEY, refusalIn, type PricingSearchParams } from "../../pricing/state";
 import { placesTaken } from "@/lib/account/offer/places";
-import { launchState } from "@/lib/account/offer/launch";
+import { phaseAt } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
 
-/** The founder places taken, read on the server for the report's close; none is read once the launch has ended. */
-const takenNow = async (): Promise<number | null> => (launchState(now()).arm === "after" ? null : ((await placesTaken())?.taken ?? null));
+/** The founder places taken, read on the server for the report's close; none is read once the Founding 20 Launch has ended. */
+const takenNow = async (): Promise<number | null> => (phaseAt(now()).phase !== "launch" ? null : ((await placesTaken())?.taken ?? null));
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;

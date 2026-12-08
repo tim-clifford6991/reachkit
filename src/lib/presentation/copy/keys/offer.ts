@@ -58,7 +58,8 @@ export const OFFER_COPY = Object.freeze({
   "offer.checkout.refused.limit": "Your network has started too many checkouts this hour. Checkout works again within the hour, or now on another connection, like mobile data.",
 
   // The launch offer: every figure and date is a slot from `constants/offer.ts` and `account/offer/launch.ts`.
-  "offer.name": "Get Found Launch",
+  "offer.name.launch": "Founding 20 Launch",
+  "offer.name.kickstart": "New Year Kickstart",
   "offer.launch.line": "Start by {endsOn}: {price} a month while you stay. {listPrice} for new customers after.",
   "offer.launch.days": "{days} days left: {price} a month while you stay. {listPrice} for new customers after.",
   "offer.launch.last": "Final hours: {price} a month while you stay. {listPrice} for new customers after.",
@@ -83,13 +84,14 @@ export const OFFER_COPY = Object.freeze({
   "offer.billing.since": "Customer since",
   "offer.billing.checkin": "Next check-in",
   "offer.founder": "Email the Founder",
-  "offer.setup.lock": "You’re a launch customer: your price stays {price} a month as long as you stay.",
-  "offer.setup.place": "You have founder place {place} of {places}. Your price stays {price} a month.",
+  "offer.setup.lock": "{price} a Month. Locked.",
+  "offer.setup.lock.line": "Yours while you stay. Guarantee included.",
+  "offer.setup.place": "Founding Place {place} Is Yours.",
+  "offer.setup.place.line": "{price} a month, locked while you stay. Next: your setup call.",
   "offer.setup.help.all": "Stuck? Email us at {address} and we’ll help you finish.",
   "offer.setup.late": "You keep the full plan and the {guaranteeDays}-Day Worth-It Guarantee. The founder places filled up just before you started.",
   "offer.billing.place": "Founder place {place} of {places}",
-  "offer.setup.help": "Stuck? We’ll set it up with you on a call.",
-  "offer.setup.book": "Book {callMinutes} Minutes",
+  "offer.setup.book": "Book My Setup Call",
   // The price a lead or former customer is offered at send time: the launch price before the end, the plain one after.
   // The pricing card, top to bottom: what you get, its cost elsewhere, how that is valued, the founder's extras, and the price.
   "offer.card.found.title": "Get Found on Google and AI",
