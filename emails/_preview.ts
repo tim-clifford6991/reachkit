@@ -32,3 +32,9 @@ export async function previewWeek(week: "page" | "hard" | "first"): Promise<Reac
   const { composeWeekly } = await import("../tests/mail/preview/kinds");
   return (await composeWeekly(week)).document;
 }
+
+/** A launch deadline mail: a state of the `nurture` kind above, filed in `variants/`. */
+export async function previewDeadline(mail: "open" | "three" | "last"): Promise<ReactNode> {
+  const { composeDeadline } = await import("../tests/mail/preview/kinds");
+  return (await composeDeadline(mail)).document;
+}

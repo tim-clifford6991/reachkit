@@ -533,7 +533,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.weekly.rival.added": "New competitor: {rival}. {reason}",
   "mail.weekly.rival.dropped": "We no longer compare you with {rival}.",
   "mail.weekly.action": "Open Your Overview",
-  "mail.nurture.action": "Start Now for {price} a Month",
+  "mail.nurture.action": "Start Now for {price}",
 
   // ── The one mail nobody outside this company ever receives (issue #329,
   // BUILD §6.5): the owner, told that the product's daily spend crossed a

@@ -34,6 +34,7 @@ interface ComposeCommon {
   subjectVars?: CopyVars;
   /** The inbox line after the subject; hidden in the body, so the plain-text twin does not carry it. */
   preheader?: CopyKey;
+  preheaderVars?: CopyVars;
   blocks: readonly MailBlock[];
   /** S20's footer line: why this mail arrived. Optional only for the kinds `tests/mail/shell/footer.test.ts` names. */
   reason?: CopyKey;
@@ -153,7 +154,7 @@ function partsOf(m: ComposeInput): ComposedMailParts {
       m.reason === undefined || COPY[m.reason] === "" ? null : copy(m.reason, m.reasonVars),
     imprint,
   };
-  const preheader = m.preheader === undefined ? null : copy(m.preheader);
+  const preheader = m.preheader === undefined ? null : copy(m.preheader, m.preheaderVars);
 
   // Both renderers read `omit.ts`; this asserts no local edit made them disagree.
   if (htmlBody.omitted.join(",") !== textBody.omitted.join(",")) {

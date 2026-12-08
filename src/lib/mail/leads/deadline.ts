@@ -1,0 +1,121 @@
+// The launch's three deadline mails: one of each per address, inside its lead's three notes, never two selling mails a day,
+// and only inside each mail's window while the launch runs. The mark on the lead makes a re-run send nothing twice.
+import { accountStore } from "@/lib/account/store";
+import { LAST_HOURS_MS, SALES } from "@/lib/account/offer/launch";
+import { placesTaken } from "@/lib/account/offer/places";
+import { NURTURE_H, NURTURE_MAX_TOUCHES, OPENING_MAIL_UNTIL } from "@/lib/config/constants";
+import { env } from "@/lib/config/env";
+import { buildDeadline, type DeadlineMail } from "../templates/nurture/deadline";
+import { sendEmail } from "../send";
+import { hoursAfter } from "./clock";
+import { leadStore, type DeadlineLead, type LeadRow } from "./store";
+
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+/** A mail that names the time left is sent at most an hour late, or never. */
+const DATED_LATE_MS = HOUR_MS;
+
+function log(a: Record<string, unknown>): void {
+  console.log(JSON.stringify({ event: "deadline_mail", ...a }));
+}
+
+/** The two dated mails, as instants from the launch's one end. */
+function datedMails(): readonly { mail: DeadlineMail; at: number }[] {
+  const ends = SALES[0].ends;
+  return [
+    { mail: "three", at: ends - LAST_HOURS_MS },
+    { mail: "last", at: ends - DAY_MS },
+  ];
+}
+
+/** When the opening-day mail first went, which starts its 24 hours; `null` before the first send. */
+function openedAt(leads: readonly DeadlineLead[]): number | null {
+  const sent = leads.map((lead) => lead.deadline_mails.open).filter((at): at is string => at !== undefined).map(Date.parse);
+  return sent.length === 0 ? null : Math.min(...sent);
+}
+
+/** The newest selling mail this lead was sent, nurture or deadline, read from its stored clock. */
+export function lastSellingAt(lead: Pick<LeadRow, "deadline_mails" | "touch_count" | "sequence_started_at">): number {
+  const marks = Object.values(lead.deadline_mails).map(Date.parse);
+  const nurtured = lead.touch_count - marks.length;
+  const touch =
+    lead.sequence_started_at !== null && nurtured > 0
+      ? hoursAfter(new Date(lead.sequence_started_at), NURTURE_H[Math.min(nurtured, NURTURE_H.length) - 1] as number).getTime()
+      : 0;
+  return Math.max(touch, ...marks);
+}
+
+/** The lead an address's mail is about: its newest finished report with a note left, never a test site's. */
+function target(leads: readonly DeadlineLead[], testDomains: ReadonlySet<string>): DeadlineLead | null {
+  const open = leads.filter((lead) => lead.touch_count < NURTURE_MAX_TOUCHES && !testDomains.has(lead.domain.toLowerCase()));
+  return open.sort((left, right) => right.scanned_at.localeCompare(left.scanned_at))[0] ?? null;
+}
+
+/** Sends the mail due at `now`, if any, to every address owed it; returns how many went. */
+export async function sendDeadlineMails(now: Date): Promise<number> {
+  const at = now.getTime();
+  // Only production opens the launch: dev shares the database, and a fixture's clock is no opening day.
+  if (process.env.VERCEL_ENV !== "production" || at >= SALES[0].ends) return 0;
+
+  const dated = datedMails();
+  const openUntil = Date.parse(OPENING_MAIL_UNTIL);
+  const due = dated.find(({ at: start }) => at >= start && at < start + DATED_LATE_MS)?.mail ?? (at < openUntil ? "open" : null);
+  // The hour after a window closes: a mail no lead carries was dropped, said once.
+  const closed = [...dated.map(({ mail, at: start }) => ({ mail, end: start + DATED_LATE_MS })), { mail: "open" as const, end: openUntil }]
+    .find(({ end }) => at >= end && at < end + HOUR_MS)?.mail ?? null;
+  if (due === null && closed === null) return 0;
+
+  const store = leadStore();
+  const read = await store.deadlineAudience();
+  if (!read.ok) return 0;
+  if (closed !== null && !read.leads.some((lead) => lead.deadline_mails[closed] !== undefined)) log({ mail: closed, outcome: "dropped", reason: "window passed" });
+  if (due === null) return 0;
+
+  const opened = openedAt(read.leads);
+  if (due === "open" && opened !== null && at >= opened + DAY_MS) return 0;
+
+  const owners = new Set(env.OWNER_EMAILS.map((address) => address.toLowerCase()));
+  const testDomains = new Set(read.testDomains);
+  const byAddress = new Map<string, DeadlineLead[]>();
+  for (const lead of read.leads) {
+    const address = lead.email.toLowerCase();
+    byAddress.set(address, [...(byAddress.get(address) ?? []), lead]);
+  }
+
+  let places: Awaited<ReturnType<typeof placesTaken>> | undefined;
+  let sent = 0;
+  for (const [address, leads] of byAddress) {
+    if (owners.has(address) || leads.some((lead) => lead.converted_at !== null || lead.deadline_mails[due] !== undefined)) continue;
+    const lead = target(leads, testDomains);
+    if (lead === null) continue;
+    // One selling mail a day: a lead mailed in the last 24 hours waits, inside the window, or misses this one.
+    if (Math.max(...leads.map(lastSellingAt)) > at - DAY_MS) continue;
+    const account = await accountStore().accountByEmail(address);
+    if (!account.ok || account.account !== null) continue;
+
+    places ??= await placesTaken();
+    const letter = buildDeadline({ email: lead.email, domain: lead.domain, mail: due, at: now, left: places?.left ?? null });
+    // The event names the address and the mail, so the vendor's key turns a second run's send into the same mail.
+    const result = await sendEmail({ kind: "nurture", to: lead.email, event: `deadline/${due}`, ...letter });
+    if (!result.sent) {
+      log({ leadId: lead.id, mail: due, outcome: "not-sent", reason: result.reason });
+      continue;
+    }
+
+    const count = lead.touch_count + 1;
+    const running = lead.sequence_state === "running" && lead.sequence_started_at !== null;
+    const next = running && count < NURTURE_MAX_TOUCHES
+      ? Math.max(hoursAfter(new Date(lead.sequence_started_at as string), NURTURE_H[count] as number).getTime(), at + DAY_MS)
+      : null;
+    const marked = await store.patchLead(lead.id, {
+      deadline_mails: { ...lead.deadline_mails, [due]: now.toISOString() },
+      touch_count: count,
+      // This mail is one of the three notes: a running sequence moves its next touch a day on, or finishes.
+      ...(running ? { sequence_state: next === null ? "finished" : "running", next_touch_at: next === null ? null : new Date(next).toISOString() } : {}),
+    });
+    sent += 1;
+    // Sent but unmarked: only the vendor's 24-hour key stops a resend, so it is said.
+    log({ leadId: lead.id, mail: due, outcome: marked.ok ? "sent" : "sent-unmarked", touch: count });
+  }
+  return sent;
+}

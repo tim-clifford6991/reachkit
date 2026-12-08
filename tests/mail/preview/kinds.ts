@@ -319,6 +319,16 @@ export async function composeWeekly(
   });
 }
 
+/** A launch deadline mail on its own day: a `nurture` note, so a state of that kind, filed in `variants/`. The last day shows the places gone. */
+export async function composeDeadline(mail: "open" | "three" | "last"): Promise<PreviewMail> {
+  const composeMail = await composer();
+  const { buildDeadline } = await import("../../../src/lib/mail/templates/nurture/deadline");
+  const { LAST_HOURS_MS, SALES } = await import("../../../src/lib/account/offer/launch");
+  const at = { open: AT, three: new Date(SALES[0].ends - LAST_HOURS_MS), last: new Date(SALES[0].ends - 86_400_000) }[mail];
+  const letter = buildDeadline({ email: "you@example.com", domain: "example.com", mail, at, left: mail === "last" ? 0 : 7 });
+  return composeMail({ kind: "nurture", ...letter });
+}
+
 /** The same Monday send on a week nothing could be measured in: no number, and the whole-mail line says when the next is due. */
 export async function composeUnmeasuredWeek(): Promise<PreviewMail> {
   const composeMail = await composer();

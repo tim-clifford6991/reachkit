@@ -15,6 +15,8 @@ export const RETENTION_MAIL = Object.freeze({
   seenRefreshMinutes: 60,
 } as const);
 export const NURTURE_MAX_TOUCHES = 3 as const;
+/** The opening-day deadline mail is never sent from this instant, however late its first run. */
+export const OPENING_MAIL_UNTIL = "2026-12-10T00:00:00Z" as const;
 export const SEQUENCE_START_DEADLINE_DAYS = 7 as const;
 export const FIRST_PAGE_RETRY_WINDOW_H = 24 as const;
 export const FIRST_PAGE_RETRY_MINUTES = Object.freeze([5, 30, 120, 360, 720, 1440] as const);

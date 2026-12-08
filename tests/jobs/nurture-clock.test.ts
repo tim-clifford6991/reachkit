@@ -185,6 +185,32 @@ describe("a re-run sends nothing — the property that made the clock the safer 
     expect(lead().next_touch_at).toBe(at(NURTURE_H[1]!).toISOString());
   });
 
+  it("a deadline mail run twice in the same minute goes once, as one of the lead's three notes", async () => {
+    const [{ setAccountStore }, { memoryAccountStore, newMemoryAccounts }, { setOfferStore }, { LAST_HOURS_MS, SALES }] = await Promise.all([
+      import("@/lib/account/store"),
+      import("../account/memory-store"),
+      import("@/lib/account/offer/places"),
+      import("@/lib/account/offer/launch"),
+    ]);
+    vi.stubEnv("VERCEL_ENV", "production");
+    setAccountStore(memoryAccountStore(newMemoryAccounts()));
+    setOfferStore({ heldPlaces: async () => [], insert: async () => "failed", heldBy: async () => null });
+    state.reports.set("scan-1", {});
+    state.leads = [blankLead({ id: "lead-1", email: "anna@example.com", domain: "acme.com" })];
+
+    const threeDaysLeft = new Date(SALES[0].ends - LAST_HOURS_MS);
+    await tick(threeDaysLeft);
+    await tick(threeDaysLeft);
+
+    expect(sendCalls).toHaveLength(1);
+    expect(sendCalls[0]?.subject).toBe("mail.deadline.three.subject");
+    expect(lead().touch_count).toBe(1);
+    expect(Object.keys(lead().deadline_mails as object)).toEqual(["three"]);
+    setAccountStore(null);
+    setOfferStore(null);
+    vi.unstubAllEnvs();
+  });
+
   it("a send the seam refused leaves the touch owed, and the next tick tries it again", async () => {
     running();
     sendOutcome.next = { sent: false, reason: "vendor" };
