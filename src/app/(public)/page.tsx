@@ -35,7 +35,7 @@ import type React from "react";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Check, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Sparkles } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { measuredCountryLists } from "@/lib/locale/locales";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
@@ -59,9 +59,7 @@ import { PUBLIC_ROUTE_SEO } from "./_seo/routes";
 import { staticMetadata } from "./_seo/metadata";
 import { JsonLd, homeSchemas } from "./_seo/structured";
 import { marked } from "./_library/head";
-import { offerSlots } from "@/lib/account/offer/launch";
-import { now } from "@/lib/config/now";
-import { PriceBand, PriceHeading } from "./scan/[domain]/_modules/pricing";
+import { Guarantee, PriceBand, PriceHeading } from "./scan/[domain]/_modules/pricing";
 
 const WEEK_PAGES = String(HOW_FACTS.weekPages);
 
@@ -259,12 +257,11 @@ export default function LandingPage(props: {
                 <div className="flex flex-1 flex-col gap-1">
                   <strong className="text-lg font-bold">{copy("landing.plan.one")}</strong>
                   <span className="text-base-content/70">{copy("landing.plan.terms")}</span>
-                  <span className="flex items-center gap-2 font-semibold">
-                    <ShieldCheck size={18} strokeWidth={1.75} aria-hidden className="text-success shrink-0" />
-                    {copy("offer.guarantee.title", offerSlots(now()))}
-                  </span>
                 </div>
-                <FieldCta label={copy("landing.submit.label")} className="btn btn-primary btn-lg" />
+                <div className="flex flex-col gap-3">
+                  <FieldCta label={copy("landing.submit.label")} className="btn btn-primary btn-lg" />
+                  <Guarantee />
+                </div>
               </div>
             </div>
           </div>
