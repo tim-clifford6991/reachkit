@@ -502,7 +502,7 @@ export const REPORT_COPY = Object.freeze({
   "landing.why.sub": "If you’re not in the answer, that buyer never meets you.",
   "landing.start.eyebrow": "How it works",
   "landing.start.heading": "You Scan. We Write. You Watch",
-  "landing.start.cta": "Scan My Site for Free",
+  "landing.start.cta": "Scan My Site",
 
   // ── S1, the owner-approved screen set (2026-09-08) ────────────────────
   //
@@ -581,7 +581,7 @@ export const REPORT_COPY = Object.freeze({
   "landing.faq.approve.q": "Do I have to approve each page?",
   "landing.faq.approve.a": "No. Each page goes live by itself {hours} hours after it is written. You can edit or stop it first, or do nothing.",
   "landing.faq.results.q": "How long until I see results?",
-  "landing.faq.results.a": "Your pages go live in week 1. Each Monday email shows what went live and how your pages are doing.",
+  "landing.faq.results.a": "First pages go live in week 1, once your site is connected. Each Monday email shows what went live and how your pages are doing.",
   "landing.faq.stop.q": "What if I want to stop?",
   "landing.faq.stop.a": "Cancel any time in Settings, and you’re not charged again. You keep a download of every page.",
   "landing.faq.any.q": "Will it work for my business?",
@@ -593,7 +593,7 @@ export const REPORT_COPY = Object.freeze({
   "landing.faq.trial.a": "Yes. Your scan and first page are free, with no account.",
   /** The landing's short answers; How it works and Pricing keep the full ones above. */
   "landing.faq.approve.short": "No. Each page goes live by itself {hours} hours after it is written. You can edit or stop it first.",
-  "landing.faq.results.short": "Pages go live in week 1. Google takes weeks to months; each Monday email shows how your pages are doing.",
+  "landing.faq.results.short": "First pages go live in week 1, once your site is connected. Google takes weeks to months; each Monday email shows how your pages are doing.",
   "landing.faq.stop.short": "Cancel any time in Settings; you’re not charged again. Your export of every page stays available.",
   "landing.faq.german.short": "Yes, sites in {germanCountries} are checked and written in German. Everywhere else gets English.",
   "landing.faq.trial.short": "Yes. Your scan and first page are free, with no account.",

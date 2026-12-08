@@ -182,8 +182,7 @@ function PlainPrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Element {
 
 /** A sale's clock under its line; the last hours say so. */
 function SaleClock(p: { ends: number; s: ReturnType<typeof slotsOf>; line: string; timer?: string }): React.JSX.Element {
-  const words = { ends: p.line, last: copy("offer.ends.last"), timer: p.timer ?? copy("offer.banner.timer", p.s), units: units() };
-  return <Deadline builtAt={now().getTime()} ends={p.ends} words={words} />;
+  return <Deadline builtAt={now().getTime()} ends={p.ends} words={{ ends: p.line, last: copy("offer.ends.last"), timer: p.timer ?? copy("offer.banner.timer", p.s), units: units() }} />;
 }
 
 /** The launch places left; its height is held from first paint, so what follows never moves when the count arrives. */
@@ -198,6 +197,9 @@ function Places(p: { s: ReturnType<typeof slotsOf>; taken?: number | null }): Re
     </div>
   );
 }
+
+/** The landing's price heading turns with its band in the browser, so the static page never shows two prices. */
+export const PriceHeading = (): React.JSX.Element => phased((arm) => copy("landing.price.heading", slotsOf(arm)));
 
 /** The landing's price band: in a sale its name, the price block, the lock and the clock, and the launch places; standing, the plain price. */
 export function PriceBand(): React.JSX.Element {

@@ -59,13 +59,11 @@ import { PUBLIC_ROUTE_SEO } from "./_seo/routes";
 import { staticMetadata } from "./_seo/metadata";
 import { JsonLd, homeSchemas } from "./_seo/structured";
 import { marked } from "./_library/head";
-import { offerSlots, priceAt } from "@/lib/account/offer/launch";
+import { offerSlots } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
-import { PriceBand } from "./scan/[domain]/_modules/pricing";
+import { PriceBand, PriceHeading } from "./scan/[domain]/_modules/pricing";
 
 const WEEK_PAGES = String(HOW_FACTS.weekPages);
-// The price a checkout started now is sold, read at build; the redeploy after the launch ends turns it.
-const PRICE = (): string => priceAt(now());
 
 /** The three steps, each with its picture. */
 const STEPS = [
@@ -251,7 +249,7 @@ export default function LandingPage(props: {
         {/* ══ WHAT THE ONE PLAN GETS YOU ══ The band's button brings the field into view, so it adds no second submit. */}
         <section id={PRICE_SECTION_ID} className={`${SECTION} scroll-mt-16`}>
           <div className={`${INNER} flex flex-col gap-6 lg:gap-8`}>
-            <h2 className={`m-0 ${SECTION_HEADING}`}>{copy("landing.price.heading", { price: PRICE() })}</h2>
+            <h2 className={`m-0 ${SECTION_HEADING}`}><PriceHeading /></h2>
             <PlanCards />
             <div className="card border-primary bg-base-100 min-w-0 border-2" data-testid={PRICE_TEST_ID}>
               <div className="card-body gap-6 px-5 py-8 lg:flex-row lg:items-center lg:gap-11 lg:px-11 lg:py-10">
