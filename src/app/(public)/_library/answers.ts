@@ -116,7 +116,7 @@ export const ANSWERS: readonly Answer[] = [
       },
       {
         q: "What does ReachKit check for free?",
-        a: `The free scan gives a Visibility Score (one number for how easy you are to find), the competitors that show up instead of you, whether AI answers mention or link you, and what's holding your site back across up to ${P.pages} pages. The free on-page check reads one page's title, the text Google shows under its link, main heading, main address, whether Google may list it, business details Google can read, link previews, phone layout, image descriptions and language. Neither needs an account or an email.`,
+        a: `The free scan gives a Visibility Score (one number for how easy you are to find), the competitors that show up instead of you, whether AI answers mention or link you, and what's holding your site back across up to ${P.freePages} pages. The free on-page check reads one page's title, the text Google shows under its link, main heading, main address, whether Google may list it, business details Google can read, link previews, phone layout, image descriptions and language. Neither needs an account or an email.`,
       },
     ],
     checked: "2026-10-15",
