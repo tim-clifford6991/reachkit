@@ -20,6 +20,8 @@ let limiterCalls = 0;
 let state: MemoryState;
 
 function fakeTakeRateLimits(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  // The lead's first-page event is accepted by the queue.
+  if (String(input).includes("/e/")) return Promise.resolve(Response.json({ ids: ["e"], status: 200 }));
   if (!String(input).endsWith("/rest/v1/rpc/take_rate_limits")) throw new Error(`unexpected fetch ${String(input)}`);
   limiterCalls += 1;
   if (limiter === "down") return Promise.resolve(new Response("{}", { status: 503 }));
@@ -122,7 +124,7 @@ describe("lead capture is throttled per address, network and scan, silently", ()
   it("fails open", async () => {
     limiter = "down";
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    for (let i = 0; i < 4; i++) await lead("scan-0", "anna@example.com");
+    for (let i = 0; i < 4; i++) await lead(`scan-${i}`, "anna@example.com");
     expect(rowsFor("anna@example.com")).toBe(4);
   });
 

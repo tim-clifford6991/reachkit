@@ -1,6 +1,6 @@
 // BUILD §4.2 — one insert, confirmed only after it commits; the argument type admits an email address and nothing else.
 // Fails closed (REQ-003 c10), unlike the scan limiter: telling a founder their address was taken when it was not costs them the page.
-// No model or queue on the visitor's request; the page is written in the job. The one vendor call is the stored report's mail (SPEC §8).
+// No model on the visitor's request; the page is written in the job. The one vendor call is the stored report's mail (SPEC §8).
 // Read ADR-041 before adding a suppression check: a suppressed address still gets a new domain's page, via `stoppable: false`.
 import { takeLimits } from "@/lib/limits";
 import type { NetworkKey } from "@/lib/scan/admission";
@@ -48,9 +48,10 @@ export async function captureLead(a: {
     return { captured: false, reason: "unavailable" };
   }
 
-  // Read before this lead's row exists: an earlier lead for the address on this scan has had its report mail.
+  // Read before this lead's row exists: an address asking again on one scan keeps its one lead, page and mail.
   const earlier = await store.leadsForAddress(email);
-  const firstForScan = earlier.ok && !earlier.leads.some((lead) => lead.scan_id.toLowerCase() === a.scanId.toLowerCase());
+  const same = earlier.ok ? earlier.leads.find((lead) => lead.scan_id.toLowerCase() === a.scanId.toLowerCase()) : undefined;
+  if (same !== undefined) return { captured: true, leadId: same.id };
 
   const inserted = await store.insertLead({
     scanId: a.scanId,
@@ -63,7 +64,14 @@ export async function captureLead(a: {
   }
 
   // A report mail that does not go is logged by the seam and never refuses the lead.
-  if (firstForScan) await mailReport({ scanId: a.scanId, email, event: scanKey });
+  if (earlier.ok) await mailReport({ scanId: a.scanId, email, event: scanKey });
+  // The page is written now, not on the next tick; a failed send never refuses the lead, as the tick retries it.
+  try {
+    const { sendFirstPage } = await import("@/jobs/lead-first-page");
+    await sendFirstPage(inserted.id);
+  } catch (error) {
+    console.warn(JSON.stringify({ event: "lead_first_page_send_failed", detail: String(error) }));
+  }
 
   // Last statement in the function, and after the write: the row exists.
   return { captured: true, leadId: inserted.id };

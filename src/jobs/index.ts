@@ -1,12 +1,12 @@
 // src/jobs/index.ts — BUILD §11
 //
-// The registry: a closed array of exactly the nine job definitions, and
+// The registry: a closed array of every job definition, and
 // the handler set that serves them. The registry is closed on purpose — an
 // open one, where a job registers itself, means the first job that forgets
 // is the one with no kill switch and no cap. A definition not in `jobs` is
 // unreachable over HTTP.
 //
-// This file names no platform and holds no job logic: it imports the nine
+// This file names no platform and holds no job logic: it imports the
 // definitions and hands them to `serveJobs()`.
 import { serveJobs } from "./client";
 import { installHeartbeat } from "./heartbeat";
@@ -19,9 +19,10 @@ import { leadNurture } from "./lead-nurture";
 import { accountMaintenance } from "./account-maintenance";
 import { scanRescore } from "./scan-rescore";
 import { scanFinishReads } from "./scan-finish-reads";
+import { leadFirstPage } from "./lead-first-page";
 import type { JobDefinition } from "./types";
 
-/** Nine, in `JOB_IDS` order. */
+/** In `JOB_IDS` order. */
 export const jobs: readonly JobDefinition[] = Object.freeze([
   draftGenerate,
   publishExecute,
@@ -32,6 +33,7 @@ export const jobs: readonly JobDefinition[] = Object.freeze([
   accountMaintenance,
   scanRescore,
   scanFinishReads,
+  leadFirstPage,
 ]);
 
 /** Mounting the registry is also what installs the heartbeat (issue #799):

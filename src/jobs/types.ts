@@ -1,6 +1,6 @@
 // src/jobs/types.ts — BUILD §11, ARCHITECTURE `src/jobs/**`
 //
-// The job-id union, closed at exactly nine members, and the
+// The job-id union, closed, and the
 // platform-neutral shapes the registry is built from. Adding an id is a
 // change to this file and to `tests/jobs/registry.test.ts`, which asserts
 // the set — a tenth id cannot arrive by accident.
@@ -26,10 +26,13 @@
 // report with searches it chose and did not read sends it, and it reads
 // them once in the background, inside the same 12¢.
 //
+// `lead/first-page` writes a captured lead's free page when it asks; the
+// `lead/nurture` tick stays its retry.
+//
 // Nothing here names the job platform. `client.ts` is the one file that
 // does, so replacing the platform is that file plus one route.
 
-/** Exactly nine, with their triggers. */
+/** Every job, with its trigger. */
 export type JobId =
   | "draft/generate" // hourly tick, due a veto window before the site's own publish time
   | "publish/execute" // sent on approval and on window open, delivered at the page's due moment
@@ -39,9 +42,10 @@ export type JobId =
   | "lead/nurture" // hourly tick; the free first page, then each nurture mail when it is due
   | "account/maintenance" // every MAINTENANCE_TICK_MINUTES; five due-work queries
   | "scan/rescore" // every 15 minutes; answers a re-score the master session asked for (issue 1433)
-  | "scan/finish-reads"; // sent by a free pass that left searches unread (issue 1440)
+  | "scan/finish-reads" // sent by a free pass that left searches unread (issue 1440)
+  | "lead/first-page"; // sent by a captured lead
 
-/** The same nine as a value, so the registry's closure is assertable. The
+/** The same ids as a value, so the registry's closure is assertable. The
  *  `satisfies` pins it to the union: a member missing here or an id not in
  *  the union is a type error, not a test failure discovered later. */
 export const JOB_IDS = Object.freeze([
@@ -54,13 +58,14 @@ export const JOB_IDS = Object.freeze([
   "account/maintenance",
   "scan/rescore",
   "scan/finish-reads",
+  "lead/first-page",
 ] as const) satisfies readonly JobId[];
 
 /** The event names the product sends. One per event-triggered job; the
  *  clock-triggered jobs have none. */
 export type JobEvent = Extract<
   JobId,
-  "publish/execute" | "publish/verify" | "lead/nurture" | "scan/finish-reads"
+  "publish/execute" | "publish/verify" | "lead/nurture" | "scan/finish-reads" | "lead/first-page"
 >;
 
 /** A trigger, stated without the platform's vocabulary.
