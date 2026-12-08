@@ -74,7 +74,7 @@ function LaunchPrice(p: { served: LaunchState; center: boolean }): React.JSX.Ele
       {/* The one place on the card that prints the list price and its date, so it is never muted. */}
       {/* In the launch the €79 step is named too, so the saving heading can be worked out from the card. */}
       <p className="text-base-content">
-        {phaseAt(now()).phase === "launch" ? copy("offer.card.now.ladder", { ...offerSlots(now()), ...LADDER_SLOTS }) : copy("offer.card.now.desc", offerSlots(now()))}
+        {phaseAt(now()).phase === "launch" ? copy("offer.card.now.desc", { ...offerSlots(now()), ...LADDER_SLOTS }) : copy("offer.card.now.next", offerSlots(now()))}
       </p>
       <p className={`flex items-start gap-2 text-sm font-semibold ${p.center ? "justify-center" : ""}`}>
         <CalendarClock size={18} strokeWidth={1.75} aria-hidden className="mt-0.5 shrink-0" />
