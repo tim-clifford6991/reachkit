@@ -4,6 +4,7 @@ import type React from "react";
 import { Fragment } from "react";
 import Link from "next/link";
 import { CircleCheck, Clock, Link as LinkIcon } from "lucide-react";
+import { WEEK_PLAN } from "@/lib/config/constants";
 import { formatMailDay } from "@/lib/mail/blocks/format";
 import { copy } from "@/lib/presentation/copy";
 import { copyInto } from "@/lib/presentation/copy/reader";
@@ -109,7 +110,7 @@ function WithOffer(p: { domain: string; scanId: string; children: React.ReactNod
   );
 }
 
-function Header(p: { state: Written; html: string; markdown: string }): React.JSX.Element {
+function Header(p: { state: Written }): React.JSX.Element {
   const { section, beats } = p.state;
   return (
     <header className="flex min-w-0 flex-col gap-3">
@@ -123,16 +124,6 @@ function Header(p: { state: Written; html: string; markdown: string }): React.JS
           <li className={CHIP}>{beats === null ? copy("place.report.first-page.rival") : copy("first-page.chip.beats", { competitor: beats })}</li>
         </ul>
       )}
-      <CopyPage
-        html={p.html}
-        markdown={p.markdown}
-        words={{
-          label: copy("first-page.copy"),
-          copied: copy("setup.destination.guide.copied"),
-          done: copy("first-page.copy.done"),
-          failed: copy("first-page.copy.failed"),
-        }}
-      />
     </header>
   );
 }
@@ -160,7 +151,7 @@ function WrittenPage(p: { state: Written }): React.JSX.Element {
   const cell = noted ? CELL : "";
   return (
     <WithOffer domain={state.domain} scanId={state.scanId}>
-      <Header state={state} html={renderMarkdownHtml(markdown)} markdown={markdown} />
+      <Header state={state} />
       <figure className="flex min-w-0 flex-col gap-2" data-testid="first-page-article">
         <div className={`mockup-browser border-base-300 bg-base-100 border ${noted ? NOTED : ""}`}>
           <div className={`mockup-browser-toolbar ${noted ? `${CELL} xl:rounded-t-box xl:my-0 xl:border-t xl:py-3` : ""}`}>
@@ -186,6 +177,16 @@ function WrittenPage(p: { state: Written }): React.JSX.Element {
           })}
         </div>
         <figcaption className="text-base-content/70 text-xs">{copy("first-page.caption")}</figcaption>
+        <CopyPage
+          html={renderMarkdownHtml(markdown)}
+          markdown={markdown}
+          words={{
+            label: copy("first-page.copy"),
+            copied: copy("setup.destination.guide.copied"),
+            done: copy("first-page.copy.done", { weekPages: WEEK_PLAN.days }),
+            failed: copy("first-page.copy.failed"),
+          }}
+        />
       </figure>
       <MissingPagesList pages={state.missing} freeSearch={state.section?.target.keyword ?? null} here={copy("first-page.list.here")} />
     </WithOffer>
@@ -218,7 +219,11 @@ export function FirstPageView(p: { state: Exclude<FirstPageState, { kind: "remov
       return <QuietPage icon={CircleCheck} tone="ok" heading={copy("first-page.paid.live.title")} lines={[copy("first-page.paid.live.line", { search: state.search }), address]} actions={<OverviewLink />} testId="first-page-live" />;
     }
     case "failed":
-      return <QuietPage icon={Clock} heading={copy("first-page.failed.title")} lines={[copy(state.cause)]} actions={<ReportLink domain={state.domain} />} testId="first-page-failed" />;
+      return (
+        <WithOffer domain={state.domain} scanId={state.scanId}>
+          <QuietCardBody icon={Clock} heading={copy("first-page.failed.title")} lines={[copy(state.cause)]} actions={<ReportLink domain={state.domain} />} testId="first-page-failed" />
+        </WithOffer>
+      );
     default: {
       const exhaustive: never = state;
       return exhaustive;
