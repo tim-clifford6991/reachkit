@@ -120,7 +120,7 @@ Pinned numbers live in `src/lib/config/constants.ts`. Each section states the ou
 
 ## §5 Onboarding
 
-**User gets** Three saved steps after payment, Site · Details · Connect: where the buyers are, the rivals and market category ReachKit identified, each with its reason, which the founder may override but never has to, with the twelve questions read-only, and the one DNS record for the hosted address on a subdomain label they choose. Brand voice shown and editable. Then straight into the app, where the first weekly pass and the first page arrive in the background.
+**User gets** Three saved steps after payment, Site · Details · Connect: where the buyers are, the rivals and market category ReachKit identified, each with its reason, with the twelve questions read-only, and the one DNS record for the hosted address on a subdomain label they choose. Brand voice shown and editable. Then straight into the app, where the first weekly pass and the first page arrive in the background.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
@@ -128,8 +128,8 @@ Pinned numbers live in `src/lib/config/constants.ts`. Each section states the ou
 | White-label hosted address | warn | The hosted address is `<label>.<customer-domain>` after one CNAME, the only connect path offered (§11). Pages there carry the customer's own mark and no ReachKit mark. | SPEC, 2026-09-12; owner, 2026-11-06, #2450 |
 | Live only where the customer chose | warn | Pages go live only at the location the customer configured; there is no ReachKit fallback address. Pages are written and wait while the destination is pending, and publish once it works. | owner C3, 2026-11-08, #2524; owner, 2026-09-16, #777 |
 | The CNAME check | warn | A check answers live, waiting for DNS, or could not ask, never one in place of another. A host serves pages only once this site has proved it holds the host through the record it was shown, and the host checked is derived on the server, never named by the browser. | owner, 2026-09-16, #757; architect, 2026-11-21, #3073 |
-| The first page never pads | warn | The first draft is written from the first pass's best ready topic, never a filler. | owner, 2026-09-16, #777 |
-| The first week | warn | Setup starts the site's first weekly pass, which does what the deep scan did: there are two kinds of scan, free and weekly. It writes the first page and commits each date up to the first Monday pass, researched like any week. | owner C2, 2026-11-08, #2521; owner ruling 103.3, 2026-11-24, #2722 |
+| The first page never pads | warn | The first draft is written from the first pass's best ready topic, never a filler. Where the site was bought from a report whose free page was written, that page's search is the first date when it is a ready new page. | owner, 2026-09-16, #777; 2026-12-08, #3825 |
+| The first week | warn | Setup starts the site's first weekly pass, which writes the first page and commits each date up to the first Monday pass, researched like any week. | owner C2, 2026-11-08, #2521; owner ruling 103.3, 2026-11-24, #2722 |
 | A stopped or failed first pass is measured again | warn | A first pass that a ceiling stopped or that failed is measured again once, and gets its first draft, inside the existing caps. Until a pass finishes the app says the market is still being measured, never *market too small*. | owner, 2026-09-17, #855; owner ruling 53, 2026-11-20, #2850 |
 | ReachKit identifies the market and rivals | warn | The market and the rivals arrive already chosen, each with its reason; leaving the step as it is accepts them, and setup asks no one to confirm them. Only adding or removing a rival is the founder's override, which stands until the founder changes it. A sixth rival, or one that is not a reachable domain, is refused in one line. | owner D28, 2026-10-02, #1186; owner D55, 2026-10-06, #1281 |
 | Setup always offers rivals | warn | The rivals the site's own pages name are offered first, at no cost; only a search that found none settles on "none found". | owner, 2026-09-17, #838 |
@@ -139,7 +139,7 @@ Pinned numbers live in `src/lib/config/constants.ts`. Each section states the ou
 | What the knowledge base never holds | warn | A legal page, a gallery page, navigation, buttons, footers, and text the site marks as an example or a demo are never facts. A heading or a call to action is never a buyer question. | owner D65, 2026-10-07, #1303; 2026-10-03, #1163 |
 | Never a fact off our own page | warn | Facts come only from the customer's own pages and edits. A page ReachKit published for the site is never read as a fact about the business. Where which pages are ours cannot be read, the reader reads nothing and what was stored stands. | owner, 2026-10-15, #1456 |
 
-**Done when** Finishing setup reaches `/app` at once; the first draft follows in the background, or the founder is told the market was too small. A sixth competitor is refused. The CNAME for the chosen label is shown, and the destination reads waiting, then live. A voice edit persists in Settings.
+**Done when** Finishing setup reaches `/app` at once; the first draft follows in the background, or the founder is told the market was too small. The CNAME for the chosen label is shown, and the destination reads waiting, then live. A voice edit persists in Settings.
 
 ## §6 Weekly scan
 

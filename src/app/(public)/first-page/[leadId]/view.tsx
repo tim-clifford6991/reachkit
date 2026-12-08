@@ -3,7 +3,8 @@
 import type React from "react";
 import { Fragment } from "react";
 import Link from "next/link";
-import { Clock, Link as LinkIcon } from "lucide-react";
+import { CircleCheck, Clock, Link as LinkIcon } from "lucide-react";
+import { formatMailDay } from "@/lib/mail/blocks/format";
 import { copy } from "@/lib/presentation/copy";
 import { copyInto } from "@/lib/presentation/copy/reader";
 import { hostFor } from "@/lib/publish/destinations/hosted/label";
@@ -74,6 +75,15 @@ function ReportLink(p: { domain: string }): React.JSX.Element {
   return (
     <Link href={`/scan/${p.domain}`} className="btn btn-soft btn-primary btn-sm">
       {copy("first-page.report")}
+    </Link>
+  );
+}
+
+/** After payment the app is where the reader goes on. */
+function OverviewLink(): React.JSX.Element {
+  return (
+    <Link href="/app" className="btn btn-soft btn-primary btn-sm">
+      {copy("first-page.overview")}
     </Link>
   );
 }
@@ -194,6 +204,19 @@ export function FirstPageView(p: { state: Exclude<FirstPageState, { kind: "remov
           <QuietCardBody icon={Clock} heading={copy("first-page.writing.title")} lines={[copy("first-page.writing.line")]} actions={<ReportLink domain={state.domain} />} testId="first-page-writing" />
         </WithOffer>
       );
+    // Paid: no article, no Copy the Page and no price card, since a copy pasted by hand would compete with the page we publish.
+    case "yours": {
+      const dated = state.day !== null && state.search !== null ? copy("first-page.paid.yours.dated", { day: formatMailDay(state.day), search: state.search }) : copy("first-page.paid.yours.line");
+      return <QuietPage icon={CircleCheck} tone="ok" heading={copy("first-page.paid.yours.title")} lines={[dated, copy("offer.week")]} actions={<OverviewLink />} testId="first-page-yours" />;
+    }
+    case "live": {
+      const address = (
+        <a href={state.url} className="link font-mono break-all">
+          {state.url}
+        </a>
+      );
+      return <QuietPage icon={CircleCheck} tone="ok" heading={copy("first-page.paid.live.title")} lines={[copy("first-page.paid.live.line", { search: state.search }), address]} actions={<OverviewLink />} testId="first-page-live" />;
+    }
     case "failed":
       return <QuietPage icon={Clock} heading={copy("first-page.failed.title")} lines={[copy(state.cause)]} actions={<ReportLink domain={state.domain} />} testId="first-page-failed" />;
     default: {
