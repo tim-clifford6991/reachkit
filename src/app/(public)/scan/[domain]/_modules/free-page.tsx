@@ -188,7 +188,7 @@ export function FreePageCard(p: {
       <div className="card-body gap-3 p-5">
         <p className="flex items-center gap-2">
           <span className="badge badge-success badge-sm font-semibold">{copy("free-page.badge")}</span>
-          <span className="eyebrow">{copy("free-page.title")}</span>
+          <span className="text-xs font-bold tracking-widest uppercase">{copy("free-page.title")}</span>
         </p>
         <h2 id="first-page-h" className="line-clamp-2 text-2xl font-bold">
           {title.text}
@@ -235,7 +235,7 @@ export function FreePageJump(p: { search: string }): React.JSX.Element {
       data-testid="first-page-jump"
     >
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="eyebrow">{copy("free-page.title")}</span>
+        <span className="text-xs font-bold tracking-widest uppercase">{copy("free-page.title")}</span>
         <span className="line-clamp-2 font-bold">{p.search}</span>
       </span>
       <span className="link link-success shrink-0 text-sm font-semibold">{copy("free-page.jump")}</span>

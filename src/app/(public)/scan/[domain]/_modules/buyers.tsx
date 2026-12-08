@@ -39,7 +39,7 @@ function Count(p: { n: number; of: number; label: string; domain?: string }): Re
         {p.domain === undefined ? p.label : (
           <>
             {before}
-            <span className="block min-w-0">
+            <span className="block min-w-0 *:inline-block">
               <Num clamp={p.domain}>{p.domain}</Num>
             </span>
             {after}
