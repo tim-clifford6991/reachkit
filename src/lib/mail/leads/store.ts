@@ -142,6 +142,7 @@ interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
   lt(column: string, value: string): MinimalQueryBuilder<T>;
   order(column: string, options: { ascending: boolean }): MinimalQueryBuilder<T>;
   limit(count: number): MinimalQueryBuilder<T>;
+  range(from: number, to: number): MinimalQueryBuilder<T>;
 }
 
 interface MinimalClient {
@@ -161,6 +162,7 @@ const LEAD_COLUMNS =
 
 /** A report exists to buy from (`src/lib/account/checkout/origin.ts`). */
 const FINISHED_SCANS = ["done", "degraded"] as const;
+const AUDIENCE_PAGE = 1000;
 
 /** Postgres' unique-violation class: criterion 13's index, reported as an outcome, not a failure. */
 const UNIQUE_VIOLATION = "23505";
@@ -252,15 +254,24 @@ export function supabaseLeadStore(): LeadStore {
 
     async deadlineAudience() {
       // Narrow on purpose: no page body, and the scan's status and age through its foreign key, never its report.
-      const leads = await untyped()
-        .from<Omit<DeadlineLead, "scanned_at"> & { scans: { created_at: string } }>("leads")
-        .select("id, email, domain, converted_at, sequence_state, sequence_started_at, touch_count, deadline_mails, scans!inner(created_at)")
-        .in("scans.status", FINISHED_SCANS);
+      const rows: (Omit<DeadlineLead, "scanned_at"> & { scans: { created_at: string } })[] = [];
+      // PostgREST answers at most 1,000 rows a request, so the read pages until a short page.
+      for (let from = 0; ; from += AUDIENCE_PAGE) {
+        const page = await untyped()
+          .from<(typeof rows)[number]>("leads")
+          .select("id, email, domain, converted_at, sequence_state, sequence_started_at, touch_count, deadline_mails, scans!inner(created_at)")
+          .in("scans.status", FINISHED_SCANS)
+          .order("id", { ascending: true })
+          .range(from, from + AUDIENCE_PAGE - 1);
+        if (page.error) return { ok: false };
+        rows.push(...(page.data ?? []));
+        if ((page.data ?? []).length < AUDIENCE_PAGE) break;
+      }
       const sites = await untyped().from<{ domain: string }>("sites").select("domain").eq("is_test", true);
-      if (leads.error || sites.error) return { ok: false };
+      if (sites.error) return { ok: false };
       return {
         ok: true,
-        leads: (leads.data ?? []).map(({ scans, ...lead }) => ({ ...lead, scanned_at: scans.created_at })),
+        leads: rows.map(({ scans, ...lead }) => ({ ...lead, scanned_at: scans.created_at })),
         testDomains: (sites.data ?? []).map((site) => site.domain.toLowerCase()),
       };
     },

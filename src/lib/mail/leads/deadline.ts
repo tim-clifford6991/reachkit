@@ -3,12 +3,12 @@
 import { accountStore } from "@/lib/account/store";
 import { LAST_HOURS_MS, SALES } from "@/lib/account/offer/launch";
 import { placesTaken } from "@/lib/account/offer/places";
-import { NURTURE_H, NURTURE_MAX_TOUCHES } from "@/lib/config/constants";
+import { NURTURE_H, NURTURE_MAX_TOUCHES, OPENING_MAIL_UNTIL } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { buildDeadline, type DeadlineMail } from "../templates/nurture/deadline";
 import { sendEmail } from "../send";
 import { hoursAfter } from "./clock";
-import { leadStore, type DeadlineLead } from "./store";
+import { leadStore, type DeadlineLead, type LeadRow } from "./store";
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -35,7 +35,7 @@ function openedAt(leads: readonly DeadlineLead[]): number | null {
 }
 
 /** The newest selling mail this lead was sent, nurture or deadline, read from its stored clock. */
-function lastSellingAt(lead: DeadlineLead): number {
+export function lastSellingAt(lead: Pick<LeadRow, "deadline_mails" | "touch_count" | "sequence_started_at">): number {
   const marks = Object.values(lead.deadline_mails).map(Date.parse);
   const nurtured = lead.touch_count - marks.length;
   const touch =
@@ -58,23 +58,21 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
   if (process.env.VERCEL_ENV !== "production" || at >= SALES[0].ends) return 0;
 
   const dated = datedMails();
-  for (const { mail, at: start } of dated) {
-    if (at >= start + DATED_LATE_MS && at < start + DATED_LATE_MS + HOUR_MS) log({ mail, outcome: "dropped", reason: "window passed" });
-  }
-  const due = dated.find(({ at: start }) => at >= start && at < start + DATED_LATE_MS)?.mail ?? (at < (dated[0]?.at ?? 0) ? "open" : null);
-  if (due === null) return 0;
+  const openUntil = Date.parse(OPENING_MAIL_UNTIL);
+  const due = dated.find(({ at: start }) => at >= start && at < start + DATED_LATE_MS)?.mail ?? (at < openUntil ? "open" : null);
+  // The hour after a window closes: a mail no lead carries was dropped, said once.
+  const closed = [...dated.map(({ mail, at: start }) => ({ mail, end: start + DATED_LATE_MS })), { mail: "open" as const, end: openUntil }]
+    .find(({ end }) => at >= end && at < end + HOUR_MS)?.mail ?? null;
+  if (due === null && closed === null) return 0;
 
   const store = leadStore();
   const read = await store.deadlineAudience();
   if (!read.ok) return 0;
+  if (closed !== null && !read.leads.some((lead) => lead.deadline_mails[closed] !== undefined)) log({ mail: closed, outcome: "dropped", reason: "window passed" });
+  if (due === null) return 0;
 
-  if (due === "open") {
-    const opened = openedAt(read.leads);
-    if (opened !== null && at >= opened + DAY_MS) {
-      if (at < opened + DAY_MS + HOUR_MS) log({ mail: due, outcome: "dropped", reason: "window passed" });
-      return 0;
-    }
-  }
+  const opened = openedAt(read.leads);
+  if (due === "open" && opened !== null && at >= opened + DAY_MS) return 0;
 
   const owners = new Set(env.OWNER_EMAILS.map((address) => address.toLowerCase()));
   const testDomains = new Set(read.testDomains);
@@ -109,14 +107,15 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
     const next = running && count < NURTURE_MAX_TOUCHES
       ? Math.max(hoursAfter(new Date(lead.sequence_started_at as string), NURTURE_H[count] as number).getTime(), at + DAY_MS)
       : null;
-    await store.patchLead(lead.id, {
+    const marked = await store.patchLead(lead.id, {
       deadline_mails: { ...lead.deadline_mails, [due]: now.toISOString() },
       touch_count: count,
       // This mail is one of the three notes: a running sequence moves its next touch a day on, or finishes.
       ...(running ? { sequence_state: next === null ? "finished" : "running", next_touch_at: next === null ? null : new Date(next).toISOString() } : {}),
     });
     sent += 1;
-    log({ leadId: lead.id, mail: due, outcome: "sent", touch: count });
+    // Sent but unmarked: only the vendor's 24-hour key stops a resend, so it is said.
+    log({ leadId: lead.id, mail: due, outcome: marked.ok ? "sent" : "sent-unmarked", touch: count });
   }
   return sent;
 }

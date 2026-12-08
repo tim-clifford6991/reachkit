@@ -12,7 +12,7 @@ import {
 import { buildNurture, type NurtureTouch } from "../templates/nurture";
 import { sendEmail } from "../send";
 import { daysAfter, hoursAfter } from "./clock";
-import { sendDeadlineMails } from "./deadline";
+import { lastSellingAt, sendDeadlineMails } from "./deadline";
 import { accountStore } from "@/lib/account/store";
 import { leadStore, type LeadRow } from "./store";
 import { normaliseAddress, suppressionState } from "./suppress";
@@ -182,6 +182,9 @@ async function sendDueTouches(now: Date): Promise<number> {
     // The sweep asks the stored clock; the job is told by its event's arrival.
     if (lead.next_touch_at === null) continue;
     if (new Date(lead.next_touch_at).getTime() > now.getTime()) continue;
+    // One selling mail a day per address: a touch waits, still due, while another of the address's leads was mailed.
+    const address = await store.leadsForAddress(lead.email);
+    if (!address.ok || Math.max(...address.leads.map(lastSellingAt)) > daysAfter(now, -1).getTime()) continue;
     const outcome = await advanceLead(lead, now, null);
     if (outcome.advanced) sent += 1;
   }
