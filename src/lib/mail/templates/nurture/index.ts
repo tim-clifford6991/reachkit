@@ -1,24 +1,16 @@
 // BUILD §4.2 — at most three touches a domain per address, at 24h, 72h and 168h, stopping on conversion or opt-out.
 // Each touch's subject and line are indexed by a touch-number type with no fourth entry, so a fourth touch does not compile.
 // The one lead kind registered `stoppable: 'opt-out'`: the address-wide suppression store exists to stop this mail.
-import { launchState, offerSlots, priceAt } from "@/lib/account/offer/launch";
 import { WEEK_PLAN } from "@/lib/config/constants";
-import { env } from "@/lib/config/env";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
-import { optOutControlFor, type LeadMail } from "../first-page";
+import { offerLine, optOutControlFor, startBlocks, type LeadMail } from "../first-page";
 
-const ACTION = "mail.nurture.action" satisfies CopyKey;
 const REASON = "mail.reason.nurture" satisfies CopyKey;
 
-/** The offer page (§3, S4), absolute from the boot-validated binding: an inbox resolves no relative path. */
-function offerHref(): string {
-  return new URL("/pricing", env.NEXT_PUBLIC_APP_URL).toString();
-}
-
-/** The price a mail sent at `at` offers: the sale's price and its end while one runs, the list price after. */
+/** The price a mail sent at `at` offers, as a phrase inside another line. */
 export function offerPriceAt(at: Date): string {
-  if (launchState(at).arm === "after") return copy("mail.offer.plain", { price: priceAt(at) });
-  return copy("mail.offer.price", offerSlots(at));
+  const { text, vars } = offerLine(at);
+  return copy(text, vars);
 }
 
 /** 1, 2 or 3 — REQ-010 c9's "at most three", stated as a type. */
@@ -53,7 +45,7 @@ export function buildNurture(a: {
       { block: "heading", text: SUBJECTS[index] as CopyKey },
       { block: "paragraph", text: BODIES[index] as CopyKey, vars: { domain: a.domain, weekPages: String(WEEK_PLAN.days), offer: offerPriceAt(at) } },
       // S20's one solid button on this mail is the offer.
-      { block: "action", label: ACTION, labelVars: { price: priceAt(at) }, href: offerHref() },
+      ...startBlocks(a.domain, at),
     ],
     optOut: optOutControlFor(a.email),
   };

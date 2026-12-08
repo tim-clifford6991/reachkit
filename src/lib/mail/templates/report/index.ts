@@ -7,13 +7,13 @@ import type { ShownFactor } from "@/lib/measure/verdict";
 import { LIMITING_LINES } from "@/lib/presentation/bands";
 import type { SiteIssuesSection } from "@/lib/site-issues/types";
 import { issueRows } from "../../blocks/site-issues";
+import { offerLine } from "../first-page";
 import type { MailBlock } from "../../blocks/types";
 
 const SUBJECT = "mail.report.subject" satisfies CopyKey;
 const SUBJECT_UNMEASURED = "mail.report.subject.unmeasured" satisfies CopyKey;
 const HEADING = "mail.report.heading" satisfies CopyKey;
 const PREHEADER = "mail.report.preheader" satisfies CopyKey;
-const BODY = "mail.report.body" satisfies CopyKey;
 const NEXT = "mail.report.next" satisfies CopyKey;
 const ACTION = "mail.report.action" satisfies CopyKey;
 const FACT_SCORE = "mail.report.fact.score" satisfies CopyKey;
@@ -49,6 +49,8 @@ export function buildReport(a: {
   removalAddress: string;
   /** SPEC §9: the report's stored checks; absent or `null` gives no rows, never nine zeros. */
   issues?: SiteIssuesSection | null;
+  /** When it is sent, which decides the price it offers. */
+  at?: Date;
 }): ReportMail {
   const { facts } = a;
   const issues = issueRows(a.issues ?? null);
@@ -60,7 +62,6 @@ export function buildReport(a: {
     reasonVars: { address: a.removalAddress },
     blocks: [
       { block: "heading", text: HEADING },
-      { block: "paragraph", text: BODY },
       {
         block: "facts",
         items: [
@@ -78,7 +79,9 @@ export function buildReport(a: {
             { block: "paragraph", text: LIMITING_LINES[facts.limiting].title } as const,
             { block: "paragraph", text: LIMITING_LINES[facts.limiting].line } as const,
           ]),
+      // Every report mail follows a fresh capture, which always queues the free page this line promises.
       { block: "paragraph", text: NEXT },
+      offerLine(a.at ?? new Date()),
       { block: "action", label: ACTION, href: a.href },
     ],
   };
