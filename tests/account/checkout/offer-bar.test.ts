@@ -3,20 +3,21 @@ import { describe, expect, it } from "vitest";
 import { PhoneOfferBar, PricingCard } from "../../../src/app/(public)/scan/[domain]/_modules/pricing";
 
 describe("the phone offer bar", () => {
-  it("starts the card's own checkout: both forms on the card post the one action, on Pricing and on the report", () => {
+  it("starts the card's own checkout: every form on the card posts the one action, in every phase", () => {
     const action = async (): Promise<void> => undefined;
-    for (const close of [false, true]) {
-      const forms: unknown[] = [];
-      const walk = (node: unknown): void => {
-        if (Array.isArray(node)) return node.forEach(walk);
-        if (node === null || typeof node !== "object" || !("props" in node)) return;
-        const el = node as { type: unknown; props: Record<string, unknown> };
-        if (el.type === "form") forms.push(el.props.action);
-        if (el.type === PhoneOfferBar) walk(PhoneOfferBar(el.props as Parameters<typeof PhoneOfferBar>[0]));
-        Object.values(el.props).forEach(walk);
-      };
-      walk(PricingCard({ startAction: action, close }));
-      expect(forms).toEqual([action, action]);
-    }
+    const forms: unknown[] = [];
+    const walk = (node: unknown): void => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (node === null || typeof node !== "object") return;
+      // A phase's arms are a plain record of elements.
+      if (!("props" in node)) return Object.values(node).forEach(walk);
+      const el = node as { type: unknown; props: Record<string, unknown> };
+      if (el.type === "form") forms.push(el.props.action);
+      if (el.type === PhoneOfferBar) walk(PhoneOfferBar(el.props as Parameters<typeof PhoneOfferBar>[0]));
+      Object.values(el.props).forEach(walk);
+    };
+    walk(PricingCard({ startAction: action }));
+    // Each phase's card Start and bar Start.
+    expect(forms).toEqual(Array(6).fill(action));
   });
 });

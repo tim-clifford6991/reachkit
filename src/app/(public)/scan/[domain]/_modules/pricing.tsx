@@ -40,9 +40,9 @@ const units = (): ClockUnits => [copy("offer.clock.days"), copy("offer.clock.hou
 const NAME: Record<Phase, CopyKey> = { launch: "offer.band.launch", kickstart: "offer.band.kickstart", standing: "offer.band.standing" };
 
 /** Each arm of `draw`, by phase, picked by the browser's clock. */
-function Phased(p: { draw: (arm: (typeof ARMS)[number]) => React.ReactNode }): React.JSX.Element {
-  return <ByPhase builtAt={now().getTime()} arms={Object.fromEntries(ARMS.map((arm) => [arm.phase, p.draw(arm)]))} />;
-}
+const phased = (draw: (arm: (typeof ARMS)[number]) => React.ReactNode): React.JSX.Element => (
+  <ByPhase builtAt={now().getTime()} arms={Object.fromEntries(ARMS.map((arm) => [arm.phase, draw(arm)]))} />
+);
 
 const TILES = [
   { name: "offer.tile.write", lines: ["offer.tile.write.1", "offer.tile.write.2", "offer.tile.write.3"] },
@@ -158,7 +158,7 @@ function PlainPrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Element {
 }
 
 /** One phase's price panel: the price, what it keeps, the clock and places in a sale, then Start and what follows it. */
-function Panel(p: { arm: (typeof ARMS)[number]; start: (label: string) => React.ReactNode; refused?: Refused; taken?: number | null }): React.JSX.Element {
+function Panel(p: { arm: (typeof ARMS)[number]; start: React.ReactNode; refused?: Refused; taken?: number | null }): React.JSX.Element {
   const s = slotsOf(p.arm);
   const refusedLine = (refusal: CheckoutRefusal): React.JSX.Element => (
     <div role="alert" className="alert alert-error">
@@ -200,7 +200,7 @@ function Panel(p: { arm: (typeof ARMS)[number]; start: (label: string) => React.
       ) : p.refused ? (
         refusedLine(p.refused)
       ) : null}
-      {p.start(copy("offer.start.priced", s))}
+      {p.start}
       <p className="flex items-start gap-2 text-sm">
         <ShieldCheck size={18} strokeWidth={1.75} aria-hidden className="text-success mt-0.5 shrink-0" />
         <span>
@@ -260,7 +260,7 @@ export function PricingCard(
     <section data-offer-card className={`card card-border bg-base-100 overflow-hidden ${FLOAT}`}>
       <div className="border-base-300 border-b bg-(--accent-bg) px-5 py-6 md:px-10">
         <h2 className="text-2xl font-bold text-balance md:text-3xl">
-          <Phased draw={(arm) => copy(NAME[arm.phase], slotsOf(arm))} />
+          {phased((arm) => copy(NAME[arm.phase], slotsOf(arm)))}
         </h2>
       </div>
       <div className="card-body gap-8 p-5 md:p-10 lg:flex-row lg:items-start lg:gap-12">
@@ -277,10 +277,10 @@ export function PricingCard(
               {copy("offer.agency.source", agency)}
             </a>
           </p>
-          <Phased draw={(arm) => (arm.phase === "launch" ? <Bonuses taken={p.taken} /> : null)} />
+          {phased((arm) => (arm.phase === "launch" ? <Bonuses taken={p.taken} /> : null))}
         </div>
         <div className="min-w-0 shrink-0 lg:w-96">
-          <Phased draw={(arm) => <Panel arm={arm} start={start} refused={p.refused} taken={p.taken} />} />
+          {phased((arm) => <Panel arm={arm} start={start(copy("offer.start.priced", slotsOf(arm)))} refused={p.refused} taken={p.taken} />)}
         </div>
       </div>
       {bar}
