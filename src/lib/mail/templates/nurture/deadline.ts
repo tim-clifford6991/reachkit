@@ -42,8 +42,9 @@ export function buildDeadline(a: { email: string; domain: string; mail: Deadline
   const vars: CopyVars = {
     price: priceAt(a.at),
     listPrice: slots.standardPrice,
-    nextPrice: slots.listPrice,
     endsOn: slots.endsOn,
+    saving: slots.saving,
+    yearSaving: slots.yearSaving,
     endsAt: copy("mail.deadline.endsAt", { endsOn: slots.endsOn }),
     domain: a.domain,
     weekPages: WEEK_PLAN.days,

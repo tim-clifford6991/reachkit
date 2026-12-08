@@ -1,14 +1,8 @@
-// src/lib/config/constants/offer.ts — the launch offer: when each sale ends, its price, the money back, the founder places. Imports nothing.
+// src/lib/config/constants/offer.ts — the launch offer: when the sale ends, its price, the money back, the founder places. Imports nothing.
 
-/** The first instant of the list price: a checkout started before it is sold the launch price. Never moved. */
-export const LAUNCH_ENDS_AT = "2027-01-16T00:00:00Z" as const;
-/** The first instant after the Founding 20 Launch (`PRICE_EUR_CENTS`). Never moved. */
+/** The first instant after the Founding 20 Launch (`PRICE_EUR_CENTS`); a checkout started from it is sold the list price. Never moved. */
 export const FOUNDING_ENDS_AT = "2027-01-01T00:00:00Z" as const;
-/** The first instant after the New Year Kickstart (`KICKSTART_PRICE_EUR_CENTS`); the standing price from it. Never moved. */
-export const KICKSTART_ENDS_AT = "2027-01-18T00:00:00Z" as const;
-/** What a new customer pays a month during the New Year Kickstart. */
-export const KICKSTART_PRICE_EUR_CENTS = 5900 as const;
-/** What a new customer pays a month once every sale has ended. */
+/** What a new customer pays a month once the launch has ended. */
 export const LIST_PRICE_EUR_CENTS = 7900 as const;
 /** Every buyer may ask for their first payment back this many days after it, refunded by hand. */
 export const GUARANTEE_DAYS = 30 as const;

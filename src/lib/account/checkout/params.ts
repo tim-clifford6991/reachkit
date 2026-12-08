@@ -15,6 +15,8 @@
 // asserts the object has exactly these keys, so a field added here fails
 // until somebody says what it asks the buyer for.
 import { PRICE_CURRENCY } from "@/lib/config/constants";
+import { offerSlots, phaseAt, priceAt } from "@/lib/account/offer/launch";
+import { copy } from "@/lib/presentation/copy";
 import { priceIdAt } from "./price-id";
 
 export interface CheckoutParams {
@@ -34,6 +36,15 @@ export interface CheckoutParams {
   readonly allow_promotion_codes: false;
   /** REQ-022 c4 — the same currency wherever the buyer is. */
   readonly currency: typeof PRICE_CURRENCY;
+  /** Words beside Subscribe, not a field: the guarantee, led in the launch by the lock Stripe's page cannot show. */
+  readonly custom_text: { readonly submit: { readonly message: string } };
+}
+
+/** The guarantee in one breath, with the launch's lock line first. */
+function submitMessage(at: Date): string {
+  const s = offerSlots(at);
+  const guarantee = `${copy("offer.guarantee.title", s)}. ${copy("offer.guarantee.line")}`;
+  return phaseAt(at).phase === "launch" ? `${copy("offer.setup.place.line", { price: priceAt(at) })} ${guarantee}` : guarantee;
 }
 
 /** Built once per call rather than at module load: the Price binding is read
@@ -51,6 +62,7 @@ export function checkoutParams(at: Date): CheckoutParams {
     custom_fields: Object.freeze([] as const),
     allow_promotion_codes: false,
     currency: PRICE_CURRENCY,
+    custom_text: Object.freeze({ submit: Object.freeze({ message: submitMessage(at) }) }),
   } as const);
 }
 
@@ -66,4 +78,5 @@ export const CHECKOUT_PARAM_KEYS: readonly (keyof CheckoutParams)[] = Object.fre
   "custom_fields",
   "allow_promotion_codes",
   "currency",
+  "custom_text",
 ] as const);

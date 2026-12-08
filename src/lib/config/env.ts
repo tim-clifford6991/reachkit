@@ -40,7 +40,7 @@ const schema = z.object({
   STRIPE_SECRET_KEY: z.string().min(1),
   STRIPE_WEBHOOK_SECRET: z.string().min(1),
   STRIPE_PRICE_ID: z.string().min(1),
-  // The list Price, sold from `LAUNCH_ENDS_AT`; `STRIPE_PRICE_ID` is the launch Price.
+  // The list Price, sold from `FOUNDING_ENDS_AT`; `STRIPE_PRICE_ID` is the launch Price.
   STRIPE_LIST_PRICE_ID: z.string().min(1),
   RESEND_API_KEY: z.string().min(1),
   // **The mailbox every ReachKit mail comes from.** Bound rather than derived
