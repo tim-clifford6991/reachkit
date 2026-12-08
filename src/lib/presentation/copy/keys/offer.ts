@@ -72,6 +72,7 @@ export const OFFER_COPY = Object.freeze({
   "offer.banner.timer": "Ends {endsOn}, 23:59 UTC",
   "offer.banner.standing": "Scan Free. See What Buyers See.",
   "offer.banner.see": "See the Offer",
+  "offer.banner.see.short": "Offer",
   "offer.banner.label": "Offer",
   "offer.clock.days": "d",
   "offer.clock.hours": "h",

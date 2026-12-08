@@ -17,6 +17,7 @@ export type BannerWords = {
   never: string;
   endsIn: string;
   see: string;
+  seeShort: string;
   standing: string;
   scan: string;
   units: ClockUnits;
@@ -26,7 +27,8 @@ export type BannerWords = {
 const QUIET = ["/opt-out/", "/unsubscribe/", "/veto/"];
 /** The brand purple in both themes, as on the boards; `bg-primary` turns light blue in dark. */
 const BAND = "bg-(--brand) text-white";
-const LINK = "link font-bold text-white inline-flex min-h-11 items-center";
+/** A 44px target on a 36px row: the hit area reaches into the banner's padding. */
+const LINK = "link relative inline-flex min-h-9 items-center font-bold text-white after:absolute after:inset-x-0 after:-inset-y-1";
 
 export function OfferBannerLeaf(p: { builtAt: number; words: BannerWords }): React.JSX.Element | null {
   const path = usePathname() ?? "";
@@ -39,7 +41,7 @@ export function OfferBannerLeaf(p: { builtAt: number; words: BannerWords }): Rea
   return (
     // First in the shell's column, above the sticky header; it scrolls away.
     <aside aria-label={w.label} data-nosnippet className={`${BAND} px-3 py-1 text-sm`}>
-      <div className="flex min-h-11 flex-wrap items-center justify-center gap-x-3.5 gap-y-0.5 text-center">
+      <div className="flex min-h-9 flex-wrap items-center justify-center gap-x-3.5 gap-y-0.5 text-center">
         {sale === undefined ? (
           <>
             <span>{w.standing}</span>
@@ -77,7 +79,8 @@ function Sale(p: { sale: SaleWords; at: number; second: number | null; words: Ba
       </span>
       {p.see ? (
         <Link href="/pricing" prefetch={false} className={LINK}>
-          {w.see}
+          <span className="sm:hidden">{w.seeShort}</span>
+          <span className="hidden sm:inline">{w.see}</span>
         </Link>
       ) : null}
     </>

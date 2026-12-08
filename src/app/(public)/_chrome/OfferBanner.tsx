@@ -29,6 +29,7 @@ function bannerWords(): BannerWords {
     never: copy("offer.banner.never"),
     endsIn: copy("offer.banner.ends"),
     see: copy("offer.banner.see"),
+    seeShort: copy("offer.banner.see.short"),
     standing: copy("offer.banner.standing"),
     scan: copy("chrome.cta.start"),
     units: [copy("offer.clock.days"), copy("offer.clock.hours"), copy("offer.clock.minutes"), copy("offer.clock.seconds")],

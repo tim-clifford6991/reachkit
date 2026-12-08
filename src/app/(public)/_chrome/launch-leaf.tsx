@@ -71,12 +71,14 @@ export function Clock(p: { ends: number; second: number | null; units: ClockUnit
         const value = left === null ? null : Math.floor(left / span) % wrap;
         return (
           <span key={span} className={`rounded-md px-1.5 py-0.5 tabular-nums ${p.chip}`}>
-            <span className="inline-block w-[2ch] text-end">
+            {/* One line tall and two figures wide in both states, so the figures arriving move nothing. */}
+            <span className="inline-flex h-[1lh] w-[2ch] items-center justify-end align-top">
               {value === null ? (
                 "--"
               ) : (
+                // The figure is drawn by the countdown's own glyphs; a text node here would sit clipped under them.
                 <span className="countdown">
-                  <span style={{ "--value": value, "--digits": 2 } as React.CSSProperties}>{value}</span>
+                  <span style={{ "--value": value, "--digits": 2 } as React.CSSProperties} />
                 </span>
               )}
             </span>
