@@ -2,7 +2,7 @@
 // The defaults are real: the offer is `offeredPage`, which the report's card and `./writer.ts` read too. The setters are the suites' door.
 import { measured, measuredZero, unmeasured, type Measured } from "@/lib/measure/measured";
 import { beatsOf } from "@/lib/opportunities/free-page";
-import { readStoredReport, type StoredReport } from "@/lib/scan/report";
+import { readStoredReport, type FreePageSection, type StoredReport } from "@/lib/scan/report";
 import { leadStore } from "./store";
 
 /** What the free-page card and the giveaway mail both read. `format` is a plain string: this feature only carries it, and a copy of §7's enum would go stale. */
@@ -26,7 +26,7 @@ export type DraftWriter = (a: {
   scanId: string;
   page: OfferedPage;
 }) => Promise<
-  | { written: true; title: string; markdown: string }
+  | { written: true; title: string; markdown: string; card?: FreePageSection | null }
   | { written: false; refused: boolean }
 >;
 
@@ -39,7 +39,10 @@ const defaultOfferReader: OfferReader = async (scanId) => {
   let page: StoredReport["freePage"];
   try {
     report = readStoredReport(read.report);
-    page = (await (await import("./writer")).offeredPage(report))?.card ?? null;
+    // A written page keeps the card it was written for; otherwise the offer is the one the writer would write now.
+    const first = await leadStore().scanFirstPage(scanId);
+    if (!first.ok) return { read: false };
+    page = first.page?.state === "written" ? report.freePage : ((await (await import("./writer")).offeredPage(report))?.card ?? null);
   } catch {
     return { read: false };
   }

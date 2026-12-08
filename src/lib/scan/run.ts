@@ -25,6 +25,7 @@ import { freshSections } from "./pass/sections";
 import { adoptClaimedRow, claimPassRow, closeWithoutSpending } from "./pass/row";
 import { runStages } from "./pass/sequence";
 import { awaitsMarketFromSearch } from "./pass/market";
+import { offeredCard } from "@/lib/mail/leads/writer";
 import { composeReport, score } from "./pass/compose";
 export { TIER_PARAMETERS } from "./pass/tier";
 export { claimOnboardingPass } from "./pass/row";
@@ -236,6 +237,8 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
     correctionState,
     ...(retry === undefined ? {} : { carried: retry.report }),
   });
+  // Worked out once, while this pass's text is stored, so a report view reads the card and walks nothing.
+  composed.report.freePage = await offeredCard(composed.report);
 
   // The ending is published after the row is stored, never before: it makes the browser resolve the address again, and before the store
   // that races the write. The `finally` ends the stream even when the store raises.

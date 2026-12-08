@@ -215,11 +215,7 @@ async function reportPage(
     },
   });
   if (written.written) {
-    const settled = await store.settleScanFirstPage(lead.scan_id, {
-      state: "written",
-      title: written.title,
-      markdown: written.markdown,
-    });
+    const settled = await store.settleScanFirstPage(lead.scan_id, { ...written, state: "written" });
     if (!settled.ok) log({ leadId: lead.id, outcome: "page-not-stored", scanId: lead.scan_id });
     return { kind: "page", title: written.title, markdown: written.markdown, wrote: true };
   }

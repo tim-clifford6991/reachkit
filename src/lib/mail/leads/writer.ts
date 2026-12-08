@@ -74,20 +74,30 @@ export async function offeredPage(report: StoredReport) {
   const pages = await readDomainText(report.domain, { customerOnly: true });
   const facts = factsOf(pages, (await readSiteProfile(report.domain).catch(() => null))?.inventory ?? []);
   const profile = report.market.value.profile;
-  const businessName = profile.brandTokens[0] ?? null;
   const rivals = report.rivals.kind === "unmeasured" ? [] : report.rivals.value.map((rival) => rival.domain);
-  const site = { businessName, domain: report.domain, doNotClaim: [], rivals };
+  const site = { businessName: profile.brandTokens[0] ?? null, domain: report.domain, doNotClaim: [], rivals };
   // §8 hard rule 1: with no fact to stand on, no page can pass.
   for (const pick of facts.length === 0 ? [] : picks) {
     const opportunity = freePageOpportunity(report, pick);
     const decided = contentTypeOf(opportunity);
     for (const type of decided === null ? [] : new Set([decided, "offering", "documentation"] as const)) {
       // No confirmed profile: a lead has nobody who could confirm, and the crawl's reading would put words in their mouth.
-      const pack = buildPack({ type, opportunity, site, category: profile.category, byline: businessName, voice: null, profile: null, facts, research: storedAsk(report, targetSearches(opportunity)), report, sitePages: [], links: [], now: new Date() });
+      const pack = buildPack({ type, opportunity, site, category: profile.category, byline: site.businessName, voice: null, profile: null, facts, research: storedAsk(report, targetSearches(opportunity)), report, sitePages: [], links: [], now: new Date() });
       if (pack.missing.length === 0) return { card: freePageOf(report, pick), opportunity, pack, pages, grounding: facts[0]!, site };
     }
   }
   return null;
+}
+
+/** The card a pass stores, worked out once so a report view walks nothing: an unmeasured report keeps its card, a walk that cannot read the text the ranked one. */
+export async function offeredCard(report: StoredReport): Promise<StoredReport["freePage"]> {
+  if (report.questions.kind === "unmeasured" || report.market.kind === "unmeasured") return report.freePage;
+  try {
+    return (await offeredPage(report))?.card ?? null;
+  } catch (error) {
+    console.log(JSON.stringify({ event: "free_page_offer", scanId: report.scanId, outcome: "unread", error: String(error).slice(0, 200) }));
+    return freePageOf(report);
+  }
 }
 
 export const writeLeadPage: DraftWriter = async (a) => {
@@ -97,7 +107,7 @@ export const writeLeadPage: DraftWriter = async (a) => {
     log({ leadId: a.leadId, outcome: "no_pick" });
     return report === null ? FAILED : REFUSED;
   }
-  const { opportunity, pack, pages, grounding, site } = offered;
+  const { card, opportunity, pack, pages, grounding, site } = offered;
   const type = pack.type;
   // The free page keeps its type's former maximum: its one call is sized to `CAPS.FREE_C`.
   const template = fittedTemplate(pack, true);
@@ -159,7 +169,7 @@ export const writeLeadPage: DraftWriter = async (a) => {
         return REFUSED;
       }
       log({ leadId: a.leadId, outcome: "passed", type, words: bodyWords(markdown), warned: outcome.failed.map((f) => f.rule).join(","), costCents: Math.round(cost.spentCents()) });
-      return { written: true, title: laid.body.title, markdown };
+      return { written: true, title: laid.body.title, markdown, card };
     }
   );
 };

@@ -20,7 +20,7 @@ export type ScanFirstPage =
 
 /** How a claimed write ends: the page, the refusal, or the claim released. */
 export type ScanFirstPageSettlement =
-  | { readonly state: "written"; readonly title: string; readonly markdown: string }
+  | { readonly state: "written"; readonly title: string; readonly markdown: string; readonly card?: unknown }
   | { readonly state: "refused" }
   | { readonly state: "released" };
 
@@ -348,9 +348,13 @@ export function supabaseLeadStore(): LeadStore {
     },
 
     async settleScanFirstPage(scanId, settlement) {
+      // A page is stored with the card it was written for, in one update, so the report and a later mail name its search.
+      const read = settlement.state === "written" && settlement.card != null ? await untyped().from<{ report: object | null }>("scans").select("report").eq("id", scanId).limit(1) : null;
+      if (read?.error) return { ok: false };
+      const report = read?.data?.[0]?.report;
       const patch =
         settlement.state === "written"
-          ? { free_page_state: "written", free_page_title: settlement.title, free_page_markdown: settlement.markdown }
+          ? { free_page_state: "written", free_page_title: settlement.title, free_page_markdown: settlement.markdown, ...(report == null ? {} : { report: { ...report, freePage: settlement.card } }) }
           : settlement.state === "refused"
             ? { free_page_state: "refused" }
             : { free_page_state: null, free_page_claimed_at: null };

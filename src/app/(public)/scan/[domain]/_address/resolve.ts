@@ -31,9 +31,7 @@
 // arm and `ScanProgress` posts `/api/scan` from the browser on first
 // frame — REQ-001 c9's "never during server render", which is what keeps
 // a crawler, a prefetch or a refresh from spending money.
-import { unstable_cache } from "next/cache";
 import { FREE_RESCAN_WINDOW_D, MAINTENANCE_TICK_MINUTES } from "@/lib/config/constants";
-import { freePagePicks } from "@/lib/opportunities/free-page";
 import { BOT_PROTECTION } from "@/lib/measure/challenge";
 import { admitFreeScan, type Admission, type NetworkKey } from "@/lib/scan/admission";
 import { isDomainRemoved } from "@/lib/scan/removal";
@@ -297,25 +295,17 @@ export async function resolveAddress(a: {
   return { kind: "starting", domain };
 }
 
-/** R26: the card is the page the mail offers and the writer writes, holding it once written; a refused one is no longer
- *  offered. A read that fails keeps the stored card. */
+/** R26: the scan's free page once it is written, read on every render; a refused one is no longer offered. Any
+ *  other state, or a read that fails, is the facts list alone. */
 async function writtenPageOf(report: StoredReport): Promise<{ report?: StoredReport; writtenPage?: WrittenPage }> {
+  if (!report.freePage) return {};
   try {
     const read = await leadStore().scanFirstPage(report.scanId);
-    if (!read.ok || read.page?.state === "refused") return read.ok ? { report: { ...report, freePage: null } } : {};
-    const page = read.page?.state === "written" ? read.page : null;
-    const freePage = (await offeredCard(report)) ?? (page === null ? null : report.freePage);
-    return { report: { ...report, freePage }, ...(page === null || freePage === null ? {} : { writtenPage: { title: page.title, markdown: page.markdown } }) };
+    if (!read.ok || read.page?.state !== "written") return read.ok && read.page?.state === "refused" ? { report: { ...report, freePage: null } } : {};
+    return { writtenPage: { title: read.page.title, markdown: read.page.markdown } };
   } catch {
     return {};
   }
-}
-
-/** The walk reads the domain's text, so a view reads its card from the cache: keyed by the scan and its pick order, which a
- *  re-score changes, and at most an hour behind a re-crawl of the text. */
-function offeredCard(report: StoredReport): Promise<StoredReport["freePage"]> {
-  const key = ["offered-page", report.scanId, ...freePagePicks(report).map((pick) => pick.candidate.targetRef)];
-  return unstable_cache(async () => (await (await import("@/lib/mail/leads/writer")).offeredPage(report))?.card ?? null, key, { revalidate: 3600 })();
 }
 
 /** Whether this domain's report was withdrawn on a written request, as a

@@ -84,19 +84,13 @@ function pickOf(report: Omit<StoredReport, "freePage">, candidate: Candidate | u
   return question === undefined ? null : { candidate, question, total };
 }
 
-/** The stored pick while it is still a candidate, so a page already shown,
- *  mailed or written does not flip, and while the searches or the market it
- *  was read from are unmeasured; otherwise the best one, or none. Pure. */
-export function currentFreePage(report: StoredReport): FreePageSection | null {
-  if (report.questions.kind === "unmeasured" || report.market.kind === "unmeasured") return report.freePage;
-  const ids = rankedFreePages(report).map((candidate) => freePageId(report.scanId, candidate.targetRef));
-  return ids.includes(report.freePage?.opportunityId ?? "") ? report.freePage : freePageOf(report);
-}
-
-/** The re-score's rewrite of a stored free page: none while its pick stands. */
+/** The re-score's rewrite of a stored free page: none while its pick is still a candidate, so a page already shown, mailed or
+ *  written does not flip, nor while the searches or the market it was read from are unmeasured; otherwise the best one, or none. */
 export function freePageChanges(report: StoredReport): { path: string[]; value: unknown }[] {
-  const current = currentFreePage(report);
-  return current === report.freePage ? [] : [{ path: ["freePage"], value: current }];
+  if (report.questions.kind === "unmeasured" || report.market.kind === "unmeasured") return [];
+  const [first] = freePagePicks(report);
+  const stands = first === undefined ? report.freePage === null : freePageId(report.scanId, first.candidate.targetRef) === report.freePage?.opportunityId;
+  return stands ? [] : [{ path: ["freePage"], value: freePageOf(report, first) }];
 }
 
 /** The picks in the order the free page is tried: the stored card first while it is still a candidate. Pure. */

@@ -124,12 +124,14 @@ export function localTo(search: string, place: Place): boolean {
   return place.location !== undefined && isLocalSearch(search, place);
 }
 
-/** Another place of the same name: "dentist portland tn" for Portland, OR. Only a two-letter close is read as a region, and only
- *  where the place's own is two letters, since no list says a longer word is one. */
+/** Another place of the same name: "dentist portland tn" for Portland, OR. Two closing letters are a region only straight after the place's
+ *  name ("…portland near me" is not), where its own is two letters, as no list says a longer word is one; its country's initials are its own. */
 function closesElsewhere(search: string, place: Place): boolean {
   const own = [place.region ?? "", place.location?.split(",")[1] ?? ""].map(folded);
+  const country = folded(place.location?.split(",")[2] ?? "").split(" ").map((word) => word[0]).join("");
   const [, rest = "", last = ""] = /^(.*) (\p{L}{2})$/u.exec(folded(search)) ?? [];
-  return own.some((region) => /^\p{L}{2}$/u.test(region)) && last !== "" && !own.includes(last) && namesPlace(rest, place);
+  const named = namesPlace(rest.split(" ").slice(-folded(place.name).split(" ").length).join(" "), place);
+  return named && own.some((region) => /^\p{L}{2}$/u.test(region)) && last !== country && !own.includes(last);
 }
 
 /** The searches of `selected` the market holds no judgement for. A market

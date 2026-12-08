@@ -2,7 +2,6 @@
 import type { RobotsPolicy } from "@/lib/egress/types";
 import type { CorrectionState } from "@/lib/market/coherence/state";
 import type { MarketSerp } from "@/lib/market/views";
-import { freePageOf } from "@/lib/opportunities/free-page";
 import { statedPlace as statedPlaceOf } from "@/lib/locale/place";
 import { aiPresenceOf, aiSampleOf, searchPresenceOf } from "@/lib/measure";
 import { aiPresenceRangeOf, searchPresenceRangeOf } from "@/lib/measure/drivers";
@@ -213,14 +212,13 @@ export function composeReport(a: {
     marketPrompts: s.marketPrompts,
     prompts: s.prompts,
   });
-  // The one first-page proposal is the best right-sized Write target this pass measured: derived, never padded.
   const measuredIn = m === null ? null : reportLocale(m);
   // Only a page that says it serves a place states one.
   const statedPlace = m?.stated === undefined ? null : statedPlaceOf(m.stated);
   const report: StoredReport = {
     ...assembled,
-    freePage:
-      assembled.questions.kind === "unmeasured" || assembled.market.kind === "unmeasured" ? (carried?.freePage ?? null) : freePageOf(assembled),
+    // The pass works out a measured report's card from the site's text (`offeredCard`); an unmeasured one keeps the card it carries.
+    freePage: carried?.freePage ?? null,
     ...(measuredIn === null ? {} : { locale: s.placeFrom === null ? measuredIn : { ...measuredIn, placeFrom: s.placeFrom } }),
     ...(statedPlace === null ? {} : { statedPlace }),
     ...(s.marketFrom === null || market.kind === "unmeasured" ? {} : { marketFrom: s.marketFrom }),

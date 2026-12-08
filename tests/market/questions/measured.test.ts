@@ -72,6 +72,13 @@ describe("what is never measured", () => {
     expect(neverMeasured("teeth whitening leeds", judged)).toBeNull();
     expect(unjudged([{ keyword: "teeth whitening leeds" }, { keyword: "dentist leeds", term: true }, { keyword: "invisalign leeds" }], judged)).toEqual(["invisalign leeds"]);
   });
+  it("a search for another place of the same name, and never the place's own", () => {
+    const at = (name: string, region: string) => ({ ...m, place: { name, region, location: `${name},X,Y` } });
+    expect(neverMeasured("dentist portland tn", at("Portland", "OR"))).toBe("elsewhere");
+    expect(neverMeasured("dentist portland near me", at("Portland", "OR"))).toBeNull();
+    expect(neverMeasured("electrician leeds near me", at("Leeds", "UK"))).toBeNull();
+    expect(neverMeasured("kaffee düsseldorf to go", at("Düsseldorf", "NW"))).toBeNull();
+  });
 });
 
 describe("the twelve hold the market's own searches", () => {
