@@ -84,13 +84,12 @@ function pickOf(report: Omit<StoredReport, "freePage">, candidate: Candidate | u
   return question === undefined ? null : { candidate, question, total };
 }
 
-/** The re-score's rewrite of a stored free page: none while its pick is still a candidate, so a page already shown, mailed or
- *  written does not flip, nor while the searches or the market it was read from are unmeasured; otherwise the best one, or none. */
+/** The re-score's rewrite of a stored free page. It never picks one: only the pass's walk does. A stored card stands while it is still a
+ *  candidate, or while what it was read from is unmeasured, and one that is no longer a candidate becomes none. */
 export function freePageChanges(report: StoredReport): { path: string[]; value: unknown }[] {
-  if (report.questions.kind === "unmeasured" || report.market.kind === "unmeasured") return [];
-  const [first] = freePagePicks(report);
-  const stands = first === undefined ? report.freePage === null : freePageId(report.scanId, first.candidate.targetRef) === report.freePage?.opportunityId;
-  return stands ? [] : [{ path: ["freePage"], value: freePageOf(report, first) }];
+  const page = report.freePage;
+  if (page === null || report.questions.kind === "unmeasured" || report.market.kind === "unmeasured") return [];
+  return rankedFreePages(report).some((candidate) => freePageId(report.scanId, candidate.targetRef) === page.opportunityId) ? [] : [{ path: ["freePage"], value: null }];
 }
 
 /** The picks in the order the free page is tried: the stored card first while it is still a candidate. Pure. */

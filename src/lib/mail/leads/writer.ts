@@ -89,9 +89,11 @@ export async function offeredPage(report: StoredReport) {
   return null;
 }
 
-/** The card a pass stores, worked out once so a report view walks nothing: an unmeasured report keeps its card, a walk that cannot read the text the ranked one. */
+/** The only pick of a free-page card, once per pass so a report view walks nothing: an unmeasured report keeps its card, a walk that cannot read the text the ranked one. */
 export async function offeredCard(report: StoredReport): Promise<StoredReport["freePage"]> {
   if (report.questions.kind === "unmeasured" || report.market.kind === "unmeasured") return report.freePage;
+  // Only a free pass has just stored the free-scan text a lead's page is written from; any other pass keeps the ranked card, as before.
+  if (report.tier !== "free") return freePageOf(report);
   try {
     return (await offeredPage(report))?.card ?? null;
   } catch (error) {
