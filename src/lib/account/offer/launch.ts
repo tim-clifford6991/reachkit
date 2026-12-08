@@ -26,9 +26,9 @@ export type Phase = (typeof SALES)[number]["phase"] | "standing";
 
 /** The phase at `at` as fixed UTC instants, with its sale: the open one, or the last once all have ended. */
 export function phaseAt(at: Date): { phase: Phase; sale: (typeof SALES)[number]; nextCents: number } {
-  const open = SALES.findIndex((sale) => at.getTime() < sale.ends);
-  const i = open === -1 ? SALES.length - 1 : open;
-  return { phase: open === -1 ? "standing" : SALES[i].phase, sale: SALES[i], nextCents: SALES[i + 1]?.cents ?? LIST_PRICE_EUR_CENTS };
+  const [launch, kickstart] = SALES;
+  if (at.getTime() < launch.ends) return { phase: launch.phase, sale: launch, nextCents: kickstart.cents };
+  return { phase: at.getTime() < kickstart.ends ? kickstart.phase : "standing", sale: kickstart, nextCents: LIST_PRICE_EUR_CENTS };
 }
 
 /** `days` is whole days left to `ends`, rounded up, and only meaningful before it. */
