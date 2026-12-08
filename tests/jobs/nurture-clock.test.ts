@@ -192,6 +192,7 @@ describe("a re-run sends nothing — the property that made the clock the safer 
       import("@/lib/account/offer/places"),
       import("@/lib/account/offer/launch"),
     ]);
+    vi.stubEnv("VERCEL_ENV", "production");
     setAccountStore(memoryAccountStore(newMemoryAccounts()));
     setOfferStore({ heldPlaces: async () => [], insert: async () => "failed", heldBy: async () => null });
     state.reports.set("scan-1", {});
@@ -207,6 +208,7 @@ describe("a re-run sends nothing — the property that made the clock the safer 
     expect(Object.keys(lead().deadline_mails as object)).toEqual(["three"]);
     setAccountStore(null);
     setOfferStore(null);
+    vi.unstubAllEnvs();
   });
 
   it("a send the seam refused leaves the touch owed, and the next tick tries it again", async () => {

@@ -13,7 +13,10 @@ export type DeadlineMail = "open" | "three" | "last";
 const OPEN_PLACES = "mail.deadline.open.body.3" satisfies CopyKey;
 const PLACES = "mail.deadline.places" satisfies CopyKey;
 const PLACES_GONE = "mail.deadline.places.gone" satisfies CopyKey;
-const GUARANTEE = "mail.deadline.guarantee" satisfies CopyKey;
+const GUARANTEE = "offer.guarantee.title" satisfies CopyKey;
+const GUARANTEE_LINE = "offer.guarantee.line" satisfies CopyKey;
+// The opening day's preheader is the offer card's own lock line.
+const OPEN_PREHEADER = "offer.locked.never" satisfies CopyKey;
 
 export interface DeadlineLetter {
   subject: CopyKey;
@@ -51,7 +54,7 @@ export function buildDeadline(a: { email: string; domain: string; mail: Deadline
   return {
     subject,
     subjectVars: vars,
-    preheader: `mail.deadline.${a.mail}.preheader`,
+    preheader: a.mail === "open" ? OPEN_PREHEADER : `mail.deadline.${a.mail}.preheader`,
     preheaderVars: vars,
     blocks: [
       { block: "heading", text: subject, vars },
@@ -60,7 +63,9 @@ export function buildDeadline(a: { email: string; domain: string; mail: Deadline
       ...placesLine(a.mail, a.left, vars),
       // The report's own Start opens checkout with its scan: a link that started one would be opened by every link scanner.
       { block: "action", label: "mail.nurture.action", labelVars: vars, href: new URL(`/scan/${a.domain}`, env.NEXT_PUBLIC_APP_URL).toString() },
+      // The guarantee under the button, by the offer card's one name and one line.
       { block: "paragraph", text: GUARANTEE, vars },
+      { block: "paragraph", text: GUARANTEE_LINE },
     ],
     reason: "mail.reason.deadline",
     reasonVars: { domain: a.domain, touches: NURTURE_MAX_TOUCHES },

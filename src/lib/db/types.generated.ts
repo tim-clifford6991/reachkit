@@ -687,6 +687,7 @@ export type Database = {
         Row: {
           consented_at: string | null
           converted_at: string | null
+          deadline_mails: Json
           domain: string
           draft_sent_at: string | null
           dropped_at: string | null
@@ -708,6 +709,7 @@ export type Database = {
         Insert: {
           consented_at?: string | null
           converted_at?: string | null
+          deadline_mails?: Json
           domain: string
           draft_sent_at?: string | null
           dropped_at?: string | null
@@ -729,6 +731,7 @@ export type Database = {
         Update: {
           consented_at?: string | null
           converted_at?: string | null
+          deadline_mails?: Json
           domain?: string
           draft_sent_at?: string | null
           dropped_at?: string | null

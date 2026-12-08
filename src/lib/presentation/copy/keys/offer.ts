@@ -161,7 +161,6 @@ export const OFFER_COPY = Object.freeze({
   // The launch's three deadline mails; `{endsAt}` is `mail.deadline.endsAt`, and the places lines are read at send.
   "mail.deadline.endsAt": "{endsOn}, 23:59 UTC",
   "mail.deadline.open.subject": "Open now: {price}, not {listPrice}",
-  "mail.deadline.open.preheader": "Locked while you stay. Ends {endsOn}. Never again.",
   "mail.deadline.open.body.1": "We write up to {weekPages} pages a week for {domain} and put them live.",
   "mail.deadline.open.body.2": "Start by {endsAt} and keep {price} a month while you stay.",
   "mail.deadline.open.body.3": "The first {places} to start get four founder bonuses.",
@@ -175,7 +174,6 @@ export const OFFER_COPY = Object.freeze({
   "mail.deadline.last.body.2": "After {endsAt} it is {nextPrice}, and {price} never comes back.",
   "mail.deadline.places": "{left} founding places were left when we sent this.",
   "mail.deadline.places.gone": "Founding places: all taken. {price} still open.",
-  "mail.deadline.guarantee": "{guaranteeDays}-Day Worth-It Guarantee. Full refund. Keep every page we wrote.",
   "mail.reason.deadline": "Sent because you scanned {domain}. One of up to {touches} short notes.",
   "library.checked.sites": "Checked on {date}: {sites}.",
   "library.checked.at": "Checked on {date}.",

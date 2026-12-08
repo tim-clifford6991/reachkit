@@ -54,7 +54,8 @@ function target(leads: readonly DeadlineLead[], testDomains: ReadonlySet<string>
 /** Sends the mail due at `now`, if any, to every address owed it; returns how many went. */
 export async function sendDeadlineMails(now: Date): Promise<number> {
   const at = now.getTime();
-  if (at >= SALES[0].ends) return 0;
+  // Only production opens the launch: dev shares the database, and a fixture's clock is no opening day.
+  if (process.env.VERCEL_ENV !== "production" || at >= SALES[0].ends) return 0;
 
   const dated = datedMails();
   for (const { mail, at: start } of dated) {
