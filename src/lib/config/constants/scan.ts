@@ -105,7 +105,7 @@ export const HOME_TEXT_FLOOR_CHARS = 20;
  *  bounded — the measurement reads the whole document. */
 export const PROFILE_INPUT_MAX_CHARS = 20_000 as const;
 
-/** The site profile's bounds — SPEC §2: up to 100 pages read from the
+/** The site profile's bounds — SPEC §2: up to 100 pages (20 on a free pass) read from the
  *  sitemap and internal links, one run per scan, inside the existing egress
  *  caps and the 12¢ ceiling.
  *
@@ -128,6 +128,8 @@ export const PROFILE_INPUT_MAX_CHARS = 20_000 as const;
  *  prose, which is what reading a voice takes. */
 export const SITE_PROFILE = Object.freeze({
   MAX_PAGES: 100,
+  /** A free pass's crawl, most informative first: the knowledge read's twenty (owner, 2026-12-07). */
+  FREE_MAX_PAGES: KNOWLEDGE_BASE.MAX_PAGES,
   CRAWL_MS: 12_000,
   /** SPEC §5: the crawl holds at most 8 MB in total, and a site's
    *  `Crawl-delay` is honoured up to 1 s between reads — a longer one is

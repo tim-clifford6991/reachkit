@@ -125,7 +125,7 @@ async function stagesOf(a: StageArgs, crawl: SiteCrawl): Promise<void> {
   // A free pass's home page that states the town it serves is measured there; looked up beside the crawl and in force before the market is read.
   const placing = a.parameters.measuresStatedPlace && a.concludesMarket !== true ? statedPlaceOfPass(measurement) : Promise.resolve(null);
 
-  // The site profile: up to 100 pages from the sitemap and links, one run per scan inside the existing caps, at every tier (the weekly pass refreshes it).
+  // The site profile: up to 100 pages (20 on a free pass) from the sitemap and links, one run per scan inside the existing caps, at every tier (the weekly pass refreshes it).
   // Every tier stores the inventory, page count and site name; the voice, products and claims are inference and derive at paid tiers only,
   // since the free pass's budget holds two nano calls.
   // Its failure is not this stage's verdict: the profile adds nothing to the report, so it must not report `stage_undeterminable`; its own event says what happened.

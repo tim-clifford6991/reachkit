@@ -42,11 +42,9 @@
 // own.
 //
 // **Stopping is a fact, not a failure.** The crawl ends when the frontier
-// is exhausted, when it has read `SITE_PROFILE.MAX_PAGES`, when it has held
-// `SITE_PROFILE.CRAWL_MAX_BYTES`, or when `SITE_PROFILE.CRAWL_MS` is spent —
-// and it says which. What it returns is exactly what it read: a site of nine
-// pages yields nine rows, and nothing is invented to reach a hundred (§2,
-// and issue #577's own done-when).
+// is exhausted, at its page cap (fewer on a free pass), at `CRAWL_MAX_BYTES`
+// or at `CRAWL_MS`, and says which. It returns exactly what it read: a site
+// of nine pages yields nine rows, and nothing is invented to reach the cap.
 //
 // **The site's own rules, and three hard bounds** (ruling under SPEC
 // §5, 2026-09-12, issue 610). A path the site's `robots.txt` disallows is
@@ -187,10 +185,11 @@ export interface CrawlArgs {
   /** The market the pass measures (D66). On a site split by market, the
    *  crawl reads that market's section and the unprefixed pages only. */
   locale?: Locale;
+  maxPages?: number; // a free pass reads fewer pages than a paid one
 }
 
 /**
- * Reads up to `SITE_PROFILE.MAX_PAGES` pages of one site, once.
+ * Reads up to `a.maxPages` (default `SITE_PROFILE.MAX_PAGES`) pages of one site, once.
  *
  * `homeHtml` is the home document the measurement pass already fetched and
  * ledgered: it is row one and is never read a second time. `sitemaps` are
@@ -212,6 +211,7 @@ export async function crawlSite(
 
 async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promise<CrawlOutcome> {
   const site = registrableDomain(a.domain);
+  const maxPages = a.maxPages ?? SITE_PROFILE.MAX_PAGES;
 
   const seen = new Set<string>();
   const pages: CrawledPage[] = [];
@@ -333,7 +333,7 @@ async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promi
   const alone: string[] = [];
 
   while (frontier.length + last.length > 0 || alone.length > 0) {
-    if (pages.length >= SITE_PROFILE.MAX_PAGES) {
+    if (pages.length >= maxPages) {
       stoppedBy = "page_cap";
       break;
     }
@@ -351,7 +351,7 @@ async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promi
     // this is only about not prefetching documents nothing will ledger.
     if (c.capHit()) break;
 
-    const room = SITE_PROFILE.MAX_PAGES - pages.length;
+    const room = maxPages - pages.length;
     const candidates =
       alone.length > 0 ? alone.splice(0, 1) : take(Math.min(reader.concurrency(), room));
 
@@ -424,7 +424,7 @@ async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promi
     if (stoppedBy !== "complete") break;
   }
 
-  if (stoppedBy === "complete" && pages.length >= SITE_PROFILE.MAX_PAGES) stoppedBy = "page_cap";
+  if (stoppedBy === "complete" && pages.length >= maxPages) stoppedBy = "page_cap";
 
   // Issue 1550: one slow read is not a slow page — a cold start reads the
   // same. A page whose read reached the bar is read once more, under the
