@@ -1,26 +1,12 @@
-// BUILD §4.1 module 5 — the free page card
+// SPEC §2 — the free page card on the report's first screen: the page we would write first, the search it answers, who answers it today,
+// and the one field that trades an email address for it (REQ-010 c1). The page is written only once an address is given; once written,
+// its first lines open from the card.
 //
-// Page 1 of N: its title, the search it targets, the rival it beats, its
-// format, and the one control that trades an email address for the
-// finished draft. The draft itself is generated only *after* the address
-// is submitted (§4.2) — this card offers the page, and once a lead's address
-// has caused it to be written, shows its stored first lines (owner R26).
-//
-// The title is model text and reaches the screen only through
-// `renderGenerated`, which cannot be called without the identity of the
-// page the text belongs to and returns the label and the text together, so
-// the card cannot show the title and drop the "proposed" label
-// (REQ-093 c2).
-//
-// **The control is soft, not solid** (DESIGN rule 1, one loud button per
-// section, 2026-09-24). The report's solid primary is the pricing card's
-// Start — the paying path. The field beside it asks for an address and
-// nothing else (REQ-010 c1): no account, no password, no payment.
-//
-// daisyUI in the route: `collapse` ringed in the theme primary, `card`,
-// `badge`, `input`, `btn`; lucide for the head glyph at stroke 1.75.
+// The title is model text and reaches the screen only through `renderGenerated`, which returns its label with it, so the card cannot show
+// the title and drop the "proposed" label (REQ-093 c2).
 import type React from "react";
 import { Gift, Link } from "lucide-react";
+import { FIRST_PAGE_ANCHOR } from "../_problems/cards";
 import { NURTURE_MAX_TOUCHES } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { fromStored, renderGenerated } from "@/lib/presentation/generated";
@@ -60,22 +46,13 @@ function Head(p: { right?: React.ReactNode; subtitle?: React.ReactNode }): React
   );
 }
 
-/** A label over its value. The value cell scrolls rather than breaking a
- *  domain mid-token at 320 (issue #256) — so it is a tab stop, because a
- *  pane that scrolls with no way into it from a keyboard is reachable with
- *  a trackpad and by no key (#947).
- *
- *  **It takes the tab stop and not the `role="region"` its neighbours
- *  take.** A `dd`'s role is `definition`, and its name is the `dt` beside
- *  it; overwriting that with `region` would cut the value loose from the
- *  label that says what it is, to give it a name it already has. The axe
- *  rule asks for either a focusable child or a focusable element
- *  (`focusable-content` / `focusable-element`), and this is the second. */
-function Row(p: { label: string; children: React.ReactNode }): React.JSX.Element {
+/** A label and its value on one line. The value cell scrolls rather than breaking a domain mid-token, so it is a tab stop: a pane that
+ *  scrolls is reachable by key. It takes the tab stop and not `role="region"`, which would cut it loose from its `dt`. */
+function Row(p: { label: string; children: React.ReactNode; className?: string }): React.JSX.Element {
   return (
-    <div className="border-base-300 grid grid-cols-[8.5rem_minmax(0,1fr)] gap-3 border-b py-2 last:border-b-0">
-      <dt className="text-base-content/70 text-xs">{p.label}</dt>
-      <dd className="min-w-0 overflow-x-auto text-sm" tabIndex={0}>
+    <div className={`border-base-300 grid grid-cols-[auto_minmax(0,1fr)] gap-3 border-b py-1.5 ${p.className ?? ""}`}>
+      <dt className="text-base-content/70 text-sm">{p.label}</dt>
+      <dd className="min-w-0 overflow-x-auto text-end text-sm font-semibold" tabIndex={0}>
         {p.children}
       </dd>
     </div>
@@ -207,69 +184,62 @@ export function FreePageCard(p: {
   const body = written === null ? null : renderGenerated(written.body, written);
 
   return (
-    // Board `R12-2-Report` (#1068): the proposal on the left, the one field
-    // and its control on the right; stacked at compact. Closed under the
-    // card's own name (SPEC §2, owner 2026-10-07, issue 1328): daisyUI
-    // `collapse` on a `details`. `first-page` is where the missing-pages
-    // card's link lands, and it is the content rather than the `details`
-    // so that following the link opens it.
-    <details
-      className="collapse collapse-arrow bg-base-100 ring-primary/30 shadow-(--shadow-card) ring-1"
-      data-testid="report-first-page"
-    >
-      <summary className="collapse-title">
-        <Head
-          right={<span className="badge badge-soft badge-success badge-sm">{copy("free-page.badge")}</span>}
-          // The page's own title, as board PubReport v36 draws it (ux-designer 2026-11-02, reversing E32's question and search).
-          subtitle={
-            <p className="text-base-content/70 text-sm font-normal">{title.text}</p>
-          }
-        />
-      </summary>
-      <div
-        id="first-page"
-        className="collapse-content grid min-w-0 scroll-mt-20 gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]"
-      >
-        <div className="flex min-w-0 flex-col gap-3">
-          {body === null ? (
-            <>
-              <h2 className="text-2xl font-bold">{title.text}</h2>
-              <p className="text-base-content/70 flex flex-wrap gap-x-2 text-xs" data-testid="first-page-address">
-                <Num>{address}</Num>
-                <span>{slug.label}</span>
-              </p>
-            </>
-          ) : (
-            <FirstLines address={address} title={title.text} lines={firstLinesOf(body.text)} label={body.label} />
+    <section id={FIRST_PAGE_ANCHOR} aria-labelledby="first-page-h" className="card ring-success/40 scroll-mt-20 bg-(--ok-bg) ring-1" data-testid="report-first-page">
+      <div className="card-body gap-3 p-5">
+        <p className="flex items-center gap-2">
+          <span className="badge badge-success badge-sm font-semibold">{copy("free-page.badge")}</span>
+          <span className="text-xs font-bold tracking-widest uppercase">{copy("free-page.title")}</span>
+        </p>
+        <h2 id="first-page-h" className="line-clamp-1 text-2xl font-bold" title={title.text}>
+          {title.text}
+        </h2>
+        <p className="text-base-content/70 -mt-2 flex flex-wrap gap-x-2 text-xs" data-testid="first-page-address">
+          <Num>{address}</Num>
+          <span>{slug.label}</span>
+        </p>
+        <dl className="flex flex-col" data-testid="first-page-facts">
+          <Row label={copy("free-page.row.target")}>
+            <Num phrase>{`“${section.target.keyword}”`}</Num>
+          </Row>
+          <Row label={copy("free-page.row.searched")}>{copy("free-page.searched.value", { volume: section.target.volume.toLocaleString("en-US") })}</Row>
+          <Row label={copy("free-page.row.beats")}>
+            {section.beats === null ? <span>{copy("place.report.first-page.rival")}</span> : <Num>{section.beats}</Num>}
+          </Row>
+          {FORMAT_LINE[section.format] === undefined ? null : (
+            <Row label={copy("free-page.row.format")} className="xl:hidden">
+              {copy(FORMAT_LINE[section.format]!)}
+            </Row>
           )}
-          <dl className="flex flex-col" data-testid="first-page-facts">
-            <Row label={copy("free-page.row.target")}>
-              <Num>{section.target.keyword}</Num>
-            </Row>
-            <Row label={copy("free-page.row.searched")}>
-              {copy("free-page.searched.value", { volume: section.target.volume.toLocaleString("en-US") })}
-            </Row>
-            <Row label={copy("free-page.row.beats")}>
-              {section.beats === null ? (
-                <span>{copy("place.report.first-page.rival")}</span>
-              ) : (
-                <Num>{section.beats}</Num>
-              )}
-            </Row>
-            <Row label={copy("free-page.row.format")}>
-              {FORMAT_LINE[section.format] === undefined ? null : <span>{copy(FORMAT_LINE[section.format]!)}</span>}
-            </Row>
-          </dl>
-        </div>
-        {/* REQ-010 c1's one control, and the one field it needs (issue 787). */}
-        <div className="flex min-w-0 flex-col justify-center">
-          <LeadCapture
-            scanId={p.scanId}
-            consent={copy("free-page.consent", { touches: String(NURTURE_MAX_TOUCHES) })}
-          />
-        </div>
+        </dl>
+        {body === null ? null : (
+          <details className="collapse collapse-arrow bg-base-100">
+            <summary className="collapse-title text-sm font-semibold">{copy("report.list.read")}</summary>
+            <div className="collapse-content">
+              <FirstLines address={address} title={title.text} lines={firstLinesOf(body.text)} label={body.label} />
+            </div>
+          </details>
+        )}
+        <LeadCapture scanId={p.scanId} heading={copy("free-page.inbox")} consent={copy("free-page.consent", { touches: String(NURTURE_MAX_TOUCHES) })} />
       </div>
-    </details>
+    </section>
+  );
+}
+
+/** The phone's first screen: the free page in one row that jumps to its field, gone once an address is sent. It names the stored search
+ *  the page answers, not the model's title, so it needs no "proposed" label of its own. */
+export function FreePageJump(p: { search: string }): React.JSX.Element {
+  return (
+    <a
+      href="#lead-email"
+      className="rounded-box ring-success/40 flex items-center gap-3 bg-(--ok-bg) p-3 ring-1 group-has-[[data-lead-sent]]/report:hidden md:hidden"
+      data-testid="first-page-jump"
+    >
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-xs font-bold tracking-widest uppercase">{copy("free-page.title")}</span>
+        <span className="line-clamp-2 font-bold">{`“${p.search}”`}</span>
+      </span>
+      <span className="link link-success shrink-0 text-sm font-semibold">{copy("free-page.jump")}</span>
+    </a>
   );
 }
 

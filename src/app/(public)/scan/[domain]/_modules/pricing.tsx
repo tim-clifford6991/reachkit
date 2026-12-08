@@ -65,9 +65,9 @@ const workSlots = () => ({
 });
 
 /** What we do every week, in four tiles; one column on a phone. */
-function Work(): React.JSX.Element {
+export function Work(p: { className?: string }): React.JSX.Element {
   return (
-    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <ul className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${p.className ?? ""}`}>
       {TILES.map((tile) => (
         <li key={tile.name} className="rounded-box flex flex-col gap-2 bg-(--accent-bg) p-4">
           <p className="text-primary text-xs font-bold tracking-widest uppercase">{copy("offer.tile.eyebrow")}</p>
@@ -175,24 +175,24 @@ function PlainPrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Element {
   return (
     <p className="flex flex-wrap items-baseline gap-2">
       <span className="text-6xl leading-none font-bold">{p.s.price}</span>
-      <span className="text-base-content/70 text-sm">{copy("price.interval")}</span>
+      <span className="text-sm opacity-70">{copy("price.interval")}</span>
     </p>
   );
 }
 
 /** A sale's clock under its line; the last hours say so. */
-function SaleClock(p: { ends: number; s: ReturnType<typeof slotsOf>; line: string; timer?: string }): React.JSX.Element {
-  return <Deadline builtAt={now().getTime()} ends={p.ends} words={{ ends: p.line, last: copy("offer.ends.last"), timer: p.timer ?? copy("offer.banner.timer", p.s), units: units() }} />;
+function SaleClock(p: { ends: number; s: ReturnType<typeof slotsOf>; line: string; timer?: string; chip?: string }): React.JSX.Element {
+  return <Deadline builtAt={now().getTime()} ends={p.ends} chip={p.chip} words={{ ends: p.line, last: copy("offer.ends.last"), timer: p.timer ?? copy("offer.banner.timer", p.s), units: units() }} />;
 }
 
 /** The launch places left; its height is held from first paint, so what follows never moves when the count arrives. */
-function Places(p: { s: ReturnType<typeof slotsOf>; taken?: number | null }): React.JSX.Element {
+function Places(p: { s: ReturnType<typeof slotsOf>; taken?: number | null; badge?: string }): React.JSX.Element {
   return (
     <div className="flex min-h-8 items-center justify-center">
       <ByPlaces
         served={p.taken}
         gone={<p className="text-center text-sm font-semibold">{copy("offer.places.gone", p.s)}</p>}
-        open={<PlacesText served={p.taken} left={copy("offer.places.left", { left: LEFT_SLOT })} className="badge badge-soft badge-warning badge-lg w-full font-semibold" />}
+        open={<PlacesText served={p.taken} left={copy("offer.places.left", { left: LEFT_SLOT })} className={p.badge ?? "badge badge-soft badge-warning badge-lg w-full font-semibold"} />}
       />
     </div>
   );
@@ -281,7 +281,7 @@ function Panel(p: { arm: (typeof ARMS)[number]; start: React.ReactNode; refused?
 }
 
 /** The phone offer bar: `startAction` is the page's own checkout start, posted from a second form. */
-export function PhoneOfferBar(p: { startAction: () => Promise<void>; refused?: Refused }): React.JSX.Element {
+export function PhoneOfferBar(p: { startAction: () => Promise<void>; refused?: Refused; pinned?: boolean }): React.JSX.Element {
   const arms = Object.fromEntries(
     ARMS.map((arm): [Phase, BarArm] => {
       const s = slotsOf(arm);
@@ -300,7 +300,58 @@ export function PhoneOfferBar(p: { startAction: () => Promise<void>; refused?: R
       arms={arms}
       words={{ endsIn: copy("offer.banner.ends"), units: units(), refused: { refused: copy(REFUSAL_LINE.refused), limited: copy(REFUSAL_LINE.limited) } }}
       refused={p.refused}
+      pinned={p.pinned}
     />
+  );
+}
+
+/** The dark card's clock chips and places line take the text's own colour, so they hold in both themes. */
+const DARK_CHIP = "bg-current/15 rounded-box py-2 text-center text-xl font-bold";
+const DARK_PLACES = "w-full text-center font-bold";
+
+/** The report's dark price card (board OfferReport): the sale's name, the price, the clock and the places, Start and the guarantee; the
+ *  tiles beside it say what we do; on a phone the pinned dark bar keeps Start in reach. The surface is the page's ink, so it stays dark-on-light in both themes. */
+export function PriceCard(p: { startAction: () => Promise<void>; refused?: Refused; taken?: number | null }): React.JSX.Element {
+  return (
+    <section aria-labelledby="price-card" className="card bg-base-content text-base-100 h-full">
+      <div className="card-body gap-3 p-5">
+        {phased((arm) => (
+          <span className="badge h-auto border-0 bg-(--brand) py-1 font-semibold whitespace-normal text-white">{copy(NAME[arm.phase], slotsOf(arm))}</span>
+        ))}
+        <h2 id="price-card" className="text-2xl leading-tight font-bold text-balance">
+          {copy("offer.work")}
+        </h2>
+        {phased((arm) => {
+          const s = slotsOf(arm);
+          return (
+            <div className="flex flex-col gap-3">
+              {arm.ends === null ? (
+                <PlainPrice s={s} />
+              ) : (
+                <>
+                  <SalePrice s={s} />
+                  <SaleClock ends={arm.ends} s={s} line={`${copy("offer.locked")} ${copy("offer.ends", s)}`} chip={DARK_CHIP} />
+                  {arm.phase === "launch" ? <Places s={s} taken={p.taken} badge={DARK_PLACES} /> : null}
+                </>
+              )}
+              {p.refused === REFUSED_IN_QUERY || !p.refused ? null : (
+                <p role="alert" className="font-semibold">
+                  {copy(REFUSAL_LINE[p.refused])}
+                </p>
+              )}
+              <form action={p.startAction}>
+                <StartButton label={copy("offer.start.priced", s)} className="btn-lg h-auto min-h-12 py-3" submit />
+              </form>
+              <p className="text-center text-sm">
+                <b className="me-1.5">{copy("offer.guarantee.title", s)}</b>
+                {copy("offer.guarantee.line")}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+      <PhoneOfferBar startAction={p.startAction} refused={p.refused} pinned />
+    </section>
   );
 }
 
@@ -313,6 +364,8 @@ export function PricingCard(
     taken?: number | null;
     /** The report's first page is drawn, so the free line links to it. */
     firstPage?: boolean;
+    /** Whether the card brings the phone bar; the report's bar is its price card's. */
+    bar?: boolean;
   } = {}
 ): React.JSX.Element {
   const start = (label: string): React.ReactNode => {
@@ -320,7 +373,7 @@ export function PricingCard(
     return p.startAction ? <form action={p.startAction}>{button}</form> : button;
   };
   // Below `md` the same action, in a second form, stays in reach from the card's top.
-  const bar = p.startAction ? <PhoneOfferBar startAction={p.startAction} refused={p.refused} /> : null;
+  const bar = p.startAction && p.bar !== false ? <PhoneOfferBar startAction={p.startAction} refused={p.refused} /> : null;
   // Word joiners round the dash, so the fee never breaks across lines.
   const agency = { fee: AGENCY_BENCHMARK.fee.replace("–", "\u2060–\u2060"), providers: AGENCY_BENCHMARK.providers, year: AGENCY_BENCHMARK.year };
 

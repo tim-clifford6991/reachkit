@@ -29,6 +29,7 @@ import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { RetryPart, RetryRefusal } from "@/lib/scan/retry";
 import type { RetryPartResponse } from "@/app/api/report/[domain]/retry/route";
 import { ScanProgress } from "./progress";
+import { SOLID_WIDE } from "./rescan";
 
 /** One written line per refusal the route can answer with. A total map, so
  *  a seventh refusal fails the build here rather than reaching a reader as
@@ -70,6 +71,9 @@ async function submit(domain: CanonicalDomain, part: RetryPart): Promise<{ scanI
 export function RetryPartControl(p: {
   domain: CanonicalDomain;
   part: RetryPart;
+  /** The nothing-measured report's one button: its own words, solid and full width. */
+  label?: string;
+  solid?: boolean;
 }): React.JSX.Element {
   const [step, setStep] = useState<Step>({ kind: "idle", refused: null });
 
@@ -93,13 +97,13 @@ export function RetryPartControl(p: {
       <div className="card-actions">
         <button
           type="button"
-          className="btn btn-soft btn-primary btn-sm"
+          className={p.solid === true ? SOLID_WIDE : "btn btn-soft btn-primary btn-sm"}
           disabled={step.kind === "sending"}
           data-testid={`retry-${p.part}`}
           onClick={() => void onClick()}
         >
           {step.kind === "sending" ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
-          {copy("control.retry-part")}
+          {p.label ?? copy("control.retry-part")}
         </button>
       </div>
       {step.kind === "idle" && step.refused !== null ? (

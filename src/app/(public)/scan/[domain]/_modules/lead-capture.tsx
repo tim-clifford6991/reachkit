@@ -6,8 +6,7 @@
 // that could not take it. The page itself is written and mailed by the
 // `lead/nurture` tick — nothing here waits for it.
 //
-// daisyUI in the route: `input`, `btn` (soft — the report's one solid
-// primary is the offer's Start), `alert`.
+// daisyUI in the route: `input`, `btn` (solid: with Start, the first screen's two asks), `alert`.
 "use client";
 
 import { useState, type FormEvent } from "react";
@@ -30,7 +29,7 @@ async function post(scanId: string, email: string): Promise<{ ok: boolean; messa
   }
 }
 
-export function LeadCapture(p: { scanId: string; consent: string }): React.JSX.Element {
+export function LeadCapture(p: { scanId: string; heading: string; consent: string }): React.JSX.Element {
   const [email, setEmail] = useState("");
   const [step, setStep] = useState<Step>({ kind: "idle" });
 
@@ -43,7 +42,7 @@ export function LeadCapture(p: { scanId: string; consent: string }): React.JSX.E
 
   if (step.kind === "answered" && step.ok) {
     return (
-      <div role="status" className="alert alert-success alert-soft" data-testid="lead-accepted">
+      <div role="status" className="alert alert-success alert-soft" data-testid="lead-accepted" data-lead-sent>
         <CircleCheck size={20} strokeWidth={1.75} aria-hidden />
         <span>{copy(step.message)}</span>
       </div>
@@ -51,11 +50,13 @@ export function LeadCapture(p: { scanId: string; consent: string }): React.JSX.E
   }
 
   return (
-    <form className="flex flex-col gap-2.5" onSubmit={(event) => void onSubmit(event)} data-testid="lead-form">
-      <label className="flex min-w-0 flex-col gap-2">
-        <span className="text-sm font-semibold">{copy("free-page.email.label")}</span>
+    <form className="flex flex-col gap-2" onSubmit={(event) => void onSubmit(event)} data-testid="lead-form">
+      <h3 className="font-bold">{p.heading}</h3>
+      <label className="flex min-w-0 flex-col gap-1">
+        <span className="text-sm">{copy("free-page.email.label")}</span>
         <input
-          className="input w-full"
+          id="lead-email"
+          className="input w-full scroll-mt-24"
           type="email"
           name="email"
           required
@@ -64,17 +65,18 @@ export function LeadCapture(p: { scanId: string; consent: string }): React.JSX.E
           placeholder={copy("free-page.email.placeholder")}
         />
       </label>
-      <button type="submit" className="btn btn-soft btn-primary" disabled={step.kind === "sending"}>
+      <button type="submit" className="btn btn-success" disabled={step.kind === "sending"}>
         <Mail size={16} strokeWidth={1.75} aria-hidden />
         {copy("free-page.submit")}
       </button>
-      <p className="text-base-content/70 text-sm">{p.consent}</p>
+      {/* The answer sits beside the button that asked, never below the consent line. */}
       {step.kind === "answered" ? (
         <div role="alert" className="alert alert-error alert-soft" data-testid="lead-refused">
           <CircleAlert size={20} strokeWidth={1.75} aria-hidden />
           <span>{copy(step.message)}</span>
         </div>
       ) : null}
+      <p className="text-base-content/70 text-xs">{p.consent}</p>
     </form>
   );
 }

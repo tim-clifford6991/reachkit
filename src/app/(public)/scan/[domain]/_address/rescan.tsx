@@ -54,6 +54,9 @@ const RESCAN_INCOMPLETE = "incomplete";
 
 type Step = { kind: "idle" } | { kind: "sending" } | { kind: "running"; scanId: string };
 
+/** The nothing-measured report's one button, solid and full width. */
+export const SOLID_WIDE = "btn btn-primary btn-block";
+
 /** What a start came back with: the pass to follow, or the address to go
  *  back to. A refusal is the second of those and not an error — the route
  *  answers `{ ok: true, location }` with no scan id, and the address it
@@ -90,6 +93,7 @@ export function RescanControl(p: {
    *  the one reason the route is told about — see `route.ts`'s `Rescan`. */
   incomplete: boolean;
   testId: string;
+  solid?: boolean;
 }): React.JSX.Element {
   const [step, setStep] = useState<Step>({ kind: "idle" });
 
@@ -126,7 +130,7 @@ export function RescanControl(p: {
     <form action="/api/scan" method="post" onSubmit={(event) => void onSubmit(event)}>
       <input type="hidden" name="value" value={p.domain} />
       {p.incomplete ? <input type="hidden" name={RESCAN_FIELD} value={RESCAN_INCOMPLETE} /> : null}
-      <button type="submit" className="btn btn-soft btn-primary btn-sm" disabled={step.kind === "sending"} data-testid={p.testId}>
+      <button type="submit" className={p.solid === true ? SOLID_WIDE : "btn btn-soft btn-primary btn-sm"} disabled={step.kind === "sending"} data-testid={p.testId}>
         {p.label}
       </button>
     </form>
