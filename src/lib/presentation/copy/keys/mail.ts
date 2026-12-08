@@ -83,7 +83,7 @@ export const MAIL_COPY = Object.freeze({
   // carried by the key, never by a conditional inside a template.
   "mail.nurture.subject.1": "Your other missing pages",
   "mail.nurture.subject.2": "Who AI mentions instead of you",
-  "mail.nurture.subject.3": "Last note: your pages, done for you",
+  "mail.nurture.subject.3": "Last note: pages done for you",
   "mail.nurture.body.1": "We write up to {weekPages} pages a week for {domain} and put them live. {offer}.",
   "mail.nurture.body.2": "Each page we write for {domain} answers a search a competitor wins today. {offer}.",
   "mail.nurture.body.3": "Your report stays yours. We write the rest and put it live: {offer}.",

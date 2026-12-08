@@ -179,6 +179,7 @@ export async function composePreview(kind: PreviewKind): Promise<PreviewMail> {
         },
         href: `${APP}/scan/example.com`,
         removalAddress: "remove@reachkit.app",
+        freePage: true,
       });
       return composeMail({
         kind,

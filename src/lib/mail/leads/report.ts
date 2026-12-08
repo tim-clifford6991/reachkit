@@ -39,6 +39,7 @@ export async function mailReport(a: { scanId: string; email: string; event: stri
     href: new URL(`/scan/${encodeURIComponent(report.domain)}`, env.NEXT_PUBLIC_APP_URL).toString(),
     removalAddress: copy("removal.address"),
     issues: report.siteIssues,
+    freePage: report.freePage !== null,
   });
   const result = await sendEmail({
     kind: "report",

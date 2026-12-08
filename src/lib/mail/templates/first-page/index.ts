@@ -130,7 +130,8 @@ export function buildFirstPage(a: {
       // The opening only, the report card's own cut; `written: true` carries the generated-text label with it.
       { block: "pageBody", pageTitle: a.pageTitle, written: true, markdown: firstLinesText(a.markdown) },
       { block: "paragraph", text: CAPTION },
-      { block: "action", label: BUTTON, href: firstPageHref(a.leadId) },
+      // Outlined, so Start stays the mail's one solid button.
+      { block: "action", label: BUTTON, href: firstPageHref(a.leadId), variant: "secondary" },
       a.pagesFound > 1 ? { block: "paragraph", text: FIRST_OF_N, vars: { pagesFound: a.pagesFound } } : { block: "paragraph", text: FIRST_OF_ONE },
       offerLine(at),
       ...startBlocks(a.domain, at),

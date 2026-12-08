@@ -49,6 +49,8 @@ export function buildReport(a: {
   removalAddress: string;
   /** SPEC §9: the report's stored checks; absent or `null` gives no rows, never nine zeros. */
   issues?: SiteIssuesSection | null;
+  /** Whether the report offers a free page, so the mail promises one only then. */
+  freePage: boolean;
   /** When it is sent, which decides the price it offers. */
   at?: Date;
 }): ReportMail {
@@ -79,8 +81,7 @@ export function buildReport(a: {
             { block: "paragraph", text: LIMITING_LINES[facts.limiting].title } as const,
             { block: "paragraph", text: LIMITING_LINES[facts.limiting].line } as const,
           ]),
-      // Every report mail follows a fresh capture, which always queues the free page this line promises.
-      { block: "paragraph", text: NEXT },
+      ...(a.freePage ? [{ block: "paragraph", text: NEXT } as const] : []),
       offerLine(a.at ?? new Date()),
       { block: "action", label: ACTION, href: a.href },
     ],

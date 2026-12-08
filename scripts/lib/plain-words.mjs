@@ -9,7 +9,7 @@ export const LONG_TITLES = Object.freeze({ "compare.title": 7, "meta.compare.tit
 
 // One entry per match: the key, its value, and where the value's literal sits in the file.
 export const ENTRY_RE = /"([\w$.-]+)"\s*:\s*"((?:[^"\\]|\\.)*)"/g;
-export const TITLE_KEY = /\.(title|heading|subject)$/;
+export const TITLE_KEY = /\.(title|heading|subject)(\.\d+)?$/;
 
 // Owner-only screens and the German hosted partition are never customer copy in this sense.
 export const EXEMPT_FILES = /^(?:review|ops)\.ts$|^de\//;
