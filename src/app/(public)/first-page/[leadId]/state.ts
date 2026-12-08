@@ -95,8 +95,10 @@ async function paid(siteId: string, domain: string): Promise<FirstPageState> {
   if (search === null) return { kind: "yours", domain, search, day: null };
   const live = carriedRow((await store.refreshPages(siteId).catch(() => [])).map((page) => ({ ...page.row, url: page.url })), search);
   if (live !== undefined) return { kind: "live", domain, search, url: live.url };
-  const planned = (await store.plannedRows(siteId).catch(() => [])).flatMap((row) => (row.planned_for == null ? [] : [{ ...readOpportunity(row), day: row.planned_for }]));
-  return { kind: "yours", domain, search, day: carriedRow(planned, search)?.day ?? null };
+  // Only a new page is "a new page"; a past date that is not live is not stated.
+  const planned = (await store.plannedRows(siteId).catch(() => [])).flatMap((row) => (row.planned_for == null ? [] : [{ ...readOpportunity(row), day: row.planned_for }])).filter((o) => o.family === "write" || o.family === "earn");
+  const day = carriedRow(planned, search)?.day ?? null;
+  return { kind: "yours", domain, search, day: day !== null && day >= new Date().toISOString().slice(0, 10) ? day : null };
 }
 
 function stateOf(lead: LeadRow, report: StoredReport | null): FirstPageState {
