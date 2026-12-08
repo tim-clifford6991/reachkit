@@ -32,7 +32,7 @@ function HeaderRow(p: { report: StoredReport; scanned: string; correction: Corre
   const shown = shownReading({ verdict: p.report.verdict }, p.report.verdict.measuredAt);
   return (
     <div className="col-span-full flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
-      <SiteMark domain={p.report.domain} hasLogo={p.hasLogo} size={28} />
+      <SiteMark domain={p.report.domain} hasLogo={p.hasLogo} size={32} />
       <span className="min-w-0 font-semibold">
         <Num clamp={p.report.domain}>{p.report.domain}</Num>
       </span>
