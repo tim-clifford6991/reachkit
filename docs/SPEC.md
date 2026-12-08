@@ -59,7 +59,7 @@ Pinned numbers live in `src/lib/config/constants.ts`. Each section states the ou
 
 ## §2 Free scan
 
-**User gets** A scan of any domain with no account. Named stages with elapsed times (no spinner, %, countdown). A permanent public report: score, band, limiting factor, AI-answers card, Google-search card, technical issues (§9), the DIY method, one first-page proposal. Full first page mailed on request.
+**User gets** A scan of any domain with no account. Named stages with elapsed times (no spinner, %, scan countdown). A permanent public report: score, band, limiting factor, AI-answers card, Google-search card, technical issues (§9), the DIY method, one first-page proposal. Full first page mailed on request.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|

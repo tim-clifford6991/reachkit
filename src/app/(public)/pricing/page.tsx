@@ -170,7 +170,7 @@ export default function PricingPage(): React.JSX.Element {
               );
               // A sale's questions go at its end; the places question goes once every place is taken.
               const open = item.phased === true ? <ByLaunch key={item.q} served={launchState(now())} launch={question} after={null} /> : question;
-              return item.q === "pricing.faq.places.q" ? <ByPlaces key={item.q} open={open} gone={null} /> : open;
+              return item.q === "pricing.faq.places.q" ? <ByPlaces key={item.q} hold open={open} gone={null} /> : open;
             })}
           </div>
         </Section>
