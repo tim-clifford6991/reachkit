@@ -34,11 +34,14 @@ function Count(p: { n: number; of: number; label: string; domain?: string }): Re
         </span>
         <span className="text-base-content/70 text-sm">{copy("report.count.of", { total: String(p.of) })}</span>
       </p>
-      <p className="text-xs font-semibold">
+      {/* The domain takes its own line, so its clamp is the tile's width and never pushes past it. */}
+      <p className="min-w-0 text-xs font-semibold">
         {p.domain === undefined ? p.label : (
           <>
             {before}
-            <Num clamp={p.domain}>{p.domain}</Num>
+            <span className="block min-w-0">
+              <Num clamp={p.domain}>{p.domain}</Num>
+            </span>
             {after}
           </>
         )}

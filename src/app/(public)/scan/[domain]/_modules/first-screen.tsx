@@ -56,7 +56,7 @@ function Title(p: { report: StoredReport; date: string; measurement: string | nu
     <div className="col-span-full flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1">
       <h1 className="text-3xl font-bold md:text-4xl">
         {before}
-        <span className="rounded-field text-primary bg-(--accent-bg) px-1.5 italic">{mark}</span>
+        <span className="rounded-field text-primary inline-block bg-(--accent-bg) px-1.5 italic">{mark}</span>
       </h1>
       <p className="text-base-content/70 min-w-0 text-sm">
         {count === null ? null : <span>{copy("report.checked", { domain: p.report.domain, count: String(count), date: p.date })} </span>}
