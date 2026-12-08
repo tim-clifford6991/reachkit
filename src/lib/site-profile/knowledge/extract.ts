@@ -16,9 +16,9 @@
 // **Money and time.** Every call goes through `llm()` under the pass's own
 // cap. The read stops when its budget (`KNOWLEDGE_BASE.BUDGET_C`), its
 // clock or the pass's cap is spent, and what it read by then is the base:
-// pages are asked in `readFirstRank` order, so what is left out is what
-// mattered least. A page whose text has not changed keeps its stored
-// reading and costs nothing.
+// pages are asked in the crawl's read order, the home page's links first,
+// so what is left out is what the site put furthest from its home page.
+// A page whose text has not changed keeps its stored reading and costs nothing.
 import type { Locale } from "@/lib/locale/locales";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -26,7 +26,7 @@ import { INFERENCE_MAX_OUTPUT_TOKENS, KNOWLEDGE_BASE } from "@/lib/config/consta
 import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
 import { isBuyerQuestion, isSpecificAudience } from "./clean";
-import { isReadForFacts, readFirstRank } from "./priority";
+import { isReadForFacts } from "./priority";
 import type { PageReading, StoredKnowledge, StoredPage } from "./types";
 
 export const KNOWLEDGE_CALL_SITE = "site-knowledge" as const;
@@ -132,11 +132,7 @@ export function readablePages(
       out.push({ url: page.url, text, ...(page.questions === undefined ? {} : { questions: page.questions }) });
     }
   });
-  return out
-    .map((page, i) => ({ page, i, rank: readFirstRank(page.url) }))
-    .sort((a, b) => a.rank - b.rank || a.i - b.i)
-    .map((entry) => entry.page)
-    .slice(0, KNOWLEDGE_BASE.MAX_PAGES);
+  return out.slice(0, KNOWLEDGE_BASE.MAX_PAGES);
 }
 
 const NUMBER_RE = /\d+(?:[.,]\d+)*/g;

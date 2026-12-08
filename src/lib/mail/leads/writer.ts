@@ -23,6 +23,7 @@ import { pageTypeOf } from "@/lib/opportunities/page-type";
 import { readDomainText, type MeasuredText } from "@/lib/measure/text";
 import { freePageOpportunity, proposedFreePage } from "@/lib/opportunities/free-page";
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
+import { readSiteProfile } from "@/lib/site-profile/store";
 import type { DraftWriter } from "./ports";
 import { leadStore } from "./store";
 
@@ -46,12 +47,15 @@ async function reportOf(scanId: string): Promise<StoredReport | null> {
   }
 }
 
-/** The domain's own passages, freshest page first — `readAllFacts`' order,
- *  over the domain's reads rather than a site's. */
-function factsOf(pages: readonly MeasuredText[]): SourcedFact[] {
+/** The domain's own passages in the crawl's read order, the home page's links first; a page the
+ *  inventory does not list follows, freshest first. */
+function factsOf(pages: readonly MeasuredText[], inventory: readonly { url: string }[]): SourcedFact[] {
+  const address = (url: string) => url.replace(/\/+$/, "");
+  const order = new Map(inventory.map((row, i) => [address(row.url), i]));
+  const at = (page: MeasuredText) => order.get(address(page.url)) ?? order.size;
   const out: SourcedFact[] = [];
   const seen = new Set<string>();
-  for (const { page, passages } of sitePassages([...pages].reverse())) {
+  for (const { page, passages } of sitePassages([...pages].reverse().sort((x, y) => at(x) - at(y)))) {
     for (const passage of passages) {
       if (seen.has(passage)) continue;
       seen.add(passage);
@@ -75,7 +79,7 @@ export const writeLeadPage: DraftWriter = async (a) => {
   if (decided === null) return FAILED;
 
   const pages = await readDomainText(report.domain, { customerOnly: true });
-  const facts = factsOf(pages);
+  const facts = factsOf(pages, (await readSiteProfile(report.domain).catch(() => null))?.inventory ?? []);
   const grounding = facts[0];
   // §8 hard rule 1 with nothing to stand on: the page cannot pass.
   if (grounding === undefined) {

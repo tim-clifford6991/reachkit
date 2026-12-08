@@ -9,9 +9,9 @@
 //
 // The page list is the site's own: the pages the crawl listed (its sitemap,
 // where that is a sitemap and not the shell again), then the links of each
-// rendered page, the home page first and the rest in the knowledge base's
-// own order (`./priority`). A page that order reads last is not bought, and
-// a path the site's `robots.txt` closes to this reader is never asked for.
+// rendered page, the home page first and the rest in discovery order. A page
+// no fact is read from (`./priority`) is not bought, and a path the site's
+// `robots.txt` closes to this reader is never asked for.
 import { CACHE_WINDOWS_D, KNOWLEDGE_BASE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { readRobots, robotsAllows } from "@/lib/egress/robots";
@@ -22,7 +22,7 @@ import { prose } from "@/lib/measure/prose";
 import { renderedPage } from "@/lib/vendors/dataforseo";
 import { dedupeKey, ownLinks } from "../crawl";
 import type { KnowledgePage } from "./extract";
-import { isReadLast, readFirstRank } from "./priority";
+import { isReadForFacts } from "./priority";
 
 const ROBOTS_TOKENS = robotsTokensFor(OWN_FETCH_OPTS.userAgent);
 
@@ -61,7 +61,7 @@ export async function readRenderedPages(
     const key = dedupeKey(url);
     if (key === null || seen.has(key)) return;
     seen.add(key);
-    if (key === home || !isReadLast(key)) queue.push(key);
+    if (key === home || isReadForFacts(key)) queue.push(key);
   };
   enqueue(home);
   for (const page of a.pages) enqueue(page.url);
@@ -82,12 +82,7 @@ export async function readRenderedPages(
   const out: KnowledgePage[] = [];
   let asked = 0;
   while (queue.length > 0 && asked < KNOWLEDGE_BASE.RENDERED_PAGES && Date.now() < deadline && !c.capHit()) {
-    // Best first, discovery order among equals, as the crawl takes them.
-    let best = 0;
-    queue.forEach((url, i) => {
-      if (readFirstRank(url) < readFirstRank(queue[best] ?? url)) best = i;
-    });
-    const [url] = queue.splice(best, 1);
+    const url = queue.shift();
     if (url === undefined || !(await allowed(url))) continue;
     asked++;
     const read = await renderedPage(c, { url, freshnessDays: CACHE_WINDOWS_D.own });

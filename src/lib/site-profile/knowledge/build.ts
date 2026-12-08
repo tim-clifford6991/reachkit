@@ -82,8 +82,9 @@ export async function buildKnowledge(
     );
     return { knowledge: NO_KNOWLEDGE, asked: 0, reused: 0, stoppedBy: "complete" };
   }
-  const listed = new Set((profile?.inventory ?? []).map((row) => sameAddress(row.url)));
-  const current = held.filter((page) => listed.has(sameAddress(page.url)));
+  // In the inventory's order, which is the crawl's: the home page's links first.
+  const byAddress = new Map(held.map((page) => [sameAddress(page.url), page]));
+  const current = (profile?.inventory ?? []).flatMap((row) => byAddress.get(sameAddress(row.url)) ?? []);
   let pages = current.length > 0 ? current : held;
   const shell = isEmptyShell(pages);
   if (shell) {
@@ -104,7 +105,7 @@ export async function buildKnowledge(
         domain: a.domain,
         because: "no page of the site was read into the knowledge base",
         held: held.length,
-        listed: listed.size,
+        listed: profile?.inventory.length ?? 0,
         shell,
         asked: read.asked,
         stoppedBy: read.stoppedBy,

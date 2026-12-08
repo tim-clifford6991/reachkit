@@ -4,8 +4,8 @@
  * The knowledge base's bounds — SPEC §5. Drafted defaults the owner may
  * correct.
  *
- * `MAX_PAGES` is how many pages one read asks about, the most informative
- * first (`site-profile/knowledge/priority.ts`), so the read's cost does not
+ * `MAX_PAGES` is how many pages one read asks about, the home page's links
+ * first (`site-profile/crawl.ts`), so the read's cost does not
  * grow with the site. Twenty pages hold the home page, the pricing, product
  * or service, about, FAQ and location pages of a site of any size.
  *
