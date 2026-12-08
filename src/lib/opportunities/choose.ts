@@ -42,7 +42,7 @@ export function choose(input: ChooseInput): Choice {
   const ranking = rankingOf(input), placed = placeFixPages(ranking.scored, ranking.fixes);
   const rejected: Choice["rejected"] = [...ranking.rejected], rows = new Map(input.rows.map((row) => [row.id, readOpportunity(row)]));
   // The carried row ranks first into the duplicate check, so it keeps its topic and a same-topic twin is absorbed into it.
-  const lead = input.carry === undefined ? undefined : carriedRow([...new Set([...placed.map((e) => e.opportunityId), ...rows.keys()])].flatMap((id) => rows.get(id) ?? []).filter((o) => o.family !== "fix"), input.carry), at = placed.findIndex((e) => e.opportunityId === lead?.id && lead.family !== "improve");
+  const lead = input.carry === undefined ? undefined : carriedRow([...new Set([...placed.map((e) => e.opportunityId), ...rows.keys()])].flatMap((id) => rows.get(id) ?? []).filter((o) => o.family !== "fix"), input.carry), at = placed.findIndex((e) => lead !== undefined && e.opportunityId === lead.id && lead.family !== "improve");
   const ranked = byResearch(oneTopicEach(at < 0 ? placed : [placed[at]!, ...placed.filter((_, i) => i !== at)], input, rejected), input), carried = ranked.find((e) => e.opportunityId === lead?.id);
   const why = lead === undefined ? "not_a_candidate" : lead.family === "improve" || carried?.set?.family === "improve" ? "improve" : carried?.reason.research?.state === "short" ? "short" : (rejected.find((r) => r.opportunityId === lead.id)?.reason ?? (carried === undefined ? "not_a_candidate" : null));
   // A row it cannot lift leaves the week exactly as without it: the duplicate stop and the standard win.
