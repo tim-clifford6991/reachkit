@@ -118,6 +118,8 @@ const nextConfig: NextConfig = {
   // Next's file for exactly that case.
   // SRI on Next's bootstrap and preinit script files; client-component and lazily loaded chunks load under `'self'` only.
   experimental: { globalNotFound: true, sri: { algorithm: "sha256" } },
+  // Equal to the hosted route's revalidate, so no stale-while-revalidate is sent: a cleared copy waits for a fresh render.
+  expireTime: 3600,
   // Issue #782: the waiting screen is gone — a founder waits for their pass
   // inside the app, where the side panel says which step is running. An old
   // tab or a saved link still reaches the app.
