@@ -1,10 +1,11 @@
 // BUILD §4.4 — the one read the shell makes.
 //
-// The typed seam WO-154 calls `readShell`. Every app screen's layout calls
-// it and nothing else; what it reads behind the type is now the signed-in
-// account's own rows (`store.ts`) and this issue's fixture (`fixture.ts`)
-// for the reserved fixture account and nothing else — one request-cached
-// read, no second caller, no second shape.
+// The typed seam WO-154 calls `readShell`. The layout calls it for the
+// whole frame; a page calls only the readers below for the facts it draws,
+// because on a soft navigation the layout's cached result is not there and
+// the frame's every read would run again. Behind both: the signed-in
+// account's own rows (`store.ts`), or the fixture (`fixture.ts`) for the
+// reserved fixture account and nothing else.
 //
 // **Which account.** The session's, through `_session/account.ts` (issue
 // #169). A request with no session never reaches the store: `readShell`
@@ -35,22 +36,61 @@
 // passes the model down today, and a later screen that asks again gets the
 // same object rather than a second query.
 import { cache } from "react";
+import type { LastPass } from "@/lib/scan/deep/pass-end";
 import { isReservedFixtureAccount, requireSetUpAccount } from "../_session/account";
-import { assembleShell, type ShellModel } from "./model";
+import { assembleShell, publishNextOf, type PublishNext, type ShellModel, type WaitingPage } from "./model";
+import { weeksMeasured, type WeekCount } from "./weeks";
 import { FIXTURE_SHELL_FACTS } from "./fixture";
+import type { ShellSite } from "./store";
 
-export const readShell = cache(async function readShell(): Promise<ShellModel> {
+type Store = typeof import("./store");
+
+/** One object per request, so every store reader's own `cache()` finds the same key. */
+const shellSite = cache(async function shellSite(): Promise<ShellSite | null> {
   const account = await requireSetUpAccount();
-  if (isReservedFixtureAccount(account)) return assembleShell(FIXTURE_SHELL_FACTS);
-
-  const { readShellFacts } = await import("./store");
-  return assembleShell(
-    await readShellFacts({
-      siteId: account.siteId,
-      domain: account.domain,
-      timeZone: account.timeZone,
-      mode: account.mode,
-      createdAt: account.createdAt,
-    })
-  );
+  if (isReservedFixtureAccount(account)) return null;
+  const { siteId, domain, timeZone, mode, createdAt } = account;
+  return { siteId, domain, timeZone, mode, createdAt };
 });
+
+/** One frame fact: the fixture's for the reserved fixture account, else only the store reads it needs. */
+async function fact<T>(fixture: (shell: ShellModel) => T, read: (store: Store, site: ShellSite) => T | Promise<T>): Promise<T> {
+  const site = await shellSite();
+  return site === null ? fixture(assembleShell(FIXTURE_SHELL_FACTS)) : read(await import("./store"), site);
+}
+
+export const readShell = cache(function readShell(): Promise<ShellModel> {
+  return fact((shell) => shell, async (store, site) => assembleShell(await store.readShellFacts(site)));
+});
+
+export const readZone = cache(() => fact((shell) => shell.timeZone, (_, site) => site.timeZone));
+
+export const readNextDueOn = cache(() => fact((shell): Date => shell.nextDueOn, (store, site) => store.readDueOn(site)));
+
+export const readWeeks = cache(() =>
+  fact(
+    (shell): WeekCount => shell.weeks,
+    async (store, site) => {
+      const [weeks, firstDueOn] = await Promise.all([store.readMeasuredWeeks(site), store.readDueOn(site)]);
+      return weeksMeasured({ domain: site.domain, weeks, firstDueOn });
+    }
+  )
+);
+
+export const readLastPass = cache(() => fact((shell): LastPass | null => shell.pass, (store, site) => store.readPass(site)));
+
+export const readPublishNext = cache(() =>
+  fact((): PublishNext => publishNextOf(FIXTURE_SHELL_FACTS), async (store, site) => publishNextOf(await store.readPublish(site)))
+);
+
+/** What a page in flight is timed by: the page waiting on the customer, else the next publish. */
+export const readInFlight = cache(async () => {
+  const [review, publishing, timeZone] = await Promise.all([
+    fact((shell): WaitingPage | null => shell.review, (store, site) => store.readReview(site)),
+    readPublishNext(),
+    readZone(),
+  ]);
+  return { review, publishing, timeZone };
+});
+
+export const readBlog = cache(() => fact((shell): string | null => shell.blog, (store, site) => store.readBlog(site)));

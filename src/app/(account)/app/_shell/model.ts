@@ -155,10 +155,12 @@ export function assembleShell(facts: ShellFacts): ShellModel {
   };
 }
 
+/** Whether a page goes live next, or the cause that holds it: the part of the publishing state a page draws. */
+export type PublishNext = { next: Date; because: null } | { next: null; because: NoPublishReason | null };
+
 /** A scheduled page outranks every cause but the stop; with none, the causes are
- *  resolved by `NO_PUBLISH_PRECEDENCE`, and with no cause the card names the
- *  next event, so it always says what happens next. */
-function publishingOf(facts: ShellFacts): PublishingState {
+ *  resolved by `NO_PUBLISH_PRECEDENCE`. */
+export function publishNextOf(facts: Pick<ShellFacts, "stopped" | "next" | "noPublishCauses">): PublishNext {
   // REQ-092 c7 first: while ReachKit has stopped its own work, no publish
   // is scheduled — a time carried over from before the stop would be a
   // statement that the work is coming, which is the one thing the customer
@@ -166,10 +168,15 @@ function publishingOf(facts: ShellFacts): PublishingState {
   // adapter also set the boolean, and it outranks a `next` that is still on
   // the row (ADR-011).
   const stopped = facts.stopped !== null || facts.noPublishCauses.reachkit_stopped;
+  if (!stopped && facts.next !== null) return { next: facts.next.at, because: null };
+  return { next: null, because: resolveNoPublish({ ...facts.noPublishCauses, reachkit_stopped: stopped }) ?? null };
+}
+
+/** With no cause, the card names the next event, so it always says what happens next. */
+function publishingOf(facts: ShellFacts): PublishingState {
   const upcoming = nextEvent(facts.coming, { on: facts.firstDueOn, day: localDate(facts.firstDueOn, facts.timeZone) });
-  if (!stopped && facts.next !== null) return { mode: facts.mode, next: facts.next.at, upcoming };
-  const causes: NoPublishCauses = { ...facts.noPublishCauses, reachkit_stopped: stopped };
-  const because = resolveNoPublish(causes);
-  if (because !== undefined) return { mode: facts.mode, next: null, because };
+  const { next, because } = publishNextOf(facts);
+  if (next !== null) return { mode: facts.mode, next, upcoming };
+  if (because !== null) return { mode: facts.mode, next: null, because };
   return { mode: facts.mode, next: null, because: null, upcoming };
 }

@@ -5,7 +5,7 @@ import type React from "react";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { copy } from "@/lib/presentation/copy";
-import { readShell } from "../../_shell/provider";
+import { readInFlight } from "../../_shell/provider";
 import { CardSkeleton } from "../../_shell/skeletons";
 import { readBusiness } from "../business-provider";
 import { readLinkMap, readSettings } from "../provider";
@@ -58,7 +58,7 @@ export default function SettingsPagesTab(): React.JSX.Element {
 }
 
 async function Publishing(): Promise<React.JSX.Element> {
-  const [all, shell] = await Promise.all([recorded(readSettings(), "settings"), recorded(readShell(), "shell")]);
+  const [all, shell] = await Promise.all([recorded(readSettings(), "settings"), recorded(readInFlight(), "shell")]);
   const settings = readsLanded(all, "publishing", "publishingOn", "destinations");
   return <PublishingPanel settings={settings} next={nextPageOf(shell, settings.publishing.vetoHours)} words={publishingWords()} />;
 }

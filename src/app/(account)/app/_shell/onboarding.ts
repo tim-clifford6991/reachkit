@@ -14,7 +14,7 @@ import type { CopyKey } from "@/lib/presentation/copy";
 import type { DeepPassProgress, OnboardingStage } from "@/lib/scan/deep/progress";
 import type { PassEnd } from "@/lib/scan/deep/pass-end";
 import { isReservedFixtureAccount, requireSetUpAccount } from "../_session/account";
-import { readShell } from "./provider";
+import { readWeeks } from "./provider";
 
 export type OnboardingState =
   | {
@@ -108,8 +108,7 @@ export const readOnboarding = cache(async function readOnboarding(): Promise<Onb
   const progress = await passProgressFor(account.siteId);
   if (progress.running) return onboardingPanel({ progress, notice: null, weekZero: true });
 
-  const shell = await readShell();
-  const weekZero = shell.weeks.kind !== "counted";
+  const weekZero = (await readWeeks()).kind !== "counted";
   const state = weekZero
     ? onboardingPanel({ progress, notice: await readReleaseNotice(), weekZero })
     : ({ kind: "none" } as const);

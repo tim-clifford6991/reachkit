@@ -13,7 +13,7 @@ import { recorded } from "@/lib/ops/events";
 import { RESTARTED_QUERY_KEY } from "@/lib/account/identity/addresses";
 import { Part } from "../../_shell/Part";
 import { partWords } from "../../_shell/words";
-import { readShell } from "../../_shell/provider";
+import { readBlog, readInFlight } from "../../_shell/provider";
 import { CardSkeleton } from "../../_shell/skeletons";
 import { planToday, readWeek } from "../../calendar/provider";
 import { nextPageOf } from "../next-page";
@@ -56,7 +56,7 @@ async function Month(): Promise<React.JSX.Element> {
   const today = recorded(planToday(), "today");
   // This week's pages still to go live, as Plan shows them; unread is never zero.
   const weekRead = today.then((day) => recorded(readWeek(day), "week")).catch(() => null);
-  const [month, shell, week] = await Promise.all([recorded(readMonthGot(), "month"), recorded(readShell(), "shell"), weekRead, today]);
+  const [month, shell, week] = await Promise.all([recorded(readMonthGot(), "month"), recorded(readInFlight(), "shell"), weekRead, today]);
   const planned = week?.cells.flatMap((cell) => (cell.page !== null && cell.page.stage !== "live" ? [cell.day] : [])) ?? null;
   return (
     <MonthPanel
@@ -72,8 +72,8 @@ async function Month(): Promise<React.JSX.Element> {
 }
 
 async function Account(): Promise<React.JSX.Element> {
-  // The shortcuts need the shell's blog; without it the card still stands, with Help and no blog link.
-  const [all, shell] = await Promise.all([recorded(readSettings(), "settings"), recorded(readShell(), "shell").catch(() => null)]);
+  // The shortcuts need the blog address; without it the card still stands, with Help and no blog link.
+  const [all, blog] = await Promise.all([recorded(readSettings(), "settings"), recorded(readBlog(), "shell").catch(() => null)]);
   const settings = readsLanded(all, "card", "pages");
-  return <AccountPanel account={settings.account} pages={settings.content.pages} blog={shell?.blog ?? null} words={accountWords()} />;
+  return <AccountPanel account={settings.account} pages={settings.content.pages} blog={blog} words={accountWords()} />;
 }

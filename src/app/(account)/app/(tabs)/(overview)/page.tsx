@@ -12,7 +12,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Wrench } from "lucide-react";
-import { readShell } from "../../_shell/provider";
+import { readNextDueOn, readPublishNext, readWeeks, readZone } from "../../_shell/provider";
 import { readOverview } from "../../_overview/provider";
 import { readWordPressWaiting } from "../../_overview/wordpress-provider";
 import { readTiles } from "../../_overview/tiles-provider";
@@ -45,7 +45,7 @@ const shortDay = (day: string): string => formatShortDay(new Date(`${day}T12:00:
 
 export default async function OverviewPage(): Promise<React.JSX.Element> {
   // Every read starts here, together; one an arm below does not draw is dropped, and a value one needs is a promise.
-  const shellRead = readShell();
+  const publishingRead = readPublishNext();
   const onboardingRead = readOnboarding();
   // Plan's own week and day cards, reached at the call: Plan's modules reach the
   // market's, and this screen's graph holds no vendor client. Where it cannot be
@@ -56,10 +56,10 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
   const noticeRead = readReleaseNotice();
   const tilesRead = readTiles(
     Promise.all([onboardingRead, thisWeekRead]).then(([state, read]) => (state.kind === "running" ? 0 : (read?.week?.coming ?? 0))),
-    shellRead.then((shell) => shell.publishing.next !== null)
+    publishingRead.then((publishing) => publishing.next !== null)
   );
   for (const read of [noticeRead, tilesRead]) read.catch(() => null);
-  const [shell, overview, onboarding, wordpressWaiting] = await Promise.all([shellRead, readOverview(), onboardingRead, readWordPressWaiting()]);
+  const [timeZone, weeks, nextDueOn, publishing, overview, onboarding, wordpressWaiting] = await Promise.all([readZone(), readWeeks(), readNextDueOn(), publishingRead, readOverview(), onboardingRead, readWordPressWaiting()]);
   // Until the address is connected no page can go live: the screen is the
   // connect arm alone, and no part of it names a go-live time or a total.
   if (overview.connect !== null) {
@@ -69,7 +69,7 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
         <ConnectAddress
           connect={overview.connect}
           page={overview.waitingPage}
-          timeZone={shell.timeZone}
+          timeZone={timeZone}
           today={overview.today}
         />
       </div>
@@ -98,15 +98,15 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
   const thisWeek = running ? null : await thisWeekRead;
   const notice =
     onboarding.kind === "none" || onboarding.kind === "ended"
-      ? overviewNotice({ onboarding, notice: await noticeRead, weekZero: shell.weeks.kind !== "counted" })
+      ? overviewNotice({ onboarding, notice: await noticeRead, weekZero: weeks.kind !== "counted" })
       : null;
 
   const week = thisWeek?.week ?? null;
   const weekPages = week?.pages ?? 0;
 
   // The head. A page that cannot go out without the customer outranks "nothing needs you".
-  const today = formatDay(overview.today, shell.timeZone);
-  const eyebrow = shell.weeks.kind === "counted" ? copy("overview.head.eyebrow", { n: String(shell.weeks.weeks), day: today }) : today;
+  const today = formatDay(overview.today, timeZone);
+  const eyebrow = weeks.kind === "counted" ? copy("overview.head.eyebrow", { n: String(weeks.weeks), day: today }) : today;
   const needs = overview.alerts.find((alert) => alert.kind === "needs_you") ?? null;
   // The lead names no Google figure: the tiles below are the one place for them. Before the first Monday check it names that check.
   const n = String(weekPages);
@@ -123,11 +123,11 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
   const firstLive = week?.checked === null ? ((await tilesRead)?.firstLive ?? null) : null;
 
   // In place of the today card: paused, or one quiet line about today.
-  const paused = shell.publishing.next === null && shell.publishing.because === "publishing_paused";
+  const paused = publishing.next === null && publishing.because === "publishing_paused";
   const liveToday =
-    overview.lastLive !== null && dayKeyOf(overview.lastLive.at, shell.timeZone) === dayKeyOf(overview.today, shell.timeZone);
+    overview.lastLive !== null && dayKeyOf(overview.lastLive.at, timeZone) === dayKeyOf(overview.today, timeZone);
   const quiet = liveToday
-    ? copy("overview.today.live", { time: formatTime(overview.lastLive!.at, shell.timeZone) })
+    ? copy("overview.today.live", { time: formatTime(overview.lastLive!.at, timeZone) })
     : week?.skippedToday === true
       ? copy("how.week.skip")
       : null;
@@ -141,7 +141,7 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
     <div className={OVERVIEW} data-testid="overview">
       <div className={HEAD}>
         <FirstPageNotice state={onboarding} />
-        <ReleaseNoticeLine noticeKey={notice} due={formatDate(shell.nextDueOn, shell.timeZone)} />
+        <ReleaseNoticeLine noticeKey={notice} due={formatDate(nextDueOn, timeZone)} />
         <OverviewHead
           eyebrow={eyebrow}
           title={needs === null ? copy("overview.head.title") : copy(needs.key, needs.vars)}
@@ -150,7 +150,7 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
         />
         {firstLive === null ? null : (
           <p className="min-w-0 text-sm text-base-content/70" data-testid="overview-first-live">
-            {copy("overview.head.first-live", { date: formatShortDay(firstLive, shell.timeZone) })}
+            {copy("overview.head.first-live", { date: formatShortDay(firstLive, timeZone) })}
           </p>
         )}
       </div>
@@ -167,9 +167,9 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
       ) : overview.waitingPage !== null ? (
         <WaitingPageCard
           page={overview.waitingPage}
-          scheduled={shell.publishing.next !== null}
-          unpaid={shell.publishing.next === null && (shell.publishing.because === "unpaid" || shell.publishing.because === "ended") ? shell.publishing.because : null}
-          timeZone={shell.timeZone}
+          scheduled={publishing.next !== null}
+          unpaid={publishing.next === null && (publishing.because === "unpaid" || publishing.because === "ended") ? publishing.because : null}
+          timeZone={timeZone}
           now={overview.today}
         />
       ) : quiet === null ? null : (
@@ -179,7 +179,7 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
       )}
 
       <Suspense fallback={<TilesSkeleton />}>
-        <TilesRow read={tilesRead} dates={{ due: shell.nextDueOn, goLive: shell.publishing.next, timeZone: shell.timeZone }} />
+        <TilesRow read={tilesRead} dates={{ due: nextDueOn, goLive: publishing.next, timeZone: timeZone }} />
       </Suspense>
 
       {running ? (

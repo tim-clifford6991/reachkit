@@ -12,7 +12,7 @@ import type React from "react";
 import type { Metadata } from "next";
 import { copy } from "@/lib/presentation/copy";
 import { formatShortDay } from "../../_shell/format";
-import { readShell } from "../../_shell/provider";
+import { readNextDueOn, readZone } from "../../_shell/provider";
 import { aiLead, AiNone, AiQuestionsCard } from "../../_overview/AiTab";
 import { loadShowAll, OVERVIEW } from "../../_overview/frame";
 import { TabHead } from "../../_overview/TabHead";
@@ -23,7 +23,7 @@ import { readTiles } from "../../_overview/tiles-provider";
 export const metadata: Metadata = { title: copy("meta.app.ai-answers.title") };
 
 export default async function AiAnswersTabPage(p: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<React.JSX.Element> {
-  const [shell, tiles, { all }] = await Promise.all([readShell(), readTiles(0, false), p.searchParams.then(loadShowAll)]);
+  const [timeZone, nextDueOn, tiles, { all }] = await Promise.all([readZone(), readNextDueOn(), readTiles(0, false), p.searchParams.then(loadShowAll)]);
   // Unread rows are an error, never the first-check line.
   if (tiles === null) throw new Error("ai-answers: tiles unreadable");
   const model = tiles.questions;
@@ -39,12 +39,12 @@ export default async function AiAnswersTabPage(p: { searchParams: Promise<Record
         measured={
           shown?.checkedAt == null ? null : (
             <p className="text-base-content/70" data-testid="ai-answers-measured">
-              {copy("overview.detail.checked", { date: formatShortDay(shown.checkedAt, shell.timeZone) })}
+              {copy("overview.detail.checked", { date: formatShortDay(shown.checkedAt, timeZone) })}
             </p>
           )
         }
       />
-      {shown === null ? <AiNone due={shell.nextDueOn} timeZone={shell.timeZone} /> : <AiQuestionsCard model={shown} all={all} timeZone={shell.timeZone} />}
+      {shown === null ? <AiNone due={nextDueOn} timeZone={timeZone} /> : <AiQuestionsCard model={shown} all={all} timeZone={timeZone} />}
     </div>
   );
 }
