@@ -226,7 +226,7 @@ export default async function AppLayout({
                 panel a sideways scroll at every desktop width. Out here
                 nothing clips it and nothing scrolls. */}
             <div className="hidden min-w-0 shrink-0 items-center gap-2 ps-3 lg:is-drawer-close:flex">
-              <Brand href="/app" testId="shell-brand" />
+              <Brand href="/app" name={copy("chrome.wordmark")} testId="shell-brand" />
               <label
                 htmlFor={DRAWER_TOGGLE_ID}
                 className={`btn btn-ghost btn-square btn-sm tooltip tooltip-bottom ms-auto hidden shrink-0 lg:flex ${DRAWER_FOCUS_RING}`}

@@ -12,9 +12,10 @@ import { COUNTRIES, LANGUAGES, SUPPORTED_LOCALES, localeKey } from "@/lib/locale
 import type React from "react";
 import { useId, useMemo, useState, useTransition, type Dispatch, type KeyboardEvent, type SetStateAction } from "react";
 import { ListOrdered } from "lucide-react";
-import { copy } from "@/lib/presentation/copy";
+import { fill } from "@/lib/presentation/copy/fill";
 import { SiteMark } from "@/ui/SiteMark";
-import { fromStored, renderQuestion } from "@/lib/presentation/generated";
+import { fromStored } from "@/lib/presentation/generated/text";
+import { renderQuestion } from "@/lib/presentation/generated/question";
 import { rederiveQuestions } from "@/lib/market/questions/rederive";
 import {
   onDomainChanged,
@@ -25,11 +26,12 @@ import {
 } from "@/lib/market/setup/state";
 import type { ResolveDomainResponse } from "@/app/api/setup/domain/route";
 import type { SetupQuestions } from "./_setup/facts";
+import type { SetupWords } from "./words";
 
 const ADDRESS_REFUSAL_COPY = {
   not_a_domain: "setup.address.refused.not-a-domain",
   does_not_resolve: "setup.address.refused.unreachable",
-} as const satisfies Record<AddressRefusal, string>;
+} as const satisfies Record<AddressRefusal, keyof SetupWords>;
 
 const ICON = { strokeWidth: 1.75, size: 20, "aria-hidden": true } as const;
 const CARD = "card border border-base-300 bg-base-100 shadow-(--shadow-card)";
@@ -47,6 +49,7 @@ const MARKET_TEST_ID = "setup-market";
 export function SiteCard(p: {
   state: SetupState;
   setState: Dispatch<SetStateAction<SetupState>>;
+  words: SetupWords;
   resolveDomain: (host: string) => Promise<ResolveDomainResponse>;
   /** Whether the profile read for this address kept the site's own logo. */
   hasLogo: boolean;
@@ -58,6 +61,7 @@ export function SiteCard(p: {
   setPlace: (place: string, by: "founder" | "read") => void;
 }): React.JSX.Element {
   const { state, setState } = p;
+  const w = p.words;
   const addressId = useId();
   const localeId = useId();
   const placeId = useId();
@@ -95,7 +99,7 @@ export function SiteCard(p: {
       <div className="card-body gap-5 p-5">
         {state.address.state === "measured" && !editingAddress ? (
           <div className={FIELD}>
-            <p className={LABEL}>{copy("setup.address.label")}</p>
+            <p className={LABEL}>{w["setup.address.label"]}</p>
             <div className="flex min-h-13 min-w-0 items-center gap-3 rounded-field bg-base-200 py-1 pr-1 pl-3">
               <SiteMark domain={state.address.domain} hasLogo={p.hasLogo} size={36} />
               <p className="num min-w-0 flex-1 text-(length:--t-body) wrap-anywhere" data-testid="setup-address-value">
@@ -106,7 +110,7 @@ export function SiteCard(p: {
                 className="btn btn-ghost h-11 text-(length:--t-body) text-primary"
                 onClick={() => setEditingAddress(true)}
               >
-                {copy("setup.address.change")}
+                {w["setup.address.change"]}
               </button>
             </div>
           </div>
@@ -114,7 +118,7 @@ export function SiteCard(p: {
           <>
             <div className={FIELD}>
               <label className={LABEL} htmlFor={addressId}>
-                {copy("setup.address.label")}
+                {w["setup.address.label"]}
               </label>
               <div className="flex gap-2">
                 <input
@@ -122,7 +126,7 @@ export function SiteCard(p: {
                   type="text"
                   name="domain"
                   className={`input num h-11 w-full ${addressRefusal === null ? "" : "input-error"}`}
-                  placeholder={copy("setup.address.placeholder")}
+                  placeholder={w["setup.address.placeholder"]}
                   value={addressDraft}
                   aria-invalid={addressRefusal !== null}
                   onChange={(event) => {
@@ -138,19 +142,19 @@ export function SiteCard(p: {
                   onClick={commitAddress}
                 >
                   {resolving ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
-                  {copy("setup.address.change")}
+                  {w["setup.address.change"]}
                 </button>
               </div>
             </div>
             {addressRefusal === null ? null : (
               <div role="alert" className="alert alert-error alert-soft text-sm">
-                {copy(ADDRESS_REFUSAL_COPY[addressRefusal])}
+                {w[ADDRESS_REFUSAL_COPY[addressRefusal]]}
               </div>
             )}
             {/* REQ-021 c7: the address they paid with is not assumed to
                 be the site, said where the field is. */}
             <p className={NOTE} data-testid="setup-address-assurance">
-              {copy("setup.address.assurance")}
+              {w["setup.address.assurance"]}
             </p>
           </>
         )}
@@ -159,7 +163,7 @@ export function SiteCard(p: {
             read is made from. */}
         <div className={FIELD}>
           <label className={LABEL} htmlFor={localeId}>
-            {copy("setup.locale.label")}
+            {w["setup.locale.label"]}
           </label>
           <select
             id={localeId}
@@ -171,20 +175,20 @@ export function SiteCard(p: {
           >
             {SUPPORTED_LOCALES.map((each) => (
               <option key={localeKey(each)} value={localeKey(each)}>
-                {copy("setup.locale.option", {
+                {fill(w["setup.locale.option"], {
                   country: COUNTRIES[each.country].location,
                   language: LANGUAGES[each.language].name,
                 })}
               </option>
             ))}
           </select>
-          <p className={NOTE}>{copy("setup.locale.note")}</p>
+          <p className={NOTE}>{w["setup.locale.note"]}</p>
         </div>
         {/* D67: asked with the question above. A place here is where
             every search, rival and AI question is then measured. */}
         <div className={FIELD}>
           <label className={LABEL} htmlFor={placeId}>
-            {copy("setup.place.label")}
+            {w["setup.place.label"]}
           </label>
           <input
             id={placeId}
@@ -196,7 +200,7 @@ export function SiteCard(p: {
             data-testid="setup-place"
             onChange={(event) => p.setPlace(event.target.value, "founder")}
           />
-          <p className={NOTE}>{copy("setup.place.note")}</p>
+          <p className={NOTE}>{w["setup.place.note"]}</p>
         </div>
       </div>
     </section>
@@ -208,8 +212,10 @@ export function MarketCard(p: {
   state: SetupState;
   setState: Dispatch<SetStateAction<SetupState>>;
   questions: SetupQuestions | null;
+  words: SetupWords;
 }): React.JSX.Element {
   const { state, setState } = p;
+  const w = p.words;
   const marketId = useId();
   const [marketDraft, setMarketDraft] = useState("");
   const [editingMarket, setEditingMarket] = useState(state.market.state === "empty");
@@ -250,7 +256,7 @@ export function MarketCard(p: {
         }));
   }, [p.questions, state.market, state.address, stated]);
 
-  const questionList = questions === null ? null : <QuestionList items={questions} />;
+  const questionList = questions === null ? null : <QuestionList items={questions} words={w} />;
 
   // The market is named once, on the board's line, with Change beside it (D28: one press to override).
   const read = state.market.state === "empty" ? null : state.market;
@@ -263,10 +269,10 @@ export function MarketCard(p: {
       >
         <div className={ROW}>
           <p className="min-w-0 flex-1 text-sm wrap-anywhere">
-            <strong>{`${read.category}.`}</strong> {read.state === "inferred" ? <span className="text-base-content/70">{copy("setup.market.concluded")}</span> : null}
+            <strong>{`${read.category}.`}</strong> {read.state === "inferred" ? <span className="text-base-content/70">{w["setup.market.concluded"]}</span> : null}
           </p>
           <button type="button" className={CHANGE} onClick={openMarket}>
-            {copy("setup.market.change")}
+            {w["setup.market.change"]}
           </button>
         </div>
         {reason === "" ? null : <p className={`${QUIET} wrap-anywhere`}>{reason}</p>}
@@ -279,11 +285,11 @@ export function MarketCard(p: {
       {state.market.state === "empty" || editingMarket ? (
         <>
           {state.market.state === "empty" ? (
-            <p data-testid="setup-market-state-it">{copy("setup.market.state-it")}</p>
+            <p data-testid="setup-market-state-it">{w["setup.market.state-it"]}</p>
           ) : null}
           <div className="flex flex-col gap-1.5">
             <label className={QUIET} htmlFor={marketId}>
-              {copy("setup.market.label")}
+              {w["setup.market.label"]}
             </label>
             <div className="flex gap-2">
               <input
@@ -291,13 +297,13 @@ export function MarketCard(p: {
                 type="text"
                 name="category"
                 className="input w-full"
-                placeholder={copy("setup.market.placeholder")}
+                placeholder={w["setup.market.placeholder"]}
                 value={marketDraft}
                 onChange={(event) => setMarketDraft(event.target.value)}
                 onKeyDown={onEnter(commitMarket)}
               />
               <button type="button" className="btn btn-soft btn-primary" onClick={commitMarket}>
-                {copy("setup.market.change")}
+                {w["setup.market.change"]}
               </button>
             </div>
           </div>
@@ -321,14 +327,15 @@ function onEnter(commit: () => void) {
 
 /** SPEC §5: the twelve, read-only. Each wording reaches the screen only
  *  beside the search it was phrased from (REQ-093 c3). */
-function QuestionList(p: { items: SetupQuestions["items"] }): React.JSX.Element {
+function QuestionList(p: { items: SetupQuestions["items"]; words: SetupWords }): React.JSX.Element {
+  const w = p.words;
   return (
     <details className="collapse collapse-arrow bg-base-200" data-testid="setup-market-questions">
       <summary className="collapse-title flex items-center gap-2 text-sm font-medium">
         <ListOrdered {...ICON} size={16} />
         {/* Issue 873: the real count, here as on the report — this list is
             as long as the pass's own questions, never twelve by assertion. */}
-        {copy("ai-answers.questions.title", { total: String(p.items.length) })}
+        {fill(w["ai-answers.questions.title"], { total: String(p.items.length) })}
       </summary>
       <ol className="collapse-content grid gap-3">
         {p.items.map((question) => {

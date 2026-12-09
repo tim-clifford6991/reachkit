@@ -404,7 +404,7 @@ const { destinationFor, APP_PATH } = await import(
   "../../src/app/(account)/setup/waiting/release"
 );
 const { committedWeek, opportunityById, planFirstWeek, supplyDepth } = await import("../../src/lib/opportunities");
-const { SetupForm } = await import("../../src/app/(account)/setup/SetupForm");
+const [{ SetupForm }, { setupWords }] = await Promise.all([import("../../src/app/(account)/setup/SetupForm"), import("../../src/app/(account)/setup/words")]);
 const { assembleSetup } = await import("../../src/app/(account)/setup/_setup/facts");
 const { FIXTURE_SETUP_FACTS } = await import(
   "../../src/app/(account)/setup/_setup/fixture"
@@ -561,7 +561,7 @@ describe("three decisions → deep pass → the first page already on the calend
         createElement(
           withNuqsTestingAdapter({ searchParams: { step } }),
           null,
-          createElement(SetupForm, { model })
+          createElement(SetupForm, { model, words: setupWords() })
         )
       );
 

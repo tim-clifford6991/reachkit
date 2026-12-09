@@ -13,11 +13,10 @@
 import type React from "react";
 import { useOptimistic } from "react";
 import { Info } from "lucide-react";
-import { copy, wordsOf } from "@/lib/presentation/copy";
+import { fill } from "@/lib/presentation/copy/fill";
 import { WEEK_PLAN } from "@/lib/config/constants";
-import { writtenLine } from "../../_shell/written";
 import { setNotificationAction } from "../panel-actions";
-import { NOTIFY_KIND_FIELD, NOTIFY_ON_FIELD, OFF, ON, SETTING_KEYS } from "../panel-state";
+import { NOTIFY_KIND_FIELD, NOTIFY_ON_FIELD, OFF, ON } from "../panel-state";
 import { vetoWindowLabel } from "./PublishingPanel";
 import { useSetting } from "./useSetting";
 import { CARD, CARD_BODY, CARD_LEAD, CARD_TITLE } from "../frame";
@@ -25,15 +24,15 @@ import type { NotificationRow } from "../notifications";
 import { Linked } from "../Linked";
 import { CALENDAR_HREF } from "../../_overview/week";
 import type { SettingsModel } from "../model";
-
-const SETTING_WORDS = wordsOf(SETTING_KEYS);
+import type { NotificationsWords } from "../words";
 
 const INK = "text-base-content/70";
 
 /** What a row says under its name. */
-function RowLine(p: { row: NotificationRow; vetoHours: number }): React.JSX.Element | null {
+function RowLine(p: { row: NotificationRow; vetoHours: number; words: NotificationsWords }): React.JSX.Element | null {
+  const w = p.words;
   if (p.row.kind === "weekly") {
-    return <p className={`text-sm wrap-anywhere ${INK}`}>{copy("settings.notifications.weekly.note", { days: String(WEEK_PLAN.days) })}</p>;
+    return <p className={`text-sm wrap-anywhere ${INK}`}>{fill(w["settings.notifications.weekly.note"], { days: String(WEEK_PLAN.days) })}</p>;
   }
   if (p.row.kind !== "draft-ready") return null;
   if (!p.row.on) {
@@ -41,17 +40,17 @@ function RowLine(p: { row: NotificationRow; vetoHours: number }): React.JSX.Elem
       <p className={`flex min-w-0 items-start gap-2 text-sm ${INK}`} data-testid="notification-draft-ready-off">
         <Info size={16} strokeWidth={1.75} aria-hidden className="mt-0.5 shrink-0 text-primary" />
         <span className="min-w-0 wrap-anywhere">
-          <Linked sentence={copy("settings.notifications.draft-ready.off")} word={copy("shell.nav.plan")} href={CALENDAR_HREF} />
+          <Linked sentence={w["settings.notifications.draft-ready.off"]} word={w["shell.nav.plan"]} href={CALENDAR_HREF} />
         </span>
       </p>
     );
   }
-  return <p className={`text-sm wrap-anywhere ${INK}`}>{copy("settings.notifications.draft-ready.note", { window: vetoWindowLabel(p.vetoHours) })}</p>;
+  return <p className={`text-sm wrap-anywhere ${INK}`}>{fill(w["settings.notifications.draft-ready.note"], { window: vetoWindowLabel(p.vetoHours, w) })}</p>;
 }
 
-export function NotificationsPanel(p: { settings: SettingsModel }): React.JSX.Element {
-  const alwaysOn = writtenLine("settings.notifications.always-on");
-  const writer = useSetting(SETTING_WORDS);
+export function NotificationsPanel(p: { settings: SettingsModel; words: NotificationsWords }): React.JSX.Element {
+  const w = p.words;
+  const writer = useSetting(w);
   /** The switches as this render believes them, which during a write is the
    *  state the write asks for; without it a switch snaps back when pressed. */
   const [rows, expect] = useOptimistic(p.settings.notifications);
@@ -66,13 +65,13 @@ export function NotificationsPanel(p: { settings: SettingsModel }): React.JSX.El
   }
 
   // Split around the address so it alone is mono.
-  const [sentTo = "", afterTo = ""] = copy("settings.notifications.to", { email: "\u0000" }).split("\u0000");
+  const [sentTo = "", afterTo = ""] = fill(w["settings.notifications.to"], { email: "\u0000" }).split("\u0000");
 
   return (
     <section className={CARD}>
       <div className={CARD_BODY}>
         <div className="flex min-w-0 flex-col">
-          <h2 className={CARD_TITLE}>{copy("settings.notifications.title")}</h2>
+          <h2 className={CARD_TITLE}>{w["settings.notifications.title"]}</h2>
           <p className={CARD_LEAD} data-testid="notifications-to">
             {sentTo}
             <span className="font-mono break-all">{p.settings.account.email}</span>
@@ -88,8 +87,8 @@ export function NotificationsPanel(p: { settings: SettingsModel }): React.JSX.El
               data-testid={`notification-${row.kind}`}
             >
               <div className="flex min-w-0 flex-col gap-1">
-                <label htmlFor={`notify-${row.kind}`} className="text-sm font-semibold wrap-anywhere">{copy(row.copyKey)}</label>
-                <RowLine row={row} vetoHours={p.settings.publishing.vetoHours} />
+                <label htmlFor={`notify-${row.kind}`} className="text-sm font-semibold wrap-anywhere">{w[row.copyKey]}</label>
+                <RowLine row={row} vetoHours={p.settings.publishing.vetoHours} words={w} />
               </div>
               <label className="flex min-h-11 shrink-0 cursor-pointer items-start lg:-mt-0.5 lg:min-h-8">
                 <input
@@ -108,14 +107,12 @@ export function NotificationsPanel(p: { settings: SettingsModel }): React.JSX.El
 
         {rows.some((row) => row.on) ? null : (
           <p className={`text-sm wrap-anywhere ${INK}`} data-testid="notifications-none">
-            {copy("settings.notifications.none")}
+            {w["settings.notifications.none"]}
           </p>
         )}
-        {alwaysOn === null ? null : (
-          <p className={`border-base-300 border-t pt-2 text-sm wrap-anywhere ${INK}`} data-testid="notifications-always-on">
-            {alwaysOn}
-          </p>
-        )}
+        <p className={`border-base-300 border-t pt-2 text-sm wrap-anywhere ${INK}`} data-testid="notifications-always-on">
+          {w["settings.notifications.always-on"]}
+        </p>
       </div>
     </section>
   );

@@ -20,6 +20,7 @@ import { KnownContentPanel } from "../panels/KnownContentPanel";
 import { LinkMapPanel } from "../panels/LinkMapPanel";
 import { NotificationsPanel } from "../panels/NotificationsPanel";
 import { PublishingPanel } from "../panels/PublishingPanel";
+import { notificationsWords, publishingWords } from "../words";
 
 export const metadata: Metadata = { title: copy("meta.app.settings.pages.title") };
 
@@ -59,7 +60,7 @@ export default function SettingsPagesTab(): React.JSX.Element {
 async function Publishing(): Promise<React.JSX.Element> {
   const [all, shell] = await Promise.all([recorded(readSettings(), "settings"), recorded(readShell(), "shell")]);
   const settings = readsLanded(all, "publishing", "publishingOn", "destinations");
-  return <PublishingPanel settings={settings} next={nextPageOf(shell, settings.publishing.vetoHours)} />;
+  return <PublishingPanel settings={settings} next={nextPageOf(shell, settings.publishing.vetoHours)} words={publishingWords()} />;
 }
 
 /** Which pages the articles link, and which stand alone (SPEC §7, 2026-10-10, issue 1391). */
@@ -68,7 +69,7 @@ async function LinkMap(): Promise<React.JSX.Element> {
 }
 
 async function Mail(): Promise<React.JSX.Element> {
-  return <NotificationsPanel settings={readsLanded(await recorded(readSettings(), "settings"), "notify", "card", "publishing")} />;
+  return <NotificationsPanel settings={readsLanded(await recorded(readSettings(), "settings"), "notify", "card", "publishing")} words={notificationsWords()} />;
 }
 
 async function Known(): Promise<React.JSX.Element> {

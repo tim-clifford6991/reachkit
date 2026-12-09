@@ -33,26 +33,29 @@
 import type React from "react";
 import { useEffect, useState } from "react";
 import type { LucideIcon } from "lucide-react";
-import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { fill } from "@/lib/presentation/copy/fill";
 import type { PublicDns } from "@/lib/publish/destinations/hosted/dns-check";
 import { formatTime } from "../app/_shell/format";
 import { checkConnection, type ConnectionCheck } from "./check-actions";
+import type { DestinationWords } from "./words";
+
+type Key = keyof DestinationWords;
 
 const GOOD = "alert alert-success alert-soft text-sm";
 const WAITING = "alert alert-warning alert-soft text-sm";
 const NOT_ASKED = "alert alert-error alert-soft text-sm";
 
 /** The press and its two answers about the host, in the words of the screen that draws it. */
-export interface CheckWords {
-  button: CopyKey;
-  live: CopyKey;
-  pending: CopyKey;
-  pendingTitle?: CopyKey;
+export interface CheckKeys {
+  button: Key;
+  live: Key;
+  pending: Key;
+  pendingTitle?: Key;
   /** The press's mark, as the screen's board draws it; Settings' board draws none. */
   icon?: LucideIcon;
 }
 
-const SETTINGS_WORDS: CheckWords = {
+const SETTINGS_KEYS: CheckKeys = {
   button: "settings.destination.check.button",
   live: "settings.destination.check.live",
   pending: "settings.destination.check.pending-dns",
@@ -61,7 +64,7 @@ const SETTINGS_WORDS: CheckWords = {
 /** The line for an answer, or `null` where there is nothing to say here —
  *  `no_host` is an account whose Settings card is redrawn without this
  *  block. `id` names the outcome for the suites, never for the founder. */
-function answerLine(answer: ConnectionCheck, words: CheckWords): { key: CopyKey; title?: CopyKey; tone: string; id: string } | null {
+function answerLine(answer: ConnectionCheck, words: CheckKeys): { key: Key; title?: Key; tone: string; id: string } | null {
   switch (answer.outcome) {
     case "asked":
     case "too_soon":
@@ -91,25 +94,25 @@ function answerLine(answer: ConnectionCheck, words: CheckWords): { key: CopyKey;
 
 /** The first step's line: what public DNS said about the record, or `null`
  *  where the press did not reach it, or the vendor has said live. */
-function dnsLine(answer: ConnectionCheck): { text: string; tone: string; id: PublicDns["state"] } | null {
+function dnsLine(answer: ConnectionCheck, w: DestinationWords): { text: string; tone: string; id: PublicDns["state"] } | null {
   if (answer.outcome === "refused" || answer.dns === null) return null;
   if ((answer.outcome === "asked" || answer.outcome === "too_soon") && answer.state === "live") return null;
   const dns = answer.dns;
   switch (dns.state) {
     case "points_here":
-      return { text: copy("settings.destination.check.dns.points-here"), tone: GOOD, id: dns.state };
+      return { text: w["settings.destination.check.dns.points-here"], tone: GOOD, id: dns.state };
     case "points_elsewhere":
       return {
-        text: copy("settings.destination.check.dns.points-elsewhere", { target: dns.target }),
+        text: fill(w["settings.destination.check.dns.points-elsewhere"], { target: dns.target }),
         tone: WAITING,
         id: dns.state,
       };
     case "not_yet":
       // The pending answer already says nothing is there yet.
       if ((answer.outcome === "asked" || answer.outcome === "too_soon") && answer.state !== null) return null;
-      return { text: copy("settings.destination.check.dns.not-yet"), tone: WAITING, id: dns.state };
+      return { text: w["settings.destination.check.dns.not-yet"], tone: WAITING, id: dns.state };
     case "unknown":
-      return { text: copy("settings.destination.check.dns.unknown"), tone: NOT_ASKED, id: dns.state };
+      return { text: w["settings.destination.check.dns.unknown"], tone: NOT_ASKED, id: dns.state };
   }
 }
 
@@ -119,7 +122,7 @@ const REFUSAL_COPY_KEY = {
   not_a_label: "setup.destination.label.refused.invalid",
   taken: "setup.destination.label.refused.taken",
   address_unsaved: "setup.destination.check.address-unsaved",
-} as const satisfies Record<string, CopyKey>;
+} as const satisfies Record<string, Key>;
 
 export function CheckConnection(p: {
   /** A host named before any destination row holds it — a label and the
@@ -131,8 +134,9 @@ export function CheckConnection(p: {
   /** Told of each answer, so `/setup/connect` can draw the record's own
    *  word from it. Settings passes none: its card is redrawn from the row. */
   onAnswer?: (answer: ConnectionCheck) => void;
-  /** The screen's own words; Settings' where absent. */
-  words?: CheckWords;
+  /** The screen's own keys; Settings' where absent. */
+  keys?: CheckKeys;
+  words: DestinationWords;
   /** The press's classes where the screen draws it as its primary; Settings' soft button where absent. */
   pressClass?: string;
   /** Runs before the press asks; `false` asks nothing. Setup saves its last step here. */
@@ -140,8 +144,9 @@ export function CheckConnection(p: {
   /** The press's test hook where the screen names it as its own primary. */
   pressTestId?: string;
 }): React.JSX.Element {
-  const words = p.words ?? SETTINGS_WORDS;
-  const Mark = words.icon;
+  const keys = p.keys ?? SETTINGS_KEYS;
+  const w = p.words;
+  const Mark = keys.icon;
   const [running, setRunning] = useState(false);
   const [answer, setAnswer] = useState<ConnectionCheck | null>(null);
   /** When, by this browser's clock, the founder may ask again — `null`
@@ -188,8 +193,8 @@ export function CheckConnection(p: {
     }
   }
 
-  const line = answer === null ? null : answerLine(answer, words);
-  const dns = answer === null ? null : dnsLine(answer);
+  const line = answer === null ? null : answerLine(answer, keys);
+  const dns = answer === null ? null : dnsLine(answer, w);
 
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="check-connection">
@@ -207,7 +212,7 @@ export function CheckConnection(p: {
         ) : Mark === undefined ? null : (
           <Mark aria-hidden size={16} strokeWidth={1.75} />
         )}
-        {copy(words.button)}
+        {w[keys.button]}
       </button>
       {dns === null ? null : (
         <div role="status" className={dns.tone} data-testid="check-connection-dns" data-dns={dns.id}>
@@ -217,18 +222,18 @@ export function CheckConnection(p: {
       {line === null ? null : (
         <div role="status" className={line.tone} data-testid="check-connection-answer" data-outcome={line.id}>
           {line.title === undefined ? (
-            copy(line.key)
+            w[line.key]
           ) : (
             <span>
-              <strong className="block">{copy(line.title)}</strong>
-              {copy(line.key)}
+              <strong className="block">{w[line.title]}</strong>
+              {w[line.key]}
             </span>
           )}
         </div>
       )}
       {!waiting || answer?.outcome !== "too_soon" ? null : (
         <div role="status" className="alert alert-soft text-sm" data-testid="check-connection-too-soon">
-          {copy("settings.destination.check.too-soon", {
+          {fill(w["settings.destination.check.too-soon"], {
             time: formatTime(new Date(answer.checkedAt), Intl.DateTimeFormat().resolvedOptions().timeZone),
             seconds: askAgainInS,
           })}

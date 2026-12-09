@@ -3,16 +3,18 @@
 // Data only, every word a registry key; the client record block imports it, so nothing here reaches a server module.
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { DnsGuideId, DnsWhere } from "./dns-provider";
+/** Every word a guide draws, so a screen can be handed them as one closed set. */
+export type GuideKey = Extract<CopyKey, `setup.destination.${string}`>;
 
 /** Which of the record's values a field is filled with, or a fixed word
  *  from the provider's own dashboard. */
-export type GuideValue = { from: "name" | "type" | "target" } | { word: CopyKey };
+export type GuideValue = { from: "name" | "type" | "target" } | { word: GuideKey };
 
 export interface DnsGuide {
   /** Numbered steps, in order. Each may use `{zone}`, `{name}`, `{host}`. */
-  steps: readonly CopyKey[];
+  steps: readonly GuideKey[];
   /** The record as the provider's form asks for it, top to bottom. */
-  fields: readonly { label: CopyKey; value: GuideValue }[];
+  fields: readonly { label: GuideKey; value: GuideValue }[];
   /** The provider's DNS page for `zone`, or `null` with no stable address. */
   link: ((zone: string) => string) | null;
   /** Cloudflare's one proxy instruction is drawn beside the steps. */
@@ -144,13 +146,13 @@ export function nameInZone(host: string, zone: string): string {
 }
 
 /** One row of the record as the provider's form asks for it: its label, and a value or a fixed word. */
-export type GuideRow = { label: CopyKey; from: "name" | "type" | "target"; text: string } | { label: CopyKey; word: CopyKey };
+export type GuideRow = { label: GuideKey; from: "name" | "type" | "target"; text: string } | { label: GuideKey; word: GuideKey };
 
 /** What the record block and the web person's mail both draw, so the two cannot differ. */
 export interface GuideView {
   id: DnsGuideId;
-  where: { key: CopyKey; vars: Record<string, string> };
-  steps: readonly { key: CopyKey; vars: Record<string, string> }[];
+  where: { key: GuideKey; vars: Record<string, string> };
+  steps: readonly { key: GuideKey; vars: Record<string, string> }[];
   rows: readonly GuideRow[];
   proxy: boolean;
   link: string | null;

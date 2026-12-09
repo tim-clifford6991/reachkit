@@ -26,6 +26,7 @@ import { recorded } from "@/lib/ops/events";
 import { CardSkeleton } from "../_shell/skeletons";
 import { Part } from "../_shell/Part";
 import { partWords } from "../_shell/words";
+import { businessWords, competitorsWords, marketWords, voiceWords } from "./words";
 import { readBusinessName } from "./voice/name";
 import { BusinessPanel } from "./panels/BusinessPanel";
 import { CompetitorsPanel } from "./panels/CompetitorsPanel";
@@ -88,7 +89,7 @@ async function Business(): Promise<React.JSX.Element> {
     voice: null,
   });
   if (screen.read === null) throw new Error("settings: the business card has no read");
-  return <BusinessPanel read={screen.read} profile={business.profile} knowledge={business.knowledge} answers={business.answers} />;
+  return <BusinessPanel read={screen.read} profile={business.profile} knowledge={business.knowledge} answers={business.answers} words={businessWords()} />;
 }
 
 async function Voice(): Promise<React.JSX.Element> {
@@ -107,8 +108,9 @@ async function Voice(): Promise<React.JSX.Element> {
       writing={voice.voice.writing}
       note={voice.voice.text}
       never={voice.doNotClaim}
-      words={business === null ? null : business.profile.lists.vocabulary.map((item) => item.text)}
+      vocabulary={business === null ? null : business.profile.lists.vocabulary.map((item) => item.text)}
       business={name ?? voice.domain}
+      words={voiceWords()}
     />
   );
 }
@@ -155,8 +157,9 @@ async function Market(): Promise<React.JSX.Element> {
         alsoServes={understanding?.where.alsoServes}
         overridden={measured.concluded?.categoryOverridden === true}
         timeZone={account.timeZone}
+        words={marketWords()}
       />
-      <CompetitorsPanel competitors={screen.competitors} />
+      <CompetitorsPanel competitors={screen.competitors} words={competitorsWords()} />
     </>
   );
 }

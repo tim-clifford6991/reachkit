@@ -9,6 +9,7 @@ import { WORDPRESS_CONNECT } from "@/lib/config/constants";
 import { copy } from "@/lib/presentation/copy";
 import { nameInZone } from "@/lib/publish/destinations/hosted/dns-guide";
 import { CopyValue } from "../../_destination/CnameRecord";
+import { copyValueWords } from "../../_destination/words";
 import { dayKeyOf } from "../calendar/dates";
 import { SETTINGS_TAB_HREF } from "../settings/tabs";
 import { CheckNow } from "./CheckNow";
@@ -109,7 +110,7 @@ export function ConnectAddress(p: {
                   {field.value}
                 </dd>
                 <dd>
-                  <CopyValue text={field.value} field={field.label} name={field.name} />
+                  <CopyValue text={field.value} field={field.label} name={field.name} words={copyValueWords()} />
                 </dd>
               </div>
             ))}

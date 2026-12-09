@@ -38,6 +38,7 @@ import { Suspense } from "react";
 import { readSetupScreen } from "./_setup/provider";
 import { SetupForm } from "./SetupForm";
 import { SetupSkeleton } from "./SetupSkeleton";
+import { setupWords } from "./words";
 import { copy } from "@/lib/presentation/copy";
 
 /** /setup's own `<title>` (#945). Without it this screen announced
@@ -52,7 +53,7 @@ export default async function SetupPage(): Promise<React.JSX.Element> {
     // The fallback is the step's own regions (#1327), and it leaves by the
     // reveal of #1065: `Waiting` carries the exit, the step crossfades in.
     <Suspense fallback={<SetupSkeleton />}>
-      <SetupForm model={model} />
+      <SetupForm model={model} words={setupWords()} />
     </Suspense>
   );
 }

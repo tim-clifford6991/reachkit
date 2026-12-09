@@ -26,13 +26,14 @@
 import type React from "react";
 import { useEffect, useId, useState } from "react";
 import { Check, Copy, ExternalLink } from "lucide-react";
-import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { fill } from "@/lib/presentation/copy/fill";
 import type { DnsRecord } from "@/lib/publish/setup/cards";
 import type { HostnameState } from "@/lib/publish/destinations/hosted/hostname";
 import type { DnsWhere } from "@/lib/publish/destinations/hosted/dns-provider";
 import { guideView } from "@/lib/publish/destinations/hosted/dns-guide";
 import { whereDnsIs, type DnsWhereAnswer } from "./dns-actions";
 import { sendToWebPerson, type WebPersonSend } from "./web-person-actions";
+import type { CopyValueWords, DestinationWords } from "./words";
 
 const QUIET = "text-sm text-base-content/70";
 const UNKNOWN: DnsWhere = { kind: "unknown" };
@@ -52,7 +53,9 @@ export function CnameRecord(p: {
   state?: HostnameState;
   /** `false` where the screen draws the send control itself, outside this block. */
   send?: false;
+  words: DestinationWords;
 }): React.JSX.Element {
+  const w = p.words;
   const live = p.state === "live";
   const address = addressOf(p.record.name);
   const [answer, setAnswer] = useState<{ address: string; found: DnsWhereAnswer } | null>(null);
@@ -81,20 +84,20 @@ export function CnameRecord(p: {
     <div className="flex min-w-0 flex-col gap-3" data-testid="dns-guide" data-guide={view.id}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className={`${QUIET} min-w-0`} data-testid="dns-where" data-where={found?.where.kind ?? "unknown"}>
-          {copy(view.where.key, view.where.vars)}
+          {fill(w[view.where.key], view.where.vars)}
         </span>
         <span
           className={live ? "badge badge-success badge-soft" : "badge badge-warning badge-soft"}
           data-testid="dns-state"
         >
-          {copy(live ? "settings.destination.hostname.live" : "settings.destination.hostname.waiting")}
+          {w[live ? "settings.destination.hostname.live" : "settings.destination.hostname.waiting"]}
         </span>
       </div>
 
       <ol className="steps steps-vertical text-sm" data-testid="dns-steps">
         {view.steps.map((step) => (
           <li key={step.key} className="step step-primary text-left" data-testid="dns-step">
-            {copy(step.key, step.vars)}
+            {fill(w[step.key], step.vars)}
           </li>
         ))}
       </ol>
@@ -102,11 +105,11 @@ export function CnameRecord(p: {
       {/* Rows, never a table: the per-site value wraps and never scrolls sideways. */}
       <ul className="list rounded-box bg-base-200 min-w-0" data-testid="dns-record" data-host={p.record.name}>
         {view.rows.map((row) => {
-          const text = "word" in row ? copy(row.word) : row.text;
+          const text = "word" in row ? w[row.word] : row.text;
           return (
             <li key={row.label} className="list-row min-w-0 max-sm:flex flex-col items-stretch gap-1 sm:flex-row sm:items-center" data-testid="dns-field">
               <span className="text-sm font-semibold sm:w-20 sm:shrink-0" data-testid="dns-field-label">
-                {copy(row.label)}
+                {w[row.label]}
               </span>
               <span className="flex min-w-0 grow items-center justify-between gap-2">
                 <span
@@ -115,7 +118,7 @@ export function CnameRecord(p: {
                 >
                   {text}
                 </span>
-                <CopyValue text={text} field={copy(row.label)} className="btn btn-ghost btn-square size-11 shrink-0 lg:size-8" />
+                <CopyValue text={text} field={w[row.label]} className="btn btn-ghost btn-square size-11 shrink-0 lg:size-8" words={w} />
               </span>
             </li>
           );
@@ -123,12 +126,12 @@ export function CnameRecord(p: {
       </ul>
 
       <span className={QUIET} data-testid="dns-full-name">
-        {copy("setup.destination.guide.full-name", { host: p.record.name })}
+        {fill(w["setup.destination.guide.full-name"], { host: p.record.name })}
       </span>
 
       {view.proxy ? (
         <div role="note" className="alert alert-warning alert-soft text-sm" data-testid="dns-proxy">
-          {copy("setup.destination.dnsProxy")}
+          {w["setup.destination.dnsProxy"]}
         </div>
       ) : null}
 
@@ -140,27 +143,28 @@ export function CnameRecord(p: {
           rel="noopener noreferrer"
           data-testid="dns-link"
         >
-          {copy("setup.destination.guide.open", { provider })}
+          {fill(w["setup.destination.guide.open"], { provider })}
           <ExternalLink aria-hidden size={16} strokeWidth={1.75} />
         </a>
       )}
 
-      {p.send === false ? null : <SendSteps host={p.record.name} />}
+      {p.send === false ? null : <SendSteps host={p.record.name} words={w} />}
     </div>
   );
 }
 
 type Said = Exclude<WebPersonSend["outcome"], "refused"> | Extract<WebPersonSend, { outcome: "refused" }>["because"];
-const SEND_ANSWER: Record<Said, CopyKey> = {
+const SEND_ANSWER = {
   sent: "setup.connect.send.sent",
   not_an_address: "setup.connect.send.invalid",
   limited: "setup.connect.send.limited",
   no_host: "setup.connect.send.failed",
   failed: "setup.connect.send.failed",
-};
+} as const satisfies Record<Said, keyof DestinationWords>;
 
 /** One address and one press: the steps above go to whoever runs the address, and their reply comes to the buyer. */
-export function SendSteps(p: { host: string }): React.JSX.Element {
+export function SendSteps(p: { host: string; words: DestinationWords }): React.JSX.Element {
+  const w = p.words;
   const id = useId();
   const [to, setTo] = useState("");
   const [busy, setBusy] = useState(false);
@@ -184,7 +188,7 @@ export function SendSteps(p: { host: string }): React.JSX.Element {
       }}
     >
       <label htmlFor={id} className="text-sm font-semibold">
-        {copy("setup.connect.send.label")}
+        {w["setup.connect.send.label"]}
       </label>
       <div className="join w-full min-w-0">
         <input
@@ -196,12 +200,12 @@ export function SendSteps(p: { host: string }): React.JSX.Element {
           onChange={(event) => setTo(event.target.value)}
         />
         <button type="submit" className="btn btn-outline join-item h-11" disabled={busy} data-testid="web-person-send">
-          {copy("setup.connect.send.action")}
+          {w["setup.connect.send.action"]}
         </button>
       </div>
       {key === null ? null : (
         <p role="status" className={answer?.outcome === "sent" ? "text-sm text-success" : "text-sm text-error"}>
-          {copy(key)}
+          {w[key]}
         </p>
       )}
     </form>
@@ -215,11 +219,12 @@ const COPIED_MS = 2000;
  *  clipboard has it, and a screen reader hears which `field` was copied. A
  *  browser that refuses the clipboard leaves the value on screen to select by
  *  hand. With a `name` it shows its word beside the glyph. */
-export function CopyValue(p: { text: string; field: string; name?: string; className?: string }): React.JSX.Element {
+export function CopyValue(p: { text: string; field: string; name?: string; className?: string; words: CopyValueWords }): React.JSX.Element {
+  const w = p.words;
   const [copied, setCopied] = useState(false);
-  const label = copy(copied ? "setup.destination.guide.copied" : "setup.destination.guide.copy");
+  const label = w[copied ? "setup.destination.guide.copied" : "setup.destination.guide.copy"];
   const named = p.name !== undefined;
-  const heard = copy("setup.connect.copied.sr", { field: p.field });
+  const heard = fill(w["setup.connect.copied.sr"], { field: p.field });
   return (
     <button
       type="button"

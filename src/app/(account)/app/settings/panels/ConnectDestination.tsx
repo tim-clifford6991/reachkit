@@ -5,30 +5,30 @@
 
 import type React from "react";
 import { useCallback, useState, useTransition } from "react";
-import { copy, type CopyKey } from "@/lib/presentation/copy";
-import { writtenLine } from "../../_shell/written";
 import { connectWordPress } from "../destination-actions";
+import type { PublishingWords } from "../words";
 
 /** The three states this form answers, and the word each is offered under.
  *  Total over the actions that need a credential: `none` and `set_dns` are
  *  not here, because neither is asking for one. */
 export type CredentialAction = "connect" | "reconnect" | "reconnect_other_account";
 
-const ACTION_COPY_KEY: Record<CredentialAction, CopyKey> = {
+const ACTION_COPY_KEY = {
   connect: "settings.publishing.connect",
   reconnect: "settings.publishing.reconnect",
   reconnect_other_account: "settings.publishing.reconnect-other-account",
-};
+} as const satisfies Record<CredentialAction, keyof PublishingWords>;
 
-export function ConnectDestination(p: { action: CredentialAction }): React.JSX.Element {
+export function ConnectDestination(p: { action: CredentialAction; words: PublishingWords }): React.JSX.Element {
+  const w = p.words;
   const [siteUrl, setSiteUrl] = useState("");
   const [username, setUsername] = useState("");
   const [applicationPassword, setApplicationPassword] = useState("");
   // Issue 1196: React's pending state, and a line when the request never
   // came back — a rejected promise used to leave the button disabled forever.
   const [running, startRunning] = useTransition();
-  const [line, setLine] = useState<CopyKey | null>(null);
-  const help = writtenLine("settings.destination.app-password.help");
+  const [line, setLine] = useState<"settings.destination.https-only" | "settings.answer.could-not-ask" | null>(null);
+  const help = w["settings.destination.app-password.help"];
 
   const submit = useCallback(() => {
     startRunning(async () => {
@@ -69,34 +69,34 @@ export function ConnectDestination(p: { action: CredentialAction }): React.JSX.E
 
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="wp-credential">
-      <h4 className="text-sm font-semibold">{copy(ACTION_COPY_KEY[p.action])}</h4>
+      <h4 className="text-sm font-semibold">{w[ACTION_COPY_KEY[p.action]]}</h4>
       <div className="flex min-w-0 flex-col gap-2" data-testid="wp-credential-form">
         {field(
-          copy("settings.destination.site-url"),
+          w["settings.destination.site-url"],
           "site-url",
           siteUrl,
           setSiteUrl,
           "text",
           line === "settings.destination.https-only" ? "wp-credential-line" : undefined
         )}
-        {field(copy("settings.destination.username"), "wp-username", username, setUsername)}
+        {field(w["settings.destination.username"], "wp-username", username, setUsername)}
         {/* `type="password"`: a credential in clear text is a credential in
             a screenshot. */}
         {field(
-          copy("settings.destination.app-password"),
+          w["settings.destination.app-password"],
           "application-password",
           applicationPassword,
           setApplicationPassword,
           "password"
         )}
-        {help === null ? null : <p className="text-xs text-base-content/70 wrap-anywhere">{help}</p>}
+        <p className="text-xs text-base-content/70 wrap-anywhere">{help}</p>
         <button type="button" className="btn btn-primary min-h-11 self-start" disabled={running} onClick={submit}>
           {running ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
-          {copy("settings.destination.submit")}
+          {w["settings.destination.submit"]}
         </button>
         {line !== null ? (
           <p id="wp-credential-line" role="alert" className="text-xs text-error wrap-anywhere">
-            {copy(line)}
+            {w[line]}
           </p>
         ) : null}
       </div>

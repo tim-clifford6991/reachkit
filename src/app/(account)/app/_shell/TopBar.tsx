@@ -37,7 +37,7 @@ export function TopBar(p: { shell: ShellModel }): React.JSX.Element {
     >
       <div className="navbar min-h-0 min-w-0 gap-2 p-0">
         <span className="shrink-0">
-          <Brand href="/app" />
+          <Brand href="/app" name={copy("chrome.wordmark")} />
         </span>
         <span className="ms-auto">
           <ThemeToggle names={themeNames()} />

@@ -5,7 +5,7 @@
 import type React from "react";
 import { Check } from "lucide-react";
 import { Brand } from "@/app/_brand/Brand";
-import { copy } from "@/lib/presentation/copy";
+import type { Words } from "@/lib/presentation/copy/fill";
 import { BRAND_ROW, HEADER, HEADER_INNER, REGION, STEP, STEPS } from "./frame";
 import { SETUP_STEPS, stepIndex, type SetupStepId } from "./steps";
 
@@ -16,13 +16,15 @@ const LABEL = {
 } as const;
 
 /** `step` is `null` while the step is not known yet: every bar is drawn, none is current. */
-export function SetupHeader(p: { step: SetupStepId | null; children?: React.ReactNode }): React.JSX.Element {
+export type HeaderWords = Words<"chrome.wordmark" | (typeof LABEL)[SetupStepId]>;
+
+export function SetupHeader(p: { step: SetupStepId | null; words: HeaderWords; children?: React.ReactNode }): React.JSX.Element {
   const at = p.step === null ? -1 : stepIndex(p.step);
   return (
     <header className={HEADER}>
       <div className={HEADER_INNER}>
         <div className={BRAND_ROW}>
-          <Brand href="/app" />
+          <Brand href="/app" name={p.words["chrome.wordmark"]} />
         </div>
         <ol className={STEPS} data-testid="setup-steps" data-current={p.step ?? undefined} data-frame={REGION.steps}>
           {SETUP_STEPS.map((id, index) => {
@@ -42,7 +44,7 @@ export function SetupHeader(p: { step: SetupStepId | null; children?: React.Reac
                   }`}
                 >
                   {done ? <Check aria-hidden strokeWidth={1.75} size={14} /> : null}
-                  {copy(LABEL[id])}
+                  {p.words[LABEL[id]]}
                 </span>
               </li>
             );

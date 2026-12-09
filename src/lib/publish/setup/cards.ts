@@ -4,7 +4,6 @@
 // `dns` has exactly two shapes, the record or the stated pending one, never a blank (REQ-028 c2).
 // Every option carries a copy key and this module writes no sentence. Pure: the edge hostname is passed in.
 import { HOSTED_SITE_EDGE_FROM } from "@/lib/config/constants/publish";
-import type { CopyKey } from "@/lib/presentation/copy";
 import { DEFAULT_HOSTED_LABEL, hostFor } from "../destinations/hosted/label";
 
 export type PublishingMode = "autopilot";
@@ -27,7 +26,7 @@ export interface DestinationOption {
   kind: DestinationKind;
   /** Hosted true, wordpress false — §4.3's "*Hosted blog* (chosen…)". */
   preselected: boolean;
-  name: CopyKey;
+  name: "setup.destination.hosted.name" | "setup.destination.wordpress.name";
   copy: "setup.destination.hosted" | "setup.destination.wordpress";
   /** Present only for `hosted`. Two shapes, never a blank (REQ-028 c2). */
   dns?: DnsRecord | DnsPending;

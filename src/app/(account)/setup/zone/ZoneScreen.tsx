@@ -16,7 +16,7 @@ export function ZoneScreen(): React.JSX.Element {
       <header className={HEADER}>
         <div className={HEADER_INNER}>
           <div className={BRAND_ROW}>
-            <Brand href="/app" />
+            <Brand href="/app" name={copy("chrome.wordmark")} />
           </div>
         </div>
       </header>

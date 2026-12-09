@@ -529,6 +529,13 @@ export const localImportRules = {
         message: "BP-002: a client component may not import dbAdmin — it is server-only.",
       },
     ]),
+    "no-copy-in-client": textFenceRule([
+      {
+        pattern: /^\s*['"]use client['"][\s\S]*\bimport\s+(?!type\s)[^;]*?\bfrom\s*['"](?:@\/lib\/presentation\/copy|\.{1,2}\/[^'"]*copy)(?:\/(?:index|copy|registry|keys\/[^'"]*))?(?:\.ts)?['"]/,
+        message: "A client component takes its sentences as props (`wordsOf` on the server, `fill` in the browser): importing the copy registry ships all of it.",
+        code: true,
+      },
+    ]),
     "db-logs-no-rows": textFenceRule(
       ["console.log", "console.debug", "console.info", "console.warn", ".subscribe(", "onQuery", "debug: true"].map((word) => ({
         pattern: new RegExp(word.replace(/[.()]/g, "\\$&")),
@@ -719,6 +726,13 @@ export default tseslint.config(
     files: ["src/lib/db/index.ts"],
     plugins: { local: localImportRules },
     rules: { "local/db-logs-no-rows": "error" },
+  },
+  {
+    // The error bodies are loaded only when a screen has failed, so they may read the registry.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/app/**/_fallback/*Body.tsx"],
+    plugins: { local: localImportRules },
+    rules: { "local/no-copy-in-client": "error" },
   },
   {
     // (m) — the four surface roots; mail also sweeps its body fields.

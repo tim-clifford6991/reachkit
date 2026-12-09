@@ -169,10 +169,8 @@ export interface DestinationView {
   /** The domain list's word: "waiting for DNS" then "live" (SPEC §5); `null` with no host. */
   hostnameState: "pending_dns" | "live" | null;
   copy: {
-    state: CopyKey;
-    line: CopyKey | null;
-    /** The key for `hostnameState`, or `null` with no host. */
-    hostname: CopyKey | null;
+    state: Extract<CopyKey, `settings.destination.health.${string}`>;
+    line: Extract<CopyKey, `publish.destination.line.${string}`> | null;
   };
 }
 

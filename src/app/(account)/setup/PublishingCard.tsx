@@ -15,7 +15,7 @@
 import type React from "react";
 import { useId, useRef, useState } from "react";
 import { Globe, Layers, type LucideIcon } from "lucide-react";
-import { copy } from "@/lib/presentation/copy";
+import type { SetupWords } from "./words";
 import {
   dnsRecordFor,
   type DestinationKind,
@@ -31,7 +31,7 @@ import { DnsCard, WeekCard } from "./connect/parts";
 const LABEL_REFUSAL_COPY = {
   not_a_label: "setup.destination.label.refused.invalid",
   taken: "setup.destination.label.refused.taken",
-} as const satisfies Record<LabelRefusal, string>;
+} as const satisfies Record<LabelRefusal, keyof SetupWords>;
 
 const TEST_ID = "setup-publishing";
 const QUIET = "block text-(length:--t-sm) text-base-content/70";
@@ -55,7 +55,9 @@ export function PublishingCard(p: {
   publishTime: string | null;
   /** What the founder's last check said of the host; `undefined` is "not asked". */
   connection?: HostnameState;
+  words: SetupWords;
 }): React.JSX.Element {
+  const w = p.words;
   const labelId = useId();
   const [refusal, setRefusal] = useState<LabelRefusal | null>(null);
   /** Which availability question is current: a founder types faster than
@@ -99,14 +101,14 @@ export function PublishingCard(p: {
         {/* One option is not a choice: the question is drawn only where WordPress is switched on. */}
         {p.cards.destination.length < 2 ? null : (
           <fieldset className="grid min-w-0 gap-3">
-            <legend className="pb-3 text-(length:--t-body) font-bold">{copy("setup.destination.where")}</legend>
+            <legend className="pb-3 text-(length:--t-body) font-bold">{w["setup.destination.where"]}</legend>
             <div className="grid gap-3" data-testid="setup-destination">
               {p.cards.destination.map((option) => (
                 <Option
                   key={option.kind}
                   icon={DESTINATION_ICON[option.kind]}
-                  title={copy(option.name)}
-                  line={copy(option.copy)}
+                  title={w[option.name]}
+                  line={w[option.copy]}
                   detail={option.kind === "hosted" ? host : null}
                   chosen={p.destination === option.kind}
                   onChoose={() => p.onDestination(option.kind)}
@@ -118,12 +120,13 @@ export function PublishingCard(p: {
         )}
 
         {p.destination === "wordpress" ? (
-          <WordPressAsks />
+          <WordPressAsks words={w} />
         ) : record === null ? (
-          "pending" in dns ? <DnsPendingLine dns={dns} /> : null
+          "pending" in dns ? <DnsPendingLine dns={dns} words={w} /> : null
         ) : (
           <DnsCard
             record={record}
+            words={w}
             {...(p.connection === undefined ? {} : { state: p.connection })}
             name={
               <span className="grid min-w-0 grow gap-1" data-testid="setup-destination-label">
@@ -131,7 +134,7 @@ export function PublishingCard(p: {
                   id={labelId}
                   type="text"
                   name="label"
-                  aria-label={copy("setup.destination.label.label")}
+                  aria-label={w["setup.destination.label.label"]}
                   className={`input num input-sm h-11 w-full ${refusal === null ? "" : "input-error"}`}
                   value={p.label}
                   aria-invalid={refusal !== null}
@@ -141,7 +144,7 @@ export function PublishingCard(p: {
                 />
                 {refusal === null ? null : (
                   <span role="alert" className="text-(length:--t-sm) text-error">
-                    {copy(LABEL_REFUSAL_COPY[refusal])}
+                    {w[LABEL_REFUSAL_COPY[refusal]]}
                   </span>
                 )}
               </span>
@@ -150,7 +153,7 @@ export function PublishingCard(p: {
         )}
       </div>
 
-      <WeekCard time={p.publishTime} />
+      <WeekCard time={p.publishTime} words={w} />
     </section>
   );
 }
@@ -199,23 +202,25 @@ const RADIO_NAME = "destination";
 
 /** REQ-028 c2: one written line where the record will sit until the site
  *  address is known — never a blank. */
-function DnsPendingLine(p: { dns: DnsPending }): React.JSX.Element {
+function DnsPendingLine(p: { dns: DnsPending; words: SetupWords }): React.JSX.Element {
+  const w = p.words;
   return (
     <p className={QUIET} data-testid="setup-dns-pending">
-      {copy(p.dns.copy)}
+      {w[p.dns.copy]}
     </p>
   );
 }
 
 /** Where WordPress is connected, in the box under the pair: said, never asked here,
  *  because SPEC §5 connects it later in Settings › Publishing. */
-function WordPressAsks(): React.JSX.Element {
+function WordPressAsks(p: { words: SetupWords }): React.JSX.Element {
+  const w = p.words;
   return (
     <div className={BOX} data-testid="setup-wordpress-asks">
       <div className="card-body gap-2 p-5">
-        <p data-testid="setup-wordpress-later">{copy("setup.wordpress.later")}</p>
+        <p data-testid="setup-wordpress-later">{w["setup.wordpress.later"]}</p>
         <p className={QUIET} data-testid="setup-wordpress-help">
-          {copy("settings.destination.app-password.help")}
+          {w["settings.destination.app-password.help"]}
         </p>
       </div>
     </div>

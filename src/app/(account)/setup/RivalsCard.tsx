@@ -12,7 +12,8 @@
 import type React from "react";
 import { useId, useState, type KeyboardEvent } from "react";
 import { Plus, Users, X } from "lucide-react";
-import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { fill } from "@/lib/presentation/copy/fill";
+import type { SetupWords } from "./words";
 import {
   addRival,
   isFull,
@@ -29,7 +30,7 @@ const REFUSAL_COPY = {
   own_domain: "setup.competitors.refused.own-domain",
   already_present: "setup.competitors.refused.already-present",
   set_full: "setup.competitors.refused.set-full",
-} as const satisfies Record<RivalRefusal, CopyKey>;
+} as const satisfies Record<RivalRefusal, keyof SetupWords>;
 
 /** REQ-026 c10: what the card says while there is nothing to offer. */
 const SUGGESTION_STATUS = {
@@ -38,7 +39,7 @@ const SUGGESTION_STATUS = {
   none_found: { key: "setup.competitors.none-found", testId: "setup-competitors-none-found" },
 } as const satisfies Record<
   Exclude<SetupState["suggestions"]["state"], "offered">,
-  { key: CopyKey; testId: string }
+  { key: keyof SetupWords; testId: string }
 >;
 
 /** The field asks for the first rival by example and for the next by
@@ -46,7 +47,7 @@ const SUGGESTION_STATUS = {
 const ADD_PLACEHOLDER = {
   first: "setup.competitors.add.placeholder.first",
   another: "setup.competitors.add.placeholder",
-} as const satisfies Record<string, CopyKey>;
+} as const satisfies Record<string, keyof SetupWords>;
 
 const TEST_ID = "setup-competitors";
 const ICON = { strokeWidth: 1.75 } as const;
@@ -63,7 +64,9 @@ export function RivalsCard(p: {
   max: number;
   resolveDomain: (host: string) => Promise<ResolveDomainResponse>;
   onRivals: (next: RivalSet) => void;
+  words: SetupWords;
 }): React.JSX.Element {
+  const w = p.words;
   const fieldId = useId();
   const [draft, setDraft] = useState("");
   const [refusal, setRefusal] = useState<RivalRefusal | null>(null);
@@ -141,22 +144,22 @@ export function RivalsCard(p: {
       <h3 className="flex items-center justify-between gap-2 font-medium">
         <span className="flex items-center gap-2">
           <Users aria-hidden size={20} {...ICON} />
-          {copy("setup.competitors.title")}
+          {w["setup.competitors.title"]}
         </span>
         <span className="badge badge-ghost num" data-testid="setup-competitors-limit">
-          {copy("setup.competitors.limit", { chosen: p.rivals.length, max: p.max })}
+          {fill(w["setup.competitors.limit"], { chosen: p.rivals.length, max: p.max })}
         </span>
       </h3>
 
       {status === null ? null : (
         <p className={EMPTY} data-testid={status.testId}>
-          {copy(status.key)}
+          {w[status.key]}
         </p>
       )}
 
       {reasons === null ? null : (
         <p className="text-sm text-base-content/70" data-testid="setup-competitors-concluded">
-          {copy("setup.competitors.concluded")}
+          {w["setup.competitors.concluded"]}
         </p>
       )}
 
@@ -190,7 +193,7 @@ export function RivalsCard(p: {
                 <button
                   type="button"
                   className="btn btn-ghost btn-xs btn-circle"
-                  aria-label={copy("setup.competitors.remove", { rival: rival.domain })}
+                  aria-label={fill(w["setup.competitors.remove"], { rival: rival.domain })}
                   onClick={() => remove(rival.domain)}
                 >
                   <X aria-hidden size={16} {...ICON} />
@@ -211,7 +214,7 @@ export function RivalsCard(p: {
 
       <div className="flex flex-col gap-1.5">
         <label className="text-sm text-base-content/70" htmlFor={fieldId}>
-          {copy("setup.competitors.add.label")}
+          {w["setup.competitors.add.label"]}
         </label>
         <div className="flex gap-2">
           <input
@@ -219,7 +222,7 @@ export function RivalsCard(p: {
             type="text"
             name="competitor"
             className={`input num w-full ${refusal === null ? "" : "input-error"}`}
-            placeholder={copy(ADD_PLACEHOLDER[p.rivals.length === 0 ? "first" : "another"])}
+            placeholder={w[ADD_PLACEHOLDER[p.rivals.length === 0 ? "first" : "another"]]}
             value={draft}
             disabled={full}
             aria-invalid={refusal !== null}
@@ -238,7 +241,7 @@ export function RivalsCard(p: {
             }}
           >
             <Plus aria-hidden size={20} {...ICON} />
-            {copy("setup.competitors.add.action")}
+            {w["setup.competitors.add.action"]}
           </button>
         </div>
       </div>
@@ -249,7 +252,7 @@ export function RivalsCard(p: {
           className={`alert alert-soft text-sm ${refusal === null ? "alert-warning" : "alert-error"}`}
           data-testid="setup-competitors-refusal"
         >
-          {copy(REFUSAL_COPY[shown])}
+          {w[REFUSAL_COPY[shown]]}
         </div>
       )}
     </section>

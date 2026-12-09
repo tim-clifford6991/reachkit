@@ -4,13 +4,14 @@ import type React from "react";
 import { copy } from "@/lib/presentation/copy";
 import type { KnownContentCounts } from "../business-provider";
 import { EditDialog } from "../EditDialog";
+import { dialogWords } from "../words";
 import { CARD, CARD_BODY, CARD_LEAD, CARD_TITLE } from "../frame";
 import { SettingLine } from "./SettingRow";
 
 /** A read-only list behind *Show*: one address a row, wrapped, scrolling inside the dialog. */
 export function ShowList(p: { label: string; testId: string; rows: readonly { key: string; text: React.ReactNode; line?: string }[] }): React.JSX.Element {
   return (
-    <EditDialog label={p.label} testId={p.testId} show>
+    <EditDialog label={p.label} testId={p.testId} show words={dialogWords()}>
       <ul className="list min-w-0 overflow-y-auto">
         {p.rows.map((row) => (
           <li key={row.key} className="list-row flex min-w-0 flex-col items-start gap-1 px-0">

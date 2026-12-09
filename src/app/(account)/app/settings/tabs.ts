@@ -13,11 +13,11 @@ export const SETTINGS_TAB_HREF: Readonly<Record<SettingsTab, string>> = Object.f
   account: "/app/settings/account",
 });
 
-export const SETTINGS_TAB_COPY_KEY: Readonly<Record<SettingsTab, CopyKey>> = Object.freeze({
+export const SETTINGS_TAB_COPY_KEY = Object.freeze({
   business: "settings.tab.business",
   pages: "settings.tab.pages",
   account: "settings.account.title",
-});
+} as const satisfies Record<SettingsTab, CopyKey>);
 
 /** The anchor each moved card stands under, so a link or a redirect lands on the card, not the tab's top. */
 export const SETTINGS_ANCHOR = Object.freeze({

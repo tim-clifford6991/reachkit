@@ -4,8 +4,7 @@
 
 import type React from "react";
 import { useState } from "react";
-import { copy } from "@/lib/presentation/copy";
-import { writtenLine } from "../../_shell/written";
+import { fill } from "@/lib/presentation/copy/fill";
 import type { BusinessScreen, Line } from "../business-screen";
 import { saveVoiceAction, saveWritingVoiceAction } from "../change-actions";
 import { EditDialog, fromSetting, listChange, StagedList, TextField, type DialogAnswer } from "../EditDialog";
@@ -17,26 +16,28 @@ import type { WritingVoice } from "@/lib/generate/voice/register";
 import type { BusinessList } from "@/lib/site-profile/business/types";
 import { ListDialog } from "./BusinessPanel";
 import { SettingLine } from "./SettingRow";
+import type { VoiceWords } from "../words";
 
 /** The business list this card edits. */
 const WORDS: BusinessList = "vocabulary";
 
 /** A write that answers nothing of its own: saved when it returns, refused when it throws. */
-async function plain(write: () => Promise<void>): Promise<DialogAnswer> {
+async function plain(write: () => Promise<void>, w: VoiceWords): Promise<DialogAnswer> {
   try {
     await write();
     return { ok: true };
   } catch {
-    return { ok: false, line: copy("settings.answer.refused") };
+    return { ok: false, line: w["settings.answer.refused"] };
   }
 }
 
 /** The two radio cards; the choice is saved by the dialog's Save. */
-function WritingChoice(p: { chosen: WritingVoice | null; business: string }): React.JSX.Element {
+function WritingChoice(p: { chosen: WritingVoice | null; business: string; words: VoiceWords }): React.JSX.Element {
+  const w = p.words;
   const [writing, setWriting] = useState<string | null>(p.chosen);
   return (
     <fieldset className="grid min-w-0 grid-cols-1 gap-3" data-testid="setting-writing_voice">
-      <legend className="sr-only">{copy("settings.voice.writing.label")}</legend>
+      <legend className="sr-only">{w["settings.voice.writing.label"]}</legend>
       {WRITING_VOICE_OPTIONS.map((choice) => {
         const chosen = writing === choice.voice;
         return (
@@ -54,9 +55,9 @@ function WritingChoice(p: { chosen: WritingVoice | null; business: string }): Re
               onChange={() => setWriting(choice.voice)}
             />
             <span className="flex min-w-0 flex-col gap-1 wrap-anywhere">
-              <span className="font-semibold">{copy(choice.key)}</span>
+              <span className="font-semibold">{w[choice.key]}</span>
               <span className="text-sm text-base-content/70">
-                {choice.voice === "guide" ? copy(choice.example, { business: p.business }) : copy(choice.example)}
+                {choice.voice === "guide" ? fill(w[choice.example], { business: p.business }) : w[choice.example]}
               </span>
             </span>
           </label>
@@ -72,10 +73,12 @@ export function VoicePanel(p: {
   note: string;
   never: readonly string[];
   /** Words you use, the business list; `null` where that read failed. */
-  words: readonly string[] | null;
+  vocabulary: readonly string[] | null;
   /** The name the guide voice's example uses; the domain where the site has none. */
   business: string;
+  words: VoiceWords;
 }): React.JSX.Element {
+  const w = p.words;
   function action(line: Line): React.ReactNode {
     if (!line.change) return null;
     switch (line.id) {
@@ -84,39 +87,41 @@ export function VoicePanel(p: {
         return (
           <EditDialog
             label={line.label}
-            lead={copy("settings.voice.lead")}
+            lead={w["settings.voice.lead"]}
             testId="voice-dialog-writing"
             save={(form) =>
               plain(async () => {
                 await saveWritingVoiceAction(form);
                 await saveVoiceAction(form);
-              })
+              }, w)
             }
+            words={w}
           >
-            <WritingChoice chosen={p.writing} business={p.business} />
+            <WritingChoice chosen={p.writing} business={p.business} words={w} />
             <label className="flex min-w-0 flex-col gap-1">
-              <span className="text-sm font-semibold">{copy("settings.content.voice")}</span>
-              <TextField name={VOICE_FIELD} label={copy("settings.content.voice")} value={p.note} rows={4} placeholder={writtenLine("settings.voice.placeholder")} />
+              <span className="text-sm font-semibold">{w["settings.content.voice"]}</span>
+              <TextField name={VOICE_FIELD} label={w["settings.content.voice"]} value={p.note} rows={4} placeholder={w["settings.voice.placeholder"]} />
             </label>
           </EditDialog>
         );
       case "vocabulary":
-        return p.words === null ? null : <ListDialog list={WORDS} label={line.label} items={p.words} lead={copy("settings.voice.lead")} />;
+        return p.vocabulary === null ? null : <ListDialog list={WORDS} label={line.label} items={p.vocabulary} lead={w["settings.voice.lead"]} words={w} />;
       case "never":
         return (
           <EditDialog
             label={line.label}
-            lead={copy("settings.voice.filter-note")}
+            lead={w["settings.voice.filter-note"]}
             testId="voice-dialog-never"
             save={async (form) => {
               const { added, removed } = listChange(form, CLAIM_FIELD, p.never);
               const out = new FormData();
               for (const item of added) out.append(CLAIM_FIELD, item);
               for (const item of removed) out.append(CLAIM_REMOVED_FIELD, item);
-              return fromSetting(await saveClaimsAction(out));
+              return fromSetting(await saveClaimsAction(out), w);
             }}
+            words={w}
           >
-            <StagedList items={p.never} name={CLAIM_FIELD} addLabel={copy("settings.voice.add-claim")} />
+            <StagedList items={p.never} name={CLAIM_FIELD} addLabel={w["settings.voice.add-claim"]} words={w} />
           </EditDialog>
         );
       default:
@@ -128,8 +133,8 @@ export function VoicePanel(p: {
     <section className={CARD} data-testid="settings-voice">
       <div className={CARD_BODY}>
         <div className="flex min-w-0 flex-col">
-          <h2 className={CARD_TITLE}>{copy("settings.voice.title")}</h2>
-          <p className={CARD_LEAD}>{copy("settings.voice.lead")}</p>
+          <h2 className={CARD_TITLE}>{w["settings.voice.title"]}</h2>
+          <p className={CARD_LEAD}>{w["settings.voice.lead"]}</p>
         </div>
         <div className="flex min-w-0 flex-col">
           {p.voice.lines.map((line) => (

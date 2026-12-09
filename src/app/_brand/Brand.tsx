@@ -22,7 +22,6 @@
 // A mark that can be drawn four ways is four marks.
 import type React from "react";
 import { useId } from "react";
-import { copy } from "@/lib/presentation/copy";
 import {
   MARK_BOX,
   MARK_CHIP,
@@ -46,7 +45,7 @@ import {
  * header's own use is a same-page anchor on the landing. One element, no
  * per-caller branch.
  */
-export function Brand(p: { href: string; testId?: string }): React.JSX.Element {
+export function Brand(p: { href: string; name: string; testId?: string }): React.JSX.Element {
   return (
     <a
       href={p.href}
@@ -54,7 +53,7 @@ export function Brand(p: { href: string; testId?: string }): React.JSX.Element {
       data-testid={p.testId}
     >
       <BrandMark />
-      <span className="truncate">{copy("chrome.wordmark")}</span>
+      <span className="truncate">{p.name}</span>
     </a>
   );
 }

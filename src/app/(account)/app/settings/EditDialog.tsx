@@ -6,9 +6,10 @@ import type React from "react";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { say } from "@/app/_toast/say";
-import { copy } from "@/lib/presentation/copy";
+import { fill } from "@/lib/presentation/copy/fill";
 import { DIALOG_BOX, TARGET } from "./frame";
 import type { SettingAnswer } from "./panel-state";
+import type { DialogWords } from "./words";
 
 /** What a dialog's save answered: saved, with the panel's own line where its save started work, or why not. */
 export type DialogAnswer = { ok: true; said?: string | null } | { ok: false; line: string };
@@ -19,15 +20,16 @@ function Body(p: {
   dialog: React.RefObject<HTMLDialogElement | null>;
   save?: (form: FormData) => Promise<DialogAnswer>;
   verb?: string;
+  words: DialogWords;
   children: React.ReactNode;
 }): React.JSX.Element {
   const form = useRef<HTMLFormElement>(null);
   const [refused, act, pending] = useActionState(async (_was: string | null, data: FormData): Promise<string | null> => {
     if (p.save === undefined) return null;
-    const answer = await p.save(data).catch((): DialogAnswer => ({ ok: false, line: copy("settings.answer.refused") }));
+    const answer = await p.save(data).catch((): DialogAnswer => ({ ok: false, line: p.words["settings.answer.refused"] }));
     if (!answer.ok) return answer.line;
     p.dialog.current?.close();
-    say(answer.said ?? copy("settings.answer.saved"), "ok");
+    say(answer.said ?? p.words["settings.answer.saved"], "ok");
     return null;
   }, null);
 
@@ -45,7 +47,7 @@ function Body(p: {
         {p.children}
         <div className="modal-action mt-0 flex-wrap items-center">
           <button type="button" className="btn btn-soft min-h-11" onClick={close}>
-            {copy("settings.close")}
+            {p.words["settings.close"]}
           </button>
         </div>
       </div>
@@ -62,10 +64,10 @@ function Body(p: {
         )}
         <button type="submit" className="btn btn-primary min-h-11" disabled={pending}>
           {pending ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
-          {p.verb ?? copy("settings.save")}
+          {p.verb ?? p.words["settings.save"]}
         </button>
         <button type="button" className="btn btn-ghost min-h-11" onClick={close}>
-          {copy("settings.cancel-edit")}
+          {p.words["settings.cancel-edit"]}
         </button>
       </div>
     </form>
@@ -82,6 +84,7 @@ export function EditDialog(p: {
   show?: boolean;
   /** A line whose change has its own name opens on it, and saves on it. */
   verb?: string;
+  words: DialogWords;
   children: React.ReactNode;
 }): React.JSX.Element {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -100,12 +103,12 @@ export function EditDialog(p: {
         ref={opener}
         type="button"
         className={`btn btn-ghost ${TARGET} shrink-0 text-primary`}
-        aria-label={p.verb ?? copy(p.show === true ? "settings.show.name" : "settings.change.name", { label: p.label })}
+        aria-label={p.verb ?? fill(p.words[p.show === true ? "settings.show.name" : "settings.change.name"], { label: p.label })}
         aria-haspopup="dialog"
         onClick={open}
         data-testid={`${p.testId}-change`}
       >
-        {p.verb ?? copy(p.show === true ? "settings.show" : "settings.change")}
+        {p.verb ?? p.words[p.show === true ? "settings.show" : "settings.change"]}
       </button>
       <dialog ref={dialog} className="modal" aria-labelledby={title} onClose={() => opener.current?.focus()} data-testid={p.testId}>
         <div className={DIALOG_BOX}>
@@ -120,21 +123,21 @@ export function EditDialog(p: {
             <button
               type="button"
               className="btn btn-ghost btn-square -my-2.5 size-11 shrink-0"
-              aria-label={copy("settings.close")}
+              aria-label={p.words["settings.close"]}
               onClick={() => dialog.current?.close()}
             >
               <X size={16} strokeWidth={1.75} aria-hidden />
             </button>
           </div>
           {opened === 0 ? null : (
-            <Body key={opened} dialog={dialog} save={p.save} {...(p.verb === undefined ? {} : { verb: p.verb })}>
+            <Body key={opened} dialog={dialog} save={p.save} words={p.words} {...(p.verb === undefined ? {} : { verb: p.verb })}>
               {p.children}
             </Body>
           )}
         </div>
         <form method="dialog" className="modal-backdrop">
           <button tabIndex={-1} aria-hidden="true">
-            {copy("settings.close")}
+            {p.words["settings.close"]}
           </button>
         </form>
       </dialog>
@@ -154,6 +157,7 @@ export function StagedList(p: {
   full?: string;
   /** Rows draw a line per item with its detail; chips are the default. */
   detail?: (item: string) => React.ReactNode;
+  words: DialogWords;
 }): React.JSX.Element {
   const [items, setItems] = useState<readonly string[]>(p.items);
   const [entry, setEntry] = useState("");
@@ -172,7 +176,7 @@ export function StagedList(p: {
     <button
       type="button"
       className="btn btn-ghost btn-circle size-11 shrink-0"
-      aria-label={copy("settings.business.remove", { item })}
+      aria-label={fill(p.words["settings.business.remove"], { item })}
       onClick={() => remove(item)}
     >
       <X size={16} strokeWidth={1.75} aria-hidden />
@@ -211,7 +215,7 @@ export function StagedList(p: {
           className="input min-h-11 min-w-0 grow"
           name={p.name}
           aria-label={p.addLabel}
-          placeholder={p.placeholder ?? copy("settings.dialog.add.placeholder")}
+          placeholder={p.placeholder ?? p.words["settings.dialog.add.placeholder"]}
           value={entry}
           disabled={isFull}
           onChange={(e) => setEntry(e.target.value)}
@@ -223,7 +227,7 @@ export function StagedList(p: {
         />
         <button type="button" className="btn btn-soft btn-primary min-h-11 shrink-0" disabled={isFull} onClick={add}>
           <Plus size={16} strokeWidth={1.75} aria-hidden />
-          {copy("settings.business.add")}
+          {p.words["settings.business.add"]}
         </button>
       </div>
       {isFull && p.full !== undefined ? <p className="text-sm text-base-content/70 wrap-anywhere">{p.full}</p> : null}
@@ -243,9 +247,9 @@ export function listChange(form: FormData, name: string, stored: readonly string
 }
 
 /** A setting write's answer, as a dialog states it. */
-export function fromSetting(answer: SettingAnswer): DialogAnswer {
-  if (answer.answer !== "saved") return { ok: false, line: copy("settings.answer.refused") };
-  return { ok: true, said: copy(answer.effect === "now" ? "settings.answer.saved" : "settings.answer.saved-next-page") };
+export function fromSetting(answer: SettingAnswer, words: DialogWords): DialogAnswer {
+  if (answer.answer !== "saved") return { ok: false, line: words["settings.answer.refused"] };
+  return { ok: true, said: words[answer.effect === "now" ? "settings.answer.saved" : "settings.answer.saved-next-page"] };
 }
 
 /** One text field, held as typed so a refused save keeps the words. */

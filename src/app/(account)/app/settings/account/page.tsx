@@ -21,6 +21,7 @@ import { AccountPanel } from "../panels/AccountPanel";
 import { BillingPanel } from "../panels/BillingPanel";
 import { DangerZone } from "../panels/DangerZone";
 import { MonthPanel } from "../panels/MonthPanel";
+import { accountWords, billingWords, dangerWords } from "../words";
 
 export const metadata: Metadata = { title: copy("meta.app.settings.account.title") };
 
@@ -31,7 +32,7 @@ export default async function SettingsAccountTab(p: { searchParams: Promise<Reco
     <div className={CARD_GRID} data-testid="settings-tab-panel-account">
       <div id={SETTINGS_ANCHOR.billing} className={ANCHORED}>
         <div className={CARD_COLUMN}>
-          <BillingPanel billing={billing} restarted={restarted} />
+          <BillingPanel billing={billing} restarted={restarted} words={billingWords()} />
           <Part testId="settings-month-failed" words={partWords()}>
             <Suspense fallback={<CardSkeleton testId="billing-month-skeleton" rows={3} />}>
               <Month />
@@ -45,7 +46,7 @@ export default async function SettingsAccountTab(p: { searchParams: Promise<Reco
             <Account />
           </Suspense>
         </Part>
-        <DangerZone />
+        <DangerZone words={dangerWords()} />
       </div>
     </div>
   );
@@ -74,5 +75,5 @@ async function Account(): Promise<React.JSX.Element> {
   // The shortcuts need the shell's blog; without it the card still stands, with Help and no blog link.
   const [all, shell] = await Promise.all([recorded(readSettings(), "settings"), recorded(readShell(), "shell").catch(() => null)]);
   const settings = readsLanded(all, "card", "pages");
-  return <AccountPanel account={settings.account} pages={settings.content.pages} blog={shell?.blog ?? null} />;
+  return <AccountPanel account={settings.account} pages={settings.content.pages} blog={shell?.blog ?? null} words={accountWords()} />;
 }

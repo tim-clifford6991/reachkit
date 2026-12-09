@@ -48,7 +48,7 @@ export type MarketChangeState =
    *  intact — `Input`'s contract ("the invalid value stays intact"): a
    *  customer told a domain is already in the set must not also have to
    *  retype it. */
-  | { answer: "refused"; lineKey: CopyKey; value: string };
+  | { answer: "refused"; lineKey: MarketRefusalKey; value: string };
 
 /** What `startRemeasure` answered, as the card states it. A refusal carries
  *  the written line rather than its key: the daily bound's sentence names a
@@ -78,34 +78,22 @@ export const LOCALE_CHANGE_INITIAL: LocaleChangeState = { answer: "idle" };
 
 export const MARKET_CHANGE_INITIAL: MarketChangeState = { answer: "idle" };
 
-/** The written line a state owes, or `null`. `idle` and `saved` own no
- *  refusal: what a save did is the dated line the card states either way. */
-export function refusalKeyOf(state: MarketChangeState): CopyKey | null {
-  return state.answer === "refused" ? state.lineKey : null;
-}
-
-/** The instant a save answered with, or `null` — read by the card so a
- *  successful save states REQ-071 c6's effective date without waiting for
- *  the revalidated read to come back. */
-export function savedInstantOf(state: MarketChangeState): string | null {
-  return state.answer === "saved" ? state.effectiveOn : null;
-}
-
 /** `saveDomain`'s one refusal (REQ-071 c9). A single member and still a
  *  map, for the reason the five below are one: the union is the engine's,
  *  so a second refusal there is a compile error here rather than a
  *  refusal that says nothing. */
-export const DOMAIN_REFUSAL_KEY: Readonly<Record<"unreachable", CopyKey>> = {
+export const DOMAIN_REFUSAL_KEY = {
   unreachable: "settings.market.refused.unreachable",
-};
+} as const satisfies Record<"unreachable", CopyKey>;
 
 /** `addRival`'s own five (REQ-071 c4 — "the same rules"), each with this
  *  screen's own sentence. Total over `RivalRefusal`, so a sixth refusal in
  *  `setup/rivals.ts` does not reach a customer as silence. */
-export const RIVAL_REFUSAL_KEY: Readonly<Record<RivalRefusal, CopyKey>> = {
+export const RIVAL_REFUSAL_KEY = {
   not_a_domain: "settings.competitors.refused.not-a-domain",
   does_not_resolve: "settings.competitors.refused.does-not-resolve",
   own_domain: "settings.competitors.refused.own-domain",
   already_present: "settings.competitors.refused.already-present",
   set_full: "settings.competitors.refused.set-full",
-};
+} as const satisfies Record<RivalRefusal, CopyKey>;
+type MarketRefusalKey = (typeof DOMAIN_REFUSAL_KEY)[keyof typeof DOMAIN_REFUSAL_KEY] | (typeof RIVAL_REFUSAL_KEY)[RivalRefusal];
