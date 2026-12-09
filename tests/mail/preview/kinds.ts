@@ -66,7 +66,7 @@ const PREVIEW_TELLING = {
 } as unknown as TellableTelling;
 
 const PREVIEW_PAGE: DraftReadyPage = {
-  title: "How to choose onboarding software",
+  title: "How to Choose Onboarding Software",
   markdown:
     "Pick the tool your team will actually open on day one: the one that fits how you " +
     "already work, not the one with the longest feature list.\n\n" +
@@ -383,6 +383,8 @@ export const RETENTION_PREVIEW_KINDS = [
   "win-back",
 ] as const;
 
+const WINBACK_AT = new Date("2027-02-01T09:00:00Z");
+
 export async function composeRetentionPreview(
   kind: (typeof RETENTION_PREVIEW_KINDS)[number]
 ): Promise<PreviewMail> {
@@ -391,15 +393,16 @@ export async function composeRetentionPreview(
   const mail = await (async () => {
     switch (kind) {
       case "payment-failed":
-        return (await import("../../../src/lib/mail/templates/payment-failed")).buildPaymentFailed({ price: "€49" });
+        return (await import("../../../src/lib/mail/templates/payment-failed")).buildPaymentFailed({ price: "€49", launch: true, at: new Date() });
       case "cancellation":
         return (await import("../../../src/lib/mail/templates/cancellation")).buildCancellation({
-          accessEndsOn: "2026-10-08",
+          accessEndsOn: "Oct 8, 2026",
           launchPrice: "€49",
           at: new Date(),
         });
       case "win-back":
-        return (await import("../../../src/lib/mail/templates/win-back")).buildWinback({ email });
+        // Sent 30 days after access ended, so never before the sale closes: the day's price, and a hosted page now offline.
+        return (await import("../../../src/lib/mail/templates/win-back")).buildWinback({ email, at: WINBACK_AT, page: { draftId: "preview", ...PREVIEW_PAGE, liveUrl: PUBLISHED_TELLING.liveUrl, offline: true } });
     }
   })();
   return composeMail({ kind, ...mail });

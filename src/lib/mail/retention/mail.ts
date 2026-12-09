@@ -4,7 +4,7 @@ import type { CopyKey } from "@/lib/presentation/copy";
 import type { MailBlock } from "../blocks/types";
 import type { OptOutControl } from "../shell/compose";
 
-/** Each opens on its subject line as a heading, so the inbox row and the first line cannot differ. */
+/** A retention template's subject, preheader and blocks, with the win-back's footer reason and opt-out. */
 export interface RetentionMail {
   readonly subject: CopyKey;
   readonly preheader: CopyKey;

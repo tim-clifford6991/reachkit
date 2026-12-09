@@ -542,9 +542,7 @@ export const MAIL_COPY = Object.freeze({
    *  from an ordinary boot without durable state. */
   "mail.ops.spend-ceiling.kill-switch-engaged": "The kill switch is engaged. Scanning, generating and publishing are stopped until it is released.",
   "mail.ops.spend-ceiling.ledger-unreadable": "We could not read the spend ledger ({reason}), so paid work has stopped. We tell you once a day until it reads again.",
-  /** The two mono fact rows the S20 shell draws under the line. The
-   *  figures reach them as already-written values (cents, as integers);
-   *  these are their labels, and the unit is the owner's word to choose. */
+  /** The two tiles under the line: the figures are cents, and the unit is the owner's word to choose. */
   "mail.ops.spend-ceiling.fact.spent": "spent today, in cents",
   "mail.ops.spend-ceiling.fact.ceiling": "daily ceiling, in cents",
   /** The third row of a site's own cap: its site id, never a domain. */
@@ -602,7 +600,6 @@ export const MAIL_COPY = Object.freeze({
   "mail.paymentFailed.subject": "Your payment didn’t go through",
   "mail.paymentFailed.heading": "Your Payment Didn’t Go Through",
   "mail.paymentFailed.line": "Your latest {price} payment didn’t go through. Update your payment details to keep ReachKit running.",
-  "mail.paymentFailed.stops": "Until it goes through, no new page is written or goes live. Pages already live stay live for at least 30 days.",
   "mail.paymentFailed.preheader": "Updating your payment details fixes it.",
   "mail.paymentFailed.action": "Update Payment Details",
   /** `{accessEndsOn}` is the day access ends (`paid_through`), in the customer's zone — SPEC §8's "cancellation (end date)". */
@@ -613,7 +610,6 @@ export const MAIL_COPY = Object.freeze({
   "mail.cancellation.line": "You keep full access until {accessEndsOn}, and nothing more is charged.",
   "mail.winback.subject": "Your pages can go live again",
   "mail.winback.preheader": "Your settings are saved. Resume and we start writing again.",
-  "mail.winback.line": "Resume and we publish up to {weekPages} pages a week again, new or updated. It’s {offer}.",
   "mail.winback.action": "Resume My Subscription",
   "mail.reason.winback": "Sent once, {days} days after your access ended. No more mail follows.",
 }) satisfies CopyPartition;

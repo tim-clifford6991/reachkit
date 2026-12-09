@@ -1,6 +1,10 @@
 // SPEC §8, Retention — the rows the sequence reads and the stamps it writes, as a port with a suites' door.
 // Due reads narrow by cheap indexed conditions; the rest of each rule is `rules.ts`'s, re-asked against a fresh read.
+import { servingStateOf } from "@/lib/account/billing";
 import { dbAdmin } from "@/lib/db";
+import { pageTitle } from "@/lib/presentation/page-title";
+import { firstLines } from "../draft-ready";
+import type { WinbackPage } from "../templates/win-back";
 import { seenIsStale, type RetentionAccount } from "./rules";
 
 export type AccountStamp =
@@ -18,6 +22,8 @@ export interface RetentionStore {
   cancelledAccounts(): Promise<readonly RetentionAccount[]>;
   account(userId: string): Promise<RetentionAccount | null>;
   siteOf(userId: string): Promise<RetentionSite | null>;
+  /** The latest page that went live, offline once taken down or once hosted serving stopped at `now`; `null` where none. */
+  lastPage(userId: string, now: Date): Promise<WinbackPage | null>;
   stampAccount(userId: string, column: AccountStamp, at: Date): Promise<void>;
   /** A sign-in or an /app visit. Writes only when the stored value is stale. */
   recordSeen(userId: string, at: Date): Promise<void>;
@@ -34,6 +40,7 @@ interface Query<T> extends PromiseLike<Result<T>> {
   gte(column: string, value: unknown): Query<T>;
   is(column: string, value: null): Query<T>;
   not(column: string, operator: string, value: unknown): Query<T>;
+  order(column: string, options: { ascending: boolean }): Query<T>;
   limit(n: number): Query<T>;
 }
 interface Client {
@@ -114,6 +121,36 @@ export function supabaseRetentionStore(): RetentionStore {
         "site"
       );
       return found[0] === undefined ? null : { siteId: found[0].id, timezone: found[0].timezone };
+    },
+
+    async lastPage(userId, now) {
+      const [site] = await rows(
+        untyped().from<{ id: string; language: string | null; hosted_serving_ends_at: string | null }>("sites").select("id, language, hosted_serving_ends_at").eq("user_id", userId).limit(1),
+        "page site"
+      );
+      if (site === undefined) return null;
+      const [live] = await rows(
+        untyped()
+          .from<{ draft_id: string; destination: string; live_url: string; unpublished_at: string | null }>("publications")
+          .select("draft_id, destination, live_url, unpublished_at")
+          .eq("site_id", site.id)
+          .not("published_at", "is", null)
+          .not("live_url", "is", null)
+          .order("published_at", { ascending: false })
+          .limit(1),
+        "last page"
+      );
+      if (live === undefined) return null;
+      const [draft] = await rows(untyped().from<{ title: string | null; body_md: string | null }>("drafts").select("title, body_md").eq("id", live.draft_id).limit(1), "page draft");
+      if (draft?.title == null || draft.title === "") return null;
+      const stopped = live.destination === "hosted" && !servingStateOf({ owner_deleted_at: null, hosted_serving_ends_at: site.hosted_serving_ends_at }, now).serve;
+      return {
+        draftId: live.draft_id,
+        title: pageTitle(draft.title, site.language),
+        markdown: firstLines(draft.body_md ?? ""),
+        liveUrl: live.live_url,
+        offline: live.unpublished_at !== null || stopped,
+      };
     },
 
     async stampAccount(userId, column, at) {

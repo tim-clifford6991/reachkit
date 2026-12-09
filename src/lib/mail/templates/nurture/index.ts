@@ -5,9 +5,9 @@
 import { WEEK_PLAN } from "@/lib/config/constants";
 import { phaseAt } from "@/lib/account/offer/launch";
 import { measured, measuredZero } from "@/lib/measure/measured";
-import { copy, type CopyKey } from "@/lib/presentation/copy";
+import type { CopyKey } from "@/lib/presentation/copy";
 import type { CopyVars, ListRow, MailBlock } from "../../blocks/types";
-import { offerLine, optOutControlFor, type LeadMail } from "../first-page";
+import { optOutControlFor, type LeadMail } from "../first-page";
 import { noteVars, pageFrame, sellingBlocks, type NotePage } from "./selling";
 
 const REASON = "mail.reason.nurture" satisfies CopyKey;
@@ -27,12 +27,6 @@ const MORE = "first-page.note.more" satisfies CopyKey;
 const MORE_ONE = "first-page.note.more.one" satisfies CopyKey;
 /** The rows a note lists before it counts the rest. */
 const ROWS = 4;
-
-/** The price a mail sent at `at` offers, as a phrase inside another line. */
-export function offerPriceAt(at: Date): string {
-  const { text, vars } = offerLine(at);
-  return copy(text, vars);
-}
 
 /** 1, 2 or 3 — REQ-010 c9's "at most three", stated as a type. */
 export type NurtureTouch = 1 | 2 | 3;

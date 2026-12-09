@@ -1,11 +1,15 @@
 // The owner's spend alert — §6.5's ceilings and the kill switch, as a block list only (ADR-040). One shape: the occasion picks the line.
 // Only a refused spend is told at once; a warning and a free-path bound are digest rows.
 // A site cap gets a third fact row naming whose ceiling it was, as a closed value; never a domain.
-// The cent figures are fact-row values (data) under the owner's keyed labels, so no unit or currency is invented here.
+// The cent figures are two tiles under the owner's keyed labels, so no unit or currency is invented here.
 // The kill-switch alert carries the day's two figures too: what was spent when it moved is the context the owner wants.
 // An unreadable ledger carries no figures: a spend nobody could read is never written as one.
+import { measured } from "@/lib/measure/measured";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { FactRow, MailBlock } from "../../blocks/types";
+
+const OWNER_ALERT = "mail.ops.pill" satisfies CopyKey;
+const PILL = { block: "pill", text: OWNER_ALERT } as const satisfies MailBlock;
 
 const SUBJECT = "mail.ops.spend-ceiling.subject" satisfies CopyKey;
 const HEADING = "mail.ops.spend-ceiling.heading" satisfies CopyKey;
@@ -63,17 +67,24 @@ export function buildSpendCeilingAlert(a: SpendAlertInput): OpsAlertMail | null 
   const line = ROUTE[a.occasion];
   if (line === "digest") return null;
   const heading = { block: "heading", text: HEADING } as const;
-  if (a.occasion === "ledger-unreadable") return { subject: SUBJECT, blocks: [heading, { block: "paragraph", text: line, vars: { reason: a.reason } }] };
+  if (a.occasion === "ledger-unreadable") return { subject: SUBJECT, blocks: [PILL, heading, { block: "paragraph", text: line, vars: { reason: a.reason } }] };
   const site: FactRow[] = a.subject?.kind === "site" ? [{ label: FACT_SITE, value: UUID_RE.test(a.subject.siteId) ? a.subject.siteId : "unknown" }] : [];
+  const now = new Date();
   return {
     subject: SUBJECT,
     blocks: [
+      PILL,
       heading,
       { block: "paragraph", text: line },
       {
-        block: "facts",
-        items: [...site, { label: FACT_SPENT, value: String(Math.round(a.spentCents)) }, { label: FACT_CEILING, value: String(Math.round(a.ceilingCents)) }],
+        block: "stats",
+        shape: "tiles",
+        items: [
+          { label: FACT_SPENT, value: measured(Math.round(a.spentCents), now), format: "integer" },
+          { label: FACT_CEILING, value: measured(Math.round(a.ceilingCents), now), format: "integer" },
+        ],
       },
+      { block: "facts", items: site },
     ],
   };
 }
