@@ -8,7 +8,7 @@
 
 import Link from "next/link";
 import { CircleAlert, Clock, MailX, Send } from "lucide-react";
-import { useActionState, useState, useSyncExternalStore } from "react";
+import { Suspense, useActionState, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { Surface } from "@/ui/layout";
 import { fill } from "@/lib/presentation/copy/fill";
@@ -16,7 +16,7 @@ import { CHECKOUT_MARKER, DEAD_LINK_MARKER, FROM_QUERY_KEY, LINK_OPEN_MARKER, LI
 import { SIGNIN_LINK_TTL_H } from "@/lib/config/constants";
 import { FIELD_SECTION_ID } from "../_landing/sections";
 import { sendLink } from "./actions";
-import { EMAIL_FIELD, SIGN_IN_INITIAL } from "./state";
+import { EMAIL_FIELD, SIGN_IN_INITIAL, type SignInState } from "./state";
 import type { SignInWords } from "./page";
 
 /** The autofill token and the keyboard the field asks for. */
@@ -52,19 +52,34 @@ const SIGN_IN_PATH = "/signin";
 type Query = Pick<URLSearchParams, "get">;
 const NO_QUERY: Query = new URLSearchParams();
 
-/** The screen as the prerendered page paints it, before the browser hands over the query. */
-export function SignInFallback(props: { words: SignInWords }): React.JSX.Element {
-  return <SignInScreen params={NO_QUERY} words={props.words} />;
-}
+type ScreenProps = {
+  words: SignInWords;
+  state: SignInState;
+  formAction: (form: FormData) => void;
+  pending: boolean;
+  typed: string | undefined;
+  setTyped: (typed: string) => void;
+};
 
 export function SignInForm(props: { words: SignInWords }): React.JSX.Element {
-  return <SignInScreen params={useSearchParams()} words={props.words} />;
-}
-
-function SignInScreen(props: { params: Query; words: SignInWords }): React.JSX.Element {
-  const { params, words: w } = props;
+  // Above the boundary, so a post sent before any script runs finds its answer in the same place.
   const [state, formAction, pending] = useActionState(sendLink, SIGN_IN_INITIAL);
   const [typed, setTyped] = useState<string | undefined>(undefined);
+  const screen: ScreenProps = { words: props.words, state, formAction, pending, typed, setTyped };
+  // The query is read in the browser, so the page prerenders with the plain request form.
+  return (
+    <Suspense fallback={<SignInScreen {...screen} params={NO_QUERY} />}>
+      <WithQuery {...screen} />
+    </Suspense>
+  );
+}
+
+function WithQuery(props: ScreenProps): React.JSX.Element {
+  return <SignInScreen {...props} params={useSearchParams()} />;
+}
+
+function SignInScreen(props: ScreenProps & { params: Query }): React.JSX.Element {
+  const { params, words: w, state, formAction, pending, typed, setTyped } = props;
 
   // What is in the field wins while they are typing; what the action carried back stands in before that.
   const value = typed ?? state.value;

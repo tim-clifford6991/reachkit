@@ -188,7 +188,7 @@ describe(`issue #331 — the security headers, on all ${routes.length} route(s)`
             (input): [string, string] => [input.name, input.value],
           );
         });
-      });
+      }, { firstPaint: true });
 
       expect(fields, `${SIGNIN_PATH} rendered no form to read an action off`).not.toBeNull();
       expect(

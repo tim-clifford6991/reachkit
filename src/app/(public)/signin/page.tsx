@@ -7,12 +7,11 @@
 // credential by mail. It stays reachable and linked from every public
 // header, and is left out of the index on purpose.
 import type React from "react";
-import { Suspense } from "react";
 import type { Metadata } from "next";
 import { copy, sentence } from "@/lib/presentation/copy";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
-import { SignInFallback, SignInForm } from "./form";
+import { SignInForm } from "./form";
 import type { SignInState } from "./state";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.signin);
@@ -49,12 +48,6 @@ function signInWords() {
   };
 }
 
-// Prerendered: the query is read in the browser, so the form arm is the first paint and a marked link's arm follows on hydration.
 export default function SignInPage(): React.JSX.Element {
-  const words = signInWords();
-  return (
-    <Suspense fallback={<SignInFallback words={words} />}>
-      <SignInForm words={words} />
-    </Suspense>
-  );
+  return <SignInForm words={signInWords()} />;
 }
