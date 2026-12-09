@@ -135,7 +135,7 @@ export const MAIL_COPY = Object.freeze({
   // The lifetime is SPEC §3's 24 h, the OTP expiry Supabase is set to.
   "mail.magicLink.body": "One click signs you in on this device. The link works once and expires in 24 hours.",
   "mail.magicLink.action": "Sign In",
-  "mail.magicLink.paid.subject": "You’re in: your first page is next",
+  "mail.magicLink.paid.subject": "You’re in: first page is next",
   "mail.magicLink.paid.heading": "You’re In",
   "mail.magicLink.paid.line": "Two quick checks and one line to paste. Then we do the rest.",
 
