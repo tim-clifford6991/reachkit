@@ -974,7 +974,8 @@ describe("three decisions → deep pass → the first page already on the calend
       // the calendar suites use — the adapter is stood in, never the
       // screen.
       const { shown, withNuqs } = await import("../app/calendar/nuqs-adapter");
-      const html = renderToStaticMarkup(withNuqs(createElement(CalendarView, shown(model))));
+      const { calendarWords } = await import("@/app/(account)/app/calendar/words");
+      const html = renderToStaticMarkup(withNuqs(createElement(CalendarView, { ...shown(model), words: calendarWords() })));
       expect(html).toContain(first?.scheduledFor.slice(-2));
       expect(html).toContain("calendar.stage.planned");
     },
