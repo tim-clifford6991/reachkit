@@ -204,7 +204,7 @@ export async function composePreview(kind: PreviewKind): Promise<PreviewMail> {
       return composeMail({
         kind,
         subject: mail.subject, subjectVars: mail.subjectVars,
-        preheader: mail.preheader,
+        preheader: mail.preheader, preheaderVars: mail.preheaderVars,
         blocks: mail.blocks,
         reason: mail.reason,
         optOut: mail.optOut,

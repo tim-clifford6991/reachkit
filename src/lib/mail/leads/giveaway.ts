@@ -160,6 +160,7 @@ export async function deliverFirstPage(leadId: string, now = new Date()): Promis
     subject: mail.subject,
     subjectVars: mail.subjectVars,
     preheader: mail.preheader,
+    preheaderVars: mail.preheaderVars,
     blocks: mail.blocks,
     reason: mail.reason,
     optOut: mail.optOut,
