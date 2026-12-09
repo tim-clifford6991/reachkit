@@ -319,7 +319,7 @@ describe("a free pass whose market stage runs out before the profile answers", (
     expect(report.siteIssues).not.toBeNull();
     expect(report.verdict.scoreAndBand.kind).toBe("measured");
     expect(offersFreeScan(report, new Date())).toEqual({ offers: true, because: "incomplete" });
-    // The re-scan it admits is offered nothing further if it is cut short too (REQ-001 c14).
-    expect(offersFreeScan({ ...report, fromIncompleteRescan: true }, new Date())).toEqual({ offers: false });
+    // The re-scan it admits, cut short too, is offered nothing further until the report is 7 days old (REQ-001 c14).
+    expect([6, 7].map((d) => offersFreeScan({ ...report, fromIncompleteRescan: true }, new Date(new Date(report.verdict.measuredAt).getTime() + d * 86_400_000)))).toEqual([{ offers: false }, { offers: true, because: "age" }]);
   }, 30_000);
 });

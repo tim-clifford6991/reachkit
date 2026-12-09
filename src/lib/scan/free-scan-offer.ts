@@ -17,8 +17,8 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 export function offersFreeScan(facts: OfferFacts | null, now: Date): FreeScanOffer {
   if (facts === null) return { offers: true, because: "new" };
   if (awaitsMarketFromSearch(facts, now)) return { offers: true, because: "market" };
-  // The incomplete offer is made once and does not chain (REQ-001 c14).
-  if (!facts.complete) return facts.fromIncompleteRescan ? { offers: false } : { offers: true, because: "incomplete" };
+  // The incomplete offer is made once and does not chain (REQ-001 c14); a re-scan cut short again waits out the age like any report.
+  if (!facts.complete && !facts.fromIncompleteRescan) return { offers: true, because: "incomplete" };
   const days = Math.floor((now.getTime() - new Date(facts.verdict.measuredAt).getTime()) / MS_PER_DAY);
   return days >= FREE_RESCAN_WINDOW_D ? { offers: true, because: "age" } : { offers: false };
 }
