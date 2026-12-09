@@ -35,11 +35,7 @@ export async function readWeek(a: {
 }): Promise<readonly PageStanding[]> {
   const store = verdictStore();
   // Asked together: none depends on another, and a site with no pages still answers empty.
-  const [pages, thisWeek, before] = await Promise.all([
-    store.publishedPages(a.siteId),
-    store.verdictsForWeek({ siteId: a.siteId, week: a.week }),
-    store.historyBefore({ siteId: a.siteId, week: a.week }),
-  ]);
+  const [pages, thisWeek, before] = await Promise.all([store.publishedPages(a.siteId), store.verdictsForWeek(a), store.historyBefore(a)]);
   if (pages.length === 0) return [];
   const rowFor = new Map(thisWeek.map((row) => [row.publicationId, row]));
   const history = groupByPage(before);
