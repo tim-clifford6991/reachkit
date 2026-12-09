@@ -21,4 +21,8 @@ export const MAIL_STATUS_COPY = Object.freeze({
   "mail.account.hosting_end.access_ended.heading": "Your Access Has Ended",
   "mail.account.destinationBroken.heading": "Your Pages Can’t Reach Your Website",
   "mail.account.address_moved.heading": "Your Sign-In Address Changed",
+  "mail.draftReady.waiting.heading": "Your Page Waits for Your Website",
+  "mail.published.heading": "Your First Page Is Live",
+  "mail.published.not_found.heading": "We Can’t Find Your First Page",
+  "mail.published.not_confirmed.heading": "We Couldn’t Check Your First Page",
 }) satisfies CopyPartition;

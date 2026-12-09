@@ -72,7 +72,8 @@ const NOT_CONFIRMED: Row = {
 
 function seed(verify: Row | null, over: { site?: Row; user?: Row | null } = {}): void {
   db.reset();
-  db.seed("publications", [{ id: "p1", site_id: "s1", live_url: LIVE_URL, verify }]);
+  db.seed("publications", [{ id: "p1", site_id: "s1", live_url: LIVE_URL, verify, draft_id: "d1" }]);
+  db.seed("drafts", [{ id: "d1", site_id: "s1", title: "how long does a roof last", body_md: "Most roofs last 20 to 30 years." }]);
   db.seed("sites", [
     { id: "s1", user_id: "u1", timezone: "America/New_York", ...over.site },
   ]);
@@ -113,16 +114,18 @@ describe("sendPublishedMail — one occasion, all three outcomes (REQ-062 c5)", 
     }
   });
 
-  it("carries the four verdict rows under found, and no verdicts block under the other two", async () => {
+  it("carries the four check rows under found, and none under the other two", async () => {
     seed(found(false));
     await sendPublishedMail("p1");
-    expect(sent[0]!.blocks.some((b) => b.block === "verdicts")).toBe(true);
+    expect(sent[0]!.blocks.some((b) => b.block === "list")).toBe(true);
+    // The page's own draft draws the frame at its live address, in place of the address row.
+    expect(sent[0]!.blocks.find((b) => b.block === "pageBody")).toMatchObject({ pageTitle: "How Long Does a Roof Last", address: LIVE_URL, badge: "calendar.stage.live" });
 
     for (const verify of [NOT_FOUND, NOT_CONFIRMED]) {
       sent = [];
       seed(verify);
       await sendPublishedMail("p1");
-      expect(sent[0]!.blocks.some((b) => b.block === "verdicts")).toBe(false);
+      expect(sent[0]!.blocks.some((b) => b.block === "list")).toBe(false);
     }
   });
 
@@ -148,7 +151,12 @@ describe("sendPublishedMail — one occasion, all three outcomes (REQ-062 c5)", 
     // Withholding the whole mail over an unset setting would make a field
     // the customer never filled in a reason to send nothing.
     seed(found(true), { site: { id: "s1", user_id: "u1", timezone: null } });
+    // A page read that throws costs the frame, never the mail: the address row stands in.
+    const client = db.client as { from: (table: string) => unknown }, from = client.from;
+    client.from = (table) => (table === "drafts" ? (() => { throw new Error("drafts down"); })() : from(table));
     expect(await sendPublishedMail("p1")).toEqual({ sent: true, id: "vendor-1" });
+    client.from = from;
+    expect(sent[0]!.blocks.find((b) => b.block === "facts")).toMatchObject({ items: [{ label: "mail.published.address_label", value: LIVE_URL }] });
   });
 
   it("the recorded outcome never enters the decision to send", async () => {
@@ -159,7 +167,7 @@ describe("sendPublishedMail — one occasion, all three outcomes (REQ-062 c5)", 
       sent = [];
       seed(verify);
       await sendPublishedMail("p1");
-      const paragraph = sent[0]!.blocks[0] as { block: string; text: string };
+      const paragraph = sent[0]!.blocks[1] as { block: string; text: string };
       lines.push(paragraph.text);
     }
     expect(lines).toEqual([

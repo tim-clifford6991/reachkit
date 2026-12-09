@@ -4,9 +4,11 @@
 // Page 1 only (docs/SPEC.md §8 The first page's live mail only): later pages are told in the Monday mail.
 // It lives here, not in `src/lib/publish/verify/`, so publishing does not import the mail seam; the job runs the check, then tells.
 import { dbAdmin } from "@/lib/db";
+import { pageTitle } from "@/lib/presentation/page-title";
 import { tellingFor } from "@/lib/publish/verify";
+import { firstLines } from "../draft-ready";
 import { sendEmail } from "../send";
-import { buildPublished } from "../templates/published";
+import { buildPublished, type PublishedPage } from "../templates/published";
 
 /** Why a telling did not go out: every arm reported, and none is "a check failed". */
 export type PublishedTellingOutcome =
@@ -70,7 +72,8 @@ export async function sendPublishedMail(publicationId: string): Promise<Publishe
   const to = users?.[0]?.email;
   if (to === undefined) return { sent: false, reason: "no-account" };
 
-  const mail = buildPublished({ telling, timeZone: site.timezone ?? FALLBACK_ZONE, counting: await countsVisits(telling.siteId) });
+  const page = await pageOf(publicationId).catch(() => null);
+  const mail = buildPublished({ telling, timeZone: site.timezone ?? FALLBACK_ZONE, counting: await countsVisits(telling.siteId), ...(page === null ? {} : { page }) });
   const result = await sendEmail({
     kind: "published",
     to,
@@ -98,6 +101,21 @@ async function isFirstLivePage(publicationId: string, siteId: string): Promise<b
   if (error !== null) throw new Error(`sendPublishedMail(${publicationId}): ${error.message}`);
   const first = data?.[0];
   return first === undefined || first.id === publicationId;
+}
+
+/** The live page's title and first lines, as the page-ready mail draws them; `null` where unread, so the address row stands in. */
+async function pageOf(publicationId: string): Promise<PublishedPage | null> {
+  const { data } = await untyped().from<{ draft_id: string }>("publications").select("draft_id").eq("id", publicationId).limit(1);
+  const draftId = data?.[0]?.draft_id;
+  if (draftId === undefined) return null;
+  const read = await untyped()
+    .from<{ title: string | null; body_md: string | null; sites?: { language: string | null } | null }>("drafts")
+    .select("title, body_md, sites(language)")
+    .eq("id", draftId)
+    .limit(1);
+  const row = read.data?.[0];
+  if (row?.title === undefined || row.title === null || row.title === "") return null;
+  return { title: pageTitle(row.title, row.sites?.language), markdown: firstLines(row.body_md ?? "") };
 }
 
 /** Visits are counted only on a connected hosted address: never on WordPress, never while the address waits; unread, no line. */

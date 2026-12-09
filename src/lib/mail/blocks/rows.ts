@@ -5,39 +5,30 @@ import { formatStat } from "./format";
 import { keptStatRows } from "./omit";
 import type { MailBlock } from "./types";
 
-/** One `list` or `verdicts` row. A verdict stays two cells, since a joiner here would be an authored sentence. */
+/** One `list` row. */
 export interface RenderedRow {
   left?: string;
   lead?: string;
-  right?: string;
   href?: string;
   detail?: readonly string[];
   links?: readonly { label: string; href: string }[];
   pill?: string;
 }
 
-/** The rows of a kept `list` or `verdicts` block. `unmeasured` was dropped by `omit.ts`, so it is refused, not defaulted. */
-export function rowsOf(
-  block: Extract<MailBlock, { block: "list" | "verdicts" }>
-): readonly RenderedRow[] {
+/** The rows of a kept `list` block. `unmeasured` was dropped by `omit.ts`, so it is refused, not defaulted. */
+export function rowsOf(block: Extract<MailBlock, { block: "list" }>): readonly RenderedRow[] {
   if (block.items.kind === "unmeasured") {
     throw new Error(
       "rowsOf: an unmeasured block reached the renderer — BUILD §12 omits its section instead."
     );
   }
-  if (block.block === "list") {
-    return block.items.value.map((item) => ({
-      ...(item.label === undefined ? {} : { left: copy(item.label, item.vars) }),
-      ...(item.lead === undefined ? {} : { lead: copy(item.lead.text, item.lead.vars) }),
-      ...(item.href === undefined ? {} : { href: item.href }),
-      ...(item.detail === undefined ? {} : { detail: item.detail.map((line) => copy(line.text, line.vars)) }),
-      ...(item.links === undefined ? {} : { links: item.links.map((link) => ({ label: copy(link.label, link.vars), href: link.href })) }),
-      ...(item.pill === undefined ? {} : { pill: copy(item.pill.text, item.pill.vars) }),
-    }));
-  }
   return block.items.value.map((item) => ({
-    left: copy(item.subject, item.subjectVars),
-    right: copy(item.verdict),
+    ...(item.label === undefined ? {} : { left: copy(item.label, item.vars) }),
+    ...(item.lead === undefined ? {} : { lead: copy(item.lead.text, item.lead.vars) }),
+    ...(item.href === undefined ? {} : { href: item.href }),
+    ...(item.detail === undefined ? {} : { detail: item.detail.map((line) => copy(line.text, line.vars)) }),
+    ...(item.links === undefined ? {} : { links: item.links.map((link) => ({ label: copy(link.label, link.vars), href: link.href })) }),
+    ...(item.pill === undefined ? {} : { pill: copy(item.pill.text, item.pill.vars) }),
   }));
 }
 

@@ -203,8 +203,6 @@ export const MAIL_COPY = Object.freeze({
   "mail.weekly.needsYou.action": "Open the Page",
   // What we did: last week's live pages by their search, the set-aside line, or what the week's pass checked.
   "mail.weekly.did": "What We Did",
-  "mail.weekly.did.item.new": "New page · {search}",
-  "mail.weekly.did.item.update": "Update · {search}",
   "mail.weekly.did.checked": "We checked {searches} Google searches and asked AI {questions} questions your buyers search.",
   // The week's stored days pick the arm: no gap is replaced, or updated where updates filled every one.
   "mail.weekly.setAside.one": "One page didn’t pass our checks. We set it aside and wrote the next one.",
@@ -328,8 +326,8 @@ export const MAIL_COPY = Object.freeze({
   "mail.draftReady.why.volume": "asked",
 
   // ── SPEC §8 (2026-09-20, #933): the page-ready mail as the approved
-  // board draws it — the line above the title, the fact rows beside the
-  // number, the two buttons and the note under the second one.
+  // board draws it — the fact rows beside the number, the two buttons and
+  // the note under the second one.
   //
   // The stop note is the owner's own drafted sentence, used as it was
   // written. The line above the title names the page as the next one of the
@@ -342,7 +340,6 @@ export const MAIL_COPY = Object.freeze({
   // the fact and its right column is the value, already written by the
   // caller that read the stored evidence (`blocks/types.ts` says why the
   // value is the one field that is not a key).
-  "mail.draftReady.ready": "Your next page is ready",
   "mail.draftReady.readAction": "Read the Full Page",
   "mail.draftReady.stopNote": "Stop This Page works without signing in, until the page goes live.",
   // The board already names two of the rows — `mail.draftReady.fact.search`
@@ -399,12 +396,12 @@ export const MAIL_COPY = Object.freeze({
   "mail.published.checks_label": "What we checked",
   "mail.published.checks_empty": "No results were saved for these checks.",
   "mail.published.check.reachable": "Opens for anyone",
-  "mail.published.check.indexable": "Google may show it",
+  "mail.published.check.indexable": "Google can show it",
   "mail.published.check.sitemap": "In your site map",
   "mail.published.check.ai_readable": "AI apps can read it",
-  "mail.published.check_passed": "yes",
-  "mail.published.check_failed": "no",
-  "mail.published.check_not_measured": "couldn't check",
+  "mail.published.check_passed": "Yes",
+  "mail.published.check_failed": "No",
+  "mail.published.check_not_measured": "Couldn’t check",
 
   // Criterion 6's condition of the site, named separately from the page's
   // own outcomes and stated as the customer's own to act on. Two kinds,
@@ -505,12 +502,10 @@ export const MAIL_COPY = Object.freeze({
   "mail.report.action": "Open My Report",
   "mail.report.next": "Your free first page follows in its own email. We write the rest, every week.",
 
-  // The headings S20 gives the kinds whose heading is a sentence rather
-  // than a page title. `draft-ready` and `published` head on
-  // the page's own title, which is data and arrives through a slot.
+  // The headings S20 gives these kinds; a page's own title travels in its frame.
   "mail.magicLink.heading": "Sign In to ReachKit",
   "mail.magicLink.fact.for": "for",
-  "mail.draftReady.heading": "{title}",
+  "mail.draftReady.heading": "Your Next Page Is Ready",
   "mail.draftReady.fact.search": "search",
   "mail.draftReady.fact.answeredBy": "buyers find instead",
   "mail.draftReady.fact.you": "you",

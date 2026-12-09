@@ -279,7 +279,7 @@ async function recipient(
 }
 
 /** SPEC §8's "page's first lines": cut at a paragraph boundary within `MAIL_PAGE_LINES`, since a mid-clause cut reads as broken. */
-function firstLines(markdown: string): string {
+export function firstLines(markdown: string): string {
   const paragraphs = markdown.split(/\n\s*\n/).filter((part) => part.trim() !== "");
   return paragraphs.slice(0, MAIL_PAGE_LINES).join("\n\n");
 }

@@ -233,7 +233,7 @@ export async function composePreview(kind: PreviewKind): Promise<PreviewMail> {
     }
     case "published": {
       const { buildPublished } = await import("../../../src/lib/mail/templates/published");
-      const mail = buildPublished({ telling: PUBLISHED_TELLING, timeZone: PREVIEW_ZONE });
+      const mail = buildPublished({ telling: PUBLISHED_TELLING, timeZone: PREVIEW_ZONE, page: PREVIEW_PAGE });
       return composeMail({
         kind,
         subject: mail.subject,
@@ -271,6 +271,8 @@ const DID_PAGES = ["water heater repair austin", "drain cleaning cost austin", "
   update: i === 2,
 }));
 const DUE = "2026-10-26";
+/** Visits over its 28-day window, as a hosted site's real send carries it beside the other three. */
+const visits = (n: number | null, change: Tile["change"]): Tile => (n === null ? { key: "visits", n, of: { kind: "unread" }, change, series: null } : { key: "visits", n, of: { kind: "window", since: null }, clicks: 3, change, series: null });
 const tile = (key: Tile["key"], n: number | null, m: number | null, change: Tile["change"], mentioned?: Tile["mentioned"]): Tile => ({ key, n, of: m === null ? { kind: "due" } : { kind: "count", m }, ...(mentioned === undefined ? {} : { mentioned }), change, series: null });
 
 /** The four weeks `mail:samples` renders (SPEC §8): every tile rose; only a page did; a hard week with a fall and a
@@ -278,20 +280,20 @@ const tile = (key: Tile["key"], n: number | null, m: number | null, change: Tile
 export const SAMPLE_WEEKS = {
   gains: {
     did: { at: AT, pages: DID_PAGES, setAside: { n: 2, arm: "updated" } },
-    tiles: [tile("pages", 12, 12, { kind: "up", n: 1 }), tile("google", 8, 12, { kind: "up", n: 3 }), tile("ai", 6, 12, null, { k: 6, n: 40 })],
+    tiles: [tile("pages", 12, 12, { kind: "up", n: 1 }), tile("google", 8, 12, { kind: "up", n: 3 }), tile("ai", 6, 12, null, { k: 6, n: 40 }), visits(48, { kind: "up", n: 9 })],
   },
   page: {
     did: { at: AT, pages: DID_PAGES.slice(0, 1) },
-    tiles: [tile("pages", 13, 13, { kind: "up", n: 1 }), tile("google", 8, 13, { kind: "same" }), tile("ai", 5, 13, null, { k: 5, n: 40 })],
+    tiles: [tile("pages", 13, 13, { kind: "up", n: 1 }), tile("google", 8, 13, { kind: "same" }), tile("ai", 5, 13, null, { k: 5, n: 40 }), visits(31, { kind: "same" })],
   },
   hard: {
     did: { at: AT, pages: [], setAside: { n: 1, arm: "unreplaced" }, checked: { searches: 12, questions: 12 } },
-    tiles: [tile("pages", 5, 5, { kind: "same" }), tile("google", 3, 5, { kind: "down", n: 1 }), tile("ai", 0, 5, null, { k: 0, n: 36 })],
+    tiles: [tile("pages", 5, 5, { kind: "same" }), tile("google", 3, 5, { kind: "down", n: 1 }), tile("ai", 0, 5, null, { k: 0, n: 36 }), visits(12, { kind: "down", n: 4 })],
     days: 4,
   },
   first: {
     did: { at: AT, pages: DID_PAGES.slice(0, 1), setAside: { n: 1, arm: "unreplaced" } },
-    tiles: [tile("pages", 1, 1, { kind: "first", at: AT }), tile("google", null, null, { kind: "due" }), tile("ai", 0, 1, null)],
+    tiles: [tile("pages", 1, 1, { kind: "first", at: AT }), tile("google", null, null, { kind: "due" }), tile("ai", 0, 1, null), visits(null, null)],
     blocked: true,
   },
 } as const satisfies Record<string, { did: WeeklyDid; tiles: readonly Tile[]; days?: number; blocked?: boolean }>;
