@@ -245,7 +245,8 @@ export function boundPageText(
  *  failure; this function does not retry again). */
 export function deriveProfile(
   c: CostContext,
-  a: ({ home: string; pricing?: string } | { search: string }) & { locale?: Locale }
+  a: ({ home: string; pricing?: string } | { search: string }) & { locale?: Locale },
+  signal?: AbortSignal
 ): Promise<Measured<Profile>> {
   const language = a.locale?.language ?? "en";
   return llm<ProfileAnswer>(c, {
@@ -261,6 +262,7 @@ export function deriveProfile(
     schema: PROFILE_SCHEMA,
     tier: "nano",
     ...(a.locale === undefined ? {} : { locale: a.locale }),
+    signal,
   }).then((result): Measured<Profile> => {
     logProfileOutcome(result);
     if (result.kind === "unmeasured") return result;

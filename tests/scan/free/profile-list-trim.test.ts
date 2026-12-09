@@ -20,7 +20,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, type DbQuery } from "../run/harness";
 import { asQueue, pollTheQueueAtOnce } from "../../vendors/harness";
-import { PROFILE_LIST_BOUNDS } from "../../../src/lib/config/constants";
+import { CAPS, PROFILE_LIST_BOUNDS } from "../../../src/lib/config/constants";
 import { toolUseMessage } from "../../llm/fixtures";
 import type { FetchOutcome, RobotsPolicy } from "../../../src/lib/egress/types";
 
@@ -94,14 +94,26 @@ const OVER_FULL_PROFILE = {
 /** What the model answers to the `profile` call, per test. */
 let profileAnswer: unknown = OVER_FULL_PROFILE;
 const profileCalls: unknown[] = [];
+/** How long each profile request takes to answer, in order, or that it fails at once as an overloaded vendor does; none waits once this is empty. */
+let profileDelays: (number | "fails")[] = [];
+const profileAt: number[] = [];
 
 vi.mock("@anthropic-ai/sdk", () => {
   class FakeAnthropic {
     messages = {
-      create: async (request: { messages: { content: string }[] }) => {
+      create: async (request: { messages: { content: string }[] }, options?: { signal?: AbortSignal }) => {
         const input = request.messages[0]?.content ?? "";
         if (input.includes('"home"')) {
           profileCalls.push(input);
+          profileAt.push(Date.now());
+          const delay = profileDelays.shift() ?? 0;
+          if (delay === "fails") throw Object.assign(new Error("Overloaded"), { status: 529 });
+          if (delay > 0) {
+            await new Promise((resolve, reject) => {
+              setTimeout(resolve, delay);
+              options?.signal?.addEventListener("abort", () => reject(Object.assign(new Error("Request was aborted."), { name: "APIUserAbortError" })));
+            });
+          }
           return {
             content: [{ type: "text", text: JSON.stringify(profileAnswer) }],
             usage: { input_tokens: 900, output_tokens: 220 },
@@ -210,6 +222,8 @@ beforeEach(() => {
   vendorRequests.length = 0;
   logLines.length = 0;
   profileCalls.length = 0;
+  profileAt.length = 0;
+  profileDelays = [];
   profileAnswer = OVER_FULL_PROFILE;
   run += 1;
   scanId = `8988988${run}-8988-4898-8898-898898898898`;
@@ -307,15 +321,15 @@ describe("figma's own answer: an over-full list no longer empties the report (is
 describe("an answer that really is unusable still fails, and the pass says so (issue 898)", () => {
   beforeEach(() => {
     // A missing required field: nothing can be trimmed into existence, and
-    // a second ask really might get it right — so this one is still asked
-    // twice and still ends unmeasured.
+    // a second ask really might get it right — so each call retries its parse
+    // once, the fast failure is asked once more, and it still ends unmeasured.
     profileAnswer = { ...OVER_FULL_PROFILE, category: undefined };
   });
 
   it("the market is unmeasured, and the pass names the step rather than reading as a pass that simply ended", async () => {
     const stored = await scan();
 
-    expect(profileCalls).toHaveLength(2);
+    expect(profileCalls).toHaveLength(4);
     const report = stored.p_report as {
       market: { kind: string };
       questions: { kind: string };
@@ -346,5 +360,74 @@ describe("a home page whose profile names nothing it sells gives no market, and 
     const report = (await scan()).p_report as { market: { kind: string; because?: string } };
     expect(report.market).toMatchObject({ kind: "unmeasured", because: "market_not_named" });
     expect(vendorRequests.filter((r) => r.url.includes("keyword_suggestions"))).toHaveLength(0);
+  }, 30_000);
+});
+
+describe("a slow profile call is asked once more at half the stage, and the first answer is read", () => {
+  /** The pass on a fake clock; the ledger is read the moment it stores its report, so a losing call must be ledgered by then. */
+  async function scanWithProfileDelays(delays: (number | "fails")[], run: () => Promise<Record<string, unknown>> = scan) {
+    profileDelays = delays;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+    try {
+      let stored: Record<string, unknown> | undefined;
+      const pass = run().then((args) => (stored = args));
+      while (stored === undefined) await vi.advanceTimersByTimeAsync(50);
+      await pass;
+      const ledger = db.queries.filter((q) => q.table === "fetches" && q.verb === "insert").map((q) => q.values as { source: string; cost_cents: number });
+      return { report: stored.p_report as { market: { kind: string } }, ledger, profiles: ledger.filter((row) => row.source === "profile") };
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  it("slow first, fast second: the market is read, the second starts at 7 s, both are ledgered and the pass stays inside the cap", async () => {
+    const { report, ledger, profiles } = await scanWithProfileDelays([15_000, 1_000]);
+    expect(report.market.kind).toBe("measured");
+    expect(profileAt).toHaveLength(2);
+    expect(Math.abs(profileAt[1]! - profileAt[0]! - 7_000)).toBeLessThanOrEqual(100);
+    expect(profiles).toHaveLength(2);
+    // The loser is aborted, and ledgered at its reservation, since the vendor may bill it.
+    expect(profiles.every((row) => row.cost_cents > 0)).toBe(true);
+    expect(ledger.reduce((sum, row) => sum + row.cost_cents, 0)).toBeLessThanOrEqual(CAPS.FREE_C);
+  }, 30_000);
+
+  it("a fast failure is asked once more where there is room, and its answer is read", async () => {
+    const { report, profiles } = await scanWithProfileDelays(["fails", 1_000]);
+    expect(report.market.kind).toBe("measured");
+    expect(profileAt).toHaveLength(2);
+    expect(profiles).toHaveLength(2);
+  }, 30_000);
+
+  it("a fast first answer sends no second", async () => {
+    const { report, profiles } = await scanWithProfileDelays([2_000]);
+    expect(report.market.kind).toBe("measured");
+    expect(profileAt).toHaveLength(1);
+    expect(profiles).toHaveLength(1);
+  }, 30_000);
+
+  it("slow twice: the stage clock still ends the market read, nothing is asked a third time, and the cap holds", async () => {
+    const { report, ledger, profiles } = await scanWithProfileDelays([15_000, 15_000]);
+    expect(report.market.kind).toBe("unmeasured");
+    expect(profileAt).toHaveLength(2);
+    expect(profiles).toHaveLength(2);
+    expect(ledger.reduce((sum, row) => sum + row.cost_cents, 0)).toBeLessThanOrEqual(CAPS.FREE_C);
+  }, 30_000);
+
+  it.each([[[15_000, 1_000]], [["fails", 1_000] as const]])("a paid pass, with no stage clock, gets the same second ask: %j", async (delays) => {
+    const weekly = async (): Promise<Record<string, unknown>> => {
+      const { runScan } = await import("../../../src/lib/scan/run");
+      await runScan({ domain: DOMAIN, tier: "weekly", scanId });
+      return db.rpcCalls.find((c) => c.fn === "store_current_report")!.args;
+    };
+    const { profiles } = await scanWithProfileDelays([...delays], weekly);
+    expect(profileAt).toHaveLength(2);
+    if (delays[0] !== "fails") {
+      expect(Math.abs(profileAt[1]! - profileAt[0]! - 7_000)).toBeLessThanOrEqual(100);
+      // The aborted loser is no failure to tell the owner of.
+      expect(db.queries.some((q) => q.table === "ops_events" && JSON.stringify(q.values).includes("model-call-failed"))).toBe(false);
+    }
+    expect(profiles).toHaveLength(2);
+    // The pass read a profile: what it lacked after it was the suggestions, never the business.
+    expect(JSON.parse(logLines.find((line) => line.includes('"event":"scan_pass"'))!).because).not.toBe("business_profile_unmeasured");
   }, 30_000);
 });
