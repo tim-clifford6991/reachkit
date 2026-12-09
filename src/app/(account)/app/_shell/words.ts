@@ -9,3 +9,9 @@ export const passWords = () => wordsOf(["setup.pass.started", ...Object.values(R
 export type PassWords = ReturnType<typeof passWords>;
 export const partWords = () => wordsOf(["chrome.error.app.offline", "chrome.error.app.again", "chrome.error.part.line", "chrome.error.app.retry"]);
 export type PartWords = ReturnType<typeof partWords>;
+export const errorWords = () =>
+  wordsOf([
+    "chrome.error.eyebrow", "chrome.error.app.title", "chrome.error.app.line", "chrome.error.app.retry", "chrome.error.app.offline",
+    "chrome.error.app.again", "chrome.error.app.code", "chrome.back-to-overview",
+  ]);
+export type ErrorWords = ReturnType<typeof errorWords>;

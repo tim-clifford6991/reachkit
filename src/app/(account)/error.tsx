@@ -2,9 +2,10 @@
 "use client";
 
 import type React from "react";
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
+import { lazyBody } from "@/app/_fallback/lazy-body";
 
-const AccountErrorBody = lazy(() => import("./_fallback/AccountErrorBody"));
+const AccountErrorBody = lazyBody(() => import("./_fallback/AccountErrorBody"));
 
 export default function AccountError(): React.JSX.Element {
   return (
