@@ -46,7 +46,7 @@ import { FIXTURE_RIVALS_FACTS } from "../_overview/rivals-fixture";
  *  A fixed instant, not `Date.now() + n`: a fixture that moved would make
  *  the layout conformance sweep non-deterministic, and this one is a
  *  specimen of a paid-up account rather than a clock. */
-const FIXTURE_BILLING: BillingFacts = Object.freeze({
+export const FIXTURE_BILLING: BillingFacts = Object.freeze({
   readable: true,
   state: "active",
   paidThrough: new Date("2026-10-01T00:00:00.000Z"),
@@ -133,7 +133,6 @@ export const FIXTURE_SETTINGS_FACTS: SettingsFacts = Object.freeze({
   noteKeys: ACCOUNT_NOTE_KEYS,
   // Both switches on, the Mail board's own state.
   notifyPrefs: Object.freeze({}),
-  billing: FIXTURE_BILLING,
   publishedPages: 17,
 });
 

@@ -199,7 +199,6 @@ export interface SettingsModel {
   doNotClaim: readonly string[];
   notifications: readonly NotificationRow[];
   account: AccountCardView;
-  billing: BillingSummary;
   /** §4.7's "pages count" — how many of the customer's pages are published. */
   content: { pages: number };
   unread: readonly SettingsRead[];
@@ -295,7 +294,7 @@ export interface SettingsFacts {
   email: string;
   /** REQ-077 c4's change awaiting confirmation, or `null`. An **instant**
    *  here and a written moment on the model, the same one-place-only rule
-   *  `billing.paidThrough` follows two fields down. A change past its
+   *  `BillingFacts.paidThrough` follows. A change past its
    *  window arrives here as `null`: the window is computed by
    *  `accountCard()` and never stored, so its lapse needs no sweeper and
    *  this screen holds no clock of its own. */
@@ -304,10 +303,6 @@ export interface SettingsFacts {
    *  `accountCard()`'s `noteKeys`, carried through untouched. */
   noteKeys: typeof ACCOUNT_NOTE_KEYS;
   notifyPrefs: Partial<Record<NotifyKind, boolean>>;
-  /** The billing facts (#34), before they are a card. `paidThrough` is an
-   *  instant here and a written day on the model: the customer's own stated
-   *  zone is applied once, below, and nowhere else (REQ-073 c3). */
-  billing: BillingFacts;
   /** `publications` (§10) — the customer's live pages. */
   publishedPages: number;
   /** The strict reads that failed; their fields hold no value, so a panel that states one draws its error line instead. */
@@ -424,6 +419,12 @@ export function billingSummaryOf(billing: BillingFacts, timeZone: string, now: D
     : { readable: false, surfaceHref: billing.surfaceHref };
 }
 
+/** The account card from its facts alone, so the account tab needs no other settings read. */
+export function accountCardOf(facts: AccountFacts, timeZone: string): AccountCardView {
+  const pending = facts.pendingEmail;
+  return { name: facts.name, email: facts.email, pending: pending === null ? null : { email: pending.email, expiresAt: formatDateTime(pending.expiresAt, timeZone) }, noteKeys: facts.noteKeys };
+}
+
 export function assembleSettings(facts: SettingsFacts): SettingsModel {
   const market = {
     category: facts.category,
@@ -456,19 +457,7 @@ export function assembleSettings(facts: SettingsFacts): SettingsModel {
     voice: { text: facts.voiceText, writing: facts.writingVoice ?? null },
     doNotClaim: facts.doNotClaim,
     notifications: notificationRows(facts.notifyPrefs),
-    account: {
-      name: facts.name,
-      email: facts.email,
-      pending:
-        facts.pendingEmail === null
-          ? null
-          : {
-              email: facts.pendingEmail.email,
-              expiresAt: formatDateTime(facts.pendingEmail.expiresAt, facts.timeZone),
-            },
-      noteKeys: facts.noteKeys,
-    },
-    billing: billingSummaryOf(facts.billing, facts.timeZone, facts.now),
+    account: accountCardOf(facts, facts.timeZone),
     content: { pages: facts.publishedPages },
     unread: facts.unread ?? [],
   };

@@ -9,7 +9,6 @@ import { copy } from "@/lib/presentation/copy";
 import { profileIsEmpty } from "@/lib/site-profile/business/confirm";
 import { requireSetUpAccount } from "../../_session/account";
 import { readUnderstanding } from "../../_overview/understanding-provider";
-import { readOverview } from "../../_overview/provider";
 import { readPromptsAt } from "../../_overview/prompts-provider";
 import { readRivals } from "../../_overview/rivals-provider";
 import { namedOf } from "../../_overview/rivals-model";
@@ -17,7 +16,7 @@ import { readTiles } from "../../_overview/tiles-provider";
 import { aiSearchesOf } from "../../_overview/prompts-model";
 import { readBusiness } from "../business-provider";
 import { businessScreen, type BusinessScreen, type BusinessScreenInput } from "../business-screen";
-import { readSettings } from "../provider";
+import { readMarketWeek, readSettings } from "../provider";
 import { readsLanded } from "../model";
 import { marketFigures } from "../market-figures";
 import { CARD_COLUMN, CARD_GRID } from "../frame";
@@ -116,13 +115,13 @@ async function Voice(): Promise<React.JSX.Element> {
 }
 
 async function Market(): Promise<React.JSX.Element> {
-  const overviewRead = recorded(readOverview(), "overview");
-  // The month's AI questions are read at the overview's week, so they wait on it.
-  const reputationRead = overviewRead.then((overview) => recorded(readPromptsAt(overview.months?.reading?.week ?? null), "reputation"));
-  const [all, rivals, overview, reputation, tiles, understanding, account] = await Promise.all([
+  const weekRead = recorded(readMarketWeek(), "market");
+  // The month's AI questions are read at the month's measured week, so they wait on it.
+  const reputationRead = weekRead.then((week) => recorded(readPromptsAt(week.monthWeek), "reputation"));
+  const [all, rivals, week, reputation, tiles, understanding, account] = await Promise.all([
     recorded(readSettings(), "settings"),
     recorded(readRivals(), "rivals"),
-    overviewRead,
+    weekRead,
     reputationRead,
     soft(readTiles(0, false), "tiles"),
     soft(readUnderstanding(), "understanding"),
@@ -142,7 +141,7 @@ async function Market(): Promise<React.JSX.Element> {
         firstPage: rivals.firstPage,
         named: namedOf(tiles?.answers ?? null, rivals.rivals),
       }),
-      leaders: overview.rivals.leaders.domains,
+      leaders: week.leaders,
     },
     voice: null,
   });
