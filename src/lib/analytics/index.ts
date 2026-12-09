@@ -1,9 +1,10 @@
-// Product analytics: four events, and no others; each is an owner ruling.
+// Product analytics: five events, and no others; each is an owner ruling.
 //
 //   `scan_started`    a pass began, with its tier.
 //   `start_pressed`   a Start was pressed, with the surface it sits on.
 //   `paid`            a payment provisioned an account.
 //   `draft_published` a page went live at its destination.
+//   `web_vitals`      a page view's real load times (owner, 2026-12-09), from `/vitals`.
 //
 // That is the closed set. Another event is a change to what this product
 // records about the people who use it, so it is an owner ruling and not a
@@ -14,8 +15,9 @@
 // a site id — is hashed before it goes (`subjectDigest`, the twelve hex
 // characters `recipientDigest` already uses for mail), so PostHog holds a
 // stable handle for a funnel and never an address, an email or a customer's
-// site. The only properties an event carries are the scan's tier and a
-// Start's surface, each one of a few words this product chose. There is no `$ip`, no user agent and no
+// site. The only properties an event carries are the scan's tier, a Start's
+// surface, and a page view's load times with its route pattern, country,
+// device class and navigation kind (`./vitals.ts`). There is no `$ip`, no user agent and no
 // page URL: this is a server-side capture, and `$process_person_profile` is
 // false so no person profile is built from it.
 //
@@ -32,8 +34,8 @@ import { after } from "next/server";
 import { env } from "@/lib/config/env";
 import { safeFetch } from "@/lib/egress";
 
-/** The owner's four, and nothing else. */
-export const ANALYTICS_EVENTS = ["scan_started", "start_pressed", "paid", "draft_published"] as const;
+/** The owner's five, and nothing else. */
+export const ANALYTICS_EVENTS = ["scan_started", "start_pressed", "paid", "draft_published", "web_vitals"] as const;
 
 export type AnalyticsEvent = (typeof ANALYTICS_EVENTS)[number];
 
@@ -44,7 +46,18 @@ export type ScanTier = "free" | "deep" | "weekly";
 /** Where a Start was pressed; closed, and sent only from a surface that draws a Start. */
 export type StartSurface = "report" | "pricing" | "first_page" | "banner";
 
-type Properties = { subject: string; tier?: ScanTier; surface?: StartSurface };
+/** One page view's real load times, in rounded milliseconds, and where it was: never a path, an address or a browser string. */
+export type WebVitals = {
+  lcp?: number;
+  inp?: number;
+  ttfb?: number;
+  route: string;
+  country?: string;
+  device: "mobile" | "tablet" | "desktop";
+  nav: "navigate" | "back_forward";
+};
+
+type Properties = { subject: string; tier?: ScanTier; surface?: StartSurface } & Partial<WebVitals>;
 
 /** PostHog's default ingestion host. The vendor's own address, declared
  *  beside the one module that calls it — the idiom the Vercel and
@@ -70,7 +83,7 @@ function log(event: AnalyticsEvent, outcome: string): void {
 }
 
 /**
- * Records one of the four events.
+ * Records one of the five events.
  *
  * `subject` is hashed here — a caller passes the domain, user id or site id
  * it already holds and never a digest of its own, so there is one hashing
@@ -88,6 +101,7 @@ export async function capture(
     return false;
   }
 
+  const { subject, ...properties } = a;
   const outcome = await safeFetch(`${env.POSTHOG_HOST ?? DEFAULT_HOST}${CAPTURE_PATH}`, {
     method: "POST",
     respectRobots: false,
@@ -96,13 +110,12 @@ export async function capture(
     body: JSON.stringify({
       api_key: key,
       event,
-      distinct_id: subjectDigest(a.subject),
+      distinct_id: subjectDigest(subject),
       properties: {
         // No person profile: this is a server event about a pass, a payment
         // or a page, and nothing here is a person PostHog should model.
         $process_person_profile: false,
-        ...(a.tier === undefined ? {} : { tier: a.tier }),
-        ...(a.surface === undefined ? {} : { surface: a.surface }),
+        ...properties,
       },
     }),
   });

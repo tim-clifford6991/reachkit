@@ -92,3 +92,7 @@ export const WEB_VITALS_BUDGET = Object.freeze({
   DRAFT_SCRIPT_KB: 608,
   MAIN_CSS_KB: 250,
 } as const);
+
+/** The share of page views whose real load times are reported to `/vitals`, and the most `web_vitals` events one server instance sends a UTC day: budget ≤ 100,000 a month, a tenth of PostHog's free allowance (owner, 2026-12-09). */
+export const WEB_VITALS_SAMPLE = 1 as const;
+export const WEB_VITALS_DAILY_CAP = 3_000 as const;
