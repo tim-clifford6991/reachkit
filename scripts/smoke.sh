@@ -10,8 +10,8 @@
 # **`--free` spends nothing**: it sends GETs only, so the deployer can run it
 # on every deploy. It times the first byte of five routes, cold then warm,
 # then walks landing → old addresses → hosted page, then `GET /api/health`,
-# then the report the gallery lists first, which must carry no incomplete or
-# unreadable notice. It starts no scan and opens no stream.
+# then the report the gallery lists first, which must carry no incomplete,
+# unreadable or empty-report notice. It starts no scan and opens no stream.
 #
 # It walks the chain a stranger walks — landing → every old address → scan →
 # report → gallery card — against a
@@ -121,10 +121,10 @@ copy_text() {
   sed -n "s/.*\"$1\": *\"\([^\"]*\)\".*/\1/p" "$REPO"/src/lib/presentation/copy/keys/*.ts | head -1
 }
 
-# `notices_clear <page>` — the report says neither that it is incomplete nor
-# that the site could not be read.
+# `notices_clear <page>` — the report says neither that it is incomplete, nor
+# that the site could not be read, nor that it measured nothing.
 notices_clear() {
-  local incomplete unreadable
+  local incomplete unreadable unread
   incomplete=$(copy_text "notice.incomplete")
   # The fixed words after the last slot: the part every incomplete report prints verbatim.
   incomplete=${incomplete##*\}}
@@ -132,6 +132,9 @@ notices_clear() {
   grep -qF "$incomplete" "$1" && fail "$step" "the report shows the incomplete notice"
   unreadable=$(copy_text "notice.site-unreadable")
   [ -n "$unreadable" ] && grep -qF "$unreadable" "$1" && fail "$step" "the report says the site could not be read"
+  # The nothing-measured screen hides every notice, so its own title is the only sign.
+  unread=$(copy_text "report.unread.title")
+  [ -n "$unread" ] && grep -qF "$unread" "$1" && fail "$step" "the report measured nothing"
 }
 
 REPORT_CEILING_S=$(pin reportCeilingS)   # the pass's own bound — TIMING
@@ -314,7 +317,7 @@ if [ -n "$FREE" ]; then
     || fail "$step" "GET /scan/$newest did not answer ($(tr -d '\n' < "$WORK/report.err"))"
   [ "$code" = 200 ] || fail "$step" "GET /scan/$newest answered $code"
   notices_clear "$page"
-  ok "$step" "200 · /scan/$newest, the newest listed · no incomplete or unreadable notice"
+  ok "$step" "200 · /scan/$newest, the newest listed · no incomplete, unreadable or empty report"
 
   [ -z "$missed" ] || { echo "smoke: RED at $missed · $BASE_URL walked cold → landing → health → report, GETs only"; exit 1; }
   echo "smoke: PASS · $BASE_URL walked cold → landing → health → report, GETs only"
