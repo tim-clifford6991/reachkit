@@ -434,7 +434,6 @@ function arm(block: MailBlock): ReactNode {
       return (
         <Founder
           byline={name === null ? null : copy("mail.founder.byline", { name })}
-          alt={name === null ? "" : copy("mail.founder.alt", { name })}
           line={copy(block.text, block.vars)}
         />
       );

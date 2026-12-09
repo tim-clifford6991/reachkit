@@ -36,7 +36,6 @@ export const MAIL_STATUS_COPY = Object.freeze({
   "mail.winback.badge": "Offline",
   "mail.winback.line.priced": "Your account, site and settings are saved. Start Again and we publish up to {weekPages} pages a week, new or updated.",
   "mail.founder.byline": "{name} · Founder, ReachKit",
-  "mail.founder.alt": "{name}",
   "mail.founder.sender": "Tim at ReachKit",
   "mail.founder.nurture3": "I read every reply myself. Ask me anything about your report.",
   "mail.founder.deadline.open": "I do every founder bonus myself. That is why it stops at {places}.",

@@ -11,10 +11,11 @@ const BUTTON_SIZE = "17px";
 const CENTER = "center" as const;
 const STRUCK = "line-through" as const;
 const PRIMARY = "primary" as const;
-/** The owner's own photo on the production host, since a mail has no origin; drawn at its own 2595×2230 shape, as no inbox crops. */
-const FOUNDER_PHOTO_SRC = "https://reachkit.app/brand/Tim_ProfilePic.jpg";
+/** A 224×192 copy of the owner's photo on the production host, since a mail has no origin and every open loads it; drawn at its own shape, as no inbox crops. */
+const FOUNDER_PHOTO_SRC = "https://reachkit.app/brand/Tim_ProfilePic-224.jpg";
 const FOUNDER_PHOTO_W = 56;
 const FOUNDER_PHOTO_H = 48;
+const FOUNDER_PHOTO_ALT = "";
 
 /** One cell holding a box, since inboxes keep a cell's background where they drop a `div`'s; its 1px line of the fill's own
  *  colour keeps the edge where a forced-dark inbox strips the fill. */
@@ -189,13 +190,13 @@ export function PageFrame(p: {
   );
 }
 
-/** The founder's photo and byline beside his one line, under a hairline; with images off the alt, byline and line still read. */
-export function Founder({ byline, alt, line }: { byline: string | null; alt: string; line: string }): ReactNode {
+/** The founder's photo and byline beside his one line, under a hairline; the photo's alt is empty, as the byline beside it already names him. */
+export function Founder({ byline, line }: { byline: string | null; line: string }): ReactNode {
   return (
     <Row style={{ borderTop: `1px solid ${token("--color-base-300")}` }}>
       {byline === null ? null : (
         <Column width={FOUNDER_PHOTO_W + 12} style={{ width: `${FOUNDER_PHOTO_W + 12}px`, padding: "16px 12px 0 0", verticalAlign: "top" }}>
-          <Img src={FOUNDER_PHOTO_SRC} width={FOUNDER_PHOTO_W} height={FOUNDER_PHOTO_H} alt={alt} style={{ display: "block", border: 0, borderRadius: BOX_RADIUS }} />
+          <Img src={FOUNDER_PHOTO_SRC} width={FOUNDER_PHOTO_W} height={FOUNDER_PHOTO_H} alt={FOUNDER_PHOTO_ALT} style={{ display: "block", border: 0, borderRadius: BOX_RADIUS }} />
         </Column>
       )}
       <Column style={{ paddingTop: "16px", verticalAlign: "top" }}>
