@@ -116,7 +116,7 @@ export type AddressState =
   | { kind: "refused"; domain: CanonicalDomain; refusal: AddressRefusal }
   /** REQ-001 c16: a scan failed without producing a report less than 24
    *  hours ago — one line, one manual retry, nothing automatic. */
-  | { kind: "cooldown"; domain: CanonicalDomain }
+  | { kind: "cooldown"; domain: CanonicalDomain; retryAfterSeconds: number }
   | {
       kind: "report";
       report: StoredReport;

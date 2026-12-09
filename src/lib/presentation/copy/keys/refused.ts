@@ -11,6 +11,8 @@ export const REFUSED_COPY = Object.freeze({
   // ReachKit's own switch: nobody can say when we start again, so it names no wait (ADR-011).
   "notice.refused.stopped": "Free scans are paused for now. Every report stays open to read.",
   // The report could not be read: no time is promised, because nothing on this path knows when the database answers again.
+  // A failed scan of this site holds the next one for a while; the line says so with the real wait, so a press never reads as failing itself.
+  "notice.refused.cooldown": "The last scan of this site didn’t finish. Scan again in {wait}.",
   "notice.refused.unavailable": "We can’t show this report right now, on our side. Try again a little later.",
   "quiet.refused.head.network-limit": "Too Many Scans From Your Network",
   "quiet.refused.head.network-day-limit": "No Free Scans Left Today",

@@ -558,7 +558,7 @@ const FIXTURE_ARMS: Readonly<Record<string, (domain: CanonicalDomain) => Address
       domain,
       refusal: { reason: "network-limit", retryAfterSeconds: 2220 },
     }),
-    "cooldown.example.com": (domain) => ({ kind: "cooldown", domain }),
+    "cooldown.example.com": (domain) => ({ kind: "cooldown", domain, retryAfterSeconds: 86_400 }),
     "removed.example.com": (domain) => ({ kind: "removed", domain }),
   });
 

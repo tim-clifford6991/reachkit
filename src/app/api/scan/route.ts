@@ -11,7 +11,7 @@
 // (`content-type: application/json`) gets `StartScanResponse` — 422 on a
 // malformed domain, 200 otherwise. A form submission with no JavaScript
 // (`application/x-www-form-urlencoded` or `multipart/form-data`) gets 303
-// to the canonical address on success, a join or a current report, and 303 to
+// to the canonical address on success, a join, a current report or a removal, and 303 to
 // the per-request `/scan/refused`, carrying the domain on any other refusal and
 // the problem handle and the submitted value on a malformed domain (`/` itself is served static). Anything else — an unparseable body, or a body whose
 // shape is not `{ value: string }` — is a 400 with no problem handle

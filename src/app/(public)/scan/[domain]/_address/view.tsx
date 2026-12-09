@@ -21,7 +21,7 @@ import { ScanningView } from "./scanning";
 import { scanningWords } from "./words";
 import { PriceTeaser } from "../_modules/pricing";
 import type { AddressState } from "./state";
-import { refusalHeading, refusalLine } from "./refusal";
+import { cooldownLine, refusalHeading, refusalLine } from "./refusal";
 import { Num } from "./measured";
 
 /* `StateCard` and `Pane` stood here for the two scanning arms and were
@@ -39,8 +39,15 @@ export function AddressView(p: {
   state: AddressState;
   /** Whether the report's checkout came back refused; read by the report's offer only. */
   offer?: React.ComponentProps<typeof ReportView>["offer"];
+  /** A refused or cooldown card for a domain with a stored report leads back to that report, never to the example. */
+  hasReport?: boolean;
 }): React.JSX.Element {
   const state = p.state;
+  const ownReport = (domain: string, className: string) => (
+    <Link href={`/scan/${domain}`} className={className}>
+      {copy("first-page.report")}
+    </Link>
+  );
   switch (state.kind) {
     // REQ-001 c4: one written line names what is wrong, and the landing
     // field is offered — never a blank page, an unhandled error, or a scan.
@@ -121,9 +128,13 @@ export function AddressView(p: {
               </>
             ) : (
               <>
-                <Link href={EXAMPLE_REPORT} className="btn btn-soft btn-primary btn-sm">
-                  {copy("control.example-report")}
-                </Link>
+                {p.hasReport === true ? (
+                  ownReport(state.domain, "btn btn-soft btn-primary btn-sm")
+                ) : (
+                  <Link href={EXAMPLE_REPORT} className="btn btn-soft btn-primary btn-sm">
+                    {copy("control.example-report")}
+                  </Link>
+                )}
                 <Link href="/" className="btn btn-ghost btn-sm">
                   {copy("control.back-to-start")}
                 </Link>
@@ -152,14 +163,19 @@ export function AddressView(p: {
           testId="scan-cooldown"
           eyebrow={<Num>{state.domain}</Num>}
           heading={copy("quiet.cooldown.head")}
-          lines={[copy("notice.measurement-failed")]}
+          lines={[cooldownLine(state.retryAfterSeconds)]}
           actions={
-            <form action="/api/scan" method="post">
-              <input type="hidden" name="value" value={state.domain} />
-              <button type="submit" className="btn btn-primary btn-sm" data-testid="scan-cooldown-retry">
-                {copy("control.retry")}
-              </button>
-            </form>
+            // Every retry is refused until the wait ends, so a visitor with a report is led back to it instead.
+            p.hasReport === true ? (
+              ownReport(state.domain, "btn btn-primary btn-sm")
+            ) : (
+              <form action="/api/scan" method="post">
+                <input type="hidden" name="value" value={state.domain} />
+                <button type="submit" className="btn btn-primary btn-sm" data-testid="scan-cooldown-retry">
+                  {copy("control.retry")}
+                </button>
+              </form>
+            )
           }
         />
       );

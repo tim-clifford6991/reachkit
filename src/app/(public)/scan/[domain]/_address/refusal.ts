@@ -14,7 +14,7 @@ import { copy, type CopyKey } from "@/lib/presentation/copy";
 import type { AddressRefusal } from "./state";
 
 /** What a refused press answers: a refusal with its line, or the failed scan's cooldown, which has its own card and retry. */
-export type PressRefusal = AddressRefusal | { reason: "cooldown" };
+export type PressRefusal = AddressRefusal | { reason: "cooldown"; retryAfterSeconds: number };
 
 /** One key per reason. `satisfies` over the union means a reason added to
  *  `AddressRefusal` fails this file's build until it has a word. */
@@ -48,6 +48,11 @@ function formatWait(retryAfterSeconds: number): string {
   return copy("report.wait.minutes", {
     minutes: String(Math.ceil(retryAfterSeconds / SECONDS_PER_MINUTE)),
   });
+}
+
+/** The cooldown's line, with the failed scan's own wait. */
+export function cooldownLine(retryAfterSeconds: number): string {
+  return copy("notice.refused.cooldown", { wait: formatWait(retryAfterSeconds) });
 }
 
 /** The one written line for a refusal. ReachKit's own stop names no wait —

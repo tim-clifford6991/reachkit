@@ -59,7 +59,7 @@ export function rescanWords() {
   for (const reason of Object.keys(REFUSAL_KEY) as AddressRefusal["reason"][]) refused[reason] = sentence(REFUSAL_KEY[reason]);
   // "We can't show this report" would be false beside the report that is shown.
   refused.unavailable = sentence("retry-part.refused.unavailable");
-  refused.cooldown = sentence("notice.measurement-failed");
+  refused.cooldown = sentence("notice.refused.cooldown");
   return { running: copy("scan.rescanning.line"), progress: progressWords(), refused, wait: sentence("report.wait.minutes") };
 }
 

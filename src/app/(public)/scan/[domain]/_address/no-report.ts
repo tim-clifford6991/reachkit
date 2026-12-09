@@ -40,10 +40,12 @@ export function refusalOf(admission: Exclude<Admission, { admit: true }>, now: D
   }
 }
 
-/** What the press tells the visitor it refused; `null` for a join or a current report, where the press goes on to a scan or the report. */
+/** What the press tells the visitor it refused; `null` for a join, a current report or a removal, where the press goes on to the scan or the address. */
 export function pressRefusalOf(admission: Admission, now: Date): PressRefusal | null {
-  if ("admit" in admission) return null;
-  return admission.refuse === "cooldown" ? { reason: "cooldown" } : refusalOf(admission, now);
+  // A removed domain's address says so itself (RemovedView); the press goes there, as for a current report.
+  if ("admit" in admission || admission.refuse === "removed") return null;
+  if (admission.refuse === "cooldown") return { reason: "cooldown", retryAfterSeconds: admission.retryAfterSeconds };
+  return refusalOf(admission, now);
 }
 
 /** How long until the network holding a scan in flight is certainly free
@@ -86,7 +88,7 @@ export async function noReportArm(a: {
 
   // A scan here failed inside the cooldown window: one line, one manual
   // retry, nothing automatic (REQ-001 c16).
-  if (admission.refuse === "cooldown") return { kind: "cooldown", domain };
+  if (admission.refuse === "cooldown") return { kind: "cooldown", domain, retryAfterSeconds: admission.retryAfterSeconds };
 
   // Any other refusal, with no stored report to put it beside.
   const refusal = refusalOf(admission, a.now);
