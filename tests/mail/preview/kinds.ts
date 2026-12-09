@@ -383,8 +383,6 @@ export const RETENTION_PREVIEW_KINDS = [
   "win-back",
 ] as const;
 
-const WINBACK_AT = new Date("2027-02-01T09:00:00Z");
-
 export async function composeRetentionPreview(
   kind: (typeof RETENTION_PREVIEW_KINDS)[number]
 ): Promise<PreviewMail> {
@@ -401,8 +399,7 @@ export async function composeRetentionPreview(
           at: new Date(),
         });
       case "win-back":
-        // Sent 30 days after access ended, so never before the sale closes: the day's price, and a hosted page now offline.
-        return (await import("../../../src/lib/mail/templates/win-back")).buildWinback({ email, at: WINBACK_AT, page: { draftId: "preview", ...PREVIEW_PAGE, liveUrl: PUBLISHED_TELLING.liveUrl, offline: true } });
+        return (await import("../../../src/lib/mail/templates/win-back")).buildWinback({ email, at: new Date("2027-02-01T09:00:00Z"), page: { draftId: "preview", ...PREVIEW_PAGE, liveUrl: PUBLISHED_TELLING.liveUrl, offline: true } });
     }
   })();
   return composeMail({ kind, ...mail });
