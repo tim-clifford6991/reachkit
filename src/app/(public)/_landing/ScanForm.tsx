@@ -23,10 +23,12 @@
 
 import { useId, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, CircleAlert } from "lucide-react";
+import { fill } from "@/lib/presentation/copy/fill";
 import type { ScanFormWords } from "./scan-form-words";
 import type { DomainProblem } from "@/lib/scan/domain";
 import type { StartScanResponse } from "@/app/api/scan/route";
+import type { PressRefusal, PressRefusalWords } from "@/app/(public)/scan/[domain]/_address/refusal";
 
 export type LandingSearchParams = { problem?: string; value?: string };
 
@@ -68,6 +70,7 @@ export function ScanForm(props: ScanFormProps): React.JSX.Element {
   const [value, setValue] = useState(initial.value ?? "");
   const [problem, setProblem] = useState<DomainProblem | undefined>(initialProblem);
   const [submitting, setSubmitting] = useState(false);
+  const [refused, setRefused] = useState<PressRefusal | undefined>(undefined);
   const problemId = useId();
   const fieldId = useId();
 
@@ -80,6 +83,8 @@ export function ScanForm(props: ScanFormProps): React.JSX.Element {
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setSubmitting(true);
+    setRefused(undefined);
+    setProblem(undefined);
     try {
       const response = await fetch("/api/scan", {
         method: "POST",
@@ -88,6 +93,11 @@ export function ScanForm(props: ScanFormProps): React.JSX.Element {
         body: JSON.stringify({ value, ref: new URLSearchParams(window.location.search).get("ref") }),
       });
       const body = (await response.json()) as StartScanResponse;
+      // The press said why it refused, so the line stays here rather than a page that asks again.
+      if (body.ok && body.refused !== undefined) {
+        setRefused(body.refused);
+        return;
+      }
       if (body.ok) {
         window.location.assign(body.location);
         return;
@@ -126,6 +136,18 @@ export function ScanForm(props: ScanFormProps): React.JSX.Element {
           {props.words.problem[problem]}
         </p>
       ) : null}
+      {refused === undefined ? null : <PressRefused words={props.words.press} refused={refused} />}
     </form>
+  );
+}
+
+/** A refused press's line under its button, with the wait in whole minutes, filled from the server's unfilled sentences. */
+export function PressRefused(p: { words: PressRefusalWords; refused: PressRefusal; testId?: string }): React.JSX.Element {
+  const wait = "retryAfterSeconds" in p.refused ? fill(p.words.wait, { minutes: Math.ceil(p.refused.retryAfterSeconds / 60) }) : "";
+  return (
+    <div role="alert" className={`alert mt-2 basis-full text-sm ${p.refused.reason === "cooldown" ? "alert-warning" : ""}`} data-testid={p.testId}>
+      <CircleAlert size={20} strokeWidth={1.75} aria-hidden />
+      <span>{fill(p.words.refused[p.refused.reason], { wait })}</span>
+    </div>
   );
 }

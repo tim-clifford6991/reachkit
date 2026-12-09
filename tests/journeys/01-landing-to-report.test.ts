@@ -465,11 +465,9 @@ describe("/ → /scan/{domain}: a stranger scans and reads a report (JN-001, JN-
     const { resolveAddress } = await import(
       "../../src/app/(public)/scan/[domain]/_address/resolve"
     );
-    const { networkKeyOf } = await import("../../src/lib/scan/admission");
 
     const state = await resolveAddress({
       rawSegment: DOMAIN,
-      network: networkKeyOf(new Headers({ "x-forwarded-for": "203.0.113.99" })),
       // Read on the journey's own clock, not the wall clock: the report is
       // measured at READ_AT, and against a real `new Date()` step 8 starts
       // offering a re-scan the day the fixture turns FREE_RESCAN_WINDOW_D old.
@@ -485,8 +483,8 @@ describe("/ → /scan/{domain}: a stranger scans and reads a report (JN-001, JN-
     expect(state.report.verdict.domain).toBe(DOMAIN);
     expect(state.notice).toBeNull();
     expect(state.control).toEqual({ kind: "none" });
-    // Eight days on, with this domain's free scan running from another network: no "your network" line, and Scan Again joins it.
-    const later = await resolveAddress({ rawSegment: DOMAIN, network: networkKeyOf(new Headers({ "x-forwarded-for": "203.0.113.97" })), now: new Date(READ_AT.getTime() + 8 * 86_400_000) });
+    // Eight days on, the same page for anyone: no notice, and Scan Again.
+    const later = await resolveAddress({ rawSegment: DOMAIN, now: new Date(READ_AT.getTime() + 8 * 86_400_000) });
     expect(later).toMatchObject({ kind: "report", notice: null, control: { kind: "rescan", because: "age" } });
     // Dates came back as dates, not as the strings `jsonb` stores.
     expect(state.report.verdict.measuredAt).toBeInstanceOf(Date);
@@ -559,12 +557,7 @@ describe("a database that cannot be read shows the report as unavailable, never 
     const logged = vi.spyOn(console, "log").mockImplementation(() => undefined);
     try {
       const { resolveAddress } = await import("../../src/app/(public)/scan/[domain]/_address/resolve");
-      const { networkKeyOf } = await import("../../src/lib/scan/admission");
-      const state = await resolveAddress({
-        rawSegment: DOMAIN,
-        network: networkKeyOf(new Headers({ "x-forwarded-for": "203.0.113.98" })),
-        now: READ_AT,
-      });
+      const state = await resolveAddress({ rawSegment: DOMAIN, now: READ_AT });
       expect(state).toEqual({ kind: "refused", domain: DOMAIN, refusal: { reason: "unavailable" } });
       expect(db.queries.filter((q) => q.table === "scans" && q.verb === "insert")).toEqual([]);
     } finally {
@@ -588,7 +581,7 @@ describe("SPEC §2 — a refused press says why, with the wait, claims nothing, 
     const body = (await (await press(false, step)).json()) as { scanId?: string; refused?: { reason: string; retryAfterSeconds?: number } };
     expect([body.scanId, body.refused?.reason, (body.refused?.retryAfterSeconds ?? 0) > 0]).toEqual([undefined, reason, true]);
     expect((await press(true, step)).headers.get("location")).toBe(`https://app.example.com/scan/refused?domain=${DOMAIN}`);
-    const { noReportArm } = await import("../../src/app/(public)/scan/[domain]/_address/no-report");
+    const { noReportArm } = await import("../../src/app/(public)/scan/refused/no-report");
     const { networkKeyOf } = await import("../../src/lib/scan/admission");
     const arm = await noReportArm({ domain: DOMAIN as never, network: networkKeyOf(new Headers(headers)), now: new Date() });
     expect(arm.kind).toBe(step === "failed" ? "cooldown" : "refused");

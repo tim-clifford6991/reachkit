@@ -15,8 +15,7 @@
 // publishes names a report address.
 //
 // **It reads the stored report and nothing else.** Not `resolveAddress`:
-// that asks `admitFreeScan` about the *visitor's* network, and the visitor
-// here is a link unfurler with no allowance to spend and no scan to admit.
+// that also reads the removal list, the logo and the written page, none of which a card draws.
 // One read of the current report, bounded, and a card without a number
 // where there is no report, no score, or no answer in time — a share image
 // must never be the reason a page is slow, and never the reason one errors.

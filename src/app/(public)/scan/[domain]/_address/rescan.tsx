@@ -40,8 +40,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { CircleAlert } from "lucide-react";
-import { fill } from "@/lib/presentation/copy/fill";
+import { PressRefused } from "@/app/(public)/_landing/ScanForm";
 import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { StartScanResponse } from "@/app/api/scan/route";
 import { ScanProgress } from "./progress";
@@ -143,18 +142,7 @@ export function RescanControl(p: {
         {p.label}
       </button>
     </form>
-    {refused === undefined ? null : (
-      <div role="alert" className={`alert mt-2 basis-full text-sm ${refused.reason === "cooldown" ? "alert-warning" : ""}`} data-testid={`${p.testId}-refused`}>
-        <CircleAlert size={20} strokeWidth={1.75} aria-hidden />
-        <span>{refusedLine(p.words, refused)}</span>
-      </div>
-    )}
+    {refused === undefined ? null : <PressRefused words={p.words} refused={refused} testId={`${p.testId}-refused`} />}
     </>
   );
-}
-
-/** The refusal's line with its wait in whole minutes, filled from the server's unfilled sentences. */
-function refusedLine(w: RescanWords, refused: PressRefusal): string {
-  const wait = "retryAfterSeconds" in refused ? fill(w.wait, { minutes: Math.ceil(refused.retryAfterSeconds / 60) }) : "";
-  return fill(w.refused[refused.reason], { wait });
 }

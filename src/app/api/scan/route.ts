@@ -41,7 +41,7 @@ import { parseDomain, type DomainProblem } from "@/lib/scan/domain";
 import { networkKeyOf, claimFreeScanSlot } from "@/lib/scan/admission";
 import { TIMING } from "@/lib/config/constants";
 import { refOf, type RefTag } from "@/lib/analytics/ref";
-import { pressRefusalOf } from "@/app/(public)/scan/[domain]/_address/no-report";
+import { pressRefusalOf } from "@/app/(public)/scan/refused/no-report";
 import type { PressRefusal } from "@/app/(public)/scan/[domain]/_address/refusal";
 
 export type StartScanResponse =

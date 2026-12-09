@@ -10,8 +10,8 @@
 // A thin adapter (`ARCHITECTURE.md` rule 1): the parse is `parseDomain`'s,
 // the redirect policy is `_address/canonical.ts`'s, the rendering is
 // `_address/view.tsx`'s, and what a visit resolves to is
-// `_address/resolve.ts`'s — the store, through `admitFreeScan` and
-// `readCurrentReport`. This file holds no engine logic and renders no
+// `_address/resolve.ts`'s — the store, through `readCurrentReport`, never
+// the visitor. This file holds no engine logic and renders no
 // module itself.
 //
 // **Reserved names still resolve to fixtures**, and only reserved names:
@@ -34,9 +34,8 @@
 // **No session read, no cookie set, no gate** (REQ-001 c6/c10): there is
 // no auth call in this file and none in anything it imports.
 //
-// **No CDN cache** (WO-282 step 22): the `refused` and `scanning` arms
-// depend on the visitor, so the render is not shared. `force-dynamic` plus
-// `revalidate = 0` says so to Next and to any proxy in front of it.
+// **No CDN cache** (WO-282 step 22): a report changes under its address, so
+// `force-dynamic` plus `revalidate = 0` says so to Next and to any proxy.
 //
 // **`noindex` twice over** (ADR-002, REQ-001 c8): the meta tag is the
 // `metadata` export below, and the `X-Robots-Tag` header is declared for
@@ -45,8 +44,6 @@
 import { permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import { parseDomain } from "@/lib/scan/domain";
-import { headers } from "next/headers";
-import { networkKeyOf } from "@/lib/scan/admission";
 import { canonicalRedirect } from "./_address/canonical";
 import { AddressView } from "./_address/view";
 import type { AddressState } from "./_address/state";
@@ -109,11 +106,7 @@ async function resolve(rawSegment: string): Promise<AddressState> {
 
   const fixture = fixtureStateFor(parsed.domain);
   if (fixture !== null) return fixture;
-
-  // The visitor's network, hashed at the seam that owns the hashing — the
-  // raw address never enters this file (BP-023: `networkKeyOf` never
-  // returns one).
-  return resolveAddress({ rawSegment, network: networkKeyOf(await headers()) });
+  return resolveAddress({ rawSegment });
 }
 
 export default async function ScanAddressPage({

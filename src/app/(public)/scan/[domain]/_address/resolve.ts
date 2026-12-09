@@ -3,7 +3,7 @@
 // The eight-row first-match order that turns a written domain into exactly
 // one arm of `AddressState`. #13 declared the union and rendered it from
 // fixtures; #100 landed the pipeline and `readCurrentReport`. This is the
-// join: it composes `parseDomain`, `admitFreeScan` and `readCurrentReport`
+// join: it composes `parseDomain`, the removal list and `readCurrentReport`
 // and holds no SQL, no vendor call and no measurement of its own
 // (`ARCHITECTURE.md` rule 1 — an adapter over the engine's own interfaces,
 // which is what DECISIONS 2026-09-05/#83 permits under `src/app/`).
@@ -14,25 +14,19 @@
 //   1. the segment does not parse            → `malformed`
 //   2. the domain's report was removed        → `removed`
 //   3. a current report exists                → `report` (+ one notice, one control)
-//   4. a scan for *this* domain is running    → `scanning`
-//   5. a scan here failed inside the cooldown → `cooldown`
-//   6. admission refuses for any other reason → `refused`
-//   7. otherwise                              → `starting`
+//   4. otherwise                              → `starting`
 //
 // Row 2 outranks every row below it and that is the whole of REQ-002 c3: a
 // report withdrawn on the site owner's written request is shown to nobody,
-// including the visitor whose scan would otherwise have started one. Row 3
-// outranks rows 4–6 because a stored report is a thing to read: a refusal
-// then travels as a *notice beside a report that offers a scan* (the arms
-// `AddressNotice` carries), never as a screen that hides what was already
-// measured.
+// including the visitor whose scan would otherwise have started one.
 //
-// **Nothing here starts a scan.** Row 7 hands the visitor the `starting`
+// **Nothing here asks about the visitor**, so the page is the same for everyone: the press joins, refuses or claims (SPEC §2).
+//
+// **Nothing here starts a scan.** Row 4 hands the visitor the `starting`
 // arm and `ScanProgress` posts `/api/scan` from the browser on first
 // frame — REQ-001 c9's "never during server render", which is what keeps
 // a crawler, a prefetch or a refresh from spending money.
 import { BOT_PROTECTION } from "@/lib/measure/challenge";
-import { admitFreeScan, type NetworkKey } from "@/lib/scan/admission";
 import { offersFreeScan } from "@/lib/scan/free-scan-offer";
 import { isDomainRemoved } from "@/lib/scan/removal";
 import { leadStore } from "@/lib/mail/leads/store";
@@ -42,8 +36,7 @@ import { readShownReport } from "@/lib/scan/shown-report";
 import { hasSiteLogo } from "@/lib/site-profile/store";
 import { readsDifferently } from "@/lib/scan/derivation";
 import { correctionOffer, type CorrectionOffer } from "@/lib/market/coherence/offer";
-import type { AddressControl, AddressNotice, AddressRefusal, AddressState, WrittenPage } from "./state";
-import { noReportArm, refusalOf } from "./no-report";
+import type { AddressControl, AddressNotice, AddressState, WrittenPage } from "./state";
 import { categoryOf } from "@/lib/scan/sections";
 
 /** REQ-001 c16: exactly one control that starts a new measurement, or
@@ -55,17 +48,8 @@ import { categoryOf } from "@/lib/scan/sections";
  *      report the ceilings cut short offers "measure what's missing" once
  *      (REQ-001 c14), and one old enough or awaiting its market offers
  *      "measure again" (REQ-001 c15);
- *   3. otherwise none.
- *
- *  A refusal in force suppresses every control: offering a button that
- *  cannot spend is worse than offering none. */
-function controlFor(a: {
-  report: StoredReport;
-  correctionRetryOffered: boolean;
-  refused: boolean;
-  now: Date;
-}): AddressControl {
-  if (a.refused) return { kind: "none" };
+ *   3. otherwise none. */
+function controlFor(a: { report: StoredReport; correctionRetryOffered: boolean; now: Date }): AddressControl {
   if (a.correctionRetryOffered) return { kind: "correction_retry" };
   const offer = offersFreeScan(a.report, a.now);
   if (!offer.offers) return { kind: "none" };
@@ -74,30 +58,19 @@ function controlFor(a: {
 }
 
 /** At most one line beside the report, in the order the most specific true
- *  thing comes first. A refusal in force is what just happened to *this*
- *  visitor and outranks the report's own history, with one exception
- *  (issue 1392): a report whose site's pages were kept from the reader by
- *  bot protection says that first, since the refusal explains none of what
- *  the report in front of them is missing. The control a refusal suppresses
- *  stays suppressed either way.
+ *  thing comes first.
  *
  *  An incomplete report either names every driver it could not measure or
  *  shows no notice at all (#541) — there is no third state in which the
  *  sentence renders naming nothing. A report whose market was never read
  *  is its own arm above that (issue 898): what it would name is the
  *  consequence of the market, not the cause. */
-function noticeFor(a: {
-  report: StoredReport;
-  refusal: AddressRefusal | null;
-  correctionFailed: boolean;
-}): AddressNotice | null {
+function noticeFor(a: { report: StoredReport; correctionFailed: boolean }): AddressNotice | null {
   // Issue 1379: the cause, where bot protection kept the reader off the
   // site's own pages, above the market and the factors it took with it.
   if (a.report.onPage.kind === "unmeasured" && a.report.onPage.because === BOT_PROTECTION) {
     return { kind: "bot_protected" };
   }
-  // "We can't show this report" would be false beside the report that was shown.
-  if (a.refusal !== null && a.refusal.reason !== "unavailable") return { kind: "refused", refusal: a.refusal };
   if (a.correctionFailed) return { kind: "correction_failed" };
   if (a.report.stoppedReason === "site_unreadable") return { kind: "site_unreadable" };
   // Issue 898: the site read and its market did not, so there is no
@@ -131,18 +104,8 @@ function correctionStateOf(report: StoredReport): { failed: boolean; retryOffere
   return { failed: false, retryOffered: false };
 }
 
-/**
- * The one resolution. Takes the segment as written and the visitor's
- * network key, and answers with exactly one arm. Admission is asked only
- * where its answer can change what is drawn: no report, or a report that
- * would offer a scan. It only checks; `claimFreeScanSlot` consumes, and
- * nothing here calls that.
- */
-export async function resolveAddress(a: {
-  rawSegment: string;
-  network: NetworkKey;
-  now?: Date;
-}): Promise<AddressState> {
+/** The one resolution: the segment as written answers with exactly one arm, whoever asks. */
+export async function resolveAddress(a: { rawSegment: string; now?: Date }): Promise<AddressState> {
   const now = a.now ?? new Date();
 
   // 1. Malformed.
@@ -167,10 +130,8 @@ export async function resolveAddress(a: {
   // that a written removal request was received. An outage must not tell
   // every visitor their report was taken down at their own request.
   if (removal === "removed") return { kind: "removed", domain };
-  const admit = () => admitFreeScan({ domain, network: a.network, removalClear: removal === "clear" });
 
-  // 3. A current report is a thing to read; a refusal beside it is a
-  //    notice, never a screen that hides it.
+  // 3. A current report is a thing to read.
   //
   // A read that cannot be answered is not "no report": we do not know
   // whether one exists, and the two arms below that would follow from
@@ -184,21 +145,17 @@ export async function resolveAddress(a: {
     const correction = correctionStateOf(report);
     const offer = correctionOfferOn(report, now);
     const correctionRetryOffered = correction.retryOffered && offer.offered;
-    // A report that offers no scan is not told why a scan would be refused.
-    const offersScan = controlFor({ report, correctionRetryOffered, refused: false, now }).kind !== "none";
     // A logo read that fails draws the letter tile, never an error.
-    const [admission, differently, hasLogo, written] = await Promise.all([
-      offersScan ? admit() : null,
+    const [differently, hasLogo, written] = await Promise.all([
       readsDifferently(report.scanId),
       hasSiteLogo(domain).catch(() => false),
       writtenPageOf(report),
     ]);
-    const refusal = admission === null || "admit" in admission ? null : refusalOf(admission, now);
     return {
       kind: "report",
       report,
-      notice: noticeFor({ report, refusal, correctionFailed: correction.failed }),
-      control: controlFor({ report, correctionRetryOffered, refused: refusal !== null, now }),
+      notice: noticeFor({ report, correctionFailed: correction.failed }),
+      control: controlFor({ report, correctionRetryOffered, now }),
       correction: offer,
       readsDifferently: differently,
       hasLogo,
@@ -206,7 +163,8 @@ export async function resolveAddress(a: {
     };
   }
 
-  return noReportArm({ domain, network: a.network, now, removalClear: removal === "clear" });
+  // 4. No report: the frame posts, and the press joins a running scan, refuses in writing or claims (REQ-001 c9).
+  return { kind: "starting", domain };
 }
 
 /** R26: the scan's free page once it is written, read on every render; a refused one is no longer offered. Any
@@ -225,7 +183,7 @@ async function writtenPageOf(report: StoredReport): Promise<{ report?: StoredRep
 /** The takedown list's answer for this domain. A read that cannot be
  *  answered is `unknown`, never `removed`: the report renders, which is the
  *  only answer that does not take every live report down with the database,
- *  and admission then keeps its own fail-closed read. The rewrite applies
+ *  and the press's admission keeps its own fail-closed read. The rewrite applies
  *  the same rule to the same read before this runs. */
 async function removalOf(domain: CanonicalDomain): Promise<"removed" | "clear" | "unknown"> {
   try {

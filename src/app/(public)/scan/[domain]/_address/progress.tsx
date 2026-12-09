@@ -161,7 +161,7 @@ export function useScanStages(p: {
         return;
       }
       // The press says why it refused, on its own page; with no refusal the report is current, so the address is read again.
-      if (body.ok && body.refused !== undefined) router.push(`/scan/refused?domain=${p.domain}`);
+      if (body.ok && body.refused !== undefined) router.replace(`/scan/refused?domain=${p.domain}`);
       else router.refresh();
     })();
     return () => {

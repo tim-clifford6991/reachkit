@@ -19,6 +19,7 @@
 // it did when the map lived in `ScanForm.tsx`.
 import { copy } from "@/lib/presentation/copy";
 import type { DomainProblem } from "@/lib/scan/domain";
+import { pressRefusalWords, type PressRefusalWords } from "@/app/(public)/scan/[domain]/_address/refusal";
 
 /** The five `DomainProblem` handles (`src/lib/scan/domain.ts`, WO-051) and
  *  the one landing-copy key each names: "one written line per
@@ -39,6 +40,8 @@ export interface ScanFormWords {
   readonly placeholder: string;
   readonly submit: string;
   readonly problem: Readonly<Record<DomainProblem, string>>;
+  /** A refused press's lines, drawn under the button. */
+  readonly press: PressRefusalWords;
 }
 
 /** Server-side only: it reads the registry, which is the whole point.
@@ -57,5 +60,6 @@ export function scanFormWords(submitLabel?: string): ScanFormWords {
     placeholder: copy("landing.field.placeholder"),
     submit: submitLabel ?? copy("landing.submit.label"),
     problem,
+    press: pressRefusalWords(),
   };
 }
