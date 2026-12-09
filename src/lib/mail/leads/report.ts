@@ -1,4 +1,5 @@
 // SPEC §8: the free-scan sequence's `report` mail, sent at capture because the report is stored and costs nothing to send.
+import { stripe } from "@/lib/account/stripe/client";
 import { env } from "@/lib/config/env";
 import { shownLimitingOf } from "@/lib/measure/verdict";
 import { copy } from "@/lib/presentation/copy";
@@ -62,10 +63,41 @@ export function notePageOf(lead: Pick<LeadRow, "id" | "first_page_title" | "firs
   return lead.first_page_title === null || lead.first_page_markdown === null ? null : { leadId: lead.id, title: lead.first_page_title, markdown: lead.first_page_markdown };
 }
 
+// A sequence's last note comes 168 hours after its start; a day more covers a checkout opened just before it began.
+const CHECKOUT_LOOKBACK_S = 8 * 86_400;
+const CHECKOUT_PAGES = 10;
+
+/** When each report's Checkout was opened and not paid in the last 8 days, by scan id; `null` where Stripe could not be read.
+ *  A report with any paid session has none, so a buyer is never told they did not finish. */
+export async function openedCheckouts(now: Date): Promise<ReadonlyMap<string, readonly number[]> | null> {
+  const opened = new Map<string, number[]>();
+  const paid = new Set<string>();
+  try {
+    let after: string | undefined;
+    for (let page = 0; page < CHECKOUT_PAGES; page += 1) {
+      const params = { created: { gte: Math.floor(now.getTime() / 1000) - CHECKOUT_LOOKBACK_S }, limit: 100, ...(after === undefined ? {} : { starting_after: after }) };
+      // A failed read only drops the reason, so it fails fast rather than retrying.
+      const list = await stripe().checkout.sessions.list(params, { timeout: 10_000, maxNetworkRetries: 0 });
+      for (const session of list.data) {
+        const scanId = session.metadata?.scanId;
+        if (scanId === undefined) continue;
+        if (session.status === "complete") paid.add(scanId);
+        else opened.set(scanId, [...(opened.get(scanId) ?? []), session.created * 1000]);
+      }
+      after = list.data.at(-1)?.id;
+      if (list.has_more !== true || after === undefined) break;
+    }
+  } catch {
+    return null;
+  }
+  for (const scanId of paid) opened.delete(scanId);
+  return opened;
+}
+
 /** What a selling note may say, read from the lead's stored report at send; a failed read says nothing, and the note falls back. */
-export async function noteFacts(lead: Pick<LeadRow, "id" | "scan_id" | "first_page_title" | "first_page_markdown">): Promise<NoteFacts> {
+export async function noteFacts(lead: Pick<LeadRow, "id" | "scan_id" | "first_page_title" | "first_page_markdown">, checkout = false): Promise<NoteFacts> {
   const read = await leadStore().scanReport(lead.scan_id);
-  if (!read.ok || read.report === null) return NO_FACTS;
+  if (!read.ok || read.report === null) return { ...NO_FACTS, checkout };
   // One try over the read and everything derived from it: a bad stored report falls back and never throws out of the touch.
   try {
     const report = readStoredReport(read.report);
@@ -76,11 +108,12 @@ export async function noteFacts(lead: Pick<LeadRow, "id" | "scan_id" | "first_pa
     const rival = ai === null ? null : linkedMost(ai);
     const { pages, free } = freeFirst(missingPagesOf(report) ?? [], target?.keyword ?? null);
     return {
+      checkout,
       page,
       rival: ai === null || rival === null ? null : { domain: rival.domain, links: rival.count, mentions: ai.customerCitations, of: ai.answeredSearches },
       missing: pages.length < 2 ? [] : pages.map((row, at) => ({ search: row.search, volume: row.volume, written: page !== null && free && at === 0 })),
     };
   } catch {
-    return NO_FACTS;
+    return { ...NO_FACTS, checkout };
   }
 }

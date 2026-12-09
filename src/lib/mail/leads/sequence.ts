@@ -15,7 +15,7 @@ import { daysAfter, hoursAfter } from "./clock";
 import { lastSellingAt, sendDeadlineMails } from "./deadline";
 import { accountStore } from "@/lib/account/store";
 import { placesTaken } from "@/lib/account/offer/places";
-import { noteFacts } from "./report";
+import { noteFacts, openedCheckouts } from "./report";
 import { leadStore, type LeadRow } from "./store";
 import { normaliseAddress, suppressionState } from "./suppress";
 
@@ -179,6 +179,9 @@ async function sendDueTouches(now: Date): Promise<number> {
   const read = await store.leadsInSequenceState(["running"]);
   if (!read.ok) return 0;
 
+  // Stripe is listed once a run, and only once a touch is due.
+  let opened: ReturnType<typeof openedCheckouts> | undefined;
+  const checkouts = () => (opened ??= openedCheckouts(now));
   let sent = 0;
   for (const lead of read.leads) {
     // The sweep asks the stored clock; the job is told by its event's arrival.
@@ -187,7 +190,7 @@ async function sendDueTouches(now: Date): Promise<number> {
     // One selling mail a day per address: a touch waits, still due, while another of the address's leads was mailed.
     const address = await store.leadsForAddress(lead.email);
     if (!address.ok || Math.max(...address.leads.map(lastSellingAt)) > daysAfter(now, -1).getTime()) continue;
-    const outcome = await advanceLead(lead, now, null);
+    const outcome = await advanceLead(lead, now, null, checkouts);
     if (outcome.advanced) sent += 1;
   }
   return sent;
@@ -220,7 +223,8 @@ export type TouchOutcome =
 async function advanceLead(
   lead: LeadRow,
   now: Date,
-  expected: number | null
+  expected: number | null,
+  checkouts: () => ReturnType<typeof openedCheckouts>
 ): Promise<TouchOutcome> {
   const store = leadStore();
 
@@ -263,7 +267,10 @@ async function advanceLead(
   }
 
   // Reads only: a failed one leaves its part out and never holds the touch. The places are production's count, as the deadline mails'.
-  const [facts, places] = await Promise.all([noteFacts(lead), process.env.VERCEL_ENV === "production" ? placesTaken() : null]);
+  // A checkout opened since the last selling mail and by this touch's due time is this note's reason, so each opening is told once.
+  const due = lead.next_touch_at === null ? now.getTime() : Date.parse(lead.next_touch_at);
+  const checkout = ((await checkouts())?.get(lead.scan_id) ?? []).some((at) => at > lastSellingAt(lead) && at <= due);
+  const [facts, places] = await Promise.all([noteFacts(lead, checkout), process.env.VERCEL_ENV === "production" ? placesTaken() : null]);
   const mail = buildNurture({ email: lead.email, domain: lead.domain, touch, at: now, facts, left: places?.left ?? null });
   const result = await sendEmail({
     kind: "nurture",
@@ -309,5 +316,5 @@ export async function advanceOneTouch(a: {
     log({ leadId: a.leadId, outcome: "touch-not-sent", reason: "no-lead" });
     return { advanced: false, reason: "no-lead" };
   }
-  return advanceLead(read.lead, a.now, a.touchIndex);
+  return advanceLead(read.lead, a.now, a.touchIndex, () => openedCheckouts(a.now));
 }

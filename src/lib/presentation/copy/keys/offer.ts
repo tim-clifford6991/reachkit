@@ -190,6 +190,9 @@ export const OFFER_COPY = Object.freeze({
   "mail.note.missing.heading": "Your Site Is Missing {n} Pages",
   "mail.note.row.weWrite": "We write it",
   "mail.note.last": "This is our last note. You add one line; we do the rest.",
+  // A Checkout from the lead's report was opened or expired and not paid; it names the domain, never who opened it.
+  "mail.nurture.reason.checkout.title": "Checkout for {domain}, Not Finished",
+  "mail.nurture.reason.checkout.line": "A checkout for {domain} was opened and not finished. Start now: first pages in week 1, once your site is connected.",
   "mail.nurture.heading.1": "Your Other Missing Pages",
   "mail.nurture.heading.2": "Who AI Mentions Instead of You",
   "mail.nurture.heading.3": "Last Note: Pages Done for You",
