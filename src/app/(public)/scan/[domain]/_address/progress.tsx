@@ -160,9 +160,9 @@ export function useScanStages(p: {
         setScanId(body.scanId);
         return;
       }
-      // Admission refused, or the scan finished before this frame ran:
-      // re-resolve the address rather than inventing a state here.
-      router.refresh();
+      // The press says why it refused, on its own page; with no refusal the report is current, so the address is read again.
+      if (body.ok && body.refused !== undefined) router.push(`/scan/refused?domain=${p.domain}`);
+      else router.refresh();
     })();
     return () => {
       cancelled = true;

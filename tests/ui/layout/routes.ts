@@ -97,7 +97,10 @@ export const EXTRA_SEGMENT_VALUES: Readonly<Record<string, readonly string[]>> =
 };
 
 /** The query a page is swept with, where its bare address only redirects or a query changes its lines. */
-export const QUERY_FIXTURES: Readonly<Record<string, readonly string[]>> = {};
+export const QUERY_FIXTURES: Readonly<Record<string, readonly string[]>> = {
+  /** A refused press without JavaScript: the landing, a refusal's card and the cooldown's card. */
+  "/scan/refused": ["", "?domain=refused.example.com", "?domain=cooldown.example.com"],
+};
 
 /**
  * The approved screen every route is built against (issue #358).

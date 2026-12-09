@@ -31,13 +31,11 @@
 // arm and `ScanProgress` posts `/api/scan` from the browser on first
 // frame — REQ-001 c9's "never during server render", which is what keeps
 // a crawler, a prefetch or a refresh from spending money.
-import { MAINTENANCE_TICK_MINUTES } from "@/lib/config/constants";
 import { BOT_PROTECTION } from "@/lib/measure/challenge";
-import { admitFreeScan, type Admission, type NetworkKey } from "@/lib/scan/admission";
+import { admitFreeScan, type NetworkKey } from "@/lib/scan/admission";
 import { offersFreeScan } from "@/lib/scan/free-scan-offer";
 import { isDomainRemoved } from "@/lib/scan/removal";
 import { leadStore } from "@/lib/mail/leads/store";
-import { RUNNING_ROW_BOUND_S } from "@/lib/scan/stuck";
 import { parseDomain, type CanonicalDomain } from "@/lib/scan/domain";
 import type { StoredReport } from "@/lib/scan/report";
 import { readShownReport } from "@/lib/scan/shown-report";
@@ -45,59 +43,8 @@ import { hasSiteLogo } from "@/lib/site-profile/store";
 import { readsDifferently } from "@/lib/scan/derivation";
 import { correctionOffer, type CorrectionOffer } from "@/lib/market/coherence/offer";
 import type { AddressControl, AddressNotice, AddressRefusal, AddressState, WrittenPage } from "./state";
+import { noReportArm, refusalOf } from "./no-report";
 import { categoryOf } from "@/lib/scan/sections";
-
-const SECONDS_PER_MINUTE = 60;
-
-/** The refusing half of `Admission`, as the sentence shown beside a report or alone; `null` where nothing should be said.
- *  `in_flight` names "your network" only for another domain's scan: this domain's is joined. The counters name the network or this
- *  address; ReachKit's own stop says so in its own line (ADR-011). `cooldown` and `current` are no notice: the report's control already says it. */
-function refusalOf(admission: Exclude<Admission, { admit: true }>, now: Date): AddressRefusal | null {
-  switch (admission.refuse) {
-    case "hourly":
-    case "daily":
-      return { reason: "network-limit", retryAfterSeconds: admission.retryAfterSeconds };
-    // Issue 885's two bounds, each with its own sentence: one names the
-    // network's day, the other names this address's day and no network at
-    // all. Both promise a wait, and both waits are real — a counted row
-    // ages out of its window whatever anyone does.
-    case "network_daily":
-      return { reason: "network-day-limit", retryAfterSeconds: admission.retryAfterSeconds };
-    case "domain_daily":
-      return { reason: "domain-day-limit", retryAfterSeconds: admission.retryAfterSeconds };
-    // A running scan of this same domain is joined by Scan Again, so it is no refusal; only another domain's holds the network.
-    case "in_flight":
-      return admission.sameDomain ? null : { reason: "scan-running", retryAfterSeconds: inFlightWaitSeconds(admission.runningSince, now) };
-    case "switched_off":
-      return { reason: "stopped" };
-    // Admission fails closed on a read it cannot answer; row 2 already asked the removal table directly, so here it is an unread database, never a removal or a pause.
-    case "removed":
-    case "unreadable":
-      return { reason: "unavailable" };
-    case "cooldown":
-    case "current":
-      return null;
-  }
-}
-
-/** How long until the network holding a scan in flight is certainly free
- *  (issue #510). Not the pass's own ceiling: a pass the platform froze
- *  leaves its row `running` until the sweep clears it, and the sweep keys
- *  on `RUNNING_ROW_BOUND_S` (platform ceiling + sweep margin) from the
- *  row's `created_at`. A wait shorter than that would send the visitor
- *  back to be refused again. So the wait is the time left until that
- *  bound. At or past it the row is waiting on the next maintenance sweep,
- *  which runs every `MAINTENANCE_TICK_MINUTES`, so the wait is that
- *  interval, never 0 (review on PR #520). A refusal whose running
- *  row could not be re-read carries no clock, and the whole bound is the
- *  only figure that is still an upper bound. Whole seconds, rounded up,
- *  like admission's own waits. */
-function inFlightWaitSeconds(runningSince: Date | undefined, now: Date): number {
-  if (runningSince === undefined) return RUNNING_ROW_BOUND_S;
-  const clearsAtMs = runningSince.getTime() + RUNNING_ROW_BOUND_S * 1000;
-  const leftS = Math.ceil((clearsAtMs - now.getTime()) / 1000);
-  return leftS > 0 ? leftS : MAINTENANCE_TICK_MINUTES * SECONDS_PER_MINUTE;
-}
 
 /** REQ-001 c16: exactly one control that starts a new measurement, or
  *  none — never a second one beside it. The order is the precedence:
@@ -259,27 +206,7 @@ export async function resolveAddress(a: {
     };
   }
 
-  const admission = await admit();
-  if ("admit" in admission) return { kind: "starting", domain };
-
-  // 4. A scan for *this* domain is already running: join it rather than
-  //    starting a second (REQ-003 c7).
-  if (admission.refuse === "in_flight" && admission.sameDomain) {
-    const scanId = admission.runningScanId;
-    if (scanId !== undefined) return { kind: "scanning", domain, scanId };
-    return { kind: "starting", domain };
-  }
-
-  // 5. A scan here failed inside the cooldown window: one line, one manual
-  //    retry, nothing automatic (REQ-001 c16).
-  if (admission.refuse === "cooldown") return { kind: "cooldown", domain };
-
-  // 6. Any other refusal, with no stored report to put it beside.
-  const refusal = refusalOf(admission, now);
-  if (refusal !== null) return { kind: "refused", domain, refusal };
-
-  // 7. Nothing here yet, and nothing in the way.
-  return { kind: "starting", domain };
+  return noReportArm({ domain, network: a.network, now, removalClear: removal === "clear" });
 }
 
 /** R26: the scan's free page once it is written, read on every render; a refused one is no longer offered. Any
