@@ -207,7 +207,8 @@ function answerQuery(query: DbQuery): unknown[] | null {
   // appended so far.
   if (columns.has("id")) return [{ id: scanId, status: "running", stopped_reason: null, stage_events: recordedLog() }];
   // The pipeline adopting the row admission claimed.
-  if (columns.get("status") === "running" && columns.get("tier") === "free" && columns.has("domain")) {
+  const claimed = db.queries.some((q) => q.table === "scans" && q.verb === "insert");
+  if (claimed && columns.get("status") === "running" && columns.get("tier") === "free" && columns.has("domain")) {
     return [{ id: scanId, fromIncompleteRescan: false }];
   }
   // Every admission counter, the cooldown read, and the current-report

@@ -335,7 +335,7 @@ code=$(curl -sS -o "$start" -w '%{http_code}' --max-time 30 \
   || fail "$step" "POST /api/scan did not answer ($(tr -d '\n' < "$WORK/start.err"))"
 [ "$code" = 200 ] || fail "$step" "POST /api/scan answered $code: $(head -c 200 "$start")"
 SCAN_ID=$(sed -n 's/.*"scanId":"\([^"]*\)".*/\1/p' "$start")
-[ -n "$SCAN_ID" ] || fail "$step" "POST /api/scan claimed no scan (refused, or a stored report inside the re-scan window): $(head -c 200 "$start")"
+[ -n "$SCAN_ID" ] || fail "$step" "POST /api/scan claimed no scan: refused, or $DOMAIN has a report under ${RESCAN_WINDOW_D} days old, so give a domain not scanned in the last ${RESCAN_WINDOW_D} days: $(head -c 200 "$start")"
 ok "$step" "scanId $SCAN_ID"
 
 # ── 3. progress-first-frame ──────────────────────────────────────────────
@@ -384,15 +384,6 @@ while :; do
     ok "$step" "$first_stage → $(sed -n 's/.*"stage":"\([a-z_]*\)".*/\1/p' "$frames" | grep -v "^$first_stage$" | head -1) after $(secs "$(since_ms "$T0")")"
   fi
   if grep -q '"ending"' "$frames"; then
-    # An ending with no stage behind it measured nothing. §2: "a re-scan of
-    # the same domain inside 7 days serves the stored report and spends
-    # nothing" — the pass is admitted, gets an id, and ends `complete` at
-    # once. Every assertion below would then hold against a report this run
-    # did not produce, which is the false green this check exists to kill,
-    # so it is named and refused rather than walked past.
-    if [ "$advanced" != 1 ] && [ -z "$first_stage" ]; then
-      fail "$step" "the pass recorded no stage: $DOMAIN was scanned inside the ${RESCAN_WINDOW_D}-day re-scan window, so the stored report was served and nothing was measured — give a domain not scanned in the last ${RESCAN_WINDOW_D} days"
-    fi
     [ "$advanced" = 1 ] || fail "$step" "the pass ended without leaving its first stage ($first_stage)"
     break
   fi

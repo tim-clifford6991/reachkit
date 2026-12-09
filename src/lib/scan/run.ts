@@ -5,8 +5,6 @@
 // This file orders calls only: no arithmetic on a measured value, no parsing, no presentation, UI or app import.
 // A ceiling gives back what was measured: sections start `unmeasured / not_attempted` and fill as stages complete, never a 0 nobody measured.
 // Degradation never throws: a callee that raises becomes `undeterminable` at its stage. A pass `failed` only where it produced no report.
-// A free re-scan within seven days serves the stored report (§6.4) at no spend, closing the adopted row at 0¢; a correction always runs.
-import { FREE_RESCAN_WINDOW_D } from "@/lib/config/constants";
 import { captureInBackground } from "@/lib/analytics";
 import type { CostContext } from "@/lib/costs";
 import { nextCorrectionState, type CorrectionState } from "@/lib/market/coherence/state";
@@ -16,25 +14,20 @@ import { withScanBounds, withStoredPassSpend } from "./ceilings";
 import { advanceCorrectionState, readCorrectionFacts, registerCorrectionRunner } from "./correction";
 import { parseDomain } from "./domain";
 import { carrySpentCents, readSpentCents, registerRetryRunner, type RetryPart } from "./retry";
-import { readCurrentReport, readScanReport, type StoppedReason, type StoredReport, type Tier } from "./report";
+import { readScanReport, type StoppedReason, type StoredReport, type Tier } from "./report";
 import { emitEnding, type StageName } from "./stages";
 import { storeCurrentReport, type ScanStatus } from "./store";
 import { finishingOf } from "./finish-reads";
 import { passParameters, type PassTier } from "./pass/tier";
 import { freshSections } from "./pass/sections";
-import { adoptClaimedRow, claimPassRow, closeWithoutSpending } from "./pass/row";
+import { adoptClaimedRow, claimPassRow } from "./pass/row";
 import { runStages } from "./pass/sequence";
-import { awaitsMarketFromSearch } from "./pass/market";
 import { offeredCard } from "@/lib/mail/leads/writer";
 import { composeReport, score } from "./pass/compose";
 export { TIER_PARAMETERS } from "./pass/tier";
 export { claimOnboardingPass } from "./pass/row";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
-function wholeDaysBetween(from: Date, to: Date): number {
-  return Math.floor((to.getTime() - from.getTime()) / MS_PER_DAY);
-}
 
 // ── runScan ─────────────────────────────────────────────────────────────
 
@@ -125,27 +118,6 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
 
   // One of the product events, as the pass begins: not awaited, since no analytics vendor gets a second of the free ceiling. The subject is hashed in the seam.
   captureInBackground("scan_started", { subject: domain, tier });
-
-  // 2. §6.4's seven-day window — the free path's, per `servesStoredReport`.
-  if (a.correctionOf === undefined && a.retryOf === undefined && parameters.servesStoredReport) {
-    const stored = await readCurrentReport(domain);
-    if (
-      stored !== null &&
-      stored.complete &&
-      !awaitsMarketFromSearch(stored, startedAt) &&
-      wholeDaysBetween(stored.verdict.measuredAt, startedAt) < FREE_RESCAN_WINDOW_D
-    ) {
-      if (parameters.adoptsClaim) await closeWithoutSpending(scanId);
-      logPass({
-        scanId: stored.scanId,
-        tier,
-        stoppedReason: "complete",
-        status: "done",
-        because: "served_stored_report",
-      });
-      return { scanId: stored.scanId, status: "done" };
-    }
-  }
 
   // 3. The correction's own bookkeeping, read before the pass so the state
   //    machine is fed the value the offer was decided against.

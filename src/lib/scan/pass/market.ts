@@ -1,5 +1,5 @@
 // src/lib/scan/pass/market.ts — reading the market: the profile, the searches and the twelve chosen.
-import { BATTERY, MARKET_REMEASURE_H, PRICE_BOOK, SELECTION, TRACKED_PROMPTS } from "@/lib/config/constants";
+import { BATTERY, PRICE_BOOK, SELECTION, TRACKED_PROMPTS } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { deriveMarketSet, joinMarketSets, type SuggestionRow } from "@/lib/market/questions/market-set";
 import { phraseQuestions } from "@/lib/market/questions/phrase";
@@ -10,14 +10,12 @@ import { offeringSeeds, offeringsOf, spreadAcrossOfferings } from "@/lib/market/
 import { marketSeeds, measuredMarketOf, unjudged } from "@/lib/market/questions/measured";
 import type { Locale, Place } from "@/lib/locale/locales";
 import { localSearch } from "@/lib/locale/place";
-import { BOT_PROTECTION, type DomainMeasurement } from "@/lib/measure";
-import { HOME_WORDLESS } from "@/lib/measure/blank-page";
+import type { DomainMeasurement } from "@/lib/measure";
 import { unmeasured } from "@/lib/measure/measured";
 import { readSiteCategory } from "../site-category";
 import { STAGE_BUDGETS, affordsSeed, questionsAffordable } from "../budgets";
 import type { Bounds } from "../ceilings";
 import { searchFootprintOf, type ThinFootprint } from "../search-footprint";
-import type { StoredReport } from "../report";
 import { attempt, failed, localeOfPass, ownRankedValue, poolOf, type StageArgs, untyped } from "./sections";
 import { holdsTown, inPlace, outOfPlace, townFromPage } from "./place";
 import { sizeTrackedRivals } from "./rivals";
@@ -61,20 +59,6 @@ function roomForAnotherProfile(bounds: Bounds): boolean {
 /** Counts only: never a search, a title or a snippet. */
 function logMarketFromSearch(fields: { read: boolean; because?: ThinFootprint; searches?: number; descriptive?: number; pages?: number }): void {
   console.log(JSON.stringify({ event: "market_from_search", ...fields }));
-}
-
-/** Whether a stored report is one this build would measure further, so it is not served inside the re-scan window: bot protection kept the reader off
- *  and no market was read from search, or the site ranks, its market was not read and the pass is a day old. One whose listing was too thin is served as any other. */
-export function awaitsMarketFromSearch(report: StoredReport, now: Date): boolean {
-  if (report.market.kind !== "unmeasured") return false;
-  // A market the re-score withdrew, read off a page that was not the site's words.
-  if (report.market.because === BOT_PROTECTION || report.market.because === HOME_WORDLESS) return true;
-  if (report.market.because !== undefined) return false;
-  if (report.onPage.kind === "unmeasured" && report.onPage.because === BOT_PROTECTION) return true;
-  // A site that ranks whose market a vendor or the model did not answer for is read from its ranked rows now, but re-measured at most once a day,
-  // so a site that keeps failing costs at most one extra free pass a day.
-  const ageMs = now.getTime() - new Date(report.verdict.measuredAt).getTime();
-  return report.market.reason === "undeterminable" && report.ownRankedRows.length > 0 && ageMs >= MARKET_REMEASURE_H * 3_600_000;
 }
 
 /** §6.7 steps 1–4: profile → measured market → the twelve → their wording.

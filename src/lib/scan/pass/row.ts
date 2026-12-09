@@ -1,4 +1,4 @@
-// src/lib/scan/pass/row.ts — the scans row a pass writes to: adopted, claimed or closed at 0¢.
+// src/lib/scan/pass/row.ts — the scans row a pass writes to: adopted or claimed.
 import { dbAdmin } from "@/lib/db";
 import { parseDomain, type CanonicalDomain } from "../domain";
 import type { Tier } from "../report";
@@ -33,21 +33,6 @@ export async function adoptClaimedRow(a: {
     .limit(1);
   if (error) throw new Error(`runScan: could not read the claimed scan row: ${error.message}`);
   return data?.[0] ?? null;
-}
-
-/** Closes a row out without spending anything — the seven-day window's
- *  arm, where the stored report is served and no pass runs. */
-export async function closeWithoutSpending(scanId: string): Promise<void> {
-  const { error } = await untyped(dbAdmin())
-    .from<{ id: string }>("scans")
-    .update({
-      status: "done",
-      cost_cents: 0,
-      stopped_reason: "complete",
-      finished_at: new Date().toISOString(),
-    })
-    .eq("id", scanId);
-  if (error) throw new Error(`runScan: could not close the adopted row: ${error.message}`);
 }
 
 /** Inserts the `running` row a paid pass writes to, before any spend: `fetches.scan_id` and `opportunities.scan_id` reference it.

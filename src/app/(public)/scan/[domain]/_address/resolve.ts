@@ -31,9 +31,10 @@
 // arm and `ScanProgress` posts `/api/scan` from the browser on first
 // frame — REQ-001 c9's "never during server render", which is what keeps
 // a crawler, a prefetch or a refresh from spending money.
-import { FREE_RESCAN_WINDOW_D, MAINTENANCE_TICK_MINUTES } from "@/lib/config/constants";
+import { MAINTENANCE_TICK_MINUTES } from "@/lib/config/constants";
 import { BOT_PROTECTION } from "@/lib/measure/challenge";
 import { admitFreeScan, type Admission, type NetworkKey } from "@/lib/scan/admission";
+import { offersFreeScan } from "@/lib/scan/free-scan-offer";
 import { isDomainRemoved } from "@/lib/scan/removal";
 import { leadStore } from "@/lib/mail/leads/store";
 import { RUNNING_ROW_BOUND_S } from "@/lib/scan/stuck";
@@ -46,12 +47,7 @@ import { correctionOffer, type CorrectionOffer } from "@/lib/market/coherence/of
 import type { AddressControl, AddressNotice, AddressRefusal, AddressState, WrittenPage } from "./state";
 import { categoryOf } from "@/lib/scan/sections";
 
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const SECONDS_PER_MINUTE = 60;
-
-function wholeDaysBetween(from: Date, to: Date): number {
-  return Math.floor((to.getTime() - from.getTime()) / MS_PER_DAY);
-}
 
 /** The refusing half of `Admission`, mapped to the sentence the visitor is
  *  shown. `in_flight` for *another* domain is "a scan is already running
@@ -82,7 +78,9 @@ function refusalOf(admission: Exclude<Admission, { admit: true }>, now: Date): A
     case "removed":
     case "unreadable":
       return { reason: "unavailable" };
+    // `current` is the report's own control saying no, never a refusal beside it.
     case "cooldown":
+    case "current":
       return null;
   }
 }
@@ -111,12 +109,11 @@ function inFlightWaitSeconds(runningSince: Date | undefined, now: Date): number 
  *
  *   1. a correction that ran and produced no report offers its one retry
  *      (REQ-094 c7) — the most specific thing that just happened;
- *   2. a report the ceilings cut short offers "measure what's missing"
- *      (REQ-001 c14), and that offer is made once and does not chain, so a
- *      report that is itself the product of such a re-scan offers nothing;
- *   3. a report old enough that a re-scan is the visitor's route offers
+ *   2. otherwise `offersFreeScan`, the rule the claim also enforces: a
+ *      report the ceilings cut short offers "measure what's missing" once
+ *      (REQ-001 c14), and one old enough or awaiting its market offers
  *      "measure again" (REQ-001 c15);
- *   4. otherwise none.
+ *   3. otherwise none.
  *
  *  A refusal in force suppresses every control: offering a button that
  *  cannot spend is worse than offering none. */
@@ -128,13 +125,10 @@ function controlFor(a: {
 }): AddressControl {
   if (a.refused) return { kind: "none" };
   if (a.correctionRetryOffered) return { kind: "correction_retry" };
-  if (!a.report.complete) {
-    return a.report.fromIncompleteRescan ? { kind: "none" } : { kind: "rescan", because: "incomplete" };
-  }
-  if (wholeDaysBetween(a.report.verdict.measuredAt, a.now) >= FREE_RESCAN_WINDOW_D) {
-    return { kind: "rescan", because: "age" };
-  }
-  return { kind: "none" };
+  const offer = offersFreeScan(a.report, a.now);
+  if (!offer.offers) return { kind: "none" };
+  // A report awaiting its market is offered "Scan Again", unless it already offers the incomplete re-scan.
+  return { kind: "rescan", because: !a.report.complete && !a.report.fromIncompleteRescan ? "incomplete" : "age" };
 }
 
 /** At most one line beside the report, in the order the most specific true

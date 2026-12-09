@@ -43,7 +43,7 @@ import { advanceCorrectionState, correctionRunner, readCorrectionFacts } from "@
 // `scanning_unavailable` — a refusal that would be untrue.
 import "@/lib/scan/run";
 import { parseDomain, type DomainProblem } from "@/lib/scan/domain";
-import { networkAdmits, networkKeyOf } from "@/lib/scan/admission";
+import { networkAdmits, networkKeyOf, runningFreeScanOf } from "@/lib/scan/admission";
 import { CATEGORY_MAX } from "@/lib/scan/stages";
 
 /** Every way a submission can be turned down, as one flat vocabulary.
@@ -147,6 +147,9 @@ async function handle(
   }
   const network = networkKeyOf(request.headers);
   if (!(await networkAdmits(network))) return refuse("limited");
+
+  // A free scan of this domain is measuring it now: refused before the state advances, so neither attempt is used.
+  if (await runningFreeScanOf(parsed.domain)) return refuse("already_running");
 
   // Two submissions racing for one report resolve here, in Postgres: the
   // loser is told a correction is already under way, which is true.

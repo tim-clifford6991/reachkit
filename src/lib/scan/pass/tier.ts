@@ -30,9 +30,6 @@ export interface TierParameters {
   /** A free scan is never started outside admission control: it adopts the claimed row and never inserts a second. A first pass adopts the row setup
    *  claimed on accepting the address (`claimOnboardingPass`), so the rival suggestion it spends has a row to ledger against. */
   adoptsClaim: boolean;
-  /** §6.4: "A free re-scan of the same domain within 7 days serves the stored report". Free only: the weekly pass must replace a five-day-old report,
-   *  and a first pass reuses a fresh free scan through §6.4's cache windows instead, which spends nothing and still measures. */
-  servesStoredReport: boolean;
   /** §6.4 never pulls per-rival `ranked_keywords` on the free path; §6.3's paid list buys `ranked_keywords`@100 ×rivals monthly.
    *  The monthly cadence is the cache window's (`CACHE_WINDOWS_D.rival`), not a second schedule: a weekly pass inside it spends nothing. */
   sizesRivals: boolean;
@@ -101,7 +98,6 @@ export const TIER_PARAMETERS: Readonly<Record<PassTier, TierParameters>> = Objec
     ceilingS: TIMING.reportCeilingS,
     serpFanout: PAID_SERP_FANOUT,
     adoptsClaim: true,
-    servesStoredReport: true,
     sizesRivals: false,
     rivalResizes: null,
     battery: false,
@@ -132,7 +128,6 @@ export const TIER_PARAMETERS: Readonly<Record<PassTier, TierParameters>> = Objec
     ceilingS: TIMING.paidPassCeilingS,
     serpFanout: PAID_SERP_FANOUT,
     adoptsClaim: false,
-    servesStoredReport: false,
     sizesRivals: true,
     rivalResizes: WEEKLY_RIVAL_RESIZES,
     battery: true,
