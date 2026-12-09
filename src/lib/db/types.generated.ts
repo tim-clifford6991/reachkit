@@ -1466,6 +1466,7 @@ export type Database = {
           stopped_reason: string
           supersedes_scan_id: string | null
           tier: string
+          tile_reads: Json | null
           week_start: string | null
           report_md5: string | null
         }
@@ -1500,6 +1501,7 @@ export type Database = {
           stopped_reason?: string
           supersedes_scan_id?: string | null
           tier: string
+          tile_reads?: Json | null
           week_start?: string | null
         }
         Update: {
@@ -1533,6 +1535,7 @@ export type Database = {
           stopped_reason?: string
           supersedes_scan_id?: string | null
           tier?: string
+          tile_reads?: Json | null
           week_start?: string | null
         }
         Relationships: [
@@ -2150,6 +2153,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      tile_reads_of: { Args: { report: Json }; Returns: Json }
     }
     Enums: {
       [_ in never]: never
