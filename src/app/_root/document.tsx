@@ -72,6 +72,7 @@ import { fontVariables } from "@/ui/fonts";
 import { THEME_SCRIPT } from "../_theme/theme";
 import { Answers } from "../_toast/Answers";
 import { NavigatedFlag } from "@/ui/navigated";
+import { WebVitals } from "./web-vitals";
 
 export default function ReachKitDocument({ children }: { children: React.ReactNode }): React.JSX.Element {
   // `suppressHydrationWarning`: the script sets `data-theme` on `<html>`
@@ -102,6 +103,8 @@ export default function ReachKitDocument({ children }: { children: React.ReactNo
             URL state and holds none. */}
         <Answers />
         <NavigatedFlag />
+        {/* Real visitors' load times; `(hosted)` has its own root layout, so a customer's page never carries it. */}
+        <WebVitals />
       </body>
     </html>
   );

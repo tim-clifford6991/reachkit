@@ -34,13 +34,13 @@ beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => {});
 });
 
-describe("the closed list — four events, and the type admits no fifth", () => {
-  it("is exactly the owner's four", () => {
-    expect([...ANALYTICS_EVENTS]).toEqual(["scan_started", "start_pressed", "paid", "draft_published"]);
+describe("the closed list — five events, and the type admits no sixth", () => {
+  it("is exactly the owner's five", () => {
+    expect([...ANALYTICS_EVENTS]).toEqual(["scan_started", "start_pressed", "paid", "draft_published", "web_vitals"]);
   });
 
-  it("a fifth event does not compile", () => {
-    // @ts-expect-error — "lead_captured" is not one of the four
+  it("a sixth event does not compile", () => {
+    // @ts-expect-error — "lead_captured" is not one of the five
     void (() => capture("lead_captured", { subject: "a" }));
   });
 });
