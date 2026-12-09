@@ -70,6 +70,7 @@ import { verdict } from "@/lib/opportunities/verdicts/verdict";
 import { takeDownStanding } from "@/lib/publish/take-down/standing";
 import { askedAs, doneWhen } from "../../calendar/store";
 import type { Choice } from "@/lib/opportunities/derive/explain";
+import type { Opportunity } from "@/lib/opportunities/types";
 import { pageTargetOf } from "../../_shell/page-target";
 import {
   HELD_KEY,
@@ -316,46 +317,42 @@ export function rulesFailedOf(ruleFailures: unknown): boolean {
   return (readRecordedRules(ruleFailures) ?? []).some((failure) => stops(failure));
 }
 
-/** The engine's own read, with every way it can fail folded into `null`.
- *  Lazily, the way this screen reaches nothing else at module load: a
- *  static import of the engine barrel from here would pull its store into
- *  every module that names this file's types. */
-async function readChoice(opportunityId: string): Promise<Choice | null> {
+/** The opportunity this page answers, read once for every block that needs it, any failure folded into `null`. Lazily:
+ *  a static import of the engine barrel would pull its store into every module that names this file's types. */
+async function readOpportunity(opportunityId: string | null): Promise<{ opportunity: Opportunity; choice: Choice } | null> {
+  if (opportunityId === null) return null;
   try {
-    const { explainChoice } = await import("@/lib/opportunities");
-    return await explainChoice(opportunityId);
+    const { opportunityById, choiceOf } = await import("@/lib/opportunities");
+    const opportunity = await opportunityById(opportunityId);
+    return opportunity === null ? null : { opportunity, choice: choiceOf(opportunity) };
   } catch {
     return null;
   }
 }
 
-/**
- * What this page is for (issue 867): the opportunity §7 chose, read through
- * the same `explainChoice` the day panel reads, and projected by the same
- * `pageTargetOf`. The draft screen and the calendar therefore state one
- * fact one way.
- *
- * `unknown` covers every way there is nothing to state — a draft written
- * before the column was filled, and a row whose opportunity has been purged
- * — and the screen words one sentence for it rather than a block of blanks.
- * A read that throws is `unknown` too: this block explains a page, and a
- * page is still readable without it.
- */
 /** The search this page targets, or `""` for a row that targets none (a
  *  Fix) or one that could not be read. #928's check is about a topic, and a
  *  page with no topic is compared against nothing. */
-async function targetQueryOf(opportunityId: string | null): Promise<string> {
-  if (opportunityId === null) return "";
-  const choice = await readChoice(opportunityId);
+function targetQueryOf(choice: Choice | null): string {
   if (choice === null || choice.evidence.family === "fix") return "";
   return choice.evidence.query;
 }
 
-async function targetOf(opportunityId: string | null): Promise<DraftTarget> {
-  if (opportunityId === null) return { kind: "unknown" };
-  const choice = await readChoice(opportunityId);
+/**
+ * What this page is for (issue 867): the opportunity §7 chose, read as the
+ * same `Choice` the day panel reads, and projected by the same
+ * `pageTargetOf`. The draft screen and the calendar therefore state one
+ * fact one way.
+ *
+ * `unknown` covers every way there is nothing to state — a draft written
+ * before the column was filled, a row whose opportunity has been purged, and
+ * a read that threw — and the screen words one sentence for it rather than a
+ * block of blanks: this block explains a page, and a page is still readable
+ * without it.
+ */
+function targetOf(choice: Choice | null): DraftTarget {
   if (choice === null) return { kind: "unknown" };
-  const search = choice.evidence.family === "fix" ? "" : choice.evidence.query;
+  const search = targetQueryOf(choice);
   const target = pageTargetOf({
     choice,
     askedAs: askedAs(choice, search),
@@ -394,29 +391,27 @@ async function targetOf(opportunityId: string | null): Promise<DraftTarget> {
  * 500'd because a `sites` select failed would be trading the whole of the
  * feature for part of one.
  */
-async function ruleFactsOf(siteId: string, opportunityId: string | null): Promise<RuleFacts> {
+async function ruleFactsOf(siteId: string, read: Promise<{ opportunity: Opportunity } | null>): Promise<RuleFacts> {
   try {
-    // Lazily, like `readChoice` below it and for the same reason: a static
+    // Lazily, like `readOpportunity` above and for the same reason: a static
     // import of the engine's store from here would pull it into every
     // module that names this file's types.
     const { generateStore } = await import("@/lib/generate/store");
-    const site = await generateStore().siteFacts(siteId);
+    const [site, opportunity] = await Promise.all([generateStore().siteFacts(siteId), read]);
     if (site === null) return NO_RULE_FACTS;
 
-    if (opportunityId === null) {
+    if (opportunity === null) {
       return { doNotClaim: site.doNotClaim, rivals: site.rivals, queries: [], pageType: null };
     }
-    const { opportunityById } = await import("@/lib/opportunities");
     const { targetSearches } = await import("@/lib/generate/pipeline");
     const { pageTypeOf } = await import("@/lib/opportunities/page-type");
-    const opportunity = await opportunityById(opportunityId);
     return {
       doNotClaim: site.doNotClaim,
       rivals: site.rivals,
       // The battery's own projection of "the searches this row targets",
       // not a second reading of the same columns.
-      queries: opportunity === null ? [] : targetSearches(opportunity),
-      pageType: opportunity === null ? null : pageTypeOf(opportunity),
+      queries: targetSearches(opportunity.opportunity),
+      pageType: pageTypeOf(opportunity.opportunity),
     };
   } catch (error) {
     console.warn(JSON.stringify({ event: "draft_rule_facts_unread", detail: String(error) }));
@@ -440,15 +435,17 @@ async function ruleFactsOf(siteId: string, opportunityId: string | null): Promis
  */
 async function knownCheckFor(a: {
   siteId: string;
-  query: string;
+  query: Promise<string>;
   body: string;
 }): Promise<KnownCheck | null> {
   try {
     const { knownContentCount, knownContentNear, closestKnown } = await import("@/lib/known-content");
-    const pages = await knownContentCount(a.siteId);
+    const [pages, [query, near]] = await Promise.all([
+      knownContentCount(a.siteId),
+      a.query.then(async (query) => [query, query.trim() === "" ? [] : await knownContentNear({ siteId: a.siteId, query })] as const),
+    ]);
     if (pages === 0) return null;
-    const near = a.query.trim() === "" ? [] : await knownContentNear({ siteId: a.siteId, query: a.query });
-    const match = closestKnown({ query: a.query }, near);
+    const match = closestKnown({ query }, near);
     return {
       pages,
       closest:
@@ -508,10 +505,24 @@ export async function readDraftRow(a: {
   const lastSaved = stringAt(row.meta, "last_saved_at");
   // One clock read for the screen: every fact's age is as of this read.
   const at = clock();
-  // What became of this page (#217). One further read, made only once the row above has proved this account owns the
-  // draft — asking first would answer about a page the caller may not see. `pageRecordFor` is the one read behind every
-  // surface that states a page's standing; nothing here re-derives liveness from a column.
-  const record = await pageRecordFor(a.draftId);
+  // Only after the row above proves ownership (asking first would answer about a page the caller may not see), all at once.
+  const opportunity = readOpportunity(row.opportunity_id);
+  const choice = opportunity.then((read) => read?.choice ?? null);
+  const [[record, live], cause, target, knownCheck, ruleFacts] = await Promise.all([
+    // What became of this page (#217): `pageRecordFor` is the one read behind every surface that states a page's
+    // standing; nothing here re-derives liveness from a column.
+    pageRecordFor(a.draftId).then(
+      async (record) => [record, record?.address.offered === true ? await liveOfDraft(client, a.site.siteId, a.draftId, record.address.url, at) : null] as const,
+    ),
+    // Only a page still on its way can be held by the paid check.
+    ["in_review", "approved", "publishing", "failed"].includes(row.state)
+      ? import("@/lib/account/billing").then(({ accessCause }) => accessCause(a.site.siteId))
+      : undefined,
+    choice.then(targetOf),
+    // What the site already has, and the closest of it to this page.
+    knownCheckFor({ siteId: a.site.siteId, query: choice.then(targetQueryOf), body: bodyMd }),
+    ruleFactsOf(a.site.siteId, opportunity),
+  ]);
   const { pack } = packAt(row.meta, at);
 
   return {
@@ -556,12 +567,10 @@ export async function readDraftRow(a: {
     // §9's veto window, and only where one is running: a page that is not
     // awaiting review has no time at which doing nothing publishes it.
     autoApprovesAt: row.state === "in_review" && row.veto_deadline !== null ? new Date(row.veto_deadline) : null,
-    // Only a page still on its way can be held by the paid check.
-    held: ["in_review", "approved", "publishing", "failed"].includes(row.state) ? HELD_KEY[await (await import("@/lib/account/billing")).accessCause(a.site.siteId)] : undefined,
+    held: cause === undefined ? undefined : HELD_KEY[cause],
     lastSavedAt: lastSaved === null ? null : new Date(lastSaved),
     record,
-    // The page's own publication, after the same ownership proof.
-    live: record?.address.offered === true ? await liveOfDraft(client, a.site.siteId, a.draftId, record.address.url, at) : null,
+    live,
     takeDown: takeDownStanding({
       state: row.state as State,
       transitions: row.transitions,
@@ -571,19 +580,10 @@ export async function readDraftRow(a: {
     }),
     recordedChecks: recordedChecks(row.rule_failures, readRecordedRun(row.meta)),
     rulesFailed: rulesFailedOf(row.rule_failures),
-    // Read after the row above proved this account owns the draft, like the
-    // page record: asking first would answer about a page the caller may
-    // not see.
-    target: rewriteWhy(await targetOf(row.opportunity_id), row.meta),
-    // After the same ownership proof: what the site already has, and the closest of it to this page.
-    knownCheck: await knownCheckFor({
-      siteId: a.site.siteId,
-      query: await targetQueryOf(row.opportunity_id),
-      body: bodyMd,
-    }),
+    target: rewriteWhy(target, row.meta),
+    knownCheck,
     timeZone: a.site.timeZone,
-    // Read after the row above proved this account owns the draft, like the page record and the target.
-    ruleFacts: await ruleFactsOf(a.site.siteId, row.opportunity_id),
+    ruleFacts,
   };
 }
 
@@ -599,16 +599,12 @@ async function liveOfDraft(client: MinimalClient, siteId: string, draftId: strin
   const reading = readingOf(row.search_reading);
   const since = new Date(row.published_at!);
   const label = reading === null ? null : verdict(reading, at);
-  return {
-    since,
-    url,
-    wordpress: row.destination === "wordpress",
-    reading,
-    label,
-    visits: row.destination === "wordpress" ? "wordpress" : await readVisits({ siteId, now: at, firstLive: since, publicationId: row.id }).catch(() => null),
-    planned: label === "not_moving" ? await plannedUpdateOf(siteId, url) : null,
-    edit: await liveEditOf(siteId, draftId),
-  };
+  const [visits, planned, edit] = await Promise.all([
+    row.destination === "wordpress" ? ("wordpress" as const) : readVisits({ siteId, now: at, firstLive: since, publicationId: row.id }).catch(() => null),
+    label === "not_moving" ? plannedUpdateOf(siteId, url) : null,
+    liveEditOf(siteId, draftId),
+  ]);
+  return { since, url, wordpress: row.destination === "wordpress", reading, label, visits, planned, edit };
 }
 
 /** A read that fails draws no *Edit this page* rather than failing the screen. */
