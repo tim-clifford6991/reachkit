@@ -1,6 +1,6 @@
 // The page in flight, as Publishing's timeline and Billing's first-week line state it: read off the shell, never a second drafts read.
 import { formatShortDay, formatTime } from "../_shell/format";
-import type { ShellModel } from "../_shell/model";
+import type { WaitingPage } from "../_shell/model";
 
 /** Written moments in the site's zone; `null` where nothing is scheduled. */
 export interface NextPage {
@@ -19,7 +19,7 @@ export function formatMoment(at: Date, timeZone: string): string {
 /** The page waiting on the customer, else the next scheduled publish. It is
  *  written and mailed one stop window before it goes live. */
 export function nextPageOf(
-  shell: Pick<ShellModel, "review" | "publishing" | "timeZone">,
+  shell: { review: WaitingPage | null; publishing: { next: Date | null }; timeZone: string },
   vetoHours: number
 ): NextPage {
   const liveAt = shell.review === null ? shell.publishing.next : shell.review.goesLiveAt;

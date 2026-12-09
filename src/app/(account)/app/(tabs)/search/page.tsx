@@ -11,7 +11,7 @@ import { Suspense } from "react";
 import { ArrowRight } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
 import { formatCount, formatShortDay, formatTime } from "../../_shell/format";
-import { readShell } from "../../_shell/provider";
+import { readNextDueOn, readPublishNext, readZone } from "../../_shell/provider";
 import { readPlanned } from "../../_overview/google-pages";
 import { readRivals } from "../../_overview/rivals-provider";
 import type { PresenceCard } from "../../_overview/rivals-model";
@@ -53,7 +53,7 @@ function RivalsCard(p: { card: PresenceCard }): React.JSX.Element | null {
 
 export default async function SearchTabPage(p: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<React.JSX.Element> {
   const params = await p.searchParams;
-  const [shell, tiles, planned, rivals] = await Promise.all([readShell(), readTiles(0, false), readPlanned(), readRivals().catch(() => null)]);
+  const [timeZone, nextDueOn, publishing, tiles, planned, rivals] = await Promise.all([readZone(), readNextDueOn(), readPublishNext(), readTiles(0, false), readPlanned(), readRivals().catch(() => null)]);
   // Unread rows are an error, never the no-pages line.
   if (tiles === null) throw new Error("search: tiles unreadable");
   const { all } = loadShowAll(params);
@@ -70,8 +70,8 @@ export default async function SearchTabPage(p: { searchParams: Promise<Record<st
     "not-yet": copy("overview.google.filter.not-yet", { m: n(notYet.length) }),
   };
   const rows = show === "showing" ? on : show === "not-yet" ? notYet : [...on, ...notYet];
-  const next = shell.publishing.next;
-  const read = readAt === null ? null : formatShortDay(new Date(readAt), shell.timeZone);
+  const next = publishing.next;
+  const read = readAt === null ? null : formatShortDay(new Date(readAt), timeZone);
 
   return (
     <div className={OVERVIEW} data-testid="search-tab">
@@ -87,7 +87,7 @@ export default async function SearchTabPage(p: { searchParams: Promise<Record<st
       {live === 0 ? (
         <p className={`max-w-prose ${INK}`} data-testid="google-none">
           {copy("overview.google.none")}
-          {next === null ? null : ` ${copy("overview.google.none.next", { day: formatShortDay(next, shell.timeZone), time: formatTime(next, shell.timeZone) })}`}
+          {next === null ? null : ` ${copy("overview.google.none.next", { day: formatShortDay(next, timeZone), time: formatTime(next, timeZone) })}`}
         </p>
       ) : (
         <>
@@ -99,9 +99,9 @@ export default async function SearchTabPage(p: { searchParams: Promise<Record<st
           <GoogleTable
             rows={rows}
             all={all}
-            next={formatShortDay(shell.nextDueOn, shell.timeZone)}
+            next={formatShortDay(nextDueOn, timeZone)}
             planned={planned}
-            empty={!counted ? copy("overview.google.empty.due", { date: formatShortDay(shell.nextDueOn, shell.timeZone) }) : copy(show === "not-yet" ? "overview.google.empty.not-yet" : "overview.google.empty.showing")}
+            empty={!counted ? copy("overview.google.empty.due", { date: formatShortDay(nextDueOn, timeZone) }) : copy(show === "not-yet" ? "overview.google.empty.not-yet" : "overview.google.empty.showing")}
             checked={read === null ? null : copy("overview.detail.checked", { date: read })}
           />
         </>

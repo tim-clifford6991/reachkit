@@ -8,7 +8,7 @@ import type React from "react";
 import type { Metadata } from "next";
 import { copy } from "@/lib/presentation/copy";
 import { formatShortDay } from "../../_shell/format";
-import { readShell } from "../../_shell/provider";
+import { readLastPass, readZone } from "../../_shell/provider";
 import { readRivals } from "../../_overview/rivals-provider";
 import { readPlanned } from "../../_overview/google-pages";
 import { formatCount } from "../../_overview/present";
@@ -33,26 +33,19 @@ function aiLine(model: RivalsModel, answers: AiAnswers | null): string | null {
 }
 
 export default async function RivalsTabPage(p: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<React.JSX.Element> {
-  const [shell, model, planned, tiles, { all }] = await Promise.all([
-    readShell(),
-    readRivals(),
-    readPlanned(),
-    readTiles(0, false),
-    p.searchParams.then(loadShowAll),
-  ]);
+  const [timeZone, pass, model, planned, tiles, { all }] = await Promise.all([readZone(), readLastPass(), readRivals(), readPlanned(), readTiles(0, false), p.searchParams.then(loadShowAll)]);
   const { firstPage, measuredAt } = model;
   const shown = model.rows.length > 0;
 
   // Before the first Monday the tile's own reading is the deep pass's; a newer failed pass keeps the last places.
   const start = tiles !== null && tiles.search.readAt === null;
-  const pass = shell.pass;
   const failed = measuredAt !== null && pass?.kind === "ended" && pass.end.outcome === "failed" && Date.parse(pass.end.at) > measuredAt.getTime();
   const measured =
     measuredAt === null
       ? null
       : failed
-        ? copy("overview.rivals.failed", { date: formatShortDay(measuredAt, shell.timeZone) })
-        : copy(start ? "overview.rivals.start" : "overview.detail.checked", { date: formatShortDay(measuredAt, shell.timeZone) });
+        ? copy("overview.rivals.failed", { date: formatShortDay(measuredAt, timeZone) })
+        : copy(start ? "overview.rivals.start" : "overview.detail.checked", { date: formatShortDay(measuredAt, timeZone) });
 
   // No tracked competitor counted: the site's column alone, and who holds those first pages (SPEC §4, 2026-10-09).
   const columns = firstPage.noRival ? [] : [...firstPage.rivals].sort((a, b) => b.count - a.count);

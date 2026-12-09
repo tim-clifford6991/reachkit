@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { copy } from "@/lib/presentation/copy";
 import { formatCount, formatShortDay, formatTime } from "../../_shell/format";
-import { readShell } from "../../_shell/provider";
+import { readNextDueOn, readPublishNext, readZone } from "../../_shell/provider";
 import { loadFrom, loadShowAll, OVERVIEW } from "../../_overview/frame";
 import { checkedOf, liveRowsOf, LivePages } from "../../_overview/LivePages";
 import { TabHead } from "../../_overview/TabHead";
@@ -19,13 +19,12 @@ export const metadata: Metadata = { title: copy("meta.app.pages.title") };
 const INK = "min-w-0 text-sm text-base-content/70";
 
 export default async function PagesLivePage(p: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<React.JSX.Element> {
-  const [shell, tiles, { all }, { from }] = await Promise.all([readShell(), readTiles(0, false), p.searchParams.then(loadShowAll), p.searchParams.then(loadFrom)]);
+  const [tz, nextDueOn, publishing, tiles, { all }, { from }] = await Promise.all([readZone(), readNextDueOn(), readPublishNext(), readTiles(0, false), p.searchParams.then(loadShowAll), p.searchParams.then(loadFrom)]);
   if (tiles === null) throw new Error("pages: tiles unreadable");
-  const tz = shell.timeZone;
-  const rows = liveRowsOf(tiles, shell.nextDueOn, tz);
+  const rows = liveRowsOf(tiles, nextDueOn, tz);
   const checked = checkedOf(tiles);
-  const next = shell.publishing.next;
-  const paused = next === null && shell.publishing.because === "publishing_paused";
+  const next = publishing.next;
+  const paused = next === null && publishing.because === "publishing_paused";
 
   return (
     <div className={OVERVIEW} data-testid="pages-tab">

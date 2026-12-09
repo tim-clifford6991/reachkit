@@ -27,6 +27,7 @@
 // switch, and the day's spend ceiling read from the ledger the cost seam
 // refuses from. A pass stored `degraded` — a thin market is one — is not a
 // stop, and `readStop` does not read `scans` at all.
+import { cache } from "react";
 import { dbAdmin } from "@/lib/db";
 import { now as clock } from "@/lib/config/now";
 import { critical, needsYouOf } from "@/lib/publish/record/needs-you";
@@ -297,39 +298,79 @@ async function plannedTopics(siteId: string, today: string): Promise<ComingDay[]
   }
 }
 
-/**
- * Everything §4.4's frame states about one real account.
- *
- * Nine reads, all of them projections, run together: nothing here depends on
- * anything else here, and a screen that waited on them in sequence would be
- * six round trips deep before it drew a sidebar.
- */
-export async function readShellFacts(site: ShellSite): Promise<ShellFacts> {
-  const { isPublishingOn } = await import("@/lib/publish/switch");
-  // The frame's one clock read, through the seam (issue #305). The shell
-  // draws on every `/app` screen, so a wall clock here would move every
-  // signed-in baseline whatever the screen under it did.
-  const now = clock();
+/** The weekly clock's next date. */
+export const readDueOn = cache((site: ShellSite): Promise<Date> => nextDueOn({ siteId: site.siteId, now: clock() }));
 
-  // The switch and the destination are read first: whether there is a next
-  // publish at all depends on both (see `nextScheduled`).
-  const [publishingOn, addressWaiting, access] = await Promise.all([
+/** This site's own Mondays and which of them were measured. */
+export const readMeasuredWeeks = cache((site: ShellSite) => measuredWeeksOf({ site, now: clock() }));
+
+export const readPass = cache((site: ShellSite) => lastPass(site.siteId));
+
+export const readBlog = cache((site: ShellSite) => blogAddress(site.siteId));
+
+const readWaiting = cache((site: ShellSite) => waiting(site.siteId));
+
+/**
+ * Whether a page goes live on its own next, and every cause that can hold it.
+ *
+ * Five reads at once: the switch, the destination and billing decide whether
+ * the soonest page on its way is a next publish at all (see `nextScheduled`).
+ */
+export const readPublish = cache(async function readPublish(site: ShellSite) {
+  const { isPublishingOn } = await import("@/lib/publish/switch");
+  const [publishingOn, addressWaiting, access, pages, stopped] = await Promise.all([
     isPublishingOn(site.siteId),
     destinationWaiting(site.siteId),
     import("@/lib/account/billing").then((billing) => billing.accessCause(site.siteId)),
+    pagesOnTheirWay(site.siteId),
+    readStop(),
   ]);
   const held = addressWaiting || access !== "active";
+  return {
+    held,
+    pages: pages ?? [],
+    next: nextScheduled(pages ?? [], publishingOn && !held),
+    stopped,
+    // Each cause read as its own fact. `resolveNoPublish` picks between them
+    // by ADR-011's precedence — never by whichever this file tested first.
+    noPublishCauses: {
+      // A billing store that cannot be read holds pages as ReachKit's own stop: it asks the customer for nothing.
+      reachkit_stopped: stopped !== null || access === "unreadable",
+      unpaid: access === "past_due",
+      ended: access === "ended",
+      address_waiting: addressWaiting,
+      publishing_paused: !publishingOn,
+    },
+  };
+});
 
-  const today = localDate(now, site.timeZone);
-  const [weeks, firstDueOn, pass, waits, blog, pages, topics, stopped, hasLogo] = await Promise.all([
-    measuredWeeksOf({ site, now }),
-    nextDueOn({ siteId: site.siteId, now }),
-    lastPass(site.siteId),
-    waiting(site.siteId),
-    blogAddress(site.siteId),
-    pagesOnTheirWay(site.siteId),
+/** The page the *Waiting for you* card names. The day's hold keeps every page back until the destination connects
+ *  and the site is paid for, so no go-live time is true until then. */
+export const readReview = cache(async function readReview(site: ShellSite): Promise<WaitingPage | null> {
+  const [{ review }, { held }] = await Promise.all([readWaiting(site), readPublish(site)]);
+  return review === null || !held ? review : { ...review, goesLiveAt: null };
+});
+
+/**
+ * Everything §4.4's frame states about one real account.
+ *
+ * Every read runs together: nothing here depends on anything else here, and
+ * a page that draws one fact calls that fact's reader, which this shares.
+ */
+export async function readShellFacts(site: ShellSite): Promise<ShellFacts> {
+  // The frame's one clock read, through the seam (issue #305). The shell
+  // draws on every `/app` screen, so a wall clock here would move every
+  // signed-in baseline whatever the screen under it did.
+  const today = localDate(clock(), site.timeZone);
+  const [weeks, firstDueOn, pass, waits, review, blog, publish, topics, hasLogo] = await Promise.all([
+    readMeasuredWeeks(site),
+    readDueOn(site),
+    readPass(site),
+    readWaiting(site),
+    readReview(site),
+    readBlog(site),
+    readPublish(site),
     plannedTopics(site.siteId, today),
-    readStop(),
     logoStored(site.domain),
   ]);
 
@@ -342,22 +383,11 @@ export async function readShellFacts(site: ShellSite): Promise<ShellFacts> {
     firstDueOn,
     pass,
     waiting: waits.count,
-    // The day's hold keeps every page back until the destination connects and the site is paid for, so
-    // no go-live time is true until then.
-    review: waits.review === null || !held ? waits.review : { ...waits.review, goesLiveAt: null },
+    review,
     blog,
-    next: nextScheduled(pages ?? [], publishingOn && !held),
-    coming: [...(pages ?? []).flatMap((row) => comingPage(row, today, site.timeZone)), ...topics],
-    stopped,
-    // Each cause read as its own fact. `resolveNoPublish` picks between them
-    // by ADR-011's precedence — never by whichever this file tested first.
-    noPublishCauses: {
-      // A billing store that cannot be read holds pages as ReachKit's own stop: it asks the customer for nothing.
-      reachkit_stopped: stopped !== null || access === "unreadable",
-      unpaid: access === "past_due",
-      ended: access === "ended",
-      address_waiting: addressWaiting,
-      publishing_paused: !publishingOn,
-    },
+    next: publish.next,
+    coming: [...publish.pages.flatMap((row) => comingPage(row, today, site.timeZone)), ...topics],
+    stopped: publish.stopped,
+    noPublishCauses: publish.noPublishCauses,
   };
 }
