@@ -53,7 +53,7 @@ import type { HostedAnswer } from "@/app/(hosted)/edge";
 import { isFixtureDomain } from "@/app/(public)/scan/[domain]/_fixture/domains";
 import { GATE_PATH_HEADER } from "@/app/(account)/setup/gate";
 import { movedAnswer } from "@/app/(public)/_seo/moved";
-import { contentSecurityPolicy, isStaticHost, isStaticPage } from "@/app/_root/csp";
+import { contentSecurityPolicy, nonceRoute, type ScriptRule } from "@/app/_root/csp";
 // Three names, one home (issue #35). `src/lib/account/identity/addresses.ts`
 // imports nothing at all — precisely so this file can share the session
 // cookie's name and the two routes with the module that issues them,
@@ -71,12 +71,14 @@ import type { CookieToSet } from "@/lib/account/identity/auth";
 // *request* header the proxy set — `parseRequestHeaders` in
 // `next/dist/server/app-render/app-render.js` looks for
 // `content-security-policy` among the incoming headers and extracts
-// `'nonce-…'` from it. So this file sets the policy twice on each request:
-// once onto the headers forwarded to the render (which is what makes Next
-// stamp `nonce` on every script tag it emits) and once onto the response
-// (which is what makes the browser enforce it). `next.config.ts` keeps the
-// headers that are the same on every request, and the fixed policy of the
-// static pages this file's `matcher` skips on ReachKit's hosts.
+// `'nonce-…'` from it. So on a nonce route (`nonceRoute`) this file sets the
+// policy twice: onto the headers forwarded to the render (which is what makes
+// Next stamp `nonce` on every script tag it emits) and onto the response
+// (which is what makes the browser enforce it). Every other answer forwards no
+// policy, so its render stays free to be cached, and leaves under the fixed or
+// the script-free one. `next.config.ts` keeps the headers that are the same on
+// every request, and the fixed policy of the static pages this file's
+// `matcher` skips on ReachKit's hosts.
 //
 // **Every response, including the ones that are not renders.** The sign-in
 // redirect, the `410 Gone` rewrite and the hosted rewrite all leave through
@@ -263,15 +265,12 @@ function isHostedEdgeHost(req: NextRequest): boolean {
  * resolves the Host again for itself, so a departed customer's address that
  * missed this deadline answers 404 — never their page, and never a cached
  * copy of it.
- *
- * `scriptFree` says which policy the answer leaves under: the cached
- * article's (`contentSecurityPolicy`, `"none"`), or this request's.
  */
 async function hostedRewrite(
   req: NextRequest,
   forwarded: Headers,
   event: Pick<NextFetchEvent, "waitUntil"> | undefined
-): Promise<{ response: NextResponse; scriptFree: boolean } | null> {
+): Promise<NextResponse | null> {
   if (!isHostedEdgeHost(req)) return null;
   const { pathname } = req.nextUrl;
   if (isNextInternal(pathname)) return null;
@@ -289,31 +288,21 @@ async function hostedRewrite(
     lookupMissed(req);
   }
 
-  if (answer === "unavailable") return { response: new NextResponse(null, HOSTED_UNAVAILABLE_INIT), scriptFree: false };
+  if (answer === "unavailable") return new NextResponse(null, HOSTED_UNAVAILABLE_INIT);
   const destination = req.nextUrl.clone();
   // SPEC §7 (2026-10-17, issue 1487): a retargeted page's old address moves
   // its visitor, and its ranking, to the page's new one on the same host.
   if (typeof answer === "object" && answer.kind === "moved") {
-    return { response: NextResponse.redirect(`https://${answer.host}/${answer.slug}`, 301), scriptFree: false };
+    return NextResponse.redirect(`https://${answer.host}/${answer.slug}`, 301);
   }
   if (typeof answer === "object") {
     // A click report gets an empty answer, never the page; counting itself runs after the response.
-    if (countHostedRequest(req, answer, event) === "ping") return { response: new NextResponse(null, { status: 204 }), scriptFree: false };
+    if (countHostedRequest(req, answer, event) === "ping") return new NextResponse(null, { status: 204 });
     // The host that resolved and the segment as it was asked for: the
     // article is a function of this path and of nothing else in the
     // request, which is what lets it be cached.
     destination.pathname = `/${HOSTED_LIVE_SEGMENT}/${answer.host}/${answer.slug}`;
-    // No policy is forwarded. Next stamps the nonce it reads off this
-    // header onto the scripts it emits, and a nonce written into a cached
-    // page is one request's nonce served to every later one. Deleted, not
-    // left as it arrived: a caller's own header must not reach the render
-    // either.
-    const bare = new Headers(forwarded);
-    bare.delete(CSP_HEADER);
-    return {
-      response: NextResponse.rewrite(destination, { request: { headers: bare } }),
-      scriptFree: true,
-    };
+    return NextResponse.rewrite(destination, { request: { headers: forwarded } });
   }
 
   // The root is the hosted index, which the optional catch-all serves at
@@ -322,13 +311,7 @@ async function hostedRewrite(
   // An address that could name a page but was not found live is answered by the article's own static renderer.
   const article = /^\/[^/.]+$/.test(pathname) ? `/${HOSTED_ARTICLE_SEGMENT}${pathname}` : page;
   destination.pathname = answer === "gone" ? HOSTED_GONE_PATH : article;
-  // `forwarded` carries this request's CSP and nonce (issue #331). A
-  // rewrite is still a render, and a render that never saw the nonce emits
-  // script tags the policy on the way out refuses.
-  return {
-    response: NextResponse.rewrite(destination, { request: { headers: forwarded } }),
-    scriptFree: false,
-  };
+  return NextResponse.rewrite(destination, { request: { headers: forwarded } });
 }
 
 
@@ -565,50 +548,33 @@ export async function middleware(
 ): Promise<NextResponse> {
   const { pathname } = req.nextUrl;
 
-  // Issue #331. Minted before anything is decided, because every answer
-  // this function can give is a response a browser will enforce a policy
-  // against — the rewrites and the redirect included.
-  //
-  // `forwarded` is the header set the render sees: Next reads the nonce
-  // back out of `content-security-policy` there and stamps it on every
-  // script tag it emits. It is `set`, never appended, so a caller's claim
-  // about it is overwritten exactly as `GATE_PATH_HEADER`'s is below.
-  //
-  // Next's guide also suggests forwarding the bare value as `x-nonce`, for
-  // a page that writes an inline `<script>` of its own and has to stamp it
-  // by hand. This product writes two: the hosted page's JSON-LD, a data
-  // block `script-src` never checks, and the root layout's before-paint
-  // theme script (#681), which reads the nonce back off this same policy
-  // header. So `x-nonce` is not set: an unread header is a claim nothing
-  // holds true.
-  const nonce = mintNonce();
+  // `forwarded` is the header set the render sees: Next reads a nonce back
+  // out of `content-security-policy` there and stamps it on every script tag
+  // it emits, so a caller's own value is deleted and only a nonce route's
+  // policy is set onto it. No `x-nonce`: the app shell reads the nonce off this same header.
   const toolbar = process.env.VERCEL_ENV !== "production";
-  const policy = contentSecurityPolicy(
-    { nonce },
-    process.env.NODE_ENV === "development",
-    SITE_ICON_PATHS.includes(pathname),
-    toolbar,
-  );
   const forwarded = new Headers(req.headers);
-  forwarded.set(CSP_HEADER, policy);
-
-  /** The one way out of this function: a policy on the response, whatever
-   *  the response turned out to be — this request's, or the cached
-   *  article's script-free one. */
-  const sealed = (res: NextResponse, under: string = policy): NextResponse => {
-    res.headers.set(CSP_HEADER, under);
-    return res;
-  };
+  forwarded.delete(CSP_HEADER);
 
   // BUILD §9's hosted edge comes first: a customer's own domain is not a
   // ReachKit surface, and its authorisation is the rewrite rather than this
-  // file's allow-list and session check.
+  // file's allow-list and session check. Its pages ship no script, so every
+  // answer there runs none.
   const hosted = await hostedRewrite(req, forwarded, event);
   if (hosted !== null) {
-    return hosted.scriptFree
-      ? sealed(hosted.response, contentSecurityPolicy("none", false, false, toolbar))
-      : sealed(hosted.response);
+    hosted.headers.set(CSP_HEADER, contentSecurityPolicy("none", false, false, toolbar));
+    return hosted;
   }
+
+  const script: ScriptRule = nonceRoute(pathname) ? { nonce: mintNonce() } : "fixed";
+  const policy = contentSecurityPolicy(script, process.env.NODE_ENV === "development", SITE_ICON_PATHS.includes(pathname), toolbar);
+  if (script !== "fixed") forwarded.set(CSP_HEADER, policy);
+
+  /** The one way out of this function: this request's policy on the response, whatever it turned out to be. */
+  const sealed = (res: NextResponse): NextResponse => {
+    res.headers.set(CSP_HEADER, policy);
+    return res;
+  };
 
   // The cached article's own path, asked for on a host that is not a
   // customer's (issue 1242). It is a rewrite's destination and never an
@@ -626,12 +592,6 @@ export async function middleware(
     if (moved.status === 301) return sealed(NextResponse.redirect(new URL(moved.to, req.url), 301));
     const target = moved.status === 410 ? GONE_PATH : moved.rewrite;
     return sealed(NextResponse.rewrite(new URL(target, req.url), { request: { headers: forwarded } }));
-  }
-
-  // A prerendered page has no nonce: the build's per-page policy hashes its scripts on the hosts
-  // `next.config.ts` names, and elsewhere none runs. `next dev` renders per request and keeps the nonce.
-  if (isStaticPage(pathname) && process.env.NODE_ENV !== "development") {
-    return isStaticHost(hostnameOf(req)) ? NextResponse.next() : sealed(NextResponse.next(), contentSecurityPolicy("fixed", false, false, toolbar));
   }
 
   const removed = await removedRewrite(req, forwarded);

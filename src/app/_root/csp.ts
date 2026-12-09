@@ -1,10 +1,9 @@
 // The Content-Security-Policy every ReachKit page is answered under. Shared by
-// `src/middleware.ts`, which mints the per-request nonce, and `next.config.ts`,
-// which states the fixed policy of the pages served static from the CDN.
+// `src/middleware.ts`, which picks a page's class and mints the nonce, and
+// `next.config.ts`, which states the fixed policy of the pages its matcher skips.
 //
 // Every string here is internal: directive names and the origins they name.
 import { createHash } from "node:crypto";
-import { STATIC_HOSTS, STATIC_PAGE } from "../../../scripts/static-csp.mjs";
 import { THEME_SCRIPT } from "../_theme/theme";
 
 /** Vercel's preview toolbar, which the platform injects into a preview
@@ -25,10 +24,11 @@ const STRIPE_BILLING = "https://billing.stripe.com";
  *  per request no longer reads its nonce to stamp it. */
 const THEME_HASH = `'sha256-${createHash("sha256").update(THEME_SCRIPT).digest("base64")}'`;
 
-/** How a page's scripts are allowed: by this request's nonce; by origin alone,
- *  on the static pages, whose build adds each inline script's hash
- *  (`scripts/static-csp.mjs`); or not at all, on the cached hosted article,
- *  which has no script. */
+/** How a page's scripts are allowed: by this request's nonce, on a page that
+ *  reflects a request value, carries a token or draws model-written HTML; by
+ *  origin and inline, on every other ReachKit page (SRI on Next's bootstrap and
+ *  preinit script files; client-component and lazily loaded chunks load under
+ *  `'self'` only); or not at all, on a customer's host, whose pages ship no script. */
 export type ScriptRule = { nonce: string } | "fixed" | "none";
 
 /**
@@ -36,14 +36,16 @@ export type ScriptRule = { nonce: string } | "fixed" | "none";
  *
  * With a nonce, `script-src` has no `'unsafe-inline'`: an injected script does
  * not run. `'strict-dynamic'` is absent because it would make `'self'` inert.
- * No policy allows `'unsafe-inline'` script.
+ * The fixed policy names no hash or nonce, because either one disables
+ * `'unsafe-inline'`; the rest of the policy still holds an injected script to
+ * this origin.
  *
  * `style-src` keeps `'unsafe-inline'`: no nonce reaches a `style="…"`
  * attribute. `upgrade-insecure-requests` is absent; HSTS does its job.
  */
 export function contentSecurityPolicy(script: ScriptRule, isDev: boolean, siteIcons = false, toolbar = true): string {
   const live = (...origins: string[]): string => (toolbar ? ` ${origins.join(" ")}` : "");
-  const allowed = typeof script === "object" ? ` 'nonce-${script.nonce}' ${THEME_HASH}` : "";
+  const allowed = typeof script === "object" ? ` 'nonce-${script.nonce}' ${THEME_HASH}` : " 'unsafe-inline'";
   return [
     "default-src 'self'",
     "base-uri 'self'",
@@ -60,12 +62,18 @@ export function contentSecurityPolicy(script: ScriptRule, isDev: boolean, siteIc
   ].join("; ");
 }
 
-export function isStaticPage(pathname: string): boolean {
-  return STATIC_PAGE.test(pathname);
+/** The pages that echo what a visitor typed, carry a single-use token or insert model-written HTML raw
+ *  (the lead's free page): only they keep the nonce. */
+const NONCE_ROUTE = /^\/(?:(?:app|setup)(?:\/.*)?|(?:veto|opt-out|pause|unsubscribe)\/.+|first-page\/[^/]+|tools\/(?:meta-preview|on-page-check)|scan\/refused|scans)$/;
+
+export function nonceRoute(pathname: string): boolean {
+  return NONCE_ROUTE.test(pathname);
 }
 
-const STATIC_HOST = new RegExp(`^${STATIC_HOSTS}$`);
+/** The prerendered public pages. `src/middleware.ts`'s `matcher` restates these two lists as literals,
+ *  because Next reads that `config` from source. */
+const PAGES = "pricing|about|how-it-works|privacy|terms|imprint|dpa|compare|teardowns|tools";
+const PAGES_UNDER = "compare|teardowns|answers";
 
-export function isStaticHost(hostname: string): boolean {
-  return STATIC_HOST.test(hostname);
-}
+/** The static pages as a `headers()` source. */
+export const STATIC_PAGES_SOURCE = `/((?:${PAGES})?|(?:${PAGES_UNDER})/[^/]+)`;

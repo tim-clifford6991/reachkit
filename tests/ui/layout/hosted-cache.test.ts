@@ -67,7 +67,7 @@ describe("issue 1242 — a live hosted article is cached, and nothing else on th
       for (const path of ["/", "/never-published"]) {
         const answer = await visit(path);
         expect(answer.headers["cache-control"], path).toContain("no-store");
-        expect(answer.headers["content-security-policy"], path).toMatch(/'nonce-[^']+'/);
+        expect(answer.headers["content-security-policy"], path).toContain("script-src 'none'");
       }
     },
     TWO_VISITS_MS,

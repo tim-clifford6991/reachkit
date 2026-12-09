@@ -1,8 +1,6 @@
-import path from "node:path";
 import type { NextConfig } from "next";
 import { derivation, factsVersion, plannerVersion, standardVersion, textVersion } from "./scripts/derivation.mjs";
-import { contentSecurityPolicy } from "./src/app/_root/csp";
-import { STATIC_HOSTS, STATIC_PAGES_SOURCE } from "./scripts/static-csp.mjs";
+import { contentSecurityPolicy, STATIC_PAGES_SOURCE } from "./src/app/_root/csp";
 
 // BP-001's own file (`code:` glob `next.config.ts`). WO-001 step 3 and the
 // file plan: typed config; `serverExternalPackages` for the Supabase admin
@@ -95,8 +93,8 @@ export const SECURITY_HEADERS: readonly { key: string; value: string }[] = [
 
 /** ReachKit's own hosts, where `src/middleware.ts`'s matcher skips the
  *  machine endpoints and the static pages; it states the same value as a literal, because Next
- *  reads that file's `config` from source. Any other host is the hosted edge's. */
-const MACHINE_HOSTS = "(?:dev\\.)?reachkit\\.app" as const;
+ *  reads that file's `config` from source. On any other host the middleware states the policy. */
+const REACHKIT_HOSTS = "(?:dev\\.)?reachkit\\.app" as const;
 
 /** The JSON-only endpoints the middleware does not stamp: nothing on them
  *  renders, so the policy loads nothing and is framed by nothing. */
@@ -104,7 +102,6 @@ const MACHINE_CSP = "default-src 'none'; frame-ancestors 'none'" as const;
 const MACHINE_SOURCES = ["/api/jobs/:path*", "/api/stripe/webhook", "/api/health"] as const;
 
 const nextConfig: NextConfig = {
-  adapterPath: path.resolve("scripts/static-csp-adapter.mjs"),
   // The Tailwind compiler and its native addons are required as they ship, never bundled: the
   // hosted `/style.css` route runs them once, during `next build`.
   serverExternalPackages: ["@supabase/supabase-js", "@tailwindcss/postcss", "@tailwindcss/oxide", "lightningcss"],
@@ -119,7 +116,7 @@ const nextConfig: NextConfig = {
   // can state its site's language on `<html>`. An address no route matches
   // then has no root layout to render in; `src/app/global-not-found.tsx` is
   // Next's file for exactly that case.
-  // Owner R-B, 2026-11-07: the static pages' scripts carry their hash instead of a nonce.
+  // SRI on Next's bootstrap and preinit script files; client-component and lazily loaded chunks load under `'self'` only.
   experimental: { globalNotFound: true, sri: { algorithm: "sha256" } },
   // Issue #782: the waiting screen is gone — a founder waits for their pass
   // inside the app, where the side panel says which step is running. An old
@@ -146,15 +143,14 @@ const nextConfig: NextConfig = {
       { source: "/fonts/:file*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] },
       ...MACHINE_SOURCES.map((source) => ({
         source,
-        has: [{ type: "host" as const, value: MACHINE_HOSTS }],
+        has: [{ type: "host" as const, value: REACHKIT_HOSTS }],
         headers: [{ key: "Content-Security-Policy", value: MACHINE_CSP }],
       })),
-      // The static pages, served from the CDN with no function on ReachKit's own hosts. The build
-      // splits this route into one per page that lists the page's inline scripts by hash
-      // (`scripts/static-csp-adapter.mjs`). The toolbar's origins follow the deployment the build is for.
+      // The static pages, served from the CDN with no function on ReachKit's own hosts, under the
+      // fixed policy. The toolbar's origins follow the deployment the build is for.
       {
         source: STATIC_PAGES_SOURCE,
-        has: [{ type: "host" as const, value: STATIC_HOSTS }],
+        has: [{ type: "host" as const, value: REACHKIT_HOSTS }],
         headers: [
           {
             key: "Content-Security-Policy",

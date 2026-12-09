@@ -1,7 +1,7 @@
 {
   "citations": 3725,
   "bytes": { "docs/SPEC.md": 69306, ".claude/agents": 89755, "docs/DESIGN.md": 105460 },
-  "testFiles": { "live": 575, "layout": 15 },
+  "testFiles": { "live": 574, "layout": 14 },
   "lines": {
     "fileMax": 600,
     "areas": { "src/lib/opportunities": 9000, "src/lib/generate": 17010, "src/lib/publish": 12876 },
