@@ -555,21 +555,10 @@ export function AiAnswersAbsent(p: { cutOff?: boolean; domain?: CanonicalDomain 
       <div className="card-body gap-4">
         <Head right={<Num unmeasured>{dash()}</Num>} />
         <p className="grow-0 text-sm">{copy("ai-answers.absent")}</p>
-        {/* The part this card could not measure is offered again on the card:
-            "Retry this part" where the pass's ceiling cut it off (SPEC §2),
-            and it re-runs that part inside the report's own 12¢ (issue 715).
-            The other arm — a card absent for its own reason, on a pass no
-            ceiling stopped — offers the report-level re-scan instead, and
-            wiring that one is #935's. */}
+        {/* Only a part the pass's ceiling cut off is offered again here; any other re-scan is the report's one control (SPEC §1). */}
         {p.cutOff === true && p.domain !== undefined ? (
           <RetryPartControl domain={p.domain} part={AI_ANSWERS_PART} words={retryPartWords()} />
-        ) : (
-          <div className="card-actions">
-            <button type="button" className="btn btn-soft btn-primary btn-sm">
-              {copy(p.cutOff === true ? "control.retry-part" : "control.rescan-incomplete")}
-            </button>
-          </div>
-        )}
+        ) : null}
       </div>
     </section>
   );

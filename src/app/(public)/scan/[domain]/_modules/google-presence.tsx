@@ -274,13 +274,7 @@ export function GooglePresenceAbsent(p: { cutOff?: boolean; domain?: CanonicalDo
             SERPs, so the part either of them is missing is that stage's. */}
         {p.cutOff === true && p.domain !== undefined ? (
           <RetryPartControl domain={p.domain} part={PRESENCE_PART} words={retryPartWords()} />
-        ) : (
-          <div className="card-actions">
-            <button type="button" className="btn btn-soft btn-primary btn-sm">
-              {copy(p.cutOff === true ? "control.retry-part" : "control.rescan-incomplete")}
-            </button>
-          </div>
-        )}
+        ) : null}
       </div>
     </section>
   );
