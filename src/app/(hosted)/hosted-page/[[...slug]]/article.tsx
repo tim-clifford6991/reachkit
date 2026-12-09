@@ -1,13 +1,9 @@
 // BUILD §9 — the hosted article: the page a live address draws, whichever
 // route reaches it.
 //
-// Two routes answer the static string `articleDocument` returns:
-// `hosted-live/[host]/[slug]`, which `src/middleware.ts` rewrites a live
-// address to and which is cached, and `hosted-article/[slug]`, the uncached
-// route for an address the middleware did not find live. The first is
-// handed its host in its path; the second reads the Host header. Both
-// resolve that host here, through the same `resolveHost`, so neither can
-// serve a page its host does not serve now.
+// `hosted-live/[host]/[hour]/[slug]` answers the static string `articleDocument`
+// returns, cached per host and slug; it resolves that host here, through
+// `resolveHost`, so it never serves a page its host does not serve now.
 //
 // What the page holds and why is `page.tsx`'s header, beside this file.
 import type React from "react";
@@ -35,7 +31,6 @@ import {
   hostedIdentity,
   livePageBySlug,
   retiredSlugsForSite,
-  taggedForHosted,
   type HostedListing,
   type HostedPage,
 } from "@/lib/publish/destinations/hosted";
@@ -92,11 +87,9 @@ export async function businessOf(site: { siteId: string; domain: string }): Prom
 /** The page this host serves at this slug now, with what its render draws beside it, or `null`. */
 async function loadArticle(host: string, slug: string): Promise<Resolved | null> {
   const disposition = await resolveHost(host);
-  // Every other disposition is somebody else's answer: `unknown` is the
-  // 404 each route falls through to, and `gone` is answered 410 by
-  // `../../hosted-gone/route.ts`, which the middleware rewrites to before
-  // either route is reached. A page never renders for either. A host that
-  // could not be read is neither, so it throws rather than reading as none.
+  // Every other disposition is somebody else's answer, the 404 or the 410
+  // the article route gives. A host that could not be read is neither, so
+  // it throws rather than reading as none.
   if (disposition.kind === "unavailable") throw new Error("hosted site read failed");
   if (disposition.kind !== "site") return null;
 
@@ -294,8 +287,6 @@ export async function articleDocument(host: string, slug: string): Promise<strin
   return readingIn(async () => {
     const resolved = await loadArticle(host, slug);
     if (resolved === null) return null;
-    // The tags let a publish or an unpublish clear this copy at once.
-    await taggedForHosted(resolved.page);
     return hostedHtml({
       lang: readerTag(),
       title: resolved.page.title,

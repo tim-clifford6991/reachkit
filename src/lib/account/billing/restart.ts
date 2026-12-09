@@ -10,6 +10,7 @@
 //
 // **`sites` keeps every setting.** The one write there clears the hosted countdown and its two notice stamps: it
 // started because they left, and it stops because they came back.
+import { invalidateHosted } from "@/lib/publish/destinations/hosted/cache";
 import { stripe, type Stripe } from "../stripe/client";
 import { isTransient } from "../stripe/transient";
 import { paidThroughOf } from "./period";
@@ -54,6 +55,8 @@ export async function restartFromCheckout(a: { userId: string; customerId: strin
   const sites = await store.hostingForAccount(a.userId);
   if (!sites.ok) return "retry";
   for (const site of sites.sites) {
+    // Every site, even one a render already un-stamped: a render cannot clear, and the webhook always runs this again.
+    invalidateHosted({ siteId: site.id });
     if (site.hosted_serving_ends_at !== null) await store.stampHostedServingEndsAt(site.id, null);
   }
   return "applied";

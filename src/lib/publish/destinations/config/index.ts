@@ -3,6 +3,7 @@
 // is unrelated to `T` so returning the config is a type error. No surface's select list names `config` (`store.ts`).
 import { publishDb } from "../../db";
 import { open, seal, SealError } from "./seal";
+import { invalidateHosted } from "../hosted/cache";
 
 export { seal, SealError } from "./seal";
 
@@ -41,17 +42,18 @@ export async function withConfig<T, R>(
 
 /** Destroys the credential and takes the destination out of the live set in one statement, since either write alone is
  *  a state never held: a disconnected destination with a password, or a live one with nothing to publish through.
- *  The row survives, and so does every publication pointing at it (ADR-080). */
+ *  The row survives, and so does every publication pointing at it (ADR-080); a released host serves nothing from then. */
 export async function destroyConfig(destinationId: string, at: Date): Promise<void> {
-  const { error } = await publishDb()
-    .from<never>("destinations")
+  const { data, error } = await publishDb()
+    .from<{ site_id: string; hostname: string | null }>("destinations")
     .update({ config: null, deleted_at: at.toISOString() })
-    .eq("id", destinationId);
+    .eq("id", destinationId).select("site_id, hostname");
   if (error !== null) {
     throw new Error(
       "src/lib/publish/destinations/config: could not destroy the destination credential."
     );
   }
+  if (data?.[0] !== undefined) invalidateHosted({ siteId: data[0].site_id, host: data[0].hostname });
 }
 
 /** Writes a credential, sealed; the plaintext is not returned, logged or read back. */

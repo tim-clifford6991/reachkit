@@ -29,7 +29,7 @@ export function pingOf(action: OnwardClick): string | undefined {
   return ONWARD_CLICKS_COUNTED ? `?${CLICK_PARAM}=${action}` : undefined;
 }
 
-function skipped(reason: "unverified_crawler" | "ranges_unreadable" | "page_lookup_deadline"): void {
+function skipped(reason: "unverified_crawler" | "ranges_unreadable"): void {
   console.warn(JSON.stringify({ event: "blog_read_skipped", reason }));
 }
 
@@ -103,20 +103,14 @@ function rangesOf(read: BlogRead): string | null {
   return (AI_FETCHER_RANGES[read.kind] as Partial<Record<BlogEngine, string>>)[read.engine] ?? null;
 }
 
-/** The page lookup ran out of time, so a read it would have counted is not. */
-export function lookupMissed(req: NextRequest): void {
-  if (readOf(req) !== null) skipped("page_lookup_deadline");
-}
-
 /**
- * Counts this request against the live page it reached, after the response. `"ping"` says the request was a click
- * report, which middleware answers with an empty 204 rather than the page.
- * A search crawler or AI fetcher is counted only from its vendor's published addresses: the client address is checked inside the deferred
- * write and dropped.
+ * Counts this request against the page live at this host and slug, after the response; an address with none counts
+ * nothing. `"ping"` says the request was a click report, which middleware answers with an empty 204 rather than the page.
+ * A search crawler or AI fetcher is counted only from its vendor's published addresses, checked in the deferred write.
  */
 export function countHostedRequest(
   req: NextRequest,
-  live: { siteId: string; publicationId: string },
+  at: { host: string; slug: string },
   event: Pick<NextFetchEvent, "waitUntil"> | undefined
 ): "ping" | null {
   const answer = isPing(req) ? "ping" : null;
@@ -129,8 +123,12 @@ export function countHostedRequest(
       const verdict = await crawlerVerdict(ranges, clientAddressOf(req.headers));
       if (verdict !== "verified") return skipped(verdict);
     }
-    const [{ recordBlogRead }, { now }] = await Promise.all([import("./store"), import("@/lib/config/now")]);
-    await recordBlogRead({ siteId: live.siteId, publicationId: live.publicationId, at: now(), read });
+    const [{ recordBlogRead }, { now }, { hostedAnswerRow }, { servingStateOf }] = await Promise.all(
+      [import("./store"), import("@/lib/config/now"), import("../destinations/hosted/answer"), import("@/lib/account/billing/hosted-serving")]);
+    const site = await hostedAnswerRow(at.host);
+    const page = site?.addressAt(at.slug);
+    if (site == null || page?.state !== "live" || page.publicationId === null || !servingStateOf(site.serving, now()).serve) return;
+    await recordBlogRead({ siteId: site.siteId, publicationId: page.publicationId, at: now(), read });
   })().catch(() => undefined);
   event?.waitUntil(write);
   return answer;

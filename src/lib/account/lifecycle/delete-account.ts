@@ -33,6 +33,7 @@ import { ERASURE_DAYS } from "@/lib/config/constants";
 import { sendEmail } from "@/lib/mail/send";
 import { formatMailDate } from "@/lib/mail/blocks/format";
 import { buildGoodbye } from "@/lib/mail/templates/account";
+import { invalidateHosted } from "@/lib/publish/destinations/hosted/cache";
 import { endSubscriptionNow } from "../billing";
 import { leftInWordPress, type LeftInWordPress } from "./left-in-wordpress";
 import { lifecycleStore } from "./store";
@@ -90,6 +91,8 @@ export async function deleteAccount(a: {
   const purgeDueAt = new Date(now.getTime() + ERASURE_DAYS * MS_PER_DAY);
   const stamped = await store.stampTombstone(userId, { deletedAt: now, purgeDueAt });
   if (!stamped.ok) return { ok: false, reason: "store" };
+  // Every cached address on the site answers 410 from the next request.
+  invalidateHosted({ siteId: a.siteId });
 
   // 4 — every session, not this one alone.
   const sessions = await store.endSessions(userId, now);

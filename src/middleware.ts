@@ -45,11 +45,11 @@
 // a work order that touches BP-001's own `code:` list.
 import { NextResponse } from "next/server";
 import type { NextFetchEvent, NextRequest } from "next/server";
-import { HOSTED_UNAVAILABLE_INIT, PREVIEW_HOST_SUFFIX } from "@/lib/config/constants/publish";
+import { PREVIEW_HOST_SUFFIX } from "@/lib/config/constants/publish";
 import { env } from "@/lib/config/env";
-import { countHostedRequest, lookupMissed } from "@/lib/publish/reads/count";
+import { countHostedRequest } from "@/lib/publish/reads/count";
 import { isDomainRemoved } from "@/lib/scan/removal";
-import type { HostedAnswer } from "@/app/(hosted)/edge";
+import { ceilingHour } from "@/lib/scan/report-cache";
 import { isFixtureDomain } from "@/app/(public)/scan/[domain]/_fixture/domains";
 import { GATE_PATH_HEADER } from "@/app/(account)/setup/gate";
 import { movedAnswer } from "@/app/(public)/_seo/moved";
@@ -197,14 +197,10 @@ function hostnameOf(req: NextRequest): string {
   return withoutPort.endsWith(".") ? withoutPort.slice(0, -1) : withoutPort;
 }
 
-/** The four destinations a hosted request is rewritten to, and no fifth:
- *  the page as the Host names it (the index and a 404), an article address
- *  this file did not find live, the `410 Gone` document, and a live article
- *  by its host and slug — the one that is cached (issue 1242). */
+/** The two destinations a hosted request is rewritten to: an address that can name a page, by its host and slug, which
+ *  is cached and decides its own 200, 301, 404 or 410; and every other path, as the Host names it (the index). */
 const HOSTED_PAGE_PREFIX = "/hosted-page";
-const HOSTED_GONE_PATH = "/hosted-gone";
 const HOSTED_LIVE_SEGMENT = "hosted-live";
-const HOSTED_ARTICLE_SEGMENT = "hosted-article";
 
 /** The paths on a `content.` host that resolve the Host themselves and are
  *  therefore served where they stand, not rewritten. */
@@ -239,81 +235,34 @@ function isHostedEdgeHost(req: NextRequest): boolean {
 }
 
 /**
- * The hosted edge's own rewrite, on a customer's own host and nowhere else.
- *
- * **The second database read in this file, and narrow for the same reason
- * the first one is** (`removedRewrite` above): a Next `page.tsx` cannot set
- * a status, so whether this address answers `410 Gone` has to be settled
- * before routing. It happens only on a host that is not one of ours — every
- * ReachKit address is decided from the allow-list and the cookie with no
- * await on the way, exactly as before.
- *
- * **It is also what stands in front of the cache** (issue 1242). Only an
- * address this read found live, on a site it found served, is rewritten to
- * the cached article. A page taken down and a site whose access ended are
- * rewritten to the 410; a host that moved away, an address that never held
- * a page and the index are rewritten to the uncached route. The cached
- * route has no other way in — `middleware` answers 404 for its path on any
- * other host — so no request reaches a cached copy without this read
- * having just said the page is live.
- *
- * **Bounded, and fails towards rendering.** A read that outlasts
- * `HOSTED_READ_DEADLINE_MS` or that throws rewrites to the uncached page,
- * which answers 404 when it finds none. A 410 asserts that a page was taken
- * down; it is never something to say because a query was slow. The failure
- * direction is safe in the one case that matters: the uncached route
- * resolves the Host again for itself, so a departed customer's address that
- * missed this deadline answers 404 — never their page, and never a cached
- * copy of it.
+ * The hosted edge's own rewrite, on a customer's own host and nowhere else. It reads nothing (owner ruling R2,
+ * 2026-12-09): whether an address is live, moved, gone or never was is decided in the cached route it is rewritten to,
+ * whose copy every writer of an ending clears. The host is in that route's path, normalised here, so one host's answer
+ * is never another's; the route answers 404 for its own path on any host that is not a customer's (below).
  */
-async function hostedRewrite(
+function hostedRewrite(
   req: NextRequest,
   forwarded: Headers,
   event: Pick<NextFetchEvent, "waitUntil"> | undefined
-): Promise<NextResponse | null> {
+): NextResponse | null {
   if (!isHostedEdgeHost(req)) return null;
   const { pathname } = req.nextUrl;
   if (isNextInternal(pathname)) return null;
   if (HOSTED_DOCUMENT_PATHS.includes(pathname)) return null;
 
-  let answer: HostedAnswer = "page";
-  try {
-    const { hostedAnswer } = await import("@/app/(hosted)/edge");
-    answer = await withDeadline(
-      hostedAnswer(req.headers.get("host") ?? "", pathname),
-      HOSTED_READ_DEADLINE_MS
-    );
-  } catch {
-    // `hostedAnswer` answers its own failures, so what lands here is the deadline.
-    lookupMissed(req);
-  }
-
-  if (answer === "unavailable") return new NextResponse(null, HOSTED_UNAVAILABLE_INIT);
   const destination = req.nextUrl.clone();
-  // SPEC §7 (2026-10-17, issue 1487): a retargeted page's old address moves
-  // its visitor, and its ranking, to the page's new one on the same host.
-  if (typeof answer === "object" && answer.kind === "moved") {
-    return NextResponse.redirect(`https://${answer.host}/${answer.slug}`, 301);
-  }
-  if (typeof answer === "object") {
+  if (/^\/[^/.]+$/.test(pathname)) {
+    const host = hostnameOf(req);
     // A click report gets an empty answer, never the page; counting itself runs after the response.
-    if (countHostedRequest(req, answer, event) === "ping") return new NextResponse(null, { status: 204 });
-    // The host that resolved and the segment as it was asked for: the
-    // article is a function of this path and of nothing else in the
-    // request, which is what lets it be cached.
-    destination.pathname = `/${HOSTED_LIVE_SEGMENT}/${answer.host}/${answer.slug}`;
-    return NextResponse.rewrite(destination, { request: { headers: forwarded } });
+    if (countHostedRequest(req, { host, slug: pathname.slice(1) }, event) === "ping") return new NextResponse(null, { status: 204 });
+    // The hour is in the cached route's key, so no copy outlives it, and none is served stale past it.
+    destination.pathname = `/${HOSTED_LIVE_SEGMENT}/${host}/${ceilingHour()}${pathname}`;
+  } else {
+    // The root is the hosted index, which the optional catch-all serves at the prefix itself (SPEC §7, 2026-09-16).
+    destination.pathname = pathname === "/" ? HOSTED_PAGE_PREFIX : `${HOSTED_PAGE_PREFIX}${pathname}`;
   }
-
-  // The root is the hosted index, which the optional catch-all serves at
-  // the prefix itself (SPEC §7, 2026-09-16).
-  const page = pathname === "/" ? HOSTED_PAGE_PREFIX : `${HOSTED_PAGE_PREFIX}${pathname}`;
-  // An address that could name a page but was not found live is answered by the article's own static renderer.
-  const article = /^\/[^/.]+$/.test(pathname) ? `/${HOSTED_ARTICLE_SEGMENT}${pathname}` : page;
-  destination.pathname = answer === "gone" ? HOSTED_GONE_PATH : article;
   return NextResponse.rewrite(destination, { request: { headers: forwarded } });
 }
-
 
 /** The transport-only adapters (`## File plan`): Stripe, the mail vendor and the job
  *  platform hold no session of this product's, so an adapter denying them
@@ -381,14 +330,12 @@ export const GUARDED_SEGMENTS: readonly string[] = [
   // `src/app/(account)/**` — the two segments §4.3 and §4.4 serve.
   "app",
   "setup",
-  // `src/app/(hosted)/**` — the four destinations `hostedRewrite` writes.
+  // `src/app/(hosted)/**` — the two destinations `hostedRewrite` writes.
   // Guarded rather than left to fall through: they are reachable by path on
   // a ReachKit host as well as by rewrite on a `content.` one, and an
   // address on `reachkit.app` that answered a customer's published page
   // would be this product serving someone else's site.
-  "hosted-gone",
   "hosted-page",
-  HOSTED_ARTICLE_SEGMENT,
   // The cached article (issue 1242). `middleware` answers 404 for it by
   // path before the session is asked, signed in or not: it names its host
   // in its path, so a session must not be a way to read it here.
@@ -412,16 +359,6 @@ function isPublic(pathname: string): boolean {
 // against a healthy indexed lookup on a tiny table, short against a
 // visitor waiting for a page.
 const REMOVAL_READ_DEADLINE_MS = 800;
-
-// How long the hosted edge's reads may take before the address renders
-// anyway (issue 1194). Its own bound, not the removal read's: that one is a
-// single lookup, and this is the host, the customer's serving state and the
-// address — three round trips, on a connection a cold function has not
-// opened yet. At 800 ms a crawler's first request after a quiet spell missed
-// it and a taken-down page answered 404 where SPEC §7 promises 410. It only
-// bounds: a healthy read returns as soon as it has its answer, so a live
-// page waits no longer than before.
-const HOSTED_READ_DEADLINE_MS = 3000;
 
 // Bounds the two network calls a local session check still makes now and
 // then (a token refresh, a key refetch); past it the request is signed out.
@@ -556,7 +493,7 @@ export async function middleware(
   // ReachKit surface, and its authorisation is the rewrite rather than this
   // file's allow-list and session check. Its pages ship no script, so every
   // answer there runs none.
-  const hosted = await hostedRewrite(req, forwarded, event);
+  const hosted = hostedRewrite(req, forwarded, event);
   if (hosted !== null) {
     hosted.headers.set(CSP_HEADER, contentSecurityPolicy("none", false, false, toolbar));
     return hosted;
@@ -574,8 +511,7 @@ export async function middleware(
 
   // The cached article's own path, asked for on a host that is not a
   // customer's (issue 1242). It is a rewrite's destination and never an
-  // address: on a customer's host the rewrite above has already moved the
-  // request under `/hosted-page`, so only a ReachKit host arrives here.
+  // address: it names its host, so no other host may read it.
   if (pathname.split("/")[1] === HOSTED_LIVE_SEGMENT) {
     return sealed(new NextResponse(null, { status: 404 }));
   }
@@ -648,10 +584,7 @@ export const config = {
   ],
   // **Node.js, not Edge** (issue #49): `proxy.ts`, this convention's successor, defaults to Node and
   // refuses the option (`proxy.md`, "Runtime"); setting it here gets there without the rename, which
-  // is BP-001's `code:` list to change, not a feature PR's. What forces it: BUILD §9's hosted edge
-  // asks `hostedServingState` whether a customer's pages are still served, which reaches
-  // `@/lib/account/billing`, whose graph carries the mail vendor's `node:https` and `node:crypto`;
-  // Edge has neither. The alternatives were worse: a second access arbiter in the hosted store
-  // (ADR-050 forbids it), or a 404 for a departed customer's address where REQ-076 c10 asks 410.
+  // is BP-001's `code:` list to change, not a feature PR's. What forces it: the hosted visit count,
+  // written after the response, checks a crawler's address with `node:net`, which Edge does not have.
   runtime: "nodejs",
 };

@@ -759,18 +759,11 @@ export async function sitesDueHostingStop(): Promise<readonly string[]> {
 }
 
 export async function stopHosting(siteId: string): Promise<EngineResult> {
-  // **There is nothing to do here, and that is the design.** Serving is
-  // computed from `sites.hosted_serving_ends_at` by `hostedServingState`,
-  // never from a boolean this function could flip (BP-060; REQ-076 c10).
-  // The window was stamped when access ended, both notices have been sent —
-  // `sitesDueHostingStop` returns no site for which they have not — and the
-  // hosted edge has been answering 410 for this site since the moment the
-  // column's instant passed, whether or not this tick ever ran.
-  //
-  // It is kept as a hand-off rather than removed so the queue has somewhere
-  // to report to and the stop is visible in the tick's log. A write here
-  // would be a second source of truth for a fact one timestamp already
-  // holds.
+  // Serving is computed from `sites.hosted_serving_ends_at` (BP-060; REQ-076 c10), never from a flag this could flip;
+  // both notices have been sent, or `sitesDueHostingStop` would not return the site.
+  // The one write is to the cache: the site's cached pages answer 410 from the next request, within one tick of the end.
+  const { invalidateHosted } = await import("@/lib/publish/destinations/hosted/cache");
+  invalidateHosted({ siteId });
   console.log(JSON.stringify({ event: "hosting_stopped", siteId }));
   return { done: true };
 }

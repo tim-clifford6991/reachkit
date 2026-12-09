@@ -1,5 +1,5 @@
-// The root layout of the uncached hosted route (issue 1514): the index, a
-// 404, and an article the middleware could not confirm in time. It reads
+// The root layout of the uncached hosted route (issue 1514): the index and
+// the 404 of a path that cannot name a page. It reads
 // the host the request arrived on, as the page beneath it does, and draws
 // the hosted document in that site's language. What the document holds is
 // `../document.tsx`. The index is served here, so the Search Console meta
