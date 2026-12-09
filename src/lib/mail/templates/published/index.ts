@@ -111,7 +111,7 @@ export function buildPublished(a: {
       : { block: "pageBody", pageTitle: a.page.title, written: true, markdown: a.page.markdown, address: telling.liveUrl, pageHref: opens, ...(found ? { badge: LIVE } : {}) },
   ];
 
-  if (found) {
+  if (telling.result.outcome === "found") {
     blocks.push({
       block: "list",
       label: CHECKS_LABEL,
