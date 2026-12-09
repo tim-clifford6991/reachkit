@@ -61,8 +61,8 @@ function roomForAnotherProfile(bounds: Bounds): boolean {
 
 type ProfileRead = Awaited<ReturnType<typeof deriveProfile>> | StageFailure;
 
-/** The profile call, sent once more if it has not settled in half the stage, since the model's slow tail outlives the stage clock,
- *  or if it failed fast with room left. The first to answer is read; the other is aborted and awaited so its billed call is ledgered. */
+/** The profile call, sent once more if it has not settled in half the stage, since the model's slow tail outlives the stage clock.
+ *  The first to answer is read; the other is aborted and awaited so its billed call is ledgered. */
 async function hedgedProfile(a: StageArgs, reading: NonNullable<ReturnType<typeof marketReadingOf>>, abandoned: () => boolean): Promise<ProfileRead> {
   const stop = new AbortController();
   // No call outlives the stage's own clock (the pass's on a paid tier), so none is left unledgered when the pass ends.
@@ -74,11 +74,7 @@ async function hedgedProfile(a: StageArgs, reading: NonNullable<ReturnType<typeo
     let timer: ReturnType<typeof setTimeout> | undefined;
     const slow = await Promise.race([first.then(() => false), new Promise<boolean>((resolve) => (timer = setTimeout(() => resolve(true), HALF_THE_STAGE_MS)))]);
     clearTimeout(timer);
-    if (!slow) {
-      const read = await first;
-      return answered(read) || abandoned() || !roomForAnotherProfile(a.bounds) ? read : await ask();
-    }
-    if (abandoned() || a.bounds.stopNow() !== null) return await first;
+    if (!slow || abandoned() || a.bounds.stopNow() !== null) return await first;
     const calls = [first, ask()];
     const read = await new Promise<ProfileRead>((resolve) => {
       let pending = 2;
@@ -115,9 +111,11 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   // as for a bot-protected site, but only where the pass still has time for this call and the phrasing after it.
   if ((failed(profile) || profile.kind === "unmeasured" || profile.value.category === "") && "home" in reading && roomForAnotherProfile(bounds)) {
     const listing = listingReadingOf(a, measurement);
-    if (listing !== null) {
-      reading = listing;
-      profile = await hedgedProfile(a, listing, abandoned);
+    // With no listing to read, a call that gave no answer at all is asked of the pages once more: one fast failure must not cost the market.
+    const again = listing ?? (failed(profile) || profile.kind === "unmeasured" ? reading : null);
+    if (again !== null) {
+      reading = again;
+      profile = await hedgedProfile(a, again, abandoned);
       if (abandoned()) return;
     }
   }
