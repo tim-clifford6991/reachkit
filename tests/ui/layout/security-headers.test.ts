@@ -188,7 +188,7 @@ describe(`issue #331 — the security headers, on all ${routes.length} route(s)`
             (input): [string, string] => [input.name, input.value],
           );
         });
-      });
+      }, { firstPaint: true });
 
       expect(fields, `${SIGNIN_PATH} rendered no form to read an action off`).not.toBeNull();
       expect(
@@ -227,7 +227,7 @@ describe(`issue #331 — the security headers, on all ${routes.length} route(s)`
        * REQ-098 c6's own path before it reaches any store or any mail. The
        * two requests differ on their origin and on nothing else.
        */
-      const statusOfPostFrom = async (where: "elsewhere" | "its own origin"): Promise<number> =>
+      const postFrom = async (where: "elsewhere" | "its own origin"): Promise<[number, string]> =>
         withPage(WIDTH, async (page) => {
           if (where === "its own origin") {
             await page.goto(target);
@@ -235,29 +235,32 @@ describe(`issue #331 — the security headers, on all ${routes.length} route(s)`
             await page.setContent("<!doctype html><title>elsewhere</title>");
           }
 
-          const [response] = await Promise.all([
+          const [response, html] = await Promise.all([
             page.waitForResponse((r) => r.url() === target && r.request().method() === "POST"),
             page.evaluate(
               async (post: { to: string; emailField: string; entries: [string, string][] }) => {
                 const body = new FormData();
                 for (const [name, value] of post.entries) body.set(name, value);
                 body.set(post.emailField, "");
-                await fetch(post.to, { method: "POST", mode: "no-cors", body }).catch(
-                  () => undefined,
-                );
+                // Readable only from its own origin; an opaque answer reads as "".
+                const answer = await fetch(post.to, { method: "POST", mode: "no-cors", body }).catch(() => undefined);
+                return answer === undefined ? "" : answer.text();
               },
               { to: target, emailField: EMAIL_FIELD, entries: fields! },
             ),
           ]);
-          return response.status();
+          return [response.status(), html];
         });
 
       // Aborted, and the action it names never runs.
-      expect(await statusOfPostFrom("elsewhere")).toBe(500);
+      expect((await postFrom("elsewhere"))[0]).toBe(500);
       // The identical body from the app's own origin passes the check,
       // reaches the action, and comes back as the screen. One request, one
       // difference, two answers.
-      expect(await statusOfPostFrom("its own origin")).toBe(200);
+      // With no script, the refused address comes back in the prerendered page's own form.
+      const [status, html] = await postFrom("its own origin");
+      expect(status).toBe(200);
+      expect(html).toContain('aria-invalid="true"');
     },
     PER_ROUTE_BROWSER_MS,
   );

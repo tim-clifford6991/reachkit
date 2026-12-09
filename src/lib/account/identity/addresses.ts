@@ -115,16 +115,20 @@ export const CHECKOUT_MARKER = "checkout";
 /** The return whose account is open, so the payment is known to have gone through. */
 export const PAID_MARKER = "paid";
 
+/** The sign-in pages a redirect lands on, one fixed address per arrival, so each is prerendered saying its own line. */
+export const SIGNIN_ARRIVALS = ["checkout", "paid", "expired", "open"] as const;
+export type SignInArrival = (typeof SIGNIN_ARRIVALS)[number];
+
 export function checkoutSignInPath(paid = false): string {
-  return `${SIGNIN_PATH}?${FROM_QUERY_KEY}=${paid ? PAID_MARKER : CHECKOUT_MARKER}`;
+  return `${SIGNIN_PATH}/${paid ? "paid" : "checkout"}`;
 }
 
 /** Where a link that no longer works lands its holder (REQ-098 c7). */
 export function deadLinkPath(): string {
-  return `${SIGNIN_PATH}?${LINK_QUERY_KEY}=${DEAD_LINK_MARKER}`;
+  return `${SIGNIN_PATH}/expired`;
 }
 
 /** Where a link opened by a scanner, a prefetch or an embedded load is sent, untouched. */
 export function linkOpenPath(): string {
-  return `${SIGNIN_PATH}?${LINK_QUERY_KEY}=${LINK_OPEN_MARKER}`;
+  return `${SIGNIN_PATH}/open`;
 }

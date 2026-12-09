@@ -17,7 +17,7 @@ type Type = "magiclink" | "email_change";
 const ORIGIN = "https://reachkit.example";
 const NAVIGATE = { "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" };
 const PERSON = { ...NAVIGATE, "sec-fetch-user": "?1" };
-const [OPEN, DEAD] = ["/signin?link=open", "/signin?link=dead"];
+const [OPEN, DEAD] = ["/signin/open", "/signin/expired"];
 
 let [state, auth, accounts] = [newMemoryIdentity(), newFakeAuth(), 0];
 
