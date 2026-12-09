@@ -235,21 +235,21 @@ describe(`issue #331 — the security headers, on all ${routes.length} route(s)`
             await page.setContent("<!doctype html><title>elsewhere</title>");
           }
 
-          const [response] = await Promise.all([
+          const [response, html] = await Promise.all([
             page.waitForResponse((r) => r.url() === target && r.request().method() === "POST"),
             page.evaluate(
               async (post: { to: string; emailField: string; entries: [string, string][] }) => {
                 const body = new FormData();
                 for (const [name, value] of post.entries) body.set(name, value);
                 body.set(post.emailField, "");
-                await fetch(post.to, { method: "POST", mode: "no-cors", body }).catch(
-                  () => undefined,
-                );
+                // Readable only from its own origin; an opaque answer reads as "".
+                const answer = await fetch(post.to, { method: "POST", mode: "no-cors", body }).catch(() => undefined);
+                return answer === undefined ? "" : answer.text();
               },
               { to: target, emailField: EMAIL_FIELD, entries: fields! },
             ),
           ]);
-          return [response.status(), await response.text()];
+          return [response.status(), html];
         });
 
       // Aborted, and the action it names never runs.
