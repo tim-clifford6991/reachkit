@@ -1,10 +1,10 @@
-// BUILD §12 · SPEC §8 — the `draft-ready` mail, as a block list only (ADR-040): title, goes-live line, the fact rows, the page's first
-// lines, *Read the full page* and *Stop this page*, with the searches a month up top and not repeated as a fact row.
+// BUILD §12 · SPEC §8 — the `draft-ready` mail, as a block list only (ADR-040): headline, goes-live line, the page in its frame, the
+// searches a month, the fact rows, *Read the full page* and *Stop this page*.
 // It lays out the telling `tellingFor` chose; choosing here would copy its rule. The switch is exhaustive
 // over the three tellable arms (`not_yet_tellable` is refused upstream), so a fourth does not compile.
 // Only `interval` carries a `stopAction` (REQ-057 c7: a zero window issues no link); this file mints none and never renders an empty token.
-// The model-written title travels only in `pageBody`, whose `GeneratedText` label names the page (ADR-012); `subject` is a `CopyKey`,
-// so a title cannot reach the subject without its label.
+// The model-written title travels only in `pageBody`, beside its `GeneratedText` label (ADR-012); `subject` and the headline are
+// `CopyKey`s, so a title cannot reach either.
 // The why-data is §7's stored evidence, never re-measured. A `fix` page has none and is never drafted into review (§9), so none is stated.
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { Measured } from "@/lib/measure/measured";
@@ -23,7 +23,10 @@ const RECORD_TYPE = "mail.draftReady.record.type" satisfies CopyKey;
 const RECORD_NAME = "mail.draftReady.record.name" satisfies CopyKey;
 const RECORD_VALUE = "mail.draftReady.record.value" satisfies CopyKey;
 const HEADING = "mail.draftReady.heading" satisfies CopyKey;
-const READY = "mail.draftReady.ready" satisfies CopyKey;
+const WAITING_HEADING = "mail.draftReady.waiting.heading" satisfies CopyKey;
+const NEEDS_YOU = "calendar.stage.needs-you" satisfies CopyKey;
+const SCHEDULED = "calendar.stage.scheduled" satisfies CopyKey;
+const NOT_LIVE = "first-page.not-live" satisfies CopyKey;
 const REASON = "mail.reason.draftReady" satisfies CopyKey;
 const STOP_ACTION = "mail.draftReady.stopAction" satisfies CopyKey;
 const READ_ACTION = "mail.draftReady.readAction" satisfies CopyKey;
@@ -93,22 +96,25 @@ export function buildDraftReady(a: {
   // No page goes live before the site is connected, so no moment is named.
   const waitsForAddress = waitsForHost || waitsForWordPress;
 
-  // The opening line, above the title: what this mail is.
-  blocks.push({ block: "paragraph", text: READY });
+  // A page waiting on the site is the customer's turn; otherwise the headline says the page is ready.
+  if (waitsForAddress) blocks.push({ block: "pill", text: NEEDS_YOU });
+  blocks.push({ block: "heading", text: waitsForAddress ? WAITING_HEADING : HEADING });
 
-  // S20's heading: the page's own title, which this kind is handed.
-  if (a.page !== undefined) {
-    blocks.push({ block: "heading", text: HEADING, vars: { title: a.page.title } });
-  }
-
-  // The one number up top: the searches a month. Unmeasured takes the block with it.
-  if (a.why !== undefined) {
-    blocks.push({ block: "hero", label: WHY_VOLUME, value: a.why.volume, format: "perMonth" });
-  }
-
-  // §12's "publishes tomorrow 09:00 unless you say no", either form; no arm asks for an approval.
+  // §12's "publishes tomorrow 09:00 unless you say no", either form; no arm asks for an approval. The moment is said here once.
   if (!waitsForAddress) {
     blocks.push({ block: "paragraph", text: a.telling.copy, vars: { publishesAt: a.publishesAt ?? "" } });
+  }
+
+  // The page in its frame, its title linked to the page in the app; no address until it has one.
+  if (a.page !== undefined) {
+    blocks.push({
+      block: "pageBody",
+      pageTitle: a.page.title,
+      written: true,
+      markdown: a.page.markdown,
+      badge: waitsForAddress ? NOT_LIVE : SCHEDULED,
+      ...(a.readHref === undefined ? {} : { pageHref: a.readHref }),
+    });
   }
 
   // REQ-057 c9's destination clause, as a `notice` beside the telling: a condition of their own site, which changes nothing c9 keeps.
@@ -135,8 +141,9 @@ export function buildDraftReady(a: {
     }
   }
 
-  // §7's stored evidence, never re-measured; each row only where the evidence has it, and an empty block drops itself.
+  // The searches a month, then §7's stored evidence, never re-measured; each row only where the evidence has it.
   if (a.why !== undefined) {
+    blocks.push({ block: "hero", label: WHY_VOLUME, value: a.why.volume, format: "perMonth" });
     const facts: FactRow[] = [{ label: FACT_SEARCH, value: a.why.query }];
     if (a.why.answeredBy !== undefined) facts.push({ label: FACT_ANSWERED, value: a.why.answeredBy });
     if (a.why.chances !== undefined) facts.push({ label: FACT_CHANCES, value: a.why.chances });
@@ -144,16 +151,6 @@ export function buildDraftReady(a: {
       facts.push({ label: FACT_WRITTEN_FROM, value: a.why.writtenFrom });
     }
     blocks.push({ block: "facts", items: facts });
-  }
-
-  // §12's "title" in the one carrier that keeps its `GeneratedText` label: the page's first lines, since the page is one link away.
-  if (a.page !== undefined) {
-    blocks.push({
-      block: "pageBody",
-      pageTitle: a.page.title,
-      written: true,
-      markdown: a.page.markdown,
-    });
   }
 
   // The two buttons in board order: the one most wanted, then the stop.

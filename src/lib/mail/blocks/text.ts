@@ -21,7 +21,7 @@ function rowLines(labelText: string | null, rows: readonly RenderedRow[], emptyL
   if (emptyLine !== null) return [...head, emptyLine].join("\n");
   // A row that leads somewhere writes its address beside it, as an action does.
   const lines = rows.map((item) => {
-    const side = item.right ?? item.href;
+    const side = item.href;
     return [
       ...(item.lead === undefined ? [] : [item.lead]),
       // A status reads after its label, as the HTML draws it; a label already carrying a value takes it on the next line.
@@ -66,7 +66,6 @@ export function renderBlocksText(blocks: readonly MailBlock[]): {
         );
         break;
       case "list":
-      case "verdicts":
         parts.push(
           isMeasuredEmpty(block)
             ? rowLines(block.label === undefined ? null : copy(block.label), [], copy(block.emptyLine))

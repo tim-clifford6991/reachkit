@@ -233,7 +233,7 @@ export async function composePreview(kind: PreviewKind): Promise<PreviewMail> {
     }
     case "published": {
       const { buildPublished } = await import("../../../src/lib/mail/templates/published");
-      const mail = buildPublished({ telling: PUBLISHED_TELLING, timeZone: PREVIEW_ZONE });
+      const mail = buildPublished({ telling: PUBLISHED_TELLING, timeZone: PREVIEW_ZONE, page: PREVIEW_PAGE });
       return composeMail({
         kind,
         subject: mail.subject,

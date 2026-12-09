@@ -32,13 +32,6 @@ export interface FactRow {
   readonly value: string;
 }
 
-/** A subject and its band word; band words come from `BAND_LABELS` (ADR-001), never authored here. */
-export interface VerdictRow {
-  readonly subject: CopyKey;
-  readonly subjectVars?: CopyVars;
-  readonly verdict: CopyKey;
-}
-
 /** How a number is written; a fifth form is a change to this union, not a caller's string. */
 export type StatFormat = "integer" | "delta" | "perMonth" | "percent";
 
@@ -94,12 +87,6 @@ export type MailBlock =
       readonly label?: CopyKey;
       readonly items: Measured<readonly ListRow[]>;
       /** A measured-empty list states this line; an unmeasured one is omitted. */
-      readonly emptyLine: CopyKey;
-    }
-  | {
-      readonly block: "verdicts";
-      readonly label: CopyKey;
-      readonly items: Measured<readonly VerdictRow[]>;
       readonly emptyLine: CopyKey;
     }
   | {
@@ -170,7 +157,7 @@ export type MailBlock =
 
 /** The arms that depend on a measurement; `shell/compose.ts`'s nothing-to-report line counts over these.
  *  `facts` is not one: its rows restate the heading, so losing them is not losing the mail's point. */
-export const CONDITIONAL_BLOCKS = ["stat", "hero", "stats", "list", "verdicts"] as const;
+export const CONDITIONAL_BLOCKS = ["stat", "hero", "stats", "list"] as const;
 
 export function isConditional(block: MailBlock): boolean {
   return (CONDITIONAL_BLOCKS as readonly string[]).includes(block.block);

@@ -1,5 +1,5 @@
 // BUILD §12 — "a missing number omits its section, never prints 0", decided once for both bodies.
-// An unmeasured `stat`, `hero`, `list` or `verdicts` goes with its note; a measured zero prints; a measured-empty list is a written line, rendered not omitted.
+// An unmeasured `stat`, `hero` or `list` goes with its note; a measured zero prints; a measured-empty list is a written line, rendered not omitted.
 import type { MailBlock } from "./types";
 
 /** A block with no `Measured` value (heading, action, notice, page body) is never dropped. */
@@ -12,7 +12,6 @@ function isOmitted(block: MailBlock): boolean {
       // Each number is omitted on its own; the group goes only when none is kept.
       return keptStatRows(block).length === 0;
     case "list":
-    case "verdicts":
       return block.items.kind === "unmeasured";
     case "facts":
       // Dropped for being empty: a fact table has no empty line, and an empty `dl` is a blank in the card.
@@ -40,7 +39,7 @@ export function keptStatRows(
 
 /** A list measured and empty, which states one written line. A stat is never empty: zero is a result. */
 export function isMeasuredEmpty(block: MailBlock): boolean {
-  if (block.block !== "list" && block.block !== "verdicts") return false;
+  if (block.block !== "list") return false;
   const items = block.items;
   if (items.kind === "unmeasured") return false;
   return items.value.length === 0;

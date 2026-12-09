@@ -181,11 +181,6 @@ function RuledRows({
             ))}
             {item.links === undefined || item.links.length === 0 ? null : <LinkButtons links={item.links} spaced={item.left !== undefined} />}
           </Column>
-          {item.right === undefined ? null : (
-            <Column align={RIGHT} style={{ ...RULED_CELL, color: token("--ink-2") }}>
-              {item.right}
-            </Column>
-          )}
         </Row>
       ))}
     </>
@@ -381,8 +376,7 @@ function arm(block: MailBlock): ReactNode {
           {block.note === undefined ? null : <Note>{copy(block.note)}</Note>}
         </>
       );
-    case "list":
-    case "verdicts": {
+    case "list": {
       const label = block.label === undefined ? null : copy(block.label);
       return isMeasuredEmpty(block) ? (
         <RuledRows label={label} rows={[]} emptyLine={copy(block.emptyLine)} />

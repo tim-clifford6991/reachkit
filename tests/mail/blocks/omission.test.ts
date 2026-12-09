@@ -10,13 +10,12 @@ const BLOCKS = [
   f.HEADING,
   f.stat(f.missing<number>()),
   f.list(f.missing<readonly { label: typeof f.LABEL_KEY }[]>()),
-  f.verdicts(f.missing<readonly { subject: typeof f.LABEL_KEY; verdict: typeof f.LABEL_KEY }[]>()),
   f.PARAGRAPH,
 ];
 
 describe("BUILD §12 — an unmeasured section is left out entirely", () => {
-  it("drops the unmeasured stat, list and verdicts blocks and keeps the rest", () => {
-    expect(omittedIndexes(BLOCKS)).toEqual([1, 2, 3]);
+  it("drops the unmeasured stat and list blocks and keeps the rest", () => {
+    expect(omittedIndexes(BLOCKS)).toEqual([1, 2]);
   });
 
   it("emits no zero, dash or placeholder in either body where a section was dropped", async () => {

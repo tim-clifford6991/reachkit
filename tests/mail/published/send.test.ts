@@ -113,16 +113,16 @@ describe("sendPublishedMail — one occasion, all three outcomes (REQ-062 c5)", 
     }
   });
 
-  it("carries the four verdict rows under found, and no verdicts block under the other two", async () => {
+  it("carries the four check rows under found, and none under the other two", async () => {
     seed(found(false));
     await sendPublishedMail("p1");
-    expect(sent[0]!.blocks.some((b) => b.block === "verdicts")).toBe(true);
+    expect(sent[0]!.blocks.some((b) => b.block === "list")).toBe(true);
 
     for (const verify of [NOT_FOUND, NOT_CONFIRMED]) {
       sent = [];
       seed(verify);
       await sendPublishedMail("p1");
-      expect(sent[0]!.blocks.some((b) => b.block === "verdicts")).toBe(false);
+      expect(sent[0]!.blocks.some((b) => b.block === "list")).toBe(false);
     }
   });
 
@@ -159,7 +159,7 @@ describe("sendPublishedMail — one occasion, all three outcomes (REQ-062 c5)", 
       sent = [];
       seed(verify);
       await sendPublishedMail("p1");
-      const paragraph = sent[0]!.blocks[0] as { block: string; text: string };
+      const paragraph = sent[0]!.blocks[1] as { block: string; text: string };
       lines.push(paragraph.text);
     }
     expect(lines).toEqual([

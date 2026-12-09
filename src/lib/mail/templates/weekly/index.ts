@@ -21,7 +21,7 @@ const NEEDS_YOU_ACTION = "mail.weekly.needsYou.action" satisfies CopyKey;
 const CONNECT = "mail.weekly.connect" satisfies CopyKey;
 const CONNECT_ACTION = "mail.weekly.connect.action" satisfies CopyKey;
 const DID = "mail.weekly.did" satisfies CopyKey;
-const DID_ITEM = { new: "mail.weekly.did.item.new", update: "mail.weekly.did.item.update" } as const satisfies Record<string, CopyKey>;
+const DID_KIND = { new: "calendar.card.new-page", update: "calendar.card.update" } as const satisfies Record<string, CopyKey>;
 const DID_CHECKED = "mail.weekly.did.checked" satisfies CopyKey;
 const FACT = {
   now: "mail.weekly.fact.now",
@@ -201,6 +201,8 @@ export function buildWeekly(a: {
   const first = FIRSTS.find((event) => a.results?.[event] === true);
   const subject = subjectOf(blocked, first, a.did, g);
   const measuredWeek = a.did !== undefined && a.unmeasured !== true;
+  // A week that needs the customer makes their action the one solid button: Connect first, else the needs-you action.
+  const solid = a.connect !== undefined ? "connect" : a.needsYou !== undefined ? "needsYou" : "overview";
   return {
     ...subject,
     preheader: blocked ? PREHEADER.blocked : first !== undefined ? PREHEADER[first] : PREHEADER.week,
@@ -215,21 +217,21 @@ export function buildWeekly(a: {
         ? []
         : ([
             { block: "notice", text: a.connect.text ?? CONNECT, vars: { host: a.connect.host } },
-            { block: "action", label: CONNECT_ACTION, href: a.connect.href, variant: "secondary" },
+            { block: "action", label: CONNECT_ACTION, href: a.connect.href, variant: solid === "connect" ? "primary" : "secondary" },
           ] as const)),
       ...(a.needsYou === undefined
         ? []
         : ([
             { block: "notice", text: a.needsYou.line, ...(a.needsYou.vars === undefined ? {} : { vars: a.needsYou.vars }) },
-            { block: "action", label: NEEDS_YOU_ACTION, href: a.needsYou.href, variant: "secondary" },
+            { block: "action", label: NEEDS_YOU_ACTION, href: a.needsYou.href, variant: solid === "needsYou" ? "primary" : "secondary" },
           ] as const)),
       ...(a.did === undefined ? [] : didBlocks(a.did, a.calendar)),
       ...(a.results === undefined ? [] : resultBlocks(a.results)),
       ...(measuredWeek ? [{ block: "paragraph", text: STANDING, tone: "quiet" } as const] : []),
       ...weekBlocks(a.next, a.calendar),
       ...(measuredWeek && g.week <= PACE_WEEKS ? [{ block: "paragraph", text: PACE, tone: "quiet" } as const] : []),
-      // S20's one solid button, absolute: an inbox resolves no relative path.
-      { block: "action", label: ACTION, href: new URL("/app", env.NEXT_PUBLIC_APP_URL).toString() },
+      // S20's one solid button unless the week needs the customer, absolute: an inbox resolves no relative path.
+      { block: "action", label: ACTION, href: new URL("/app", env.NEXT_PUBLIC_APP_URL).toString(), variant: solid === "overview" ? "primary" : "secondary" },
       // A week that measured nothing: the standing line sits under the whole-mail line, which stands above the actions.
       ...(measuredWeek ? [] : [{ block: "paragraph", text: STANDING, tone: "quiet" } as const]),
     ],
@@ -248,9 +250,10 @@ function subjectOf(blocked: boolean, first: (typeof FIRSTS)[number] | undefined,
 /** What we did: up to three live pages and a link to the rest, the set-aside line, ReachKit's own market change, or what was checked. */
 function didBlocks(did: WeeklyDid, calendar: WeeklyCalendar | undefined): readonly MailBlock[] {
   const rows: ListRow[] = did.pages.slice(0, WRITTEN_OUT).map((page) => ({
-    label: DID_ITEM[page.update ? "update" : "new"],
+    label: NEXT_ITEM,
     vars: { search: page.search },
     href: page.liveUrl,
+    pill: { text: DID_KIND[page.update ? "update" : "new"] },
   }));
   if (did.pages.length > WRITTEN_OUT && calendar !== undefined) {
     rows.push({ links: [{ label: NEXT_ALL, vars: { n: String(did.pages.length) }, href: calendar.planHref }] });

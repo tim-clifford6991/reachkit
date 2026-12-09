@@ -47,12 +47,6 @@ export function list(items: Measured<readonly { label: CopyKey }[]>): MailBlock 
   return { block: "list", label: LABEL_KEY, items, emptyLine: EMPTY_KEY };
 }
 
-export function verdicts(
-  items: Measured<readonly { subject: CopyKey; verdict: CopyKey }[]>
-): MailBlock {
-  return { block: "verdicts", label: LABEL_KEY, items, emptyLine: EMPTY_KEY };
-}
-
 /** #933's two new arms, over the same four fixture sentences. */
 export function hero(
   value: Measured<number>,
