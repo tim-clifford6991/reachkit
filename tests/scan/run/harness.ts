@@ -152,7 +152,7 @@ export function fakeDb(): FakeDb {
       maybeSingle() {
         return Promise.resolve({ data: db.singles.get(table) ?? null, error: null });
       },
-      then(resolve: (value: { data: unknown[]; error: null }) => unknown) {
+      then(resolve: (value: { data: unknown[]; error: { code: string; message: string } | null }) => unknown) {
         const answered = db.answer === null ? null : db.answer(query);
         const data = answered ?? (query.verb === "select" ? (db.rows.get(table) ?? []) : []);
         return Promise.resolve({ data, error: query.verb === "insert" ? (db.insertErrors.get(table) ?? null) : null }).then(resolve);
