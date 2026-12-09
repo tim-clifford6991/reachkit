@@ -22,7 +22,7 @@
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { identityAuth, type CookieIO } from "./auth";
-import { identityStore } from "./store";
+import { identityStore, type SessionSite } from "./store";
 
 export interface Session {
   readonly userId: string;
@@ -31,6 +31,12 @@ export interface Session {
    *  legitimately precede a site, and inventing an id here would be a
    *  worse answer than saying so. */
   readonly siteId: string | null;
+}
+
+/** The session with its site row, so the `/app` and setup gates read no site of their own. */
+export interface SessionAccount {
+  readonly userId: string;
+  readonly site: SessionSite | null;
 }
 
 /**
@@ -63,35 +69,43 @@ export async function requestCookieIO(): Promise<CookieIO> {
  * to a tombstoned account and one whose account row cannot be read are all
  * `null`, and none of them says which.
  */
-export async function currentSession(): Promise<Session | null> {
+export async function currentAccount(): Promise<SessionAccount | null> {
   return accountSession(await identityAuth().sessionUser(await requestCookieIO()));
 }
 
 /**
  * Who is making this request, for a page or layout render: the signed token
  * checked locally, and one read per request however many layouts, pages
- * and headers ask. `null` on the same terms as `currentSession`, except
+ * and headers ask. `null` on the same terms as `currentAccount`, except
  * that a session revoked on another device reads until its token expires.
  */
-export const pageSession = cache(async function pageSession(): Promise<Session | null> {
+export const pageAccount = cache(async function pageAccount(): Promise<SessionAccount | null> {
   return accountSession(await identityAuth().sessionClaims(await requestCookieIO()));
 });
 
-async function accountSession(user: { userId: string } | null): Promise<Session | null> {
+export async function currentSession(): Promise<Session | null> {
+  return sessionOf(await currentAccount());
+}
+
+export async function pageSession(): Promise<Session | null> {
+  return sessionOf(await pageAccount());
+}
+
+function sessionOf(account: SessionAccount | null): Session | null {
+  return account === null ? null : { userId: account.userId, siteId: account.site?.id ?? null };
+}
+
+async function accountSession(user: { userId: string } | null): Promise<SessionAccount | null> {
   if (user === null) return null;
 
-  const store = identityStore();
-  const read = await store.account(user.userId);
+  const read = await identityStore().sessionAccount(user.userId);
   // A store that cannot be read is not a session. Failing closed here costs
   // a customer one redirect to the sign-in screen; failing open would serve
   // an account's own pages on a claim nothing checked.
   if (!read.ok || read.account === null) return null;
   if (read.account.deleted_at !== null) return null;
 
-  const site = await store.siteForAccount(user.userId);
-  if (!site.ok) return null;
-
-  return { userId: user.userId, siteId: site.siteId };
+  return { userId: user.userId, site: read.account.site };
 }
 
 /** SPEC §3: ends every session the account holds, on every device. */

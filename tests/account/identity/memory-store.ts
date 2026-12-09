@@ -5,7 +5,7 @@
 // Auth's since #468 — their double is `./fake-auth.ts`.
 import type {
   IdentityAccountRow,
-  IdentityStore,
+  IdentityStore, SessionSite,
   LinkPurpose,
 } from "../../../src/lib/account/identity/store";
 
@@ -151,8 +151,9 @@ export function memoryIdentityStore(state: MemoryIdentity): IdentityStore {
         : { ok: false };
     },
 
-    async siteForAccount(userId) {
-      return { ok: true, siteId: state.sites.find((s) => s.user_id === userId)?.id ?? null };
+    async sessionAccount(userId) {
+      const user = state.users.find((u) => u.id === userId), site = state.sites.find((s) => s.user_id === userId);
+      return state.failAccountRead ? { ok: false } : { ok: true, account: user ? { deleted_at: user.deleted_at, site: (site ?? null) as SessionSite | null } : null };
     },
 
     async signInLink(userId) {

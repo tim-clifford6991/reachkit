@@ -40,6 +40,16 @@ export interface IdentityAccountRow {
   readonly deleted_at: string | null;
 }
 
+/** The site row both `/app` gates read, carried by the session. */
+export interface SessionSite {
+  readonly id: string;
+  readonly user_id: string;
+  readonly domain: string;
+  readonly timezone: string | null;
+  readonly created_at: string;
+  readonly setup_completed_at: string | null;
+}
+
 export interface IdentityStore {
   account(userId: string): Promise<{ ok: true; account: IdentityAccountRow | null } | { ok: false }>;
 
@@ -92,7 +102,11 @@ export interface IdentityStore {
     newEmail: string;
   }): Promise<{ ok: true } | { ok: false; conflict?: true }>;
 
-  siteForAccount(userId: string): Promise<{ ok: true; siteId: string | null } | { ok: false }>;
+  /** Who-is-asking in one read: the tombstone and the account's one site
+   *  embedded, `site` `null` before setup names a domain. */
+  sessionAccount(
+    userId: string
+  ): Promise<{ ok: true; account: { deleted_at: string | null; site: SessionSite | null } | null } | { ok: false }>;
 
   /** The live sign-in link, sealed, and when it was minted; `null` once spent
    *  or never stored. A database without `signin_links` fails this read alone
@@ -245,14 +259,18 @@ export function supabaseIdentityStore(): IdentityStore {
       return { ok: true };
     },
 
-    async siteForAccount(userId) {
+    async sessionAccount(userId) {
       const { data, error } = await untyped()
-        .from<{ id: string }>("sites")
-        .select("id")
-        .eq("user_id", userId)
+        .from<{ deleted_at: string | null; sites: SessionSite | SessionSite[] | null }>("users")
+        .select("deleted_at, sites(id, user_id, domain, timezone, created_at, setup_completed_at)")
+        .eq("id", userId)
         .limit(1);
       if (error) return { ok: false };
-      return { ok: true, siteId: data?.[0]?.id ?? null };
+      const row = data?.[0];
+      if (row === undefined) return { ok: true, account: null };
+      // PostgREST embeds an array unless it reads `sites_one_per_user` as one-to-one.
+      const site = Array.isArray(row.sites) ? (row.sites[0] ?? null) : row.sites;
+      return { ok: true, account: { deleted_at: row.deleted_at, site } };
     },
 
     async signInLink(userId) {
