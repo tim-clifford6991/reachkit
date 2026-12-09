@@ -22,6 +22,8 @@ const ROW_LIVE = "mail.setupReminder.row.live" satisfies CopyKey;
 const DONE = "stage.status.done" satisfies CopyKey;
 const NEEDS_YOU = "calendar.stage.needs-you" satisfies CopyKey;
 const NEXT = "stage.status.next" satisfies CopyKey;
+const FOUNDER = "mail.founder.setup" satisfies CopyKey;
+const FOUNDER_PLACE = "mail.founder.setup.place" satisfies CopyKey;
 
 // Payment done, setup is the reader's turn, the first page follows: one status word per row, as setup's own progress reads.
 const STEPS: readonly ListRow[] = [
@@ -52,7 +54,8 @@ function connectBlocks(c: ConnectPending): MailBlock[] {
   return c.written ? [{ block: "paragraph", text: WRITTEN }, step] : [step];
 }
 
-export function buildSetupReminder(a: { signInHref: string; connect?: ConnectPending; at: Date }): SetupReminderMail {
+/** `place` is whether the account holds a founding place; unread is `false`, so no call is offered. */
+export function buildSetupReminder(a: { signInHref: string; connect?: ConnectPending; at: Date; place?: boolean }): SetupReminderMail {
   return {
     subject: SUBJECT,
     // Setup is done on the connect arm, so its inbox line is the step left.
@@ -66,6 +69,7 @@ export function buildSetupReminder(a: { signInHref: string; connect?: ConnectPen
         ? [{ block: "list", items: measured(STEPS, a.at), emptyLine: HEADING } as const]
         : connectBlocks(a.connect)),
       { block: "action", label: a.connect === undefined ? ACTION : CONNECT_ACTION, href: a.signInHref },
+      { block: "founder", text: a.place === true ? FOUNDER_PLACE : FOUNDER },
     ],
   };
 }

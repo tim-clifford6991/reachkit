@@ -149,6 +149,13 @@ export type MailBlock =
       readonly at: Date;
     }
   | {
+      /** The founder's photo, name and one line. `name` is the stored byline's, filled in at the send; unread draws the line alone. */
+      readonly block: "founder";
+      readonly text: CopyKey;
+      readonly vars?: CopyVars;
+      readonly name?: string | null;
+    }
+  | {
       /** The price at `at` on the offer's fill, with the mail's one button inside it: struck standard price and tag only in a sale. */
       readonly block: "priceBlock";
       readonly at: Date;

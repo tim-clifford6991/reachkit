@@ -15,6 +15,8 @@ export interface VendorSend {
   event: string;
   /** Where a reply goes; absent is `MAIL_FROM`, the mailbox we read. */
   replyTo?: string;
+  /** The mail carries the founder block, so it comes from him by name. */
+  founder?: true;
 }
 
 export type VendorResult =

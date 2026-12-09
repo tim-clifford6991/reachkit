@@ -11,6 +11,7 @@ const RESUME = "mail.cancellation.resume" satisfies CopyKey;
 const RESUME_KEEP = "mail.cancellation.resume.keep" satisfies CopyKey;
 const LOSS = { launch: "mail.cancellation.launchPrice", standing: "mail.cancellation.launchPrice.standing" } as const satisfies Record<string, CopyKey>;
 const PREHEADER = "mail.cancellation.preheader" satisfies CopyKey;
+const FOUNDER = "mail.founder.cancelled" satisfies CopyKey;
 
 /** Cancelled, with the day access ends in the customer's zone; `launchPrice` is set only for a subscriber on the launch Price,
  *  whose loss is named above the way back, as the launch phase at `at` tells it. */
@@ -25,6 +26,8 @@ export function buildCancellation(a: { accessEndsOn: string; launchPrice: string
       { block: "heading", text: HEADING },
       { block: "paragraph", text: LINE, vars },
       ...loss,
+      // Above the resume line, so the mail still ends on its way back.
+      { block: "founder", text: FOUNDER },
       { block: "paragraph", text: a.launchPrice === null ? RESUME : RESUME_KEEP, vars },
     ],
   };

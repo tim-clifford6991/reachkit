@@ -65,12 +65,13 @@ describe("BUILD §12 — the one request", () => {
   // Issue #81: the From is `MAIL_FROM`, not `hello@{host of
   // NEXT_PUBLIC_APP_URL}`. The fixture binds a mailbox at a host the app
   // URL does not name, so a re-derivation would fail this.
-  it("the from-address is the MAIL_FROM binding, not the app URL's host", async () => {
+  it("the from-address is the MAIL_FROM binding, not the app URL's host, named for the founder-block mails", async () => {
     respond(200, JSON.stringify({ id: "vendor-1" }));
     await sendViaVendor(SEND);
-    const request = JSON.parse(captured[0] as string) as { from?: string };
-    expect(request.from).toBe("ReachKit <post@mailbox.example>");
-    expect(request.from).not.toContain(new URL(ENV_FIXTURE.NEXT_PUBLIC_APP_URL as string).hostname);
+    await sendViaVendor({ ...SEND, founder: true });
+    const [plain, founder] = captured.map((payload) => (JSON.parse(payload) as { from?: string }).from);
+    expect([plain, founder]).toEqual(["ReachKit <post@mailbox.example>", "Tim at ReachKit <post@mailbox.example>"]);
+    expect(plain).not.toContain(new URL(ENV_FIXTURE.NEXT_PUBLIC_APP_URL as string).hostname);
   });
 });
 

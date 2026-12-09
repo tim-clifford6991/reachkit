@@ -9,7 +9,7 @@ import { token } from "../shell/tokens";
 import { formatStat } from "./format";
 import { isMeasuredEmpty, omittedIndexes } from "./omit";
 import { BOX_RADIUS, Bars, Eyebrow, FULL, GAP, Mono, PRESENTATION, RIGHT, SMALL_SIZE, Tiles } from "./figures";
-import { OfferBand, PageFrame, Pill, PriceBlock, SolidButton, safeHref } from "./parts";
+import { Founder, OfferBand, PageFrame, Pill, PriceBlock, SolidButton, safeHref } from "./parts";
 import { factRowsOf, rowsOf, statRowsOf, type RenderedRow, type StatRowText } from "./rows";
 import type { MailBlock } from "./types";
 
@@ -429,6 +429,15 @@ function arm(block: MailBlock): ReactNode {
       return <Pill>{copy(block.text, block.vars)}</Pill>;
     case "offerBand":
       return <OfferBand at={block.at} />;
+    case "founder": {
+      const name = block.name ?? null;
+      return (
+        <Founder
+          byline={name === null ? null : copy("mail.founder.byline", { name })}
+          line={copy(block.text, block.vars)}
+        />
+      );
+    }
     case "priceBlock":
       return <PriceBlock at={block.at} label={copy(block.action.label, block.action.labelVars)} href={safeHref(block.action.href)} />;
   }

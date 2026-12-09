@@ -13,30 +13,8 @@
 //     A profile the main site does not link is never one of theirs.
 //
 // Both are optional and neither is ever asked of the founder. Pure.
+import { personOf } from "@/lib/brand/founder";
 import type { HostedBusiness } from "./chrome";
-
-/** What separates a name from its line in a byline: "Tim Clifford ·
- *  Founder, ReachKit" (SPEC §7, 2026-09-29) — or the comma or dash a founder
- *  typed instead: "Tim, Founder based in Berlin" (D53, issue 1268). The
- *  middle dot is the form setup shows, so it is read first. */
-const BYLINE_SEPARATORS = [/\s+·\s+/, /\s+[–—|-]\s+/, /,\s+/] as const;
-
-/** Where a line says the person is: "… based in Berlin, Germany". */
-const PLACE = /(?:^|[\s,]+)(?:based|located|living)\s+in\s+(.+)$/i;
-
-/** A byline as a person: the name, then what the line says they do and,
- *  where it states one, where they are. Nothing the byline does not say. */
-export function personOf(byline: string): { name: string; jobTitle: string | null; place: string | null } {
-  const said = byline.replace(/\s+/g, " ").trim();
-  const separator = BYLINE_SEPARATORS.find((candidate) => candidate.test(said));
-  const at = separator === undefined ? null : separator.exec(said);
-  const name = at === null ? said : said.slice(0, at.index).trim();
-  const line = at === null ? "" : said.slice(at.index + at[0].length).trim();
-  const where = PLACE.exec(line);
-  const jobTitle = (where === null ? line : line.slice(0, where.index)).replace(/[\s,;]+$/, "");
-  const place = where?.[1]?.replace(/[\s.]+$/, "") ?? "";
-  return { name, jobTitle: jobTitle === "" ? null : jobTitle, place: place === "" ? null : place };
-}
 
 /** The person a page is by, with what the main site shows of them. */
 export interface PageAuthor {

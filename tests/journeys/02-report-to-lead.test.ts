@@ -519,9 +519,9 @@ describe('"Email me the full page" → lead → first page → a follow-up that 
     // ~7¢ is the draft pipeline's under `CAP_DRAFT` — the port this
     // journey stands in for. Between the two, this path writes no
     // `fetches` row at all, and reaches Postgres only through the two
-    // declared stores and the one count the shared limiter takes per lead.
+    // declared stores, the one count the shared limiter takes per lead, and the last note's founder name.
     expect(db.queries.filter((query) => query.table === "fetches")).toEqual([]);
-    expect(db.queries).toEqual([]);
+    expect(db.queries.map((query) => query.table)).toEqual(["destinations"]);
     expect(db.rpcCalls.map((call) => call.fn)).toEqual(["take_rate_limits"]);
 
     // The mails that did go out went through the one send seam to the one
@@ -529,9 +529,9 @@ describe('"Email me the full page" → lead → first page → a follow-up that 
     expect(inbox).toHaveLength(2 + NURTURE_MAX_TOUCHES);
     // #81: the From is the `MAIL_FROM` binding, not a local part derived
     // from the app URL's host — and since #1568 it carries the product's
-    // name in front of it (this journey's copy stand-in answers the key).
+    // name in front of it (this journey's copy stand-in answers the key); the last note, with the founder block, his.
     expect(new Set(inbox.map((mail) => mail.from))).toEqual(
-      new Set([`mail.shell.wordmark <${ENV_FIXTURE.MAIL_FROM}>`])
+      new Set([`mail.shell.wordmark <${ENV_FIXTURE.MAIL_FROM}>`, `mail.founder.sender <${ENV_FIXTURE.MAIL_FROM}>`])
     );
   });
 });
