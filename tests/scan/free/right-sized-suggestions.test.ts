@@ -14,6 +14,7 @@ import { fakeDb, type DbQuery } from "../run/harness";
 import { CAPS } from "../../../src/lib/config/constants";
 import { toolUseMessage } from "../../llm/fixtures";
 import type { FetchOutcome, RobotsPolicy } from "../../../src/lib/egress/types";
+import type { StoredReport } from "../../../src/lib/scan/report";
 
 const DOMAIN = "acme.com";
 const OWN_RANKED = 848;
@@ -78,12 +79,16 @@ const PROFILE_ANSWER = {
   brandTokens: ["acme"],
 };
 
+/** The profile call never answers, as photoai.com's did on 2026-12-09. */
+let profileHangs = false;
+
 vi.mock("@anthropic-ai/sdk", () => {
   class FakeAnthropic {
     messages = {
       create: async (request: { messages: { content: string }[] }) => {
         const input = request.messages[0]?.content ?? "";
         if (input.includes('"home"')) {
+          if (profileHangs) return new Promise(() => undefined);
           return { content: [{ type: "text", text: JSON.stringify(PROFILE_ANSWER) }], usage: { input_tokens: 900, output_tokens: 220 } };
         }
         const answer = {
@@ -220,6 +225,7 @@ beforeEach(() => {
   vendorRequests.length = 0;
   logLines.length = 0;
   run += 1;
+  profileHangs = false;
   scanId = `8468468${run}-8468-4846-8846-846846846846`;
   db.answer = answerQuery;
   db.singles.set("scans", { id: scanId });
@@ -296,5 +302,24 @@ describe("an established category buys its right-sized market, not its head (iss
       .reduce((total, q) => total + Number(q.values?.cost_cents), 0);
     expect(spent).toBeLessThanOrEqual(CAPS.FREE_C);
     expect(Number(stored.p_cost_cents)).toBeLessThanOrEqual(CAPS.FREE_C);
+  }, 30_000);
+});
+
+describe("a free pass whose market stage runs out before the profile answers", () => {
+  it("is stored cut short with its site checks and score, so the visitor is offered a full re-scan at once", async () => {
+    profileHangs = true;
+    // The market stage's 14 s clock, run at once: the profile call it waits on never answers either way.
+    const real = globalThis.setTimeout;
+    vi.stubGlobal("setTimeout", ((fn: () => void, ms?: number) => real(fn, ms === 14_000 ? 0 : ms)) as unknown as typeof setTimeout);
+    const { offersFreeScan } = await import("../../../src/lib/scan/free-scan-offer");
+    const report = (await scan()).p_report as StoredReport;
+
+    expect(report.market).toMatchObject({ kind: "unmeasured", reason: "not_attempted" });
+    expect(report).toMatchObject({ complete: false, stoppedReason: "time_ceiling" });
+    expect(report.siteIssues).not.toBeNull();
+    expect(report.verdict.scoreAndBand.kind).toBe("measured");
+    expect(offersFreeScan(report, new Date())).toEqual({ offers: true, because: "incomplete" });
+    // The re-scan it admits is offered nothing further if it is cut short too (REQ-001 c14).
+    expect(offersFreeScan({ ...report, fromIncompleteRescan: true }, new Date())).toEqual({ offers: false });
   }, 30_000);
 });
