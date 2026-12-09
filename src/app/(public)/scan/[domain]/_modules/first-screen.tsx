@@ -15,6 +15,7 @@ import { dash, Num } from "../_address/measured";
 import { RescanControl } from "../_address/rescan";
 import { RetryPartControl } from "../_address/retry-part";
 import type { WrittenPage } from "../_address/state";
+import { correctionWords, rescanWords, retryPartWords } from "../_address/words";
 import { BADGE_TONE, ScoreStrip } from "../_address/verdict";
 import type { MissingPage } from "../_problems/model";
 import { BuyerCounts } from "./buyers";
@@ -37,7 +38,7 @@ function HeaderRow(p: { report: StoredReport; measurement: string | null; correc
         <Num clamp={p.report.domain}>{p.report.domain}</Num>
       </span>
       {p.measurement === null ? null : <span className="text-base-content/70 text-sm">{p.measurement}</span>}
-      <CategoryCorrection domain={p.report.domain} offer={p.correction} />
+      <CategoryCorrection domain={p.report.domain} offer={p.correction} words={correctionWords()} />
       {!p.chip || shown.kind === "unmeasured" ? null : (
         <span className={`badge badge-soft ms-auto font-semibold ${BADGE_TONE[BAND_TONE[shown.value.band]]}`}>
           {copy("report.chip", { score: String(shown.value.score) })}
@@ -88,9 +89,9 @@ function NothingMeasured(p: { domain: CanonicalDomain; cutOff: boolean }): React
       </ul>
       {/* A pass a ceiling cut off re-runs only its missing part; one that finished is scanned again, inside the same free cap. */}
       {p.cutOff ? (
-        <RetryPartControl domain={p.domain} part={UNREAD_PART} label={copy("report.unread.scan")} solid />
+        <RetryPartControl domain={p.domain} part={UNREAD_PART} label={copy("report.unread.scan")} solid words={retryPartWords()} />
       ) : (
-        <RescanControl domain={p.domain} label={copy("report.unread.scan")} incomplete solid testId="report-unread-scan" />
+        <RescanControl domain={p.domain} label={copy("report.unread.scan")} incomplete solid testId="report-unread-scan" words={rescanWords()} />
       )}
       <p className="text-base-content/70 text-sm">{copy("report.unread.after")}</p>
     </section>

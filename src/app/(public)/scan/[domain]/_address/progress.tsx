@@ -31,40 +31,21 @@
 // `src/lib/config/env.ts`, which parses the server's environment at module
 // load — a value import of `STAGES` from a `"use client"` module would
 // drag the admin database client and the whole server environment into the
-// browser bundle. The six handles are the keys of `STAGE_KEY` below, whose
-// `satisfies Record<StageName, CopyKey>` is the compile-time guarantee
+// browser bundle. The six handles are the keys of `STAGE_ICON` below, whose
+// `satisfies Record<StageName, LucideIcon>` is the compile-time guarantee
 // that they are exactly the six the engine declares: a seventh stage
-// added there fails this file's build until it has a word here.
+// added there fails this file's build until it has an icon here, and
+// `words.ts` until it has its words.
 "use client";
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Globe, Search, ShieldCheck, Sparkles, TrendingUp, Users, type LucideIcon } from "lucide-react";
-import { BATTERY } from "@/lib/config/constants";
-import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { fill } from "@/lib/presentation/copy/fill";
 import type { StageEvent, StageName, StageSummary } from "@/lib/scan/stages";
 import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { StartScanResponse } from "@/app/api/scan/route";
-
-/** One word per `StageName`; a stage with no key cannot render. */
-const STAGE_KEY = {
-  reading_your_site: "stage.reading_your_site",
-  reading_access_rules: "stage.reading_access_rules",
-  reading_your_market: "stage.reading_your_market",
-  checking_your_presence: "stage.checking_your_presence",
-  asking_the_twelve: "stage.asking_the_twelve",
-  scoring: "stage.scoring",
-} as const satisfies Record<StageName, CopyKey>;
-
-/** Each stage's sub-line: what it finds out, in the board's words. */
-const STAGE_LINE = {
-  reading_your_site: "stage.reading_your_site.line",
-  reading_access_rules: "stage.reading_access_rules.line",
-  reading_your_market: "stage.reading_your_market.line",
-  checking_your_presence: "stage.checking_your_presence.line",
-  asking_the_twelve: "stage.asking_the_twelve.line",
-  scoring: "stage.scoring.line",
-} as const satisfies Record<StageName, CopyKey>;
+import type { ProgressWords } from "./words";
 
 /** Each stage's bead, the same icon as the report card it fills. */
 const STAGE_ICON = {
@@ -87,19 +68,16 @@ const ROW: Record<StageState, string> = {
   pending: "",
 };
 const TITLE: Record<StageState, string> = { done: "font-semibold", active: "font-bold", pending: "text-base-content/70" };
-const STATUS: Record<StageState, { key: CopyKey; className: string }> = {
-  done: { key: "stage.status.done", className: "badge-success badge-soft" },
-  active: { key: "stage.status.working", className: "badge-primary badge-soft" },
-  pending: { key: "stage.status.next", className: "badge-ghost" },
+const STATUS: Record<StageState, string> = {
+  done: "badge-success badge-soft",
+  active: "badge-primary badge-soft",
+  pending: "badge-ghost",
 };
 
-/** The searches a free scan checks, from the battery's own count. */
-export const SEARCHES = { searches: String(BATTERY.QUESTIONS) };
-
-/** The six, in the order `STAGE_KEY` declares them — which is
+/** The six, in the order `STAGE_ICON` declares them — which is
  *  `src/lib/scan/stages.ts`'s own `STAGE_ORDER`, transcribed once and
  *  checked against the union by the `satisfies` above. */
-const STAGES = Object.keys(STAGE_KEY) as readonly StageName[];
+const STAGES = Object.keys(STAGE_ICON) as readonly StageName[];
 
 function isStageEvent(value: unknown): value is StageEvent {
   return typeof value === "object" && value !== null;
@@ -241,7 +219,9 @@ export function ScanProgress(p: {
   domain: CanonicalDomain;
   scanId?: string;
   stages?: ScanStages;
+  words: ProgressWords;
 }): React.JSX.Element {
+  const w = p.words;
   // Hooks are unconditional: the hook runs either way, and its own
   // subscription is skipped where a reading was passed in.
   const own = useScanStages({ domain: p.domain, scanId: p.scanId, enabled: p.stages === undefined });
@@ -254,7 +234,6 @@ export function ScanProgress(p: {
         const from = stages.entered[stage];
         const state = stageState(stages, stage);
         const Icon = state === "done" ? Check : STAGE_ICON[stage];
-        const status = STATUS[state];
         return (
           <li
             key={stage}
@@ -267,18 +246,18 @@ export function ScanProgress(p: {
               <Icon size={16} strokeWidth={1.75} />
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className={TITLE[state]}>{copy(STAGE_KEY[stage], SEARCHES)}</span>
-              <span className="text-base-content/70 text-xs">{copy(STAGE_LINE[stage])}</span>
+              <span className={TITLE[state]}>{w.stage[stage].title}</span>
+              <span className="text-base-content/70 text-xs">{w.stage[stage].line}</span>
             </span>
             {/* On a phone every status sits under its stage's words, so the title keeps the row's width and a stage finishing never changes its row's height. */}
             <span className="flex basis-full items-center gap-2.5 ps-11 sm:basis-auto sm:flex-col sm:items-end sm:gap-0.5 sm:ps-0">
-              <span className={`badge badge-sm ${status.className}`}>{copy(status.key)}</span>
+              <span className={`badge badge-sm ${STATUS[state]}`}>{w.status[state]}</span>
               {/* Only a finished stage has a duration and only the running one a start; a stage ahead has neither. */}
               {state === "done" && seconds !== undefined ? (
-                <span className="num text-base-content/70 text-xs">{copy("stage.elapsed", { seconds: String(seconds) })}</span>
+                <span className="num text-base-content/70 text-xs">{fill(w.elapsed, { seconds: String(seconds) })}</span>
               ) : null}
               {state === "active" && from !== undefined ? (
-                <span className="num text-base-content/70 text-xs">{copy("stage.started", { time: clock(Math.round(from)) })}</span>
+                <span className="num text-base-content/70 text-xs">{fill(w.started, { time: clock(Math.round(from)) })}</span>
               ) : null}
             </span>
           </li>

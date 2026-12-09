@@ -41,10 +41,10 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { copy } from "@/lib/presentation/copy";
 import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { StartScanResponse } from "@/app/api/scan/route";
 import { ScanProgress } from "./progress";
+import type { RescanWords } from "./words";
 
 /** The route's own field and handle, spelled here once. A start that does
  *  not carry it is an ordinary start, which is what every other press on
@@ -94,14 +94,15 @@ export function RescanControl(p: {
   incomplete: boolean;
   testId: string;
   solid?: boolean;
+  words: RescanWords;
 }): React.JSX.Element {
   const [step, setStep] = useState<Step>({ kind: "idle" });
 
   if (step.kind === "running") {
     return (
       <div className="flex min-w-0 basis-full flex-col gap-2 text-sm" data-testid={`${p.testId}-running`}>
-        <p>{copy("scan.rescanning.line")}</p>
-        <ScanProgress domain={p.domain} scanId={step.scanId} />
+        <p>{p.words.running}</p>
+        <ScanProgress domain={p.domain} scanId={step.scanId} words={p.words.progress} />
       </div>
     );
   }

@@ -14,7 +14,7 @@
 // does for the other re-measurement this screen can start, and it is the
 // same component (`ScanProgress`) doing it, not a second copy.
 //
-// Every refusal the route answers is a handle, turned into a line here. No
+// Every refusal the route answers is a handle, turned into a line by `words.ts`. No
 // refusal sentence names a figure: the 12¢ cap and what is left of it are
 // the scan module's, and a number restated here could drift from it.
 //
@@ -24,35 +24,22 @@
 
 import { useState } from "react";
 import { CircleAlert } from "lucide-react";
-import { copy, type CopyKey } from "@/lib/presentation/copy";
 import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { RetryPart, RetryRefusal } from "@/lib/scan/retry";
 import type { RetryPartResponse } from "@/app/api/report/[domain]/retry/route";
 import { ScanProgress } from "./progress";
+import type { RetryPartWords } from "./words";
 import { SOLID_WIDE } from "./rescan";
 
-/** One written line per refusal the route can answer with. A total map, so
- *  a seventh refusal fails the build here rather than reaching a reader as
- *  a blank alert. The three that mean "this part is not missing" share one
- *  line because they are one fact to the reader: it is already measured. */
-const REFUSAL_LINE: Readonly<Record<RetryRefusal, CopyKey>> = Object.freeze({
-  no_budget_left: "retry-part.refused.no-budget",
-  not_cut_off: "retry-part.refused.already-measured",
-  part_present: "retry-part.refused.already-measured",
-  no_current_report: "retry-part.refused.unavailable",
-  domain_removed: "retry-part.refused.unavailable",
-  scanning_unavailable: "retry-part.refused.unavailable",
-});
-
 type Step =
-  | { kind: "idle"; refused: CopyKey | null }
+  | { kind: "idle"; refused: RetryRefusal | null }
   | { kind: "sending" }
   | { kind: "running"; scanId: string };
 
 /** What a press came back with: the retry's own scan id, or the line to
  *  show. A network failure and a body that is not this route's shape both
  *  land on the same line — nothing was spent either way. */
-async function submit(domain: CanonicalDomain, part: RetryPart): Promise<{ scanId: string } | { refused: CopyKey }> {
+async function submit(domain: CanonicalDomain, part: RetryPart): Promise<{ scanId: string } | { refused: RetryRefusal }> {
   try {
     const response = await fetch(`/api/report/${domain}/retry`, {
       method: "POST",
@@ -61,11 +48,11 @@ async function submit(domain: CanonicalDomain, part: RetryPart): Promise<{ scanI
     });
     const body = (await response.json()) as RetryPartResponse;
     if (body.ok) return { scanId: body.scanId };
-    if ("refused" in body) return { refused: REFUSAL_LINE[body.refused] };
+    if ("refused" in body) return { refused: body.refused };
   } catch {
     // A network failure, or a body that is not the route's own shape.
   }
-  return { refused: "retry-part.refused.unavailable" };
+  return { refused: "scanning_unavailable" };
 }
 
 export function RetryPartControl(p: {
@@ -74,14 +61,15 @@ export function RetryPartControl(p: {
   /** The nothing-measured report's one button: its own words, solid and full width. */
   label?: string;
   solid?: boolean;
+  words: RetryPartWords;
 }): React.JSX.Element {
   const [step, setStep] = useState<Step>({ kind: "idle", refused: null });
 
   if (step.kind === "running") {
     return (
       <div className="text-base-content flex flex-col gap-2 text-sm" data-testid={`retry-${p.part}-running`}>
-        <p>{copy("retry-part.running")}</p>
-        <ScanProgress domain={p.domain} scanId={step.scanId} />
+        <p>{p.words.running}</p>
+        <ScanProgress domain={p.domain} scanId={step.scanId} words={p.words.progress} />
       </div>
     );
   }
@@ -103,13 +91,13 @@ export function RetryPartControl(p: {
           onClick={() => void onClick()}
         >
           {step.kind === "sending" ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
-          {p.label ?? copy("control.retry-part")}
+          {p.label ?? p.words.label}
         </button>
       </div>
       {step.kind === "idle" && step.refused !== null ? (
         <div role="alert" className="alert alert-warning text-sm">
           <CircleAlert size={20} strokeWidth={1.75} aria-hidden />
-          <span>{copy(step.refused)}</span>
+          <span>{p.words.refused[step.refused]}</span>
         </div>
       ) : null}
     </div>

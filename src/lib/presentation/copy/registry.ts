@@ -62,7 +62,4 @@ export type CopyKey = keyof typeof ENTRIES;
 /** Every sentence the product speaks in its own voice. */
 export const COPY: Readonly<Record<CopyKey, string>> = Object.freeze(ENTRIES);
 
-/** The slot names a sentence holds, in the order they first appear. */
-export function slotsOf(text: string): string[] {
-  return [...new Set(Array.from(text.matchAll(/\{([A-Za-z0-9_]+)\}/g), (match) => match[1]!))];
-}
+export { slotsOf } from "./fill.ts";
