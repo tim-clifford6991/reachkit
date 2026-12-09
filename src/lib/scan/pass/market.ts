@@ -16,7 +16,7 @@ import { readSiteCategory } from "../site-category";
 import { STAGE_BUDGETS, affordsSeed, questionsAffordable } from "../budgets";
 import type { Bounds } from "../ceilings";
 import { searchFootprintOf, type ThinFootprint } from "../search-footprint";
-import { attempt, failed, localeOfPass, ownRankedValue, poolOf, type StageArgs, untyped } from "./sections";
+import { attempt, failed, localeOfPass, ownRankedValue, poolOf, type StageArgs, type StageFailure, untyped } from "./sections";
 import { holdsTown, inPlace, outOfPlace, townFromPage } from "./place";
 import { sizeTrackedRivals } from "./rivals";
 
@@ -51,9 +51,31 @@ function listingReadingOf(a: StageArgs, measurement: DomainMeasurement): { searc
   return { search: footprint.text };
 }
 
+/** Half the market stage: the most a profile call waits alone, and the least a second reading needs left. */
+const HALF_THE_STAGE_MS = (STAGE_BUDGETS.reading_your_market.seconds * 1000) / 2;
+
 /** Whether the stage still has time for a second profile call: at least half its own seconds left, so a fast failure leaves room and a timeout does not. */
 function roomForAnotherProfile(bounds: Bounds): boolean {
-  return bounds.stopNow() === null && bounds.remainingMs() >= (STAGE_BUDGETS.reading_your_market.seconds * 1000) / 2;
+  return bounds.stopNow() === null && bounds.remainingMs() >= HALF_THE_STAGE_MS;
+}
+
+type ProfileRead = Awaited<ReturnType<typeof deriveProfile>> | StageFailure;
+
+/** The profile call, sent once more if it has not settled in half the stage, since the model's slow tail outlives the stage clock.
+ *  The first to answer is read; the other is left to settle, and its spend is ledgered as any raced call's is. */
+async function hedgedProfile(a: StageArgs, reading: NonNullable<ReturnType<typeof marketReadingOf>>, abandoned: () => boolean): Promise<ProfileRead> {
+  const ask = (): Promise<ProfileRead> => attempt("reading_your_market", () => deriveProfile(a.cost, { locale: localeOfPass(a), ...reading }));
+  const first = ask();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = await Promise.race([first.then(() => false), new Promise<boolean>((resolve) => (timer = setTimeout(() => resolve(true), HALF_THE_STAGE_MS)))]);
+  clearTimeout(timer);
+  if (!slow || abandoned() || a.bounds.stopNow() !== null) return first;
+  const second = ask();
+  const answered = (read: ProfileRead): boolean => !failed(read) && read.kind !== "unmeasured";
+  return new Promise((resolve) => {
+    let pending = 2;
+    for (const call of [first, second]) void call.then((read) => (answered(read) || --pending === 0 ? resolve(read) : undefined));
+  });
 }
 
 /** Counts only: never a search, a title or a snippet. */
@@ -73,18 +95,15 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   if (pages === null) return;
   let reading = pages;
 
-  let profile = await attempt("reading_your_market", () => deriveProfile(cost, { locale: localeOfPass(a), ...pages }));
+  let profile = await hedgedProfile(a, pages, abandoned);
   if (abandoned()) return;
   // The pages were read but the model gave no profile or named no category: a site that ranks has a listing in search, read in their place
   // as for a bot-protected site, but only where the pass still has time for this call and the phrasing after it.
   if ((failed(profile) || profile.kind === "unmeasured" || profile.value.category === "") && "home" in reading && roomForAnotherProfile(bounds)) {
     const listing = listingReadingOf(a, measurement);
-    // A paying site with no listing to read asks its own pages once more where the model gave no answer at all: one slow call must not cost it the week.
-    const unanswered = failed(profile) || profile.kind === "unmeasured";
-    const again = listing ?? (unanswered && a.concludesMarket === true ? reading : null);
-    if (again !== null) {
-      reading = again;
-      profile = await attempt("reading_your_market", () => deriveProfile(cost, { locale: localeOfPass(a), ...again }));
+    if (listing !== null) {
+      reading = listing;
+      profile = await hedgedProfile(a, listing, abandoned);
       if (abandoned()) return;
     }
   }
