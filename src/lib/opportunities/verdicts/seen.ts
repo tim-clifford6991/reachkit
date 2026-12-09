@@ -37,10 +37,10 @@ export function urlsIn(stored: { serps: unknown; ranked: unknown; pages?: unknow
   return urls;
 }
 
-/** One page's index state, from every address it has answered at and every address a stored row held; `null` where
- *  a row whose address is hidden may be the page. */
-export function indexStateOf(addresses: readonly string[], seenUrls: readonly string[]): IndexState | null {
+/** Each page's index state, from every address it has answered at and every address a stored row held; `null` where
+ *  a row whose address is hidden may be the page. The set is built once, as a site has thousands of stored rows. */
+export function indexStateIn(seenUrls: readonly string[]): (addresses: readonly string[]) => IndexState | null {
   const seen = new Set(seenUrls.map(addressOf));
-  if (addresses.some((url) => seen.has(addressOf(url)))) return "seen";
-  return seenUrls.some((url) => googleWrapper(url) !== null) ? null : "not_verified";
+  const unseen = seenUrls.some((url) => googleWrapper(url) !== null) ? null : "not_verified";
+  return (addresses) => (addresses.some((url) => seen.has(addressOf(url))) ? "seen" : unseen);
 }

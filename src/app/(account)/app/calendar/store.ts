@@ -325,14 +325,14 @@ export function fillableDates(a: { month: MonthKey; today: DayKey; last?: DayKey
  * Where the site stands **this week** for each page it has live, by the
  * address that page is served at (issue 930).
  *
- * §9's own weekly judgement, read (`readWeek` → `weeklyDigest`): the verdict
+ * §9's own weekly judgement, read (`readWeek`): the verdict
  * row carries the measurement it was taken from and the movement against
  * the previous one, both written by `judgeWeek` on Monday. Nothing here
  * re-measures a place, re-computes a change or falls back to an earlier
  * week — REQ-063 c5 forbids the last of those in terms, and the card's own
  * `first-measure` arm is what a week with no measurement looks like.
  *
- * **Keyed by the live address**, which both sides — the digest's and
+ * **Keyed by the live address**, which both sides — the verdicts' and
  * `scheduledPagesFor`'s — compose the same way, so the join is the
  * publication's own identity rather than a title or a search that two rows
  * could share. Since issue 896 that address is the one the page answers at
@@ -363,11 +363,14 @@ async function readStandings(a: {
   if (a.liveUrls.length === 0) return byUrl;
   const wanted = new Set(a.liveUrls);
   try {
-    const { weeklyDigest } = await import("@/lib/opportunities");
+    const [{ readWeek }, { verdictStore }] = await Promise.all([import("@/lib/opportunities"), import("@/lib/opportunities/verdicts/store")]);
     const week = weekStartFor({ at: a.now, zone: a.timeZone });
-    const { standings } = await weeklyDigest({ siteId: a.siteId, week });
+    // The week's rows and each page's address only: the Monday mail's digest also reads every scan's results, which no card draws.
+    const [standings, pages] = await Promise.all([readWeek({ siteId: a.siteId, week }), verdictStore().publishedPages(a.siteId)]);
+    const urlOf = new Map(pages.map((page) => [page.publicationId, page.liveUrl]));
     for (const page of standings) {
-      if (page.liveUrl === null || !wanted.has(page.liveUrl)) continue;
+      const liveUrl = urlOf.get(page.publicationId);
+      if (liveUrl === undefined || !wanted.has(liveUrl)) continue;
       const standing = page.standing;
       if (standing.kind !== "verdict") continue;
       const movement = standing.movement;
@@ -380,7 +383,7 @@ async function readStandings(a: {
       const to = movement.to;
       if (to.kind === "unmeasured") continue;
       const from = movement.from;
-      byUrl.set(page.liveUrl, {
+      byUrl.set(liveUrl, {
         position: to.value,
         previous: from.kind === "unmeasured" ? null : from.value,
       });
