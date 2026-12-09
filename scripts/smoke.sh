@@ -202,14 +202,15 @@ else
   note "warm, best of 3: ${warm_line# · }"
 fi
 while read -r line; do [ -n "$line" ] && printf 'WARN %-22s %s\n' "$step" "$line"; done <<<"$over"
-# On production a prerendered page's warm answer comes from the CDN; any other answer means it renders per request again.
+# On production a prerendered page's warm answer comes from the CDN (a fresh deploy may still say PRERENDER or REVALIDATED);
+# any other answer means it renders per request again.
 # The data pages' warm first byte is recorded with no budget, so a change to them shows in the log.
 if [ "$BASE_URL" = "https://reachkit.app" ]; then
   cache_line=""
   for route in / /pricing /about /terms; do
     [ -f "$WORK/head${route//\//_}" ] || warm_best "$route" >/dev/null
     cache=$(grep -i '^x-vercel-cache:' "$WORK/head${route//\//_}" | tail -1 | cut -d: -f2 | tr -d ' \r')
-    case $cache in HIT|STALE) cache_line="$cache_line · $route $cache" ;; *) miss "$step" "GET $route answered x-vercel-cache: ${cache:-none}, not HIT or STALE" ;; esac
+    case $cache in HIT|STALE|PRERENDER|REVALIDATED) cache_line="$cache_line · $route $cache" ;; *) miss "$step" "GET $route answered x-vercel-cache: ${cache:-none}, not a CDN answer (HIT, STALE, PRERENDER or REVALIDATED)" ;; esac
   done
   note "cache ${cache_line# · }"
   data_line="/scans $(warm_best /scans)ms"

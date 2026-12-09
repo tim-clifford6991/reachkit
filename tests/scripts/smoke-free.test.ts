@@ -62,7 +62,7 @@ function answer(req: IncomingMessage, res: ServerResponse, pathname: string, nth
   if (pathname === `/scan/${NEWEST}`) return void res.writeHead(200).end(faults.report ?? "<h1>Report</h1>");
   const expected = PATHS[pathname];
   if (expected === undefined) return void res.writeHead(404).end();
-  res.writeHead(expected.status, expected.location ? { location: expected.location } : {});
+  res.writeHead(expected.status, { "x-vercel-cache": "HIT", ...(expected.location ? { location: expected.location } : {}) });
   res.end(pathname === "/" ? LANDING : "");
 }
 
