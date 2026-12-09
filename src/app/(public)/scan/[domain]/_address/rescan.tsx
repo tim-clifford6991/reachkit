@@ -30,21 +30,23 @@
 // re-measurement this screen can start, and the two now read alike.
 //
 // **A refusal is not a failure.** Admission can turn the start down — five
-// an hour, one in flight, the day's bounds — and answers `{ ok: true,
-// location }` with no scan id. There is nothing to follow, so the browser
-// goes to that location, which is the same document the form post would
-// have landed on: the refusal arrives as the notice the report screen
-// already renders, written, in its own words.
+// an hour, one in flight, the day's bounds — and the answer carries
+// `refused`: its line is drawn under the button, with the wait, in the
+// report's notice style. An answer with neither a scan id nor a refusal
+// means the report is current, so the browser opens it.
 //
 // daisyUI in the route (DESIGN rule 1): `btn btn-soft btn-primary`. The screen's
 // one solid button is the offer's Start, so this one is soft (#1063).
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { CircleAlert } from "lucide-react";
+import { fill } from "@/lib/presentation/copy/fill";
 import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { StartScanResponse } from "@/app/api/scan/route";
 import { ScanProgress } from "./progress";
 import type { RescanWords } from "./words";
+import type { PressRefusal } from "./refusal";
 
 /** The route's own field and handle, spelled here once. A start that does
  *  not carry it is an ordinary start, which is what every other press on
@@ -52,7 +54,7 @@ import type { RescanWords } from "./words";
 const RESCAN_FIELD = "rescan";
 const RESCAN_INCOMPLETE = "incomplete";
 
-type Step = { kind: "idle" } | { kind: "sending" } | { kind: "running"; scanId: string };
+type Step = { kind: "idle"; refused?: PressRefusal } | { kind: "sending" } | { kind: "running"; scanId: string };
 
 /** The nothing-measured report's one button, solid and full width. */
 export const SOLID_WIDE = "btn btn-primary btn-block";
@@ -63,7 +65,7 @@ export const SOLID_WIDE = "btn btn-primary btn-block";
  *  names says in writing what happened. A network failure, or a body that
  *  is not the route's own shape, is the same answer with no location: go
  *  back to where we are, and let the server say. */
-type Started = { follow: string } | { reread: string | null };
+type Started = { follow: string } | { refused: PressRefusal } | { reread: string | null };
 
 async function start(domain: CanonicalDomain, incomplete: boolean): Promise<Started> {
   try {
@@ -77,6 +79,7 @@ async function start(domain: CanonicalDomain, incomplete: boolean): Promise<Star
     });
     const body = (await response.json()) as StartScanResponse;
     if (!body.ok) return { reread: null };
+    if (body.refused !== undefined) return { refused: body.refused };
     return body.scanId === undefined ? { reread: body.location } : { follow: body.scanId };
   } catch {
     return { reread: null };
@@ -118,8 +121,11 @@ export function RescanControl(p: {
       setStep({ kind: "running", scanId: started.follow });
       return;
     }
-    // Nothing to follow. The address knows why, so read it again — the
-    // same document the form post would have landed on. A navigation and
+    if ("refused" in started) {
+      setStep({ kind: "idle", refused: started.refused });
+      return;
+    }
+    // Nothing to follow and nothing refused: the report is current, so open it. A navigation and
     // not `router.refresh()`: this component is rendered by the report
     // screen on the server, and a router hook at its top would make every
     // static render of that screen require a mounted router.
@@ -127,7 +133,9 @@ export function RescanControl(p: {
     window.location.assign(started.reread ?? window.location.href);
   }
 
+  const refused = step.kind === "idle" ? step.refused : undefined;
   return (
+    <>
     <form action="/api/scan" method="post" onSubmit={(event) => void onSubmit(event)}>
       <input type="hidden" name="value" value={p.domain} />
       {p.incomplete ? <input type="hidden" name={RESCAN_FIELD} value={RESCAN_INCOMPLETE} /> : null}
@@ -135,5 +143,18 @@ export function RescanControl(p: {
         {p.label}
       </button>
     </form>
+    {refused === undefined ? null : (
+      <div role="alert" className={`alert mt-2 basis-full text-sm ${refused.reason === "cooldown" ? "alert-warning" : ""}`} data-testid={`${p.testId}-refused`}>
+        <CircleAlert size={20} strokeWidth={1.75} aria-hidden />
+        <span>{refusedLine(p.words, refused)}</span>
+      </div>
+    )}
+    </>
   );
+}
+
+/** The refusal's line with its wait in whole minutes, filled from the server's unfilled sentences. */
+function refusedLine(w: RescanWords, refused: PressRefusal): string {
+  const wait = "retryAfterSeconds" in refused ? fill(w.wait, { minutes: Math.ceil(refused.retryAfterSeconds / 60) }) : "";
+  return fill(w.refused[refused.reason], { wait });
 }

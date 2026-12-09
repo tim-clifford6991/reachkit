@@ -572,3 +572,19 @@ describe("a database that cannot be read shows the report as unavailable, never 
     }
   });
 });
+
+describe("SPEC §2 — without JavaScript, a press refused for the cooldown lands on its card", () => {
+  it("the Retry form's post is a 303 to /scan/refused, which draws the cooldown card and its Retry form, and nothing is claimed", async () => {
+    db.answer = (query) => (query.verb === "select" && new Map(query.filters).get("status") === "failed" ? [{ created_at: new Date().toISOString() }] : answerQuery(query));
+    const { POST } = await import("../../src/app/api/scan/route");
+    const headers = { "content-type": "application/x-www-form-urlencoded", "x-forwarded-for": `203.0.113.${journey}` };
+    const answer = await POST(new Request("https://app.example.com/api/scan", { method: "POST", headers, body: `value=${DOMAIN}` }));
+    expect(answer.headers.get("location")).toBe(`https://app.example.com/scan/refused?domain=${DOMAIN}`);
+    const { noReportArm } = await import("../../src/app/(public)/scan/[domain]/_address/refusal");
+    const { networkKeyOf } = await import("../../src/lib/scan/admission");
+    const arm = await noReportArm({ domain: DOMAIN as never, network: networkKeyOf(new Headers(headers)), now: new Date() });
+    const { AddressView } = await import("../../src/app/(public)/scan/[domain]/_address/view");
+    expect(renderToStaticMarkup(AddressView({ state: arm }) as never)).toContain('data-testid="scan-cooldown-retry"');
+    expect(db.queries.filter((q) => q.table === "scans" && q.verb === "insert")).toEqual([]);
+  });
+});

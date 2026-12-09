@@ -10,6 +10,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { GENERATED_DB_TYPES } from "../../../scripts/lib/budgets.mjs";
 
 vi.mock("@/lib/db", () => ({ dbAdmin: vi.fn() }));
+vi.mock("next/server", () => ({ after: vi.fn() }));
 
 import { dbAdmin } from "@/lib/db";
 import type { CanonicalDomain } from "../../../src/lib/scan/domain.ts";
@@ -667,5 +668,37 @@ describe("SPEC §2 — a press for a fresh report starts nothing; one for a doma
     const result = await claimFreeScanSlot({ domain: DOMAIN, network: NETWORK, fromIncompleteRescan: false });
     expect(result).toMatchObject({ claimed: false, refusal: { refuse: "in_flight", sameDomain: true, runningScanId: "other-network-scan" } });
     expect(scansInserts()).toEqual([]);
+  });
+});
+
+// ── SPEC §2 Free scan bounds: the press answers its own refusal ─────────
+
+describe("SPEC §2 — a refused press says why, with the wait, and claims nothing", () => {
+  async function press(form: boolean): Promise<Response> {
+    vi.resetModules();
+    installClient((await import("@/lib/db")).dbAdmin);
+    const { POST } = await import("../../../src/app/api/scan/route.ts");
+    const [type, body] = form ? ["application/x-www-form-urlencoded", `value=${DOMAIN}`] : ["application/json", JSON.stringify({ value: DOMAIN })];
+    return POST(new Request("https://app.example.com/api/scan", { method: "POST", headers: { "content-type": type, "x-forwarded-for": "203.0.113.10" }, body }));
+  }
+  it.each([
+    ["network_daily", "network-day-limit"],
+    ["cooldown", "cooldown"],
+  ] as const)("route · a %s refusal answers refused.reason %s, and its form post goes to /scan/refused", async (step, reason) => {
+    const count = step === "cooldown" ? 1 : (await import("../../../src/lib/config/constants.ts")).FREE_BOUNDS.scansPerIpPerDay;
+    scenarios.scans = scansScenario({ [step]: Array.from({ length: count }, () => ({ created_at: isoMinutesAgo(60) })) });
+    const body = (await (await press(false)).json()) as { scanId?: string; refused?: { reason: string; retryAfterSeconds?: number } };
+    expect(body.scanId).toBeUndefined();
+    expect(body.refused?.reason).toBe(reason);
+    if (step === "network_daily") expect(body.refused?.retryAfterSeconds).toBeGreaterThan(0);
+    expect((await press(true)).headers.get("location")).toBe(`https://app.example.com/scan/refused?domain=${DOMAIN}`);
+    expect(scansInserts()).toEqual([]);
+  });
+
+  it("route · a press for a current report's domain goes to its address", async () => {
+    const report = { version: REPORT_VERSION, complete: true, fromIncompleteRescan: false, verdict: { measuredAt: isoMinutesAgo(60) }, market: { kind: "measured" }, onPage: { kind: "unmeasured" }, ownRankedRows: [] };
+    scenarios.scans = scansScenario({ current: [{ report }] });
+    const answer = await press(true);
+    expect([answer.status, answer.headers.get("location")]).toEqual([303, `https://app.example.com/scan/${DOMAIN}`]);
   });
 });

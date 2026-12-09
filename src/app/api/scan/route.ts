@@ -11,9 +11,9 @@
 // (`content-type: application/json`) gets `StartScanResponse` — 422 on a
 // malformed domain, 200 otherwise. A form submission with no JavaScript
 // (`application/x-www-form-urlencoded` or `multipart/form-data`) gets 303
-// to the canonical address on success or refusal, and 303 to the landing's
-// per-request twin, `/scan/refused`, carrying the problem handle and the
-// submitted value on a malformed domain (`/` itself is served static). Anything else — an unparseable body, or a body whose
+// to the canonical address on success, a join or a current report, and 303 to
+// the per-request `/scan/refused`, carrying the domain on any other refusal and
+// the problem handle and the submitted value on a malformed domain (`/` itself is served static). Anything else — an unparseable body, or a body whose
 // shape is not `{ value: string }` — is a 400 with no problem handle
 // (`## Steps` step 2: "it is not a visitor's typed value").
 //
@@ -41,9 +41,10 @@ import { parseDomain, type DomainProblem } from "@/lib/scan/domain";
 import { networkKeyOf, claimFreeScanSlot } from "@/lib/scan/admission";
 import { TIMING } from "@/lib/config/constants";
 import { refOf, type RefTag } from "@/lib/analytics/ref";
+import { pressRefusalOf, type PressRefusal } from "@/app/(public)/scan/[domain]/_address/refusal";
 
 export type StartScanResponse =
-  | { ok: true; location: string; scanId?: string } // REQ-001 c9; `## Steps` step 5
+  | { ok: true; location: string; scanId?: string; refused?: PressRefusal } // REQ-001 c9; `## Steps` step 5
   | { ok: false; problem: DomainProblem }; // REQ-001 c3, HTTP 422
 
 /** The landing rendered per request, so a refusal reaches a browser without JavaScript. */
@@ -285,8 +286,15 @@ export async function POST(request: Request): Promise<Response> {
   // `maxDuration` bounds the invocation it runs in; nothing here does.
   if (claim.claimed) startPipeline(parsed.domain, claim.scanId, requestStartedAt);
 
-  if (isForm) return Response.redirect(new URL(location, request.url).toString(), 303);
+  // The press says why it refused, so no page has to ask admission before the press.
+  const refused = claim.claimed ? null : pressRefusalOf(claim.refusal, new Date());
 
-  const response: StartScanResponse = scanId === undefined ? { ok: true, location } : { ok: true, location, scanId };
+  if (isForm) {
+    const to = new URL(refused ? REFUSED_PATH : location, request.url);
+    if (refused) to.searchParams.set("domain", parsed.domain);
+    return Response.redirect(to.toString(), 303);
+  }
+
+  const response: StartScanResponse = { ok: true, location, ...(scanId === undefined ? {} : { scanId }), ...(refused ? { refused } : {}) };
   return Response.json(response, { status: 200 });
 }
