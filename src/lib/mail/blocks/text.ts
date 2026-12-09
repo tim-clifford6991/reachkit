@@ -122,6 +122,9 @@ export function renderBlocksText(blocks: readonly MailBlock[]): {
       case "pill":
         parts.push(copy(block.text, block.vars));
         break;
+      case "founder":
+        parts.push([...(block.name == null ? [] : [copy("mail.founder.byline", { name: block.name })]), copy(block.text, block.vars)].join("\n"));
+        break;
       case "offerBand": {
         const band = bandLinesOf(block.at);
         if (band !== null) parts.push([band.eyebrow, band.launch].join("\n"));

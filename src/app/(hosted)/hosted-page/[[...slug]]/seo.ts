@@ -17,8 +17,6 @@ import { INDEX_PATH, LOGO_PATH, mainSiteOf, servesOf, type HostedBusiness } from
 import { pageAuthorOf } from "./author";
 import { FEED_PATH, indexHref } from "./present";
 
-export { personOf } from "./author";
-
 /** The generated share image (`../share.img`): the index's at the path
  *  itself, a page's one segment under it. The name carries a dot, which no
  *  page's address does, so it can never stand in front of a page. */

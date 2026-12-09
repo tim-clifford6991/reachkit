@@ -12,6 +12,7 @@ const LINE = "mail.winback.line.priced" satisfies CopyKey;
 const PREHEADER = "mail.winback.preheader" satisfies CopyKey;
 const ACTION = "mail.winback.action" satisfies CopyKey;
 const REASON = "mail.reason.winback" satisfies CopyKey;
+const FOUNDER = "mail.founder.winback" satisfies CopyKey;
 
 /** The customer's latest live page, as stored: its Title Case title, first lines and address, and whether it is offline. */
 export interface WinbackPage {
@@ -47,6 +48,7 @@ export function buildWinback(a: { email: string; at: Date; page?: WinbackPage | 
       { block: "paragraph", text: LINE, vars: { weekPages: String(WEEK_PLAN.days) } },
       // The price a checkout started at send would pay, with the mail's one button inside it.
       { block: "priceBlock", at: a.at, action: { label: ACTION, href: appHref("/app/settings/account#billing") } },
+      { block: "founder", text: FOUNDER },
     ],
     reason: REASON,
     reasonVars: { days: RETENTION_MAIL.winbackAfterAccessDays },

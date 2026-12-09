@@ -1,7 +1,7 @@
 // BUILD §12 — the offer's parts, the page frame and the one solid button, as `react-email` tables with inline styles.
 // Text on cell backgrounds, never an image or a transform, so each part survives images off and Outlook; colours are `tokens.ts` names.
 import type { ReactNode } from "react";
-import { Button, Column, Link, Row } from "react-email";
+import { Button, Column, Img, Link, Row } from "react-email";
 import { token } from "../shell/tokens";
 import { BOX_RADIUS, Eyebrow, FULL, PRESENTATION, RIGHT, SMALL_SIZE } from "./figures";
 import { bandLinesOf, priceLinesOf } from "./offer";
@@ -11,6 +11,10 @@ const BUTTON_SIZE = "17px";
 const CENTER = "center" as const;
 const STRUCK = "line-through" as const;
 const PRIMARY = "primary" as const;
+/** The owner's own photo on the production host, since a mail has no origin; drawn at its own 2595×2230 shape, as no inbox crops. */
+const FOUNDER_PHOTO_SRC = "https://reachkit.app/brand/Tim_ProfilePic.jpg";
+const FOUNDER_PHOTO_W = 56;
+const FOUNDER_PHOTO_H = 48;
 
 /** One cell holding a box, since inboxes keep a cell's background where they drop a `div`'s; its 1px line of the fill's own
  *  colour keeps the edge where a forced-dark inbox strips the fill. */
@@ -182,5 +186,22 @@ export function PageFrame(p: {
         </tr>
       </tbody>
     </table>
+  );
+}
+
+/** The founder's photo and byline beside his one line, under a hairline; with images off the alt, byline and line still read. */
+export function Founder({ byline, alt, line }: { byline: string | null; alt: string; line: string }): ReactNode {
+  return (
+    <Row style={{ borderTop: `1px solid ${token("--color-base-300")}` }}>
+      {byline === null ? null : (
+        <Column width={FOUNDER_PHOTO_W + 12} style={{ width: `${FOUNDER_PHOTO_W + 12}px`, padding: "16px 12px 0 0", verticalAlign: "top" }}>
+          <Img src={FOUNDER_PHOTO_SRC} width={FOUNDER_PHOTO_W} height={FOUNDER_PHOTO_H} alt={alt} style={{ display: "block", border: 0, borderRadius: BOX_RADIUS }} />
+        </Column>
+      )}
+      <Column style={{ paddingTop: "16px", verticalAlign: "top" }}>
+        {byline === null ? null : <div style={{ fontSize: SMALL_SIZE, fontWeight: 700, lineHeight: 1.4, color: token("--color-base-content") }}>{byline}</div>}
+        <div style={{ paddingTop: byline === null ? 0 : "4px", fontSize: token("--t-body"), lineHeight: 1.5, color: token("--color-base-content") }}>{line}</div>
+      </Column>
+    </Row>
   );
 }

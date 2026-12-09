@@ -30,6 +30,7 @@ const CHECKOUT_LINE = "mail.nurture.reason.checkout.line" satisfies CopyKey;
 const CHECKOUT_SUBJECT = "mail.nurture.subject.checkout" satisfies CopyKey;
 const CHECKOUT_SUBJECT_LAST = "mail.nurture.subject.checkout.last" satisfies CopyKey;
 const CHECKOUT_PREHEADER = "mail.nurture.preheader.checkout" satisfies CopyKey;
+const FOUNDER = "mail.founder.nurture3" satisfies CopyKey;
 /** The rows a note lists before it counts the rest. */
 const ROWS = 4;
 
@@ -175,6 +176,7 @@ export function buildNurture(a: {
       // The third fallback's headline already says it is the last note.
       ...(a.touch === 3 && reason !== null ? [{ block: "paragraph", text: LAST } as const] : []),
       ...sellingBlocks({ domain: a.domain, at, vars, left: a.left }),
+      ...(a.touch === 3 ? [{ block: "founder", text: FOUNDER } as const] : []),
     ],
     optOut: optOutControlFor(a.email),
   };

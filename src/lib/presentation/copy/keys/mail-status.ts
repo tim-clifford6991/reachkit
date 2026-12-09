@@ -1,4 +1,4 @@
-// The paying-customer mails' status words, headlines and row labels, apart from `mail.ts`, which may only shrink.
+// The paying-customer mails' status words, headlines and row labels, and the founder block's lines, apart from `mail.ts`, which may only shrink.
 // Pills and row labels are sentence case; headlines are Title Case (DESIGN › Screen rules, *Title Case*).
 import type { CopyPartition } from "../registry.ts";
 
@@ -35,4 +35,16 @@ export const MAIL_STATUS_COPY = Object.freeze({
   "mail.winback.heading": "Pick Up Where You Stopped",
   "mail.winback.badge": "Offline",
   "mail.winback.line.priced": "Your account, site and settings are saved. Start Again and we publish up to {weekPages} pages a week, new or updated.",
+  "mail.founder.byline": "{name} · Founder, ReachKit",
+  "mail.founder.alt": "{name}",
+  "mail.founder.sender": "Tim at ReachKit",
+  "mail.founder.nurture3": "I read every reply myself. Ask me anything about your report.",
+  "mail.founder.deadline.open": "I do every founder bonus myself. That is why it stops at {places}.",
+  "mail.founder.deadline.open.full": "Questions before you start? Reply, and it reaches me.",
+  "mail.founder.paid.place": "Your setup call is with me. Reply with two times that suit you.",
+  "mail.founder.paid": "Thank you for starting. Reply to this mail, and it reaches me.",
+  "mail.founder.setup.place": "Stuck? Reply with two times, and I finish setup with you on a call.",
+  "mail.founder.setup": "Stuck on a step? Reply to this mail, and it reaches me.",
+  "mail.founder.cancelled": "What was missing? Reply, and I read it myself.",
+  "mail.founder.winback": "What made you leave? Reply and tell me.",
 }) satisfies CopyPartition;

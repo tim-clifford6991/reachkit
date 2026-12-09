@@ -19,6 +19,8 @@ const PAID_HEADING = "mail.magicLink.paid.heading" satisfies CopyKey;
 const PAID_LINE = "mail.magicLink.paid.line" satisfies CopyKey;
 const PAID_PREHEADER = "mail.account.chase.preheader" satisfies CopyKey;
 const PLACE = "offer.billing.place" satisfies CopyKey;
+const FOUNDER = "mail.founder.paid" satisfies CopyKey;
+const FOUNDER_PLACE = "mail.founder.paid.place" satisfies CopyKey;
 
 export interface AccountMail {
   readonly subject: CopyKey;
@@ -69,6 +71,13 @@ export function buildPaidMagicLink(a: { href: string; address: string; place: nu
     subject: PAID_SUBJECT,
     preheader: PAID_PREHEADER,
     reason: REASON,
-    blocks: [...paidOpening(a.place), { block: "paragraph", text: PAID_LINE }, { block: "facts", items: planRows(a.plan), face: "body" }, ...rest],
+    blocks: [
+      ...paidOpening(a.place),
+      { block: "paragraph", text: PAID_LINE },
+      { block: "facts", items: planRows(a.plan), face: "body" },
+      ...rest,
+      // The setup call is a founding place's alone; no place, or an unread one, gets the reply line.
+      { block: "founder", text: a.place === null ? FOUNDER : FOUNDER_PLACE },
+    ],
   };
 }

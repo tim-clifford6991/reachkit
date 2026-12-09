@@ -95,7 +95,15 @@ async function consultOneStore(m: SendInput): Promise<Stopped | "send"> {
   return "send";
 }
 
-export async function sendEmail(m: SendInput): Promise<SendResult> {
+/** The founder block's name, read here once so no template reads a database; an unread name draws the line alone. */
+async function withFounderName(blocks: readonly MailBlock[]): Promise<readonly MailBlock[]> {
+  const name = await import("@/lib/brand/founder").then(({ founderName }) => founderName()).catch(() => null);
+  return blocks.map((block) => (block.block === "founder" ? { ...block, name } : block));
+}
+
+export async function sendEmail(input: SendInput): Promise<SendResult> {
+  const founder = input.blocks.some((block) => block.block === "founder");
+  const m: SendInput = founder ? { ...input, blocks: await withFounderName(input.blocks) } : input;
   const recipientEarly = recipientDigest(m.to);
 
   let composed: Awaited<ReturnType<typeof composeMail>>;
@@ -139,6 +147,7 @@ export async function sendEmail(m: SendInput): Promise<SendResult> {
     listUnsubscribe: m.optOut?.oneClickHref,
     event: m.event,
     ...(m.replyTo === undefined ? {} : { replyTo: m.replyTo }),
+    ...(founder ? { founder: true as const } : {}),
   });
 
   if (result.ok) {

@@ -321,6 +321,7 @@ describe("R15 — a stamped setup is reminded until the first page is live", () 
       { block: "paragraph", text: "mail.setupReminder.written" },
       { block: "paragraph", text: "mail.setupReminder.connect", vars: { provider: "Cloudflare" } },
       { block: "action", label: "setup.connect.title", href: "https://reachkit.example/auth/confirm?t=1" },
+      { block: "founder", text: "mail.founder.setup" },
     ]);
   });
 
@@ -338,7 +339,7 @@ describe("R15 — a stamped setup is reminded until the first page is live", () 
     resetSignInLinkIssuer();
     try {
       await sendSetupReminder(SITE, at(24));
-      expect(new URL(mailAt(0).blocks.at(-1)!.href!).searchParams.get("next")).toBe("/setup/connect");
+      expect(new URL(mailAt(0).blocks.find((b) => b.block === "action")!.href!).searchParams.get("next")).toBe("/setup/connect");
     } finally {
       registerSignInLinkIssuer(null);
     }
