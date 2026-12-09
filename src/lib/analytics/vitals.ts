@@ -13,7 +13,12 @@ export function routePattern(path: string): string {
   const [, first = "", second, third] = path.split("/");
   if (first === "") return "/";
   if (first === "scan" && second && third === undefined) return "/scan/[domain]";
-  if (first === "app") return second ? "/app/[tab]" : "/app";
+  if (first === "app") {
+    // The screens named slow get their own row; a draft's id never leaves.
+    if (second === "calendar" || second === "settings") return `/app/${second}`;
+    if (second === "draft" && third) return "/app/draft/[id]";
+    return second ? "/app/[tab]" : "/app";
+  }
   if (["pricing", "scans", "signin", "setup"].includes(first) && second === undefined) return `/${first}`;
   return "other";
 }
