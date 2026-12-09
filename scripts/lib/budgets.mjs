@@ -131,17 +131,19 @@ export function plainWordsFindings({ base, head }) {
 }
 
 // Patterns the codebase is shedding: the count of src files holding each may fall and never rise.
-export const RATCHETS = { dbAdminCasts: "dbAdmin() as", minimalClients: "interface MinimalClient", fixtureBranches: "isReservedFixtureAccount", timeoutCopies: "setTimeout(() => reject" };
+// A list is patterns a file must all match, written so `git grep -E --all-match` reads the base the same way.
+export const RATCHETS = { dbAdminCasts: "dbAdmin() as", minimalClients: "interface MinimalClient", fixtureBranches: "isReservedFixtureAccount", timeoutCopies: "setTimeout(() => reject", clientCopy: ["^[\"']use client[\"']", "lib/presentation/copy[\"']"] };
+const holds = (text, token) => (typeof token === "string" ? text.includes(token) : token.every((p) => new RegExp(p, "m").test(text)));
 
 // `baseFiles` maps a ratchet to the src files holding it at the base, or is null where no base exists.
 export function ratchetFindings({ budget, files, baseFiles }) {
   return Object.entries(RATCHETS).flatMap(([name, token]) => {
     if (typeof budget?.[name] !== "number") return [`scripts/budgets.json has no ratchets.${name} count`];
-    const head = files.filter((f) => f.rel.startsWith("src/") && f.text.includes(token)).map((f) => f.rel);
+    const head = files.filter((f) => f.rel.startsWith("src/") && holds(f.text, token)).map((f) => f.rel);
     const was = baseFiles?.[name];
     if (head.length <= Math.min(budget[name], was?.length ?? Infinity)) return [];
     const added = was ? `; new in ${head.filter((rel) => !was.includes(rel)).join(", ")}` : "";
-    return [`${head.length} src files hold "${token}", over ratchets.${name} ${budget[name]} in scripts/budgets.json or the base's ${was?.length ?? "count"}; it only goes down${added}`];
+    return [`${head.length} src files hold "${[token].flat().join('" and "')}", over ratchets.${name} ${budget[name]} in scripts/budgets.json or the base's ${was?.length ?? "count"}; it only goes down${added}`];
   });
 }
 

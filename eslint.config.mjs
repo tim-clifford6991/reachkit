@@ -10,16 +10,7 @@ import tseslint from "typescript-eslint";
 import { oneCheckPerReason } from "./scripts/lib/one-check-per-reason.mjs";
 import { serpNormalQueue } from "./scripts/lib/serp-normal-queue.mjs";
 
-/**
- * A single-purpose local rule factory. Every invariant below is a lexical
- * property of the import specifier string — no type information is ever
- * needed to decide it, which is exactly the property ADR-050 point 3's
- * invariant does *not* have (see the comment above and the fixture
- * `tests/app/lint-rules.test.ts` asserts is not reported).
- *
- * @param {(specifier: string) => boolean} test
- * @param {string} message
- */
+/** Each fence below is a lexical property of the import specifier, so no type information is needed to decide it. */
 function importFenceRule(test, message) {
   return {
     meta: { type: "problem", docs: { description: message } },
@@ -69,7 +60,7 @@ const instrumentationImports = {
       if (typeof spec !== "string" || allow.includes(spec)) return;
       if (isLazy && (lazy[spec] ?? []).includes(enclosingFunction(node))) return;
       const except = lazy[spec] ? `, except by import() inside ${lazy[spec].join(" or ")}` : "";
-      context.report({ node, message: `${file} may not load '${spec}'${except}: a cold start loads only what its import list names.` });
+      context.report({ node, message: `${file} may not load '${spec}'${except}: the file loads only what its import list in eslint.config.mjs names.` });
     };
     return {
       ImportDeclaration(node) {
@@ -448,17 +439,12 @@ const STRUCTURAL_ATTRIBUTES = [
   "state", "variant", "tone", "size", "direction", "terms", "tab", "kind", "mode", "width", "height",
 ];
 
-// Exported (not just used below) so tests/app/lint-rules.test.ts and
-// tests/egress/policy.test.ts can be pointed at the exact rule objects this
-// file defines, without needing a second copy of the invariant text.
+// Exported so tests run the exact rule objects this file defines.
 export const localImportRules = {
   rules: {
     "serp-normal-queue": serpNormalQueue,
     "one-check-per-reason": oneCheckPerReason,
-    // (a) BP-002 boundary: "no import of src/lib/db internals outside
-    // src/lib/db". Only `src/lib/db`'s own two clients (`db()`,
-    // `dbAdmin()`, imported from the bare `@/lib/db` entry point) may be
-    // reached from outside the module.
+    // (a) BP-002: outside src/lib/db only its public entries are reached.
     "no-db-internal-import": importFenceRule(
       // `@/lib/db/rest` is the admin client's read half, an entry of its own so a cold read skips supabase-js.
       (spec) => spec.startsWith("@/lib/db/") && spec !== "@/lib/db/rest",
@@ -472,19 +458,13 @@ export const localImportRules = {
       "structure.md rule 6: src/lib/ may not import from src/app/ — dependency direction is one-way."
     ),
 
-    // (c) BP-062 decision 1, verbatim, REQ-078 in the message: "an import
-    // that looks harmless fails CI with the requirement id in the
-    // message."
+    // (c) BP-062 decision 1: a harmless-looking import fails CI with REQ-078 in the message.
     "no-export-importing-billing": importFenceRule(
       (spec) => spec === "@/lib/account/billing" || spec.startsWith("@/lib/account/billing/"),
       "REQ-078 / BP-062 decision 1: src/lib/account/export/** may not import from src/lib/account/billing/**."
     ),
 
-    // (d) ADR-050's lintable half only: "nothing outside
-    // src/lib/account/billing/** may import users.paid_through's reader or
-    // re-derive access from plan_status." The invariant itself (BP-003,
-    // BP-012, BP-015, BP-063 compute no access predicate of their own) is
-    // ADR-050 point 4's mutation tests, not this rule.
+    // (d) ADR-050's lintable half; the rest is its mutation tests.
     "no-billing-internal-import": importFenceRule(
       (spec) => spec.startsWith("@/lib/account/billing/"),
       "ADR-050: nothing outside src/lib/account/billing/** may import users.paid_through's reader or re-derive access from plan_status. Only src/lib/account/billing's own public interface (hasActiveAccess) may be imported elsewhere."
@@ -522,6 +502,8 @@ export const localImportRules = {
     // A cold start of every function runs the boot, so it loads only what it registers.
     "instrumentation-imports": instrumentationImports,
     "health-imports": instrumentationImports,
+    // The middleware runs before every request, so an awaited read added to it delays every page.
+    "no-network-in-middleware": instrumentationImports,
 
     // A client writes the first x-forwarded-for entry itself, so one file decides which header to trust.
     "no-client-address-header": textFenceRule([
@@ -608,6 +590,23 @@ export default tseslint.config(
     files: ["src/app/api/health/route.ts"],
     plugins: { local: localImportRules },
     rules: { "local/health-imports": ["error", { allow: ["../_adapter", "@/jobs/heartbeat", "@/jobs/schedule"] }] },
+  },
+  {
+    files: ["src/middleware.ts", "src/proxy.ts"],
+    plugins: { local: localImportRules },
+    rules: {
+      "local/no-network-in-middleware": ["error", {
+        allow: [
+          "next/server", "@/lib/config/constants/publish", "@/lib/config/env", "@/lib/publish/reads/count", "@/app/(public)/scan/[domain]/_fixture/domains",
+          "@/app/(account)/setup/gate", "@/app/(public)/_seo/moved", "@/app/_root/csp", "@/lib/account/identity/addresses",
+          "@/lib/scan/removal", // network: awaits owner rulings R2 / R4
+        ],
+        lazy: {
+          "@/app/(hosted)/edge": ["hostedRewrite"], // network: awaits owner rulings R2 / R4
+          "@/lib/account/identity/request-session": ["sessionOf"], // network: awaits owner rulings R2 / R4
+        },
+      }],
+    },
   },
   {
     files: ["src/jobs/schedule.ts"],
