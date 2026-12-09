@@ -24,10 +24,11 @@ const STRIPE_BILLING = "https://billing.stripe.com";
  *  per request no longer reads its nonce to stamp it. */
 const THEME_HASH = `'sha256-${createHash("sha256").update(THEME_SCRIPT).digest("base64")}'`;
 
-/** How a page's scripts are allowed: by this request's
- *  nonce, on a page that reflects a request value or carries a token; by origin
- *  and inline, on every other ReachKit page, whose script files carry their SRI
- *  `integrity`; or not at all, on a customer's host, whose pages ship no script. */
+/** How a page's scripts are allowed: by this request's nonce, on a page that
+ *  reflects a request value, carries a token or draws model-written HTML; by
+ *  origin and inline, on every other ReachKit page (SRI on Next's bootstrap and
+ *  preinit script files; client-component and lazily loaded chunks load under
+ *  `'self'` only); or not at all, on a customer's host, whose pages ship no script. */
 export type ScriptRule = { nonce: string } | "fixed" | "none";
 
 /**
@@ -61,8 +62,9 @@ export function contentSecurityPolicy(script: ScriptRule, isDev: boolean, siteIc
   ].join("; ");
 }
 
-/** The pages that echo what a visitor typed or carry a single-use token: only they keep the nonce. */
-const NONCE_ROUTE = /^\/(?:(?:app|setup)(?:\/.*)?|(?:veto|opt-out|pause|unsubscribe)\/.+|tools\/(?:meta-preview|on-page-check)|scan\/refused|scans)$/;
+/** The pages that echo what a visitor typed, carry a single-use token or insert model-written HTML raw
+ *  (the lead's free page): only they keep the nonce. */
+const NONCE_ROUTE = /^\/(?:(?:app|setup)(?:\/.*)?|(?:veto|opt-out|pause|unsubscribe)\/.+|first-page\/[^/]+|tools\/(?:meta-preview|on-page-check)|scan\/refused|scans)$/;
 
 export function nonceRoute(pathname: string): boolean {
   return NONCE_ROUTE.test(pathname);

@@ -116,7 +116,7 @@ const nextConfig: NextConfig = {
   // can state its site's language on `<html>`. An address no route matches
   // then has no root layout to render in; `src/app/global-not-found.tsx` is
   // Next's file for exactly that case.
-  // Every script file carries its `integrity`, which is what the fixed policy's pages rely on.
+  // SRI on Next's bootstrap and preinit script files; client-component and lazily loaded chunks load under `'self'` only.
   experimental: { globalNotFound: true, sri: { algorithm: "sha256" } },
   // Issue #782: the waiting screen is gone — a founder waits for their pass
   // inside the app, where the side panel says which step is running. An old

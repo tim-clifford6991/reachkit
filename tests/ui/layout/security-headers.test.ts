@@ -104,6 +104,8 @@ describe(`issue #331 — the security headers, on all ${routes.length} route(s)`
         const nonce = route.host === undefined && nonceRoute(landed);
         const script = route.host !== undefined ? /script-src 'none'/ : nonce ? /script-src 'self' 'nonce-[^']+'/ : /script-src 'self' 'unsafe-inline'/;
         expect(csp, `${route.path}'s script policy`).toMatch(script);
+        // The lead's free page inserts model-written HTML raw, so it keeps the nonce whatever the class list says.
+        if (route.host === undefined && landed.startsWith("/first-page/")) expect(csp, `${route.path} keeps its nonce`).toMatch(/'nonce-[^']+'/);
         if (!nonce) expect(csp, `${route.path} names no nonce or hash`).not.toMatch(/'(?:nonce|sha256)-/);
         expect(csp).toContain("frame-ancestors 'none'");
       }
