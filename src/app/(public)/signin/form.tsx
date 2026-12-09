@@ -8,7 +8,8 @@
 
 import Link from "next/link";
 import { CircleAlert, Clock, MailX, Send } from "lucide-react";
-import { use, useActionState, useState, useSyncExternalStore } from "react";
+import { useActionState, useState, useSyncExternalStore } from "react";
+import { useSearchParams } from "next/navigation";
 import { Surface } from "@/ui/layout";
 import { fill } from "@/lib/presentation/copy/fill";
 import { CHECKOUT_MARKER, DEAD_LINK_MARKER, FROM_QUERY_KEY, LINK_OPEN_MARKER, LINK_QUERY_KEY, PAID_MARKER } from "@/lib/account/identity/addresses";
@@ -45,43 +46,33 @@ function useLinkEnd(sentAt: number | undefined): string | undefined {
   return clock(sentAt + SIGNIN_LINK_TTL_H * MS_PER_HOUR);
 }
 
-type SignInSearchParams = Partial<Record<typeof LINK_QUERY_KEY | typeof FROM_QUERY_KEY, string>>;
-
 /** A link here with no query clears the dead-link marker; `src/middleware.ts` redirects to the same path. */
 const SIGN_IN_PATH = "/signin";
 
-function isPromise<T>(value: Promise<T> | T | undefined): value is Promise<T> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as { then?: unknown }).then === "function"
-  );
+type Query = Pick<URLSearchParams, "get">;
+const NO_QUERY: Query = new URLSearchParams();
+
+/** The screen as the prerendered page paints it, before the browser hands over the query. */
+export function SignInFallback(props: { words: SignInWords }): React.JSX.Element {
+  return <SignInScreen params={NO_QUERY} words={props.words} />;
 }
 
-/** Accepts a real `searchParams` Promise (production) or an already-plain object (this file's own tests). */
-function useSignInSearchParams(
-  searchParams: Promise<SignInSearchParams> | SignInSearchParams | undefined
-): SignInSearchParams {
-  if (isPromise(searchParams)) return use(searchParams);
-  return searchParams ?? {};
+export function SignInForm(props: { words: SignInWords }): React.JSX.Element {
+  return <SignInScreen params={useSearchParams()} words={props.words} />;
 }
 
-export function SignInForm(props: {
-  searchParams?: Promise<SignInSearchParams> | SignInSearchParams;
-  words: SignInWords;
-}): React.JSX.Element {
-  const w = props.words;
-  const params = useSignInSearchParams(props.searchParams);
+function SignInScreen(props: { params: Query; words: SignInWords }): React.JSX.Element {
+  const { params, words: w } = props;
   const [state, formAction, pending] = useActionState(sendLink, SIGN_IN_INITIAL);
   const [typed, setTyped] = useState<string | undefined>(undefined);
 
   // What is in the field wins while they are typing; what the action carried back stands in before that.
   const value = typed ?? state.value;
 
-  const deadLink = params[LINK_QUERY_KEY] === DEAD_LINK_MARKER;
-  const fromCheckout = params[FROM_QUERY_KEY] === CHECKOUT_MARKER;
-  const fromPaid = params[FROM_QUERY_KEY] === PAID_MARKER;
-  const linkOpen = params[LINK_QUERY_KEY] === LINK_OPEN_MARKER;
+  const deadLink = params.get(LINK_QUERY_KEY) === DEAD_LINK_MARKER;
+  const fromCheckout = params.get(FROM_QUERY_KEY) === CHECKOUT_MARKER;
+  const fromPaid = params.get(FROM_QUERY_KEY) === PAID_MARKER;
+  const linkOpen = params.get(LINK_QUERY_KEY) === LINK_OPEN_MARKER;
   // A reader holding a dead link typed nothing here, so the field never echoes an address they did not enter.
   const fieldValue = deadLink ? (typed ?? "") : value;
   const answer = w.answer[state.answer];

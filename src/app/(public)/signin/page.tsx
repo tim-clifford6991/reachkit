@@ -7,17 +7,15 @@
 // credential by mail. It stays reachable and linked from every public
 // header, and is left out of the index on purpose.
 import type React from "react";
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { copy, sentence } from "@/lib/presentation/copy";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
-import { SignInForm } from "./form";
+import { SignInFallback, SignInForm } from "./form";
 import type { SignInState } from "./state";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.signin);
-
-// Rendered per request, so its scripts carry the nonce the middleware's policy names.
-export const dynamic = "force-dynamic";
 
 export type SignInWords = ReturnType<typeof signInWords>;
 function signInWords() {
@@ -51,6 +49,12 @@ function signInWords() {
   };
 }
 
-export default function SignInPage(props: { searchParams?: Parameters<typeof SignInForm>[0]["searchParams"] }): React.JSX.Element {
-  return <SignInForm searchParams={props.searchParams} words={signInWords()} />;
+// Prerendered: the query is read in the browser, so the form arm is the first paint and a marked link's arm follows on hydration.
+export default function SignInPage(): React.JSX.Element {
+  const words = signInWords();
+  return (
+    <Suspense fallback={<SignInFallback words={words} />}>
+      <SignInForm words={words} />
+    </Suspense>
+  );
 }
