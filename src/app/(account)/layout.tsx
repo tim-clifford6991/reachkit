@@ -82,9 +82,8 @@ export default async function AccountLayout({
     // to itself forever, and no arm of `setupRedirectFor` returns one
     // today. It cannot see a loop through a second gate — `/setup` ⇄ `/app`
     // was one (#753) — so that is kept out by `zoneRedirectFor` sending no
-    // finished founder to `/setup`, and proved by
-    // `tests/app/setup/gate-loop.test.ts`, which follows every redirect the
-    // account gates can give.
+    // finished founder to `/setup`; `tests/app/setup/gate.test.ts` proves
+    // the setup redirect matrix.
     if (destination !== null && destination !== path) redirect(destination);
   }
 
