@@ -9,7 +9,7 @@ import { redirect } from "next/navigation";
 import { networkKeyOf } from "@/lib/scan/admission";
 import { parseDomain } from "@/lib/scan/domain";
 import LandingPage, { metadata as landing } from "../../page";
-import { noReportArm } from "../[domain]/_address/refusal";
+import { noReportArm } from "../[domain]/_address/no-report";
 import { fixtureStateFor } from "../[domain]/_fixture/states";
 import { AddressView } from "../[domain]/_address/view";
 

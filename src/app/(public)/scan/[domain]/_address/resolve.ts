@@ -43,7 +43,7 @@ import { hasSiteLogo } from "@/lib/site-profile/store";
 import { readsDifferently } from "@/lib/scan/derivation";
 import { correctionOffer, type CorrectionOffer } from "@/lib/market/coherence/offer";
 import type { AddressControl, AddressNotice, AddressRefusal, AddressState, WrittenPage } from "./state";
-import { noReportArm, refusalOf } from "./refusal";
+import { noReportArm, refusalOf } from "./no-report";
 import { categoryOf } from "@/lib/scan/sections";
 
 /** REQ-001 c16: exactly one control that starts a new measurement, or
