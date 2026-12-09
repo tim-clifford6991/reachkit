@@ -374,21 +374,23 @@ async function evaluateAdmission(
   network: NetworkKey,
   removalClear = false
 ): Promise<{ result: Admission; step: FreeStep; fills: FreeScanBound | null }> {
-  const networkDaily = checkNetworkDaily(client, network);
-  const domainDaily = checkDomainDaily(client, domain);
+  // With the switch on nothing after it runs: the spend read can mail the owner, and `switched_off` outranks every later answer.
+  const open = !env.KILL_SWITCH;
+  const networkDaily = open ? checkNetworkDaily(client, network) : null;
+  const domainDaily = open ? checkDomainDaily(client, domain) : null;
   const order: readonly (readonly [FreeStep, Admission | null | Promise<Admission | null>])[] = [
     // A removal read that errors refuses as removed, because failing open would serve a removed report.
     ["removed", removalClear ? null : isRemovedWith(client, domain).then((r) => (r ? { refuse: "removed" } : null), () => ({ refuse: "removed" }))],
     ["cooldown", checkCooldown(client, domain)],
-    ["switched_off", env.KILL_SWITCH ? { refuse: "switched_off" } : null],
+    ["switched_off", open ? null : { refuse: "switched_off" }],
     // `daily` asks the spend ceiling (BUILD §6.5) before BUILD §11's free-scan count; both settle on the same refusal.
-    ["daily", checkDailySpend()],
-    ["daily", checkDaily(client)],
-    ["in_flight", checkInFlight(client, network, domain)],
-    ["hourly", checkHourly(client, network)],
+    ["daily", open ? checkDailySpend() : null],
+    ["daily", open ? checkDaily(client) : null],
+    ["in_flight", open ? checkInFlight(client, network, domain) : null],
+    ["hourly", open ? checkHourly(client, network) : null],
     // The widest windows go last, so a visitor is never sent away with a day's wait for an hour's cause.
-    ["network_daily", networkDaily.then((d) => d.result)],
-    ["domain_daily", domainDaily.then((d) => d.result)],
+    ["network_daily", networkDaily?.then((d) => d.result) ?? null],
+    ["domain_daily", domainDaily?.then((d) => d.result) ?? null],
   ];
   // Fail closed: a read that threw refuses as unreadable, naming its step, unless an earlier step already refused.
   const steps = await Promise.all(
@@ -404,9 +406,9 @@ async function evaluateAdmission(
   if (refused?.result) return { result: refused.result, step: refused.step, fills: null };
 
   // Where this claim takes a count to its bound the owner is told, once even where it fills both.
-  const fills: FreeScanBound | null = (await networkDaily).fills
+  const fills: FreeScanBound | null = (await networkDaily)?.fills
     ? "network-day"
-    : (await domainDaily).fills
+    : (await domainDaily)?.fills
       ? "domain-day"
       : null;
   return { result: { admit: true }, step: "none", fills };
