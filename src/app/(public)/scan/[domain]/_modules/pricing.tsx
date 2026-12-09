@@ -399,7 +399,7 @@ export function PricingCard(
     taken?: number | null;
     /** The report's first page is drawn, so the free line links to it. */
     firstPage?: boolean;
-    /** Whether the card brings the phone bar; the report's bar is its price card's. */
+    /** Whether the card brings the phone bar and the tiles; the report's first screen already draws both. */
     bar?: boolean;
     /** The page's scan field, linked under Start. */
     scanFirst?: string;
@@ -427,7 +427,7 @@ export function PricingCard(
             <p className="text-2xl font-bold text-balance">{copy("offer.week")}</p>
             <p className="text-base-content/70 font-semibold">{copy("offer.work")}</p>
           </div>
-          <Work />
+          {p.bar === false ? null : <Work />}
           <p className="font-semibold">{copy("offer.say")}</p>
           <p className="flex flex-wrap items-baseline gap-x-1.5">
             <span className="font-semibold">{copy("offer.agency", agency)}</span>
