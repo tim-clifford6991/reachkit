@@ -3,14 +3,12 @@
 
 import type React from "react";
 import { useQueryStates } from "nuqs";
-import { copy } from "@/lib/presentation/copy";
-import { GOOGLE_SHOWN, SHOW_GOOGLE } from "./frame";
-import { FILTER_PILL } from "./present";
+import { FILTER_PILL, GOOGLE_SHOWN, SHOW_GOOGLE } from "./frame";
 
-export function GoogleFilter(p: { labels: Readonly<Record<(typeof GOOGLE_SHOWN)[number], string>> }): React.JSX.Element {
+export function GoogleFilter(p: { label: string; labels: Readonly<Record<(typeof GOOGLE_SHOWN)[number], string>> }): React.JSX.Element {
   const [{ show }, set] = useQueryStates(SHOW_GOOGLE, { shallow: false });
   return (
-    <div className="flex min-w-0 flex-wrap gap-2" role="radiogroup" aria-label={copy("overview.google.filter.label")} data-testid="google-filter">
+    <div className="flex min-w-0 flex-wrap gap-2" role="radiogroup" aria-label={p.label} data-testid="google-filter">
       {(["all", "showing", "not-yet"] as const).map((id) => (
         <input
           key={id}

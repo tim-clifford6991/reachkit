@@ -71,7 +71,6 @@
 //      those would be the rule implemented a second time, badly.
 "use client";
 
-import type { CopyKey } from "@/lib/presentation/copy";
 import { literalClaimMatch } from "@/lib/generate/claims/literal";
 import {
   checkFirstBlockAnswers,
@@ -129,10 +128,10 @@ export const BREAK_COPY_KEY = Object.freeze({
   first_block_answers: "draft.editor.break.first-block-answers",
   no_placeholder_cell: "draft.editor.break.no-placeholder-cell",
   do_not_claim: "draft.editor.break.do-not-claim",
-} as const satisfies Readonly<Partial<Record<HardRule, CopyKey>>>);
+} as const satisfies Readonly<Partial<Record<HardRule, string>>>);
 
 /** A merged rule's break says the kind that fired (`detail.kind`). */
-const KIND_BREAK_KEY: Readonly<Record<string, CopyKey>> = Object.freeze({
+const KIND_BREAK_KEYS = Object.freeze({
   people: "draft.editor.break.no-invented-people",
   testimonial: "draft.editor.break.no-unsourced-testimonial",
   ranked: "draft.editor.break.honest-row",
@@ -140,7 +139,8 @@ const KIND_BREAK_KEY: Readonly<Record<string, CopyKey>> = Object.freeze({
   provenance: "draft.editor.break.no-invented-provenance",
   hidden: "draft.editor.break.no-hidden-text",
   machine: "draft.editor.break.no-machine-address",
-});
+} as const);
+const KIND_BREAK_KEY: Readonly<Record<string, (typeof KIND_BREAK_KEYS)[keyof typeof KIND_BREAK_KEYS]>> = KIND_BREAK_KEYS;
 
 /** The rules the editor decides live. Its members are exactly the keys
  *  above, so the two cannot drift. */
@@ -150,7 +150,7 @@ export type LiveRule = keyof typeof BREAK_COPY_KEY;
 export interface Break {
   rule: LiveRule;
   /** What the break says: the rule's sentence, or its kind's. */
-  key: CopyKey;
+  key: (typeof BREAK_COPY_KEY)[LiveRule] | (typeof KIND_BREAK_KEYS)[keyof typeof KIND_BREAK_KEYS];
   /** The span in the Markdown. `from === to === 0` is a rule that speaks
    *  for the page rather than for a sentence (see the header, case 3). */
   from: number;

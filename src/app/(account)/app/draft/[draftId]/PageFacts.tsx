@@ -4,13 +4,15 @@ import type React from "react";
 import { Suspense } from "react";
 import { CardSkeleton } from "../../_shell/skeletons";
 import { Part } from "../../_shell/Part";
+import { partWords } from "../../_shell/words";
 import { readBusinessQuotable } from "../../settings/business-provider";
 import { recorded } from "@/lib/ops/events";
 import { FactsPanel } from "./FactsPanel";
+import { factsWords } from "./words";
 
 export function PageFacts(): React.JSX.Element {
   return (
-    <Part testId="draft-facts-failed">
+    <Part testId="draft-facts-failed" words={partWords()}>
       <Suspense fallback={<CardSkeleton testId="draft-facts-skeleton" rows={0} />}>
         <Facts />
       </Suspense>
@@ -19,5 +21,5 @@ export function PageFacts(): React.JSX.Element {
 }
 
 async function Facts(): Promise<React.JSX.Element> {
-  return <FactsPanel facts={await recorded(readBusinessQuotable(), "businessFacts")} />;
+  return <FactsPanel facts={await recorded(readBusinessQuotable(), "businessFacts")} words={factsWords()} />;
 }

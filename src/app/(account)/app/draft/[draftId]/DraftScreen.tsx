@@ -50,11 +50,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { parseAsString, useQueryState } from "nuqs";
 import { useRefreshWhenMoved } from "@/app/_poll/useRefreshWhenMoved";
-import { copy } from "@/lib/presentation/copy";
+import { fill } from "@/lib/presentation/copy/fill";
 import { ArrowLeft, Check, CircleCheck, LoaderCircle, Plus, RefreshCw, Search, TriangleAlert } from "lucide-react";
 import { formatCount, formatDate, formatTime } from "../../_shell/format";
 import { PageSkeleton } from "../../_shell/skeletons";
-import { writtenLine } from "../../_shell/written";
 import { COMMAND_TARGET, publishing } from "../../calendar/publishing";
 import { STAGE_OF, TONE_BADGE } from "../../calendar/stages";
 import { say } from "../../../../_toast/say";
@@ -64,14 +63,12 @@ import type { DraftCommand } from "./actions";
 import { draftStore, type SaveBody } from "./save";
 import type { EditorPane, PreviewFrame } from "./Editor";
 import { liveBreaks, type MarkInputs } from "./marks";
-import { PageRecordBlock } from "./PageRecordBlock";
 import { HowItsDoing, LiveAddress, LiveRail } from "./LivePage";
 import { PageTabs, type PageTab } from "./PageTabs";
 import { factPresentIn } from "./grounded";
 import { PublishedPageView } from "./PublishedPageView";
 import { ChecksCard, LinksCard, SearchFacts, SearchResult, WhatAddsCard } from "./ReviewCards";
 import { checkList } from "./checks";
-import { kindWord, whySentenceOf } from "../../calendar/card-lines";
 import { PageSources } from "../../calendar/PageSources";
 import type { SourcesModel } from "../../calendar/week-screen";
 import { NO_LINK_RECORD, linksOnPage, pageLinksEmpty } from "./links-panel";
@@ -79,6 +76,7 @@ import { useDebounced } from "./useDebounced";
 import { SHAPE } from "./shape";
 import { wordCount, type ClaimState, type DraftView } from "./model";
 import { stageChipOf } from "./stage";
+import type { DraftWords } from "./words";
 import { NO_CHECKS, type RecordedChecks } from "@/lib/generate/rules/types";
 // CodeMirror loads only when the edit arm opens; the read view never fetches it.
 const Editor = dynamic(() => import("./Editor").then((m) => m.Editor), { loading: PageSkeleton });
@@ -136,8 +134,11 @@ export function DraftScreen(p: {
   generatedLabel: string;
   facts?: React.ReactNode; // Facts we can quote: a server boundary the live arm draws.
   reads?: React.ReactNode; // A hosted page's AI reads, in How It's Doing.
+  record?: React.ReactNode; // The page's own record, drawn on the server.
   /** The page's sources in This Week's own model; `null` where its body could not be read. */
   sources: SourcesModel | null;
+  planWhy: string | null; volumeLine: string | null; // The week's stored reason and the target's searches (REQ-004), written on the server.
+  words: DraftWords;
 }): React.JSX.Element {
   const { view } = p;
   const [editing, setEditing] = useState(false);
@@ -197,9 +198,9 @@ export function DraftScreen(p: {
 
   /** What each decision says once the machine has answered. */
   function decisionLine(command: DraftCommand): string {
-    if (command === "veto") return copy("draft.answer.veto");
-    if (command === "skip") return copy("calendar.answer.skip");
-    return copy("calendar.answer.regenerate");
+    if (command === "veto") return p.words["draft.answer.veto"];
+    if (command === "skip") return p.words["calendar.answer.skip"];
+    return p.words["calendar.answer.regenerate"];
   }
 
   /** One press: show the state the command asks for, ask for it, and say
@@ -210,7 +211,7 @@ export function DraftScreen(p: {
       expect(COMMAND_TARGET[command]);
       const outcome = await ask(command, view.draftId);
       say(
-        outcome.ok ? decisionLine(command) : copy("draft.answer.refused"),
+        outcome.ok ? decisionLine(command) : p.words["draft.answer.refused"],
         outcome.ok ? "ok" : "bad",
       );
     });
@@ -260,8 +261,8 @@ export function DraftScreen(p: {
             setRefused(false);
             if (answerSaveRef.current) {
               answerSaveRef.current = false;
-              if (result.changed && result.state === "in_review") say(copy("draft.edit.entered-review"), "ok");
-              else say(copy("draft.edit.saved", { at: formatTime(new Date(), view.timeZone) }), "ok");
+              if (result.changed && result.state === "in_review") say(p.words["draft.edit.entered-review"], "ok");
+              else say(fill(p.words["draft.edit.saved"], { at: formatTime(new Date(), view.timeZone) }), "ok");
             }
             return;
           }
@@ -290,12 +291,12 @@ export function DraftScreen(p: {
               // now. The save revalidated this route, so the stage and the
               // window arrive from the server.
               answerSaveRef.current = false;
-              say(copy("draft.edit.entered-review"), "ok");
+              say(p.words["draft.edit.entered-review"], "ok");
               return;
             }
             if (answerSaveRef.current) {
               answerSaveRef.current = false;
-              say(copy("draft.edit.saved", { at: formatTime(result.savedAt, view.timeZone) }), "ok");
+              say(fill(p.words["draft.edit.saved"], { at: formatTime(result.savedAt, view.timeZone) }), "ok");
             }
             return;
           }
@@ -309,10 +310,10 @@ export function DraftScreen(p: {
       function answerRefusal(): void {
         if (!answerSaveRef.current) return;
         answerSaveRef.current = false;
-        say(copy("draft.unsaved"), "bad");
+        say(p.words["draft.unsaved"], "bad");
       }
     },
-    [view.draftId, view.timeZone, liveEdit],
+    [view.draftId, view.timeZone, liveEdit, p.words],
   );
 
   // c6, the pause: one save per settled buffer, never one per keystroke.
@@ -349,7 +350,7 @@ export function DraftScreen(p: {
   const heldAlert = (
     <p role="alert" className="alert alert-warning text-sm" data-testid="draft-rules-held">
       <TriangleAlert size={20} strokeWidth={1.75} className="shrink-0" aria-hidden />
-      <span>{copy("draft.edit.rules-held")}</span>
+      <span>{p.words["draft.edit.rules-held"]}</span>
     </p>
   );
   const rulesHeld = current && checked.rulesFailed ? heldAlert : null;
@@ -412,7 +413,7 @@ export function DraftScreen(p: {
         data-testid="draft-rules-ok"
       >
         <Check size={16} strokeWidth={1.75} className="text-success mt-0.5 shrink-0" aria-hidden />
-        <span className="min-w-0">{copy("draft.editor.rules-ok")}</span>
+        <span className="min-w-0">{p.words["draft.editor.rules-ok"]}</span>
       </p>
     );
   // Whether generation recorded a grounding at all: three facts, and the
@@ -422,15 +423,8 @@ export function DraftScreen(p: {
     view.grounded.url !== "" ||
     view.grounded.readAt !== null;
 
-  const editedNote = view.authorship.edited
-    ? writtenLine("draft.authorship.edited", {
-        at: formatDate(view.authorship.firstEditedAt, view.timeZone),
-      })
-    : null;
-  const matchedLine =
-    claim.state === "failed"
-      ? writtenLine("draft.claim.matched", { entry: claim.matchedEntry })
-      : null;
+  const editedNote = view.authorship.edited ? fill(p.words["draft.authorship.edited"], { at: formatDate(view.authorship.firstEditedAt, view.timeZone) }) : null;
+  const matchedLine = claim.state === "failed" ? fill(p.words["draft.claim.matched"], { entry: claim.matchedEntry }) : null;
 
   /** The stage as This week names the page read; a press in flight projects its asked-for state through the calendar's
    *  table, as the day panel does. `null` draws no chip, which is what a stopped page reads as the moment Stop is pressed. */
@@ -439,7 +433,7 @@ export function DraftScreen(p: {
   /** A new page or an update of one the site has; nothing where unread. */
   const update = view.target.kind !== "unknown" && (view.target.kind === "fix" || view.target.update === true);
   const KindIcon = update ? RefreshCw : Plus;
-  const kind = view.target.kind === "unknown" ? null : kindWord(update);
+  const kind = view.target.kind === "unknown" ? null : p.words[update ? "calendar.card.update" : "calendar.card.new-page"];
 
   /** The claim badge, in every one of its four states — including the empty
    *  do-not-claim list, which states that there was nothing to check
@@ -456,7 +450,7 @@ export function DraftScreen(p: {
       {claim.state === "outstanding" ? (
         <LoaderCircle size={12} strokeWidth={2.5} aria-hidden />
       ) : null}
-      {copy(CLAIM_COPY_KEY[claim.state])}
+      {p.words[CLAIM_COPY_KEY[claim.state]]}
     </span>
   );
 
@@ -478,7 +472,7 @@ export function DraftScreen(p: {
             aria-hidden
           />
         )}
-        {copy(chip.word)}
+        {p.words[chip.word]}
       </span>
     );
 
@@ -535,7 +529,8 @@ export function DraftScreen(p: {
       // head above the frame, because nothing of ours belongs on a page
       // about to stand on their domain.
       source={sourceLine}
-      caption={copy("draft.preview.caption")}
+      caption={p.words["draft.preview.caption"]}
+      words={p.words}
     />
   );
 
@@ -548,7 +543,7 @@ export function DraftScreen(p: {
         className="flex flex-col gap-1"
         data-testid="draft-grounded-dropped"
       >
-        <h2 className={EYEBROW}>{copy("draft.grounded.title")}</h2>
+        <h2 className={EYEBROW}>{p.words["draft.grounded.title"]}</h2>
         <p className="min-w-0 break-words" data-testid="draft-grounded-fact">
           {view.grounded.passage}
         </p>
@@ -581,7 +576,7 @@ export function DraftScreen(p: {
   const leaveEditor = (): void => {
     setEditing(false);
     if (refused) {
-      say(copy("draft.unsaved"), "bad");
+      say(p.words["draft.unsaved"], "bad");
       return;
     }
     if (unsaved) {
@@ -589,7 +584,7 @@ export function DraftScreen(p: {
       return;
     }
     if (savedAt !== null && savedAt !== view.lastSavedAt) {
-      say(copy("draft.edit.saved", { at: formatTime(savedAt, view.timeZone) }), "ok");
+      say(fill(p.words["draft.edit.saved"], { at: formatTime(savedAt, view.timeZone) }), "ok");
     }
   };
 
@@ -598,7 +593,7 @@ export function DraftScreen(p: {
   const searchResult = (
     <section className="card card-border bg-base-100 min-w-0" data-testid="draft-search-result">
       <div className="card-body min-w-0 gap-1">
-        <h2 className={EYEBROW}>{copy("draft.editor.tab.search")}</h2>
+        <h2 className={EYEBROW}>{p.words["draft.editor.tab.search"]}</h2>
         {/* A domain is a value: mono, and never rewritten to fit — the box
             scrolls instead (`src/ui/type.css`, ADR-093). */}
         <span className="num min-w-0 max-w-full overflow-x-auto text-xs opacity-70" tabIndex={0}>
@@ -620,22 +615,22 @@ export function DraftScreen(p: {
 
   const stateBadge = refused ? (
     <span className="badge badge-error" data-testid="draft-edit-state-unsaved">
-      {copy("draft.edit.state.unsaved")}
+      {p.words["draft.edit.state.unsaved"]}
     </span>
   ) : unsaved ? (
     <span className="badge badge-ghost" data-testid="draft-edit-state-edited">
-      {copy("draft.edit.state.edited")}
+      {p.words["draft.edit.state.edited"]}
     </span>
   ) : (
     claimBadge
   );
   const saveLine = refused
-    ? copy("draft.unsaved")
+    ? p.words["draft.unsaved"]
     : unsaved
-      ? copy("draft.edit.saving")
+      ? p.words["draft.edit.saving"]
       : savedAt === null
         ? null
-        : copy("draft.edit.saved", {
+        : fill(p.words["draft.edit.saved"], {
             at: formatTime(savedAt, view.timeZone),
           });
 
@@ -645,7 +640,7 @@ export function DraftScreen(p: {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEditing(false)} data-testid="draft-edit-back">
           <ArrowLeft size={16} strokeWidth={1.75} aria-hidden />
-          {copy("draft.edit.back")}
+          {p.words["draft.edit.back"]}
         </button>
         {stateBadge}
       </div>
@@ -669,7 +664,7 @@ export function DraftScreen(p: {
           the element it sits on is the one that can carry a name. */}
       <fieldset className="fieldset gap-2">
         <label className={KEY_LABEL} htmlFor={TITLE_FIELD_ID}>
-          {copy("draft.edit.title-label")}
+          {p.words["draft.edit.title-label"]}
         </label>
         <input
           id={TITLE_FIELD_ID}
@@ -681,14 +676,14 @@ export function DraftScreen(p: {
           data-testid="draft-editor-title"
         />
         <label className={KEY_LABEL} htmlFor={DESCRIPTION_FIELD_ID}>
-          {copy("draft.edit.description-label")}
+          {p.words["draft.edit.description-label"]}
           {/* SPEC §7's "length count". A count and not a verdict:
               nothing in §8 bounds a meta description, so a bar that
               turned red at 160 would be this screen inventing a rule
               the battery does not run. It is a number, so it is set
               in the mono face and is never clamped. */}
           <span className="num ms-auto text-xs text-base-content/70" data-testid="draft-description-count">
-            {copy("draft.editor.description-count", {
+            {fill(p.words["draft.editor.description-count"], {
               n: formatCount(text.description.length),
             })}
           </span>
@@ -714,10 +709,11 @@ export function DraftScreen(p: {
         onFrame={setFrame}
         inputs={markInputs}
         address={view.publisher.url}
+        words={p.words}
         searchResult={searchResult}
       />
       <p className="text-sm text-base-content/70" data-testid="draft-edit-footnote">
-        {copy("draft.edit.footnote")}
+        {p.words["draft.edit.footnote"]}
       </p>
       <div className="flex flex-wrap gap-2">
         <button
@@ -726,7 +722,7 @@ export function DraftScreen(p: {
           data-testid="draft-edit-done"
           onClick={leaveEditor}
         >
-          {copy("draft.edit.done")}
+          {p.words["draft.edit.done"]}
         </button>
         <button
           type="button"
@@ -736,7 +732,7 @@ export function DraftScreen(p: {
           // the store never saw.
           onClick={() => setText(savedText)}
         >
-          {copy("draft.edit.discard")}
+          {p.words["draft.edit.discard"]}
         </button>
       </div>
     </>
@@ -748,14 +744,14 @@ export function DraftScreen(p: {
   const stopped = view.takeDown?.kind === "stopped";
   const n = wordCount(bodyMd);
   // Near enough to read at a glance: the nearest hundred from 200, else the nearest ten.
-  const words = copy("draft.words", { words: formatCount(n >= 200 ? Math.round(n / 100) * 100 : Math.round(n / 10) * 10) });
-  const why = view.target.kind === "target" ? (view.target.why?.factRewrite ?? whySentenceOf(view.target.why?.planReason)) : view.target.kind === "fix" ? copy("draft.target.fix") : null;
+  const words = fill(p.words["draft.words"], { words: formatCount(n >= 200 ? Math.round(n / 100) * 100 : Math.round(n / 10) * 10) });
+  const why = view.target.kind === "target" ? (view.target.why?.factRewrite ?? p.planWhy) : view.target.kind === "fix" ? p.words["draft.target.fix"] : null;
   const checks = checkList({ grounded, claim, recorded: recordedChecks, known: view.knownCheck });
   const links = linksOnPage(bodyMd, { domain: view.domain, record: view.linkRecord ?? NO_LINK_RECORD });
   const publishesAt = view.doNothing.publishesAt;
   const timeline = live === null && publishesAt !== null && state === view.state ? (
     <div className="lg:hidden">
-      <DayTimeline steps={daySteps(view, publishesAt)} />
+      <DayTimeline steps={daySteps(view, publishesAt)} words={p.words} />
     </div>
   ) : null;
 
@@ -764,7 +760,7 @@ export function DraftScreen(p: {
   ) : (
     <>
       {rulesHeld}
-      {live === null || stopped ? null : <LiveAddress url={live.url} />}
+      {live === null || stopped ? null : <LiveAddress url={live.url} words={p.words} />}
       {body}
       {droppedGrounding}
       {/* Where the customer has edited, the note that keeps the generated-content label from speaking for their words. */}
@@ -776,20 +772,20 @@ export function DraftScreen(p: {
       {/* c7: the change is unsaved and the customer is told so, while their words stay in the buffer. */}
       {unsaved ? (
         <p className="text-xs text-base-content/70" data-testid="draft-unsaved">
-          {copy("draft.unsaved")}
+          {p.words["draft.unsaved"]}
         </p>
       ) : null}
       {/* What became of this page (issue #217), absent for a draft whose record could not be read. */}
-      {view.record === null ? null : <PageRecordBlock record={view.record} timeZone={view.timeZone} />}
+      {p.record}
       {timeline}
     </>
   );
 
   const tabs: PageTab[] = [
-    { id: "page", label: copy("draft.tab.page"), panel: page },
-    ...(live === null ? [] : [{ id: "doing", label: copy("draft.tab.doing"), panel: (
+    { id: "page", label: p.words["draft.tab.page"], panel: page },
+    ...(live === null ? [] : [{ id: "doing", label: p.words["draft.tab.doing"], panel: (
             <>
-              <HowItsDoing live={live} stopped={stopped} timeZone={view.timeZone} />
+              <HowItsDoing live={live} stopped={stopped} timeZone={view.timeZone} words={p.words} />
               {p.reads}
             </>
           ) }]),
@@ -798,23 +794,23 @@ export function DraftScreen(p: {
       : [
           // A re-check still running says so, rather than a count that is about to change.
           claim.state === "outstanding"
-            ? { id: "checks", label: copy("draft.claim.outstanding"), panel: <ChecksCard list={checks} /> }
+            ? { id: "checks", label: p.words["draft.claim.outstanding"], panel: <ChecksCard list={checks} words={p.words} /> }
             : checks.counts === null
-            ? { id: "checks", label: copy("draft.checks.title"), panel: <ChecksCard list={checks} /> }
+            ? { id: "checks", label: p.words["draft.checks.title"], panel: <ChecksCard list={checks} words={p.words} /> }
             : {
                 id: "checks",
-                label: copy("draft.tab.checks", { passed: checks.counts.passed, asked: checks.counts.total }),
-                name: copy("draft.tab.checks.name", { passed: checks.counts.passed, asked: checks.counts.total }),
-                panel: <ChecksCard list={checks} />,
+                label: fill(p.words["draft.tab.checks"], { passed: checks.counts.passed, asked: checks.counts.total }),
+                name: fill(p.words["draft.tab.checks.name"], { passed: checks.counts.passed, asked: checks.counts.total }),
+                panel: <ChecksCard list={checks} words={p.words} />,
               },
         ]),
     {
       id: "search",
-      label: copy("draft.tab.search"),
+      label: p.words["draft.tab.search"],
       panel: (
         <>
-          <SearchResult title={text.title} description={text.description} publisher={view.publisher} />
-          {view.target.kind === "target" ? <SearchFacts target={view.target} /> : null}
+          <SearchResult title={text.title} description={text.description} publisher={view.publisher} words={p.words} />
+          {view.target.kind === "target" && p.volumeLine !== null ? <SearchFacts target={view.target} volume={p.volumeLine} words={p.words} /> : null}
         </>
       ),
     },
@@ -823,36 +819,36 @@ export function DraftScreen(p: {
       : [
           {
             id: "sources",
-            label: copy("draft.tab.sources"),
+            label: p.words["draft.tab.sources"],
             panel: (
               <>
-                {p.sources === null ? null : <PageSources sources={p.sources} draftId={view.draftId} picked={null} />}
+                {p.sources === null ? null : <PageSources sources={p.sources} draftId={view.draftId} picked={null} words={p.words} />}
                 {p.facts}
               </>
             ),
           },
         ]),
-    ...(view.adds === undefined ? [] : [{ id: "adds", label: copy("draft.tab.adds"), panel: <WhatAddsCard adds={view.adds} /> }]),
-    ...(pageLinksEmpty(links) ? [] : [{ id: "links", label: copy("draft.tab.links"), panel: <LinksCard links={links} /> }]),
+    ...(view.adds === undefined ? [] : [{ id: "adds", label: p.words["draft.tab.adds"], panel: <WhatAddsCard adds={view.adds} words={p.words} /> }]),
+    ...(pageLinksEmpty(links) ? [] : [{ id: "links", label: p.words["draft.tab.links"], panel: <LinksCard links={links} words={p.words} /> }]),
   ];
 
   return (
     <div className={SHAPE.screen} data-testid="draft-view">
       <Link href="/app/calendar" className={SHAPE.back} data-testid="draft-back">
         <ArrowLeft size={16} strokeWidth={1.75} aria-hidden />
-        {copy("draft.back")}
+        {p.words["draft.back"]}
       </Link>
 
       <div className={SHAPE.grid}>
         <header className={SHAPE.head} data-testid="draft-head">
-          {state === "generating" ? <Rewriting draftId={view.draftId} /> : null}
+          {state === "generating" ? <Rewriting draftId={view.draftId} line={p.words["draft.rewriting"]} /> : null}
           <h1 className="line-clamp-2 min-w-0 wrap-anywhere" title={view.shownTitle} data-testid="draft-title">
             {view.shownTitle}
           </h1>
           <p className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-base-content/70" data-testid="draft-claim">
             {stopped ? (
               <span className="badge badge-soft badge-warning" data-testid="live-stopped">
-                {copy("draft.stopped.badge")}
+                {p.words["draft.stopped.badge"]}
               </span>
             ) : (
               stageBadge
@@ -872,14 +868,14 @@ export function DraftScreen(p: {
             <p className="flex min-w-0 items-start gap-2 text-sm" data-testid="draft-why">
               <Search size={16} strokeWidth={1.75} className="text-primary mt-0.5 shrink-0" aria-hidden />
               <span className="min-w-0 wrap-anywhere">
-                <strong>{copy("draft.why.title")}</strong>
+                <strong>{p.words["draft.why.title"]}</strong>
                 {META_SEPARATOR}
                 {why}
               </span>
             </p>
           )}
           {matchedLine === null ? null : <p className="text-sm">{matchedLine}</p>}
-          {stage === "set_aside_standard" ? <p className="text-sm" data-testid="draft-set-aside-standard">{copy("draft.set-aside.standard")}</p> : null}
+          {stage === "set_aside_standard" ? <p className="text-sm" data-testid="draft-set-aside-standard">{p.words["draft.set-aside.standard"]}</p> : null}
         </header>
 
         {live === null ? (
@@ -891,13 +887,14 @@ export function DraftScreen(p: {
             bodyMd={bodyMd}
             onEdit={openEditor}
             onCommand={decide}
+            words={p.words}
           />
         ) : (
-          <LiveRail view={view} live={live} onEdit={openEditor} />
+          <LiveRail view={view} live={live} onEdit={openEditor} words={p.words} />
         )}
 
-        <section className={SHAPE.tabs} aria-label={copy("draft.tabs.label")} data-testid="draft-page">
-          <PageTabs label={copy("draft.tabs.label")} tabs={tabs} />
+        <section className={SHAPE.tabs} aria-label={p.words["draft.tabs.label"]} data-testid="draft-page">
+          <PageTabs label={p.words["draft.tabs.label"]} tabs={tabs} />
         </section>
       </div>
       {openVersion}
@@ -913,13 +910,13 @@ export function DraftScreen(p: {
  * Mounted only in that state, so no other state of the screen holds a router
  * or a timer.
  */
-function Rewriting(p: { draftId: string }): React.JSX.Element {
+function Rewriting(p: { draftId: string; line: string }): React.JSX.Element {
   const url = `/api/draft-state/${encodeURIComponent(p.draftId)}`;
   useRefreshWhenMoved({ url, everyMs: TIMING.progressHeartbeatS * 1000, field: "state", waiting: "generating" });
   return (
     <div role="status" aria-live="polite" className="alert text-sm" data-testid="draft-rewriting">
       <LoaderCircle size={20} strokeWidth={1.75} aria-hidden />
-      <span className="min-w-0 wrap-anywhere">{copy("draft.rewriting")}</span>
+      <span className="min-w-0 wrap-anywhere">{p.line}</span>
     </div>
   );
 }

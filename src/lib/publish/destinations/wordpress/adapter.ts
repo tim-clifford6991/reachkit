@@ -36,9 +36,10 @@ import {
 import { NOT_PUBLISHED, reasonFor, succeeded } from "./errors";
 import { bylineHtml } from "../../render/byline";
 import { madeHtml } from "../../render/made";
+import { copy } from "@/lib/presentation/copy";
 import { copyIn } from "@/lib/presentation/copy/translated";
 import { readFaq, withFaq } from "../../render/faq";
-import { parseMarkdown, toHtml, type Say } from "../../render/markdown";
+import { labelledIn, parseMarkdown, toHtml, type Say } from "../../render/markdown";
 import { bodyWithMarker, carriesMarker, markerToken } from "./marks";
 import { anySeoWritten, detectSeoPlugins, seoMetaFor, seoWrittenIn, type SeoPlugin, type SeoRecorded } from "./seo";
 import { unpublishWordPress } from "./unpublish";
@@ -126,7 +127,7 @@ function contentOf(page: RenderedPage, dates: { published: Date; updated: Date |
   const site = page.site;
   const say: Say | undefined = site === undefined ? undefined : (key, vars) => copyIn(site.language, key, vars);
   const made = site === undefined ? "" : madeHtml({ meta: page.meta, domain: site.domain, bodyMd: page.bodyMd, ...(say === undefined ? {} : { say }) });
-  return bylineHtml({ byline: page.byline ?? null, ...dates, timeZone: null }) + made + toHtml(withFaq(parseMarkdown(page.bodyMd), readFaq(page.meta), say).blocks);
+  return bylineHtml({ byline: page.byline ?? null, ...dates, timeZone: null }) + made + toHtml(withFaq(labelledIn(parseMarkdown(page.bodyMd), copy), readFaq(page.meta), say).blocks);
 }
 
 function deliveredAtOf(post: unknown): Date {

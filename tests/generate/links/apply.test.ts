@@ -5,6 +5,7 @@ import "../env";
 import { describe, expect, it } from "vitest";
 import { applyLinks } from "../../../src/lib/generate/links/apply";
 import type { LinkTarget } from "../../../src/lib/generate/links/select";
+import { copy } from "../../../src/lib/presentation/copy";
 import { renderMarkdownHtml } from "../../../src/lib/publish/render/markdown";
 
 const PRICING: LinkTarget = { source: "site", purpose: "pricing", url: "https://example.com/pricing", label: "Plans" };
@@ -17,7 +18,7 @@ function apply(markdown: string, targets: LinkTarget[] = [PRICING, ABOUT, EARLIE
 }
 
 function hrefs(markdown: string): string[] {
-  return [...renderMarkdownHtml(markdown).matchAll(/href="([^"]+)"/g)].map((m) => m[1] ?? "");
+  return [...renderMarkdownHtml(markdown, copy).matchAll(/href="([^"]+)"/g)].map((m) => m[1] ?? "");
 }
 
 describe("every chosen page is linked", () => {
@@ -93,7 +94,7 @@ describe("the one serialiser reads the links back", () => {
     // percent-encoded at the minting side and the address that lands has
     // none. It resolves to the same URL and every Markdown parser reads it
     // back the same way.
-    expect(renderMarkdownHtml(out)).toContain(
+    expect(renderMarkdownHtml(out, copy)).toContain(
       '<a href="https://example.com/products/widget_%28v2%29">Widget v2</a>'
     );
   });

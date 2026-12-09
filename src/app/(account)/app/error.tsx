@@ -6,7 +6,8 @@ import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { copy } from "@/lib/presentation/copy";
+import { fill } from "@/lib/presentation/copy/fill";
+import { useErrorWords } from "./_shell/error-words";
 import { onConnection } from "./_shell/Part";
 
 const OVERVIEW = "/app";
@@ -22,6 +23,7 @@ function digestOf(error: unknown): string | null {
 
 export default function AppError({ error, retry }: { error: unknown; retry: () => void }): React.JSX.Element {
   const pathname = usePathname();
+  const words = useErrorWords();
   const [tried, setTried] = useState(() => pathname !== null && retriedOn === pathname);
   const [pending, startTransition] = useTransition();
   const offline = useSyncExternalStore(onConnection, () => !navigator.onLine, () => false);
@@ -32,17 +34,17 @@ export default function AppError({ error, retry }: { error: unknown; retry: () =
   }, [error]);
 
   const digest = digestOf(error);
-  const [before = "", after = ""] = copy("chrome.error.app.code", { digest: SENTINEL }).split(SENTINEL);
-  const status = offline ? copy("chrome.error.app.offline") : tried && !pending ? copy("chrome.error.app.again") : "";
+  const [before = "", after = ""] = fill(words["chrome.error.app.code"], { digest: SENTINEL }).split(SENTINEL);
+  const status = offline ? words["chrome.error.app.offline"] : tried && !pending ? words["chrome.error.app.again"] : "";
 
   return (
     <div className="card card-border bg-base-100 mx-auto w-full min-w-0 max-w-prose" data-testid="account-error">
       <div className="card-body gap-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-base-content/70">{copy("chrome.error.eyebrow")}</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-base-content/70">{words["chrome.error.eyebrow"]}</p>
         <h1 ref={heading} tabIndex={-1} className="outline-none">
-          {copy("chrome.error.app.title")}
+          {words["chrome.error.app.title"]}
         </h1>
-        <p>{copy("chrome.error.app.line")}</p>
+        <p>{words["chrome.error.app.line"]}</p>
         <div className="card-actions mt-2 flex-col sm:flex-row">
           <button
             type="button"
@@ -55,12 +57,12 @@ export default function AppError({ error, retry }: { error: unknown; retry: () =
             }}
           >
             {pending ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
-            {copy("chrome.error.app.retry")}
+            {words["chrome.error.app.retry"]}
           </button>
           {pathname === OVERVIEW ? null : (
             <Link href={OVERVIEW} className="btn btn-ghost min-h-11 w-full sm:w-auto">
               <ArrowLeft size={20} strokeWidth={1.75} aria-hidden />
-              {copy("chrome.back-to-overview")}
+              {words["chrome.back-to-overview"]}
             </Link>
           )}
         </div>

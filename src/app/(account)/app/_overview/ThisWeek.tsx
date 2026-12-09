@@ -8,7 +8,9 @@ import { WEEK_PLAN } from "@/lib/config/constants";
 import { copy } from "@/lib/presentation/copy";
 import { SHELL_LOCALE } from "../_shell/format";
 import { dayNumber, weekdayShort, type DayKey } from "../calendar/dates";
-import { DayStateBadge, KindChip, cardLineFor, stateLineOf } from "../calendar/DayCard";
+import { cardLineFor, stateLineOf } from "../calendar/card-lines";
+import { DayStateBadge, KindChip } from "../calendar/DayCard";
+import { dayWords } from "../calendar/words";
 import { dayStateOf, type DayCell } from "../calendar/month";
 import type { StageFilter } from "../calendar/stages";
 import { CALENDAR_HREF } from "./week";
@@ -61,7 +63,7 @@ function Day(p: { day: WeekDay }): React.JSX.Element {
       data-today={cell.today ? "" : undefined}
     >
       <span className="num text-xs whitespace-nowrap text-base-content/70">{`${weekdayShort(cell.day)} ${dayNumber(cell.day)}`}</span>
-      {page === null ? null : <KindChip update={page.update} />}
+      {page === null ? null : <KindChip update={page.update} words={dayWords()} />}
       {line === null ? null : (
         <span className={`min-w-0 wrap-anywhere ${page === null ? "text-xs text-base-content/70" : "text-sm font-semibold leading-snug"}`}>
           {line}
@@ -79,7 +81,7 @@ function Day(p: { day: WeekDay }): React.JSX.Element {
             {time}
           </span>
         ) : (
-          <DayStateBadge cell={cell} filter={ALL} />
+          <DayStateBadge cell={cell} filter={ALL} words={dayWords()} />
         )}
       </span>
     </li>

@@ -9,29 +9,30 @@
 
 import type React from "react";
 import { CircleCheck, CircleStop, Clock4, Pencil, RotateCcw } from "lucide-react";
-import { copy } from "@/lib/presentation/copy";
+import { fill } from "@/lib/presentation/copy/fill";
 import { formatDateTime, formatShortDay, formatTime, localDate } from "../../_shell/format";
 import { draftActionsFor, type DraftCommand } from "./actions";
 import { CopyOut } from "./CopyOut";
 import type { State } from "../../calendar/stages";
 import { firstReadingOn, type DraftView } from "./model";
 import { SHAPE } from "./shape";
+import type { DraftWords } from "./words";
 
 /** "Today, 9:00" or "Tue 24 Nov, 9:00", in the site's zone. */
-function goesLiveAt(at: Date, timeZone: string): string {
+function goesLiveAt(at: Date, timeZone: string, w: DraftWords): string {
   const time = formatTime(at, timeZone);
   return localDate(at, timeZone) === localDate(new Date(), timeZone)
-    ? copy("draft.rail.today", { time })
-    : copy("draft.rail.day", { day: formatShortDay(at, timeZone), time });
+    ? fill(w["draft.rail.today"], { time })
+    : fill(w["draft.rail.day"], { day: formatShortDay(at, timeZone), time });
 }
 
 /** When the page goes live, as a stated time rather than a ticking clock:
  *  nothing is asked of the reader, so nothing on the rail should hurry them. */
-function GoesLive(p: { at: Date; timeZone: string }): React.JSX.Element {
+function GoesLive(p: { at: Date; timeZone: string; words: DraftWords }): React.JSX.Element {
   return (
     <p className="flex min-w-0 flex-col gap-1" data-testid="draft-goes-live">
-      <span className="eyebrow text-primary">{copy("draft.decide.goes-live")}</span>
-      <span className="text-lg font-bold">{goesLiveAt(p.at, p.timeZone)}</span>
+      <span className="eyebrow text-primary">{p.words["draft.decide.goes-live"]}</span>
+      <span className="text-lg font-bold">{goesLiveAt(p.at, p.timeZone, p.words)}</span>
     </p>
   );
 }
@@ -65,9 +66,9 @@ const DOT = {
   later: "border-base-300 bg-base-100 border-2",
 } as const;
 
-export function DayTimeline(p: { steps: readonly DayStep[] }): React.JSX.Element {
+export function DayTimeline(p: { steps: readonly DayStep[]; words: DraftWords }): React.JSX.Element {
   return (
-    <ul className="timeline timeline-vertical timeline-compact timeline-snap-icon min-w-0 [&>li]:[--timeline-col-start:0]" aria-label={copy("draft.day.title")} data-testid="draft-day">
+    <ul className="timeline timeline-vertical timeline-compact timeline-snap-icon min-w-0 [&>li]:[--timeline-col-start:0]" aria-label={p.words["draft.day.title"]} data-testid="draft-day">
       {p.steps.map((step, at) => (
         <li key={step.key} data-testid={`draft-day-${step.key}`}>
           {at === 0 ? null : <hr className="bg-base-300" />}
@@ -75,7 +76,7 @@ export function DayTimeline(p: { steps: readonly DayStep[] }): React.JSX.Element
             {step.done ? <CircleCheck size={16} strokeWidth={2} aria-hidden /> : step.key === "live" ? <Clock4 size={16} strokeWidth={2} aria-hidden /> : null}
           </div>
           <div className="timeline-end mb-3 min-w-0 text-sm">
-            <span className="block font-semibold">{copy(`draft.day.${step.key}`)}</span>
+            <span className="block font-semibold">{p.words[`draft.day.${step.key}`]}</span>
             <span className="block text-base-content/70">{step.at}</span>
           </div>
           {at === p.steps.length - 1 ? null : <hr className="bg-base-300" />}
@@ -104,6 +105,7 @@ export function DecidePanel(p: {
   bodyMd: string;
   onEdit: () => void;
   onCommand: (command: DraftCommand) => void;
+  words: DraftWords;
 }): React.JSX.Element {
   const { view } = p;
   const actions = draftActionsFor({ state: p.state, enteredReview: view.enteredReview });
@@ -118,22 +120,22 @@ export function DecidePanel(p: {
     <aside
       className={SHAPE.rail}
       // Named: the shell's side panel is a second `<aside>` (`landmark-unique`, #328).
-      aria-label={copy("draft.decide.title")}
+      aria-label={p.words["draft.decide.title"]}
       data-testid="draft-decide"
     >
       <div className="card-body min-w-0 gap-4 p-5">
         {counting && publishesAt !== null ? (
-          <GoesLive at={publishesAt} timeZone={view.timeZone} />
+          <GoesLive at={publishesAt} timeZone={view.timeZone} words={p.words} />
         ) : view.doNothing.held !== undefined ? (
           <p className="text-sm text-base-content/70" data-testid="draft-unpaid">
-            {copy(view.doNothing.held)}
+            {p.words[view.doNothing.held]}
           </p>
         ) : null}
 
         <div
           className={SHAPE.foot}
           role="group"
-          aria-label={copy("draft.decide.title")}
+          aria-label={p.words["draft.decide.title"]}
           data-testid="draft-decide-bar"
         >
           {actions.length === 0 ? null : (
@@ -151,7 +153,7 @@ export function DecidePanel(p: {
                     onClick={p.onEdit}
                   >
                     <Pencil size={14} strokeWidth={1.75} aria-hidden />
-                    {copy(action.key)}
+                    {p.words[action.key]}
                   </button>
                 ) : action.command === "veto" || action.command === "skip" ? (
                   <button
@@ -168,7 +170,7 @@ export function DecidePanel(p: {
                     ) : (
                       <CircleStop size={14} strokeWidth={1.75} aria-hidden />
                     )}
-                    {copy(action.key)}
+                    {p.words[action.key]}
                   </button>
                 ) : (
                   <button
@@ -184,7 +186,7 @@ export function DecidePanel(p: {
                     ) : (
                       <RotateCcw size={14} strokeWidth={1.75} aria-hidden />
                     )}
-                    {copy(action.key)}
+                    {p.words[action.key]}
                   </button>
                 ),
               )}
@@ -192,13 +194,13 @@ export function DecidePanel(p: {
           )}
           {stops ? (
             <p id={STOP_NOTE_ID} className="text-xs text-base-content/70 max-md:order-first" data-testid="draft-stop-note">
-              {copy(
+              {p.words[
                 view.target.kind === "target" && view.target.why?.factRewrite !== undefined
                   ? "draft.decide.stop-note.rewrite"
                   : view.target.kind === "fix" || (view.target.kind !== "unknown" && view.target.update === true)
                     ? "draft.decide.stop-note.update"
-                    : "draft.decide.stop-note",
-              )}
+                    : "draft.decide.stop-note"
+              ]}
             </p>
           ) : null}
         </div>
@@ -206,13 +208,13 @@ export function DecidePanel(p: {
         {/* Below `lg` the day ends the Page tab instead. */}
         {counting && publishesAt !== null ? (
           <div className="max-lg:hidden">
-            <DayTimeline steps={daySteps(view, publishesAt)} />
+            <DayTimeline steps={daySteps(view, publishesAt)} words={p.words} />
           </div>
         ) : null}
 
         {/* Copy-out is always here — for a draft and a published page alike
             (c12): the words are theirs, for any destination. */}
-        <CopyOut bodyMd={p.bodyMd} />
+        <CopyOut bodyMd={p.bodyMd} words={p.words} />
       </div>
     </aside>
   );

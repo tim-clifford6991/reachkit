@@ -16,8 +16,7 @@ import { formatCount, formatDate, formatDateTime, formatShortDay, formatTime } f
 import { writtenLine } from "../_shell/written";
 import { ENGINE_LABEL, ENGINE_STANDING } from "../_shell/page-target-words";
 import { briefOf, type Brief } from "./brief";
-import { cardLineFor, stateLineOf } from "./DayCard";
-import { cardLabel } from "./card-lines";
+import { cardLabel, cardLineFor, stateLineOf } from "./card-lines";
 import { CHANGE_COPY_KEY } from "./change-line";
 import { addDays, cardDate, dayNumber, fullDate, weekdayShort, type DayKey } from "./dates";
 import { EMPTY_ACCOUNT_COPY_KEY, HELD_BY_SETTING_COPY_KEY, isLawCause, isSupplyCause, stopForEmptyDay, type OneLineCause } from "./empty";

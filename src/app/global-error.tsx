@@ -32,7 +32,7 @@
 "use client";
 
 import type React from "react";
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 
 import "@/ui/theme.css";
 import "@/ui/tailwind.css";
@@ -40,8 +40,9 @@ import "@/ui/type.css";
 import "@/ui/layout/layout.css";
 import "@/ui/layout/surface.css";
 import { fontVariables } from "@/ui/fonts";
+import { lazyBody } from "@/app/_fallback/lazy-body";
 
-const GlobalErrorBody = lazy(() => import("@/app/_fallback/GlobalErrorBody"));
+const GlobalErrorBody = lazyBody(() => import("@/app/_fallback/GlobalErrorBody"));
 
 export default function GlobalError(): React.JSX.Element {
   return (

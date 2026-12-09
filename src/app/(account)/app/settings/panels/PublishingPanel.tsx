@@ -6,7 +6,7 @@
 import type React from "react";
 import { useOptimistic, useState } from "react";
 import { Check, Clock4, Globe, Mail, Minus, Plus } from "lucide-react";
-import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { copy, wordsOf, type CopyKey } from "@/lib/presentation/copy";
 import { VETO } from "@/lib/config/constants";
 import { vetoHoursFromDays } from "@/lib/publish/settings/veto";
 import { CheckConnection } from "../../../_destination/CheckConnection";
@@ -17,13 +17,15 @@ import { useSetting } from "./useSetting";
 import { EditDialog, fromSetting } from "../EditDialog";
 import { CARD, CARD_BODY, CARD_LEAD, CARD_TITLE } from "../frame";
 import { savePublishTimeAction, saveTimeZoneAction, saveVetoHoursAction, setPublishingAction } from "../panel-actions";
-import { OFF, ON, PUBLISHING_ENABLED_FIELD, PUBLISH_TIME_FIELD, TIME_ZONE_FIELD, VETO_HOURS_FIELD } from "../panel-state";
+import { OFF, ON, PUBLISHING_ENABLED_FIELD, PUBLISH_TIME_FIELD, SETTING_KEYS, TIME_ZONE_FIELD, VETO_HOURS_FIELD } from "../panel-state";
 import { formatVetoWindow, vetoIsWholeDays, vetoWindowDays, zoneLabel } from "../format";
 import type { DestinationAction, DestinationHealth, DestinationKind, SettingsDestination, SettingsModel } from "../model";
 import { NO_NEXT_PAGE, type NextPage } from "../next-page";
 import { Linked } from "../Linked";
 import { CALENDAR_HREF } from "../../_overview/week";
 import { SHELL_LOCALE } from "../../_shell/format";
+
+const SETTING_WORDS = wordsOf(SETTING_KEYS);
 
 /** The window as a written line. A stored window that is not whole days renders as the hours it is, never "1.5 days". */
 export function vetoWindowLabel(hours: number): string {
@@ -153,7 +155,7 @@ function Moment(p: { icon: React.ReactNode; title: string; first?: boolean; last
 export function PublishingPanel(p: { settings: SettingsModel; next?: NextPage }): React.JSX.Element {
   const next = p.next ?? NO_NEXT_PAGE;
   const { publishing, destinations } = p.settings;
-  const writer = useSetting();
+  const writer = useSetting(SETTING_WORDS);
   /** Without an optimistic arm the switch snaps back the instant it is pressed; a refused write drops it. */
   const [enabled, expectEnabled] = useOptimistic(publishing.enabled);
   const stop = vetoWindowLabel(publishing.vetoHours);

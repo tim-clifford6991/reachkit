@@ -111,11 +111,18 @@ export const RESTART_COMMAND: Readonly<Record<State, RestartCommand | null>> = O
   unpublished: null,
 });
 
-const RESTART_COPY_KEY: Record<RestartCommand, CopyKey> = {
+/** Every key an action can carry, so the screen's server parent reads exactly these. */
+export const ACTION_KEYS = [
+  "calendar.action.read-full-page", "calendar.action.read-page", "calendar.action.view-live-page", "overview.connect.wordpress.action",
+  "calendar.action.reconnect", "calendar.action.check-destination", "calendar.action.regenerate", "calendar.action.skip", "calendar.action.veto",
+] as const satisfies readonly CopyKey[];
+type ActionKey = (typeof ACTION_KEYS)[number];
+
+const RESTART_COPY_KEY: Record<RestartCommand, ActionKey> = {
   regenerate: "calendar.action.regenerate",
 };
 
-const STOP_COPY_KEY: Record<StopCommand, CopyKey> = {
+const STOP_COPY_KEY: Record<StopCommand, ActionKey> = {
   skip: "calendar.action.skip",
   veto: "calendar.action.veto",
 };
@@ -138,8 +145,8 @@ const STOP_COPY_KEY: Record<StopCommand, CopyKey> = {
 export type DayCommand = StopCommand | RestartCommand;
 
 export type DayAction =
-  | { key: CopyKey; kind: "link"; href: string }
-  | { key: CopyKey; kind: "command"; command: DayCommand; draftId: string };
+  | { key: ActionKey; kind: "link"; href: string }
+  | { key: ActionKey; kind: "command"; command: DayCommand; draftId: string };
 
 /** What the site publishes to, as the controls need it (issue 880). */
 export interface DestinationStanding {

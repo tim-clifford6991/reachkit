@@ -60,6 +60,7 @@ import { NURTURE_H } from "@/lib/config/constants";
 import {
   headingsUnderTitle,
   inlineText,
+  labelledIn,
   parseMarkdown,
   toHtml,
   type Block,
@@ -277,7 +278,7 @@ function Section(p: { section: LegalSection; figure: LegalFigure | undefined }):
 }
 
 export function LegalPage(p: { document: LegalDocument }): React.JSX.Element {
-  const blocks = headingsUnderTitle(parseMarkdown(copy(p.document.body, p.document.vars)));
+  const blocks = headingsUnderTitle(labelledIn(parseMarkdown(copy(p.document.body, p.document.vars)), copy));
   const headings = legalHeadings(blocks);
 
   return (

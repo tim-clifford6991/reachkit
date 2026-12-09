@@ -24,14 +24,14 @@
 import type React from "react";
 import { useState, useTransition } from "react";
 import { CircleCheck, CircleStop, CircleX } from "lucide-react";
-import { copy } from "@/lib/presentation/copy";
 import { stopPage } from "./stop-actions";
+import type { StopWords } from "./words";
 
 /** What the machine last said. `idle` is "nothing has been asked yet" and is
  *  not a result: the line stays empty until there is one. */
 type Answer = "idle" | "stopped" | "refused";
 
-export function StopThisPage(p: { draftId: string }): React.JSX.Element {
+export function StopThisPage(p: { draftId: string; words: StopWords }): React.JSX.Element {
   const [answer, setAnswer] = useState<Answer>("idle");
   const [pending, startTransition] = useTransition();
 
@@ -58,7 +58,7 @@ export function StopThisPage(p: { draftId: string }): React.JSX.Element {
         ) : (
           <CircleStop size={20} strokeWidth={1.75} aria-hidden />
         )}
-        {copy("overview.waiting.stop")}
+        {p.words["overview.waiting.stop"]}
       </button>
       {/* Always mounted so screen readers announce the answer when it arrives. */}
       <p
@@ -73,7 +73,7 @@ export function StopThisPage(p: { draftId: string }): React.JSX.Element {
         )}
         {answer === "idle"
           ? null
-          : copy(answer === "stopped" ? "overview.waiting.stopped" : "overview.waiting.stop-refused")}
+          : p.words[answer === "stopped" ? "overview.waiting.stopped" : "overview.waiting.stop-refused"]}
       </p>
     </div>
   );

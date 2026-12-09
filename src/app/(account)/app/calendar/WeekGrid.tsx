@@ -5,17 +5,17 @@
 
 import type React from "react";
 import Link from "next/link";
-import { copy } from "@/lib/presentation/copy";
 import { Quote, RefreshCw } from "lucide-react";
 import { DayStateBadge, KindChip } from "./DayCard";
 import type { DayKey } from "./dates";
 import { DAY_ROW, REGION, WEEK_LIST } from "./frame";
 import type { CardModel } from "./week-screen";
+import type { CalendarWords } from "./words";
 
 /** This Week draws every stage. */
 const ALL = "all" as const;
 
-function DayRow(p: { card: CardModel; selected: boolean; onSelect: (day: DayKey) => void }): React.JSX.Element {
+function DayRow(p: { card: CardModel; selected: boolean; onSelect: (day: DayKey) => void; words: CalendarWords }): React.JSX.Element {
   const { card } = p;
   return (
     <li
@@ -39,9 +39,9 @@ function DayRow(p: { card: CardModel; selected: boolean; onSelect: (day: DayKey)
           <span className="num text-xs font-semibold whitespace-nowrap" data-testid="cell-date">
             {card.dayLabel}
           </span>
-          {card.kind === null ? null : <KindChip update={card.kind === "update"} {...(card.chip === null ? {} : { label: card.chip })} />}
+          {card.kind === null ? null : <KindChip update={card.kind === "update"} {...(card.chip === null ? {} : { label: card.chip })} words={p.words} />}
           <span className="ms-auto">
-            <DayStateBadge cell={card.cell} filter={ALL} />
+            <DayStateBadge cell={card.cell} filter={ALL} words={p.words} />
           </span>
         </span>
         {card.title === null ? null : (
@@ -85,7 +85,7 @@ function DayRow(p: { card: CardModel; selected: boolean; onSelect: (day: DayKey)
       )}
       {card.fix === null ? null : (
         <Link href={`/app/issues?fix=${card.fix}`} className="link link-primary link-hover inline-flex min-h-11 items-center text-sm" data-testid="cell-fix-link">
-          {copy("calendar.day.held-for-fix.link")}
+          {p.words["calendar.day.held-for-fix.link"]}
         </Link>
       )}
     </li>
@@ -99,8 +99,9 @@ export function WeekGrid(p: {
   /** The day the pane shows, where it shows one. */
   selected: DayKey | null;
   onSelect: (day: DayKey) => void;
+  words: CalendarWords;
 }): React.JSX.Element {
-  const rows = (cards: readonly CardModel[]) => cards.map((card) => <DayRow key={card.day} card={card} selected={card.day === p.selected} onSelect={p.onSelect} />);
+  const rows = (cards: readonly CardModel[]) => cards.map((card) => <DayRow key={card.day} card={card} selected={card.day === p.selected} onSelect={p.onSelect} words={p.words} />);
   return (
     <>
       <ol className={WEEK_LIST} data-testid="calendar-week" data-frame={REGION.week}>
@@ -108,7 +109,7 @@ export function WeekGrid(p: {
       </ol>
       {p.nextWeek.length === 0 ? null : (
         <>
-          <h2 className="divider my-0 text-sm font-semibold">{copy("calendar.week.next")}</h2>
+          <h2 className="divider my-0 text-sm font-semibold">{p.words["calendar.week.next"]}</h2>
           <ol className={WEEK_LIST} data-testid="calendar-next-week">
             {rows(p.nextWeek)}
           </ol>

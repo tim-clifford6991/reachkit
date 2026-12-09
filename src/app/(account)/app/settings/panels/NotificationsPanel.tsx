@@ -13,11 +13,11 @@
 import type React from "react";
 import { useOptimistic } from "react";
 import { Info } from "lucide-react";
-import { copy } from "@/lib/presentation/copy";
+import { copy, wordsOf } from "@/lib/presentation/copy";
 import { WEEK_PLAN } from "@/lib/config/constants";
 import { writtenLine } from "../../_shell/written";
 import { setNotificationAction } from "../panel-actions";
-import { NOTIFY_KIND_FIELD, NOTIFY_ON_FIELD, OFF, ON } from "../panel-state";
+import { NOTIFY_KIND_FIELD, NOTIFY_ON_FIELD, OFF, ON, SETTING_KEYS } from "../panel-state";
 import { vetoWindowLabel } from "./PublishingPanel";
 import { useSetting } from "./useSetting";
 import { CARD, CARD_BODY, CARD_LEAD, CARD_TITLE } from "../frame";
@@ -25,6 +25,8 @@ import type { NotificationRow } from "../notifications";
 import { Linked } from "../Linked";
 import { CALENDAR_HREF } from "../../_overview/week";
 import type { SettingsModel } from "../model";
+
+const SETTING_WORDS = wordsOf(SETTING_KEYS);
 
 const INK = "text-base-content/70";
 
@@ -49,7 +51,7 @@ function RowLine(p: { row: NotificationRow; vetoHours: number }): React.JSX.Elem
 
 export function NotificationsPanel(p: { settings: SettingsModel }): React.JSX.Element {
   const alwaysOn = writtenLine("settings.notifications.always-on");
-  const writer = useSetting();
+  const writer = useSetting(SETTING_WORDS);
   /** The switches as this render believes them, which during a write is the
    *  state the write asks for; without it a switch snaps back when pressed. */
   const [rows, expect] = useOptimistic(p.settings.notifications);

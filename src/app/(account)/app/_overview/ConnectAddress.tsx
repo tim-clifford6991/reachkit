@@ -12,6 +12,7 @@ import { CopyValue } from "../../_destination/CnameRecord";
 import { dayKeyOf } from "../calendar/dates";
 import { SETTINGS_TAB_HREF } from "../settings/tabs";
 import { CheckNow } from "./CheckNow";
+import { checkWords } from "./words";
 import type { AddressWaiting } from "./model";
 import type { WaitingPage } from "./waiting";
 
@@ -114,7 +115,7 @@ export function ConnectAddress(p: {
             ))}
           </dl>
 
-          <CheckNow checkedAt={p.connect.checkedAt?.toISOString() ?? null} timeZone={p.timeZone} />
+          <CheckNow checkedAt={p.connect.checkedAt?.toISOString() ?? null} timeZone={p.timeZone} words={checkWords()} />
 
           <details className="collapse group min-w-0 rounded-none" data-testid="connect-other">
             <summary className="collapse-title link link-primary link-hover inline-flex min-h-11 items-center gap-2 p-0 text-sm font-semibold no-underline">

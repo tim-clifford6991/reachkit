@@ -6,8 +6,8 @@
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { Quote } from "lucide-react";
-import { copy } from "@/lib/presentation/copy";
 import type { SourceEntryModel, SourcesModel } from "./week-screen";
+import type { SourcesWords } from "./words";
 
 /** Tailwind's `sm`: below it a number opens a sheet rather than the list. */
 const SWAPS = "(min-width: 40rem)";
@@ -15,7 +15,7 @@ const MARKED = ["bg-primary/15", "rounded-field"] as const;
 
 type Shown = "all" | "site" | "public";
 
-function Entry(p: { entry: SourceEntryModel; id: string; picked: boolean; onShow?: (n: number) => void }): React.JSX.Element {
+function Entry(p: { entry: SourceEntryModel; id: string; picked: boolean; onShow?: (n: number) => void; words: SourcesWords }): React.JSX.Element {
   const { entry } = p;
   return (
     <li id={p.id} tabIndex={-1} className={`list-row min-w-0 ${p.picked ? MARKED.join(" ") : ""}`} data-testid="source-entry">
@@ -24,7 +24,7 @@ function Entry(p: { entry: SourceEntryModel; id: string; picked: boolean; onShow
         <span className="font-semibold wrap-anywhere">{entry.kindLine}</span>
         <a href={entry.url} target="_blank" rel="noopener" className="link font-mono text-xs break-all">
           {entry.url}
-          <span className="sr-only"> {copy("draft.live.new-tab")}</span>
+          <span className="sr-only"> {p.words["draft.live.new-tab"]}</span>
         </a>
         {entry.passages.map((passage) => (
           <blockquote key={passage} className="border-s-2 border-base-300 ps-3 whitespace-pre-line">
@@ -34,7 +34,7 @@ function Entry(p: { entry: SourceEntryModel; id: string; picked: boolean; onShow
         {[entry.many, entry.dated, entry.read, entry.used, entry.kept].map((line) => (line === null ? null : <span key={line} className="text-base-content/70">{line}</span>))}
         {p.onShow === undefined || entry.n === null ? null : (
           <button type="button" className="btn btn-ghost btn-xs self-start" onClick={() => p.onShow!(entry.n!)}>
-            {copy("calendar.sources.show-in-page")}
+            {p.words["calendar.sources.show-in-page"]}
           </button>
         )}
       </div>
@@ -51,6 +51,7 @@ export function PageSources(p: {
   /** The filter, where the caller resets it. */
   shown?: Shown;
   onShown?: (shown: Shown) => void;
+  words: SourcesWords;
 }): React.JSX.Element {
   const [own, setOwn] = useState<Shown>("all");
   const shown = p.shown ?? own;
@@ -65,14 +66,14 @@ export function PageSources(p: {
       )}
       {p.sources.note === null ? null : <p className="text-sm">{p.sources.note}</p>}
       {p.sources.entries.length === 0 ? null : (
-        <form className="filter" aria-label={copy("calendar.sources.filter.label")}>
+        <form className="filter" aria-label={p.words["calendar.sources.filter.label"]}>
           {(["all", "site", "public"] as const).map((kind) => (
             <input
               key={kind}
               type="radio"
               name={`sources-shown-${p.draftId}`}
               className={`btn btn-sm ${kind === "all" ? "filter-reset" : ""}`}
-              aria-label={copy(`calendar.sources.filter.${kind}`)}
+              aria-label={p.words[`calendar.sources.filter.${kind}`]}
               checked={shown === kind}
               onChange={() => setShown(kind)}
             />
@@ -82,7 +83,7 @@ export function PageSources(p: {
       {entries.length === 0 ? null : (
         <ol className="list min-w-0">
           {entries.map((entry) => (
-            <Entry key={entry.url} entry={entry} id={`source-${p.draftId}-${entry.n ?? entry.url}`} picked={entry.n !== null && entry.n === p.picked} {...(p.onShow === undefined ? {} : { onShow: p.onShow })} />
+            <Entry key={entry.url} entry={entry} id={`source-${p.draftId}-${entry.n ?? entry.url}`} picked={entry.n !== null && entry.n === p.picked} {...(p.onShow === undefined ? {} : { onShow: p.onShow })} words={p.words} />
           ))}
         </ol>
       )}
@@ -92,7 +93,7 @@ export function PageSources(p: {
 }
 
 /** The article with its numbers, the swap to its sources and, on a phone, the sheet a number opens. */
-export function SourcedBody(p: { sources: SourcesModel; draftId: string; label: string; children: React.ReactNode }): React.JSX.Element {
+export function SourcedBody(p: { sources: SourcesModel; draftId: string; label: string; children: React.ReactNode; words: SourcesWords }): React.JSX.Element {
   const [list, setList] = useState(false);
   const [picked, setPicked] = useState<number | null>(null);
   const [sheet, setSheet] = useState<number | null>(null);
@@ -167,7 +168,7 @@ export function SourcedBody(p: { sources: SourcesModel; draftId: string; label: 
         </div>
         {/* From `sm` the list takes the article's place; below it, or with nothing to swap to, it follows the article. */}
         <div className={list || p.sources.toggle === null ? "" : "sm:hidden"}>
-          <PageSources sources={p.sources} draftId={p.draftId} picked={picked} onShow={show} shown={shown} onShown={setShown} />
+          <PageSources sources={p.sources} draftId={p.draftId} picked={picked} onShow={show} shown={shown} onShown={setShown} words={p.words} />
         </div>
       </div>
       <dialog
@@ -182,12 +183,12 @@ export function SourcedBody(p: { sources: SourcesModel; draftId: string; label: 
         <div className="modal-box min-w-0">
           {entry === undefined ? null : (
             <ol className="list min-w-0">
-              <Entry entry={entry} id={`source-sheet-${p.draftId}`} picked={false} />
+              <Entry entry={entry} id={`source-sheet-${p.draftId}`} picked={false} words={p.words} />
             </ol>
           )}
           <form method="dialog" className="modal-action">
             <button type="submit" className="btn btn-sm">
-              {copy("calendar.sources.close")}
+              {p.words["calendar.sources.close"]}
             </button>
           </form>
         </div>

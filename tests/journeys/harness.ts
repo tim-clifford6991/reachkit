@@ -27,6 +27,7 @@ export async function copyByKey(importOriginal: <T>() => Promise<T>) {
     ...actual,
     copy: (key: string, vars?: Record<string, string | number>) =>
       vars === undefined ? key : `${key}(${Object.values(vars).join(",")})`,
+    wordsOf: (keys: readonly string[]) => Object.fromEntries(keys.map((key) => [key, key])),
   };
 }
 

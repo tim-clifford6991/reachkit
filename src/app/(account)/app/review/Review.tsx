@@ -14,6 +14,7 @@ import { Answers } from "./Answers";
 import type { OpenedAnswer, SiteAnswers } from "./answers";
 import { markRow } from "./marks";
 import { MarkForm } from "./MarkForm";
+import { markWords } from "./words";
 import { markKey, type LivePage, type Marks, type Review as ReviewData, type ReviewSite } from "./model";
 
 const COL = "col";
@@ -124,7 +125,7 @@ function Committed(p: { site: ReviewSite; marks: Marks }): React.JSX.Element {
               </td>
               <td className={`${CELL} sm:min-w-50`}>{whyOf(row)}</td>
               <td className={CELL}>
-                <MarkForm action={markRow} siteId={p.site.id} opportunityId={row.id} row={nameOf(row)} mark={p.marks.get(markKey(p.site.id, row.id))?.mark ?? null} />
+                <MarkForm action={markRow} siteId={p.site.id} opportunityId={row.id} row={nameOf(row)} mark={p.marks.get(markKey(p.site.id, row.id))?.mark ?? null} words={markWords()} />
               </td>
             </tr>
           ))}
@@ -258,7 +259,7 @@ function Flagged(p: { review: ReviewData }): React.JSX.Element {
                   </span>
                   <strong>{nameOf(row)}</strong>
                 </span>
-                <MarkForm action={markRow} siteId={site.id} opportunityId={row.id} row={nameOf(row)} mark={mark.mark} note={mark.note} />
+                <MarkForm action={markRow} siteId={site.id} opportunityId={row.id} row={nameOf(row)} mark={mark.mark} note={mark.note} words={markWords()} />
               </li>
             ))}
           </ul>

@@ -31,7 +31,7 @@ import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
 import type { PhrasingContent, RootContent } from "mdast";
 
 import { MARKDOWN_LINK_SCHEMES } from "@/lib/config/constants";
-import { copy, type CopyKey } from "@/lib/presentation/copy";
+import type { CopyKey } from "@/lib/presentation/copy";
 
 export type Inline =
   | { kind: "text"; text: string }
@@ -261,7 +261,7 @@ function blocksOf(nodes: readonly RootContent[], src: string, insideAnswer: bool
         if (head === undefined) break;
         out.push({
           kind: "table",
-          label: copy("body.table.label"),
+          label: "",
           align: (node.align ?? []).map((a) => (a === undefined ? null : a)),
           head: head.children.map((cell) => inlinesOf(cell.children, src)),
           rows: rest.map((row) => row.children.map((cell) => inlinesOf(cell.children, src))),
@@ -274,7 +274,7 @@ function blocksOf(nodes: readonly RootContent[], src: string, insideAnswer: bool
         if (node.name === SHORT_ANSWER && !insideAnswer) {
           out.push({
             kind: "answer",
-            label: copy("body.answer.heading"),
+            label: "",
             children: blocksOf(node.children, src, true),
           });
           break;
@@ -282,7 +282,7 @@ function blocksOf(nodes: readonly RootContent[], src: string, insideAnswer: bool
         if (node.name === TAKEAWAYS && !insideAnswer) {
           out.push({
             kind: "takeaways",
-            label: copy("body.takeaways.heading"),
+            label: "",
             children: blocksOf(node.children, src, true),
           });
           break;
@@ -297,12 +297,13 @@ function blocksOf(nodes: readonly RootContent[], src: string, insideAnswer: bool
 }
 
 /** `copy()`, or `copy()` in a page's own language. This module is read by
- *  the browser too, so it holds no translation: the server hands one in. */
+ *  the browser too, so it holds no sentence: the caller hands one in. */
 export type Say = (key: CopyKey, vars?: Record<string, string | number>) => string;
 
-/** The blocks with the three labels this module mints said in the page's own language (SPEC §6, D66); the writer's
- *  words are untouched. */
-export function labelledIn(blocks: readonly Block[], say: Say): Block[] {
+/** The three labels the parser leaves empty, said by every caller that draws a body in its reader's language (SPEC §6,
+ *  D66); the writer's words are untouched. */
+export const BODY_LABEL_KEYS = ["body.table.label", "body.answer.heading", "body.takeaways.heading"] as const;
+export function labelledIn(blocks: readonly Block[], say: (key: (typeof BODY_LABEL_KEYS)[number]) => string): Block[] {
   return blocks.map((block) => {
     if (block.kind === "table") return { ...block, label: say("body.table.label") };
     if (block.kind === "answer") return { ...block, label: say("body.answer.heading"), children: labelledIn(block.children, say) };
@@ -332,12 +333,12 @@ export function guidesBlock(a: {
    *  domain, and the label says so. */
   publisher: string;
   items: readonly GuideLink[];
-  /** The page's own language (D66); absent is English. */
-  say?: Say;
+  /** `copy()`, or the page's own language (D66). */
+  say: Say;
 }): Block {
   return {
     kind: "guides",
-    label: (a.say ?? copy)("body.guides.heading", { publisher: a.publisher }),
+    label: a.say("body.guides.heading", { publisher: a.publisher }),
     items: a.items.filter((item) => isAddressable(item.href)),
   };
 }
@@ -713,9 +714,8 @@ export function toHtml(blocks: readonly Block[], classes: HtmlClasses = {}): str
 
 /** Markdown in, HTML out — the whole renderer in one call, unclassed: the
  *  bytes the copy-as-HTML control hands over. */
-export function renderMarkdownHtml(md: string, say?: Say): string {
-  const blocks = parseMarkdown(md);
-  return toHtml(say === undefined ? blocks : labelledIn(blocks, say));
+export function renderMarkdownHtml(md: string, say: Parameters<typeof labelledIn>[1]): string {
+  return toHtml(labelledIn(parseMarkdown(md), say));
 }
 
 /** Every heading levelled so the shallowest sits at `<h2>`, one under the screen's `<h1>`, with nothing skipped: a fixed

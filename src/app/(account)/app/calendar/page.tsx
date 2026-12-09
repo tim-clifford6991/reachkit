@@ -18,6 +18,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { copy } from "@/lib/presentation/copy";
 import { CalendarView } from "./CalendarView";
+import { calendarWords } from "./words";
 import { PlanHead } from "./PlanHead";
 import { PlanSkeleton } from "./PlanSkeleton";
 import { PLAN } from "./frame";
@@ -26,7 +27,7 @@ import { stalledLine, supplyLine } from "./supply";
 import { readOnboarding } from "../_shell/onboarding";
 import { FirstPageNotice } from "../_shell/OnboardingStatus";
 import { SupplyNotice } from "./SupplyNotice";
-import { demoteHeadings, parseMarkdown, toHtml } from "@/lib/publish/render/markdown";
+import { demoteHeadings, labelledIn, parseMarkdown, toHtml } from "@/lib/publish/render/markdown";
 import { DRAFT_BODY_CLASSES } from "../draft/[draftId]/present";
 import { weekScreen, writtenDrafts } from "./week-screen";
 import { addsLine } from "./brief";
@@ -45,7 +46,7 @@ export default async function CalendarPage(): Promise<React.JSX.Element> {
   const screen = weekScreen({ week, head, published, bodies: read === null ? null : new Set(read.keys()), sources, adds });
   const bodies = Object.fromEntries(
     [...(read ?? [])].map(([id, row]) => {
-      const blocks = demoteHeadings(parseMarkdown(row.bodyMd));
+      const blocks = demoteHeadings(labelledIn(parseMarkdown(row.bodyMd), copy));
       const cited = sources.get(id);
       const entries = screen.cards.find((card) => card.pane.kind === "page" && card.pane.draftId === id)?.pane;
       const named = entries?.kind === "page" ? (entries.sources?.entries ?? []) : [];
@@ -79,6 +80,7 @@ export default async function CalendarPage(): Promise<React.JSX.Element> {
           screen={screen}
           bodies={bodies}
           anyLive={(published?.pages?.length ?? 0) > 0}
+          words={calendarWords()}
         />
       </Suspense>
     </div>

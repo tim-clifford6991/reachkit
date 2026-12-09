@@ -31,7 +31,7 @@ import { HARD_RULES, type HardRule, type RecordedChecks } from "@/lib/generate/r
 import type { ClaimState, KnownCheck } from "./model";
 
 /** Every rule's sentence. Total over `HardRule`. */
-export const CHECKS: Readonly<Record<HardRule, { key: CopyKey }>> = Object.freeze({
+export const CHECKS = Object.freeze({
   grounding: { key: "draft.checks.rule.grounding" },
   traceable_numerals: { key: "draft.checks.rule.traceable-numerals" },
   rival_claim: { key: "draft.checks.rule.rival-claim" },
@@ -48,10 +48,10 @@ export const CHECKS: Readonly<Record<HardRule, { key: CopyKey }>> = Object.freez
   distinct_headings: { key: "draft.checks.rule.distinct-headings" },
   plain_prose: { key: "draft.checks.rule.plain-prose" },
   standalone_lead: { key: "draft.checks.rule.standalone-lead" },
-});
+} as const satisfies Record<HardRule, { key: CopyKey }>);
 
 /** A merged rule's failed row says the kind that fired (`RecordedChecks.kinds`). */
-const KIND_KEY: Readonly<Record<string, CopyKey>> = Object.freeze({
+const KIND_KEYS = Object.freeze({
   source: "draft.checks.rule.rival-source",
   negative: "draft.checks.rule.rival-negative",
   people: "draft.checks.rule.no-invented-people",
@@ -63,7 +63,12 @@ const KIND_KEY: Readonly<Record<string, CopyKey>> = Object.freeze({
   machine: "draft.checks.rule.no-machine-address",
   demo: "draft.checks.rule.no-demo-text",
   business_row: "draft.checks.rule.honest-row",
-});
+} as const satisfies Record<string, CopyKey>);
+const KIND_KEY: Readonly<Record<string, (typeof KIND_KEYS)[keyof typeof KIND_KEYS]>> = KIND_KEYS;
+/** Every sentence a row can say, so the screen's server parent reads exactly these. */
+export const CHECK_KEYS = [
+  ...Object.values(CHECKS).map((check) => check.key), ...Object.values(KIND_KEYS), "draft.checks.not-a-repeat", "draft.checks.not-a-repeat.unlinked",
+] as const;
 
 export type CheckStatus = "passed" | "skipped" | "failed" | "pending";
 
@@ -71,7 +76,7 @@ export type CheckStatus = "passed" | "skipped" | "failed" | "pending";
 export interface CheckRow {
   rule: HardRule;
   status: CheckStatus;
-  key: CopyKey;
+  key: (typeof CHECK_KEYS)[number];
   vars?: Record<string, string | number>;
 }
 

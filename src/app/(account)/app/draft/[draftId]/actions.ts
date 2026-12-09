@@ -33,8 +33,12 @@ import type { State } from "../../calendar/stages";
 export type DraftCommand = PublishingCommand;
 
 export type DraftAction =
-  | { key: CopyKey; kind: "command"; command: DraftCommand }
-  | { key: CopyKey; kind: "edit" };
+  | { key: DraftActionKey; kind: "command"; command: DraftCommand }
+  | { key: DraftActionKey; kind: "edit" };
+
+/** Every key an action can carry, so the screen's server parent reads exactly these. */
+export const DRAFT_ACTION_KEYS = ["draft.action.edit", "calendar.action.regenerate", "draft.action.veto", "calendar.action.skip"] as const satisfies readonly CopyKey[];
+type DraftActionKey = (typeof DRAFT_ACTION_KEYS)[number];
 
 /** The page as the projection reads it: its state, and whether it ever
  *  entered review — two pages can both read `needs_attention` and only one

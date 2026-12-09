@@ -52,11 +52,13 @@ import type React from "react";
 import { HOSTED_BODY_CLASSES } from "@/app/(hosted)/hosted-page/body-classes";
 import { Clock, Lock } from "lucide-react";
 import {
+  labelledIn,
   markPassage,
   parseMarkdown,
   toHtml,
 } from "@/lib/publish/render/markdown";
 import type { Grounded, Publisher } from "./model";
+import type { DraftWords } from "./words";
 
 /** The page's own address, as a browser bar shows it: the host and the path,
  *  with the scheme dropped. **The whole of it**, so the customer reads what
@@ -136,11 +138,12 @@ export function PublishedPageView(p: {
   /** The line above the frame: what the frame is, and when it goes live.
    *  A live page has none. */
   caption?: string;
+  words: DraftWords;
 }): React.JSX.Element {
   // The one Markdown renderer, which escapes every text node on the way out
   // — so this string is safe to set as HTML by construction rather than by a
   // sanitiser somebody has to remember to call.
-  const blocks = parseMarkdown(p.bodyMd);
+  const blocks = labelledIn(parseMarkdown(p.bodyMd), (key) => p.words[key]);
   // `markPassage` is the same call the hosted page makes, so the fact the
   // customer approved and the one a visitor reads are marked alike. A
   // passage no longer in the text marks nothing rather than the nearest
