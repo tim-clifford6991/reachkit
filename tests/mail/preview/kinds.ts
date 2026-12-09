@@ -458,7 +458,7 @@ export async function composeRemainingPreview(
     }
     case "setup-reminder": {
       const { buildSetupReminder } = await import("../../../src/lib/mail/templates/setup-reminder");
-      const mail = buildSetupReminder({ signInHref: `${APP}/signin?t=preview&next=/app/setup` });
+      const mail = buildSetupReminder({ signInHref: `${APP}/signin?t=preview&next=/app/setup`, at: new Date() });
       return composeMail({ kind, subject: mail.subject, preheader: mail.preheader, blocks: mail.blocks, reason: mail.reason });
     }
     case "account": {
@@ -468,7 +468,7 @@ export async function composeRemainingPreview(
       // other arms (second purchase, address moved, hosting end, deleted
       // account, a broken destination) wear this same shell.
       const { buildChaseWithLink } = await import("../../../src/lib/mail/templates/account");
-      const mail = buildChaseWithLink({ href: `${APP}/signin?t=preview` });
+      const mail = buildChaseWithLink({ href: `${APP}/signin?t=preview`, place: 7 });
       return composeMail({ kind, subject: mail.subject, preheader: mail.preheader, blocks: mail.blocks, reason: mail.reason });
     }
     case "ops": {

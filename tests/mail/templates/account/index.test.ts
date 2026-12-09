@@ -28,7 +28,7 @@ const ACCOUNT_MAIL_KEYS = [
 
 describe('REQ-024 c5 — the chase: a working link where the account is open, or a statement that it is not', () => {
   it("the open arm carries the link", () => {
-    expect(buildChaseWithLink({ href: HREF }).blocks).toEqual([
+    expect(buildChaseWithLink({ href: HREF }).blocks.slice(1)).toEqual([
       { block: "paragraph", text: "mail.account.chase.link_ready" },
       { block: "action", label: "mail.magicLink.action", href: HREF },
       { block: "notice", text: "mail.account.reach_a_person" },
@@ -38,12 +38,12 @@ describe('REQ-024 c5 — the chase: a working link where the account is open, or
   it("the unopened arm carries no action — an action here could only point somewhere that does not work", () => {
     const blocks = buildChaseWithoutLink().blocks;
     expect(blocks.some((block) => block.block === "action")).toBe(false);
-    expect(blocks[0]).toEqual({ block: "paragraph", text: "mail.account.chase.not_open_yet" });
+    expect(blocks[1]).toEqual({ block: "paragraph", text: "mail.account.chase.not_open_yet" });
   });
 
   it("the two arms speak different lines — they are two statements, not one with a variable", () => {
-    const open = buildChaseWithLink({ href: HREF }).blocks[0] as { text: string };
-    const notOpen = buildChaseWithoutLink().blocks[0] as { text: string };
+    const open = buildChaseWithLink({ href: HREF }).blocks[1] as { text: string };
+    const notOpen = buildChaseWithoutLink().blocks[1] as { text: string };
     expect(open.text).not.toBe(notOpen.text);
   });
 
@@ -58,7 +58,7 @@ describe('REQ-024 c5 — the chase: a working link where the account is open, or
 
 describe('REQ-024 c3 — a founder whose second purchase was charged is told it bought no second subscription', () => {
   it("says so, and names a way to reach a person", () => {
-    expect(buildSecondPurchase().blocks).toEqual([
+    expect(buildSecondPurchase().blocks.slice(1)).toEqual([
       { block: "paragraph", text: "mail.account.no_second_subscription" },
       { block: "notice", text: "mail.account.reach_a_person" },
     ]);
@@ -75,7 +75,7 @@ describe('REQ-077 c3 (issue #35) — the address has moved, and the old one is t
       subject: "mail.account.address_moved.subject",
       preheader: "mail.account.address_moved.preheader",
       blocks: [
-        { block: "paragraph", text: "mail.account.address_moved" },
+        { block: "heading", text: "mail.account.address_moved.heading" }, { block: "paragraph", text: "mail.account.address_moved" },
         { block: "notice", text: "mail.account.reach_a_person" },
       ],
     });
@@ -90,7 +90,7 @@ describe('REQ-077 c3 (issue #35) — the address has moved, and the old one is t
     // The template holds keys, and neither key takes a slot: a template with
     // an `{email}` slot is one edit away from putting the account's live
     // sign-in address in the mailbox the customer is leaving.
-    for (const key of ["mail.account.address_moved.subject", "mail.account.address_moved"] as const) {
+    for (const key of ["mail.account.address_moved.subject", "mail.account.address_moved.heading", "mail.account.address_moved"] as const) {
       expect(slotsOf(COPY[key])).toEqual([]);
     }
   });

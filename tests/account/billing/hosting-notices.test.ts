@@ -90,7 +90,7 @@ describe("REQ-076 c11 — one account mail per occasion", () => {
       })
     );
     await sendHostingEndNotice("sydney");
-    const block = at(at(sendCalls).blocks) as { vars: { date: string } };
+    const block = at(at(sendCalls).blocks, 1) as { vars: { date: string } };
     expect(typeof block.vars.date).toBe("string");
     expect(block.vars.date).not.toBe("");
   });

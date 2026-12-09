@@ -24,8 +24,9 @@ function rowLines(labelText: string | null, rows: readonly RenderedRow[], emptyL
     const side = item.right ?? item.href;
     return [
       ...(item.lead === undefined ? [] : [item.lead]),
-      ...(item.pill === undefined ? [] : [item.pill]),
-      ...(item.left === undefined ? [] : [side === undefined ? item.left : `${item.left}: ${side}`]),
+      // A status reads after its label, as the HTML draws it; a label already carrying a value takes it on the next line.
+      ...(item.left === undefined ? [] : [side === undefined ? (item.pill === undefined ? item.left : `${item.left}: ${item.pill}`) : `${item.left}: ${side}`]),
+      ...(item.pill === undefined || (item.left !== undefined && side === undefined) ? [] : [item.pill]),
       ...(item.detail ?? []),
       ...(item.links ?? []).map((link) => actionLine(link.label, link.href)),
     ].join("\n");

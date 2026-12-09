@@ -28,6 +28,7 @@ import { REVIEW_COPY } from "./keys/review.ts";
 import { OPS_COPY } from "./keys/ops.ts";
 import { LANDING_COPY } from "./keys/landing.ts";
 import { FIRST_PAGE_COPY } from "./keys/first-page.ts";
+import { MAIL_STATUS_COPY } from "./keys/mail-status.ts";
 
 export type CopyPartition = Readonly<Record<string, string>>;
 
@@ -53,6 +54,7 @@ const ENTRIES = {
   ...OPS_COPY,
   ...LANDING_COPY,
   ...FIRST_PAGE_COPY,
+  ...MAIL_STATUS_COPY,
 };
 
 export type CopyKey = keyof typeof ENTRIES;

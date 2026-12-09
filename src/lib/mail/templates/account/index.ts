@@ -4,7 +4,7 @@
 // not an `if`, so "here is your way in" can never be said without the link.
 import { measured } from "@/lib/measure/measured";
 import type { CopyKey } from "@/lib/presentation/copy";
-import type { AccountMail } from "../magic-link";
+import { paidOpening, type AccountMail } from "../magic-link";
 
 /** Which of REQ-076 c11's two notices this is: two subjects, one body. */
 export type HostingEndOccasion = "access_ended" | "seven_days";
@@ -16,6 +16,12 @@ const CHASE_NOT_OPEN_YET = "mail.account.chase.not_open_yet" satisfies CopyKey;
 const CHASE_ACTION = "mail.magicLink.action" satisfies CopyKey;
 const SECOND_PURCHASE_SUBJECT = "mail.account.second_purchase.subject" satisfies CopyKey;
 const SECOND_PURCHASE_PREHEADER = "mail.account.second_purchase.preheader" satisfies CopyKey;
+const SECOND_PURCHASE_HEADING = "mail.account.second_purchase.heading" satisfies CopyKey;
+const ADDRESS_MOVED_HEADING = "mail.account.address_moved.heading" satisfies CopyKey;
+const HOSTING_END_LEFT = "mail.account.hosting_end.left" satisfies CopyKey;
+const HOSTING_END_LEFT_ONE = "mail.account.hosting_end.left.one" satisfies CopyKey;
+const NEEDS_YOU = "calendar.stage.needs-you" satisfies CopyKey;
+const BROKEN_HEADING = "mail.account.destinationBroken.heading" satisfies CopyKey;
 const ADDRESS_MOVED_SUBJECT = "mail.account.address_moved.subject" satisfies CopyKey;
 const ADDRESS_MOVED_PREHEADER = "mail.account.address_moved.preheader" satisfies CopyKey;
 const ADDRESS_MOVED = "mail.account.address_moved" satisfies CopyKey;
@@ -140,6 +146,10 @@ const HOSTING_END_SUBJECT: Readonly<Record<HostingEndOccasion, CopyKey>> = Objec
   access_ended: "mail.account.hosting_end.access_ended.subject",
   seven_days: "mail.account.hosting_end.seven_days.subject",
 });
+const HOSTING_END_HEADING: Readonly<Record<HostingEndOccasion, CopyKey>> = Object.freeze({
+  access_ended: "mail.account.hosting_end.access_ended.heading",
+  seven_days: "mail.account.hosting_end.seven_days.heading",
+});
 const HOSTING_END_PREHEADER = "mail.account.hosting_end.preheader" satisfies CopyKey;
 const HOSTING_END_STOPS_ON = "mail.account.hosting_end.stops_on" satisfies CopyKey;
 const HOSTING_END_EXPORT_STAYS = "mail.account.hosting_end.export_stays" satisfies CopyKey;
@@ -150,11 +160,12 @@ const BROKEN_HELD = "mail.account.destinationBroken.held" satisfies CopyKey;
 const BROKEN_ACTION = "mail.account.destinationBroken.action" satisfies CopyKey;
 
 /** The chase with an open account: the payment succeeded, here is the way in, here is a person. */
-export function buildChaseWithLink(a: { href: string }): AccountMail {
+export function buildChaseWithLink(a: { href: string; place?: number | null }): AccountMail {
   return {
     subject: CHASE_SUBJECT,
     preheader: CHASE_PREHEADER,
     blocks: [
+      ...paidOpening(a.place ?? null),
       { block: "paragraph", text: CHASE_LINK_READY },
       { block: "action", label: CHASE_ACTION, href: a.href },
       { block: "notice", text: REACH_A_PERSON },
@@ -163,11 +174,12 @@ export function buildChaseWithLink(a: { href: string }): AccountMail {
 }
 
 /** The chase before the account opens: no action, since it could only point somewhere that does not work. */
-export function buildChaseWithoutLink(): AccountMail {
+export function buildChaseWithoutLink(a: { place?: number | null } = {}): AccountMail {
   return {
     subject: CHASE_SUBJECT,
     preheader: CHASE_PREHEADER,
     blocks: [
+      ...paidOpening(a.place ?? null),
       { block: "paragraph", text: CHASE_NOT_OPEN_YET },
       { block: "notice", text: REACH_A_PERSON },
     ],
@@ -180,6 +192,7 @@ export function buildSecondPurchase(): AccountMail {
     subject: SECOND_PURCHASE_SUBJECT,
     preheader: SECOND_PURCHASE_PREHEADER,
     blocks: [
+      { block: "heading", text: SECOND_PURCHASE_HEADING },
       { block: "paragraph", text: NO_SECOND_SUBSCRIPTION },
       { block: "notice", text: REACH_A_PERSON },
     ],
@@ -193,6 +206,7 @@ export function buildAddressMoved(): AccountMail {
     subject: ADDRESS_MOVED_SUBJECT,
     preheader: ADDRESS_MOVED_PREHEADER,
     blocks: [
+      { block: "heading", text: ADDRESS_MOVED_HEADING },
       { block: "paragraph", text: ADDRESS_MOVED },
       { block: "notice", text: REACH_A_PERSON },
     ],
@@ -204,11 +218,17 @@ export function buildAddressMoved(): AccountMail {
 export function buildHostingEnd(a: {
   occasion: HostingEndOccasion;
   stopsOn: string;
+  /** Whole days until serving stops, rounded up at send, so a late reminder never overstates them. */
+  daysLeft: number;
 }): AccountMail {
   return {
     subject: HOSTING_END_SUBJECT[a.occasion],
     preheader: HOSTING_END_PREHEADER,
     blocks: [
+      ...(a.occasion !== "seven_days"
+        ? []
+        : [a.daysLeft === 1 ? ({ block: "pill", text: HOSTING_END_LEFT_ONE } as const) : ({ block: "pill", text: HOSTING_END_LEFT, vars: { days: a.daysLeft } } as const)]),
+      { block: "heading", text: HOSTING_END_HEADING[a.occasion] },
       { block: "paragraph", text: HOSTING_END_STOPS_ON, vars: { date: a.stopsOn } },
       { block: "paragraph", text: HOSTING_END_EXPORT_STAYS },
       { block: "notice", text: REACH_A_PERSON },
@@ -216,15 +236,17 @@ export function buildHostingEnd(a: {
   };
 }
 
-/** §9: a destination has needed reconnecting for 24 hours with no sign-in since. Pages are held, how many (a `stat`), and how to release them.
+/** §9: a destination has needed reconnecting for 24 hours with no sign-in since. Pages are held, how many (one chip), and how to release them.
  *  `measured(held)`, not `measuredZero`: zero held is a real count, and the broken destination is the occasion. */
 export function buildDestinationBroken(a: { held: number; href: string; at: Date }): AccountMail {
   return {
     subject: BROKEN_SUBJECT,
     preheader: BROKEN_PREHEADER,
     blocks: [
+      { block: "pill", text: NEEDS_YOU },
+      { block: "heading", text: BROKEN_HEADING },
+      { block: "stats", shape: "tiles", items: [{ label: BROKEN_HELD, value: measured(a.held, a.at), format: "integer" }] },
       { block: "paragraph", text: BROKEN_BODY },
-      { block: "stat", label: BROKEN_HELD, value: measured(a.held, a.at), format: "integer" },
       { block: "action", label: BROKEN_ACTION, href: a.href },
       { block: "notice", text: REACH_A_PERSON },
     ],

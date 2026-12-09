@@ -89,7 +89,6 @@ export const MAIL_COPY = Object.freeze({
 
   // BUILD §4.3's setup reminder (REQ-025 c6); the last three ask a stamped founder who is not live to connect (R15).
   "mail.setupReminder.subject": "Finish setup for your first page",
-  "mail.setupReminder.body": "Check what we found and paste one line. Then your first page goes live.",
   "mail.setupReminder.preheader": "Your first page starts after setup.",
   // Headings are Title Case and subjects sentence case (SPEC §1), so a kind headed by its news has its own heading key.
   "mail.setupReminder.heading": "Finish Setup for Your First Page",
@@ -462,7 +461,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.account.destinationBroken.subject": "Your pages can't reach your website",
   "mail.account.destinationBroken.preheader": "Nothing is lost while you fix it.",
   "mail.account.destinationBroken.body": "Your pages can't reach your website, so we're holding them. Reconnect and they go live.",
-  "mail.account.destinationBroken.held": "pages waiting",
+  "mail.account.destinationBroken.held": "Pages waiting",
   "mail.account.destinationBroken.action": "Reconnect Your Website",
 
   // ── 2026-09-08, issue #376: UI-SPEC S20, the approved mail shell ──────

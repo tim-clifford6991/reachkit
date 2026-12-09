@@ -167,6 +167,8 @@ function RuledRows({
                 {item.left}
               </Link>
             )}
+            {/* A real space, so copied or unstyled text never runs the label into its status. */}
+            {item.pill === undefined ? null : " "}
             {item.pill === undefined ? null : (
               <span style={{ paddingLeft: "8px" }}>
                 <Pill>{item.pill}</Pill>

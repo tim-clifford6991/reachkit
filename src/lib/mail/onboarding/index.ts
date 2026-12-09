@@ -5,7 +5,7 @@
 import { env } from "@/lib/config/env";
 import { dbAdmin } from "@/lib/db";
 import { trackedRivals } from "@/lib/market/rivals/tracked";
-import { committedWeek } from "@/lib/opportunities";
+import { ASSET_KIND_OF, committedWeek } from "@/lib/opportunities";
 import { opportunityStore } from "@/lib/opportunities/store";
 import { liveDestinations } from "@/lib/publish/destinations/store";
 import { lastPass } from "@/lib/scan/deep/pass-end";
@@ -128,7 +128,9 @@ async function setupDoneMail(site: SiteRow, now: Date): Promise<AccountMail> {
     // A short pass that found none did not measure none.
     searches: partial && waiting === 0 ? null : waiting,
     partial,
-    week: week.days.flatMap((day) => (day.opportunity.targetQuery === null ? [] : [{ date: day.date, search: day.opportunity.targetQuery }])),
+    week: week.days.flatMap((day) =>
+      day.opportunity.targetQuery === null ? [] : [{ date: day.date, search: day.opportunity.targetQuery, update: ASSET_KIND_OF[day.opportunity.type] === "update" }]
+    ),
     planHref: new URL("/app/calendar", env.NEXT_PUBLIC_APP_URL).toString(),
     at: now,
   });
