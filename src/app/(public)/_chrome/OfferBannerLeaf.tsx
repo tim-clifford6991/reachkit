@@ -82,7 +82,8 @@ function Sale(p: { sale: SaleWords; at: number; second: number | null; words: Ba
           <Clock ends={sale.ends} second={p.second} units={w.units} chip={last ? "bg-white text-(--brand)" : "bg-black/20"} />
         </span>
       </span>
-      <PlacesText left={w.places.left} all={w.places.all} className="font-semibold" />
+      {/* From `sm` only: on a phone it would be a second row, pushing the page's first screen down when the count arrives. */}
+      <PlacesText left={w.places.left} all={w.places.all} className="hidden font-semibold sm:inline" />
       {p.see ? (
         <Link href="/pricing" prefetch={false} className={LINK}>
           <span className="sm:hidden">{w.seeShort}</span>
