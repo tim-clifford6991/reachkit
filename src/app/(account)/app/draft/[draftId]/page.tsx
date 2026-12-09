@@ -36,7 +36,7 @@ import { whySentenceOf } from "../../calendar/card-lines";
 import { targetReadings } from "../../calendar/target-readings";
 import { PageFacts } from "./PageFacts";
 import { PageRecordBlock } from "./PageRecordBlock";
-import { readDraft } from "./provider";
+import { readDraft, readDraftTitle } from "./provider";
 import { readWeekBodies } from "../../calendar/provider";
 import { sourcesOf } from "../../calendar/week-screen";
 import { pageCitations } from "@/lib/generate/citations";
@@ -49,9 +49,8 @@ import { pageCitations } from "@/lib/generate/citations";
  * holding twenty tabs sees which page is waiting for them rather than which
  * kind of screen they left open.
  *
- * **One resolution per request**, the pattern `(hosted)/hosted-page` uses:
- * `readDraft` is `React.cache`d, so this and the render below read the same
- * row once and cannot disagree about which page they are describing.
+ * It reads the owned row only, the one request-cached read the render below
+ * shares, so a prefetch never builds the draft and the two cannot disagree.
  *
  * The static key stays as the floor — a draft that has no title yet, a
  * draft id that resolves to nothing, and a page this account does not own
@@ -62,8 +61,7 @@ export async function generateMetadata(p: {
   params: DraftParams | Promise<DraftParams>;
 }): Promise<Metadata> {
   const { draftId } = await p.params;
-  const view = await readDraft(draftId);
-  const title = view === null ? "" : view.shownTitle.trim();
+  const title = (await readDraftTitle(draftId))?.trim() ?? "";
   return {
     title: title === "" ? copy("meta.app.draft.title") : copy("meta.app.draft.title.page", { title }),
   };

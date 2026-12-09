@@ -25,15 +25,9 @@
 //   firstEditedAt     the first save that changed the text (#17)
 //   lastSavedAt       the last save the customer made
 //
-// **Every one of the recorded three is read from the column §8 writes, and
-// that is issues #415 and #424.** This file used to read `meta` keys of its
-// own spelling — `grounded_fact`, `claim`, `hard_rules_passed` — that no
-// code in `src/` has ever written, so every generated draft reached its
-// customer with no highlight, no claim outcome and an empty Checks list,
-// while the fixture account's hand-typed draft showed all three. The
-// readers are `@/lib/generate`'s own (`fact.ts`, `record.ts`): the writer
-// and the reader of one record are one module, so the two cannot be
-// spelled apart again.
+// Every one of the recorded three is read through `@/lib/generate`'s own
+// readers (`fact.ts`, `record.ts`), so the writer and the reader of one
+// record cannot be spelled apart.
 //
 // The three keys that remain in `meta` are the **save path's**, not
 // generation's: `body_md_generated`, `first_edited_at` and `last_saved_at`
@@ -46,6 +40,7 @@
 // baseline declares `not null`, so the day the page was written is read
 // from the row rather than from what generation remembered to write down.
 import type { LinkRecord } from "./links-panel";
+import { cache } from "react";
 import { now as clock } from "@/lib/config/now";
 import { dbAdmin } from "@/lib/db";
 import { readRecordedFact } from "@/lib/generate/fact";
@@ -481,23 +476,22 @@ export interface DraftSite {
  * requires and what stops the address from telling a stranger whether an id
  * exists.
  */
+/** The owned row, request-cached so the `<title>` and the screen share one read; `null` for another account's id. */
+export const ownedDraftRow = cache(async function ownedDraftRow(draftId: string, siteId: string): Promise<DraftRow | null> {
+  const client = dbAdmin() as unknown as MinimalClient;
+  // Ownership, as a filter: another account's draft never comes back.
+  const { data } = await client.from<DraftRow>("drafts").select(DRAFT_COLUMNS).eq("id", draftId).eq("site_id", siteId).limit(1);
+  const row = data?.[0];
+  return row !== undefined && DRAFT_STATES.includes(row.state) ? row : null;
+});
+
 export async function readDraftRow(a: {
   draftId: string;
   site: DraftSite;
 }): Promise<DraftFacts | null> {
   const client = dbAdmin() as unknown as MinimalClient;
-  const { data, error } = await client
-    .from<DraftRow>("drafts")
-    .select(DRAFT_COLUMNS)
-    // Ownership, as a filter: another account's draft never comes back.
-    .eq("id", a.draftId)
-    .eq("site_id", a.site.siteId)
-    .limit(1);
-  if (error !== null || data === null) return null;
-
-  const row = data[0];
-  if (row === undefined) return null;
-  if (!DRAFT_STATES.includes(row.state)) return null;
+  const row = await ownedDraftRow(a.draftId, a.site.siteId);
+  if (row === null) return null;
 
   const bodyMd = row.body_md ?? "";
   const generated = stringAt(row.meta, "body_md_generated") ?? bodyMd;

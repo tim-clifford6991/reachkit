@@ -25,6 +25,7 @@ import { cache } from "react";
 import { isReservedFixtureAccount, requireSetUpAccount } from "../../_session/account";
 import { assembleDraft, type DraftView } from "./model";
 import { FIXTURE_DRAFTS } from "./fixture";
+import { pageTitle } from "@/lib/presentation/page-title";
 
 export const readDraft = cache(async function readDraft(
   draftId: string
@@ -55,3 +56,12 @@ export const readDraft = cache(async function readDraft(
 
   return assembleDraft(facts);
 });
+
+/** The page's title alone: a `<Link>` prefetch renders `generateMetadata`, and it must not assemble the whole draft. */
+export async function readDraftTitle(draftId: string): Promise<string | null> {
+  const account = await requireSetUpAccount();
+  if (isReservedFixtureAccount(account)) return (await readDraft(draftId))?.shownTitle ?? null;
+  const { ownedDraftRow } = await import("./store");
+  const row = await ownedDraftRow(draftId, account.siteId);
+  return row === null ? null : pageTitle(row.title, row.sites?.language);
+}
