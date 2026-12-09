@@ -37,7 +37,7 @@ import {
   GALLERY_SORTS,
   galleryShown,
   readGallery,
-  scannedSites,
+  listedSites,
   searchTerm,
   type GalleryEntry,
   type GallerySort,
@@ -54,9 +54,7 @@ import { ScoreLine } from "./score";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.scans);
 
-// Rendered per request: the listing's cache is keyed by an uncached read of
-// the removals and the newest scan, so a scan finished a minute ago, or a
-// site removed a minute ago, is already right here.
+// Per request because it reflects its search; the listing itself is the `gallery` tag's cached copy.
 export const dynamic = "force-dynamic";
 
 /** An attribute value, never a sentence: the copy sweep reads a bare JSX attribute string as product voice. */
@@ -220,7 +218,7 @@ export default async function ScansPage(props: {
   const [gallery, sites] = await Promise.all([
     readGallery({ search: view.q, kind: view.kind, sort: view.sort, shown: view.shown }),
     // The hero's one count, whatever is filtered, so the landing never claims more than this page.
-    scannedSites(),
+    listedSites(),
   ]);
   const shown = gallery.entries.length;
   const pills: readonly { kind: BusinessKind | null; label: string; Icon: LucideIcon }[] = [

@@ -1,6 +1,6 @@
 // The gallery's reads of `free_scan_listing`, the one view that decides what is listed: each domain's newest finished free scan, never a removed or unreadable site.
 // Search, kind, order and page are the database's, so the page is server-rendered and paged.
-// Reads are cached per view and keyed by an uncached fingerprint, so a crawler costs one read per view per window and a removal still shows at once.
+// /scans and the logo band read through `galleryCached`: tagged `gallery`, which every writer clears, so a warm request reads no row.
 import { unstable_cache } from "next/cache";
 import nlp from "compromise";
 import { kindOfProfile } from "@/lib/business/retrofit";
@@ -12,7 +12,9 @@ import { BOT_PROTECTION, isProtectionName } from "@/lib/measure/challenge";
 import { isPlaceholder } from "@/lib/measure/placeholder";
 import { brandName, domainBrand } from "@/lib/site-profile/site-name";
 import { challengedHomes } from "./challenged";
-import { isRemovedWith, removalsMark } from "./removal";
+import { deployedDerivation, deployedFactsVersion } from "./derivation";
+import { isRemovedWith } from "./removal";
+import { tags } from "./report-cache";
 import panel from "../../../docs/walk/panel/sites.json";
 
 export const GALLERY_SORTS = ["newest", "highest", "lowest", "az"] as const;
@@ -259,35 +261,22 @@ async function categoriesOf(kind: BusinessKind, search: string, withdrawn: reado
   return [...stored].filter((category) => kindOfCategory(listedCategory(category)) === kind);
 }
 
-/** What may change the listing at once: the takedown list's size and newest row, and the newest finished free scan. Read uncached, so a change is a new key, never a wait. */
-async function listingFingerprint(): Promise<string> {
-  const [blocks, newest] = await Promise.all([
-    removalsMark().catch((e: unknown) => {
-      throw new Error(`gallery: ${e instanceof Error ? e.message : String(e)}`);
-    }),
-    untyped()
-      .from<{ finished_at: string | null }>("scans")
-      .select("finished_at")
-      .eq("tier", "free")
-      .in("status", ["done", "degraded"])
-      .order("finished_at", { ascending: false, nullsFirst: false })
-      .limit(1),
-  ]);
-  if (newest.error) throw new Error(`gallery: could not read the newest scan: ${newest.error.message}`);
-  return [blocks, newest.data?.[0]?.finished_at ?? ""].join("|");
+/** The longest a cached copy lives: a purge whose clear failed, or a market change no writer clears, waits at most this. */
+const CEILING_S = 3600;
+
+/** `read` from one data-cache entry per arguments, cleared by the `gallery` tag. The data cache outlives a deploy, so the key
+ *  carries the deployment and the versions the reads depend on; the hour is in the key because an expired entry is still served once. */
+function galleryCached<A extends unknown[], R>(name: string, read: (...a: A) => Promise<R>): (...a: A) => Promise<R> {
+  const deploy = [process.env.VERCEL_DEPLOYMENT_ID ?? "", deployedDerivation() ?? "", deployedFactsVersion() ?? ""];
+  const cached = unstable_cache((_hour: number, ...a: A) => read(...a), [name, ...deploy], { tags: [tags.gallery], revalidate: CEILING_S });
+  return (...a) => cached(Math.floor(Date.now() / (CEILING_S * 1000)), ...a);
 }
 
-// The fingerprint is in the arguments so it is in the key; the read ignores it.
-const cachedListing = unstable_cache(
-  (key: { view: GalleryView; fingerprint: string }) => readListing(key.view),
-  ["scan-gallery"],
-  { revalidate: 300 },
-);
+const cachedListing = galleryCached("scan-gallery", readListing);
 
 /** The gallery's first `shown` cards for one search, kind and order. */
 export async function readGallery(a: GalleryView): Promise<GalleryPage> {
-  const view: GalleryView = { search: a.search, kind: a.kind, sort: a.sort, shown: galleryShown(a.shown) };
-  const page = await cachedListing({ view, fingerprint: await listingFingerprint() });
+  const page = await cachedListing({ search: a.search, kind: a.kind, sort: a.sort, shown: galleryShown(a.shown) });
   // The data cache stores JSON, so a cached card's date comes back a string.
   return { ...page, entries: page.entries.map((entry) => ({ ...entry, scannedAt: new Date(entry.scannedAt) })) };
 }
@@ -313,7 +302,7 @@ function domainWords(domain: string): string {
 
 /** The `n` newest listed sites the landing's logo band may show: each with a
  *  logo, scanned by an owner rather than by us, and not named as a person.
- *  Uncached, the same view as `/scans`, so a removed site leaves both at once. */
+ *  Uncached for the landing's build; `/scans/recent` reads `listedRecent`. */
 export async function readRecent(n: number): Promise<readonly StripEntry[]> {
   const { data, error } = await listed(
     untyped()
@@ -350,6 +339,10 @@ export async function scannedSites(): Promise<number> {
   if (error) throw new Error(`gallery: could not count the scanned sites: ${error.message}`);
   return count ?? 0;
 }
+
+// Cached apart from the uncached reads the landing makes at build: a tagged read there would make `/` regenerate.
+export const listedRecent = galleryCached("scan-gallery-recent", readRecent);
+export const listedSites = galleryCached("scan-gallery-sites", scannedSites);
 
 /** Whether a domain is listed today — the logo route's one question, so a
  *  removed or unreadable site's logo leaves with its card. */
