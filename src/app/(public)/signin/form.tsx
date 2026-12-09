@@ -148,16 +148,8 @@ function SignInScreen(props: ScreenProps & { arrival: SignInArrival | undefined 
     >
       <main className={SECTION}>
         <div className={COLUMN}>
-          {deadLink ? (
-            <>
-              <span className={`${MARK} bg-(--warn-bg) text-warning`} data-tone="warning">
-                <Clock {...ICON} />
-              </span>
-              <h1 className="t-hero">{w.expiredHead}</h1>
-              <p className={LEAD}>{w.linkDead}</p>
-              {askForLink(w.expiredField, w.expiredSubmit)}
-            </>
-          ) : state.answer === "blocked" ? (
+          {/* The action's answer before the arrival: a Server Action leaves the URL, so an expired arrival stays expired after a submit. */}
+          {state.answer === "blocked" ? (
             <>
               <span className={`${MARK} bg-(--warn-bg) text-warning`} data-tone="warning">
                 <MailX {...ICON} />
@@ -199,6 +191,15 @@ function SignInScreen(props: ScreenProps & { arrival: SignInArrival | undefined 
               <Link href={SIGN_IN_PATH} className="btn btn-soft btn-primary h-11 self-start border-transparent text-(length:--t-body)">
                 {w.resend}
               </Link>
+            </>
+          ) : deadLink ? (
+            <>
+              <span className={`${MARK} bg-(--warn-bg) text-warning`} data-tone="warning">
+                <Clock {...ICON} />
+              </span>
+              <h1 className="t-hero">{w.expiredHead}</h1>
+              <p className={LEAD}>{w.linkDead}</p>
+              {askForLink(w.expiredField, w.expiredSubmit)}
             </>
           ) : (
             <>
