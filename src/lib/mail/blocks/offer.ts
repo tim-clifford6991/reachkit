@@ -32,13 +32,10 @@ export function priceLinesOf(at: Date): PriceLines {
   };
 }
 
-/** The open sale's eyebrow, name and launch name, or `null` once no sale is open. */
-export function bandLinesOf(at: Date): { readonly eyebrow: string; readonly name: string; readonly launch: string } | null {
+/** The open sale's eyebrow and launch name, or `null` once no sale is open; the sale's short name would say the name twice. */
+export function bandLinesOf(at: Date): { readonly eyebrow: string; readonly launch: string } | null {
   if (launchState(at).arm === "after") return null;
-  const { phase, sale } = phaseAt(at);
+  const { phase } = phaseAt(at);
   if (phase === "standing") return null;
-  const slots = offerSlots(at);
-  // The sale's name and its launch name take the same slots.
-  const vars = { places: slots.places, avatar: "" };
-  return { eyebrow: copy("offer.banner.label"), name: copy(sale.name, vars), launch: copy(BAND_NAME[phase], vars) };
+  return { eyebrow: copy("mail.band.eyebrow"), launch: copy(BAND_NAME[phase], { places: offerSlots(at).places, avatar: "" }) };
 }

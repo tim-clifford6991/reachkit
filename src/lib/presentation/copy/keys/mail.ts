@@ -67,7 +67,6 @@ export const MAIL_COPY = Object.freeze({
   // The page itself (REQ-010 c4).
   "mail.firstPage.subject": "Ready: your free page for {domain}",
   "mail.firstPage.preheader": "Written from your own site, for a search no page of yours answers.",
-  "mail.firstPage.target_search": "search it answers",
   "mail.firstPage.first_of_n": "It’s 1 of {pagesFound} pages your site is missing. We write the rest.",
 
   // The message that closes the request when no page is coming (c7), one
@@ -503,21 +502,15 @@ export const MAIL_COPY = Object.freeze({
   // it on the number, not on the domain alone (6a names the number).
   "mail.report.subject": "{domain}: Visibility Score {score}, {band}",
   "mail.report.subject.unmeasured": "{domain}: your free report",
-  "mail.report.notMeasured": "Not measured",
-  "mail.report.heading": "Your Report Is Ready",
   "mail.report.preheader": "Who gets your buyers, and the searches you’re missing.",
   "mail.report.action": "Open My Report",
   "mail.report.next": "Your free first page follows in its own email. We write the rest, every week.",
-  "mail.report.fact.score": "Visibility Score",
-  "mail.report.fact.aiAnswers": "AI",
-  "mail.report.fact.googleSearch": "Google",
 
   // The headings S20 gives the kinds whose heading is a sentence rather
-  // than a page title. `first-page`, `draft-ready` and `published` head on
+  // than a page title. `draft-ready` and `published` head on
   // the page's own title, which is data and arrives through a slot.
   "mail.magicLink.heading": "Sign In to ReachKit",
   "mail.magicLink.fact.for": "for",
-  "mail.firstPage.heading": "{title}",
   "mail.draftReady.heading": "{title}",
   "mail.draftReady.fact.search": "search",
   "mail.draftReady.fact.answeredBy": "buyers find instead",

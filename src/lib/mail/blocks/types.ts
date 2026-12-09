@@ -77,6 +77,8 @@ export type MailBlock =
       readonly vars?: CopyVars;
       /** A tinted box: `ok` for good news, `quiet` for a line to keep in mind. The text twin ignores it. */
       readonly tone?: "ok" | "quiet";
+      /** Lines under the first, in the same box. */
+      readonly more?: readonly { readonly text: CopyKey; readonly vars?: CopyVars }[];
     }
   | {
       readonly block: "stat";
@@ -143,6 +145,10 @@ export type MailBlock =
       readonly badge?: CopyKey;
       /** The page's own language, set on its lines, since a German page's lines sit inside an English mail. */
       readonly lang?: string;
+      /** Where the page itself is read: the frame then draws its title, linked there. */
+      readonly pageHref?: string;
+      /** Where each part came from, under the first lines: the opening's note, then section headings (model text) with theirs. */
+      readonly notes?: readonly { readonly heading: string | null; readonly lines: readonly { readonly text: CopyKey; readonly vars?: CopyVars }[] }[];
     }
   | {
       /** A tinted status word, never a solid fill: its text carries the state. */

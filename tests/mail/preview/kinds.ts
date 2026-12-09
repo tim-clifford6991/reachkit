@@ -171,10 +171,10 @@ export async function composePreview(kind: PreviewKind): Promise<PreviewMail> {
       const mail = buildReport({
         facts: {
           domain: "example.com",
-          score: "62",
-          band: "Hard to find",
-          aiAnswers: "0 of 9",
-          googleSearch: "0 of 12",
+          score: measured(62, AT),
+          band: "band.score.hard-to-find",
+          ai: { n: 0, of: 9 },
+          google: { n: 0, of: 12 },
           limiting: "presence",
         },
         href: `${APP}/scan/example.com`,
@@ -196,9 +196,9 @@ export async function composePreview(kind: PreviewKind): Promise<PreviewMail> {
       const mail = buildFirstPage({
         leadId: "00000000-0000-4000-8000-000000000000", email: "you@example.com", domain: "example.com",
         pageTitle: "How to choose onboarding software",
-        markdown: "# How to choose onboarding software\n\nThe complete page, as written.",
-        targetQuery: "best onboarding tools",
-        volume: measured(2400, AT), rival: measured("rival.example", AT),
+        markdown: "# How to choose onboarding software\n\nThe complete page, as written.\n\n## What to look for\n\nOne part.\n\n## Questions buyers ask\n\nAnother.",
+        section: { opportunityId: "preview", title: { source: "model", text: "How to choose onboarding software" }, slug: { source: "model", text: "onboarding-software" }, target: { keyword: "best onboarding tools", volume: 2400 }, beats: "rival.example", format: "comparison_page", totalPages: 14,
+          built: [{ heading: "What to look for", from: ["https://example.com/pricing", "https://example.com/features"] }, { heading: "Questions buyers ask", from: [] }], counts: { pagesRead: 23, searchesChecked: 12, factsUsed: 18 } },
         pagesFound: 14,
       });
       return composeMail({

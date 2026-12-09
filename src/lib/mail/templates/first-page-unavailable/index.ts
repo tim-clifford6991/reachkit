@@ -8,6 +8,9 @@ import { offerLine, optOutControlFor, reportHref, type LeadMail } from "../first
 const SUBJECT = "mail.firstPageUnavailable.subject" satisfies CopyKey;
 const PREHEADER = "mail.firstPageUnavailable.preheader" satisfies CopyKey;
 const ACTION = "mail.report.action" satisfies CopyKey;
+const PILL = "free-page.badge" satisfies CopyKey;
+// The hosted page's own no-page title, true for all four causes.
+const HEADING = "first-page.failed.title" satisfies CopyKey;
 
 export function buildFirstPageUnavailable(a: {
   email: string;
@@ -19,7 +22,13 @@ export function buildFirstPageUnavailable(a: {
     subject: SUBJECT,
     preheader: PREHEADER,
     // The cause, then the day's price and the way back to the report, whose Start opens checkout.
-    blocks: [{ block: "notice", text: a.causeLine }, offerLine(a.at ?? new Date()), { block: "action", label: ACTION, href: reportHref(a.domain) }],
+    blocks: [
+      { block: "pill", text: PILL },
+      { block: "heading", level: 1, text: HEADING },
+      { block: "notice", text: a.causeLine },
+      offerLine(a.at ?? new Date()),
+      { block: "action", label: ACTION, href: reportHref(a.domain) },
+    ],
     optOut: optOutControlFor(a.email),
   };
 }

@@ -193,8 +193,8 @@ beforeEach(() => {
     draftsWritten += 1;
     return {
       written: true,
-      title: a.page.title,
-      markdown: `# ${a.page.title}\n\nThe finished page, written for ${a.page.targetQuery}.`,
+      title: a.page.title, card: { ...reportState().report.freePage, built: [{ heading: "Why it fits", from: ["https://example.com/pricing"] }], counts: { pagesRead: 23, searchesChecked: 12, factsUsed: 18 } },
+      markdown: `# ${a.page.title}\n\nThe finished page, written for ${a.page.targetQuery}.\n\n## Why it fits\n\nOne part.`,
     };
   });
 
@@ -343,14 +343,14 @@ describe('"Email me the full page" → lead → first page → a follow-up that 
     // model text, and the facts the card showed beside them.
     expect(mail.html).toContain(THE_PAGE.title);
     expect(mail.html).toContain("The finished page, written for amplitude alternative.");
-    expect(mail.html).toContain("mail.firstPage.target_search");
+    // The notes the hosted page draws (the search, then each section's source) and the counts stored with the page.
+    expect(mail.html).toContain("first-page.note.search");
     expect(mail.html).toContain(THE_PAGE.targetQuery);
-    // Since issue #376 the volume rides in the target-search fact row, as
-    // UI-SPEC S20 draws it — `target search · [search] · 2,900/mo` — so
-    // there is no separate volume label to find. The number is still here,
-    // and still formatted by `formatStat`.
-    expect(mail.html).toContain("/mo");
-    expect(mail.html).toContain(String(THE_PAGE.volume));
+    expect(mail.html).toContain(THE_PAGE.volume.toLocaleString("en-US"));
+    expect(mail.html).toContain("example.com/pricing");
+    expect(mail.html).toContain("mail.firstPage.count.facts");
+    expect(mail.html).toContain("23");
+    expect(mail.text).toContain("Why it fits");
     expect(mail.html).toContain(`mail.firstPage.first_of_n(${THE_PAGE.pagesFound})`);
     // Both bodies, one request.
     expect(mail.text).toContain(THE_PAGE.title);

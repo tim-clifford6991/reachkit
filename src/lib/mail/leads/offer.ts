@@ -2,6 +2,7 @@
 // `{ offered: false }` is criterion 6, the absence of a card, so it carries no `title`. `volume` and `rival` stay `Measured<T>` (REQ-091 c3).
 // Reading an offer writes and gates nothing: the rest of the report is readable whether or not anyone types an address.
 import type { Measured } from "@/lib/measure/measured";
+import type { FreePageSection } from "@/lib/scan/report";
 import { readOffer } from "./ports";
 
 export type FirstPageOffer =
@@ -16,6 +17,7 @@ export type FirstPageOffer =
       volume: Measured<number>;
       rival: Measured<string>;
       format: string;
+      section?: FreePageSection;
     };
 
 /** An unreadable offer is not "no offer": the card shows nothing either way, but `deliverFirstPage` must not tell a founder their scan found nothing. */
@@ -37,6 +39,7 @@ export async function readFirstPageOffer(scanId: string): Promise<OfferRead> {
       volume: page.volume,
       rival: page.rival,
       format: page.format,
+      ...(page.section === undefined ? {} : { section: page.section }),
     },
   };
 }

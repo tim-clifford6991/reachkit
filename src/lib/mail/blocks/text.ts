@@ -53,7 +53,7 @@ export function renderBlocksText(blocks: readonly MailBlock[]): {
         parts.push(copy(block.text, block.vars));
         break;
       case "paragraph":
-        parts.push(copy(block.text, block.vars));
+        parts.push([block, ...(block.more ?? [])].map((line) => copy(line.text, line.vars)).join("\n"));
         break;
       case "stat":
         parts.push(
@@ -112,8 +112,10 @@ export function renderBlocksText(blocks: readonly MailBlock[]): {
           [
             ...(block.address === undefined ? [] : [block.address]),
             ...(block.badge === undefined ? [] : [copy(block.badge)]),
+            ...(block.pageHref === undefined ? [] : [actionLine(block.pageTitle, block.pageHref)]),
             generatedLabel({ pageTitle: block.pageTitle, written: block.written }).label,
             block.markdown,
+            ...(block.notes ?? []).flatMap((note) => [...(note.heading === null ? [] : [note.heading]), ...note.lines.map((line) => copy(line.text, line.vars))]),
           ].join("\n")
         );
         break;
@@ -122,7 +124,7 @@ export function renderBlocksText(blocks: readonly MailBlock[]): {
         break;
       case "offerBand": {
         const band = bandLinesOf(block.at);
-        if (band !== null) parts.push([band.eyebrow, band.name, band.launch].join("\n"));
+        if (band !== null) parts.push([band.eyebrow, band.launch].join("\n"));
         break;
       }
       case "priceBlock": {

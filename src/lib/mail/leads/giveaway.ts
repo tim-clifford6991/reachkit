@@ -9,6 +9,7 @@ import {
   FIRST_PAGE_RETRY_WINDOW_H,
 } from "@/lib/config/constants";
 import type { CopyKey } from "@/lib/presentation/copy";
+import type { FreePageSection } from "@/lib/scan/report";
 import { sendEmail } from "../send";
 import { buildFirstPage } from "../templates/first-page";
 import { buildFirstPageUnavailable } from "../templates/first-page-unavailable";
@@ -116,6 +117,7 @@ export async function deliverFirstPage(leadId: string, now = new Date()): Promis
 
   let title = lead.first_page_title;
   let markdown = lead.first_page_markdown;
+  let section = offer.section ?? null;
 
   if (lead.first_page_state === "pending") {
     const page = await reportPage(lead, offer, now);
@@ -126,6 +128,7 @@ export async function deliverFirstPage(leadId: string, now = new Date()): Promis
     if (page.kind === "unavailable") return sendNotice(lead, page.cause, now, attempts);
     title = page.title;
     markdown = page.markdown;
+    section = page.section ?? section;
     await store.patchLead(lead.id, {
       first_page_state: "written",
       first_page_title: title,
@@ -145,9 +148,7 @@ export async function deliverFirstPage(leadId: string, now = new Date()): Promis
     domain: lead.domain,
     pageTitle: title,
     markdown,
-    targetQuery: offer.targetQuery,
-    volume: offer.volume,
-    rival: offer.rival,
+    section,
     pagesFound: offer.pagesFound,
     at: now,
   });
@@ -182,7 +183,7 @@ export async function deliverFirstPage(leadId: string, now = new Date()): Promis
 }
 
 type ReportPage =
-  | { kind: "page"; title: string; markdown: string; wrote: boolean }
+  | { kind: "page"; title: string; markdown: string; wrote: boolean; section?: FreePageSection | null }
   | { kind: "unavailable"; cause: FirstPageFailure }
   | { kind: "deferred"; cause: "stored-page-unreadable" | "page-being-written" };
 
@@ -223,7 +224,7 @@ async function reportPage(
   if (written.written) {
     const settled = await store.settleScanFirstPage(lead.scan_id, { ...written, state: "written" });
     if (!settled.ok) log({ leadId: lead.id, outcome: "page-not-stored", scanId: lead.scan_id });
-    return { kind: "page", title: written.title, markdown: written.markdown, wrote: true };
+    return { kind: "page", title: written.title, markdown: written.markdown, wrote: true, section: written.card ?? null };
   }
   // A refusal is the report's answer and is kept; a failure releases the claim for a later lead.
   await store.settleScanFirstPage(lead.scan_id, { state: written.refused ? "refused" : "released" });

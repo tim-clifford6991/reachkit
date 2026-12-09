@@ -166,9 +166,9 @@ export interface FreePageSection {
   beats: string | null; // the rival this page is written to overtake, where there is one
   /** The opportunity type, rendered as written by the copy key for it. */
   format: string;
-  /** How many pages the scan found in total — "page 1 of {N}". */
-  totalPages: number;
+  totalPages: number; // how many pages the scan found in total: "page 1 of {N}"
   built?: readonly { heading: string; from: readonly string[] }[]; // each H2 of the written page and the urls it was written from
+  counts?: { pagesRead: number; searchesChecked: number; factsUsed: number }; // stored when written; a page written before has none
 }
 
 /** What `GET /scan/{domain}` renders. One date governs the whole blob:

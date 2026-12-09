@@ -13,6 +13,8 @@ export interface OfferedPage {
   readonly volume: Measured<number>;
   readonly rival: Measured<string>;
   readonly format: string;
+  /** The card itself, whose notes and counts the page's mail draws; a page written now brings its own. */
+  readonly section?: FreePageSection;
 }
 
 /** The first page a scan would write, or `null`. Never throws; `'unreadable'` is its own answer, since "could not look" is not "nothing". */
@@ -61,6 +63,7 @@ const defaultOfferReader: OfferReader = async (scanId) => {
       // REQ-091 c3: a page found without a rival to name says so.
       rival: beats === null ? unmeasured("undeterminable", at) : measured(beats, at),
       format: page.format,
+      section: page,
     },
   };
 };
