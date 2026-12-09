@@ -81,9 +81,12 @@ export const voiceWords = () =>
   ]);
 export type VoiceWords = ReturnType<typeof voiceWords>;
 
+/** A market or a rival save answers in one state, so either card can be handed either refusal. */
+const MARKET_REFUSALS = [...Object.values(DOMAIN_REFUSAL_KEY), ...Object.values(RIVAL_REFUSAL_KEY)];
+
 export const marketWords = () =>
   wordsOf([
-    ...DIALOG, ...Object.values(DOMAIN_REFUSAL_KEY),
+    ...DIALOG, ...MARKET_REFUSALS,
     "settings.answer.could-not-ask", "settings.locale.note", "settings.locale.refused", "settings.market.category.starts-now",
     "settings.market.category.unchanged", "settings.market.category.cleared", "settings.market.overridden", "settings.market.consequence.market",
     "settings.market.effectiveOn", "settings.market.remeasure.action", "settings.market.remeasure.started", "settings.market.remeasuring",
@@ -93,7 +96,7 @@ export type MarketWords = ReturnType<typeof marketWords>;
 
 export const competitorsWords = () =>
   wordsOf([
-    ...DIALOG, ...Object.values(RIVAL_REFUSAL_KEY),
+    ...DIALOG, ...MARKET_REFUSALS,
     "settings.competitors.added", "settings.competitors.add-label", "settings.competitors.ai", "settings.competitors.full",
     "settings.competitors.google", "settings.competitors.placeholder", "settings.competitors.title", "settings.competitors.you",
   ]);

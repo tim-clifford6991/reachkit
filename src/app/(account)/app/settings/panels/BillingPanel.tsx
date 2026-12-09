@@ -104,7 +104,7 @@ export function BillingPanel(p: { billing: BillingSummary; restarted?: boolean; 
           <div className={`${CARD_LEAD} flex min-w-0 flex-col pb-1`}>
             {planLine === null ? null : <p data-testid={ended ? "billing-ended" : "billing-billed"}>{planLine}</p>}
             {offline === null ? null : <p data-testid="billing-offline">{offline}</p>}
-            {ended ? null : <p data-testid="billing-route">{fill(w["settings.billing.route"], { control: copy("settings.billing.manage") })}</p>}
+            {ended ? null : <p data-testid="billing-route">{fill(w["settings.billing.route"], { control: w["settings.billing.manage"] })}</p>}
           </div>
           {since === null ? null : (
             <SettingLine
