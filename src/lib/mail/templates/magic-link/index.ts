@@ -1,8 +1,11 @@
 // BUILD §13 — the sign-in link a completed payment sends, as a block list only (ADR-040).
 // No opt-out: this mail is the credential, and an unsubscribe that reached it would lock a paying customer out (ADR-042, `stoppable: false`).
 // `href` arrives built and is required, so the action can never point nowhere.
-import type { CopyKey } from "@/lib/presentation/copy";
-import type { MailBlock } from "../../blocks/types";
+import type { PlanPrice } from "@/lib/account/billing";
+import { euros } from "@/lib/account/offer/launch";
+import { OFFER_PLACES, WEEK_PLAN } from "@/lib/config/constants";
+import { copy, type CopyKey } from "@/lib/presentation/copy";
+import type { FactRow, MailBlock } from "../../blocks/types";
 
 const SUBJECT = "mail.magicLink.subject" satisfies CopyKey;
 const HEADING = "mail.magicLink.heading" satisfies CopyKey;
@@ -15,6 +18,7 @@ const PAID_SUBJECT = "mail.magicLink.paid.subject" satisfies CopyKey;
 const PAID_HEADING = "mail.magicLink.paid.heading" satisfies CopyKey;
 const PAID_LINE = "mail.magicLink.paid.line" satisfies CopyKey;
 const PAID_PREHEADER = "mail.account.chase.preheader" satisfies CopyKey;
+const PLACE = "offer.billing.place" satisfies CopyKey;
 
 export interface AccountMail {
   readonly subject: CopyKey;
@@ -41,13 +45,30 @@ export function buildMagicLink(a: { href: string; address: string }): AccountMai
   };
 }
 
+/** What a payment opened: the founding place where one is held, then "You're In". Shared by the chase, the same occasion. */
+export function paidOpening(place: number | null): MailBlock[] {
+  return [
+    ...(place === null ? [] : [{ block: "pill", text: PLACE, vars: { place, places: OFFER_PLACES } } as const]),
+    { block: "heading", text: PAID_HEADING },
+  ];
+}
+
+/** The plan, and the price as Stripe holds it; an unread price is left out, never guessed. */
+function planRows(plan: PlanPrice | null): FactRow[] {
+  const rows: FactRow[] = [{ label: "settings.billing.plan", value: copy("plan.single", { weekPages: WEEK_PLAN.days }) }];
+  if (plan === null) return rows;
+  const price = euros(plan.cents);
+  const value = plan.launch ? copy("offer.setup.place.line", { price }) : `${price} ${copy("price.interval")}`;
+  return [...rows, { label: "mail.paid.fact.price", value }];
+}
+
 /** The same mail after a payment: it leads with the payment, since that is what the buyer is waiting to hear. */
-export function buildPaidMagicLink(a: { href: string; address: string }): AccountMail {
+export function buildPaidMagicLink(a: { href: string; address: string; place: number | null; plan: PlanPrice | null }): AccountMail {
   const [, ...rest] = buildMagicLink(a).blocks;
   return {
     subject: PAID_SUBJECT,
     preheader: PAID_PREHEADER,
     reason: REASON,
-    blocks: [{ block: "heading", text: PAID_HEADING }, { block: "paragraph", text: PAID_LINE }, ...rest],
+    blocks: [...paidOpening(a.place), { block: "paragraph", text: PAID_LINE }, { block: "facts", items: planRows(a.plan), face: "body" }, ...rest],
   };
 }

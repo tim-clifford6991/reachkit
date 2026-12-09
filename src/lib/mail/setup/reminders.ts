@@ -216,7 +216,7 @@ export async function sendSetupReminder(
     standing === null
       ? undefined
       : { written: standing.written, provider: standing.hosted ? await providerFor(row.domain).catch(() => null) : null };
-  const mail = buildSetupReminder({ signInHref: href, connect });
+  const mail = buildSetupReminder({ signInHref: href, connect, at: now });
   const result = await sendEmail({
     kind: "setup-reminder",
     to,

@@ -89,7 +89,6 @@ export const MAIL_COPY = Object.freeze({
 
   // BUILD §4.3's setup reminder (REQ-025 c6); the last three ask a stamped founder who is not live to connect (R15).
   "mail.setupReminder.subject": "Finish setup for your first page",
-  "mail.setupReminder.body": "Check what we found and paste one line. Then your first page goes live.",
   "mail.setupReminder.preheader": "Your first page starts after setup.",
   // Headings are Title Case and subjects sentence case (SPEC §1), so a kind headed by its news has its own heading key.
   "mail.setupReminder.heading": "Finish Setup for Your First Page",

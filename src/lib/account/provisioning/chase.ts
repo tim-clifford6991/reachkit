@@ -21,6 +21,7 @@
 // after the send: a mail sent and not stamped is one duplicate at the next
 // tick, and a mail stamped and not sent is a founder who is never written
 // to at all.
+import { founderPlaceOf } from "@/lib/account/offer/places";
 import { sendEmail } from "@/lib/mail/send";
 import { buildChaseWithLink, buildChaseWithoutLink } from "@/lib/mail/templates/account";
 import { accountStore } from "../store";
@@ -48,7 +49,8 @@ export async function chaseSignIn(sessionId: string, now: Date = new Date()): Pr
   if (account.sign_in_chased_at !== null) return { chased: false, because: "already_chased" };
 
   const link = await issueSignInLink({ userId: account.id, to: account.email });
-  const mail = link.issued ? buildChaseWithLink({ href: link.url }) : buildChaseWithoutLink();
+  const place = (await founderPlaceOf(account.id, null))?.place?.place ?? null;
+  const mail = link.issued ? buildChaseWithLink({ href: link.url, place }) : buildChaseWithoutLink({ place });
 
   const sent = await sendEmail({
     kind: "account",

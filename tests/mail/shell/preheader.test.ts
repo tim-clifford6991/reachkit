@@ -98,7 +98,7 @@ describe("every arm of a kind names its preheader", () => {
   });
 
   it("a founder past setup is told the step left, not to finish setup", () => {
-    const mail = buildSetupReminder({ signInHref: "https://x/signin", connect: { written: true, provider: null } });
+    const mail = buildSetupReminder({ signInHref: "https://x/signin", connect: { written: true, provider: null }, at: new Date() });
     expect(mail.preheader).toBe("mail.setupReminder.connectAny");
   });
 
