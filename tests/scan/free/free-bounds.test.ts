@@ -197,6 +197,17 @@ describe("one network's day (issue 885)", () => {
   });
 });
 
+describe("the admission order", () => {
+  it("where two steps refuse at once, the earlier one in the order wins, whichever read lands first", async () => {
+    const at = START.toISOString();
+    for (let i = 0; i < FREE_BOUNDS.scansPerIpPerHour; i++) {
+      rows.push({ id: `held-${i}`, domain: "held.example.com", tier: "free", network_hash: NETWORK_A, created_at: at, status: i === 0 ? "running" : "done" });
+    }
+    const admission = await admitFreeScan({ domain: "next.example.com" as CanonicalDomain, network: NETWORK_A });
+    expect(admission).toMatchObject({ refuse: "in_flight", sameDomain: false });
+  });
+});
+
 describe("one domain's day (issue 885)", () => {
   const DOMAIN = "acme.example.com";
 

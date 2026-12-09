@@ -23,7 +23,7 @@
 // report withdrawn on the site owner's written request is shown to nobody,
 // including the visitor whose scan would otherwise have started one. Row 3
 // outranks rows 4–6 because a stored report is a thing to read: a refusal
-// or a cooldown then travels as a *notice beside the report* (the arms
+// then travels as a *notice beside a report that offers a scan* (the arms
 // `AddressNotice` carries), never as a screen that hides what was already
 // measured.
 //
@@ -141,10 +141,9 @@ function controlFor(a: {
  *  thing comes first. A refusal in force is what just happened to *this*
  *  visitor and outranks the report's own history, with one exception
  *  (issue 1392): a report whose site's pages were kept from the reader by
- *  bot protection says that first. The refusal is read on every visit, so
- *  it is shown to a visitor who asked for no scan, and it explains none of
- *  what the report in front of them is missing; the protection line does.
- *  The control a refusal suppresses stays suppressed either way.
+ *  bot protection says that first, since the refusal explains none of what
+ *  the report in front of them is missing. The control a refusal suppresses
+ *  stays suppressed either way.
  *
  *  An incomplete report either names every driver it could not measure or
  *  shows no notice at all (#541) — there is no third state in which the
@@ -198,12 +197,10 @@ function correctionStateOf(report: StoredReport): { failed: boolean; retryOffere
 
 /**
  * The one resolution. Takes the segment as written and the visitor's
- * network key, and answers with exactly one arm.
- *
- * `admitFreeScan` is asked **before** the stored report is read only in
- * the sense that both are needed: the read decides row 3 and the admission
- * decides rows 2 and 4–6, and neither consumes an allowance — admission
- * checks, `claimFreeScanSlot` consumes, and nothing here calls that.
+ * network key, and answers with exactly one arm. Admission is asked only
+ * where its answer can change what is drawn: no report, or a report that
+ * would offer a scan. It only checks; `claimFreeScanSlot` consumes, and
+ * nothing here calls that.
  */
 export async function resolveAddress(a: {
   rawSegment: string;
@@ -217,6 +214,14 @@ export async function resolveAddress(a: {
   if (!parsed.ok) return { kind: "malformed", problem: parsed.problem, value: a.rawSegment };
   const domain: CanonicalDomain = parsed.domain;
 
+  const [removal, shown] = await Promise.all([
+    removalOf(domain),
+    readShownReport(domain).then(
+      (report) => ({ ok: true as const, report }),
+      () => ({ ok: false as const })
+    ),
+  ]);
+
   // 2. Removed — outranks everything below, including a stored report.
   //
   // Asked of the removal table directly, and **not** read off admission's
@@ -224,17 +229,12 @@ export async function resolveAddress(a: {
   // it cannot reach refuses the scan — which is right for spending money
   // and wrong here: this arm renders REQ-002 c3's sentence, which asserts
   // that a written removal request was received. An outage must not tell
-  // every visitor their report was taken down at their own request. A read
-  // that cannot be answered is therefore *not* a removal — the same
-  // fail-open the 410 rewrite uses, so the two cannot disagree about which
-  // domains are removed.
-  if (await removedForCertain(domain)) return { kind: "removed", domain };
+  // every visitor their report was taken down at their own request.
+  if (removal === "removed") return { kind: "removed", domain };
+  const admit = () => admitFreeScan({ domain, network: a.network, removalClear: removal === "clear" });
 
-  const admission = await admitFreeScan({ domain, network: a.network });
-  const refusal = "admit" in admission ? null : refusalOf(admission, now);
-
-  // 3. A current report is a thing to read; a refusal or a cooldown beside
-  //    it is a notice, never a screen that hides it.
+  // 3. A current report is a thing to read; a refusal beside it is a
+  //    notice, never a screen that hides it.
   //
   // A read that cannot be answered is not "no report": we do not know
   // whether one exists, and the two arms below that would follow from
@@ -242,31 +242,27 @@ export async function resolveAddress(a: {
   // that may already have a report, and rendering nothing would answer a
   // report address with an unhandled error, which REQ-001 c5 forbids
   // absolutely. What is true is that we cannot serve this report now.
-  let report: StoredReport | null;
-  try {
-    report = await readShownReport(domain);
-  } catch {
-    return { kind: "refused", domain, refusal: { reason: "unavailable" } };
-  }
+  if (!shown.ok) return { kind: "refused", domain, refusal: { reason: "unavailable" } };
+  const report = shown.report;
   if (report !== null) {
     const correction = correctionStateOf(report);
     const offer = correctionOfferOn(report, now);
+    const correctionRetryOffered = correction.retryOffered && offer.offered;
+    // A report that offers no scan is not told why a scan would be refused.
+    const offersScan = controlFor({ report, correctionRetryOffered, refused: false, now }).kind !== "none";
     // A logo read that fails draws the letter tile, never an error.
-    const [differently, hasLogo, written] = await Promise.all([
+    const [admission, differently, hasLogo, written] = await Promise.all([
+      offersScan ? admit() : null,
       readsDifferently(report.scanId),
       hasSiteLogo(domain).catch(() => false),
       writtenPageOf(report),
     ]);
+    const refusal = admission === null || "admit" in admission ? null : refusalOf(admission, now);
     return {
       kind: "report",
       report,
       notice: noticeFor({ report, refusal, correctionFailed: correction.failed }),
-      control: controlFor({
-        report,
-        correctionRetryOffered: correction.retryOffered && offer.offered,
-        refused: refusal !== null,
-        now,
-      }),
+      control: controlFor({ report, correctionRetryOffered, refused: refusal !== null, now }),
       correction: offer,
       readsDifferently: differently,
       hasLogo,
@@ -274,9 +270,12 @@ export async function resolveAddress(a: {
     };
   }
 
+  const admission = await admit();
+  if ("admit" in admission) return { kind: "starting", domain };
+
   // 4. A scan for *this* domain is already running: join it rather than
   //    starting a second (REQ-003 c7).
-  if (!("admit" in admission) && admission.refuse === "in_flight" && admission.sameDomain) {
+  if (admission.refuse === "in_flight" && admission.sameDomain) {
     const scanId = admission.runningScanId;
     if (scanId !== undefined) return { kind: "scanning", domain, scanId };
     return { kind: "starting", domain };
@@ -284,11 +283,10 @@ export async function resolveAddress(a: {
 
   // 5. A scan here failed inside the cooldown window: one line, one manual
   //    retry, nothing automatic (REQ-001 c16).
-  if (!("admit" in admission) && admission.refuse === "cooldown") {
-    return { kind: "cooldown", domain };
-  }
+  if (admission.refuse === "cooldown") return { kind: "cooldown", domain };
 
   // 6. Any other refusal, with no stored report to put it beside.
+  const refusal = refusalOf(admission, now);
   if (refusal !== null) return { kind: "refused", domain, refusal };
 
   // 7. Nothing here yet, and nothing in the way.
@@ -308,18 +306,16 @@ async function writtenPageOf(report: StoredReport): Promise<{ report?: StoredRep
   }
 }
 
-/** Whether this domain's report was withdrawn on a written request, as a
- *  fact and not as an inference. A read that cannot be answered is
- *  `false`: the report renders, which is the wrong answer for a removed
- *  domain and the only one that does not take every live report down with
- *  the database. The rewrite applies the same rule to the same read before
- *  this runs; this is the second half of it, for a render that reaches the
- *  page another way. */
-async function removedForCertain(domain: CanonicalDomain): Promise<boolean> {
+/** The takedown list's answer for this domain. A read that cannot be
+ *  answered is `unknown`, never `removed`: the report renders, which is the
+ *  only answer that does not take every live report down with the database,
+ *  and admission then keeps its own fail-closed read. The rewrite applies
+ *  the same rule to the same read before this runs. */
+async function removalOf(domain: CanonicalDomain): Promise<"removed" | "clear" | "unknown"> {
   try {
-    return await isDomainRemoved(domain);
+    return (await isDomainRemoved(domain)) ? "removed" : "clear";
   } catch {
-    return false;
+    return "unknown";
   }
 }
 

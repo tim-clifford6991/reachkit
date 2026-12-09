@@ -1,4 +1,4 @@
-// Free-scan admission: `admitFreeScan` only checks (every render of a report address asks), `claimFreeScanSlot` consumes; both run `evaluateAdmission`, so the order exists once.
+// Free-scan admission: `admitFreeScan` only checks (a report address asks only where it offers a scan), `claimFreeScanSlot` consumes; both run `evaluateAdmission`, so the order exists once.
 // Order: removed → cooldown → switched off / daily ceiling → in-flight → hourly → network's day → domain's day. The last two live here, not in the route, because `POST /api/scan` calls `claimFreeScanSlot` directly.
 // PostgREST cannot hold a serialisable transaction, so two concurrent claims are settled by the partial unique index of one `running` scan per network; the loser is an `in_flight` refusal.
 // The removal table and `scans.network_hash`/`from_incomplete_rescan` are missing from the generated `Database` type, so those calls go through `untyped` below.
@@ -367,74 +367,60 @@ function finish<T extends Admission>(
   return result;
 }
 
-/** The admission order, stated once for `admitFreeScan` and `claimFreeScanSlot`. It does not log, so a caller that discards the result cannot double-log. */
+/** The admission order, stated once for `admitFreeScan` and `claimFreeScanSlot`. Every read starts at once and the walk keeps the order, so the earliest refusal wins whichever read lands first. It does not log, so a caller that discards the result cannot double-log. */
 async function evaluateAdmission(
   client: Client,
   domain: CanonicalDomain,
-  network: NetworkKey
+  network: NetworkKey,
+  removalClear = false
 ): Promise<{ result: Admission; step: FreeStep; fills: FreeScanBound | null }> {
-  // Step 1, outside the handler: a removal read that errors refuses, because failing open would serve a removed report.
-  let removed: boolean;
-  try {
-    removed = await isRemovedWith(client, domain);
-  } catch {
-    return { result: { refuse: "removed" }, step: "removed", fills: null };
-  }
-  if (removed) return { result: { refuse: "removed" }, step: "removed", fills: null };
-
-  // Steps 2–6 fail closed: any read error refuses and the log names the step that threw.
-  let step: FreeStep = "cooldown";
-  try {
-    const cooldown = await checkCooldown(client, domain);
-    if (cooldown) return { result: cooldown, step: "cooldown", fills: null };
-
-    step = "switched_off";
-    if (env.KILL_SWITCH) return { result: { refuse: "switched_off" }, step: "switched_off", fills: null };
-
+  const networkDaily = checkNetworkDaily(client, network);
+  const domainDaily = checkDomainDaily(client, domain);
+  const order: readonly (readonly [FreeStep, Admission | null | Promise<Admission | null>])[] = [
+    // A removal read that errors refuses as removed, because failing open would serve a removed report.
+    ["removed", removalClear ? null : isRemovedWith(client, domain).then((r) => (r ? { refuse: "removed" } : null), () => ({ refuse: "removed" }))],
+    ["cooldown", checkCooldown(client, domain)],
+    ["switched_off", env.KILL_SWITCH ? { refuse: "switched_off" } : null],
     // `daily` asks the spend ceiling (BUILD §6.5) before BUILD §11's free-scan count; both settle on the same refusal.
-    step = "daily";
-    const dailySpend = await checkDailySpend();
-    if (dailySpend) return { result: dailySpend, step: "daily", fills: null };
-
-    const daily = await checkDaily(client);
-    if (daily) return { result: daily, step: "daily", fills: null };
-
-    step = "in_flight";
-    const inFlight = await checkInFlight(client, network, domain);
-    if (inFlight) return { result: inFlight, step: "in_flight", fills: null };
-
-    step = "hourly";
-    const hourly = await checkHourly(client, network);
-    if (hourly) return { result: hourly, step: "hourly", fills: null };
-
+    ["daily", checkDailySpend()],
+    ["daily", checkDaily(client)],
+    ["in_flight", checkInFlight(client, network, domain)],
+    ["hourly", checkHourly(client, network)],
     // The widest windows go last, so a visitor is never sent away with a day's wait for an hour's cause.
-    step = "network_daily";
-    const networkDaily = await checkNetworkDaily(client, network);
-    if (networkDaily.result) return { result: networkDaily.result, step: "network_daily", fills: null };
+    ["network_daily", networkDaily.then((d) => d.result)],
+    ["domain_daily", domainDaily.then((d) => d.result)],
+  ];
+  // Fail closed: a read that threw refuses as unreadable, naming its step, unless an earlier step already refused.
+  const steps = await Promise.all(
+    order.map(async ([step, read]) => {
+      try {
+        return { step, result: await read };
+      } catch {
+        return { step, result: { refuse: "unreadable" } as const };
+      }
+    })
+  );
+  const refused = steps.find((s) => s.result !== null);
+  if (refused?.result) return { result: refused.result, step: refused.step, fills: null };
 
-    step = "domain_daily";
-    const domainDaily = await checkDomainDaily(client, domain);
-    if (domainDaily.result) return { result: domainDaily.result, step: "domain_daily", fills: null };
-
-    // Where this claim takes a count to its bound the owner is told, once even where it fills both.
-    const fills: FreeScanBound | null = networkDaily.fills
-      ? "network-day"
-      : domainDaily.fills
-        ? "domain-day"
-        : null;
-    return { result: { admit: true }, step: "none", fills };
-  } catch {
-    return { result: { refuse: "unreadable" }, step, fills: null };
-  }
+  // Where this claim takes a count to its bound the owner is told, once even where it fills both.
+  const fills: FreeScanBound | null = (await networkDaily).fills
+    ? "network-day"
+    : (await domainDaily).fills
+      ? "domain-day"
+      : null;
+  return { result: { admit: true }, step: "none", fills };
 }
 
-/** Free of side effects: every render of a report address calls it, and a render must never consume an allowance. */
+/** Free of side effects: every render of a report address that offers a scan calls it, and a render must never consume an allowance.
+ *  `removalClear` is the caller's own answered read of the takedown list, so it is not asked twice. */
 export async function admitFreeScan(a: {
   domain: CanonicalDomain;
   network: NetworkKey;
+  removalClear?: boolean;
 }): Promise<Admission> {
   const client = dbAdmin();
-  const { result, step } = await evaluateAdmission(client, a.domain, a.network);
+  const { result, step } = await evaluateAdmission(client, a.domain, a.network, a.removalClear);
   return finish(result, step, a.network, a.domain);
 }
 
