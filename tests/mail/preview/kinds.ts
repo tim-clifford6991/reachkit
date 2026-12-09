@@ -66,7 +66,7 @@ const PREVIEW_TELLING = {
 } as unknown as TellableTelling;
 
 const PREVIEW_PAGE: DraftReadyPage = {
-  title: "How to choose onboarding software",
+  title: "How to Choose Onboarding Software",
   markdown:
     "Pick the tool your team will actually open on day one: the one that fits how you " +
     "already work, not the one with the longest feature list.\n\n" +
@@ -391,15 +391,15 @@ export async function composeRetentionPreview(
   const mail = await (async () => {
     switch (kind) {
       case "payment-failed":
-        return (await import("../../../src/lib/mail/templates/payment-failed")).buildPaymentFailed({ price: "€49" });
+        return (await import("../../../src/lib/mail/templates/payment-failed")).buildPaymentFailed({ price: "€49", launch: true, at: new Date() });
       case "cancellation":
         return (await import("../../../src/lib/mail/templates/cancellation")).buildCancellation({
-          accessEndsOn: "2026-10-08",
+          accessEndsOn: "Oct 8, 2026",
           launchPrice: "€49",
           at: new Date(),
         });
       case "win-back":
-        return (await import("../../../src/lib/mail/templates/win-back")).buildWinback({ email });
+        return (await import("../../../src/lib/mail/templates/win-back")).buildWinback({ email, at: new Date("2027-02-01T09:00:00Z"), page: { draftId: "preview", ...PREVIEW_PAGE, liveUrl: PUBLISHED_TELLING.liveUrl, offline: true } });
     }
   })();
   return composeMail({ kind, ...mail });

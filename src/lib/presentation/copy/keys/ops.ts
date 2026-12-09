@@ -4,6 +4,7 @@
 import type { CopyPartition } from "../registry.ts";
 
 export const OPS_COPY = Object.freeze({
+  "mail.ops.pill": "Owner alert",
   "ops.cost-drift.week": "These sources were billed more than {over} times what we estimated for the same calls last week. The caps still decide on the estimates, so the price book needs updating.",
   "ops.cost-drift.fact.source": "Source",
   "ops.cost-drift.fact.billed": "Billed",

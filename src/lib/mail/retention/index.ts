@@ -66,7 +66,7 @@ export async function sendPaymentFailed(userId: string, now: Date = new Date()):
     logTouch({ kind, subjectId: userId, outcome: "price-unread" });
     return { sent: false, kind, reason: "price-unread" };
   }
-  const mail = buildPaymentFailed({ price: euros(plan.cents) });
+  const mail = buildPaymentFailed({ price: euros(plan.cents), launch: plan.launch, at: now });
   const result = await sendEmail({ kind, to: account.email, event: `${userId}/${account.paidThrough.toISOString()}`, ...mail });
   if (!result.sent) return withheld(kind, userId, result);
   await store.stampAccount(userId, "payment_failed_mailed_at", now);
@@ -103,7 +103,9 @@ export async function sendWinback(userId: string, now: Date = new Date()): Promi
   if (account === null || !winbackDue({ account, now })) return notDue(kind, userId);
 
   // Besides a resume, the address-wide opt-out stops the win-back: `sendEmail` asks the suppression store for this kind.
-  const mail = buildWinback({ email: account.email, at: now });
+  // A page that cannot be read costs the frame, never the mail.
+  const page = await store.lastPage(userId, now).catch(() => null);
+  const mail = buildWinback({ email: account.email, at: now, page });
   const result = await sendEmail({ kind, to: account.email, event: userId, ...mail });
   if (!result.sent) return withheld(kind, userId, result);
   await store.stampAccount(userId, "winback_sent_at", now);
