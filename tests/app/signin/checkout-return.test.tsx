@@ -33,11 +33,14 @@ describe("a checkout return's sign-in screen", () => {
     expect(html).not.toContain(copy("chrome.nav.pricing"));
   });
 
-  it("is the plain screen with exactly that one line added", () => {
+  it("is the plain screen with that one line added and no way to a new account", () => {
     const withLine = render(markerOf());
     const plain = render({});
     expect(plain).not.toContain(LINE);
-    expect(withLine.replace(`<p class="text-sm text-base-content/70">${LINE}</p>`, "")).toBe(plain);
+    expect(withLine).not.toContain(copy("signin.new"));
+    const at = plain.indexOf(copy("signin.new"));
+    const withoutLink = plain.slice(0, plain.lastIndexOf("<a ", at)) + plain.slice(plain.indexOf("</a>", at) + "</a>".length);
+    expect(withLine.replace(`<p class="text-sm text-base-content/70">${LINE}</p>`, "")).toBe(withoutLink);
   });
 
   it.each<Record<string, string>>([{ from: "elsewhere" }, { link: "dead" }])("no line without the marker: %j", (params) => {

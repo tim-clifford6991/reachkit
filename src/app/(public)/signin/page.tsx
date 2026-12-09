@@ -200,10 +200,12 @@ export default function SignInPage(props: {
               ) : null}
               <p className={LEAD}>{copy(linkOpen ? "signin.link_open" : "signin.body")}</p>
               {askForLink(copy("signin.field.label"), copy("signin.submit.label"))}
-              {/* A visitor who never paid has no account: the way in is the free scan. */}
-              <Link href={`/#${FIELD_SECTION_ID}`} className={`link link-hover inline-flex min-h-11 items-center self-start text-sm ${QUIET}`}>
-                {copy("signin.new")}
-              </Link>
+              {/* A visitor who never paid has no account: the way in is the free scan. A buyer back from checkout would read it as "pay again". */}
+              {fromCheckout || fromPaid ? null : (
+                <Link href={`/#${FIELD_SECTION_ID}`} className={`link link-hover inline-flex min-h-11 items-center self-start text-sm ${QUIET}`}>
+                  {copy("signin.new")}
+                </Link>
+              )}
             </>
           )}
         </div>

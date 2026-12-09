@@ -632,5 +632,5 @@ export const CHROME_COPY = Object.freeze({
   "tools.tag.twitter-card.name": "the X card",
   "answers.short": "Short Answer",
   "gone.head": "This Page Is Gone",
-  "gone.line": "This page is gone. Your free scan shows where your buyers go instead.",
+  "gone.line": "Your free scan shows where your buyers go instead.",
 }) satisfies CopyPartition;
