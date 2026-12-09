@@ -237,7 +237,7 @@ events: `weekly/refresh/subject` with `first: true` when a setup completes (`src
 `publish/verify` after a publication (`src/jobs/engine.ts`), and `scan/finish-reads` after a free
 pass that left searches unread (`src/lib/scan/run.ts`), and `lead/first-page` for each new lead (`src/lib/mail/leads/capture.ts`).
 
-#### The box's trigger: adding a test site, its re-run and test write
+#### The box's trigger: adding a test site, its re-run and test write, and clearing a report
 
 `POST /api/ops/trigger` (`src/lib/ops/trigger.ts`) sends only the two test-site events below, only
 for the one `sites` row whose domain is the body's `"domain"` and whose `is_test` is true, and
@@ -260,6 +260,20 @@ day.
 curl -sS -X POST https://reachkit.app/api/ops/trigger \
   -H "Authorization: Bearer $(cat /root/ops/reachkit/secrets/box-trigger.secret)" \
   -H 'content-type: application/json' -d '{"kind":"test","domain":"reachkit.app"}'
+```
+
+**Clearing a report after a hand edit.** `/scan/{domain}` and `/scans` are cached under the tags `report:<domain>` and
+`gallery` (`src/lib/scan/report-cache.ts`), and every writer in the app clears them. An edit made outside the app (a
+takedown row in `domain_blocks`, the undo below, or a data migration or backfill that rewrites `report`) is cleared with
+`{"kind":"revalidate","domains":["<domain>", …]}` (1 to 50 domains). It is authenticated like the others and answered
+before the switch and the window, has no cap, sends nothing and spends nothing: one `ops_events` row of kind `box_trigger`
+(no site, code `revalidate:<n>`, read `{domains}`), then 200 `{kind, code, domains}`. A domain that does not parse, or 51,
+answers 400.
+
+```bash
+curl -sS -X POST https://reachkit.app/api/ops/trigger \
+  -H "Authorization: Bearer $(cat /root/ops/reachkit/secrets/box-trigger.secret)" \
+  -H 'content-type: application/json' -d '{"kind":"revalidate","domains":["<domain>"]}'
 ```
 
 **Adding a test site.** `{"kind":"site","domain":"<domain>","country":"<GB|IE|US|AU|CA|DE|AT|CH>","zone":"<IANA zone>","place":"<city>"}`
@@ -803,6 +817,8 @@ update scans set report = report->'previous', score = (report->'previousColumns'
        status = report->'previousColumns'->>'status', drivers = report->'previousColumns'->'drivers'
  where id = '<scan id>' and report ? 'previous';
 ```
+
+Then clear its report with the box trigger's `revalidate` call (§ The box's trigger) for the scan's domain.
 
 ### Measuring how pages read
 

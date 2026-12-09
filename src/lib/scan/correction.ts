@@ -7,6 +7,7 @@ import type { CorrectionState } from "@/lib/market/coherence/state";
 import type { ReportFacts } from "@/lib/market/coherence/offer";
 import { isDomainRemoved } from "./admission";
 import type { CanonicalDomain } from "./domain";
+import { invalidateReport } from "./report-cache";
 
 /** The scan pipeline's entry point as this seam calls it (BUILD §6.3): one pipeline with the tier as a parameter, `correctionOf` the category the reader corrected to,
  *  and the visitor's network. A correction re-measures inside the scan it corrects: no ceiling override, no deadline. */
@@ -150,11 +151,13 @@ export async function advanceCorrectionState(a: {
   to: CorrectionState;
 }): Promise<boolean> {
   const { data, error } = await untyped(dbAdmin())
-    .from<{ id: string }>("scans")
+    .from<{ id: string; domain: string }>("scans")
     .update({ correction_state: a.to })
     .eq("id", a.scanId)
     .eq("correction_state", a.from)
-    .select("id");
+    .select("id, domain");
   if (error) throw new Error(error.message);
-  return Array.isArray(data) && data.length === 1;
+  const won = data?.length === 1 ? data[0] : undefined;
+  if (won !== undefined) invalidateReport(won.domain);
+  return won !== undefined;
 }

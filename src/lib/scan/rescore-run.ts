@@ -15,6 +15,7 @@ import { AI_ANSWER_SOURCES, AI_OVERVIEW_TEXT_MAX_CHARS } from "@/lib/vendors/dat
 import { OWN_FETCH_SOURCE } from "@/lib/measure/own-fetch";
 import { checked, factsLoader, type MinimalClient, type MinimalResult } from "./fetch-facts";
 import { readStoredReport } from "./report";
+import { invalidateReport } from "./report-cache";
 import { pageAnswerKeys } from "./page-rivals";
 import { withdrawnSitesOf, type SiteWithdrawal } from "./rescore-blank";
 import { readingLines } from "./rescore-reading";
@@ -498,14 +499,13 @@ export async function rescoreStored(store: RescoreStore, o: RescoreOptions): Pro
   let written: { scans: number; left: string[]; names: number } | null = null;
   if (o.apply && held === null) {
     written = { scans: 0, left: [], names: 0 };
-    const at = o.at.toISOString();
     for (const row of rows.filter(moves)) {
-      if (await store.writeScan(scanWriteOf(row, at, o.version))) written.scans += 1;
+      if (await store.writeScan(scanWriteOf(row, o.at.toISOString(), o.version))) written.scans += 1;
       else written.left.push(row.scan.id);
     }
-    for (const { site, moved } of movedSites) await store.writeSite(siteWrite(site, moved, o));
-    for (const w of withdrawn) await store.writeSite(w);
+    for (const w of [...movedSites.map(({ site, moved }) => siteWrite(site, moved, o)), ...withdrawn]) await store.writeSite(w);
     for (const name of renamed) if (await store.writeProfileName(name)) written.names += 1;
+    invalidateReport([...rows.filter(moves).map((row) => row.scan.domain), ...renamed.map((name) => name.domain)]);
     stale = standing;
     if (written.left.length > 0) {
       // A scan written since it was read may now read as the code does, or not.

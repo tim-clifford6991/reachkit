@@ -13,6 +13,7 @@ import { storedSiteName } from "@/lib/site-profile/site-name";
 import { PAID_SERP_FANOUT } from "./budgets";
 import { cardsOf, reachOfReport } from "./cards";
 import { localeOfReport, readStoredReport, type StoredReport } from "./report";
+import { invalidateReport } from "./report-cache";
 import { same, type ReportChange } from "./rescore";
 import { rescoreRow, type ScanWrite, type StoredRead, type StoredScanRow } from "./rescore-run";
 import { answersSectionOf, sectionMissingOf } from "./sections";
@@ -228,6 +229,7 @@ export async function finishReads(
     at: a.now.toISOString(),
     by: `finish-reads@${a.version}`,
   });
+  if (written) invalidateReport(report.domain);
   const read = [...cells.values()].filter((cell) => cell.kind !== "unmeasured").length;
   const left = [...cells.values()].filter(pending).length;
   const measuredOf = serps.filter((serp) => serp.kind !== "unmeasured").length;
