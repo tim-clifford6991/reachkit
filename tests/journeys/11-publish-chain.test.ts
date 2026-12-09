@@ -20,10 +20,10 @@
 // hourly `publish/retry` tick through `runJob()` — §7's "an untouched draft
 // publishes at window end"), the state machine and its guards, the claim,
 // the hosted adapter, the hosted edge (`resolveHost`, the page route, the
-// index, `/sitemap.xml`, `/robots.txt`, `hostedAnswer` and the `410`
-// route), the one Markdown renderer, `publish/verify` through `runJob()`
+// index, `/sitemap.xml`, `/robots.txt` and the article route that answers
+// 200, 404 and 410), the one Markdown renderer, `publish/verify` through `runJob()`
 // with §9's four checks, the `draft-ready` and `published` mails through
-// the real compose shell, and `unpublish()`.
+// the real compose shell, and the customer's Stop and Put back.
 //
 // **What is doubled, each at the last line of our own code:**
 //
@@ -87,9 +87,9 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => client, db: () => client }));
 
 vi.mock("@/lib/presentation/copy", async (importOriginal) => (await import("./harness")).copyByKey(importOriginal));
 
-/** The hosted adapter clears the edge's cache tags on delivery; outside a
- *  request there is no cache, which that module already tolerates. */
-vi.mock("next/cache", async () => (await import("./harness")).nextCache());
+/** The cache tags the hosted edge's writers clear, recorded so a stop and a put-back are shown to clear the page. */
+const cleared = vi.hoisted(() => [] as string[]);
+vi.mock("next/cache", async () => ({ ...(await import("./harness")).nextCache(), revalidateTag: (tag: string) => void cleared.push(tag) }));
 
 /** The Host a request to the hosted edge carries. The page route reads it
  *  through `next/headers`, exactly as it does in the deployment. */
@@ -150,13 +150,11 @@ const [{ setBillingStore, supabaseBillingStore }, { payingStore }] = [await impo
 const { publishRetry } = await import("../../src/jobs/publish-retry");
 const { publishVerify } = await import("../../src/jobs/publish-verify");
 const { enterReview } = await import("../../src/lib/publish/attempt/window");
-const { unpublish } = await import("../../src/lib/publish/attempt/unpublish");
-const { hostedAnswer } = await import("../../src/app/(hosted)/edge");
+const { takeDown, putBack } = await import("../../src/lib/publish/attempt/take-down");
 const { GET: sitemapRoute } = await import("../../src/app/(hosted)/sitemap.xml/route");
 const { GET: robotsRoute } = await import("../../src/app/(hosted)/robots.txt/route");
-const goneRoute = await import("../../src/app/(hosted)/hosted-gone/route");
 const hostedPage = await import("../../src/app/(hosted)/hosted-page/[[...slug]]/page");
-const articleRoute = await import("../../src/app/(hosted)/hosted-article/[slug]/route");
+const articleRoute = await import("../../src/app/(hosted)/hosted-live/[host]/[hour]/[slug]/route");
 const { __setVendorTransportForTesting } = await import("../../src/lib/mail/vendor/resend");
 const { HOSTED_GONE_STATUS } = await import("../../src/lib/config/constants");
 const { listHash } = await import("../../src/lib/generate/claims/hash");
@@ -324,14 +322,8 @@ function seedTheDatabase(): void {
  *  it, the route's own `generateMetadata` in the head and its render in the
  *  body. Nothing here writes markup of its own beyond that shell. */
 async function servedDocument(host: string, slug: string | null): Promise<{ status: number; body: string }> {
-  const answer = await hostedAnswer(host, slug === null ? "/" : `/${slug}`);
-  if (answer === "gone") {
-    const response = await goneRoute.GET();
-    return { status: response.status, body: await response.text() };
-  }
   if (slug !== null) {
-    const request = new Request(`https://${host}/${slug}`, { headers: { host } });
-    const response = await articleRoute.GET(request, { params: Promise.resolve({ slug }) });
+    const response = await articleRoute.GET(new Request(`https://${host}/${slug}`), { params: Promise.resolve({ host, hour: "0", slug }) });
     return { status: response.status, body: await response.text() };
   }
 
@@ -469,7 +461,6 @@ describe("the publish chain, end to end (issue 888)", () => {
       expect(live.body).not.toContain("reachkit.app");
       // An address this site never published at is not a page, and is not
       // `gone` either — nothing was ever there.
-      expect(await hostedAnswer(FIRST_HOST, "/never-published")).toBe("page");
       expect((await servedDocument(FIRST_HOST, "never-published")).status).toBe(404);
 
       // The index at the root lists it, and the sitemap carries exactly it.
@@ -514,14 +505,12 @@ describe("the publish chain, end to end (issue 888)", () => {
       // ── 6. Taken down: the address answers 410, and nothing lists it.
       const takenDownAt = new Date(checkedAt.getTime() + HOUR);
       vi.setSystemTime(takenDownAt);
-      expect(await unpublish({ draftId: DRAFT_ID, by: { kind: "customer", userId: USER_ID } })).toEqual({
-        ok: true,
-        outcome: "removed",
-      });
+      cleared.length = 0;
+      expect(await takeDown({ draftId: DRAFT_ID, userId: USER_ID })).toEqual({ ok: true });
       expect(draft().state).toBe("unpublished");
+      expect(cleared).toEqual(expect.arrayContaining([`hosted:site:${SITE_ID}`, `hosted:page:${publication().id}`]));
       expect(publication().unpublished_at).toBe(takenDownAt.toISOString());
 
-      expect(await hostedAnswer(FIRST_HOST, `/${SLUG}`)).toBe("gone");
       const gone = await servedDocument(FIRST_HOST, SLUG);
       expect(gone.status).toBe(HOSTED_GONE_STATUS);
       expect(gone.body.toLowerCase()).not.toContain("reachkit");
@@ -531,6 +520,12 @@ describe("the publish chain, end to end (issue 888)", () => {
       const after = await answerFor(`https://${FIRST_HOST}/sitemap.xml`);
       expect(after.body).not.toContain("<loc>");
       expect((await servedDocument(FIRST_HOST, null)).body).toContain("hosted.index.empty");
+
+      // Put back inside its window: cleared again, and the very next read is the page.
+      cleared.length = 0;
+      expect(await putBack({ draftId: DRAFT_ID, userId: USER_ID })).toEqual({ ok: true });
+      expect(cleared).toEqual(expect.arrayContaining([`hosted:site:${SITE_ID}`, `hosted:page:${publication().id}`]));
+      expect((await servedDocument(FIRST_HOST, SLUG)).status).toBe(200);
 
       // Nothing on the way degraded.
       expect(runs.filter((run) => run.outcome.outcome === "degraded")).toEqual([]);
@@ -561,9 +556,9 @@ describe("the publish chain, end to end (issue 888)", () => {
       expect(moved.status).toBe(200);
       expect(moved.body).toContain(`<link rel="canonical" href="https://${MOVED_HOST}/${SLUG}"`);
       expect(moved.body).toContain(TITLE);
-      // A publication read that fails says nothing about the page: 503, retried, never a 404 a crawler drops.
+      // A publication read that fails says nothing about the page: it throws, so the cache keeps its last good copy.
       db.unreadable.add("publications");
-      expect((await servedDocument(MOVED_HOST, SLUG)).status).toBe(503);
+      await expect(servedDocument(MOVED_HOST, SLUG)).rejects.toThrow();
       db.unreadable.delete("publications");
       const listed = await answerFor(`https://${MOVED_HOST}/sitemap.xml`);
       expect([...listed.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])).toEqual([
@@ -574,7 +569,6 @@ describe("the publish chain, end to end (issue 888)", () => {
       // The old host is no longer a host ReachKit serves: 404, and never
       // 410 — nothing was taken down, the page is live — and never another
       // site's page.
-      expect(await hostedAnswer(FIRST_HOST, `/${SLUG}`)).toBe("page");
       expect((await servedDocument(FIRST_HOST, SLUG)).status).toBe(404);
 
       // And the 24-hour check reads the address the page answers at now, so

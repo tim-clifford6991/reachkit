@@ -1,4 +1,4 @@
-// BUILD §9 — the hosted edge's one read before its cache: a host's destination, site, owner and addresses together.
+// BUILD §9 — the hosted edge's one read: a host's destination, site, owner and addresses together.
 import { publishDb } from "../../db";
 import { addressOf, type AddressRow, type HostedAddress } from "./moved";
 import type { HostedSite } from "./store";
@@ -35,7 +35,7 @@ export interface HostedAnswerRow extends HostedSite {
 }
 
 /** The destination, its site, the owner's deletion and the hosted publications, in one embedded select, because the
- *  edge asks all of them before its cache on every request. `null` where no live destination holds the host, so a host
+ *  edge asks all of them for one address. `null` where no live destination holds the host, so a host
  *  still waiting for DNS has not proved it is this site's and serves nothing; a failed read throws. */
 export async function hostedAnswerRow(host: string): Promise<HostedAnswerRow | null> {
   const name = host.trim().toLowerCase();

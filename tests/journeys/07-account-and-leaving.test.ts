@@ -54,6 +54,8 @@ import type { Publication } from "../../src/lib/publish/types";
 
 const db: FakeDb = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
+const cleared = vi.hoisted(() => [] as string[]); // the hosted cache tags an ending clears
+vi.mock("next/cache", async () => ({ ...(await import("./harness")).nextCache(), revalidateTag: (tag: string) => void cleared.push(tag) }));
 
 // ── The customer's own WordPress ────────────────────────────────────────
 
@@ -142,8 +144,7 @@ const { unpublishWordPress } = await import(
   "../../src/lib/publish/destinations/wordpress/unpublish"
 );
 const { resolveHost, normaliseHost } = await import("../../src/app/(hosted)/resolve-host");
-const { hostedAnswer, pageSlug } = await import("../../src/app/(hosted)/edge");
-const goneRoute = await import("../../src/app/(hosted)/hosted-gone/route");
+const articleRoute = await import("../../src/app/(hosted)/hosted-live/[host]/[hour]/[slug]/route");
 const { COPY } = await import("../../src/lib/presentation/copy/registry");
 const { copy } = await import("../../src/lib/presentation/copy");
 const { __setVendorTransportForTesting } = await import("../../src/lib/mail/vendor/resend");
@@ -323,7 +324,9 @@ describe("settings → cancel → export → erasure, and the pages stop being s
 
     // Paid: the new subscription on the same customer goes onto the same account.
     vendor.subscriptions.set("sub_again", stripeDoubles.subscriptionDouble({ id: "sub_again", customer: CUSTOMER_ID, periodEnd: PAID_THROUGH }));
+    cleared.length = 0; // the countdown is already null, as when the success page's render applied it first
     await expect(billingApi.restartFromCheckout({ userId: USER_ID, customerId: CUSTOMER_ID, subscriptionId: "sub_again" })).resolves.toBe("applied");
+    expect(cleared).toContain(`hosted:site:${SITE_ID}`); // the webhook clears whichever path stamped
     expect(billingDoubles.storedUser(billing)).toMatchObject({ id: USER_ID, stripe_subscription_id: "sub_again", plan_status: "active", cancelled_at: null });
     expect(vendor.chargesCreated).toBe(0);
   });
@@ -415,9 +418,11 @@ describe("settings → cancel → export → erasure, and the pages stop being s
     "erasure takes the pages down, ends the subscription at once, and deletes no row for thirty days",
     async () => {
       const now = new Date();
+      cleared.length = 0;
       const deleted = await deleteAccount({ siteId: SITE_ID, now });
       expect(deleted.ok).toBe(true);
       if (!deleted.ok) throw new Error("unreachable");
+      expect(cleared).toContain(`hosted:site:${SITE_ID}`); // no page was live, so this clear is the tombstone's
 
       // Signed out everywhere, not on this device alone.
       expect(deleted.result.signedOut).toBe(true);
@@ -527,8 +532,7 @@ describe("settings → cancel → export → erasure, and the pages stop being s
 
       const host = `content.${DOMAIN}`;
       expect(normaliseHost(`${host}:443.`)).toBe(host);
-      expect(pageSlug("/a-page")).toBe("a-page");
-      expect(pageSlug("/a/b")).toBeNull();
+      const served = (slug: string) => articleRoute.GET(new Request(`https://${host}/${slug}`), { params: Promise.resolve({ host, hour: "0", slug }) });
 
       // While the account stands and the window is open, the host is the
       // customer's site.
@@ -541,6 +545,11 @@ describe("settings → cancel → export → erasure, and the pages stop being s
       db.rows("users")[0]!.deleted_at = TODAY.toISOString();
       const gone = await resolveHost(host);
       expect(gone).toEqual({ kind: "gone", reason: "account_deleted", siteId: SITE_ID });
+      // And the response itself: 410, unindexed, and carrying nothing of ours — it answers on a domain that is not ours.
+      const response = await served("never-a-page");
+      expect([response.status, response.headers.get("x-robots-tag")]).toEqual([HOSTED_GONE_STATUS, "noindex"]);
+      const body = await response.text();
+      expect(body.toLowerCase()).not.toMatch(/reachkit|<a /);
 
       // The retention window elapsing is the other ending, and it answers
       // the same way.
@@ -555,18 +564,8 @@ describe("settings → cancel → export → erasure, and the pages stop being s
       // A page that was taken down is gone; one that never existed is not,
       // because 410 would be a claim about a page nobody ever served.
       db.rows("sites")[0]!.hosted_serving_ends_at = null;
-      await expect(hostedAnswer(host, "/a-page")).resolves.toBe("gone");
-      await expect(hostedAnswer(host, "/never-a-page")).resolves.toBe("page");
-
-      // And the response itself: 410, uncached, unindexed, and carrying
-      // nothing of ours — it answers on a domain that is not ours.
-      const response = await goneRoute.GET();
-      expect(response.status).toBe(HOSTED_GONE_STATUS);
-      expect(response.headers.get("cache-control")).toBe("no-store");
-      expect(response.headers.get("x-robots-tag")).toBe("noindex");
-      const body = await response.text();
-      expect(body.toLowerCase()).not.toContain("reachkit");
-      expect(body).not.toContain("<a ");
+      expect((await served("a-page")).status).toBe(HOSTED_GONE_STATUS);
+      expect((await served("never-a-page")).status).toBe(404);
     }
   );
 

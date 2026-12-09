@@ -7,10 +7,9 @@
 // which must be asked again on every request still are.
 //
 // It runs in the `layout` project because that is the only project with a
-// built, started, seeded app behind it (`browser.ts`). That a page taken
-// down, a site whose access ended and a host that moved never reach the
-// cached copy is `tests/hosted/container/edge.test.ts`'s: it is decided by
-// the middleware, before the cache, and needs no browser to see.
+// built, started, seeded app behind it (`browser.ts`). What a page taken
+// down or a site whose access ended answers is the journeys' (07, 11): the
+// cached route decides it, and every writer of an ending clears the copy.
 import { describe, expect, it } from "vitest";
 import { BAND_MIN } from "@/ui/layout/bands";
 import { getBaseURL, withPage } from "./browser";
@@ -37,16 +36,16 @@ async function visit(path: string): Promise<{ status: number; headers: Record<st
   });
 }
 
-describe("issue 1242 — a live hosted article is cached, and nothing else on the host is", () => {
+describe("issue 1242 — a hosted article address is cached, and the index is not", () => {
   it(
-    "the article's second answer is a cache hit a CDN may keep for a minute",
+    "the article's second answer is a cache hit a CDN may keep for an hour",
     async () => {
       const first = await visit(`/${PUBLISHER_PAGE.slug}`);
       const second = await visit(`/${PUBLISHER_PAGE.slug}`);
       for (const answer of [first, second]) {
         expect(answer.status).toBe(200);
         expect(answer.html).toContain(PUBLISHER_PAGE.title);
-        expect(answer.headers["cache-control"]).toContain("s-maxage=60");
+        expect(answer.headers["cache-control"]).toContain("s-maxage=3600");
         // No script runs on a cached page, and none carries a nonce that
         // would be one request's served to every other.
         expect(answer.headers["content-security-policy"]).toContain("script-src 'none'");
@@ -62,13 +61,13 @@ describe("issue 1242 — a live hosted article is cached, and nothing else on th
   );
 
   it(
-    "the index and an address with no page are still rendered for each request",
+    "the index is rendered for each request, and an address with no page is a cached 404",
     async () => {
-      for (const path of ["/", "/never-published"]) {
-        const answer = await visit(path);
-        expect(answer.headers["cache-control"], path).toContain("no-store");
-        expect(answer.headers["content-security-policy"], path).toContain("script-src 'none'");
-      }
+      const index = await visit("/");
+      expect(index.headers["cache-control"]).toContain("no-store");
+      const missing = await visit("/never-published");
+      expect(missing.status).toBe(404);
+      for (const answer of [index, missing]) expect(answer.headers["content-security-policy"]).toContain("script-src 'none'");
     },
     TWO_VISITS_MS,
   );

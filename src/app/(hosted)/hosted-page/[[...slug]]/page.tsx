@@ -12,10 +12,8 @@
 // **Why the address is `/hosted-page/{…slug}` and the customer's is not.**
 // `src/middleware.ts` rewrites every request on a `content.` Host — except
 // `/robots.txt` and `/sitemap.xml`, which resolve the Host themselves — to
-// this catch-all, or, for an address that can name a page, to one of the
-// two article routes beside it (`hosted-live/[host]/[slug]` for a page it
-// found live, issue 1242, else `hosted-article/[slug]`; the article both
-// draw is `article.tsx`). A rewrite, never a redirect: the visitor stays at
+// this catch-all, or, for an address that can name a page, to the cached
+// `hosted-live/[host]/[hour]/[slug]` beside it, which draws `article.tsx`. A rewrite, never a redirect: the visitor stays at
 // `content.{their domain}/{slug}`, which is the address the canonical link,
 // the sitemap entry and `publications.live_url` all name. The rewrite is
 // also the authorisation boundary: with it, *no* path on a customer's
@@ -91,8 +89,7 @@ import { indexMetadata } from "./seo";
 
 /** This route is not cached: it reads the Host header and the index's
  *  query. It draws the index and the 404 of an address that cannot name a
- *  page; an article is a static string from its own routes
- *  (`hosted-live/[host]/[slug]`, cached, and `hosted-article/[slug]`). */
+ *  page; an article is a static string from `hosted-live/[host]/[hour]/[slug]`. */
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 

@@ -111,16 +111,14 @@ function goneFor(because: "retention_elapsed" | "account_deleted", siteId: strin
  * What this Host is, to us.
  *
  * One embedded read of the stored host, its site, owner and addresses, then the lifecycle question on it. Nothing here
- * is cached: a `gone` disposition must not outlive the request that found it, because a takedown is immediate (WO-028's
- * NFR) and a cached "serve" would keep a departed customer's pages up. The cached article (issue 1242) does not change
- * that: `src/middleware.ts` asks this again on every request, before the cache, and sends only a host that is a site now
- * to the cached copy.
+ * is cached: the article route caches the answer it draws from this under the host's and site's tags, which every
+ * writer of an ending clears, so a takedown is immediate (WO-028's NFR).
  */
 export async function resolveHost(host: string): Promise<HostDisposition> {
   return (await hostedRead(host)).disposition;
 }
 
-/** `resolveHost`'s disposition and the row it came from, so the edge asks a slug's state without a second read. */
+/** `resolveHost`'s disposition and the row it came from, so the article route asks a slug's state without a second read. */
 export async function hostedRead(host: string): Promise<{ disposition: HostDisposition; row: HostedAnswerRow | null }> {
   const name = normaliseHost(host);
   if (name === "") return { disposition: { kind: "unknown" }, row: null };

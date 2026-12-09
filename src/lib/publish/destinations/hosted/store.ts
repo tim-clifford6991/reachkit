@@ -378,9 +378,8 @@ export type { HostedAddress, HostedAddressState } from "./moved";
 
 const NO_ADDRESS: HostedAddress = Object.freeze({ state: "none", publicationId: null });
 
-/** Live, moved, retired or none at this slug: the 301's and the 410's facts, in one narrow read, since it runs before
- *  routing on every request and must beat the middleware's deadline cold. The states are `addressOf`'s. A live address
- *  names its publication, which the middleware counts reads against. A failed read is `none`, never a takedown. */
+/** Live, moved, retired or none at this slug, by `addressOf`: the 301's and the 410's facts in one narrow read. A live
+ *  address names its publication. A failed read is `none`, never a takedown. */
 export async function hostedAddress(siteId: string, slug: string): Promise<HostedAddress> {
   const rows = await addressRows(siteId);
   return rows === null ? NO_ADDRESS : addressOf(rows, slug);
@@ -404,7 +403,7 @@ export async function retiredSlugsForSite(siteId: string): Promise<ReadonlySet<s
 }
 
 /** The slugs answering 301 and where (SPEC §7), so a link is drawn at the final address before its refresh lands. By
- *  `addressOf`, as the middleware reads it. Never throws; a failed read draws links as written, which still redirect. */
+ *  `addressOf`, as the edge reads it. Never throws; a failed read draws links as written, which still redirect. */
 export async function movedSlugsForSite(siteId: string): Promise<ReadonlyMap<string, string>> {
   try {
     const rows = await addressRows(siteId);

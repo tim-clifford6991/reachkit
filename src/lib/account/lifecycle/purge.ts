@@ -29,6 +29,7 @@
 // this module takes an explicit `now`, so no test needs a scheduler and no
 // cadence is stated twice.
 import { invalidateReport } from "@/lib/scan/report-cache";
+import { invalidateHosted } from "@/lib/publish/destinations/hosted/cache";
 import { AUTH_USERS_TABLE, HOSTED_HOSTS_TABLE, lifecycleStore } from "./store";
 
 /** Children first. Each row is one table, the column that reaches it, and
@@ -176,6 +177,8 @@ export async function purgeAccount(userId: string): Promise<{ purged: true }> {
     if (step.table === "scans") invalidateReport(scope.scope.domains);
   }
 
+  // The site's cached 410s give way to the 404 of a host nobody holds.
+  for (const siteId of scope.scope.siteIds) invalidateHosted({ siteId });
   console.log(JSON.stringify({ event: "account_purged", tables: PURGE_ORDER.length }));
   return { purged: true };
 }

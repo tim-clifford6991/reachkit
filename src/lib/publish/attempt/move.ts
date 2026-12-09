@@ -54,6 +54,7 @@ export async function moveAddress(a: {
       .eq("destination", "hosted");
     if (rows.error !== null || rows.data === null) throw new Error(rows.error?.message ?? "no rows");
     const left = rows.data.filter((row) => row.id !== a.to.publicationId && isLive(row) && slugOf(row.live_url ?? "") === fromSlug);
+    if (left.length > 0) invalidateHosted({ siteId }); // applied when the request ends, after these writes; no throw skips it
     for (const row of left) {
       const written = await publishDb()
         .from<{ id: string }>("publications")
@@ -78,7 +79,6 @@ export async function moveAddress(a: {
       const { planMovedLinks } = await import("@/lib/opportunities");
       await planMovedLinks({ siteId, from: [a.from, `https://${host}/${fromSlug}`], to: a.to.url, title, at: a.at });
     }
-    if (left.length > 0) invalidateHosted({ siteId });
   } catch (error) {
     console.error(JSON.stringify({ event: "hosted_move_failed", from: a.from, to: a.to.url, message: String(error) }));
   }

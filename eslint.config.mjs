@@ -607,9 +607,9 @@ export default tseslint.config(
           "next/server", "@/lib/config/constants/publish", "@/lib/config/env", "@/lib/publish/reads/count", "@/app/(public)/scan/[domain]/_fixture/domains",
           "@/app/(account)/setup/gate", "@/app/(public)/_seo/moved", "@/app/_root/csp", "@/lib/account/identity/addresses",
           "@/lib/scan/removal", // network: awaits owner rulings R2 / R4
+          "@/lib/scan/report-cache", // the hour in the hosted cache key; no network
         ],
         lazy: {
-          "@/app/(hosted)/edge": ["hostedRewrite"], // network: awaits owner rulings R2 / R4
           "@/lib/account/identity/request-session": ["sessionOf"], // local verify, R4
         },
       }],

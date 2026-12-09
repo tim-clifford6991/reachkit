@@ -63,7 +63,7 @@ export async function goneDocument(business: HostedBusiness, host: string): Prom
   return hostedHtml({ lang: readerTag(), title: normaliseHost(host), body: <HostedGoneBody business={business} /> });
 }
 
-/** The cached article's 404, for an address that stopped being live between the middleware's read and the render. */
+/** The answer of a host with no site of its own now: a host nobody holds (404) or a site that is gone (410). */
 export async function emptyDocument(host: string): Promise<string> {
   return hostedHtml({
     lang: await hostedLanguageOf(host),

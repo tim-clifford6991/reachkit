@@ -11,6 +11,7 @@ import {
 } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { publishDb } from "../../db";
+import { invalidateHosted } from "./cache";
 import { addProjectDomain } from "@/lib/vendors/vercel/domains";
 import { edgeForSite, keepsSharedEdge } from "../../setup/cards";
 import { checkPublicDns } from "./dns-check";
@@ -302,8 +303,9 @@ export async function writeHostnameState(a: {
       ...(health === "ok" ? {} : { health_changed_at: at }),
     };
   }
-  const written = await publishDb().from<{ site_id: string }>("destinations").update(values).eq("id", a.destinationId).select("site_id");
+  const written = await publishDb().from<{ site_id: string; hostname: string | null }>("destinations").update(values).eq("id", a.destinationId).select("site_id, hostname");
   const siteId = written.data?.[0]?.site_id;
+  if (a.state !== null && siteId !== undefined) invalidateHosted({ siteId, host: written.data?.[0]?.hostname });
   // Live is the "connected" mail's trigger; imported here so no edge-reachable file reaches the mail seam.
   if (a.state === "live" && siteId !== undefined) {
     const { sendOnboardingMails } = await import("@/lib/mail/onboarding");
