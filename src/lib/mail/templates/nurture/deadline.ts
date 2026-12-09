@@ -34,7 +34,7 @@ function bodyOf(mail: DeadlineMail, vars: CopyVars, page: NotePage | null): Mail
     case "open":
       return [{ block: "paragraph", text: OPEN_BODY, vars }, ...frame];
     case "three":
-      return [...frame, { block: "paragraph", text: THREE_BODY, vars }];
+      return [{ block: "paragraph", text: THREE_BODY, vars }, ...frame];
     case "last":
       return [
         { block: "paragraph", text: LAST_BODY, vars },

@@ -31,6 +31,8 @@ import { COPY, type CopyKey } from "../../../src/lib/presentation/copy";
 import type { PublishedTelling } from "../../../src/lib/publish/verify/telling";
 
 const AT = new Date("2026-09-08T07:00:00.000Z");
+/** A selling note's day inside the launch, so its day count is a real one. */
+const SELLING_AT = new Date("2026-12-09T10:00:00.000Z");
 const APP = "https://reachkit.example";
 
 /** A composed fixture, plus the React Email document it was rendered from
@@ -256,7 +258,7 @@ export const NOTE_FACTS = {
 } as const;
 
 /** A follow-up note on `at`, from `facts`; the preview's places count is 7. */
-export async function composeNurture(touch: 1 | 2 | 3, facts: NoteFacts = NOTE_FACTS, at = AT): Promise<PreviewMail> {
+export async function composeNurture(touch: 1 | 2 | 3, facts: NoteFacts = NOTE_FACTS, at = SELLING_AT): Promise<PreviewMail> {
   const composeMail = await composer();
   const { buildNurture } = await import("../../../src/lib/mail/templates/nurture");
   return composeMail({ kind: "nurture", ...buildNurture({ email: "you@example.com", domain: "example.com", touch, at, facts, left: 7 }) });
@@ -330,7 +332,7 @@ export async function composeDeadline(mail: "open" | "three" | "last"): Promise<
   const composeMail = await composer();
   const { buildDeadline } = await import("../../../src/lib/mail/templates/nurture/deadline");
   const { LAST_HOURS_MS, SALES } = await import("../../../src/lib/account/offer/launch");
-  const at = { open: AT, three: new Date(SALES[0].ends - LAST_HOURS_MS), last: new Date(SALES[0].ends - 86_400_000) }[mail];
+  const at = { open: SELLING_AT, three: new Date(SALES[0].ends - LAST_HOURS_MS), last: new Date(SALES[0].ends - 86_400_000) }[mail];
   const letter = buildDeadline({ email: "you@example.com", domain: "example.com", mail, at, left: mail === "last" ? 0 : 7, page: NOTE_FACTS.page });
   return composeMail({ kind: "nurture", ...letter });
 }

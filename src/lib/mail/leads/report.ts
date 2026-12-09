@@ -66,21 +66,21 @@ export function notePageOf(lead: Pick<LeadRow, "id" | "first_page_title" | "firs
 export async function noteFacts(lead: Pick<LeadRow, "id" | "scan_id" | "first_page_title" | "first_page_markdown">): Promise<NoteFacts> {
   const read = await leadStore().scanReport(lead.scan_id);
   if (!read.ok || read.report === null) return NO_FACTS;
-  let report: StoredReport;
+  // One try over the read and everything derived from it: a bad stored report falls back and never throws out of the touch.
   try {
-    report = readStoredReport(read.report);
+    const report = readStoredReport(read.report);
+    const mailed = notePageOf(lead);
+    const target = report.freePage?.target ?? null;
+    const page = mailed === null || target === null ? null : { ...mailed, search: target.keyword, volume: target.volume };
+    const ai = report.aiAnswers !== null && report.aiAnswers.answeredSearches > 0 ? report.aiAnswers : null;
+    const rival = ai === null ? null : linkedMost(ai);
+    const { pages, free } = freeFirst(missingPagesOf(report) ?? [], target?.keyword ?? null);
+    return {
+      page,
+      rival: ai === null || rival === null ? null : { domain: rival.domain, links: rival.count, mentions: ai.customerCitations, of: ai.answeredSearches },
+      missing: pages.length < 2 ? [] : pages.map((row, at) => ({ search: row.search, volume: row.volume, written: page !== null && free && at === 0 })),
+    };
   } catch {
     return NO_FACTS;
   }
-  const mailed = notePageOf(lead);
-  const target = report.freePage?.target ?? null;
-  const page = mailed === null || target === null ? null : { ...mailed, search: target.keyword, volume: target.volume };
-  const ai = report.aiAnswers !== null && report.aiAnswers.answeredSearches > 0 ? report.aiAnswers : null;
-  const rival = ai === null ? null : linkedMost(ai);
-  const { pages, free } = freeFirst(missingPagesOf(report) ?? [], target?.keyword ?? null);
-  return {
-    page,
-    rival: ai === null || rival === null ? null : { domain: rival.domain, links: rival.count, mentions: ai.customerCitations, of: ai.answeredSearches },
-    missing: pages.length < 2 ? [] : pages.map((row, at) => ({ search: row.search, volume: row.volume, written: page !== null && free && at === 0 })),
-  };
 }

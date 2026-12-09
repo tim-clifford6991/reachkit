@@ -193,7 +193,7 @@ export const OFFER_COPY = Object.freeze({
   "mail.nurture.heading.1": "Your Other Missing Pages",
   "mail.nurture.heading.2": "Who AI Mentions Instead of You",
   "mail.nurture.heading.3": "Last Note: Pages Done for You",
-  "mail.deadline.places": "Only {left} of {places} founding places were left when we sent this.",
+  "mail.deadline.places": "{left} of {places} founder bonus places were left when we sent this.",
   "mail.deadline.places.gone": "Founding places: all taken. {price} still open.",
   // The nurture notes' inbox lines and the cancellation mail's loss lines, here because `mail.ts` is over its line cap.
   "mail.nurture.preheader.1": "Each answers a search your buyers make today. We write them and put them live.",

@@ -150,6 +150,7 @@ export function buildNurture(a: {
   const index = a.touch - 1;
   const vars = noteVars(a.domain, at, WEEK_PLAN.days);
   const [heading, body] = FALLBACK[index] as readonly [CopyKey, CopyKey];
+  const reason = reasonOf(a.touch, a.facts, vars, at);
   return {
     subject: SUBJECTS[index] as CopyKey,
     preheader: preheaderOf(a.touch, at),
@@ -157,11 +158,12 @@ export function buildNurture(a: {
     reason: REASON,
     blocks: [
       { block: "offerBand", at },
-      ...(reasonOf(a.touch, a.facts, vars, at)?.blocks ?? [
+      ...(reason?.blocks ?? [
         { block: "heading", level: 1, text: heading, vars },
         { block: "paragraph", text: body, vars },
       ]),
-      ...(a.touch === 3 ? [{ block: "paragraph", text: LAST } as const] : []),
+      // The third fallback's headline already says it is the last note.
+      ...(a.touch === 3 && reason !== null ? [{ block: "paragraph", text: LAST } as const] : []),
       ...sellingBlocks({ domain: a.domain, at, vars, left: a.left }),
     ],
     optOut: optOutControlFor(a.email),
