@@ -25,6 +25,7 @@ import type { RetryPart } from "@/lib/scan/retry";
 import { LinkSummary } from "../_address/link-summary";
 import { dash, MonoIn, Num, SLOT } from "../_address/measured";
 import { RetryPartControl } from "../_address/retry-part";
+import { retryPartWords } from "../_address/words";
 import { AnswerMatrix, type MatrixRow } from "./ai-answers";
 import { WaffleLead } from "./buyers";
 
@@ -272,7 +273,7 @@ export function GooglePresenceAbsent(p: { cutOff?: boolean; domain?: CanonicalDo
             same purchase — both cards are counted over the twelve question
             SERPs, so the part either of them is missing is that stage's. */}
         {p.cutOff === true && p.domain !== undefined ? (
-          <RetryPartControl domain={p.domain} part={PRESENCE_PART} />
+          <RetryPartControl domain={p.domain} part={PRESENCE_PART} words={retryPartWords()} />
         ) : (
           <div className="card-actions">
             <button type="button" className="btn btn-soft btn-primary btn-sm">

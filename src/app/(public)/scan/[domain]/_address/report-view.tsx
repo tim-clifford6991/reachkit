@@ -31,8 +31,8 @@ import { rescoredOf } from "./rescored";
 import { RescanControl } from "./rescan";
 import { startReportCheckout } from "./checkout";
 import { StillReading } from "./still-reading";
-import { kindAndIndustry } from "./read-as";
-import { whereLine } from "@/app/_business/WhatWeRead";
+import { kindAndIndustry, whereLine } from "./read-as";
+import { readAsWords, rescanWords } from "./words";
 import { writePageDate } from "@/lib/publish/render/byline";
 import type { BusinessUnderstanding } from "@/lib/business/types";
 import { profileOfReport, understandBusiness } from "@/lib/business/understanding";
@@ -94,6 +94,7 @@ function IncompleteNotice(p: {
         label={controlLabel(p.control)}
         incomplete={p.control.because === "incomplete"}
         testId="report-rescan-notice"
+        words={rescanWords()}
       />
     </div>
   );
@@ -340,13 +341,14 @@ function ControlButton(p: { domain: CanonicalDomain; control: AddressControl }):
             label={controlLabel(control)}
             incomplete={control.because === "incomplete"}
             testId="report-rescan"
+            words={rescanWords()}
           />
         </div>
       );
     case "retry":
       return (
         <div>
-          <RescanControl domain={p.domain} label={copy("control.retry")} incomplete={false} testId="report-retry" />
+          <RescanControl domain={p.domain} label={copy("control.retry")} incomplete={false} testId="report-retry" words={rescanWords()} />
         </div>
       );
     default: {
@@ -366,8 +368,9 @@ function pasteLinesOf(cards: readonly ProblemCard[], problem: ProblemName): read
  *  buys, where, and the market it was measured in. A field nothing was read
  *  for draws no badge. */
 function readAsOf(report: StoredReport, understanding: BusinessUnderstanding | null): ReadAsChip[] {
-  const what = kindAndIndustry(understanding?.kind, categoryOf(report.market));
-  const where = understanding === null ? null : whereLine(understanding.where);
+  const words = readAsWords();
+  const what = kindAndIndustry(words, understanding?.kind, categoryOf(report.market));
+  const where = understanding === null ? null : whereLine(words, understanding.where);
   const measured = measuredLocale(report);
   const locale = copy("report.read.as.locale", {
     language: new Intl.DisplayNames(REPORT_TAG, { type: "language" }).of(measured.language) ?? measured.language,

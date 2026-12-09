@@ -63,6 +63,7 @@ import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { RetryPart } from "@/lib/scan/retry";
 import { dash, MonoIn, Num, SLOT } from "../_address/measured";
 import { RetryPartControl } from "../_address/retry-part";
+import { retryPartWords } from "../_address/words";
 import { aiFigureOf, answerQuoteOf } from "@/lib/scan/sections";
 import { WaffleLead } from "./buyers";
 
@@ -561,7 +562,7 @@ export function AiAnswersAbsent(p: { cutOff?: boolean; domain?: CanonicalDomain 
             ceiling stopped — offers the report-level re-scan instead, and
             wiring that one is #935's. */}
         {p.cutOff === true && p.domain !== undefined ? (
-          <RetryPartControl domain={p.domain} part={AI_ANSWERS_PART} />
+          <RetryPartControl domain={p.domain} part={AI_ANSWERS_PART} words={retryPartWords()} />
         ) : (
           <div className="card-actions">
             <button type="button" className="btn btn-soft btn-primary btn-sm">

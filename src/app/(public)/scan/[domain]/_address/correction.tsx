@@ -13,7 +13,7 @@
 // already under way when the page was served names itself in one line —
 // that visit does not hold the rerun's id, so it draws no stages.
 //
-// Every refusal the route answers is a handle, turned into a line here. No
+// Every refusal the route answers is a handle, turned into a line by `words.ts`. No
 // refusal sentence names an attempt count or the offer's age bound: both
 // are the market module's, and a figure restated here could drift from it.
 //
@@ -24,32 +24,19 @@
 
 import { useState, type FormEvent } from "react";
 import { CircleAlert } from "lucide-react";
-import { copy, type CopyKey } from "@/lib/presentation/copy";
 import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { CorrectionOffer } from "@/lib/market/coherence/offer";
 import type { CorrectReportResponse, CorrectionRefusal } from "@/app/api/report/[domain]/correct/route";
 import { ScanProgress } from "./progress";
-
-const REFUSAL_LINE: Readonly<Record<CorrectionRefusal, CopyKey>> = Object.freeze({
-  in_progress: "correction.refused.running",
-  already_running: "correction.refused.running",
-  used: "correction.refused.used",
-  exhausted: "correction.refused.used",
-  already_used: "correction.refused.used",
-  report_too_old: "correction.refused.too-old",
-  domain_removed: "correction.refused.unavailable",
-  no_current_report: "correction.refused.unavailable",
-  scanning_unavailable: "correction.refused.unavailable",
-  limited: "correction.refused.unavailable",
-});
+import type { CorrectionWords } from "./words";
 
 type Step =
   | { kind: "closed" }
-  | { kind: "open"; sending: boolean; refused: CopyKey | null }
+  | { kind: "open"; sending: boolean; refused: CorrectionRefusal | null }
   | { kind: "running"; scanId: string };
 
 /** What a submission came back with: the rerun's id, or the line to show. */
-async function submit(domain: CanonicalDomain, category: string): Promise<{ scanId: string } | { refused: CopyKey }> {
+async function submit(domain: CanonicalDomain, category: string): Promise<{ scanId: string } | { refused: CorrectionRefusal }> {
   try {
     const response = await fetch(`/api/report/${domain}/correct`, {
       method: "POST",
@@ -58,22 +45,23 @@ async function submit(domain: CanonicalDomain, category: string): Promise<{ scan
     });
     const body = (await response.json()) as CorrectReportResponse;
     if (body.ok) return { scanId: body.scanId };
-    if ("refused" in body) return { refused: REFUSAL_LINE[body.refused] };
+    if ("refused" in body) return { refused: body.refused };
   } catch {
     // A network failure, or a body that is not the route's own shape.
   }
-  return { refused: "correction.refused.unavailable" };
+  return { refused: "scanning_unavailable" };
 }
 
-export function CategoryCorrection(p: { domain: CanonicalDomain; offer: CorrectionOffer }): React.JSX.Element | null {
+export function CategoryCorrection(p: { domain: CanonicalDomain; offer: CorrectionOffer; words: CorrectionWords }): React.JSX.Element | null {
+  const w = p.words;
   const [step, setStep] = useState<Step>({ kind: "closed" });
   const [category, setCategory] = useState("");
 
   if (step.kind === "running") {
     return (
       <div className="text-base-content flex basis-full flex-col gap-2 text-sm" data-testid="correction-running">
-        <p>{copy("correction.running")}</p>
-        <ScanProgress domain={p.domain} scanId={step.scanId} />
+        <p>{w.running}</p>
+        <ScanProgress domain={p.domain} scanId={step.scanId} words={w.progress} />
       </div>
     );
   }
@@ -81,7 +69,7 @@ export function CategoryCorrection(p: { domain: CanonicalDomain; offer: Correcti
   if (!p.offer.offered) {
     return p.offer.because === "in_progress" ? (
       <p className="text-base-content basis-full text-sm" data-testid="correction-in-progress">
-        {copy("correction.running")}
+        {w.running}
       </p>
     ) : null;
   }
@@ -94,7 +82,7 @@ export function CategoryCorrection(p: { domain: CanonicalDomain; offer: Correcti
         aria-expanded={false}
         onClick={() => setStep({ kind: "open", sending: false, refused: null })}
       >
-        {copy("verdict.not-your-market")}
+        {w.open}
       </button>
     );
   }
@@ -111,7 +99,7 @@ export function CategoryCorrection(p: { domain: CanonicalDomain; offer: Correcti
   return (
     <form className="text-base-content basis-full" onSubmit={(event) => void onSubmit(event)} data-testid="correction-open">
       <fieldset className="fieldset" disabled={step.sending}>
-        <legend className="fieldset-legend">{copy("correction.field.label")}</legend>
+        <legend className="fieldset-legend">{w.label}</legend>
         <div className="join w-full">
           <input
             className="input input-sm join-item min-w-0 flex-1"
@@ -120,24 +108,24 @@ export function CategoryCorrection(p: { domain: CanonicalDomain; offer: Correcti
             autoFocus
             value={category}
             onChange={(event) => setCategory(event.target.value)}
-            aria-label={copy("correction.field.label")}
+            aria-label={w.label}
           />
           <button type="submit" className="btn btn-soft btn-primary btn-sm join-item">
             {step.sending ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
-            {copy("correction.submit")}
+            {w.submit}
           </button>
         </div>
-        <p className="label">{copy("correction.line")}</p>
+        <p className="label">{w.line}</p>
         <div>
           <button type="button" className="btn btn-ghost btn-xs text-xs" onClick={() => setStep({ kind: "closed" })}>
-            {copy("correction.cancel")}
+            {w.cancel}
           </button>
         </div>
       </fieldset>
       {step.refused === null ? null : (
         <div role="alert" className="alert alert-warning text-sm">
           <CircleAlert size={20} strokeWidth={1.75} aria-hidden />
-          <span>{copy(step.refused)}</span>
+          <span>{w.refused[step.refused]}</span>
         </div>
       )}
     </form>

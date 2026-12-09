@@ -1,13 +1,13 @@
 // The one control on a fix: copies the lines exactly as the `pre` shows
-// them. A Client Component only because the clipboard is a browser API.
+// them. A Client Component only because the clipboard is a browser API, so
+// its label arrives written.
 // With no clipboard (an insecure origin), the lines stay selectable above.
 "use client";
 
 import type React from "react";
 import { Copy } from "lucide-react";
-import { copy } from "@/lib/presentation/copy";
 
-export function CopyLines(p: { lines: readonly string[] }): React.JSX.Element {
+export function CopyLines(p: { lines: readonly string[]; label: string }): React.JSX.Element {
   return (
     <button
       type="button"
@@ -17,7 +17,7 @@ export function CopyLines(p: { lines: readonly string[] }): React.JSX.Element {
       }}
     >
       <Copy size={16} strokeWidth={1.75} aria-hidden />
-      {copy("problem.paste.label")}
+      {p.label}
     </button>
   );
 }

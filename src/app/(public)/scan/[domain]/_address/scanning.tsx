@@ -24,12 +24,12 @@ import { Surface } from "@/ui/layout";
 import { SITE_PROFILE } from "@/lib/config/constants";
 import { SiteMark, siteLogoSrc } from "@/ui/SiteMark";
 import { SKELETON_EXIT, ViewTransition } from "@/ui/motion";
-import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { fill } from "@/lib/presentation/copy/fill";
 import type { StageName, StageSummary } from "@/lib/scan/stages";
 import type { CanonicalDomain } from "@/lib/scan/domain";
-import { ScanProgress, SEARCHES, stageState, useScanStages, type StageState } from "./progress";
-import { whereLine } from "@/app/_business/WhatWeRead";
-import { kindAndIndustry } from "./read-as";
+import { ScanProgress, stageState, useScanStages, type StageState } from "./progress";
+import { kindAndIndustry, whereLine } from "./read-as";
+import type { ReadAsWords, ScanningWords } from "./words";
 import { CopyLink } from "./copy-link";
 import { canonicalUrl } from "@/app/(public)/_chrome/canonical";
 
@@ -38,27 +38,30 @@ const CARD = "card bg-base-100 min-w-0 shadow-(--shadow-card)";
 /** The report's cards in the board's order, each against the stage that
  *  produces it: the profile is read with the market, the searches and their
  *  AI answers are asked together, and competitors are concluded in scoring. */
-type Fill = (found: StageSummary) => React.ReactNode;
+type Fill = (found: StageSummary, w: ScanningWords) => React.ReactNode;
 
-const FILLING: readonly { readonly title: CopyKey; readonly Icon: LucideIcon; readonly stage: StageName; readonly lines: number; readonly fill?: Fill }[] = [
-  { title: "report.read.title", Icon: Globe, stage: "reading_your_market", lines: 3, fill: whatWeRead },
-  { title: "scan.filling.readers", Icon: ShieldCheck, stage: "reading_access_rules", lines: 2, fill: whoMayRead },
-  { title: "scan.filling.competitors", Icon: Users, stage: "scoring", lines: 2 },
-  { title: "scan.get.score", Icon: TrendingUp, stage: "scoring", lines: 1 },
-  { title: "scan.filling.searches", Icon: Search, stage: "asking_the_twelve", lines: 5, fill: theSearches },
-  { title: "scan.filling.ai", Icon: Sparkles, stage: "asking_the_twelve", lines: 2 },
+/** The report's cards this screen holds a place for. */
+export type FillingCardName = "read" | "readers" | "competitors" | "score" | "searches" | "ai";
+
+const FILLING: readonly { readonly name: FillingCardName; readonly Icon: LucideIcon; readonly stage: StageName; readonly lines: number; readonly fill?: Fill }[] = [
+  { name: "read", Icon: Globe, stage: "reading_your_market", lines: 3, fill: whatWeRead },
+  { name: "readers", Icon: ShieldCheck, stage: "reading_access_rules", lines: 2, fill: whoMayRead },
+  { name: "competitors", Icon: Users, stage: "scoring", lines: 2 },
+  { name: "score", Icon: TrendingUp, stage: "scoring", lines: 1 },
+  { name: "searches", Icon: Search, stage: "asking_the_twelve", lines: 5, fill: theSearches },
+  { name: "ai", Icon: Sparkles, stage: "asking_the_twelve", lines: 2 },
 ];
 
 /** Where it sells, as the report's chip words it; nothing where the read named neither a town nor a reach. */
-function whereOf(found: StageSummary): string | null {
-  if (found.place !== undefined) return copy("report.read.where.local", { place: found.place });
+function whereOf(found: StageSummary, w: ReadAsWords): string | null {
+  if (found.place !== undefined) return fill(w.local, { place: found.place });
   if (found.reach === undefined || found.country === undefined) return null;
-  return whereLine({ place: null, reach: found.reach, country: found.country });
+  return whereLine(w, { place: null, reach: found.reach, country: found.country });
 }
 
-function whatWeRead(found: StageSummary): React.ReactNode {
-  const what = kindAndIndustry(found.kind, found.category);
-  const where = whereOf(found);
+function whatWeRead(found: StageSummary, w: ScanningWords): React.ReactNode {
+  const what = kindAndIndustry(w.readAs, found.kind, found.category);
+  const where = whereOf(found, w.readAs);
   if (found.pagesRead === undefined && what === null && found.buyer === undefined && where === null) return null;
   // The report's read-as chips, in its words: a chip that would hold nothing is not drawn.
   const chips = [
@@ -70,7 +73,7 @@ function whatWeRead(found: StageSummary): React.ReactNode {
       {found.pagesRead === undefined ? null : (
         <p className="flex items-center gap-2.5">
           <progress aria-hidden className="progress progress-primary flex-1" value={Math.min(found.pagesRead, SITE_PROFILE.FREE_MAX_PAGES)} max={SITE_PROFILE.FREE_MAX_PAGES} />
-          <span className="text-sm font-semibold whitespace-nowrap">{copy("scan.filling.pages", { pages: String(found.pagesRead) })}</span>
+          <span className="text-sm font-semibold whitespace-nowrap">{fill(w.pages, { pages: String(found.pagesRead) })}</span>
         </p>
       )}
       {chips.length === 0 ? null : (
@@ -83,39 +86,40 @@ function whatWeRead(found: StageSummary): React.ReactNode {
           ))}
         </ul>
       )}
-      {found.buyer === undefined ? null : <p className="text-sm wrap-anywhere">{copy("scan.filling.buyer", { buyer: found.buyer })}</p>}
+      {found.buyer === undefined ? null : <p className="text-sm wrap-anywhere">{fill(w.buyer, { buyer: found.buyer })}</p>}
     </div>
   );
 }
 
-function reader(Icon: typeof Search, name: CopyKey, state: "in" | "out"): React.ReactNode {
+function reader(Icon: typeof Search, name: string, state: "in" | "out", w: ScanningWords["reader"]): React.ReactNode {
   const State = state === "in" ? Check : Ban;
   return (
     <span className={`rounded-field flex items-center gap-2 px-3 py-2 text-sm ${state === "in" ? "bg-base-200" : "bg-warning/10"}`}>
       <Icon size={14} strokeWidth={1.75} className="shrink-0" aria-hidden />
-      <span className="flex-1">{copy(name)}</span>
+      <span className="flex-1">{name}</span>
       <span className={`flex items-center gap-1 font-bold ${state === "in" ? "text-success" : "text-warning"}`}>
         <State size={14} strokeWidth={1.75} className="shrink-0" aria-hidden />
-        {copy(state === "in" ? "scan.filling.reader.in" : "scan.filling.reader.out")}
+        {w[state]}
       </span>
     </span>
   );
 }
 
-function whoMayRead(found: StageSummary): React.ReactNode {
+function whoMayRead(found: StageSummary, words: ScanningWords): React.ReactNode {
   if (found.readers === undefined) return null;
+  const w = words.reader;
   return (
     <div className="flex flex-col gap-2">
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10.5rem),1fr))] gap-2">
-        {reader(Search, "scan.filling.reader.google", found.readers.google)}
-        {reader(Sparkles, "scan.filling.reader.ai", found.readers.ai)}
+        {reader(Search, w.google, found.readers.google, w)}
+        {reader(Sparkles, w.ai, found.readers.ai, w)}
       </div>
-      {found.readers.ai === "out" ? <p className="text-base-content/70 text-xs">{copy("scan.filling.reader.fix")}</p> : null}
+      {found.readers.ai === "out" ? <p className="text-base-content/70 text-xs">{w.fix}</p> : null}
     </div>
   );
 }
 
-function theSearches(found: StageSummary): React.ReactNode {
+function theSearches(found: StageSummary, w: ScanningWords): React.ReactNode {
   if (found.searches === undefined) return null;
   return (
     <ol className="flex flex-col">
@@ -124,7 +128,7 @@ function theSearches(found: StageSummary): React.ReactNode {
           <Check size={14} strokeWidth={1.75} className="text-success shrink-0" aria-hidden />
           <span className="num min-w-0 flex-1 text-xs break-words">{search.words}</span>
           <span className={`badge badge-sm shrink-0 ${search.onPageOne ? "badge-success badge-soft" : "badge-ghost"}`}>
-            {copy(search.onPageOne ? "scan.filling.search.in" : "scan.filling.search.out")}
+            {search.onPageOne ? w.search.in : w.search.out}
           </span>
         </li>
       ))}
@@ -132,10 +136,10 @@ function theSearches(found: StageSummary): React.ReactNode {
   );
 }
 
-const CARD_BADGE: Record<StageState, { key: CopyKey; className: string }> = {
-  done: { key: "scan.filling.found", className: "badge-success badge-soft" },
-  active: { key: "stage.status.working", className: "badge-primary badge-soft" },
-  pending: { key: "stage.status.next", className: "badge-ghost" },
+const CARD_BADGE: Record<StageState, string> = {
+  done: "badge-success badge-soft",
+  active: "badge-primary badge-soft",
+  pending: "badge-ghost",
 };
 /** A card not reached yet is drawn quiet; the running one is outlined. */
 const CARD_LOOK: Record<StageState, { card: string; tile: string; title: string }> = {
@@ -145,8 +149,6 @@ const CARD_LOOK: Record<StageState, { card: string; tile: string; title: string 
 };
 
 const subscribeNever = (): (() => void) => () => undefined;
-/** Where the domain sits in the head's sentence; never a character a domain holds. */
-const DOMAIN_SLOT = "\u0000";
 
 /** The letter tile until the logo route answers: asked on the first frame and
  *  again as each stage finishes, since the scan stores the logo as it reads the site. */
@@ -166,8 +168,7 @@ function useStoredLogo(domain: CanonicalDomain, finished: number): boolean {
 
 /** One card's place: its title, its stage's state in words, and a skeleton
  *  where its content will be. */
-function FillingCard(p: { title: CopyKey; Icon: LucideIcon; state: StageState; lines: number; filled: React.ReactNode | null }): React.JSX.Element {
-  const badge = CARD_BADGE[p.state];
+function FillingCard(p: { title: string; badge: string; Icon: LucideIcon; state: StageState; lines: number; filled: React.ReactNode | null }): React.JSX.Element {
   const look = CARD_LOOK[p.state];
   return (
     <section className={look.card} data-testid="scan-section" data-state={p.state} data-done={p.state === "done"}>
@@ -176,10 +177,10 @@ function FillingCard(p: { title: CopyKey; Icon: LucideIcon; state: StageState; l
           <span aria-hidden className={`badge rounded-field size-7 flex-none p-0 ${look.tile}`}>
             <p.Icon size={16} strokeWidth={1.75} />
           </span>
-          {copy(p.title, SEARCHES)}
-          <span className={`badge badge-sm ms-auto ${badge.className}`}>
+          {p.title}
+          <span className={`badge badge-sm ms-auto ${CARD_BADGE[p.state]}`}>
             {p.state === "done" ? <CircleCheck size={14} strokeWidth={1.75} aria-hidden /> : null}
-            {copy(badge.key)}
+            {p.badge}
           </span>
         </h3>
         {/* No information a reader could use; the stages are the accessible
@@ -205,12 +206,13 @@ export function ScanningView(p: {
   scanId?: string;
   /** The offer's teaser under the stages, drawn on the server: nothing to press, and gone with this screen. */
   teaser?: React.ReactNode;
+  words: ScanningWords;
 }): React.JSX.Element {
+  const w = p.words;
   const stages = useScanStages({ domain: p.domain, scanId: p.scanId });
   const hasLogo = useStoredLogo(p.domain, stages.done.size);
   // The domain is a value, drawn in the mono face inside the sentence that carries it.
-  const [before = "", after = ""] = copy("scan.head", { domain: DOMAIN_SLOT }).split(DOMAIN_SLOT);
-  const head = { before, after };
+  const [before, after] = w.head;
   // The address this report keeps, as the board writes it: host and path, no scheme.
   const url = canonicalUrl(`/scan/${p.domain}`);
   const address = url === null ? null : { url, shown: `${new URL(url).host}${new URL(url).pathname}` };
@@ -232,21 +234,21 @@ export function ScanningView(p: {
     >
       <main className="col-span-full grid grid-cols-subgrid items-start gap-4">
         <header className="col-span-full flex min-w-0 flex-col gap-1">
-          <p className="eyebrow">{copy("scan.eyebrow")}</p>
+          <p className="eyebrow">{w.eyebrow}</p>
           {/* The domain is what this report is about, so it is the page's h1 (#328). */}
           <div className="flex min-w-0 items-center gap-3">
             <SiteMark domain={p.domain} hasLogo={hasLogo} size={48} />
             <h1 className="min-w-0 break-words">
-              {head.before}
+              {before}
               <span className="num inline-block font-medium wrap-anywhere">{p.domain}</span>
-              {head.after}
+              {after}
             </h1>
           </div>
-          <p className="text-base-content/70">{copy("scan.waiting.line")}</p>
+          <p className="text-base-content/70">{w.waiting}</p>
           {address === null ? null : (
             <p className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
               <span className="num rounded-field bg-base-200 min-w-0 px-2.5 py-1.5 text-sm break-all">{address.shown}</span>
-              <CopyLink canonicalUrl={address.url} label={copy("copy-link.label")} className="btn btn-outline btn-primary h-11" />
+              <CopyLink canonicalUrl={address.url} label={w.copyLink} className="btn btn-outline btn-primary h-11" />
             </p>
           )}
         </header>
@@ -256,13 +258,13 @@ export function ScanningView(p: {
             <div className="card-body gap-1 px-5.5 py-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 id="scan-progress" className="eyebrow">
-                  {copy("scan.progress.title")}
+                  {w.progressTitle}
                 </h2>
                 {started === null ? null : (
-                  <span className="num text-base-content/70 text-xs">{copy("stage.started", { time: started })}</span>
+                  <span className="num text-base-content/70 text-xs">{fill(w.started, { time: started })}</span>
                 )}
               </div>
-              <ScanProgress domain={p.domain} scanId={p.scanId} stages={stages} />
+              <ScanProgress domain={p.domain} scanId={p.scanId} stages={stages} words={w.progress} />
             </div>
           </section>
           {p.teaser}
@@ -271,18 +273,19 @@ export function ScanningView(p: {
         <section className="flex min-w-0 flex-col gap-4" aria-labelledby="scan-filling">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="scan-filling" className="eyebrow">
-              {copy("scan.filling.title")}
+              {w.fillingTitle}
             </h2>
-            <span className="text-base-content/70 text-xs">{copy("scan.filling.grey")}</span>
+            <span className="text-base-content/70 text-xs">{w.fillingGrey}</span>
           </div>
           {FILLING.map((card) => (
             <FillingCard
-              key={card.title}
-              title={card.title}
+              key={card.name}
+              title={w.card[card.name]}
+              badge={w.badge[stageState(stages, card.stage)]}
               Icon={card.Icon}
               lines={card.lines}
               state={stageState(stages, card.stage)}
-              filled={stageState(stages, card.stage) === "done" ? (card.fill?.(stages.found) ?? null) : null}
+              filled={stageState(stages, card.stage) === "done" ? (card.fill?.(stages.found, w) ?? null) : null}
             />
           ))}
         </section>

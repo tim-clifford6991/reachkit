@@ -54,7 +54,7 @@ export function PasteBlock(p: { lines: readonly string[] }): React.JSX.Element {
         <code className="num">{p.lines.join("\n")}</code>
       </pre>
       <div className="card-actions">
-        <CopyLines lines={p.lines} />
+        <CopyLines lines={p.lines} label={copy("problem.paste.label")} />
       </div>
     </>
   );

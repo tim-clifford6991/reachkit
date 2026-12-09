@@ -4,20 +4,17 @@
 // a slot is the literal text `{name}` inside the sentence. A slot the caller
 // does not supply throws naming it, so a half-substituted sentence never
 // reaches a screen. No network, no clock, no reader parameter.
-import { COPY, slotsOf, type CopyKey } from "./registry.ts";
+import { COPY, type CopyKey } from "./registry.ts";
+import { fill } from "./fill.ts";
 
-export function copy(key: CopyKey, vars?: Record<string, string | number>): string {
+/** The sentence with its slots still in it, for a client component to `fill()` with what only the browser knows. */
+export function sentence(key: CopyKey): string {
   if (COPY[key] === "") {
     throw new Error(`copy(): "${key}" is owner-owed — no sentence has been written for it yet.`);
   }
+  return COPY[key];
+}
 
-  let text: string = COPY[key];
-  for (const slotName of slotsOf(text)) {
-    if (!vars || !Object.prototype.hasOwnProperty.call(vars, slotName)) {
-      throw new Error(`copy(): "${key}" requires slot "${slotName}", which was not supplied.`);
-    }
-    text = text.split(`{${slotName}}`).join(String(vars[slotName]));
-  }
-
-  return text;
+export function copy(key: CopyKey, vars?: Record<string, string | number>): string {
+  return fill(sentence(key), vars);
 }

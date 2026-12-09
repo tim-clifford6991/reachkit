@@ -17,6 +17,7 @@ import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { RetryPart } from "@/lib/scan/retry";
 import { Num } from "../_address/measured";
 import { RetryPartControl } from "../_address/retry-part";
+import { leadWords, retryPartWords } from "../_address/words";
 import type { WrittenPage } from "../_address/state";
 
 /** This card's retry part, bound rather than inline — see
@@ -144,7 +145,7 @@ export function FreePageCard(p: {
             </div>
           </details>
         )}
-        <LeadCapture scanId={p.scanId} heading={copy("free-page.inbox")} consent={copy("free-page.consent", { touches: String(NURTURE_MAX_TOUCHES) })} />
+        <LeadCapture scanId={p.scanId} heading={copy("free-page.inbox")} consent={copy("free-page.consent", { touches: String(NURTURE_MAX_TOUCHES) })} words={leadWords()} />
       </div>
     </section>
   );
@@ -181,7 +182,7 @@ export function FreePageAbsent(p: { cutOff?: boolean; domain?: CanonicalDomain }
             already paid for — so it is offered whatever the 12¢ still holds
             (issue 715). */}
         {p.cutOff === true && p.domain !== undefined ? (
-          <RetryPartControl domain={p.domain} part={FREE_PAGE_PART} />
+          <RetryPartControl domain={p.domain} part={FREE_PAGE_PART} words={retryPartWords()} />
         ) : p.cutOff === true ? (
           <div className="card-actions">
             <button type="button" className="btn btn-soft btn-primary btn-sm">

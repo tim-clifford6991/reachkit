@@ -18,6 +18,7 @@ import LandingPage from "@/app/(public)/page";
 import { ReportView } from "./report-view";
 import { RemovedView } from "./removal";
 import { ScanningView } from "./scanning";
+import { scanningWords } from "./words";
 import { PriceTeaser } from "../_modules/pricing";
 import type { AddressState } from "./state";
 import { refusalHeading, refusalLine } from "./refusal";
@@ -81,9 +82,9 @@ export function AddressView(p: {
     // rendered bare, for the same reason the `removed` and `malformed`
     // arms are: two `Surface`s on one document is one too many.
     case "starting":
-      return <ScanningView domain={state.domain} teaser={<PriceTeaser />} />;
+      return <ScanningView domain={state.domain} teaser={<PriceTeaser />} words={scanningWords()} />;
     case "scanning":
-      return <ScanningView domain={state.domain} scanId={state.scanId} teaser={<PriceTeaser />} />;
+      return <ScanningView domain={state.domain} scanId={state.scanId} teaser={<PriceTeaser />} words={scanningWords()} />;
 
     // REQ-003 c12: the refusal in writing, and no scan starts.
     //
