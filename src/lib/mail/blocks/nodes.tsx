@@ -1,4 +1,4 @@
-// BUILD §12 · §2.1 · §2.3 — the eight arms as `react-email` components, so escaping and Outlook padding are the library's.
+// BUILD §12 · §2.1 · §2.3 — the arms as `react-email` components, so escaping and Outlook padding are the library's.
 // Omission is `omit.ts`'s, rows are `rows.ts`'s, sentences are `copy()`'s and styles are `tokens.ts` names: no hex, font stack or sentence here.
 // A mail has no stylesheet, so `<Mono>` writes §2.3's mono tabular numerals inline and every numeral goes through it.
 import type { ReactNode } from "react";
@@ -8,7 +8,8 @@ import { generatedLabel } from "@/lib/presentation/generated";
 import { token } from "../shell/tokens";
 import { formatStat } from "./format";
 import { isMeasuredEmpty, omittedIndexes } from "./omit";
-import { BOX_RADIUS, Bars, FULL, GAP, Mono, PRESENTATION, RIGHT, SMALL_SIZE, Tiles } from "./figures";
+import { BOX_RADIUS, Bars, Eyebrow, FULL, GAP, Mono, PRESENTATION, RIGHT, SMALL_SIZE, Tiles } from "./figures";
+import { OfferBand, PageFrame, Pill, PriceBlock, SolidButton, safeHref } from "./parts";
 import { factRowsOf, rowsOf, statRowsOf, type RenderedRow, type StatRowText } from "./rows";
 import type { MailBlock } from "./types";
 
@@ -22,13 +23,15 @@ const HEADING_TAG = { 1: "h1", 2: "h2", default: "h3" } as const;
 const HERO_SIZE = "36px";
 const TITLE_SIZE = "22px";
 
-/** One block's cell; the styles sit on the `<td>`, where Outlook reads a font from. */
+/** One block's cell; the styles sit on the `<td>`, where Outlook reads a font from. A long word (a domain, a search) may
+ *  break rather than widen the mail past a 320px screen. */
 function Block({ children, marker }: { children: ReactNode; marker: string }): ReactNode {
   return (
     <Row data-rk-block={marker}>
       <Column
         style={{
           padding: "0 0 16px 0",
+          wordBreak: "break-word",
           fontFamily: token("--font-ui-mail"),
           fontSize: token("--t-body"),
           lineHeight: 1.5,
@@ -41,10 +44,17 @@ function Block({ children, marker }: { children: ReactNode; marker: string }): R
   );
 }
 
-/** A tinted box as a one-cell table, since inboxes keep a cell's background where they drop a `div`'s. Its 1px line keeps the edge
- *  where a forced-dark inbox strips the fill. */
-function TintBox({ tone, children }: { tone: "ok" | "quiet"; children: ReactNode }): ReactNode {
-  const ok = tone === "ok";
+/** Each tint's fill and line: `ok` good news, `quiet` a line to keep in mind, `accent` a notice. */
+const TINTS = {
+  ok: ["--ok-bg", "--ok-line"],
+  quiet: ["--color-base-200", "--color-base-300"],
+  accent: ["--accent-bg", "--accent-line"],
+} as const;
+
+/** The one tinted box, as a one-cell table, since inboxes keep a cell's background where they drop a `div`'s. Its 1px line keeps the
+ *  edge where a forced-dark inbox strips the fill. */
+function TintBox({ tone, children }: { tone: keyof typeof TINTS; children: ReactNode }): ReactNode {
+  const [fill, line] = TINTS[tone];
   return (
     <table role={PRESENTATION} width={FULL} cellPadding={0} cellSpacing={0} border={0} style={{ borderCollapse: "separate" }}>
       <tbody>
@@ -53,8 +63,8 @@ function TintBox({ tone, children }: { tone: "ok" | "quiet"; children: ReactNode
             data-rk-tone={tone}
             style={{
               padding: "14px 16px",
-              background: token(ok ? "--ok-bg" : "--color-base-200"),
-              border: `1px solid ${token(ok ? "--ok-line" : "--color-base-300")}`,
+              background: token(fill),
+              border: `1px solid ${token(line)}`,
               borderRadius: BOX_RADIUS,
               fontSize: SMALL_SIZE,
               lineHeight: 1.5,
@@ -66,23 +76,6 @@ function TintBox({ tone, children }: { tone: "ok" | "quiet"; children: ReactNode
         </tr>
       </tbody>
     </table>
-  );
-}
-
-/** The eyebrow over a stat, a list or a fact table. */
-function Eyebrow({ children }: { children: string }): ReactNode {
-  return (
-    <div
-      style={{
-        fontSize: token("--t-eyebrow"),
-        textTransform: "uppercase",
-        letterSpacing: "0.04em",
-        color: token("--ink-3"),
-        paddingBottom: "4px",
-      }}
-    >
-      {children}
-    </div>
   );
 }
 
@@ -106,7 +99,19 @@ const FACT_CELL = {
   fontSize: token("--t-sm"),
 } as const;
 
-/** A row's controls as bordered text buttons in a layout table: no image, so they work with images off, and at least 44px tall. */
+/** A bordered text link: every action after the one solid button. 12px above and below a 20px line is a 44px target. */
+const LINK_BUTTON = {
+  padding: "12px 16px",
+  border: `1px solid ${token("--accent-line")}`,
+  borderRadius: token("--r-field"),
+  color: token("--color-primary"),
+  fontFamily: token("--font-ui-mail"),
+  fontSize: token("--t-body"),
+  fontWeight: 600,
+  lineHeight: "20px",
+} as const;
+
+/** A row's controls as bordered text buttons in a layout table: no image, so they work with images off. */
 function LinkButtons({ links, spaced }: { links: readonly { label: string; href: string }[]; spaced: boolean }): ReactNode {
   return (
     <table role={PRESENTATION} cellPadding={0} cellSpacing={0} border={0} style={{ marginTop: spaced ? "12px" : "4px" }}>
@@ -115,19 +120,7 @@ function LinkButtons({ links, spaced }: { links: readonly { label: string; href:
           {links.flatMap((link, at) => [
             ...(at === 0 ? [] : [<td key={`gap-${at}`} width={GAP_PX} style={{ fontSize: 0 }}>{GAP}</td>]),
             <td key={at}>
-              <Button
-                href={link.href}
-                style={{
-                  padding: "12px 16px",
-                  border: `1px solid ${token("--accent-line")}`,
-                  borderRadius: token("--r-field"),
-                  color: token("--color-primary"),
-                  fontFamily: token("--font-ui-mail"),
-                  fontSize: token("--t-body"),
-                  fontWeight: 600,
-                  lineHeight: "20px",
-                }}
-              >
+              <Button href={link.href} style={LINK_BUTTON}>
                 {link.label}
               </Button>
             </td>,
@@ -174,6 +167,11 @@ function RuledRows({
                 {item.left}
               </Link>
             )}
+            {item.pill === undefined ? null : (
+              <span style={{ paddingLeft: "8px" }}>
+                <Pill>{item.pill}</Pill>
+              </span>
+            )}
             {(item.detail ?? []).map((line, at) => (
               <div key={at} style={{ paddingTop: "6px", fontSize: item.lead === undefined ? token("--t-sm") : SMALL_SIZE, lineHeight: 1.5, color: token("--ink-2") }}>
                 {line}
@@ -199,7 +197,8 @@ function Facts({ rows, body }: { rows: readonly { label: string; value: string }
     <dl style={{ margin: 0 }}>
       {rows.map((item, index) => (
         <Row key={index}>
-          <Column style={{ ...FACT_CELL, fontFamily: face, color: token("--ink-2") }}>
+          {/* A label wraps only at spaces: the block's break-word would let this cell shrink and split "search" mid-word. */}
+          <Column style={{ ...FACT_CELL, fontFamily: face, color: token("--ink-2"), wordBreak: "normal" }}>
             {item.label}
           </Column>
           {/* A value with no space (a record, an address) may break anywhere rather than widen the mail; words wrap at spaces. */}
@@ -315,19 +314,7 @@ function Stats({
   return <>{pairs}</>;
 }
 
-/** Only the two schemes an inbox should follow become an `href`; anything else is text, since a hostile link in a mail costs an account. */
-function safeHref(href: string): string | null {
-  let url: URL;
-  try {
-    url = new URL(href);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-  return url.toString();
-}
-
-/** S20's button through `react-email`'s `Button` (Outlook padding included). `secondary` drops the fill, since two solid fills are two primaries. */
+/** The one solid button, or a bordered text link for a second action, so no mail carries two fills. */
 function Action({
   label,
   href,
@@ -341,67 +328,12 @@ function Action({
   if (safe === null) {
     return <Text style={{ margin: 0, fontSize: token("--t-body"), lineHeight: 1.55 }}>{label}</Text>;
   }
-  const outlined = variant === "secondary";
-  return (
-    <Button
-      href={safe}
-      data-rk-action={variant}
-      style={{
-        background: outlined ? token("--color-base-100") : token("--color-primary"),
-        color: outlined ? token("--color-base-content") : token("--color-primary-content"),
-        // The solid one keeps a border of its own fill, so an inbox that forces dark and strips the fill still draws its edge.
-        border: `1px solid ${outlined ? token("--color-base-300") : token("--color-primary")}`,
-        // 12px above and below a 20px line: a 44px target.
-        padding: "12px 18px",
-        borderRadius: token("--r-pill"),
-        fontFamily: token("--font-ui-mail"),
-        fontSize: token("--t-body"),
-        fontWeight: 700,
-        lineHeight: "20px",
-      }}
-    >
+  return variant === "primary" ? (
+    <SolidButton label={label} href={safe} fill={token("--color-primary")} ink={token("--color-primary-content")} />
+  ) : (
+    <Button href={safe} data-rk-action={variant} style={LINK_BUTTON}>
       {label}
     </Button>
-  );
-}
-
-function Notice({ children }: { children: string }): ReactNode {
-  return (
-    <div
-      style={{
-        padding: "12px 14px",
-        borderRadius: token("--r-field"),
-        background: token("--accent-bg"),
-        border: `1px solid ${token("--accent-line")}`,
-        color: token("--ink-2"),
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
-function PageBody({ label, markdown }: { label: string; markdown: string }): ReactNode {
-  return (
-    <>
-      <Eyebrow>{label}</Eyebrow>
-      <pre
-        style={{
-          margin: 0,
-          padding: "14px",
-          borderRadius: token("--r-field"),
-          background: token("--color-base-200"),
-          border: `1px solid ${token("--color-base-300")}`,
-          fontFamily: token("--font-mono-mail"),
-          fontSize: token("--t-sm"),
-          lineHeight: 1.5,
-          whiteSpace: "pre-wrap",
-          color: token("--color-base-content"),
-        }}
-      >
-        {markdown}
-      </pre>
-    </>
   );
 }
 
@@ -480,14 +412,23 @@ function arm(block: MailBlock): ReactNode {
         <Action label={copy(block.label, block.labelVars)} href={block.href} variant={block.variant ?? "primary"} />
       );
     case "notice":
-      return <Notice>{copy(block.text, block.vars)}</Notice>;
+      return <TintBox tone="accent">{copy(block.text, block.vars)}</TintBox>;
     case "pageBody":
       return (
-        <PageBody
+        <PageFrame
           label={generatedLabel({ pageTitle: block.pageTitle, written: block.written }).label}
           markdown={block.markdown}
+          address={block.address === undefined ? null : block.address}
+          badge={block.badge === undefined ? null : copy(block.badge)}
+          lang={block.lang ?? null}
         />
       );
+    case "pill":
+      return <Pill>{copy(block.text, block.vars)}</Pill>;
+    case "offerBand":
+      return <OfferBand at={block.at} />;
+    case "priceBlock":
+      return <PriceBlock at={block.at} label={copy(block.action.label, block.action.labelVars)} href={safeHref(block.action.href)} />;
   }
 }
 

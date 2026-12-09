@@ -17,7 +17,6 @@ export const BOX_RADIUS = "10px";
 const TILE_SIZE = "30px";
 const BAR_HEIGHT = "10px";
 const TILE_GAP = "2%";
-const TILE_WIDTH = "49%";
 const TWO = 2;
 
 /** BUILD §2.3's numerals, inline: every number, date, domain and URL in a mail. */
@@ -31,40 +30,58 @@ export function Mono({ children }: { children: string }): ReactNode {
   );
 }
 
-/** Each number in its own tinted box, two to a row; the first takes the accent tint, as board MondayMail draws it. */
+/** The eyebrow over a stat, a list, a fact table or a page. */
+export function Eyebrow({ children }: { children: string }): ReactNode {
+  return (
+    <div style={{ fontSize: token("--t-eyebrow"), textTransform: "uppercase", letterSpacing: "0.04em", color: token("--ink-3"), paddingBottom: "4px" }}>
+      {children}
+    </div>
+  );
+}
+
+/** Three kept numbers sit three across as chips, smaller so "4,400" stays whole at 320px; any other count goes two to a row. */
+const CHIP_SIZE = "16px";
+const THREE = 3;
+const TILE_WIDTHS = { 1: [FULL], 2: ["49%", "49%"], 3: ["32%", "32%", "32%"] } as const;
+
+/** Each number in its own tinted box; the first takes the accent tint, as board MondayMail draws it. A dropped number leaves no cell. */
 export function Tiles({ items }: { items: readonly StatRowText[] }): ReactNode {
-  const tile = (item: StatRowText, at: number): ReactNode => (
+  const chips = items.length === THREE;
+  const tile = (item: StatRowText, at: number, width: string): ReactNode => (
     <td
       key={at}
-      width={TILE_WIDTH}
+      width={width}
       style={{
-        width: TILE_WIDTH,
+        width,
         verticalAlign: "top",
-        padding: "14px",
+        padding: chips ? "10px" : "14px",
         background: token(at % TWO === 0 ? "--accent-bg" : "--color-base-200"),
         border: `1px solid ${token(at % TWO === 0 ? "--accent-line" : "--color-base-300")}`,
         borderRadius: BOX_RADIUS,
       }}
     >
       {item.value === null ? null : (
-        <div style={{ fontSize: TILE_SIZE, fontWeight: 600, lineHeight: 1.1, color: token("--color-base-content") }}>
+        <div style={{ fontSize: chips ? CHIP_SIZE : TILE_SIZE, fontWeight: 600, lineHeight: 1.1, color: token("--color-base-content") }}>
           <Mono>{item.value}</Mono>
         </div>
       )}
-      <div style={{ paddingTop: "4px", fontSize: SMALL_SIZE, lineHeight: 1.3, color: token("--color-base-content") }}>{item.label}</div>
+      <div style={{ paddingTop: "4px", fontSize: chips ? token("--t-xs") : SMALL_SIZE, lineHeight: 1.3, color: token("--color-base-content") }}>{item.label}</div>
       {[item.line, ...item.detail].map((line, i) => (line === null ? null : <div key={i} style={{ paddingTop: "2px", fontSize: token("--t-sm"), color: token("--ink-2") }}>{line}</div>))}
     </td>
   );
+  const per = chips ? THREE : TWO;
   const rows: ReactNode[] = [];
-  for (let at = 0; at < items.length; at += TWO) {
-    const pair = items.slice(at, at + TWO);
+  for (let at = 0; at < items.length; at += per) {
+    const row = items.slice(at, at + per);
+    const widths = TILE_WIDTHS[row.length as 1 | 2 | 3];
     rows.push(
       <table key={at} role={PRESENTATION} width={FULL} cellPadding={0} cellSpacing={0} border={0} style={{ borderCollapse: "separate", marginTop: at === 0 ? 0 : "8px" }}>
         <tbody>
           <tr>
-            {tile(pair[0]!, at)}
-            <td width={TILE_GAP} style={{ fontSize: 0 }}>{GAP}</td>
-            {pair[1] === undefined ? <td width={TILE_WIDTH} /> : tile(pair[1], at + 1)}
+            {row.flatMap((item, i) => [
+              ...(i === 0 ? [] : [<td key={`gap-${i}`} width={TILE_GAP} style={{ fontSize: 0 }}>{GAP}</td>]),
+              tile(item, at + i, widths[i]!),
+            ])}
           </tr>
         </tbody>
       </table>

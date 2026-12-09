@@ -2,6 +2,7 @@
 // `composeMail()` renders both bodies from one list, so no template can author or forget the text body; only layout differs.
 import { copy } from "@/lib/presentation/copy";
 import { generatedLabel } from "@/lib/presentation/generated";
+import { bandLinesOf, priceLinesOf } from "./offer";
 import { formatStat } from "./format";
 import { factRowsOf, rowsOf, statRowsOf, type RenderedRow } from "./rows";
 import { isMeasuredEmpty, omittedIndexes } from "./omit";
@@ -23,6 +24,7 @@ function rowLines(labelText: string | null, rows: readonly RenderedRow[], emptyL
     const side = item.right ?? item.href;
     return [
       ...(item.lead === undefined ? [] : [item.lead]),
+      ...(item.pill === undefined ? [] : [item.pill]),
       ...(item.left === undefined ? [] : [side === undefined ? item.left : `${item.left}: ${side}`]),
       ...(item.detail ?? []),
       ...(item.links ?? []).map((link) => actionLine(link.label, link.href)),
@@ -107,9 +109,38 @@ export function renderBlocksText(blocks: readonly MailBlock[]): {
         break;
       case "pageBody":
         parts.push(
-          `${generatedLabel({ pageTitle: block.pageTitle, written: block.written }).label}\n${block.markdown}`
+          [
+            ...(block.address === undefined ? [] : [block.address]),
+            ...(block.badge === undefined ? [] : [copy(block.badge)]),
+            generatedLabel({ pageTitle: block.pageTitle, written: block.written }).label,
+            block.markdown,
+          ].join("\n")
         );
         break;
+      case "pill":
+        parts.push(copy(block.text, block.vars));
+        break;
+      case "offerBand": {
+        const band = bandLinesOf(block.at);
+        if (band !== null) parts.push([band.eyebrow, band.name, band.launch].join("\n"));
+        break;
+      }
+      case "priceBlock": {
+        // The same order the block is read in, the standard price and the price as one sentence.
+        const lines = priceLinesOf(block.at);
+        const standard = lines.standard === null ? null : `${lines.standard.before}${lines.standard.figure}${lines.standard.after}`;
+        parts.push(
+          [
+            standard === null ? lines.price : `${standard} ${lines.price}`,
+            lines.tag,
+            lines.lock,
+            actionLine(copy(block.action.label, block.action.labelVars), block.action.href),
+          ]
+            .filter((line): line is string => line !== null)
+            .join("\n")
+        );
+        break;
+      }
     }
   }
 

@@ -13,6 +13,7 @@ export interface RenderedRow {
   href?: string;
   detail?: readonly string[];
   links?: readonly { label: string; href: string }[];
+  pill?: string;
 }
 
 /** The rows of a kept `list` or `verdicts` block. `unmeasured` was dropped by `omit.ts`, so it is refused, not defaulted. */
@@ -31,6 +32,7 @@ export function rowsOf(
       ...(item.href === undefined ? {} : { href: item.href }),
       ...(item.detail === undefined ? {} : { detail: item.detail.map((line) => copy(line.text, line.vars)) }),
       ...(item.links === undefined ? {} : { links: item.links.map((link) => ({ label: copy(link.label, link.vars), href: link.href })) }),
+      ...(item.pill === undefined ? {} : { pill: copy(item.pill.text, item.pill.vars) }),
     }));
   }
   return block.items.value.map((item) => ({

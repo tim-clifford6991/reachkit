@@ -1,7 +1,7 @@
 // The theme's values a mail may use, resolved.
 //
 // Most inboxes resolve no `var()`, so this is the one place in `src/lib/mail/**` a resolved colour or font stack is written;
-// `tests/mail/shell/shell-tokens.test.ts` holds each equal to `src/ui/theme.css`. Light only: a half-switched dark mail is worse.
+// each is copied by hand from `src/ui/theme.css`'s light values. Light only: a half-switched dark mail is worse.
 
 /** The theme tokens and `.rk-fonts` stacks a mail may use; deliberately narrow. */
 export const MAIL_TOKENS = Object.freeze({
@@ -14,6 +14,8 @@ export const MAIL_TOKENS = Object.freeze({
   "--ink-3": "#6a6b80",
   "--color-primary": "#5b4be0",
   "--color-primary-content": "#ffffff",
+  // The offer's one saturated fill; white on it is 5.95:1.
+  "--brand": "#5b4be0",
   "--accent-bg": "#eeecfd",
   "--accent-line": "#ddd8fa",
   "--color-success": "#1b765b",
@@ -22,7 +24,7 @@ export const MAIL_TOKENS = Object.freeze({
   "--r-box": "14px",
   "--r-field": "9px",
   "--r-pill": "999px",
-  // The type ladder (UI-SPEC §1), named so a drifted rung fails the token test.
+  // The type ladder (UI-SPEC §1).
   "--h2": "25px",
   "--h3": "20px",
   "--h4": "16px",
@@ -33,9 +35,9 @@ export const MAIL_TOKENS = Object.freeze({
   "--font-ui": '"Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif',
   "--font-mono": '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
 
-  // The stacks a mail renders in: inboxes load no webfont and many skip `system-ui`, falling back to serif, so these name
-  // installed faces. The only values with no `theme.css` counterpart; the token test names them as the exception.
-  "--font-ui-mail": "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+  // The stacks a mail renders in: the app's face where `document.tsx`'s `Font` loads it (Apple Mail), else an installed one,
+  // since many inboxes skip `system-ui` and fall to serif. The only values with no `theme.css` counterpart.
+  "--font-ui-mail": "'Plus Jakarta Sans', -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
   "--font-mono-mail": "ui-monospace, 'SF Mono', Menlo, Consolas, monospace",
 } as const);
 
