@@ -1,0 +1,13 @@
+ReachKit
+
+Sign In to ReachKit
+
+One click signs you in on this device. The link works once and expires in 24 hours.
+
+Sign In: https://reachkit.example/s?t=x
+
+for: you@harborplumbing.com
+
+————————————————————————
+If you didn't ask for this, ignore it. Nothing changes.
+ReachKit · Tim Clifford · Schwedter Straße 235, 10435 Berlin, Germany
