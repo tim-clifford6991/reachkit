@@ -810,10 +810,7 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
       expect(delivered.text, key).toContain(COPY[key]);
       expect(delivered.html, key).toContain(escapeHtml(COPY[key]));
     }
-    // A live page's kind sits on its own row's line, so it cannot be read as the next row's.
-    const lived = buildWeekly({ greeting: { name: null, week: 1, business: "acme.example" }, did: { at: MONDAY, pages: [{ search: "gantt charts", liveUrl: `https://${DOMAIN}/gantt`, update: false }] }, next: measured([], MONDAY) });
-    expect((await import("../../src/lib/mail/blocks/text")).renderBlocksText(lived.blocks).text).toContain(`gantt charts (New page): https://${DOMAIN}/gantt`);
-
+    expect((await import("../../src/lib/mail/blocks/text")).renderBlocksText(buildWeekly({ greeting: { name: null, week: 1, business: "acme.example" }, did: { at: MONDAY, pages: [{ search: "gantt charts", liveUrl: `https://${DOMAIN}/gantt`, update: false }] }, next: measured([], MONDAY) }).blocks).text, "a page's kind is on its own row's line").toContain(`gantt charts (New page): https://${DOMAIN}/gantt`);
   });
 
   it("the screens read the same week the measurement was filed under", async () => {
