@@ -227,7 +227,7 @@ describe(`issue #331 — the security headers, on all ${routes.length} route(s)`
        * REQ-098 c6's own path before it reaches any store or any mail. The
        * two requests differ on their origin and on nothing else.
        */
-      const statusOfPostFrom = async (where: "elsewhere" | "its own origin"): Promise<number> =>
+      const postFrom = async (where: "elsewhere" | "its own origin"): Promise<[number, string]> =>
         withPage(WIDTH, async (page) => {
           if (where === "its own origin") {
             await page.goto(target);
@@ -249,15 +249,18 @@ describe(`issue #331 — the security headers, on all ${routes.length} route(s)`
               { to: target, emailField: EMAIL_FIELD, entries: fields! },
             ),
           ]);
-          return response.status();
+          return [response.status(), await response.text()];
         });
 
       // Aborted, and the action it names never runs.
-      expect(await statusOfPostFrom("elsewhere")).toBe(500);
+      expect((await postFrom("elsewhere"))[0]).toBe(500);
       // The identical body from the app's own origin passes the check,
       // reaches the action, and comes back as the screen. One request, one
       // difference, two answers.
-      expect(await statusOfPostFrom("its own origin")).toBe(200);
+      // With no script, the refused address comes back in the prerendered page's own form.
+      const [status, html] = await postFrom("its own origin");
+      expect(status).toBe(200);
+      expect(html).toContain('aria-invalid="true"');
     },
     PER_ROUTE_BROWSER_MS,
   );

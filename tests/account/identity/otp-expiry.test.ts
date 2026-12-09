@@ -3,7 +3,7 @@
 //
 // A sign-in link's lifetime is Supabase's, not this process's: `verifyOtp`
 // refuses a token older than `[auth.email] otp_expiry`, and that refusal is
-// what lands its holder on `/signin?link=dead` (`links.test.ts` covers the
+// what lands its holder on `/signin/expired` (`links.test.ts` covers the
 // redemption). So the one place 24 h is enforced is that setting, and it
 // has to agree with the pin the product states the lifetime with.
 //

@@ -132,7 +132,7 @@ describe("a session that is not a completed payment returns to the offer", () =>
 });
 
 describe("a real session id that cannot sign the buyer in lands on sign-in, never the price page", () => {
-  const CHECKOUT_SIGNIN = "/signin?from=checkout";
+  const CHECKOUT_SIGNIN = "/signin/checkout";
   const pathAndQuery = (response: NextResponse): string => {
     const url = locationOf(response);
     return url.pathname + url.search;
@@ -142,7 +142,7 @@ describe("a real session id that cannot sign the buyer in lands on sign-in, neve
     ["an unpaid session", () => vendor.sessions.set(SESSION_ID, { ...paidSession(), status: "open" })],
     ["a session Stripe does not hold", () => vendor.sessions.clear()],
     ["a Stripe read that fails", () => (vendor.sessionRetrieveError = stripeErrors.connection())],
-  ])("%s opens nothing and lands on /signin?from=checkout", async (_name, arrange) => {
+  ])("%s opens nothing and lands on /signin/checkout", async (_name, arrange) => {
     arrange();
     const response = await open(`${ORIGIN}/auth/checkout?session_id=${SESSION_ID}`);
     expect(pathAndQuery(response)).toBe(CHECKOUT_SIGNIN);
@@ -150,17 +150,17 @@ describe("a real session id that cannot sign the buyer in lands on sign-in, neve
     expect(accounts.users).toEqual([]);
   });
 
-  it("a paid session whose account cannot be read lands on /signin?from=checkout", async () => {
+  it("a paid session whose account cannot be read lands on /signin/checkout", async () => {
     accounts.failAccountRead = true;
     const response = await open(`${ORIGIN}/auth/checkout?session_id=${SESSION_ID}`);
     expect(pathAndQuery(response)).toBe(CHECKOUT_SIGNIN);
     expect(response.cookies.get(FAKE_AUTH_COOKIE)).toBeUndefined();
   });
 
-  it("an account whose sign-in cannot be opened lands on /signin?from=paid", async () => {
+  it("an account whose sign-in cannot be opened lands on /signin/paid", async () => {
     auth.failGenerate = true;
     const response = await open(`${ORIGIN}/auth/checkout?session_id=${SESSION_ID}`);
-    expect(pathAndQuery(response)).toBe("/signin?from=paid");
+    expect(pathAndQuery(response)).toBe("/signin/paid");
     expect(response.cookies.get(FAKE_AUTH_COOKIE)).toBeUndefined();
   });
 });

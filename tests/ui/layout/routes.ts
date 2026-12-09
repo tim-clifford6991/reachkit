@@ -50,6 +50,8 @@ export const SEGMENT_FIXTURES: Readonly<Record<string, string>> = {
    * strictly less content in the same boxes.
    */
   "[domain]": "example.com",
+  /** A checkout return's sign-in page: its line above the form. */
+  "[arrival]": "checkout",
   /**
    * The hosted edge's catch-all (issue #49). One segment, because one
    * segment is the only shape that names a page: `content.{domain}/a/b` is
@@ -86,6 +88,8 @@ export const SEGMENT_FIXTURES: Readonly<Record<string, string>> = {
 export const EXTRA_SEGMENT_VALUES: Readonly<Record<string, readonly string[]>> = {
   /** The longest tool name in `_library/compare/suites.ts`. */
   "[tool]": ["seobility-competitor-analysis"],
+  /** An unspent link's line in place of the lead. */
+  "[arrival]": ["open"],
   /** The report that measured nothing: one button, no price, no bar; and the report whose free page was refused. */
   "[domain]": ["unread.example.com", "page-refused.example.com"],
   /** The free page with its notes, being written, not written, taken down (a redirect to its report's removed answer), and both paid states. */
@@ -93,10 +97,7 @@ export const EXTRA_SEGMENT_VALUES: Readonly<Record<string, readonly string[]>> =
 };
 
 /** The query a page is swept with, where its bare address only redirects or a query changes its lines. */
-export const QUERY_FIXTURES: Readonly<Record<string, readonly string[]>> = {
-  /** The bare screen, a checkout return's line above the form, and an unspent link's line in place of the lead. */
-  "/signin": ["", "?from=checkout", "?link=open"],
-};
+export const QUERY_FIXTURES: Readonly<Record<string, readonly string[]>> = {};
 
 /**
  * The approved screen every route is built against (issue #358).
@@ -180,9 +181,9 @@ export const ROUTE_REFERENCE: Readonly<Record<string, `S${number}`>> = {
   /** REFERENCE: S9 — Sign in (§S9; REQ-098) */
   "/signin": "S9",
   /** REFERENCE: S9 — Sign in, a checkout return that could not sign the buyer in */
-  "/signin?from=checkout": "S9",
+  "/signin/checkout": "S9",
   /** REFERENCE: S9 — Sign in, a link opened by a scanner or a prefetch, left unspent */
-  "/signin?link=open": "S9",
+  "/signin/open": "S9",
   /** REFERENCE: S10 — Setup (§S10; REQ-025…028, REQ-021 c7) */
   "/setup": "S10",
   /**

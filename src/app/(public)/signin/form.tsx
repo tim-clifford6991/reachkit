@@ -12,12 +12,12 @@ import { Suspense, useActionState, useState, useSyncExternalStore } from "react"
 import { useSearchParams } from "next/navigation";
 import { Surface } from "@/ui/layout";
 import { fill } from "@/lib/presentation/copy/fill";
-import { CHECKOUT_MARKER, DEAD_LINK_MARKER, FROM_QUERY_KEY, LINK_OPEN_MARKER, LINK_QUERY_KEY, PAID_MARKER } from "@/lib/account/identity/addresses";
+import { CHECKOUT_MARKER, DEAD_LINK_MARKER, FROM_QUERY_KEY, LINK_OPEN_MARKER, LINK_QUERY_KEY, PAID_MARKER, type SignInArrival } from "@/lib/account/identity/addresses";
 import { SIGNIN_LINK_TTL_H } from "@/lib/config/constants";
 import { FIELD_SECTION_ID } from "../_landing/sections";
 import { sendLink } from "./actions";
 import { EMAIL_FIELD, SIGN_IN_INITIAL, type SignInState } from "./state";
-import type { SignInWords } from "./page";
+import type { SignInWords } from "./words";
 
 /** The autofill token and the keyboard the field asks for. */
 const EMAIL_HINT = "email";
@@ -49,8 +49,15 @@ function useLinkEnd(sentAt: number | undefined): string | undefined {
 /** A link here with no query clears the dead-link marker; `src/middleware.ts` redirects to the same path. */
 const SIGN_IN_PATH = "/signin";
 
-type Query = Pick<URLSearchParams, "get">;
-const NO_QUERY: Query = new URLSearchParams();
+/** An address from before the fixed arrival pages, still in a mail or an open tab: the same arrival, read in the browser. */
+function arrivalOfQuery(query: Pick<URLSearchParams, "get">): SignInArrival | undefined {
+  const link = query.get(LINK_QUERY_KEY);
+  const from = query.get(FROM_QUERY_KEY);
+  if (link === DEAD_LINK_MARKER) return "expired";
+  if (link === LINK_OPEN_MARKER) return "open";
+  if (from === PAID_MARKER) return "paid";
+  return from === CHECKOUT_MARKER ? "checkout" : undefined;
+}
 
 type ScreenProps = {
   words: SignInWords;
@@ -61,33 +68,34 @@ type ScreenProps = {
   setTyped: (typed: string) => void;
 };
 
-export function SignInForm(props: { words: SignInWords }): React.JSX.Element {
+export function SignInForm(props: { words: SignInWords; arrival?: SignInArrival }): React.JSX.Element {
   // Above the boundary, so a post sent before any script runs finds its answer in the same place.
   const [state, formAction, pending] = useActionState(sendLink, SIGN_IN_INITIAL);
   const [typed, setTyped] = useState<string | undefined>(undefined);
   const screen: ScreenProps = { words: props.words, state, formAction, pending, typed, setTyped };
-  // The query is read in the browser, so the page prerenders with the plain request form.
+  if (props.arrival !== undefined) return <SignInScreen {...screen} arrival={props.arrival} />;
+  // Bare `/signin` prerenders as the plain request form; an old query address switches on hydration.
   return (
-    <Suspense fallback={<SignInScreen {...screen} params={NO_QUERY} />}>
+    <Suspense fallback={<SignInScreen {...screen} arrival={undefined} />}>
       <WithQuery {...screen} />
     </Suspense>
   );
 }
 
 function WithQuery(props: ScreenProps): React.JSX.Element {
-  return <SignInScreen {...props} params={useSearchParams()} />;
+  return <SignInScreen {...props} arrival={arrivalOfQuery(useSearchParams())} />;
 }
 
-function SignInScreen(props: ScreenProps & { params: Query }): React.JSX.Element {
-  const { params, words: w, state, formAction, pending, typed, setTyped } = props;
+function SignInScreen(props: ScreenProps & { arrival: SignInArrival | undefined }): React.JSX.Element {
+  const { arrival, words: w, state, formAction, pending, typed, setTyped } = props;
 
   // What is in the field wins while they are typing; what the action carried back stands in before that.
   const value = typed ?? state.value;
 
-  const deadLink = params.get(LINK_QUERY_KEY) === DEAD_LINK_MARKER;
-  const fromCheckout = params.get(FROM_QUERY_KEY) === CHECKOUT_MARKER;
-  const fromPaid = params.get(FROM_QUERY_KEY) === PAID_MARKER;
-  const linkOpen = params.get(LINK_QUERY_KEY) === LINK_OPEN_MARKER;
+  const deadLink = arrival === "expired";
+  const fromCheckout = arrival === "checkout";
+  const fromPaid = arrival === "paid";
+  const linkOpen = arrival === "open";
   // A reader holding a dead link typed nothing here, so the field never echoes an address they did not enter.
   const fieldValue = deadLink ? (typed ?? "") : value;
   const answer = w.answer[state.answer];
