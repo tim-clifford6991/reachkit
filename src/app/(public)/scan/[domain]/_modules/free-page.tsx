@@ -183,13 +183,7 @@ export function FreePageAbsent(p: { cutOff?: boolean; domain?: CanonicalDomain }
             (issue 715). */}
         {p.cutOff === true && p.domain !== undefined ? (
           <RetryPartControl domain={p.domain} part={FREE_PAGE_PART} words={retryPartWords()} />
-        ) : p.cutOff === true ? (
-          <div className="card-actions">
-            <button type="button" className="btn btn-soft btn-primary btn-sm">
-              {copy("control.retry-part")}
-            </button>
-          </div>
-        ) : (
+        ) : p.cutOff === true ? null : (
           // Nothing to retry: the way on is the offer at the report's close.
           <a href="#start" className="link link-primary inline-flex min-h-6 items-center self-start text-sm">
             {copy("offer.banner.see")}
