@@ -260,10 +260,9 @@ describe("the send stamps the guard, and only after the mail has gone", () => {
     const sent = mail.sent[0]!;
     expect(sent.subject).toBe("mail.account.destinationBroken.subject");
     expect(sent.blocks.map((b) => (b as { block: string }).block)).toEqual([
-      "paragraph",
-      "stat",
-      "action",
-      "notice",
+      "pill", "heading",
+      "stats", "paragraph",
+      "action", "notice",
     ]);
   });
 
