@@ -1,5 +1,5 @@
 // Free-scan admission: `admitFreeScan` only checks (a report address asks only where it offers a scan), `claimFreeScanSlot` consumes; both run `evaluateAdmission`, so the order exists once.
-// Order: removed → cooldown → switched off / daily ceiling → in-flight → hourly → network's day → domain's day. The last two live here, not in the route, because `POST /api/scan` calls `claimFreeScanSlot` directly.
+// Order: removed → current (claim only) → cooldown → switched off / daily ceiling → in-flight → hourly → network's day → domain's day. The last two live here, not in the route, because `POST /api/scan` calls `claimFreeScanSlot` directly.
 // PostgREST cannot hold a serialisable transaction, so two concurrent claims are settled by the partial unique index of one `running` scan per network; the loser is an `in_flight` refusal.
 // The removal table and `scans.network_hash`/`from_incomplete_rescan` are missing from the generated `Database` type, so those calls go through `untyped` below.
 import { isIP } from "node:net";
@@ -25,6 +25,8 @@ import {
 } from "@/lib/costs/daily";
 import { dbAdmin } from "@/lib/db";
 import { isRemovedWith } from "./removal";
+import { offersFreeScan } from "./free-scan-offer";
+import { readCurrentReport } from "./report";
 import type { CanonicalDomain } from "./domain";
 import type { RefTag } from "@/lib/analytics/ref";
 
@@ -110,6 +112,8 @@ export type Admission =
   | { refuse: "switched_off" }
   | { refuse: "cooldown"; retryAfterSeconds: number }
   | { refuse: "removed" }
+  /** The domain's current report earns no new free scan (`offersFreeScan`): the press opens that report. */
+  | { refuse: "current" }
   /** A bound could not be read: no scan starts on a count nobody has, and the visitor did not cause it. */
   | { refuse: "unreadable" };
 
@@ -183,6 +187,11 @@ export function isDomainRemoved(domain: CanonicalDomain): Promise<boolean> {
   return isRemovedWith(dbAdmin(), domain);
 }
 
+/** Read through `readCurrentReport`, so the claim judges the report every other reader sees. */
+async function checkCurrent(domain: CanonicalDomain): Promise<Admission | null> {
+  return offersFreeScan(await readCurrentReport(domain), now()).offers ? null : { refuse: "current" };
+}
+
 async function checkCooldown(client: Client, domain: CanonicalDomain): Promise<Admission | null> {
   const { data, error } = await client
     .from("scans")
@@ -230,11 +239,41 @@ async function checkDaily(client: Client): Promise<Admission | null> {
   return { refuse: "daily", retryAfterSeconds: Math.ceil(remainingMs / 1000) };
 }
 
+/** A running free scan of this domain from any network: a second press joins it rather than paying twice. */
+async function runningOnDomain(client: Client, domain: CanonicalDomain): Promise<Admission | null> {
+  const { data, error } = await client
+    .from("scans")
+    .select("id, created_at")
+    .eq("domain", domain)
+    .eq("tier", "free")
+    .eq("status", "running")
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (error) throw new Error(error.message);
+  const running = data?.[0];
+  return running ? { refuse: "in_flight", sameDomain: true, runningScanId: running.id, ...sinceOf(running.created_at) } : null;
+}
+
+/** The running free scan of `domain`, if any; a correction is refused while one runs. */
+export async function runningFreeScanOf(domain: CanonicalDomain): Promise<boolean> {
+  return (await runningOnDomain(dbAdmin(), domain)) !== null;
+}
+
+// A clock that does not parse is left off rather than guessed at: the reader of `runningSince` then falls back to the whole bound.
+function sinceOf(createdAt: string): { runningSince?: Date } {
+  const since = new Date(createdAt);
+  return Number.isNaN(since.getTime()) ? {} : { runningSince: since };
+}
+
 async function checkInFlight(
   client: Client,
   network: NetworkKey,
-  domain: CanonicalDomain
+  domain: CanonicalDomain | null
 ): Promise<Admission | null> {
+  if (domain !== null) {
+    const joined = await runningOnDomain(client, domain);
+    if (joined) return joined;
+  }
   const { data, error } = await untyped(client)
     .from<ScanNetworkRow>("scans")
     .select("id, domain, created_at")
@@ -245,13 +284,9 @@ async function checkInFlight(
   if (error) throw new Error(error.message);
   const running = data?.[0];
   if (!running) return null;
-  // A clock that does not parse is left off rather than guessed at: the
-  // reader of `runningSince` then falls back to the whole bound.
-  const since = new Date(running.created_at);
-  const runningSince = Number.isNaN(since.getTime()) ? {} : { runningSince: since };
   return running.domain === domain
-    ? { refuse: "in_flight", sameDomain: true, runningScanId: running.id, ...runningSince }
-    : { refuse: "in_flight", sameDomain: false, ...runningSince };
+    ? { refuse: "in_flight", sameDomain: true, runningScanId: running.id, ...sinceOf(running.created_at) }
+    : { refuse: "in_flight", sameDomain: false, ...sinceOf(running.created_at) };
 }
 
 async function checkHourly(client: Client, network: NetworkKey): Promise<Admission | null> {
@@ -340,6 +375,7 @@ const BOUND_SIZE: Readonly<Record<FreeScanBound, number>> = Object.freeze({
 
 type FreeStep =
   | "removed"
+  | "current"
   | "cooldown"
   | "switched_off"
   | "daily"
@@ -372,7 +408,8 @@ async function evaluateAdmission(
   client: Client,
   domain: CanonicalDomain,
   network: NetworkKey,
-  removalClear = false
+  removalClear = false,
+  asksCurrent = false
 ): Promise<{ result: Admission; step: FreeStep; fills: FreeScanBound | null }> {
   // With the switch on nothing after it runs: the spend read can mail the owner, and `switched_off` outranks every later answer.
   const open = !env.KILL_SWITCH;
@@ -381,6 +418,7 @@ async function evaluateAdmission(
   const order: readonly (readonly [FreeStep, Admission | null | Promise<Admission | null>])[] = [
     // A removal read that errors refuses as removed, because failing open would serve a removed report.
     ["removed", removalClear ? null : isRemovedWith(client, domain).then((r) => (r ? { refuse: "removed" } : null), () => ({ refuse: "removed" }))],
+    ["current", asksCurrent ? checkCurrent(domain) : null],
     ["cooldown", checkCooldown(client, domain)],
     ["switched_off", open ? null : { refuse: "switched_off" }],
     // `daily` asks the spend ceiling (BUILD §6.5) before BUILD §11's free-scan count; both settle on the same refusal.
@@ -415,7 +453,7 @@ async function evaluateAdmission(
 }
 
 /** Free of side effects: every render of a report address that offers a scan calls it, and a render must never consume an allowance.
- *  `removalClear` is the caller's own answered read of the takedown list, so it is not asked twice. */
+ *  `removalClear` is the caller's own answered read of the takedown list, so it is not asked twice; the caller asks `offersFreeScan` itself. */
 export async function admitFreeScan(a: {
   domain: CanonicalDomain;
   network: NetworkKey;
@@ -431,7 +469,7 @@ export async function networkAdmits(network: NetworkKey): Promise<boolean> {
   const client = dbAdmin();
   try {
     const held =
-      (await checkInFlight(client, network, "" as CanonicalDomain)) ??
+      (await checkInFlight(client, network, null)) ??
       (await checkHourly(client, network)) ??
       (await checkNetworkDaily(client, network)).result;
     return held === null;
@@ -475,7 +513,7 @@ export async function claimFreeScanSlot(a: {
 }): Promise<{ claimed: true; scanId: string } | { claimed: false; refusal: Admission }> {
   const client = dbAdmin();
 
-  const { result, step, fills } = await evaluateAdmission(client, a.domain, a.network);
+  const { result, step, fills } = await evaluateAdmission(client, a.domain, a.network, false, true);
   if ("refuse" in result) {
     finish(result, step, a.network, a.domain);
     return { claimed: false, refusal: result };
@@ -492,9 +530,7 @@ export async function claimFreeScanSlot(a: {
   });
 
   if ("conflict" in inserted) {
-    // Lost the race the database itself decided: re-read the winner's row
-    // to report `sameDomain`/`runningScanId` exactly as `checkInFlight`
-    // would have, had it seen the row a moment earlier.
+    // Lost the race the database decided: re-read the network's and the domain's running rows, as `checkInFlight` would have a moment earlier.
     const lost = await checkInFlight(client, a.network, a.domain);
     const refusal: Admission = lost ?? { refuse: "in_flight", sameDomain: false };
     finish(refusal, "in_flight", a.network, a.domain);

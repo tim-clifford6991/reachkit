@@ -1,43 +1,7 @@
-// tests/scan/free/admission-claim.test.ts
-//
-// WO-058 `## Test plan` (criteria quoted verbatim from `requirements/
-// REQ-003.md` and `requirements/REQ-001.md`) — the transaction, refusal,
-// once-only, fail-closed and rescan-flag suites for `claimFreeScanSlot`.
-//
-// **Two substrates in one file, deliberately:** every suite except the
-// concurrency one exercises `claimFreeScanSlot` against a mocked `@/lib/db`
-// client, exactly as `tests/scan/free/admission-check.test.ts` does for
-// `admitFreeScan` — the harness below (`makeBuilder`, `scenarios`,
-// `writeCalls`, `reloadAdmission`) is that file's own, extended with
-// `insert`/`select`/`single` support for the write path WO-058 adds. The
-// concurrency suite (REQ-003 c7) is different in kind: it asks whether two
-// *real*, separately-scheduled claims can both win, which a single-threaded
-// mock answering synchronously cannot discriminate from a correct
-// implementation — a hand-written mock that always lets only the first
-// caller "win" would pass whether or not `claimFreeScanSlot` enforces
-// anything at all. That suite runs against the native scratch substrate
-// (`tests/db/rls.test.ts`'s own mechanism: real PostgreSQL 18 + PostgREST
-// 16.2 at `127.0.0.1:3001`, real `@supabase/supabase-js`), with the file's
-// one `vi.mock('@/lib/db', ...)` temporarily pointed at the real `dbAdmin`
-// rather than the fake client, so `idx_scans_one_running_per_network`
-// (`supabase/migrations/00000000000006_scans_freepath_claim.sql`) is the
-// thing actually adjudicating the race, not a mock's own bookkeeping.
-//
-// **Concurrency mechanism, and a deviation from `tests/db/rls.test.ts`'s
-// own `loopbackFetch` flagged once here (constitution rule 4.2):**
-// `tests/setup.ts` refuses the real `fetch`/`http`/`https` globals
-// process-wide, so `rls.test.ts` replaces `globalThis.fetch` with a
-// `curl`-spawning function built on `child_process.execFileSync` — fully
-// synchronous, which serialises every request the client issues and would
-// make two "concurrent" claims run one after the other from Postgres's own
-// point of view, defeating the one suite that needs them to actually
-// overlap. This file's own `loopbackFetch` is the same technique —
-// loopback-only, `curl`-based — built on `child_process.execFile` (async)
-// instead, so `Promise.all`-issued claims genuinely race over the network
-// rather than blocking the event loop in turn.
-//
-// `structure.md` rule 4: tests live beside the module they exercise —
-// `tests/scan/free/**` is BP-023's.
+// tests/scan/free/admission-claim.test.ts — `claimFreeScanSlot`: refusals, the once-only claim, fail-closed reads and the rescan flag.
+// Every suite runs against a mocked `@/lib/db` client except the concurrency one: a single-threaded mock cannot tell a correct claim from one
+// that enforces nothing, so that suite points `dbAdmin` at the live scratch substrate, where `idx_scans_one_running_per_network` decides the race.
+// Its `loopbackFetch` is `curl` over async `execFile` (not `rls.test.ts`'s sync one), so `Promise.all`-issued claims really overlap.
 import { execFile, execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
@@ -69,6 +33,7 @@ const CLAIM_MIGRATIONS = [
   path.join(REPO_ROOT, "supabase/migrations/00000000000001_baseline.sql"),
   path.join(REPO_ROOT, "supabase/migrations/00000000000005_scans_freepath.sql"),
   path.join(REPO_ROOT, "supabase/migrations/00000000000006_scans_freepath_claim.sql"),
+  path.join(REPO_ROOT, "supabase/migrations/20260904110000_scans_current.sql"),
   // The day's spend ledger admission reads before it counts free scans
   // (issue #329) — the real `fetches_spend_since`, so a claim here is
   // admitted on a readable ledger rather than refused on a missing one
@@ -106,6 +71,7 @@ let claimFreeScanSlot: typeof import("../../../src/lib/scan/admission.ts").claim
 let networkKeyOf: typeof import("../../../src/lib/scan/admission.ts").networkKeyOf;
 let actualDbAdmin: typeof import("../../../src/lib/db/index").dbAdmin;
 let NETWORK: NetworkKey;
+let REPORT_VERSION: number;
 
 beforeAll(async () => {
   for (const [key, value] of Object.entries(ENV_FIXTURE)) process.env[key] = value;
@@ -116,6 +82,7 @@ beforeAll(async () => {
   const mod = await import("../../../src/lib/scan/admission.ts");
   claimFreeScanSlot = mod.claimFreeScanSlot;
   networkKeyOf = mod.networkKeyOf;
+  ({ REPORT_VERSION } = await import("../../../src/lib/scan/report.ts"));
   NETWORK = networkKeyOf(new Headers({ "x-forwarded-for": "203.0.113.10" }));
 });
 
@@ -124,6 +91,8 @@ beforeAll(async () => {
 
 type Row = Record<string, unknown>;
 type Step =
+  | "current"
+  | "domain_in_flight"
   | "cooldown"
   | "daily"
   | "in_flight"
@@ -147,7 +116,8 @@ type TableScenario = ScenarioResult | ((log: QueryLog) => ScenarioResult);
 
 function stepOf(log: QueryLog): Step | "unknown" {
   const eq = Object.fromEntries(log.eq);
-  if (eq.status === "running") return "in_flight";
+  if (eq.is_current === true) return "current";
+  if (eq.status === "running") return "domain" in eq ? "domain_in_flight" : "in_flight";
   if (eq.status === "failed") return "cooldown";
   // Issue 885: both new bounds name the tier, which is what keeps them
   // apart from `hourly`'s read of the same index and from `daily`'s read
@@ -186,6 +156,10 @@ function makeBuilder(table: string) {
       return builder;
     },
     eq(column: string, value: unknown) {
+      log.eq.push([column, value]);
+      return builder;
+    },
+    is(column: string, value: unknown) {
       log.eq.push([column, value]);
       return builder;
     },
@@ -670,3 +644,28 @@ describe(
     });
   }
 );
+
+// ── SPEC §2 "Repeat and cool-down": a fresh report starts nothing, a running domain is joined ─
+
+describe("SPEC §2 — a press for a fresh report starts nothing; one for a domain being scanned joins it", () => {
+  it.each([
+    [6, true, false, false],
+    [7, true, false, true],
+    [1, false, false, true],
+    [1, false, true, false],
+  ] as const)("admission/claim · a report %i days old, complete %s, from an incomplete re-scan %s → claimed %s", async (days, complete, fromIncompleteRescan, claimed) => {
+    const measuredAt = new Date(Date.now() - days * 86_400_000 - 60_000).toISOString();
+    const report = { version: REPORT_VERSION, complete, fromIncompleteRescan, verdict: { measuredAt }, market: { kind: "measured" }, onPage: { kind: "unmeasured" }, ownRankedRows: [] };
+    scenarios.scans = scansScenario({ current: [{ report }] });
+    const result = await claimFreeScanSlot({ domain: DOMAIN, network: NETWORK, fromIncompleteRescan: false });
+    expect(result.claimed ? result : result.refusal).toEqual(claimed ? { claimed: true, scanId: "claimed-scan-id" } : { refuse: "current" });
+    expect(scansInserts()).toHaveLength(claimed ? 1 : 0);
+  });
+
+  it("admission/claim · a running free scan of the domain from another network is joined, and no row is inserted", async () => {
+    scenarios.scans = scansScenario({ domain_in_flight: [{ id: "other-network-scan", created_at: isoMinutesAgo(1) }] });
+    const result = await claimFreeScanSlot({ domain: DOMAIN, network: NETWORK, fromIncompleteRescan: false });
+    expect(result).toMatchObject({ claimed: false, refusal: { refuse: "in_flight", sameDomain: true, runningScanId: "other-network-scan" } });
+    expect(scansInserts()).toEqual([]);
+  });
+});

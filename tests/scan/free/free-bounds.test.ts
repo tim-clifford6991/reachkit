@@ -69,6 +69,10 @@ function builder(table: string) {
       gte.push([column, value]);
       return self;
     },
+    is(column: string, value: unknown) {
+      eq.push([column, value]);
+      return self;
+    },
     order: () => self,
     limit(n: number) {
       return {

@@ -204,7 +204,8 @@ function answerQuery(query: DbQuery): unknown[] | null {
   if (query.table !== "scans") return null;
   const columns = new Map(query.filters);
   if (columns.has("id")) return [{ id: scanId, status: "running", stopped_reason: null, stage_events: recordedLog() }];
-  if (columns.get("status") === "running" && columns.get("tier") === "free" && columns.has("domain")) {
+  const claimed = db.queries.some((q) => q.table === "scans" && q.verb === "insert");
+  if (claimed && columns.get("status") === "running" && columns.get("tier") === "free" && columns.has("domain")) {
     return [{ id: scanId, fromIncompleteRescan: false }];
   }
   return [];

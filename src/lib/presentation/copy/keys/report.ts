@@ -110,15 +110,14 @@ export const REPORT_COPY = Object.freeze({
   // destination: an inline field that posts the corrected market to
   // `POST /api/report/{domain}/correct` and follows the rerun's stages.
   "verdict.not-your-market": "Not Your Market? Correct It",
-  // #786: the field, its line and its outcomes. Drafted in the registry's
-  // voice under the 2026-09-16 ruling (#759) — named in the PR for the
-  // owner to correct.
+  // The correction field, its line and its outcomes; drafted in the registry's voice for the owner to correct.
   "correction.field.label": "Your market, in a few words",
   "correction.submit": "Scan Again for This Market",
   "correction.cancel": "Cancel",
   "correction.line": "You can correct this once. We reuse the AI answers we have.",
   "correction.running": "Scanning again for your market. This page updates when it’s done.",
   "correction.refused.running": "A correction is already running for this report.",
+  "correction.refused.scan-running": "This site is being scanned right now. Correct its market when the new report is in.",
   "correction.refused.used": "You’ve already used this report’s one correction.",
   "correction.refused.too-old": "This report is too old to correct. Scan it again instead.",
   "correction.refused.unavailable": "That didn’t start, and your correction is still unused. Try again in a few minutes.",

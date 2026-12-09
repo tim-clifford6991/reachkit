@@ -3,7 +3,7 @@
 import "../../generate/env";
 import { describe, expect, it, vi } from "vitest";
 import { rescoreStored } from "../../../src/lib/scan/rescore-run";
-import { awaitsMarketFromSearch } from "../../../src/lib/scan/pass/market";
+import { awaitsMarketFromSearch } from "../../../src/lib/scan/free-scan-offer";
 import type { StoredReport } from "../../../src/lib/scan/report";
 import { apply, IMPERVA as imperva, over as overStored, storeOf, type FixtureScan } from "./rescore-store";
 

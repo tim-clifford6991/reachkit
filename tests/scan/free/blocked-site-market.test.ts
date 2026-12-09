@@ -164,7 +164,8 @@ function answerQuery(query: DbQuery): unknown[] | null {
   if (query.table !== "scans") return null;
   const columns = new Map(query.filters);
   if (columns.has("id")) return [{ id: scanId, status: "running", stopped_reason: null, stage_events: [] }];
-  if (columns.get("status") === "running" && columns.get("tier") === "free" && columns.has("domain")) {
+  const claimed = db.queries.some((q) => q.table === "scans" && q.verb === "insert");
+  if (claimed && columns.get("status") === "running" && columns.get("tier") === "free" && columns.has("domain")) {
     return [{ id: scanId, fromIncompleteRescan: false }];
   }
   if (current !== null && columns.get("is_current") === true) return [{ id: scanId, report: current.report }];
@@ -223,7 +224,7 @@ interface Scanned {
 }
 
 /** The landing's submission, then the pass to its end: the report it stored,
- *  or the row it closed without spending where the stored report answered. */
+ *  or the stored report where the press started nothing. */
 async function scan(domain: string): Promise<Scanned> {
   const { POST } = await import("../../../src/app/api/scan/route");
   const started = await POST(
@@ -234,10 +235,9 @@ async function scan(domain: string): Promise<Scanned> {
     })
   );
   expect(started.status).toBe(200);
+  if (!("scanId" in ((await started.json()) as object))) return { report: current?.report as StoredReport, measured: false, spentCents: 0, ledger: [] };
   const stored = (): { args: Record<string, unknown> } | undefined => db.rpcCalls.find((call) => call.fn === "store_current_report");
-  const closedUnspent = (): boolean =>
-    db.queries.some((q) => q.table === "scans" && q.verb === "update" && q.values?.status === "done" && q.values?.cost_cents === 0);
-  await vi.waitFor(() => expect(stored() !== undefined || closedUnspent()).toBe(true), { timeout: PASS_TIMEOUT_MS - 2000, interval: 20 });
+  await vi.waitFor(() => expect(stored()).toBeDefined(), { timeout: PASS_TIMEOUT_MS - 2000, interval: 20 });
   const ledger = db.queries
     .filter((q) => q.table === "fetches" && q.verb === "insert")
     .map((q) => ({ source: String(q.values?.source), cacheKey: String(q.values?.cache_key), costCents: Number(q.values?.cost_cents) }));

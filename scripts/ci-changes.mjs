@@ -76,7 +76,7 @@ const DB = [
   /^scripts\/lib\/budgets\.mjs$/,
   /^src\/lib\/costs\/(index|daily|ledger)\.ts$/,
   /^src\/lib\/measure\/text-store\.ts$/,
-  /^src\/lib\/scan\/admission\.ts$/,
+  /^src\/lib\/scan\/(admission|report|free-scan-offer)\.ts$/,
   /^src\/lib\/scan\/(challenged|page-facts)\.ts$/,
   /^src\/lib\/publish\/attempt\/unpublish\.ts$/,
   /^src\/lib\/limits\//,
