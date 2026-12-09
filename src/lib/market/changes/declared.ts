@@ -170,19 +170,19 @@ export async function declaredTimezone(siteId: string): Promise<string | null> {
   return data?.[0]?.timezone ?? null;
 }
 
+/** The current scan with only the three report paths read here, not the whole report. */
 interface CurrentScanRow {
   id: string;
   domain: string;
-  report: unknown;
+  category: unknown;
+  rivals: unknown;
+  measuredAt: unknown;
   created_at: string;
 }
 
 /** The rival domains one stored report measured against — the presence
  *  card's own rows, which is where `deriveRivals` put them. */
-function reportRivals(report: Record<string, unknown>): readonly string[] {
-  const presence = report.presence;
-  if (typeof presence !== "object" || presence === null) return [];
-  const rivals = (presence as Record<string, unknown>).rivals;
+function reportRivals(rivals: unknown): readonly string[] {
   if (!Array.isArray(rivals)) return [];
   const domains: string[] = [];
   for (const rival of rivals) {
@@ -197,13 +197,8 @@ function reportRivals(report: Record<string, unknown>): readonly string[] {
  *  the blob has one — that is the date every surface states for it — and
  *  the row's `created_at` otherwise, which is when the pass that wrote it
  *  began. Never `now`: a measurement's date is a stored fact. */
-function measuredAtOf(report: Record<string, unknown>, createdAt: string): Date {
-  const verdict = report.verdict;
-  if (typeof verdict === "object" && verdict !== null) {
-    const at = (verdict as Record<string, unknown>).measuredAt;
-    if (typeof at === "string") return new Date(at);
-  }
-  return new Date(createdAt);
+function measuredAtOf(at: unknown, createdAt: string): Date {
+  return new Date(typeof at === "string" ? at : createdAt);
 }
 
 /**
@@ -218,29 +213,24 @@ function measuredAtOf(report: Record<string, unknown>, createdAt: string): Date 
 export async function measuredAnswers(siteId: string): Promise<MeasuredAnswers | null> {
   const { data, error } = await untyped()
     .from<CurrentScanRow>("scans")
-    .select("id, domain, report, created_at")
+    .select("id, domain, created_at, category:report->measuredCategory, rivals:report->presence->rivals, measuredAt:report->verdict->measuredAt")
     .eq("site_id", siteId)
     .is("is_current", true)
     .limit(1);
   if (error !== null) throw new Error(`measuredAnswers: ${error.message}`);
   const row = data?.[0];
   if (row === undefined) return null;
-  const report =
-    typeof row.report === "object" && row.report !== null
-      ? (row.report as Record<string, unknown>)
-      : {};
   // Issue 866: the category the pass measured under, as the pass recorded
   // it (`StoredReport.measuredCategory`). Not `categoryOf(market)`: that is
   // the category the model inferred from the site, and a founder measured in
   // their own confirmed one would have that difference read as a pending
   // change forever. A report written before version 10 carries none, and
   // claims none.
-  const category = report.measuredCategory;
   return {
     domain: row.domain,
-    category: typeof category === "string" ? category : null,
-    rivals: reportRivals(report),
-    at: measuredAtOf(report, row.created_at),
+    category: typeof row.category === "string" ? row.category : null,
+    rivals: reportRivals(row.rivals),
+    at: measuredAtOf(row.measuredAt, row.created_at),
     scanId: row.id,
   };
 }

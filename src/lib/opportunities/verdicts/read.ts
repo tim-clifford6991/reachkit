@@ -26,20 +26,23 @@ const NOT_MEASURED: WeekStanding = Object.freeze({ kind: "not_measured" as const
 /**
  * Every published page's standing for one week.
  *
- * Three reads and no writes: the site's published pages, the rows for this
- * week, and the history behind `lastJudgedWeek`.
+ * Three reads, run together, and no writes: the site's published pages,
+ * the rows for this week, and the history behind `lastJudgedWeek`.
  */
 export async function readWeek(a: {
   siteId: string;
   week: WeekStart;
 }): Promise<readonly PageStanding[]> {
   const store = verdictStore();
-  const pages = await store.publishedPages(a.siteId);
+  // Asked together: none depends on another, and a site with no pages still answers empty.
+  const [pages, thisWeek, before] = await Promise.all([
+    store.publishedPages(a.siteId),
+    store.verdictsForWeek({ siteId: a.siteId, week: a.week }),
+    store.historyBefore({ siteId: a.siteId, week: a.week }),
+  ]);
   if (pages.length === 0) return [];
-
-  const thisWeek = await store.verdictsForWeek({ siteId: a.siteId, week: a.week });
   const rowFor = new Map(thisWeek.map((row) => [row.publicationId, row]));
-  const history = groupByPage(await store.historyBefore({ siteId: a.siteId, week: a.week }));
+  const history = groupByPage(before);
 
   // One read to tell the two row-less standings apart. A page with a row
   // does not need it, but a week either was measured or was not, and the
