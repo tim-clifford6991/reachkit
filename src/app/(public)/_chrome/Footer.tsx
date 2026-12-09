@@ -3,8 +3,8 @@
 //
 // Board `PubLanding` v36: brand, then Product · Learn · Legal · Contact — two
 // across on a phone, four from `sm`, and beside the brand from `lg` — then
-// one wrapping line with the rights and the removal address as a mail link,
-// named so a person who never opened an email can still find the way out.
+// one wrapping line with the rights and, on a report and Privacy, the removal
+// address as a mail link, so a site's owner can find the way out.
 // **The column titles are not headings** (#328). They were level-six
 // headings, which land two or three levels under whatever `<h1>` the page
 // above carries — `heading-order`, on all eight public routes — and they
@@ -19,6 +19,7 @@ import Link from "next/link";
 import { copy } from "@/lib/presentation/copy";
 import { Brand } from "@/app/_brand/Brand";
 import { readOwnArticles } from "./own-articles";
+import { OnPaths } from "./HeaderArm";
 
 /** Every footer link is a 44px target in the board's muted ink (board PubLanding v36). */
 const LINK = "link link-hover inline-flex min-h-11 items-center text-base-content/70 hover:text-primary";
@@ -51,6 +52,9 @@ async function ArticlesLink(): Promise<React.JSX.Element | null> {
 
 /** The way out of a subscription. It is the billing screen's own cancel: signed out, the app asks for sign-in first. */
 export const CANCEL_HREF = "/app/settings/account";
+
+/** Where the removal line is drawn: a report, which a site's owner may want taken down, and Privacy. */
+const REMOVAL_AT = ["/scan/", "/privacy"] as const;
 
 /** Not a character any sentence holds, so the split is the slot's own boundary. */
 const SENTINEL = "\u0000";
@@ -122,11 +126,14 @@ export function Footer(): React.JSX.Element {
         </nav>
       </div>
       <p className="border-base-300 text-base-content/70 mx-auto flex max-w-6xl flex-wrap items-center border-t px-4 py-3 text-sm">
-        <span className="whitespace-pre-wrap">{`${copy("chrome.footer.rights")} · ${before}`}</span>
-        <a href={`mailto:${address}`} className={LINK}>
-          {address}
-        </a>
-        <span>{after}</span>
+        <span className="whitespace-pre-wrap">{copy("chrome.footer.rights")}</span>
+        <OnPaths at={REMOVAL_AT}>
+          <span className="whitespace-pre-wrap">{` · ${before}`}</span>
+          <a href={`mailto:${address}`} className={LINK}>
+            {address}
+          </a>
+          <span>{after}</span>
+        </OnPaths>
       </p>
     </footer>
   );

@@ -1,7 +1,7 @@
 // SPEC §1 and DESIGN *One offer component*: the offer banner above the header on every public page, in every phase.
 import type React from "react";
-import { LIST_PRICE_EUR_CENTS } from "@/lib/config/constants";
-import { euros, offerSlots, priceAt, SALES } from "@/lib/account/offer/launch";
+import { LIST_PRICE_EUR_CENTS, OFFER_PLACES } from "@/lib/config/constants";
+import { euros, LEFT_SLOT, offerSlots, priceAt, SALES } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
 import { copy } from "@/lib/presentation/copy";
 import { OfferBannerLeaf, type BannerWords } from "./OfferBannerLeaf";
@@ -32,6 +32,7 @@ function bannerWords(): BannerWords {
     seeShort: copy("offer.banner.see.short"),
     standing: copy("offer.banner.standing"),
     scan: copy("chrome.cta.start"),
+    places: { left: copy("offer.banner.places", { left: LEFT_SLOT, places: String(OFFER_PLACES) }), all: copy("offer.places.all", { places: String(OFFER_PLACES) }) },
     units: [copy("offer.clock.days"), copy("offer.clock.hours"), copy("offer.clock.minutes"), copy("offer.clock.seconds")],
   };
 }

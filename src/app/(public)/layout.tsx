@@ -64,7 +64,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
     // to let a declared screen (sign-in) fill what the chrome leaves.
     // A root layout since issue 1514, so it renders ReachKit's document.
     <ReachKitDocument>
-      <div data-public-shell className={`flex min-h-svh flex-col ${ENTER_PUBLIC}`}>
+      <div data-public-shell className={`group/shell flex min-h-svh flex-col ${ENTER_PUBLIC}`}>
         <OfferBanner />
         <Header />
         {children}

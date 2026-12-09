@@ -28,5 +28,7 @@ export default async function FirstPagePage({ params }: { params: Promise<{ lead
   const state = await stateFor((await params).leadId);
   if (state === null) notFound();
   if (state.kind === "removed") redirect(`/scan/${state.domain}`);
-  return <FirstPageView state={state} />;
+  const view = <FirstPageView state={state} />;
+  // A paid state marks itself, so the chrome drops the banner and the header leads to the app.
+  return state.kind === "yours" || state.kind === "live" ? <div data-paid className="contents">{view}</div> : view;
 }

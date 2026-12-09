@@ -12,6 +12,7 @@ import { Surface } from "@/ui/layout";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { CHECKOUT_MARKER, DEAD_LINK_MARKER, FROM_QUERY_KEY, LINK_OPEN_MARKER, LINK_QUERY_KEY, PAID_MARKER } from "@/lib/account/identity/addresses";
 import { SIGNIN_LINK_TTL_H } from "@/lib/config/constants";
+import { FIELD_SECTION_ID } from "../_landing/sections";
 import { sendLink } from "./actions";
 import { EMAIL_FIELD, SIGN_IN_INITIAL, type SignInState } from "./state";
 
@@ -199,6 +200,12 @@ export default function SignInPage(props: {
               ) : null}
               <p className={LEAD}>{copy(linkOpen ? "signin.link_open" : "signin.body")}</p>
               {askForLink(copy("signin.field.label"), copy("signin.submit.label"))}
+              {/* A visitor who never paid has no account: the way in is the free scan. */}
+              {fromCheckout || fromPaid || linkOpen ? null : (
+                <Link href={`/#${FIELD_SECTION_ID}`} className={`link link-hover inline-flex min-h-11 items-center self-start text-sm ${QUIET}`}>
+                  {copy("signin.new")}
+                </Link>
+              )}
             </>
           )}
         </div>

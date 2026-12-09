@@ -64,6 +64,7 @@ export const OFFER_COPY = Object.freeze({
   "offer.banner.see": "See the Offer",
   "offer.banner.see.short": "Offer",
   "offer.banner.label": "Offer",
+  "offer.banner.places": "Only {left} of {places} places left",
   "offer.clock.days": "d",
   "offer.clock.hours": "h",
   "offer.clock.minutes": "m",
