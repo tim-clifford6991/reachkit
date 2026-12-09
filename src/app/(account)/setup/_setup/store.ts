@@ -305,6 +305,13 @@ export async function savedSetupFor(userId: string): Promise<SavedSetup | null> 
   }
 }
 
+/** The one setup predicate: the gate maps the session's site row through it, as `readProgress` does. */
+export function progressOf(site: Pick<SiteSetupRow, "id" | "created_at" | "setup_completed_at">): SetupProgressState {
+  return site.setup_completed_at === null
+    ? { complete: false, siteId: site.id, paidAt: new Date(site.created_at) }
+    : { complete: true, siteId: site.id, completedAt: new Date(site.setup_completed_at) };
+}
+
 export function liveSetupStore(): SetupStore {
   return {
     resolvesInDns: (host) => resolvesInDns(host),
@@ -322,14 +329,7 @@ export function liveSetupStore(): SetupStore {
     },
 
     async readProgress(userId): Promise<SetupProgressState> {
-      const site = await siteFor(userId);
-      return site.setup_completed_at === null
-        ? { complete: false, siteId: site.id, paidAt: new Date(site.created_at) }
-        : {
-            complete: true,
-            siteId: site.id,
-            completedAt: new Date(site.setup_completed_at),
-          };
+      return progressOf(await siteFor(userId));
     },
 
     /**

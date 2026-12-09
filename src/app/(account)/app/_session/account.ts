@@ -10,7 +10,7 @@
 //
 // **One read per request.** `React.cache` memoises the whole resolution:
 // the layout and the screen each ask, and one signed-token check, one
-// `users` read and one `sites` read serve all of them. A Server Function
+// `users` read with its site embedded serves all of them. A Server Function
 // that writes asks with `"write"`, which has Supabase check the user afresh.
 //
 // **Two refusals, and they are different facts.** No session at all is
@@ -81,19 +81,13 @@ const fromSession: AppAccountReader = async (check) => {
   // conformance build, the presentation sweeps, `next build`'s own
   // page-data collection). The same reason `settings/provider.ts` and
   // `calendar/provider.ts` defer theirs — and `./store` is deferred with
-  // it, for the same reason and not a different one: it reaches `@/lib/db`
-  // directly, so a static import here would put a database client in the
-  // module graph of every screen this seam serves.
-  const { currentSession, pageSession } = await import("@/lib/account/identity");
-  const { readAppSite } = await import("./store");
-  const session = await (check === "write" ? currentSession() : pageSession());
+  // it, for the same reason.
+  const { currentAccount, pageAccount } = await import("@/lib/account/identity");
+  const session = await (check === "write" ? currentAccount() : pageAccount());
   if (session === null) return { ok: false, because: "no_session" };
-  if (session.siteId === null) return { ok: false, because: "no_site" };
 
-  const row = await readAppSite(session.siteId);
-  // A site id the account does not own is not this account's site. The
-  // session names the account and the site beside it, but a row read by id is
-  // still read by id.
+  const row = session.site;
+  // A site the account does not own is not this account's site.
   if (row === null || row.user_id !== session.userId) {
     return { ok: false, because: "no_site" };
   }

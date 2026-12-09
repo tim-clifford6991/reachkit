@@ -14,12 +14,10 @@
 // the Edge bundle. The enforcement point that does import this file is
 // `src/app/(account)/layout.tsx`, a server component on Node.
 //
-// **One read, and it is `liveSetupStore`'s.** `readProgress` already turns
-// a user id into `SetupProgressState` off `sites.setup_completed_at`;
-// asking it rather than writing a second query is what keeps "the one
-// predicate every account route consults" true — the gate, the setup
-// screen and `completeSetup` cannot disagree about whether setup is done,
-// because there is one query.
+// **One predicate, `progressOf`.** The site row arrives with the session's
+// one read, and `progressOf` is the mapping `readProgress` uses too, so the
+// gate, the setup screen and `completeSetup` cannot disagree about whether
+// setup is done.
 //
 // **Unreadable is `null`, not "incomplete".** A session that names nobody,
 // a site row provisioning has not written, a database that will not answer
@@ -29,35 +27,24 @@
 // including the ones who finished months ago, and `/setup`'s own reads
 // would be failing too. It is the same fail-open convention
 // `src/middleware.ts` uses for the one read it makes.
-import { pageSession } from "@/lib/account/identity";
-import { liveSetupStore } from "./_setup/store";
+import { pageAccount } from "@/lib/account/identity";
+import { progressOf } from "./_setup/store";
 import type { SetupProgressState } from "./submit";
 
 /** The seam the layout reads through, and the one tests drive the gate
  *  with — a whole database and a signed cookie are not what a redirect
- *  matrix is about. It takes no request: `pageSession()` reads the
+ *  matrix is about. It takes no request: `pageAccount()` reads the
  *  cookie jar of the request it is already inside. */
 export type SetupGateReader = () => Promise<SetupProgressState | null>;
 
 const sessionBacked: SetupGateReader = async () => {
-  let session: Awaited<ReturnType<typeof pageSession>>;
   try {
-    session = await pageSession();
+    const account = await pageAccount();
+    // No site row yet (provisioning has not run, §13) is "not knowable", not
+    // "unfinished": `/setup`'s own read would fail on the same row.
+    return account?.site ? progressOf(account.site) : null;
   } catch {
-    // `pageSession()` reads the `users` row behind a verified cookie,
-    // so it is a database read too, and it fails the same way.
-    return null;
-  }
-  if (session === null) return null;
-
-  try {
-    return await liveSetupStore().readProgress(session.userId);
-  } catch {
-    // `readProgress` throws where no site row exists — a founder whose
-    // payment has not provisioned one yet (§13). That is "not knowable", not
-    // "unfinished": sending them to `/setup`, whose own read would fail on
-    // the same row, would be a screen that cannot render instead of one
-    // that can.
+    // `pageAccount()` is a database read, and it fails the same way.
     return null;
   }
 };

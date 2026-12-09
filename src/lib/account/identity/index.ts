@@ -34,12 +34,15 @@ export {
 export { issueLink, redeemLink } from "./links";
 export { DEAD_LINK_KEY, type IssuedLink, type RedeemedLink } from "./outcomes";
 export {
+  currentAccount,
   currentSession,
+  pageAccount,
   pageSession,
   requestCookieIO,
   signOut,
   signOutEverywhere,
   type Session,
+  type SessionAccount,
 } from "./session";
 export {
   ACCOUNT_NOTE_KEYS,
