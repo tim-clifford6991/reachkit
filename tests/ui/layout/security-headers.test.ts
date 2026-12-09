@@ -75,7 +75,7 @@ describe(`issue #331 — the security headers, on all ${routes.length} route(s)`
     "every route answers with the four fixed headers and its CSP",
     async () => {
       for (const route of routes) {
-        const headers = await withPage(
+        const { headers, landed } = await withPage(
           WIDTH,
           async (page) => {
             const response = await page.goto(urlFor(route));
@@ -84,7 +84,8 @@ describe(`issue #331 — the security headers, on all ${routes.length} route(s)`
                 `tests/ui/layout/security-headers.test.ts: ${route.path} produced no response`,
               );
             }
-            return response.headers();
+            // A redirect is followed, so the class is the page that answered, not the one asked for.
+            return { headers: response.headers(), landed: new URL(response.url()).pathname };
           },
           headersFor(route),
         );
@@ -100,7 +101,7 @@ describe(`issue #331 — the security headers, on all ${routes.length} route(s)`
         const csp = headers["content-security-policy"];
         expect(csp, `${route.path} must carry a Content-Security-Policy`).toBeDefined();
         // A customer's host runs no script; a nonce route keeps its nonce; every other page is fixed.
-        const nonce = route.host === undefined && nonceRoute(new URL(urlFor(route)).pathname);
+        const nonce = route.host === undefined && nonceRoute(landed);
         const script = route.host !== undefined ? /script-src 'none'/ : nonce ? /script-src 'self' 'nonce-[^']+'/ : /script-src 'self' 'unsafe-inline'/;
         expect(csp, `${route.path}'s script policy`).toMatch(script);
         if (!nonce) expect(csp, `${route.path} names no nonce or hash`).not.toMatch(/'(?:nonce|sha256)-/);
