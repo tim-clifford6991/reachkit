@@ -4,7 +4,6 @@
 // not an `if`, so "here is your way in" can never be said without the link.
 import { measured } from "@/lib/measure/measured";
 import type { CopyKey } from "@/lib/presentation/copy";
-import { HOSTING_END_REMINDER_DAYS } from "@/lib/config/constants";
 import { paidOpening, type AccountMail } from "../magic-link";
 
 /** Which of REQ-076 c11's two notices this is: two subjects, one body. */
@@ -20,6 +19,7 @@ const SECOND_PURCHASE_PREHEADER = "mail.account.second_purchase.preheader" satis
 const SECOND_PURCHASE_HEADING = "mail.account.second_purchase.heading" satisfies CopyKey;
 const ADDRESS_MOVED_HEADING = "mail.account.address_moved.heading" satisfies CopyKey;
 const HOSTING_END_LEFT = "mail.account.hosting_end.left" satisfies CopyKey;
+const HOSTING_END_LEFT_ONE = "mail.account.hosting_end.left.one" satisfies CopyKey;
 const NEEDS_YOU = "calendar.stage.needs-you" satisfies CopyKey;
 const BROKEN_HEADING = "mail.account.destinationBroken.heading" satisfies CopyKey;
 const ADDRESS_MOVED_SUBJECT = "mail.account.address_moved.subject" satisfies CopyKey;
@@ -218,13 +218,16 @@ export function buildAddressMoved(): AccountMail {
 export function buildHostingEnd(a: {
   occasion: HostingEndOccasion;
   stopsOn: string;
+  /** Whole days until serving stops, rounded up at send, so a late reminder never overstates them. */
+  daysLeft: number;
 }): AccountMail {
   return {
     subject: HOSTING_END_SUBJECT[a.occasion],
     preheader: HOSTING_END_PREHEADER,
     blocks: [
-      // The reminder is sent this many days before serving stops; the date line below is the exact day.
-      ...(a.occasion === "seven_days" ? [{ block: "pill", text: HOSTING_END_LEFT, vars: { days: HOSTING_END_REMINDER_DAYS } } as const] : []),
+      ...(a.occasion !== "seven_days"
+        ? []
+        : [a.daysLeft === 1 ? ({ block: "pill", text: HOSTING_END_LEFT_ONE } as const) : ({ block: "pill", text: HOSTING_END_LEFT, vars: { days: a.daysLeft } } as const)]),
       { block: "heading", text: HOSTING_END_HEADING[a.occasion] },
       { block: "paragraph", text: HOSTING_END_STOPS_ON, vars: { date: a.stopsOn } },
       { block: "paragraph", text: HOSTING_END_EXPORT_STAYS },

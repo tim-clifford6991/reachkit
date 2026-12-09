@@ -16,6 +16,7 @@ export const MAIL_STATUS_COPY = Object.freeze({
   "mail.account.connected.heading": "Your Website Is Connected",
   "mail.account.second_purchase.heading": "We Took a Second Payment",
   "mail.account.hosting_end.left": "{days} days left",
+  "mail.account.hosting_end.left.one": "1 day left",
   "mail.account.hosting_end.seven_days.heading": "Your Pages Go Offline Soon",
   "mail.account.hosting_end.access_ended.heading": "Your Access Has Ended",
   "mail.account.destinationBroken.heading": "Your Pages Can’t Reach Your Website",

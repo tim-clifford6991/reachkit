@@ -9,7 +9,8 @@ export type PlanPrice = { cents: number; launch: boolean; startedAt: Date };
 export async function planOf(subscriptionId: string | null): Promise<PlanPrice | null> {
   if (subscriptionId === null) return null;
   try {
-    const subscription = await stripe().subscriptions.retrieve(subscriptionId);
+    // Bounded, so a slow Stripe drops the price line instead of holding the sign-in mail.
+    const subscription = await stripe().subscriptions.retrieve(subscriptionId, {}, { timeout: 5000, maxNetworkRetries: 0 });
     const price = subscription.items.data[0]?.price;
     if (price?.unit_amount == null) return null;
     return { cents: price.unit_amount, launch: price.id === env.STRIPE_PRICE_ID, startedAt: new Date(subscription.start_date * 1000) };

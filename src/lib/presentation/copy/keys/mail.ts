@@ -461,7 +461,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.account.destinationBroken.subject": "Your pages can't reach your website",
   "mail.account.destinationBroken.preheader": "Nothing is lost while you fix it.",
   "mail.account.destinationBroken.body": "Your pages can't reach your website, so we're holding them. Reconnect and they go live.",
-  "mail.account.destinationBroken.held": "pages waiting",
+  "mail.account.destinationBroken.held": "Pages waiting",
   "mail.account.destinationBroken.action": "Reconnect Your Website",
 
   // ── 2026-09-08, issue #376: UI-SPEC S20, the approved mail shell ──────

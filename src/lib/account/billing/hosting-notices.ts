@@ -74,6 +74,7 @@ export async function sendHostingEndNotice(siteId: string): Promise<HostingNotic
   const mail = buildHostingEnd({
     occasion: which,
     stopsOn: formatMailDate(stopsOn, site.timezone),
+    daysLeft: Math.max(1, Math.ceil((stopsOn.getTime() - Date.now()) / 86_400_000)),
   });
 
   const result = await sendEmail({
