@@ -15,6 +15,7 @@ import { AI_ANSWER_SOURCES, AI_OVERVIEW_TEXT_MAX_CHARS } from "@/lib/vendors/dat
 import { OWN_FETCH_SOURCE } from "@/lib/measure/own-fetch";
 import { checked, factsLoader, type MinimalClient, type MinimalResult } from "./fetch-facts";
 import { readStoredReport } from "./report";
+import { invalidateReport } from "./report-cache";
 import { pageAnswerKeys } from "./page-rivals";
 import { withdrawnSitesOf, type SiteWithdrawal } from "./rescore-blank";
 import { readingLines } from "./rescore-reading";
@@ -498,13 +499,11 @@ export async function rescoreStored(store: RescoreStore, o: RescoreOptions): Pro
   let written: { scans: number; left: string[]; names: number } | null = null;
   if (o.apply && held === null) {
     written = { scans: 0, left: [], names: 0 };
-    const at = o.at.toISOString();
     for (const row of rows.filter(moves)) {
-      if (await store.writeScan(scanWriteOf(row, at, o.version))) written.scans += 1;
+      if (await store.writeScan(scanWriteOf(row, o.at.toISOString(), o.version))) written.scans += 1;
       else written.left.push(row.scan.id);
     }
-    for (const { site, moved } of movedSites) await store.writeSite(siteWrite(site, moved, o));
-    for (const w of withdrawn) await store.writeSite(w);
+    for (const w of [...movedSites.map(({ site, moved }) => siteWrite(site, moved, o)), ...withdrawn]) await store.writeSite(w);
     for (const name of renamed) if (await store.writeProfileName(name)) written.names += 1;
     stale = standing;
     if (written.left.length > 0) {
@@ -514,6 +513,8 @@ export async function rescoreStored(store: RescoreStore, o: RescoreOptions): Pro
       stale = again.stale;
     }
   }
+  // Every run stores its stale list, which the report shows, so a dry run clears the stale reports too.
+  invalidateReport([...rows.filter((row) => moves(row) || row.result.stale).map((row) => row.scan.domain), ...renamed.map((name) => name.domain)]);
   return {
     scansRead: rows.length + unreadable.length,
     scansChanged: moving.length,
@@ -550,8 +551,7 @@ export interface RescoreQueue {
   failed(id: string, error: string, o: Pick<RescoreOptions, "at" | "derivation">): Promise<void>;
 }
 
-/** Answers one claimed request. A failure is written to its row, then
- *  rethrown for the job's own retry. */
+/** Answers one claimed request. A failure is written to its row, then rethrown for the job's own retry. */
 export async function answerRequest(
   request: RescoreRequest,
   o: Omit<RescoreOptions, "apply">,

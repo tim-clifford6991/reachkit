@@ -1,9 +1,11 @@
-// The box's one way to add a test site or start a named test site's re-run or test write: its own secret, the owner's daily caps, and a payload no caller composes.
+// The box's one way to add a test site, start a named test site's re-run or test write, or clear reports after a hand edit: its own secret, the owner's daily caps, and a payload no caller composes.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { env } from "@/lib/config/env";
 import { dbAdmin } from "@/lib/db";
 import { tellOwner } from "@/lib/mail/ops/incident";
+import { parseDomain } from "@/lib/scan/domain";
+import { invalidateReport } from "@/lib/scan/report-cache";
 import { localDay, weekStartFor } from "@/lib/scan/weekly/week";
 import { addTestSite, SiteBody } from "./test-site";
 
@@ -15,6 +17,7 @@ const RAN = { rerun: "weekly_rerun", test: "draft_test" } as const;
 const Body = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("rerun"), domain: z.string().min(1), early: z.literal(true).optional(), mail: z.literal(true).optional() }),
   z.strictObject({ kind: z.literal("test"), domain: z.string().min(1), date: z.iso.date().optional() }),
+  z.strictObject({ kind: z.literal("revalidate"), domains: z.array(z.string().min(1)).min(1).max(50) }),
   SiteBody,
 ]);
 type Kind = keyof typeof CAP;
@@ -58,6 +61,8 @@ export async function boxTrigger(a: { authorization: string | null; secret: stri
 }
 
 async function accepted(body: z.infer<typeof Body>, now: Date, send: Send): Promise<Answer> {
+  // Before the switch and the window: it spends and sends nothing, and a takedown must not wait an hour.
+  if (body.kind === "revalidate") return revalidate(body.domains, now);
   if (env.KILL_SWITCH) return { status: 423, body: { error: "kill_switch" } };
   // The 08:03 draft tick runs inside this window.
   const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
@@ -99,6 +104,20 @@ async function accepted(body: z.infer<typeof Body>, now: Date, send: Send): Prom
     return { status: 502, body: { error: "unsent", code } };
   }
   return { status: 202, body: { kind, key, code, count: count + 1, cap: CAP[kind] } };
+}
+
+/** Clears each named report and the listing after an edit made outside the app; one claimed row, no cap, no send. */
+async function revalidate(asked: readonly string[], now: Date): Promise<Answer> {
+  const domains = asked.flatMap((raw) => {
+    const parsed = parseDomain(raw);
+    return parsed.ok ? [parsed.domain] : [];
+  });
+  if (domains.length !== asked.length) return { status: 400, body: { error: "bad_body" } };
+  const code = `revalidate:${domains.length}`;
+  const claim = await dbAdmin().from("ops_events").insert({ at: now.toISOString(), kind: CLAIM, code, read: JSON.stringify({ domains }) });
+  if (claim.error !== null) return { status: 503, body: { error: "unclaimed" } };
+  invalidateReport(domains);
+  return { status: 200, body: { kind: "revalidate", code, domains } };
 }
 
 /** The site's current local week, or next Monday's for an early pass. */

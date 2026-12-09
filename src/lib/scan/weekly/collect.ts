@@ -4,6 +4,7 @@
 import { dbAdmin } from "@/lib/db";
 import { readPromptAnswer } from "@/lib/market/prompts/answer";
 import { PROMPT_ENGINES, localeOfReport, readStoredReport, type PromptAnswer, type PromptEngine, type PromptsSection } from "../report";
+import { invalidateReport } from "../report-cache";
 
 /** A ledger row of an ask that was posted, billed and left in the queue. */
 export interface LateRow {
@@ -184,6 +185,7 @@ export async function collectLateAnswers(a: {
       const report = { ...raw, prompts: withLateAnswers(raw.prompts, late) };
       const { error: failed } = await table<{ id: string }>("scans").update({ report }).eq("id", a.scanId);
       if (failed !== null) throw new Error(failed.message);
+      invalidateReport(a.domain);
       const { recordPassHealth } = await import("../health-record");
       await recordPassHealth({ ...a, report: readStoredReport(report), asksPrompts: true });
     }

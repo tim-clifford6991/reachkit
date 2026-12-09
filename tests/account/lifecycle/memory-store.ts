@@ -165,6 +165,7 @@ export function memoryLifecycleStore(state: MemoryLifecycle): LifecycleStore {
         scope: {
           siteIds,
           scanIds: siteIds.length === 0 ? [] : ["scan-1"],
+          domains: siteIds.length === 0 ? [] : ["example.com"],
           hostedHosts: siteIds.length === 0 ? [] : state.hostedHosts,
         },
       };

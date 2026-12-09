@@ -71,6 +71,8 @@ export type Ok = { ok: true } | { ok: false };
 export interface PurgeScope {
   readonly siteIds: readonly string[];
   readonly scanIds: readonly string[];
+  /** The domains those scans are of, whose public reports the purge removes. */
+  readonly domains: readonly string[];
   /** Hostnames the account's hosted destinations hold that no other account's live one does. */
   readonly hostedHosts: readonly string[];
 }
@@ -372,20 +374,22 @@ export function supabaseLifecycleStore(): LifecycleStore {
       if (sites.error !== null || sites.data === null) return { ok: false };
       const siteIds = sites.data.map((row) => row.id);
       const scanIds: string[] = [];
+      const domains = new Set<string>();
       for (let from = 0; siteIds.length > 0; from += PAGE) {
         const page = await untyped()
-          .from<{ id: string }>("scans")
-          .select("id")
+          .from<{ id: string; domain: string }>("scans")
+          .select("id, domain")
           .in("site_id", siteIds)
           .order("id")
           .range(from, from + PAGE - 1);
         if (page.error !== null || page.data === null) return { ok: false };
         scanIds.push(...page.data.map((row) => row.id));
+        for (const row of page.data) domains.add(row.domain);
         if (page.data.length < PAGE) break;
       }
       const hostedHosts = await hostedHostsOf(siteIds);
       if (hostedHosts === null) return { ok: false };
-      return { ok: true, scope: { siteIds, scanIds, hostedHosts } };
+      return { ok: true, scope: { siteIds, scanIds, domains: [...domains], hostedHosts } };
     },
   };
 }

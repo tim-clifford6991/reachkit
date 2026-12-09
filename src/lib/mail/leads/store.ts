@@ -2,6 +2,7 @@
 // unique index on `(lower(email), domain)`, criterion 13's whole enforcement (ADR-041); `patchLead` reports it as `conflict: true`.
 // The leads columns are missing from the stale `src/lib/db/types.generated.ts`, so the table is reached through one narrow cast.
 import { dbAdmin } from "@/lib/db";
+import { invalidateReport } from "@/lib/scan/report-cache";
 
 /** Criterion 12's four lifetimes plus a stop. Set when a sequence is created; every later value is terminal. */
 export type SequenceState = "waiting" | "running" | "finished" | "dropped" | "stopped";
@@ -373,8 +374,10 @@ export function supabaseLeadStore(): LeadStore {
           : settlement.state === "refused"
             ? { free_page_state: "refused" }
             : { free_page_state: null, free_page_claimed_at: null };
-      const { error } = await untyped().from<{ id: string }>("scans").update(patch).eq("id", scanId);
-      return error ? { ok: false } : { ok: true };
+      const { data, error } = await untyped().from<{ domain: string }>("scans").update(patch).eq("id", scanId).select("domain");
+      if (error) return { ok: false };
+      if (data?.[0] !== undefined) invalidateReport(data[0].domain);
+      return { ok: true };
     },
   };
 }

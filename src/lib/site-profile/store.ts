@@ -25,6 +25,7 @@ import type { InventoryRow, SiteProfile, VoiceSummary } from "./types";
 import { LOGO_TYPES, type LogoType, type SiteLogo } from "./logo";
 import { storedSiteName } from "./site-name";
 import { mainSiteOf, type MainSite } from "./main-site-row";
+import { invalidateReport } from "@/lib/scan/report-cache";
 
 /** The generated `Database` type carries neither `site_profiles` nor
  *  `sites.voice_edited_at` — the same narrow cast
@@ -183,6 +184,7 @@ export async function writeSiteProfile(p: SiteProfile): Promise<void> {
     .from<ProfileRow>("site_profiles")
     .upsert(values, { onConflict: "domain" });
   if (error) throw new Error(`site profile: could not write ${p.domain}: ${error.message}`);
+  invalidateReport(p.domain);
 }
 
 /**
@@ -246,6 +248,7 @@ export async function writeSiteLogo(domain: string, logo: SiteLogo): Promise<voi
     })
     .eq("domain", domain);
   if (error) throw new Error(`site profile: could not write the logo of ${domain}: ${error.message}`);
+  invalidateReport(domain);
 }
 
 /** The stored logo of one domain, or `null` where no pass kept one. */

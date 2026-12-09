@@ -28,6 +28,7 @@
 // The schedule is not here. `src/jobs/account-maintenance.ts` ticks, and
 // this module takes an explicit `now`, so no test needs a scheduler and no
 // cadence is stated twice.
+import { invalidateReport } from "@/lib/scan/report-cache";
 import { AUTH_USERS_TABLE, HOSTED_HOSTS_TABLE, lifecycleStore } from "./store";
 
 /** Children first. Each row is one table, the column that reaches it, and
@@ -172,6 +173,7 @@ export async function purgeAccount(userId: string): Promise<{ purged: true }> {
       );
       throw new PurgeIncomplete(step.table, done.message);
     }
+    if (step.table === "scans") invalidateReport(scope.scope.domains);
   }
 
   console.log(JSON.stringify({ event: "account_purged", tables: PURGE_ORDER.length }));

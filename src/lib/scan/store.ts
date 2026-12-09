@@ -20,6 +20,7 @@ import type { RankedRow, SerpResult } from "@/lib/vendors/dataforseo/types";
 import type { CanonicalDomain } from "./domain";
 import type { AI_READER_AGENTS } from "@/lib/config/constants";
 import { REPORT_VERSION } from "./report";
+import { invalidateReport } from "./report-cache";
 import { shownScore } from "./shown-score";
 import type {
   AiAnswersSection,
@@ -173,6 +174,7 @@ export async function storeCurrentReport(a: {
   if (error) throw new Error(`storeCurrentReport: ${error.message}`);
 
   logStore({ scanId: a.report.scanId, status, stoppedReason: a.report.stoppedReason });
+  invalidateReport(a.report.domain);
   return { scanId: a.report.scanId, status };
 }
 

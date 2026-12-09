@@ -100,8 +100,8 @@ export function heldBecause(a: {
   return reasons.length === 0 ? null : reasons.join("; ");
 }
 
-/** Whether the deployed code reads this stored scan differently from its report: the last finished run at this derivation lists it.
- *  `false` where nothing says so or nothing can be read; the report still renders. */
+/** Whether the deployed code reads this stored scan differently from its report: the last answered run at this derivation lists it.
+ *  A failed run lists nothing, so it is skipped. `false` where nothing says so or nothing can be read; the report still renders. */
 export async function readsDifferently(scanId: string, derivation = deployedDerivation()): Promise<boolean> {
   if (derivation === null) return false;
   try {
@@ -112,9 +112,11 @@ export async function readsDifferently(scanId: string, derivation = deployedDeri
       from(table: string): {
         select(columns: string): {
           eq(column: string, value: string): {
-            not(column: string, operator: string, value: null): {
-              order(column: string, options: { ascending: boolean }): {
-                limit(n: number): PromiseLike<{ data: { stale_scans: string[] | null }[] | null; error: unknown }>;
+            is(column: string, value: null): {
+              not(column: string, operator: string, value: null): {
+                order(column: string, options: { ascending: boolean }): {
+                  limit(n: number): PromiseLike<{ data: { stale_scans: string[] | null }[] | null; error: unknown }>;
+                };
               };
             };
           };
@@ -125,6 +127,7 @@ export async function readsDifferently(scanId: string, derivation = deployedDeri
       .from("rescore_runs")
       .select("stale_scans")
       .eq("derivation", derivation)
+      .is("error", null)
       .not("finished_at", "is", null)
       .order("requested_at", { ascending: false })
       .limit(1);
