@@ -4,7 +4,7 @@ import type React from "react";
 import { copy } from "@/lib/presentation/copy";
 import { Num } from "../_address/measured";
 import { FIRST_PAGE_ANCHOR } from "../_problems/cards";
-import type { MissingPage } from "../_problems/model";
+import { freeFirst, type MissingPage } from "@/lib/scan/buyers";
 
 /** "1 Free · 8 We Write": the free part only where a page is free, the rest only where there is one. */
 function tallyOf(count: number, free: boolean): string {
@@ -47,8 +47,7 @@ export function MissingPagesList(p: {
   here?: string;
 }): React.JSX.Element | null {
   if (p.pages.length === 0) return null;
-  const free = p.freeSearch === null ? -1 : p.pages.findIndex((page) => page.search === p.freeSearch);
-  const pages = free <= 0 ? p.pages : [p.pages[free]!, ...p.pages.slice(0, free), ...p.pages.slice(free + 1)];
+  const { pages, free } = freeFirst(p.pages, p.freeSearch);
   const count = pages.length;
   return (
     <section aria-labelledby="missing-h" className="card card-border bg-base-100 overflow-hidden" data-testid="report-missing-pages">
@@ -56,11 +55,11 @@ export function MissingPagesList(p: {
         <h2 id="missing-h" className="text-xl font-bold">
           {count === 1 ? copy("report.list.title.one") : copy("report.list.title", { count: String(count) })}
         </h2>
-        <p className="text-primary text-sm font-semibold">{tallyOf(count, free !== -1)}</p>
+        <p className="text-primary text-sm font-semibold">{tallyOf(count, free)}</p>
       </div>
       <ol role="list" className="list-none">
         {pages.map((page, i) => (
-          <Row key={`${i}-${page.search}`} page={page} n={i + 1} free={free !== -1 && i === 0} here={p.here} />
+          <Row key={`${i}-${page.search}`} page={page} n={i + 1} free={free && i === 0} here={p.here} />
         ))}
       </ol>
     </section>

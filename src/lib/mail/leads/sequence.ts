@@ -14,6 +14,8 @@ import { sendEmail } from "../send";
 import { daysAfter, hoursAfter } from "./clock";
 import { lastSellingAt, sendDeadlineMails } from "./deadline";
 import { accountStore } from "@/lib/account/store";
+import { placesTaken } from "@/lib/account/offer/places";
+import { noteFacts } from "./report";
 import { leadStore, type LeadRow } from "./store";
 import { normaliseAddress, suppressionState } from "./suppress";
 
@@ -260,7 +262,9 @@ async function advanceLead(
     return { advanced: false, reason: "finished" };
   }
 
-  const mail = buildNurture({ email: lead.email, domain: lead.domain, touch, at: now });
+  // Reads only: a failed one leaves its part out and never holds the touch. The places are production's count, as the deadline mails'.
+  const [facts, places] = await Promise.all([noteFacts(lead), process.env.VERCEL_ENV === "production" ? placesTaken() : null]);
+  const mail = buildNurture({ email: lead.email, domain: lead.domain, touch, at: now, facts, left: places?.left ?? null });
   const result = await sendEmail({
     kind: "nurture",
     to: lead.email,

@@ -26,6 +26,7 @@ import type {
 } from "../../../src/lib/mail/templates/draft-ready";
 import type { Tile } from "../../../src/lib/measure/results";
 import type { WeeklyDid } from "../../../src/lib/mail/templates/weekly";
+import type { NoteFacts } from "../../../src/lib/mail/templates/nurture";
 import { COPY, type CopyKey } from "../../../src/lib/presentation/copy";
 import type { PublishedTelling } from "../../../src/lib/publish/verify/telling";
 
@@ -242,19 +243,23 @@ export async function composePreview(kind: PreviewKind): Promise<PreviewMail> {
     }
     case "weekly":
       return composeWeekly();
-    case "nurture": {
-      const { buildNurture } = await import("../../../src/lib/mail/templates/nurture");
-      const mail = buildNurture({ email: "you@example.com", domain: "example.com", touch: 1 });
-      return composeMail({
-        kind,
-        subject: mail.subject,
-        preheader: mail.preheader,
-        blocks: mail.blocks,
-        reason: mail.reason,
-        optOut: mail.optOut,
-      });
-    }
+    case "nurture":
+      return composeNurture(1);
   }
+}
+
+/** A lead whose report holds every reason: a written page, a competitor AI links more, and six missing searches. */
+export const NOTE_FACTS = {
+  page: { leadId: "00000000-0000-4000-8000-000000000000", title: "How to Choose Onboarding Software", markdown: "# How to Choose Onboarding Software\n\nThe complete page, as written.\n\n## What to look for\n\nOne part.", search: "best onboarding tools", volume: 2400 },
+  rival: { domain: "rival.example", links: 5, mentions: 1, of: 9 },
+  missing: ["best onboarding tools", "employee onboarding checklist", "onboarding software pricing", "remote onboarding ideas", "hr onboarding app", "onboarding email template"].map((search, i) => ({ search, volume: i === 3 ? null : 2400 - i * 300, written: i === 0 })),
+} as const;
+
+/** A follow-up note on `at`, from `facts`; the preview's places count is 7. */
+export async function composeNurture(touch: 1 | 2 | 3, facts: NoteFacts = NOTE_FACTS, at = AT): Promise<PreviewMail> {
+  const composeMail = await composer();
+  const { buildNurture } = await import("../../../src/lib/mail/templates/nurture");
+  return composeMail({ kind: "nurture", ...buildNurture({ email: "you@example.com", domain: "example.com", touch, at, facts, left: 7 }) });
 }
 
 /** What last week did, by search, at its live address. */
@@ -326,7 +331,7 @@ export async function composeDeadline(mail: "open" | "three" | "last"): Promise<
   const { buildDeadline } = await import("../../../src/lib/mail/templates/nurture/deadline");
   const { LAST_HOURS_MS, SALES } = await import("../../../src/lib/account/offer/launch");
   const at = { open: AT, three: new Date(SALES[0].ends - LAST_HOURS_MS), last: new Date(SALES[0].ends - 86_400_000) }[mail];
-  const letter = buildDeadline({ email: "you@example.com", domain: "example.com", mail, at, left: mail === "last" ? 0 : 7 });
+  const letter = buildDeadline({ email: "you@example.com", domain: "example.com", mail, at, left: mail === "last" ? 0 : 7, page: NOTE_FACTS.page });
   return composeMail({ kind: "nurture", ...letter });
 }
 

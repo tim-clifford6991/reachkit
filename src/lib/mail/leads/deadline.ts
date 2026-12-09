@@ -8,6 +8,7 @@ import { env } from "@/lib/config/env";
 import { buildDeadline, type DeadlineMail } from "../templates/nurture/deadline";
 import { sendEmail } from "../send";
 import { hoursAfter } from "./clock";
+import { notePageOf } from "./report";
 import { leadStore, type DeadlineLead, type LeadRow } from "./store";
 
 const HOUR_MS = 3_600_000;
@@ -94,7 +95,10 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
     if (!account.ok || account.account !== null) continue;
 
     places ??= await placesTaken();
-    const letter = buildDeadline({ email: lead.email, domain: lead.domain, mail: due, at: now, left: places?.left ?? null });
+    // The page frame reads the lead's own row; a failed read draws no frame.
+    const row = due === "last" ? null : await store.readLead(lead.id);
+    const page = row?.ok === true && row.lead !== null ? notePageOf(row.lead) : null;
+    const letter = buildDeadline({ email: lead.email, domain: lead.domain, mail: due, at: now, left: places?.left ?? null, page });
     // The event names the address and the mail, so the vendor's key turns a second run's send into the same mail.
     const result = await sendEmail({ kind: "nurture", to: lead.email, event: `deadline/${due}`, ...letter });
     if (!result.sent) {

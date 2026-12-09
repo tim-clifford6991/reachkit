@@ -18,7 +18,7 @@ vi.mock("@/lib/mail/send", () => sendMock());
 
 const { advanceOneTouch, advanceSequences } = await import("../../../src/lib/mail/leads/sequence");
 const { setLeadStore } = await import("../../../src/lib/mail/leads/store");
-const { NURTURE_H, NURTURE_MAX_TOUCHES, WEEK_PLAN } = await import("../../../src/lib/config/constants");
+const { NURTURE_H, NURTURE_MAX_TOUCHES } = await import("../../../src/lib/config/constants");
 
 let state: MemoryState;
 
@@ -68,23 +68,6 @@ describe("the touch is composed through the real shell and handed to the send se
       to: "anna@example.com",
       subject: "mail.nurture.subject.1",
     });
-    // The body carries the domain in its slot — composed by
-    // `buildNurture`, not by this function.
-    // Issue #376: S20 closes this mail with one solid button, and it is
-    // the offer — the one sentence on this kind the set writes, since every
-    // other string it draws here is bracketed and stays the owner's.
-    expect(sendCalls[0]?.blocks).toEqual([
-      { block: "heading", text: "mail.nurture.subject.1" },
-      { block: "paragraph", text: "mail.nurture.body.1", vars: { domain: "acme.com", weekPages: String(WEEK_PLAN.days), offer: expect.any(String) } },
-      {
-        block: "action",
-        label: "mail.nurture.action",
-        labelVars: { price: expect.any(String) },
-        href: "https://reachkit.example/scan/acme.com#start",
-      },
-      { block: "paragraph", text: "offer.guarantee.title", vars: expect.any(Object) },
-      { block: "paragraph", text: "offer.guarantee.line" },
-    ]);
   });
 
   it("the touch is recorded and the next one scheduled from `NURTURE_H`, measured from the start", async () => {

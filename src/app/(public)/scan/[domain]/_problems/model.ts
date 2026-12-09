@@ -13,11 +13,12 @@
 import { SEVERITY_THRESHOLDS } from "@/lib/config/constants";
 import { NOT_BUILT } from "../_address/measured";
 import { combine, mapMeasured, measured, measuredZero, type Measured } from "@/lib/measure/measured";
-import { rankedFreePages } from "@/lib/opportunities/free-page";
 import type { CopyKey } from "@/lib/presentation/copy";
-import type { GeneratedText } from "@/lib/presentation/generated";
 import type { StoredReport } from "@/lib/scan/report";
+import { missingPagesOf } from "@/lib/scan/buyers";
 import { marketStands } from "@/lib/scan/sections";
+
+export { missingPagesOf, type MissingPage } from "@/lib/scan/buyers";
 
 /** Exactly three, closed. "Three problems" is the union, not a length
  *  check on an array somebody can push to. */
@@ -124,33 +125,6 @@ export function answerReadersOf(report: StoredReport): { count: Measured<number>
     count: issue.count === 0 ? measuredZero(0, at) : measured(issue.count, at),
     snippetPages: issue.pages ?? [],
   };
-}
-
-export interface MissingPage {
-  search: string;
-  volume: number | null;
-  /** The competitor first in the search today, where one is. */
-  holder: string | null;
-  /** The stored question phrased from this search, where the report holds one. */
-  question: GeneratedText | null;
-}
-
-/** The stored question phrased from `search`, where the report holds one. */
-export function storedQuestionOf(report: StoredReport, search: string | null): GeneratedText | null {
-  return report.aiAnswers?.rows.find((row) => row.question.search === search)?.question.wording ?? null;
-}
-
-/** Every page the report found missing, read from what it stored at 0¢: the
- *  pages "page 1 of N" counts. `null` where the report did not measure its
- *  questions or its market, so nothing can say what is missing. */
-export function missingPagesOf(report: StoredReport): readonly MissingPage[] | null {
-  if (report.questions.kind === "unmeasured" || !marketStands(report)) return null;
-  return rankedFreePages(report).map((page) => ({
-    search: page.targetQuery ?? "",
-    volume: page.volume === null || page.volume.kind === "unmeasured" ? null : page.volume.value,
-    holder: page.evidence.family === "write" ? (page.evidence.rival?.domain ?? null) : null,
-    question: storedQuestionOf(report, page.targetQuery),
-  }));
 }
 
 /** The missing-pages card's count: unmeasured where the market does not
