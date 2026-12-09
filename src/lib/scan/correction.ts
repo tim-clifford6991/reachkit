@@ -18,7 +18,8 @@ export type CorrectionRunner = (a: {
   category: string;
   /** The visitor's network key: the rerun's row counts against their free bounds. */
   network: string;
-}) => Promise<CorrectionRun>;
+  /** `null` where the rerun's row could not be claimed: a free scan of the domain holds it. */
+}) => Promise<CorrectionRun | null>;
 
 /** A started re-measurement: `scanId` is already claimed, so the report can follow its stages at `/api/scan/{scanId}/progress`; `finished` settles with the pass and goes to `after()`. */
 export interface CorrectionRun {

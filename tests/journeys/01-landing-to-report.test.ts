@@ -484,6 +484,9 @@ describe("/ → /scan/{domain}: a stranger scans and reads a report (JN-001, JN-
     expect(state.report.verdict.domain).toBe(DOMAIN);
     expect(state.notice).toBeNull();
     expect(state.control).toEqual({ kind: "none" });
+    // Eight days on, with this domain's free scan running from another network: no "your network" line, and Scan Again joins it.
+    const later = await resolveAddress({ rawSegment: DOMAIN, network: networkKeyOf(new Headers({ "x-forwarded-for": "203.0.113.97" })), now: new Date(READ_AT.getTime() + 8 * 86_400_000) });
+    expect(later).toMatchObject({ kind: "report", notice: null, control: { kind: "rescan", because: "age" } });
     // Dates came back as dates, not as the strings `jsonb` stores.
     expect(state.report.verdict.measuredAt).toBeInstanceOf(Date);
 

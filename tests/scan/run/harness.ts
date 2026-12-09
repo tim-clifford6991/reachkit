@@ -53,6 +53,8 @@ export interface FakeDb {
   /** What `.single()` resolves to, by table name. */
   singles: Map<string, unknown>;
   client: { from: (table: string) => unknown; rpc: (fn: string, args: unknown) => unknown };
+  /** The error an `insert` answers with, by table: a unique violation is `{ code: "23505" }`. */
+  insertErrors: Map<string, { code: string; message: string }>;
   rpcCalls: { fn: string; args: Record<string, unknown> }[];
   reset(): void;
 }
@@ -66,6 +68,7 @@ export function fakeDb(): FakeDb {
     rows: new Map(),
     answer: null,
     singles: new Map(),
+    insertErrors: new Map(),
     rpcCalls: [],
     client: {
       from: (table: string) => builder(table),
@@ -79,6 +82,7 @@ export function fakeDb(): FakeDb {
       db.rpcCalls.length = 0;
       db.rows.clear();
       db.singles.clear();
+      db.insertErrors.clear();
       db.answer = null;
     },
   };
@@ -151,7 +155,7 @@ export function fakeDb(): FakeDb {
       then(resolve: (value: { data: unknown[]; error: null }) => unknown) {
         const answered = db.answer === null ? null : db.answer(query);
         const data = answered ?? (query.verb === "select" ? (db.rows.get(table) ?? []) : []);
-        return Promise.resolve({ data, error: null }).then(resolve);
+        return Promise.resolve({ data, error: query.verb === "insert" ? (db.insertErrors.get(table) ?? null) : null }).then(resolve);
       },
     };
     return self;

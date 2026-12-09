@@ -59,6 +59,8 @@ export type CorrectionRefusal =
   | "report_too_old"
   | "domain_removed"
   | "already_running"
+  /** A free scan of the domain is measuring it now; the correction is still unused. */
+  | "scan_running"
   | "already_used"
   | "no_current_report"
   | "scanning_unavailable"
@@ -76,6 +78,7 @@ const REFUSAL_STATUS: Readonly<Record<CorrectionRefusal, number>> = {
   report_too_old: 409,
   domain_removed: 410,
   already_running: 409,
+  scan_running: 409,
   already_used: 409,
   no_current_report: 404,
   scanning_unavailable: 503,
@@ -149,7 +152,7 @@ async function handle(
   if (!(await networkAdmits(network))) return refuse("limited");
 
   // A free scan of this domain is measuring it now: refused before the state advances, so neither attempt is used.
-  if (await runningFreeScanOf(parsed.domain)) return refuse("already_running");
+  if (await runningFreeScanOf(parsed.domain)) return refuse("scan_running");
 
   // Two submissions racing for one report resolve here, in Postgres: the
   // loser is told a correction is already under way, which is true.
@@ -165,6 +168,11 @@ async function handle(
   // the pass itself is handed to `after()`, which keeps this invocation
   // alive until it settles, exactly as `POST /api/scan` does.
   const run = await runner({ domain: parsed.domain, tier: "free", correctionOf: report.scanId, category, network });
+  // A free scan claimed the domain between the check above and the rerun's row: the state goes back, so no correction is left running for good.
+  if (run === null) {
+    await advanceCorrectionState({ scanId: report.scanId, from: advanced.next, to: report.correctionState });
+    return refuse("scan_running");
+  }
   after(async () => {
     try {
       const { status } = await run.finished;

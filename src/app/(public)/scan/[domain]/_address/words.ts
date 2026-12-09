@@ -80,6 +80,7 @@ export function retryPartWords() {
 const CORRECTION_REFUSAL = {
   in_progress: "correction.refused.running",
   already_running: "correction.refused.running",
+  scan_running: "correction.refused.scan-running",
   used: "correction.refused.used",
   exhausted: "correction.refused.used",
   already_used: "correction.refused.used",

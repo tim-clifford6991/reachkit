@@ -376,7 +376,7 @@ registerCorrectionRunner(async (a) => {
   if (!parsed.ok) throw new Error(`correction: ${parsed.problem}`);
   const scanId = crypto.randomUUID();
   const { claimed } = await claimPassRow({ scanId, domain: parsed.domain, tier: a.tier, network: a.network });
-  if (!claimed) throw new Error(`correction: the scan row ${scanId} already exists`);
+  if (!claimed) return null;
   return {
     scanId,
     finished: runScan({

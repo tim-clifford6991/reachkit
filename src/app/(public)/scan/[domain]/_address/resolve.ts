@@ -49,14 +49,9 @@ import { categoryOf } from "@/lib/scan/sections";
 
 const SECONDS_PER_MINUTE = 60;
 
-/** The refusing half of `Admission`, mapped to the sentence the visitor is
- *  shown. `in_flight` for *another* domain is "a scan is already running
- *  from your network"; the hourly and daily counters are both "that is n
- *  scans from your network", and issue 885's two day bounds each have a
- *  sentence of their own; ReachKit's own stop is neither, and says so
- *  in its own line (ADR-011: our own stop outranks every other cause that
- *  is also true, and is never dressed as one). `removed` and `cooldown`
- *  never reach here — they are rows 2 and 5, with screens of their own. */
+/** The refusing half of `Admission`, as the sentence shown beside a report or alone; `null` where nothing should be said.
+ *  `in_flight` names "your network" only for another domain's scan: this domain's is joined. The counters name the network or this
+ *  address; ReachKit's own stop says so in its own line (ADR-011). `cooldown` and `current` are no notice: the report's control already says it. */
 function refusalOf(admission: Exclude<Admission, { admit: true }>, now: Date): AddressRefusal | null {
   switch (admission.refuse) {
     case "hourly":
@@ -70,15 +65,15 @@ function refusalOf(admission: Exclude<Admission, { admit: true }>, now: Date): A
       return { reason: "network-day-limit", retryAfterSeconds: admission.retryAfterSeconds };
     case "domain_daily":
       return { reason: "domain-day-limit", retryAfterSeconds: admission.retryAfterSeconds };
+    // A running scan of this same domain is joined by Scan Again, so it is no refusal; only another domain's holds the network.
     case "in_flight":
-      return { reason: "scan-running", retryAfterSeconds: inFlightWaitSeconds(admission.runningSince, now) };
+      return admission.sameDomain ? null : { reason: "scan-running", retryAfterSeconds: inFlightWaitSeconds(admission.runningSince, now) };
     case "switched_off":
       return { reason: "stopped" };
     // Admission fails closed on a read it cannot answer; row 2 already asked the removal table directly, so here it is an unread database, never a removal or a pause.
     case "removed":
     case "unreadable":
       return { reason: "unavailable" };
-    // `current` is the report's own control saying no, never a refusal beside it.
     case "cooldown":
     case "current":
       return null;
