@@ -158,9 +158,9 @@ fi
 # timing blip on dev would otherwise hold every production deploy. A route's
 # own content is asserted by its later step; here only the code is.
 step=cold
-first_byte() { # <path> → "<code> <ms>"
+first_byte() { # <path> → "<code> <ms>"; its body and headers stay in $WORK/{body,head}<path with / as _>
   local out
-  out=$(curl -sS -o /dev/null -w '%{http_code} %{time_starttransfer}' --max-time 30 "$BASE_URL$1" 2>"$WORK/cold.err") \
+  out=$(curl -sS -o "$WORK/body${1//\//_}" -D "$WORK/head${1//\//_}" -w '%{http_code} %{time_starttransfer}' --max-time 30 "$BASE_URL$1" 2>"$WORK/cold.err") \
     || fail "$step" "GET $1 did not answer ($(tr -d '\n' < "$WORK/cold.err"))"
   awk -v c="${out%% *}" -v s="${out#* }" 'BEGIN { printf "%s %d", c, s * 1000 }'
 }
@@ -181,12 +181,16 @@ while read -r route want cold_budget _; do
   cold_line="$cold_line · $route ${ms}ms"
   late "$ms" "$cold_budget" "$route ${ms}ms > ${cold_budget}ms cold"
 done <<<"$COLD_ROUTES"
-while read -r route _ _ warm_budget; do
-  best=""
+warm_best() { # <path> → the fastest of three first bytes, in ms
+  local best="" ms
   for _ in 1 2 3; do
-    read -r _ ms <<<"$(first_byte "$route")"
+    read -r _ ms <<<"$(first_byte "$1")"
     [ -z "$best" ] || [ "$ms" -lt "$best" ] && best=$ms
   done
+  echo "$best"
+}
+while read -r route _ _ warm_budget; do
+  best=$(warm_best "$route")
   warm_line="$warm_line · $route ${best}ms"
   late "$best" "$warm_budget" "$route ${best}ms > ${warm_budget}ms warm (best of 3)"
 done <<<"$COLD_ROUTES"
@@ -198,6 +202,22 @@ else
   note "warm, best of 3: ${warm_line# · }"
 fi
 while read -r line; do [ -n "$line" ] && printf 'WARN %-22s %s\n' "$step" "$line"; done <<<"$over"
+# On production a prerendered page's warm answer comes from the CDN (a fresh deploy may still say PRERENDER or REVALIDATED);
+# any other answer means it renders per request again.
+# The data pages' warm first byte is recorded with no budget, so a change to them shows in the log.
+if [ "$BASE_URL" = "https://reachkit.app" ]; then
+  cache_line=""
+  for route in / /pricing /about /terms; do
+    [ -f "$WORK/head${route//\//_}" ] || warm_best "$route" >/dev/null
+    cache=$(grep -i '^x-vercel-cache:' "$WORK/head${route//\//_}" | tail -1 | cut -d: -f2 | tr -d ' \r')
+    case $cache in HIT|STALE|PRERENDER|REVALIDATED) cache_line="$cache_line · $route $cache" ;; *) miss "$step" "GET $route answered x-vercel-cache: ${cache:-none}, not a CDN answer (HIT, STALE, PRERENDER or REVALIDATED)" ;; esac
+  done
+  note "cache ${cache_line# · }"
+  data_line="/scans $(warm_best /scans)ms"
+  newest=$(grep -o 'href="/scan/[^"/?#]*"' "$WORK/body_scans" | head -1 | sed 's/href="\/scan\/\(.*\)"/\1/')
+  [ -z "$newest" ] || data_line="$data_line · /scan/$newest $(warm_best "/scan/$newest")ms"
+  note "data pages warm, best of 3, no budget: $data_line"
+fi
 best=""
 
 # ── 1. landing ───────────────────────────────────────────────────────────
