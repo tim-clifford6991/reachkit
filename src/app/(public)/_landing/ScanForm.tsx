@@ -84,6 +84,7 @@ export function ScanForm(props: ScanFormProps): React.JSX.Element {
     event.preventDefault();
     setSubmitting(true);
     setRefused(undefined);
+    setProblem(undefined);
     try {
       const response = await fetch("/api/scan", {
         method: "POST",
