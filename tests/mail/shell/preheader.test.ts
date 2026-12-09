@@ -19,7 +19,7 @@ const PREHEADER: Readonly<Record<MailKind, CopyKey | null>> = {
   report: "mail.report.preheader",
   "first-page": "mail.firstPage.preheader",
   "first-page-unavailable": "mail.firstPageUnavailable.preheader",
-  nurture: null,
+  nurture: "mail.nurture.preheader.1",
   "draft-ready": "mail.draftReady.preheader",
   published: "mail.published.preheader",
   weekly: "mail.weekly.preheader",
