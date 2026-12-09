@@ -50,18 +50,8 @@ export async function takeDown(a: { draftId: string; userId: string; at?: Date; 
   if (versions.length === 0) return { ok: false, refused: "not_live" };
   const results: UnpublishResult[] = [];
   for (const version of versions) {
-    results.push(
-      await unpublish({
-        draftId: version.draft_id,
-        publicationId: version.id,
-        by,
-        at,
-        reason: TAKE_DOWN_REASON,
-        announceAddress: false,
-        ...(a.deps?.adapterFor === undefined ? {} : { adapterFor: a.deps.adapterFor }),
-        ...(a.deps?.announce === undefined ? {} : { announce: a.deps.announce }),
-      })
-    );
+    const own = { draftId: version.draft_id, publicationId: version.id, by, at, reason: TAKE_DOWN_REASON, announceAddress: false };
+    results.push(await unpublish({ ...own, ...(a.deps?.adapterFor === undefined ? {} : { adapterFor: a.deps.adapterFor }) }));
   }
   if (results.some((result) => !result.ok || result.outcome === "unreachable")) {
     await recheckHealthOf(row.site_id, row.destination, a.deps);
@@ -240,11 +230,8 @@ async function stopRefreshesOf(siteId: string, liveUrl: string, own: readonly st
     .from<{ id: string; state: State; opportunity_id: string }>("drafts")
     .select("id, state, opportunity_id")
     .in("opportunity_id", ids);
-  await Promise.all(
-    (drafts ?? [])
-      .filter((draft) => STOPPABLE.includes(draft.state))
-      .map((draft) => transition(draft.id, "skipped", by, { at, reason: TAKE_DOWN_REASON }))
-  );
+  const stoppable = (drafts ?? []).filter((draft) => STOPPABLE.includes(draft.state));
+  await Promise.all(stoppable.map((draft) => transition(draft.id, "skipped", by, { at, reason: TAKE_DOWN_REASON })));
   const written = new Set((drafts ?? []).map((draft) => draft.opportunity_id));
   const { opportunityStore } = await import("@/lib/opportunities/store");
   await Promise.all(ids.filter((id) => !written.has(id)).map((id) => opportunityStore().markDismissed(id)));
