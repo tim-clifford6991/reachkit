@@ -184,6 +184,7 @@ export async function writeSiteProfile(p: SiteProfile): Promise<void> {
     .from<ProfileRow>("site_profiles")
     .upsert(values, { onConflict: "domain" });
   if (error) throw new Error(`site profile: could not write ${p.domain}: ${error.message}`);
+  invalidateReport(p.domain);
 }
 
 /**

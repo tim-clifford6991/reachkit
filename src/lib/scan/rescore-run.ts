@@ -505,7 +505,6 @@ export async function rescoreStored(store: RescoreStore, o: RescoreOptions): Pro
     }
     for (const w of [...movedSites.map(({ site, moved }) => siteWrite(site, moved, o)), ...withdrawn]) await store.writeSite(w);
     for (const name of renamed) if (await store.writeProfileName(name)) written.names += 1;
-    invalidateReport([...rows.filter(moves).map((row) => row.scan.domain), ...renamed.map((name) => name.domain)]);
     stale = standing;
     if (written.left.length > 0) {
       // A scan written since it was read may now read as the code does, or not.
@@ -514,6 +513,8 @@ export async function rescoreStored(store: RescoreStore, o: RescoreOptions): Pro
       stale = again.stale;
     }
   }
+  // Every run stores its stale list, which the report shows, so a dry run clears the stale reports too.
+  invalidateReport([...rows.filter((row) => moves(row) || row.result.stale).map((row) => row.scan.domain), ...renamed.map((name) => name.domain)]);
   return {
     scansRead: rows.length + unreadable.length,
     scansChanged: moving.length,
@@ -550,8 +551,7 @@ export interface RescoreQueue {
   failed(id: string, error: string, o: Pick<RescoreOptions, "at" | "derivation">): Promise<void>;
 }
 
-/** Answers one claimed request. A failure is written to its row, then
- *  rethrown for the job's own retry. */
+/** Answers one claimed request. A failure is written to its row, then rethrown for the job's own retry. */
 export async function answerRequest(
   request: RescoreRequest,
   o: Omit<RescoreOptions, "apply">,
