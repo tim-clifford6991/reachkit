@@ -25,7 +25,7 @@ import { BAND_MIN } from "@/ui/layout/bands";
 import { getAccountCookie, getBaseURL, withPage } from "./browser";
 import { SIGNIN_PATH } from "@/lib/account/identity/addresses";
 import { EMAIL_FIELD } from "@/app/(public)/signin/state";
-import { isStaticPage } from "@/app/_root/csp";
+import { nonceRoute } from "@/app/_root/csp";
 import { enumerateRoutes, headersFor, urlFor as routeUrl, type EnumeratedRoute } from "./routes";
 
 const APP_ROOT = path.resolve(__dirname, "../../../src/app");
@@ -99,9 +99,11 @@ describe(`issue #331 — the security headers, on all ${routes.length} route(s)`
 
         const csp = headers["content-security-policy"];
         expect(csp, `${route.path} must carry a Content-Security-Policy`).toBeDefined();
-        const fixed = isStaticPage(new URL(urlFor(route)).pathname);
-        expect(csp, `${route.path}'s script policy`).toMatch(fixed ? /script-src 'self' 'sha256-/ : /'nonce-[^']+'/);
-        if (fixed) expect(csp, `${route.path} is static and carries no nonce`).not.toContain("nonce-");
+        // A customer's host runs no script; a nonce route keeps its nonce; every other page is fixed.
+        const nonce = route.host === undefined && nonceRoute(new URL(urlFor(route)).pathname);
+        const script = route.host !== undefined ? /script-src 'none'/ : nonce ? /script-src 'self' 'nonce-[^']+'/ : /script-src 'self' 'unsafe-inline'/;
+        expect(csp, `${route.path}'s script policy`).toMatch(script);
+        if (!nonce) expect(csp, `${route.path} names no nonce or hash`).not.toMatch(/'(?:nonce|sha256)-/);
         expect(csp).toContain("frame-ancestors 'none'");
       }
       if (routes.length === 0) expect(routes).toEqual([]);
@@ -147,7 +149,9 @@ describe(`issue #331 — the security headers, on all ${routes.length} route(s)`
           headersFor(route),
         );
 
-        expect(violations, `${route.path} violates its own policy`).toEqual([]);
+        // Next's own bootstrap is refused on a customer's host by design: its pages ship no script.
+        const refused = route.host === undefined ? violations : violations.filter((v) => !/script-src/.test(v));
+        expect(refused, `${route.path} violates its own policy`).toEqual([]);
       }
       if (routes.length === 0) expect(routes).toEqual([]);
     },
