@@ -25,6 +25,11 @@ const RIVAL_AFTER = "mail.note.rival.after" satisfies CopyKey;
 const MISSING_HEADING = "mail.note.missing.heading" satisfies CopyKey;
 const MORE = "first-page.note.more" satisfies CopyKey;
 const MORE_ONE = "first-page.note.more.one" satisfies CopyKey;
+const CHECKOUT_TITLE = "mail.nurture.reason.checkout.title" satisfies CopyKey;
+const CHECKOUT_LINE = "mail.nurture.reason.checkout.line" satisfies CopyKey;
+const CHECKOUT_SUBJECT = "mail.nurture.subject.checkout" satisfies CopyKey;
+const CHECKOUT_SUBJECT_LAST = "mail.nurture.subject.checkout.last" satisfies CopyKey;
+const CHECKOUT_PREHEADER = "mail.nurture.preheader.checkout" satisfies CopyKey;
 /** The rows a note lists before it counts the rest. */
 const ROWS = 4;
 
@@ -33,6 +38,8 @@ export type NurtureTouch = 1 | 2 | 3;
 
 /** What a note may say from the lead's own report and page at send; each part `null` or empty where it was not read. */
 export interface NoteFacts {
+  /** The touches, up to this one, that led with a Checkout from this report opened and not paid; each in place of its own reason. */
+  readonly checkout?: readonly NurtureTouch[];
   /** The free page this lead was mailed and the search it answers, with its monthly volume where measured. */
   readonly page: (NotePage & { readonly search: string; readonly volume: number | null }) | null;
   /** The competitor Google's AI answers link most, and the answers that mention the site, of those answered. */
@@ -116,13 +123,14 @@ const REASONS = {
 
 type Reason = keyof typeof REASONS;
 
-/** The reasons each touch tries in order. The second's subject names AI, so it shows that reason or its own fallback, never another. */
+/** The reasons each touch tries in order. The second's subject names AI, so it shows that reason or its own fallback, never another of these. */
 const TRIED: Readonly<Record<NurtureTouch, readonly Reason[]>> = { 1: ["page", "missing"], 2: ["rival"], 3: ["missing", "page"] };
 const TOUCHES: readonly NurtureTouch[] = [1, 2, 3];
 
 /** The touch's reason whose data was read and that no earlier touch gave, or `null` for the fallback. */
 function reasonOf(touch: NurtureTouch, facts: NoteFacts, vars: CopyVars, at: Date): { reason: Reason; blocks: MailBlock[] } | null {
-  const said = TOUCHES.filter((earlier) => earlier < touch).map((earlier) => reasonOf(earlier, facts, vars, at)?.reason);
+  // A touch that led with a checkout showed none of its own, so a later one may still give it.
+  const said = TOUCHES.filter((earlier) => earlier < touch && !(facts.checkout ?? []).includes(earlier)).map((earlier) => reasonOf(earlier, facts, vars, at)?.reason);
   for (const reason of TRIED[touch]) {
     const blocks = said.includes(reason) ? null : REASONS[reason](facts, vars, at);
     if (blocks !== null) return { reason, blocks };
@@ -144,10 +152,18 @@ export function buildNurture(a: {
   const index = a.touch - 1;
   const vars = noteVars(a.domain, at, WEEK_PLAN.days);
   const [heading, body] = FALLBACK[index] as readonly [CopyKey, CopyKey];
-  const reason = reasonOf(a.touch, a.facts, vars, at);
+  const checkout: MailBlock[] = [
+    { block: "heading", level: 1, text: CHECKOUT_TITLE, vars },
+    { block: "paragraph", text: CHECKOUT_LINE, vars },
+  ];
+  const leads = (a.facts.checkout ?? []).includes(a.touch);
+  const reason = leads ? { blocks: checkout } : reasonOf(a.touch, a.facts, vars, at);
+  // The inbox lines state the news the body leads with; the last note keeps its own preheader.
+  const subject = !leads ? (SUBJECTS[index] as CopyKey) : a.touch === 3 ? CHECKOUT_SUBJECT_LAST : CHECKOUT_SUBJECT;
   return {
-    subject: SUBJECTS[index] as CopyKey,
-    preheader: preheaderOf(a.touch, at),
+    subject,
+    ...(leads ? { subjectVars: { domain: a.domain } } : {}),
+    preheader: leads && a.touch !== 3 ? CHECKOUT_PREHEADER : preheaderOf(a.touch, at),
     preheaderVars: vars,
     reason: REASON,
     blocks: [

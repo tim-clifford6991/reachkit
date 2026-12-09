@@ -15,7 +15,7 @@ import { daysAfter, hoursAfter } from "./clock";
 import { lastSellingAt, sendDeadlineMails } from "./deadline";
 import { accountStore } from "@/lib/account/store";
 import { placesTaken } from "@/lib/account/offer/places";
-import { noteFacts } from "./report";
+import { noteFacts, openedCheckouts } from "./report";
 import { leadStore, type LeadRow } from "./store";
 import { normaliseAddress, suppressionState } from "./suppress";
 
@@ -179,6 +179,9 @@ async function sendDueTouches(now: Date): Promise<number> {
   const read = await store.leadsInSequenceState(["running"]);
   if (!read.ok) return 0;
 
+  // Stripe is listed once a run, and only once a touch is due.
+  let opened: ReturnType<typeof openedCheckouts> | undefined;
+  const checkouts = () => (opened ??= openedCheckouts(now));
   let sent = 0;
   for (const lead of read.leads) {
     // The sweep asks the stored clock; the job is told by its event's arrival.
@@ -187,7 +190,7 @@ async function sendDueTouches(now: Date): Promise<number> {
     // One selling mail a day per address: a touch waits, still due, while another of the address's leads was mailed.
     const address = await store.leadsForAddress(lead.email);
     if (!address.ok || Math.max(...address.leads.map(lastSellingAt)) > daysAfter(now, -1).getTime()) continue;
-    const outcome = await advanceLead(lead, now, null);
+    const outcome = await advanceLead(lead, now, null, checkouts);
     if (outcome.advanced) sent += 1;
   }
   return sent;
@@ -215,12 +218,23 @@ export type TouchOutcome =
         | "not-sent";
     };
 
+/** The touches, up to `touch`, that lead with a checkout opened in their window, so each opening is told once.
+ *  This touch's window runs from the last selling mail to its due time; an earlier touch's is read from the schedule. */
+function checkoutTouches(lead: LeadRow, touch: NurtureTouch, openings: readonly number[], now: Date): NurtureTouch[] {
+  const started = new Date(lead.sequence_started_at ?? now.toISOString());
+  const due = lead.next_touch_at === null ? now.getTime() : Date.parse(lead.next_touch_at);
+  const told = (after: number, upTo: number) => openings.some((at) => at > after && at <= upTo);
+  const end = (k: number) => (k === 0 ? -Infinity : hoursAfter(started, NURTURE_H[k - 1] as number).getTime());
+  return ([1, 2, 3] as const).filter((k) => (k === touch ? told(lastSellingAt(lead), due) : k < touch && told(end(k - 1), end(k))));
+}
+
 /** One lead, one touch, run by the sweep and the job. `expected` is the caller's touch index (`null` for the sweep);
  *  `(leadId, touchIndex)` dedupes inside a sequence, whose key stays the `(lower(email), domain)` index. */
 async function advanceLead(
   lead: LeadRow,
   now: Date,
-  expected: number | null
+  expected: number | null,
+  checkouts: () => ReturnType<typeof openedCheckouts>
 ): Promise<TouchOutcome> {
   const store = leadStore();
 
@@ -263,13 +277,15 @@ async function advanceLead(
   }
 
   // Reads only: a failed one leaves its part out and never holds the touch. The places are production's count, as the deadline mails'.
-  const [facts, places] = await Promise.all([noteFacts(lead), process.env.VERCEL_ENV === "production" ? placesTaken() : null]);
+  const checkout = checkoutTouches(lead, touch, (await checkouts())?.get(lead.scan_id) ?? [], now);
+  const [facts, places] = await Promise.all([noteFacts(lead, checkout), process.env.VERCEL_ENV === "production" ? placesTaken() : null]);
   const mail = buildNurture({ email: lead.email, domain: lead.domain, touch, at: now, facts, left: places?.left ?? null });
   const result = await sendEmail({
     kind: "nurture",
     to: lead.email,
     event: `${lead.id}/${touch}`,
     subject: mail.subject,
+    subjectVars: mail.subjectVars,
     preheader: mail.preheader,
     preheaderVars: mail.preheaderVars,
     blocks: mail.blocks,
@@ -297,7 +313,7 @@ async function advanceLead(
   return { advanced: true, touch: count, nextTouchAt };
 }
 
-/** The per-touch entry point the `lead/nurture` job reaches through `src/jobs/engine.ts`'s `advanceSequence()`.
+/** One lead's touch by its index, outside the tick: the job itself runs `advanceSequences`.
  *  The event's arrival is the due-ness: re-checking the stored clock would lose a touch to skew; the position check stops a double send. */
 export async function advanceOneTouch(a: {
   leadId: string;
@@ -309,5 +325,5 @@ export async function advanceOneTouch(a: {
     log({ leadId: a.leadId, outcome: "touch-not-sent", reason: "no-lead" });
     return { advanced: false, reason: "no-lead" };
   }
-  return advanceLead(read.lead, a.now, a.touchIndex);
+  return advanceLead(read.lead, a.now, a.touchIndex, () => openedCheckouts(a.now));
 }
