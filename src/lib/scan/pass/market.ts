@@ -61,21 +61,35 @@ function roomForAnotherProfile(bounds: Bounds): boolean {
 
 type ProfileRead = Awaited<ReturnType<typeof deriveProfile>> | StageFailure;
 
-/** The profile call, sent once more if it has not settled in half the stage, since the model's slow tail outlives the stage clock.
- *  The first to answer is read; the other is left to settle, and its spend is ledgered as any raced call's is. */
+/** The profile call, sent once more if it has not settled in half the stage, since the model's slow tail outlives the stage clock,
+ *  or if it failed fast with room left. The first to answer is read; the other is aborted and awaited so its billed call is ledgered. */
 async function hedgedProfile(a: StageArgs, reading: NonNullable<ReturnType<typeof marketReadingOf>>, abandoned: () => boolean): Promise<ProfileRead> {
-  const ask = (): Promise<ProfileRead> => attempt("reading_your_market", () => deriveProfile(a.cost, { locale: localeOfPass(a), ...reading }));
-  const first = ask();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const slow = await Promise.race([first.then(() => false), new Promise<boolean>((resolve) => (timer = setTimeout(() => resolve(true), HALF_THE_STAGE_MS)))]);
-  clearTimeout(timer);
-  if (!slow || abandoned() || a.bounds.stopNow() !== null) return first;
-  const second = ask();
+  const stop = new AbortController();
+  // No call outlives the stage's own clock (the pass's on a paid tier), so none is left unledgered when the pass ends.
+  const deadline = setTimeout(() => stop.abort(), a.bounds.remainingMs());
+  const ask = (): Promise<ProfileRead> => attempt("reading_your_market", () => deriveProfile(a.cost, { locale: localeOfPass(a), ...reading }, stop.signal));
   const answered = (read: ProfileRead): boolean => !failed(read) && read.kind !== "unmeasured";
-  return new Promise((resolve) => {
-    let pending = 2;
-    for (const call of [first, second]) void call.then((read) => (answered(read) || --pending === 0 ? resolve(read) : undefined));
-  });
+  try {
+    const first = ask();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const slow = await Promise.race([first.then(() => false), new Promise<boolean>((resolve) => (timer = setTimeout(() => resolve(true), HALF_THE_STAGE_MS)))]);
+    clearTimeout(timer);
+    if (!slow) {
+      const read = await first;
+      return answered(read) || abandoned() || !roomForAnotherProfile(a.bounds) ? read : await ask();
+    }
+    if (abandoned() || a.bounds.stopNow() !== null) return await first;
+    const calls = [first, ask()];
+    const read = await new Promise<ProfileRead>((resolve) => {
+      let pending = 2;
+      for (const call of calls) void call.then((settled) => (answered(settled) || --pending === 0 ? resolve(settled) : undefined));
+    });
+    stop.abort();
+    await Promise.all(calls);
+    return read;
+  } finally {
+    clearTimeout(deadline);
+  }
 }
 
 /** Counts only: never a search, a title or a snippet. */

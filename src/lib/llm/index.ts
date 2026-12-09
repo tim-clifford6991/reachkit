@@ -290,18 +290,15 @@ async function callModel(
   /** The call site's pinned `INFERENCE_MAX_OUTPUT_TOKENS`, sent as the
    *  request's own `max_tokens`. */
   maxOutputTokens: number,
-  /** What is left of `binding.timeoutMs` when this attempt starts, carried
-   *  as the request's own bound. The client is still constructed with the
-   *  tier's whole pin — that is the budget, and the first attempt has all
-   *  of it — but a retry is handed the remainder, never a second full
-   *  one, so no `llm()` call can outlive the number `INFERENCE_TIMEOUT_MS`
-   *  states however many attempts it takes inside. */
+  /** What is left of `binding.timeoutMs` when this attempt starts: a retry is handed the remainder, never a second full
+   *  budget, so no `llm()` call outlives `INFERENCE_TIMEOUT_MS` however many attempts it takes. */
   remainingMs: number,
   /** The call site's schema as one strict tool, or `null` for plain text (see `answerToolFor`). */
   tool: Anthropic.Tool | null,
   /** The call site's pinned `INFERENCE_TEMPERATURE`, or `undefined` for
    *  the vendor's default — then nothing is sent, exactly as before. */
-  temperature: number | undefined
+  temperature: number | undefined,
+  signal: AbortSignal | undefined
 ): Promise<ModelResponse> {
   const client = new Anthropic({
     apiKey: binding.apiKey,
@@ -321,7 +318,7 @@ async function callModel(
         ? {}
         : { tools: [tool], tool_choice: binding.forcesTool ? { type: "tool" as const, name: tool.name } : { type: "auto" as const } }),
     },
-    { timeout: remainingMs }
+    { timeout: remainingMs, signal }
   );
   return {
     answer: readAnswer(message, tool),
@@ -352,7 +349,7 @@ async function runAttempts<T>(
   maxOutputTokens: number,
   tool: Anthropic.Tool | null,
   temperature: number | undefined,
-  attempts: number, retryFits: () => Promise<boolean>
+  attempts: number, retryFits: () => Promise<boolean>, signal?: AbortSignal
 ): Promise<AttemptOutcome> {
   const startedAt = Date.now();
   const deadline = startedAt + binding.timeoutMs;
@@ -392,7 +389,7 @@ async function runAttempts<T>(
     if (attempt > 1 && !(await retryFits())) return unparseable("cap", lastMiss ?? { parseFailure: "json" });
     let response: ModelResponse;
     try {
-      response = await callModel(binding, prompt, maxOutputTokens, remainingMs, tool, temperature);
+      response = await callModel(binding, prompt, maxOutputTokens, remainingMs, tool, temperature, signal);
     } catch (error: unknown) {
       return {
         parseOutcome: "unavailable",
@@ -531,6 +528,8 @@ export async function llm<T>(
     locale?: Locale;
     /** The input's fields that are the caller's own instructions, sent apart from the rest. */
     instructions?: readonly string[];
+    /** Cancels the request; an aborted call is ledgered at its reservation, since the vendor may already bill it. */
+    signal?: AbortSignal;
   }
 ): Promise<Measured<T>> {
   const at = new Date();
@@ -551,9 +550,9 @@ export async function llm<T>(
     // A weekly pass's retried step is served the answers its dead attempt settled; anywhere else a model call is always asked.
     ...(c.cap === "WEEK" || INFERENCE_REUSE_D[call.site] !== undefined ? { ...(INFERENCE_REUSE_D[call.site] === undefined ? { sameScan: true as const } : {}), unusable: (outcome: unknown) => (outcome as AttemptOutcome).parseOutcome !== "success" } : {}),
     costCents: attemptCents,
-    settleCents: (outcome) => costCentsFor(call.tier, outcome.tokensIn, outcome.tokensOut),
+    settleCents: (outcome) => (call.signal?.aborted === true ? attemptCents : costCentsFor(call.tier, outcome.tokensIn, outcome.tokensOut)),
     run: async (more) => {
-      const outcome = await runAttempts(binding, call.schema, prompt, maxOutputTokens, tool, INFERENCE_TEMPERATURE[call.site], attempts, async () => more === undefined || (await more(attemptCents)));
+      const outcome = await runAttempts(binding, call.schema, prompt, maxOutputTokens, tool, INFERENCE_TEMPERATURE[call.site], attempts, async () => more === undefined || (await more(attemptCents)), call.signal);
       // Unbilled and marked funds, so the cost context names the day's cause as credit.
       return outcome.failure === "funds" ? Object.assign(outcome, { vendorFailure: "funds", endpoint: call.site, billed: false, funds: true as const }) : outcome;
     },
@@ -590,7 +589,8 @@ export async function llm<T>(
 
   if (outcome.parseOutcome === "success") return measured(outcome.value as T, at);
   // A weekly pass's failed call is a digest line of its own, with its class and its cents, so no count reads it as a 0.
-  if (c.cap === "WEEK") {
+  // An aborted call was given up by its caller (a hedge's loser), so it is no failure to tell the owner of.
+  if (c.cap === "WEEK" && call.signal?.aborted !== true) {
     const failure = outcome.failure === "parse" ? `parse/${outcome.diagnosis?.parseFailure ?? "json"}` : (outcome.failure ?? "unknown");
     await (await import("@/lib/mail/ops/incident")).tellOwner("model-call-failed", [`${call.site} ${failure} ${result.costCents.toFixed(2)}¢`]);
   }
