@@ -11,7 +11,7 @@
 // **Two engine calls and no third.** `committedWeek` is the week the
 // weekly pass committed: each row lands on the date it was committed for,
 // and its spares are listed under the week. Plan never ranks (SPEC §7, E5).
-// `explainChoice` fills the day panel's "Why
+// `choiceOf` fills the day panel's "Why
 // this page" rows from the evidence stored at creation — never
 // re-measured, so the panel still reads correctly after the next Monday
 // has moved every number.
@@ -38,7 +38,6 @@ import { cache } from "react";
 import {
   choiceOf,
   committedWeek,
-  explainChoice,
   supplyDepth,
   supplyMeasured,
   type Choice,
@@ -61,7 +60,7 @@ import {
 import { readStop } from "../_shell/stop";
 import { plannedByDay } from "@/lib/opportunities/days";
 import { plannedStopPath } from "@/lib/opportunities/stop";
-import { opportunityStore } from "@/lib/opportunities/store";
+import { opportunityStore, readOpportunity } from "@/lib/opportunities/store";
 import { readPublishingFacts, type ScheduledPage } from "./drafts-read";
 import { publishDb } from "@/lib/publish/db";
 import { urlKey } from "@/lib/generate/links/select";
@@ -195,7 +194,7 @@ function whyOf(choice: Choice, at: Date): WhyThisPage {
 
 /** One date §9 has put a page on. The page's own state, its two dates and
  *  its address come from the row; everything about *why* this page is on
- *  this date is §7's, read through the same `explainChoice` a planned date
+ *  this date is §7's, read through the same `choiceOf` a planned date
  *  uses — so a page keeps its account of itself from the moment supply
  *  chose it to the moment it goes live, and the panel does not change its
  *  story when the draft is written. */
@@ -401,26 +400,32 @@ async function readStandings(a: {
 /**
  * REQ-071 c11's hold, for one site.
  *
- * Three reads and one call, all of them the change engine's: the answers as
- * declared, the answers as last measured, and the zone the effective date is
- * computed in. Nothing about *which* answer holds generation or *when* it
+ * The change engine's three answers (as declared, as last measured, and the
+ * zone the effective date is computed in), read by `siteFacts`, and one call. Nothing about *which* answer holds generation or *when* it
  * resumes is decided here — `generationHold` owns both, and a site with
  * nothing measured yet has nothing pending (ADR-030's own rule, and the
  * reason a site between setup and its first pass is not held).
  */
-async function marketHold(
-  siteId: string,
-  now: Date
-): Promise<{ because: "domain" | "category"; resumesOn: Date } | null> {
-  const [declared, measured, timezone] = await Promise.all([
-    declaredAnswers(siteId),
-    measuredAnswers(siteId),
-    declaredTimezone(siteId),
-  ]);
-  if (timezone === null) return null;
+function marketHold(answers: Awaited<ReturnType<typeof siteFacts>>[3], now: Date): { because: "domain" | "category"; resumesOn: Date } | null {
+  if (answers === null || answers[2] === null) return null;
+  const [declared, measured, timezone] = answers;
   const hold = generationHold(pendingChanges({ declared, measured, now, timezone }));
   return hold.held ? { because: hold.because, resumesOn: hold.resumesOn } : null;
 }
+
+/** The site's facts every month of a week shares, read once per request; only the hold weighs `now`, after the read. */
+const siteFacts = cache((siteId: string) =>
+  Promise.all([
+    // The week never waits on the ranking: no ready row left is the one zero it can prove cheaply, and anything else states no supply.
+    opportunityStore().countUnused(siteId).then((n) => (n === 0 ? 0 : null), () => null),
+    committedWeek(siteId),
+    // §11's stop, read where the shell reads it. A read that throws claims neither way: the day falls to `unattributed`.
+    readStop().catch(() => null),
+    // A hold that could not be read holds nothing; the day's account falls through to the arms read from their own rows.
+    Promise.all([declaredAnswers(siteId), measuredAnswers(siteId), declaredTimezone(siteId)]).catch(() => null),
+    siteLocale(siteId),
+  ])
+);
 
 /** Supply depth for the supply statement, read once per request: it ranks every open row, so the week does not ask. */
 export const siteDepth = cache((siteId: string) => supplyDepth(siteId));
@@ -485,30 +490,9 @@ export async function readCalendarFacts(a: {
   planEnd?: DayKey;
 }): Promise<CalendarFacts> {
   const today = dayKeyOf(a.now, a.site.timeZone);
-  const [depth, week, publishing, stop, changeHold, locale] = await Promise.all([
-    // The week never waits on the ranking: no ready row left is the one zero it can prove cheaply, and anything else states no supply.
-    opportunityStore()
-      .countUnused(a.site.siteId)
-      .then(
-        (n) => (n === 0 ? 0 : null),
-        () => null
-      ),
-    committedWeek(a.site.siteId),
-    // §9's own answers about this month (#175).
-    readPublishingFacts({ siteId: a.site.siteId, month: a.month, today }),
-    // §11's stop, read where the shell reads it and not a second time
-    // (#113). A read that throws is not a claim that nothing stopped, and
-    // not a claim that something did: the day's own account falls to
-    // `unattributed`, which has its own words (issue 1321).
-    readStop().catch(() => null),
-    // REQ-071 c11's hold (#204). A read that could not answer is not a site
-    // replacing nothing — but it is also not a licence to hold every date
-    // on a guess, and the day's account falls through to the arms below,
-    // which are read from their own rows. `generationHold` picks the one
-    // reason; nothing here picks between two.
-    marketHold(a.site.siteId, a.now).catch(() => null),
-    siteLocale(a.site.siteId),
-  ]);
+  // §9's facts are this month's; the rest are the site's.
+  const [[depth, week, stop, answers, locale], publishing] = await Promise.all([siteFacts(a.site.siteId), readPublishingFacts({ siteId: a.site.siteId, month: a.month, today })]);
+  const changeHold = marketHold(answers, a.now);
 
   // Issue 930: this week's place for every live page on this month, read
   // once for the site rather than once per card — and not read at all for a
@@ -539,9 +523,10 @@ export async function readCalendarFacts(a: {
   //     and drawing both would be the two-pages-on-one-date defect
   //     `month.ts` raises.
   const pages = [...publishing.pagesByDay.values()];
-  const pageChoices = await Promise.all(pages.map((page) => explainChoice(page.opportunityId)));
-  for (const [i, page] of pages.entries()) {
-    const choice = pageChoices[i];
+  const rowsById = new Map((pages.length === 0 ? [] : await opportunityStore().byIds(pages.map((page) => page.opportunityId))).map((row) => [row.id, row]));
+  for (const page of pages) {
+    const row = rowsById.get(page.opportunityId);
+    const choice = row === undefined ? null : choiceOf(readOpportunity(row));
     if (choice == null) continue;
     const planned = week.days.find((day) => day.date === page.scheduledFor)?.opportunity.family;
     drafts.push(

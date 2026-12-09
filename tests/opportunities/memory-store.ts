@@ -239,9 +239,8 @@ export function memoryStore(state: MemoryState): OpportunityStore {
       return state.latestScanAt;
     },
 
-    async byId(opportunityId) {
-      return state.rows.find((row) => row.id === opportunityId) ?? null;
-    },
+    byId: async (opportunityId) => state.rows.find((row) => row.id === opportunityId) ?? null,
+    byIds: async (ids) => state.rows.filter((row) => ids.includes(row.id)),
 
     async profileForSite() {
       return state.profile;

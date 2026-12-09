@@ -231,7 +231,7 @@ function weekRow(row: OpportunityRow, date: string | null, reason: PlanReason | 
 const READS = new Set<keyof OpportunityStore>([
   "openRankable", "countUnused", "clusterable", "draftedOpportunityIds", "liveOpportunityIds", "draftedPages", "citedPages", "clustersAt", "topTens",
   "topTenRows", "askedBeside", "dismissedSearches", "plannedRows", "weeklyCommit", "currentReport",
-  "lastStatusChangeAt", "latestCompletedScanAt", "byId", "openFixPages", "marketFor", "notWorkingVerdicts", "hostedHostFor",
+  "lastStatusChangeAt", "latestCompletedScanAt", "byId", "byIds", "openFixPages", "marketFor", "notWorkingVerdicts", "hostedHostFor",
   "hostedOwnPages", "inventoryFor", "profileForSite", "knownContentNear", "refreshInputs", "refreshPages", "trackedPrompts", "footprintOpened",
   "draftsOnTopics", "researchHeld",
 ]);
