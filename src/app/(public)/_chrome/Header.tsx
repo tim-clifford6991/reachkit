@@ -146,7 +146,7 @@ export function Header(): React.JSX.Element {
           gaps close up so the whole wordmark fits even in the fallback font. */}
       <nav className="navbar mx-auto max-w-6xl gap-1 px-4 sm:gap-2">
         <div className="flex min-w-0 flex-1 items-center gap-6">
-          <Brand href="/" testId="public-brand" />
+          <Brand href="/" name={copy("chrome.wordmark")} testId="public-brand" />
           <ul className="hidden items-center gap-1 lg:flex">
             {LINKS.map((link) => (
               <li key={link.href}>

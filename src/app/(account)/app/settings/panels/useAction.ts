@@ -13,20 +13,18 @@
 //
 // **`unreachable` is REQ-097 criterion 6, and it is three statements, not
 // one** — that billing cannot be reached, that they may try again, and one
-// way to reach a person. Three keys, so the owner can write each of them,
-// and any the owner has not written yet is dropped rather than shown as a
-// gap. The line is rendered on the screen the customer was already on: no
+// way to reach a person. Three keys, so the owner can write each of them.
+// The line is rendered on the screen the customer was already on: no
 // navigation happens on this arm, so nothing about their plan, their account
 // or their session is touched.
 "use client";
 
 import { useCallback, useState, useTransition } from "react";
-import { copy } from "@/lib/presentation/copy";
 import { say } from "@/app/_toast/say";
 import { SETTINGS_ACTIONS, type ActionOutcome } from "../actions";
 import { UNREACHABLE_BILLING_KEYS } from "../billing";
 import type { ActionKey } from "../settable";
-import { writtenLine } from "../../_shell/written";
+import type { ActionWords } from "../words";
 
 export interface ActionRunner {
   run: (key: ActionKey) => void;
@@ -42,21 +40,14 @@ export interface ActionRunner {
 /** REQ-097 c6's three statements, as one line, with the owner-owed ones
  *  dropped rather than rendered as a gap — the same shape the Billing
  *  card's price row uses. */
-function unreachableLine(): string | null {
-  const written = UNREACHABLE_BILLING_KEYS.map((key) => writtenLine(key)).filter(
-    (line): line is string => line !== null
-  );
-  return written.length === 0 ? null : written.join(" ");
-}
-
-function lineFor(outcome: ActionOutcome | "failed" | null): string | null {
+function lineFor(outcome: ActionOutcome | "failed" | null, words: ActionWords): string | null {
   if (outcome === null) return null;
-  if (outcome === "failed") return copy("settings.answer.could-not-ask");
-  if (outcome.done === "unreachable") return unreachableLine();
+  if (outcome === "failed") return words["settings.answer.could-not-ask"];
+  if (outcome.done === "unreachable") return UNREACHABLE_BILLING_KEYS.map((key) => words[key]).join(" ");
   return null;
 }
 
-export function useAction(): ActionRunner {
+export function useAction(words: ActionWords): ActionRunner {
   const [outcome, setOutcome] = useState<ActionOutcome | "failed" | null>(null);
   const [busy, startRunning] = useTransition();
   const [pressed, setPressed] = useState<ActionKey | null>(null);
@@ -76,11 +67,11 @@ export function useAction(): ActionRunner {
       // Issue 1196: a plan resumed in place answers, rather than settling
       // silently.
       if (result !== "failed" && result.done === "here" && key === "resume") {
-        say(copy("settings.billing.resumed"), "ok");
+        say(words["settings.billing.resumed"], "ok");
       }
       setOutcome(result);
     });
-  }, []);
+  }, [words]);
 
-  return { run, pending: busy ? pressed : null, line: lineFor(outcome) };
+  return { run, pending: busy ? pressed : null, line: lineFor(outcome, words) };
 }

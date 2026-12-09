@@ -5,18 +5,18 @@
 
 import type React from "react";
 import { BATTERY } from "@/lib/config/constants";
-import { copy } from "@/lib/presentation/copy";
-import { writtenLine } from "../../_shell/written";
+import { fill } from "@/lib/presentation/copy/fill";
 import type { BusinessScreen, CompetitorRow } from "../business-screen";
 import { addRivalAction, removeRivalAction } from "../change-actions";
 import { EditDialog, listChange, StagedList, type DialogAnswer } from "../EditDialog";
 import { CARD, CARD_BODY, CARD_LEAD, CARD_TITLE } from "../frame";
 import { RIVAL_FIELD } from "../market-state";
+import type { CompetitorsWords } from "../words";
 
 type Competitors = NonNullable<BusinessScreen["competitors"]>;
 
 /** Removals first, so a full set makes room; the first refused addition stops the save and says why. */
-async function saveRivals(form: FormData, stored: readonly string[]): Promise<DialogAnswer> {
+async function saveRivals(form: FormData, stored: readonly string[], w: CompetitorsWords): Promise<DialogAnswer> {
   const { added, removed } = listChange(form, RIVAL_FIELD, stored);
   const one = (domain: string): FormData => {
     const out = new FormData();
@@ -27,10 +27,10 @@ async function saveRivals(form: FormData, stored: readonly string[]): Promise<Di
     for (const domain of removed) await removeRivalAction(one(domain));
     for (const domain of added) {
       const answer = await addRivalAction(one(domain));
-      if (answer.answer === "refused") return { ok: false, line: writtenLine(answer.lineKey) ?? copy("settings.answer.refused") };
+      if (answer.answer === "refused") return { ok: false, line: w[answer.lineKey] };
     }
   } catch {
-    return { ok: false, line: copy("settings.answer.refused") };
+    return { ok: false, line: w["settings.answer.refused"] };
   }
   return { ok: true };
 }
@@ -48,30 +48,31 @@ function Figures(p: { row: CompetitorRow }): React.JSX.Element {
   );
 }
 
-export function CompetitorsPanel(p: { competitors: Competitors }): React.JSX.Element {
+export function CompetitorsPanel(p: { competitors: Competitors; words: CompetitorsWords }): React.JSX.Element {
   const c = p.competitors;
+  const w = p.words;
   const domains = c.rows.map((row) => row.domain);
   const byDomain = new Map(c.rows.map((row) => [row.domain, row]));
   const head = (
     // daisyUI's head text is 60%: too faint to read; the card's quiet 70% is the floor.
     <tr className="whitespace-nowrap text-base-content/70">
-      <th scope="col">{copy("settings.competitors.title")}</th>
-      <th scope="col">{copy("settings.competitors.google")}</th>
-      <th scope="col">{copy("settings.competitors.ai")}</th>
+      <th scope="col">{w["settings.competitors.title"]}</th>
+      <th scope="col">{w["settings.competitors.google"]}</th>
+      <th scope="col">{w["settings.competitors.ai"]}</th>
     </tr>
   );
   return (
     <section className={CARD} data-testid="settings-competitors">
       <div className={CARD_BODY}>
         <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
-          <h2 className={CARD_TITLE}>{copy("settings.competitors.title")}</h2>
+          <h2 className={CARD_TITLE}>{w["settings.competitors.title"]}</h2>
           <span className="num text-sm text-base-content/70" data-testid="competitor-count">
             {c.count}
           </span>
         </div>
         {c.none === null ? null : <p className={CARD_LEAD}>{c.none}</p>}
         {/* A table wider than a phone scrolls sideways, so the keyboard can reach it. */}
-        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={copy("settings.competitors.title")}>
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={w["settings.competitors.title"]}>
           <table className="table-sm table min-w-0" data-testid="setting-competitors">
             <thead>{head}</thead>
             <tbody>
@@ -79,13 +80,13 @@ export function CompetitorsPanel(p: { competitors: Competitors }): React.JSX.Ele
                 <tr key={row.domain} data-testid={`competitor-${row.domain}`}>
                   <th scope="row" className="font-normal">
                     <span className="num break-all">{row.domain}</span>
-                    {row.addedByYou ? <span className="badge badge-soft badge-primary badge-sm ms-2">{copy("settings.competitors.added")}</span> : null}
+                    {row.addedByYou ? <span className="badge badge-soft badge-primary badge-sm ms-2">{w["settings.competitors.added"]}</span> : null}
                   </th>
                   <Figures row={row} />
                 </tr>
               ))}
               <tr className="font-semibold" data-testid="competitors-you">
-                <th scope="row">{copy("settings.competitors.you")}</th>
+                <th scope="row">{w["settings.competitors.you"]}</th>
                 <td className="num">{c.you.google}</td>
                 <td className="num">{c.you.ai}</td>
               </tr>
@@ -101,23 +102,25 @@ export function CompetitorsPanel(p: { competitors: Competitors }): React.JSX.Ele
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <p className={CARD_LEAD}>{c.foot}</p>
           <EditDialog
-            label={copy("settings.competitors.title")}
+            label={w["settings.competitors.title"]}
             lead={c.foot}
             testId="competitors-dialog"
-            save={(form) => saveRivals(form, domains)}
+            save={(form) => saveRivals(form, domains, w)}
+            words={w}
           >
             <StagedList
               items={domains}
               name={RIVAL_FIELD}
-              addLabel={copy("settings.competitors.add-label")}
-              placeholder={copy("settings.competitors.placeholder")}
+              addLabel={w["settings.competitors.add-label"]}
+              placeholder={w["settings.competitors.placeholder"]}
               max={BATTERY.COMPETITORS_MAX}
-              full={copy("settings.competitors.full", { max: String(BATTERY.COMPETITORS_MAX) })}
+              full={fill(w["settings.competitors.full"], { max: String(BATTERY.COMPETITORS_MAX) })}
+              words={w}
               detail={(domain) => {
                 const row = byDomain.get(domain);
                 return row === undefined ? null : (
                   <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-base-content/70">
-                    {row.addedByYou ? <span className="badge badge-soft badge-primary badge-sm">{copy("settings.competitors.added")}</span> : null}
+                    {row.addedByYou ? <span className="badge badge-soft badge-primary badge-sm">{w["settings.competitors.added"]}</span> : null}
                     {row.detail}
                   </span>
                 );

@@ -9,8 +9,7 @@ import { Linked } from "../Linked";
 import { CARD, CARD_BODY, CARD_LEAD, CARD_TITLE, DIALOG_BOX, TARGET } from "../frame";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ERASURE_DAYS, GUARANTEE_DAYS } from "@/lib/config/constants";
-import { copy, type CopyKey } from "@/lib/presentation/copy";
-import { writtenLine } from "../../_shell/written";
+import { fill } from "@/lib/presentation/copy/fill";
 import { useAction } from "./useAction";
 import type { ActionKey } from "../settable";
 import { SETTINGS_TAB_HREF } from "../tabs";
@@ -23,6 +22,7 @@ import {
   type DangerOutcome,
   type HandoverState,
 } from "../danger-state";
+import type { DangerWords } from "../words";
 
 /** How long the step keeps re-reading the stamp after a press: a large archive streams for a while. */
 const HANDOVER_POLL_MS = 1000;
@@ -39,17 +39,17 @@ async function waitForHandover(action: DangerActionKey): Promise<HandoverState> 
 }
 
 /** What deleting does, said in the "Are you sure?" step before anything runs. */
-const SURE_LINES: readonly CopyKey[] = [
+const SURE_LINES = [
   "danger.delete-account.sure.hosted",
   "danger.delete-account.sure.plan",
   "danger.delete-account.sure.closed",
   "danger.delete-account.sure.wordpress",
   "danger.delete-account.sure.kept",
   "danger.delete-account.sure.erased",
-];
+] as const satisfies readonly (keyof DangerWords)[];
 const DAYS = { days: String(ERASURE_DAYS), guaranteeDays: String(GUARANTEE_DAYS) };
 
-const DANGER: readonly { action: Extract<ActionKey, "unpublish_all" | "delete_account">; label: CopyKey; consequence: CopyKey }[] = [
+const DANGER: readonly { action: Extract<ActionKey, "unpublish_all" | "delete_account">; label: keyof DangerWords; consequence: keyof DangerWords }[] = [
   {
     action: "unpublish_all",
     label: "danger.unpublish-all",
@@ -62,22 +62,23 @@ const DANGER: readonly { action: Extract<ActionKey, "unpublish_all" | "delete_ac
   },
 ];
 
-export function DangerZone(): React.JSX.Element {
-  const action = useAction();
+export function DangerZone(p: { words: DangerWords }): React.JSX.Element {
+  const w = p.words;
+  const action = useAction(w);
 
   return (
     <section className={CARD} data-testid="settings-danger">
       <div className={CARD_BODY}>
         <div className="flex min-w-0 flex-col">
-          <h2 className={CARD_TITLE}>{copy("danger.zone.title")}</h2>
-          <p className={CARD_LEAD}>{copy("danger.zone.lead")}</p>
+          <h2 className={CARD_TITLE}>{w["danger.zone.title"]}</h2>
+          <p className={CARD_LEAD}>{w["danger.zone.lead"]}</p>
         </div>
         <p className="min-w-0 text-sm wrap-anywhere" data-testid="danger-pause-line">
-          <Linked sentence={copy("danger.pause.line")} word={copy("danger.pause.link")} href={SETTINGS_TAB_HREF.pages} />
+          <Linked sentence={w["danger.pause.line"]} word={w["danger.pause.link"]} href={SETTINGS_TAB_HREF.pages} />
         </p>
         <div className="flex min-w-0 flex-wrap gap-2 pt-1">
           {DANGER.map((row) => (
-            <DangerStep key={row.action} row={row} action={action} />
+            <DangerStep key={row.action} row={row} action={action} words={w} />
           ))}
         </div>
         {action.line === null ? null : <p className={CARD_LEAD}>{action.line}</p>}
@@ -93,7 +94,9 @@ export function DangerZone(): React.JSX.Element {
 function DangerStep(p: {
   row: (typeof DANGER)[number];
   action: ReturnType<typeof useAction>;
+  words: DangerWords;
 }): React.JSX.Element {
+  const w = p.words;
   const [running, startRunning] = useTransition();
   const [typed, setTyped] = useState("");
   const [handover, setHandover] = useState<HandoverState>({ taken: false });
@@ -104,8 +107,8 @@ function DangerStep(p: {
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
-  const consequence = writtenLine(p.row.consequence, DAYS);
-  const word = copy(CONFIRM_WORD_KEY[p.row.action]);
+  const consequence = fill(w[p.row.consequence], DAYS);
+  const word = w[CONFIRM_WORD_KEY[p.row.action]];
   const armed = matchesConfirmWord(p.row.action, typed, word);
   const id = `danger-${p.row.action}`;
 
@@ -131,7 +134,7 @@ function DangerStep(p: {
   return (
     <span className="flex min-w-0" data-testid={`action-${p.row.action}`}>
       <button ref={opener} type="button" className={`btn btn-error ${TARGET}`} aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
-        {copy(p.row.label)}
+        {w[p.row.label]}
       </button>
       {/* Esc, the backdrop and Keep close it and run nothing. */}
       <dialog
@@ -148,33 +151,33 @@ function DangerStep(p: {
       >
         {sure ? (
           <div className={DIALOG_BOX} data-testid="danger-sure">
-            <h3 id={`${id}-title`} className="font-semibold">{copy("danger.delete-account.sure.title")}</h3>
+            <h3 id={`${id}-title`} className="font-semibold">{w["danger.delete-account.sure.title"]}</h3>
             <ul id={`${id}-sure`} className="flex list-disc flex-col gap-1 ps-5 text-sm wrap-anywhere">
-              {SURE_LINES.map((key) => <li key={key}>{copy(key, DAYS)}</li>)}
+              {SURE_LINES.map((key) => <li key={key}>{fill(w[key], DAYS)}</li>)}
             </ul>
             <div className="modal-action mt-0 flex-wrap">
               <button ref={keep} type="button" className="btn btn-soft min-h-11" disabled={running} onClick={() => dialog.current?.close()}>
-                {copy("danger.delete-account.keep")}
+                {w["danger.delete-account.keep"]}
               </button>
               <button type="button" className="btn btn-error min-h-11" disabled={running} onClick={run}>
                 {running ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
-                {copy(p.row.label)}
+                {w[p.row.label]}
               </button>
             </div>
           </div>
         ) : (
           <div className={DIALOG_BOX}>
             <div className="flex min-w-0 items-start gap-2">
-              <h3 id={`${id}-title`} className="min-w-0 grow font-semibold wrap-anywhere">{copy(p.row.label)}</h3>
-              <button type="button" className="btn btn-ghost btn-square -my-2.5 size-11 shrink-0" aria-label={copy("settings.close")} onClick={() => dialog.current?.close()}>
+              <h3 id={`${id}-title`} className="min-w-0 grow font-semibold wrap-anywhere">{w[p.row.label]}</h3>
+              <button type="button" className="btn btn-ghost btn-square -my-2.5 size-11 shrink-0" aria-label={w["settings.close"]} onClick={() => dialog.current?.close()}>
                 <X size={16} strokeWidth={1.75} aria-hidden />
               </button>
             </div>
-            {consequence === null ? null : <p className="text-sm wrap-anywhere" data-testid={`consequence-${p.row.action}`}>{consequence}</p>}
+            <p className="text-sm wrap-anywhere" data-testid={`consequence-${p.row.action}`}>{consequence}</p>
 
             {/* Gate 1, the export, re-read from the ticket rather than assumed from the press. */}
             <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid={`export-${p.row.action}`}>
-              <span className={CARD_LEAD}>{handover.taken ? copy("danger.export-taken") : copy("danger.export-take")}</span>
+              <span className={CARD_LEAD}>{handover.taken ? w["danger.export-taken"] : w["danger.export-take"]}</span>
               {handover.taken ? null : (
                 <button
                   type="button"
@@ -184,7 +187,7 @@ function DangerStep(p: {
                     void waitForHandover(p.row.action).then(setHandover);
                   }}
                 >
-                  {copy("settings.content.export")}
+                  {w["settings.content.export"]}
                 </button>
               )}
             </div>
@@ -192,16 +195,16 @@ function DangerStep(p: {
             {/* Gate 2, the typed words. */}
             <div className="flex min-w-0 flex-col gap-2" data-testid={`confirm-word-${p.row.action}`}>
               <label htmlFor={`confirm-field-${p.row.action}`} className="text-sm font-semibold">
-                {copy("danger.type-to-confirm", { word })}
+                {fill(w["danger.type-to-confirm"], { word })}
               </label>
               <input id={`confirm-field-${p.row.action}`} className="input min-h-11 w-full min-w-0" value={typed} onChange={(e) => setTyped(e.target.value)} />
             </div>
 
-            {outcome === null ? null : <DangerLine outcome={outcome} />}
+            {outcome === null ? null : <DangerLine outcome={outcome} words={w} />}
 
             <div className="modal-action mt-0 flex-wrap" data-testid={`confirm-${p.row.action}`}>
               <button type="button" className="btn btn-ghost min-h-11" onClick={() => dialog.current?.close()}>
-                {copy("settings.cancel-edit")}
+                {w["settings.cancel-edit"]}
               </button>
               <button
                 type="button"
@@ -210,13 +213,13 @@ function DangerStep(p: {
                 onClick={() => (p.row.action === "delete_account" ? setSure(true) : run())}
               >
                 {running ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
-                {copy(p.row.label)}
+                {w[p.row.label]}
               </button>
             </div>
           </div>
         )}
         <form method="dialog" className="modal-backdrop">
-          <button tabIndex={-1} aria-hidden="true">{copy("settings.close")}</button>
+          <button tabIndex={-1} aria-hidden="true">{w["settings.close"]}</button>
         </form>
       </dialog>
     </span>
@@ -227,15 +230,16 @@ function DangerStep(p: {
  *  composed here and no count is derived: `takenDown` is the run's own. */
 type RenderedOutcome = Exclude<DangerOutcome, { action: "delete_account" }>;
 
-function DangerLine(p: { outcome: RenderedOutcome }): React.JSX.Element {
-  const line = writtenLine(p.outcome.lineKey);
+function DangerLine(p: { outcome: RenderedOutcome; words: DangerWords }): React.JSX.Element {
+  const w = p.words;
+  const line = w[p.outcome.lineKey];
   return (
     <div className="flex min-w-0 flex-col gap-1" role="status" data-testid="danger-outcome">
-      {line === null ? null : <p className="text-xs text-base-content/70 wrap-anywhere">{line}</p>}
+      <p className="text-xs text-base-content/70 wrap-anywhere">{line}</p>
       {p.outcome.ran ? (
         <>
           <p className="text-xs text-base-content/70 wrap-anywhere">
-            {copy("danger.taken-down-count", { pages: String(p.outcome.takenDown) })}
+            {fill(w["danger.taken-down-count"], { pages: String(p.outcome.takenDown) })}
           </p>
           {p.outcome.stillLive.length === 0 ? null : (
             <ul className="flex min-w-0 flex-col gap-1" data-testid="danger-still-live">
@@ -250,7 +254,7 @@ function DangerLine(p: { outcome: RenderedOutcome }): React.JSX.Element {
           )}
         </>
       ) : (
-        <p className="text-xs text-base-content/70 wrap-anywhere">{copy("danger.nothing-changed")}</p>
+        <p className="text-xs text-base-content/70 wrap-anywhere">{w["danger.nothing-changed"]}</p>
       )}
     </div>
   );

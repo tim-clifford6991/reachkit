@@ -7,7 +7,7 @@
     "areas": { "src/lib/opportunities": 9000, "src/lib/generate": 17010, "src/lib/publish": 12876 },
     "tests": { "share": 0.3333, "floor": 200 }
   },
-  "ratchets": { "dbAdminCasts": 81, "minimalClients": 63, "fixtureBranches": 32, "timeoutCopies": 3, "clientCopy": 28 },
+  "ratchets": { "dbAdminCasts": 81, "minimalClients": 63, "fixtureBranches": 32, "timeoutCopies": 3 },
   "lists": { "hardRules": 16, "stoppingRules": 8, "mechanicalRules": 5, "pipelineSteps": 5, "planStops": 15 },
   "oneCheck": {
     "predicates": { "src/app/(account)/app/draft/[draftId]/store.ts": 1, "src/lib/known-content/index.ts": 1, "src/lib/known-content/match.ts": 3, "src/lib/opportunities/choose.ts": 6, "src/lib/opportunities/live-topics.ts": 1, "src/lib/opportunities/pass.ts": 1, "src/lib/opportunities/readiness.ts": 1 },

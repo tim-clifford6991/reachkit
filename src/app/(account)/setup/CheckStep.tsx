@@ -7,7 +7,8 @@
 import type React from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { Building, ChevronDown, CircleQuestionMark, MessageCircle, ShieldCheck, Users, type LucideIcon } from "lucide-react";
-import { copy } from "@/lib/presentation/copy";
+import { fill } from "@/lib/presentation/copy/fill";
+import type { SetupWords } from "./words";
 import { SiteMark } from "@/ui/SiteMark";
 import { settledCategory, type SetupState } from "@/lib/market/setup/state";
 import type { FounderAnswers } from "@/lib/site-profile/knowledge/types";
@@ -45,14 +46,16 @@ export function CheckStep(p: {
   profile: SiteProfile | null;
   voice: string;
   onVoice: (next: string) => void;
+  words: SetupWords;
 }): React.JSX.Element {
   const market = settledCategory(p.state);
+  const w = p.words;
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4" data-testid="setup-check">
       {p.pagesRead === 0 ? (
         <p className="rounded-box bg-base-200 px-4 py-3 text-sm" data-testid="setup-check-unread">
-          {copy("setup.check.unread")}
+          {w["setup.check.unread"]}
         </p>
       ) : (
         <p
@@ -63,30 +66,30 @@ export function CheckStep(p: {
           <span className="min-w-0 wrap-anywhere">
             <span className="num">{p.state.siteDomain}</span>
             {SEP}
-            <strong>{copy("setup.check.pages", { n: String(p.pagesRead) })}</strong>
+            <strong>{fill(w["setup.check.pages"], { n: String(p.pagesRead) })}</strong>
           </span>
         </p>
       )}
 
-      <Section id="business" icon={Building} title={copy("setup.check.business")} summary={p.job}>
+      <Section id="business" icon={Building} title={w["setup.check.business"]} summary={p.job}>
         <p className="flex items-start gap-2 rounded-box bg-base-200 px-3 py-2 text-sm" data-testid="setup-business-assurance">
           <ShieldCheck {...ICON} size={20} className="shrink-0 text-base-content/70" />
-          <span>{copy("setup.business.assurance")}</span>
+          <span>{w["setup.business.assurance"]}</span>
         </p>
-        <BusinessPanel draft={p.draft} onDraft={p.onDraft} job={p.job} onJob={p.onJob} />
+        <BusinessPanel draft={p.draft} onDraft={p.onDraft} job={p.job} onJob={p.onJob} words={w} />
       </Section>
 
       <Section
         id="market"
         icon={Users}
-        title={copy("setup.check.market")}
+        title={w["setup.check.market"]}
         summary={
           market === null
             ? ""
-            : copy("setup.check.market.summary", { market, n: String(p.state.rivals.length) })
+            : fill(w["setup.check.market.summary"], { market, n: String(p.state.rivals.length) })
         }
       >
-        <MarketCard state={p.state} setState={p.setState} questions={p.questions} />
+        <MarketCard state={p.state} setState={p.setState} questions={p.questions} words={w} />
         <RivalsCard
           rivals={p.state.rivals}
           suggestions={p.state.suggestions}
@@ -94,20 +97,21 @@ export function CheckStep(p: {
           max={p.competitorsMax}
           resolveDomain={p.resolveDomain}
           onRivals={(rivals) => p.setState((current) => ({ ...current, rivals }))}
+          words={w}
         />
       </Section>
 
-      <Section id="voice" icon={MessageCircle} title={copy("setup.check.voice")} summary={firstSentence(p.voice)}>
-        <VoiceCard profile={p.profile} voice={p.voice} onVoice={p.onVoice} />
+      <Section id="voice" icon={MessageCircle} title={w["setup.check.voice"]} summary={firstSentence(p.voice)}>
+        <VoiceCard profile={p.profile} voice={p.voice} onVoice={p.onVoice} words={w} />
       </Section>
 
       <Section
         id="asks"
         icon={CircleQuestionMark}
-        title={copy("setup.business.questions")}
-        summary={copy("setup.check.asks.summary")}
+        title={w["setup.business.questions"]}
+        summary={w["setup.check.asks.summary"]}
       >
-        <Questions answers={p.answers} onAnswers={p.onAnswers} />
+        <Questions answers={p.answers} onAnswers={p.onAnswers} words={w} />
       </Section>
     </div>
   );

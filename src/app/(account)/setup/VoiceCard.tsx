@@ -18,7 +18,7 @@
 
 import type React from "react";
 import { useId } from "react";
-import { copy } from "@/lib/presentation/copy";
+import type { SetupWords } from "./words";
 import type { SiteProfile } from "@/lib/site-profile/types";
 
 const TEST_ID = "setup-voice";
@@ -28,7 +28,9 @@ export function VoiceCard(p: {
   profile: SiteProfile | null;
   voice: string;
   onVoice: (voice: string) => void;
+  words: SetupWords;
 }): React.JSX.Element {
+  const w = p.words;
   const voiceId = useId();
   const unread = (p.profile?.voice?.text ?? "") === "";
   const never = p.profile?.voice?.claimsToAvoid ?? [];
@@ -37,11 +39,11 @@ export function VoiceCard(p: {
     <div className="grid gap-4" data-testid={TEST_ID}>
       <div className="flex flex-col gap-1.5">
         <label className={QUIET} htmlFor={voiceId}>
-          {copy("setup.profile.voice.label")}
+          {w["setup.profile.voice.label"]}
         </label>
         {unread ? (
           <p className={QUIET} data-testid="setup-profile-voice-unread">
-            {copy("setup.profile.voice.unread")}
+            {w["setup.profile.voice.unread"]}
           </p>
         ) : null}
         <textarea
@@ -56,7 +58,7 @@ export function VoiceCard(p: {
 
       {never.length === 0 ? null : (
         <div className="flex flex-col gap-2" data-testid="setup-voice-never">
-          <p className={QUIET}>{copy("setup.voice.never")}</p>
+          <p className={QUIET}>{w["setup.voice.never"]}</p>
           <ul className="flex flex-wrap gap-2">
             {never.map((claim) => (
               <li key={claim} className="badge badge-ghost h-auto py-1 wrap-anywhere">
@@ -68,7 +70,7 @@ export function VoiceCard(p: {
       )}
 
       <p className={QUIET} data-testid="setup-profile-voice-later">
-        {copy("setup.profile.voice.later")}
+        {w["setup.profile.voice.later"]}
       </p>
     </div>
   );

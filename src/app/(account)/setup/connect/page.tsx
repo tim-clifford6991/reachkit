@@ -25,6 +25,7 @@ import { copy } from "@/lib/presentation/copy";
 import { PAGES_LANDING_PATH } from "@/lib/account/identity/addresses";
 import { readConnect, wordpressWaiting } from "../_setup/connect";
 import { ConnectScreen } from "./ConnectScreen";
+import { connectWords } from "../words";
 
 /** /setup/connect's own `<title>` (#945). Every named screen says which
  *  screen it is; the `(account)` layout's fallback is the floor, not a
@@ -37,5 +38,5 @@ export default async function ConnectPage(): Promise<React.JSX.Element> {
   // Pages, and anything else belongs in the app.
   if (model === null) redirect((await wordpressWaiting()) ? PAGES_LANDING_PATH : "/app");
 
-  return <ConnectScreen hostname={model.hostname} record={model.record} publishTime={model.publishTime} />;
+  return <ConnectScreen hostname={model.hostname} record={model.record} publishTime={model.publishTime} words={connectWords()} />;
 }

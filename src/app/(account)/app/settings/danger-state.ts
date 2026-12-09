@@ -23,10 +23,10 @@ export type DangerActionKey = "unpublish_all" | "delete_account";
  *  key per action: they are two words the owner writes, and a single key
  *  with a slot would make the product's two most destructive confirmations
  *  share one sentence. */
-export const CONFIRM_WORD_KEY: Readonly<Record<DangerActionKey, CopyKey>> = Object.freeze({
+export const CONFIRM_WORD_KEY = Object.freeze({
   unpublish_all: "danger.confirm-word.unpublish-all",
   delete_account: "danger.confirm-word.delete-account",
-});
+} as const satisfies Record<DangerActionKey, CopyKey>);
 
 /** Whether what the customer typed is the word they were shown. `word` is
  *  the registry value both callers read, passed in rather than looked up

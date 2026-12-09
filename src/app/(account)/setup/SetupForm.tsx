@@ -43,7 +43,8 @@ import { Clock4, ExternalLink } from "lucide-react";
 import { GUARANTEE_DAYS, OFFER_BOOKING_URL, OFFER_CALL_MINUTES, PRICE_EUR_CENTS } from "@/lib/config/constants";
 import { euros } from "@/lib/account/offer/launch";
 import { Surface } from "@/ui/layout";
-import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { fill } from "@/lib/presentation/copy/fill";
+import type { SetupWords } from "./words";
 import {
   onMarketConcluded,
   onRivalsConcluded,
@@ -83,7 +84,7 @@ import type { SetupRefusal, SetupResult, SetupStepResult, SetupSubmission } from
 import type { ResolveDomainResponse } from "@/app/api/setup/domain/route";
 import type { HostnameState } from "@/lib/publish/destinations/hosted/hostname";
 import { CheckConnection } from "../_destination/CheckConnection";
-import { CHECK_WORDS, ConnectBar } from "./connect/parts";
+import { CHECK_KEYS, ConnectBar } from "./connect/parts";
 import type { SeekRivalsResponse } from "@/app/api/setup/rivals/route";
 
 /** Every refusal the founder can be shown, as a written line. `SetupResult`'s
@@ -100,7 +101,7 @@ const REFUSAL_COPY = {
   could_not_ask: "setup.refused.could-not-ask",
 } as const satisfies Record<
   Exclude<SetupRefusal, "already_complete"> | "address_missing" | "market_missing" | "could_not_ask",
-  CopyKey
+  keyof SetupWords
 >;
 
 /** Each step's question and the line under it. */
@@ -108,7 +109,7 @@ const STEP_COPY = {
   site: { question: "setup.step.site.question", line: "setup.step.site.line" },
   check: { question: "setup.step.check.question", line: "setup.step.check.line" },
   publishing: { question: "setup.step.publishing.question", line: "setup.step.publishing.line" },
-} as const satisfies Record<SetupStepId, { question: CopyKey; line: CopyKey }>;
+} as const satisfies Record<SetupStepId, { question: keyof SetupWords; line: keyof SetupWords }>;
 
 /** The clock Check's status line is written in; the zone is the reader's browser's. */
 const TIME_LOCALE = "en-US";
@@ -147,7 +148,8 @@ function statedCategory(state: SetupState): string | null {
   return state.market.state === "stated" ? state.market.category : null;
 }
 
-export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string | null; founderPlace?: number | null; late?: boolean; publishTime?: string | null } }): React.JSX.Element {
+export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string | null; founderPlace?: number | null; late?: boolean; publishTime?: string | null }; words: SetupWords }): React.JSX.Element {
+  const w = p.words;
   const router = useRouter();
   const defaults = preselected(p.model.cards);
 
@@ -385,19 +387,19 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
       {step === "site" ? (
         <p className="flex items-center gap-1.5 text-sm text-base-content/70" data-testid="setup-step-time">
           <Clock4 {...ICON} size={16} />
-          {copy("setup.step.time")}
+          {w["setup.step.time"]}
         </p>
       ) : null}
-      <h1 className="text-(length:--h1) leading-tight tracking-[-0.03em] wrap-anywhere">{copy(STEP_COPY[step].question)}</h1>
+      <h1 className="text-(length:--h1) leading-tight tracking-[-0.03em] wrap-anywhere">{w[STEP_COPY[step].question]}</h1>
       <p className="text-base-content/80" data-testid="setup-step-line">
-        {copy(line)}
+        {w[line]}
       </p>
     </div>
   );
   const backButton =
     at === 0 ? undefined : (
       <button type="button" className="btn btn-ghost h-11 text-(length:--t-body) text-primary" disabled={saving} onClick={back}>
-        {copy("setup.back")}
+        {w["setup.back"]}
       </button>
     );
 
@@ -406,17 +408,17 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
     // with the action bar as its last row — so the bar lands on the bottom
     // of a short page and stays pinned over a long one.
     <div className={FRAME}>
-      <SetupHeader step={step}>
+      <SetupHeader step={step} words={w}>
         {step === "site" ? (
-          <SetupOffer launchPrice={p.model.launchPrice ?? null} place={p.model.founderPlace ?? null} late={p.model.late === true} />
+          <SetupOffer launchPrice={p.model.launchPrice ?? null} place={p.model.founderPlace ?? null} late={p.model.late === true} words={w} />
         ) : null}
         {step === "check" && started !== null ? (
           <p className="text-(length:--t-sm) text-base-content/80" role="status" data-testid="setup-check-status">
-            {copy("setup.check.status", { time: started })}
+            {fill(w["setup.check.status"], { time: started })}
           </p>
         ) : null}
         {step === "publishing" ? (
-          <PassStatusLine stage={p.model.passStage} channel={p.model.passChannel} started={started} />
+          <PassStatusLine stage={p.model.passStage} channel={p.model.passChannel} started={started} words={w} />
         ) : null}
       </SetupHeader>
 
@@ -429,7 +431,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
             {step === "site" ? (
               <SiteCard
                 state={state}
-                setState={setState}
+                setState={setState} words={w}
                 resolveDomain={resolveDomain}
                 hasLogo={hasLogo}
                 locale={locale}
@@ -443,7 +445,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
               <CheckStep
                 state={state}
                 setState={setState}
-                questions={p.model.questions}
+                questions={p.model.questions} words={w}
                 competitorsMax={p.model.competitorsMax}
                 resolveDomain={resolveDomain}
                 pagesRead={pagesRead}
@@ -469,7 +471,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
                 onDestination={setDestination}
                 label={label}
                 onLabel={setLabel}
-                head={head}
+                head={head} words={w}
                 publishTime={p.model.publishTime ?? null}
                 {...(connection === undefined ? {} : { connection })}
               />
@@ -482,7 +484,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
               className="alert alert-error alert-soft text-sm"
               data-testid="setup-submit-refusal"
             >
-              {copy(REFUSAL_COPY[refusal])}
+              {w[REFUSAL_COPY[refusal]]}
             </div>
           )}
         </main>
@@ -494,10 +496,11 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
       <footer className={BAR}>
         {/* On the hosted address the check is the one primary, and it saves the step first. */}
         {connecting && destination === "hosted" ? (
-          <ConnectBar back={backButton} live={connection === "live"} onLater={() => startSaving(finishAndLeave)} busy={saving}>
+          <ConnectBar back={backButton} live={connection === "live"} onLater={() => startSaving(finishAndLeave)} busy={saving} words={w}>
             <CheckConnection
               draft={null}
-              words={CHECK_WORDS}
+              keys={CHECK_KEYS}
+              words={w}
               pressClass={connection === "live" ? "hidden" : PRIMARY}
               prepare={finish}
               pressTestId={ONWARDS_TEST_ID}
@@ -518,7 +521,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
               onClick={() => startSaving(onwards)}
             >
               {saving ? <span className="loading loading-spinner loading-sm" aria-hidden /> : null}
-              {copy("setup.continue")}
+              {w["setup.continue"]}
             </button>
           </div>
         )}
@@ -540,16 +543,17 @@ function hostedLabel(model: SetupScreenModel): string {
 }
 
 /** The site step's offer line, keyed by the founder place, never the clock: a holder is offered the call, everyone else an email. */
-function SetupOffer(p: { launchPrice: string | null; place: number | null; late: boolean }): React.JSX.Element {
-  const address = copy("chrome.footer.contact.address");
+function SetupOffer(p: { launchPrice: string | null; place: number | null; late: boolean; words: SetupWords }): React.JSX.Element {
+  const w = p.words;
+  const address = w["chrome.footer.contact.address"];
   const mail = (label: string): React.JSX.Element => (
     <a className="link link-primary" href={`mailto:${address}`}>
       {label}
     </a>
   );
   // The address sits inside the sentence, so the sentence is split around it to draw it as a link.
-  const withMail = (key: CopyKey): React.JSX.Element => {
-    const [before = "", after = ""] = copy(key, { address: "\u0000" }).split("\u0000");
+  const withMail = (key: "offer.setup.place.reply" | "offer.setup.help.all"): React.JSX.Element => {
+    const [before = "", after = ""] = fill(w[key], { address: "\u0000" }).split("\u0000");
     return (
       <>
         {before}
@@ -562,17 +566,17 @@ function SetupOffer(p: { launchPrice: string | null; place: number | null; late:
     return (
       <p className="min-w-0 text-(length:--t-sm) text-base-content/80 wrap-anywhere" data-testid="setup-offer">
         {/* A place is only taken at the Founding 20 Launch price. */}
-        <strong>{copy("offer.setup.place", { place: String(p.place) })}</strong>
-        {` ${copy("offer.setup.place.line", { price: p.launchPrice ?? euros(PRICE_EUR_CENTS) })} `}
-        {`${copy("offer.setup.place.call", { callMinutes: String(OFFER_CALL_MINUTES) })} `}
+        <strong>{fill(w["offer.setup.place"], { place: String(p.place) })}</strong>
+        {` ${fill(w["offer.setup.place.line"], { price: p.launchPrice ?? euros(PRICE_EUR_CENTS) })} `}
+        {`${fill(w["offer.setup.place.call"], { callMinutes: String(OFFER_CALL_MINUTES) })} `}
         {/* Until a booking link exists the call is booked by email. */}
         {OFFER_BOOKING_URL === "" ? (
           withMail("offer.setup.place.reply")
         ) : (
           <a className="link link-primary inline-flex items-center gap-1" href={OFFER_BOOKING_URL} target="_blank" rel="noopener">
-            {copy("offer.setup.book")}
+            {w["offer.setup.book"]}
             <ExternalLink aria-hidden size={16} strokeWidth={1.75} />
-            <span className="sr-only">{copy("draft.live.new-tab")}</span>
+            <span className="sr-only">{w["draft.live.new-tab"]}</span>
           </a>
         )}
       </p>
@@ -582,11 +586,11 @@ function SetupOffer(p: { launchPrice: string | null; place: number | null; late:
     p.launchPrice === null
       ? null
       : p.late
-        ? copy("offer.setup.late", { guaranteeDays: String(GUARANTEE_DAYS) })
-        : copy("offer.setup.lock.line");
+        ? fill(w["offer.setup.late"], { guaranteeDays: String(GUARANTEE_DAYS) })
+        : w["offer.setup.lock.line"];
   return (
     <p className="min-w-0 text-(length:--t-sm) text-base-content/80 wrap-anywhere" data-testid="setup-offer">
-      {p.launchPrice === null ? null : <strong>{copy("offer.setup.lock", { price: p.launchPrice })}</strong>}
+      {p.launchPrice === null ? null : <strong>{fill(w["offer.setup.lock"], { price: p.launchPrice })}</strong>}
       {lead === null ? null : ` ${lead} `}
       {withMail("offer.setup.help.all")}
     </p>

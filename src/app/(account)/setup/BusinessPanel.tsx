@@ -23,7 +23,8 @@ import type React from "react";
 import { useId, useState, type KeyboardEvent } from "react";
 import { Plus, X } from "lucide-react";
 import { KNOWLEDGE_BASE } from "@/lib/config/constants";
-import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { fill } from "@/lib/presentation/copy/fill";
+import type { SetupWords } from "./words";
 import { FOUNDER_QUESTIONS, type FounderAnswers } from "@/lib/site-profile/knowledge/types";
 import {
   added,
@@ -51,7 +52,7 @@ const GROUP_COPY = {
     note: "setup.business.group.vocabulary.note",
   },
   claimsToKeep: { head: "setup.business.group.facts", note: "setup.business.group.facts.note" },
-} as const satisfies Record<BusinessGroupId, { head: CopyKey; note: CopyKey }>;
+} as const satisfies Record<BusinessGroupId, { head: keyof SetupWords; note: keyof SetupWords }>;
 
 const ICON = { strokeWidth: 1.75, "aria-hidden": true } as const;
 const QUIET = "text-sm text-base-content/70";
@@ -64,12 +65,13 @@ export function BusinessPanel(p: {
   onDraft: (next: BusinessDraft) => void;
   job: string;
   onJob: (next: string) => void;
+  words: SetupWords;
 }): React.JSX.Element {
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4" data-testid="setup-business">
-      <Job job={p.job} onJob={p.onJob} />
+      <Job job={p.job} onJob={p.onJob} words={p.words} />
       {BUSINESS_GROUPS.map((group) => (
-        <Group key={group} group={group} draft={p.draft} onDraft={p.onDraft} />
+        <Group key={group} group={group} draft={p.draft} onDraft={p.onDraft} words={p.words} />
       ))}
     </div>
   );
@@ -80,13 +82,15 @@ export function BusinessPanel(p: {
 export function Questions(p: {
   answers: FounderAnswers;
   onAnswers: (next: FounderAnswers) => void;
+  words: SetupWords;
 }): React.JSX.Element {
+  const w = p.words;
   return (
     <section className="grid min-w-0 gap-4" data-testid="setup-business-asks">
-      <p className={`min-w-0 ${QUIET}`}>{copy("setup.business.questions.note")}</p>
+      <p className={`min-w-0 ${QUIET}`}>{w["setup.business.questions.note"]}</p>
       {FOUNDER_QUESTIONS.map((question) => (
         <label key={question} className="flex min-w-0 flex-col gap-1.5">
-          <span className="min-w-0 text-sm wrap-anywhere">{copy(QUESTION_COPY[question])}</span>
+          <span className="min-w-0 text-sm wrap-anywhere">{w[QUESTION_COPY[question]]}</span>
           <textarea
             className="textarea min-w-0 w-full"
             rows={2}
@@ -103,14 +107,15 @@ export function Questions(p: {
 
 /** *What you do* — one sentence, opened on the confirmed one and the
  *  founder's to reword in place. Enter must not move them to the next step. */
-function Job(p: { job: string; onJob: (next: string) => void }): React.JSX.Element {
-  const head = copy("setup.business.group.job");
+function Job(p: { job: string; onJob: (next: string) => void; words: SetupWords }): React.JSX.Element {
+  const w = p.words;
+  const head = w["setup.business.group.job"];
   return (
     <section className="card bg-base-100 card-border" data-testid="setup-business-job">
       <div className="card-body gap-4 p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h3 className="min-w-0 font-medium">{head}</h3>
-          <p className={`min-w-0 ${QUIET}`}>{copy("setup.business.group.job.note")}</p>
+          <p className={`min-w-0 ${QUIET}`}>{w["setup.business.group.job.note"]}</p>
         </div>
         <input
           type="text"
@@ -131,12 +136,14 @@ function Group(p: {
   group: BusinessGroupId;
   draft: BusinessDraft;
   onDraft: (next: BusinessDraft) => void;
+  words: SetupWords;
 }): React.JSX.Element {
+  const w = p.words;
   const fieldId = useId();
   const [entry, setEntry] = useState("");
   const items = p.draft[p.group];
   const full = isFull(p.draft, p.group);
-  const head = copy(GROUP_COPY[p.group].head);
+  const head = w[GROUP_COPY[p.group].head];
 
   function add(): void {
     if (entry.trim() === "") return;
@@ -157,13 +164,13 @@ function Group(p: {
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h3 className="min-w-0 font-medium">{head}</h3>
           <p className={`min-w-0 ${QUIET}`}>
-            {copy(GROUP_COPY[p.group].note, { max: String(BUSINESS_MAX[p.group]) })}
+            {fill(w[GROUP_COPY[p.group].note], { max: String(BUSINESS_MAX[p.group]) })}
           </p>
         </div>
 
         {items.length === 0 ? (
           <p className={EMPTY} data-testid={`setup-business-${p.group}-empty`}>
-            {copy("setup.business.empty")}
+            {w["setup.business.empty"]}
           </p>
         ) : (
           <ul className="list" data-testid={`setup-business-${p.group}-items`}>
@@ -173,7 +180,7 @@ function Group(p: {
                 <button
                   type="button"
                   className="btn btn-ghost btn-xs btn-circle shrink-0"
-                  aria-label={copy("setup.business.remove", { item })}
+                  aria-label={fill(w["setup.business.remove"], { item })}
                   onClick={() => p.onDraft(removed(p.draft, p.group, item))}
                 >
                   <X {...ICON} size={16} />
@@ -193,7 +200,7 @@ function Group(p: {
               id={fieldId}
               type="text"
               className="input min-w-0 w-full"
-              aria-label={copy("setup.business.add.label", { group: head })}
+              aria-label={fill(w["setup.business.add.label"], { group: head })}
               value={entry}
               disabled={full}
               onChange={(event) => setEntry(event.target.value)}
@@ -201,14 +208,14 @@ function Group(p: {
             />
             <button type="button" className="btn btn-soft btn-primary shrink-0" disabled={full} onClick={add}>
               <Plus {...ICON} size={20} />
-              {copy("setup.business.add")}
+              {w["setup.business.add"]}
             </button>
           </div>
         </div>
 
         {full ? (
           <div role="alert" className="alert alert-warning alert-soft text-sm">
-            {copy("setup.business.full")}
+            {w["setup.business.full"]}
           </div>
         ) : null}
       </div>

@@ -11,11 +11,12 @@ import { Surface } from "@/ui/layout";
 import { Box, Waiting } from "../app/_shell/skeletons";
 import { BAR, BAR_INNER, BODY, FRAME, QUESTION, QUESTION_HEAD, REGION, SETUP_ARMS } from "./frame";
 import { SetupHeader } from "./SetupHeader";
+import { headerWords } from "./words";
 
 export function SetupSkeleton(): React.JSX.Element {
   return (
     <Waiting className={FRAME} testId="setup-skeleton">
-      <SetupHeader step={null} />
+      <SetupHeader step={null} words={headerWords()} />
       <Surface arms={SETUP_ARMS}>
         <div className={BODY}>
           <div className={QUESTION} data-frame={REGION.columns}>

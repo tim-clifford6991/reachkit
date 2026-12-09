@@ -9,7 +9,6 @@
 import React, { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { copy } from "@/lib/presentation/copy";
 import { UNDER_TOP_BAR } from "../_shell/bar";
 import {
   SETTINGS_TABS,
@@ -17,8 +16,9 @@ import {
   SETTINGS_TAB_HREF,
   settingsTabOf,
 } from "./tabs";
+import type { TabWords } from "./words";
 
-export function SettingsTabs(): React.JSX.Element {
+export function SettingsTabs(p: { words: TabWords }): React.JSX.Element {
   const current = settingsTabOf(usePathname());
   const here = useRef<HTMLAnchorElement | null>(null);
 
@@ -35,7 +35,7 @@ export function SettingsTabs(): React.JSX.Element {
   return (
     <nav
       className={`min-w-0 sm:overflow-x-auto ${UNDER_TOP_BAR}`}
-      aria-label={copy("settings.tabs.label")}
+      aria-label={p.words["settings.tabs.label"]}
       data-testid="settings-tabs"
     >
       <div className="tabs tabs-border flex-nowrap max-sm:gap-2 sm:w-max">
@@ -54,7 +54,7 @@ export function SettingsTabs(): React.JSX.Element {
               data-testid={`settings-tab-${tab}`}
               aria-current={onThisTab ? "page" : undefined}
             >
-              {copy(SETTINGS_TAB_COPY_KEY[tab])}
+              {p.words[SETTINGS_TAB_COPY_KEY[tab]]}
             </Link>
           );
         })}

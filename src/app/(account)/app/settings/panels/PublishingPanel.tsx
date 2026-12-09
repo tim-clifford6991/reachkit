@@ -6,7 +6,7 @@
 import type React from "react";
 import { useOptimistic, useState } from "react";
 import { Check, Clock4, Globe, Mail, Minus, Plus } from "lucide-react";
-import { copy, wordsOf, type CopyKey } from "@/lib/presentation/copy";
+import { fill } from "@/lib/presentation/copy/fill";
 import { VETO } from "@/lib/config/constants";
 import { vetoHoursFromDays } from "@/lib/publish/settings/veto";
 import { CheckConnection } from "../../../_destination/CheckConnection";
@@ -17,27 +17,26 @@ import { useSetting } from "./useSetting";
 import { EditDialog, fromSetting } from "../EditDialog";
 import { CARD, CARD_BODY, CARD_LEAD, CARD_TITLE } from "../frame";
 import { savePublishTimeAction, saveTimeZoneAction, saveVetoHoursAction, setPublishingAction } from "../panel-actions";
-import { OFF, ON, PUBLISHING_ENABLED_FIELD, PUBLISH_TIME_FIELD, SETTING_KEYS, TIME_ZONE_FIELD, VETO_HOURS_FIELD } from "../panel-state";
+import { OFF, ON, PUBLISHING_ENABLED_FIELD, PUBLISH_TIME_FIELD, TIME_ZONE_FIELD, VETO_HOURS_FIELD } from "../panel-state";
 import { formatVetoWindow, vetoIsWholeDays, vetoWindowDays, zoneLabel } from "../format";
 import type { DestinationAction, DestinationHealth, DestinationKind, SettingsDestination, SettingsModel } from "../model";
 import { NO_NEXT_PAGE, type NextPage } from "../next-page";
 import { Linked } from "../Linked";
 import { CALENDAR_HREF } from "../../_overview/week";
 import { SHELL_LOCALE } from "../../_shell/format";
-
-const SETTING_WORDS = wordsOf(SETTING_KEYS);
+import type { PublishingWords, VetoWords } from "../words";
 
 /** The window as a written line. A stored window that is not whole days renders as the hours it is, never "1.5 days". */
-export function vetoWindowLabel(hours: number): string {
+export function vetoWindowLabel(hours: number, w: VetoWords): string {
   if (!vetoIsWholeDays(hours)) return formatVetoWindow(hours);
   const days = vetoWindowDays(hours);
-  return copy(days === 1 ? "settings.publishing.veto.one-day" : "settings.publishing.veto.days", { days: String(days) });
+  return fill(w[days === 1 ? "settings.publishing.veto.one-day" : "settings.publishing.veto.days"], { days: String(days) });
 }
 
-const KIND_COPY_KEY: Record<DestinationKind, CopyKey> = {
+const KIND_COPY_KEY = {
   hosted: "settings.destination.hosted",
   wordpress: "settings.destination.wordpress",
-};
+} as const satisfies Record<DestinationKind, keyof PublishingWords>;
 
 const HEALTH_BADGE: Record<DestinationHealth, string> = {
   ok: "badge badge-success badge-soft badge-sm",
@@ -66,11 +65,12 @@ const NOTE = "text-sm text-base-content/70 wrap-anywhere";
 const CHECK_PRESS = "btn btn-soft btn-primary min-h-11 self-start";
 
 /** The runtime's own zones, read only once the dialog opens: four hundred options belong in the page only then. */
-function ZoneSelect(p: { current: string }): React.JSX.Element {
+function ZoneSelect(p: { current: string; words: PublishingWords }): React.JSX.Element {
+  const w = p.words;
   const offered = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
   const zones = offered.includes(p.current) ? offered : [p.current, ...offered];
   return (
-    <select className="select num w-full min-w-0" name={TIME_ZONE_FIELD} aria-label={copy("settings.publishing.time-zone")} defaultValue={p.current}>
+    <select className="select num w-full min-w-0" name={TIME_ZONE_FIELD} aria-label={w["settings.publishing.time-zone"]} defaultValue={p.current}>
       {zones.map((zone) => (
         <option key={zone} value={zone}>
           {zoneLabel(zone)}
@@ -81,20 +81,21 @@ function ZoneSelect(p: { current: string }): React.JSX.Element {
 }
 
 /** − and +, whole days within `VETO`'s bounds; the form carries the hours the writer stores. */
-function WindowStepper(p: { hours: number }): React.JSX.Element {
+function WindowStepper(p: { hours: number; words: PublishingWords }): React.JSX.Element {
+  const w = p.words;
   const [days, setDays] = useState(vetoWindowDays(p.hours));
   const hours = days === vetoWindowDays(p.hours) ? p.hours : vetoHoursFromDays(days);
   const press = "btn btn-outline btn-square border-base-300 text-primary size-11";
   return (
     <div className="flex items-center gap-3">
       <input type="hidden" name={VETO_HOURS_FIELD} value={hours} />
-      <button type="button" className={press} aria-label={copy("settings.publishing.veto.less.label")} disabled={days <= VETO.minDays} data-testid="veto-less" onClick={() => setDays(days - 1)}>
+      <button type="button" className={press} aria-label={w["settings.publishing.veto.less.label"]} disabled={days <= VETO.minDays} data-testid="veto-less" onClick={() => setDays(days - 1)}>
         <Minus size={16} strokeWidth={1.75} aria-hidden />
       </button>
       <span className="text-sm font-semibold" aria-live="polite" data-testid="veto-value">
-        {vetoWindowLabel(hours)}
+        {vetoWindowLabel(hours, w)}
       </span>
-      <button type="button" className={press} aria-label={copy("settings.publishing.veto.more.label")} disabled={days >= VETO.maxDays} data-testid="veto-more" onClick={() => setDays(days + 1)}>
+      <button type="button" className={press} aria-label={w["settings.publishing.veto.more.label"]} disabled={days >= VETO.maxDays} data-testid="veto-more" onClick={() => setDays(days + 1)}>
         <Plus size={16} strokeWidth={1.75} aria-hidden />
       </button>
     </div>
@@ -102,32 +103,33 @@ function WindowStepper(p: { hours: number }): React.JSX.Element {
 }
 
 /** Where pages go live: the address and its word, and a dialog holding the record or the WordPress form. */
-function Where(p: { destination: SettingsDestination }): React.JSX.Element {
+function Where(p: { destination: SettingsDestination; words: PublishingWords }): React.JSX.Element {
   const d = p.destination;
-  const label = copy("settings.publishing.destinations");
+  const w = p.words;
+  const label = w["settings.publishing.destinations"];
   const live = d.hostnameState === "live";
   return (
     <SettingLine
       label={label}
-      value={d.hostname === null ? { kind: "text", text: copy(KIND_COPY_KEY[d.kind]), full: copy(KIND_COPY_KEY[d.kind]) } : { kind: "address", text: d.hostname }}
+      value={d.hostname === null ? { kind: "text", text: w[KIND_COPY_KEY[d.kind]], full: w[KIND_COPY_KEY[d.kind]] } : { kind: "address", text: d.hostname }}
       testId={`destination-${d.id}`}
       action={
         <span className="flex min-w-0 flex-wrap items-center justify-end gap-2">
           {d.kind !== "hosted" ? null : (
             <span className={live ? "badge badge-success badge-soft badge-sm" : "badge badge-warning badge-soft badge-sm"}>
               {live ? <Check size={14} strokeWidth={1.75} aria-hidden /> : null}
-              {copy(live ? "settings.destination.hostname.live" : "settings.destination.hostname.waiting")}
+              {w[live ? "settings.destination.hostname.live" : "settings.destination.hostname.waiting"]}
             </span>
           )}
-          {d.health === "ok" ? null : <span className={HEALTH_BADGE[d.health]}>{copy(d.copy.state)}</span>}
-          <EditDialog label={label} lead={copy("settings.publishing.where.same")} testId="setting-destinations">
-            {d.copy.line === null ? null : <p className={NOTE}>{copy(d.copy.line)}</p>}
-            {needsCredential(d.action) ? <ConnectDestination action={d.action} /> : null}
+          {d.health === "ok" ? null : <span className={HEALTH_BADGE[d.health]}>{w[d.copy.state]}</span>}
+          <EditDialog label={label} lead={w["settings.publishing.where.same"]} testId="setting-destinations" words={w}>
+            {d.copy.line === null ? null : <p className={NOTE}>{w[d.copy.line]}</p>}
+            {needsCredential(d.action) ? <ConnectDestination action={d.action} words={w} /> : null}
             {d.dns === null ? null : (
               <>
-                <CnameRecord record={d.dns} {...(live ? { state: "live" as const } : {})} />
+                <CnameRecord record={d.dns} {...(live ? { state: "live" as const } : {})} words={w} />
                 {/* The destination names its own host: nothing is sent. */}
-                <CheckConnection draft={null} pressClass={CHECK_PRESS} />
+                <CheckConnection draft={null} pressClass={CHECK_PRESS} words={w} />
               </>
             )}
           </EditDialog>
@@ -152,13 +154,14 @@ function Moment(p: { icon: React.ReactNode; title: string; first?: boolean; last
   );
 }
 
-export function PublishingPanel(p: { settings: SettingsModel; next?: NextPage }): React.JSX.Element {
+export function PublishingPanel(p: { settings: SettingsModel; next?: NextPage; words: PublishingWords }): React.JSX.Element {
+  const w = p.words;
   const next = p.next ?? NO_NEXT_PAGE;
   const { publishing, destinations } = p.settings;
-  const writer = useSetting(SETTING_WORDS);
+  const writer = useSetting(w);
   /** Without an optimistic arm the switch snaps back the instant it is pressed; a refused write drops it. */
   const [enabled, expectEnabled] = useOptimistic(publishing.enabled);
-  const stop = vetoWindowLabel(publishing.vetoHours);
+  const stop = vetoWindowLabel(publishing.vetoHours, w);
   const time = clockLabel(publishing.publishTime);
 
   function toggle(on: boolean): void {
@@ -173,9 +176,9 @@ export function PublishingPanel(p: { settings: SettingsModel; next?: NextPage })
       <div className={CARD_BODY}>
         <div className="flex min-w-0 items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col">
-            <h2 className={CARD_TITLE}>{copy("settings.publishing.title")}</h2>
+            <h2 className={CARD_TITLE}>{w["settings.publishing.title"]}</h2>
             <p className={CARD_LEAD} data-testid="publishing-lead">
-              {copy(writer.busy ? "settings.publishing.saving" : enabled ? "settings.publishing.on.lead" : "settings.publishing.off.lead")}
+              {w[writer.busy ? "settings.publishing.saving" : enabled ? "settings.publishing.on.lead" : "settings.publishing.off.lead"]}
             </p>
           </div>
           <label className="flex min-h-11 shrink-0 cursor-pointer items-start pt-1 lg:min-h-8" data-testid="setting-publishing_enabled">
@@ -183,7 +186,7 @@ export function PublishingPanel(p: { settings: SettingsModel; next?: NextPage })
               type="checkbox"
               role="switch"
               className="toggle toggle-primary"
-              aria-label={copy("settings.publishing.title")}
+              aria-label={w["settings.publishing.title"]}
               checked={enabled}
               disabled={writer.busy}
               data-testid="publishing-enabled"
@@ -194,19 +197,19 @@ export function PublishingPanel(p: { settings: SettingsModel; next?: NextPage })
 
         {!enabled ? null : next.live === null ? (
           <p className={NOTE} data-testid="publishing-timeline">
-            {copy("settings.publishing.flow.none", { window: stop, time })}
+            {fill(w["settings.publishing.flow.none"], { window: stop, time })}
           </p>
         ) : (
-          <ul className="timeline timeline-vertical timeline-compact timeline-snap-icon min-w-0 [&>li]:[--timeline-col-start:0]" aria-label={copy("settings.publishing.flow.title")} data-testid="publishing-timeline">
-            <Moment icon={<Mail {...icon} />} title={copy("settings.publishing.flow.written")} first>
+          <ul className="timeline timeline-vertical timeline-compact timeline-snap-icon min-w-0 [&>li]:[--timeline-col-start:0]" aria-label={w["settings.publishing.flow.title"]} data-testid="publishing-timeline">
+            <Moment icon={<Mail {...icon} />} title={w["settings.publishing.flow.written"]} first>
               <span className="num text-base-content/70">{next.written}</span>
             </Moment>
-            <Moment icon={<Clock4 {...icon} />} title={copy("settings.publishing.flow.window", { window: stop })}>
+            <Moment icon={<Clock4 {...icon} />} title={fill(w["settings.publishing.flow.window"], { window: stop })}>
               <span className="text-base-content/70 wrap-anywhere">
-                <Linked sentence={copy("settings.publishing.flow.window.note")} word={copy("shell.nav.plan")} href={CALENDAR_HREF} />
+                <Linked sentence={w["settings.publishing.flow.window.note"]} word={w["shell.nav.plan"]} href={CALENDAR_HREF} />
               </span>
             </Moment>
-            <Moment icon={<Globe {...icon} />} title={copy("settings.publishing.flow.live")} last>
+            <Moment icon={<Globe {...icon} />} title={w["settings.publishing.flow.live"]} last>
               <span className="num text-base-content/70">{next.live}</span>
             </Moment>
           </ul>
@@ -214,20 +217,21 @@ export function PublishingPanel(p: { settings: SettingsModel; next?: NextPage })
 
         <div className="flex min-w-0 flex-col">
           {destinations.map((destination) => (
-            <Where key={destination.id} destination={destination} />
+            <Where key={destination.id} destination={destination} words={w} />
           ))}
           <SettingLine
-            label={copy("settings.publishing.publish-time")}
+            label={w["settings.publishing.publish-time"]}
             value={{ kind: "text", text: time, full: time }}
             testId="setting-publish_time"
             action={
               <EditDialog
-                label={copy("settings.publishing.publish-time")}
-                lead={copy("settings.publishing.time.note")}
+                label={w["settings.publishing.publish-time"]}
+                lead={w["settings.publishing.time.note"]}
                 testId="setting-publish_time-dialog"
-                save={async (form) => fromSetting(await savePublishTimeAction(form))}
+                save={async (form) => fromSetting(await savePublishTimeAction(form), w)}
+                words={w}
               >
-                <select className="select w-full min-w-0" name={PUBLISH_TIME_FIELD} aria-label={copy("settings.publishing.publish-time")} defaultValue={publishing.publishTime} data-testid="publish-time">
+                <select className="select w-full min-w-0" name={PUBLISH_TIME_FIELD} aria-label={w["settings.publishing.publish-time"]} defaultValue={publishing.publishTime} data-testid="publish-time">
                   {publishTimes(publishing.publishTime).map((each) => (
                     <option key={each} value={each}>
                       {clockLabel(each)}
@@ -238,31 +242,33 @@ export function PublishingPanel(p: { settings: SettingsModel; next?: NextPage })
             }
           />
           <SettingLine
-            label={copy("settings.publishing.veto")}
+            label={w["settings.publishing.veto"]}
             value={{ kind: "text", text: stop, full: stop }}
             testId="setting-veto_hours"
             action={
               <EditDialog
-                label={copy("settings.publishing.veto")}
-                lead={copy("settings.publishing.veto.note")}
+                label={w["settings.publishing.veto"]}
+                lead={w["settings.publishing.veto.note"]}
                 testId="setting-veto_hours-dialog"
-                save={async (form) => fromSetting(await saveVetoHoursAction(form))}
+                save={async (form) => fromSetting(await saveVetoHoursAction(form), w)}
+                words={w}
               >
-                <WindowStepper hours={publishing.vetoHours} />
+                <WindowStepper hours={publishing.vetoHours} words={w} />
               </EditDialog>
             }
           />
           <SettingLine
-            label={copy("settings.publishing.time-zone")}
+            label={w["settings.publishing.time-zone"]}
             value={{ kind: "address", text: publishing.timeZone }}
             testId="setting-time_zone"
             action={
               <EditDialog
-                label={copy("settings.publishing.time-zone")}
+                label={w["settings.publishing.time-zone"]}
                 testId="setting-time_zone-dialog"
-                save={async (form) => fromSetting(await saveTimeZoneAction(form))}
+                save={async (form) => fromSetting(await saveTimeZoneAction(form), w)}
+                words={w}
               >
-                <ZoneSelect current={publishing.timeZone} />
+                <ZoneSelect current={publishing.timeZone} words={w} />
               </EditDialog>
             }
           />

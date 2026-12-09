@@ -7,11 +7,10 @@ import { useState, useTransition } from "react";
 import { RefreshCw } from "lucide-react";
 import { say } from "@/app/_toast/say";
 import { KNOWLEDGE_BASE } from "@/lib/config/constants";
-import { copy } from "@/lib/presentation/copy";
+import { fill } from "@/lib/presentation/copy/fill";
 import type { BusinessList, BusinessProfile } from "@/lib/site-profile/business/types";
 import { FOUNDER_QUESTIONS, type FounderAnswers, type KnowledgeBase } from "@/lib/site-profile/knowledge/types";
 import { QUESTION_COPY } from "../../../setup/_setup/business";
-import { writtenLine } from "../../_shell/written";
 import { rewordBusinessJobAction, saveBusinessListAction, saveFounderAnswersAction } from "../business-actions";
 import type { BusinessScreen, Line } from "../business-screen";
 import { remeasureNowAction } from "../change-actions";
@@ -26,20 +25,22 @@ import {
   BUSINESS_REMOVED_FIELD,
 } from "../panel-state";
 import { SettingLine } from "./SettingRow";
+import type { BusinessWords, ListWords } from "../words";
 
 /** A business list's dialog: its items, and Save writes what the customer left in one write. */
-export function ListDialog(p: { list: BusinessList; label: string; items: readonly string[]; lead?: string | null }): React.JSX.Element {
+export function ListDialog(p: { list: BusinessList; label: string; items: readonly string[]; lead?: string | null; words: ListWords }): React.JSX.Element {
+  const w = p.words;
   async function save(form: FormData): Promise<ReturnType<typeof fromSetting>> {
     const { added, removed } = listChange(form, BUSINESS_ITEM_FIELD, p.items);
     const out = new FormData();
     out.set(BUSINESS_LIST_FIELD, p.list);
     for (const item of added) out.append(BUSINESS_ITEM_FIELD, item);
     for (const item of removed) out.append(BUSINESS_REMOVED_FIELD, item);
-    return fromSetting(await saveBusinessListAction(out));
+    return fromSetting(await saveBusinessListAction(out), w);
   }
   return (
-    <EditDialog label={p.label} lead={p.lead ?? copy("settings.business.lead")} testId={`business-dialog-${p.list}`} save={save}>
-      <StagedList items={p.items} name={BUSINESS_ITEM_FIELD} addLabel={copy("settings.business.add.label", { group: p.label })} />
+    <EditDialog label={p.label} lead={p.lead ?? w["settings.business.lead"]} testId={`business-dialog-${p.list}`} save={save} words={w}>
+      <StagedList items={p.items} name={BUSINESS_ITEM_FIELD} addLabel={fill(w["settings.business.add.label"], { group: p.label })} words={w} />
     </EditDialog>
   );
 }
@@ -54,20 +55,22 @@ function shortAddress(url: string): string {
 }
 
 /** What buyers ask, as read from the pages, and the five things only the founder knows, which it saves. */
-function AsksDialog(p: { label: string; knowledge: KnowledgeBase; answers: FounderAnswers }): React.JSX.Element {
+function AsksDialog(p: { label: string; knowledge: KnowledgeBase; answers: FounderAnswers; words: BusinessWords }): React.JSX.Element {
+  const w = p.words;
   return (
     <EditDialog
       label={p.label}
-      lead={copy("settings.knowledge.lead")}
+      lead={w["settings.knowledge.lead"]}
       testId="business-dialog-asks"
-      save={async (form) => fromSetting(await saveFounderAnswersAction(form))}
+      save={async (form) => fromSetting(await saveFounderAnswersAction(form), w)}
+      words={w}
     >
       <ul className="list min-w-0">
         {p.knowledge.questions.map((item) => (
           <li key={item.text} className="list-row flex min-w-0 flex-col items-start gap-1 px-0">
             <span className="min-w-0 wrap-anywhere">{item.text}</span>
             {item.source.kind === "founder" ? (
-              <span className="badge badge-ghost badge-sm">{copy("settings.knowledge.from-you")}</span>
+              <span className="badge badge-ghost badge-sm">{w["settings.knowledge.from-you"]}</span>
             ) : (
               <a className="link link-hover num min-w-0 break-all text-xs" href={item.source.url} target="_blank" rel="noreferrer">
                 {shortAddress(item.source.url)}
@@ -77,11 +80,11 @@ function AsksDialog(p: { label: string; knowledge: KnowledgeBase; answers: Found
         ))}
       </ul>
       <fieldset className="flex min-w-0 flex-col gap-3">
-        <legend className="mb-1 font-semibold">{copy("setup.business.questions")}</legend>
-        <p className="text-sm text-base-content/70 wrap-anywhere">{copy("settings.knowledge.things.lead")}</p>
+        <legend className="mb-1 font-semibold">{w["setup.business.questions"]}</legend>
+        <p className="text-sm text-base-content/70 wrap-anywhere">{w["settings.knowledge.things.lead"]}</p>
         {FOUNDER_QUESTIONS.map((question) => (
           <label key={question} className="flex min-w-0 flex-col gap-1">
-            <span className="min-w-0 text-sm text-base-content/70 wrap-anywhere">{copy(QUESTION_COPY[question])}</span>
+            <span className="min-w-0 text-sm text-base-content/70 wrap-anywhere">{w[QUESTION_COPY[question]]}</span>
             <input
               name={`${BUSINESS_ANSWER_FIELD}${question}`}
               className="input w-full min-w-0"
@@ -96,7 +99,8 @@ function AsksDialog(p: { label: string; knowledge: KnowledgeBase; answers: Found
 }
 
 /** The last read, and the bounded re-read `remeasureNowAction` owns; its progress is the status line's. */
-function ReadAgain(p: { lastRead: string }): React.JSX.Element {
+function ReadAgain(p: { lastRead: string; words: BusinessWords }): React.JSX.Element {
+  const w = p.words;
   const [answer, setAnswer] = useState<MarketRemeasureState>(MARKET_REMEASURE_INITIAL);
   const [busy, start] = useTransition();
   const [failed, setFailed] = useState(false);
@@ -107,8 +111,7 @@ function ReadAgain(p: { lastRead: string }): React.JSX.Element {
       try {
         const next = await remeasureNowAction();
         if (next.answer === "started") {
-          const started = writtenLine("settings.market.remeasuring");
-          if (started !== null) say(started, "ok");
+          say(w["settings.market.remeasuring"], "ok");
           setAnswer(MARKET_REMEASURE_INITIAL);
         } else setAnswer(next);
       } catch {
@@ -116,7 +119,7 @@ function ReadAgain(p: { lastRead: string }): React.JSX.Element {
       }
     });
   }
-  const line = failed ? copy("settings.answer.could-not-ask") : answer.answer === "refused" ? answer.line : null;
+  const line = failed ? w["settings.answer.could-not-ask"] : answer.answer === "refused" ? answer.line : null;
 
   return (
     <div className={CARD_FOOT}>
@@ -125,7 +128,7 @@ function ReadAgain(p: { lastRead: string }): React.JSX.Element {
       </p>
       <button type="button" className={SOFT} disabled={busy} onClick={readAgain} data-testid="business-read-again">
         {busy ? <span className="loading loading-spinner loading-xs" aria-hidden /> : <RefreshCw size={16} strokeWidth={1.75} aria-hidden />}
-        {copy("settings.business.read-again")}
+        {w["settings.business.read-again"]}
       </button>
       {line === null ? null : (
         <p role="alert" className="w-full text-sm text-error wrap-anywhere" data-testid="business-read-again-line">
@@ -141,7 +144,9 @@ export function BusinessPanel(p: {
   profile: BusinessProfile;
   knowledge: KnowledgeBase;
   answers: FounderAnswers;
+  words: BusinessWords;
 }): React.JSX.Element {
+  const w = p.words;
   const job = p.profile.job?.text ?? "";
   function action(line: Line): React.ReactNode {
     if (!line.change) return null;
@@ -150,9 +155,10 @@ export function BusinessPanel(p: {
         return (
           <EditDialog
             label={line.label}
-            lead={copy("settings.business.lead")}
+            lead={w["settings.business.lead"]}
             testId="business-dialog-job"
-            save={async (form) => fromSetting(await rewordBusinessJobAction(form))}
+            save={async (form) => fromSetting(await rewordBusinessJobAction(form), w)}
+            words={w}
           >
             <TextField name={BUSINESS_JOB_FIELD} label={line.label} value={job} rows={3} />
           </EditDialog>
@@ -160,9 +166,9 @@ export function BusinessPanel(p: {
       case "products":
       case "audienceTerms":
       case "claims":
-        return <ListDialog list={line.id} label={line.label} items={p.profile.lists[line.id].map((item) => item.text)} />;
+        return <ListDialog list={line.id} label={line.label} items={p.profile.lists[line.id].map((item) => item.text)} words={w} />;
       case "asks":
-        return <AsksDialog label={line.label} knowledge={p.knowledge} answers={p.answers} />;
+        return <AsksDialog label={line.label} knowledge={p.knowledge} answers={p.answers} words={w} />;
       default:
         return null;
     }
@@ -172,15 +178,15 @@ export function BusinessPanel(p: {
     <section className={CARD} data-testid="settings-business">
       <div className={CARD_BODY}>
         <div className="flex min-w-0 flex-col">
-          <h2 className={CARD_TITLE}>{copy("settings.business.title")}</h2>
-          <p className={CARD_LEAD}>{copy("settings.business.lead")}</p>
+          <h2 className={CARD_TITLE}>{w["settings.business.title"]}</h2>
+          <p className={CARD_LEAD}>{w["settings.business.lead"]}</p>
         </div>
         <div className="flex min-w-0 flex-col">
           {p.read.lines.map((line) => (
             <SettingLine key={line.id} label={line.label} value={line.value} testId={`business-${line.id}`} action={action(line)} />
           ))}
         </div>
-        <ReadAgain lastRead={p.read.lastRead} />
+        <ReadAgain lastRead={p.read.lastRead} words={w} />
       </div>
     </section>
   );

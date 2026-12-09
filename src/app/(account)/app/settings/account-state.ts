@@ -6,7 +6,6 @@
 // state, its initial value and the field's wire name cannot live beside the
 // Server Function that produces them. Both this file's importers — the
 // action and the panel — need all three.
-import type { CopyKey } from "@/lib/presentation/copy";
 
 /** The native `name` on the one field. Internal (rule 1.1), not a sentence:
  *  it is a wire name a browser puts in `FormData`, which is why `Input`
@@ -40,6 +39,6 @@ export const EMAIL_CHANGE_INITIAL: EmailChangeState = { answer: "idle" };
 
 /** The written line a state owes, or `null`. `idle` and `sent` own no
  *  sentence, which is a decision and not an omission — see `sent` above. */
-export function refusalKeyOf(state: EmailChangeState): CopyKey | null {
+export function refusalKeyOf(state: EmailChangeState): EmailChangeRefusal | null {
   return state.answer === "refused" ? state.lineKey : null;
 }

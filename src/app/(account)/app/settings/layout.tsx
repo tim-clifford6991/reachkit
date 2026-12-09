@@ -3,6 +3,7 @@
 import type React from "react";
 import { copy } from "@/lib/presentation/copy";
 import { SettingsTabs } from "./SettingsTabs";
+import { tabWords } from "./words";
 
 export default function SettingsLayout({
   children,
@@ -13,7 +14,7 @@ export default function SettingsLayout({
     <div className="flex min-w-0 flex-col gap-4" data-testid="settings">
       {/* 8px to the tabs, as plate F1a draws the head; a wrapper would end the tab bar's stick at its own edge. */}
       <h1 className="-mb-2">{copy("shell.nav.settings")}</h1>
-      <SettingsTabs />
+      <SettingsTabs words={tabWords()} />
       {children}
     </div>
   );

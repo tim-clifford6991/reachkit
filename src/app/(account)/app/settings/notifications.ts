@@ -30,17 +30,17 @@ export type NotifyKind = {
 
 /** The registry key each switch is named from. Total over `NotifyKind`, so a
  *  fourth togglable mail cannot ship without a word for its switch. */
-export const NOTIFICATION_COPY_KEY: Record<NotifyKind, CopyKey> = {
+export const NOTIFICATION_COPY_KEY = {
   "draft-ready": "settings.notifications.draft-ready",
   published: "settings.notifications.published",
   weekly: "settings.notifications.weekly",
-};
+} as const satisfies Record<NotifyKind, CopyKey>;
 
 /** One switch, as the screen renders it. */
 export interface NotificationRow {
   kind: NotifyKind;
   on: boolean;
-  copyKey: CopyKey;
+  copyKey: (typeof NOTIFICATION_COPY_KEY)[NotifyKind];
 }
 
 function isNotifyKind(kind: MailKind): kind is NotifyKind {

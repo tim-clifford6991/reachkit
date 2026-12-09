@@ -6,9 +6,7 @@
 export {
   type GeneratedText,
   type GeneratedColumn,
-  type PageIdentity,
   fromStored,
-  renderGenerated,
-  generatedLabel,
 } from "./text.ts";
+export { type PageIdentity, renderGenerated, generatedLabel } from "./label.ts";
 export { renderQuestion } from "./question.ts";

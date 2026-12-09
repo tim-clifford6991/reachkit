@@ -62,11 +62,11 @@ export function paymentFailedOf(planStatus: string): boolean | null {
  *  first. The order is the criterion's own. Every one is the owner's to
  *  write; the card renders whichever are written and nothing where they are
  *  not. */
-export const UNREACHABLE_BILLING_KEYS: readonly CopyKey[] = Object.freeze([
+export const UNREACHABLE_BILLING_KEYS = Object.freeze([
   "settings.billing.unreachable",
   "settings.billing.try-again",
   "settings.billing.reach-a-person",
-] satisfies CopyKey[]);
+] as const satisfies CopyKey[]);
 
 /**
  * The billing card, or the arm that says it could not be read (#228).

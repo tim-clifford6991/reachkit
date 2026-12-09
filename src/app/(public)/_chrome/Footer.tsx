@@ -66,7 +66,7 @@ export function Footer(): React.JSX.Element {
     <footer className="border-t border-base-300 bg-base-100" data-testid="public-footer">
       <div className="footer mx-auto max-w-6xl grid-cols-2 px-4 pt-10 pb-8 text-sm sm:grid-cols-4 lg:grid-cols-[1.4fr_repeat(4,1fr)]">
         <aside className="col-span-2 sm:col-span-4 lg:col-span-1">
-          <Brand href="/" />
+          <Brand href="/" name={copy("chrome.wordmark")} />
         </aside>
 
         <nav aria-label={copy("chrome.footer.product")}>

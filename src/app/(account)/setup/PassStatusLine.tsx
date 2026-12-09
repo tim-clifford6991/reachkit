@@ -24,7 +24,8 @@
 import type React from "react";
 import { useCallback, useMemo } from "react";
 import { useRealtime } from "inngest/react";
-import { copy } from "@/lib/presentation/copy";
+import { fill } from "@/lib/presentation/copy/fill";
+import type { PassWords } from "../app/_shell/words";
 import { ROW_COPY_KEY, rowOf } from "./_setup/stages";
 import type { OnboardingStage } from "@/lib/scan/deep/progress";
 
@@ -55,6 +56,7 @@ export function PassStatusLine(p: {
   channel: string | null;
   /** When the pass began, already written on the reader's clock; `null` names the step alone. */
   started?: string | null;
+  words: PassWords;
 }): React.JSX.Element | null {
   // A stable factory: `useRealtime` calls it when it needs a token, and a
   // new function identity on every render would have it re-subscribe.
@@ -95,8 +97,8 @@ export function PassStatusLine(p: {
           pass is under way. */}
       <span className="status status-primary shrink-0" aria-hidden />
       {p.started == null
-        ? copy(ROW_COPY_KEY[row])
-        : copy("setup.pass.started", { step: copy(ROW_COPY_KEY[row]), time: p.started })}
+        ? p.words[ROW_COPY_KEY[row]]
+        : fill(p.words["setup.pass.started"], { step: p.words[ROW_COPY_KEY[row]], time: p.started })}
     </p>
   );
 }

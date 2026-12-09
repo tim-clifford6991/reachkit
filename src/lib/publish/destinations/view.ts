@@ -10,22 +10,16 @@ import type {
   HealthReason,
 } from "../types";
 
-/** SPEC §5's two words, one key each. The state is the row's, so a surface renders what the check recorded. */
-const HOSTNAME_KEY: Record<"pending_dns" | "live", CopyKey> = {
-  pending_dns: "settings.destination.hostname.waiting",
-  live: "settings.destination.hostname.live",
-};
-
 /** Settings' own keys, never re-minted under `publish.*`, so one state has one name. */
-const STATE_KEY: Record<DestinationHealth, CopyKey> = {
+export const STATE_KEY = {
   ok: "settings.destination.health.ok",
   expired: "settings.destination.health.expired",
   error: "settings.destination.health.error",
-};
+} as const satisfies Record<DestinationHealth, CopyKey>;
 
 /** One line per reason, total over the union. `cannot_publish` is never REQ-074's "pages are being held and nothing has
  *  been lost" (ADR-086): its credential is valid and its page already failed. */
-const LINE_KEY: Record<HealthReason, CopyKey> = {
+export const LINE_KEY = {
   never_connected: "publish.destination.line.never-connected",
   dns_unset: "publish.destination.line.dns-unset",
   dns_elsewhere: "publish.destination.line.dns-elsewhere",
@@ -34,7 +28,7 @@ const LINE_KEY: Record<HealthReason, CopyKey> = {
   unreachable: "publish.destination.line.unreachable",
   destination_rejected: "publish.destination.line.destination-rejected",
   cannot_publish: "publish.destination.line.cannot-publish",
-};
+} as const satisfies Record<HealthReason, CopyKey>;
 
 /** The one action offered. `cannot_publish` takes `reconnect_other_account`, never `reconnect`, which would change
  *  nothing (ADR-086 decision 2); waiting on DNS takes `set_dns`, as there is no credential to re-enter. */
@@ -87,7 +81,6 @@ export function destinationView(facts: DestinationFacts): DestinationView {
     copy: {
       state: STATE_KEY[facts.health],
       line: facts.health === "ok" || facts.reason === null ? null : LINE_KEY[facts.reason],
-      hostname: hostnameState === null ? null : HOSTNAME_KEY[hostnameState],
     },
   };
 }
