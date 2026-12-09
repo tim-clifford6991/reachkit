@@ -48,14 +48,3 @@ export async function isRemovedWith(client: { from: unknown }, domain: string): 
 export function isDomainRemoved(domain: string): Promise<boolean> {
   return isRemovedWith(dbAdmin(), domain);
 }
-
-/** The takedown list's size and newest row as one key: a removal changes it at once, so a listing cached on it never waits out a window. */
-export async function removalsMark(): Promise<string> {
-  const { data, error, count } = await untyped(dbAdmin())
-    .from<{ blocked_at: string }>(TABLE)
-    .select("blocked_at", { count: "exact" })
-    .order("blocked_at", { ascending: false })
-    .limit(1);
-  if (error) throw new Error(`could not read the removals: ${error.message}`);
-  return `${count ?? 0}|${data?.[0]?.blocked_at ?? ""}`;
-}
