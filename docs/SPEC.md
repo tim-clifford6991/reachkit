@@ -83,7 +83,7 @@ Pinned numbers live in `src/lib/config/constants.ts`. Each section states the ou
 
 ## §3 Pay and sign-in
 
-**User gets** Stripe Checkout at the day's price, tax-inclusive (€49 a month to 23:59 UTC 31 Dec 2026, €79 a month from 1 Jan 2027), no account beforehand, asking only for card details and email. After payment the browser lands on setup, signed in. Later sign-in is email only, and a valid link opens straight into the app. Card, invoices, cancel in Stripe’s portal from Settings.
+**User gets** Stripe Checkout at the day's price, tax-inclusive (€49 a month to 23:59 UTC 31 Dec 2026, €79 a month from 1 Jan 2027), no account beforehand, asking only for card details and email. After payment the browser lands on setup, signed in. Later sign-in is email only; a valid link opens the app. Card, invoices, cancel in Stripe’s portal from Settings; Start Again there once access ends.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|

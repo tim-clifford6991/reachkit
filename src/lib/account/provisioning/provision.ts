@@ -69,6 +69,7 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
     return { userId: null, siteId: null, created: false, refused, retry };
   }
   const facts = recorded.facts;
+  if (facts.origin.kind === "restart") return restartOf(sessionId, facts, facts.origin);
 
   // 2. The account. The insert is the idempotency check: two deliveries
   //    racing each other both attempt it and the database decides. A replay
@@ -183,6 +184,23 @@ async function replayOf(
   };
 }
 
+/** An ended account starting again: the subscription goes onto it, with no new account, place, link or owner mail.
+ *  Any restart `restartFromCheckout` refuses is a second purchase, cancelled and told, never a new account. */
+async function restartOf(sessionId: string, facts: CheckoutFacts, origin: { userId: string; customerId: string }): Promise<ProvisionResult> {
+  const { restartFromCheckout } = await import("@/lib/account/billing");
+  const outcome = facts.subscriptionId === null ? "refused" : await restartFromCheckout({ userId: origin.userId, customerId: origin.customerId, subscriptionId: facts.subscriptionId });
+  if (outcome === "refused") await handleSecondPurchase({ sessionId, email: facts.email });
+  logProvision({ sessionId, outcome: outcome === "refused" ? "second_purchase" : `restart_${outcome}` });
+  return {
+    userId: origin.userId,
+    siteId: null,
+    created: false,
+    ...(outcome === "refused" ? { duplicate: "second_purchase" as const } : {}),
+    openedAt: facts.openedAt,
+    retry: outcome === "retry",
+  };
+}
+
 /** The founder place, judged at when the checkout opened, the instant its price was set by. A failed write is the owner's to see, never the buyer's. */
 async function holdPlace(sessionId: string, userId: string, facts: CheckoutFacts): Promise<number | null> {
   const at = new Date(facts.openedAt * 1000);
@@ -206,8 +224,8 @@ async function openIfMissing(userId: string, subscriptionId: string): Promise<bo
 /** The domain the purchase carries in. Reads the scan the checkout metadata
  *  named, and nothing else — no Stripe email, address or customer field is
  *  reachable from here (REQ-021 c7). */
-async function domainOfPurchase(origin: { kind: "report"; scanId: string } | { kind: "pricing" }): Promise<string | null> {
-  if (origin.kind === "pricing") return null;
+async function domainOfPurchase(origin: CheckoutFacts["origin"]): Promise<string | null> {
+  if (origin.kind !== "report") return null;
   const read = await accountStore().scan(origin.scanId);
   return read.ok ? (read.scan?.domain ?? null) : null;
 }

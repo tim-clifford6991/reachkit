@@ -40,16 +40,16 @@ export interface CheckoutParams {
   readonly custom_text: { readonly submit: { readonly message: string } };
 }
 
-/** The guarantee in one breath, with the launch's lock line first. */
-function submitMessage(at: Date): string {
+/** The guarantee in one breath, with the launch's lock line first; a restart carries no guarantee, which covers a first payment only. */
+function submitMessage(at: Date, restart: boolean): string {
   const s = offerSlots(at);
-  const guarantee = `${copy("offer.guarantee.title", s)}. ${copy("offer.guarantee.line")}`;
-  return phaseAt(at).phase === "launch" ? `${copy("offer.setup.place.line", { price: priceAt(at) })} ${guarantee}` : guarantee;
+  const close = restart ? copy("offer.restart.note") : `${copy("offer.guarantee.title", s)}. ${copy("offer.guarantee.line")}`;
+  return phaseAt(at).phase === "launch" ? `${copy("offer.setup.place.line", { price: priceAt(at) })} ${close}` : close;
 }
 
 /** Built once per call rather than at module load: the Price binding is read
  *  when checkout runs, and chosen by `at`, the moment checkout starts. */
-export function checkoutParams(at: Date): CheckoutParams {
+export function checkoutParams(at: Date, restart = false): CheckoutParams {
   return Object.freeze({
     mode: "subscription",
     line_items: Object.freeze([
@@ -62,7 +62,7 @@ export function checkoutParams(at: Date): CheckoutParams {
     custom_fields: Object.freeze([] as const),
     allow_promotion_codes: false,
     currency: PRICE_CURRENCY,
-    custom_text: Object.freeze({ submit: Object.freeze({ message: submitMessage(at) }) }),
+    custom_text: Object.freeze({ submit: Object.freeze({ message: submitMessage(at, restart) }) }),
   } as const);
 }
 

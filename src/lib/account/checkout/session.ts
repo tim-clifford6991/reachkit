@@ -102,12 +102,14 @@ export async function createCheckoutSession(a: {
   // is no branch that writes a scan id from anything else.
   const metadata: Record<string, string> =
     resolved.scanId === null ? { originKind: a.origin.kind } : { originKind: a.origin.kind, scanId: resolved.scanId };
+  // A restart pays on the account's own customer, which locks its email, and comes back to Settings either way.
+  const restart = a.origin.kind === "restart" ? a.origin : null;
 
   try {
     const session = await stripe().checkout.sessions.create({
-      ...toVendorParams(checkoutParams(now())),
-      ...returnUrls(returnTo.url),
-      metadata,
+      ...toVendorParams(checkoutParams(now(), restart !== null)),
+      ...(restart === null ? returnUrls(returnTo.url) : { success_url: returnTo.url.href, cancel_url: returnTo.url.href }),
+      ...(restart === null ? { metadata } : { metadata: { ...metadata, userId: restart.userId }, customer: restart.customerId }),
     });
     if (session.url === null || session.url === undefined) {
       // A session with no URL is a session nobody can pay through. It is

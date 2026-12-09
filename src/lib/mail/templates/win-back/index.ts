@@ -22,7 +22,7 @@ export interface WinbackPage {
   readonly offline: boolean;
 }
 
-/** Once, 30 days after access ended: their page as it stands, and the day's price with the way to Resume, on the billing tab. */
+/** Once, 30 days after access ended: their page as it stands, and the day's price with Start Again, on the billing tab. */
 export function buildWinback(a: { email: string; at: Date; page?: WinbackPage | null }): RetentionMail {
   const page: MailBlock[] =
     a.page == null

@@ -87,6 +87,7 @@ export const OFFER_COPY = Object.freeze({
   "offer.setup.lock.line": "Yours while you stay. Guarantee included.",
   "offer.setup.place": "Founding Place {place} Is Yours.",
   "offer.setup.place.line": "{price} a month, locked while you stay.",
+  "offer.restart.note": "You land back on your account, with your site and settings as you left them.",
   "offer.setup.place.call": "Next: your {callMinutes}-minute setup call.",
   "offer.setup.place.reply": "Email {address} with two times that suit you, and the founder confirms one.",
   "offer.setup.help.all": "Stuck? Email us at {address} and we’ll help you finish.",

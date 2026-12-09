@@ -16,8 +16,11 @@
 // like `done`.
 import { accountStore, type ScanStatus } from "../store";
 
-/** Where the buyer came from. Unchanged from the declared seam. */
-export type CheckoutOrigin = { kind: "report"; scanId: string } | { kind: "pricing" };
+/** Where the buyer came from; `restart` is an ended account starting again on its own Stripe customer. */
+export type CheckoutOrigin =
+  | { kind: "report"; scanId: string }
+  | { kind: "pricing" }
+  | { kind: "restart"; userId: string; customerId: string };
 
 export type ResolvedOrigin =
   | { ok: true; scanId: string | null; domain: string | null }
@@ -36,7 +39,7 @@ const HAS_REPORT: Readonly<Record<ScanStatus, boolean>> = Object.freeze({
 export async function resolveOrigin(origin: CheckoutOrigin): Promise<ResolvedOrigin> {
   // A price surface resolves with no read at all: there is nothing to check
   // and nothing a read could supply.
-  if (origin.kind === "pricing") return { ok: true, scanId: null, domain: null };
+  if (origin.kind !== "report") return { ok: true, scanId: null, domain: null };
 
   const read = await accountStore().scan(origin.scanId);
   // An unreadable store and a missing scan are both "no report we can see",

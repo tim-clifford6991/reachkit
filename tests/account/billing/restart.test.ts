@@ -1,0 +1,112 @@
+// tests/account/billing/restart.test.ts — SPEC §3: an ended account starts again at the day's price, and only it.
+//
+// Money moves here (PROCESS rule 6): one restart applies once to the same account whatever order its webhook
+// deliveries land in, and anything that is not that restart stays a second purchase, cancelled and told.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { applyEnvFixture } from "../../mail/env-fixture";
+import { sendCalls, sendMock } from "../send-mock";
+
+applyEnvFixture();
+vi.mock("@/lib/mail/send", () => sendMock());
+
+const { onSubscriptionEvent, setBillingStore, startAgain } = await import("@/lib/account/billing");
+const { provisionFromPayment } = await import("@/lib/account/provisioning/provision");
+const { setStripe } = await import("@/lib/account/stripe/client");
+const { setAccountStore } = await import("@/lib/account/store");
+const { setOfferStore } = await import("@/lib/account/offer/places");
+const { env } = await import("@/lib/config/env");
+const { memoryBillingStore, newMemoryBilling, account, site, storedUser, storedSite } = await import("./memory-store");
+const { memoryAccountStore, newMemoryAccounts } = await import("../memory-store");
+const { newStripeDouble, stripeDouble, subscriptionDouble } = await import("../stripe-double");
+
+const NOW = new Date("2026-12-20T12:00:00.000Z");
+const DAY = 86_400_000;
+const NEXT_MONTH = new Date(NOW.getTime() + 30 * DAY);
+let billing = newMemoryBilling();
+let accounts = newMemoryAccounts();
+let vendor = newStripeDouble();
+let placesTaken = 0;
+
+/** A completed restart session for u1 on `customer`, paying for `subscription`. */
+function paid(id: string, subscription: string, customer = "cus_u1"): void {
+  vendor.sessions.set(id, { id, status: "complete", customer, subscription, livemode: true, created: NOW.getTime() / 1000, customer_details: { email: "u1@example.com" }, metadata: { originKind: "restart", userId: "u1" } });
+  vendor.subscriptions.set(subscription, subscriptionDouble({ id: subscription, customer, periodEnd: NEXT_MONTH }));
+}
+
+const created = (subscription: string) => ({ id: `evt_${subscription}`, type: "customer.subscription.created", data: { object: vendor.subscriptions.get(subscription) } }) as never;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+  vi.spyOn(console, "log").mockImplementation(() => undefined);
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  sendCalls.length = 0;
+  placesTaken = 0;
+  billing = newMemoryBilling();
+  // Refunded ten days ago: ended, with the hosted countdown and both notices running.
+  billing.users.push(account({ id: "u1", stripe_customer_id: "cus_u1", stripe_subscription_id: "sub_old", plan_status: "canceled", paid_through: new Date(NOW.getTime() - 10 * DAY).toISOString(), cancelled_at: new Date(NOW.getTime() - 10 * DAY).toISOString() }));
+  billing.sites.push(site({ id: "s1", user_id: "u1", hosted_serving_ends_at: new Date(NOW.getTime() + 20 * DAY).toISOString(), hosting_end_notice_at: NOW.toISOString(), hosting_end_reminder_at: NOW.toISOString(), timezone: "Europe/Berlin" }));
+  setBillingStore(memoryBillingStore(billing));
+  accounts = newMemoryAccounts();
+  setAccountStore(memoryAccountStore(accounts));
+  setOfferStore({ heldPlaces: async () => [], insert: async () => ((placesTaken += 1), "taken"), heldBy: async () => null });
+  vendor = newStripeDouble();
+  setStripe(stripeDouble(vendor));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  setBillingStore(null);
+  setStripe(null);
+  setOfferStore(null);
+});
+
+describe("a paid restart goes onto the ended account that opened it", () => {
+  it("the same account runs again: new period, no cancel stamp, no countdown; nothing cancelled, mailed, placed or opened", async () => {
+    paid("cs_restart", "sub_new");
+    const before = storedSite(billing);
+    expect(await provisionFromPayment("cs_restart")).toMatchObject({ userId: "u1", created: false, retry: false });
+    expect(storedUser(billing)).toMatchObject({ stripe_subscription_id: "sub_new", paid_through: NEXT_MONTH.toISOString(), plan_status: "active", cancelled_at: null });
+    expect(storedSite(billing)).toEqual({ ...before, hosted_serving_ends_at: null, hosting_end_notice_at: null, hosting_end_reminder_at: null });
+    expect({ cancelled: vendor.cancelled, mails: sendCalls.length, places: placesTaken, accounts: accounts.users.length, charges: vendor.chargesCreated }).toEqual({ cancelled: [], mails: 0, places: 0, accounts: 0, charges: 0 });
+  });
+
+  it("in any delivery order, and replayed, one subscription stays live; a second restart paid meanwhile is cancelled and told", async () => {
+    paid("cs_restart", "sub_new");
+    await onSubscriptionEvent(created("sub_new"));
+    await provisionFromPayment("cs_restart");
+    await provisionFromPayment("cs_restart");
+    // A second tab's Checkout, paid after the first applied: its event is not adopted and its session is a second purchase.
+    paid("cs_twice", "sub_twice");
+    await onSubscriptionEvent(created("sub_twice"));
+    expect(await provisionFromPayment("cs_twice")).toMatchObject({ duplicate: "second_purchase" });
+    expect({ held: storedUser(billing).stripe_subscription_id, cancelled: vendor.cancelled, mails: sendCalls.length }).toEqual({ held: "sub_new", cancelled: ["sub_twice"], mails: 1 });
+  });
+
+  it("a restart on another customer is a second purchase, never a new account", async () => {
+    paid("cs_other", "sub_other", "cus_other");
+    expect(await provisionFromPayment("cs_other")).toMatchObject({ duplicate: "second_purchase" });
+    expect({ held: storedUser(billing).stripe_subscription_id, cancelled: vendor.cancelled, mails: sendCalls.length, accounts: accounts.users.length }).toEqual({ held: "sub_old", cancelled: ["sub_other"], mails: 1, accounts: 0 });
+  });
+});
+
+describe("Start Again opens one Checkout on the account's customer at the day's price", () => {
+  const back = () => new URL("/app/settings/account", env.NEXT_PUBLIC_APP_URL).toString();
+
+  it.each([
+    ["launch", NOW, () => env.STRIPE_PRICE_ID],
+    ["standing", new Date("2027-01-02T00:00:00.000Z"), () => env.STRIPE_LIST_PRICE_ID],
+  ] as const)("in the %s phase", async (_, at, price) => {
+    vi.setSystemTime(at);
+    expect((await startAgain("u1", back())).kind).toBe("checkout");
+    expect(vendor.created).toEqual([expect.objectContaining({ customer: "cus_u1", line_items: [{ price: price(), quantity: 1 }], metadata: { originKind: "restart", userId: "u1" }, success_url: back() })]);
+  });
+
+  it("a restart already paid is applied, not sold again; an account not ended opens none", async () => {
+    paid("cs_restart", "sub_new");
+    expect(await startAgain("u1", back())).toEqual({ kind: "applied" });
+    expect(await startAgain("u1", back())).toEqual({ kind: "not_ended" });
+    expect({ sessions: vendor.created.length, held: storedUser(billing).stripe_subscription_id }).toEqual({ sessions: 0, held: "sub_new" });
+  });
+});

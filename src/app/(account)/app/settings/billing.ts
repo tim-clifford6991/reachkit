@@ -87,8 +87,8 @@ export interface BillingCard {
    *  Written in the customer's own stated zone by `assembleSettings`
    *  (REQ-073 c3) — this card never formats one itself. */
   accessUntil: string;
-  /** The ended arm's offline day, written in the customer's zone; `null` without hosted pages. */
-  pagesOfflineOn: string | null;
+  /** The ended arm's offline day, written in the customer's zone, and whether it has passed; `null` without hosted pages. */
+  pagesOffline: { on: string; past: boolean } | null;
   paymentFailed: boolean | null;
   /** The customer's own monthly amount from Stripe, "€49"; `null` where it could not be read, so no amount is drawn. */
   price: string | null;

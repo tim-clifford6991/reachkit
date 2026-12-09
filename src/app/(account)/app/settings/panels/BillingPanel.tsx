@@ -12,6 +12,7 @@ import { SettingLine } from "./SettingRow";
 import type { BillingSummary } from "../billing";
 import { CARD, CARD_BODY, CARD_FOOT, CARD_LEAD, CARD_TITLE, TARGET } from "../frame";
 import { GUARANTEE_DAYS, OFFER_PLACES, WEEK_PLAN } from "@/lib/config/constants";
+import { priceAt } from "@/lib/account/offer/launch";
 
 /** REQ-097 c6's three statements, one key each, so the owner can write each one. */
 const BILLING_UNREADABLE_KEYS: readonly CopyKey[] = [
@@ -26,8 +27,9 @@ export function BillingPanel(p: { billing: BillingSummary }): React.JSX.Element 
   const ended = billing.readable && billing.state === "ended";
   const cancelled = billing.readable && billing.state === "cancelled";
   const failed = billing.readable && !ended && billing.paymentFailed === true;
-  const planLine = !billing.readable ? null : writtenLine(ended ? "settings.billing.ended.line" : "settings.billing.billed");
-  const offline = billing.readable && ended && billing.pagesOfflineOn !== null ? writtenLine("settings.billing.ended.pages", { date: billing.pagesOfflineOn }) : null;
+  const planLine = !billing.readable ? null : ended ? writtenLine("settings.billing.ended.line", { weekPages: WEEK_PLAN.days }) : writtenLine("settings.billing.billed");
+  const gone = billing.readable && ended ? billing.pagesOffline : null;
+  const offline = gone === null ? null : writtenLine(gone.past ? "settings.billing.ended.pages.past" : "settings.billing.ended.pages", { date: gone.on });
   // A price that could not be read is left out, never guessed.
   const amount = billing.readable ? billing.price : null;
   const price = [copy("plan.single", { weekPages: String(WEEK_PLAN.days) }), ...(amount === null ? [] : [`${amount} ${copy("price.interval")}`])].join(" · ");
@@ -50,9 +52,9 @@ export function BillingPanel(p: { billing: BillingSummary }): React.JSX.Element 
       </span>
     </>
   );
-  // The card's one solid primary, unless a failed payment's Pay holds it.
+  // The card's one solid primary, unless a failed payment's Pay or Start Again holds it.
   const manage = (
-    <button type="button" className={`btn ${failed ? "btn-soft" : "btn-primary"} ${TARGET}`} onClick={() => action.run("invoices")} disabled={action.pending !== null}>
+    <button type="button" className={`btn ${failed || ended ? "btn-soft" : "btn-primary"} ${TARGET}`} onClick={() => action.run("invoices")} disabled={action.pending !== null}>
       {busy("invoices")}
       {copy("settings.billing.manage")}
     </button>
@@ -95,9 +97,7 @@ export function BillingPanel(p: { billing: BillingSummary }): React.JSX.Element 
           <div className={`${CARD_LEAD} flex min-w-0 flex-col pb-1`}>
             {planLine === null ? null : <p data-testid={ended ? "billing-ended" : "billing-billed"}>{planLine}</p>}
             {offline === null ? null : <p data-testid="billing-offline">{offline}</p>}
-            <p data-testid="billing-route">
-              {ended ? copy("settings.billing.ended.contact") : copy("settings.billing.route", { control: copy("settings.billing.manage") })}
-            </p>
+            {ended ? null : <p data-testid="billing-route">{copy("settings.billing.route", { control: copy("settings.billing.manage") })}</p>}
           </div>
           {since === null ? null : (
             <SettingLine
@@ -139,7 +139,18 @@ export function BillingPanel(p: { billing: BillingSummary }): React.JSX.Element 
             {copy("settings.billing.manage.note")}
           </p>
           <span className="flex min-w-0 flex-wrap items-center gap-2">
-            {cancelled ? (
+            {ended ? (
+              <>
+                <span className="flex min-w-0" data-testid="action-start">
+                  {/* The day's price at render; Stripe shows the price at the press before anything is paid. */}
+                  <button type="button" className={`btn btn-primary ${TARGET}`} onClick={() => action.run("resume")} disabled={action.pending !== null}>
+                    {busy("resume")}
+                    {copy("settings.billing.start", { price: priceAt(new Date()) })}
+                  </button>
+                </span>
+                <span className="flex min-w-0" data-testid="action-invoices">{manage}</span>
+              </>
+            ) : cancelled ? (
               <>
                 <span className="flex min-w-0" data-testid="action-resume">
                   <button type="button" className={`btn btn-soft btn-primary ${TARGET}`} onClick={() => action.run("resume")} disabled={action.pending !== null}>

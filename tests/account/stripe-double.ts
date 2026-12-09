@@ -36,15 +36,12 @@ export interface StripeDoubleState {
   subscriptions: Map<string, Record<string, unknown>>;
   subscriptionRetrieveError: Error | null;
   subscriptionUpdateError: Error | null;
-  subscriptionCreateError: Error | null;
   /** Every `subscriptions.update` this double saw, in order. The
    *  `cancel_at_period_end` assertions read it. */
   subscriptionUpdates: { id: string; params: Record<string, unknown> }[];
-  subscriptionsCreated: Record<string, unknown>[];
   portalConfigurations: Record<string, unknown>[];
   portalSessions: Record<string, unknown>[];
   portalError: Error | null;
-  nextSubscriptionId: number;
   /** Every `refunds.create` call; nothing in billing may make one. */
   refundsCreated: { params: Record<string, unknown>; idempotencyKey: string | undefined }[];
 }
@@ -70,13 +67,10 @@ export function newStripeDouble(): StripeDoubleState {
     subscriptions: new Map(),
     subscriptionRetrieveError: null,
     subscriptionUpdateError: null,
-    subscriptionCreateError: null,
     subscriptionUpdates: [],
-    subscriptionsCreated: [],
     portalConfigurations: [],
     portalSessions: [],
     portalError: null,
-    nextSubscriptionId: 1,
     refundsCreated: [],
   };
 }
@@ -109,11 +103,6 @@ export function paidInvoiceDouble(a: {
     },
   };
 }
-
-/** A period end a month out, in the vendor's own unit (seconds). Used by
- *  `subscriptions.create`, which is what a resume after the paid-through
- *  date calls. */
-const MONTH_FROM_NOW = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
 
 /** One subscription, in the shape the SDK returns it — `current_period_end`
  *  on the **items**, which is where it lives in this API version and the
@@ -231,23 +220,9 @@ export function stripeDouble(state: StripeDoubleState): Stripe {
         state.subscriptions.set(id, updated);
         return updated;
       },
-      create: async (params: Record<string, unknown>) => {
-        raise(state.subscriptionCreateError);
-        const id = `sub_created_${state.nextSubscriptionId++}`;
-        state.subscriptionsCreated.push(params);
-        // A created subscription carries a period, as the real one does —
-        // one month, so a resume after the paid-through date has a date to
-        // advance the gate to.
-        const created = {
-          id,
-          status: "active",
-          cancel_at_period_end: false,
-          customer: params.customer,
-          items: { data: [{ current_period_end: MONTH_FROM_NOW }] },
-        };
-        state.subscriptions.set(id, created);
-        return created;
-      },
+      list: async (params: { customer: string; status: string }) => ({
+        data: [...state.subscriptions.values()].filter((s) => s.customer === params.customer && s.status === params.status),
+      }),
     },
     refunds: {
       create: async (params: Record<string, unknown>, options?: { idempotencyKey?: string }) => {

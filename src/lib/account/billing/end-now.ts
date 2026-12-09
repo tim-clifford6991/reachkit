@@ -25,6 +25,7 @@
 // still charging them.
 import { stripe, type Stripe } from "../stripe/client";
 import { isTransient, redeliver } from "../stripe/transient";
+import { hasEnded } from "./status";
 import { billingStore } from "./store";
 
 export type EndSubscriptionNow =
@@ -92,7 +93,7 @@ export async function onRefundOrDispute(event: Stripe.Event): Promise<{ ended: b
   if (!read.ok) redeliver("account");
   const account = read.account;
   // Already ended, so a redelivery calls Stripe for nothing and moves no date.
-  const done = account === null || (account.plan_status === "canceled" && new Date(account.paid_through).getTime() <= Date.now());
+  const done = account === null || hasEnded(account, new Date());
   const ended = done ? null : await endSubscriptionNow(account.id);
   if (ended !== null && !ended.ok) redeliver(`end_now_${ended.reason}`);
   return { ended: ended !== null };
