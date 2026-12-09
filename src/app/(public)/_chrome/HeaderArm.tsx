@@ -26,6 +26,8 @@ import { CopyLink } from "../scan/[domain]/_address/copy-link";
 import { focusField } from "../_landing/FieldCta";
 import { FIELD_SECTION_ID } from "../_landing/sections";
 import { headerActionFor, type HeaderAction } from "./action";
+import { ByPhase } from "./launch-leaf";
+import type { Phase } from "@/lib/account/offer/launch";
 
 /**
  * The arm this render is at.
@@ -59,9 +61,35 @@ export function ToField(p: { className: string; children: React.ReactNode }): Re
   );
 }
 
-/** The header's *Start free*: a solid primary, with no arrow (board PubLanding v36), and narrower on a phone so the wordmark fits. */
-export function HeaderCta(p: { label: string }): React.JSX.Element {
-  return <ToField className="btn btn-primary btn-sm px-3 sm:btn-md sm:px-4">{p.label}</ToField>;
+/** The header button's words, written by the server: Scan My Site, Start by phase, and a paid first page's way on. */
+export type CtaWords = { scan: string; start: Partial<Record<Phase, string>>; builtAt: number; overview: string };
+
+/** The pages whose ask is Start: the report and the free first page. */
+const STARTS = ["/scan/", "/first-page/"];
+const CTA = "btn btn-primary btn-sm px-3 sm:btn-md sm:px-4";
+
+/** The header's solid button, with no arrow (board PubLanding v36), narrower on a phone so the wordmark fits: Scan My Site, or on the report and first page what that page asks. */
+export function HeaderCta(p: { words: CtaWords }): React.JSX.Element {
+  const path = usePathname() ?? "";
+  if (!STARTS.some((prefix) => path.startsWith(prefix))) return <ToField className={CTA}>{p.words.scan}</ToField>;
+  // The page says what it asks: its price card is `#start`, a paid first page carries `data-paid`; CSS reads it, so nothing flickers.
+  return (
+    <>
+      <ToField className={`${CTA} group-has-[#start]/shell:hidden group-has-[[data-paid]]/shell:hidden`}>{p.words.scan}</ToField>
+      <a href="#start" className={`${CTA} hidden group-has-[#start]/shell:inline-flex`}>
+        <ByPhase builtAt={p.words.builtAt} arms={p.words.start} />
+      </a>
+      <Link href="/app" className={`${CTA} hidden group-has-[[data-paid]]/shell:inline-flex`}>
+        {p.words.overview}
+      </Link>
+    </>
+  );
+}
+
+/** Children only on the routes under one of `at`'s prefixes, or at exactly one of them. */
+export function OnPaths(p: { at: readonly string[]; children: React.ReactNode }): React.JSX.Element | null {
+  const path = usePathname() ?? "";
+  return p.at.some((prefix) => path === prefix || (prefix.endsWith("/") && path.startsWith(prefix))) ? <>{p.children}</> : null;
 }
 
 /** The primary ink a header link takes on the page it names (boards PubLanding, AuthSignIn v36). */

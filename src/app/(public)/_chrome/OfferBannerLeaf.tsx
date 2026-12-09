@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LAST_HOURS_MS, phaseAt, type Phase } from "@/lib/account/offer/launch";
 import { ToField } from "./HeaderArm";
-import { Clock, useSecond, type ClockUnits } from "./launch-leaf";
+import { Clock, PlacesText, useSecond, type ClockUnits } from "./launch-leaf";
 
 type SaleWords = { phase: Phase; ends: number; name: string; price: string; lastPrice: string; timer: string };
 export type BannerWords = {
@@ -21,6 +21,8 @@ export type BannerWords = {
   standing: string;
   scan: string;
   units: ClockUnits;
+  /** The founder places left, with `{left}` open, and the line at the full count. */
+  places: { left: string; all: string };
 };
 
 /** Pages a person opens to stop something carry no ask. */
@@ -39,8 +41,8 @@ export function OfferBannerLeaf(p: { builtAt: number; words: BannerWords }): Rea
   const w = p.words;
   const sale = w.sales.find((s) => s.phase === phase);
   return (
-    // First in the shell's column, above the sticky header; it scrolls away.
-    <aside aria-label={w.label} data-nosnippet className={`${BAND} px-3 py-1 text-sm`}>
+    // First in the shell's column, above the sticky header; it scrolls away. A paid first page (`data-paid`) draws none.
+    <aside aria-label={w.label} data-nosnippet className={`${BAND} px-3 py-1 text-sm group-has-[[data-paid]]/shell:hidden`}>
       <div className="flex min-h-9 flex-wrap items-center justify-center gap-x-3.5 gap-y-0.5 text-center">
         {sale === undefined ? (
           <>
@@ -80,6 +82,8 @@ function Sale(p: { sale: SaleWords; at: number; second: number | null; words: Ba
           <Clock ends={sale.ends} second={p.second} units={w.units} chip={last ? "bg-white text-(--brand)" : "bg-black/20"} />
         </span>
       </span>
+      {/* From `sm` only: on a phone it would be a second row, pushing the page's first screen down when the count arrives. */}
+      <PlacesText left={w.places.left} all={w.places.all} className="hidden font-semibold sm:inline" />
       {p.see ? (
         <Link href="/pricing" prefetch={false} className={LINK}>
           <span className="sm:hidden">{w.seeShort}</span>

@@ -18,6 +18,7 @@ export const SIGNIN_COPY = Object.freeze({
   /** Changed 2026-09-21 (#937): "Send my link" → the board's own word,
    *  which says which link. Drafted (#759). */
   "signin.submit.label": "Send My Sign-In Link",
+  "signin.new": "No account yet? Scan your site free.",
 
   // REQ-098 open question 3's five lines — the owner's approved sentences
   // (2026-09-10, #459).

@@ -331,7 +331,7 @@ export const CHROME_COPY = Object.freeze({
   "how.start.caption": "{business}’s report",
 
   "about.title": "About ReachKit",
-  "about.lead": "We work on getting your business found on Google and in AI answers. Every week we write pages from your site and put them live.",
+  "about.lead": "Every week we write pages from your site and put them live.",
   "about.who.title": "Who Builds It",
   "about.photo.alt": "Tim Clifford, who builds ReachKit",
   "about.who.founder": "ReachKit is built by {name}.",
@@ -632,5 +632,5 @@ export const CHROME_COPY = Object.freeze({
   "tools.tag.twitter-card.name": "the X card",
   "answers.short": "Short Answer",
   "gone.head": "This Page Is Gone",
-  "gone.line": "It belonged to an earlier version of ReachKit and has no replacement. The free scan is the place to start.",
+  "gone.line": "Your free scan shows where your buyers go instead.",
 }) satisfies CopyPartition;

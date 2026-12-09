@@ -37,6 +37,7 @@ import {
   GALLERY_SORTS,
   galleryShown,
   readGallery,
+  scannedSites,
   searchTerm,
   type GalleryEntry,
   type GallerySort,
@@ -216,13 +217,11 @@ export default async function ScansPage(props: {
   searchParams: Promise<Params>;
 }): Promise<React.JSX.Element> {
   const view = viewOf(await props.searchParams);
-  const plain = view.q === "" && view.kind === null && view.sort === "newest";
-  const [gallery, newest] = await Promise.all([
+  const [gallery, sites] = await Promise.all([
     readGallery({ search: view.q, kind: view.kind, sort: view.sort, shown: view.shown }),
-    // The count is the whole listing's, whatever is filtered.
-    plain ? null : readGallery({ search: "", kind: null, sort: "newest", shown: PAGE }),
+    // The hero's one count, whatever is filtered, so the landing never claims more than this page.
+    scannedSites(),
   ]);
-  const listing = newest ?? gallery;
   const shown = gallery.entries.length;
   const pills: readonly { kind: BusinessKind | null; label: string; Icon: LucideIcon }[] = [
     { kind: null, label: copy("gallery.filter.all"), Icon: LayoutGrid },
@@ -255,7 +254,7 @@ export default async function ScansPage(props: {
             }
             title={copy("gallery.heading")}
             mark={copy("gallery.heading.mark")}
-            lead={<p className="text-base-content/70 max-w-2xl text-lg">{copy("gallery.subline", { count: String(listing.total) })}</p>}
+            lead={<p className="text-base-content/70 max-w-2xl text-lg">{copy("gallery.subline", { count: String(sites) })}</p>}
             aside={
               // From `lg` only: below it a phone opens on the reports (SPEC §2 *Gallery board*).
               <div className="card bg-base-100 hidden shadow-(--shadow-card) lg:flex">

@@ -166,8 +166,9 @@ async function withdrawnMarkets(): Promise<readonly string[]> {
   return [...new Set((data ?? []).map((row) => row.domain))];
 }
 
+/** The one row rule for every count and list of free scans: no withdrawn market, and none of the sites we scan ourselves. */
 function listed<T>(query: MinimalQuery<T>, withdrawn: readonly string[]): MinimalQuery<T> {
-  return withdrawn.length === 0 ? query : query.not("domain", "in", `(${withdrawn.join(",")})`);
+  return query.not("domain", "in", `(${[...UNCOUNTED_DOMAINS, ...withdrawn].join(",")})`);
 }
 
 function searched<T>(query: MinimalQuery<T>, term: string): MinimalQuery<T> {
@@ -318,8 +319,7 @@ export async function readRecent(n: number): Promise<readonly StripEntry[]> {
     untyped()
       .from<Pick<Row, "domain" | "company">>("free_scan_listing")
       .select("domain, company")
-      .is("has_logo", true)
-      .not("domain", "in", `(${UNCOUNTED_DOMAINS.join(",")})`),
+      .is("has_logo", true),
     await withdrawnMarkets(),
   )
     .order("scanned_at", { ascending: false })
@@ -342,11 +342,11 @@ export const UNCOUNTED_DOMAINS: readonly string[] = [PREVIEW_HOST_SUFFIX, ...pan
 /** How many distinct sites the free scan has listed. The landing reads it once, at build: a page
  *  served static never regenerates, so its script hashes hold. */
 export async function scannedSites(): Promise<number> {
-  // A head request: the database counts the view's one row per domain and sends no rows.
-  const { count, error } = await untyped()
-    .from<{ domain: string }>("free_scan_listing")
-    .select("domain", { count: "exact", head: true })
-    .not("domain", "in", `(${UNCOUNTED_DOMAINS.join(",")})`);
+  // A head request: the database counts the view's one row per domain and sends no rows; the gallery lists the same rows.
+  const { count, error } = await listed(
+    untyped().from<{ domain: string }>("free_scan_listing").select("domain", { count: "exact", head: true }),
+    await withdrawnMarkets(),
+  );
   if (error) throw new Error(`gallery: could not count the scanned sites: ${error.message}`);
   return count ?? 0;
 }
