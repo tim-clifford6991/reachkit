@@ -3,10 +3,13 @@ import { env } from "@/lib/config/env";
 import { shownLimitingOf } from "@/lib/measure/verdict";
 import { copy } from "@/lib/presentation/copy";
 import { SCORE_BANDS } from "@/lib/presentation/bands";
+import { freeFirst, linkedMost, missingPagesOf } from "@/lib/scan/buyers";
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
 import { sendEmail } from "../send";
+import { NO_FACTS, type NoteFacts } from "../templates/nurture";
+import type { NotePage } from "../templates/nurture/selling";
 import { buildReport, type ReportFacts } from "../templates/report";
-import { leadStore } from "./store";
+import { leadStore, type LeadRow } from "./store";
 
 /** The report's first-screen figures at this moment, by the rules its own chips use: a count over no search is not drawn. */
 export function reportFacts(report: StoredReport): ReportFacts {
@@ -52,4 +55,32 @@ export async function mailReport(a: { scanId: string; email: string; event: stri
     event: a.event,
   });
   return result.sent;
+}
+
+/** The free page this lead was mailed, or `null` where none was written. */
+export function notePageOf(lead: Pick<LeadRow, "id" | "first_page_title" | "first_page_markdown">): NotePage | null {
+  return lead.first_page_title === null || lead.first_page_markdown === null ? null : { leadId: lead.id, title: lead.first_page_title, markdown: lead.first_page_markdown };
+}
+
+/** What a selling note may say, read from the lead's stored report at send; a failed read says nothing, and the note falls back. */
+export async function noteFacts(lead: Pick<LeadRow, "id" | "scan_id" | "first_page_title" | "first_page_markdown">): Promise<NoteFacts> {
+  const read = await leadStore().scanReport(lead.scan_id);
+  if (!read.ok || read.report === null) return NO_FACTS;
+  // One try over the read and everything derived from it: a bad stored report falls back and never throws out of the touch.
+  try {
+    const report = readStoredReport(read.report);
+    const mailed = notePageOf(lead);
+    const target = report.freePage?.target ?? null;
+    const page = mailed === null || target === null ? null : { ...mailed, search: target.keyword, volume: target.volume };
+    const ai = report.aiAnswers !== null && report.aiAnswers.answeredSearches > 0 ? report.aiAnswers : null;
+    const rival = ai === null ? null : linkedMost(ai);
+    const { pages, free } = freeFirst(missingPagesOf(report) ?? [], target?.keyword ?? null);
+    return {
+      page,
+      rival: ai === null || rival === null ? null : { domain: rival.domain, links: rival.count, mentions: ai.customerCitations, of: ai.answeredSearches },
+      missing: pages.length < 2 ? [] : pages.map((row, at) => ({ search: row.search, volume: row.volume, written: page !== null && free && at === 0 })),
+    };
+  } catch {
+    return NO_FACTS;
+  }
 }

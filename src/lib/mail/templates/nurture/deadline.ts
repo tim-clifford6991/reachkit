@@ -1,22 +1,20 @@
 // The launch's three deadline mails, sent as `nurture` notes: each names the hours left as the absolute end, since a mail cannot tick.
-import { offerSlots, priceAt } from "@/lib/account/offer/launch";
-import { NURTURE_MAX_TOUCHES, OFFER_PLACES, WEEK_PLAN } from "@/lib/config/constants";
-import { env } from "@/lib/config/env";
-import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { NURTURE_MAX_TOUCHES, WEEK_PLAN } from "@/lib/config/constants";
+import type { CopyKey } from "@/lib/presentation/copy";
 import type { CopyVars, MailBlock } from "../../blocks/types";
 import type { OptOutControl } from "../../shell/compose";
 import { optOutControlFor } from "../first-page";
+import { noteVars, pageFrame, sellingBlocks, type NotePage } from "./selling";
 
 /** Opening day, 72 hours left, last day. */
 export type DeadlineMail = "open" | "three" | "last";
 
-const OPEN_PLACES = "mail.deadline.open.body.3" satisfies CopyKey;
-const PLACES = "mail.deadline.places" satisfies CopyKey;
-const PLACES_GONE = "mail.deadline.places.gone" satisfies CopyKey;
-const GUARANTEE = "offer.guarantee.title" satisfies CopyKey;
-const GUARANTEE_LINE = "offer.guarantee.line" satisfies CopyKey;
 // The opening day's preheader is the offer card's own lock line.
 const OPEN_PREHEADER = "offer.locked.never" satisfies CopyKey;
+const OPEN_BODY = "mail.deadline.open.body.1" satisfies CopyKey;
+const THREE_BODY = "mail.deadline.three.body.2" satisfies CopyKey;
+const LAST_BODY = "mail.deadline.last.body.1" satisfies CopyKey;
+const LAST_AFTER = "mail.deadline.last.body.2" satisfies CopyKey;
 
 export interface DeadlineLetter {
   subject: CopyKey;
@@ -29,44 +27,36 @@ export interface DeadlineLetter {
   optOut: OptOutControl;
 }
 
-/** The places line: opening day names the places while none is taken; otherwise how many are left, or that all are taken. */
-function placesLine(mail: DeadlineMail, left: number | null, vars: CopyVars): MailBlock[] {
-  if (left === null || (mail === "open" && left === 0)) return [];
-  if (mail === "open" && left === OFFER_PLACES) return [{ block: "paragraph", text: OPEN_PLACES, vars }];
-  return [{ block: "paragraph", text: left > 0 ? PLACES : PLACES_GONE, vars: { ...vars, left } }];
+/** Each mail's lines between its headline and the deadline; the page frame only where a page was written and the mail draws one. */
+function bodyOf(mail: DeadlineMail, vars: CopyVars, page: NotePage | null): MailBlock[] {
+  const frame = page === null ? [] : [pageFrame(page)];
+  switch (mail) {
+    case "open":
+      return [{ block: "paragraph", text: OPEN_BODY, vars }, ...frame];
+    case "three":
+      return [{ block: "paragraph", text: THREE_BODY, vars }, ...frame];
+    case "last":
+      return [
+        { block: "paragraph", text: LAST_BODY, vars },
+        { block: "paragraph", text: LAST_AFTER, vars },
+      ];
+  }
 }
 
-/** `left` is the founding places open when sent, `null` where the count was not read. */
-export function buildDeadline(a: { email: string; domain: string; mail: DeadlineMail; at: Date; left: number | null }): DeadlineLetter {
-  const slots = offerSlots(a.at);
-  const vars: CopyVars = {
-    price: priceAt(a.at),
-    listPrice: slots.standardPrice,
-    endsOn: slots.endsOn,
-    saving: slots.saving,
-    yearSaving: slots.yearSaving,
-    endsAt: copy("mail.deadline.endsAt", { endsOn: slots.endsOn }),
-    domain: a.domain,
-    weekPages: WEEK_PLAN.days,
-    places: slots.places,
-    guaranteeDays: slots.guaranteeDays,
-  };
-  const subject = `mail.deadline.${a.mail}.subject` as const;
+/** `left` is the founding places open when sent, `null` where the count was not read; `page` is the lead's free page, `null` where none. */
+export function buildDeadline(a: { email: string; domain: string; mail: DeadlineMail; at: Date; left: number | null; page: NotePage | null }): DeadlineLetter {
+  const vars = noteVars(a.domain, a.at, WEEK_PLAN.days);
   return {
-    subject,
+    subject: `mail.deadline.${a.mail}.subject`,
     subjectVars: vars,
     preheader: a.mail === "open" ? OPEN_PREHEADER : `mail.deadline.${a.mail}.preheader`,
     preheaderVars: vars,
     blocks: [
-      { block: "heading", text: subject, vars },
-      { block: "paragraph", text: `mail.deadline.${a.mail}.body.1`, vars },
-      { block: "paragraph", text: `mail.deadline.${a.mail}.body.2`, vars },
-      ...placesLine(a.mail, a.left, vars),
-      // The report's own Start opens checkout with its scan: a link that started one would be opened by every link scanner.
-      { block: "action", label: "mail.nurture.action", labelVars: vars, href: new URL(`/scan/${a.domain}#start`, env.NEXT_PUBLIC_APP_URL).toString() },
-      // The guarantee under the button, by the offer card's one name and one line.
-      { block: "paragraph", text: GUARANTEE, vars },
-      { block: "paragraph", text: GUARANTEE_LINE },
+      { block: "offerBand", at: a.at },
+      { block: "heading", level: 1, text: `mail.deadline.${a.mail}.heading`, vars },
+      ...bodyOf(a.mail, vars, a.page),
+      // The last two mails' headlines already count the days, so their deadline line is the end itself.
+      ...sellingBlocks({ domain: a.domain, at: a.at, vars, left: a.left, timer: a.mail !== "open" }),
     ],
     reason: "mail.reason.deadline",
     reasonVars: { domain: a.domain, touches: NURTURE_MAX_TOUCHES },

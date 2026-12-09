@@ -74,7 +74,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 // Outside a request `after` has no scope; the queued send is the job's, which this journey runs itself.
 vi.mock("next/server", async (importOriginal) => ({ ...(await importOriginal<object>()), after: () => {} }));
 
-const { NURTURE_H, NURTURE_MAX_TOUCHES, SEQUENCE_START_DEADLINE_DAYS, WEEK_PLAN } = await import(
+const { NURTURE_H, NURTURE_MAX_TOUCHES, SEQUENCE_START_DEADLINE_DAYS } = await import(
   "../../src/lib/config/constants"
 );
 const { AddressView } = await import("../../src/app/(public)/scan/[domain]/_address/view");
@@ -422,10 +422,10 @@ describe('"Email me the full page" → lead → first page → a follow-up that 
       "mail.nurture.subject.2",
       "mail.nurture.subject.3",
     ]);
-    // Every touch is sent the week's pages; only touch 1's sentence states them.
-    for (const [index, touch] of touches.entries()) {
+    // Every touch goes to the lead's address, and its one Start opens checkout from the lead's own report.
+    for (const touch of touches) {
       expect(touch.to).toEqual([NORMALISED]);
-      expect(touch.html).toContain(`mail.nurture.body.${index + 1}(${DOMAIN},${WEEK_PLAN.days},`);
+      expect(touch.html).toContain(`/scan/${DOMAIN}#start`);
     }
 
     // Three and no fourth: the row is terminal and later runs send nothing.

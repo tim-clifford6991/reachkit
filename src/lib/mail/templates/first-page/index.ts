@@ -74,13 +74,17 @@ export function offerLine(at: Date): { block: "paragraph"; text: CopyKey; vars: 
   return { block: "paragraph", text: PRICE, vars: offerSlots(at) };
 }
 
-/** One Start to the reader's own report, whose Start opens checkout, with the guarantee under it as the offer card says it. */
-export function startBlocks(domain: string, at: Date): MailBlock[] {
+/** The guarantee under a Start, by the offer card's one name and one line. */
+export function guaranteeBlocks(at: Date): MailBlock[] {
   return [
-    { block: "action", label: START, labelVars: { price: priceAt(at) }, href: reportHref(domain, "#start") },
     { block: "paragraph", text: GUARANTEE, vars: offerSlots(at) },
     { block: "paragraph", text: GUARANTEE_LINE },
   ];
+}
+
+/** One Start to the reader's own report, whose Start opens checkout, with the guarantee under it. */
+export function startBlocks(domain: string, at: Date): MailBlock[] {
+  return [{ block: "action", label: START, labelVars: { price: priceAt(at) }, href: reportHref(domain, "#start") }, ...guaranteeBlocks(at)];
 }
 
 /** The page's own address on the app host, absolute: an inbox resolves no relative path. */
@@ -89,7 +93,7 @@ export function firstPageHref(leadId: string): string {
 }
 
 /** The card's first lines as one string, a cited address in the card's own words. */
-function firstLinesText(markdown: string): string {
+export function firstLinesText(markdown: string): string {
   return firstLinesOf(markdown)
     .map((line) => (line.kind === "text" ? line.text : ` ${copy("free-page.source", { source: line.source })} `))
     .join("")

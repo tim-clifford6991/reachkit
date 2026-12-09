@@ -5,23 +5,9 @@
 import type React from "react";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { Num, SLOT } from "../_address/measured";
-import type { AiAnswersSection, AnswerCell, PresenceSection } from "@/lib/scan/report";
+import { linkedMost } from "@/lib/scan/buyers";
+import type { AiAnswersSection, PresenceSection } from "@/lib/scan/report";
 import type { MatrixRow } from "./ai-answers";
-
-/** One search is one buyer's question: a competitor linked on a single one is not where buyers are sent. */
-const HOLDER_MIN_SEARCHES = 2;
-
-const linked = (cells: readonly AnswerCell[]): number => cells.filter((c) => c.kind === "answered" && c.citedDomains.length > 0).length;
-
-/** The competitor Google's AI answers link most, where that is at least `HOLDER_MIN_SEARCHES` and more than the site; a source is never one. */
-export function linkedMost(ai: AiAnswersSection): { domain: string; count: number } | null {
-  let best: { domain: string; count: number } | null = null;
-  for (const rival of ai.rivals) {
-    const count = linked(rival.cells);
-    if (count >= HOLDER_MIN_SEARCHES && count > ai.customerCitations && (best === null || count > best.count)) best = { domain: rival.domain, count };
-  }
-  return best;
-}
 
 /** One count: the figure, "of" its searches, and what it counts. A long domain wraps inside its tile (DESIGN), so the three keep one row. */
 function Count(p: { n: number; of: number; label: string; domain?: string }): React.JSX.Element {

@@ -39,3 +39,9 @@ export async function previewDeadline(mail: "open" | "three" | "last"): Promise<
   const { composeDeadline } = await import("../tests/mail/preview/kinds");
   return composeDeadline(mail);
 }
+
+/** A lead's follow-up note: a state of the `nurture` kind above, filed in `variants/`. */
+export async function previewNurture(touch: 2 | 3): Promise<PreviewMail> {
+  const { composeNurture } = await import("../tests/mail/preview/kinds");
+  return composeNurture(touch);
+}
