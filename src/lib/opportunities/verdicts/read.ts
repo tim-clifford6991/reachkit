@@ -16,7 +16,7 @@
 // the absence is the representation — so the distinction is made from the
 // week, not from a flag.
 import { groupByPage, type PageStanding } from "./judge";
-import { indexStateOf, type IndexState } from "./seen";
+import { indexStateIn, type IndexState } from "./seen";
 import { noteFor, verdictStore, type VerdictRecord } from "./store";
 import type { WeekStanding, WeekStart } from "./types";
 
@@ -113,12 +113,12 @@ export async function weeklyDigest(a: {
   week: WeekStart;
 }): Promise<{ standings: readonly DigestPage[]; weekMeasuredAt: Date | null }> {
   const store = verdictStore();
-  const [standings, pages, week, seenUrls] = await Promise.all([
+  const [standings, pages, week, indexStateOf] = await Promise.all([
     readWeek(a),
     store.publishedPages(a.siteId),
     store.weekReport({ siteId: a.siteId, week: a.week }),
     // Rows that could not be read state no page's index state.
-    store.seenUrls(a.siteId).catch(() => null),
+    store.seenUrls(a.siteId).then(indexStateIn, () => null),
   ]);
   const byId = new Map(pages.map((page) => [page.publicationId, page]));
 
@@ -139,9 +139,9 @@ export async function weeklyDigest(a: {
         standing: standingWithNote,
         liveUrl: page?.liveUrl ?? null,
         targetQuery: page?.targetQuery ?? null,
-        ...(page === undefined || seenUrls === null
+        ...(page === undefined || indexStateOf === null
           ? {}
-          : { indexState: indexStateOf([page.liveUrl, ...(page.earlierUrls ?? [])], seenUrls) }),
+          : { indexState: indexStateOf([page.liveUrl, ...(page.earlierUrls ?? [])]) }),
       };
     }),
     weekMeasuredAt: week === null ? null : week.report.verdict.measuredAt,

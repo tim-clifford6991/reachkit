@@ -445,9 +445,9 @@ export async function ownLivePages(siteId: string): Promise<OwnLivePage[]> {
   const now = await storedAddressesNow(siteId);
   // Every address a stored SERP or ranked row held; rows that could not be read state no index state and plan nothing.
   const { verdictStore } = await import("./verdicts/store");
-  const { indexStateOf } = await import("./verdicts/seen");
+  const { indexStateIn } = await import("./verdicts/seen");
   const store = verdictStore();
-  const seenUrls = await store.seenUrls(siteId).catch(() => null);
+  const indexStateOf = await store.seenUrls(siteId).then(indexStateIn, () => null);
   const pages = new Map<string, OwnLivePage>();
   const ours = new Set<string>();
   // What the page at an address was first written as; a refresh's own version records `update`.
@@ -487,7 +487,7 @@ export async function ownLivePages(siteId: string): Promise<OwnLivePage[]> {
       edited: typeof meta.first_edited_at === "string",
       ownFigures: statesOwnFigures(meta, publication.drafts?.body_md ?? ""),
       takenDown: takenDownByCustomer(publication.drafts?.transitions),
-      ...((state) => (state === null ? {} : { seen: state === "seen" }))(seenUrls === null ? null : indexStateOf([url, publication.live_url], seenUrls)),
+      ...((state) => (state === null ? {} : { seen: state === "seen" }))(indexStateOf === null ? null : indexStateOf([url, publication.live_url])),
       ...(found === undefined ? {} : { found }),
       ...(readPlace === undefined ? {} : { readPlace }),
       readings: readings.get(publication.id) ?? [],
