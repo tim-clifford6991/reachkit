@@ -51,6 +51,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { copy } from "@/lib/presentation/copy";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
+import { pageAccount } from "@/lib/account/identity";
 import { GATE_PATH_HEADER, setupRedirectFor } from "./setup/gate";
 import { readSetupGateState } from "./setup/gate-state";
 import { BrowserZone } from "./_zone/BrowserZone";
@@ -87,9 +88,9 @@ export default async function AccountLayout({
     if (destination !== null && destination !== path) redirect(destination);
   }
 
-  // REQ-073 c1's first sign-in write has its caller here, on every account
-  // screen: the zone is the browser's to report, and only script can.
-  //
+  // REQ-073 c1's caller reports only while no zone is stored; the session read is cached, so this adds none.
+  const zoneStored = (await pageAccount().catch(() => null))?.site?.timezone != null;
+
   // **`NuqsAdapter` is mounted here and not on the document** (#988). Every
   // `useQueryState` in this product is under this group — the calendar's
   // month and day, the Rivals and Search tables' filters, setup's step —
@@ -101,7 +102,7 @@ export default async function AccountLayout({
   return (
     <ReachKitDocument>
       <NuqsAdapter>
-        <BrowserZone />
+        <BrowserZone zoneStored={zoneStored} />
         {children}
       </NuqsAdapter>
     </ReachKitDocument>
