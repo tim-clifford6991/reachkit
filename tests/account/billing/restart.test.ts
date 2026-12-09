@@ -99,7 +99,7 @@ describe("after a restart, only the live subscription's own charge ends it", () 
     await provisionFromPayment("cs_restart");
     paid("cs_twice", "sub_twice");
     await provisionFromPayment("cs_twice");
-    for (const [intent, subscription] of [["pi_old", "sub_old"], ["pi_twice", "sub_twice"], ["pi_new", "sub_new"]]) vendor.paidFor.set(intent, subscription);
+    for (const [intent, subscription] of [["pi_old", "sub_old"], ["pi_twice", "sub_twice"], ["pi_new", "sub_new"]] as const) vendor.paidFor.set(intent, subscription);
   });
 
   it("refunding the old subscription's charge, the cancelled duplicate's, or one Stripe names no subscription for leaves sub_new running", async () => {
