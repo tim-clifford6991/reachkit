@@ -25,7 +25,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { envelope } from "./harness";
 import { renderToStaticMarkup } from "react-dom/server";
 import { fakeDb, type DbQuery } from "../scan/run/harness";
-import { CAPS } from "../../src/lib/config/constants";
+import { CAPS, FREE_BOUNDS } from "../../src/lib/config/constants";
+import { REPORT_VERSION } from "../../src/lib/scan/report";
 import { pollTheQueueAtOnce } from "../vendors/harness";
 import type { FetchOutcome } from "../../src/lib/egress/types";
 import { categoryOf } from "@/lib/scan/sections";
@@ -573,18 +574,26 @@ describe("a database that cannot be read shows the report as unavailable, never 
   });
 });
 
-describe("SPEC §2 — without JavaScript, a press refused for the cooldown lands on its card", () => {
-  it("the Retry form's post is a 303 to /scan/refused, which draws the cooldown card and its Retry form, and nothing is claimed", async () => {
-    db.answer = (query) => (query.verb === "select" && new Map(query.filters).get("status") === "failed" ? [{ created_at: new Date().toISOString() }] : answerQuery(query));
+describe("SPEC §2 — a refused press says why, with the wait, claims nothing, and without JavaScript lands on its card", () => {
+  const ago = new Date(Date.now() - 3_600_000).toISOString();
+  const headers = { "x-forwarded-for": "203.0.113.42" };
+  async function press(form: boolean, step: "failed" | "day" | "current"): Promise<Response> {
+    const report = { version: REPORT_VERSION, complete: true, fromIncompleteRescan: false, verdict: { measuredAt: ago }, market: { kind: "measured" }, onPage: { kind: "unmeasured" }, ownRankedRows: [] };
+    db.answer = (q) => { const f = new Map(q.filters); return q.verb !== "select" || q.table !== "scans" ? answerQuery(q) : step === "failed" && f.get("status") === "failed" ? [{ created_at: ago }] : step === "day" && f.get("tier") === "free" && f.has("network_hash") ? Array.from({ length: FREE_BOUNDS.scansPerIpPerDay }, () => ({ created_at: ago })) : step === "current" && f.get("is_current") === true ? [{ report }] : answerQuery(q); };
     const { POST } = await import("../../src/app/api/scan/route");
-    const headers = { "content-type": "application/x-www-form-urlencoded", "x-forwarded-for": `203.0.113.${journey}` };
-    const answer = await POST(new Request("https://app.example.com/api/scan", { method: "POST", headers, body: `value=${DOMAIN}` }));
-    expect(answer.headers.get("location")).toBe(`https://app.example.com/scan/refused?domain=${DOMAIN}`);
+    const [type, body] = form ? ["application/x-www-form-urlencoded", `value=${DOMAIN}`] : ["application/json", JSON.stringify({ value: DOMAIN })];
+    return POST(new Request("https://app.example.com/api/scan", { method: "POST", headers: { ...headers, "content-type": type }, body }));
+  }
+  it.each([["day", "network-day-limit"], ["failed", "cooldown"]] as const)("a %s refusal answers refused.reason %s, a form post goes to /scan/refused, and its card is drawn", async (step, reason) => {
+    const body = (await (await press(false, step)).json()) as { scanId?: string; refused?: { reason: string; retryAfterSeconds?: number } };
+    expect([body.scanId, body.refused?.reason, step === "day" ? (body.refused?.retryAfterSeconds ?? 0) > 0 : true]).toEqual([undefined, reason, true]);
+    expect((await press(true, step)).headers.get("location")).toBe(`https://app.example.com/scan/refused?domain=${DOMAIN}`);
     const { noReportArm } = await import("../../src/app/(public)/scan/[domain]/_address/refusal");
+    const { AddressView } = await import("../../src/app/(public)/scan/[domain]/_address/view");
     const { networkKeyOf } = await import("../../src/lib/scan/admission");
     const arm = await noReportArm({ domain: DOMAIN as never, network: networkKeyOf(new Headers(headers)), now: new Date() });
-    const { AddressView } = await import("../../src/app/(public)/scan/[domain]/_address/view");
-    expect(renderToStaticMarkup(AddressView({ state: arm }) as never)).toContain('data-testid="scan-cooldown-retry"');
+    if (step === "failed") expect(renderToStaticMarkup(AddressView({ state: arm }) as never)).toContain('data-testid="scan-cooldown-retry"');
     expect(db.queries.filter((q) => q.table === "scans" && q.verb === "insert")).toEqual([]);
   });
+  it("a current report's form post goes to its address", async () => expect((await press(true, "current")).headers.get("location")).toBe(`https://app.example.com/scan/${DOMAIN}`));
 });
