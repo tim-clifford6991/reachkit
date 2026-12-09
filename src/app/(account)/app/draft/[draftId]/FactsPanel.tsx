@@ -30,11 +30,12 @@
 
 import type React from "react";
 import { Quote } from "lucide-react";
-import { copy } from "@/lib/presentation/copy";
+import { fill } from "@/lib/presentation/copy/fill";
 import type { QuotableFact } from "@/lib/site-profile/business/types";
 import { switchFactOffAction, switchFactOnAction } from "../../settings/business-actions";
 import { BUSINESS_FACT_FIELD } from "../../settings/panel-state";
 import { SAVED_BADGE_CLASS, useSetting } from "../../settings/panels/useSetting";
+import type { FactsWords } from "./words";
 
 /** The page an address belongs to, as a reader reads it: the path, or the
  *  host where the path is the root. Not a second copy of the URL — the
@@ -52,6 +53,7 @@ function shortAddress(url: string): string {
 function Fact(p: {
   fact: QuotableFact;
   writer: ReturnType<typeof useSetting>;
+  words: FactsWords;
 }): React.JSX.Element {
   const { fact, writer } = p;
   const action = fact.on ? switchFactOffAction : switchFactOnAction;
@@ -65,10 +67,10 @@ function Fact(p: {
       <Quote size={16} strokeWidth={1.75} className="mt-1 text-base-content/70" aria-hidden />
       <div className="flex min-w-0 grow flex-col gap-1">
         <p className={`min-w-0 wrap-anywhere ${fact.on ? "" : "text-base-content/70 line-through"}`}>
-          {copy("settings.business.facts.quote", { passage: fact.passage })}
+          {fill(p.words["settings.business.facts.quote"], { passage: fact.passage })}
           {/* One page is its link alone; more say how many. */}
           {fact.pages > 1 ? (
-            <span className="text-base-content/70"> {copy("settings.business.facts.pages", { count: String(fact.pages) })}</span>
+            <span className="text-base-content/70"> {fill(p.words["settings.business.facts.pages"], { count: String(fact.pages) })}</span>
           ) : null}
         </p>
         <span className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
@@ -82,7 +84,7 @@ function Fact(p: {
           </a>
           {fact.on ? null : (
             <span className="badge badge-ghost badge-sm">
-              {copy("settings.business.facts.off")}
+              {p.words["settings.business.facts.off"]}
             </span>
           )}
         </span>
@@ -99,35 +101,33 @@ function Fact(p: {
           disabled={writer.busy}
         >
           {writer.busy ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
-          {copy(
-            fact.on ? "settings.business.facts.switch-off" : "settings.business.facts.switch-on"
-          )}
+          {p.words[fact.on ? "settings.business.facts.switch-off" : "settings.business.facts.switch-on"]}
         </button>
       </form>
     </li>
   );
 }
 
-export function FactsPanel(p: { facts: readonly QuotableFact[] }): React.JSX.Element {
-  const writer = useSetting();
+export function FactsPanel(p: { facts: readonly QuotableFact[]; words: FactsWords }): React.JSX.Element {
+  const writer = useSetting(p.words);
 
   return (
     <details className="collapse collapse-arrow card-border min-w-0 bg-base-100" data-testid="settings-business-facts">
-      <summary className="collapse-title font-semibold">{copy("settings.business.facts.title")}</summary>
+      <summary className="collapse-title font-semibold">{p.words["settings.business.facts.title"]}</summary>
       <div className="collapse-content flex min-w-0 flex-col gap-4">
-        {writer.saved ? <span className={SAVED_BADGE_CLASS}>{copy("settings.answer.saved-badge")}</span> : null}
+        {writer.saved ? <span className={SAVED_BADGE_CLASS}>{p.words["settings.answer.saved-badge"]}</span> : null}
         <p className="text-sm text-base-content/70 wrap-anywhere">
-          {copy("settings.business.facts.lead")}
+          {p.words["settings.business.facts.lead"]}
         </p>
 
         {p.facts.length === 0 ? (
           <p className="text-sm wrap-anywhere" data-testid="business-facts-none">
-            {copy("settings.business.facts.none")}
+            {p.words["settings.business.facts.none"]}
           </p>
         ) : (
           <ul className="list bg-base-100 min-w-0 rounded-box">
             {p.facts.map((fact) => (
-              <Fact key={fact.passage} fact={fact} writer={writer} />
+              <Fact key={fact.passage} fact={fact} writer={writer} words={p.words} />
             ))}
           </ul>
         )}

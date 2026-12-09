@@ -12,6 +12,7 @@ import { CARD_COLUMN, CARD_GRID } from "../frame";
 import { recorded } from "@/lib/ops/events";
 import { RESTARTED_QUERY_KEY } from "@/lib/account/identity/addresses";
 import { Part } from "../../_shell/Part";
+import { partWords } from "../../_shell/words";
 import { readShell } from "../../_shell/provider";
 import { CardSkeleton } from "../../_shell/skeletons";
 import { planToday, readWeek } from "../../calendar/provider";
@@ -31,7 +32,7 @@ export default async function SettingsAccountTab(p: { searchParams: Promise<Reco
       <div id={SETTINGS_ANCHOR.billing} className={ANCHORED}>
         <div className={CARD_COLUMN}>
           <BillingPanel billing={billing} restarted={restarted} />
-          <Part testId="settings-month-failed">
+          <Part testId="settings-month-failed" words={partWords()}>
             <Suspense fallback={<CardSkeleton testId="billing-month-skeleton" rows={3} />}>
               <Month />
             </Suspense>
@@ -39,7 +40,7 @@ export default async function SettingsAccountTab(p: { searchParams: Promise<Reco
         </div>
       </div>
       <div className={CARD_COLUMN}>
-        <Part testId="settings-account-failed">
+        <Part testId="settings-account-failed" words={partWords()}>
           <Suspense fallback={<CardSkeleton testId="settings-account-skeleton" />}>
             <Account />
           </Suspense>

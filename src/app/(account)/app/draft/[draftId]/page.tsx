@@ -31,7 +31,10 @@ import { DESTINATION_HREF } from "../../_shell/destinations";
 import { writtenLine } from "../../_shell/written";
 import { AiReads } from "./AiReads";
 import { DraftScreen } from "./DraftScreen";
+import { draftWords } from "./words";
+import { whySentenceOf } from "../../calendar/card-lines";
 import { PageFacts } from "./PageFacts";
+import { PageRecordBlock } from "./PageRecordBlock";
 import { readDraft } from "./provider";
 import { readWeekBodies } from "../../calendar/provider";
 import { sourcesOf } from "../../calendar/week-screen";
@@ -121,5 +124,7 @@ export default async function DraftPage(p: {
   const row = (await readWeekBodies([draftId]).catch(() => null))?.get(draftId);
   const sources = row === undefined ? null : sourcesOf(pageCitations(row), { live, goesLive: !live && view.doNothing.publishesAt !== null }, view.timeZone);
 
-  return <DraftScreen view={view} generatedLabel={generated.label} facts={facts} reads={reads} sources={sources} />;
+  const record = view.record === null ? undefined : <PageRecordBlock record={view.record} timeZone={view.timeZone} />;
+  const planWhy = view.target.kind === "target" ? whySentenceOf(view.target.why?.planReason) : null;
+  return <DraftScreen view={view} generatedLabel={generated.label} facts={facts} reads={reads} record={record} sources={sources} planWhy={planWhy} words={draftWords()} />;
 }

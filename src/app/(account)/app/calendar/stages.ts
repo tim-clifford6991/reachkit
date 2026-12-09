@@ -71,14 +71,14 @@ export function stageOf(page: { state: State; needsYou: NeedsYouCause | null }, 
 
 /** The word each filter is spoken from. Every one is a transcription of a
  *  word BUILD.md §4.6 itself prints — no renderer writes a stage's name. */
-export const STAGE_FILTER_COPY_KEY: Record<StageFilter, CopyKey> = {
+export const STAGE_FILTER_COPY_KEY = {
   all: "calendar.stage.all",
   live: "calendar.stage.live",
   your_review: "calendar.stage.your-review",
   scheduled: "calendar.stage.scheduled",
   planned: "calendar.stage.planned",
   needs_you: "calendar.stage.needs-you",
-};
+} as const satisfies Record<StageFilter, CopyKey>;
 
 /** §4.6: "Stage = chip colour." Five stages, five distinct `Tone`s, so the
  *  chip is never colour-alone-ambiguous between two stages — and every chip
@@ -134,7 +134,7 @@ export const STAGE_BEACON: Readonly<Record<Stage, string>> = Object.freeze({
 export const DAY_STATES = ["planned", "writing", "written", "needs_you", "live", "stopped", "skipped", "set_aside"] as const;
 export type DayState = (typeof DAY_STATES)[number];
 
-export const DAY_STATE_COPY_KEY: Readonly<Record<DayState, CopyKey>> = Object.freeze({
+export const DAY_STATE_COPY_KEY = Object.freeze({
   planned: "calendar.stage.planned",
   writing: "calendar.day.writing",
   written: "calendar.day.written",
@@ -143,7 +143,7 @@ export const DAY_STATE_COPY_KEY: Readonly<Record<DayState, CopyKey>> = Object.fr
   stopped: "calendar.day.stopped",
   skipped: "calendar.day.skipped",
   set_aside: "calendar.day.set-aside",
-});
+} as const satisfies Record<DayState, CopyKey>);
 
 export const DAY_STATE_TONE: Readonly<Record<DayState, Tone>> = Object.freeze({
   planned: "neutral",

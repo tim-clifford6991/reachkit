@@ -56,13 +56,13 @@ export const DRAWN_ROWS = [
 export type DrawnRow = (typeof DRAWN_ROWS)[number];
 
 /** One copy key per drawn row — the set's own five sentences (11a). */
-export const ROW_COPY_KEY: Readonly<Record<DrawnRow, CopyKey>> = Object.freeze({
+export const ROW_COPY_KEY = Object.freeze({
   measuring_your_market: "setup.waiting.stage.measuring-your-market",
   sizing_your_rivals: "setup.waiting.stage.sizing-your-rivals",
   finding_pages: "setup.waiting.stage.finding-pages",
   writing_your_first_page: "setup.waiting.stage.writing-your-first-page",
   checking_it: "setup.waiting.stage.checking-it",
-});
+} as const satisfies Record<DrawnRow, CopyKey>);
 
 /** Which engine handles each drawn row holds, in `STAGES`' order. The last
  *  two rows hold none: see this file's header, point 2. */

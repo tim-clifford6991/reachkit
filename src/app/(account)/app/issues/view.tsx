@@ -7,6 +7,7 @@ import { ArrowLeft, Check } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
 import { formatCount } from "../_overview/present";
 import { Failed } from "../_shell/Part";
+import { partWords } from "../_shell/words";
 import { FixList } from "./FixList";
 import type { SiteFixesScreen } from "./screen";
 
@@ -64,7 +65,7 @@ export function IssuesView(p: { screen: SiteFixesScreen }): React.JSX.Element {
         head
       )}
       {screen.state === "unreadable" ? (
-        <Failed testId="issues-unreadable" />
+        <Failed testId="issues-unreadable" words={partWords()} />
       ) : screen.state === "unscanned" ? (
         <p className="text-sm" data-testid="issues-unscanned">
           {screen.line}

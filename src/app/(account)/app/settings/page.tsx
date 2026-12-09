@@ -25,6 +25,7 @@ import { ANCHORED, SETTINGS_ANCHOR } from "./tabs";
 import { recorded } from "@/lib/ops/events";
 import { CardSkeleton } from "../_shell/skeletons";
 import { Part } from "../_shell/Part";
+import { partWords } from "../_shell/words";
 import { readBusinessName } from "./voice/name";
 import { BusinessPanel } from "./panels/BusinessPanel";
 import { CompetitorsPanel } from "./panels/CompetitorsPanel";
@@ -46,13 +47,13 @@ export default function SettingsBusinessTab(): React.JSX.Element {
   return (
     <div className={CARD_GRID} data-testid="settings-tab-panel-business">
       <div className={CARD_COLUMN}>
-        <Part testId="settings-business-failed">
+        <Part testId="settings-business-failed" words={partWords()}>
           <Suspense fallback={<CardSkeleton testId="settings-business-skeleton" rows={6} />}>
             <Business />
           </Suspense>
         </Part>
         <div id={SETTINGS_ANCHOR.voice} className={ANCHORED}>
-          <Part testId="settings-voice-failed">
+          <Part testId="settings-voice-failed" words={partWords()}>
             <Suspense fallback={<CardSkeleton testId="settings-voice-skeleton" />}>
               <Voice />
             </Suspense>
@@ -61,7 +62,7 @@ export default function SettingsBusinessTab(): React.JSX.Element {
       </div>
       <div id={SETTINGS_ANCHOR.market} className={`${CARD_COLUMN} scroll-mt-48 lg:scroll-mt-16`}>
         {/* Both market cards state the measured sets from one read, so they arrive, or fail, together. */}
-        <Part testId="settings-market-failed">
+        <Part testId="settings-market-failed" words={partWords()}>
           <Suspense
             fallback={
               <>

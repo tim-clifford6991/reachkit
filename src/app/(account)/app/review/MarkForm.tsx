@@ -5,8 +5,9 @@ import type React from "react";
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { Check, CircleCheck, Flag } from "lucide-react";
-import { copy } from "@/lib/presentation/copy";
+import { fill } from "@/lib/presentation/copy/fill";
 import type { MarkResult, MarkValue } from "./model";
+import type { MarkWords } from "./words";
 
 const MARK = "mark";
 const OK: MarkValue = "ok";
@@ -32,6 +33,7 @@ export function MarkForm(p: {
   row: string;
   mark: MarkValue | null;
   note?: string | null;
+  words: MarkWords;
 }): React.JSX.Element {
   const [result, act] = useActionState(p.action, null);
   const withNote = p.note !== undefined;
@@ -39,20 +41,20 @@ export function MarkForm(p: {
     <form action={act} className="flex min-w-0 flex-wrap items-center gap-2">
       <input type="hidden" name="site" value={p.siteId} />
       <input type="hidden" name="opportunity" value={p.opportunityId} />
-      {withNote ? <input name="note" maxLength={280} defaultValue={p.note ?? ""} aria-label={copy("review.note")} placeholder={copy("review.note")} className="input input-sm min-w-0" /> : null}
-      <div role="group" aria-label={copy("review.mark.group", { row: p.row })} className="join">
-        <Press value={OK} pressed={p.mark === OK} label={copy("review.mark.ok")} icon={p.mark === OK ? <CircleCheck aria-hidden className="size-4" /> : <Check aria-hidden className="size-4" />} tone="btn-success" />
+      {withNote ? <input name="note" maxLength={280} defaultValue={p.note ?? ""} aria-label={p.words["review.note"]} placeholder={p.words["review.note"]} className="input input-sm min-w-0" /> : null}
+      <div role="group" aria-label={fill(p.words["review.mark.group"], { row: p.row })} className="join">
+        <Press value={OK} pressed={p.mark === OK} label={p.words["review.mark.ok"]} icon={p.mark === OK ? <CircleCheck aria-hidden className="size-4" /> : <Check aria-hidden className="size-4" />} tone="btn-success" />
         <Press
           value={FLAG}
           pressed={p.mark === FLAG && !withNote}
-          label={copy(withNote ? "review.note.save" : "review.mark.flag")}
+          label={p.words[withNote ? "review.note.save" : "review.mark.flag"]}
           icon={<Flag aria-hidden className={`size-4 ${p.mark === FLAG ? "fill-current" : ""}`} />}
           tone="btn-warning"
         />
       </div>
       {result === "failed" ? (
         <span role="alert" className="text-sm text-error">
-          {copy("review.mark.failed")}
+          {p.words["review.mark.failed"]}
         </span>
       ) : null}
     </form>

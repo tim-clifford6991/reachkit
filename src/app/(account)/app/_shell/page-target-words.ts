@@ -12,11 +12,11 @@
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { AnswerEngine, EngineStanding } from "@/lib/opportunities/types";
 
-export const ENGINE_LABEL: Readonly<Record<AnswerEngine, CopyKey>> = Object.freeze({
+export const ENGINE_LABEL = Object.freeze({
   ai_overview: "ai-answers.engine.ai-overview",
   ai_mode: "ai-answers.engine.ai-mode",
   chatgpt: "ai-answers.engine.chatgpt",
-});
+} as const satisfies Record<AnswerEngine, CopyKey>);
 
 /** The five standings. `unmeasured` is the report's own "not measured" —
  *  an engine nobody asked is a fact about the measurement, never a miss. */
@@ -29,6 +29,6 @@ export const ENGINE_STANDING: Readonly<Record<EngineStanding, CopyKey>> = Object
 });
 
 /** The same grouping every count on these screens is formatted with
- *  (`_overview/present.ts` fixes the locale once). Re-exported here so the
- *  calendar and the draft screen format a volume the one way. */
-export { formatCount } from "../_overview/present";
+ *  (`format.ts` fixes the locale once). Re-exported here so the calendar and
+ *  the draft screen format a volume the one way. */
+export { formatCount } from "./format";

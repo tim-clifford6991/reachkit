@@ -16,8 +16,8 @@
 
 import type React from "react";
 import { Copy } from "lucide-react";
-import { copy } from "@/lib/presentation/copy";
 import { renderMarkdownHtml } from "@/lib/publish/render/markdown";
+import type { DraftWords } from "./words";
 
 function writeClipboard(text: string): void {
   const clipboard = globalThis.navigator?.clipboard;
@@ -25,14 +25,14 @@ function writeClipboard(text: string): void {
   void clipboard.writeText(text).catch(() => undefined);
 }
 
-export function CopyOut(p: { bodyMd: string }): React.JSX.Element {
+export function CopyOut(p: { bodyMd: string; words: DraftWords }): React.JSX.Element {
   return (
     // Two ghosts at the foot of the Decide panel (board `R12-6-Page`): the
     // group carries the name its old card heading used to.
     <div
       className="flex flex-wrap gap-1"
       role="group"
-      aria-label={copy("draft.copy.title")}
+      aria-label={p.words["draft.copy.title"]}
       data-testid="draft-copy-out"
     >
       <button
@@ -42,16 +42,16 @@ export function CopyOut(p: { bodyMd: string }): React.JSX.Element {
         onClick={() => writeClipboard(p.bodyMd)}
       >
         <Copy size={14} strokeWidth={1.75} aria-hidden />
-        {copy("draft.copy.markdown")}
+        {p.words["draft.copy.markdown"]}
       </button>
       <button
         type="button"
         className="btn btn-sm btn-ghost"
         data-testid="draft-copy-html"
-        onClick={() => writeClipboard(renderMarkdownHtml(p.bodyMd))}
+        onClick={() => writeClipboard(renderMarkdownHtml(p.bodyMd, (key) => p.words[key]))}
       >
         <Copy size={14} strokeWidth={1.75} aria-hidden />
-        {copy("draft.copy.html")}
+        {p.words["draft.copy.html"]}
       </button>
     </div>
   );

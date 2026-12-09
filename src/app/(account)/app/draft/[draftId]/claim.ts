@@ -21,12 +21,12 @@ import type { ClaimState } from "./model";
 export const CLAIM_STATES = ["passed", "failed", "outstanding", "nothing_to_check"] as const;
 export type ClaimStateName = (typeof CLAIM_STATES)[number];
 
-export const CLAIM_COPY_KEY: Readonly<Record<ClaimStateName, CopyKey>> = Object.freeze({
+export const CLAIM_COPY_KEY = Object.freeze({
   passed: "draft.claim.passed",
   failed: "draft.claim.failed",
   outstanding: "draft.claim.outstanding",
   nothing_to_check: "draft.claim.nothing-to-check",
-});
+} as const satisfies Record<ClaimStateName, CopyKey>);
 
 /** §2.5: red "appears only for *the customer's problem being shown to
  *  them*" — a failed check is exactly that, and it is the only state here

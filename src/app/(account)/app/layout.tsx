@@ -67,6 +67,7 @@ import { ENTER_APP } from "@/ui/motion";
 import { copy } from "@/lib/presentation/copy";
 import { AppDock } from "./_shell/AppDock";
 import { SidebarNav } from "./_shell/SidebarNav";
+import { navWords } from "./_shell/words";
 import { ThemeToggle } from "@/app/_theme/ThemeToggle";
 import { themeNames } from "@/app/_theme/names";
 import { DRAWER_FOCUS_RING, DRAWER_TOGGLE_ID, RAIL_SCRIPT } from "./_shell/drawer";
@@ -184,7 +185,7 @@ export default async function AppLayout({
             </Suspense>
             {children}
           </main>
-          <AppDock waiting={waiting} />
+          <AppDock waiting={waiting} words={navWords()} />
         </div>
 
         {/*
@@ -243,7 +244,7 @@ export default async function AppLayout({
                 <Suspense fallback={<DomainSkeleton />}>
                   <DomainSlot shell={shell} />
                 </Suspense>
-                <SidebarNav waiting={waiting} />
+                <SidebarNav waiting={waiting} words={navWords()} />
                 <Suspense fallback={<PanelCardSkeleton testId="shell-waiting-skeleton" className="h-20 w-full" />}>
                   <WaitingCardSlot shell={shell} />
                 </Suspense>
@@ -278,7 +279,7 @@ export default async function AppLayout({
               >
                 <PanelLeftOpen size={20} strokeWidth={1.75} aria-hidden />
               </label>
-              <SidebarNav waiting={waiting} rail />
+              <SidebarNav waiting={waiting} words={navWords()} rail />
               <div className="mt-auto flex flex-col items-center gap-2">
                 <ThemeToggle names={themeNames()} up />
                 <span

@@ -15,6 +15,7 @@ import { CARD_COLUMN, CARD_GRID } from "../frame";
 import { ANCHORED, SETTINGS_ANCHOR } from "../tabs";
 import { recorded } from "@/lib/ops/events";
 import { Part } from "../../_shell/Part";
+import { partWords } from "../../_shell/words";
 import { KnownContentPanel } from "../panels/KnownContentPanel";
 import { LinkMapPanel } from "../panels/LinkMapPanel";
 import { NotificationsPanel } from "../panels/NotificationsPanel";
@@ -26,26 +27,26 @@ export default function SettingsPagesTab(): React.JSX.Element {
   return (
     <div className={CARD_GRID} data-testid="settings-tab-panel-pages">
       <div id={SETTINGS_ANCHOR.publishing} className={ANCHORED}>
-        <Part testId="settings-publishing-failed">
+        <Part testId="settings-publishing-failed" words={partWords()}>
           <Suspense fallback={<CardSkeleton testId="settings-publishing-skeleton" />}>
             <Publishing />
           </Suspense>
         </Part>
       </div>
       <div className={CARD_COLUMN}>
-        <Part testId="settings-known-content-failed">
+        <Part testId="settings-known-content-failed" words={partWords()}>
           <Suspense fallback={<CardSkeleton testId="settings-known-content-skeleton" rows={1} />}>
             <Known />
           </Suspense>
         </Part>
         <div id={SETTINGS_ANCHOR.mail} className={ANCHORED}>
-          <Part testId="settings-mail-failed">
+          <Part testId="settings-mail-failed" words={partWords()}>
             <Suspense fallback={<CardSkeleton testId="settings-mail-skeleton" />}>
               <Mail />
             </Suspense>
           </Part>
         </div>
-        <Part testId="settings-link-map-failed">
+        <Part testId="settings-link-map-failed" words={partWords()}>
           <Suspense fallback={<CardSkeleton testId="settings-link-map-skeleton" />}>
             <LinkMap />
           </Suspense>

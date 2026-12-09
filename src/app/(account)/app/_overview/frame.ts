@@ -44,3 +44,10 @@ export const REGION = {
   tiles: "overview-tiles",
   detailTiles: "overview-detail-tiles",
 } as const;
+
+/** A filter chip on the Search table, as the calm layer draws it
+ *  (docs/DESIGN.md, 2026-09-24, #1063): a pill, and the chosen one solid ink
+ *  — the Plan's stage filter wears the same classes. The chips are daisyUI
+ *  `filter` radios, so `checked:` is the chosen state. */
+export const FILTER_PILL =
+  "btn btn-sm min-h-11 rounded-full border-base-300 bg-base-100 font-medium checked:border-base-content checked:bg-base-content checked:text-base-100";

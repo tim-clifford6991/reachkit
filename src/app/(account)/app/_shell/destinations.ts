@@ -31,11 +31,11 @@ export const DESTINATION_HREF: Record<Destination, string> = {
  *  destination keeps its member name and its address, so every caller of
  *  `DESTINATION_HREF.calendar` outside this module is untouched, and the
  *  one thing that moved is the word the customer reads. */
-export const DESTINATION_COPY_KEY: Record<Destination, CopyKey> = {
+export const DESTINATION_COPY_KEY = {
   overview: "shell.nav.overview",
   calendar: "shell.nav.plan",
   settings: "shell.nav.settings",
-};
+} as const satisfies Record<Destination, CopyKey>;
 
 /** Which destination carries the waiting count. SPEC §4 (2026-09-20) moves
  *  it from Plan to Overview: Overview is where the page waiting for review

@@ -19,14 +19,15 @@
 // order that is three fragments. The label states the same three as one
 // sentence, from a registry key with slots — never joined with literals
 // here, because the full stops a reader pauses on are copy.
-import type { CopyKey } from "@/lib/presentation/copy";
-import { copy } from "@/lib/presentation/copy";
+import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { SITE_CHECK_TITLE } from "@/lib/presentation/site-issues";
 import type { PlanReason } from "@/lib/opportunities/types";
 import { whyOf } from "@/lib/opportunities/why";
 import { writtenLine } from "../_shell/written";
-import { cardDate } from "./dates";
+import { cardDate, dayNumber, weekdayShort, type DayKey } from "./dates";
 import type { EmptyCause } from "./empty";
-import type { DayCell } from "./month";
+import { dayStateOf, type DayCell } from "./month";
+import type { StageFilter } from "./stages";
 
 /**
  * The ≤2-word form of every cause, total over the union.
@@ -111,4 +112,29 @@ export function whyLineOf(reason: PlanReason | null | undefined): string | null 
 export function whySentenceOf(reason: PlanReason | null | undefined): string | null {
   const found = whyOf(reason);
   return found === undefined ? null : writtenLine(found.sentence, found.values);
+}
+
+/** The two words a card draws under the filter that is on, or `null`. Both
+ *  are withheld while a stage narrows the grid, for `pageShownBy`'s
+ *  reason. */
+export function cardLineFor(cell: DayCell, filter: StageFilter): string | null {
+  if (filter !== "all" || cell.page !== null) return null;
+  const short = shortCauseFor(cell);
+  // A day waiting on the customer's own fix names that fix, in place of its two words.
+  if (short !== null && cell.empty?.cause === "instruction") return copy("calendar.day.held-for-fix", { fix: copy(SITE_CHECK_TITLE[cell.empty.check]) });
+  return short ?? horizonShortFor(cell);
+}
+
+/** A day's state line: a page that became an update says so; a day with no page names the day the customer stopped,
+ *  a past day what became of it, else the week's first skip. */
+export function stateLineOf(cell: DayCell, firstSkip: boolean): string | null {
+  if (cell.page !== null) {
+    const moved = cell.page.moved?.from as DayKey | undefined;
+    return cell.page.becameUpdate === true ? copy("calendar.day.became-update") : moved === undefined ? null : copy("calendar.day.moved", { day: `${weekdayShort(moved)} ${dayNumber(moved)}` });
+  }
+  const past = cell.when === "past" ? dayStateOf(cell) : null;
+  if (past === "skipped") return copy("calendar.day.past.none.line");
+  // "by you" only where the customer's own move stopped it.
+  if (cell.empty?.cause === "page_cannot_go_live" || past === "stopped") return copy(cell.stoppedByYou === true ? "calendar.day.stopped.line" : "calendar.day.stopped.line.system", { day: `${weekdayShort(cell.day)} ${dayNumber(cell.day)}` });
+  return firstSkip ? copy("calendar.day.skipped.line") : null;
 }

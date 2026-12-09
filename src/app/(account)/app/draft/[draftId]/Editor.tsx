@@ -60,13 +60,14 @@ import {
   Quote,
   Table,
 } from "lucide-react";
-import { copy } from "@/lib/presentation/copy";
+import { fill } from "@/lib/presentation/copy/fill";
 import { PREVIEW_DEBOUNCE_MS } from "@/lib/config/constants";
 import { HOSTED_BODY_CLASSES } from "@/app/(hosted)/hosted-page/body-classes";
-import { markPassage, parseMarkdown, toHtml } from "@/lib/publish/render/markdown";
+import { labelledIn, markPassage, parseMarkdown, toHtml } from "@/lib/publish/render/markdown";
 import { isPlaced, liveBreaks, type Break, type MarkInputs } from "./marks";
 import { useDebounced } from "./useDebounced";
 import { AddressBar } from "./PublishedPageView";
+import type { DraftWords } from "./words";
 
 /** §7's panes. The third is a phone's only: from `lg` up the search result
  *  stands under the page, where there is room for both. */
@@ -281,8 +282,8 @@ export function applyFormat(
  *  place stands at the head of the document rather than nowhere: the
  *  founder is owed the sentence either way, and the gutter is where a
  *  diagnostic with no span belongs. */
-function diagnosticOf(found: Break, length: number): Diagnostic {
-  const message = copy(found.key, found.rule === "do_not_claim" ? { entry: found.entry ?? "" } : undefined);
+function diagnosticOf(found: Break, length: number, w: DraftWords): Diagnostic {
+  const message = fill(w[found.key], found.rule === "do_not_claim" ? { entry: found.entry ?? "" } : undefined);
   const from = Math.min(found.from, length);
   const to = Math.min(Math.max(found.to, from), length);
   return { from, to, severity: "warning", message };
@@ -305,7 +306,9 @@ export function Editor(p: {
   address: string;
   /** The page's address and the search-result pane's two lines. */
   searchResult: React.ReactNode;
+  words: DraftWords;
 }): React.JSX.Element {
+  const w = p.words;
   // The preview trails the keystroke by at most `PREVIEW_DEBOUNCE_MS` and
   // costs no round trip — the render is this module's own call. The lint
   // rides the same pause, which is what makes "within a second" true of
@@ -318,10 +321,10 @@ export function Editor(p: {
     () =>
       linter((view) =>
         liveBreaks(view.state.doc.toString(), p.inputs).map((found) =>
-          diagnosticOf(found, view.state.doc.length)
+          diagnosticOf(found, view.state.doc.length, w)
         )
       ),
-    [p.inputs]
+    [p.inputs, w]
   );
 
   const extensions = useMemo(
@@ -334,9 +337,9 @@ export function Editor(p: {
       // The field's own accessible name, on the element that carries the
       // `textbox` role. An `aria-label` on the React wrapper names a `div`
       // nobody focuses; this names the box the founder types into.
-      EditorView.contentAttributes.of({ "aria-label": copy("draft.editor.tab.markdown") }),
+      EditorView.contentAttributes.of({ "aria-label": w["draft.editor.tab.markdown"] }),
     ],
-    [lint]
+    [lint, w]
   );
 
   /** The one run the preview marks. The first break that could be placed —
@@ -345,7 +348,7 @@ export function Editor(p: {
   const marked = breaks.find(isPlaced) ?? null;
 
   const html = useMemo(() => {
-    const blocks = parseMarkdown(previewBody);
+    const blocks = labelledIn(parseMarkdown(previewBody), (key) => w[key]);
     if (marked !== null) {
       const passage = previewBody.slice(marked.from, marked.to);
       return toHtml(markPassage(blocks, passage).blocks, {
@@ -357,7 +360,7 @@ export function Editor(p: {
       p.markFact === null ? blocks : markPassage(blocks, p.markFact).blocks,
       HOSTED_BODY_CLASSES
     );
-  }, [previewBody, marked, p.markFact]);
+  }, [previewBody, marked, p.markFact, w]);
 
   const format = useCallback(
     (view: EditorView | null, key: Format["key"], placeholder: string): void => {
@@ -413,7 +416,7 @@ export function Editor(p: {
             onClick={() => p.onPane(pane)}
             data-testid={`draft-editor-tab-${pane}`}
           >
-            {copy(PANE_LABEL[pane])}
+            {w[PANE_LABEL[pane]]}
           </button>
         ))}
       </div>
@@ -421,7 +424,7 @@ export function Editor(p: {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className={paneClass("markdown")} data-testid="draft-editor-markdown">
           <div className="flex min-w-0 flex-col justify-end gap-2">
-            <p className={`hidden lg:block ${PANE_LABEL_CLASS}`}>{copy("draft.editor.tab.markdown")}</p>
+            <p className={`hidden lg:block ${PANE_LABEL_CLASS}`}>{w["draft.editor.tab.markdown"]}</p>
 
             {/* The formatting bar. daisyUI `join` of ghost buttons, each with
                 its own word as its accessible name — a glyph alone is not a
@@ -429,7 +432,7 @@ export function Editor(p: {
             <div
               className="join join-horizontal flex flex-wrap"
               role="toolbar"
-              aria-label={copy("draft.editor.format.title")}
+              aria-label={w["draft.editor.format.title"]}
               data-testid="draft-editor-format"
             >
               {FORMATS.map(({ key, label, Icon, placeholder }) => (
@@ -437,10 +440,10 @@ export function Editor(p: {
                   key={key}
                   type="button"
                   className="btn btn-sm btn-ghost join-item"
-                  aria-label={copy(label)}
-                  title={copy(label)}
+                  aria-label={w[label]}
+                  title={w[label]}
                   data-testid={`draft-editor-format-${key}`}
-                  onClick={() => format(viewRef.current, key, copy(placeholder))}
+                  onClick={() => format(viewRef.current, key, w[placeholder])}
                 >
                   <Icon size={16} strokeWidth={1.75} aria-hidden />
                 </button>
@@ -487,14 +490,14 @@ export function Editor(p: {
         <div className={paneClass("preview")} data-testid="draft-editor-preview">
           <div className="flex min-w-0 flex-col justify-end gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className={`hidden lg:block ${PANE_LABEL_CLASS}`}>{copy("draft.editor.tab.preview")}</p>
+              <p className={`hidden lg:block ${PANE_LABEL_CLASS}`}>{w["draft.editor.tab.preview"]}</p>
               {/* §7's desktop/phone switch. daisyUI `join` of two small
                   buttons, the one in force marked by the primary tint rather
                   than by a `neutral` slot this theme does not define. */}
               <div
                 className="join join-horizontal"
                 role="group"
-                aria-label={copy("draft.editor.tab.preview")}
+                aria-label={w["draft.editor.tab.preview"]}
                 data-testid="draft-editor-frames"
               >
                 {PREVIEW_FRAMES.map((frame) => (
@@ -506,14 +509,14 @@ export function Editor(p: {
                     onClick={() => p.onFrame(frame)}
                     data-testid={`draft-editor-frame-${frame}`}
                   >
-                    {copy(FRAME_LABEL[frame])}
+                    {w[FRAME_LABEL[frame]]}
                   </button>
                 ))}
               </div>
             </div>
 
             <p className="text-xs text-base-content/70" data-testid="draft-preview-lead">
-              {copy("draft.editor.preview.lead")}
+              {w["draft.editor.preview.lead"]}
             </p>
           </div>
 

@@ -10,9 +10,10 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useRealtime } from "inngest/react";
 import { TIMING } from "@/lib/config/constants";
-import { copy } from "@/lib/presentation/copy";
 import type { PassProgress } from "@/app/(account)/setup/_setup/progress";
 import { formatTime } from "./format";
+import { fill } from "@/lib/presentation/copy/fill";
+import type { PassWords } from "./words";
 import type { OnboardingStage } from "@/lib/scan/deep/progress";
 import { DRAWN_ROWS, ROW_COPY_KEY, rowOf } from "@/app/(account)/setup/_setup/stages";
 
@@ -45,6 +46,7 @@ export function OnboardingPanel(p: {
   timeZone: string;
   /** The site's setup channel, composed on the server; `null` where none. */
   channel: string | null;
+  words: PassWords;
 }): React.JSX.Element {
   const router = useRouter();
   const [stage, setStage] = useState<OnboardingStage>(p.stage);
@@ -91,7 +93,7 @@ export function OnboardingPanel(p: {
   }, [pushed, router]);
 
   const row = rowOf(shown);
-  const step = row === null ? "" : copy(ROW_COPY_KEY[row]);
+  const step = row === null ? "" : p.words[ROW_COPY_KEY[row]];
   return (
     <div
       role="status"
@@ -107,7 +109,7 @@ export function OnboardingPanel(p: {
         <span className="text-xs text-base-content/70 wrap-break-word" data-testid="shell-onboarding-step">
           {shownSince === null
             ? step
-            : copy("setup.pass.started", { step, time: formatTime(new Date(shownSince), p.timeZone) })}
+            : fill(p.words["setup.pass.started"], { step, time: formatTime(new Date(shownSince), p.timeZone) })}
         </span>
       </span>
     </div>

@@ -4,7 +4,7 @@ import type React from "react";
 import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { copy } from "@/lib/presentation/copy";
+import { copy, wordsOf } from "@/lib/presentation/copy";
 import { addressOf } from "@/lib/measure/page-reading";
 import type { PublishedPage } from "@/lib/measure/published";
 import { formatCount, formatDate, formatShortDay } from "../_shell/format";
@@ -17,7 +17,7 @@ import type { TilesView } from "./tiles-build";
 import { AI_WINDOW_WEEKS } from "@/lib/measure/results";
 import type { Label } from "@/lib/opportunities/verdicts/types";
 import { verdict } from "@/lib/opportunities/verdicts/verdict";
-import { LabelBadge } from "../_shell/verdict";
+import { LABEL_KEYS, LabelBadge } from "../_shell/verdict";
 
 const INK = "text-base-content/70";
 
@@ -76,7 +76,7 @@ function Title(p: { page: PublishedPage; label: Label | null }): React.JSX.Eleme
       <span className="line-clamp-2 font-semibold" title={p.page.title}>
         {p.page.title}
       </span>
-      {p.label === null ? null : <LabelBadge label={p.label} className="badge-sm w-fit" />}
+      {p.label === null ? null : <LabelBadge label={p.label} className="badge-sm w-fit" words={wordsOf(LABEL_KEYS)} />}
       {p.page.url === null ? null : <span className={`font-mono text-sm break-all ${INK}`}>{p.page.url}</span>}
     </>
   );

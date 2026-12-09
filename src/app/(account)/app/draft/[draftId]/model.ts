@@ -89,7 +89,7 @@ export interface DoNothing {
   key: CopyKey | null;
   publishesAt: Date | null;
   /** The site is not paid for, so the page waits and this line stands where a time would. */
-  held?: CopyKey;
+  held?: HeldKey;
 }
 
 /**
@@ -449,7 +449,7 @@ export interface DraftFacts extends Standing {
    *  under copilot, and `null` for a page that is not awaiting review. */
   autoApprovesAt: Date | null;
   /** A page on its way whose site is not paid for: the line that names why; absent is paid. */
-  held?: CopyKey;
+  held?: HeldKey;
   lastSavedAt: Date | null;
   /** The page's own record, or `null` where none could be read (#217). */
   record: PageRecord | null;
@@ -478,6 +478,7 @@ export interface DraftFacts extends Standing {
 
 /** The line a page on its way states, by the paid check's cause, while it holds the page; a store that cannot say asks nothing of the customer. */
 export const HELD_KEY = { active: undefined, past_due: "next-publish.unpaid", ended: "next-publish.ended", unreadable: "next-publish.stopped" } as const satisfies Record<AccessCause, CopyKey | undefined>;
+export type HeldKey = NonNullable<(typeof HELD_KEY)[AccessCause]>;
 
 /** The key criterion 4's outcome is spoken through, named by §9's mode, never by a renderer. */
 export const DO_NOTHING_COPY_KEY: Readonly<Record<PublishingMode, CopyKey>> = Object.freeze({ autopilot: "draft.do-nothing.autopilot" });

@@ -13,7 +13,6 @@ import type React from "react";
 import { useEffect, useSyncExternalStore } from "react";
 import { parseAsString, useQueryState } from "nuqs";
 import Link from "next/link";
-import { copy } from "@/lib/presentation/copy";
 import { DayPanelView } from "./DayPanelView";
 import { WeekGrid } from "./WeekGrid";
 import { WeekFoot } from "./WeekCard";
@@ -21,6 +20,7 @@ import { BODY, COLUMN, REGION } from "./frame";
 import type { DayKey } from "./dates";
 import type { WeekModel } from "./month";
 import type { WeekScreen } from "./week-screen";
+import type { CalendarWords } from "./words";
 
 /** Tailwind's `lg`: from here the pane sits beside the cards rather than over them. */
 const WIDE = "(min-width: 64rem)";
@@ -63,6 +63,7 @@ export function CalendarView(p: {
   bodies?: Readonly<Record<string, React.ReactNode>>;
   /** At least one page is live, so the link to the one list of them is drawn. */
   anyLive?: boolean;
+  words: CalendarWords;
 }): React.JSX.Element {
   const [day, setDay] = useQueryState("day", parseAsString.withOptions({ history: "push" }));
 
@@ -94,16 +95,16 @@ export function CalendarView(p: {
   return (
     <div className={BODY} data-frame={REGION.body}>
       <div className={COLUMN} data-testid="plan-week-card">
-        <WeekGrid cards={p.screen.cards} nextWeek={p.screen.nextWeek} selected={shown} onSelect={(next) => void setDay(next)} />
+        <WeekGrid cards={p.screen.cards} nextWeek={p.screen.nextWeek} selected={shown} onSelect={(next) => void setDay(next)} words={p.words} />
 
         {/* The week's spares, used only where a day's page cannot be written. */}
         {p.week.spares.length === 0 ? null : (
           <details className="collapse collapse-arrow card-border bg-base-100" data-testid="calendar-spares">
             <summary className="collapse-title flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="font-semibold">
-                <span className="num">{p.week.spares.length}</span> {copy("calendar.spares.title")}
+                <span className="num">{p.week.spares.length}</span> {p.words["calendar.spares.title"]}
               </span>
-              <span className="text-sm text-base-content/70">{copy("calendar.spares.note")}</span>
+              <span className="text-sm text-base-content/70">{p.words["calendar.spares.note"]}</span>
             </summary>
             <ul className="collapse-content list min-w-0">
               {p.week.spares.map((search) => (
@@ -118,7 +119,7 @@ export function CalendarView(p: {
         {p.anyLive === true ? (
           <p className="min-w-0 text-sm">
             <Link href="/app/pages" className="link link-primary inline-flex min-h-11 items-center" data-testid="calendar-pages-link">
-              {copy("calendar.pages.link")}
+              {p.words["calendar.pages.link"]}
             </Link>
           </p>
         ) : null}
@@ -133,6 +134,7 @@ export function CalendarView(p: {
           hiddenOnPhone={implicit}
           takesFocus={covers}
           onClose={close}
+          words={p.words}
         />
       )}
     </div>

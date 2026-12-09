@@ -5,7 +5,7 @@ import type React from "react";
 import { useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { catchError, type ErrorInfo } from "next/error";
-import { copy } from "@/lib/presentation/copy";
+import type { PartWords } from "./words";
 
 export function onConnection(change: () => void): () => void {
   window.addEventListener("online", change);
@@ -17,16 +17,16 @@ export function onConnection(change: () => void): () => void {
 }
 
 /** The failed part; `retry` re-reads only its own boundary, and without one the screen is refreshed. */
-export function Failed({ retry, testId }: { retry?: () => void; testId?: string }): React.JSX.Element {
+export function Failed({ retry, testId, words }: { retry?: () => void; testId?: string; words: PartWords }): React.JSX.Element {
   const router = useRouter();
   const [tried, setTried] = useState(false);
   const [pending, startTransition] = useTransition();
   const offline = useSyncExternalStore(onConnection, () => !navigator.onLine, () => false);
-  const status = offline ? copy("chrome.error.app.offline") : tried && !pending ? copy("chrome.error.app.again") : "";
+  const status = offline ? words["chrome.error.app.offline"] : tried && !pending ? words["chrome.error.app.again"] : "";
   return (
     <section className="card card-border bg-base-100 min-w-0" data-testid={testId ?? "part-failed"}>
       <div className="card-body gap-3">
-        <p>{copy("chrome.error.part.line")}</p>
+        <p>{words["chrome.error.part.line"]}</p>
         <div className="card-actions">
           <button
             type="button"
@@ -38,7 +38,7 @@ export function Failed({ retry, testId }: { retry?: () => void; testId?: string 
             }}
           >
             {pending ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
-            {copy("chrome.error.app.retry")}
+            {words["chrome.error.app.retry"]}
           </button>
         </div>
         <p role="status" className="text-sm">
@@ -49,8 +49,8 @@ export function Failed({ retry, testId }: { retry?: () => void; testId?: string 
   );
 }
 
-function PartFallback(props: { testId?: string }, { retry }: ErrorInfo): React.JSX.Element {
-  return <Failed retry={retry} testId={props.testId} />;
+function PartFallback(props: { testId?: string; words: PartWords }, { retry }: ErrorInfo): React.JSX.Element {
+  return <Failed retry={retry} testId={props.testId} words={props.words} />;
 }
 
 /** A boundary around one part: put it outside the part's `<Suspense>`. */

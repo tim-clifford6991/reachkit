@@ -9,6 +9,7 @@
 import { describe, expect, it } from "vitest";
 import { bodyCoverage } from "@/lib/publish/verify/coverage";
 import { MARKDOWN_LINK_SCHEMES } from "@/lib/config/constants";
+import { copy } from "@/lib/presentation/copy";
 import { renderMarkdownHtml } from "@/lib/publish/render/markdown";
 
 const BODY = [
@@ -40,11 +41,11 @@ const BODY = [
 describe("the 24-hour check still reads the same body it compares against", () => {
   it("every word of the draft survives the conversion, so a correctly published page reads as complete", () => {
     // What the destination now receives, read back as a live page would be.
-    expect(bodyCoverage(renderMarkdownHtml(BODY), BODY)).toBe(1);
+    expect(bodyCoverage(renderMarkdownHtml(BODY, copy), BODY)).toBe(1);
   });
 
   it("it is not worse than sending the Markdown raw — the conversion adds words to no one's page and loses none", () => {
-    expect(bodyCoverage(renderMarkdownHtml(BODY), BODY)).toBeGreaterThanOrEqual(
+    expect(bodyCoverage(renderMarkdownHtml(BODY, copy), BODY)).toBeGreaterThanOrEqual(
       bodyCoverage(BODY, BODY)
     );
   });
@@ -58,7 +59,7 @@ describe("the 24-hour check still reads the same body it compares against", () =
 
 describe("the sanitisation rule is the escaping, and it is total", () => {
   it("markup in a body is text on the page, never markup", () => {
-    const html = renderMarkdownHtml('<script>alert(1)</script> and <img onerror="x">');
+    const html = renderMarkdownHtml('<script>alert(1)</script> and <img onerror="x">', copy);
     expect(html).not.toContain("<script>");
     expect(html).not.toContain("<img");
     expect(html).toContain("&lt;script&gt;");
@@ -66,12 +67,12 @@ describe("the sanitisation rule is the escaping, and it is total", () => {
   });
 
   it("an HTML comment in a body cannot smuggle one out", () => {
-    expect(renderMarkdownHtml("before <!-- hidden --> after")).not.toContain("<!--");
+    expect(renderMarkdownHtml("before <!-- hidden --> after", copy)).not.toContain("<!--");
   });
 
   it("the elements it can emit are the closed set the serialiser names, and no other", () => {
     const emitted = new Set(
-      [...renderMarkdownHtml(BODY).matchAll(/<([a-z][a-z0-9]*)\b/g)].map((m) => m[1])
+      [...renderMarkdownHtml(BODY, copy).matchAll(/<([a-z][a-z0-9]*)\b/g)].map((m) => m[1])
     );
     expect([...emitted].sort()).toEqual(
       ["a", "blockquote", "code", "em", "h1", "h2", "hr", "li", "ol", "p", "pre", "strong", "ul"].filter(
@@ -102,14 +103,14 @@ describe("the sanitisation rule is the escaping, and it is total", () => {
     // from the other end — a body can neither forge nor override them.
     const withTable = `${BODY}\n\n| Plan | Price |\n| --- | ---: |\n| Basic | $85 |`;
     const attributes = new Set(
-      [...renderMarkdownHtml(withTable).matchAll(/<[a-z][a-z0-9]*\s+([a-z-]+)=/g)].map((m) => m[1])
+      [...renderMarkdownHtml(withTable, copy).matchAll(/<[a-z][a-z0-9]*\s+([a-z-]+)=/g)].map((m) => m[1])
     );
     for (const attribute of attributes) {
       expect(["href", "class", "tabindex", "role", "aria-label"]).toContain(attribute);
     }
     // The three new ones are constants, so they are the same bytes every
     // time and never carry a word the body chose.
-    const html = renderMarkdownHtml(withTable);
+    const html = renderMarkdownHtml(withTable, copy);
     expect(html).toContain('<div tabindex="0" role="group" aria-label="');
     expect(html).toContain('<pre tabindex="0">');
   });
@@ -117,14 +118,14 @@ describe("the sanitisation rule is the escaping, and it is total", () => {
 
 describe("the address policy is an allowlist, and it is the pinned one", () => {
   it.each([...MARKDOWN_LINK_SCHEMES])("a %s address becomes a link", (scheme) => {
-    const html = renderMarkdownHtml(`[label](${scheme}example.com/x)`);
+    const html = renderMarkdownHtml(`[label](${scheme}example.com/x)`, copy);
     expect(html).toContain(`href="${scheme}example.com/x"`);
   });
 
   it.each(["javascript:", "data:text/html;base64,", "vbscript:", "file://"])(
     "a %s address is not a link at all — the label renders and nothing becomes clickable",
     (scheme) => {
-      const html = renderMarkdownHtml(`[label](${scheme}whatever)`);
+      const html = renderMarkdownHtml(`[label](${scheme}whatever)`, copy);
       expect(html).not.toContain("href");
       expect(html).not.toContain(scheme);
       expect(html).toContain("label");
@@ -138,15 +139,15 @@ describe("the address policy is an allowlist, and it is the pinned one", () => {
 
 describe("the conversion is deterministic", () => {
   it("the same body renders to the same bytes, every time", () => {
-    expect(renderMarkdownHtml(BODY)).toBe(renderMarkdownHtml(BODY));
+    expect(renderMarkdownHtml(BODY, copy)).toBe(renderMarkdownHtml(BODY, copy));
   });
 
   it("a body carrying no Markdown at all is one paragraph and nothing else", () => {
-    expect(renderMarkdownHtml("Just a sentence.")).toBe("<p>Just a sentence.</p>");
+    expect(renderMarkdownHtml("Just a sentence.", copy)).toBe("<p>Just a sentence.</p>");
   });
 
   it("an empty body renders to nothing rather than to an empty element", () => {
-    expect(renderMarkdownHtml("")).toBe("");
+    expect(renderMarkdownHtml("", copy)).toBe("");
   });
 });
 
@@ -160,7 +161,7 @@ describe("a link inside a word renders as the word", () => {
     const page = stored.pages.find((each) => each.liveUrl.endsWith("/reachkit-vs-aeo-engine"))!;
     expect(page.markdown).toContain("For a B[2](https://reachkit.app/pricing)B SaaS");
 
-    const html = renderMarkdownHtml(page.markdown);
+    const html = renderMarkdownHtml(page.markdown, copy);
     expect(html).toContain("For a B2B SaaS");
     expect(html).not.toMatch(/<a [^>]*>2<\/a>/);
     // A link with a space either side still renders as one.
@@ -168,7 +169,7 @@ describe("a link inside a word renders as the word", () => {
   });
 
   it("any label glued to a letter or digit is unwrapped, at either edge", () => {
-    expect(renderMarkdownHtml("Rival[Co](https://rival.example/a) sells it")).toBe("<p>RivalCo sells it</p>");
-    expect(renderMarkdownHtml("the [plan](https://rival.example/p)s compared")).toBe("<p>the plans compared</p>");
+    expect(renderMarkdownHtml("Rival[Co](https://rival.example/a) sells it", copy)).toBe("<p>RivalCo sells it</p>");
+    expect(renderMarkdownHtml("the [plan](https://rival.example/p)s compared", copy)).toBe("<p>the plans compared</p>");
   });
 });

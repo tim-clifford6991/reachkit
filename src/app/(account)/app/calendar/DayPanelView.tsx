@@ -19,7 +19,7 @@ import type React from "react";
 import Link from "next/link";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { ArrowLeft, ExternalLink } from "lucide-react";
-import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { fill } from "@/lib/presentation/copy/fill";
 import { actionsFor, type DayCommand, type DestinationStanding } from "./actions";
 import { DayStateBadge } from "./DayCard";
 import { STAGE_OF } from "./stages";
@@ -31,17 +31,18 @@ import type { DayCell } from "./month";
 import type { CardModel, PaneFact, PaneModel } from "./week-screen";
 import type { Brief } from "./brief";
 import { SourcedBody } from "./PageSources";
+import type { CalendarWords } from "./words";
 
 /** This Week draws every stage. */
 const ALL = "all" as const;
 import type { State } from "@/lib/publish/types";
 
 /** What each write says when it lands; a refusal says the one thing every refusal has in common. */
-export const ANSWER_COPY_KEY: Readonly<Record<DayCommand, CopyKey>> = Object.freeze({
+export const ANSWER_COPY_KEY = Object.freeze({
   skip: "calendar.answer.skip",
   veto: "calendar.answer.veto",
   regenerate: "calendar.answer.regenerate",
-});
+} as const satisfies Record<DayCommand, string>);
 
 /** The writes the pane can ask for. All three are §9 edges and go to the state machine through the seam. */
 export function ask(command: DayCommand, draftId: string): ReturnType<typeof publishing.skip> {
@@ -62,6 +63,7 @@ function DayActions(p: {
   takeDown: string | null;
   /** Only the commands: a day with nothing written has nothing to open. */
   commandsOnly?: boolean;
+  words: CalendarWords;
 }): React.JSX.Element | null {
   const actions = actionsFor(p.cell, p.destination).filter((action) => p.commandsOnly !== true || action.kind === "command");
   if (actions.length === 0 && p.takeDown === null) return null;
@@ -81,8 +83,8 @@ function DayActions(p: {
                 data-testid={`day-action-${action.key}`}
               >
                 <ExternalLink aria-hidden className="size-4" />
-                {copy(action.key)}
-                <span className="sr-only"> {copy("draft.live.new-tab")}</span>
+                {p.words[action.key]}
+                <span className="sr-only"> {p.words["draft.live.new-tab"]}</span>
               </a>
             );
           }
@@ -93,7 +95,7 @@ function DayActions(p: {
               className={`btn min-h-11 ${p.cell.page?.stage === "live" ? "btn-ghost" : "btn-primary"}`}
               data-testid={`day-action-${action.key}`}
             >
-              {copy(action.key)}
+              {p.words[action.key]}
             </Link>
           );
         }
@@ -108,11 +110,11 @@ function DayActions(p: {
             onClick={() => p.onCommand(action.command, action.draftId)}
           >
             {p.pressed === action.command ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
-            {copy(action.key)}
+            {p.words[action.key]}
           </button>
         );
       })}
-      {p.takeDown === null ? null : <TakeDownControl draftId={p.takeDown} mode="stop" words={stopWords()} />}
+      {p.takeDown === null ? null : <TakeDownControl draftId={p.takeDown} mode="stop" words={stopWords(p.words)} />}
     </div>
   );
 }
@@ -131,6 +133,7 @@ function Panel(p: {
   takesFocus: boolean;
   onClose: () => void;
   children: React.ReactNode;
+  words: CalendarWords;
 }): React.JSX.Element {
   const back = useRef<HTMLButtonElement>(null);
   const takesFocus = p.takesFocus;
@@ -165,11 +168,11 @@ function Panel(p: {
       <div className="card-body min-w-0 gap-3 p-4 lg:min-h-0 lg:overflow-y-auto">
         <button ref={back} type="button" className="btn btn-ghost btn-sm self-start lg:hidden" data-testid="day-panel-close" onClick={p.onClose}>
           <ArrowLeft aria-hidden className="size-4" />
-          {copy("draft.back")}
+          {p.words["draft.back"]}
         </button>
         <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="day-head" aria-live="polite">
           <span className="num min-w-0 text-xs opacity-70">{p.date}</span>
-          <DayStateBadge cell={p.cell} filter={ALL} />
+          <DayStateBadge cell={p.cell} filter={ALL} words={p.words} />
           {p.host == null ? null : <span className="num ms-auto min-w-0 text-xs opacity-70 wrap-anywhere">{p.host}</span>}
         </div>
         {p.children}
@@ -187,9 +190,10 @@ export function DayPanelView(p: {
   /** The pane covers the list, so it takes the focus. */
   takesFocus?: boolean;
   onClose: () => void;
+  words: CalendarWords;
 }): React.JSX.Element {
   const { card } = p;
-  const frame = { card, hiddenOnPhone: p.hiddenOnPhone ?? false, takesFocus: p.takesFocus ?? false, onClose: p.onClose };
+  const frame = { card, hiddenOnPhone: p.hiddenOnPhone ?? false, takesFocus: p.takesFocus ?? false, onClose: p.onClose, words: p.words };
   const pane = card.pane;
   const page = card.cell.page;
   if (pane.kind === "page" && page !== null) {
@@ -201,8 +205,8 @@ export function DayPanelView(p: {
         <DayTitle title={pane.title} label={pane.titleLabel} />
         {pane.next === null ? null : <p className="grow-0 text-sm" data-testid="day-next">{pane.next}</p>}
         {pane.moved === null ? null : <p className="grow-0 text-sm">{pane.moved}</p>}
-        <PlannedStop cell={card.cell} />
-        <ChosenAndRead facts={pane.facts} brief={pane.brief} />
+        <PlannedStop cell={card.cell} words={p.words} />
+        <ChosenAndRead facts={pane.facts} brief={pane.brief} words={p.words} />
       </Panel>
     );
   }
@@ -217,7 +221,7 @@ export function DayPanelView(p: {
           </p>
         ))}
       </div>
-      {writing === undefined ? null : <ChosenAndRead facts={writing.facts} brief={writing.brief} />}
+      {writing === undefined ? null : <ChosenAndRead facts={writing.facts} brief={writing.brief} words={p.words} />}
     </Panel>
   );
 }
@@ -234,36 +238,36 @@ function DayTitle(p: { title: string; label: string | undefined }): React.JSX.El
 }
 
 /** Why the page was chosen, its search, and what has been read for it: a planned day's and a writing day's alike. */
-function ChosenAndRead(p: { facts: readonly PaneFact[]; brief: Brief }): React.JSX.Element {
+function ChosenAndRead(p: { facts: readonly PaneFact[]; brief: Brief; words: CalendarWords }): React.JSX.Element {
   return (
     <>
-      <WhyWeChose brief={p.brief} />
+      <WhyWeChose brief={p.brief} words={p.words} />
       {p.facts.length === 0 ? null : (
-        <Section heading={copy("calendar.pane.search.heading")}>
+        <Section heading={p.words["calendar.pane.search.heading"]}>
           <Facts facts={p.facts} testId="day-facts" />
         </Section>
       )}
-      <WhatWeRead brief={p.brief} />
+      <WhatWeRead brief={p.brief} words={p.words} />
     </>
   );
 }
 
 /** A planned day that already has its row offers its stop, as the actions allow; one with no draft, the mail's signed stop. */
-function PlannedStop(p: { cell: DayCell }): React.JSX.Element | null {
+function PlannedStop(p: { cell: DayCell; words: CalendarWords }): React.JSX.Element | null {
   const [busy, startTransition] = useTransition();
   const [pressed, setPressed] = useState<DayCommand | null>(null);
   const href = p.cell.page?.stopHref;
   if (href !== undefined) {
-    return <Link href={href} className="btn btn-ghost btn-warning min-h-11 self-start" data-testid="day-action-calendar.week.stop">{copy("calendar.week.stop")}</Link>;
+    return <Link href={href} className="btn btn-ghost btn-warning min-h-11 self-start" data-testid="day-action-calendar.week.stop">{p.words["calendar.week.stop"]}</Link>;
   }
   function command(asked: DayCommand, draftId: string): void {
     setPressed(asked);
     startTransition(async () => {
       const outcome = await ask(asked, draftId);
-      say(copy(outcome.ok ? ANSWER_COPY_KEY[asked] : "calendar.answer.refused"), outcome.ok ? "ok" : "bad");
+      say(p.words[outcome.ok ? ANSWER_COPY_KEY[asked] : "calendar.answer.refused"], outcome.ok ? "ok" : "bad");
     });
   }
-  return <DayActions cell={p.cell} destination={null} onCommand={command} busy={busy} pressed={busy ? pressed : null} takeDown={null} commandsOnly />;
+  return <DayActions cell={p.cell} destination={null} onCommand={command} busy={busy} pressed={busy ? pressed : null} takeDown={null} commandsOnly words={p.words} />;
 }
 
 /** The arm for a written or live page, and the one place on this screen that owns a write in flight. */
@@ -276,6 +280,7 @@ function PageDayPanel(p: {
   hiddenOnPhone: boolean;
   takesFocus: boolean;
   onClose: () => void;
+  words: CalendarWords;
 }): React.JSX.Element {
   const { card, pane } = p;
   const page = card.cell.page!;
@@ -288,7 +293,7 @@ function PageDayPanel(p: {
     startTransition(async () => {
       expect(COMMAND_TARGET[asked]);
       const outcome = await ask(asked, draftId);
-      say(copy(outcome.ok ? ANSWER_COPY_KEY[asked] : "calendar.answer.refused"), outcome.ok ? "ok" : "bad");
+      say(p.words[outcome.ok ? ANSWER_COPY_KEY[asked] : "calendar.answer.refused"], outcome.ok ? "ok" : "bad");
     });
   }
 
@@ -301,7 +306,7 @@ function PageDayPanel(p: {
   const takeDown = page.stage === "live" && page.liveUrl !== null && page.draftId !== null ? page.draftId : null;
 
   return (
-    <Panel card={card} cell={shown} date={pane.date} host={pane.host} hiddenOnPhone={p.hiddenOnPhone} takesFocus={p.takesFocus} onClose={p.onClose}>
+    <Panel card={card} cell={shown} date={pane.date} host={pane.host} hiddenOnPhone={p.hiddenOnPhone} takesFocus={p.takesFocus} onClose={p.onClose} words={p.words}>
       <h2 className="card-title min-w-0 wrap-anywhere" data-testid="day-title">
         {pane.title}
       </h2>
@@ -313,7 +318,7 @@ function PageDayPanel(p: {
         </p>
       ))}
       {pane.next === null ? null : <p className="grow-0 text-sm" data-testid="day-next">{pane.next}</p>}
-      <DayActions cell={shown} destination={p.destination} onCommand={command} busy={busy} pressed={busy ? pressed : null} takeDown={stage === null ? null : takeDown} />
+      <DayActions cell={shown} destination={p.destination} onCommand={command} busy={busy} pressed={busy ? pressed : null} takeDown={stage === null ? null : takeDown} words={p.words} />
       {pane.why === null ? null : <p className="grow-0 text-sm">{pane.why}</p>}
       {pane.adds === null ? null : <p className="grow-0 text-sm" data-testid="day-adds">{pane.adds}</p>}
       {pane.unread !== null ? (
@@ -321,14 +326,14 @@ function PageDayPanel(p: {
           {pane.unread}
         </p>
       ) : p.body === undefined ? null : pane.sources !== null ? (
-        <SourcedBody sources={pane.sources} draftId={pane.draftId} label={copy("calendar.pane.body.label", { title: pane.title })}>
+        <SourcedBody sources={pane.sources} draftId={pane.draftId} words={p.words} label={fill(p.words["calendar.pane.body.label"], { title: pane.title })}>
           {p.body}
         </SourcedBody>
       ) : (
         <div
           className="prose min-w-0 max-w-none border-t border-base-300 pt-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
           tabIndex={0}
-          aria-label={copy("calendar.pane.body.label", { title: pane.title })}
+          aria-label={fill(p.words["calendar.pane.body.label"], { title: pane.title })}
           data-testid="day-body"
         >
           {p.body}
@@ -362,11 +367,11 @@ function Facts(p: { facts: readonly { label: string; value: string; mono?: boole
 }
 
 /** Each stored reason as one sentence, then the parts that lowered its rank as a quiet note. */
-function WhyWeChose(p: { brief: Brief }): React.JSX.Element | null {
+function WhyWeChose(p: { brief: Brief; words: CalendarWords }): React.JSX.Element | null {
   const { reasons, notes } = p.brief;
   if (reasons.length === 0 && notes.length === 0) return null;
   return (
-    <Section heading={copy("calendar.pane.why.heading")}>
+    <Section heading={p.words["calendar.pane.why.heading"]}>
       <ul className="list min-w-0" data-testid="day-why">
         {reasons.map((reason) => (
           <li key={reason.text + (reason.link?.words ?? "")} className="list-row min-w-0 px-0 py-1.5 text-sm">
@@ -377,7 +382,7 @@ function WhyWeChose(p: { brief: Brief }): React.JSX.Element | null {
                   {/* eslint-disable-next-line local/no-plain-app-link -- the customer's own page, not a screen of the app */}
                   <a href={reason.link.href} target="_blank" rel="noopener noreferrer" className="link">
                     {reason.link.words}
-                    <span className="sr-only"> {copy("draft.live.new-tab")}</span>
+                    <span className="sr-only"> {p.words["draft.live.new-tab"]}</span>
                   </a>
                   {reason.link.after}
                 </>
@@ -396,11 +401,11 @@ function WhyWeChose(p: { brief: Brief }): React.JSX.Element | null {
 }
 
 /** What has been read for the search, only where the week stored its research: the counts, then each page's host. */
-function WhatWeRead(p: { brief: Brief }): React.JSX.Element | null {
+function WhatWeRead(p: { brief: Brief; words: CalendarWords }): React.JSX.Element | null {
   const research = p.brief.research;
   if (research === null) return null;
   return (
-    <Section heading={copy("calendar.pane.research.heading")}>
+    <Section heading={p.words["calendar.pane.research.heading"]}>
       {research.line === null ? null : <p className="grow-0 text-sm">{research.line}</p>}
       {research.counts.length === 0 ? null : <Facts facts={research.counts} />}
       {research.pages.length === 0 ? null : (
@@ -409,7 +414,7 @@ function WhatWeRead(p: { brief: Brief }): React.JSX.Element | null {
             <li key={page.url} className="list-row min-w-0 px-0 py-0 text-sm">
               <a href={page.url} target="_blank" rel="noopener noreferrer" className="link inline-flex min-h-6 min-w-0 items-center wrap-anywhere">
                 {page.host}
-                <span className="sr-only"> {copy("draft.live.new-tab")}</span>
+                <span className="sr-only"> {p.words["draft.live.new-tab"]}</span>
               </a>
             </li>
           ))}

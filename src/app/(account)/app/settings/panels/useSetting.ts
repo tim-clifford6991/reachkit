@@ -18,16 +18,12 @@
 "use client";
 
 import { useCallback, useState, useTransition } from "react";
-import { copy, type CopyKey } from "@/lib/presentation/copy";
+import type { Words } from "@/lib/presentation/copy/fill";
 import { say } from "../../../../_toast/say";
-import { SETTING_ANSWER_INITIAL, type SettingAnswer, type SettingEffect } from "../panel-state";
+import { SAVED_COPY_KEY, SETTING_ANSWER_INITIAL, type SETTING_KEYS, type SettingAnswer } from "../panel-state";
 
-/** Which sentence a saved setting earns. Total over the effects, so a
- *  third kind of effect cannot ship without a written line. */
-const SAVED_COPY_KEY: Readonly<Record<SettingEffect, CopyKey>> = Object.freeze({
-  now: "settings.answer.saved",
-  "next-page": "settings.answer.saved-next-page",
-});
+/** The three sentences a write answers in, read by the caller's server parent. */
+export type SettingWords = Words<(typeof SETTING_KEYS)[number]>;
 
 export interface SettingWriter {
   /** Ask for a write. The form carries the fields the action reads; this
@@ -53,7 +49,7 @@ export interface SettingWriter {
   saved: boolean;
 }
 
-export function useSetting(): SettingWriter {
+export function useSetting(words: SettingWords): SettingWriter {
   const [answer, setAnswer] = useState<SettingAnswer>(SETTING_ANSWER_INITIAL);
   const [busy, startWriting] = useTransition();
 
@@ -70,12 +66,12 @@ export function useSetting(): SettingWriter {
         );
         setAnswer(next);
         say(
-          next.answer === "saved" ? copy(SAVED_COPY_KEY[next.effect]) : copy("settings.answer.refused"),
+          next.answer === "saved" ? words[SAVED_COPY_KEY[next.effect]] : words["settings.answer.refused"],
           next.answer === "saved" ? "ok" : "bad"
         );
       });
     },
-    []
+    [words]
   );
 
   return { press, busy, saved: answer.answer === "saved" };

@@ -26,7 +26,6 @@ import type React from "react";
 import { Suspense, use } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { copy } from "@/lib/presentation/copy";
 import {
   DESTINATIONS,
   DESTINATION_COPY_KEY,
@@ -35,6 +34,7 @@ import {
   destinationOf,
 } from "./destinations";
 import { DESTINATION_ICON } from "./SidebarNav";
+import type { NavWords } from "./words";
 
 /** The count, once it is known — the dock's own copy of the panel's rule
  *  (issue 912). The three links are the phone's menu and have no read
@@ -56,13 +56,14 @@ function DockCount(p: { waiting: Promise<number> }): React.JSX.Element | null {
 export function AppDock(p: {
   /** The count, as a promise: the dock does not wait for it (issue 912). */
   waiting: Promise<number>;
+  words: NavWords;
 }): React.JSX.Element {
   const current = destinationOf(usePathname());
 
   return (
     <nav
       className="dock dock-sm inset-x-3 bottom-3 w-auto rounded-box border border-base-300 bg-base-100/90 shadow-sm backdrop-blur-md lg:hidden"
-      aria-label={copy("shell.workspace")}
+      aria-label={p.words["shell.workspace"]}
       data-testid="shell-dock"
     >
       {DESTINATIONS.map((destination) => {
@@ -92,7 +93,7 @@ export function AppDock(p: {
                 </Suspense>
               )}
             </span>
-            <span className="dock-label truncate text-(length:--t-eyebrow)">{copy(DESTINATION_COPY_KEY[destination])}</span>
+            <span className="dock-label truncate text-(length:--t-eyebrow)">{p.words[DESTINATION_COPY_KEY[destination]]}</span>
           </Link>
         );
       })}

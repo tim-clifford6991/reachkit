@@ -13,6 +13,7 @@ import { SETTINGS_TAB_HREF } from "../settings/tabs";
 import { CategoryChoice } from "./CategoryChoice";
 import { PassSteps, stepsFor } from "./PassSteps";
 import { OnboardingPanel } from "./OnboardingPanel";
+import { passWords } from "./words";
 import type { OnboardingState } from "./onboarding";
 import type { CategoryChoiceModel } from "./remeasure";
 import { formatTime } from "./format";
@@ -56,6 +57,7 @@ export function OnboardingStatus(p: {
       since={p.state.since}
       timeZone={p.timeZone}
       channel={p.channel}
+      words={passWords()}
     />
   );
 }

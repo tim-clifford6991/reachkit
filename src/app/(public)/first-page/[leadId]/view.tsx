@@ -152,7 +152,7 @@ function WrittenPage(p: { state: Written }): React.JSX.Element {
         </div>
         <figcaption className="text-base-content/70 text-xs">{copy("first-page.caption")}</figcaption>
         <CopyPage
-          html={renderMarkdownHtml(markdown)}
+          html={renderMarkdownHtml(markdown, copy)}
           markdown={markdown}
           words={{
             label: copy("first-page.copy"),

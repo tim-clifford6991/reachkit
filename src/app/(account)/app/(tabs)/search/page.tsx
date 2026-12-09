@@ -80,7 +80,7 @@ export default async function SearchTabPage(p: { searchParams: Promise<Record<st
         <TabHead title={copy("overview.google.title")} testId="search" lead={copy("overview.google.lead")} measured={null} />
         {live === 0 ? null : (
           <Suspense fallback={null}>
-            <GoogleFilter labels={labels} />
+            <GoogleFilter label={copy("overview.google.filter.label")} labels={labels} />
           </Suspense>
         )}
       </div>

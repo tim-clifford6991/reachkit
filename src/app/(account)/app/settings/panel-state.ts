@@ -57,6 +57,10 @@ export const OFF = "off";
 
 export type SettingEffect = "now" | "next-page";
 
+/** Which sentence a saved setting earns, total over the effects so a third cannot ship unwritten; then the one refusal. */
+export const SAVED_COPY_KEY = Object.freeze({ now: "settings.answer.saved", "next-page": "settings.answer.saved-next-page" } as const);
+export const SETTING_KEYS = [...Object.values(SAVED_COPY_KEY), "settings.answer.refused"] as const;
+
 export type SettingAnswer =
   /** Nothing pressed yet in this render. */
   | { answer: "idle" }

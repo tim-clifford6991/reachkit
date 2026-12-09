@@ -27,7 +27,6 @@ import { Suspense, use } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Calendar, House, Settings, type LucideIcon } from "lucide-react";
-import { copy } from "@/lib/presentation/copy";
 import {
   DESTINATIONS,
   DESTINATION_COPY_KEY,
@@ -36,6 +35,7 @@ import {
   destinationOf,
   type Destination,
 } from "./destinations";
+import type { NavWords } from "./words";
 
 /** Each destination's glyph. A `Record` over the one tuple, so a fourth
  *  destination without a glyph is a compile error. */
@@ -89,6 +89,7 @@ export function SidebarNav(p: {
   waiting: Promise<number>;
   /** The collapsed icon rail's arm: the same three links, icon only. */
   rail?: boolean;
+  words: NavWords;
 }): React.JSX.Element {
   const current = destinationOf(usePathname());
   const rail = p.rail === true;
@@ -99,14 +100,14 @@ export function SidebarNav(p: {
   return (
     <nav
       className="min-w-0"
-      aria-label={copy("shell.workspace")}
+      aria-label={p.words["shell.workspace"]}
       data-testid={rail ? "shell-rail-nav" : "shell-sidebar-nav"}
     >
       <ul className={rail ? "menu gap-1 p-0" : "menu w-full gap-1 p-0"}>
         {DESTINATIONS.map((destination) => {
           const Icon = DESTINATION_ICON[destination];
           const here = destination === current;
-          const word = copy(DESTINATION_COPY_KEY[destination]);
+          const word = p.words[DESTINATION_COPY_KEY[destination]];
           const carries = destination === WAITING_ON;
           return (
             <li key={destination}>

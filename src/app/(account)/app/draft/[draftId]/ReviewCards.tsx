@@ -7,11 +7,12 @@
 import type React from "react";
 import { Check, Info, LoaderCircle, Minus, X } from "lucide-react";
 import { WARNING_RULES } from "@/lib/generate/rules/types";
-import { copy } from "@/lib/presentation/copy";
+import { fill } from "@/lib/presentation/copy/fill";
 import type { CheckList, CheckRow, CheckStatus } from "./checks";
 import { pageLinksEmpty, type LinkGroup, type LinkLive, type PageLink, type PageLinks } from "./links-panel";
 import { targetReadings } from "../../calendar/target-readings";
 import type { DraftTarget, PageAdds, Publisher } from "./model";
+import type { DraftWords } from "./words";
 
 /** The card the live screen's figures and the loading state stand in. */
 export const NOTE = Object.freeze({
@@ -59,6 +60,7 @@ export function SearchResult(p: {
   title: string;
   description: string;
   publisher: Publisher;
+  words: DraftWords;
 }): React.JSX.Element {
   return (
     <section className="flex min-w-0 flex-col gap-2" data-testid="draft-search-result">
@@ -84,7 +86,7 @@ export function SearchResult(p: {
           </span>
         )}
       </div>
-      <p className="text-xs text-base-content/70">{copy("draft.search-result.caption")}</p>
+      <p className="text-xs text-base-content/70">{p.words["draft.search-result.caption"]}</p>
     </section>
   );
 }
@@ -93,22 +95,22 @@ const FIT_COPY = Object.freeze({ answer: "draft.why.fit.answer", helps: "draft.w
 
 /** The search the page is for: its fit, how often it is searched and who answers it today, each stored on the
  *  opportunity when the page was chosen; nothing is re-measured. */
-export function SearchFacts(p: { target: Extract<DraftTarget, { kind: "target" }> }): React.JSX.Element {
+export function SearchFacts(p: { target: Extract<DraftTarget, { kind: "target" }>; words: DraftWords }): React.JSX.Element {
   const facts = p.target.target;
   const { volume } = targetReadings(facts);
   const fit = p.target.why?.fit ?? null;
   const rival = p.target.why?.rival ?? null;
   return (
     <section className={NOTE.inner} data-testid="draft-search">
-      {fit === null ? null : <p className="text-sm">{copy(FIT_COPY[fit])}</p>}
+      {fit === null ? null : <p className="text-sm">{p.words[FIT_COPY[fit]]}</p>}
       <dl className="grid min-w-0 grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
-        <dt className="text-base-content/70">{copy("draft.search.query")}</dt>
+        <dt className="text-base-content/70">{p.words["draft.search.query"]}</dt>
         <dd className="num min-w-0 wrap-anywhere">{facts.search}</dd>
-        <dt className="text-base-content/70">{copy("draft.search.volume")}</dt>
+        <dt className="text-base-content/70">{p.words["draft.search.volume"]}</dt>
         <dd className="min-w-0 wrap-anywhere">{volume.isDash ? (volume.line ?? volume.text) : volume.text}</dd>
         {rival === null ? null : (
           <>
-            <dt className="text-base-content/70">{copy("draft.search.rival")}</dt>
+            <dt className="text-base-content/70">{p.words["draft.search.rival"]}</dt>
             <dd className="num min-w-0 wrap-anywhere">{rival}</dd>
           </>
         )}
@@ -130,7 +132,7 @@ export function SearchFacts(p: { target: Extract<DraftTarget, { kind: "target" }
  * **Absent on a page written before the list was made**, like the card
  * above it: no list is not a page that adds nothing.
  */
-export function WhatAddsCard(p: { adds: PageAdds | undefined }): React.JSX.Element | null {
+export function WhatAddsCard(p: { adds: PageAdds | undefined; words: DraftWords }): React.JSX.Element | null {
   if (p.adds === undefined) return null;
   const { claims, ask } = p.adds;
 
@@ -138,7 +140,7 @@ export function WhatAddsCard(p: { adds: PageAdds | undefined }): React.JSX.Eleme
     <section className="min-w-0" data-testid="draft-adds">
       <div className={NOTE.inner}>
         <p className="text-sm text-base-content/70 wrap-anywhere">
-          {copy(claims.length === 0 ? "draft.adds.none" : "draft.adds.lead")}
+          {p.words[claims.length === 0 ? "draft.adds.none" : "draft.adds.lead"]}
         </p>
 
         {claims.length === 0 ? null : (
@@ -149,7 +151,7 @@ export function WhatAddsCard(p: { adds: PageAdds | undefined }): React.JSX.Eleme
                 {each.business ? (
                   <span className="list-col-wrap min-w-0">
                     <span className="badge badge-ghost h-auto max-w-full py-1 whitespace-normal wrap-anywhere">
-                      {copy("draft.adds.business")}
+                      {p.words["draft.adds.business"]}
                     </span>
                   </span>
                 ) : null}
@@ -160,7 +162,7 @@ export function WhatAddsCard(p: { adds: PageAdds | undefined }): React.JSX.Eleme
 
         {ask ? (
           <p className="min-w-0 border-t border-base-300 pt-3 text-sm wrap-anywhere" data-testid="draft-adds-ask">
-            {copy("draft.adds.ask")}
+            {p.words["draft.adds.ask"]}
           </p>
         ) : null}
       </div>
@@ -180,10 +182,10 @@ const LINK_LIVE: Readonly<Record<LinkLive, { key: "draft.links.live" | "draft.li
   pending: { key: "draft.links.pending", badge: "badge badge-ghost" },
 };
 
-function linkReason(link: PageLink): string {
+function linkReason(link: PageLink, w: DraftWords): string {
   return link.reason.kind === "topic"
-    ? copy("draft.links.why.topic", { words: link.reason.words })
-    : copy(`draft.links.why.${link.reason.kind}`);
+    ? fill(w["draft.links.why.topic"], { words: link.reason.words })
+    : w[`draft.links.why.${link.reason.kind}`];
 }
 
 /**
@@ -197,18 +199,18 @@ function linkReason(link: PageLink): string {
  * **Absent on a page with no link and nothing removed**, like the cards
  * above it.
  */
-export function LinksCard(p: { links: PageLinks }): React.JSX.Element | null {
+export function LinksCard(p: { links: PageLinks; words: DraftWords }): React.JSX.Element | null {
   if (pageLinksEmpty(p.links)) return null;
 
   return (
     <section className="min-w-0" data-testid="draft-links">
       <div className={NOTE.inner}>
-        <p className="text-sm text-base-content/70 wrap-anywhere">{copy("draft.links.lead")}</p>
+        <p className="text-sm text-base-content/70 wrap-anywhere">{p.words["draft.links.lead"]}</p>
 
         {LINK_GROUPS.map(({ group, title }) =>
           p.links[group].length === 0 ? null : (
             <div className="flex min-w-0 flex-col gap-1" key={group} data-testid={`draft-links-${group}`}>
-              <h3 className="eyebrow">{copy(title)}</h3>
+              <h3 className="eyebrow">{p.words[title]}</h3>
               <ul className="list bg-base-100 min-w-0 rounded-box">
                 {p.links[group].map((link) => (
                   <li className="list-row min-w-0" key={link.url}>
@@ -219,9 +221,9 @@ export function LinksCard(p: { links: PageLinks }): React.JSX.Element | null {
                           {readableAddress(link.url)}
                         </a>
                       </span>
-                      <span className="min-w-0 text-xs text-base-content/70 wrap-anywhere">{linkReason(link)}</span>
+                      <span className="min-w-0 text-xs text-base-content/70 wrap-anywhere">{linkReason(link, p.words)}</span>
                       <span className={`${LINK_LIVE[link.live].badge} h-auto max-w-full py-1 whitespace-normal wrap-anywhere`}>
-                        {copy(LINK_LIVE[link.live].key)}
+                        {p.words[LINK_LIVE[link.live].key]}
                       </span>
                     </span>
                   </li>
@@ -233,7 +235,7 @@ export function LinksCard(p: { links: PageLinks }): React.JSX.Element | null {
 
         {p.links.removed.length === 0 ? null : (
           <div className="flex min-w-0 flex-col gap-1" data-testid="draft-links-removed">
-            <h3 className="eyebrow">{copy("draft.links.removed")}</h3>
+            <h3 className="eyebrow">{p.words["draft.links.removed"]}</h3>
             <ul className="list bg-base-100 min-w-0 rounded-box">
               {p.links.removed.map((link) => (
                 <li className="list-row min-w-0" key={`${link.url}-${link.text}`}>
@@ -243,7 +245,7 @@ export function LinksCard(p: { links: PageLinks }): React.JSX.Element | null {
                       {readableAddress(link.url)}
                     </span>
                     <span className="min-w-0 text-xs text-base-content/70 wrap-anywhere">
-                      {copy(link.kind === "source" ? "draft.links.removed.source" : "draft.links.removed.site")}
+                      {p.words[link.kind === "source" ? "draft.links.removed.source" : "draft.links.removed.site"]}
                     </span>
                   </span>
                 </li>
@@ -268,24 +270,24 @@ const MARK: Readonly<Record<CheckStatus, { ring: string; Icon: typeof Check }>> 
 };
 
 /** What a row that is not a pass says under its sentence. */
-function statusLine(status: CheckStatus): string | null {
-  if (status === "skipped") return copy("draft.checks.status.skipped");
-  if (status === "failed") return copy("draft.checks.status.failed");
-  return status === "pending" ? copy("draft.claim.outstanding") : null;
+function statusLine(status: CheckStatus, w: DraftWords): string | null {
+  if (status === "skipped") return w["draft.checks.status.skipped"];
+  if (status === "failed") return w["draft.checks.status.failed"];
+  return status === "pending" ? w["draft.claim.outstanding"] : null;
 }
 
-function CheckItem(p: { row: CheckRow }): React.JSX.Element {
+function CheckItem(p: { row: CheckRow; words: DraftWords }): React.JSX.Element {
   // A warning failed is not a stop: its glyph and its line say so, not its colour alone.
   const warned = p.row.status === "failed" && WARNING_RULES.has(p.row.rule);
   const { ring, Icon } = warned ? { ring: QUIET, Icon: Info } : MARK[p.row.status];
-  const status = warned ? copy("draft.checks.status.warned") : statusLine(p.row.status);
+  const status = warned ? p.words["draft.checks.status.warned"] : statusLine(p.row.status, p.words);
   return (
     <li className="flex items-start gap-2.5" data-testid={`draft-check-${p.row.rule}`} data-status={p.row.status}>
       <span className={ring} aria-hidden>
         <Icon size={12} strokeWidth={2.5} />
       </span>
       <span className="flex min-w-0 flex-col">
-        <span className={p.row.status === "passed" ? undefined : "text-base-content/70"}>{copy(p.row.key, p.row.vars)}</span>
+        <span className={p.row.status === "passed" ? undefined : "text-base-content/70"}>{fill(p.words[p.row.key], p.row.vars)}</span>
         {status === null ? null : <span className="text-xs text-base-content/70">{status}</span>}
       </span>
     </li>
@@ -303,7 +305,7 @@ export const CHECKS_SHOWN = 5;
  * line, then the first rows and the rest one level further down, and how the
  * battery decides. The count is the battery's own (E10).
  */
-export function ChecksCard(p: { list: CheckList }): React.JSX.Element | null {
+export function ChecksCard(p: { list: CheckList; words: DraftWords }): React.JSX.Element | null {
   const { rows, counts } = p.list;
   if (rows.length === 0) return null;
   const ordered = [...rows].sort((a, b) => FIRST[a.status] - FIRST[b.status]);
@@ -314,27 +316,27 @@ export function ChecksCard(p: { list: CheckList }): React.JSX.Element | null {
       <div className={`${NOTE.inner} text-sm`}>
         <ul className="flex flex-col gap-2.5">
           {shown.map((row) => (
-            <CheckItem row={row} key={row.rule} />
+            <CheckItem row={row} key={row.rule} words={p.words} />
           ))}
         </ul>
         {rest.length === 0 ? null : (
           <details className="collapse collapse-arrow min-w-0 rounded-none" data-testid="draft-checks-more">
             <summary className="collapse-title min-h-0 p-0 pe-10 text-base-content/70">
-              {copy("draft.checks.more", { n: String(rest.length) })}
+              {fill(p.words["draft.checks.more"], { n: String(rest.length) })}
             </summary>
             <ul className="collapse-content flex flex-col gap-2.5 px-0 pt-2">
               {rest.map((row) => (
-                <CheckItem row={row} key={row.rule} />
+                <CheckItem row={row} key={row.rule} words={p.words} />
               ))}
             </ul>
           </details>
         )}
         {counts === null || counts.fixed === 0 ? null : (
           <p className="text-xs text-base-content/70" data-testid="draft-checks-fixed">
-            {copy("draft.checks.count.fixed", { n: counts.fixed })}
+            {fill(p.words["draft.checks.count.fixed"], { n: counts.fixed })}
           </p>
         )}
-        <p className="text-base-content/70">{copy("draft.checks.decided")}</p>
+        <p className="text-base-content/70">{p.words["draft.checks.decided"]}</p>
       </div>
     </section>
   );
