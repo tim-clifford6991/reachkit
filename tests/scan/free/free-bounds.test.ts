@@ -40,6 +40,9 @@ const { registerSpendAlertSink } = await import("@/lib/costs/daily");
 // ── The row store, as a PostgREST-shaped builder ────────────────────────
 
 let nextId = 0;
+/** While set, each read waits here until the test answers it, so reads can land in any order. */
+let held: (() => void)[] | null = null;
+let reads = 0;
 
 function builder(table: string) {
   const eq: [string, unknown][] = [];
@@ -70,7 +73,9 @@ function builder(table: string) {
     limit(n: number) {
       return {
         then(resolve: (value: { data: Row[]; error: null }) => unknown) {
-          return Promise.resolve({ data: matching().slice(0, n), error: null }).then(resolve);
+          const answer = () => Promise.resolve({ data: matching().slice(0, n), error: null }).then(resolve);
+          const queue = held;
+          return queue ? new Promise((r) => queue.push(() => r(answer()))) : answer();
         },
       };
     },
@@ -87,11 +92,11 @@ function builder(table: string) {
 }
 
 const client = {
-  from: (table: string) => builder(table),
+  from: (table: string) => (reads++, builder(table)),
   // The day's product-wide ledger (`fetches_spend_since`): nothing spent,
   // so the `daily` step's first question never refuses and what refuses
   // below can only be the bound under test.
-  rpc: async () => ({ data: 0, error: null }),
+  rpc: async () => (reads++, { data: 0, error: null }),
 } as unknown as ReturnType<typeof import("@/lib/db").dbAdmin>;
 
 const START = new Date("2026-09-18T00:00:00.000Z");
@@ -194,6 +199,39 @@ describe("one network's day (issue 885)", () => {
     await admitFreeScan({ domain: "one-more.example.com" as CanonicalDomain, network: NETWORK_A });
     await admitFreeScan({ domain: "one-more.example.com" as CanonicalDomain, network: NETWORK_A });
     expect(rows.length).toBe(before);
+  });
+});
+
+describe("the admission order", () => {
+  it("where two steps refuse at once, the earlier one in the order wins, whichever read lands first", async () => {
+    const at = START.toISOString();
+    for (let i = 0; i < FREE_BOUNDS.scansPerIpPerHour; i++) {
+      rows.push({ id: `held-${i}`, domain: "held.example.com", tier: "free", network_hash: NETWORK_A, created_at: at, status: i === 0 ? "running" : "done" });
+    }
+    held = [];
+    const asked = admitFreeScan({ domain: "next.example.com" as CanonicalDomain, network: NETWORK_A });
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    const queue = held;
+    held = null;
+    // Every bound's read is out before any is answered; the last asked is answered first.
+    expect(queue).toHaveLength(7);
+    for (const answer of queue.reverse()) answer();
+    expect(await asked).toMatchObject({ refuse: "in_flight", sameDomain: false });
+  });
+
+  it("with the kill switch on, nothing after it is read", async () => {
+    vi.stubEnv("KILL_SWITCH", "true");
+    vi.resetModules();
+    try {
+      const fresh = await import("@/lib/scan/admission");
+      reads = 0;
+      expect(await fresh.admitFreeScan({ domain: "next.example.com" as CanonicalDomain, network: NETWORK_A })).toEqual({ refuse: "switched_off" });
+      // The takedown list and the cooldown, which come before it.
+      expect(reads).toBe(2);
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
   });
 });
 

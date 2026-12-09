@@ -131,7 +131,8 @@ export default async function ScanAddressPage({
   const redirectTo = canonicalRedirect(raw);
   if (redirectTo !== null) permanentRedirect(redirectTo.redirectTo);
 
-  const state = await resolve(raw);
+  // Each read starts at once, so the report waits on the slowest, never on their sum.
+  const [state, taken, query] = await Promise.all([resolve(raw), takenNow(), searchParams]);
   // No `Surface` here. ADR-093 decision 6 puts one at every *screen* root,
   // and seven arms are seven screens with seven different band behaviours —
   // a long report that goes two columns at `medium`, and six short panes
@@ -139,8 +140,6 @@ export default async function ScanAddressPage({
   // `removed` arm brings its own from `_address/removal.tsx` (#28), so a
   // wrapper here would make two `[data-surface]` roots on that one arm.
   // A refused checkout from this report's offer comes back with its marker, and the offer states it in its own line.
-  const checkoutRefused = refusalIn((await searchParams)?.[CHECKOUT_QUERY_KEY]);
-  return (
-    <AddressView state={state} offer={{ refused: checkoutRefused, taken: await takenNow() }} />
-  );
+  const checkoutRefused = refusalIn(query?.[CHECKOUT_QUERY_KEY]);
+  return <AddressView state={state} offer={{ refused: checkoutRefused, taken }} />;
 }
