@@ -137,7 +137,7 @@ export function DraftScreen(p: {
   record?: React.ReactNode; // The page's own record, drawn on the server.
   /** The page's sources in This Week's own model; `null` where its body could not be read. */
   sources: SourcesModel | null;
-  planWhy: string | null; // The week's stored reason, written on the server.
+  planWhy: string | null; volumeLine: string | null; // The week's stored reason and the target's searches (REQ-004), written on the server.
   words: DraftWords;
 }): React.JSX.Element {
   const { view } = p;
@@ -810,7 +810,7 @@ export function DraftScreen(p: {
       panel: (
         <>
           <SearchResult title={text.title} description={text.description} publisher={view.publisher} words={p.words} />
-          {view.target.kind === "target" ? <SearchFacts target={view.target} words={p.words} /> : null}
+          {view.target.kind === "target" && p.volumeLine !== null ? <SearchFacts target={view.target} volume={p.volumeLine} words={p.words} /> : null}
         </>
       ),
     },

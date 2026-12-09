@@ -33,6 +33,7 @@ import { AiReads } from "./AiReads";
 import { DraftScreen } from "./DraftScreen";
 import { draftWords } from "./words";
 import { whySentenceOf } from "../../calendar/card-lines";
+import { targetReadings } from "../../calendar/target-readings";
 import { PageFacts } from "./PageFacts";
 import { PageRecordBlock } from "./PageRecordBlock";
 import { readDraft } from "./provider";
@@ -126,5 +127,7 @@ export default async function DraftPage(p: {
 
   const record = view.record === null ? undefined : <PageRecordBlock record={view.record} timeZone={view.timeZone} />;
   const planWhy = view.target.kind === "target" ? whySentenceOf(view.target.why?.planReason) : null;
-  return <DraftScreen view={view} generatedLabel={generated.label} facts={facts} reads={reads} record={record} sources={sources} planWhy={planWhy} words={draftWords()} />;
+  const volume = view.target.kind === "target" ? targetReadings(view.target.target).volume : null;
+  const volumeLine = volume === null ? null : volume.isDash ? (volume.line ?? volume.text) : volume.text;
+  return <DraftScreen view={view} generatedLabel={generated.label} facts={facts} reads={reads} record={record} sources={sources} planWhy={planWhy} volumeLine={volumeLine} words={draftWords()} />;
 }

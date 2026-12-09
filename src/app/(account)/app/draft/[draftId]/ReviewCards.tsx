@@ -10,7 +10,6 @@ import { WARNING_RULES } from "@/lib/generate/rules/types";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { CheckList, CheckRow, CheckStatus } from "./checks";
 import { pageLinksEmpty, type LinkGroup, type LinkLive, type PageLink, type PageLinks } from "./links-panel";
-import { targetReadings } from "../../calendar/target-readings";
 import type { DraftTarget, PageAdds, Publisher } from "./model";
 import type { DraftWords } from "./words";
 
@@ -95,9 +94,8 @@ const FIT_COPY = Object.freeze({ answer: "draft.why.fit.answer", helps: "draft.w
 
 /** The search the page is for: its fit, how often it is searched and who answers it today, each stored on the
  *  opportunity when the page was chosen; nothing is re-measured. */
-export function SearchFacts(p: { target: Extract<DraftTarget, { kind: "target" }>; words: DraftWords }): React.JSX.Element {
+export function SearchFacts(p: { target: Extract<DraftTarget, { kind: "target" }>; volume: string; words: DraftWords }): React.JSX.Element {
   const facts = p.target.target;
-  const { volume } = targetReadings(facts);
   const fit = p.target.why?.fit ?? null;
   const rival = p.target.why?.rival ?? null;
   return (
@@ -107,7 +105,7 @@ export function SearchFacts(p: { target: Extract<DraftTarget, { kind: "target" }
         <dt className="text-base-content/70">{p.words["draft.search.query"]}</dt>
         <dd className="num min-w-0 wrap-anywhere">{facts.search}</dd>
         <dt className="text-base-content/70">{p.words["draft.search.volume"]}</dt>
-        <dd className="min-w-0 wrap-anywhere">{volume.isDash ? (volume.line ?? volume.text) : volume.text}</dd>
+        <dd className="min-w-0 wrap-anywhere">{p.volume}</dd>
         {rival === null ? null : (
           <>
             <dt className="text-base-content/70">{p.words["draft.search.rival"]}</dt>
