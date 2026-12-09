@@ -411,10 +411,11 @@ export function billingSummaryOf(billing: BillingFacts, timeZone: string, now: D
         // be a second formatter, and the two would disagree the day one
         // of them was corrected.
         accessUntil: formatDayDate(billing.paidThrough, timeZone),
-        pagesOfflineOn: billing.pagesOfflineOn === null ? null : formatDayDate(billing.pagesOfflineOn, timeZone),
+        pagesOffline: billing.pagesOfflineOn === null ? null : { on: formatDayDate(billing.pagesOfflineOn, timeZone), past: billing.pagesOfflineOn.getTime() <= now.getTime() },
         paymentFailed: billing.paymentFailed,
         surfaceHref: billing.surfaceHref,
-        price: plan === null ? null : euros(plan.cents),
+        // Ended draws no amount: Start Again states the day's price.
+        price: plan === null || !live ? null : euros(plan.cents),
         customerSince: taken === null ? null : formatDayDate(taken, timeZone),
         place: place?.place ?? null,
         late: taken !== null && billing.founder?.late === true,

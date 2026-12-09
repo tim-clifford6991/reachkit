@@ -32,7 +32,7 @@ export const MAIL_STATUS_COPY = Object.freeze({
   "mail.paymentFailed.row.live.pill": "Still live",
   "mail.paymentFailed.row.price": "Your {price} launch price",
   "mail.paymentFailed.row.price.pill": "Still yours",
-  "mail.winback.heading": "Your Pages Can Go Live Again",
+  "mail.winback.heading": "Pick Up Where You Stopped",
   "mail.winback.badge": "Offline",
-  "mail.winback.line.priced": "Resume and we publish up to {weekPages} pages a week again, new or updated.",
+  "mail.winback.line.priced": "Your account, site and settings are saved. Start Again and we publish up to {weekPages} pages a week, new or updated.",
 }) satisfies CopyPartition;

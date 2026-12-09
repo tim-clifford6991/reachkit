@@ -608,8 +608,8 @@ export const MAIL_COPY = Object.freeze({
   "mail.cancellation.preheader": "Nothing more is charged.",
   "mail.cancellation.resume": "Changed your mind? Press Resume My Subscription in Settings › Account before {accessEndsOn}.",
   "mail.cancellation.line": "You keep full access until {accessEndsOn}, and nothing more is charged.",
-  "mail.winback.subject": "Your pages can go live again",
-  "mail.winback.preheader": "Your settings are saved. Resume and we start writing again.",
-  "mail.winback.action": "Resume My Subscription",
+  "mail.winback.subject": "Pick up where you stopped",
+  "mail.winback.preheader": "Same account, same site, same settings. Press Start Again and your weekly pages restart.",
+  "mail.winback.action": "Start Again",
   "mail.reason.winback": "Sent once, {days} days after your access ended. No more mail follows.",
 }) satisfies CopyPartition;

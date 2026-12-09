@@ -18,14 +18,13 @@ import { applyEnvFixture } from "../../mail/env-fixture";
 
 applyEnvFixture();
 
-const { portalLink, billingSummary, resumeSubscription, currentSession } = vi.hoisted(() => ({
+const { portalLink, startAgain, currentSession } = vi.hoisted(() => ({
   portalLink: vi.fn(),
-  billingSummary: vi.fn(),
-  resumeSubscription: vi.fn(),
+  startAgain: vi.fn(),
   currentSession: vi.fn(),
 }));
 
-vi.mock("@/lib/account/billing", () => ({ portalLink, billingSummary, resumeSubscription }));
+vi.mock("@/lib/account/billing", () => ({ portalLink, startAgain }));
 
 // #134: which account is acting is the session's, not the #35 stand-in.
 // Identity is doubled at the same seam and for the same reason billing is —
@@ -43,26 +42,6 @@ const { SIGNIN_PATH } = await import("@/lib/account/identity/addresses");
  *  would pass against a wiring that ignored the session entirely. */
 const SIGNED_IN_USER = "user-from-the-session";
 
-/** A `paidThrough` in the future / in the past, which is the only fact
- *  `resumePlan` branches on. */
-const AHEAD = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-const BEHIND = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-
-function summaryOf(paidThrough: Date): unknown {
-  return {
-    ok: true,
-    summary: {
-      state: "cancelled",
-      planKey: "plan.single",
-      priceKeys: [],
-      paidThrough,
-      cancelledAt: new Date(0),
-      planStatus: "active",
-      invoicesVia: "portal",
-    },
-  };
-}
-
 beforeEach(() => {
   // Re-implemented rather than reset: a `vi.fn` left with no implementation
   // returns `undefined`, and a test that then awaits it fails on a shape
@@ -71,8 +50,7 @@ beforeEach(() => {
     Promise.resolve({ userId: SIGNED_IN_USER, siteId: "site-1" })
   );
   portalLink.mockImplementation(() => Promise.resolve({ ok: true, url: "https://billing.stripe.test/session/abc" }));
-  billingSummary.mockImplementation(() => Promise.resolve(summaryOf(AHEAD)));
-  resumeSubscription.mockImplementation(() => Promise.resolve({ ok: true, paidThrough: AHEAD }));
+  startAgain.mockImplementation(() => Promise.resolve({ kind: "not_ended" }));
 });
 
 afterEach(() => {
@@ -135,7 +113,7 @@ describe("REQ-097 c6 — a session that cannot be produced", () => {
     portalLink.mockImplementation(() => Promise.resolve({ ok: false, reason: "vendor" }));
     await openBillingSurface();
     await cancelPlan();
-    expect(resumeSubscription).not.toHaveBeenCalled();
+    expect(startAgain).not.toHaveBeenCalled();
   });
 
   it("the arm carries no vendor string, no session URL and no reason", async () => {
@@ -145,40 +123,24 @@ describe("REQ-097 c6 — a session that cannot be produced", () => {
   });
 });
 
-describe("REQ-076 c6 — resume, before or after the paid-through date", () => {
-  it("before the date it is the portal: the subscription is still there to un-cancel", async () => {
-    billingSummary.mockImplementation(() => Promise.resolve(summaryOf(AHEAD)));
-    await expect(resumePlan()).resolves.toEqual({
-      done: "elsewhere",
-      href: "https://billing.stripe.test/session/abc",
-    });
-    expect(resumeSubscription).not.toHaveBeenCalled();
+describe("Resume before access ends, Start Again after it", () => {
+  it("before the end it is the portal: the subscription is still there to un-cancel", async () => {
+    await expect(resumePlan()).resolves.toEqual({ done: "elsewhere", href: "https://billing.stripe.test/session/abc" });
   });
 
-  it("after the date it calls `resumeSubscription()` — the portal has nothing to restart", async () => {
-    billingSummary.mockImplementation(() => Promise.resolve(summaryOf(BEHIND)));
+  it("after it, the restart Checkout, coming back to Settings › Account", async () => {
+    startAgain.mockImplementation(() => Promise.resolve({ kind: "checkout", url: "https://checkout.stripe.test/cs_1" }));
+    await expect(resumePlan()).resolves.toEqual({ done: "elsewhere", href: "https://checkout.stripe.test/cs_1" });
+    const [userId, returnTo] = startAgain.mock.calls[0] as [string, string];
+    expect([userId, new URL(returnTo).pathname]).toEqual([SIGNED_IN_USER, "/app/settings/account"]);
+    expect(portalLink).not.toHaveBeenCalled();
+  });
+
+  it("a restart already paid is shown here; one that fails is criterion 6's line", async () => {
+    startAgain.mockImplementation(() => Promise.resolve({ kind: "applied" }));
     await expect(resumePlan()).resolves.toEqual({ done: "here" });
-    expect(resumeSubscription).toHaveBeenCalledWith(SIGNED_IN_USER);
-    expect(portalLink).not.toHaveBeenCalled();
-  });
-
-  it("the date is read at the press, not taken from what the screen rendered", async () => {
-    billingSummary.mockImplementation(() => Promise.resolve(summaryOf(BEHIND)));
-    await resumePlan();
-    expect(billingSummary).toHaveBeenCalledWith(SIGNED_IN_USER);
-  });
-
-  it("a resume that fails is criterion 6's written line, never a reported success", async () => {
-    billingSummary.mockImplementation(() => Promise.resolve(summaryOf(BEHIND)));
-    resumeSubscription.mockImplementation(() => Promise.resolve({ ok: false, reason: "vendor" }));
+    startAgain.mockImplementation(() => Promise.resolve({ kind: "failed" }));
     await expect(resumePlan()).resolves.toEqual({ done: "unreachable" });
-  });
-
-  it("a summary that cannot be read resumes nothing — the wrong path is not guessed at", async () => {
-    billingSummary.mockImplementation(() => Promise.resolve({ ok: false, reason: "store" }));
-    await expect(resumePlan()).resolves.toEqual({ done: "unreachable" });
-    expect(resumeSubscription).not.toHaveBeenCalled();
-    expect(portalLink).not.toHaveBeenCalled();
   });
 });
 
@@ -188,12 +150,10 @@ describe("BUILD §4.3's gate, reached from an action", () => {
   it("every one of the three acts for the account the session names", async () => {
     await openBillingSurface();
     await cancelPlan();
-    billingSummary.mockImplementation(() => Promise.resolve(summaryOf(BEHIND)));
     await resumePlan();
 
     for (const call of portalLink.mock.calls) expect(call[0]).toBe(SIGNED_IN_USER);
-    expect(billingSummary).toHaveBeenCalledWith(SIGNED_IN_USER);
-    expect(resumeSubscription).toHaveBeenCalledWith(SIGNED_IN_USER);
+    expect(startAgain.mock.calls[0]?.[0]).toBe(SIGNED_IN_USER);
   });
 
   it("a press with no session sends the customer to the sign-in screen and mints nothing", async () => {
@@ -209,8 +169,7 @@ describe("BUILD §4.3's gate, reached from an action", () => {
     // Nothing was attempted for an account nobody could name: no portal
     // session, no read, no resume.
     expect(portalLink).not.toHaveBeenCalled();
-    expect(billingSummary).not.toHaveBeenCalled();
-    expect(resumeSubscription).not.toHaveBeenCalled();
+    expect(startAgain).not.toHaveBeenCalled();
   });
 
   it("a session that cannot be resolved at all is the same refusal, never a guess at an account", async () => {

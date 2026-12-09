@@ -40,7 +40,7 @@ describe("a site that is not paid for states no publish time", () => {
     expect(await timesShown()).toEqual(NONE);
   }, 180_000);
 
-  it("access ended at once draws Settings' Ended arm with no Resume, no overflow and no serious axe finding", async () => {
+  it("access ended draws Settings' Ended arm with Start Again, no Resume and no route line, no overflow and no serious axe finding", async () => {
     sql(`update users set plan_status = 'canceled', paid_through = '2026-01-01', cancelled_at = '2026-01-01' where id = '${UNPAID_ACCOUNT.userId}';`);
     for (const width of [390, 768, 1023, 1280]) for (const theme of ["light", "dark"] as const) {
       const seen = await withPage(width, async (page) => {
@@ -48,9 +48,10 @@ describe("a site that is not paid for states no publish time", () => {
         await page.goto(`${getBaseURL()}/app/settings/account`, { timeout: 15_000 });
         await settleForMeasurement(page);
         const offenders = [...(await page.evaluate(checkNoHorizontalScroll)), ...(await page.evaluate(checkContainment, { scrollContainerAllowlist: NO_OVERFLOW_SCROLL_CONTAINERS })), ...(await axeOffenders(page))];
-        return { ended: await page.locator('[data-testid="billing-ended"]').count(), resume: await page.locator('[data-testid="action-resume"]').count(), offenders };
+        const count = (id: string) => page.locator(`[data-testid="${id}"]`).count();
+        return { ended: await count("billing-ended"), start: await count("action-start"), resume: await count("action-resume"), route: await count("billing-route"), offenders };
       }, { extraHTTPHeaders: { Cookie: getUnpaidAccountCookie() } });
-      expect(seen, `${width}px ${theme}`).toEqual({ ended: 1, resume: 0, offenders: [] });
+      expect(seen, `${width}px ${theme}`).toEqual({ ended: 1, start: 1, resume: 0, route: 0, offenders: [] });
     }
   }, 600_000);
 });

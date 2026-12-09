@@ -25,6 +25,7 @@
 // still charging them.
 import { stripe, type Stripe } from "../stripe/client";
 import { isTransient, redeliver } from "../stripe/transient";
+import { hasEnded } from "./status";
 import { billingStore } from "./store";
 
 export type EndSubscriptionNow =
@@ -92,8 +93,32 @@ export async function onRefundOrDispute(event: Stripe.Event): Promise<{ ended: b
   if (!read.ok) redeliver("account");
   const account = read.account;
   // Already ended, so a redelivery calls Stripe for nothing and moves no date.
-  const done = account === null || (account.plan_status === "canceled" && new Date(account.paid_through).getTime() <= Date.now());
-  const ended = done ? null : await endSubscriptionNow(account.id);
-  if (ended !== null && !ended.ok) redeliver(`end_now_${ended.reason}`);
-  return { ended: ended !== null };
+  if (account === null || hasEnded(account, new Date())) return { ended: false };
+  // A restart shares the customer with its old charges and any cancelled duplicate: only the held subscription's charge ends it.
+  const paidFor = await subscriptionOfCharge(charge);
+  if (paidFor === null || paidFor !== account.stripe_subscription_id) {
+    // Unresolved is never taken for the held subscription: a person decides, and access stays on meanwhile.
+    console.warn(JSON.stringify({ event: "billing_refund_not_held", resolved: paidFor !== null, needsPerson: paidFor === null }));
+    return { ended: false };
+  }
+  const ended = await endSubscriptionNow(account.id);
+  if (!ended.ok) redeliver(`end_now_${ended.reason}`);
+  return { ended: true };
+}
+
+/** The subscription a charge paid for, through its invoice payment; `null` where Stripe names none. A passing failure redelivers. */
+async function subscriptionOfCharge(charge: Stripe.Charge): Promise<string | null> {
+  const intent = charge.payment_intent;
+  if (intent === null) return null;
+  try {
+    const payment = { type: "payment_intent", payment_intent: typeof intent === "string" ? intent : intent.id };
+    const paid = await stripe().invoicePayments.list({ payment, expand: ["data.invoice"], limit: 1 }, { timeout: 10_000 });
+    const invoice = paid.data[0]?.invoice;
+    const parent = typeof invoice === "object" && invoice !== null && "parent" in invoice ? invoice.parent : null;
+    const subscription = parent?.type === "subscription_details" ? (parent.subscription_details?.subscription ?? null) : null;
+    return subscription === null ? null : typeof subscription === "string" ? subscription : subscription.id;
+  } catch (error) {
+    if (isTransient(error)) redeliver("refund_subscription");
+    return null;
+  }
 }

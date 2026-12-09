@@ -68,6 +68,9 @@ export function useAction(): ActionRunner {
       const result = await SETTINGS_ACTIONS[key]().catch((): "failed" => "failed");
       if (result !== "failed" && result.done === "elsewhere") {
         window.location.assign(result.href);
+        // Leaving for Stripe: the press stays pending until the page unloads, so a second press opens no spare session.
+        // A download stays on the page, and a page restored from the back cache is live again.
+        if (new URL(result.href, window.location.href).origin !== window.location.origin) await new Promise<void>((resolve) => window.addEventListener("pageshow", () => resolve(), { once: true }));
         return;
       }
       // Issue 1196: a plan resumed in place answers, rather than settling

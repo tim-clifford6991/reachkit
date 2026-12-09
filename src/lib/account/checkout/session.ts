@@ -36,6 +36,7 @@ import {
   CHECKOUT_QUERY_KEY,
   LIMITED_MARKER,
   REFUSED_MARKER,
+  RESTARTED_QUERY_KEY,
 } from "../identity/addresses";
 import { env } from "@/lib/config/env";
 import { now } from "@/lib/config/now";
@@ -75,6 +76,13 @@ function returnUrls(returnTo: URL): { success_url: string; cancel_url: string } 
   };
 }
 
+/** A paid restart's way back: the same page with the marker that applies what was just paid before billing is read. */
+function restartedUrl(returnTo: URL): string {
+  const back = new URL(returnTo);
+  back.searchParams.set(RESTARTED_QUERY_KEY, "1");
+  return back.href;
+}
+
 /**
  * Begins Stripe Checkout for `origin`, returning the URL to send the buyer
  * to. `returnTo` is an absolute ReachKit URL, allow-listed against
@@ -102,12 +110,14 @@ export async function createCheckoutSession(a: {
   // is no branch that writes a scan id from anything else.
   const metadata: Record<string, string> =
     resolved.scanId === null ? { originKind: a.origin.kind } : { originKind: a.origin.kind, scanId: resolved.scanId };
+  // A restart pays on the account's own customer, which locks its email, and comes back to Settings either way.
+  const restart = a.origin.kind === "restart" ? a.origin : null;
 
   try {
     const session = await stripe().checkout.sessions.create({
-      ...toVendorParams(checkoutParams(now())),
-      ...returnUrls(returnTo.url),
-      metadata,
+      ...toVendorParams(checkoutParams(now(), restart !== null)),
+      ...(restart === null ? returnUrls(returnTo.url) : { success_url: restartedUrl(returnTo.url), cancel_url: returnTo.url.href }),
+      ...(restart === null ? { metadata } : { metadata: { ...metadata, userId: restart.userId }, customer: restart.customerId }),
     });
     if (session.url === null || session.url === undefined) {
       // A session with no URL is a session nobody can pay through. It is

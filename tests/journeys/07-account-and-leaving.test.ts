@@ -6,8 +6,8 @@
 // pages stop being served (JN-004).
 //
 // End to end, at the seams and no further in. Everything the product owns
-// is real: `cancelSubscription` and the running-until date, both arms of
-// `resumeSubscription`, `exportEverything` and the archive it builds, the
+// is real: `cancelSubscription` and the running-until date, Start Again
+// (`startAgain`, `restartFromCheckout`), `exportEverything` and the archive it builds, the
 // danger zone's ticket and its confirmation, `deleteAccount` in its own
 // order, the WordPress adapter's four unpublish arms, the hosted edge's
 // two answers, and the thirty-day purge. Four things outside the process
@@ -309,49 +309,22 @@ describe("settings → cancel → export → erasure, and the pages stop being s
     expect(vendor.subscriptionUpdates).toHaveLength(1);
   });
 
-  it("resume before the date un-cancels; resume after it opens a new subscription on the same customer", async () => {
-    // Nothing to resume yet.
-    await expect(billingApi.resumeSubscription(USER_ID)).resolves.toEqual({
-      ok: false,
-      reason: "not_cancelled",
-    });
-
+  it("before the end Start Again is not offered; after it, a restart Checkout on the same customer puts the same account back", async () => {
+    const { env } = await import("../../src/lib/config/env");
+    const back = new URL("/app/settings/account", env.NEXT_PUBLIC_APP_URL).toString();
     await billingApi.cancelSubscription(USER_ID);
-    vendor.subscriptionUpdates.length = 0;
+    await expect(billingApi.startAgain(USER_ID, back)).resolves.toEqual({ kind: "not_ended" });
 
-    // Arm one — inside the paid period: un-cancelling is the whole of it,
-    // and no card is asked for because no subscription is created.
-    const inside = await billingApi.resumeSubscription(USER_ID);
-    expect(inside.ok).toBe(true);
-    expect(vendor.subscriptionUpdates).toEqual([
-      { id: SUBSCRIPTION_ID, params: { cancel_at_period_end: false } },
-    ]);
-    expect(vendor.subscriptionsCreated).toEqual([]);
-    expect(billingDoubles.storedUser(billing).cancelled_at).toBeNull();
-    // The countdown that started because they left, stopped because they
-    // came back.
-    expect(billingDoubles.storedSite(billing).hosted_serving_ends_at).toBeNull();
+    // The month ran out: Stripe ended the subscription and the day passed.
+    vendor.subscriptions.set(SUBSCRIPTION_ID, { ...(vendor.subscriptions.get(SUBSCRIPTION_ID) as Record<string, unknown>), status: "canceled" });
+    seedBilling({ plan_status: "canceled", paid_through: new Date(TODAY.getTime() - MS_PER_DAY).toISOString(), cancelled_at: CANCELLED_AT.toISOString() });
+    expect((await billingApi.startAgain(USER_ID, back)).kind).toBe("checkout");
+    expect(vendor.created[0]).toMatchObject({ customer: CUSTOMER_ID, metadata: { originKind: "restart", userId: USER_ID } });
 
-    // Arm two — past the date: the vendor's subscription is gone, so a new
-    // one is opened against the same customer, at the one price.
-    vendor.subscriptions.set(SUBSCRIPTION_ID, {
-      ...(vendor.subscriptions.get(SUBSCRIPTION_ID) as Record<string, unknown>),
-      status: "canceled",
-    });
-    billing.users = [
-      billingDoubles.account({
-        ...billingDoubles.storedUser(billing),
-        cancelled_at: CANCELLED_AT.toISOString(),
-      }),
-    ];
-    vendor.subscriptionUpdates.length = 0;
-
-    const after = await billingApi.resumeSubscription(USER_ID);
-    expect(after.ok).toBe(true);
-    expect(vendor.subscriptionsCreated).toHaveLength(1);
-    expect(vendor.subscriptionsCreated[0]?.customer).toBe(CUSTOMER_ID);
-    expect(vendor.subscriptionUpdates).toEqual([]);
-    // Still no card: ReachKit presents no payment form on this path at all.
+    // Paid: the new subscription on the same customer goes onto the same account.
+    vendor.subscriptions.set("sub_again", stripeDoubles.subscriptionDouble({ id: "sub_again", customer: CUSTOMER_ID, periodEnd: PAID_THROUGH }));
+    await expect(billingApi.restartFromCheckout({ userId: USER_ID, customerId: CUSTOMER_ID, subscriptionId: "sub_again" })).resolves.toBe("applied");
+    expect(billingDoubles.storedUser(billing)).toMatchObject({ id: USER_ID, stripe_subscription_id: "sub_again", plan_status: "active", cancelled_at: null });
     expect(vendor.chargesCreated).toBe(0);
   });
 

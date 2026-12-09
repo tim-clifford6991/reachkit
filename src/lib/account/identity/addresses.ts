@@ -45,6 +45,9 @@ export const CHECKOUT_RETURN_PATH = "/auth/checkout";
  *  appear unencoded — `URLSearchParams` would turn the braces into `%7B`. */
 export const CHECKOUT_SESSION_PLACEHOLDER = "{CHECKOUT_SESSION_ID}";
 
+/** The marker a paid restart Checkout returns to Settings with; it carries no id and grants nothing. */
+export const RESTARTED_QUERY_KEY = "restarted";
+
 /** The query key Stripe's session id rides on at `CHECKOUT_RETURN_PATH`. */
 export const CHECKOUT_SESSION_QUERY_KEY = "session_id";
 

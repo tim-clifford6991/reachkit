@@ -37,7 +37,7 @@
 import { stripe, type Stripe } from "../stripe/client";
 import { isTransient, redeliver } from "../stripe/transient";
 import { paidThroughOf } from "./period";
-import { recordedStatus } from "./status";
+import { hasEnded, recordedStatus } from "./status";
 import { billingStore, type BillingRow } from "./store";
 
 export type SubscriptionEventOutcome =
@@ -73,7 +73,10 @@ async function subscriptionOf(event: Stripe.Event): Promise<{ subscription: Stri
 
 /** The account this subscription belongs to. By subscription id first —
  *  the direct link — and by customer id second, which is the one that works
- *  for the very first event, before any row names the subscription. */
+ *  for the very first event, before any row names the subscription. By
+ *  customer, only an account holding no subscription or one that has ended
+ *  takes it, so a restart cancelled as a second purchase, or the old
+ *  subscription's late event, never replaces the live one. */
 async function accountOf(subscription: Stripe.Subscription): Promise<BillingRow | null> {
   const store = billingStore();
 
@@ -85,7 +88,8 @@ async function accountOf(subscription: Stripe.Subscription): Promise<BillingRow 
   const customerId = typeof customer === "string" ? customer : customer.id;
   const byCustomer = await store.accountByStripeCustomer(customerId);
   if (!byCustomer.ok) redeliver("account");
-  return byCustomer.account;
+  const account = byCustomer.account;
+  return account === null || account.stripe_subscription_id === null || hasEnded(account, new Date()) ? account : null;
 }
 
 export async function onSubscriptionEvent(event: Stripe.Event): Promise<SubscriptionEventOutcome> {

@@ -41,3 +41,8 @@ const RECORDED: Readonly<Partial<Record<Stripe.Subscription.Status, PlanStatusRe
 export function recordedStatus(status: Stripe.Subscription.Status): PlanStatusRecord | null {
   return RECORDED[status] ?? null;
 }
+
+/** Access has ended: the subscription is over and its paid-through day has passed, whatever ended it. */
+export function hasEnded(account: { readonly plan_status: string; readonly paid_through: string }, at: Date): boolean {
+  return account.plan_status === "canceled" && new Date(account.paid_through).getTime() <= at.getTime();
+}

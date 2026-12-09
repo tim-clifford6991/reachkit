@@ -56,7 +56,9 @@ export type RecordResult =
  *  other field of the session may supply one. In particular the payer's
  *  email domain and their billing address are never read as a domain
  *  (REQ-021 c7). */
-function originFrom(metadata: Stripe.Metadata | null): CheckoutOrigin {
+function originFrom(metadata: Stripe.Metadata | null, customerId: string | null): CheckoutOrigin {
+  const userId = metadata?.userId;
+  if (metadata?.originKind === "restart" && typeof userId === "string" && userId.length > 0 && customerId !== null) return { kind: "restart", userId, customerId };
   const scanId = metadata?.scanId;
   return typeof scanId === "string" && scanId.length > 0
     ? { kind: "report", scanId }
@@ -106,7 +108,7 @@ export async function recordCheckoutFacts(sessionId: string): Promise<RecordResu
     return { ok: false, reason: "vendor", transient: isTransient(error) };
   }
 
-  const origin = originFrom(session.metadata);
+  const origin = originFrom(session.metadata, customerIdOf(session));
 
   // A session that did not complete has nothing to record and opens
   // nothing (REQ-024 c2). This is the second place that is true — the

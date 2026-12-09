@@ -10,6 +10,7 @@ import { readsLanded } from "../model";
 import { ANCHORED, SETTINGS_ANCHOR } from "../tabs";
 import { CARD_COLUMN, CARD_GRID } from "../frame";
 import { recorded } from "@/lib/ops/events";
+import { RESTARTED_QUERY_KEY } from "@/lib/account/identity/addresses";
 import { Part } from "../../_shell/Part";
 import { readShell } from "../../_shell/provider";
 import { CardSkeleton } from "../../_shell/skeletons";
@@ -22,13 +23,14 @@ import { MonthPanel } from "../panels/MonthPanel";
 
 export const metadata: Metadata = { title: copy("meta.app.settings.account.title") };
 
-export default async function SettingsAccountTab(): Promise<React.JSX.Element> {
-  const billing = await readBillingSummary();
+export default async function SettingsAccountTab(p: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<React.JSX.Element> {
+  const restarted = (await p.searchParams)[RESTARTED_QUERY_KEY] !== undefined;
+  const billing = await readBillingSummary(restarted);
   return (
     <div className={CARD_GRID} data-testid="settings-tab-panel-account">
       <div id={SETTINGS_ANCHOR.billing} className={ANCHORED}>
         <div className={CARD_COLUMN}>
-          <BillingPanel billing={billing} />
+          <BillingPanel billing={billing} restarted={restarted} />
           <Part testId="settings-month-failed">
             <Suspense fallback={<CardSkeleton testId="billing-month-skeleton" rows={3} />}>
               <Month />

@@ -424,7 +424,7 @@ describe("openSubscription — provisioning's own stamp", () => {
 
 describe("SPEC §3 — a full refund or an opened dispute ends access at once", () => {
   const charge = (type: string, object: object) => ({ id: `evt_${type}`, type, created: NOW.getTime() / 1000, data: { object } }) as unknown as Parameters<typeof deliver>[0];
-  const FULL = charge("charge.refunded", { id: "ch_1", customer: "cus_u1", refunded: true });
+  const FULL = charge("charge.refunded", { id: "ch_1", customer: "cus_u1", payment_intent: "pi_ch_1", refunded: true });
   const later = new Date(NOW.getTime() + 20 * DAY);
 
   it.each([FULL, charge("charge.dispute.created", { id: "dp_1", charge: "ch_1" })])("$type cancels at Stripe and closes the gate; nothing later reopens it", async (event) => {

@@ -115,34 +115,21 @@ export async function cancelPlan(): Promise<ActionOutcome> {
 }
 
 /**
- * REQ-076 criterion 6's resume — "before or after the paid-through date …
- * without contacting anyone".
- *
- * **Two paths, because they are two different things.** Before the date the
- * subscription still exists with `cancel_at_period_end` set, and un-setting
- * it is what Stripe's own portal offers; after it the subscription has
- * ended and the portal has nothing to restart, so `resumeSubscription()`
- * opens a new one against the customer Stripe still holds. Sending an
- * ended subscription to the portal would show the customer a surface with
- * no resume on it and leave criterion 6's promise unkept.
- *
- * The date is read here rather than passed in: what the screen rendered may
- * be minutes old, and the boundary this branches on is the one the store
- * holds now.
+ * Resume before access ends, Start Again after it. Before, the subscription still runs with
+ * `cancel_at_period_end` set and the portal un-cancels it. After, `startAgain` opens a restart Checkout at the
+ * day's price on the account's own customer, or applies one already paid. The state is read at the press, not
+ * from the render.
  */
 export async function resumePlan(): Promise<ActionOutcome> {
   try {
     const userId = await currentUserId();
     if (userId === null) return SIGNED_OUT;
-    const { billingSummary, resumeSubscription } = await import("@/lib/account/billing");
-    const read = await billingSummary(userId);
-    // A summary that cannot be read is not a reason to guess which path
-    // this is. Criterion 6 is not served by resuming the wrong way.
-    if (!read.ok) return { done: "unreachable" };
-    if (read.summary.paidThrough.getTime() > Date.now()) return openPortal();
-
-    const resumed = await resumeSubscription(userId);
-    if (!resumed.ok) return { done: "unreachable" };
+    const { startAgain } = await import("@/lib/account/billing");
+    const { env } = await import("@/lib/config/env");
+    const started = await startAgain(userId, new URL("/app/settings/account#billing", env.NEXT_PUBLIC_APP_URL).toString());
+    if (started.kind === "not_ended") return openPortal();
+    if (started.kind === "checkout") return { done: "elsewhere", href: started.url };
+    if (started.kind === "failed") return { done: "unreachable" };
     // Issue 1196: the card that pressed re-reads, so it shows the plan running.
     revalidatePath("/app/settings");
     return { done: "here" };
