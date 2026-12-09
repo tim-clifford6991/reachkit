@@ -6,6 +6,7 @@
 // Put back is §9's `unpublished → published`: the customer only, after their own take-down, hosted only, since
 // re-publishing a WordPress post is a call ADR-084 decision 1 keeps out of that client. The destination is asked first,
 // then each row's `unpublished_at` is cleared and each draft takes the edge. No row is deleted and no text edited (ADR-080).
+import { after } from "next/server";
 import { publishDb } from "../db";
 import { adapterFor as defaultAdapterFor, destinationOf, withConfig } from "../destinations";
 import { NoConfigError } from "../destinations/config";
@@ -48,25 +49,16 @@ export async function takeDown(a: { draftId: string; userId: string; at?: Date; 
   const versions = (await publicationsAt(row.site_id, row.live_url)).filter(isLive);
   if (versions.length === 0) return { ok: false, refused: "not_live" };
   const results: UnpublishResult[] = [];
-  for (const [index, version] of versions.entries()) {
-    results.push(
-      await unpublish({
-        draftId: version.draft_id,
-        publicationId: version.id,
-        by,
-        at,
-        reason: TAKE_DOWN_REASON,
-        announceAddress: index === 0,
-        ...(a.deps?.adapterFor === undefined ? {} : { adapterFor: a.deps.adapterFor }),
-        ...(a.deps?.announce === undefined ? {} : { announce: a.deps.announce }),
-      })
-    );
+  for (const version of versions) {
+    const own = { draftId: version.draft_id, publicationId: version.id, by, at, reason: TAKE_DOWN_REASON, announceAddress: false };
+    results.push(await unpublish({ ...own, ...(a.deps?.adapterFor === undefined ? {} : { adapterFor: a.deps.adapterFor }) }));
   }
   if (results.some((result) => !result.ok || result.outcome === "unreachable")) {
     await recheckHealthOf(row.site_id, row.destination, a.deps);
   }
   const down = versions.filter((_, index) => results[index]?.ok === true).map((version) => version.draft_id);
   if (down.length === 0) return { ok: false, refused: "failed" };
+  if (row.destination === "hosted") await announceAfterResponse(row.site_id, row.live_url, a.deps?.announce);
 
   // After the move, never undoing it: the page is down whether or not these rows are written.
   try {
@@ -124,11 +116,19 @@ export async function putBack(a: { draftId: string; userId: string; at?: Date; d
     await transition(version.draft_id, "published", by, { at, reason: PUT_BACK_REASON });
   }
 
-  if (destination === "hosted") {
-    const { announceHosted } = await import("../destinations/hosted/announce");
-    await announceHosted({ siteId: row.site_id, urls: [row.live_url], ...(a.deps?.announce === undefined ? {} : { send: a.deps.announce }) });
-  }
+  if (destination === "hosted") await announceAfterResponse(row.site_id, row.live_url, a.deps?.announce);
   return { ok: true };
+}
+
+/** SPEC §7's one ping per change, sent once the press has its answer; outside a request scope it is awaited in place. */
+async function announceAfterResponse(siteId: string, liveUrl: string, send: AnnounceSend | undefined): Promise<void> {
+  const { announceHosted } = await import("../destinations/hosted/announce");
+  const ping = () => announceHosted({ siteId, urls: [liveUrl], ...(send === undefined ? {} : { send }) });
+  try {
+    after(ping);
+  } catch {
+    await ping();
+  }
 }
 
 function isLive(row: PublicationRow): boolean {
@@ -230,12 +230,11 @@ async function stopRefreshesOf(siteId: string, liveUrl: string, own: readonly st
     .from<{ id: string; state: State; opportunity_id: string }>("drafts")
     .select("id, state, opportunity_id")
     .in("opportunity_id", ids);
-  for (const draft of drafts ?? []) {
-    if (STOPPABLE.includes(draft.state)) await transition(draft.id, "skipped", by, { at, reason: TAKE_DOWN_REASON });
-  }
+  const stoppable = (drafts ?? []).filter((draft) => STOPPABLE.includes(draft.state));
+  await Promise.all(stoppable.map((draft) => transition(draft.id, "skipped", by, { at, reason: TAKE_DOWN_REASON })));
   const written = new Set((drafts ?? []).map((draft) => draft.opportunity_id));
   const { opportunityStore } = await import("@/lib/opportunities/store");
-  for (const id of ids) if (!written.has(id)) await opportunityStore().markDismissed(id);
+  await Promise.all(ids.filter((id) => !written.has(id)).map((id) => opportunityStore().markDismissed(id)));
 }
 
 /** The adapter's `restore`, with the credential plaintext for that one call, as in `unpublish()`. */
