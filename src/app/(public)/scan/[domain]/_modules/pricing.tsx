@@ -254,19 +254,22 @@ export function PriceBand(p: { startAction?: () => Promise<void>; scanFirst?: st
   });
 }
 
-/** The scan wait's teaser: what the report unlocks and the sale's clock, named for the offer; nothing to press, and nothing once the sales end. */
+/** The scan wait's teaser, nothing to press: in a sale its price and clock, after it the standing price's line alone. */
 export function PriceTeaser(): React.JSX.Element {
   return phased((arm) => {
     const s = slotsOf(arm);
-    if (arm.ends === null) return null;
     return (
       <section className="card border-primary bg-base-100 border-2" aria-labelledby="price-teaser">
         <div className="card-body gap-4 p-5">
           <h2 id="price-teaser" className="text-lg font-bold">
-            {copy("offer.teaser", s)}
+            {copy(arm.ends === null ? "offer.teaser.standing" : "offer.teaser", s)}
           </h2>
-          <SalePrice s={s} />
-          <SaleClock ends={arm.ends} s={s} line={copy("offer.teaser.ends", { weekPages: String(HOW_FACTS.weekPages) })} timer={copy("offer.teaser.timer", s)} />
+          {arm.ends === null ? null : (
+            <>
+              <SalePrice s={s} />
+              <SaleClock ends={arm.ends} s={s} line={copy("offer.teaser.ends", { weekPages: String(HOW_FACTS.weekPages) })} timer={copy("offer.teaser.timer", s)} />
+            </>
+          )}
         </div>
       </section>
     );

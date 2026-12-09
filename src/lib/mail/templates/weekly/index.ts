@@ -47,6 +47,8 @@ const NEXT_EDIT = "mail.weekly.next.edit" satisfies CopyKey;
 const NEXT_ALL = "mail.weekly.next.all" satisfies CopyKey;
 const NEXT_FEW = { one: "mail.weekly.next.few.one", many: "mail.weekly.next.few" } as const satisfies Record<string, CopyKey>;
 const PACE = "mail.weekly.pace" satisfies CopyKey;
+// After two months the "can take months" line reads as a reason to leave, not a promise.
+const PACE_WEEKS = 8;
 /** Visits' clicks line, in the tile's own words. */
 
 /** The subject is the first of these that applies (owner E). */
@@ -225,7 +227,7 @@ export function buildWeekly(a: {
       ...(a.results === undefined ? [] : resultBlocks(a.results)),
       ...(measuredWeek ? [{ block: "paragraph", text: STANDING, tone: "quiet" } as const] : []),
       ...weekBlocks(a.next, a.calendar),
-      ...(measuredWeek ? [{ block: "paragraph", text: PACE, tone: "quiet" } as const] : []),
+      ...(measuredWeek && g.week <= PACE_WEEKS ? [{ block: "paragraph", text: PACE, tone: "quiet" } as const] : []),
       // S20's one solid button, absolute: an inbox resolves no relative path.
       { block: "action", label: ACTION, href: new URL("/app", env.NEXT_PUBLIC_APP_URL).toString() },
       // A week that measured nothing: the standing line sits under the whole-mail line, which stands above the actions.

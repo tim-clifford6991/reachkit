@@ -330,7 +330,7 @@ export const SETUP_COPY = Object.freeze({
   "setup.step.site.line": "We write every page from this site. Fix anything wrong.",
   "setup.step.check.line": "Open a section to change it, or carry on.",
   /** No hour: each site sets its own publish time. */
-  "setup.step.publishing.line": "Your first page is ready or nearly ready. It goes live once your website is connected.",
+  "setup.step.publishing.line": "Connect once. Every page after goes live by itself.",
   /** Connect's line where no pass is writing the first page. */
   "setup.connect.lead": "Your first page goes live once your website is connected.",
 
@@ -443,11 +443,10 @@ export const SETUP_COPY = Object.freeze({
   "setup.connect.connected": "Connected. Your first page goes live on its day, with nothing more to do.",
 
   // The week after setup, with the site's own publish time, as plate F7 draws it.
-  "setup.connect.week.1": "Every Monday we plan up to 7 pages, new or updated.",
+  "setup.connect.week.1": "Every Monday we plan up to {weekPages} pages, new or updated.",
   "setup.connect.week.2": "Each page goes live at {time} on its day, by itself.",
   "setup.wordpress.later": "You’ll connect it in Settings › Pages, with your site address, username and an app password.",
   "setup.connect.week.3": "You can edit or stop any page first. You never have to.",
-  "setup.connect.week.4": "Cancel or export in Settings at any time.",
 
   // SPEC §6, owner D66 (issue 1311): the site step's one question — where
   // the site's buyers are and the language they search in, filled with what

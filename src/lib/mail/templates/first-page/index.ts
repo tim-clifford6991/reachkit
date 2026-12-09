@@ -35,6 +35,7 @@ export interface LeadMail {
   readonly subjectVars?: Readonly<Record<string, string>>;
   /** The inbox line after the subject; absent only where its sentence waits on review. */
   readonly preheader?: CopyKey;
+  readonly preheaderVars?: CopyVars;
   readonly blocks: readonly MailBlock[];
   /** UI-SPEC S20's footer line: why this mail arrived. */
   readonly reason?: CopyKey;

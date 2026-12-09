@@ -73,7 +73,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.alert.site-issue.overflow": "{remaining} more in Site Fixes.",
   /* ── Site Fixes, the account's view of the checks it fixes (issue 1550, drafted) */
   "overview.issues.title": "Site Fixes",
-  "overview.issues.lead": "Optional. Whoever runs your website can make them; ReachKit can’t.",
+  "overview.issues.lead": "Optional. Send these to whoever runs your website.",
   "overview.issues.found": "Found {date}.",
   "overview.issues.empty": "Nothing to fix. We read {count} pages on {date} and check again on {next}.",
   "overview.issues.unscanned": "Your site hasn’t been checked yet. What the first check finds shows here.",
@@ -94,7 +94,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.alerts.empty": "Nothing needs you today.",
 
   // ── The one supply statement Overview may make, resolved in this order.
-  "overview.supply.exhausted": "Nothing is left worth writing. Monday’s check looks for more.",
+  "overview.supply.exhausted": "Every page worth writing now is planned. Monday’s check looks for more.",
   // issue 784 (issue 765's distinction, 2026-09-16): zero supply over a market that
   // was never measured is not "no pages left". Drafted under issue 759's ruling.
   "overview.supply.unmeasured": "We haven’t found enough searches for your market yet. Name a broader one in Settings and we’ll check again.",
@@ -260,7 +260,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.rivals.status.in-review": "Page scheduled",
   "overview.rivals.status.up-next": "Up next",
   "overview.rivals.status.needs-page": "Needs a page on your main site",
-  "overview.rivals.status.too-big": "Too hard for now",
+  "overview.rivals.status.too-big": "Later, after easier wins",
 
   // SPEC §5 (2026-09-20): Overview while the address waits for its DNS
   // record, as board OverviewDNS draws it. No line names a go-live time:

@@ -2,6 +2,7 @@
 // Each touch's subject and line are indexed by a touch-number type with no fourth entry, so a fourth touch does not compile.
 // The one lead kind registered `stoppable: 'opt-out'`: the address-wide suppression store exists to stop this mail.
 import { WEEK_PLAN } from "@/lib/config/constants";
+import { offerSlots, phaseAt, priceAt } from "@/lib/account/offer/launch";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { offerLine, optOutControlFor, startBlocks, type LeadMail } from "../first-page";
 
@@ -22,6 +23,12 @@ const SUBJECTS: readonly [CopyKey, CopyKey, CopyKey] = [
   "mail.nurture.subject.3",
 ];
 
+// The last note's inbox line names the launch price and its end only while the launch runs.
+function preheaderOf(touch: NurtureTouch, at: Date): CopyKey {
+  if (touch !== 3) return `mail.nurture.preheader.${touch}`;
+  return phaseAt(at).phase === "launch" ? "mail.nurture.preheader.3.launch" : "mail.nurture.preheader.3";
+}
+
 const BODIES: readonly [CopyKey, CopyKey, CopyKey] = [
   "mail.nurture.body.1",
   "mail.nurture.body.2",
@@ -39,6 +46,8 @@ export function buildNurture(a: {
   const index = a.touch - 1;
   return {
     subject: SUBJECTS[index] as CopyKey,
+    preheader: preheaderOf(a.touch, at),
+    preheaderVars: { domain: a.domain, price: priceAt(at), endsOn: offerSlots(at).endsOn },
     reason: REASON,
     blocks: [
       // Opens on its subject line, so the inbox row and the mail's first line cannot differ.

@@ -6,6 +6,7 @@
 import type React from "react";
 import Link from "next/link";
 import { Check, ChevronDown, RefreshCcw } from "lucide-react";
+import { WEEK_PLAN } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import type { DnsRecord } from "@/lib/publish/setup/cards";
 import type { HostnameState } from "@/lib/publish/destinations/hosted/hostname";
@@ -34,7 +35,6 @@ const WEEK_LINES = [
   "setup.connect.week.1",
   "setup.connect.week.2",
   "setup.connect.week.3",
-  "setup.connect.week.4",
 ] as const satisfies readonly CopyKey[];
 
 /** The press and its two answers, in board Setup's words. */
@@ -159,7 +159,7 @@ export function WeekCard(p: { time: string | null }): React.JSX.Element {
             line === "setup.connect.week.2" && p.time === null ? null : (
               <li key={line} className="flex gap-2.5">
                 <Check {...ICON} size={20} className="mt-0.5 shrink-0 text-success" />
-                <span>{copy(line, { time: p.time ?? "" })}</span>
+                <span>{copy(line, { time: p.time ?? "", weekPages: WEEK_PLAN.days })}</span>
               </li>
             )
           )}
