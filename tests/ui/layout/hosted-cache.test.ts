@@ -45,7 +45,7 @@ describe("issue 1242 — a hosted article address is cached, and the index is no
       for (const answer of [first, second]) {
         expect(answer.status).toBe(200);
         expect(answer.html).toContain(PUBLISHER_PAGE.title);
-        expect(answer.headers["cache-control"]).toContain("s-maxage=3600");
+        expect(answer.headers["cache-control"]).toBe("s-maxage=3600");
         // No script runs on a cached page, and none carries a nonce that
         // would be one request's served to every other.
         expect(answer.headers["content-security-policy"]).toContain("script-src 'none'");
