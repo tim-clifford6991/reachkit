@@ -36,6 +36,7 @@ import {
   CHECKOUT_QUERY_KEY,
   LIMITED_MARKER,
   REFUSED_MARKER,
+  RESTARTED_QUERY_KEY,
 } from "../identity/addresses";
 import { env } from "@/lib/config/env";
 import { now } from "@/lib/config/now";
@@ -75,6 +76,13 @@ function returnUrls(returnTo: URL): { success_url: string; cancel_url: string } 
   };
 }
 
+/** A paid restart's way back: the same page with the marker that applies what was just paid before billing is read. */
+function restartedUrl(returnTo: URL): string {
+  const back = new URL(returnTo);
+  back.searchParams.set(RESTARTED_QUERY_KEY, "1");
+  return back.href;
+}
+
 /**
  * Begins Stripe Checkout for `origin`, returning the URL to send the buyer
  * to. `returnTo` is an absolute ReachKit URL, allow-listed against
@@ -108,7 +116,7 @@ export async function createCheckoutSession(a: {
   try {
     const session = await stripe().checkout.sessions.create({
       ...toVendorParams(checkoutParams(now(), restart !== null)),
-      ...(restart === null ? returnUrls(returnTo.url) : { success_url: returnTo.url.href, cancel_url: returnTo.url.href }),
+      ...(restart === null ? returnUrls(returnTo.url) : { success_url: restartedUrl(returnTo.url), cancel_url: returnTo.url.href }),
       ...(restart === null ? { metadata } : { metadata: { ...metadata, userId: restart.userId }, customer: restart.customerId }),
     });
     if (session.url === null || session.url === undefined) {

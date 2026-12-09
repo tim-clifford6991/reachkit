@@ -44,6 +44,9 @@ export interface StripeDoubleState {
   portalError: Error | null;
   /** Every `refunds.create` call; nothing in billing may make one. */
   refundsCreated: { params: Record<string, unknown>; idempotencyKey: string | undefined }[];
+  /** The subscription each payment intent's invoice paid for, as `invoicePayments.list` reads it. */
+  paidFor: Map<string, string>;
+  invoicePaymentsError: Error | null;
 }
 
 export function newStripeDouble(): StripeDoubleState {
@@ -72,6 +75,8 @@ export function newStripeDouble(): StripeDoubleState {
     portalSessions: [],
     portalError: null,
     refundsCreated: [],
+    paidFor: new Map([["pi_ch_1", "sub_1"]]),
+    invoicePaymentsError: null,
   };
 }
 
@@ -175,7 +180,7 @@ export function stripeDouble(state: StripeDoubleState): Stripe {
         state.chargesCreated += 1;
         return { id: "ch_should_never_happen" };
       },
-      retrieve: async (id: string) => (id === "ch_1" ? { id, customer: "cus_u1" } : Promise.reject(resourceMissing("charge"))),
+      retrieve: async (id: string) => (id === "ch_1" ? { id, customer: "cus_u1", payment_intent: "pi_ch_1" } : Promise.reject(resourceMissing("charge"))),
     },
     checkout: {
       sessions: {
@@ -223,6 +228,13 @@ export function stripeDouble(state: StripeDoubleState): Stripe {
       list: async (params: { customer: string; status: string }) => ({
         data: [...state.subscriptions.values()].filter((s) => s.customer === params.customer && s.status === params.status),
       }),
+    },
+    invoicePayments: {
+      list: async (params: { payment: { payment_intent: string } }) => {
+        raise(state.invoicePaymentsError);
+        const subscription = state.paidFor.get(params.payment.payment_intent);
+        return { data: subscription === undefined ? [] : [{ invoice: { parent: { type: "subscription_details", subscription_details: { subscription } } } }] };
+      },
     },
     refunds: {
       create: async (params: Record<string, unknown>, options?: { idempotencyKey?: string }) => {

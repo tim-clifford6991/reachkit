@@ -70,10 +70,12 @@ export const readSettings = cache(async function readSettings(): Promise<Setting
   return assembleSettings(await readLiveSettingsFacts(account));
 });
 
-/** The billing card alone: cancelling and fixing a card never wait on another settings read. */
-export const readBillingSummary = cache(async function readBillingSummary(): Promise<BillingSummary> {
+/** The billing card alone: cancelling and fixing a card never wait on another settings read. Back from a paid
+ *  restart, a subscription already paid on the account's own customer is applied first, so the card reads Active. */
+export const readBillingSummary = cache(async function readBillingSummary(restarted = false): Promise<BillingSummary> {
   const account = await requireSetUpAccount();
   if (isReservedFixtureAccount(account)) return assembleSettings(FIXTURE_SETTINGS_FACTS).billing;
+  if (restarted) await import("@/lib/account/billing").then(({ applyPaidRestart }) => applyPaidRestart(account.userId)).catch(() => undefined);
   const { readBilling } = await import("./store");
   return billingSummaryOf(await readBilling(account.userId), account.timeZone, new Date());
 });

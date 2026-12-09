@@ -4,6 +4,9 @@
 "use client";
 
 import type React from "react";
+import { useEffect, useRef } from "react";
+import { say } from "@/app/_toast/say";
+import { RESTARTED_QUERY_KEY } from "@/lib/account/identity/addresses";
 import { Check } from "lucide-react";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { writtenLine } from "../../_shell/written";
@@ -21,9 +24,19 @@ const BILLING_UNREADABLE_KEYS: readonly CopyKey[] = [
   "settings.billing.reach-a-person",
 ];
 
-export function BillingPanel(p: { billing: BillingSummary }): React.JSX.Element {
+export function BillingPanel(p: { billing: BillingSummary; restarted?: boolean }): React.JSX.Element {
   const { billing } = p;
   const action = useAction();
+  const told = useRef(false);
+  // Back from a paid restart: said once, and the marker leaves the address so a reload says nothing.
+  useEffect(() => {
+    if (p.restarted !== true || told.current) return;
+    told.current = true;
+    if (billing.readable && billing.state === "active") say(copy("settings.billing.resumed"), "ok");
+    const url = new URL(window.location.href);
+    url.searchParams.delete(RESTARTED_QUERY_KEY);
+    window.history.replaceState(window.history.state, "", url);
+  }, [p.restarted, billing]);
   const ended = billing.readable && billing.state === "ended";
   const cancelled = billing.readable && billing.state === "cancelled";
   const failed = billing.readable && !ended && billing.paymentFailed === true;
@@ -179,7 +192,7 @@ export function BillingPanel(p: { billing: BillingSummary }): React.JSX.Element 
               ))}
           </div>
         )}
-        {action.line === null ? null : <p className={CARD_LEAD}>{action.line}</p>}
+        {action.line === null ? null : <p className={CARD_LEAD} role="status">{action.line}</p>}
       </div>
     </section>
   );

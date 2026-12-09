@@ -69,17 +69,29 @@ export async function startAgain(userId: string, returnTo: string): Promise<Star
   if (!hasEnded(read.account, new Date())) return { kind: "not_ended" };
   const customerId = read.account.stripe_customer_id;
   if (customerId === null) return { kind: "failed" };
-
-  let paid: Stripe.Subscription | undefined;
-  try {
-    paid = (await stripe().subscriptions.list({ customer: customerId, status: "active", limit: 1 })).data[0];
-  } catch {
-    return { kind: "failed" };
-  }
-  if (paid !== undefined) {
-    return (await restartFromCheckout({ userId, customerId, subscriptionId: paid.id })) === "applied" ? { kind: "applied" } : { kind: "failed" };
-  }
+  const paid = await paidRestartOn(userId, customerId);
+  if (paid !== "none") return { kind: paid };
   const { createCheckoutSession } = await import("../checkout/session");
   const started = await createCheckoutSession({ origin: { kind: "restart", userId, customerId }, returnTo });
   return started.ok ? { kind: "checkout", url: started.url } : { kind: "failed" };
+}
+
+/** Back on Settings from a paid restart: the same "already paid" step, on the signed-in account's own customer only,
+ *  so the card never reads Ended after paying. It trusts nothing from the address it was reached by. */
+export async function applyPaidRestart(userId: string): Promise<void> {
+  const read = await billingStore().account(userId);
+  if (!read.ok || read.account === null || read.account.stripe_customer_id === null || !hasEnded(read.account, new Date())) return;
+  await paidRestartOn(userId, read.account.stripe_customer_id);
+}
+
+/** An active subscription on the customer of an ended account, applied to it; `none` where there is none. */
+async function paidRestartOn(userId: string, customerId: string): Promise<"applied" | "none" | "failed"> {
+  let paid: Stripe.Subscription | undefined;
+  try {
+    paid = (await stripe().subscriptions.list({ customer: customerId, status: "active", limit: 1 }, { timeout: 10_000 })).data[0];
+  } catch {
+    return "failed";
+  }
+  if (paid === undefined) return "none";
+  return (await restartFromCheckout({ userId, customerId, subscriptionId: paid.id })) === "applied" ? "applied" : "failed";
 }
