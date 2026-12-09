@@ -362,7 +362,6 @@ export const SCORE_ESTIMATE = Object.freeze({
 export const SEVERITY_THRESHOLDS = Object.freeze({
   blocked_readers: Object.freeze({ mid: 1, high: 3 } as const),   // 0 = low; 1–2 mid; >= 3 high
   missing_pages: Object.freeze({ mid: 1, high: 10 } as const),
-  unquotable_pages: Object.freeze({ mid: 1, high: 2 } as const),
 } as const);
 
 /** The answer readers (SPEC §9, D14): the crawlers an AI answer is drawn

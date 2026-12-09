@@ -1,6 +1,6 @@
-// BUILD §4.1 module 3 — the three problem cards, and the eight quick checks
+// BUILD §4.1 module 3 — the problem cards, and the eight quick checks
 //
-// Board `R12-2-Report` (#1068): the three costliest problems are equal-height
+// Board `R12-2-Report` (#1068): the costliest problems are equal-height
 // clickable cards — icon, count, title, one-line cause, badges, a *show me*
 // link — and the eight checks are one two-column list. Rendered from
 // `model.ts`'s three-tuple and `checks.ts`'s cards and from nothing else, so
@@ -9,17 +9,15 @@
 // daisyUI in the route (DESIGN rule 1): `card`, `badge`, `status`, `list`.
 // The tone rides beside the word and never instead of it.
 //
-// A count that could not be measured shows the dash for the count *and*
-// for the severity, carries the reason-specific written line, and holds no
-// lines to paste — a founder is never shown a robots directive derived
-// from a measurement that did not happen. The robots lines themselves sit
-// behind the card's link, in the method section (`method.tsx`).
+// Only what the scan measured and found is listed: an unmeasured count is
+// never a fix. The robots lines sit behind the card's link, in the method
+// section (`method.tsx`).
 import type React from "react";
-import { ArrowRight, FileText, Lock, MessageSquareQuote, type LucideIcon } from "lucide-react";
+import { ArrowRight, FileText, Lock, type LucideIcon } from "lucide-react";
 import { ARROW_NUDGE, CARD_LIFT } from "@/ui/lift";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { SEVERITY } from "@/lib/presentation/bands";
-import { dash, MeasuredNum, measuredText } from "../_address/measured";
+import { dash, MeasuredNum } from "../_address/measured";
 import type { Measured } from "@/lib/measure/measured";
 import { SEVERITY_INDEX, type ProblemCard, type ProblemName, type Severity } from "./model";
 import type { CheckCard } from "./checks";
@@ -66,20 +64,17 @@ export function PasteBlock(p: { lines: readonly string[] }): React.JSX.Element {
 export const METHOD_ANCHOR: Readonly<Record<ProblemName, string>> = Object.freeze({
   blocked_readers: "method-blocked-readers",
   missing_pages: "method-missing-pages",
-  unquotable_pages: "method-unquotable-pages",
 });
 export const FIRST_PAGE_ANCHOR = "first-page";
 
 const PROBLEM_ICON: Readonly<Record<ProblemName, LucideIcon>> = Object.freeze({
   blocked_readers: Lock,
   missing_pages: FileText,
-  unquotable_pages: MessageSquareQuote,
 });
 
 const PROBLEM_CAUSE: Readonly<Record<ProblemName, CopyKey>> = Object.freeze({
   blocked_readers: "problem.blocked-readers.cause",
   missing_pages: "problem.missing-pages.cause",
-  unquotable_pages: "problem.unquotable-pages.cause",
 });
 
 /** The icon tile takes the severity's tone; unmeasured is quiet. */
@@ -88,28 +83,6 @@ const ICON_TONE: Readonly<Record<Severity, string>> = Object.freeze({
   mid: "bg-warning/10 text-warning",
   high: "bg-error/10 text-error",
 });
-
-/** The one line under the title: the cause where there is something to
- *  fix, the reason on the dash. */
-function CardLine(p: { card: ProblemCard }): React.JSX.Element | null {
-  const { card } = p;
-  switch (card.fix.kind) {
-    case "none_needed":
-      return null;
-    case "unknown": {
-      const rendered = measuredText(card.count, copy(card.title));
-      return rendered.line === undefined ? null : <p className="text-base-content/70 text-sm">{rendered.line}</p>;
-    }
-    case "paste":
-    case "we_write":
-    case "we_rewrite":
-      return <p className="text-base-content/70 text-sm">{copy(PROBLEM_CAUSE[card.problem])}</p>;
-    default: {
-      const exhaustive: never = card.fix;
-      return exhaustive;
-    }
-  }
-}
 
 /** The card's link: the robots lines where the paste arm has any, the free page for
  *  the pages ReachKit writes when there is one, and the method otherwise. */
@@ -137,7 +110,7 @@ function ProblemCardView(p: { card: ProblemCard; firstPage: boolean }): React.JS
           </span>
         </div>
         <h3 className="text-base font-semibold">{copy(card.title)}</h3>
-        <CardLine card={card} />
+        {problemFailed(card) ? <p className="text-base-content/70 text-sm">{copy(PROBLEM_CAUSE[card.problem])}</p> : null}
         <div className="mt-auto flex flex-wrap gap-2">
           <SeverityBadge severity={card.severity} />
           {problemFailed(card) ? <span className="badge badge-soft badge-primary">{copy(card.doer)}</span> : null}
@@ -153,7 +126,7 @@ function ProblemCardView(p: { card: ProblemCard; firstPage: boolean }): React.JS
 
 /** A problem the scan measured and found: the only kind that carries a fix. */
 export function problemFailed(card: ProblemCard): boolean {
-  return card.fix.kind === "paste" || card.fix.kind === "we_write" || card.fix.kind === "we_rewrite";
+  return card.fix.kind === "paste" || card.fix.kind === "we_write";
 }
 
 /** A check the scan ran and found something to fix. */
@@ -161,25 +134,39 @@ function checkFailed(card: CheckCard): boolean {
   return card.fix.kind === "paste" || card.fix.kind === "doer_only";
 }
 
-/** What Site fixes lists, a found problem or one that could not be measured and never a measured zero,
- *  and its sub-line naming only the halves that list something. With nothing listed, the line counts
- *  what ran and passed; `null` only where nothing ran at all. */
-export function fixesOf(all: readonly ProblemCard[], allChecks: readonly CheckCard[]): { cards: readonly ProblemCard[]; checks: readonly CheckCard[]; line: string | null } {
-  const cards = all.filter((card) => card.fix.kind !== "none_needed");
-  const checks = allChecks.filter((card) => card.fix.kind !== "none_needed");
+/** What Site fixes lists: only what the scan measured and found, and its sub-line naming only the halves
+ *  that list something. With nothing listed, the line counts what ran and passed; `null` only where nothing
+ *  ran at all. The checks that could not run are one line, `notRun`. */
+export function fixesOf(
+  all: readonly ProblemCard[],
+  allChecks: readonly CheckCard[]
+): { cards: readonly ProblemCard[]; checks: readonly CheckCard[]; line: string | null; notRun: string | null } {
+  const cards = all.filter(problemFailed);
+  const checks = allChecks.filter(checkFailed);
   const [problems, quick] = [String(cards.length), String(checks.length)];
-  const passed = all.length - cards.length + allChecks.length - checks.length;
+  const passed = [...all, ...allChecks].filter((card) => card.fix.kind === "none_needed").length;
+  const one = checks.length === 1;
   const line =
     cards.length === 0 && checks.length === 0
       ? passed === 0
         ? null
-        : copy("problem.section.none", { n: String(passed) })
+        : passed === 1
+          ? copy("problem.section.none.one")
+          : copy("problem.section.none", { n: String(passed) })
       : checks.length === 0
         ? copy("problem.section.sub.problems", { problems })
         : cards.length === 0
-          ? copy("problem.section.sub.checks", { checks: quick })
-          : copy("problem.section.sub", { problems, checks: quick });
-  return { cards, checks, line };
+          ? copy(one ? "problem.section.sub.checks.one" : "problem.section.sub.checks", { checks: quick })
+          : copy(one ? "problem.section.sub.one-check" : "problem.section.sub", { problems, checks: quick });
+  const unrun = allChecks.filter((card) => card.fix.kind === "not_run" || card.fix.kind === "unknown");
+  const names = unrun.map((card) => copy(card.title)).join(", ");
+  const notRun =
+    unrun.length === 0
+      ? null
+      : unrun.length === 1
+        ? copy("check.not-run.line.one", { names })
+        : copy("check.not-run.line", { n: String(unrun.length), names });
+  return { cards, checks, line, notRun };
 }
 
 /** In `PROBLEM_ORDER`, stretched to one height. The props are the cards
@@ -199,40 +186,25 @@ export function ProblemCards(p: {
   );
 }
 
-/** A check's dot: its severity's tone where it was measured, grey where it
- *  could not run or could not measure — the legend under the list says what
- *  grey means, and the row says it to a screen reader. */
+/** A check's dot: its severity's tone, said to a screen reader by the row. */
 const STATUS_TONE: Readonly<Record<Severity, string>> = Object.freeze({
   low: "status-success",
   mid: "status-warning",
   high: "status-error",
 });
 
-/** One of SPEC §9's checks. A check that was not run, or ran and could not
- *  measure, has a grey dot and its why-line for a screen reader, and shows
- *  "Couldn't run": no figure, no severity, no dash. The who-does-it badge is
- *  shown only on a check that found something; where the row is too narrow
- *  for the name and the badge, the badge takes the next line. A check with
- *  lines to paste opens them under its row. */
+/** One of SPEC §9's checks that found something: its count, its severity's
+ *  dot and who does the work; where the row is too narrow for the name and
+ *  the badge, the badge takes the next line. A check with lines to paste
+ *  opens them under its row. */
 function CheckRow(p: { card: CheckCard }): React.JSX.Element {
   const { card } = p;
   const title = copy(card.title);
   const { fix, reading } = card;
-  const measured = reading !== null && reading.count.kind !== "unmeasured" ? reading : null;
-  const why =
-    fix.kind === "not_run"
-      ? copy("check.not-run")
-      : fix.kind === "unknown" && reading !== null
-        ? measuredText(reading.count, title).line
-        : undefined;
-  const tone =
-    measured === null || measured.severity.kind === "unmeasured" ? "" : STATUS_TONE[measured.severity.value];
-  // The status word the row shows: the count where there is one, "Couldn't run" without a reading.
-  const status = measured === null ? copy("check.status.not-run") : null;
-  // What the dot says, for a reader that cannot see its colour: the why-line
-  // where there is no reading, the severity word otherwise.
-  const said =
-    why ?? (measured !== null && measured.severity.kind !== "unmeasured" ? copy(SEVERITY[SEVERITY_INDEX[measured.severity.value]]) : undefined);
+  const severity = reading?.severity.kind === "unmeasured" ? null : (reading?.severity.value ?? null);
+  const tone = severity === null ? "" : STATUS_TONE[severity];
+  // What the dot says, for a reader that cannot see its colour.
+  const said = severity === null ? undefined : copy(SEVERITY[SEVERITY_INDEX[severity]]);
   const identity = card.identity;
   // A reading that was not measured says nothing: never "none", never "missing".
   const identityLine =
@@ -248,11 +220,9 @@ function CheckRow(p: { card: CheckCard }): React.JSX.Element {
       </span>
       <span className="flex flex-1 flex-wrap items-baseline gap-x-2 text-sm font-medium">
         <span>{title}</span>
-        {status !== null ? (
-          <span className="text-base-content/70">{status}</span>
-        ) : measured === null ? null : (
+        {reading === null ? null : (
           <span className="text-base-content/70">
-            <MeasuredNum value={measured.count} what={title} />
+            <MeasuredNum value={reading.count} what={title} />
           </span>
         )}
         {identityLine === null ? null : (
@@ -261,7 +231,7 @@ function CheckRow(p: { card: CheckCard }): React.JSX.Element {
           </span>
         )}
       </span>
-      {checkFailed(card) ? <span className="badge badge-soft badge-primary badge-sm ml-auto shrink-0">{copy(card.doer)}</span> : null}
+      <span className="badge badge-soft badge-primary badge-sm ml-auto shrink-0">{copy(card.doer)}</span>
     </>
   );
   return (
@@ -282,8 +252,7 @@ function CheckRow(p: { card: CheckCard }): React.JSX.Element {
   );
 }
 
-export function CheckCards(p: { cards: readonly CheckCard[] }): React.JSX.Element {
-  const grey = p.cards.some((card) => card.fix.kind === "not_run" || card.fix.kind === "unknown");
+export function CheckCards(p: { cards: readonly CheckCard[]; notRun: string | null }): React.JSX.Element {
   return (
     <div className="flex flex-col gap-3">
       {p.cards.length === 0 ? null : (
@@ -296,7 +265,7 @@ export function CheckCards(p: { cards: readonly CheckCard[] }): React.JSX.Elemen
         </section>
       )}
       <p className="text-base-content/70 flex flex-wrap gap-x-1 text-xs">
-        {grey ? <span>{copy("check.legend")}</span> : null}
+        {p.notRun === null ? null : <span>{p.notRun}</span>}
         <a href="#method" className="link link-primary font-semibold">
           {copy("method.title")}
         </a>

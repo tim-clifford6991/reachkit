@@ -1,6 +1,6 @@
 // BUILD §4.1 module 4 — the DIY collapses
 //
-// Do it yourself, free, on the same page: three collapsed sections, one per
+// Do it yourself, free, on the same page: collapsed sections, one per
 // problem, in the cards' own order, each a lead and its steps. Every
 // sentence is a `CopyKey`.
 //
@@ -8,7 +8,7 @@
 // method is in the first response, readable with JavaScript off, and
 // nothing is asked for to read it — no payment, no address, no account.
 //
-// The union is the same three `ProblemName`s the cards render, so a method
+// The union is the same `ProblemName`s the cards render, so a method
 // section cannot go missing for a problem that has a card.
 //
 // Each card's *show me* link lands in its section's content (#1068), which
@@ -31,15 +31,10 @@ const METHOD_COPY: Readonly<Record<ProblemName, { title: CopyKey; body: CopyKey;
     body: "method.missing-pages.body",
     steps: ["method.missing-pages.step.1", "method.missing-pages.step.2", "method.missing-pages.step.3", "method.missing-pages.step.4", "method.missing-pages.step.5"],
   },
-  unquotable_pages: {
-    title: "method.unquotable-pages.title",
-    body: "method.unquotable-pages.body",
-    steps: ["method.unquotable-pages.step.1", "method.unquotable-pages.step.2", "method.unquotable-pages.step.3", "method.unquotable-pages.step.4"],
-  },
 });
 
 export function MethodSections(p: {
-  for: readonly [ProblemName, ProblemName, ProblemName];
+  for: readonly ProblemName[];
   /** The lines the blocked-readers card's fix carries, where it has any. */
   lines?: Partial<Readonly<Record<ProblemName, readonly string[]>>>;
   /** SPEC §9 (D14): the pages a snippet control keeps out of an answer, and
