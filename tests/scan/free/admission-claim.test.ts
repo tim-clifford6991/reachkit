@@ -33,6 +33,7 @@ const CLAIM_MIGRATIONS = [
   path.join(REPO_ROOT, "supabase/migrations/00000000000001_baseline.sql"),
   path.join(REPO_ROOT, "supabase/migrations/00000000000005_scans_freepath.sql"),
   path.join(REPO_ROOT, "supabase/migrations/00000000000006_scans_freepath_claim.sql"),
+  path.join(REPO_ROOT, "supabase/migrations/20260904110000_scans_current.sql"),
   // The day's spend ledger admission reads before it counts free scans
   // (issue #329) — the real `fetches_spend_since`, so a claim here is
   // admitted on a readable ledger rather than refused on a missing one
