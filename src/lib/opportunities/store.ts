@@ -185,6 +185,7 @@ export interface OpportunityStore {
    *  opportunity: the completion time of its most recent completed scan. */
   latestCompletedScanAt(siteId: string): Promise<Date | null>;
   byId(opportunityId: string): Promise<OpportunityRow | null>;
+  byIds(opportunityIds: readonly string[]): Promise<OpportunityRow[]>;
   /** Open `fix_page` rows for one site, ready or not, oldest first — the
    *  rows readiness assesses, the ranking places and a week's scan retires. */
   openFixPages(siteId: string): Promise<readonly OpportunityRow[]>;
@@ -469,13 +470,18 @@ export const COLUMNS =
   "title, volume, evidence, acceptance, fit_band, business_fit, source, page_type, effort, status, cluster_key, " +
   "absorbed_queries, ready, unready_reason, rest_until, plan_place, planned_for, plan_write_as, plan_reason, created_at";
 
+/** Rows by id in one read, each at its own site's current host; an id with no row is left out. */
+async function rowsById(ids: readonly string[]): Promise<OpportunityRow[]> {
+  const { data, error } = await untyped().from<OpportunityRow>("opportunities").select(COLUMNS).in("id", [...ids]);
+  if (error) throw new Error(`opportunities.byIds: ${error.message}`);
+  const sites = [...new Set((data ?? []).map((row) => row.site_id))];
+  return (await Promise.all(sites.map((site) => atCurrentHost(site, (data ?? []).filter((row) => row.site_id === site))))).flat();
+}
+
 export function supabaseOpportunityStore(): OpportunityStore {
   return {
     async insert(row) {
-      const { data, error } = await untyped()
-        .from<OpportunityRow>("opportunities")
-        .insert(row)
-        .select(COLUMNS);
+      const { data, error } = await untyped().from<OpportunityRow>("opportunities").insert(row).select(COLUMNS);
       if (error) {
         if (error.code === UNIQUE_VIOLATION) return { outcome: "duplicate" };
         throw new Error(`opportunities.insert: ${error.message}`);
@@ -639,9 +645,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
       const { data, error } = await untyped()
         .from<Pick<OpportunityRow, "target_query" | "volume" | "stopped" | "absorbed_queries">>("opportunities")
         .select("target_query, volume, stopped, absorbed_queries")
-        .eq("site_id", siteId)
-        .eq("status", "dismissed")
-        .neq("family", "fix");
+        .eq("site_id", siteId).eq("status", "dismissed").neq("family", "fix");
       if (error) throw new Error(`opportunities.dismissedSearches: ${error.message}`);
       return (data ?? []).flatMap(dismissedSearchesOf);
     },
@@ -664,12 +668,8 @@ export function supabaseOpportunityStore(): OpportunityStore {
       return at === undefined ? null : new Date(at);
     },
 
-    async byId(opportunityId) {
-      const { data, error } = await untyped().from<OpportunityRow>("opportunities").select(COLUMNS).eq("id", opportunityId).limit(1);
-      if (error) throw new Error(`opportunities.byId: ${error.message}`);
-      const row = data?.[0] ?? null;
-      return row === null ? null : ((await atCurrentHost(row.site_id, [row]))[0] ?? row);
-    },
+    byId: async (opportunityId) => (await rowsById([opportunityId]))[0] ?? null,
+    byIds: rowsById,
 
     async openFixPages(siteId) {
       const { data, error } = await untyped().from<OpportunityRow>("opportunities").select(COLUMNS)

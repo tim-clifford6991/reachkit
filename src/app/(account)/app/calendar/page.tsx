@@ -3,8 +3,9 @@
 //
 // The screen reads the week once — `readWeek`, request-cached — builds the
 // one screen model from it (`weekScreen`), and hands that to the one client
-// component that owns which day the pane is on. The bodies of the week's
-// written pages are rendered here, on the server.
+// component that owns which day the pane is on. The head paints from the week
+// alone; the bodies of the week's written pages are read and rendered on the
+// server behind `PlanSkeleton`, so the head never waits on them.
 //
 // **`Suspense`**: `nuqs` reads the query string through Next's own
 // `useSearchParams`, which a client component may only do inside a boundary
@@ -22,14 +23,16 @@ import { calendarWords } from "./words";
 import { PlanHead } from "./PlanHead";
 import { PlanSkeleton } from "./PlanSkeleton";
 import { PLAN } from "./frame";
-import { planToday, readPlanHead, readPlanPublished, readStalledWeek, readSupplyNotice, readWeek, readWeekBodies } from "./provider";
+import { planToday, readPlanHead, readPlanPublished, readStalledWeek, readSupplyNotice, readWeek, readWeekBodies, type PlanHeadFacts } from "./provider";
+import type { WeekModel } from "./month";
+import type { PublishedRead } from "@/lib/measure/published";
 import { stalledLine, supplyLine } from "./supply";
 import { readOnboarding } from "../_shell/onboarding";
 import { FirstPageNotice } from "../_shell/OnboardingStatus";
 import { SupplyNotice } from "./SupplyNotice";
 import { demoteHeadings, labelledIn, parseMarkdown, toHtml } from "@/lib/publish/render/markdown";
 import { DRAFT_BODY_CLASSES } from "../draft/[draftId]/present";
-import { weekScreen, writtenDrafts } from "./week-screen";
+import { headOf, weekScreen, writtenDrafts } from "./week-screen";
 import { addsLine } from "./brief";
 import { bracketed, numbered, pageCitations, type PageCitations } from "@/lib/generate/citations";
 
@@ -40,6 +43,28 @@ export default async function CalendarPage(): Promise<React.JSX.Element> {
   // Started before the week is awaited and awaited in their own boundaries below, so none holds it.
   for (const read of [readSupplyNotice(), readStalledWeek()]) read.catch(() => null);
   const [week, onboarding, head, published] = await Promise.all([planToday().then(readWeek), readOnboarding(), readPlanHead(), readPlanPublished().catch(() => null)]);
+  return (
+    <div className={PLAN}>
+      <PlanHead words={headOf(head, week)} />
+
+      <FirstPageNotice state={onboarding} />
+      {/* §7's one statement of supply, at the screen's top and nowhere else. */}
+      <Suspense fallback={null}>
+        <Supply timeZone={week.timeZone} />
+      </Suspense>
+      {/* Why pages stall, as one line under the statement of supply. */}
+      <Suspense fallback={null}>
+        <Stalled />
+      </Suspense>
+      <Suspense fallback={<PlanSkeleton />}>
+        <Week week={week} head={head} published={published} />
+      </Suspense>
+    </div>
+  );
+}
+
+/** The cards and the pane, which wait on the week's bodies and their render. */
+async function Week({ week, head, published }: { week: WeekModel; head: PlanHeadFacts; published: PublishedRead | null }): Promise<React.JSX.Element> {
   const read = await readWeekBodies(writtenDrafts(week)).catch(() => null);
   const sources = new Map<string, PageCitations>([...(read ?? [])].map(([id, row]) => [id, pageCitations(row)]));
   const adds = new Map([...(read ?? [])].map(([id, row]) => [id, addsLine(row.meta)] as const));
@@ -61,30 +86,7 @@ export default async function CalendarPage(): Promise<React.JSX.Element> {
       return [id, <div key={id} className="min-w-0 break-words" dangerouslySetInnerHTML={{ __html: html }} />];
     })
   );
-  return (
-    <div className={PLAN}>
-      <PlanHead words={screen.head} />
-
-      <FirstPageNotice state={onboarding} />
-      {/* §7's one statement of supply, at the screen's top and nowhere else. */}
-      <Suspense fallback={null}>
-        <Supply timeZone={week.timeZone} />
-      </Suspense>
-      {/* Why pages stall, as one line under the statement of supply. */}
-      <Suspense fallback={null}>
-        <Stalled />
-      </Suspense>
-      <Suspense fallback={<PlanSkeleton />}>
-        <CalendarView
-          week={week}
-          screen={screen}
-          bodies={bodies}
-          anyLive={(published?.pages?.length ?? 0) > 0}
-          words={calendarWords()}
-        />
-      </Suspense>
-    </div>
-  );
+  return <CalendarView week={week} screen={screen} bodies={bodies} anyLive={(published?.pages?.length ?? 0) > 0} words={calendarWords()} />;
 }
 
 /** At most one statement: the precedence between the three arms is the engine's. */
