@@ -77,7 +77,8 @@ export default async function DraftPage(p: {
   params: DraftParams | Promise<DraftParams>;
 }): Promise<React.JSX.Element> {
   const { draftId } = await p.params;
-  const view = await readDraft(draftId);
+  // The bodies read filters by the session's own site, so starting it beside the draft shows a stranger's id nothing.
+  const [view, bodies] = await Promise.all([readDraft(draftId), readWeekBodies([draftId]).catch(() => null)]);
 
   if (view === null) {
     // "A draft the customer does not own, or an id that does not exist,
@@ -122,7 +123,7 @@ export default async function DraftPage(p: {
   const facts = live ? <PageFacts /> : undefined;
   const reads = live && view.live?.wordpress === false ? <AiReads /> : undefined;
   // The Sources tab reads the page as This Week's pane does; an unread body leaves the tab out.
-  const row = (await readWeekBodies([draftId]).catch(() => null))?.get(draftId);
+  const row = bodies?.get(draftId);
   const sources = row === undefined ? null : sourcesOf(pageCitations(row), { live, goesLive: !live && view.doNothing.publishesAt !== null }, view.timeZone);
 
   const record = view.record === null ? undefined : <PageRecordBlock record={view.record} timeZone={view.timeZone} />;
