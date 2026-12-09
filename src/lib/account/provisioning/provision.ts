@@ -38,6 +38,7 @@ import { capture } from "@/lib/analytics";
 import { takePlace } from "@/lib/account/offer/places";
 import { reportPaid } from "@/lib/mail/ops/paid";
 import { recordOpsEvent } from "@/lib/ops/events";
+import { invalidateOffer } from "@/lib/scan/report-cache";
 import { accountStore } from "../store";
 import { handleSecondPurchase } from "./duplicates";
 import { convertLead } from "./lead-conversion";
@@ -205,6 +206,7 @@ async function restartOf(sessionId: string, facts: CheckoutFacts, origin: { user
 async function holdPlace(sessionId: string, userId: string, facts: CheckoutFacts): Promise<number | null> {
   const at = new Date(facts.openedAt * 1000);
   const place = await takePlace({ userId, subscriptionId: facts.subscriptionId, email: facts.email, livemode: facts.livemode, at });
+  if (typeof place === "number") invalidateOffer();
   if (place !== "failed") return typeof place === "number" ? place : null;
   logProvision({ sessionId, outcome: "offer_place_failed" });
   await recordOpsEvent("offer_place_failed", "offer_spots", `…${sessionId.slice(-6)}`);

@@ -119,6 +119,19 @@ const DUE_WORK: readonly {
   { due: () => import("@/lib/limits").then((l) => l.forgetOldHashes()).then(() => []), handOff: async () => ({ done: true as const }) },
   // Raw page html is kept 30 days; the read's cost and its kept facts and text stay.
   { due: () => import("@/lib/costs/ledger").then((l) => l.prunePageHtml()).then(() => []), handOff: async () => ({ done: true as const }) },
+  // A cached report changes when the clock changes what it says: the offer at its price deadline, each report at its age boundaries.
+  {
+    due: () =>
+      import("@/lib/scan/report-cache").then(async (c) => {
+        const now = new Date();
+        if (await c.offerDeadlineCrossed(now)) c.invalidateOffer();
+        return c.reportsCrossingBoundary(now);
+      }),
+    handOff: async (domain) => {
+      (await import("@/lib/scan/report-cache")).invalidateReport(domain);
+      return { done: true as const };
+    },
+  },
 ]);
 
 export const accountMaintenance: JobDefinition = {
