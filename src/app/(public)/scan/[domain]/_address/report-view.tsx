@@ -25,7 +25,6 @@ import { MethodSections } from "../_problems/method";
 import { answerReadersOf, cardsOf, missingPagesOf, PROBLEM_ORDER, type ProblemCard, type ProblemName } from "../_problems/model";
 import { unblockLines } from "../_problems/unblock";
 import type { AddressControl, AddressNotice, WrittenPage } from "./state";
-import { refusalLine } from "./refusal";
 import { ReadAsBlock, type ReadAsChip } from "./verdict";
 import { rescoredOf } from "./rescored";
 import { RescanControl } from "./rescan";
@@ -101,27 +100,25 @@ function IncompleteNotice(p: {
 }
 
 /** A total switch: at most one line, ever, and `null` is an arm rather
- *  than a missing value. `warn` is whether the line takes the warning tone. */
-function noticeOf(notice: AddressNotice): { line: string; warn: boolean } {
+ *  than a missing value. Every line takes the warning tone. */
+function noticeOf(notice: AddressNotice): string {
   switch (notice.kind) {
     // The list is a non-empty tuple (`state.ts`), so `{what}` is never
     // filled with the empty string: `resolve.ts` sends `null` instead of
     // an empty `incomplete` (#541).
     case "incomplete":
-      return { line: incompleteLine(notice.unmeasured), warn: true };
+      return incompleteLine(notice.unmeasured);
     case "site_unreadable":
-      return { line: copy("notice.site-unreadable"), warn: true };
+      return copy("notice.site-unreadable");
     case "bot_protected":
-      return { line: copy("notice.bot-protected"), warn: true };
+      return copy("notice.bot-protected");
     // Issue 898: the site read and its market did not.
     case "market_unread":
-      return { line: copy("notice.market-unread"), warn: true };
+      return copy("notice.market-unread");
     case "measurement_failed":
-      return { line: copy("notice.measurement-failed"), warn: true };
+      return copy("notice.measurement-failed");
     case "correction_failed":
-      return { line: copy("notice.correction-failed"), warn: true };
-    case "refused":
-      return { line: refusalLine(notice.refusal), warn: false };
+      return copy("notice.correction-failed");
     default: {
       const exhaustive: never = notice;
       return exhaustive;
@@ -293,11 +290,10 @@ function measurementLine(report: StoredReport): string | null {
 
 function NoticeLine(p: { notice: AddressNotice | null }): React.JSX.Element | null {
   if (p.notice === null) return null;
-  const { line, warn } = noticeOf(p.notice);
   return (
-    <div role="alert" className={warn ? "alert alert-warning" : "alert"}>
+    <div role="alert" className="alert alert-warning">
       <CircleAlert size={20} strokeWidth={1.75} aria-hidden />
-      <span>{line}</span>
+      <span>{noticeOf(p.notice)}</span>
     </div>
   );
 }
@@ -434,12 +430,10 @@ export function ReportView(p: {
           overflow check. `group/report` lets the phone's jump row leave once an address is sent. */}
       <main className="group/report col-span-full grid grid-cols-subgrid gap-y-5">
         {/* REQ-001 c14: the notice and the one control that answers it sit together, drawn only when there is one, so an empty row costs
-            the fold nothing. A report that measured nothing says so in its title, keeping only a refusal here. */}
-        {(unread ? notice?.kind !== "refused" : notice === null && (control.kind === "none" || control.kind === "correction_retry")) ? null : (
+            the fold nothing. A report that measured nothing says so in its title, so it has no row here. */}
+        {unread || (notice === null && (control.kind === "none" || control.kind === "correction_retry")) ? null : (
         <div className="col-span-full flex flex-col gap-3">
-          {unread ? (
-            <NoticeLine notice={notice} />
-          ) : notice !== null && notice.kind === "incomplete" && control.kind === "rescan" ? (
+          {notice !== null && notice.kind === "incomplete" && control.kind === "rescan" ? (
             <IncompleteNotice domain={report.domain} unmeasured={notice.unmeasured} control={control} />
           ) : (
             <>

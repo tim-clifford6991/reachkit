@@ -10,7 +10,7 @@ import { networkKeyOf } from "@/lib/scan/admission";
 import { parseDomain } from "@/lib/scan/domain";
 import { readShownReport } from "@/lib/scan/shown-report";
 import LandingPage, { metadata as landing } from "../../page";
-import { noReportArm } from "../[domain]/_address/no-report";
+import { noReportArm } from "./no-report";
 import { fixtureStateFor } from "../[domain]/_fixture/states";
 import { AddressView } from "../[domain]/_address/view";
 

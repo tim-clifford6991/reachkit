@@ -1,16 +1,12 @@
 // BUILD §4.1 — one refusal, one written line, one place it is composed
 //
-// The same refusal reaches a visitor two ways: on its own screen when
-// there is no stored report to show (`view.tsx`'s `refused` arm), and as
-// the one notice beside a report when there is (`report-view.tsx`'s
-// `NoticeLine`). Both said the same thing in two copies of the same
-// three-line helper until this file; a reason added to `AddressRefusal`
-// now needs a word in exactly one map, and the two surfaces cannot drift
-// into telling one visitor a different sentence than the other.
+// A refusal reaches a visitor on its own screen (`view.tsx`'s `refused` arm)
+// or under the button that pressed (`pressRefusalWords` below); a reason
+// added to `AddressRefusal` needs a word in exactly one map, so they cannot drift.
 //
 // No sentence is written here: every string is the copy registry's, and
 // the unit word around the wait figure is the owner's too.
-import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { copy, sentence, type CopyKey } from "@/lib/presentation/copy";
 import type { AddressRefusal } from "./state";
 
 /** What a refused press answers: a refusal with its line, or the failed scan's cooldown, which has its own card and retry. */
@@ -40,6 +36,17 @@ const REFUSAL_HEAD = {
 } as const satisfies Record<AddressRefusal["reason"], CopyKey>;
 
 const SECONDS_PER_MINUTE = 60;
+
+/** Every line a refused landing press draws under its button, with `{wait}` left for the browser; server-only. */
+export type PressRefusalWords = ReturnType<typeof pressRefusalWords>;
+export function pressRefusalWords() {
+  const refused = {} as Record<PressRefusal["reason"], string>;
+  for (const reason of Object.keys(REFUSAL_KEY) as AddressRefusal["reason"][]) refused[reason] = sentence(REFUSAL_KEY[reason]);
+  // "We can't show this report" would be false under a button.
+  refused.unavailable = sentence("retry-part.refused.unavailable");
+  refused.cooldown = sentence("notice.refused.cooldown");
+  return { refused, wait: sentence("report.wait.minutes") };
+}
 
 /** The `{wait}` every refusal but `stopped` carries: the refusal's own
  *  `retryAfterSeconds`, rounded up to whole minutes, with the unit word

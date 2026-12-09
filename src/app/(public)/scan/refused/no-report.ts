@@ -4,12 +4,12 @@ import { MAINTENANCE_TICK_MINUTES } from "@/lib/config/constants";
 import { admitFreeScan, type Admission, type NetworkKey } from "@/lib/scan/admission";
 import type { CanonicalDomain } from "@/lib/scan/domain";
 import { RUNNING_ROW_BOUND_S } from "@/lib/scan/stuck";
-import type { PressRefusal } from "./refusal";
-import type { AddressRefusal, AddressState } from "./state";
+import type { PressRefusal } from "../[domain]/_address/refusal";
+import type { AddressRefusal, AddressState } from "../[domain]/_address/state";
 
 const SECONDS_PER_MINUTE = 60;
 
-/** The refusing half of `Admission`, as the sentence shown beside a report or alone; `null` where nothing should be said.
+/** The refusing half of `Admission`, as the sentence the press answers; `null` where nothing should be said.
  *  `in_flight` names "your network" only for another domain's scan: this domain's is joined. The counters name the network or this
  *  address; ReachKit's own stop says so in its own line (ADR-011). `cooldown` and `current` are no notice: the report's control already says it. */
 export function refusalOf(admission: Exclude<Admission, { admit: true }>, now: Date): AddressRefusal | null {
@@ -72,10 +72,9 @@ export async function noReportArm(a: {
   domain: CanonicalDomain;
   network: NetworkKey;
   now: Date;
-  removalClear?: boolean;
 }): Promise<Extract<AddressState, { kind: "starting" | "scanning" | "cooldown" | "refused" }>> {
   const domain = a.domain;
-  const admission = await admitFreeScan({ domain, network: a.network, removalClear: a.removalClear });
+  const admission = await admitFreeScan({ domain, network: a.network });
   if ("admit" in admission) return { kind: "starting", domain };
 
   // A scan for *this* domain is already running: join it rather than

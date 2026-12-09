@@ -83,8 +83,7 @@ export type AddressNotice =
    *  the consequence, and this is the cause. */
   | { kind: "market_unread" }
   | { kind: "measurement_failed"; failedAt: Date }
-  | { kind: "correction_failed" }
-  | { kind: "refused"; refusal: AddressRefusal };
+  | { kind: "correction_failed" };
 
 /** Exactly one control that starts a new measurement, or none — never a
  *  second one alongside it (REQ-001 c16). The copy-link control is not a
