@@ -18,16 +18,14 @@ interface Query<T> extends PromiseLike<{ data: T[] | null; error: { message: str
   gte(column: string, value: string): Query<T>;
   not(column: string, operator: string, value: null): Query<T>;
   is(column: string, value: null): Query<T>;
+  in(column: string, values: readonly string[]): Query<T>;
 }
 
 function from<T>(table: string): Query<T> {
   return (dbAdmin() as unknown as { from(table: string): Query<T> }).from(table);
 }
 
-interface PassRow {
-  week_start: string;
-  created_at: string;
-  health: unknown;
+interface TileReads {
   questions: PlaceReport["questions"] | null;
   serps: { kind: string; value?: SerpResult }[] | null;
   pageQuestions: PlaceReport["pageQuestions"];
@@ -36,6 +34,20 @@ interface PassRow {
   prompts: PromptsSection | null;
   aiAnswers: { rows?: readonly { question: { search: string }; cell: unknown }[] } | null;
 }
+
+interface ScanRow {
+  id: string;
+  week_start: string;
+  created_at: string;
+  health: unknown;
+  tile_reads: Partial<TileReads> | null;
+}
+
+type PassRow = Omit<ScanRow, "tile_reads"> & TileReads;
+
+let warned = false;
+
+const TILE_KEYS = ["questions", "serps", "pageQuestions", "ownRankedRows", "ownRanked", "prompts", "aiAnswers"] as const;
 
 interface PageRow {
   id: string;
@@ -55,6 +67,34 @@ export function onFirstPage(serp: SerpResult, domain: string): boolean {
   return (resolvedRows(serp.organic) ?? []).some((row) => row.position <= FIRST_PAGE_PLACES && theirs(row.domain)) || (serp.localPack ?? []).some((row) => theirs(row.domain));
 }
 
+/** The passes with their seven tile keys; a missing key reads as null, as `report->key` did. */
+async function readPasses(siteId: string, since: string): Promise<PassRow[]> {
+  const scans = await from<ScanRow>("scans")
+    .select("id, week_start, created_at, health, tile_reads")
+    .eq("site_id", siteId)
+    .eq("tier", "weekly")
+    .neq("status", "failed")
+    .gte("week_start", since)
+    .not("report", "is", null);
+  if (scans.error !== null || scans.data === null) throw new Error(`tiles: could not read the passes: ${scans.error?.message}`);
+  // The trigger and backfill fill every weekly report; a row they missed still counts, read from its report.
+  const missing = scans.data.filter((row) => row.tile_reads === null).map((row) => row.id);
+  const fromReport = new Map<string, Partial<TileReads>>();
+  if (missing.length > 0) {
+    if (!warned) console.warn(JSON.stringify({ event: "tile_reads_missing", siteId, rows: missing.length }));
+    warned = true;
+    const reports = await from<Partial<TileReads> & { id: string }>("scans")
+      .select(`id, ${TILE_KEYS.map((k) => `${k}:report->${k}`).join(", ")}`)
+      .in("id", missing);
+    if (reports.error !== null || reports.data === null) throw new Error(`tiles: could not read the passes: ${reports.error?.message}`);
+    reports.data.forEach((row) => fromReport.set(row.id, row));
+  }
+  return scans.data.map(({ tile_reads, ...row }) => {
+    const reads = tile_reads ?? fromReport.get(row.id) ?? {};
+    return { ...row, ...(Object.fromEntries(TILE_KEYS.map((k) => [k, reads[k] ?? null])) as unknown as TileReads) };
+  });
+}
+
 /** Each main search a pass asked: whether it put `domain` on the first page, `null` where its top ten was not read; `null` where it read none. */
 function firstPageOf(questions: PassRow["questions"], serps: PassRow["serps"], domain: string): Map<string, boolean | null> | null {
   const out = new Map<string, boolean | null>();
@@ -69,13 +109,7 @@ function firstPageOf(questions: PassRow["questions"], serps: PassRow["serps"], d
 export async function readTileRows(a: { siteId: string; domain: string; week: string }): Promise<{ passes: TilePass[]; pages: TilePage[]; gsc: GoogleConsole | null; hosted: boolean }> {
   const since = new Date(Date.parse(`${a.week}T12:00:00Z`) - (TILE_WEEKS + AI_WINDOW_WEEKS) * 7 * 86_400_000).toISOString().slice(0, 10);
   const [passes, pages, hosted] = await Promise.all([
-    from<PassRow>("scans")
-      .select("week_start, created_at, health, questions:report->questions, serps:report->serps, pageQuestions:report->pageQuestions, ownRankedRows:report->ownRankedRows, ownRanked:report->ownRanked, prompts:report->prompts, aiAnswers:report->aiAnswers")
-      .eq("site_id", a.siteId)
-      .eq("tier", "weekly")
-      .neq("status", "failed")
-      .gte("week_start", since)
-      .not("report", "is", null),
+    readPasses(a.siteId, since),
     from<PageRow>("publications")
       .select("id, live_url, published_at, unpublished_at, search_reading, acceptance, drafts(title, opportunities(acceptance, target_query, volume))")
       .eq("site_id", a.siteId)
@@ -86,13 +120,12 @@ export async function readTileRows(a: { siteId: string; domain: string; week: st
       .eq("kind", "hosted")
       .is("deleted_at", null),
   ]);
-  if (passes.error !== null || passes.data === null) throw new Error(`tiles: could not read the passes: ${passes.error?.message}`);
   if (pages.error !== null || pages.data === null) throw new Error(`tiles: could not read the pages: ${pages.error?.message}`);
   if (hosted.error !== null || hosted.data === null) throw new Error(`tiles: could not read the destination: ${hosted.error?.message}`);
   const google = hosted.data[0]?.search_verification?.google;
   const sitemapAt = google?.sitemapAt;
   return {
-    passes: passes.data.map((row) => ({
+    passes: passes.map((row) => ({
       weekStart: row.week_start,
       at: row.created_at,
       healthy: failingChecks(parseHealth(row.health)).length === 0,
