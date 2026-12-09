@@ -13,11 +13,11 @@
 // which is neither UI-SPEC S8 nor ruling 3a. `GUARDED_SEGMENTS` below is
 // where that line is drawn, and why the default-deny property survives it.
 //
-// The authorisation check reads no database (`## File plan`). Since #468 it
-// is not a cookie's presence either: a guarded request that carries a
-// Supabase Auth session cookie is let through only once Supabase's
-// `getUser()` has verified the token (`sessionOf` below), and a request
-// with no such cookie is denied without any network at all. Session
+// The authorisation check reads no database (`## File plan`), nor trusts a
+// cookie's presence: a guarded request that carries a Supabase Auth session
+// cookie is let through only once its token's signature checks out against
+// the project's published key (`sessionOf` below), and a request with no
+// such cookie is denied without any network at all. Session
 // *identity* — which account, and whether it is tombstoned — stays
 // `currentSession()`'s.
 //
@@ -423,12 +423,8 @@ const REMOVAL_READ_DEADLINE_MS = 800;
 // page waits no longer than before.
 const HOSTED_READ_DEADLINE_MS = 3000;
 
-// How long Supabase may take to verify a session (#468) before the request
-// is treated as signed out. Local for the same reason as the one above: it
-// bounds this one request-path call and nothing else reads it. Longer than
-// the removal read because it is a round trip to the auth server rather
-// than an indexed lookup, and it fails *closed* — a customer past it meets
-// the sign-in screen, never an account screen on a claim nothing checked.
+// Bounds the two network calls a local session check still makes now and
+// then (a token refresh, a key refetch); past it the request is signed out.
 const SESSION_READ_DEADLINE_MS = 3000;
 
 /** Rejects when `work` has not settled inside the deadline, so the caller's
@@ -443,13 +439,13 @@ function withDeadline<T>(work: Promise<T>, ms: number = REMOVAL_READ_DEADLINE_MS
 }
 
 /**
- * Whether this request is signed in, verified with Supabase (#468).
+ * Whether this request is signed in, its token's signature checked locally.
  *
  * A request with no Supabase Auth cookie is answered with no network and
  * no import: most requests to a guarded segment from a stranger are exactly
- * that. One that carries the cookie is answered by `getUser()`, which sends
- * the token to Supabase — never by `getSession()`, which would believe the
- * cookie — so a forged value gets past nothing. Bounded, and fails closed.
+ * that. One that carries the cookie is answered by `getClaims()`, never by
+ * `getSession()`, which would believe the cookie — so a forged value gets
+ * past nothing. Bounded, and fails closed.
  *
  * `refreshed` is the session `@supabase/ssr` rotated on the way, which the
  * caller puts on both the forwarded request and the response.
