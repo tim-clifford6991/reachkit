@@ -82,4 +82,6 @@ export const LIVE_SCHEMA_TESTS = [
   "tests/scan/report/fetches-cost.test.ts",
   // The panel's evidence and a pass snapshot, loaded with the attribution trigger off.
   "tests/scripts/panel-evidence-load.test.ts",
+  // The maintenance tick's report clears, and a repeated tick returning the same set.
+  "tests/scan/report-boundary.test.ts",
 ];
