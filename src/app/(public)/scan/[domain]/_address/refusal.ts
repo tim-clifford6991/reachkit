@@ -77,7 +77,8 @@ export function refusalOf(admission: Exclude<Admission, { admit: true }>, now: D
 }
 
 /** What the press tells the visitor it refused; `null` for a join or a current report, where the press goes on to a scan or the report. */
-export function pressRefusalOf(admission: Exclude<Admission, { admit: true }>, now: Date): PressRefusal | null {
+export function pressRefusalOf(admission: Admission, now: Date): PressRefusal | null {
+  if ("admit" in admission) return null;
   return admission.refuse === "cooldown" ? { reason: "cooldown" } : refusalOf(admission, now);
 }
 
