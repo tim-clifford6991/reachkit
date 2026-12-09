@@ -46,8 +46,6 @@ export function SettingsTabs(p: { words: TabWords }): React.JSX.Element {
               key={tab}
               ref={onThisTab ? here : undefined}
               href={SETTINGS_TAB_HREF[tab]}
-              // Prefetched tab renders at once starve the database; a tab renders when it is opened.
-              prefetch={false}
               className={`tab whitespace-nowrap max-sm:h-11 max-sm:flex-auto max-sm:justify-center max-sm:rounded-field max-sm:border max-sm:border-base-300 max-sm:bg-base-100 max-sm:px-2 max-sm:py-1 max-sm:before:hidden ${
                 onThisTab ? "tab-active text-primary max-sm:border-primary/30 max-sm:bg-primary/10" : ""
               }`}
