@@ -504,8 +504,8 @@ export function ReportView(p: {
         )}
 
         {/* What holds you back (#1068): the problems as cards, then SPEC
-            §9's checks as one list (#570), neither listing a measured zero;
-            a check that could not run has a grey dot and its why-line. Closed under its
+            §9's checks as one list (#570), each only where the scan found it;
+            the checks that could not run are one line under the list. Closed under its
             own name since issue 1328: daisyUI `collapse` on a `details`, so
             it is in the first response and opens with no script. */}
         {fixes.line === null ? null : (
@@ -523,11 +523,11 @@ export function ReportView(p: {
           </summary>
           <div className="collapse-content flex min-w-0 flex-col gap-3">
             <ProblemCards cards={fixes.cards} firstPage={report.freePage !== null} />
-            <CheckCards cards={fixes.checks} />
+            <CheckCards cards={fixes.checks} notRun={fixes.notRun} />
           </div>
         </details>
         )}
-        {/* The method: three sections, each closed, where each problem
+        {/* The method: one section per problem, each closed, where each problem
             card's link lands — following one opens the section it is in. */}
         <div className="col-span-full">
           <MethodSections

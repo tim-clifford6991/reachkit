@@ -309,7 +309,6 @@ export const FIXTURE_REPORT: StoredReport = {
   },
   supply: {
     missingPages: measured(7, MEASURED_AT),
-    unquotablePages: measured(3, MEASURED_AT),
   },
   freePage: {
     opportunityId: "fixture-opportunity-1",
@@ -348,7 +347,6 @@ export const FIXTURE_DEGRADED_REPORT: StoredReport = {
   presence: null,
   supply: {
     missingPages: measuredZero(0, MEASURED_AT),
-    unquotablePages: { kind: "unmeasured", reason: "not_attempted", at: MEASURED_AT },
   },
   freePage: null,
 };
@@ -466,7 +464,6 @@ export const FIXTURE_COLD_START_REPORT: StoredReport = {
   },
   supply: {
     missingPages: measuredZero(0, MEASURED_AT),
-    unquotablePages: measuredZero(0, MEASURED_AT),
   },
   freePage: null,
 };

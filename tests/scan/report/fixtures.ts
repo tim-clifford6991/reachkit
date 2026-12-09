@@ -125,7 +125,7 @@ export function fullSections(over: Partial<ReportSections> = {}): ReportSections
     // question. A suite that needs one overrides this member.
     pageQuestions: null,
     presence: buildPresenceCard({ serps, selected: [SELECTED], ownDomain: DOMAIN, rivals: [] }),
-    supply: { missingPages: measured(7, AT), unquotablePages: measured(3, AT) },
+    supply: { missingPages: measured(7, AT) },
     freePage: null,
     market: measured(marketSetOf({ profile: PROFILE, suggestions: [{ keyword: SELECTED.keyword, volume: 1900 }] }), AT),
     questions,
@@ -158,7 +158,7 @@ export function unreachedSections(over: Partial<ReportSections> = {}): ReportSec
     blockedAgents: [],
     aiAnswers: null,
     presence: null,
-    supply: { missingPages: unmeasured("not_attempted", AT), unquotablePages: unmeasured("not_attempted", AT) },
+    supply: { missingPages: unmeasured("not_attempted", AT) },
     freePage: null,
     market: unmeasured("not_attempted", AT),
     questions: unmeasured("not_attempted", AT),

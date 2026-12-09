@@ -1,4 +1,4 @@
-// BUILD §4.1 module 3 — three counts become three problem cards
+// BUILD §4.1 module 3 — two counts become two problem cards
 //
 // One severity that follows its own count and nothing else, and one `Fix`
 // arm that cannot hold lines a founder should not paste. No JSX, no string
@@ -11,7 +11,6 @@
 // market or date. That is what makes "the larger count never carries the
 // lower severity" a property of the code rather than a convention.
 import { SEVERITY_THRESHOLDS } from "@/lib/config/constants";
-import { NOT_BUILT } from "../_address/measured";
 import { combine, mapMeasured, measured, measuredZero, type Measured } from "@/lib/measure/measured";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { StoredReport } from "@/lib/scan/report";
@@ -20,9 +19,9 @@ import { marketStands } from "@/lib/scan/sections";
 
 export { missingPagesOf, type MissingPage } from "@/lib/scan/buyers";
 
-/** Exactly three, closed. "Three problems" is the union, not a length
- *  check on an array somebody can push to. */
-export type ProblemName = "blocked_readers" | "missing_pages" | "unquotable_pages";
+/** Closed: the problems are the union, not a length check on an array
+ *  somebody can push to. */
+export type ProblemName = "blocked_readers" | "missing_pages";
 
 /** Ordered, internal. The three words are `BANDS_COPY`'s `severity.*` and
  *  are the owner's; no word appears in this file. */
@@ -38,8 +37,7 @@ export const SEVERITY_INDEX: Readonly<Record<Severity, 0 | 1 | 2>> = Object.free
   high: 2,
 });
 
-/** The three cards' titles and the three "who does the work" lines, one
- *  key each. A problem with no title cannot render. */
+/** Each card's title and "who does the work" line, one key each. A problem with no title cannot render. */
 const PROBLEM_COPY: Readonly<
   Record<ProblemName, { title: CopyKey; doer: CopyKey }>
 > = Object.freeze({
@@ -51,21 +49,12 @@ const PROBLEM_COPY: Readonly<
     title: "problem.missing-pages.title",
     doer: "problem.missing-pages.doer",
   },
-  unquotable_pages: {
-    title: "problem.unquotable-pages.title",
-    // ReachKit writes the quotable page for every site, connected or not.
-    doer: "problem.missing-pages.doer",
-  },
 });
 
 /** The order the cards render in, fixed here and read by `cardsOf` and by
  *  `MethodSections` alike, so a method section can never go missing for a
  *  problem that has a card. */
-export const PROBLEM_ORDER: readonly [ProblemName, ProblemName, ProblemName] = Object.freeze([
-  "blocked_readers",
-  "missing_pages",
-  "unquotable_pages",
-]);
+export const PROBLEM_ORDER: readonly [ProblemName, ProblemName] = Object.freeze(["blocked_readers", "missing_pages"]);
 
 /** Lines exist on exactly one arm, so a card can neither show a founder
  *  lines they should not paste nor omit them when they are needed. */
@@ -73,8 +62,7 @@ export type Fix =
   | { kind: "none_needed" } // a measured zero
   | { kind: "unknown" } // unmeasured, either reason
   | { kind: "paste"; lines: readonly string[] } // blocked_readers, measured > 0
-  | { kind: "we_write" } // missing_pages
-  | { kind: "we_rewrite" }; // unquotable_pages
+  | { kind: "we_write" }; // missing_pages
 
 /** There is no field here that could hold a page, a title or a URL, so
  *  "neither lists nor previews the pages themselves" is unrepresentable
@@ -104,8 +92,6 @@ function fixFor(problem: ProblemName, count: Measured<number>, blockedAgents: re
       return { kind: "paste", lines: blockedAgents };
     case "missing_pages":
       return { kind: "we_write" };
-    case "unquotable_pages":
-      return { kind: "we_rewrite" };
     default: {
       const exhaustive: never = problem;
       return exhaustive;
@@ -139,28 +125,21 @@ function missingCountOf(report: StoredReport): Measured<number> {
   return pages.length === 0 ? measuredZero(0, at) : measured(pages.length, at);
 }
 
-/** No scan builds the supply section's counts yet, so an unmeasured one says
- *  not measured yet rather than that the scan stopped early. */
-function notBuilt(count: Measured<number>): Measured<number> {
-  return count.kind === "unmeasured" ? { ...count, because: NOT_BUILT } : count;
-}
-
-/** Reads the blocked-readers count from the check and the other two from
- *  the blob's supply section. Returns the three-tuple; the length is the
+/** Reads the blocked-readers count from the check and the missing-pages
+ *  count from the supply section. Returns the pair; the length is the
  *  type, not a runtime check. `unblockLines` is applied by the caller that
  *  knows which agents are blocked — this function performs no write and no
  *  outbound request, and imports no egress client. */
 export function cardsOf(
   report: StoredReport,
   unblockLines: readonly string[]
-): readonly [ProblemCard, ProblemCard, ProblemCard] {
+): readonly [ProblemCard, ProblemCard] {
   const counts: Readonly<Record<ProblemName, Measured<number>>> = {
     blocked_readers: answerReadersOf(report).count,
     missing_pages: missingCountOf(report),
-    unquotable_pages: notBuilt(report.supply.unquotablePages),
   };
 
-  const [a, b, c] = PROBLEM_ORDER.map((problem): ProblemCard => {
+  const [a, b] = PROBLEM_ORDER.map((problem): ProblemCard => {
     const count = counts[problem];
     return {
       problem,
@@ -170,7 +149,7 @@ export function cardsOf(
       doer: PROBLEM_COPY[problem].doer,
       fix: fixFor(problem, count, unblockLines),
     };
-  }) as [ProblemCard, ProblemCard, ProblemCard];
+  }) as [ProblemCard, ProblemCard];
 
-  return [a, b, c];
+  return [a, b];
 }

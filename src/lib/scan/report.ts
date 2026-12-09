@@ -150,10 +150,9 @@ export interface RetiredPageQuestion {
  *  funding, headcount, projected return, severity or market total: the card's honesty bound is having nowhere to put a violation. */
 export type PresenceSection = PresenceCard;
 
-/** BUILD §4.1 module 3's two counts that are not on the verdict; blocked readers is `Verdict.blockedReaders`, one measurement, one home. */
+/** BUILD §4.1 module 3's count that is not on the verdict; blocked readers is `Verdict.blockedReaders`, one measurement, one home. */
 export interface SupplySection {
   missingPages: Measured<number>;
-  unquotablePages: Measured<number>;
 }
 
 /** BUILD §4.1 module 5: page 1 of N, offered for an address. `title` is model text, reached through `renderGenerated`. */

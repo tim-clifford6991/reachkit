@@ -287,26 +287,27 @@ export const REPORT_COPY = Object.freeze({
   "report.presence.unmeasured": "We couldn’t measure Google searches for this market yet.",
   "presence.absent": "We couldn’t scan Google this time. The rest of the report still holds.",
 
-  // ── Module 3, the three problem cards (REQ-009) ───────────────────────
+  // ── Module 3, the problem cards (REQ-009) ─────────────────────────────
   // One title and one doer per problem; the severity words are BANDS_COPY's `severity.*`.
   "problem.blocked-readers.title": "AI Shut Out of Your Site",
   "problem.blocked-readers.doer": "Free fix · 10 min",
   "problem.missing-pages.title": "Missing Pages",
   "problem.missing-pages.doer": "ReachKit writes",
-  "problem.unquotable-pages.title": "Pages AI Can’t Quote",
   // The one control any fix carries (REQ-009 c2), on the paste arm only.
   "problem.paste.label": "Copy the Lines",
   // The fixes' heads, each card's one-line cause, and the *show me* link it opens. Drafted; the owner corrects them.
   "problem.section.title": "Site Fixes",
   "problem.section.sub": "The {problems} that cost you most, then {checks} quick checks",
+  "problem.section.sub.one-check": "The {problems} that cost you most, then {checks} quick check",
   "problem.section.sub.problems": "The {problems} that cost you most",
   "problem.section.sub.checks": "{checks} quick checks",
+  "problem.section.sub.checks.one": "{checks} quick check",
   // With nothing to list: the problems measured and the checks that ran, all passed. Owner-owed wording (#1034).
   "problem.section.none": "All {n} checks passed.",
+  "problem.section.none.one": "The one check we ran passed.",
   "problem.top.title": "Fix These First",
   "problem.blocked-readers.cause": "Your site blocks AI, or asks Google and AI to skip pages.",
   "problem.missing-pages.cause": "Questions your buyers ask that no page on your site answers.",
-  "problem.unquotable-pages.cause": "These pages have no clear answer AI can quote.",
   "problem.show.lines": "Show Me the Lines",
   "problem.show.first-page": "See the First One",
   "problem.show.method": "Show Me How",
@@ -317,9 +318,9 @@ export const REPORT_COPY = Object.freeze({
   "check.doer.reachkit-writes": "ReachKit writes",
   "check.doer.reachkit-rewrites": "ReachKit rewrites on WordPress",
   "check.not-run": "Not checked on this scan.",
-  // Issue 1068: the eight checks are one list, and a grey dot is the not-run
-  // line said once under it.
-  "check.legend": "A grey dot means we couldn’t run that check.",
+  // The checks that could not run, named once under the list; `{names}` is their plain names.
+  "check.not-run.line": "This scan couldn’t run {n} checks: {names}.",
+  "check.not-run.line.one": "This scan couldn’t run one check: {names}.",
   "check.page-titles.title": "Missing or duplicate titles",
   "check.meta-descriptions.title": "Missing or duplicate descriptions",
   "check.noindex-pages.title": "Pages hidden from search",
@@ -364,12 +365,6 @@ export const REPORT_COPY = Object.freeze({
   "method.missing-pages.step.3": "Put it on your own website, at a plain address.",
   "method.missing-pages.step.4": "Link to it from a page that already does well.",
   "method.missing-pages.step.5": "Repeat for every search on your list, every week.",
-  "method.unquotable-pages.title": "Make Pages AI Can Quote",
-  "method.unquotable-pages.body": "AI quotes pages that answer a question directly.",
-  "method.unquotable-pages.step.1": "Turn each heading into a question a buyer asks.",
-  "method.unquotable-pages.step.2": "Put a direct answer of 2 or 3 sentences under it.",
-  "method.unquotable-pages.step.3": "Add proof: a figure, a date, a source you link to.",
-  "method.unquotable-pages.step.4": "Keep the page’s address, so it keeps what it has earned.",
 
   // ── Module 5, the free page card (REQ-010, BUILD §4.2's trade) ────────
   "free-page.title": "Your Free First Page",

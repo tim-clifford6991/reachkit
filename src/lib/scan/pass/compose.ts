@@ -76,9 +76,9 @@ export function score(a: Pick<StageArgs, "domain" | "sections" | "parameters" | 
 
 // ── Composition ─────────────────────────────────────────────────────────
 
-/** BUILD §4.1 module 3's two counts, derived by the opportunities engine, so `not_attempted` here: a 0 would be a claim about the site nobody made. */
+/** BUILD §4.1 module 3's missing-pages count, derived by the opportunities engine, so `not_attempted` here: a 0 would be a claim about the site nobody made. */
 function UNMEASURED_SUPPLY(at: Date): SupplySection {
-  return { missingPages: unmeasured("not_attempted", at), unquotablePages: unmeasured("not_attempted", at) };
+  return { missingPages: unmeasured("not_attempted", at) };
 }
 
 /** A read that found nothing to read: a home document that links to no
