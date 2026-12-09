@@ -17,7 +17,7 @@ type PublishedTelling = import("../../../src/lib/publish/verify/telling").Publis
 const PREHEADER: Readonly<Record<MailKind, CopyKey | null>> = {
   "magic-link": "mail.magicLink.preheader",
   report: "mail.report.preheader",
-  "first-page": "mail.firstPage.preheader",
+  "first-page": "mail.firstPage.preheader.counted",
   "first-page-unavailable": "mail.firstPageUnavailable.preheader",
   nurture: "mail.nurture.preheader.1",
   "draft-ready": "mail.draftReady.preheader",
@@ -53,7 +53,7 @@ describe("each kind renders its own preheader", () => {
         expect(mail.html).not.toContain(HIDDEN);
         return;
       }
-      const line = COPY[key];
+      const line = COPY[key].replace("{pagesRead}", "23"); // the preview page's stored count
       expect(mail.preheader).toBe(line);
       expect(unescape(mail.html)).toContain(`${HIDDEN}>${line}`);
       // The inbox shows the preheader before anything in the card, so it comes before the brand head.

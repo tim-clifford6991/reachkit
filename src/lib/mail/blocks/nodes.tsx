@@ -362,7 +362,11 @@ function arm(block: MailBlock): ReactNode {
           {copy(block.text, block.vars)}
         </Text>
       ) : (
-        <TintBox tone={block.tone}>{copy(block.text, block.vars)}</TintBox>
+        <TintBox tone={block.tone}>
+          {[block, ...(block.more ?? [])].map((line, at) => (
+            <div key={at} style={at === 0 && block.more !== undefined ? { fontWeight: 700 } : {}}>{copy(line.text, line.vars)}</div>
+          ))}
+        </TintBox>
       );
     case "stat":
       return (
@@ -421,6 +425,8 @@ function arm(block: MailBlock): ReactNode {
           address={block.address === undefined ? null : block.address}
           badge={block.badge === undefined ? null : copy(block.badge)}
           lang={block.lang ?? null}
+          title={block.pageHref === undefined ? null : { text: block.pageTitle, href: safeHref(block.pageHref) }}
+          notes={(block.notes ?? []).map((note) => ({ heading: note.heading, lines: note.lines.map((line) => copy(line.text, line.vars)) }))}
         />
       );
     case "pill":

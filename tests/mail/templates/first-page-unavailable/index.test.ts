@@ -22,13 +22,13 @@ function build(cause: keyof typeof FIRST_PAGE_UNAVAILABLE_COPY = "writing-failed
 describe('REQ-010 c7 — "one written message to the address they gave — a message they cannot stop, because it closes the request they made"', () => {
   it("the unavailable template opens on one notice block carrying the cause line and has no page body", () => {
     const mail = build();
-    expect(mail.blocks[0]).toEqual({ block: "notice", text: FIRST_PAGE_UNAVAILABLE_COPY["writing-failed"] });
+    expect(mail.blocks.find((block) => block.block === "notice")).toEqual({ block: "notice", text: FIRST_PAGE_UNAVAILABLE_COPY["writing-failed"] });
     expect(mail.blocks.some((block) => block.block === "pageBody")).toBe(false);
   });
 
   it("it names whichever cause it was handed, and a different cause is a different line", () => {
     const causes = Object.keys(FIRST_PAGE_UNAVAILABLE_COPY) as (keyof typeof FIRST_PAGE_UNAVAILABLE_COPY)[];
-    const lines = causes.map((cause) => (build(cause).blocks[0] as { text: string }).text);
+    const lines = causes.map((cause) => (build(cause).blocks.find((block) => block.block === "notice") as { text: string }).text);
     expect(new Set(lines).size).toBe(causes.length);
   });
 

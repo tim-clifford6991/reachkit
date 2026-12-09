@@ -24,7 +24,7 @@ describe("each changed slot is filled by its template", () => {
     const page = { title: "A title the model wrote", markdown: "Body." };
     const telling = { kind: "interval", copy: "mail.draftReady.autopilotWindow", publishesAt: new Date(), destination: null, stopAction: { token: "t" } };
     const draft = buildDraftReady({ telling: telling as never, publishesAt: "Tomorrow 07:00", page });
-    const first = buildFirstPage({ leadId: "l", email: "a@b.c", domain: "example.com", pageTitle: page.title, markdown: "x", targetQuery: "q", volume: { kind: "unmeasured", reason: "not_attempted", at: new Date() } as never, rival: { kind: "unmeasured", reason: "not_attempted", at: new Date() } as never, pagesFound: 3 });
+    const first = buildFirstPage({ leadId: "l", email: "a@b.c", domain: "example.com", pageTitle: page.title, markdown: "x", section: null, pagesFound: 3 });
     for (const mail of [draft, first]) {
       const vars: Record<string, string> = "subjectVars" in mail ? (mail.subjectVars ?? {}) : {};
       expect(Object.values(vars).join(" ") + COPY[mail.subject]).not.toContain(page.title);

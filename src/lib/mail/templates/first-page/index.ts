@@ -1,26 +1,28 @@
-// BUILD §4.2 — the page a founder traded their address for, as a block list only (ADR-040): its first lines and one button to it at its
-// own link; an unmeasured volume or rival drops its fact, never prints 0.
+// BUILD §4.2 — the page a founder traded their address for, as a block list only (ADR-040): the page in a frame with where each part came
+// from, the counts stored when it was written, and Start as the one solid button; a count not stored draws no chip, never 0.
 // Read ADR-041 before removing the opt-out: `stoppable: false` keeps suppression off the send, but REQ-010 c11 puts the opt-out in "any of
 // these emails", so `optOut` is a required field and a lead mail without one is unrepresentable.
 import { launchState, offerSlots, priceAt } from "@/lib/account/offer/launch";
 import { env } from "@/lib/config/env";
-import type { Measured } from "@/lib/measure/measured";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { firstLinesOf } from "@/lib/presentation/first-lines";
-import { formatStat } from "../../blocks/format";
-import type { CopyVars, FactRow, MailBlock } from "../../blocks/types";
+import { freePageNotes } from "@/lib/presentation/free-page-notes";
+import { inlineText, parseMarkdown } from "@/lib/publish/render/markdown";
+import type { FreePageSection } from "@/lib/scan/report";
+import type { CopyVars, MailBlock, StatRow } from "../../blocks/types";
 import type { OptOutControl } from "../../shell/compose";
 import { optOutTokenFor } from "../../leads/optout";
 
 // Keys hoisted and checked by `satisfies CopyKey`, so the string-literal sweep never reads a key field as a written sentence.
 const SUBJECT = "mail.firstPage.subject" satisfies CopyKey;
 const PREHEADER = "mail.firstPage.preheader" satisfies CopyKey;
-const TARGET_SEARCH = "mail.firstPage.target_search" satisfies CopyKey;
+const PREHEADER_COUNTED = "mail.firstPage.preheader.counted" satisfies CopyKey;
 const FIRST_OF_N = "mail.firstPage.first_of_n" satisfies CopyKey;
-const HEADING = "mail.firstPage.heading" satisfies CopyKey;
+const PILL = "free-page.badge" satisfies CopyKey;
+const HEADING = "first-page.title" satisfies CopyKey;
 const LEAD = "mail.firstPage.lead" satisfies CopyKey;
-const ANSWERED_BY = "mail.draftReady.fact.answeredBy" satisfies CopyKey;
-const CAPTION = "mail.firstPage.caption" satisfies CopyKey;
+const NOT_LIVE = "first-page.not-live" satisfies CopyKey;
+const SOURCE = "free-page.source" satisfies CopyKey;
 const BUTTON = "mail.firstPage.button" satisfies CopyKey;
 const FIRST_OF_ONE = "mail.firstPage.first_of_n.one" satisfies CopyKey;
 const REASON = "mail.reason.firstPage" satisfies CopyKey;
@@ -61,12 +63,6 @@ export function optOutControlFor(email: string): OptOutControl {
   };
 }
 
-/** The set's row: the search and its measured monthly volume, written by `formatStat`. */
-function searchValue(a: { targetQuery: string; volume: Measured<number> }): string {
-  if (a.volume.kind === "unmeasured") return a.targetQuery;
-  return `${a.targetQuery} · ${formatStat(a.volume, "perMonth")}`;
-}
-
 /** The reader's own report, absolute: an inbox resolves no relative path. */
 export function reportHref(domain: string, hash = ""): string {
   return new URL(`/scan/${encodeURIComponent(domain)}${hash}`, env.NEXT_PUBLIC_APP_URL).toString();
@@ -101,37 +97,73 @@ function firstLinesText(markdown: string): string {
     .trim();
 }
 
+/** How many section headings the frame shows with their notes: a preview, not the page. */
+const NOTED_SECTIONS = 2;
+
+/** The opening's note and up to two sections' notes, as `/first-page/{leadId}` draws them; none where the page cannot pair them. */
+function notesOf(section: FreePageSection | null, markdown: string): NonNullable<Extract<MailBlock, { block: "pageBody" }>["notes"]> {
+  const headings = parseMarkdown(markdown).flatMap((block) => (block.kind === "heading" && block.level === 2 ? [inlineText(block.children)] : []));
+  const notes = freePageNotes(section, headings);
+  if (notes === null) return [];
+  return [null, ...headings.slice(0, NOTED_SECTIONS)].map((heading) => ({
+    heading,
+    lines: notes(heading).map((line) => (line.kind === "line" ? { text: line.text, ...(line.vars === undefined ? {} : { vars: line.vars }) } : { text: SOURCE, vars: { source: line.address } })),
+  }));
+}
+
+/** Each stored count's chip label, plural then singular. */
+const COUNT_LABELS = {
+  pagesRead: ["mail.firstPage.count.pages", "mail.firstPage.count.pages.one"],
+  searchesChecked: ["mail.firstPage.count.searches", "mail.firstPage.count.searches.one"],
+  factsUsed: ["mail.firstPage.count.facts", "mail.firstPage.count.facts.one"],
+} as const satisfies Record<keyof NonNullable<FreePageSection["counts"]>, readonly [CopyKey, CopyKey]>;
+const COUNTED = ["pagesRead", "searchesChecked", "factsUsed"] as const;
+
+/** One stored count as a chip, its label singular at 1; a page written before the counts were kept, or a count of 0, draws none. */
+function countChip(n: number | undefined, label: CopyKey, one: CopyKey, at: Date): StatRow | null {
+  if (n === undefined || n <= 0) return null;
+  return { label: n === 1 ? one : label, value: { kind: "measured", value: n, at }, format: "integer" };
+}
+
 export function buildFirstPage(a: {
   leadId: string;
   email: string;
   domain: string;
   pageTitle: string;
   markdown: string;
-  targetQuery: string;
-  volume: Measured<number>;
-  rival: Measured<string>;
+  /** The card stored with the page: its notes and counts, or `null` where none was kept. */
+  section: FreePageSection | null;
   pagesFound: number;
   /** When it is sent, which decides the price it offers. */
   at?: Date;
 }): LeadMail {
   const at = a.at ?? new Date();
-  const facts: FactRow[] = [{ label: TARGET_SEARCH, value: searchValue(a) }];
-  if (a.rival.kind === "measured") facts.push({ label: ANSWERED_BY, value: a.rival.value });
+  const counts = a.section?.counts;
+  const read = counts !== undefined && counts.pagesRead > 1;
+  const chips = COUNTED.map((count) => countChip(counts?.[count], COUNT_LABELS[count][0], COUNT_LABELS[count][1], at)).filter((chip) => chip !== null);
   return {
     subject: SUBJECT,
     subjectVars: { domain: a.domain },
-    preheader: PREHEADER,
+    preheader: read ? PREHEADER_COUNTED : PREHEADER,
+    ...(read ? { preheaderVars: { pagesRead: counts.pagesRead } } : {}),
     reason: REASON,
     blocks: [
-      // S20 heads the mail with the page's own title: the page is what the reader came for.
-      { block: "heading", text: HEADING, vars: { title: a.pageTitle } },
+      { block: "pill", text: PILL },
+      { block: "heading", level: 1, text: HEADING },
       { block: "paragraph", text: LEAD, vars: { domain: a.domain } },
-      // A fact row cannot say "unmeasured", so an unmeasured volume leaves the search alone and an unread rival leaves its row out (§12).
-      { block: "facts", items: facts },
-      // The opening only, the report card's own cut; `written: true` carries the generated-text label with it.
-      { block: "pageBody", pageTitle: a.pageTitle, written: true, markdown: firstLinesText(a.markdown) },
-      { block: "paragraph", text: CAPTION },
-      // Outlined, so Start stays the mail's one solid button.
+      // The opening only, the report card's own cut; `written: true` carries the generated-text label. No address: a lead's page has none of its own.
+      {
+        block: "pageBody",
+        pageTitle: a.pageTitle,
+        written: true,
+        markdown: firstLinesText(a.markdown),
+        badge: NOT_LIVE,
+        pageHref: firstPageHref(a.leadId),
+        notes: notesOf(a.section, a.markdown),
+      },
+      // A chip left out leaves no cell, and no chip leaves no block.
+      ...(chips.length === 0 ? [] : [{ block: "stats", shape: "tiles", items: chips } as const]),
+      // A bordered text link, so Start stays the mail's one solid button.
       { block: "action", label: BUTTON, href: firstPageHref(a.leadId), variant: "secondary" },
       a.pagesFound > 1 ? { block: "paragraph", text: FIRST_OF_N, vars: { pagesFound: a.pagesFound } } : { block: "paragraph", text: FIRST_OF_ONE },
       offerLine(at),

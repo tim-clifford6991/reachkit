@@ -8,6 +8,7 @@ import { WEEK_PLAN } from "@/lib/config/constants";
 import { formatMailDay } from "@/lib/mail/blocks/format";
 import { copy } from "@/lib/presentation/copy";
 import { copyInto } from "@/lib/presentation/copy/reader";
+import { freePageNotes, type NoteLine } from "@/lib/presentation/free-page-notes";
 import { hostFor } from "@/lib/publish/destinations/hosted/label";
 import { parseMarkdown, renderMarkdownHtml } from "@/lib/publish/render/markdown";
 import { Surface } from "@/ui/layout";
@@ -20,50 +21,30 @@ import { CopyPage } from "./copy-page";
 import type { FirstPageState } from "./state";
 
 type Written = Extract<FirstPageState, { kind: "written" }>;
-type Section = NonNullable<Written["section"]>;
 
-/** How many of a section's pages a note names before it counts the rest. */
-const NOTE_PAGES = 3;
 /** At `xl` the frame's own grid holds the notes' column; its chrome moves onto the article's cells so the notes sit outside it. */
 const NOTED = "xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:gap-x-6 xl:overflow-visible xl:rounded-none xl:border-0 xl:bg-transparent";
 const CELL = "xl:col-start-2 xl:border-x xl:border-base-300 xl:bg-base-100";
 
-/** A source address as host and path, never a link: nothing leads the reader off their page. */
-const addressOf = (url: string): string => {
-  try {
-    const at = new URL(url);
-    return `${at.hostname.replace(/^www\./, "")}${at.pathname.replace(/\/+$/, "")}`;
-  } catch {
-    return url;
-  }
-};
-
-/** One section's note: the opening says its search, a section the pages it was written from, and one with none says so. */
-function Note(p: { heading: string | null; section: Section; built: NonNullable<Section["built"]>; pad: string }): React.JSX.Element {
-  const from = p.built.find((entry) => entry.heading === p.heading)?.from ?? [];
-  const rest = from.length - NOTE_PAGES;
+/** One section's note, as `freePageNotes` decides it for this page and its mail. */
+function Note(p: { lines: readonly NoteLine[]; pad: string }): React.JSX.Element {
   const [before = "", after = ""] = copy("free-page.source", { source: "\n" }).split("\n");
   const line = "text-base-content/70 text-sm";
   return (
     <div className={`flex min-w-0 flex-col gap-1 px-5 pt-6 md:px-8 xl:col-start-1 xl:px-0 ${p.pad}`}>
-      {p.heading === null ? (
-        <p className={line}>{copy("first-page.note.search", { search: p.section.target.keyword, volume: p.section.target.volume.toLocaleString("en-US") })}</p>
-      ) : from.length === 0 ? (
-        <p className={line}>{copy("first-page.note.none")}</p>
-      ) : (
-        <>
-          {from.slice(0, NOTE_PAGES).map((url) => (
-            <p key={url} className={`${line} flex min-w-0 items-start gap-1`}>
-              <LinkIcon size={14} strokeWidth={1.75} className="mt-1 shrink-0" aria-hidden />
-              <span className="min-w-0">
-                {before}
-                <span className="font-mono break-all">{addressOf(url)}</span>
-                {after}
-              </span>
-            </p>
-          ))}
-          {rest > 0 ? <p className={line}>{rest === 1 ? copy("first-page.note.more.one") : copy("first-page.note.more", { n: rest })}</p> : null}
-        </>
+      {p.lines.map((note, i) =>
+        note.kind === "line" ? (
+          <p key={i} className={line}>{copy(note.text, note.vars)}</p>
+        ) : (
+          <p key={i} className={`${line} flex min-w-0 items-start gap-1`}>
+            <LinkIcon size={14} strokeWidth={1.75} className="mt-1 shrink-0" aria-hidden />
+            <span className="min-w-0">
+              {before}
+              <span className="font-mono break-all">{note.address}</span>
+              {after}
+            </span>
+          </p>
+        )
       )}
     </div>
   );
@@ -138,15 +119,8 @@ function WrittenPage(p: { state: Written }): React.JSX.Element {
   const slug = state.section?.slug.text;
   const host = hostFor({ label: null, domain: state.domain });
   const parts = framedSections({ bodyMd: state.markdown, title: state.title, say });
-  // No notes unless a section names a page and the drawn sections pair, in order, with the stored ones: never a guess.
-  const built = state.section?.built;
-  const headings = parts.flatMap((part) => (part.heading === null ? [] : [part.heading]));
-  const noted =
-    state.section !== null &&
-    built !== undefined &&
-    built.some((entry) => entry.from.length > 0) &&
-    built.length === headings.length &&
-    built.every((entry, i) => entry.heading === headings[i]);
+  const notes = freePageNotes(state.section, parts.flatMap((part) => (part.heading === null ? [] : [part.heading])));
+  const noted = notes !== null;
   const rows = noted ? parts : [{ heading: null, html: parts.map((part) => part.html).join("\n") }];
   const cell = noted ? CELL : "";
   return (
@@ -170,7 +144,7 @@ function WrittenPage(p: { state: Written }): React.JSX.Element {
             const last = i < rows.length - 1 ? "" : noted ? "pb-6 xl:rounded-b-box xl:border-b" : "pb-6";
             return (
               <Fragment key={`${i}-${part.heading ?? ""}`}>
-                {noted ? <Note heading={part.heading} section={state.section!} built={built} pad={pad} /> : null}
+                {notes === null ? null : <Note lines={notes(part.heading)} pad={pad} />}
                 <div lang={state.language} className={`prose max-w-none min-w-0 px-5 pt-2 md:px-8 ${cell} ${pad} ${last}`} dangerouslySetInnerHTML={{ __html: part.html }} />
               </Fragment>
             );

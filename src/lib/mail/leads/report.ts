@@ -4,21 +4,20 @@ import { shownLimitingOf } from "@/lib/measure/verdict";
 import { copy } from "@/lib/presentation/copy";
 import { SCORE_BANDS } from "@/lib/presentation/bands";
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
-import { aiFigureOf, presenceFigureOf } from "@/lib/scan/sections";
 import { sendEmail } from "../send";
 import { buildReport, type ReportFacts } from "../templates/report";
 import { leadStore } from "./store";
 
-/** The report head's figures, written as the cards write them; a figure the report lacks is "not measured", never 0. */
+/** The report's first-screen figures at this moment, by the rules its own chips use: a count over no search is not drawn. */
 export function reportFacts(report: StoredReport): ReportFacts {
   const reading = report.verdict.scoreAndBand;
-  const notMeasured = copy("mail.report.notMeasured");
+  const { aiAnswers: ai, presence } = report;
   return {
     domain: report.domain,
-    score: reading.kind === "unmeasured" ? notMeasured : String(reading.value.score),
-    band: reading.kind === "unmeasured" ? null : copy(SCORE_BANDS[reading.value.band]),
-    aiAnswers: aiFigureOf(report.aiAnswers) ?? notMeasured,
-    googleSearch: presenceFigureOf(report.presence) ?? notMeasured,
+    score: reading.kind === "unmeasured" ? reading : { ...reading, value: reading.value.score },
+    band: reading.kind === "unmeasured" ? null : SCORE_BANDS[reading.value.band],
+    google: presence === null || presence.measuredSearches === 0 ? null : { n: presence.you.top10Count, of: presence.measuredSearches },
+    ai: ai === null || ai.answeredSearches === 0 ? null : { n: ai.customerCitations, of: ai.answeredSearches },
     limiting: reading.kind === "unmeasured" ? null : shownLimitingOf(report.verdict),
   };
 }

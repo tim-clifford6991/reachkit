@@ -1,7 +1,7 @@
 // BUILD §12 — the offer's parts, the page frame and the one solid button, as `react-email` tables with inline styles.
 // Text on cell backgrounds, never an image or a transform, so each part survives images off and Outlook; colours are `tokens.ts` names.
 import type { ReactNode } from "react";
-import { Button, Column, Row } from "react-email";
+import { Button, Column, Link, Row } from "react-email";
 import { token } from "../shell/tokens";
 import { BOX_RADIUS, Eyebrow, FULL, PRESENTATION, RIGHT, SMALL_SIZE } from "./figures";
 import { bandLinesOf, priceLinesOf } from "./offer";
@@ -93,8 +93,7 @@ export function OfferBand({ at }: { at: Date }): ReactNode {
       <div style={{ fontSize: token("--t-eyebrow"), fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: token("--color-primary") }}>
         {band.eyebrow}
       </div>
-      <div style={{ paddingTop: "4px", fontSize: token("--h4"), fontWeight: 800, lineHeight: 1.3, color: token("--color-base-content") }}>{band.name}</div>
-      <div style={{ paddingTop: "2px", fontSize: SMALL_SIZE, lineHeight: 1.4, color: token("--color-base-content") }}>{band.launch}</div>
+      <div style={{ paddingTop: "4px", fontSize: token("--h4"), fontWeight: 800, lineHeight: 1.3, color: token("--color-base-content") }}>{band.launch}</div>
     </Box>
   );
 }
@@ -133,7 +132,16 @@ export function PriceBlock({ at, label, href }: { at: Date; label: string; href:
 }
 
 /** A page in a frame: the address bar and badge where the caller has them, then the generated label and the page's first lines. */
-export function PageFrame(p: { label: string; markdown: string; address: string | null; badge: string | null; lang: string | null }): ReactNode {
+export function PageFrame(p: {
+  label: string;
+  markdown: string;
+  address: string | null;
+  badge: string | null;
+  lang: string | null;
+  title: { text: string; href: string | null } | null;
+  notes: readonly { heading: string | null; lines: readonly string[] }[];
+}): ReactNode {
+  const note = { paddingTop: "4px", fontSize: token("--t-sm"), lineHeight: 1.5, color: token("--ink-2") } as const;
   return (
     <table role={PRESENTATION} width={FULL} cellPadding={0} cellSpacing={0} border={0} style={{ borderCollapse: "separate", border: `1px solid ${token("--color-base-300")}`, borderRadius: BOX_RADIUS }}>
       <tbody>
@@ -156,9 +164,20 @@ export function PageFrame(p: { label: string; markdown: string; address: string 
         <tr>
           <td style={{ padding: "14px 16px" }}>
             <Eyebrow>{p.label}</Eyebrow>
+            {p.title === null ? null : (
+              <div lang={p.lang ?? undefined} style={{ paddingBottom: "6px", fontSize: token("--h4"), fontWeight: 700, lineHeight: 1.35 }}>
+                {p.title.href === null ? p.title.text : <Link href={p.title.href} style={{ color: token("--color-base-content") }}>{p.title.text}</Link>}
+              </div>
+            )}
             <div lang={p.lang ?? undefined} style={{ fontSize: SMALL_SIZE, lineHeight: 1.55, whiteSpace: "pre-wrap", color: token("--color-base-content") }}>
               {p.markdown}
             </div>
+            {p.notes.map((part, at) => (
+              <div key={at} style={{ paddingTop: "10px" }}>
+                {part.heading === null ? null : <div lang={p.lang ?? undefined} style={{ fontSize: SMALL_SIZE, fontWeight: 700, lineHeight: 1.4, color: token("--color-base-content") }}>{part.heading}</div>}
+                {part.lines.map((line, i) => <div key={i} style={note}>{line}</div>)}
+              </div>
+            ))}
           </td>
         </tr>
       </tbody>
