@@ -218,6 +218,16 @@ export type TouchOutcome =
         | "not-sent";
     };
 
+/** The touches, up to `touch`, that lead with a checkout opened in their window, so each opening is told once.
+ *  This touch's window runs from the last selling mail to its due time; an earlier touch's is read from the schedule. */
+function checkoutTouches(lead: LeadRow, touch: NurtureTouch, openings: readonly number[], now: Date): NurtureTouch[] {
+  const started = new Date(lead.sequence_started_at ?? now.toISOString());
+  const due = lead.next_touch_at === null ? now.getTime() : Date.parse(lead.next_touch_at);
+  const told = (after: number, upTo: number) => openings.some((at) => at > after && at <= upTo);
+  const end = (k: number) => (k === 0 ? -Infinity : hoursAfter(started, NURTURE_H[k - 1] as number).getTime());
+  return ([1, 2, 3] as const).filter((k) => (k === touch ? told(lastSellingAt(lead), due) : k < touch && told(end(k - 1), end(k))));
+}
+
 /** One lead, one touch, run by the sweep and the job. `expected` is the caller's touch index (`null` for the sweep);
  *  `(leadId, touchIndex)` dedupes inside a sequence, whose key stays the `(lower(email), domain)` index. */
 async function advanceLead(
@@ -267,9 +277,7 @@ async function advanceLead(
   }
 
   // Reads only: a failed one leaves its part out and never holds the touch. The places are production's count, as the deadline mails'.
-  // A checkout opened since the last selling mail and by this touch's due time is this note's reason, so each opening is told once.
-  const due = lead.next_touch_at === null ? now.getTime() : Date.parse(lead.next_touch_at);
-  const checkout = ((await checkouts())?.get(lead.scan_id) ?? []).some((at) => at > lastSellingAt(lead) && at <= due);
+  const checkout = checkoutTouches(lead, touch, (await checkouts())?.get(lead.scan_id) ?? [], now);
   const [facts, places] = await Promise.all([noteFacts(lead, checkout), process.env.VERCEL_ENV === "production" ? placesTaken() : null]);
   const mail = buildNurture({ email: lead.email, domain: lead.domain, touch, at: now, facts, left: places?.left ?? null });
   const result = await sendEmail({
@@ -277,6 +285,7 @@ async function advanceLead(
     to: lead.email,
     event: `${lead.id}/${touch}`,
     subject: mail.subject,
+    subjectVars: mail.subjectVars,
     preheader: mail.preheader,
     preheaderVars: mail.preheaderVars,
     blocks: mail.blocks,
@@ -304,7 +313,7 @@ async function advanceLead(
   return { advanced: true, touch: count, nextTouchAt };
 }
 
-/** The per-touch entry point the `lead/nurture` job reaches through `src/jobs/engine.ts`'s `advanceSequence()`.
+/** One lead's touch by its index, outside the tick: the job itself runs `advanceSequences`.
  *  The event's arrival is the due-ness: re-checking the stored clock would lose a touch to skew; the position check stops a double send. */
 export async function advanceOneTouch(a: {
   leadId: string;

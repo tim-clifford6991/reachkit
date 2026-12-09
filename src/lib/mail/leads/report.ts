@@ -7,7 +7,7 @@ import { SCORE_BANDS } from "@/lib/presentation/bands";
 import { freeFirst, linkedMost, missingPagesOf } from "@/lib/scan/buyers";
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
 import { sendEmail } from "../send";
-import { NO_FACTS, type NoteFacts } from "../templates/nurture";
+import { NO_FACTS, type NoteFacts, type NurtureTouch } from "../templates/nurture";
 import type { NotePage } from "../templates/nurture/selling";
 import { buildReport, type ReportFacts } from "../templates/report";
 import { leadStore, type LeadRow } from "./store";
@@ -72,9 +72,11 @@ const CHECKOUT_PAGES = 10;
 export async function openedCheckouts(now: Date): Promise<ReadonlyMap<string, readonly number[]> | null> {
   const opened = new Map<string, number[]>();
   const paid = new Set<string>();
+  let page = 0;
   try {
     let after: string | undefined;
-    for (let page = 0; page < CHECKOUT_PAGES; page += 1) {
+    // A page that fails or times out throws out of the loop, so a hung Stripe costs one timeout a run.
+    for (; page < CHECKOUT_PAGES; page += 1) {
       const params = { created: { gte: Math.floor(now.getTime() / 1000) - CHECKOUT_LOOKBACK_S }, limit: 100, ...(after === undefined ? {} : { starting_after: after }) };
       // A failed read only drops the reason, so it fails fast rather than retrying.
       const list = await stripe().checkout.sessions.list(params, { timeout: 10_000, maxNetworkRetries: 0 });
@@ -88,6 +90,8 @@ export async function openedCheckouts(now: Date): Promise<ReadonlyMap<string, re
       if (list.has_more !== true || after === undefined) break;
     }
   } catch {
+    // The reason is dropped quietly in the mail, so a dead read must show in the runtime logs.
+    console.log(JSON.stringify({ event: "lead_sequence", outcome: "checkout-read-failed", pagesRead: page }));
     return null;
   }
   for (const scanId of paid) opened.delete(scanId);
@@ -95,7 +99,7 @@ export async function openedCheckouts(now: Date): Promise<ReadonlyMap<string, re
 }
 
 /** What a selling note may say, read from the lead's stored report at send; a failed read says nothing, and the note falls back. */
-export async function noteFacts(lead: Pick<LeadRow, "id" | "scan_id" | "first_page_title" | "first_page_markdown">, checkout = false): Promise<NoteFacts> {
+export async function noteFacts(lead: Pick<LeadRow, "id" | "scan_id" | "first_page_title" | "first_page_markdown">, checkout: readonly NurtureTouch[] = []): Promise<NoteFacts> {
   const read = await leadStore().scanReport(lead.scan_id);
   if (!read.ok || read.report === null) return { ...NO_FACTS, checkout };
   // One try over the read and everything derived from it: a bad stored report falls back and never throws out of the touch.

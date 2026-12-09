@@ -193,6 +193,9 @@ export const OFFER_COPY = Object.freeze({
   // A Checkout from the lead's report was opened or expired and not paid; it names the domain, never who opened it.
   "mail.nurture.reason.checkout.title": "Checkout for {domain}, Not Finished",
   "mail.nurture.reason.checkout.line": "A checkout for {domain} was opened and not finished. Start now: first pages in week 1, once your site is connected.",
+  "mail.nurture.subject.checkout": "{domain}: checkout not finished",
+  "mail.nurture.subject.checkout.last": "Last note: {domain} checkout not finished",
+  "mail.nurture.preheader.checkout": "Start from your report. Full refund within {guaranteeDays} days, and keep every page we wrote.",
   "mail.nurture.heading.1": "Your Other Missing Pages",
   "mail.nurture.heading.2": "Who AI Mentions Instead of You",
   "mail.nurture.heading.3": "Last Note: Pages Done for You",
