@@ -80,6 +80,8 @@ describe("retryOffer — a control that cannot act is never drawn", () => {
   it("refuses a report no ceiling stopped — a card absent for its own reason is not one a ceiling cut off", () => {
     const complete = assembleReport(fullSections({ aiAnswers: null }));
     expect(retryOffer({ facts: facts(complete, 0), part })).toEqual({ offered: false, because: "not_cut_off" });
+    const noMarket: StoredReport = { ...cutOff({ aiAnswers: true }), market: { kind: "unmeasured", reason: "not_attempted", at: new Date() } };
+    expect(retryOffer({ facts: facts(noMarket, 0), part })).toEqual({ offered: false, because: "not_cut_off" });
   });
 
   it("refuses a part that is already on the report", () => {

@@ -199,6 +199,8 @@ async function stagesOf(a: StageArgs, crawl: SiteCrawl): Promise<void> {
   // emits no `done: true` (`stages.ts`), and the ending is already out.
   if (bounds.abandoned()) return;
   if (!market.spent) await exit("reading_your_market");
+  // A market stage that ran out before the profile leaves nothing to ask, so the pass ends bounded; it does not return, since the crawl's checks and the score still stand.
+  if (market.spent && sections.profile.kind === "unmeasured") bounds.stageExhausted(market.reason);
 
   // No stage-abandonment guard is owed: `sizesRivals` is false on the free path and stage budgets apply on no other, so where this can be abandoned
   // it returns before awaiting anything. Its one write still reads the pass's `abandoned()`.

@@ -1,7 +1,7 @@
 // The free pass's per-stage time and spend budget: a stage that spends its own budget ends and the pass carries on, where one overall ceiling let a slow stage starve every stage after it.
 // `reading_your_market` and `asking_the_twelve` share one purse (`MARKET_PURSE_CENTS`): an extra seed is bought only while the purse still holds it and the SERPs of the questions it will ask (`affordsSeed`).
 // Seconds sum to `TIMING.reportTargetS`, not the ceiling, leaving the ceiling's margin for the ending; cents sum under `CAPS.FREE_C`. `assertBudgetsFit` checks both at load.
-// A stage's budget binds tighter than the model client's timeout, so a slow profile call leaves the market `not_attempted` and the twelve still get asked.
+// A stage's budget binds tighter than the model client's timeout, so a slow profile call ends the market stage and the pass is stored incomplete.
 // Time is raced preemptively, since a call may never resolve; money is read cooperatively between calls through the stage's `Bounds`.
 import { ASYNC_AIO_SURCHARGE_MULTIPLIER, CAPS, PRICE_BOOK, SELECTION, TIMING } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
