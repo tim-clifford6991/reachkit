@@ -603,7 +603,7 @@ export default tseslint.config(
         ],
         lazy: {
           "@/app/(hosted)/edge": ["hostedRewrite"], // network: awaits owner rulings R2 / R4
-          "@/lib/account/identity/request-session": ["sessionOf"], // network: awaits owner rulings R2 / R4
+          "@/lib/account/identity/request-session": ["sessionOf"], // local verify, R4
         },
       }],
     },
