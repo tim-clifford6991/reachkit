@@ -25,7 +25,6 @@ export const loadShowAll = createLoader(SHOW_ALL);
 /** `?show=`: On Google's pill, the pages the tile counts by default. */
 export const GOOGLE_SHOWN = ["showing", "not-yet", "all"] as const;
 export const SHOW_GOOGLE = { show: parseAsStringLiteral(GOOGLE_SHOWN).withDefault("showing") };
-export const loadShowGoogle = createLoader(SHOW_GOOGLE);
 
 /** `?from=visits`: the tile that opened `/app/pages`, which its compact row marks. */
 export const loadFrom = createLoader({ from: parseAsStringLiteral(["visits"] as const) });

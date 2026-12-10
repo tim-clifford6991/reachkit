@@ -7,11 +7,10 @@ import Link from "next/link";
 import { copy } from "@/lib/presentation/copy";
 import { formatCount } from "../_shell/format";
 import type { GoogleSearchRow } from "./google-pages";
-import { PhoneRow } from "./LivePages";
 import { googleWords } from "./place-words";
-import { rowClass } from "./frame";
+import type { GOOGLE_SHOWN } from "./frame";
+import { GoogleRows } from "./GoogleFilter";
 import { searchKey, type Planned } from "./search-model";
-import { ShowAll } from "./ShowAll";
 
 const INK = "text-base-content/70";
 
@@ -43,26 +42,50 @@ function doing(row: GoogleSearchRow, planned: ReadonlyMap<string, Planned>): str
 }
 
 export function GoogleTable(p: {
-  rows: readonly GoogleSearchRow[];
-  all: boolean;
+  /** The pages the tile counts, then the rest: every row, so the pills switch in the browser. */
+  on: readonly GoogleSearchRow[];
+  notYet: readonly GoogleSearchRow[];
   /** The next check's day, for a page not checked yet. */
   next: string;
   planned: ReadonlyMap<string, Planned>;
-  empty: string;
+  /** Each pill's line where it picks no row. */
+  empty: Readonly<Record<(typeof GOOGLE_SHOWN)[number], string>>;
   /** "Checked {date}", where a pass read the places. */
   checked: string | null;
 }): React.JSX.Element {
-  const { rows, all } = p;
+  const rows = [...p.on.map((row) => ({ row, on: true })), ...p.notYet.map((row) => ({ row, on: false }))];
+  const more = (n: number): string => copy("overview.detail.show-all.pages", { n: formatCount(n) });
   return (
     <section className="card card-border min-w-0 bg-base-100" data-testid="google-pages">
-      {rows.length === 0 ? (
-        <p className={`p-4 ${INK}`} data-testid="google-pages-empty">
-          {p.empty}
-        </p>
-      ) : (
-        <>
-          <div className="hidden min-w-0 overflow-x-auto md:block">
-            <table className="table">
+      <Suspense fallback={null}>
+        <GoogleRows
+          rows={rows.map(({ row, on }) => ({
+            id: row.page.id,
+            on,
+            href: row.page.href,
+            cells: (
+              <>
+                <td>
+                  <Search row={row} />
+                </td>
+                <td className="whitespace-nowrap">{row.volume === null ? <Dash sr={copy("overview.google.unmeasured.sr")} /> : formatCount(row.volume)}</td>
+                <td>{googleWords(row.page.reading, row.page.state, row.page.line.kind === "flat" ? row.page.line.weeks : 0, p.next)}</td>
+                <td className="break-words">
+                  {row.rival === null ? <Dash sr={copy("overview.google.unread.sr")} /> : copy("overview.google.rival", { name: row.rival.name, n: formatCount(row.rival.place) })}
+                </td>
+                <td>{doing(row, p.planned)}</td>
+              </>
+            ),
+            card: (
+              <>
+                <Search row={row} plain />
+                <span className="font-semibold">{googleWords(row.page.reading, row.page.state, row.page.line.kind === "flat" ? row.page.line.weeks : 0, p.next)}</span>
+                <span className={`text-sm ${INK}`}>{doing(row, p.planned)}</span>
+              </>
+            ),
+          }))}
+          head={
+            <>
               <caption className="sr-only">{copy("overview.google.title")}</caption>
               <thead className={INK}>
                 <tr>
@@ -73,41 +96,16 @@ export function GoogleTable(p: {
                   <th scope="col">{copy("overview.google.col.doing")}</th>
                 </tr>
               </thead>
-              <tbody>
-                {rows.map((row, i) => (
-                  <tr key={row.page.id} className={rowClass(i, all, true)} data-testid="google-page">
-                    <td>
-                      <Search row={row} />
-                    </td>
-                    <td className="whitespace-nowrap">{row.volume === null ? <Dash sr={copy("overview.google.unmeasured.sr")} /> : formatCount(row.volume)}</td>
-                    <td>{googleWords(row.page.reading, row.page.state, row.page.line.kind === "flat" ? row.page.line.weeks : 0, p.next)}</td>
-                    <td className="break-words">
-                      {row.rival === null ? <Dash sr={copy("overview.google.unread.sr")} /> : copy("overview.google.rival", { name: row.rival.name, n: formatCount(row.rival.place) })}
-                    </td>
-                    <td>{doing(row, p.planned)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <ul className="list min-w-0 md:hidden" aria-label={copy("overview.google.title")}>
-            {rows.map((row, i) => (
-              <PhoneRow key={row.page.id} href={row.page.href} className={rowClass(i, all)} testId="google-page-card">
-                <Search row={row} plain />
-                <span className="font-semibold">{googleWords(row.page.reading, row.page.state, row.page.line.kind === "flat" ? row.page.line.weeks : 0, p.next)}</span>
-                <span className={`text-sm ${INK}`}>{doing(row, p.planned)}</span>
-              </PhoneRow>
-            ))}
-          </ul>
-        </>
-      )}
-      <div className="flex min-w-0 flex-col items-center gap-2 p-3 text-center">
-        <Suspense fallback={null}>
-          <ShowAll total={rows.length} label={copy("overview.detail.show-all.pages", { n: formatCount(rows.length) })} />
-        </Suspense>
-        <p className={`text-xs ${INK}`}>{copy("overview.google.caption")}</p>
-        {p.checked === null ? null : <p className={`text-xs ${INK}`} data-testid="search-measured">{p.checked}</p>}
-      </div>
+            </>
+          }
+          list={copy("overview.google.title")}
+          empty={p.empty}
+          more={{ all: more(rows.length), showing: more(p.on.length), "not-yet": more(p.notYet.length) }}
+        >
+          <p className={`text-xs ${INK}`}>{copy("overview.google.caption")}</p>
+          {p.checked === null ? null : <p className={`text-xs ${INK}`} data-testid="search-measured">{p.checked}</p>}
+        </GoogleRows>
+      </Suspense>
     </section>
   );
 }
