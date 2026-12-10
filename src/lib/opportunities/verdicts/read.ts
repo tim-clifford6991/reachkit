@@ -26,21 +26,21 @@ const NOT_MEASURED: WeekStanding = Object.freeze({ kind: "not_measured" as const
 /**
  * Every published page's standing for one week.
  *
- * Three reads and no writes: the site's published pages, the rows for this
- * week, and the history behind `lastJudgedWeek`.
+ * Three reads, run together, and no writes: the site's published pages,
+ * the rows for this week, and the history behind `lastJudgedWeek`.
  */
 export async function readWeek(a: {
   siteId: string;
   week: WeekStart;
 }): Promise<readonly PageStanding[]> {
   const store = verdictStore();
+  const verdicts = Promise.all([store.verdictsForWeek(a), store.historyBefore(a)]);
+  verdicts.catch(() => undefined); // no unhandled rejection on either early exit
   const pages = await store.publishedPages(a.siteId);
   if (pages.length === 0) return [];
-
-  const thisWeek = await store.verdictsForWeek({ siteId: a.siteId, week: a.week });
+  const [thisWeek, before] = await verdicts;
   const rowFor = new Map(thisWeek.map((row) => [row.publicationId, row]));
-  const history = groupByPage(await store.historyBefore({ siteId: a.siteId, week: a.week }));
-
+  const history = groupByPage(before);
   // One read to tell the two row-less standings apart. A page with a row
   // does not need it, but a week either was measured or was not, and the
   // question is asked once for the site rather than once per page.

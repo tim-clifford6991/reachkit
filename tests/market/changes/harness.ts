@@ -54,6 +54,7 @@ export function fakeDb(): FakeDb {
     let ordering: { column: string; ascending: boolean } | null = null;
     let cap: number | null = null;
     let update: Row | null = null;
+    let paths: string[][] = [];
 
     function matched(): Row[] {
       return db.rows(table).filter((row) => {
@@ -93,11 +94,12 @@ export function fakeDb(): FakeDb {
         });
       }
       if (cap !== null) out = out.slice(0, cap);
-      return { data: out, error: null };
+      const at = (value: unknown, key: string) => (typeof value === "object" && value !== null ? ((value as Row)[key] ?? null) : null);
+      return { data: out.map((row) => ({ ...row, ...Object.fromEntries(paths.map(([alias, column, ...keys]) => [alias, keys.reduce(at, row[column as string] ?? null)])) })), error: null };
     }
 
     const self = {
-      select: () => self,
+      select: (columns = "") => ((paths = columns.split(",").map((c) => c.trim().split(/:|->/)).filter((p) => p.length > 2)), self),
       update: (values: Row) => {
         update = values;
         return self;
@@ -162,9 +164,6 @@ export function scan(over: Row & { measuredAt?: string; category?: string | null
     is_current: true,
     created_at: "2026-09-07T06:00:00.000Z",
     report: {
-      // Issue 866: the category the pass measured under, as the pass records
-      // it. `category` was never a key on a stored report, which is why the
-      // comparison could not fire.
       measuredCategory: category === undefined ? "project management software" : category,
       verdict: { measuredAt: measuredAt ?? "2026-09-07T06:00:00.000Z" },
       presence: { rivals: [{ domain: "asana.com" }, { domain: "monday.com" }] },

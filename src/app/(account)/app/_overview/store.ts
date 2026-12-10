@@ -869,7 +869,7 @@ export async function readOverviewFacts(site: OverviewSite): Promise<OverviewFac
   const { supplyDepth, supplyState } = await import("@/lib/opportunities");
 
   const deepRead = deepPassReading(site.siteId);
-  const [firstDueOn, published, depth, waiting, series, ranking, deepPass, waitingPage, connect, lastLive] = await Promise.all([
+  const [firstDueOn, published, depth, waiting, series, ranking, deepPass, waitingPage, connect, lastLive, week] = await Promise.all([
     nextDueOn({ siteId: site.siteId, now }),
     pagesPublished(site.siteId, now),
     supplyDepth(site.siteId),
@@ -887,14 +887,13 @@ export async function readOverviewFacts(site: OverviewSite): Promise<OverviewFac
     // to draw may not spend one.
     addressWaiting(site.siteId),
     lastLiveOf(site.siteId),
+    // The site's own week as the seven `scheduled_for` dates a draft can carry (SPEC §4 2026-09-20's stage word per day).
+    weekFor(site, now),
   ]);
   // issue 765/issue 784: a zero is either a market used up or one never measured, and
   // only a read that answered may say which — an unreadable one says neither.
   // Issue 855: or a market still being measured, which neither of those is.
   const state = depth.unused === 0 ? await supplyState(site.siteId).catch(() => null) : null;
-  // The site's own week, as the seven `scheduled_for` dates a draft can
-  // carry (issue 867, and SPEC §4 2026-09-20's stage word per day).
-  const week = await weekFor(site, now);
 
   return {
     timeZone: site.timeZone,
