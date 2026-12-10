@@ -34,12 +34,13 @@ export async function readWeek(a: {
   week: WeekStart;
 }): Promise<readonly PageStanding[]> {
   const store = verdictStore();
-  // Asked together: none depends on another, and a site with no pages still answers empty.
-  const [pages, thisWeek, before] = await Promise.all([store.publishedPages(a.siteId), store.verdictsForWeek(a), store.historyBefore(a)]);
+  const verdicts = Promise.all([store.verdictsForWeek(a), store.historyBefore(a)]);
+  verdicts.catch(() => undefined); // no unhandled rejection on either early exit
+  const pages = await store.publishedPages(a.siteId);
   if (pages.length === 0) return [];
+  const [thisWeek, before] = await verdicts;
   const rowFor = new Map(thisWeek.map((row) => [row.publicationId, row]));
   const history = groupByPage(before);
-
   // One read to tell the two row-less standings apart. A page with a row
   // does not need it, but a week either was measured or was not, and the
   // question is asked once for the site rather than once per page.
