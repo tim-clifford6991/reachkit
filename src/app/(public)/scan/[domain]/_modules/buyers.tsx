@@ -84,6 +84,10 @@ export function BuyersTable(p: { ai: AiAnswersSection | null; presence: Presence
   return (
     <div className="card card-border bg-base-100 col-span-full min-w-0 overflow-x-auto" tabIndex={0} role="region" aria-labelledby="buyers-h" data-testid="report-buyers-table">
       <table className="table table-sm">
+        {/* Says what the Google column's N counts; the AI column's is said under the table. */}
+        {google === null ? null : (
+          <caption className="text-base-content/70 caption-bottom px-4 py-2 text-start text-sm">{copy("presence.source", { measured: String(google.measuredSearches) })}</caption>
+        )}
         <thead className="text-base-content/70">
           <tr>
             <td />

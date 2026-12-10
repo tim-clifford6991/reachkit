@@ -253,6 +253,8 @@ export const REPORT_COPY = Object.freeze({
   "ai-answers.absent": "We couldn’t scan AI answers this time.",
 
   // ── Module 2, right card — Google presence (REQ-008) ──────────────────
+  // The Google column's denominator, never a literal.
+  "presence.source": "Out of {measured} searches buyers in your market make.",
   // Issue 1444: the card's figure is `{count} of {total}` — the searches
   // the customer is on the first page for, of those measured — and this is
   // the one line under it. The competitors' counts are the bars.
