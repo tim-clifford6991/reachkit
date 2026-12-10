@@ -221,6 +221,8 @@ export interface ScheduledPage {
   /** The address, where ReachKit made the page live and it still stands
    *  published. `null` in every other case, never an empty string. */
   readonly liveUrl: string | null;
+  /** The page's publication row, where it has one; the weekly verdicts are keyed by it. */
+  readonly publicationId: string | null;
   /** REQ-062 c7 on the month read too, from the same `dispositionOf` as the page record. */
   readonly verification: VerifyDisposition;
   /** What the last unpublish call found, for an `unpublished` page; otherwise `null`, as on `PageRecord`. */
@@ -343,11 +345,11 @@ export async function scheduledPagesFor(a: {
       edited: typeof (row.meta as { first_edited_at?: unknown } | null)?.first_edited_at === "string",
       createdAt: asDate(row.created_at),
       stoppedByCustomer: state === "skipped" && stoppedByCustomerFrom(row.transitions),
-      // The address now; `readStandings` re-addresses its side of the join too, so a moved host never empties it.
       liveUrl:
         state === "published" && publication?.made_live_by_us === true && publication.live_url !== null
           ? addressNow({ destination: publication.destination, liveUrl: publication.live_url })
           : null,
+      publicationId: publication?.id ?? null,
       // The same derivations as `pageRecordFor`, so grid, panel and draft view agree.
       verification:
         publication === undefined

@@ -323,7 +323,7 @@ export function fillableDates(a: { month: MonthKey; today: DayKey; last?: DayKey
 
 /**
  * Where the site stands **this week** for each page it has live, by the
- * address that page is served at (issue 930).
+ * publication that page is.
  *
  * §9's own weekly judgement, read (`readWeek`): the verdict
  * row carries the measurement it was taken from and the movement against
@@ -332,13 +332,9 @@ export function fillableDates(a: { month: MonthKey; today: DayKey; last?: DayKey
  * week — REQ-063 c5 forbids the last of those in terms, and the card's own
  * `first-measure` arm is what a week with no measurement looks like.
  *
- * **Keyed by the live address**, which both sides — the verdicts' and
- * `scheduledPagesFor`'s — compose the same way, so the join is the
- * publication's own identity rather than a title or a search that two rows
- * could share. Since issue 896 that address is the one the page answers at
- * **now**, on both sides and for the same reason: a hosted page follows
- * its site's host (SPEC §7, 2026-09-18), and a side that re-addressed
- * alone would empty this join instead of mending it.
+ * **Keyed by the publication id**, which the verdict row and
+ * `scheduledPagesFor` both carry, so the join needs no address and no
+ * second read of the published pages.
  *
  * A standing that is not an ordinary verdict contributes nothing: a page
  * `not_judgeable`, one this week did not reach, and a week that was never
@@ -353,24 +349,18 @@ async function readStandings(a: {
   siteId: string;
   now: Date;
   timeZone: string;
-  /** The addresses this month's live pages are served at. **Empty means no
-   *  read at all**: a month with nothing live has no place to state, and
-   *  §9's judgement is read for a question this month is asking rather
-   *  than on every render. */
-  liveUrls: readonly string[];
+  /** This month's live pages' publications. **Empty means no read at all**:
+   *  a month with nothing live has no place to state. */
+  publicationIds: readonly string[];
 }): Promise<ReadonlyMap<string, PageStanding>> {
-  const byUrl = new Map<string, PageStanding>();
-  if (a.liveUrls.length === 0) return byUrl;
-  const wanted = new Set(a.liveUrls);
+  const byId = new Map<string, PageStanding>();
+  if (a.publicationIds.length === 0) return byId;
+  const wanted = new Set(a.publicationIds);
   try {
-    const [{ readWeek }, { verdictStore }] = await Promise.all([import("@/lib/opportunities"), import("@/lib/opportunities/verdicts/store")]);
+    const { readWeek } = await import("@/lib/opportunities");
     const week = weekStartFor({ at: a.now, zone: a.timeZone });
-    // The week's rows and each page's address only: the Monday mail's digest also reads every scan's results, which no card draws.
-    const [standings, pages] = await Promise.all([readWeek({ siteId: a.siteId, week }), verdictStore().publishedPages(a.siteId)]);
-    const urlOf = new Map(pages.map((page) => [page.publicationId, page.liveUrl]));
-    for (const page of standings) {
-      const liveUrl = urlOf.get(page.publicationId);
-      if (liveUrl === undefined || !wanted.has(liveUrl)) continue;
+    for (const page of await readWeek({ siteId: a.siteId, week })) {
+      if (!wanted.has(page.publicationId)) continue;
       const standing = page.standing;
       if (standing.kind !== "verdict") continue;
       const movement = standing.movement;
@@ -383,7 +373,7 @@ async function readStandings(a: {
       const to = movement.to;
       if (to.kind === "unmeasured") continue;
       const from = movement.from;
-      byUrl.set(liveUrl, {
+      byId.set(page.publicationId, {
         position: to.value,
         previous: from.kind === "unmeasured" ? null : from.value,
       });
@@ -397,7 +387,7 @@ async function readStandings(a: {
       JSON.stringify({ event: "calendar_standings_unreadable", siteId: a.siteId, detail: String(error) })
     );
   }
-  return byUrl;
+  return byId;
 }
 
 /**
@@ -504,17 +494,17 @@ export async function readCalendarFacts(a: {
   ]);
   const changeHold = marketHold(answers, a.now);
 
-  // Issue 930: this week's place for every live page on this month, read
-  // once for the site rather than once per card — and not read at all for a
-  // month with nothing live on it.
-  const standings = await readStandings({
-    siteId: a.site.siteId,
-    now: a.now,
-    timeZone: a.site.timeZone,
-    liveUrls: a.stagesOnly === true ? [] : [...publishing.pagesByDay.values()]
-      .map((page) => page.liveUrl)
-      .filter((url): url is string => url !== null),
-  });
+  // This week's place for every live page on this month, read once for the site; the opportunities read alongside it.
+  const pages = [...publishing.pagesByDay.values()];
+  const [standings, opportunityRows] = await Promise.all([
+    readStandings({
+      siteId: a.site.siteId,
+      now: a.now,
+      timeZone: a.site.timeZone,
+      publicationIds: a.stagesOnly === true ? [] : pages.flatMap((page) => (page.liveUrl === null || page.publicationId === null ? [] : [page.publicationId])),
+    }),
+    pages.length === 0 ? [] : opportunityStore().byIds(pages.map((page) => page.opportunityId)),
+  ]);
 
   // #765: a zero depth is either a market used up or one never measured,
   // and the empty day says which. Read only where the depth is a proven
@@ -532,8 +522,7 @@ export async function readCalendarFacts(a: {
   //     win: a date that carries a draft is not a date supply may plan on,
   //     and drawing both would be the two-pages-on-one-date defect
   //     `month.ts` raises.
-  const pages = [...publishing.pagesByDay.values()];
-  const rowsById = new Map((pages.length === 0 ? [] : await opportunityStore().byIds(pages.map((page) => page.opportunityId))).map((row) => [row.id, row]));
+  const rowsById = new Map(opportunityRows.map((row) => [row.id, row]));
   for (const page of pages) {
     const row = rowsById.get(page.opportunityId);
     const choice = row === undefined ? null : choiceOf(readOpportunity(row));
@@ -544,7 +533,7 @@ export async function readCalendarFacts(a: {
         page,
         choice,
         publishAt: publishing.publishAt.get(page.draftId) ?? null,
-        standing: page.liveUrl === null ? null : (standings.get(page.liveUrl) ?? null),
+        standing: page.publicationId === null ? null : (standings.get(page.publicationId) ?? null),
         plannedNew: planned === "write" || planned === "earn",
         language: locale.language,
         startedAt: publishing.startedAt.get(page.scheduledFor as DayKey) ?? null,
