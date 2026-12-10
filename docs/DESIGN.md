@@ -1,6 +1,6 @@
 # Design
 
-How a screen is built today; this page holds only the current rule. Where a dated line in `docs/SPEC.md` says what a screen does, that line wins over anything drawn.
+How a screen is built today. Rulings and their history are in git; this page holds only the rule that is current. Where a dated line in `docs/SPEC.md` says what a screen does, that line wins over anything drawn.
 
 ## The stack
 
@@ -165,7 +165,7 @@ What each screen, public page and mail holds and says. A line keeps the name and
 ### Free report and gallery
 
 - **Report lists every missing page** (§0). The first screen lists every search buyers don't find the site for, one row each with its own monthly figure and no total: row 1 is the free page ("Free. Read It"), every other row a "We Write It" badge that opens nothing. With none, no list is drawn. (owner, 2026-12-07, #3802)
-- **Reports are noindex** (§2). Reports are `noindex` forever and not in the sitemap. (SPEC)
+- **Reports are noindex** (§2). Reports are `noindex` forever and not in the sitemap; nothing is blurred. (SPEC)
 - **Searches show text only** (§2). The twelve searches show their search text only, with no per-search volume. (SPEC)
 - **Score parts** (§2). The score strip draws the four parts Website basics, Answers questions, Google and AI, as `n/10`, open under "How This Score Is Split"; the gap says "Biggest gap: {part}" for the part holding the score down. (SPEC; owner R4, 2026-10-31, #2165; owner, 2026-12-07, #3802)
 - **Score shows its range** (§2). The report and Overview show a score's estimate as its range only ("somewhere between {low} and {high}"), never a confidence word. The stored `verdict.estimate` and the rough/close rule decide only the width. (ux-designer E9, owner-delegated, 2026-10-24, #1971)
