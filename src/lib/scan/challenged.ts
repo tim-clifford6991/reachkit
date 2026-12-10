@@ -220,7 +220,11 @@ export function unreadByProtection<R extends Pick<StoredReport, "verdict" | "rob
 /** The report as it may be shown and relied on: itself, or `unreadByProtection`
  *  of it where its home document was a protection's page. */
 export async function readPastProtection(report: StoredReport): Promise<StoredReport> {
-  if (report.onPage.kind === "unmeasured") return report;
-  const challenged = await challengedHomes([{ domain: report.domain, at: report.onPage.at }]);
-  return challenged.has(report.domain) ? unreadByProtection(report) : report;
+  return (await homeWasProtection(report)) ? unreadByProtection(report) : report;
+}
+
+/** Whether the report's home document was a protection's page; an unmeasured one was never read as the site's. */
+export async function homeWasProtection(report: { domain: string; onPage: { kind: string; at: Date } }): Promise<boolean> {
+  if (report.onPage.kind === "unmeasured") return false;
+  return (await challengedHomes([{ domain: report.domain, at: report.onPage.at }])).has(report.domain);
 }

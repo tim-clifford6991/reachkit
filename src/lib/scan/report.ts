@@ -584,8 +584,13 @@ function untyped(client: unknown): MinimalClient {
   return client as unknown as MinimalClient;
 }
 
-interface CurrentReportRow {
-  report: unknown;
+/** One `scans` row, the domain's current one or one scan's by id; `columns` may name paths inside the blob. */
+export async function oneScan<T>(columns: string, by: "domain" | "id", value: string): Promise<T | undefined> {
+  const { dbAdmin } = await import("@/lib/db");
+  const query = untyped(dbAdmin()).from<T>("scans").select(columns).eq(by, value);
+  const { data, error } = await (by === "domain" ? query.is("is_current", true) : query).limit(1);
+  if (error) throw new Error(`${by === "domain" ? "readCurrentReport" : "readScanReport"}: ${error.message}`);
+  return data?.[0];
 }
 
 /**
@@ -598,16 +603,7 @@ interface CurrentReportRow {
  * there is one report and everyone sees all of it.
  */
 export async function readCurrentReport(domain: string): Promise<StoredReport | null> {
-  const { dbAdmin } = await import("@/lib/db");
-  const { data, error } = await untyped(dbAdmin())
-    .from<CurrentReportRow>("scans")
-    .select("report")
-    .eq("domain", domain)
-    .is("is_current", true)
-    .limit(1);
-  if (error) throw new Error(`readCurrentReport: ${error.message}`);
-
-  const row = data?.[0];
+  const row = await oneScan<{ report: unknown }>("report", "domain", domain);
   if (!row || row.report === null || row.report === undefined) return null;
   // A report measured off a bot-protection page is read as unmeasured there, by every reader of the current report.
   return readPastProtection(readStoredReport(row.report));
@@ -615,15 +611,7 @@ export async function readCurrentReport(domain: string): Promise<StoredReport | 
 
 /** One scan's own stored report by id, or `null`, for a step after the pass that stored it; not the current report, which a later pass may have replaced. */
 export async function readScanReport(scanId: string): Promise<StoredReport | null> {
-  const { dbAdmin } = await import("@/lib/db");
-  const { data, error } = await untyped(dbAdmin())
-    .from<CurrentReportRow>("scans")
-    .select("report")
-    .eq("id", scanId)
-    .limit(1);
-  if (error) throw new Error(`readScanReport: ${error.message}`);
-
-  const row = data?.[0];
+  const row = await oneScan<{ report: unknown }>("report", "id", scanId);
   if (!row || row.report === null || row.report === undefined) return null;
   return readStoredReport(row.report);
 }

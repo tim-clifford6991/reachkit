@@ -4,7 +4,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { marketTooSmall, stoppedOnCeiling } from "../market-floor";
-import { readCurrentReport } from "../report";
+import { homeWasProtection } from "../challenged";
+import { oneScan, readCurrentReport, REPORT_VERSION } from "../report";
 import type { StoredReport } from "../report";
 
 export interface ReleaseNotice {
@@ -14,9 +15,40 @@ export interface ReleaseNotice {
   parts: readonly string[];
 }
 
+/** What the notice reads of the current report: whether it finished, the twelve, and which sections it measured. */
+type ReportStatus = Pick<StoredReport, "complete" | "stoppedReason" | "questions"> & { [K in "market" | "rivals"]: Pick<StoredReport[K], "kind"> } & {
+  [K in "aiAnswers" | "presence"]: object | null;
+};
+type StatusRow = Pick<StoredReport, "domain" | "complete" | "stoppedReason" | "questions"> & {
+  [K in "version" | "aiAnswers" | "presence"]: unknown;
+} & { [K in "market" | "rivals" | "onPage"]: StoredReport[K]["kind"] } & { at: string };
+
+// Paths of this version's blob; another version is read whole, through its upgrades. Both screen sections carry `measuredSearches` when present.
+const STATUS_COLUMNS =
+  "version:report->version,domain:report->>domain,complete:report->complete,stoppedReason:report->>stoppedReason,questions:report->questions," +
+  "market:report->market->>kind,rivals:report->rivals->>kind,aiAnswers:report->aiAnswers->measuredSearches,presence:report->presence->measuredSearches," +
+  "onPage:report->onPage->>kind,at:report->onPage->>at";
+
+/** The current report narrowed to `ReportStatus`, as `readCurrentReport` reads it, without moving the whole blob, which runs past 100 KB. */
+async function readCurrentStatus(domain: string): Promise<ReportStatus | null> {
+  const row = await oneScan<StatusRow>(STATUS_COLUMNS, "domain", domain);
+  if (row === undefined) return null;
+  if (row.version !== REPORT_VERSION) return readCurrentReport(domain);
+  return {
+    complete: row.complete && !(await homeWasProtection({ domain: row.domain, onPage: { kind: row.onPage, at: new Date(row.at) } })),
+    stoppedReason: row.stoppedReason,
+    // Its dates stay strings: the notice reads only its kind and length.
+    questions: row.questions,
+    market: { kind: row.market },
+    rivals: { kind: row.rivals },
+    aiAnswers: row.aiAnswers === null ? null : {},
+    presence: row.presence === null ? null : {},
+  };
+}
+
 /** The parts a founder is told about by name, in run order: only sections a degraded pass can leave unmeasured.
  *  `kind === "unmeasured"`, never `!== "measured"`: a `zero` section is a measurement whose answer was nothing. */
-const NAMED_PARTS: readonly { readonly part: string; readonly missing: (r: StoredReport) => boolean }[] =
+const NAMED_PARTS: readonly { readonly part: string; readonly missing: (r: ReportStatus) => boolean }[] =
   Object.freeze([
     { part: "market", missing: (r) => r.market.kind === "unmeasured" },
     { part: "questions", missing: (r) => r.questions.kind === "unmeasured" },
@@ -28,7 +60,7 @@ const NAMED_PARTS: readonly { readonly part: string; readonly missing: (r: Store
 /** Which named parts this report did not measure, as internal handles —
  *  never words a founder reads. The sentence that names them is the
  *  owner's, and it receives them through a slot. */
-export function unmeasuredParts(report: StoredReport): readonly string[] {
+export function unmeasuredParts(report: ReportStatus): readonly string[] {
   return NAMED_PARTS.filter((p) => p.missing(report)).map((p) => p.part);
 }
 
@@ -61,7 +93,7 @@ function siteLacksFacts(kept: string | null): boolean {
  *   - a complete report → `null`, however empty its findings are
  */
 export async function releaseNotice(a: { domain: string; siteId?: string }): Promise<ReleaseNotice | null> {
-  const report = await readCurrentReport(a.domain);
+  const report = await readCurrentStatus(a.domain);
 
   if (report === null || report.stoppedReason === "failed") {
     return { key: "setup.release.incomplete", vars: {}, parts: [] };
