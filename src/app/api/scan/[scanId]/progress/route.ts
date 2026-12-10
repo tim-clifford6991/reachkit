@@ -29,6 +29,8 @@
 // scan's recorded log, which `stages.ts` stops making in its own `finally`
 // block the moment the iterator is returned.
 import { progress, type StageEvent } from "@/lib/scan/stages";
+import { leadStore } from "@/lib/mail/leads/store";
+import { invalidateReportOnly } from "@/lib/scan/report-cache";
 
 // ── What this response needs from the platform, stated (issue #540) ──────
 //
@@ -110,6 +112,13 @@ export async function GET(
   const first = await iterator.next();
   if (first.done) {
     return new Response(null, { status: 404, headers: RESPONSE_HEADERS });
+  }
+
+  // A stream that opens on its ending joined a scan already over, so the copy that sent the visitor may have missed its clear.
+  // Cleared before the response, since Next issues a route's clears when its handler returns.
+  if ("ending" in first.value) {
+    const scan = await leadStore().scanDomain(scanId).catch(() => null);
+    if (scan?.ok && scan.domain !== null) invalidateReportOnly(scan.domain);
   }
 
   const encoder = new TextEncoder();

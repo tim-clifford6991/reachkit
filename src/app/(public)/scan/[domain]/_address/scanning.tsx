@@ -249,6 +249,12 @@ export function ScanningView(p: {
             {stages.stalled ? null : w.waiting}
             <span role="status">{stages.stalled ? (stages.claimed ? w.stalled : w.unstarted) : null}</span>
           </p>
+          {/* The report exists but this copy still shows none: the address, loaded afresh, shows it. */}
+          {stages.stale ? (
+            <a href={`/scan/${p.domain}`} className="link link-primary font-semibold">
+              {w.openReport}
+            </a>
+          ) : null}
           {address === null ? null : (
             <p className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
               <span className="num rounded-field bg-base-200 min-w-0 px-2.5 py-1.5 text-sm break-all">{address.shown}</span>

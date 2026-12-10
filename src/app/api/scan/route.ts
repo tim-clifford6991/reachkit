@@ -42,10 +42,11 @@ import { networkKeyOf, claimFreeScanSlot } from "@/lib/scan/admission";
 import { TIMING } from "@/lib/config/constants";
 import { refOf, type RefTag } from "@/lib/analytics/ref";
 import { pressRefusalOf } from "@/app/(public)/scan/refused/no-report";
+import { invalidateReportOnly } from "@/lib/scan/report-cache";
 import type { PressRefusal } from "@/app/(public)/scan/[domain]/_address/refusal";
 
 export type StartScanResponse =
-  | { ok: true; location: string; scanId?: string; refused?: PressRefusal } // REQ-001 c9; `## Steps` step 5
+  | { ok: true; location: string; scanId?: string; refused?: PressRefusal; current?: true } // REQ-001 c9; `## Steps` step 5
   | { ok: false; problem: DomainProblem }; // REQ-001 c3, HTTP 422
 
 /** The landing rendered per request, so a refusal reaches a browser without JavaScript. */
@@ -289,6 +290,9 @@ export async function POST(request: Request): Promise<Response> {
 
   // The press says why it refused, so no page has to ask admission before the press.
   const refused = claim.claimed ? null : pressRefusalOf(claim.refusal, new Date());
+  // A press that finds a current report may come from a cached copy that showed none and missed its clear, so that copy is cleared.
+  const current = !claim.claimed && "refuse" in claim.refusal && claim.refusal.refuse === "current";
+  if (current) invalidateReportOnly(parsed.domain);
 
   if (isForm) {
     const to = new URL(refused ? REFUSED_PATH : location, request.url);
@@ -296,6 +300,6 @@ export async function POST(request: Request): Promise<Response> {
     return Response.redirect(to.toString(), 303);
   }
 
-  const response: StartScanResponse = { ok: true, location, ...(scanId === undefined ? {} : { scanId }), ...(refused ? { refused } : {}) };
+  const response: StartScanResponse = { ok: true, location, ...(scanId === undefined ? {} : { scanId }), ...(refused ? { refused } : {}), ...(current ? { current: true as const } : {}) };
   return Response.json(response, { status: 200 });
 }

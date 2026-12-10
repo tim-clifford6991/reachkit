@@ -102,6 +102,8 @@ export interface ScanStages {
   readonly entered: Readonly<Record<string, number>>;
   /** The page's first frame, in the browser's clock. */
   readonly startedAt: number;
+  /** The press found a current report that a reload did not bring: the cached copy is still the old one. */
+  readonly stale: boolean;
   /** What the finished stages found, the last value of each field kept. */
   readonly found: StageSummary;
   /** The stream failed or outran its ceiling, and the one refresh still found the scan running. */
@@ -122,6 +124,25 @@ function clock(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+/** The waits between asks for the page after a report's ending: the writer's clear can land after the ending reaches this view. */
+const SETTLE_MS = [1000, 2000, 4000, 8000, 8000] as const;
+
+/** Loads the page once more per domain and tab; `false` where it already did, or the tab keeps no storage. */
+function reloadOnce(domain: string): boolean {
+  try {
+    const mark = `rk-current:${domain}`;
+    if (sessionStorage.getItem(mark) !== null) {
+      sessionStorage.removeItem(mark);
+      return false;
+    }
+    sessionStorage.setItem(mark, "1");
+  } catch {
+    return false;
+  }
+  window.location.reload();
+  return true;
+}
+
 export function useScanStages(p: {
   domain: CanonicalDomain;
   /** Present when the address already knew which scan is running. Absent
@@ -134,8 +155,13 @@ export function useScanStages(p: {
   enabled?: boolean;
 }): ScanStages {
   const enabled = p.enabled !== false;
+  // This frame claimed its own scan, so a reload of it presses again and meets the report.
+  const pressed = p.scanId === undefined;
   const router = useRouter();
   const [scanId, setScanId] = useState<string | undefined>(p.scanId);
+  const [stale, setStale] = useState(false);
+  const settling = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(settling.current), []);
   const [done, setDone] = useState<ReadonlySet<StageName>>(new Set());
   const [active, setActive] = useState<StageName | undefined>(undefined);
   /** Whole seconds from this component's first frame to each stage's own
@@ -183,6 +209,8 @@ export function useScanStages(p: {
       }
       // The press says why it refused, on its own page; with no refusal the report is current, so the address is read again.
       if (body.ok && body.refused !== undefined) router.replace(`/scan/refused?domain=${p.domain}`);
+      // The press cleared the stale copy, so the page is loaded once; still stale after that, the view links to it.
+      else if (body.ok && body.current === true) setStale(!reloadOnce(p.domain));
       else router.refresh();
     })();
     return () => {
@@ -201,6 +229,19 @@ export function useScanStages(p: {
         asked.current = true;
         source.close();
         router.refresh();
+        if (parsed.ending.kind !== "report") return;
+        // Asked again until the report's view replaces this one, which clears the timer; a frame that pressed and is still here reloads.
+        const settle = (i: number): void => {
+          settling.current = setTimeout(() => {
+            if (i === SETTLE_MS.length - 1) {
+              if (pressed) window.location.reload();
+              return;
+            }
+            router.refresh();
+            settle(i + 1);
+          }, SETTLE_MS[i]);
+        };
+        settle(0);
         return;
       }
       if ("stage" in parsed) {
@@ -228,7 +269,7 @@ export function useScanStages(p: {
     return () => {
       source.close();
     };
-  }, [enabled, router, scanId, startedAt, stall]);
+  }, [enabled, pressed, router, scanId, startedAt, stall]);
 
   // One heartbeat past the scan's own ceiling with no ending, the stream is not going to end it.
   useEffect(() => {
@@ -238,7 +279,7 @@ export function useScanStages(p: {
   }, [enabled, stall]);
 
   const claimed = scanId !== undefined || p.scanId !== undefined;
-  return { done, active, elapsed, entered, startedAt, found, stalled: stalled && !refreshing, claimed };
+  return { done, active, elapsed, entered, startedAt, found, stale, stalled: stalled && !refreshing, claimed };
 }
 
 /** The named stages themselves: daisyUI `steps steps-vertical` in the

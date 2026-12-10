@@ -11,17 +11,33 @@
 // client would ship the whole registry.
 "use client";
 
+import { useCallback, useSyncExternalStore } from "react";
 import { useRefreshWhenMoved } from "@/app/_poll/useRefreshWhenMoved";
 
 /** How often the route is asked again. */
 const REFRESH_MS = 5_000;
 
+/** The asking runs only in the browser, so the server draws the line with no router. */
+function Asking(p: { untilMs: number; scanId: string }): null {
+  useRefreshWhenMoved({ url: `/api/scan/${encodeURIComponent(p.scanId)}/reads`, everyMs: REFRESH_MS, field: "finishing", waiting: true, untilMs: p.untilMs });
+  return null;
+}
+
 export function StillReading(p: { line: string; untilMs: number; scanId: string }): React.JSX.Element {
-  const url = `/api/scan/${encodeURIComponent(p.scanId)}/reads`;
-  useRefreshWhenMoved({ url, everyMs: REFRESH_MS, field: "finishing", waiting: true, untilMs: p.untilMs });
+  // The page is one cached copy, so only the browser's clock may show the line, and only inside its window; a finished
+  // report, or one read with no JavaScript, never claims it is still reading.
+  const atWindowEnd = useCallback(
+    (changed: () => void) => {
+      const timer = setTimeout(changed, Math.max(0, p.untilMs - Date.now()));
+      return () => clearTimeout(timer);
+    },
+    [p.untilMs]
+  );
+  const hidden = !useSyncExternalStore(atWindowEnd, () => Date.now() < p.untilMs, () => false);
   return (
-    <p role="status" className="col-span-full text-sm text-base-content/70" data-testid="report-finishing-reads">
+    <p role="status" className={`col-span-full text-sm text-base-content/70 ${hidden ? "hidden" : ""}`} data-testid="report-finishing-reads">
       {p.line}
+      {hidden ? null : <Asking untilMs={p.untilMs} scanId={p.scanId} />}
     </p>
   );
 }
