@@ -1453,6 +1453,7 @@ export type Database = {
           id: string
           is_current: boolean
           listing_category: string | null
+          market_because: string | null
           market_digest_at: string | null
           network_hash: string | null
           ref: string | null
@@ -1488,6 +1489,7 @@ export type Database = {
           id?: string
           is_current?: boolean
           listing_category?: never
+          market_because?: never
           market_digest_at?: string | null
           network_hash?: string | null
           ref?: string | null
@@ -1522,6 +1524,7 @@ export type Database = {
           id?: string
           is_current?: boolean
           listing_category?: never
+          market_because?: never
           market_digest_at?: string | null
           network_hash?: string | null
           ref?: string | null

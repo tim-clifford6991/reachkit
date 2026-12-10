@@ -162,7 +162,7 @@ async function withdrawnMarkets(): Promise<readonly string[]> {
     .from<{ domain: string }>("scans")
     .select("domain")
     .eq("is_current", true)
-    .in("report->market->>because", [BOT_PROTECTION, HOME_WORDLESS]);
+    .in("market_because", [BOT_PROTECTION, HOME_WORDLESS]);
   if (error) throw new Error(`gallery: could not read the withdrawn markets: ${error.message}`);
   return [...new Set((data ?? []).map((row) => row.domain))];
 }
