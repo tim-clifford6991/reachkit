@@ -99,13 +99,14 @@ const CORRECTION_REFUSAL = {
 } as const satisfies Record<CorrectionRefusal, CopyKey>;
 
 export type CorrectionWords = ReturnType<typeof correctionWords>;
-export function correctionWords() {
+/** `unread`: the report read no market, so the control asks for one and promises no AI answers to reuse. */
+export function correctionWords(unread = false) {
   return {
-    open: copy("verdict.not-your-market"),
+    open: copy(unread ? "correction.open.unread" : "verdict.not-your-market"),
     running: copy("correction.running"),
     label: copy("correction.field.label"),
     submit: copy("correction.submit"),
-    line: copy("correction.line"),
+    line: copy(unread ? "correction.line.unread" : "correction.line"),
     cancel: copy("correction.cancel"),
     refused: written(CORRECTION_REFUSAL),
     progress: progressWords(),
