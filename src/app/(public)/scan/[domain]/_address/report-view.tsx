@@ -412,6 +412,8 @@ export function ReportView(p: {
     profile === null ? null : understandBusiness({ domain: report.domain, profile, locale: measuredLocale(report) });
   // Issue #785: Start buys from this report, so its scan is the checkout's origin and the site is provisioned on this domain.
   const start = startReportCheckout.bind(null, report.domain, report.scanId);
+  // An old report's Scan Again answers no notice, so it sits quiet in the header row rather than costing a row above it.
+  const ageInHeader = !unread && notice === null && control.kind === "rescan" && control.because === "age";
 
   return (
     // A screen root with its three band arms declared: one column compact, two from medium, nothing more at wide.
@@ -427,7 +429,7 @@ export function ReportView(p: {
       <main className="group/report col-span-full grid grid-cols-subgrid gap-y-5">
         {/* REQ-001 c14: the notice and the one control that answers it sit together, drawn only when there is one, so an empty row costs
             the fold nothing. A report that measured nothing says so in its title, so it has no row here. */}
-        {unread || (notice === null && (control.kind === "none" || control.kind === "correction_retry")) ? null : (
+        {unread || (notice === null && (control.kind === "none" || control.kind === "correction_retry" || ageInHeader)) ? null : (
         <div className="col-span-full flex flex-col gap-3">
           {notice !== null && notice.kind === "incomplete" && control.kind === "rescan" ? (
             <IncompleteNotice domain={report.domain} unmeasured={notice.unmeasured} control={control} />
@@ -459,9 +461,14 @@ export function ReportView(p: {
           opensOn={opensOn}
           startAction={start}
           offer={p.offer}
+          rescan={ageInHeader ? <RescanControl domain={report.domain} label={copy("control.rescan-age")} incomplete={false} variant="ghost" testId="report-rescan" words={rescanWords()} /> : null}
+          underTitle={
+            <>
+              <FinishingReadsLine report={report} />
+              <ReadsDifferentlyLine report={report} shown={p.state.readsDifferently === true} />
+            </>
+          }
         />
-        <FinishingReadsLine report={report} />
-        <ReadsDifferentlyLine report={report} shown={p.state.readsDifferently === true} />
 
         <p className="eyebrow col-span-full">{copy("report.rest.eyebrow")}</p>
         <ReadAsBlock
