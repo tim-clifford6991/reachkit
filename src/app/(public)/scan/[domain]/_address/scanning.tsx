@@ -265,6 +265,11 @@ export function ScanningView(p: {
                 )}
               </div>
               <ScanProgress domain={p.domain} scanId={p.scanId} stages={stages} words={w.progress} />
+              {stages.stalled ? (
+                <p role="status" className="text-base-content/70 border-base-300 border-t pt-3 text-sm">
+                  {w.stalled}
+                </p>
+              ) : null}
             </div>
           </section>
           {p.teaser}

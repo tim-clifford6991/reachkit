@@ -168,12 +168,10 @@ export const REPORT_COPY = Object.freeze({
   "scan.filling.search.out": "not on first page",
   "scan.filling.found": "found",
   "scan.waiting.line": "This takes under a minute. Your report stays at this link.",
-  /** The line above the stages when a re-measure was started *from* a
-   *  report that is already on screen (#935). It is not
-   *  `scan.waiting.line` — that one tells a first-time visitor the address
-   *  survives the wait, which this reader already knows — and it is not
-   *  `correction.running`, which names the market they gave. Drafted under
-   *  the owner's 2026-09-16 ruling (#759), in this registry's voice. */
+  "scan.waiting.stalled": "Your scan is still running. Reload this page to see your report when it’s done.",
+  /** The line above the stages when a re-measure was started from a report already on screen:
+   *  not `scan.waiting.line`, whose news that the address survives the wait this reader
+   *  already has, nor `correction.running`, which names the market they gave. */
   "scan.rescanning.line": "Scanning again. This page updates when it’s done.",
 
   // ── Module 2, left card — AI answers (REQ-006) ────────────────────────
