@@ -24,8 +24,8 @@ import { PriceCard, Work } from "./pricing";
 
 type Offer = { refused?: React.ComponentProps<typeof PriceCard>["refused"]; taken?: number | null };
 
-/** The mark, the domain, where Google was searched (the title's line carries the date), the one correction and the score chip. */
-function HeaderRow(p: { report: StoredReport; measurement: string | null; correction: CorrectionOffer; hasLogo: boolean }): React.JSX.Element {
+/** The mark, the domain, where Google was searched (the title's line carries the date), the one correction, an old report's Scan Again and the score chip. */
+function HeaderRow(p: { report: StoredReport; measurement: string | null; correction: CorrectionOffer; hasLogo: boolean; rescan: React.ReactNode }): React.JSX.Element {
   const shown = shownReading({ verdict: p.report.verdict }, p.report.verdict.measuredAt);
   return (
     <div className="col-span-full flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
@@ -35,6 +35,7 @@ function HeaderRow(p: { report: StoredReport; measurement: string | null; correc
       </span>
       {p.measurement === null ? null : <span className="text-base-content/70 text-sm">{p.measurement}</span>}
       <CategoryCorrection domain={p.report.domain} offer={p.correction} words={correctionWords()} />
+      {p.rescan}
       {shown.kind === "unmeasured" ? null : (
         <span className={`badge badge-soft ms-auto font-semibold ${BADGE_TONE[BAND_TONE[shown.value.band]]}`}>
           {copy("report.chip", { score: String(shown.value.score) })}
@@ -86,7 +87,7 @@ function NothingMeasured(p: { domain: CanonicalDomain; control: AddressControl; 
       </ul>
       {p.control.kind === "rescan" ? (
         <>
-          <RescanControl domain={p.domain} label={copy("report.unread.scan")} incomplete={p.control.because === "incomplete"} solid testId="report-unread-scan" words={rescanWords()} />
+          <RescanControl domain={p.domain} label={copy("report.unread.scan")} incomplete={p.control.because === "incomplete"} variant="solid" testId="report-unread-scan" words={rescanWords()} />
           <p className="text-base-content/70 text-sm">{copy("report.unread.after")}</p>
         </>
       ) : (
@@ -119,17 +120,25 @@ export function FirstScreen(p: {
   opensOn: string;
   startAction: () => Promise<void>;
   offer?: Offer;
+  /** An old report's quiet Scan Again, drawn in the header row. */
+  rescan?: React.ReactNode;
+  /** The lines that qualify the counts (stale, still reading), drawn under the title. */
+  underTitle?: React.ReactNode;
 }): React.JSX.Element {
   const { report } = p;
   const unread = nothingMeasured(p.shown, p.missing);
   return (
     <>
-      <HeaderRow report={report} measurement={p.measurement} correction={p.correction} hasLogo={p.hasLogo} />
+      <HeaderRow report={report} measurement={p.measurement} correction={p.correction} hasLogo={p.hasLogo} rescan={p.rescan} />
       {unread ? (
-        <NothingMeasured domain={report.domain} control={p.control} opensOn={p.opensOn} />
+        <>
+          <NothingMeasured domain={report.domain} control={p.control} opensOn={p.opensOn} />
+          {p.underTitle}
+        </>
       ) : (
         <>
           <Title report={report} shown={p.shown} date={p.date} />
+          {p.underTitle}
           {/* On a phone the free page's ask comes before the strip, so it is on the first screen under the banner and the navbar. */}
           {p.freePage === null ? null : (
             <div className="col-span-full md:hidden">

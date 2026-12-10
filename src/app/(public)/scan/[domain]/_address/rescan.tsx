@@ -55,8 +55,8 @@ const RESCAN_INCOMPLETE = "incomplete";
 
 type Step = { kind: "idle"; refused?: PressRefusal } | { kind: "sending" } | { kind: "running"; scanId: string };
 
-/** The nothing-measured report's one button, solid and full width. */
-const SOLID_WIDE = "btn btn-primary btn-block";
+/** Solid and full width is the nothing-measured report's one button; ghost sits quiet in the header row. */
+const LOOK = { soft: "btn btn-soft btn-primary btn-sm", solid: "btn btn-primary btn-block", ghost: "btn btn-ghost btn-sm" } as const;
 
 /** What a start came back with: the pass to follow, or the address to go
  *  back to. A refusal is the second of those and not an error — the route
@@ -95,7 +95,7 @@ export function RescanControl(p: {
    *  the one reason the route is told about — see `route.ts`'s `Rescan`. */
   incomplete: boolean;
   testId: string;
-  solid?: boolean;
+  variant?: keyof typeof LOOK;
   words: RescanWords;
 }): React.JSX.Element {
   const [step, setStep] = useState<Step>({ kind: "idle" });
@@ -138,7 +138,7 @@ export function RescanControl(p: {
     <form action="/api/scan" method="post" onSubmit={(event) => void onSubmit(event)}>
       <input type="hidden" name="value" value={p.domain} />
       {p.incomplete ? <input type="hidden" name={RESCAN_FIELD} value={RESCAN_INCOMPLETE} /> : null}
-      <button type="submit" className={p.solid === true ? SOLID_WIDE : "btn btn-soft btn-primary btn-sm"} disabled={step.kind === "sending"} data-testid={p.testId}>
+      <button type="submit" className={LOOK[p.variant ?? "soft"]} disabled={step.kind === "sending"} data-testid={p.testId}>
         {step.kind === "sending" ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
         {p.label}
       </button>

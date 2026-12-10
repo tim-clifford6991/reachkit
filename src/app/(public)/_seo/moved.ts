@@ -80,15 +80,6 @@ export const OLD_REPORTS: Readonly<Record<string, string>> = {
   "dea60384-31c6-4410-8307-9ca9ed7e93f8": "photoai.com",
 };
 
-/** A path segment as written, or `null` where it does not decode. */
-function segment(raw: string): string | null {
-  try {
-    return decodeURIComponent(raw);
-  } catch {
-    return null;
-  }
-}
-
 /**
  * What an old address answers today, or `null` where it is not one: the
  * request then goes on exactly as it would have.
@@ -109,14 +100,8 @@ export function movedAnswer(pathname: string): MovedAnswer | null {
   }
 
   // v2: `/report/{domain}` and `/scan/{domain}/results`.
-  if (head === "report" && id !== undefined && parts.length === 2) {
-    const domain = segment(id);
-    return domain === null ? null : to(`/scan/${encodeURIComponent(domain)}`);
-  }
-  if (head === "scan" && id !== undefined && parts.length === 3 && tail === "results") {
-    const domain = segment(id);
-    return domain === null ? null : to(`/scan/${encodeURIComponent(domain)}`);
-  }
+  if (head === "report" && id !== undefined && parts.length === 2) return to(`/scan/${encodeURIComponent(id)}`);
+  if (head === "scan" && id !== undefined && parts.length === 3 && tail === "results") return to(`/scan/${encodeURIComponent(id)}`);
 
   // v1's design scratch pages, which its robots.txt did not keep out.
   if (head === "design") return GONE;

@@ -29,7 +29,7 @@ import {
   setupRedirectFor,
 } from "@/app/(account)/setup/gate";
 import type { SetupProgressState } from "@/app/(account)/setup/submit";
-import { middleware } from "@/middleware";
+import { middleware, reportSegmentOf, routedPath } from "@/middleware";
 import { setIdentityAuth } from "@/lib/account/identity/auth";
 import { addAuthUser, fakeIdentityAuth, newFakeAuth, signedInCookie } from "../../account/identity/fake-auth";
 
@@ -292,5 +292,27 @@ describe("src/middleware.ts forwards the path the layout cannot ask for", () => 
     setSetupGateReader(async () => INCOMPLETE);
     expect((await middleware(requestTo("/pricing"))).status).toBe(200);
     expect((await middleware(requestTo("/scan/example.com"))).status).toBe(200);
+  });
+});
+
+describe("every middleware rule matches the path as the CDN routes it, however it is spelled", () => {
+  const signedOut = (path: string) => middleware(new NextRequest(new Request(`https://reachkit.example${path}`)));
+  it.each([
+    ["/ap%70", 307, "/signin"], ["/%61pp", 307, "/signin"], ["/app%5Csettings", 307, "/signin"], ["/ap%70/%FF", 307, "/signin"],
+    ["/app/%ZZ", 307, "/signin"], ["/dashb%6Fard", 301, "/app"], ["/hosted-liv%65/h/1/p", 404, null], ["/api/he%61lth", 200, null],
+  ])("%s answers %i", async (path, status, to) => {
+    const res = await signedOut(path);
+    expect(res.status).toBe(status);
+    if (to !== null) expect(new URL(res.headers.get("location") ?? "").pathname).toBe(to);
+  });
+
+  it("finds a nonce route and the report address under an encoded spelling", async () => {
+    expect((await signedOut("/scan%2Frefused")).headers.get("content-security-policy")).toContain("'nonce-");
+    expect(reportSegmentOf(routedPath("/sc%61n/gone%2Eexample%5C"))).toBe("gone.example");
+  });
+
+  it("a signed-in path the decode leaves outside a header's bytes is still served", async () => {
+    expect((await middleware(requestTo("/app/%E2%98%83"))).status).toBe(200);
+    expect((await middleware(requestTo("/app/a%0Ab"))).status).toBe(200);
   });
 });
