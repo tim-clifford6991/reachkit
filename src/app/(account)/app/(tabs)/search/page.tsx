@@ -18,7 +18,7 @@ import type { PresenceCard } from "../../_overview/rivals-model";
 import { ARROW_NUDGE, CARD_LIFT } from "@/ui/lift";
 import { GoogleFilter } from "../../_overview/GoogleFilter";
 import { GoogleTable } from "../../_overview/GoogleTab";
-import { loadShowAll, loadShowGoogle, OVERVIEW } from "../../_overview/frame";
+import { OVERVIEW } from "../../_overview/frame";
 import { TabHead } from "../../_overview/TabHead";
 import { DetailTiles } from "../../_overview/Tiles";
 import { readTiles } from "../../_overview/tiles-provider";
@@ -51,13 +51,10 @@ function RivalsCard(p: { card: PresenceCard }): React.JSX.Element | null {
   );
 }
 
-export default async function SearchTabPage(p: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<React.JSX.Element> {
-  const params = await p.searchParams;
+export default async function SearchTabPage(): Promise<React.JSX.Element> {
   const [timeZone, nextDueOn, publishing, tiles, planned, rivals] = await Promise.all([readZone(), readNextDueOn(), readPublishNext(), readTiles(0, false), readPlanned(), readRivals().catch(() => null)]);
   // Unread rows are an error, never the no-pages line.
   if (tiles === null) throw new Error("search: tiles unreadable");
-  const { all } = loadShowAll(params);
-  const { show } = loadShowGoogle(params);
   const tile = tiles.tiles.find((t) => t.key === "google");
   const { on, notYet, readAt } = tiles.search;
   const live = on.length + notYet.length;
@@ -69,7 +66,9 @@ export default async function SearchTabPage(p: { searchParams: Promise<Record<st
     showing: copy("overview.google.filter.on", { k: n(on.length) }),
     "not-yet": copy("overview.google.filter.not-yet", { m: n(notYet.length) }),
   };
-  const rows = show === "showing" ? on : show === "not-yet" ? notYet : [...on, ...notYet];
+  // Before the first pass every pill says when the check is due.
+  const due = counted ? null : copy("overview.google.empty.due", { date: formatShortDay(nextDueOn, timeZone) });
+  const empty = { all: due ?? copy("overview.google.empty.showing"), showing: due ?? copy("overview.google.empty.showing"), "not-yet": due ?? copy("overview.google.empty.not-yet") };
   const next = publishing.next;
   const read = readAt === null ? null : formatShortDay(new Date(readAt), timeZone);
 
@@ -97,11 +96,11 @@ export default async function SearchTabPage(p: { searchParams: Promise<Record<st
             </p>
           ) : null}
           <GoogleTable
-            rows={rows}
-            all={all}
+            on={on}
+            notYet={notYet}
             next={formatShortDay(nextDueOn, timeZone)}
             planned={planned}
-            empty={!counted ? copy("overview.google.empty.due", { date: formatShortDay(nextDueOn, timeZone) }) : copy(show === "not-yet" ? "overview.google.empty.not-yet" : "overview.google.empty.showing")}
+            empty={empty}
             checked={read === null ? null : copy("overview.detail.checked", { date: read })}
           />
         </>

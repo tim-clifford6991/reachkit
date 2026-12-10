@@ -12,6 +12,7 @@ import type { AiMark } from "./ai-mark";
 import { Mark } from "./AiTab";
 import { rowClass } from "./frame";
 import { googleWords } from "./place-words";
+import { PhoneRow } from "./PhoneRow";
 import { ShowAll } from "./ShowAll";
 import type { TilesView } from "./tiles-build";
 import { AI_WINDOW_WEEKS } from "@/lib/measure/results";
@@ -79,21 +80,6 @@ function Title(p: { page: PublishedPage; label: Label | null }): React.JSX.Eleme
       {p.label === null ? null : <LabelBadge label={p.label} className="badge-sm w-fit" words={wordsOf(LABEL_KEYS)} />}
       {p.page.url === null ? null : <span className={`font-mono text-sm break-all ${INK}`}>{p.page.url}</span>}
     </>
-  );
-}
-
-/** A phone's row on an Overview detail: the whole row is the page's link where it has one. */
-export function PhoneRow(p: { href: string | null; className: string; testId: string; children: React.ReactNode }): React.JSX.Element {
-  return (
-    <li className={`list-row min-w-0 p-0 ${p.className}`} data-testid={p.testId}>
-      {p.href === null ? (
-        <div className="list-col-grow flex min-w-0 flex-col gap-1 p-4">{p.children}</div>
-      ) : (
-        <Link className="list-col-grow flex min-h-11 min-w-0 flex-col gap-1 p-4" href={p.href}>
-          {p.children}
-        </Link>
-      )}
-    </li>
   );
 }
 
