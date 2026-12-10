@@ -7,6 +7,7 @@
 import { readRecordedFact, type RecordedFact } from "@/lib/generate/fact";
 import { madeCounts, type MadeCounts } from "../../render/made-counts";
 import { readFaq, type FaqEntry } from "../../render/faq";
+import { cache } from "react";
 import { publishDb } from "../../db";
 import { liveUrlOnHost } from "./address";
 import { hostFor } from "./label";
@@ -462,8 +463,8 @@ export async function hostedOwnPagesOfSite(siteId: string): Promise<HostedOwnPag
 }
 
 /** The host the pages are served at now (SPEC §7): stored, else the default label, as `siteForDraft` composes it.
- *  `null` is "cannot say", and callers keep the address they had. */
-export async function hostedHostOfSite(siteId: string): Promise<string | null> {
+ *  `null` is "cannot say", and callers keep the address they had. Once per request: a render reaches it from many callers. */
+export const hostedHostOfSite = cache(async (siteId: string): Promise<string | null> => {
   const chosen = await hostnameOfSite(siteId);
   if (chosen !== null) return chosen;
   const { data, error } = await publishDb()
@@ -475,7 +476,7 @@ export async function hostedHostOfSite(siteId: string): Promise<string | null> {
   const domain = data[0]?.domain ?? null;
   if (domain === null || domain.trim() === "") return null;
   return hostFor({ label: null, domain });
-}
+});
 
 /** One publication's address now, for the 24-hour check and the `published` mail (SPEC §7): its slug on the site's
  *  current host, else the stored address, never a blank. */
