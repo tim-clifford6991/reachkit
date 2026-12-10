@@ -310,4 +310,9 @@ describe("every middleware rule matches the path as the CDN routes it, however i
     expect((await signedOut("/scan%2Frefused")).headers.get("content-security-policy")).toContain("'nonce-");
     expect(reportSegmentOf(routedPath("/sc%61n/gone%2Eexample%5C"))).toBe("gone.example");
   });
+
+  it("a signed-in path the decode leaves outside a header's bytes is still served", async () => {
+    expect((await middleware(requestTo("/app/%E2%98%83"))).status).toBe(200);
+    expect((await middleware(requestTo("/app/a%0Ab"))).status).toBe(200);
+  });
 });

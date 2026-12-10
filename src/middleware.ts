@@ -556,7 +556,7 @@ export async function middleware(
     // incoming headers, which **overwrites** any value the caller sent, so
     // the path the gate sees is always the path being served and never a
     // client's claim about it.
-    forwarded.set(GATE_PATH_HEADER, pathname);
+    forwarded.set(GATE_PATH_HEADER, encodeURI(pathname));
     // A session rotated on the way in: the render reads the new one (a
     // Server Component cannot write it), and the browser keeps it.
     if (session.refreshed.length > 0) forwarded.set("cookie", req.cookies.toString());
