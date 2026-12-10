@@ -8,8 +8,8 @@
 // the removal address, or never scanned — has no logo here, so a takedown
 // takes the picture down with the report.
 //
-// The bytes and whether a scan holds the address are cached under the report's tag, which every writer of the report or
-// the profile clears; the takedown list is read on every request, in front of that cache, so a removal needs no clear.
+// Only the bytes are cached, under the report's tag, which every logo writer clears; the takedown list and the scans
+// are read on every request beside that cache, so a removal or a scan that ends without a report needs no clear.
 //
 // The type is the one sniffed from the bytes when they were stored. An SVG
 // is served under a sandboxing policy of its own: drawn by an `<img>` it
@@ -24,13 +24,13 @@ export const dynamic = "force-dynamic";
 /** Four minutes in browsers and the CDN alike, no stale copy: a removed logo is gone within 5 minutes. */
 const KEPT_S = 240;
 
-/** The logo a served address shows, or `null`. The data cache keeps JSON, so the bytes travel as base64; the hour in the
- *  key makes the first read past the ceiling a blocking miss, never one stale copy. A failed read throws and is not kept. */
+/** The stored logo, or `null`. Only the bytes are cached, and every writer of a logo clears the report's tag. The data
+ *  cache keeps JSON, so they travel as base64; the hour in the key makes the first read past the ceiling a blocking miss. */
 function shownLogo(domain: string): Promise<{ base64: string; type: string } | null> {
   return unstable_cache(
     async () => {
-      const [served, logo] = await Promise.all([hasReportOrScan(domain), readSiteLogo(domain)]);
-      return served && logo !== null ? { base64: logo.bytes.toString("base64"), type: logo.type } : null;
+      const logo = await readSiteLogo(domain);
+      return logo === null ? null : { base64: logo.bytes.toString("base64"), type: logo.type };
     },
     ["scan-logo", domain, String(ceilingHour())],
     { tags: [tags.report(domain)], revalidate: CACHE_CEILING_S },
@@ -46,12 +46,18 @@ export async function GET(
 ): Promise<Response> {
   const domain = decodeURIComponent((await ctx.params).domain).toLowerCase();
   if (!/^[a-z0-9.-]{1,253}$/.test(domain)) return NOT_FOUND();
-  const [removed, logo] = await Promise.all([isDomainRemoved(domain), shownLogo(domain)]);
-  if (removed || logo === null) return NOT_FOUND();
-  return new Response(new Uint8Array(Buffer.from(logo.base64, "base64")), {
+  const [removed, served, logo] = await Promise.allSettled([isDomainRemoved(domain), hasReportOrScan(domain), shownLogo(domain)]);
+  // Judged in main's order, so every status and every thrown error is main's.
+  if (removed.status === "rejected") throw removed.reason;
+  if (removed.value) return NOT_FOUND();
+  if (served.status === "rejected") throw served.reason;
+  if (!served.value) return NOT_FOUND();
+  if (logo.status === "rejected") throw logo.reason;
+  if (logo.value === null) return NOT_FOUND();
+  return new Response(new Uint8Array(Buffer.from(logo.value.base64, "base64")), {
     status: 200,
     headers: {
-      "Content-Type": logo.type,
+      "Content-Type": logo.value.type,
       "Cache-Control": `public, max-age=${KEPT_S}, s-maxage=${KEPT_S}`,
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy":

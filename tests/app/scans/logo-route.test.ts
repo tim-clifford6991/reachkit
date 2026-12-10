@@ -92,6 +92,13 @@ describe("the logo route serves every public report's logo", () => {
     expect(Buffer.from(await response.arrayBuffer()).equals(PNG)).toBe(true);
   });
 
+  it("a running scan's logo answers 200, and 404 at the next request once the scan fails without a report", async () => {
+    scanned("fernwoodtea.example", { report: null, is_current: false, status: "running" });
+    expect((await get("fernwoodtea.example")).status).toBe(200);
+    db.scans[0]!.status = "failed";
+    expect((await get("fernwoodtea.example")).status).toBe(404);
+  });
+
   it("a removed domain answers 404 even while a scan of it runs", async () => {
     scanned("fernwoodtea.example", { report: null, is_current: false, status: "running" });
     db.blocks.push({ domain: "fernwoodtea.example" });
