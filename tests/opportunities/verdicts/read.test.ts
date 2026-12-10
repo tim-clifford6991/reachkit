@@ -1,4 +1,4 @@
-// readWeek and weeklyDigest — what a surface and the Monday mail read.
+// readWeek — what a surface reads.
 //
 // The case that discriminates is the fallback: falling back to the most
 // recent verdict when the requested week has no row is the change that
@@ -7,7 +7,7 @@
 import "../env";
 import { afterEach, describe, expect, it } from "vitest";
 import { judgeWeek } from "../../../src/lib/opportunities/verdicts/judge";
-import { readWeek, weeklyDigest } from "../../../src/lib/opportunities/verdicts/read";
+import { readWeek } from "../../../src/lib/opportunities/verdicts/read";
 import {
   PREVIOUS_WEEK,
   WEEK,
@@ -16,7 +16,6 @@ import {
   record,
   releaseStore,
   reportWithOwnPlace,
-  verification,
 } from "./harness";
 import { measured } from "../../../src/lib/measure/measured";
 import { AT, SITE_ID } from "../fixtures";
@@ -82,48 +81,14 @@ describe("a read is scoped to the week it was asked about", () => {
     expect(standings[0]?.standing).toMatchObject({ lastJudgedWeek: null });
   });
 
-  it("neither read writes anything", async () => {
+  it("the read writes nothing", async () => {
     const store = fakeStore({ report: reportWithOwnPlace(3), thisWeek: [record({ week: WEEK })] });
     await readWeek({ siteId: SITE_ID, week: WEEK });
-    await weeklyDigest({ siteId: SITE_ID, week: WEEK });
     expect(store.inserted).toEqual([]);
   });
 });
 
-describe("the digest — REQ-063 c4's four things", () => {
-  it("carries each page's standing, the address it is served at, its search, and the week's measurement date", async () => {
-    const report = reportWithOwnPlace(3);
-    fakeStore({ report, pages: [pageOf({ targetQuery: "drain cleaning cost" })] });
-    await judgeWeek({ siteId: SITE_ID, week: WEEK });
-    const digest = await weeklyDigest({ siteId: SITE_ID, week: WEEK });
-    expect(digest.weekMeasuredAt).toEqual(report.verdict.measuredAt);
-    expect(digest.standings[0]?.liveUrl).toBe(pageOf().liveUrl);
-    // The search names the page in the Monday mail, never its raw address.
-    expect(digest.standings[0]?.targetQuery).toBe("drain cleaning cost");
-    expect(digest.standings[0]?.standing.kind).toBe("verdict");
-  });
-
-  it("carries the verifyNote where there is one, beside the verdict and never in place of it", async () => {
-    fakeStore({
-      pages: [pageOf({ verification: verification("could_not_confirm") })],
-      report: reportWithOwnPlace(3),
-    });
-    await judgeWeek({ siteId: SITE_ID, week: WEEK });
-    const digest = await weeklyDigest({ siteId: SITE_ID, week: WEEK });
-    expect(digest.standings[0]?.standing).toMatchObject({
-      kind: "verdict",
-      verdict: "working",
-      verifyNote: { note: "could_not_confirm" },
-    });
-  });
-
-  it("a week that was not measured carries no measurement date and no verdict", async () => {
-    fakeStore({ report: null });
-    const digest = await weeklyDigest({ siteId: SITE_ID, week: WEEK });
-    expect(digest.weekMeasuredAt).toBeNull();
-    expect(digest.standings[0]?.standing).toEqual({ kind: "no_week" });
-  });
-
+describe("an ended site's recorded verdicts", () => {
   it("a site whose access has ended is judged for no new week, while every verdict already recorded stays readable with the date it was taken", async () => {
     // Access is the weekly measurement's gate (REQ-065 c5): a week nobody
     // measured has no scan, so nothing new is judged — and the rows

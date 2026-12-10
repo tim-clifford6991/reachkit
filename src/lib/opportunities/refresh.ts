@@ -52,6 +52,7 @@ import { persist } from "./derive/persist";
 import { closestPrompt, measuredVolume } from "./intent";
 import { assessReadiness } from "./readiness";
 import { retargetCandidate } from "./retarget";
+import type { indexStateIn } from "./verdicts/seen";
 import { climbing } from "./verdicts/verdict";
 import { COLUMNS, opportunityStore, readOpportunity, untyped, type OpportunityRow } from "./store";
 import { FAMILY_OF, isOwnRefresh, isRetarget, type Evidence, type Opportunity, type RefreshCause } from "./types";
@@ -406,8 +407,8 @@ export function statesOwnFigures(meta: unknown, markdown: string): boolean {
   return ownMeasurementIn(markdown.replace(/\s+/g, " "), own) !== null;
 }
 
-/** The site's live pages that ReachKit wrote, each at its current version. */
-export async function ownLivePages(siteId: string): Promise<OwnLivePage[]> {
+/** The site's live pages that ReachKit wrote, each at its current version; `seen` only where `indexStateOf` is given. */
+export async function ownLivePages(siteId: string, indexStateOf: ReturnType<typeof indexStateIn> | null = null): Promise<OwnLivePage[]> {
   const client = untyped();
   const live = await client
     .from<PublicationRow>("publications")
@@ -443,11 +444,6 @@ export async function ownLivePages(siteId: string): Promise<OwnLivePage[]> {
   // The address each page answers at now (SPEC §7, 2026-09-18; issue 1182).
   const { storedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
   const now = await storedAddressesNow(siteId);
-  // Every address a stored SERP or ranked row held; rows that could not be read state no index state and plan nothing.
-  const { verdictStore } = await import("./verdicts/store");
-  const { indexStateIn } = await import("./verdicts/seen");
-  const store = verdictStore();
-  const indexStateOf = await store.seenUrls(siteId).then(indexStateIn, () => null);
   const pages = new Map<string, OwnLivePage>();
   const ours = new Set<string>();
   // What the page at an address was first written as; a refresh's own version records `update`.
@@ -533,7 +529,9 @@ export function unmetAfter(judged: { weeks: number; worked: boolean } | undefine
 }
 
 export async function readRefreshInputs(siteId: string): Promise<RefreshInputs> {
-  const pages = await ownLivePages(siteId);
+  // Only `unmet` reads `seen`, and the read unpacks every stored report; an unreadable read states no index state.
+  const [{ verdictStore }, { indexStateIn }] = await Promise.all([import("./verdicts/store"), import("./verdicts/seen")]);
+  const pages = await ownLivePages(siteId, await verdictStore().seenUrls(siteId).then(indexStateIn, () => null));
   return { pages, pools: pages.length === 0 ? { market: [] } : await readPools(siteId) };
 }
 

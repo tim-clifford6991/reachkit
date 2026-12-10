@@ -18,9 +18,8 @@ export type {
   WeekStanding,
   WeekStart,
 } from "./types";
-export type { IndexState } from "./seen";
 
 export { judgeWeek, type PageStanding } from "./judge";
-export { readWeek, weeklyDigest, type DigestPage } from "./read";
+export { readWeek } from "./read";
 
 export { setVerdictStore, type PublishedPage, type VerdictStore } from "./store";
