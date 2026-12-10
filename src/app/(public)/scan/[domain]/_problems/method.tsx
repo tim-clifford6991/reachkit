@@ -8,14 +8,12 @@
 // method is in the first response, readable with JavaScript off, and
 // nothing is asked for to read it — no payment, no address, no account.
 //
-// The union is the same `ProblemName`s the cards render, so a method
-// section cannot go missing for a problem that has a card.
+// The union is the same `ProblemName`s Site Fixes renders, so a method
+// section cannot go missing for a problem that has a row.
 //
-// Each card's *show me* link lands in its section's content (#1068), which
-// opens the collapse around it; the robots lines a founder pastes live
-// here, under the method that says where to paste them.
+// A link into a section's content opens the collapse around it; the robots
+// lines a founder pastes live here, under the method that says where.
 import type React from "react";
-import { List } from "lucide-react";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { METHOD_ANCHOR, PasteBlock } from "./cards";
 import type { ProblemName } from "./model";
@@ -47,18 +45,13 @@ export function MethodSections(p: {
     // Closed under its own name like Site fixes (board PubReport); a link into a step opens both.
     <details id="method" className="collapse collapse-arrow card-border bg-base-100 scroll-mt-20" data-testid="report-method">
       <summary className="collapse-title">
-        <div className="flex items-center gap-3">
-          <span aria-hidden className="rounded-field text-primary grid size-9 shrink-0 place-items-center bg-(--accent-bg)">
-            <List className="size-5" strokeWidth={1.75} />
-          </span>
-          <h2 className="min-w-0 text-xl font-bold">{copy("method.title")}</h2>
-        </div>
+        <h2 className="min-w-0 text-xl font-bold">{copy("method.title")}</h2>
       </summary>
       <div className="collapse-content flex min-w-0 flex-col gap-2">
         {p.for.map((problem) => {
           const lines = p.lines?.[problem];
           return (
-            <details key={problem} className="collapse collapse-arrow bg-base-100 shadow-(--shadow-card)">
+            <details key={problem} className="collapse collapse-arrow border-base-300 rounded-none border-t">
               <summary className="collapse-title font-medium">{copy(METHOD_COPY[problem].title)}</summary>
               <div id={METHOD_ANCHOR[problem]} className="collapse-content flex scroll-mt-20 flex-col gap-3 text-sm">
                 <p>{copy(METHOD_COPY[problem].body)}</p>

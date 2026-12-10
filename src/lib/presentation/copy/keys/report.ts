@@ -173,7 +173,6 @@ export const REPORT_COPY = Object.freeze({
   "scan.rescanning.line": "Scanning again. This page updates when it’s done.",
 
   // ── Module 2, left card — AI answers (REQ-006) ────────────────────────
-  "ai-answers.title": "AI",
   "ai-answers.source": "We asked Google’s AI {total} buyer searches. It answered {answered}.",
   // Issue 715: SPEC §2 — a category correction reuses the AI answers already
   // read, "and says so". Owner-owed.
@@ -246,17 +245,6 @@ export const REPORT_COPY = Object.freeze({
   "ai-answers.engine.ai-overview": "Google AI Overview",
   "ai-answers.engine.ai-mode": "Google AI Mode",
   "ai-answers.engine.chatgpt": "ChatGPT",
-  // The header over the column that carries each question's number. The
-  // engine columns are a table of the twelve, and the row-label column is
-  // a column like the other three — a header it does not have would be an
-  // invented blank, not an absent sentence (issue #157).
-  "ai-answers.engine.column.question": "Search",
-  // What a cell says where that engine's answer named the customer. The
-  // approved one-column card says this by rendering *nothing* beside the
-  // question — the absence of the `not-you` badge is the good news. In a
-  // three-column grid a blank cell is ambiguous (a hit, or an engine
-  // nobody asked?), so the positive state states itself (issue #157).
-  "ai-answers.engine.cell.cited": "mentioned you",
   // What a column says where the engine was never asked — the free
   // report's two battery columns, and any question a ceiling stopped the
   // pass reaching. It states a fact about the measurement, never a miss.
@@ -265,8 +253,7 @@ export const REPORT_COPY = Object.freeze({
   "ai-answers.absent": "We couldn’t scan AI answers this time.",
 
   // ── Module 2, right card — Google presence (REQ-008) ──────────────────
-  "presence.title": "Google",
-  // The count is the card's own denominator, never a literal.
+  // The Google column's denominator, never a literal.
   "presence.source": "Out of {measured} searches buyers in your market make.",
   // Issue 1444: the card's figure is `{count} of {total}` — the searches
   // the customer is on the first page for, of those measured — and this is
@@ -301,12 +288,8 @@ export const REPORT_COPY = Object.freeze({
   // With nothing to list: the problems measured and the checks that ran, all passed. Owner-owed wording (#1034).
   "problem.section.none": "All {n} checks passed.",
   "problem.section.none.one": "The one check we ran passed.",
-  "problem.top.title": "Fix These First",
   "problem.blocked-readers.cause": "Your site blocks AI, or asks Google and AI to skip pages.",
   "problem.missing-pages.cause": "Questions your buyers ask that no page on your site answers.",
-  "problem.show.lines": "Show Me the Lines",
-  "problem.show.first-page": "See the First One",
-  "problem.show.method": "Show Me How",
 
   // ── Module 3, the technical checks (SPEC §9, issue 571) ──────────────
   // The doer words are SPEC §9’s own; the eight card titles and the not-run line are owner-owed.
@@ -636,13 +619,11 @@ export const REPORT_COPY = Object.freeze({
   "report.independent": "An independent report by ReachKit. {company} has not endorsed it.",
   "report.buyers.title": "Who Gets Your Buyers",
   "report.you": "You",
-  "report.ai.waffle": "AI mentioned {leader} in {x} of {total} answers, and you in {you}.",
-  "report.ai.waffle.you-lead": "AI mentioned you most, in {you} of {total} answers.",
+  // The competitor table's AI column head; the free scan asks only Google's AI, so it names no other engine.
+  "report.table.ai": "Mentioned in Google AI answers",
   "report.ai.quote": "One answer, for {search}",
   "report.ai.quote.said": "“{quote}”",
   "report.ai.asked": "The {total} Searches We Asked",
-  "report.google.waffle": "{leader} is on Google’s first page for {x} of {total} searches. You are on {you}.",
-  "report.google.waffle.you-lead": "You are on Google’s first page most often, for {you} of {total} searches.",
   "report.google.most": "Most searched: {search}, about {volume} times a month. First on Google: {holder}.",
   "report.google.most.none": "Most searched: {search}, about {volume} times a month.",
   "report.google.most.you": "Most searched: {search}, about {volume} times a month. You are first on Google.",

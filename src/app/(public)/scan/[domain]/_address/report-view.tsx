@@ -1,11 +1,11 @@
 // BUILD §4.1 — the report, whole (SPEC §2 *User gets*, DESIGN *Report order*).
 //
-// The first screen sells (`_modules/first-screen.tsx`); below it, what we read the business as, the two result cards, the fixes, the
+// The first screen sells (`_modules/first-screen.tsx`); below it, what we read the business as, the competitor table, the fixes, the
 // method and the offer card at the close. At most one notice and one control (or none). Nothing here branches on payment, session or tier:
 // one page is free and the rest are named for a customer, and nothing is blurred. A section the scan could not produce is a named absent
 // section with one written line, never an empty card or a spinner.
 import type React from "react";
-import { CircleAlert, Wrench } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import type { ScoreFactorName } from "@/lib/measure/score";
@@ -14,12 +14,12 @@ import { countryOfDomain } from "@/lib/locale/read";
 import { localeOfReport, stillReading, type StoredReport } from "@/lib/scan/report";
 import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { CorrectionOffer } from "@/lib/market/coherence/offer";
-import { AiAnswersAbsent, AiAnswersCard } from "../_modules/ai-answers";
-import { GooglePresenceAbsent, GooglePresenceCard } from "../_modules/google-presence";
+import { AiAnswersAbsent, AiAnswersDetail } from "../_modules/ai-answers";
+import { GooglePresenceAbsent, GooglePresenceDetail } from "../_modules/google-presence";
 import { beatsOf } from "@/lib/opportunities/free-page";
 import { PricingCard } from "../_modules/pricing";
 import { FirstScreen, nothingMeasured } from "../_modules/first-screen";
-import { CheckCards, fixesOf, problemFailed, ProblemCards } from "../_problems/cards";
+import { fixesOf, FixRows } from "../_problems/cards";
 import { reportChecksOf } from "../_problems/checks";
 import { MethodSections } from "../_problems/method";
 import { answerReadersOf, cardsOf, missingPagesOf, PROBLEM_ORDER, type ProblemCard, type ProblemName } from "../_problems/model";
@@ -35,7 +35,7 @@ import { readAsWords, rescanWords } from "./words";
 import { writePageDate } from "@/lib/publish/render/byline";
 import type { BusinessUnderstanding } from "@/lib/business/types";
 import { profileOfReport, understandBusiness } from "@/lib/business/understanding";
-import { BuyersSection } from "../_modules/buyers";
+import { BuyersSection, BuyersTable } from "../_modules/buyers";
 import { TIMING } from "@/lib/config/constants";
 import { BOT_PROTECTION, HOME_TIMEOUT } from "@/lib/measure/challenge";
 // #103: the category has one home — the market the profile inferred.
@@ -403,9 +403,8 @@ export function ReportView(p: {
   const presence = stands ? report.presence : null;
   const missingPages = missingPagesOf(report);
   const unread = nothingMeasured({ aiAnswers, presence }, missingPages);
-  // The first one or two found problems stand open under the result cards; with no result cards, every find is one open block.
-  const top = unread ? [] : cards.filter(problemFailed).slice(0, 2);
-  const fixes = fixesOf(cards.filter((card) => !top.includes(card)), reportChecksOf(report));
+  // A page we write is a row of the first screen's list, so it is not a fix here.
+  const fixes = fixesOf(cards.filter((card) => card.fix.kind !== "we_write"), reportChecksOf(report));
   const opensOn = writePageDate(nextFreeScanAt(report), null);
   const profile = profileOfReport(report);
   const understanding =
@@ -483,56 +482,32 @@ export function ReportView(p: {
           }
         />
 
-        {/* Issue 715: an absent card carries the address its retry posts
-            to; the route asks `retryOffer` again from the row's own facts. */}
+        {/* Issue 715: an absent part carries the address its retry posts to; the route asks `retryOffer` again from the row's own facts. */}
         {unread ? null : (
-        <BuyersSection>
-          {aiAnswers === null ? (
-            <AiAnswersAbsent cutOff={cutOff} domain={report.domain} />
-          ) : (
-            <AiAnswersCard section={aiAnswers} serps={report.serps} language={localeOfReport(report).language} />
-          )}
-          {presence === null ? (
-            <GooglePresenceAbsent cutOff={cutOff} domain={report.domain} />
-          ) : (
-            <GooglePresenceCard section={presence} />
-          )}
-        </BuyersSection>
+          <BuyersSection>
+            <BuyersTable ai={aiAnswers} presence={presence} />
+            {aiAnswers === null ? (
+              <AiAnswersAbsent cutOff={cutOff} domain={report.domain} />
+            ) : (
+              <AiAnswersDetail section={aiAnswers} serps={report.serps} language={localeOfReport(report).language} />
+            )}
+            {presence === null ? <GooglePresenceAbsent cutOff={cutOff} domain={report.domain} /> : <GooglePresenceDetail section={presence} />}
+          </BuyersSection>
         )}
 
-        {top.length === 0 ? null : (
-          <section className="col-span-full flex min-w-0 flex-col gap-3" data-testid="report-top-fixes">
-            <h2 className="text-xl font-bold">{copy("problem.top.title")}</h2>
-            <ProblemCards cards={top} firstPage={report.freePage !== null} />
+        {/* Site Fixes: only what the scan found, as the first screen's list rows; the checks that could not run are one line under it. */}
+        {fixes.line === null ? null : (
+          <section id="holds" aria-labelledby="holds-h" className="card card-border bg-base-100 col-span-full min-w-0 scroll-mt-20 overflow-hidden" data-testid="report-problems">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-4 py-3">
+              <h2 id="holds-h" className="text-xl font-bold">
+                {copy(unread ? "report.unread.found" : "problem.section.title")}
+              </h2>
+              <p className="text-base-content/70 text-sm">{fixes.line}</p>
+            </div>
+            <FixRows cards={fixes.cards} checks={fixes.checks} notRun={unread ? null : fixes.notRun} />
           </section>
         )}
-
-        {/* What holds you back (#1068): the problems as cards, then SPEC
-            §9's checks as one list (#570), each only where the scan found it;
-            the checks that could not run are one line under the list. Closed under its
-            own name since issue 1328: daisyUI `collapse` on a `details`, so
-            it is in the first response and opens with no script. */}
-        {fixes.line === null ? null : (
-        <details id="holds" open={unread} className="collapse collapse-arrow card-border bg-base-100 col-span-full scroll-mt-20" data-testid="report-problems">
-          <summary className="collapse-title">
-            <div className="flex items-center gap-3">
-              <span aria-hidden className="rounded-field text-primary grid size-9 shrink-0 place-items-center bg-(--accent-bg)">
-                <Wrench className="size-5" strokeWidth={1.75} />
-              </span>
-              <div className="min-w-0">
-                <h2 className="text-xl font-bold">{copy(unread ? "report.unread.found" : "problem.section.title")}</h2>
-                <p className="text-base-content/70 text-sm font-normal">{fixes.line}</p>
-              </div>
-            </div>
-          </summary>
-          <div className="collapse-content flex min-w-0 flex-col gap-3">
-            <ProblemCards cards={fixes.cards} firstPage={report.freePage !== null} />
-            <CheckCards cards={fixes.checks} notRun={unread ? null : fixes.notRun} />
-          </div>
-        </details>
-        )}
-        {/* The method: one section per problem, each closed, where each problem
-            card's link lands — following one opens the section it is in. */}
+        {/* The method, closed: one row per problem; a link into a step opens it. */}
         <div className="col-span-full">
           <MethodSections
             for={PROBLEM_ORDER}
