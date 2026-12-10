@@ -72,6 +72,11 @@ export function marketStands(report: { market: Measured<unknown> }): boolean {
   return report.market.kind !== "unmeasured";
 }
 
+/** A part is cut off when the pass stopped at one of its two ceilings with its market read: a retry reads the market back, so one with none could ask nothing. */
+export function cutByCeiling(report: { market: Measured<unknown>; stoppedReason: string | null }): boolean {
+  return marketStands(report) && (report.stoppedReason === "time_ceiling" || report.stoppedReason === "spend_ceiling");
+}
+
 /** One question as the screen stores it: numbered, the wording behind `GeneratedText` (reached only through `renderQuestion`), and no volume.
  *  The one place the screen's projection of the twelve is built, so the two never disagree. */
 function storedQuestionOf(question: Question, n: number): StoredQuestion {

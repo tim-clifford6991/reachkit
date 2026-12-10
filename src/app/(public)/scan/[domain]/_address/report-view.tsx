@@ -41,8 +41,7 @@ import { BOT_PROTECTION, HOME_TIMEOUT } from "@/lib/measure/challenge";
 // #103: the category has one home — the market the profile inferred.
 // `categoryOf` is the one derivation of it, and the screen reads it here
 // rather than from a second member the blob used to carry.
-import { categoryOf, marketStands, trainingOptOutOf } from "@/lib/scan/sections";
-import { cutByCeiling } from "@/lib/scan/retry";
+import { categoryOf, cutByCeiling, marketStands, trainingOptOutOf } from "@/lib/scan/sections";
 import { nextFreeScanAt } from "@/lib/scan/free-scan-offer";
 
 /** The report is read in English, whatever it was measured in (SPEC §6,
