@@ -48,3 +48,15 @@ export async function isRemovedWith(client: { from: unknown }, domain: string): 
 export function isDomainRemoved(domain: string): Promise<boolean> {
   return isRemovedWith(dbAdmin(), domain);
 }
+
+/** Whether a current scan holds the domain's report or a scan of it is running, the takedown list aside: the logo route
+ *  caches this and asks `isDomainRemoved` on every request, so a takedown takes the picture down with the report. */
+export async function hasReportOrScan(domain: string): Promise<boolean> {
+  const [report, running] = await Promise.all([
+    dbAdmin().from("scans").select("id").eq("domain", domain).is("is_current", true).not("report", "is", null).limit(1),
+    dbAdmin().from("scans").select("id").eq("domain", domain).eq("status", "running").limit(1),
+  ]);
+  const error = report.error ?? running.error;
+  if (error) throw new Error(`removal: could not read ${domain}'s scans: ${error.message}`);
+  return (report.data?.length ?? 0) + (running.data?.length ?? 0) > 0;
+}
