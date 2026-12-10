@@ -244,7 +244,11 @@ export function ScanningView(p: {
               {after}
             </h1>
           </div>
-          <p className="text-base-content/70">{w.waiting}</p>
+          {/* The live region is mounted empty so a reader announces the stall when it arrives, in the first screen. */}
+          <p className="text-base-content/70">
+            {stages.stalled ? null : w.waiting}
+            <span role="status">{stages.stalled ? (stages.claimed ? w.stalled : w.unstarted) : null}</span>
+          </p>
           {address === null ? null : (
             <p className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
               <span className="num rounded-field bg-base-200 min-w-0 px-2.5 py-1.5 text-sm break-all">{address.shown}</span>
@@ -265,11 +269,6 @@ export function ScanningView(p: {
                 )}
               </div>
               <ScanProgress domain={p.domain} scanId={p.scanId} stages={stages} words={w.progress} />
-              {stages.stalled ? (
-                <p role="status" className="text-base-content/70 border-base-300 border-t pt-3 text-sm">
-                  {w.stalled}
-                </p>
-              ) : null}
             </div>
           </section>
           {p.teaser}

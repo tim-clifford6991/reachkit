@@ -106,6 +106,8 @@ export interface ScanStages {
   readonly found: StageSummary;
   /** The stream failed or outran its ceiling, and the one refresh still found the scan running. */
   readonly stalled: boolean;
+  /** A scan id is known, so a stall means a scan is running rather than never started. */
+  readonly claimed: boolean;
 }
 
 /** A stage's state on screen: finished, running, or not reached. */
@@ -235,7 +237,8 @@ export function useScanStages(p: {
     return () => clearTimeout(timer);
   }, [enabled, stall]);
 
-  return { done, active, elapsed, entered, startedAt, found, stalled: stalled && !refreshing };
+  const claimed = scanId !== undefined || p.scanId !== undefined;
+  return { done, active, elapsed, entered, startedAt, found, stalled: stalled && !refreshing, claimed };
 }
 
 /** The named stages themselves: daisyUI `steps steps-vertical` in the

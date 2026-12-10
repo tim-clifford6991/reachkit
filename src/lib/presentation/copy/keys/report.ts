@@ -169,9 +169,9 @@ export const REPORT_COPY = Object.freeze({
   "scan.filling.found": "found",
   "scan.waiting.line": "This takes under a minute. Your report stays at this link.",
   "scan.waiting.stalled": "Your scan is still running. Reload this page to see your report when it’s done.",
-  /** The line above the stages when a re-measure was started from a report already on screen:
-   *  not `scan.waiting.line`, whose news that the address survives the wait this reader
-   *  already has, nor `correction.running`, which names the market they gave. */
+  "scan.waiting.unstarted": "We couldn’t start your scan. Reload this page to try again.",
+  /** A re-measure started from a report on screen: not `scan.waiting.line` (this reader knows the
+   *  address survives the wait), nor `correction.running`, which names the market they gave. */
   "scan.rescanning.line": "Scanning again. This page updates when it’s done.",
 
   // ── Module 2, left card — AI answers (REQ-006) ────────────────────────
