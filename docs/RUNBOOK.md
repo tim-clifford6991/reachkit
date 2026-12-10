@@ -264,7 +264,7 @@ curl -sS -X POST https://reachkit.app/api/ops/trigger \
 
 **Clearing a report after a hand edit.** `/scan/{domain}` and `/scans` are cached under the tags `report:<domain>` and
 `gallery` (`src/lib/scan/report-cache.ts`), and every writer in the app clears them. An edit made outside the app (a
-takedown row in `domain_blocks`, the undo below, or a data migration or backfill that rewrites `report`) is cleared with
+row in `domain_blocks`, the undo below, or a data migration or backfill that rewrites `report`) is cleared with
 `{"kind":"revalidate","domains":["<domain>", …]}` (1 to 50 domains). It is authenticated like the others and answered
 before the switch and the window, has no cap, sends nothing and spends nothing: one `ops_events` row of kind `box_trigger`
 (no site, code `revalidate:<n>`, read `{domains}`), then 200 `{kind, code, domains}`. A domain that does not parse, or 51,
@@ -275,6 +275,10 @@ curl -sS -X POST https://reachkit.app/api/ops/trigger \
   -H "Authorization: Bearer $(cat /root/ops/reachkit/secrets/box-trigger.secret)" \
   -H 'content-type: application/json' -d '{"kind":"revalidate","domains":["<domain>"]}'
 ```
+
+**Removing a report** (a takedown row in `domain_blocks`) ends with a production deploy, `redeploy.sh --reason "takedown"`,
+outside 07:30–08:30 UTC: a new deployment starts with an empty CDN cache, so the removal is complete at READY, about two
+minutes after the row (owner, 2026-12-10, #2513). Until READY, a copy cached before the row may still be served.
 
 **Adding a test site.** `{"kind":"site","domain":"<domain>","country":"<GB|IE|US|AU|CA|DE|AT|CH>","zone":"<IANA zone>","place":"<city>"}`
 (`src/lib/ops/test-site.ts`; `place` only where the business serves a city or town) adds a real business's public site as an

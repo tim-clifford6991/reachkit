@@ -1,6 +1,6 @@
 // The public report's and the /scans listing's cache tags, and the one call every writer of them makes after its write.
 // Named here because the writers are in `src/lib/`, which may not import `src/app/` (ARCHITECTURE rule 6).
-// `{ expire: 0 }`, as the hosted surface clears: a removed or rewritten report is never served stale.
+// `{ expire: 0 }`, as the hosted surface clears: a rewritten report is not served stale. A removal is complete at its redeploy (RUNBOOK).
 // The middleware imports this file, so the boundary read loads its database and rules at the call.
 import { revalidateTag, unstable_cache } from "next/cache";
 
