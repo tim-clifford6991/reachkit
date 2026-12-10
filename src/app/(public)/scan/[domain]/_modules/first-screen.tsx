@@ -80,7 +80,7 @@ function NothingMeasured(p: { domain: CanonicalDomain; control: AddressControl; 
               </Num>
             </span>
             <span className="sr-only">{copy("ai-answers.engine.not-measured")}</span>
-            <span className="text-xs font-semibold">{label}</span>
+            <span className="text-xs font-semibold break-words">{label}</span>
           </li>
         ))}
       </ul>
