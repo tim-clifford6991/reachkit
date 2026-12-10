@@ -1,49 +1,15 @@
-// BUILD §4.1 module 3 — the problem cards, and the eight quick checks
-//
-// Board `R12-2-Report` (#1068): the costliest problems are equal-height
-// clickable cards — icon, count, title, one-line cause, badges, a *show me*
-// link — and the eight checks are one two-column list. Rendered from
-// `model.ts`'s three-tuple and `checks.ts`'s cards and from nothing else, so
-// this file cannot reach a report field the model did not hand it.
-//
-// daisyUI in the route (DESIGN rule 1): `card`, `badge`, `status`, `list`.
-// The tone rides beside the word and never instead of it.
-//
-// Only what the scan measured and found is listed: an unmeasured count is
-// never a fix. The robots lines sit behind the card's link, in the method
-// section (`method.tsx`).
+// SPEC §2 *Site Fixes* — what the scan measured and found, as rows of the first screen's list: a found problem first, then the checks
+// that found something, each with its severity dot, count and who does the work; lines to paste open under their row. Rendered from
+// `model.ts`'s problems and `checks.ts`'s checks only. The tone rides beside the word and never instead of it.
 import type React from "react";
-import { ArrowRight, FileText, Lock, type LucideIcon } from "lucide-react";
-import { ARROW_NUDGE, CARD_LIFT } from "@/ui/lift";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { SEVERITY } from "@/lib/presentation/bands";
-import { dash, MeasuredNum } from "../_address/measured";
+import { MeasuredNum } from "../_address/measured";
 import type { Measured } from "@/lib/measure/measured";
 import { SEVERITY_INDEX, type ProblemCard, type ProblemName, type Severity } from "./model";
 import type { CheckCard } from "./checks";
 import { CopyLines } from "./copy-lines";
 import { typeWords } from "@/lib/business/identity";
-
-/** Red only for the customer's own problem being shown to them — which is
- *  exactly what a `high` severity is. */
-const SEVERITY_BADGE: Readonly<Record<Severity, string>> = Object.freeze({
-  low: "badge-success",
-  mid: "badge-warning",
-  high: "badge-error",
-});
-
-function SeverityBadge(p: { severity: Measured<Severity> }): React.JSX.Element {
-  const { severity } = p;
-  if (severity.kind === "unmeasured") {
-    return <span className="badge badge-ghost">{dash()}</span>;
-  }
-  const level = severity.value;
-  return (
-    <span className={`badge ${SEVERITY_BADGE[level]}`}>
-      {copy(SEVERITY[SEVERITY_INDEX[level]])}
-    </span>
-  );
-}
 
 export function PasteBlock(p: { lines: readonly string[] }): React.JSX.Element {
   return (
@@ -58,71 +24,18 @@ export function PasteBlock(p: { lines: readonly string[] }): React.JSX.Element {
   );
 }
 
-/** Where each card's link goes, and what it says. `method-…` is the
- *  content of that problem's method section, so following it opens the
- *  collapse it sits in; `first-page` is the free page card. */
+/** `method-…` is the content of that problem's method section, so a link to it opens the collapse it sits in; `first-page` is the
+ *  free page card. */
 export const METHOD_ANCHOR: Readonly<Record<ProblemName, string>> = Object.freeze({
   blocked_readers: "method-blocked-readers",
   missing_pages: "method-missing-pages",
 });
 export const FIRST_PAGE_ANCHOR = "first-page";
 
-const PROBLEM_ICON: Readonly<Record<ProblemName, LucideIcon>> = Object.freeze({
-  blocked_readers: Lock,
-  missing_pages: FileText,
-});
-
 const PROBLEM_CAUSE: Readonly<Record<ProblemName, CopyKey>> = Object.freeze({
   blocked_readers: "problem.blocked-readers.cause",
   missing_pages: "problem.missing-pages.cause",
 });
-
-/** The icon tile takes the severity's tone; unmeasured is quiet. */
-const ICON_TONE: Readonly<Record<Severity, string>> = Object.freeze({
-  low: "bg-success/10 text-success",
-  mid: "bg-warning/10 text-warning",
-  high: "bg-error/10 text-error",
-});
-
-/** The card's link: the robots lines where the paste arm has any, the free page for
- *  the pages ReachKit writes when there is one, and the method otherwise. */
-function linkOf(card: ProblemCard, firstPage: boolean): { href: string; label: CopyKey } {
-  if (card.fix.kind === "paste" && card.fix.lines.length > 0) return { href: `#${METHOD_ANCHOR[card.problem]}`, label: "problem.show.lines" };
-  if (card.fix.kind === "we_write" && firstPage) return { href: `#${FIRST_PAGE_ANCHOR}`, label: "problem.show.first-page" };
-  return { href: `#${METHOD_ANCHOR[card.problem]}`, label: "problem.show.method" };
-}
-
-function ProblemCardView(p: { card: ProblemCard; firstPage: boolean }): React.JSX.Element {
-  const { card } = p;
-  const Icon = PROBLEM_ICON[card.problem];
-  const tone = card.severity.kind === "unmeasured" ? "bg-base-200 text-base-content/70" : ICON_TONE[card.severity.value];
-  const link = linkOf(card, p.firstPage);
-  return (
-    // A row of Site fixes, as the board draws them: the section is the module, each problem one of its rows.
-    <li className={`card bg-base-100 shadow-(--shadow-card) h-full min-w-0 ${CARD_LIFT}`}>
-      <a href={link.href} className="card-body rounded-box gap-3 p-5">
-        <div className="flex items-center justify-between gap-3">
-          <span className={`rounded-field grid size-9 place-items-center ${tone}`}>
-            <Icon size={18} strokeWidth={1.75} aria-hidden />
-          </span>
-          <span className="text-3xl leading-none">
-            <MeasuredNum value={card.count} what={copy(card.title)} figure />
-          </span>
-        </div>
-        <h3 className="text-base font-semibold">{copy(card.title)}</h3>
-        {problemFailed(card) ? <p className="text-base-content/70 text-sm">{copy(PROBLEM_CAUSE[card.problem])}</p> : null}
-        <div className="mt-auto flex flex-wrap gap-2">
-          <SeverityBadge severity={card.severity} />
-          {problemFailed(card) ? <span className="badge badge-soft badge-primary">{copy(card.doer)}</span> : null}
-        </div>
-        <span className="text-primary flex items-center gap-1 text-sm font-semibold">
-          {copy(link.label)}
-          <ArrowRight size={16} strokeWidth={1.75} aria-hidden className={ARROW_NUDGE} />
-        </span>
-      </a>
-    </li>
-  );
-}
 
 /** A problem the scan measured and found: the only kind that carries a fix. */
 export function problemFailed(card: ProblemCard): boolean {
@@ -169,23 +82,6 @@ export function fixesOf(
   return { cards, checks, line, notRun };
 }
 
-/** In `PROBLEM_ORDER`, stretched to one height. The props are the cards
- *  and whether the report has a first page to point at; there is no field
- *  here that could hold a page, a title or a URL, so "neither lists nor
- *  previews the pages themselves" holds by construction. */
-export function ProblemCards(p: {
-  cards: readonly ProblemCard[];
-  firstPage?: boolean;
-}): React.JSX.Element | null {
-  return p.cards.length === 0 ? null : (
-    <ol role="list" className="grid list-none grid-cols-1 gap-4 lg:grid-cols-3">
-      {p.cards.map((card) => (
-        <ProblemCardView key={card.problem} card={card} firstPage={p.firstPage === true} />
-      ))}
-    </ol>
-  );
-}
-
 /** A check's dot: its severity's tone, said to a screen reader by the row. */
 const STATUS_TONE: Readonly<Record<Severity, string>> = Object.freeze({
   low: "status-success",
@@ -193,83 +89,90 @@ const STATUS_TONE: Readonly<Record<Severity, string>> = Object.freeze({
   high: "status-error",
 });
 
-/** One of SPEC §9's checks that found something: its count, its severity's
- *  dot and who does the work; where the row is too narrow for the name and
- *  the badge, the badge takes the next line. A check with lines to paste
- *  opens them under its row. */
-function CheckRow(p: { card: CheckCard }): React.JSX.Element {
-  const { card } = p;
-  const title = copy(card.title);
-  const { fix, reading } = card;
-  const severity = reading?.severity.kind === "unmeasured" ? null : (reading?.severity.value ?? null);
-  const tone = severity === null ? "" : STATUS_TONE[severity];
-  // What the dot says, for a reader that cannot see its colour.
-  const said = severity === null ? undefined : copy(SEVERITY[SEVERITY_INDEX[severity]]);
-  const identity = card.identity;
-  // A reading that was not measured says nothing: never "none", never "missing".
-  const identityLine =
-    identity?.kind === "found"
-      ? copy("check.identity.found", { type: typeWords(identity.type) })
-      : identity?.kind === "none"
-        ? copy("check.identity.none")
-        : null;
-  const row = (
+/** What a check's identity reading says; one not measured says nothing, never "none". */
+function identityLine(card: CheckCard): string | null {
+  if (card.identity?.kind === "found") return copy("check.identity.found", { type: typeWords(card.identity.type) });
+  return card.identity?.kind === "none" ? copy("check.identity.none") : null;
+}
+
+type Row = { key: string; title: string; count: Measured<number> | null; severity: Measured<Severity> | null; doer: CopyKey; note: string | null; lines: readonly string[] };
+
+function FixRow(p: { row: Row; open: boolean }): React.JSX.Element {
+  const { row } = p;
+  const severity = row.severity === null || row.severity.kind === "unmeasured" ? null : row.severity.value;
+  const line = (
     <>
-      <span className={`status status-lg shrink-0 ${tone}`}>
-        {said === undefined ? null : <span className="sr-only">{said}</span>}
+      <span className={`status status-lg shrink-0 ${severity === null ? "" : STATUS_TONE[severity]}`}>
+        {severity === null ? null : <span className="sr-only">{copy(SEVERITY[SEVERITY_INDEX[severity]])}</span>}
       </span>
-      <span className="flex flex-1 flex-wrap items-baseline gap-x-2 text-sm font-medium">
-        <span>{title}</span>
-        {reading === null ? null : (
-          <span className="text-base-content/70">
-            <MeasuredNum value={reading.count} what={title} />
+      <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+        <span className="font-semibold">{row.title}</span>
+        {row.count === null ? null : (
+          <span className="text-base-content/70 text-sm">
+            <MeasuredNum value={row.count} what={row.title} />
           </span>
         )}
-        {identityLine === null ? null : (
-          <span className="text-base-content/70 basis-full text-xs font-normal" data-identity={identity?.kind}>
-            {identityLine}
-          </span>
-        )}
+        {row.note === null ? null : <span className="text-base-content/70 basis-full text-xs">{row.note}</span>}
       </span>
-      <span className="badge badge-soft badge-primary badge-sm ml-auto shrink-0">{copy(card.doer)}</span>
+      <span className="badge badge-soft badge-primary ml-auto shrink-0 font-semibold">{copy(row.doer)}</span>
     </>
   );
   return (
-    <li className="border-base-200 border-b py-3 last:border-b-0 md:[&:nth-last-child(2):nth-child(odd)]:border-b-0" data-check={card.check}>
-      {fix.kind === "paste" ? (
-        <details>
-          <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 [&::-webkit-details-marker]:hidden">
-            {row}
-          </summary>
+    <li className="border-base-300 min-w-0 border-t px-4 py-2" data-check={row.key}>
+      {row.lines.length === 0 ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{line}</div>
+      ) : (
+        <details open={p.open}>
+          <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 [&::-webkit-details-marker]:hidden">{line}</summary>
           <div className="mt-3 flex flex-col gap-2">
-            <PasteBlock lines={fix.lines} />
+            <PasteBlock lines={row.lines} />
           </div>
         </details>
-      ) : (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{row}</div>
       )}
     </li>
   );
 }
 
-export function CheckCards(p: { cards: readonly CheckCard[]; notRun: string | null }): React.JSX.Element {
+/** How many rows stand open: the first one or two (DESIGN *Report order*). */
+const OPEN_ROWS = 2;
+
+/** The found problems first, then the checks that found something, with the not-run line and the method's link under them. */
+export function FixRows(p: { cards: readonly ProblemCard[]; checks: readonly CheckCard[]; notRun: string | null }): React.JSX.Element {
+  const rows: Row[] = [
+    ...p.cards.map((card) => ({
+      key: card.problem,
+      title: copy(card.title),
+      count: card.count,
+      severity: card.severity,
+      doer: card.doer,
+      note: copy(PROBLEM_CAUSE[card.problem]),
+      lines: card.fix.kind === "paste" ? card.fix.lines : [],
+    })),
+    ...p.checks.map((card) => ({
+      key: card.check,
+      title: copy(card.title),
+      count: card.reading?.count ?? null,
+      severity: card.reading?.severity ?? null,
+      doer: card.doer,
+      note: identityLine(card),
+      lines: card.fix.kind === "paste" ? card.fix.lines : [],
+    })),
+  ];
   return (
-    <div className="flex flex-col gap-3">
-      {p.cards.length === 0 ? null : (
-        <section className="card bg-base-100 shadow-(--shadow-card)">
-          <ul className="grid grid-cols-1 gap-x-10 px-5 py-2 md:grid-cols-2">
-            {p.cards.map((card) => (
-              <CheckRow key={card.check} card={card} />
-            ))}
-          </ul>
-        </section>
+    <>
+      {rows.length === 0 ? null : (
+        <ol role="list" className="list-none">
+          {rows.map((row, i) => (
+            <FixRow key={row.key} row={row} open={i < OPEN_ROWS} />
+          ))}
+        </ol>
       )}
-      <p className="text-base-content/70 flex flex-wrap gap-x-1 text-xs">
+      <p className="text-base-content/70 border-base-300 flex flex-wrap gap-x-1 border-t px-4 py-3 text-xs">
         {p.notRun === null ? null : <span>{p.notRun}</span>}
         <a href="#method" className="link link-primary font-semibold">
           {copy("method.title")}
         </a>
       </p>
-    </div>
+    </>
   );
 }
