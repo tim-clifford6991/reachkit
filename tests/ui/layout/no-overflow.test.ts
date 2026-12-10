@@ -236,6 +236,7 @@ describe(`no overflow, no clipping, axe clean — ${routes.length} route(s) × $
               const lines: string[] = [];
               for (const theme of themes) {
                 lines.push(...(await reportOn(page, route, urlFor(route), theme)));
+                if (route.path === "/app/settings/account") console.log(`BILLING-HEIGHT ${width} ${theme}`, await page.evaluate(() => document.querySelector("#billing section")?.getBoundingClientRect().height));
               }
               return lines;
             },
