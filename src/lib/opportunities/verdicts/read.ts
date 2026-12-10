@@ -1,4 +1,4 @@
-// BUILD §9, §12 — what a surface and the weekly mail read. It recomputes
+// BUILD §9, §12 — what a surface reads. It recomputes
 // no verdict.
 //
 // A verdict is a fact about the week it was taken in, so this file reads
@@ -16,8 +16,7 @@
 // the absence is the representation — so the distinction is made from the
 // week, not from a flag.
 import { groupByPage, type PageStanding } from "./judge";
-import { indexStateIn, type IndexState } from "./seen";
-import { noteFor, verdictStore, type VerdictRecord } from "./store";
+import { verdictStore, type VerdictRecord } from "./store";
 import type { WeekStanding, WeekStart } from "./types";
 
 const NO_WEEK: WeekStanding = Object.freeze({ kind: "no_week" as const });
@@ -86,64 +85,7 @@ function standingOf(row: VerdictRecord, priorRows: readonly VerdictRecord[]): We
     verdict: row.verdict,
     measuredAt: row.measuredAt,
     movement: row.movement,
-    // The note is not stored beside the verdict: it is the record of the
-    // one check at 24 hours, read from `publications.verify` where the
-    // digest asks for it (`weeklyDigest`), so a re-verification would
-    // never have to rewrite a verdict row to change what sits beside it.
+    // The note is the 24-hour check's record, never stored beside a verdict, so re-verifying never rewrites a row.
     verifyNote: null,
-  };
-}
-
-/** One page in the weekly mail: its standing, the address it is served
- *  at, its search, and what the check at 24 hours recorded beside it. The
- *  search, not a title: a page's title is model-written and a mail does not
- *  speak it in ReachKit's own voice (§8, REQ-093). */
-export interface DigestPage extends PageStanding {
-  readonly liveUrl: string | null;
-  readonly targetQuery: string | null;
-  /** Issue 1538: whether any stored SERP or ranked row held the page.
-   *  Absent where the rows could not be read: nothing is then said. */
-  readonly indexState?: IndexState | null;
-}
-
-/** What the Monday mail reads (REQ-063 c4): the surface's standings, each page's address and search, and the
- *  week's own measurement date. It writes nothing and recomputes nothing. */
-export async function weeklyDigest(a: {
-  siteId: string;
-  week: WeekStart;
-}): Promise<{ standings: readonly DigestPage[]; weekMeasuredAt: Date | null }> {
-  const store = verdictStore();
-  const [standings, pages, week, indexStateOf] = await Promise.all([
-    readWeek(a),
-    store.publishedPages(a.siteId),
-    store.weekReport({ siteId: a.siteId, week: a.week }),
-    // Rows that could not be read state no page's index state.
-    store.seenUrls(a.siteId).then(indexStateIn, () => null),
-  ]);
-  const byId = new Map(pages.map((page) => [page.publicationId, page]));
-
-  return {
-    standings: standings.map((standing) => {
-      const page = byId.get(standing.publicationId);
-      // The note rides with the standing here rather than in the stored
-      // row: it is REQ-062's record, shown beside a verdict and never in
-      // place of one, so a page whose check could not be confirmed carries
-      // an ordinary verdict with a note and is identical in every other
-      // respect to a page whose check passed.
-      const standingWithNote: WeekStanding =
-        standing.standing.kind === "verdict" && page !== undefined
-          ? { ...standing.standing, verifyNote: noteFor(page.verification) }
-          : standing.standing;
-      return {
-        publicationId: standing.publicationId,
-        standing: standingWithNote,
-        liveUrl: page?.liveUrl ?? null,
-        targetQuery: page?.targetQuery ?? null,
-        ...(page === undefined || indexStateOf === null
-          ? {}
-          : { indexState: indexStateOf([page.liveUrl, ...(page.earlierUrls ?? [])]) }),
-      };
-    }),
-    weekMeasuredAt: week === null ? null : week.report.verdict.measuredAt,
   };
 }

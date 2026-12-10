@@ -36,11 +36,10 @@ const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 const { pageRecordFor, scheduledPagesFor } = await import("@/lib/publish/record");
-const { weeklyDigest } = await import("@/lib/opportunities");
+const { verdictStore } = await import("@/lib/opportunities/verdicts/store");
 const { generateStore } = await import("@/lib/generate/store");
 
 const SITE = "s1";
-const WEEK = "2026-09-14";
 const MONTH = { from: "2026-09-01", to: "2026-09-30" };
 const CLUSTER = "roof-lifetime";
 
@@ -157,8 +156,8 @@ async function calendarAddresses(): Promise<Map<string, string | null>> {
 
 /** What the Monday verdicts name each page at, by publication. */
 async function verdictAddresses(): Promise<Map<string, string | null>> {
-  const { standings } = await weeklyDigest({ siteId: SITE, week: WEEK });
-  return new Map(standings.map((standing) => [standing.publicationId, standing.liveUrl]));
+  const pages = await verdictStore().publishedPages(SITE);
+  return new Map(pages.map((page) => [page.publicationId, page.liveUrl]));
 }
 
 beforeEach(seed);

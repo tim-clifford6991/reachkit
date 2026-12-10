@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { judgeWeek } from "../../../src/lib/opportunities/verdicts/judge";
-import { readWeek, weeklyDigest } from "../../../src/lib/opportunities/verdicts/read";
+import { readWeek } from "../../../src/lib/opportunities/verdicts/read";
 import { WEEK, fakeStore, pageOf, releaseStore, reportWithOwnPlace, verification } from "./harness";
 import { SITE_ID } from "../fixtures";
 
@@ -63,7 +63,6 @@ describe("judgeWeek completes with the network stubbed to throw on any call", ()
 
     const { standings } = await judgeWeek({ siteId: SITE_ID, week: WEEK });
     await readWeek({ siteId: SITE_ID, week: WEEK });
-    await weeklyDigest({ siteId: SITE_ID, week: WEEK });
 
     expect(standings).toHaveLength(3);
     expect(spy).not.toHaveBeenCalled();
