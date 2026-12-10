@@ -56,7 +56,7 @@ const RESCAN_INCOMPLETE = "incomplete";
 type Step = { kind: "idle"; refused?: PressRefusal } | { kind: "sending" } | { kind: "running"; scanId: string };
 
 /** The nothing-measured report's one button, solid and full width. */
-export const SOLID_WIDE = "btn btn-primary btn-block";
+const SOLID_WIDE = "btn btn-primary btn-block";
 
 /** What a start came back with: the pass to follow, or the address to go
  *  back to. A refusal is the second of those and not an error — the route
@@ -103,7 +103,7 @@ export function RescanControl(p: {
   if (step.kind === "running") {
     return (
       <div className="flex min-w-0 basis-full flex-col gap-2 text-sm" data-testid={`${p.testId}-running`}>
-        <p>{p.words.running}</p>
+        <p role="status">{p.words.running}</p>
         <ScanProgress domain={p.domain} scanId={step.scanId} words={p.words.progress} />
       </div>
     );
@@ -139,6 +139,7 @@ export function RescanControl(p: {
       <input type="hidden" name="value" value={p.domain} />
       {p.incomplete ? <input type="hidden" name={RESCAN_FIELD} value={RESCAN_INCOMPLETE} /> : null}
       <button type="submit" className={p.solid === true ? SOLID_WIDE : "btn btn-soft btn-primary btn-sm"} disabled={step.kind === "sending"} data-testid={p.testId}>
+        {step.kind === "sending" ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
         {p.label}
       </button>
     </form>

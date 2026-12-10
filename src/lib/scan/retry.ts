@@ -70,7 +70,7 @@ export type RetryRefusal =
   | "scanning_unavailable";
 
 /** A part is cut off when the pass stopped at one of its two ceilings with its market read: a retry reads the market back, so one with none could ask nothing. */
-function cutByCeiling(report: StoredReport): boolean {
+export function cutByCeiling(report: StoredReport): boolean {
   return marketStands(report) && (report.stoppedReason === "time_ceiling" || report.stoppedReason === "spend_ceiling");
 }
 

@@ -1,11 +1,11 @@
 // SPEC §2 — the free report's first screen (boards OfferReport, OfferReportTablet, OfferReportPhone): the header row, what buyers see, the
 // score strip with its counts, then the free page, the searches, what we do and the price. One DOM order, the phone's; grid areas place
-// the four blocks beside each other on a tablet and a desktop. A report that measured nothing draws one button and no price.
+// the four blocks beside each other on a tablet and a desktop. A report that measured nothing draws its score, the offered button or the
+// date a scan opens, and no price.
 import type React from "react";
 import { copy } from "@/lib/presentation/copy";
 import { shownReading } from "@/lib/scan/shown-score";
 import type { CanonicalDomain } from "@/lib/scan/domain";
-import type { RetryPart } from "@/lib/scan/retry";
 import type { FreePageSection, StoredReport } from "@/lib/scan/report";
 import type { CorrectionOffer } from "@/lib/market/coherence/offer";
 import { BAND_TONE } from "@/ui/bands";
@@ -13,9 +13,8 @@ import { SiteMark } from "@/ui/SiteMark";
 import { CategoryCorrection } from "../_address/correction";
 import { dash, Num } from "../_address/measured";
 import { RescanControl } from "../_address/rescan";
-import { RetryPartControl } from "../_address/retry-part";
-import type { WrittenPage } from "../_address/state";
-import { correctionWords, rescanWords, retryPartWords } from "../_address/words";
+import type { AddressControl, WrittenPage } from "../_address/state";
+import { correctionWords, rescanWords } from "../_address/words";
 import { BADGE_TONE, ScoreStrip } from "../_address/verdict";
 import type { MissingPage } from "../_problems/model";
 import { BuyerCounts } from "./buyers";
@@ -23,13 +22,10 @@ import { FreePageAbsent, FreePageCard, FreePageJump } from "./free-page";
 import { MissingPagesList } from "./missing-pages";
 import { PriceCard, Work } from "./pricing";
 
-/** The part the nothing-measured button re-runs: the search reads both result cards share. */
-const UNREAD_PART: RetryPart = "ai_answers";
-
 type Offer = { refused?: React.ComponentProps<typeof PriceCard>["refused"]; taken?: number | null };
 
 /** The mark, the domain, where Google was searched (the title's line carries the date), the one correction and the score chip. */
-function HeaderRow(p: { report: StoredReport; measurement: string | null; correction: CorrectionOffer; hasLogo: boolean; chip: boolean }): React.JSX.Element {
+function HeaderRow(p: { report: StoredReport; measurement: string | null; correction: CorrectionOffer; hasLogo: boolean }): React.JSX.Element {
   const shown = shownReading({ verdict: p.report.verdict }, p.report.verdict.measuredAt);
   return (
     <div className="col-span-full flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
@@ -39,7 +35,7 @@ function HeaderRow(p: { report: StoredReport; measurement: string | null; correc
       </span>
       {p.measurement === null ? null : <span className="text-base-content/70 text-sm">{p.measurement}</span>}
       <CategoryCorrection domain={p.report.domain} offer={p.correction} words={correctionWords()} />
-      {!p.chip || shown.kind === "unmeasured" ? null : (
+      {shown.kind === "unmeasured" ? null : (
         <span className={`badge badge-soft ms-auto font-semibold ${BADGE_TONE[BAND_TONE[shown.value.band]]}`}>
           {copy("report.chip", { score: String(shown.value.score) })}
         </span>
@@ -52,7 +48,8 @@ function HeaderRow(p: { report: StoredReport; measurement: string | null; correc
 function Title(p: { report: StoredReport; shown: Pick<StoredReport, "aiAnswers" | "presence">; date: string }): React.JSX.Element {
   const mark = copy("report.title.mark");
   const [before = ""] = copy("report.title").split(mark);
-  const count = p.shown.presence?.measuredSearches ?? p.shown.aiAnswers?.measuredSearches ?? null;
+  // The first card that measured a search; never "0 searches".
+  const count = [p.shown.presence?.measuredSearches, p.shown.aiAnswers?.measuredSearches].find((n) => n !== undefined && n > 0) ?? null;
   return (
     <div className="col-span-full flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1">
       <h1 className="text-3xl font-bold md:text-4xl">
@@ -64,8 +61,8 @@ function Title(p: { report: StoredReport; shown: Pick<StoredReport, "aiAnswers" 
   );
 }
 
-/** Nothing about the market was read: three dashes that say so, and the one button that scans what is missing. No price, no Start, no bar. */
-function NothingMeasured(p: { domain: CanonicalDomain; cutOff: boolean }): React.JSX.Element {
+/** Nothing about the market was read: three dashes that say so, then the button where a scan is offered, else the date one opens. */
+function NothingMeasured(p: { domain: CanonicalDomain; control: AddressControl; opensOn: string }): React.JSX.Element {
   const labels = [copy("report.unread.ai"), copy("report.unread.google"), copy("report.unread.rivals")];
   return (
     <section aria-labelledby="unread-h" className="col-span-full flex max-w-xl flex-col gap-4" data-testid="report-unread">
@@ -87,13 +84,14 @@ function NothingMeasured(p: { domain: CanonicalDomain; cutOff: boolean }): React
           </li>
         ))}
       </ul>
-      {/* A pass a ceiling cut off re-runs only its missing part; one that finished is scanned again, inside the same free cap. */}
-      {p.cutOff ? (
-        <RetryPartControl domain={p.domain} part={UNREAD_PART} label={copy("report.unread.scan")} solid words={retryPartWords()} />
+      {p.control.kind === "rescan" ? (
+        <>
+          <RescanControl domain={p.domain} label={copy("report.unread.scan")} incomplete={p.control.because === "incomplete"} solid testId="report-unread-scan" words={rescanWords()} />
+          <p className="text-base-content/70 text-sm">{copy("report.unread.after")}</p>
+        </>
       ) : (
-        <RescanControl domain={p.domain} label={copy("report.unread.scan")} incomplete solid testId="report-unread-scan" words={rescanWords()} />
+        <p className="text-base-content/70 text-sm">{copy("report.unread.after.closed", { date: p.opensOn })}</p>
       )}
-      <p className="text-base-content/70 text-sm">{copy("report.unread.after")}</p>
     </section>
   );
 }
@@ -116,6 +114,9 @@ export function FirstScreen(p: {
   freePage: (FreePageSection & { beats: string | null }) | null;
   written?: WrittenPage;
   cutOff: boolean;
+  control: AddressControl;
+  /** The date this report's next free scan opens, drawn where none is offered. */
+  opensOn: string;
   startAction: () => Promise<void>;
   offer?: Offer;
 }): React.JSX.Element {
@@ -123,9 +124,9 @@ export function FirstScreen(p: {
   const unread = nothingMeasured(p.shown, p.missing);
   return (
     <>
-      <HeaderRow report={report} measurement={p.measurement} correction={p.correction} hasLogo={p.hasLogo} chip={!unread} />
+      <HeaderRow report={report} measurement={p.measurement} correction={p.correction} hasLogo={p.hasLogo} />
       {unread ? (
-        <NothingMeasured domain={report.domain} cutOff={p.cutOff} />
+        <NothingMeasured domain={report.domain} control={p.control} opensOn={p.opensOn} />
       ) : (
         <>
           <Title report={report} shown={p.shown} date={p.date} />

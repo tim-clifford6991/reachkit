@@ -536,6 +536,8 @@ const FIXTURE_ARMS: Readonly<Record<string, (domain: CanonicalDomain) => Address
       control: { kind: "none" },
       correction: { offered: true, as: "first" },
     }),
+    // The same report where a scan is offered: its one button in place of the date line.
+    "unread-offered.example.com": () => ({ kind: "report", report: FIXTURE_UNREAD_REPORT, notice: { kind: "market_unread" }, control: { kind: "rescan", because: "incomplete" }, correction: { offered: true, as: "first" } }),
     "page-refused.example.com": () => ({ kind: "report", report: { ...FIXTURE_REPORT, freePage: null }, notice: null, control: { kind: "none" }, correction: { offered: true, as: "first" } }),
     "cold-start.example.com": () => ({
       kind: "report",
