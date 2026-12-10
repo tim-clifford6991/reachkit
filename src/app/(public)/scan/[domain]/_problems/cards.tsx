@@ -102,9 +102,9 @@ function FixRow(p: { row: Row; open: boolean }): React.JSX.Element {
   const severity = row.severity === null || row.severity.kind === "unmeasured" ? null : row.severity.value;
   const line = (
     <>
-      <span className={`status status-lg shrink-0 ${severity === null ? "" : STATUS_TONE[severity]}`}>
-        {severity === null ? null : <span className="sr-only">{copy(SEVERITY[SEVERITY_INDEX[severity]])}</span>}
-      </span>
+      <span className={`status status-lg shrink-0 ${severity === null ? "" : STATUS_TONE[severity]}`} aria-hidden />
+      {/* The word, not the dot's colour alone, says the severity (WCAG 1.4.1). */}
+      {severity === null ? null : <span className="text-base-content/70 shrink-0 text-xs">{copy(SEVERITY[SEVERITY_INDEX[severity]])}</span>}
       <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
         <span className="font-semibold">{row.title}</span>
         {row.count === null ? null : (
@@ -118,13 +118,13 @@ function FixRow(p: { row: Row; open: boolean }): React.JSX.Element {
     </>
   );
   return (
-    <li className="border-base-300 min-w-0 border-t px-4 py-2" data-check={row.key}>
+    <li className="border-base-300 min-w-0 border-t" data-check={row.key}>
       {row.lines.length === 0 ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{line}</div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">{line}</div>
       ) : (
-        <details open={p.open}>
-          <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 [&::-webkit-details-marker]:hidden">{line}</summary>
-          <div className="mt-3 flex flex-col gap-2">
+        <details open={p.open} className="collapse collapse-arrow rounded-none">
+          <summary className="collapse-title flex flex-wrap items-center gap-x-3 gap-y-1 py-2">{line}</summary>
+          <div className="collapse-content flex min-w-0 flex-col gap-2">
             <PasteBlock lines={row.lines} />
           </div>
         </details>
@@ -133,7 +133,7 @@ function FixRow(p: { row: Row; open: boolean }): React.JSX.Element {
   );
 }
 
-/** How many rows stand open: the first one or two (DESIGN *Report order*). */
+/** How many rows with lines to paste stand open: the first one or two (DESIGN *Report order*). */
 const OPEN_ROWS = 2;
 
 /** The found problems first, then the checks that found something, with the not-run line and the method's link under them. */
@@ -162,8 +162,8 @@ export function FixRows(p: { cards: readonly ProblemCard[]; checks: readonly Che
     <>
       {rows.length === 0 ? null : (
         <ol role="list" className="list-none">
-          {rows.map((row, i) => (
-            <FixRow key={row.key} row={row} open={i < OPEN_ROWS} />
+          {rows.map((row) => (
+            <FixRow key={row.key} row={row} open={row.lines.length > 0 && rows.filter((r) => r.lines.length > 0).indexOf(row) < OPEN_ROWS} />
           ))}
         </ol>
       )}

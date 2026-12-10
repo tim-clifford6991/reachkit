@@ -94,7 +94,7 @@ export function BuyersTable(p: { ai: AiAnswersSection | null; presence: Presence
         <tbody>
           {rows.map((row) => (
             <tr key={`${row.you ? "you" : "rival"}-${row.domain}`} className={row.you ? "bg-(--accent-bg)" : undefined}>
-              <th scope="row" className="font-normal">
+              <th scope="row" className="min-w-28 font-normal">
                 {row.you ? <span className="text-primary block font-bold">{copy("report.you")}</span> : null}
                 <span className="font-mono text-xs break-all">{row.domain}</span>
               </th>
