@@ -1,6 +1,6 @@
 // `docs/SPEC.md §4 Settings has three tabs`: Settings › Account, at `/app/settings/account`, plate F3: billing and
-// the month it paid for on the left from `lg`, the account and the danger zone on the right. Billing is the one read
-// awaited before the first flush, so cancelling never waits on another; every other card is its own boundary.
+// the month it paid for on the left from `lg`, the account and the danger zone on the right. Every card is its own
+// boundary, so billing's Stripe read holds back no other card and no other read holds back cancelling.
 import type React from "react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -24,14 +24,18 @@ import { accountWords, billingWords, dangerWords } from "../words";
 
 export const metadata: Metadata = { title: copy("meta.app.settings.account.title") };
 
-export default async function SettingsAccountTab(p: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<React.JSX.Element> {
-  const restarted = (await p.searchParams)[RESTARTED_QUERY_KEY] !== undefined;
-  const billing = await readBillingSummary(restarted);
+type Query = Promise<Record<string, string | string[] | undefined>>;
+
+export default function SettingsAccountTab(p: { searchParams: Query }): React.JSX.Element {
   return (
     <div className={CARD_GRID} data-testid="settings-tab-panel-account">
       <div id={SETTINGS_ANCHOR.billing} className={ANCHORED}>
         <div className={CARD_COLUMN}>
-          <BillingPanel billing={billing} restarted={restarted} words={billingWords()} />
+          <Part testId="settings-billing-failed" words={partWords()}>
+            <Suspense fallback={<CardSkeleton testId="billing-skeleton" rows={6} />}>
+              <Billing query={p.searchParams} />
+            </Suspense>
+          </Part>
           <Part testId="settings-month-failed" words={partWords()}>
             <Suspense fallback={<CardSkeleton testId="billing-month-skeleton" rows={3} />}>
               <Month />
@@ -49,6 +53,13 @@ export default async function SettingsAccountTab(p: { searchParams: Promise<Reco
       </div>
     </div>
   );
+}
+
+async function Billing(p: { query: Query }): Promise<React.JSX.Element> {
+  const restarted = (await p.query)[RESTARTED_QUERY_KEY] !== undefined;
+  // Awaited whole before the card draws, so a past-due alert never lands after an 'Active' badge.
+  const billing = await readBillingSummary(restarted);
+  return <BillingPanel billing={billing} restarted={restarted} words={billingWords()} />;
 }
 
 async function Month(): Promise<React.JSX.Element> {
