@@ -242,11 +242,11 @@ function isHostedEdgeHost(req: NextRequest): boolean {
  */
 function hostedRewrite(
   req: NextRequest,
+  pathname: string,
   forwarded: Headers,
   event: Pick<NextFetchEvent, "waitUntil"> | undefined
 ): NextResponse | null {
   if (!isHostedEdgeHost(req)) return null;
-  const { pathname } = req.nextUrl;
   if (isNextInternal(pathname)) return null;
   if (HOSTED_DOCUMENT_PATHS.includes(pathname)) return null;
 
@@ -400,14 +400,26 @@ async function sessionOf(req: NextRequest): Promise<{ signedIn: boolean; refresh
   }
 }
 
-/** `/scan/{domain}` and nothing else, with the segment as written. The one
- *  path this function looks inside, because it is the one path whose
- *  response status can depend on a stored fact (#104). */
+/**
+ * The path as the CDN routes it, which every rule here matches: decoded once (an escape that is not UTF-8 byte by
+ * byte), a backslash read as a slash, repeated slashes as one. A malformed escape is matched as written: the edge
+ * answers it 400 before this runs.
+ */
+export function routedPath(raw: string): string {
+  let path: string;
+  try {
+    path = decodeURIComponent(raw);
+  } catch {
+    path = raw.replace(/%([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+  }
+  return path.replace(/[\\/]+/g, "/");
+}
+
+/** `/scan/{domain}` and nothing else: the one path whose response status can depend on a stored fact (#104). */
 const REPORT_PATH = /^\/scan\/([^/]+)\/?$/;
 
 export function reportSegmentOf(pathname: string): string | null {
-  const match = REPORT_PATH.exec(pathname);
-  return match?.[1] ?? null;
+  return REPORT_PATH.exec(pathname)?.[1] ?? null;
 }
 
 /**
@@ -425,30 +437,18 @@ export function reportSegmentOf(pathname: string): string | null {
  * answered rewrites nothing — the report renders, which is this file's own
  * fail-open convention and the same one admission uses.
  *
- * `isDomainRemoved` is `src/lib/scan/removal.ts`', the product's one
- * reader of that table. It is imported from there and not through
- * `admission.ts`, which pulls `node:crypto` for its network-key HMAC — a
- * module the Edge runtime this file is built for does not have. This file
- * names neither the table nor a query:
- * the status a removed address serves and the refusal a removed domain's
- * scan gets can never disagree, because they are the same read.
+ * `isDomainRemoved` is the product's one reader of that table, so the status a removed address serves and the refusal
+ * a removed domain's scan gets can never disagree.
  */
-async function removedRewrite(req: NextRequest, forwarded: Headers): Promise<NextResponse | null> {
+async function removedRewrite(req: NextRequest, pathname: string, forwarded: Headers): Promise<NextResponse | null> {
   if (req.method !== "GET") return null;
-  const segment = reportSegmentOf(req.nextUrl.pathname);
+  const segment = reportSegmentOf(pathname);
   // No dot, no domain: `/scan/refused` and its kin are never asked about.
   if (segment === null || !segment.includes(".")) return null;
 
-  // The *canonical* form of the segment, and only that. `parseDomain` is
-  // not called here on purpose: it needs `node:net`, which the Edge
-  // runtime this file is built for does not have. It does not need to be
-  // called either — a non-canonical written form never gets a response
-  // from this path. `page.tsx` issues its 308 to the canonical address
-  // before it resolves anything, so `/scan/WWW.Gone.example` renders
-  // nothing, lands on `/scan/gone.example`, and comes back through this
-  // function, which matches. One extra hop, no leak, and the whole domain
-  // parser stays out of the Edge bundle.
-  const domain = decodeURIComponent(segment).toLowerCase();
+  // The canonical form only: `page.tsx` 308s any other spelling to it before it resolves anything, and that request
+  // comes back through here.
+  const domain = segment.toLowerCase();
 
   // A reserved name is never removed: `example.com` and its subdomains are
   // the dev preview's own fixture arms, and one of them *is* the removed
@@ -479,7 +479,7 @@ export async function middleware(
   req: NextRequest,
   event?: Pick<NextFetchEvent, "waitUntil">
 ): Promise<NextResponse> {
-  const { pathname } = req.nextUrl;
+  const pathname = routedPath(req.nextUrl.pathname);
 
   // `forwarded` is the header set the render sees: Next reads a nonce back
   // out of `content-security-policy` there and stamps it on every script tag
@@ -493,7 +493,7 @@ export async function middleware(
   // ReachKit surface, and its authorisation is the rewrite rather than this
   // file's allow-list and session check. Its pages ship no script, so every
   // answer there runs none.
-  const hosted = hostedRewrite(req, forwarded, event);
+  const hosted = hostedRewrite(req, pathname, forwarded, event);
   if (hosted !== null) {
     hosted.headers.set(CSP_HEADER, contentSecurityPolicy("none", false, false, toolbar));
     return hosted;
@@ -526,7 +526,7 @@ export async function middleware(
     return sealed(NextResponse.rewrite(new URL(target, req.url), { request: { headers: forwarded } }));
   }
 
-  const removed = await removedRewrite(req, forwarded);
+  const removed = await removedRewrite(req, pathname, forwarded);
   if (removed !== null) return sealed(removed);
 
   if (isPublic(pathname)) return sealed(NextResponse.next({ request: { headers: forwarded } }));
@@ -556,7 +556,7 @@ export async function middleware(
     // incoming headers, which **overwrites** any value the caller sent, so
     // the path the gate sees is always the path being served and never a
     // client's claim about it.
-    forwarded.set(GATE_PATH_HEADER, pathname);
+    forwarded.set(GATE_PATH_HEADER, encodeURI(pathname));
     // A session rotated on the way in: the render reads the new one (a
     // Server Component cannot write it), and the browser keeps it.
     if (session.refreshed.length > 0) forwarded.set("cookie", req.cookies.toString());
