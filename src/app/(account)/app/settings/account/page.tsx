@@ -24,6 +24,10 @@ import { accountWords, billingWords, dangerWords } from "../words";
 
 export const metadata: Metadata = { title: copy("meta.app.settings.account.title") };
 
+// The active card as measured (509 px at 390, 398 at 768, 414 at 1280 in two columns), so nothing below it moves;
+// inline because the main stylesheet is at its 250 kB cap and three new height utilities tip it over.
+const BILLING_HEIGHT = { height: "max(398px, calc(509px - (100vw - 390px) * 0.294), min(414px, calc((100vw - 1023px) * 1000)))" };
+
 type Query = Promise<Record<string, string | string[] | undefined>>;
 
 export default function SettingsAccountTab(p: { searchParams: Query }): React.JSX.Element {
@@ -32,8 +36,7 @@ export default function SettingsAccountTab(p: { searchParams: Query }): React.JS
       <div id={SETTINGS_ANCHOR.billing} className={ANCHORED}>
         <div className={CARD_COLUMN}>
           <Part testId="settings-billing-failed" words={partWords()}>
-            {/* The active card's measured height (509, 398 and 414 px at 390, 768 and 1280), so nothing below it moves. */}
-            <Suspense fallback={<PanelCardSkeleton testId="billing-skeleton" className="card h-127 w-full md:h-99 lg:h-104" />}>
+            <Suspense fallback={<PanelCardSkeleton testId="billing-skeleton" className="card w-full" style={BILLING_HEIGHT} />}>
               <Billing query={p.searchParams} />
             </Suspense>
           </Part>

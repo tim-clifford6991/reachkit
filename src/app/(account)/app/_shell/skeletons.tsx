@@ -29,8 +29,8 @@ import { TOP_BAR } from "./bar";
 /** One box. Spelled here so the class name is written once per shape
  *  rather than once per box, and so `height` is the only thing a caller
  *  thinks about. */
-export function Box(p: { className: string }): React.JSX.Element {
-  return <div className={`skeleton ${p.className}`} aria-hidden />;
+export function Box(p: { className: string; style?: React.CSSProperties }): React.JSX.Element {
+  return <div className={`skeleton ${p.className}`} style={p.style} aria-hidden />;
 }
 
 /**
@@ -84,10 +84,10 @@ export function DomainSkeleton(): React.JSX.Element {
 /** The *Waiting for you* card, the onboarding line and the publishing card
  *  are each one box of their own height: the panel's lower half does not
  *  reflow when they land because each already occupies its place. */
-export function PanelCardSkeleton(p: { testId: string; className: string }): React.JSX.Element {
+export function PanelCardSkeleton(p: { testId: string; className: string; style?: React.CSSProperties }): React.JSX.Element {
   return (
     <Waiting className="min-w-0" testId={p.testId}>
-      <Box className={p.className} />
+      <Box className={p.className} style={p.style} />
     </Waiting>
   );
 }
