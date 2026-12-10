@@ -4,6 +4,7 @@
 // never-scanned one. Only the
 // database is a double; it answers each read by the filters it was given.
 import "../../generate/env";
+import { cacheStore } from "../../scan/next-cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
@@ -47,11 +48,7 @@ function scanned(domain: string, row: Partial<ScanRow> = {}): void {
   db.profiles.push({ domain, logo_image: `\\x${PNG.toString("hex")}`, logo_type: "image/png" });
 }
 
-beforeEach(() => {
-  db.scans = [];
-  db.blocks = [];
-  db.profiles = [];
-});
+beforeEach(() => void (cacheStore.clear(), (db.scans = []), (db.blocks = []), (db.profiles = [])));
 
 describe("the logo route serves every public report's logo", () => {
   it("a public report the gallery does not list answers its bytes, with the sniffed type", async () => {
@@ -69,8 +66,9 @@ describe("the logo route serves every public report's logo", () => {
     expect(cache).toBe("public, max-age=240, s-maxage=240");
   });
 
-  it("a removed domain answers 404, so the takedown takes the picture down", async () => {
+  it("a removed domain answers 404 at the next request, its cached logo never served", async () => {
     scanned("fernwoodtea.example");
+    expect((await get("fernwoodtea.example")).status).toBe(200);
     db.blocks.push({ domain: "fernwoodtea.example" });
     const response = await get("fernwoodtea.example");
     expect(response.status).toBe(404);
@@ -92,6 +90,13 @@ describe("the logo route serves every public report's logo", () => {
     const response = await get("fernwoodtea.example");
     expect(response.status).toBe(200);
     expect(Buffer.from(await response.arrayBuffer()).equals(PNG)).toBe(true);
+  });
+
+  it("a running scan's logo answers 200, and 404 at the next request once the scan fails without a report", async () => {
+    scanned("fernwoodtea.example", { report: null, is_current: false, status: "running" });
+    expect((await get("fernwoodtea.example")).status).toBe(200);
+    db.scans[0]!.status = "failed";
+    expect((await get("fernwoodtea.example")).status).toBe(404);
   });
 
   it("a removed domain answers 404 even while a scan of it runs", async () => {
