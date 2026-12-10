@@ -409,24 +409,25 @@ async function readStandings(a: {
  * nothing measured yet has nothing pending (ADR-030's own rule, and the
  * reason a site between setup and its first pass is not held).
  */
-function marketHold(answers: Awaited<ReturnType<typeof siteFacts>>[3], now: Date): { because: "domain" | "category"; resumesOn: Date } | null {
+function marketHold(answers: Awaited<ReturnType<typeof siteFacts>>[2] | null, now: Date): { because: "domain" | "category"; resumesOn: Date } | null {
   if (answers === null || answers[2] === null) return null;
   const [declared, measured, timezone] = answers;
   const hold = generationHold(pendingChanges({ declared, measured, now, timezone }));
   return hold.held ? { because: hold.because, resumesOn: hold.resumesOn } : null;
 }
 
+/** What puts a page on a date, read once per request: the committed week and the language its titles are cased in. */
+const pageFacts = cache((siteId: string) => Promise.all([committedWeek(siteId), siteLocale(siteId)]));
+
 /** The site's facts every month of a week shares, read once per request; only the hold weighs `now`, after the read. */
 const siteFacts = cache((siteId: string) =>
   Promise.all([
     // The week never waits on the ranking: no ready row left is the one zero it can prove cheaply, and anything else states no supply.
     opportunityStore().countUnused(siteId).then((n) => (n === 0 ? 0 : null), () => null),
-    committedWeek(siteId),
     // §11's stop, read where the shell reads it. A read that throws claims neither way: the day falls to `unattributed`.
     readStop().catch(() => null),
     // A hold that could not be read holds nothing; the day's account falls through to the arms read from their own rows.
     Promise.all([declaredAnswers(siteId), measuredAnswers(siteId), declaredTimezone(siteId)]).catch(() => null),
-    siteLocale(siteId),
   ])
 );
 
@@ -491,10 +492,16 @@ export async function readCalendarFacts(a: {
   now: Date;
   /** The last date the commit reaches, past the six days after today. */
   planEnd?: DayKey;
+  /** Only what decides each date's page and stage: no supply, stop, hold or standing is read. */
+  stagesOnly?: boolean;
 }): Promise<CalendarFacts> {
   const today = dayKeyOf(a.now, a.site.timeZone);
   // §9's facts are this month's; the rest are the site's.
-  const [[depth, week, stop, answers, locale], publishing] = await Promise.all([siteFacts(a.site.siteId), readPublishingFacts({ siteId: a.site.siteId, month: a.month, today })]);
+  const [[week, locale], [depth, stop, answers], publishing] = await Promise.all([
+    pageFacts(a.site.siteId),
+    a.stagesOnly === true ? ([null, null, null] as const) : siteFacts(a.site.siteId),
+    readPublishingFacts({ siteId: a.site.siteId, month: a.month, today }),
+  ]);
   const changeHold = marketHold(answers, a.now);
 
   // Issue 930: this week's place for every live page on this month, read
@@ -504,7 +511,7 @@ export async function readCalendarFacts(a: {
     siteId: a.site.siteId,
     now: a.now,
     timeZone: a.site.timeZone,
-    liveUrls: [...publishing.pagesByDay.values()]
+    liveUrls: a.stagesOnly === true ? [] : [...publishing.pagesByDay.values()]
       .map((page) => page.liveUrl)
       .filter((url): url is string => url !== null),
   });
