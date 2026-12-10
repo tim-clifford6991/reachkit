@@ -38,10 +38,11 @@
 // `words.ts` until it has its words.
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Globe, Search, ShieldCheck, Sparkles, TrendingUp, Users, type LucideIcon } from "lucide-react";
 import { fill } from "@/lib/presentation/copy/fill";
+import { TIMING } from "@/lib/config/constants";
 import type { StageEvent, StageName, StageSummary } from "@/lib/scan/stages";
 import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { StartScanResponse } from "@/app/api/scan/route";
@@ -103,6 +104,10 @@ export interface ScanStages {
   readonly startedAt: number;
   /** What the finished stages found, the last value of each field kept. */
   readonly found: StageSummary;
+  /** The stream failed or outran its ceiling, and the one refresh still found the scan running. */
+  readonly stalled: boolean;
+  /** A scan id is known, so a stall means a scan is running rather than never started. */
+  readonly claimed: boolean;
 }
 
 /** A stage's state on screen: finished, running, or not reached. */
@@ -140,6 +145,16 @@ export function useScanStages(p: {
   const [entered, setEntered] = useState<Readonly<Record<string, number>>>({});
   const enteredAt = useRef<Record<string, number>>({});
   const [found, setFound] = useState<StageSummary>({});
+  const [refreshing, startRefresh] = useTransition();
+  const [stalled, setStalled] = useState(false);
+  const asked = useRef(false);
+  // Once only: a failing route is asked again by the visitor's reload, never by a loop.
+  const stall = useCallback(() => {
+    if (asked.current) return;
+    asked.current = true;
+    setStalled(true);
+    startRefresh(() => router.refresh());
+  }, [router]);
 
   // First frame, browser only: claim a scan if the address did not hand
   // one over. `location` is the canonical address and is ignored here —
@@ -149,12 +164,18 @@ export function useScanStages(p: {
     if (scanId !== undefined) return;
     let cancelled = false;
     void (async () => {
-      const response = await fetch("/api/scan", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ value: p.domain }),
-      });
-      const body = (await response.json()) as StartScanResponse;
+      let body: StartScanResponse;
+      try {
+        const response = await fetch("/api/scan", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ value: p.domain }),
+        });
+        body = (await response.json()) as StartScanResponse;
+      } catch {
+        if (!cancelled) stall();
+        return;
+      }
       if (cancelled) return;
       if (body.ok && body.scanId !== undefined) {
         setScanId(body.scanId);
@@ -167,7 +188,7 @@ export function useScanStages(p: {
     return () => {
       cancelled = true;
     };
-  }, [enabled, p.domain, router, scanId]);
+  }, [enabled, p.domain, router, scanId, stall]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -177,6 +198,7 @@ export function useScanStages(p: {
       const parsed: unknown = JSON.parse(message.data);
       if (!isStageEvent(parsed)) return;
       if ("ending" in parsed) {
+        asked.current = true;
         source.close();
         router.refresh();
         return;
@@ -199,12 +221,24 @@ export function useScanStages(p: {
         }
       }
     };
+    // A 404 or a dropped route closes the source; a blip leaves it reconnecting on its own.
+    source.onerror = () => {
+      if (source.readyState === EventSource.CLOSED) stall();
+    };
     return () => {
       source.close();
     };
-  }, [enabled, router, scanId, startedAt]);
+  }, [enabled, router, scanId, startedAt, stall]);
 
-  return { done, active, elapsed, entered, startedAt, found };
+  // One heartbeat past the scan's own ceiling with no ending, the stream is not going to end it.
+  useEffect(() => {
+    if (!enabled) return;
+    const timer = setTimeout(stall, (TIMING.reportCeilingS + TIMING.progressHeartbeatS) * 1000);
+    return () => clearTimeout(timer);
+  }, [enabled, stall]);
+
+  const claimed = scanId !== undefined || p.scanId !== undefined;
+  return { done, active, elapsed, entered, startedAt, found, stalled: stalled && !refreshing, claimed };
 }
 
 /** The named stages themselves: daisyUI `steps steps-vertical` in the
