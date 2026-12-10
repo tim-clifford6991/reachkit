@@ -31,6 +31,9 @@ import { ACCOUNT_NOTE_KEYS } from "@/lib/account/identity/notes";
 import { recorded } from "@/lib/ops/events";
 import type { AccountFacts, BillingFacts, SettingsFacts, SettingsRead } from "./model";
 import { paymentFailedOf } from "./billing";
+import { OVERVIEW_TRAILING_WEEKS } from "@/lib/config/constants";
+import { swapOffer } from "@/lib/market/rivals/offer";
+import { monthWeekOf } from "@/lib/measure/figures";
 
 /** One read, its module resolved at the call; a real failure is recorded under its name and rethrown. */
 function logged<M, T>(name: string, load: () => Promise<M>, call: (loaded: M) => Promise<T>, siteId: string | null = null): Promise<T> {
@@ -122,7 +125,7 @@ export async function readAccountFacts(userId: string): Promise<AccountFacts> {
 /**
  * Everything §4.7 states about one real account.
  *
- * Ten reads, run together, each settling on its own. Each is the module that owns the fact —
+ * The reads, run together, each settling on its own. Each is the module that owns the fact —
  * `readPublishingSettings` for the four §9 settings, `isPublishingOn` for
  * the switch, the generation store for the voice and the claim list, the
  * notifications module for the three toggles — so no fact on this screen is
@@ -143,7 +146,7 @@ export async function readLiveSettingsFacts(
       return undefined;
     });
 
-  const [answers, measured, publishing, publishingOn, site, notify, pages, billing, destinations, card, concluded, locale, writingVoice, cnameTarget] =
+  const [answers, measured, publishing, publishingOn, site, notify, pages, destinations, card, concluded, locale, writingVoice, cnameTarget] =
     await Promise.all([
       settle("answers", logged("answers", () => import("@/lib/market/changes"), (m) => m.declaredAnswers(siteId), siteId)),
       settle("measured", logged("measured", () => import("@/lib/market/changes"), (m) => m.measuredAnswers(siteId), siteId)),
@@ -152,7 +155,6 @@ export async function readLiveSettingsFacts(
       settle("site", logged("site", () => import("@/lib/generate/store"), (m) => m.generateStore().siteFacts(siteId), siteId)),
       settle("notify", logged("notify", () => import("@/lib/mail/notifications"), (m) => m.readNotifyPrefs(userId), siteId)),
       settle("pages", logged("pages", () => import("./pages"), (m) => m.livePageCount(siteId), siteId)),
-      readBilling(userId),
       settle("destinations", logged("destinations", () => import("@/lib/publish/destinations"), (m) => m.listDestinations(siteId), siteId)),
       settle("card", readAccountFacts(userId)),
       concludedFor(siteId),
@@ -237,7 +239,6 @@ export async function readLiveSettingsFacts(
     ...(card ?? { name: null, email: "", pendingEmail: null, noteKeys: ACCOUNT_NOTE_KEYS }),
     notifyPrefs: notify ?? {},
 
-    billing,
     publishedPages: pages ?? 0,
     unread,
   };
@@ -298,4 +299,28 @@ async function concludedFor(siteId: string): Promise<SettingsFacts["concluded"]>
   } catch {
     return null;
   }
+}
+
+/** The Market card's two facts by Overview's window and rules, without the rest of Overview's reads: the tracked rivals far in the standing report, and the month's measured week. */
+export async function readMarketWeek(site: { siteId: string; timeZone: string }): Promise<{ leaders: readonly string[]; monthWeek: string | null }> {
+  const [{ previousWeekStart, readWeekScans, weekStartFor }, { trackedRivals }] = await Promise.all([import("@/lib/scan/weekly"), import("@/lib/market/rivals/tracked")]);
+  const weeks = [weekStartFor({ at: clock(), zone: site.timeZone })];
+  while (weeks.length < OVERVIEW_TRAILING_WEEKS) weeks.unshift(previousWeekStart(weeks[0] as string));
+  const [scans, tracked] = await Promise.all([readWeekScans({ siteId: site.siteId, weekStarts: weeks }), trackedRivals(site.siteId)]);
+  const measured = weeks.filter((week) => scans.get(week)?.report != null);
+  // The deep pass stands only before any weekly report, and only where it precedes the first weekly row.
+  const firstScanned = weeks.find((week) => scans.has(week));
+  const deep = measured.length > 0 ? undefined : await import("@/lib/scan/deep/report").then((m) => m.readDeepReport(site.siteId));
+  const latest =
+    measured.length > 0
+      ? (scans.get(measured.at(-1) as string)?.report ?? null)
+      : deep !== undefined && (firstScanned === undefined || weekStartFor({ at: deep.on, zone: site.timeZone }) < firstScanned)
+        ? deep.report
+        : null;
+  const sizes = latest === null || latest.rivalSizes.kind === "unmeasured" ? [] : latest.rivalSizes.value;
+  const leaders = (tracked ?? []).filter((domain) => {
+    const size = sizes.find((entry) => entry.domain === domain);
+    return size !== undefined && swapOffer(size).offered;
+  });
+  return { leaders, monthWeek: monthWeekOf(measured) };
 }

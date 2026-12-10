@@ -44,10 +44,11 @@
 import type { LinkMap } from "@/lib/known-content/link-map";
 import type { MonthGot } from "@/lib/account/billing";
 import { cache } from "react";
-import { assembleSettings, billingSummaryOf, type SettingsModel } from "./model";
+import { accountCardOf, assembleSettings, billingSummaryOf, type AccountCardView, type SettingsModel } from "./model";
 import type { BillingSummary } from "./billing";
-import { FIXTURE_MONTH_GOT, FIXTURE_SETTINGS_FACTS } from "./fixture";
+import { FIXTURE_BILLING, FIXTURE_MONTH_GOT, FIXTURE_SETTINGS_FACTS } from "./fixture";
 import { isReservedFixtureAccount, requireSetUpAccount } from "../_session/account";
+import { recorded } from "@/lib/ops/events";
 
 // **Every read moved to `./store` in #228.** They lived here while this
 // screen's facts were a fixture with four live overrides; now that every
@@ -74,10 +75,29 @@ export const readSettings = cache(async function readSettings(): Promise<Setting
  *  restart, a subscription already paid on the account's own customer is applied first, so the card reads Active. */
 export const readBillingSummary = cache(async function readBillingSummary(restarted = false): Promise<BillingSummary> {
   const account = await requireSetUpAccount();
-  if (isReservedFixtureAccount(account)) return assembleSettings(FIXTURE_SETTINGS_FACTS).billing;
+  if (isReservedFixtureAccount(account)) return billingSummaryOf(FIXTURE_BILLING, FIXTURE_SETTINGS_FACTS.timeZone, FIXTURE_SETTINGS_FACTS.now);
   if (restarted) await import("@/lib/account/billing").then(({ applyPaidRestart }) => applyPaidRestart(account.userId)).catch(() => undefined);
   const { readBilling } = await import("./store");
   return billingSummaryOf(await readBilling(account.userId), account.timeZone, new Date());
+});
+
+/** The account card and the live page count alone: the account tab draws nothing else of `readSettings`. */
+export const readAccountCard = cache(async function readAccountCard(): Promise<{ account: AccountCardView; pages: number }> {
+  const account = await requireSetUpAccount();
+  if (isReservedFixtureAccount(account)) return { account: accountCardOf(FIXTURE_SETTINGS_FACTS, FIXTURE_SETTINGS_FACTS.timeZone), pages: FIXTURE_SETTINGS_FACTS.publishedPages };
+  const [{ readAccountFacts }, { livePageCount }] = await Promise.all([import("./store"), import("./pages")]);
+  const [card, pages] = await Promise.all([readAccountFacts(account.userId), recorded(livePageCount(account.siteId), "pages", account.siteId)]);
+  return { account: accountCardOf(card, account.timeZone), pages };
+});
+
+/** The Market card's rival leaders and the month's measured week; the reserved account reads them off its Overview fixture. */
+export const readMarketWeek = cache(async function readMarketWeek(): Promise<{ leaders: readonly string[]; monthWeek: string | null }> {
+  const account = await requireSetUpAccount();
+  if (isReservedFixtureAccount(account)) {
+    const overview = await import("../_overview/provider").then((m) => m.readOverview());
+    return { leaders: overview.rivals.leaders.domains, monthWeek: overview.months?.reading?.week ?? null };
+  }
+  return import("./store").then((m) => m.readMarketWeek(account));
 });
 
 /**

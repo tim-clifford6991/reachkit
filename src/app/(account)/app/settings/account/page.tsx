@@ -5,8 +5,7 @@ import type React from "react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { copy } from "@/lib/presentation/copy";
-import { readBillingSummary, readMonthGot, readSettings } from "../provider";
-import { readsLanded } from "../model";
+import { readAccountCard, readBillingSummary, readMonthGot } from "../provider";
 import { ANCHORED, SETTINGS_ANCHOR } from "../tabs";
 import { CARD_COLUMN, CARD_GRID } from "../frame";
 import { recorded } from "@/lib/ops/events";
@@ -73,7 +72,6 @@ async function Month(): Promise<React.JSX.Element> {
 
 async function Account(): Promise<React.JSX.Element> {
   // The shortcuts need the blog address; without it the card still stands, with Help and no blog link.
-  const [all, blog] = await Promise.all([recorded(readSettings(), "settings"), recorded(readBlog(), "shell").catch(() => null)]);
-  const settings = readsLanded(all, "card", "pages");
-  return <AccountPanel account={settings.account} pages={settings.content.pages} blog={blog} words={accountWords()} />;
+  const [card, blog] = await Promise.all([recorded(readAccountCard(), "account"), recorded(readBlog(), "shell").catch(() => null)]);
+  return <AccountPanel account={card.account} pages={card.pages} blog={blog} words={accountWords()} />;
 }
