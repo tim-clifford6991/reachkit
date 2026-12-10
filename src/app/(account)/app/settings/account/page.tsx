@@ -13,7 +13,7 @@ import { RESTARTED_QUERY_KEY } from "@/lib/account/identity/addresses";
 import { Part } from "../../_shell/Part";
 import { partWords } from "../../_shell/words";
 import { readBlog, readInFlight } from "../../_shell/provider";
-import { CardSkeleton } from "../../_shell/skeletons";
+import { CardSkeleton, PanelCardSkeleton } from "../../_shell/skeletons";
 import { planToday, readWeekToGo } from "../../calendar/provider";
 import { nextPageOf } from "../next-page";
 import { AccountPanel } from "../panels/AccountPanel";
@@ -32,7 +32,8 @@ export default function SettingsAccountTab(p: { searchParams: Query }): React.JS
       <div id={SETTINGS_ANCHOR.billing} className={ANCHORED}>
         <div className={CARD_COLUMN}>
           <Part testId="settings-billing-failed" words={partWords()}>
-            <Suspense fallback={<CardSkeleton testId="billing-skeleton" rows={6} />}>
+            {/* The active card's measured height (509, 398 and 414 px at 390, 768 and 1280), so nothing below it moves. */}
+            <Suspense fallback={<PanelCardSkeleton testId="billing-skeleton" className="card h-127 w-full md:h-99 lg:h-104" />}>
               <Billing query={p.searchParams} />
             </Suspense>
           </Part>
