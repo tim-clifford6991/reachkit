@@ -14,7 +14,7 @@ import { Part } from "../../_shell/Part";
 import { partWords } from "../../_shell/words";
 import { readBlog, readInFlight } from "../../_shell/provider";
 import { CardSkeleton } from "../../_shell/skeletons";
-import { planToday, readWeek } from "../../calendar/provider";
+import { planToday, readWeekToGo } from "../../calendar/provider";
 import { nextPageOf } from "../next-page";
 import { AccountPanel } from "../panels/AccountPanel";
 import { BillingPanel } from "../panels/BillingPanel";
@@ -54,9 +54,8 @@ export default async function SettingsAccountTab(p: { searchParams: Promise<Reco
 async function Month(): Promise<React.JSX.Element> {
   const today = recorded(planToday(), "today");
   // This week's pages still to go live, as Plan shows them; unread is never zero.
-  const weekRead = today.then((day) => recorded(readWeek(day), "week")).catch(() => null);
-  const [month, shell, week] = await Promise.all([recorded(readMonthGot(), "month"), recorded(readInFlight(), "shell"), weekRead, today]);
-  const planned = week?.cells.flatMap((cell) => (cell.page !== null && cell.page.stage !== "live" ? [cell.day] : [])) ?? null;
+  const toGo = today.then((day) => recorded(readWeekToGo(day), "week")).catch(() => null);
+  const [month, shell, planned] = await Promise.all([recorded(readMonthGot(), "month"), recorded(readInFlight(), "shell"), toGo, today]);
   return (
     <MonthPanel
       got={month.got}

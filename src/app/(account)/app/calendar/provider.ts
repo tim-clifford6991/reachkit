@@ -123,6 +123,20 @@ export const readWeek = cache(async function readWeek(today: DayKey): Promise<We
   return weekOf(await Promise.all(months.map((month) => readMonth(month))), { today, weekStart, setupDay });
 });
 
+/** The days of Plan's week that hold a page not yet live: Plan's own month and week assembly, without the reads only its cards draw. */
+export const readWeekToGo = cache(async function readWeekToGo(today: DayKey): Promise<readonly DayKey[]> {
+  const site = await currentCalendarSite();
+  const toGo = (week: WeekModel) => week.cells.flatMap((cell) => (cell.page !== null && cell.page.stage !== "live" ? [cell.day] : []));
+  if (site === null) return toGo(await readWeek(today));
+  const now = clock();
+  const { weekStart, setupDay } = await weekHead(site, now);
+  const { readCalendarFacts } = await import("./store");
+  // The drawn days run from Monday to Sunday at most, so the commit's reach and next Monday do not change them.
+  const months = [...new Set([weekStart, addDays(weekStart, 6)].map(monthOf))];
+  const models = await Promise.all(months.map(async (month) => assembleMonth(await readCalendarFacts({ site, month, now, stagesOnly: true }), month)));
+  return toGo(weekOf(models, { today, weekStart, setupDay }));
+});
+
 /**
  * §7's one statement of supply, for the footnote that carries it.
  *
@@ -186,22 +200,27 @@ export const readPlanHead = cache(async function readPlanHead(): Promise<PlanHea
   const site = await currentCalendarSite();
   if (site === null) return FIXTURE_PLAN_HEAD;
   const now = clock();
-  const [commitStart, settings, lastCheck, { weekStartFor }] = await Promise.all([
+  const [commitStart, settings, lastCheck, head] = await Promise.all([
     import("@/lib/opportunities").then(({ weekChosenOn }) => weekChosenOn(site.siteId)).catch(() => null),
     import("@/lib/publish/settings/settings").then(({ readPublishingSettings }) => readPublishingSettings(site.siteId)).catch(() => null),
     import("@/lib/opportunities/store").then(({ opportunityStore }) => opportunityStore().weeklyCommit(site.siteId)).catch(() => null),
-    import("@/lib/scan/weekly"),
+    weekHead(site, now),
   ]);
-  const setupDay = site.createdAt === undefined ? null : dayKeyOf(site.createdAt, site.timeZone);
   return {
-    week: setupDay === null ? null : serviceWeek(setupDay, dayKeyOf(now, site.timeZone)),
+    week: head.setupDay === null ? null : serviceWeek(head.setupDay, dayKeyOf(now, site.timeZone)),
     publishTime: settings?.publishTime ?? null,
-    weekStart: weekStartFor({ at: now, zone: site.timeZone }),
+    weekStart: head.weekStart,
     lastCheck,
-    setupDay,
+    setupDay: head.setupDay,
     commitStart,
   };
 });
+
+/** The site's own week that holds `now`, and the day it was set up: from the clock and the account, no row read. */
+async function weekHead(site: CalendarSite, now: Date): Promise<{ weekStart: DayKey; setupDay: DayKey | null }> {
+  const { weekStartFor } = await import("@/lib/scan/weekly");
+  return { weekStart: weekStartFor({ at: now, zone: site.timeZone }), setupDay: site.createdAt === undefined ? null : dayKeyOf(site.createdAt, site.timeZone) };
+}
 
 /** The body as written of each of the week's written pages, by draft; empty for the fixture account. */
 export const readWeekBodies = cache(async function readWeekBodies(draftIds: readonly string[]): Promise<ReadonlyMap<string, StoredBody>> {
