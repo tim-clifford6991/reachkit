@@ -23,6 +23,14 @@ export function offersFreeScan(facts: OfferFacts | null, now: Date): FreeScanOff
   return days >= FREE_RESCAN_WINDOW_D ? { offers: true, because: "age" } : { offers: false };
 }
 
+/** The first moment `offersFreeScan` offers this report a scan, read from that rule at each time it can turn. */
+export function nextFreeScanAt(facts: OfferFacts): Date {
+  const at = new Date(facts.verdict.measuredAt).getTime();
+  const byAge = new Date(at + FREE_RESCAN_WINDOW_D * MS_PER_DAY);
+  const byMarket = new Date(at + MARKET_REMEASURE_H * 3_600_000);
+  return offersFreeScan(facts, byMarket).offers ? byMarket : byAge;
+}
+
 /** Whether a stored report is one this build would measure further, so it is not served inside the re-scan window: bot protection kept the reader off
  *  and no market was read from search, or the site ranks, its market was not read and the pass is a day old. One whose listing was too thin is served as any other. */
 export function awaitsMarketFromSearch(report: OfferFacts, now: Date): boolean {

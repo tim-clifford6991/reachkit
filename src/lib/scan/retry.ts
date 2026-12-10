@@ -11,7 +11,7 @@ import { CAPS } from "@/lib/config/constants";
 import { isDomainRemoved } from "./admission";
 import type { CanonicalDomain } from "./domain";
 import { readStoredReport, type StoredReport } from "./report";
-import { marketStands } from "./sections";
+import { cutByCeiling } from "./sections";
 import type { StageName } from "./stages";
 
 /** The three parts of a free report a ceiling can leave absent, one per card drawing `control.retry-part`; closed, since a fourth needs a card, a stage and copy. */
@@ -68,11 +68,6 @@ export type RetryRefusal =
   | "no_budget_left"
   | "domain_removed"
   | "scanning_unavailable";
-
-/** A part is cut off when the pass stopped at one of its two ceilings with its market read: a retry reads the market back, so one with none could ask nothing. */
-function cutByCeiling(report: StoredReport): boolean {
-  return marketStands(report) && (report.stoppedReason === "time_ceiling" || report.stoppedReason === "spend_ceiling");
-}
 
 /** What the free cap still holds, never below zero, read from the row, whose `cost_cents` is the next pass's `priorCents`. */
 export function budgetLeftCents(spentCents: number): number {

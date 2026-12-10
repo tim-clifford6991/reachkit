@@ -41,7 +41,8 @@ import { BOT_PROTECTION, HOME_TIMEOUT } from "@/lib/measure/challenge";
 // #103: the category has one home — the market the profile inferred.
 // `categoryOf` is the one derivation of it, and the screen reads it here
 // rather than from a second member the blob used to carry.
-import { categoryOf, marketStands, trainingOptOutOf } from "@/lib/scan/sections";
+import { categoryOf, cutByCeiling, marketStands, trainingOptOutOf } from "@/lib/scan/sections";
+import { nextFreeScanAt } from "@/lib/scan/free-scan-offer";
 
 /** The report is read in English, whatever it was measured in (SPEC §6,
  *  owner 2026-10-15, issue 1443), so the names of countries and languages
@@ -380,12 +381,6 @@ function readAsOf(report: StoredReport, understanding: BusinessUnderstanding | n
   ];
 }
 
-/** SPEC §2: a part is cut off when the pass stopped at one of its two ceilings, in a market that
- *  stands — not when it finished, failed, or could not read the site, nor when its market was withdrawn. */
-function cutByCeiling(report: StoredReport): boolean {
-  return marketStands(report) && (report.stoppedReason === "time_ceiling" || report.stoppedReason === "spend_ceiling");
-}
-
 export function ReportView(p: {
   state: {
     report: StoredReport;
@@ -403,14 +398,15 @@ export function ReportView(p: {
   const stands = marketStands(report);
   const rescored = rescoredOf(report);
   const cards = cardsOf(report, unblockLines(report.blockedAgents));
-  // The first one or two found problems, in the cards' own order, stand open under the result cards.
-  const top = cards.filter(problemFailed).slice(0, 2);
-  const fixes = fixesOf(cards.filter((card) => !top.includes(card)), reportChecksOf(report));
   const cutOff = cutByCeiling(report);
   const aiAnswers = stands ? report.aiAnswers : null;
   const presence = stands ? report.presence : null;
   const missingPages = missingPagesOf(report);
   const unread = nothingMeasured({ aiAnswers, presence }, missingPages);
+  // The first one or two found problems stand open under the result cards; with no result cards, every find is one open block.
+  const top = unread ? [] : cards.filter(problemFailed).slice(0, 2);
+  const fixes = fixesOf(cards.filter((card) => !top.includes(card)), reportChecksOf(report));
+  const opensOn = writePageDate(nextFreeScanAt(report), null);
   const profile = profileOfReport(report);
   const understanding =
     profile === null ? null : understandBusiness({ domain: report.domain, profile, locale: measuredLocale(report) });
@@ -439,6 +435,9 @@ export function ReportView(p: {
             <>
               <NoticeLine notice={notice} />
               <ControlButton domain={report.domain} control={control} />
+              {notice?.kind === "incomplete" && control.kind === "none" ? (
+                <p className="text-base-content/70 text-sm">{copy("report.unread.after.closed", { date: opensOn })}</p>
+              ) : null}
             </>
           )}
         </div>
@@ -456,6 +455,8 @@ export function ReportView(p: {
           freePage={report.freePage === null ? null : { ...report.freePage, beats: beatsOf(report) }}
           written={p.state.writtenPage}
           cutOff={cutOff}
+          control={control}
+          opensOn={opensOn}
           startAction={start}
           offer={p.offer}
         />
@@ -477,6 +478,7 @@ export function ReportView(p: {
 
         {/* Issue 715: an absent card carries the address its retry posts
             to; the route asks `retryOffer` again from the row's own facts. */}
+        {unread ? null : (
         <BuyersSection>
           {aiAnswers === null ? (
             <AiAnswersAbsent cutOff={cutOff} domain={report.domain} />
@@ -489,6 +491,7 @@ export function ReportView(p: {
             <GooglePresenceCard section={presence} />
           )}
         </BuyersSection>
+        )}
 
         {top.length === 0 ? null : (
           <section className="col-span-full flex min-w-0 flex-col gap-3" data-testid="report-top-fixes">
@@ -503,21 +506,21 @@ export function ReportView(p: {
             own name since issue 1328: daisyUI `collapse` on a `details`, so
             it is in the first response and opens with no script. */}
         {fixes.line === null ? null : (
-        <details id="holds" className="collapse collapse-arrow card-border bg-base-100 col-span-full scroll-mt-20" data-testid="report-problems">
+        <details id="holds" open={unread} className="collapse collapse-arrow card-border bg-base-100 col-span-full scroll-mt-20" data-testid="report-problems">
           <summary className="collapse-title">
             <div className="flex items-center gap-3">
               <span aria-hidden className="rounded-field text-primary grid size-9 shrink-0 place-items-center bg-(--accent-bg)">
                 <Wrench className="size-5" strokeWidth={1.75} />
               </span>
               <div className="min-w-0">
-                <h2 className="text-xl font-bold">{copy("problem.section.title")}</h2>
+                <h2 className="text-xl font-bold">{copy(unread ? "report.unread.found" : "problem.section.title")}</h2>
                 <p className="text-base-content/70 text-sm font-normal">{fixes.line}</p>
               </div>
             </div>
           </summary>
           <div className="collapse-content flex min-w-0 flex-col gap-3">
             <ProblemCards cards={fixes.cards} firstPage={report.freePage !== null} />
-            <CheckCards cards={fixes.checks} notRun={fixes.notRun} />
+            <CheckCards cards={fixes.checks} notRun={unread ? null : fixes.notRun} />
           </div>
         </details>
         )}

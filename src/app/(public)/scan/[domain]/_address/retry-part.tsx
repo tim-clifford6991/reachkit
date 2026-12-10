@@ -29,7 +29,6 @@ import type { RetryPart, RetryRefusal } from "@/lib/scan/retry";
 import type { RetryPartResponse } from "@/app/api/report/[domain]/retry/route";
 import { ScanProgress } from "./progress";
 import type { RetryPartWords } from "./words";
-import { SOLID_WIDE } from "./rescan";
 
 type Step =
   | { kind: "idle"; refused: RetryRefusal | null }
@@ -58,9 +57,6 @@ async function submit(domain: CanonicalDomain, part: RetryPart): Promise<{ scanI
 export function RetryPartControl(p: {
   domain: CanonicalDomain;
   part: RetryPart;
-  /** The nothing-measured report's one button: its own words, solid and full width. */
-  label?: string;
-  solid?: boolean;
   words: RetryPartWords;
 }): React.JSX.Element {
   const [step, setStep] = useState<Step>({ kind: "idle", refused: null });
@@ -68,7 +64,7 @@ export function RetryPartControl(p: {
   if (step.kind === "running") {
     return (
       <div className="text-base-content flex flex-col gap-2 text-sm" data-testid={`retry-${p.part}-running`}>
-        <p>{p.words.running}</p>
+        <p role="status">{p.words.running}</p>
         <ScanProgress domain={p.domain} scanId={step.scanId} words={p.words.progress} />
       </div>
     );
@@ -85,13 +81,13 @@ export function RetryPartControl(p: {
       <div className="card-actions">
         <button
           type="button"
-          className={p.solid === true ? SOLID_WIDE : "btn btn-soft btn-primary btn-sm"}
+          className="btn btn-soft btn-primary btn-sm"
           disabled={step.kind === "sending"}
           data-testid={`retry-${p.part}`}
           onClick={() => void onClick()}
         >
           {step.kind === "sending" ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
-          {p.label ?? p.words.label}
+          {p.words.label}
         </button>
       </div>
       {step.kind === "idle" && step.refused !== null ? (

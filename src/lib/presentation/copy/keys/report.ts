@@ -3,10 +3,8 @@
 import type { CopyPartition } from "../registry.ts";
 
 export const REPORT_COPY = Object.freeze({
-  // Issue 1444 (owner, 2026-10-15): the biggest gap is a short title naming
-  // the bar, and one line under it saying what that bar is. Presence shows
-  // as its two bars, Google and AI; `.presence` is a stored report whose two
-  // halves were not kept.
+  // The biggest gap is a short title naming the bar, and one line under it saying what that bar is (owner, 2026-10-15).
+  // Presence shows as its two bars, Google and AI; `.presence` is a stored report whose two halves were not kept.
   "verdict.limiting.foundations": "Biggest gap: Website basics",
   "verdict.limiting.foundations.line": "AI and Google can’t fully read your site.",
   "verdict.limiting.answerability": "Biggest gap: Answers buyers’ questions",
@@ -26,7 +24,7 @@ export const REPORT_COPY = Object.freeze({
   // refused it (too large, no answer, blocked) — so nothing after it was
   // attempted and the report stops there. Owner-owed until 2026-09-11, when
   // the owner approved this sentence (#516).
-  "notice.site-unreadable": "We couldn’t read this site’s home page. Check the address and scan again.",
+  "notice.site-unreadable": "We couldn’t read this site’s home page. Check that the address is right.",
   // Issue 1379. The site's bot protection answered our reader with a page of
   // its own, so the site's own pages are unmeasured: never a zero, never
   // that page's facts. Drafted in this registry’s voice and shipped under
@@ -60,7 +58,7 @@ export const REPORT_COPY = Object.freeze({
   // consequence rather than the cause. Drafted in this registry’s voice
   // and shipped under the owner ruling of 2026-09-16 (#759); the owner
   // corrects the wording.
-  "notice.market-unread": "We couldn’t work out this site’s market. Scan again in a minute.",
+  "notice.market-unread": "We didn’t reach the searches buyers use to find this site.",
   "control.rescan-age": "Scan Again",
   "control.rescan-incomplete": "Scan What’s Missing",
   "control.retry": "Scan Again",
@@ -266,7 +264,7 @@ export const REPORT_COPY = Object.freeze({
   // pass reaching. It states a fact about the measurement, never a miss.
   "ai-answers.engine.not-measured": "not measured",
   "report.ai.unmeasured": "We couldn’t measure AI answers for this market yet.",
-  "ai-answers.absent": "We couldn’t scan AI answers this time. The rest of the report still holds.",
+  "ai-answers.absent": "We couldn’t scan AI answers this time.",
 
   // ── Module 2, right card — Google presence (REQ-008) ──────────────────
   "presence.title": "Google",
@@ -285,7 +283,7 @@ export const REPORT_COPY = Object.freeze({
   "presence.absent-from.column.holder": "Who’s first",
   "presence.absent-from.empty": "You show up in every search we scanned.",
   "report.presence.unmeasured": "We couldn’t measure Google searches for this market yet.",
-  "presence.absent": "We couldn’t scan Google this time. The rest of the report still holds.",
+  "presence.absent": "We couldn’t scan Google this time.",
 
   // ── Module 3, the problem cards (REQ-009) ─────────────────────────────
   // One title and one doer per problem; the severity words are BANDS_COPY's `severity.*`.
@@ -615,16 +613,17 @@ export const REPORT_COPY = Object.freeze({
   "report.list.read": "Free. Read It",
   "report.list.we-write": "We Write It",
   "report.missing.volume": "{volume} searches a month",
-  "report.unread.title": "We Couldn’t Read Your Market",
-  "report.unread.line": "The scan found your site. It found no searches or competitors yet.",
+  "report.unread.title": "We Didn’t Reach Your Buyers’ Searches",
+  "report.unread.line": "Without those searches, we didn’t check Google or AI answers for you.",
   "report.unread.ai": "AI mentions you",
   "report.unread.google": "You on Google",
-  "report.unread.rivals": "AI mentions them",
+  "report.unread.rivals": "AI mentions competitors",
   "report.unread.scan": "Scan What’s Missing",
-  "report.unread.after": "One more scan, under a minute. Still free.",
+  "report.unread.after": "It’s free and takes under a minute.",
+  "report.unread.after.closed": "This site’s next free scan opens on {date}.",
+  "report.unread.found": "What We Did Find",
   "report.rest.eyebrow": "More in your report",
-  // Board PubReport, the report's head (canvas V22): what we read the site
-  // as, the headline of who gets the buyers, and the score's parts. Drafted in the board's words; the owner corrects them.
+  // Board PubReport, the report's head (canvas V22): what we read the site as, who gets the buyers, and the score's parts.
   "report.read.as.title": "We read you as",
   "report.read.as.what": "{kind} · {category}",
   "report.read.as.locale": "{language}, {country}",
