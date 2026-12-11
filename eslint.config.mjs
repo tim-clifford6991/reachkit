@@ -604,9 +604,8 @@ export default tseslint.config(
     rules: {
       "local/no-network-in-middleware": ["error", {
         allow: [
-          "next/server", "@/lib/config/constants/publish", "@/lib/config/env", "@/lib/publish/reads/count", "@/app/(public)/scan/[domain]/_fixture/domains",
+          "next/server", "@/lib/config/constants/publish", "@/lib/config/env", "@/lib/publish/reads/count",
           "@/app/(account)/setup/gate", "@/app/(public)/_seo/moved", "@/app/_root/csp", "@/lib/account/identity/addresses",
-          "@/lib/scan/removal", // network: awaits owner rulings R2 / R4
           "@/lib/scan/report-cache", // the hour in the hosted cache key; no network
         ],
         lazy: {

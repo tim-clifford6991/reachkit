@@ -279,7 +279,9 @@ curl -sS -X POST https://reachkit.app/api/ops/trigger \
 **Removing a report**: insert the `domain_blocks` row, then send `revalidate` for that domain to **both**
 `https://reachkit.app` and `https://dev.reachkit.app` (dev is its own environment on the same database). The tag clear
 reaches every deployment of the environment, older ones included. Backup, all environments at once: `vercel cache
-dangerously-delete --tag report:<domain> --yes`. Never `vercel cache invalidate`: it serves the removed copy once more.
+dangerously-delete --tag report:<domain> --yes`. Never `vercel cache invalidate`: it serves the removed copy once more. The
+page then shows the removal line; the address answers 410 from the next production deploy, which reads the list at build
+(hand-deploy if the requester is waiting). Putting a report back is the same in reverse: delete the row, clear, deploy.
 
 **Adding a test site.** `{"kind":"site","domain":"<domain>","country":"<GB|IE|US|AU|CA|DE|AT|CH>","zone":"<IANA zone>","place":"<city>"}`
 (`src/lib/ops/test-site.ts`; `place` only where the business serves a city or town) adds a real business's public site as an

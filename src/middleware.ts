@@ -21,14 +21,6 @@
 // *identity* — which account, and whether it is tombstoned — stays
 // `currentSession()`'s.
 //
-// **One database read was added here for one path (#104), and it is not
-// the authorisation check.** A removed domain's report address must answer
-// `410 Gone` (owner ruling 2026-09-05, #28) and a Next `page.tsx` cannot
-// set a status, so `GET /scan/{domain}` — that path, that method, and
-// nothing else — is rewritten to the route handler that can. See
-// `removedRewrite` below for why it is here rather than in the page, and
-// what it costs.
-//
 // **Deprecated file convention, flagged once (constitution rule 4.2).**
 // Next.js 16 deprecates the `middleware.ts` / `export function middleware`
 // convention in favour of `proxy.ts` / `export function proxy`
@@ -48,9 +40,7 @@ import type { NextFetchEvent, NextRequest } from "next/server";
 import { PREVIEW_HOST_SUFFIX } from "@/lib/config/constants/publish";
 import { env } from "@/lib/config/env";
 import { countHostedRequest } from "@/lib/publish/reads/count";
-import { isDomainRemoved } from "@/lib/scan/removal";
 import { ceilingHour } from "@/lib/scan/report-cache";
-import { isFixtureDomain } from "@/app/(public)/scan/[domain]/_fixture/domains";
 import { GATE_PATH_HEADER } from "@/app/(account)/setup/gate";
 import { movedAnswer } from "@/app/(public)/_seo/moved";
 import { contentSecurityPolicy, nonceRoute, type ScriptRule } from "@/app/_root/csp";
@@ -352,21 +342,13 @@ function isPublic(pathname: string): boolean {
   return isAdapterPath(pathname) || matchesPublicPath(pathname);
 }
 
-// How long the removal read may take before the report renders anyway.
-// Chosen here rather than pinned in `constants.ts` (rule: a number in two
-// files is wrong; this one is in exactly one): it is a property of this
-// one request-path read, not a product bound anything else reads. Generous
-// against a healthy indexed lookup on a tiny table, short against a
-// visitor waiting for a page.
-const REMOVAL_READ_DEADLINE_MS = 800;
-
 // Bounds the two network calls a local session check still makes now and
 // then (a token refresh, a key refetch); past it the request is signed out.
 const SESSION_READ_DEADLINE_MS = 3000;
 
 /** Rejects when `work` has not settled inside the deadline, so the caller's
  *  own `catch` covers a hang the same way it covers a failure. */
-function withDeadline<T>(work: Promise<T>, ms: number = REMOVAL_READ_DEADLINE_MS): Promise<T> {
+function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
   return Promise.race([
     work,
     new Promise<T>((_resolve, reject) =>
@@ -413,66 +395,6 @@ export function routedPath(raw: string): string {
     path = raw.replace(/%([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
   }
   return path.replace(/[\\/]+/g, "/");
-}
-
-/** `/scan/{domain}` and nothing else: the one path whose response status can depend on a stored fact (#104). */
-const REPORT_PATH = /^\/scan\/([^/]+)\/?$/;
-
-export function reportSegmentOf(pathname: string): string | null {
-  return REPORT_PATH.exec(pathname)?.[1] ?? null;
-}
-
-/**
- * A removed domain's report address answers `410 Gone` (owner ruling
- * 2026-09-05, #28), and a Next `page.tsx` cannot set a status — so the
- * report address is rewritten to the route handler that can, and the
- * visitor stays at the address REQ-001 c2 promises them.
- *
- * **This is the one database read in this file, and it is narrow on
- * purpose.** It happens for `GET /scan/{domain}` and for no other path,
- * method or internal request; every other request is decided from the
- * allow-list and the cookie exactly as before, with no await on the way.
- * The read is one indexed lookup behind `isDomainRemoved`, over the table
- * that holds one row per written removal request. A read that cannot be
- * answered rewrites nothing — the report renders, which is this file's own
- * fail-open convention and the same one admission uses.
- *
- * `isDomainRemoved` is the product's one reader of that table, so the status a removed address serves and the refusal
- * a removed domain's scan gets can never disagree.
- */
-async function removedRewrite(req: NextRequest, pathname: string, forwarded: Headers): Promise<NextResponse | null> {
-  if (req.method !== "GET") return null;
-  const segment = reportSegmentOf(pathname);
-  // No dot, no domain: `/scan/refused` and its kin are never asked about.
-  if (segment === null || !segment.includes(".")) return null;
-
-  // The canonical form only: `page.tsx` 308s any other spelling to it before it resolves anything, and that request
-  // comes back through here.
-  const domain = segment.toLowerCase();
-
-  // A reserved name is never removed: `example.com` and its subdomains are
-  // the dev preview's own fixture arms, and one of them *is* the removed
-  // arm, rendered by the page. Asking the database about them would put a
-  // round trip in front of every preview render for an answer that is
-  // fixed.
-  if (isFixtureDomain(domain)) return null;
-
-  // **Bounded, and fails open.** This read is in front of every report
-  // render, so a database that is slow or unreachable must cost the
-  // visitor a report that renders, not a page that hangs — a `catch`
-  // alone does not do that, because a request that never settles never
-  // rejects. Past the deadline the report renders: the wrong answer for a
-  // removed domain, and the only one that does not take every live report
-  // down with the database.
-  try {
-    if (!(await withDeadline(isDomainRemoved(domain)))) return null;
-  } catch {
-    return null;
-  }
-
-  const destination = req.nextUrl.clone();
-  destination.pathname = `/api/report/${domain}/removed`;
-  return NextResponse.rewrite(destination, { request: { headers: forwarded } });
 }
 
 export async function middleware(
@@ -525,9 +447,6 @@ export async function middleware(
     const target = moved.status === 410 ? GONE_PATH : moved.rewrite;
     return sealed(NextResponse.rewrite(new URL(target, req.url), { request: { headers: forwarded } }));
   }
-
-  const removed = await removedRewrite(req, pathname, forwarded);
-  if (removed !== null) return sealed(removed);
 
   if (isPublic(pathname)) return sealed(NextResponse.next({ request: { headers: forwarded } }));
 
