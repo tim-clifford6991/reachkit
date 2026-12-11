@@ -15,7 +15,7 @@
 // asserts the object has exactly these keys, so a field added here fails
 // until somebody says what it asks the buyer for.
 import { LAUNCH_COUPON_ID, PRICE_CURRENCY } from "@/lib/config/constants";
-import { offerSlots, phaseAt, priceAt } from "@/lib/account/offer/launch";
+import { offerSlots, phaseAt } from "@/lib/account/offer/launch";
 import { env } from "@/lib/config/env";
 import { copy } from "@/lib/presentation/copy";
 
@@ -40,11 +40,11 @@ export interface CheckoutParams {
   readonly custom_text: { readonly submit: { readonly message: string } };
 }
 
-/** The guarantee in one breath, with the launch's lock line first; a restart carries no guarantee, which covers a first payment only. */
+/** The launch's price, lock and deadline first, which Stripe's page cannot show; a restart carries no guarantee, which covers a first payment only. Stripe renders `**` as bold. */
 function submitMessage(at: Date, restart: boolean): string {
   const s = offerSlots(at);
-  const close = restart ? copy("offer.restart.note") : `${copy("offer.guarantee.title", s)}. ${copy("offer.guarantee.line")}`;
-  return phaseAt(at).phase === "launch" ? `${copy("offer.setup.place.line", { price: priceAt(at) })} ${close}` : close;
+  const close = restart ? copy("offer.restart.note") : `**${copy("offer.guarantee.title", s)}.** ${copy("offer.guarantee.how")}`;
+  return phaseAt(at).phase === "launch" ? `**${copy("offer.banner.price", s)}** ${copy("offer.locked.never", s)} ${close}` : close;
 }
 
 /** Built once per call rather than at module load: the Price binding is read

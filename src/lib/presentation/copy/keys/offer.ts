@@ -71,6 +71,7 @@ export const OFFER_COPY = Object.freeze({
   "offer.clock.seconds": "s",
   "offer.guarantee.title": "{guaranteeDays}-Day Worth-It Guarantee",
   "offer.guarantee.line": "Full refund. Keep every page we wrote.",
+  "offer.guarantee.how": "Reply to any email for a full refund. Keep every page we wrote.",
   "pricing.faq.refund.q": "Can I get my money back?",
   "pricing.faq.refund.a": "Yes, within {guaranteeDays} days: reply to any email for a full refund. Keep every page we wrote.",
   "offer.before.own": "See pages ReachKit wrote for its own site",
