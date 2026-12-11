@@ -149,6 +149,7 @@ export function scanningWords() {
     waiting: copy("scan.waiting.line"),
     stalled: copy("scan.waiting.stalled"),
     unstarted: copy("scan.waiting.unstarted"),
+    openReport: copy("first-page.report"),
     copyLink: copy("copy-link.label"),
     progressTitle: copy("scan.progress.title"),
     started: sentence("stage.started"),

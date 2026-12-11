@@ -139,7 +139,8 @@ export async function resolveAddress(a: { rawSegment: string; now?: Date }): Pro
   // that may already have a report, and rendering nothing would answer a
   // report address with an unhandled error, which REQ-001 c5 forbids
   // absolutely. What is true is that we cannot serve this report now.
-  if (!shown.ok) return { kind: "refused", domain, refusal: { reason: "unavailable" } };
+  // An unanswered takedown read is unread too: a cached page must never be rebuilt from it.
+  if (!shown.ok || removal === "unknown") return { kind: "refused", domain, refusal: { reason: "unavailable" } };
   const report = shown.report;
   if (report !== null) {
     const correction = correctionStateOf(report);
@@ -181,10 +182,8 @@ async function writtenPageOf(report: StoredReport): Promise<{ report?: StoredRep
 }
 
 /** The takedown list's answer for this domain. A read that cannot be
- *  answered is `unknown`, never `removed`: the report renders, which is the
- *  only answer that does not take every live report down with the database,
- *  and the press's admission keeps its own fail-closed read. The rewrite applies
- *  the same rule to the same read before this runs. */
+ *  answered is `unknown`, never `removed`, so an outage never claims a
+ *  takedown; it is unread, as a failed store read is, and the page keeps its last copy. */
 async function removalOf(domain: CanonicalDomain): Promise<"removed" | "clear" | "unknown"> {
   try {
     return (await isDomainRemoved(domain)) ? "removed" : "clear";

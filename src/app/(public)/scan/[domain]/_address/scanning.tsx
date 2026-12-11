@@ -244,10 +244,18 @@ export function ScanningView(p: {
               {after}
             </h1>
           </div>
-          {/* The live region is mounted empty so a reader announces the stall when it arrives, in the first screen. */}
+          {/* The live region is mounted empty so a reader announces the stall, or the report that exists, when it arrives. */}
           <p className="text-base-content/70">
-            {stages.stalled ? null : w.waiting}
-            <span role="status">{stages.stalled ? (stages.claimed ? w.stalled : w.unstarted) : null}</span>
+            {stages.stalled || stages.stale ? null : w.waiting}
+            <span role="status">
+              {stages.stale ? (
+                <a href={`/scan/${p.domain}`} className="link link-primary font-semibold">
+                  {w.openReport}
+                </a>
+              ) : stages.stalled ? (
+                stages.claimed ? w.stalled : w.unstarted
+              ) : null}
+            </span>
           </p>
           {address === null ? null : (
             <p className="mt-2 flex min-w-0 flex-wrap items-center gap-2">

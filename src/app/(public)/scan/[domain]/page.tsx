@@ -34,8 +34,10 @@
 // **No session read, no cookie set, no gate** (REQ-001 c6/c10): there is
 // no auth call in this file and none in anything it imports.
 //
-// **No CDN cache** (WO-282 step 22): a report changes under its address, so
-// `force-dynamic` plus `revalidate = 0` says so to Next and to any proxy.
+// **Rendered once per change** (SPEC §2): the render reads no header, query or
+// visitor, so one copy is served from the CDN. Each writer clears the
+// domain's tag, the tick clears it when the clock re-answers the report, and
+// the offer's writers clear `offer`; the hour is the ceiling for the rest.
 //
 // **`noindex` twice over** (ADR-002, REQ-001 c8): the meta tag is the
 // `metadata` export below, and the `X-Robots-Tag` header is declared for
@@ -51,16 +53,32 @@ import { resolveAddress } from "./_address/resolve";
 import { fixtureStateFor } from "./_fixture/states";
 import { PUBLIC_ROUTE_SEO } from "../../_seo/routes";
 import { publicMetadata } from "../../_seo/metadata";
-import { CHECKOUT_QUERY_KEY, refusalIn, type PricingSearchParams } from "../../pricing/state";
+import { REFUSED_IN_QUERY } from "./_modules/pricing";
 import { placesTaken } from "@/lib/account/offer/places";
 import { phaseAt } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
+import { offerCached, taggedForReport } from "@/lib/scan/report-cache";
 
-/** The founder places taken, read on the server for the report's close; none is read once the Founding 20 Launch has ended. */
-const takenNow = async (): Promise<number | null> => (phaseAt(now()).phase !== "launch" ? null : ((await placesTaken())?.taken ?? null));
+/** The founder places taken, kept under the offer's tag; none is read once the Founding 20 Launch has ended. An unread count
+ *  is not kept: it is left out, so the browser reads `/offer/spots` itself rather than the copy drawing none for an hour. */
+async function takenNow(): Promise<number | null | undefined> {
+  if (phaseAt(now()).phase !== "launch") return null;
+  const read = async (): Promise<number> => {
+    const places = await placesTaken();
+    if (places === null) throw new Error("places unread");
+    return places.taken;
+  };
+  return offerCached("places-taken", read).catch(() => undefined);
+}
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+export const dynamic = "force-static";
+// Equal to `expireTime`, so no copy outlives the hour a missed clear waits.
+export const revalidate = 3600;
+
+/** No address is built ahead of a request; each is rendered on its first visit. */
+export function generateStaticParams(): { domain: string }[] {
+  return [];
+}
 
 /**
  * ADR-002: report pages are `noindex` forever and in no sitemap. The meta
@@ -106,16 +124,13 @@ async function resolve(rawSegment: string): Promise<AddressState> {
 
   const fixture = fixtureStateFor(parsed.domain);
   if (fixture !== null) return fixture;
-  return resolveAddress({ rawSegment });
+  const [state] = await Promise.all([resolveAddress({ rawSegment }), taggedForReport(parsed.domain)]);
+  // A read that failed throws, so the CDN keeps its last good copy instead of storing the failure.
+  if (state.kind === "refused") throw new Error(`report ${parsed.domain}: the store could not be read`);
+  return state;
 }
 
-export default async function ScanAddressPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ domain: string }>;
-  searchParams?: Promise<PricingSearchParams>;
-}): Promise<React.JSX.Element> {
+export default async function ScanAddressPage({ params }: { params: Promise<{ domain: string }> }): Promise<React.JSX.Element> {
   const { domain } = await params;
   const raw = decodeURIComponent(domain);
 
@@ -125,14 +140,13 @@ export default async function ScanAddressPage({
   if (redirectTo !== null) permanentRedirect(redirectTo.redirectTo);
 
   // Each read starts at once, so the report waits on the slowest, never on their sum.
-  const [state, taken, query] = await Promise.all([resolve(raw), takenNow(), searchParams]);
+  const [state, taken] = await Promise.all([resolve(raw), takenNow()]);
   // No `Surface` here. ADR-093 decision 6 puts one at every *screen* root,
   // and seven arms are seven screens with seven different band behaviours —
   // a long report that goes two columns at `medium`, and six short panes
   // that never do. `view.tsx` declares each arm's own arms, and the
   // `removed` arm brings its own from `_address/removal.tsx` (#28), so a
   // wrapper here would make two `[data-surface]` roots on that one arm.
-  // A refused checkout from this report's offer comes back with its marker, and the offer states it in its own line.
-  const checkoutRefused = refusalIn(query?.[CHECKOUT_QUERY_KEY]);
-  return <AddressView state={state} offer={{ refused: checkoutRefused, taken }} />;
+  // A refused checkout comes back with its marker in the address, which the browser reads, so the copy stays one for everyone.
+  return <AddressView state={state} offer={{ refused: REFUSED_IN_QUERY, taken }} />;
 }

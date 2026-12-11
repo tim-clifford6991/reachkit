@@ -344,6 +344,12 @@ export function PhoneOfferBar(p: { startAction: () => Promise<void>; refused?: R
 const DARK_CHIP = "bg-current/15 rounded-box py-2 text-center text-xl font-bold";
 const DARK_PLACES = "w-full text-center font-bold";
 
+const darkRefused = (refusal: CheckoutRefusal): React.JSX.Element => (
+  <p role="alert" className="font-semibold">
+    {copy(REFUSAL_LINE[refusal])}
+  </p>
+);
+
 /** The report's dark price card (board OfferReport): the sale's name, the price, the clock and the places, Start and the guarantee; the
  *  tiles beside it say what we do; on a phone the pinned dark bar keeps Start in reach. The surface is the page's ink, so it stays dark-on-light in both themes. */
 export function PriceCard(p: { startAction: () => Promise<void>; refused?: Refused; taken?: number | null }): React.JSX.Element {
@@ -369,11 +375,13 @@ export function PriceCard(p: { startAction: () => Promise<void>; refused?: Refus
                   {arm.phase === "launch" ? <Places s={s} taken={p.taken} badge={DARK_PLACES} /> : null}
                 </>
               )}
-              {p.refused === REFUSED_IN_QUERY || !p.refused ? null : (
-                <p role="alert" className="font-semibold">
-                  {copy(REFUSAL_LINE[p.refused])}
-                </p>
-              )}
+              {p.refused === REFUSED_IN_QUERY ? (
+                <Suspense fallback={null}>
+                  <WhenRefused lines={{ refused: darkRefused("refused"), limited: darkRefused("limited") }} />
+                </Suspense>
+              ) : p.refused ? (
+                darkRefused(p.refused)
+              ) : null}
               <form action={p.startAction}>
                 <StartButton label={copy("offer.start.priced", s)} className="btn-lg h-auto min-h-12 py-3" submit />
               </form>

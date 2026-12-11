@@ -11,7 +11,7 @@ import { copy, type CopyKey } from "@/lib/presentation/copy";
 import type { ScoreFactorName } from "@/lib/measure/score";
 import { COUNTRIES, isCountry, isLanguage, measuredLocale } from "@/lib/locale/locales";
 import { countryOfDomain } from "@/lib/locale/read";
-import { localeOfReport, stillReading, type StoredReport } from "@/lib/scan/report";
+import { localeOfReport, type StoredReport } from "@/lib/scan/report";
 import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { CorrectionOffer } from "@/lib/market/coherence/offer";
 import { AiAnswersAbsent, AiAnswersDetail } from "../_modules/ai-answers";
@@ -165,8 +165,9 @@ function MarketFromSearchLine(p: { report: StoredReport }): React.JSX.Element | 
  * and refreshes itself when they are done. Nothing is drawn otherwise.
  */
 function FinishingReadsLine(p: { report: StoredReport }): React.JSX.Element | null {
-  const searches = stillReading(p.report, new Date());
-  if (searches === null || p.report.finishingReads == null) return null;
+  // Drawn whenever the marker stands, as the copy is shared; the browser shows it only inside its window and the job clears it.
+  if (p.report.finishingReads == null) return null;
+  const searches = p.report.finishingReads.searches;
   const count = String(searches);
   const line = copy(searches === 1 ? "report.finishing-reads.one" : "report.finishing-reads", { count });
   const untilMs = new Date(p.report.finishingReads.since).getTime() + TIMING.finishReadsNoticeS * 1000;

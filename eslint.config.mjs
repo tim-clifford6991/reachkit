@@ -798,6 +798,22 @@ export default tseslint.config(
     },
   },
   {
+    // The report page is one cached copy for everyone, so it may ask nothing about the visitor; the press decides.
+    files: ["src/app/(public)/scan/\\[domain\\]/**/*.{ts,tsx}"],
+    ignores: ["**/route.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            { name: "next/headers", message: "The report page is one copy for everyone: it reads no header or cookie." },
+            { name: "@/lib/scan/admission", message: "The report page is one copy for everyone: admission is asked at the press." },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // A promise nobody awaits can drop a write or a send without an error.
     files: ["src/app/**/*.{ts,tsx}", "src/jobs/**/*.ts"],
     languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: path.dirname(SRC_DIR) } },

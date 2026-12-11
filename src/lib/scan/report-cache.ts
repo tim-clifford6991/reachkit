@@ -1,11 +1,12 @@
 // The public report's and the /scans listing's cache tags, and the one call every writer of them makes after its write.
 // Named here because the writers are in `src/lib/`, which may not import `src/app/` (ARCHITECTURE rule 6).
-// `{ expire: 0 }`, as the hosted surface clears: a removed or rewritten report is never served stale.
+// `{ expire: 0 }`, as the hosted surface clears: a rewritten or removed report is not served stale.
 // The middleware imports this file, so the boundary read loads its database and rules at the call.
-import { revalidateTag } from "next/cache";
+import { revalidateTag, unstable_cache } from "next/cache";
 
 export const tags = Object.freeze({
   /** One domain's report page and its share image. */
+  // Kept exactly: a clear reaches every deployment of the environment, so older deployments are cleared only by this string.
   report: (domain: string): string => `report:${domain}`,
   /** The /scans listing, which any report's change may reorder or empty. */
   gallery: "gallery",
@@ -20,6 +21,17 @@ export const CACHE_CEILING_S = 3600;
  *  hour must change the key for the first request after it to be a blocking miss. */
 export function ceilingHour(at: number = Date.now()): number {
   return Math.floor(at / (CACHE_CEILING_S * 1000));
+}
+
+/** Puts the domain's report tag and the offer's on the render that awaits this, so either clear re-renders it. It holds
+ *  `null`: the rendered page is the cache. */
+export async function taggedForReport(domain: string): Promise<void> {
+  await unstable_cache(async () => null, ["report-tag", domain], { tags: [tags.report(domain), tags.offer] })();
+}
+
+/** One offer fact, kept until a place is taken or the deadline passes, and at most the hour. A read that throws is not kept. */
+export function offerCached<T>(key: string, read: () => Promise<T>): Promise<T> {
+  return unstable_cache(read, ["offer", key], { tags: [tags.offer], revalidate: CACHE_CEILING_S })();
 }
 
 /** Never throws: outside a request there is no cache to reach, and a stored write must not read as failed because of it. */
@@ -39,6 +51,11 @@ function clear(list: readonly string[], logged: Record<string, unknown>): void {
 export function invalidateReport(domains: string | readonly string[]): void {
   const each = [...new Set(typeof domains === "string" ? [domains] : domains)];
   clear([...each.map(tags.report), tags.gallery], { domains: each.length });
+}
+
+/** Clears one domain's report and not the listing, so a press can never empty the listing's cache. */
+export function invalidateReportOnly(domain: string): void {
+  clear([tags.report(domain)], { domains: 1, press: true });
 }
 
 /** Clears the founder offer on every report: a place was taken, or the price deadline passed. */
