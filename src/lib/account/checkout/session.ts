@@ -59,8 +59,8 @@ export type CheckoutResult =
  *  could write to. Nothing is added, dropped or renamed here —
  *  `params.test.ts` asserts the key set on the frozen original and this
  *  spreads it whole. */
-function toVendorParams(p: CheckoutParams): Stripe.Checkout.SessionCreateParams {
-  return { ...p, line_items: [...p.line_items], custom_fields: [...p.custom_fields], ...(p.discounts && { discounts: [...p.discounts] }) };
+function toVendorParams({ discounts, ...p }: CheckoutParams): Stripe.Checkout.SessionCreateParams {
+  return { ...p, line_items: [...p.line_items], custom_fields: [...p.custom_fields], ...(discounts && { discounts: [...discounts] }) };
 }
 
 /** What Stripe is told to come back to. Cancel returns the buyer exactly
