@@ -1,4 +1,4 @@
-// The box's one way to add a test site, start a named test site's re-run or test write, or clear reports after a hand edit: its own secret, the owner's daily caps, and a payload no caller composes.
+// The box's one way to add or forget a test site, start a named test site's re-run or test write, or clear reports after a hand edit: its own secret, the owner's daily caps, and a payload no caller composes.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { env } from "@/lib/config/env";
@@ -7,7 +7,7 @@ import { tellOwner } from "@/lib/mail/ops/incident";
 import { parseDomain } from "@/lib/scan/domain";
 import { invalidateReport } from "@/lib/scan/report-cache";
 import { localDay, weekStartFor } from "@/lib/scan/weekly/week";
-import { addTestSite, SiteBody } from "./test-site";
+import { addTestSite, ForgetBody, forgetTestSite, SiteBody } from "./test-site";
 
 const CLAIM = "box_trigger";
 const OCCASION = "box-trigger";
@@ -19,6 +19,7 @@ const Body = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("test"), domain: z.string().min(1), date: z.iso.date().optional() }),
   z.strictObject({ kind: z.literal("revalidate"), domains: z.array(z.string().min(1)).min(1).max(50) }),
   SiteBody,
+  ForgetBody,
 ]);
 type Kind = keyof typeof CAP;
 
@@ -68,6 +69,7 @@ async function accepted(body: z.infer<typeof Body>, now: Date, send: Send): Prom
   const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
   if (minute >= 450 && minute < 510) return { status: 409, body: { error: "quiet_window" } };
   if (body.kind === "site") return addTestSite(body, now, send);
+  if (body.kind === "forget") return forgetTestSite(body, now);
   const db = dbAdmin();
   const sites = await db.from("sites").select("id, domain, timezone").eq("domain", body.domain).eq("is_test", true);
   if (sites.error !== null) throw new Error(`box trigger: could not read the site: ${sites.error.message}`);

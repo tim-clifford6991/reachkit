@@ -3,6 +3,8 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { identityAuth } from "@/lib/account/identity/auth";
+import { purgeAccount } from "@/lib/account/lifecycle";
+import { isOwnerSite } from "@/lib/account/owner";
 import { accountStore } from "@/lib/account/store";
 import { env } from "@/lib/config/env";
 import { dbAdmin } from "@/lib/db";
@@ -26,6 +28,8 @@ export const SiteBody = z.strictObject({
   zone: z.string().refine(validZone),
   place: z.string().trim().min(1).optional(),
 });
+
+export const ForgetBody = z.strictObject({ kind: z.literal("forget"), domain: z.string().refine((domain) => parseDomain(domain).ok) });
 
 /** The owner's first address with a plus tag the domain fixes, so a repeat finds the same account and the tag never spells the business. */
 function aliasOf(domain: string): string {
@@ -83,4 +87,21 @@ async function repeat(siteId: string, code: string): Promise<Answer> {
   const claimed = await dbAdmin().from("ops_events").select("id", { count: "exact", head: true }).eq("kind", "box_trigger").eq("site_id", siteId).eq("code", code);
   if (claimed.error !== null) throw new Error(`test site: could not read the claim: ${claimed.error.message}`);
   return (claimed.count ?? 0) > 0 ? { status: 429, body: { kind: "site", count: 1, cap: 1 } } : { status: 200, body: { siteId, created: false } };
+}
+
+/** Refused at 0¢ before any write unless the domain is a test site that is not the owner's own; else the account purge,
+ *  the one deleter. Not `deleteAccount`: it ends the caller's own session, and a box call has none. */
+export async function forgetTestSite(body: z.infer<typeof ForgetBody>, now: Date): Promise<Answer> {
+  const parsed = parseDomain(body.domain);
+  if (!parsed.ok) return { status: 400, body: { error: "bad_body" } };
+  const held = await dbAdmin().from("sites").select("id, user_id, is_test").eq("domain", parsed.domain);
+  if (held.error !== null) throw new Error(`test site: could not read the domain: ${held.error.message}`);
+  const site = held.data[0];
+  if (held.data.length !== 1 || site?.is_test !== true) return { status: 409, body: { error: "not_a_test_site" } };
+  if (await isOwnerSite(site.id)) return { status: 409, body: { error: "owner_site" } };
+  // Due now, so a purge that stops after the site row is finished by the account-maintenance tick.
+  const due = await dbAdmin().from("users").update({ deleted_at: now.toISOString(), purge_due_at: now.toISOString() }).eq("id", site.user_id);
+  if (due.error !== null) throw new Error(`test site: could not mark the account due: ${due.error.message}`);
+  await purgeAccount(site.user_id);
+  return { status: 200, body: { kind: "forget", domain: parsed.domain } };
 }

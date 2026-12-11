@@ -237,7 +237,7 @@ events: `weekly/refresh/subject` with `first: true` when a setup completes (`src
 `publish/verify` after a publication (`src/jobs/engine.ts`), and `scan/finish-reads` after a free
 pass that left searches unread (`src/lib/scan/run.ts`), and `lead/first-page` for each new lead (`src/lib/mail/leads/capture.ts`).
 
-#### The box's trigger: adding a test site, its re-run and test write, and clearing a report
+#### The box's trigger: adding or forgetting a test site, its re-run and test write, and clearing a report
 
 `POST /api/ops/trigger` (`src/lib/ops/trigger.ts`) sends only the two test-site events below, only
 for the one `sites` row whose domain is the body's `"domain"` and whose `is_test` is true, and
@@ -300,6 +300,13 @@ curl -sS -X POST https://reachkit.app/api/ops/trigger \
   -H "Authorization: Bearer $(cat /root/ops/reachkit/secrets/box-trigger.secret)" \
   -H 'content-type: application/json' -d '{"kind":"site","domain":"example.com","country":"GB","zone":"Europe/London","place":"Leeds"}'
 ```
+
+**Forgetting a test site.** `{"kind":"forget","domain":"<domain>"}` marks the test site's account due for purge now and
+runs the account purge (`purgeAccount`, the one deleter) at once: its `users` and `auth.users` rows, its site and every row the purge names,
+with no mail to anyone and 0¢. After the shared refusals, before any write: no test site with that domain 409
+`not_a_test_site`, the owner's own site (its account is an `OWNER_EMAILS` address) 409 `owner_site`. Done is 200
+`{kind, domain}`, and the site no longer counts against the four test sites. A purge that stops part way answers 503, and the
+account-maintenance tick finishes it.
 
 Never `-v`, never `echo` the secret, never put it in a command logged to an issue. To rotate it, write a
 new value to the box file (`umask 077; openssl rand -hex 32 > …`), then follow "Rotating a secret"

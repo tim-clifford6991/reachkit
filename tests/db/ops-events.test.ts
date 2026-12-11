@@ -2,6 +2,7 @@
 //
 // A `db`-project suite (`scripts/live-schema-tests.mjs`), run against `scripts/db-substrate/` in CI's `schema · RLS` gate.
 import { execFileSync } from "node:child_process";
+import { readdirSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { SETTINGS_READS_SQL } from "../../scripts/daily-check/settings-reads.mjs";
@@ -9,7 +10,7 @@ import { applyEnvFixture } from "../mail/env-fixture";
 import { REST_URL, SERVICE_ROLE_KEY, loopbackFetch, psql, psqlRows } from "./substrate";
 
 const MIGRATIONS = path.resolve(import.meta.dirname, "../../supabase/migrations");
-const APPLIED = ["00000000000001_baseline.sql", "00000000000002_rls.sql", "00000000000004_sites_timezone_column.sql", "20260906090000_users_billing_columns.sql", "20260906090200_sites_provisioning_columns.sql", "20260906120000_users_subscription_columns.sql", "20260906130000_sites_setup.sql", "20260903080000_fetches.sql", "20260909200000_fetches_daily_spend.sql", "20260910090000_fetches_money.sql", "20260918120000_fetches_site_spend.sql", "20261103150000_jobs_ops_events.sql", "20261002120000_sites_market.sql", "20261007120000_sites_locale.sql", "20261127120000_jobs_box_trigger_claims.sql", "20261205120000_sites_is_test.sql"];
+const APPLIED = readdirSync(MIGRATIONS).filter((file) => file.endsWith(".sql")).sort();
 
 function run(sql: string): void {
   psql(["-v", "ON_ERROR_STOP=1", "-c", sql]);
@@ -36,6 +37,8 @@ beforeAll(async () => {
   events = await import("@/lib/ops/events");
   trigger = await import("@/lib/ops/trigger");
   resetSchema();
+  // Supabase's own default, so the purge reaches every table as it does in production.
+  run("alter default privileges in schema public grant all on tables to service_role;");
   for (const file of APPLIED) psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, file)]);
   run("NOTIFY pgrst, 'reload schema';");
   execFileSync("sleep", ["0.3"]); // PostgREST's schema-cache reload is async.
@@ -134,6 +137,19 @@ describe("the box trigger adds a test site", () => {
     expect([value(`select count(*) from users where id = '${USER}';`), sent.length]).toEqual(["0", 0]);
     await Promise.all([call("new.example.com"), call("new.example.com")]);
     expect([value(`select count(*) from users where id = '${USER}';`), value("select count(*) from sites where domain = 'new.example.com' and is_test;"), sent]).toEqual(["1", "1", [`first:${value("select id from sites where domain = 'new.example.com';")}`]]);
+  });
+
+  it("forgets a test site through the purge, and refuses the owner's site and a customer's with nothing deleted; the account holds no other site", async () => {
+    const gone: string[] = [], USER = "00000000-0000-4000-8000-0000000000c1", rows = () => [Number(value("select count(*) from users;")), Number(value("select count(*) from sites;"))];
+    (await import("@/lib/account/identity/auth")).setIdentityAuth({ deleteUser: async (id: string) => (gone.push(id), { ok: true }) } as unknown as import("@/lib/account/identity/auth").IdentityAuth);
+    const forget = (domain: string) => trigger.boxTrigger({ authorization: "Bearer s", secret: "s", read: async () => JSON.stringify({ kind: "forget", domain }), now: new Date("2026-11-10T12:00:00Z"), send: async () => {} });
+    // One site an account (`sites_one_per_user`), so the purge reaches no site but the test site checked.
+    expect(() => run(`insert into sites (user_id, domain) values ('${USER}', 'held.example.com');`)).toThrow(/sites_one_per_user/);
+    const before = rows();
+    expect([await forget(DOMAIN), await forget("customer.example.com")]).toMatchObject([{ status: 409, body: { error: "owner_site" } }, { status: 409, body: { error: "not_a_test_site" } }]);
+    expect([rows(), gone]).toEqual([before, []]);
+    expect(await forget("new.example.com")).toMatchObject({ status: 200 });
+    expect([value(`select count(*) from users where id = '${USER}';`), value("select count(*) from sites where domain = 'new.example.com';"), rows(), gone]).toEqual(["0", "0", [before[0]! - 1, before[1]! - 1], [USER]]);
   });
 });
 
