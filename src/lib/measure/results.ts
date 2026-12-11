@@ -3,7 +3,7 @@
 // mail's results both read it. Pure; a week no healthy pass read is a gap, never 0.
 import { PROPERTY_NEW_D } from "@/lib/config/constants";
 import { googleStateOf } from "@/lib/measure/ladder";
-import { addressOf, FIRST_PAGE_PLACES, googleRead, linkedByIn, searchRowsFor, type PlaceReport } from "@/lib/measure/page-reading";
+import { addressOf, FIRST_PAGE_PLACES, googleRead, linkedByIn, ownPlaceIn, searchRowsFor, type PlaceReport } from "@/lib/measure/page-reading";
 import { contentOf, standingAt, type ContentModel, type PublishedPage, type PublishedRead } from "@/lib/measure/published";
 import { classifyReferences, namesOrLinks, namesSite as textNamesSite } from "@/lib/measure/drivers";
 import { newestSet } from "@/lib/market/prompts/rate";
@@ -92,7 +92,7 @@ export interface Tile {
   /** The "of" line: a count (with the pages not checked yet, on Google), not counted yet, or no live page yet; on Visits, its
    *  window (from `since` while shorter than 28 days), unread, or not seen on WordPress. */
   of:
-    | { kind: "count"; m: number; u?: number }
+    | { kind: "count"; m: number; u?: number; first?: number }
     | { kind: "due" }
     | { kind: "none" }
     | { kind: "window"; since: Date | null }
@@ -286,6 +286,9 @@ export function tilesOf(a: {
 
   // On Google: the figure is the Google list's; the weeks before are rebuilt from each page's first date on Google.
   const g = a.lists.google;
+  // Pages on the first page for their own search, at the latest healthy Monday check.
+  const checked = passes.filter((pass) => pass.healthy).at(-1);
+  const first = checked === undefined ? null : pagesOnPageOne(checked, a.pages);
   const googleValue = (pass: TilePass): number | null => (pass === latest ? g.on : onGoogleIn(pass, a.pages));
   const google: Tile =
     g.live === 0
@@ -295,7 +298,7 @@ export function tilesOf(a: {
         : {
             key: "google",
             n: g.on,
-            of: { kind: "count", m: g.live, u: g.unchecked },
+            of: { kind: "count", m: g.live, u: g.unchecked, ...(first === null ? {} : { first: first.n }) },
             shown: g.shown,
             change: latest === undefined ? null : weeklyChange(passes, g.on, googleValue),
             series: seriesOf(passes, a.week, googleValue),
@@ -374,17 +377,21 @@ export function serpReadOf(passes: readonly TilePass[], pages: readonly TilePage
   return new Set(pages.flatMap((page) => (standingAt(page, at) && page.search !== null && searchRowsFor(healthy.report, page.search, { tracked: false }).kind !== "unmeasured" ? [page.id] : [])));
 }
 
-/** How many of the site's pages one week's own results-page reads hold on Google's page one for their own question, of the pages it read; `null` where it read none.
+/** How many pages live at a pass its own results-page reads hold on Google's first page for their own search, of those it read; `null` where it read none.
  *  The stored weekly read alone, no Search Console, so a hosted and a WordPress site count alike. */
-export function pagesOnPageOne(report: { pageQuestions: { rows: readonly { publicationId: string; liveUrl: string; organic?: readonly { url: string; position: number }[] | null }[] } | null } | null): { n: number; of: number } | null {
-  const read = new Map<string, boolean>();
-  for (const row of report?.pageQuestions?.rows ?? []) {
-    if (row.organic == null) continue;
-    const own = addressOf(row.liveUrl);
-    const on = row.organic.some((hit) => hit.position <= FIRST_PAGE_PLACES && addressOf(hit.url) === own);
-    read.set(row.publicationId, read.get(row.publicationId) === true || on);
+export function pagesOnPageOne(pass: TilePass, pages: readonly TilePage[]): { n: number; of: number } | null {
+  const at = new Date(pass.at);
+  let n = 0;
+  let of = 0;
+  for (const page of pages) {
+    if (!standingAt(page, at) || page.search === null || page.liveUrl === null) continue;
+    const rows = searchRowsFor(pass.report, page.search, { tracked: false });
+    if (rows.kind === "unmeasured" || rows.value.serp === null) continue;
+    of += 1;
+    const place = ownPlaceIn({ ...rows.value, ranked: [] }, [page.liveUrl]);
+    if (place !== null && place.value <= FIRST_PAGE_PLACES) n += 1;
   }
-  return read.size === 0 ? null : { n: [...read.values()].filter(Boolean).length, of: read.size };
+  return of === 0 ? null : { n, of };
 }
 
 /** On Google's counts: the rule each row of its detail is also given (`googleStateOf`). */

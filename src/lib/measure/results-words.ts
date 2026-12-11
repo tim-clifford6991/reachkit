@@ -55,7 +55,10 @@ export function ofWords(tile: Tile, f: Pick<TileFormat, "count" | "date">): Said
       return of.since === null ? { text: "overview.tile.visits.of" } : { text: "overview.tile.visits.since", vars: { date: f.date(of.since) } };
   }
   const m = f.count(of.m);
-  if (tile.key === "google" && (of.u ?? 0) > 0) return { text: "overview.tile.google.of.unchecked", vars: { m, u: f.count(of.u!) } };
+  // Pages on the first page join the line once a Monday check read a page's own search; 0 is said as 0.
+  const first = of.first === undefined ? null : f.count(of.first);
+  if (tile.key === "google" && (of.u ?? 0) > 0) return first === null ? { text: "overview.tile.google.of.unchecked", vars: { m, u: f.count(of.u!) } } : { text: "overview.tile.google.of.unchecked.first", vars: { m, u: f.count(of.u!), n: first } };
+  if (tile.key === "google" && first !== null) return { text: "overview.tile.google.of.first", vars: { m, n: first } };
   if (tile.key === "pages") return { text: "overview.tile.pages.of", vars: { total: m } };
   return { text: OF[tile.key === "ai" ? "ai" : "google"], vars: { m } };
 }
