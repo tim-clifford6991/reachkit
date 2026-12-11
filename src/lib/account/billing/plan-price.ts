@@ -1,4 +1,5 @@
-// A customer's own plan, read from their Stripe subscription: what they pay, whether it is the launch Price, and when it started.
+// A customer's own plan, read from their Stripe subscription: what they pay, whether it is the launch offer, and when it started.
+import { LAUNCH_COUPON_ID } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { stripe } from "../stripe/client";
 import { billingStore } from "./store";
@@ -10,10 +11,13 @@ export async function planOf(subscriptionId: string | null): Promise<PlanPrice |
   if (subscriptionId === null) return null;
   try {
     // Bounded, so a slow Stripe drops the price line instead of holding the sign-in mail.
-    const subscription = await stripe().subscriptions.retrieve(subscriptionId, {}, { timeout: 5000, maxNetworkRetries: 0 });
+    const subscription = await stripe().subscriptions.retrieve(subscriptionId, { expand: ["discounts.source.coupon"] }, { timeout: 5000, maxNetworkRetries: 0 });
     const price = subscription.items.data[0]?.price;
     if (price?.unit_amount == null) return null;
-    return { cents: price.unit_amount, launch: price.id === env.STRIPE_PRICE_ID, startedAt: new Date(subscription.start_date * 1000) };
+    // Launch is either the old €49 Price or the list Price carrying the launch coupon; both are charged the discounted amount.
+    const offer = (subscription.discounts ?? []).flatMap((d) => (typeof d === "object" && typeof d.source.coupon === "object" && d.source.coupon?.id === LAUNCH_COUPON_ID ? [d.source.coupon] : []))[0];
+    const cents = price.unit_amount - (offer?.amount_off ?? 0);
+    return { cents, launch: price.id === env.STRIPE_PRICE_ID || offer !== undefined, startedAt: new Date(subscription.start_date * 1000) };
   } catch {
     return null;
   }

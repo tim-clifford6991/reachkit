@@ -4,6 +4,8 @@
 export const FOUNDING_ENDS_AT = "2027-01-01T00:00:00Z" as const;
 /** What a new customer pays a month once the launch has ended. */
 export const LIST_PRICE_EUR_CENTS = 7900 as const;
+/** The Stripe coupon, 3000 cents off forever, that sells the list Price at `PRICE_EUR_CENTS` in the launch; made by hand in both modes, its name is the line Stripe's page shows. */
+export const LAUNCH_COUPON_ID = "launch-offer" as const;
 /** Every buyer may ask for their first payment back this many days after it, refunded by hand. */
 export const GUARANTEE_DAYS = 30 as const;
 /** The founder's extras go to this many live paid checkouts started before `FOUNDING_ENDS_AT`; never raised, never freed. */

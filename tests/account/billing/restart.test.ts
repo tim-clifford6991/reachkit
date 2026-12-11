@@ -119,12 +119,13 @@ describe("Start Again opens one Checkout on the account's customer at the day's 
   const back = () => new URL("/app/settings/account", env.NEXT_PUBLIC_APP_URL).toString();
 
   it.each([
-    ["launch", NOW, () => env.STRIPE_PRICE_ID],
-    ["standing", new Date("2027-01-02T00:00:00.000Z"), () => env.STRIPE_LIST_PRICE_ID],
-  ] as const)("in the %s phase", async (_, at, price) => {
+    ["launch", NOW, [{ coupon: "launch-offer" }]],
+    ["standing", new Date("2027-01-02T00:00:00.000Z"), undefined],
+  ] as const)("in the %s phase", async (_, at, discounts) => {
     vi.setSystemTime(at);
     expect((await startAgain("u1", back())).kind).toBe("checkout");
-    expect(vendor.created).toEqual([expect.objectContaining({ customer: "cus_u1", line_items: [{ price: price(), quantity: 1 }], metadata: { originKind: "restart", userId: "u1" }, success_url: `${back()}?restarted=1`, cancel_url: back() })]);
+    expect(vendor.created).toEqual([expect.objectContaining({ customer: "cus_u1", line_items: [{ price: env.STRIPE_LIST_PRICE_ID, quantity: 1 }], metadata: { originKind: "restart", userId: "u1" }, success_url: `${back()}?restarted=1`, cancel_url: back() })]);
+    expect((vendor.created[0] as { discounts?: unknown }).discounts).toEqual(discounts);
   });
 
   it("back on Settings after paying, the paid restart is applied on the account's own customer, and only there", async () => {

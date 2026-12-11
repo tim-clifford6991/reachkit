@@ -8,16 +8,16 @@
 // against an asserted object rather than an argument at a call site.
 //
 // `automatic_tax: { enabled: false }` is DECISIONS' 2026-08-28 ruling — no
-// Stripe Tax at launch — and `allow_promotion_codes: false` is REQ-022
-// criterion 3's "exactly one" plan: a promotion code is a second price.
+// Stripe Tax at launch. No `allow_promotion_codes`: Stripe refuses it beside
+// `discounts`, and left out it shows no code field (REQ-022 c3, one plan).
 //
 // **Frozen, and asserted key by key.** `tests/account/checkout/params.test.ts`
 // asserts the object has exactly these keys, so a field added here fails
 // until somebody says what it asks the buyer for.
-import { PRICE_CURRENCY } from "@/lib/config/constants";
+import { LAUNCH_COUPON_ID, PRICE_CURRENCY } from "@/lib/config/constants";
 import { offerSlots, phaseAt, priceAt } from "@/lib/account/offer/launch";
+import { env } from "@/lib/config/env";
 import { copy } from "@/lib/presentation/copy";
-import { priceIdAt } from "./price-id";
 
 export interface CheckoutParams {
   readonly mode: "subscription";
@@ -32,8 +32,8 @@ export interface CheckoutParams {
   // creates the customer either way, which is what `record.ts` reads back.
   readonly phone_number_collection: { readonly enabled: false };
   readonly custom_fields: readonly [];
-  /** REQ-022 c3 — one plan, so no code that makes a second one. */
-  readonly allow_promotion_codes: false;
+  /** Launch only: the list Price less the launch coupon, so Stripe's page shows the list price, the offer's name and what is paid. */
+  readonly discounts?: readonly [{ readonly coupon: typeof LAUNCH_COUPON_ID }];
   /** REQ-022 c4 — the same currency wherever the buyer is. */
   readonly currency: typeof PRICE_CURRENCY;
   /** Words beside Subscribe, not a field: the guarantee, led in the launch by the lock Stripe's page cannot show. */
@@ -48,26 +48,26 @@ function submitMessage(at: Date, restart: boolean): string {
 }
 
 /** Built once per call rather than at module load: the Price binding is read
- *  when checkout runs, and chosen by `at`, the moment checkout starts. */
+ *  when checkout runs, and the discount chosen by `at`, the moment checkout starts. */
 export function checkoutParams(at: Date, restart = false): CheckoutParams {
   return Object.freeze({
     mode: "subscription",
     line_items: Object.freeze([
-      Object.freeze({ price: priceIdAt(at), quantity: 1 as const }),
+      Object.freeze({ price: env.STRIPE_LIST_PRICE_ID, quantity: 1 as const }),
     ] as const),
+    ...(phaseAt(at).phase === "launch" && { discounts: Object.freeze([Object.freeze({ coupon: LAUNCH_COUPON_ID })] as const) }),
     billing_address_collection: "auto",
     tax_id_collection: Object.freeze({ enabled: false as const }),
     automatic_tax: Object.freeze({ enabled: false as const }),
     phone_number_collection: Object.freeze({ enabled: false as const }),
     custom_fields: Object.freeze([] as const),
-    allow_promotion_codes: false,
     currency: PRICE_CURRENCY,
     custom_text: Object.freeze({ submit: Object.freeze({ message: submitMessage(at, restart) }) }),
   } as const);
 }
 
-/** The key set, named once, so "exactly these and no more" is one list the
- *  test reads rather than a list the test repeats. */
+/** The key set after the launch, named once, so "exactly these and no more" is one list the
+ *  test reads rather than a list the test repeats; the launch adds `discounts`. */
 export const CHECKOUT_PARAM_KEYS: readonly (keyof CheckoutParams)[] = Object.freeze([
   "mode",
   "line_items",
@@ -76,7 +76,6 @@ export const CHECKOUT_PARAM_KEYS: readonly (keyof CheckoutParams)[] = Object.fre
   "automatic_tax",
   "phone_number_collection",
   "custom_fields",
-  "allow_promotion_codes",
   "currency",
   "custom_text",
 ] as const);
