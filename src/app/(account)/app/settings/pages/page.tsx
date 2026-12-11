@@ -1,5 +1,5 @@
 // `docs/SPEC.md §4 Settings has three tabs`: Settings › Pages, at `/app/settings/pages`, plate F2: Publishing on the
-// left from `lg`, and on the right what the writer already knows, the mail, and the links. Each card streams in on its
+// left from `lg`, and on the right the mail and the links. Each card streams in on its
 // own reads, and one that failed leaves only its card on the error line.
 import type React from "react";
 import { Suspense } from "react";
@@ -7,7 +7,6 @@ import type { Metadata } from "next";
 import { copy } from "@/lib/presentation/copy";
 import { readInFlight } from "../../_shell/provider";
 import { CardSkeleton } from "../../_shell/skeletons";
-import { readBusiness } from "../business-provider";
 import { readLinkMap, readSettings } from "../provider";
 import { readsLanded } from "../model";
 import { nextPageOf } from "../next-page";
@@ -16,7 +15,6 @@ import { ANCHORED, SETTINGS_ANCHOR } from "../tabs";
 import { recorded } from "@/lib/ops/events";
 import { Part } from "../../_shell/Part";
 import { partWords } from "../../_shell/words";
-import { KnownContentPanel } from "../panels/KnownContentPanel";
 import { LinkMapPanel } from "../panels/LinkMapPanel";
 import { NotificationsPanel } from "../panels/NotificationsPanel";
 import { PublishingPanel } from "../panels/PublishingPanel";
@@ -35,11 +33,6 @@ export default function SettingsPagesTab(): React.JSX.Element {
         </Part>
       </div>
       <div className={CARD_COLUMN}>
-        <Part testId="settings-known-content-failed" words={partWords()}>
-          <Suspense fallback={<CardSkeleton testId="settings-known-content-skeleton" rows={1} />}>
-            <Known />
-          </Suspense>
-        </Part>
         <div id={SETTINGS_ANCHOR.mail} className={ANCHORED}>
           <Part testId="settings-mail-failed" words={partWords()}>
             <Suspense fallback={<CardSkeleton testId="settings-mail-skeleton" />}>
@@ -70,8 +63,4 @@ async function LinkMap(): Promise<React.JSX.Element> {
 
 async function Mail(): Promise<React.JSX.Element> {
   return <NotificationsPanel settings={readsLanded(await recorded(readSettings(), "settings"), "notify", "card", "publishing")} words={notificationsWords()} />;
-}
-
-async function Known(): Promise<React.JSX.Element> {
-  return <KnownContentPanel known={(await recorded(readBusiness(), "business")).known} />;
 }
