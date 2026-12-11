@@ -60,7 +60,7 @@ export type CheckoutResult =
  *  `params.test.ts` asserts the key set on the frozen original and this
  *  spreads it whole. */
 function toVendorParams(p: CheckoutParams): Stripe.Checkout.SessionCreateParams {
-  return { ...p, line_items: [...p.line_items], custom_fields: [...p.custom_fields] };
+  return { ...p, line_items: [...p.line_items], custom_fields: [...p.custom_fields], ...(p.discounts && { discounts: [...p.discounts] }) };
 }
 
 /** What Stripe is told to come back to. Cancel returns the buyer exactly

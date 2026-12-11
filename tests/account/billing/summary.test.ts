@@ -14,12 +14,12 @@ import { applyEnvFixture } from "../../mail/env-fixture";
 
 applyEnvFixture();
 
-const { billingSummary, setBillingStore } = await import("@/lib/account/billing");
+const { billingSummary, planOf, setBillingStore } = await import("@/lib/account/billing");
 const { PRICE_COPY_KEYS } = await import("@/lib/account/checkout/copy-keys");
 const { setStripe } = await import("@/lib/account/stripe/client");
 const { COPY } = await import("@/lib/presentation/copy");
 const { memoryBillingStore, newMemoryBilling, account } = await import("./memory-store");
-const { newStripeDouble, stripeDouble } = await import("../stripe-double");
+const { newStripeDouble, stripeDouble, subscriptionDouble } = await import("../stripe-double");
 
 let state = newMemoryBilling();
 let vendor = newStripeDouble();
@@ -145,5 +145,19 @@ describe("what it says when it cannot answer", () => {
     expect(await billingSummary("nobody")).toEqual({ ok: false, reason: "no_account" });
     state.failAccountRead = true;
     expect(await billingSummary("u1")).toEqual({ ok: false, reason: "store" });
+  });
+});
+
+describe("a launch customer reads the same on the old €49 Price and on the list Price with the launch coupon", () => {
+  const sub = (id: string, priceId: string, cents: number, coupons: { id: string; amount_off: number }[]) =>
+    vendor.subscriptions.set(id, { ...subscriptionDouble({ id, customer: "cus_u1", periodEnd: PAID_THROUGH, price: { id: priceId, unit_amount: cents, startedAt: PAID_THROUGH } }), discounts: coupons.map((coupon) => ({ source: { type: "coupon", coupon } })) });
+
+  it("pays 4900 as a launch customer either way, and 7900 on the plain list Price", async () => {
+    sub("sub_old", "price_fixture", 4900, []);
+    sub("sub_coupon", "price_list_fixture", 7900, [{ id: "launch-offer", amount_off: 3000 }]);
+    sub("sub_list", "price_list_fixture", 7900, []);
+    expect(await planOf("sub_old")).toMatchObject({ cents: 4900, launch: true });
+    expect(await planOf("sub_coupon")).toMatchObject({ cents: 4900, launch: true });
+    expect(await planOf("sub_list")).toMatchObject({ cents: 7900, launch: false });
   });
 });
