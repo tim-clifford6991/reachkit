@@ -43,7 +43,6 @@ import { withheldReportPassages } from "@/lib/generate/pipeline/report-scope";
 import { withheldMeasurements } from "@/lib/generate/rules/brief";
 import { ownMeasurementIn } from "@/lib/generate/rules/figures";
 import { storedStructure, structureDefects, type StructureDefect } from "@/lib/generate/rules/structure";
-import { RESTORE_EARNING } from "@/lib/publish/machine/table";
 import { takenDownByCustomer } from "@/lib/publish/take-down/standing";
 import { measured } from "@/lib/measure/measured";
 import { canonicalUrl, googleRead, readingOf, type PageReading } from "@/lib/measure/page-reading";
@@ -135,7 +134,9 @@ export interface RefreshInputs {
   pools: RefreshPools;
 }
 
-const squashed = (text: string): string => text.replace(/\s+/g, " ").trim().toLowerCase();
+function squashed(text: string): string {
+  return text.replace(/\s+/g, " ").trim().toLowerCase();
+}
 
 /** Whether the market pool holds a fact newer than this version of the page; a changed business fact is corrected in
  *  place (`@/lib/fact-changes`), never refreshed. */
@@ -143,7 +144,9 @@ function hasNewerFact(page: OwnLivePage, pools: RefreshPools): boolean {
   const since = page.publishedAt.getTime();
   const cited = new Set(page.marketFacts.map((fact) => fact.url));
   const carried = new Set(page.marketFacts.map((fact) => squashed(fact.passage)));
-  return pools.market.some((fact) => fact.readAt.getTime() > since && cited.has(fact.url) && !carried.has(squashed(fact.passage)));
+  return pools.market.some(
+    (fact) => fact.readAt.getTime() > since && cited.has(fact.url) && !carried.has(squashed(fact.passage))
+  );
 }
 
 /** The best place the page's own address holds for its search in the stored ranked rows, or `null`. */
@@ -151,7 +154,9 @@ export function ownPlace(page: Pick<OwnLivePage, "url" | "row">, pools: Pick<Ref
   const search = squashed(page.row.targetQuery ?? "");
   if (search === "") return null;
   const address = canonicalUrl(page.url);
-  const places = (pools.ranked ?? []).filter((row) => squashed(row.keyword) === search && canonicalUrl(row.url) === address).map((row) => row.position);
+  const places = (pools.ranked ?? [])
+    .filter((row) => squashed(row.keyword) === search && canonicalUrl(row.url) === address)
+    .map((row) => row.position);
   return places.length === 0 ? null : Math.min(...places);
 }
 
@@ -212,7 +217,12 @@ export function refreshCauseOf(page: OwnLivePage, pools: RefreshPools, at: Date)
 
 /** A live page of ours whose reading holds no Found step `UNSEEN_AFTER_DAYS` after its version went live. */
 export function unseenDue(page: OwnLivePage, at: Date): boolean {
-  return page.found === false && page.takenDown !== true && page.row.targetQuery !== null && at.getTime() - page.publishedAt.getTime() >= UNSEEN_AFTER_DAYS * DAY_MS;
+  return (
+    page.found === false &&
+    page.takenDown !== true &&
+    page.row.targetQuery !== null &&
+    at.getTime() - page.publishedAt.getTime() >= UNSEEN_AFTER_DAYS * DAY_MS
+  );
 }
 
 /** For each page `unseenDue`, a `link` refresh of its cluster's best-placed found sibling the customer left alone,
@@ -370,7 +380,6 @@ interface PublicationRow {
   id: string;
   live_url: string | null;
   published_at: string | null;
-  unpublished_at: string | null;
   destination?: string;
   search_reading?: unknown;
   drafts: {
@@ -403,12 +412,11 @@ export async function ownLivePages(siteId: string, indexStateOf: ReturnType<type
   const client = untyped();
   const live = await client
     .from<PublicationRow>("publications")
-    .select(`id, live_url, published_at, unpublished_at, destination, search_reading, drafts(title, body_md, meta, transitions, opportunities(${COLUMNS}))`)
+    .select(`id, live_url, published_at, destination, search_reading, drafts(title, body_md, meta, transitions, opportunities(${COLUMNS}))`)
     .eq("site_id", siteId)
     .not("published_at", "is", null)
     .not("live_url", "is", null)
-    // Live, or taken down with no outcome: a move, or a restore whose time the floor counts from.
-    .or("unpublished_at.is.null,unpublish_outcome.is.null")
+    .is("unpublished_at", null)
     .order("published_at", { ascending: true });
   if (live.error) throw new Error(`refresh: reading publications for ${siteId}: ${live.error.message}`);
 
@@ -446,12 +454,6 @@ export async function ownLivePages(siteId: string, indexStateOf: ReturnType<type
     if (publication.live_url === null || publication.published_at === null || opportunity === null) continue;
     if (typeof opportunity.family !== "string" || typeof opportunity.id !== "string") continue;
     const url = now(publication.live_url);
-    // A restore took this update down for the version before it: the floor counts from then, so it is not planned straight back.
-    if (typeof publication.unpublished_at === "string") {
-      const held = pages.get(url), at = (publication.drafts?.transitions as { reason?: string; at?: string }[] | undefined)?.filter((move) => move.reason === RESTORE_EARNING).at(-1)?.at;
-      if (held !== undefined && at !== undefined && Date.parse(at) > held.publishedAt.getTime()) held.publishedAt = new Date(at);
-      continue;
-    }
     // A retarget of one of ours moved it to an address of its own: the page there is still ours.
     if (opportunity.family === "write" || opportunity.family === "earn" || isRetarget(readOpportunity(opportunity))) ours.add(url);
     // A fix of a page's metadata is not a version of its content.
