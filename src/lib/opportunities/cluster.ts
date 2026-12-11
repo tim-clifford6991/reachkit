@@ -6,7 +6,7 @@ import { SAME_TOPIC_SHARED_ADDRESSES, TOPIC_FIT } from "@/lib/config/constants";
 import { marketTokens, type MarketWords } from "@/lib/market/infer/terms";
 import { contentTokens, GENERIC_TOKENS, ownBrandTokens, stemKey } from "@/lib/market/questions/select";
 import { googleWrapper, registrableDomain, resolvedOf } from "@/lib/market/rivals/domains";
-import { canonicalUrl } from "@/lib/measure/page-reading";
+import { canonicalUrl, EARNING, googleRead, readingOf } from "@/lib/measure/page-reading";
 import type { StoredReport } from "@/lib/scan/report";
 import type { Candidate } from "./derive/candidate";
 import { isOwnRefresh, qualifiesForADay, type Family, type Opportunity, type OpportunityType, type Winnability } from "./types";
@@ -16,32 +16,34 @@ export function queryKey(query: string): string {
   return query.trim().toLowerCase();
 }
 
+type Report = Pick<StoredReport, "questions" | "serps"> & Partial<Pick<StoredReport, "pageQuestions">>;
+/** Each question the report bought a measured results page for, with that page. */
+const boughtOf = (report: Report) => (report.questions?.kind !== "measured" ? [] : report.questions.value.flatMap((question, index, _, serp = report.serps?.[index]) => (serp?.kind === "measured" ? [[question, serp.value] as const] : [])));
+
 /** The same top tens with each result's domain, address, title and local pack: what kind of business answers a search. */
-export function topTenRowsOf(
-  report: Pick<StoredReport, "questions" | "serps">
-): Map<string, { rows: { domain: string; url: string; title: string }[]; localPack: boolean }> {
-  const topTens = new Map<string, { rows: { domain: string; url: string; title: string }[]; localPack: boolean }>();
-  if (report.questions?.kind !== "measured") return topTens;
-  report.questions.value.forEach((question, index) => {
-    const serp = report.serps?.[index];
-    if (serp === undefined || serp.kind !== "measured") return;
-    const rows = resolvedOf(serp.value.organic.slice(0, 10)).map(({ domain, url, title }) => ({ domain, url, title }));
-    if (rows.length > 0) topTens.set(queryKey(question.search.keyword), { rows, localPack: (serp.value.localPack ?? []).length > 0 });
-  });
+export function topTenRowsOf(report: Report): Map<string, { rows: { domain: string; url: string; title: string }[]; localPack: boolean }> {
+  return new Map(boughtOf(report).flatMap(([question, serp]) => {
+    const rows = resolvedOf(serp.organic.slice(0, 10)).map(({ domain, url, title }) => ({ domain, url, title }));
+    return rows.length === 0 ? [] : [[queryKey(question.search.keyword), { rows, localPack: (serp.localPack ?? []).length > 0 }] as const];
+  }));
+}
+
+/** The top ten a report bought for each question and each page question, as canonical addresses by `queryKey`; an unmeasured SERP has none. */
+export function topTensOf(report: Report): Map<string, readonly string[]> {
+  const topTens = new Map<string, readonly string[]>();
+  const read: [string, readonly { url: string }[]][] = [...boughtOf(report).map(([question, serp]): [string, readonly { url: string }[]] => [question.search.keyword, serp.organic]), ...(report.pageQuestions?.rows ?? []).map((row): [string, readonly { url: string }[]] => [row.question.search, row.organic ?? []])];
+  for (const [search, organic] of read) {
+    const urls = organic.slice(0, 10).filter((row) => googleWrapper(row.url) === null).map((row) => canonicalUrl(row.url));
+    if (urls.length > 0 && !topTens.has(queryKey(search))) topTens.set(queryKey(search), urls);
+  }
   return topTens;
 }
 
-/** The top ten a report bought for each question, as canonical addresses by `queryKey`; an unmeasured SERP has none. */
-export function topTensOf(report: Pick<StoredReport, "questions" | "serps">): Map<string, readonly string[]> {
-  const topTens = new Map<string, readonly string[]>();
-  if (report.questions?.kind !== "measured") return topTens;
-  report.questions.value.forEach((question, index) => {
-    const serp = report.serps?.[index];
-    if (serp === undefined || serp.kind !== "measured") return;
-    const urls = serp.value.organic.slice(0, 10).filter((row) => googleWrapper(row.url) === null).map((row) => canonicalUrl(row.url));
-    if (urls.length > 0) topTens.set(queryKey(question.search.keyword), urls);
-  });
-  return topTens;
+/** Each live page's search to the searches Google already shows it for above `EARNING.offered.min` with
+ *  `EARNING.offered.impressions`: one question with it. Places 8–30 stay earned new-page topics (SPEC §6). */
+export function shownFor(pages: readonly { search: string | null; reading: unknown }[]): Map<string, ReadonlySet<string>> {
+  const { min, impressions } = EARNING.offered;
+  return new Map(pages.flatMap(({ search, reading }) => (search === null ? [] : [[queryKey(search), new Set((googleRead(readingOf(reading)?.google)?.queries ?? []).filter((q) => q.position > 0 && q.position < min && q.impressions >= impressions).map((q) => queryKey(q.query)))] as const])));
 }
 
 /** Whether two top tens make their searches one topic. */
@@ -53,13 +55,15 @@ export function shareATopTen(a: readonly string[], b: readonly string[]): boolea
 /** What `sameTopic` reads of a row. */
 export type TopicOf = Pick<Opportunity, "targetQuery" | "clusterKey" | "absorbedQueries">;
 
-/** Whether two rows are one topic: one cluster key, one search, a search the other absorbed, or shared top tens. */
-export function sameTopic(a: TopicOf, b: TopicOf, topTens: ReadonlyMap<string, readonly string[]>): boolean {
+/** Whether two rows are one topic: one cluster key, one search, a search the other absorbed or Google shows the other's
+ *  live page for (`shownFor`), or shared top tens. */
+export function sameTopic(a: TopicOf, b: TopicOf, topTens: ReadonlyMap<string, readonly string[]>, shown?: ReadonlyMap<string, ReadonlySet<string>>): boolean {
   if (a.clusterKey !== null && a.clusterKey === b.clusterKey) return true;
   if (a.targetQuery === null || b.targetQuery === null) return false;
   const [qa, qb] = [queryKey(a.targetQuery), queryKey(b.targetQuery)];
   if (qa === qb) return true;
   if (a.absorbedQueries.some((q) => queryKey(q) === qb) || b.absorbedQueries.some((q) => queryKey(q) === qa)) return true;
+  if (shown?.get(qa)?.has(qb) || shown?.get(qb)?.has(qa)) return true;
   const [ta, tb] = [topTens.get(qa), topTens.get(qb)];
   return ta !== undefined && tb !== undefined && shareATopTen(ta, tb);
 }
@@ -74,13 +78,14 @@ export async function answeredHere(siteId: string, own: Pick<Opportunity, "id" |
 /** B1's one-question join: `sameTopic`, or one market-aware cluster key; given no market, only `sameTopic`. */
 export function oneQuestion(a: {
   topTens: ReadonlyMap<string, readonly string[]>;
+  shown?: ReadonlyMap<string, ReadonlySet<string>>;
   market: (MarketWords & { rivals?: readonly { domain: string }[] }) | null;
   brandTokens: readonly string[];
 }): (x: TopicOf, y: TopicOf) => boolean {
   const rivals = (a.market?.rivals ?? []).map((rival) => (registrableDomain(rival.domain) ?? rival.domain).split(".")[0] ?? "");
   const keys = new Map<TopicOf, string | null>();
   const keyOf = (o: TopicOf) => keys.get(o) ?? keys.set(o, a.market === null ? null : clusterKey(o.targetQuery, [...a.brandTokens, ...rivals], a.market)).get(o)!;
-  return (x, y) => sameTopic(x, y, a.topTens) || (keyOf(x) !== null && keyOf(x) === keyOf(y));
+  return (x, y) => sameTopic(x, y, a.topTens, a.shown) || (keyOf(x) !== null && keyOf(x) === keyOf(y));
 }
 
 /** The open new-page rows a just-drafted page repeats, folded in so no evening drafts the question again in other words. */

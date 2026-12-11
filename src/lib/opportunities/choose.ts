@@ -5,7 +5,7 @@ import { closestKnown, pageScore, sameAlternatives } from "@/lib/known-content/m
 import type { KnownPage } from "@/lib/known-content/types";
 import { SHAPES } from "@/lib/locale/language";
 import { canonicalUrl } from "@/lib/measure/page-reading";
-import { oneHead, oneQuestion, queryKey, shareATopTen } from "./cluster";
+import { oneHead, oneQuestion, queryKey, shareATopTen, shownFor } from "./cluster";
 import { asUpdate, tooYoungToRefresh, updateColumns } from "./derive/known";
 import { placeFixPages, rankingOf, type RankLoad, type Rejection } from "./rank/open";
 import { hotResearch, timelyFirst } from "@/lib/hot/timely";
@@ -88,7 +88,7 @@ type Joined = Ranked & Pick<PlanEntry, "set">;
 function oneTopicEach(ranked: readonly Ranked[], input: Parameters<typeof liveTwinsOf>[0], rejected: Choice["rejected"]): Joined[] {
   if (input.market === undefined && input.live === undefined) return [...ranked];
   const market = input.market ?? null;
-  const joined = oneQuestion({ topTens: input.topTens, market, brandTokens: input.profile?.brandTokens ?? [] });
+  const joined = oneQuestion({ topTens: input.topTens, shown: shownFor((input.live ?? []).map((page) => ({ search: page.row.targetQuery, reading: page.reading }))), market, brandTokens: input.profile?.brandTokens ?? [] });
   const rows = new Map(input.rows.map((row) => [row.id, readOpportunity(row)]));
   // A page an open refresh already updates takes no second update.
   const updated = new Set([...rows.values()].flatMap((o) => (o.type === "refresh_page" && o.targetRef !== null ? [canonicalUrl(o.targetRef)] : [])));

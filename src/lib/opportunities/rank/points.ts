@@ -2,7 +2,8 @@
 // the site's stored answers already hold. Pure, and a leaf: the week's
 // commit, the supply count and the free report's first page all score here.
 import { CLOSE_PAGE_POSITION_BAND, WRITE_VOLUME_FLOOR_PER_MONTH } from "@/lib/config/constants";
-import { canonicalUrl } from "@/lib/measure/page-reading";
+import { canonicalUrl, EARNING, googleRead, readingOf } from "@/lib/measure/page-reading";
+import { queryKey } from "../cluster";
 import { measuredVolume } from "../intent";
 import { urlKey } from "../suppression";
 import { OUTSIZED, type Opportunity, type PlanReason, type Shortfall } from "../types";
@@ -20,7 +21,21 @@ export const POINTS = Object.freeze({
   outsized: -2,
   noFootprint: -2,
   notWorking: -2,
+  covered: -2,
 });
+
+/** A page live this long has had Google's time to index it. */
+export const COVERED_AFTER_DAYS = 14;
+
+/** SPEC §7: while under half of the site's inspected pages live `COVERED_AFTER_DAYS` read indexed, the searches its live
+ *  pages are shown for with `EARNING.offered.impressions`, where a new page scores `POINTS.covered`; otherwise none. A
+ *  row of a live page's cluster is already its update (`oneQuestion`). */
+export function coveredBy(live: readonly { publishedAt: Date; reading?: unknown }[], at: Date): ReadonlySet<string> | undefined {
+  const read = live.map((page) => ({ page, google: googleRead(readingOf(page.reading)?.google) }));
+  const inspected = read.flatMap(({ page, google }) => (google?.indexed == null || at.getTime() - page.publishedAt.getTime() < COVERED_AFTER_DAYS * 86_400_000 ? [] : [google.indexed]));
+  if (inspected.filter(Boolean).length * 2 >= inspected.length) return undefined;
+  return new Set(read.flatMap(({ google }) => (google?.queries ?? []).filter((q) => q.impressions >= EARNING.offered.impressions).map((q) => queryKey(q.query))));
+}
 
 /** The quarterly change in searches, in percent, from which a search is rising. */
 export const RISING_QUARTERLY_PCT = 30;

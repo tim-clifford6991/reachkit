@@ -205,8 +205,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const ownLive = ownSources.filter((topic) => notDismissed({ targetQuery: topic.query, volume: topic.volume === null ? null : measured(topic.volume, a.report.verdict.measuredAt) }));
   // One URL per question: two searches are one topic where their stored top tens share four addresses or the judgement says so.
   const standing = held.filter((row) => !gone.has(row.id));
-  const topTens = new Map(await store.topTens([...new Set(standing.map((row) => row.scanId))]));
-  for (const [query, urls] of topTensOf(a.report)) topTens.set(query, urls);
+  const topTens = new Map([...(await store.topTens([...new Set(standing.map((row) => row.scanId))])), ...topTensOf(a.report)]);
   // The top-up tops up: it takes the room the pass's own live sources leave, never theirs.
   const topping: TopUpTopic[] = topUp === undefined ? [] : await topUpWithPurchase(a.topUp?.spend, { record: topUp, report: a.report, market, ownRanked, language: locale.language, locale, ...named, written, asked: askedTopics(seen, a.report.verdict.measuredAt, Infinity), taken: [...earnedKeys, ...ownSources.map((topic) => topic.query)], held: standing, topTens, area: a.area ?? null, max: room - ownLive.length, dismissed: (query, volume) => dismissedUnchanged({ targetQuery: query, volume: measured(volume, a.report.verdict.measuredAt) }, dismissed) });
   const toppedUp = new Set<unknown>(topping);
