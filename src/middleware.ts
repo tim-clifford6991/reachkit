@@ -397,6 +397,13 @@ export function routedPath(raw: string): string {
   return path.replace(/[\\/]+/g, "/");
 }
 
+/** The routed path spelled as Next routes it, where the request spelled it otherwise: the CDN sends `/api/he%61lth` to
+ *  the function of `/api/health`, whose Next answers the escaped spelling 500, so it is sent to the plain one instead. */
+function respelled(req: NextRequest, pathname: string): URL | null {
+  const spelled = encodeURI(pathname).replace(/[?#]/g, encodeURIComponent);
+  return spelled === req.nextUrl.pathname ? null : new URL(spelled + req.nextUrl.search, req.url);
+}
+
 export async function middleware(
   req: NextRequest,
   event?: Pick<NextFetchEvent, "waitUntil">
@@ -448,6 +455,8 @@ export async function middleware(
     return sealed(NextResponse.rewrite(new URL(target, req.url), { request: { headers: forwarded } }));
   }
 
+  const respelling = respelled(req, pathname);
+  if (respelling !== null && (isPublic(pathname) || !isGuarded(pathname))) return sealed(NextResponse.redirect(respelling, 308));
   if (isPublic(pathname)) return sealed(NextResponse.next({ request: { headers: forwarded } }));
 
   // An address this product does not have (#405): not public, and under no
@@ -462,6 +471,7 @@ export async function middleware(
 
   const session = await sessionOf(req);
   if (session.signedIn) {
+    if (respelling !== null) return sealed(NextResponse.redirect(respelling, 308));
     // BUILD §4.3's incomplete-setup gate is **not decided here** (#133).
     // Deciding it means naming the asking account, and `currentSession()`
     // needs `next/headers` and a database read — neither of which this

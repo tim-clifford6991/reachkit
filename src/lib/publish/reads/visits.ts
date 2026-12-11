@@ -9,8 +9,8 @@ import { windowStartDay } from "./model";
 export const VISITS_WINDOW_D = 28;
 /** Every source was counted from this day (§7), so no figure reaches back past it, for any customer. */
 export const VISITS_COUNTED_FROM = "2026-11-22";
-/** The weekly rows read: the line's five earlier points, each over the four weeks before it, and this week. */
-const WEEKS_READ_D = 70;
+/** The weekly rows read: the line's five earlier points, each over the four weeks before it, this week, and a day for a zone behind UTC. */
+const WEEKS_READ_D = 71;
 
 const AI = new Set<string>(AI_BLOG_ENGINES);
 

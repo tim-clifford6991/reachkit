@@ -298,7 +298,7 @@ describe("every middleware rule matches the path as the CDN routes it, however i
   const signedOut = (path: string) => middleware(new NextRequest(new Request(`https://reachkit.example${path}`)));
   it.each([
     ["/ap%70", 307, "/signin"], ["/%61pp", 307, "/signin"], ["/app%5Csettings", 307, "/signin"], ["/ap%70/%FF", 307, "/signin"],
-    ["/app/%ZZ", 307, "/signin"], ["/dashb%6Fard", 301, "/app"], ["/hosted-liv%65/h/1/p", 404, null], ["/api/he%61lth", 200, null],
+    ["/app/%ZZ", 307, "/signin"], ["/dashb%6Fard", 301, "/app"], ["/hosted-liv%65/h/1/p", 404, null], ["/api/he%61lth", 308, "/api/health"],
   ])("%s answers %i", async (path, status, to) => {
     const res = await signedOut(path);
     expect(res.status).toBe(status);
