@@ -204,13 +204,14 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
     ["one that halved its impressions too", { after: { indexed: true, impressions: 20 } }, true],
     ["never a version the customer edited", { edited: true }, false],
     ["never an address with no earlier version", { alone: true }, false],
-  ])("%s", async (_, c: { after?: object; edited?: boolean; alone?: boolean }, restored) => {
+    ["never a dip whose newest reading has recovered", { recovered: true }, false],
+  ])("%s", async (_, c: { after?: object; edited?: boolean; alone?: boolean; recovered?: boolean }, restored) => {
     const at = "2026-01-01T00:00:00.000Z";
     db.seed("destinations", db.rows("destinations").map((row) => ({ ...row, search_verification: { google: { account: ACCOUNT.client_email, token: "t", verifiedAt: at, sitemapAt: at } } })));
     db.seed("publications", db.rows("publications").map((row) => ({ ...row, live_url: c.alone === true && row.id === "pub-old" ? `${SITE_URL}other` : OLD })));
     db.seed("drafts", ["d-old", "d-new"].map((id) => ({ id, site_id: "s1", state: "published", transitions: [], meta: id === "d-new" && c.edited === true ? { first_edited_at: at } : {} })));
     const week = (publication_id: string, week_start: string, reading: object) => ({ publication_id, site_id: "s1", week_start, counts: {}, reading: { indexed: true, impressions: 40, clicks: 0, place: null, linkedBy: [], ...reading } });
-    db.seed("publication_weeks", [week("pub-old", "2026-10-05", {}), week("pub-new", "2026-10-12", c.after ?? { indexed: false })]);
+    db.seed("publication_weeks", [week("pub-old", "2026-10-05", {}), week("pub-new", "2026-10-05", c.after ?? { indexed: false }), ...(c.recovered === true ? [week("pub-new", "2026-10-12", {})] : [])]);
     installTransitionRpc(db);
     // The second run is the job's duplicate: it restores nothing more.
     const run = () => readSearchEngines({ siteId: "s1", now: NOW, deps: { accounts: [ACCOUNT], gscSend: google, announce: async () => ok({}) } });

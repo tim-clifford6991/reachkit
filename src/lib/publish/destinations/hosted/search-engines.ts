@@ -218,15 +218,15 @@ async function restoreShown(a: { siteId: string; totals: readonly { page: string
     const back = await transition(version.draft_id, "published", by, { at: a.now, reason: RESTORE_EARNING, earning: { impressions, restoredBefore: restoredAt(slug) } });
     if (back.ok) await serve(slug, version, holder, impressions);
   }
-  // An update the customer never touched, read against the newest reading its address held before it went live.
+  // An update the customer never touched whose first two readings lost what its address held before, and whose newest still does.
   const { data: weeks } = await db.from<{ publication_id: string; week_start: string; reading: WeekReading }>("publication_weeks").select("publication_id, week_start, reading").eq("site_id", a.siteId).not("reading", "is", null).order("week_start", { ascending: true });
   const live = data.filter((row) => row.live_url !== null && row.published_at !== null && row.unpublished_at === null).sort((x, y) => y.published_at!.localeCompare(x.published_at!));
   for (const slug of new Set(live.map((row) => slugOf(row.live_url!)))) {
     const [update, before] = live.filter((row) => slugOf(row.live_url!) === slug);
     if (slug === null || before === undefined || changed.has(slug) || typeof update!.drafts?.first_edited_at === "string" || [update, before].some((row) => takenDownByCustomer(row!.drafts?.transitions))) continue;
-    const was = (weeks ?? []).filter((week) => week.publication_id === before.id && week.week_start < update!.published_at!).at(-1)?.reading;
+    const was = (weeks ?? []).filter((week) => week.publication_id === before.id && week.week_start < update!.published_at!).at(-1)?.reading, after = (weeks ?? []).filter((week) => week.publication_id === update!.id).map((week) => week.reading);
     const lost = (now: WeekReading): boolean => (was!.indexed === true && now.indexed === false) || ((was!.impressions ?? 0) > 0 && now.impressions !== null && now.impressions <= was!.impressions! / 2);
-    if (was === undefined || !(weeks ?? []).filter((week) => week.publication_id === update!.id).slice(0, 2).some((week) => lost(week.reading))) continue;
+    if (was === undefined || !after.slice(0, 2).some(lost) || !lost(after.at(-1)!)) continue;
     const down = await transition(update!.draft_id, "unpublished", by, { at: a.now, reason: RESTORE_EARNING, earning: { impressions: was.impressions, restoredBefore: restoredAt(slug) } });
     if (down.ok) await serve(slug, update!, undefined, was.impressions, true);
   }
