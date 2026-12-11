@@ -15,8 +15,7 @@
 // it forwards the path, overwrites a client's claim about it, and holds no
 // setup knowledge of its own.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-// #104: importing `@/middleware` loads the removal reader, and through it
-// the database client and the environment bindings it parses at module
+// Importing `@/middleware` loads the environment bindings it parses at module
 // load. The harness applies them, the same way `routes.test.ts` does.
 import "../../scan/run/harness";
 import { NextRequest } from "next/server";
@@ -29,7 +28,7 @@ import {
   setupRedirectFor,
 } from "@/app/(account)/setup/gate";
 import type { SetupProgressState } from "@/app/(account)/setup/submit";
-import { middleware, reportSegmentOf, routedPath } from "@/middleware";
+import { middleware } from "@/middleware";
 import { setIdentityAuth } from "@/lib/account/identity/auth";
 import { addAuthUser, fakeIdentityAuth, newFakeAuth, signedInCookie } from "../../account/identity/fake-auth";
 
@@ -306,9 +305,8 @@ describe("every middleware rule matches the path as the CDN routes it, however i
     if (to !== null) expect(new URL(res.headers.get("location") ?? "").pathname).toBe(to);
   });
 
-  it("finds a nonce route and the report address under an encoded spelling", async () => {
+  it("finds a nonce route under an encoded spelling", async () => {
     expect((await signedOut("/scan%2Frefused")).headers.get("content-security-policy")).toContain("'nonce-");
-    expect(reportSegmentOf(routedPath("/sc%61n/gone%2Eexample%5C"))).toBe("gone.example");
   });
 
   it("a signed-in path the decode leaves outside a header's bytes is still served", async () => {

@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { derivation, factsVersion, plannerVersion, standardVersion, textVersion } from "./scripts/derivation.mjs";
+import { removedDomains } from "./scripts/removed-domains.mjs";
 import { contentSecurityPolicy, STATIC_PAGES_SOURCE } from "./src/app/_root/csp";
 
 // BP-001's own file (`code:` glob `next.config.ts`). WO-001 step 3 and the
@@ -53,9 +54,7 @@ const NOINDEX = "noindex, nofollow" as const;
 /** Two years, subdomains included. `preload` is deliberately absent: the
  *  browser preload list is a one-way door owned by whoever runs the
  *  domain, not by this file, and the header earns its keeping without it.
- *  The value is written once, here, and read nowhere else — the same
- *  grounds `src/middleware.ts`'s own read deadline is a local constant
- *  rather than a pin. */
+ *  The value is written once, here, and read nowhere else. */
 const HSTS = "max-age=63072000; includeSubDomains" as const;
 
 /** The origin, never the path, and nothing at all cross-scheme. This is
@@ -133,6 +132,15 @@ const nextConfig: NextConfig = {
       { source: "/app/settings/mail", destination: "/app/settings/pages#mail", permanent: true },
       { source: "/app/settings/billing", destination: "/app/settings/account#billing", permanent: true },
     ];
+  },
+  // A removed report's address answers 410 from the handler that re-checks it; the page shows the removal line until then.
+  async rewrites() {
+    const domains: string[] = await removedDomains();
+    return {
+      beforeFiles: domains.map((d) => ({ source: `/scan/${d}`, destination: `/api/report/${d}/removed` })),
+      afterFiles: [],
+      fallback: [],
+    };
   },
   async headers() {
     return [

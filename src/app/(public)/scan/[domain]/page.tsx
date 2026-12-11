@@ -20,16 +20,8 @@
 // preview deployment while no real address can be served invented
 // figures.
 //
-// **The `removed` arm never renders here.** A removed domain's address
-// must answer `410 Gone` (owner ruling 2026-09-05, #28), and a Next
-// `page.tsx` cannot set a status — the framework's three render
-// interrupts produce 404, 403 and 401 and there is none for 410.
-// `src/middleware.ts` rewrites
-// a removed domain's report address to `GET /api/report/{domain}/removed`,
-// the route handler that serves that body with that status, before this
-// file is reached. The arm stays in the union and in `view.tsx` because
-// the union is total and because a fixture preview of it must still
-// render; what it does not do any more is decide the response.
+// **A removed report shows its removal line here** (200, `noindex`) from the clear after the takedown;
+// `next.config.ts` rewrites its address to the 410 handler from the next deploy (SPEC §2).
 //
 // **No session read, no cookie set, no gate** (REQ-001 c6/c10): there is
 // no auth call in this file and none in anything it imports.

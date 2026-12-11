@@ -5,8 +5,8 @@
 // pinned as `REPORT_REMOVED_STATUS` and travels with its two headers as
 // `REMOVED_RESPONSE_INIT`). A Next `page.tsx` cannot set a status, and a
 // page and a route handler cannot share one segment, so the body is served
-// here and `src/middleware.ts` rewrites a removed domain's report address
-// to this handler. A rewrite, never a redirect: the visitor stays at
+// here and `next.config.ts` rewrites a removed domain's report address
+// to this handler, from the takedown list read at build. A rewrite, never a redirect: the visitor stays at
 // `/scan/{domain}`, the one address REQ-001 c2 promises per domain, and
 // gets the right status on it.
 //

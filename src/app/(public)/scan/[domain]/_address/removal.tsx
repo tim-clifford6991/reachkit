@@ -107,8 +107,8 @@ export function RemovedView(p: { domain: CanonicalDomain }): React.JSX.Element {
  * It carries no stylesheet, and that is the trade the ruling forces: a
  * styled render would be a `page.tsx`, and a `page.tsx` answers 200. One
  * written line at the right status beats a well-set one at the wrong one.
- * `RemovedView` above still renders the styled arm wherever a page owns
- * the response — the fixture preview of this state on `*.example.com`.
+ * `RemovedView` above renders the styled arm wherever the page owns the
+ * response: from the takedown's cache clear until the next deploy.
  *
  * **It says the same three things the card does** (#936): the heading, the
  * approved line, and one way onward. It is still unstyled, because Next 16

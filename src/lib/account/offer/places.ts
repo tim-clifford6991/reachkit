@@ -3,6 +3,7 @@
 import { FOUNDING_ENDS_AT, OFFER_PLACES } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { dbAdmin } from "@/lib/db";
+import { CACHE_CEILING_S } from "@/lib/scan/report-cache";
 
 export interface OfferStore {
   /** The places held now, or `null` where the table could not be read. */
@@ -71,8 +72,8 @@ export async function takePlace(a: { userId: string; subscriptionId: string | nu
   }
 }
 
-/** How long the CDN keeps the count: a buyer who started within this of the last place going may have seen one left. */
-export const COUNT_KEPT_S = 240;
+/** How long the CDN may keep the count (owner, 2026-12-10): a buyer who started within this of the last place going may have seen one left. */
+export const COUNT_KEPT_S = CACHE_CEILING_S;
 
 /** The account's founder place, or whether a launch-priced buyer (`startedAt`) started inside the count's cache after the last one went;
  *  `null` where it could not be read, so neither line is drawn. */
