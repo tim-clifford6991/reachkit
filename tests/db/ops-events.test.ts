@@ -139,10 +139,12 @@ describe("the box trigger adds a test site", () => {
     expect([value(`select count(*) from users where id = '${USER}';`), value("select count(*) from sites where domain = 'new.example.com' and is_test;"), sent]).toEqual(["1", "1", [`first:${value("select id from sites where domain = 'new.example.com';")}`]]);
   });
 
-  it("forgets a test site through the purge, and refuses the owner's site and a customer's with nothing deleted", async () => {
+  it("forgets a test site through the purge, and refuses the owner's site and a customer's with nothing deleted; the account holds no other site", async () => {
     const gone: string[] = [], USER = "00000000-0000-4000-8000-0000000000c1", rows = () => [Number(value("select count(*) from users;")), Number(value("select count(*) from sites;"))];
     (await import("@/lib/account/identity/auth")).setIdentityAuth({ deleteUser: async (id: string) => (gone.push(id), { ok: true }) } as unknown as import("@/lib/account/identity/auth").IdentityAuth);
     const forget = (domain: string) => trigger.boxTrigger({ authorization: "Bearer s", secret: "s", read: async () => JSON.stringify({ kind: "forget", domain }), now: new Date("2026-11-10T12:00:00Z"), send: async () => {} });
+    // One site an account (`sites_one_per_user`), so the purge reaches no site but the test site checked.
+    expect(() => run(`insert into sites (user_id, domain) values ('${USER}', 'held.example.com');`)).toThrow(/sites_one_per_user/);
     const before = rows();
     expect([await forget(DOMAIN), await forget("customer.example.com")]).toMatchObject([{ status: 409, body: { error: "owner_site" } }, { status: 409, body: { error: "not_a_test_site" } }]);
     expect([rows(), gone]).toEqual([before, []]);
