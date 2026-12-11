@@ -37,6 +37,8 @@ beforeAll(async () => {
   events = await import("@/lib/ops/events");
   trigger = await import("@/lib/ops/trigger");
   resetSchema();
+  // Supabase's own default, so the purge reaches every table as it does in production.
+  run("alter default privileges in schema public grant all on tables to service_role;");
   for (const file of APPLIED) psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, file)]);
   run("NOTIFY pgrst, 'reload schema';");
   execFileSync("sleep", ["0.3"]); // PostgREST's schema-cache reload is async.
