@@ -4,11 +4,11 @@ import type { PublishedPage } from "@/lib/measure/published";
 import { onGoogleSince } from "@/lib/measure/ladder";
 import { addressOf, type PlaceReport } from "@/lib/measure/page-reading";
 import type { AnswerQuestion } from "./answers-model";
-import { TILE_WEEKS, type TilePage, type TilePass } from "@/lib/measure/results";
+import { TILE_WEEKS, weeksBefore, type TilePage, type TilePass } from "@/lib/measure/results";
 import type { Visits } from "@/lib/publish/reads/visits";
 
-/** The reserved account's 28 days of visits: small, with a week before the line starts. */
-export const FIXTURE_VISITS: Visits = {
+/** The reserved account's 28 days of visits, with the nine closed weeks before `week` its line reads. */
+export const fixtureVisits = (week: string): Visits => ({
   n: 46,
   bySource: { google: 31, ai: 6, other: 9 },
   pages: {},
@@ -16,8 +16,8 @@ export const FIXTURE_VISITS: Visits = {
   clicks: 5,
   aiRead: [],
   since: null,
-  weeks: [null, 6, 9, 11, 10, 14],
-};
+  byWeek: [3, 4, 5, 6, 8, 9, 11, 10, 12].map((visits, i) => ({ week: weeksBefore(week, 9 - i), visits, aiRead: [] })),
+});
 
 const WEEK_MS = 7 * 86_400_000;
 const NOT_READ = { kind: "unmeasured", reason: "not_attempted" } as const;

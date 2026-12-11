@@ -105,8 +105,10 @@ export interface Tile {
   /** The AI tile's line beneath: the panel answers that mentioned or linked the site; absent before the first healthy pass read one. */
   mentioned?: { k: number; n: number };
   change: TileChange | null;
-  /** Oldest first; `null` is a week with no healthy pass, or on Visits a week with no row. */
+  /** Oldest first; `null` is a week with no healthy pass, or on Visits and AI four weeks with no row. */
   series: readonly (number | null)[] | null;
+  /** The line's second reading lands a week after the next check, since this Monday's 28 days hold no weekly row. */
+  later?: true;
 }
 
 /** The addresses Linked by AI counts over its weeks: `aiPagesFor` turns them into the rows every AI count is taken from. */
@@ -137,7 +139,7 @@ function diff(now: number, before: number): Extract<TileChange, { kind: "up" | "
 }
 
 /** The Monday `k` weeks before `week`. */
-function weeksBefore(week: string, k: number): string {
+export function weeksBefore(week: string, k: number): string {
   return new Date(Date.parse(`${week}T12:00:00Z`) - k * WEEK_MS).toISOString().slice(0, 10);
 }
 
@@ -256,9 +258,14 @@ export function tilesOf(a: {
   const live = a.lists.live;
   const latest = passes.at(-1);
 
+  // Every line is the tile's figure at each Monday's check, oldest first; the last point is the figure on the tile.
+  const mondays = Array.from({ length: TILE_WEEKS - 1 }, (_, i) => weeksBefore(a.week, TILE_WEEKS - 1 - i));
+  const checkAt = (week: string): number => Date.parse(passes.find((pass) => pass.weekStart === week)?.at ?? `${week}T12:00:00Z`);
+  const lineOf = (n: number | null, at: (week: string) => number | null): (number | null)[] => [...mondays.map(at), n];
+
   // Pages: every publication ever published, taken-down ones included: the same unit as the figure.
   const ever = new Set(a.pages.map((page) => page.id));
-  const weekly = Array.from({ length: TILE_WEEKS }, (_, i) => (i === TILE_WEEKS - 1 ? live : standing(a.pages, t - (TILE_WEEKS - 1 - i) * WEEK_MS).length));
+  const weekly = lineOf(live, (week) => standing(a.pages, checkAt(week)).length);
   const lastWeek = weekly.at(-2)!;
   const pages: Tile =
     live === 0
@@ -270,7 +277,7 @@ export function tilesOf(a: {
           change:
             latest === undefined
               ? a.coming > 0 ? { kind: "coming", n: a.coming } : null
-              : lastWeek === 0 && a.lists.firstLive !== null ? { kind: "first", at: a.lists.firstLive } : diff(live, lastWeek),
+              : lastWeek === 0 && a.lists.firstLive !== null ? { kind: "first", at: a.lists.firstLive } : diff(live, lastWeek!),
           series: weekly,
         };
 
@@ -294,8 +301,13 @@ export function tilesOf(a: {
             series: seriesOf(passes, a.week, googleValue),
           };
 
-  // Visits: the 28 days' count, and its line from the weekly rows; against the four closed weeks before the latest, once all were counted.
+  // Visits and AI: a Monday's point is read from the weekly rows of the 28 days before it; four weeks with no row are a gap, never 0.
   const v = a.visits;
+  const rowsBefore = (week: string) => (v == null || v === "wordpress" ? [] : v.byWeek.filter((row) => row.week >= weeksBefore(week, 4) && row.week < week));
+  const visitsAt = (week: string): number | null => {
+    const rows = rowsBefore(week);
+    return rows.length === 0 ? null : rows.reduce((sum, row) => sum + row.visits, 0);
+  };
   const visits: Tile =
     live === 0
       ? none("visits")
@@ -308,32 +320,41 @@ export function tilesOf(a: {
               n: v.n,
               of: { kind: "window", since: v.since === null ? null : new Date(`${v.since}T12:00:00Z`) },
               clicks: v.clicks,
-              change: visitsChange(v),
-              series: v.weeks.filter((n) => n !== null).length < 2 ? null : v.weeks,
+              change: visitsChange(v, a.week, visitsAt),
+              series: lineOf(v.n, visitsAt),
+              ...(rowsBefore(a.week).length === 0 ? { later: true as const } : {}),
             };
 
-  // Pages Read by AI Apps: the standing live pages an AI app fetched in 28 days. No change or line: mentions are another measure, and no weekly reads figure is stored.
+  // Pages Read by AI Apps: the standing live pages an AI app fetched in 28 days. No change line: mentions are another measure.
+  const aiAt = (week: string): number | null => {
+    const rows = rowsBefore(week);
+    const read = new Set(rows.flatMap((row) => row.aiRead));
+    return rows.length === 0 ? null : standing(a.pages, checkAt(week)).filter((page) => read.has(page.id)).length;
+  };
+  const aiN = v == null || v === "wordpress" ? null : v.aiRead.filter((id) => standing(a.pages, t).some((page) => page.id === id)).length;
   const answers = latest === undefined ? null : aiAnswersOf(passes, latest.weekStart, a.domain);
   const ai: Tile =
     live === 0
       ? none("ai")
       : {
           key: "ai",
-          n: v == null || v === "wordpress" ? null : v.aiRead.filter((id) => standing(a.pages, t).some((page) => page.id === id)).length,
+          n: aiN,
           of: v === "wordpress" ? { kind: "wordpress" } : v == null ? { kind: "unread" } : { kind: "count", m: live },
           ...(answers === null ? {} : { mentioned: { k: answers.k, n: answers.n } }),
           change: null,
-          series: null,
+          series: aiN === null ? null : lineOf(aiN, aiAt),
+          ...(rowsBefore(a.week).length === 0 ? { later: true as const } : {}),
         };
 
   return { tiles: [pages, google, ai, visits] };
 }
 
-/** Against the four closed weeks before the latest, once each was counted; a first count while the window is still filling, else no line. */
-function visitsChange(v: Visits): TileChange | null {
-  const prior = v.weeks.slice(-5, -1);
-  if (prior.every((n) => n !== null)) return diff(v.n, prior.reduce<number>((sum, n) => sum + n!, 0));
-  return v.since === null || prior.some((n) => n !== null) ? null : { kind: "first", at: new Date(`${v.since}T12:00:00Z`) };
+/** Against last Monday's point, once each of its four weeks was counted; a first count while the window is still filling, else no line. */
+function visitsChange(v: Visits, week: string, visitsAt: (week: string) => number | null): TileChange | null {
+  const last = weeksBefore(week, 1);
+  const counted = [1, 2, 3, 4].filter((k) => v.byWeek.some((row) => row.week === weeksBefore(last, k))).length;
+  if (counted === 4) return diff(v.n, visitsAt(last)!);
+  return v.since === null || counted > 0 ? null : { kind: "first", at: new Date(`${v.since}T12:00:00Z`) };
 }
 
 /** The first Monday check on or after the property is old enough to be asked for impressions; `null` before the sitemap went in. */

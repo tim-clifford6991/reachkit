@@ -9,9 +9,8 @@ import { windowStartDay } from "./model";
 export const VISITS_WINDOW_D = 28;
 /** Every source was counted from this day (§7), so no figure reaches back past it, for any customer. */
 export const VISITS_COUNTED_FROM = "2026-11-22";
-/** The closed weeks the tile's line draws. */
-const VISIT_WEEKS = 6;
-const WEEK_MS = 7 * 86_400_000;
+/** The weekly rows read: the line's five earlier points, each over the four weeks before it, and this week. */
+const WEEKS_READ_D = 70;
 
 const AI = new Set<string>(AI_BLOG_ENGINES);
 
@@ -29,8 +28,8 @@ export interface Visits {
   aiRead: readonly string[];
   /** The first day counted, where the window is shorter than 28 days; `null` once it is whole. */
   since: string | null;
-  /** The visits of each of the last six closed weeks, oldest first; a week with no row is `null`, never 0. */
-  weeks: readonly (number | null)[];
+  /** Each closed week with a row, oldest first: its visits and the pages an AI app fetched; a week with no row is absent, never 0. */
+  byWeek: readonly { week: string; visits: number; aiRead: readonly string[] }[];
 }
 
 interface ReadRow {
@@ -43,7 +42,7 @@ interface ReadRow {
 const isVisit = (engine: string): boolean => engine === "google" || engine === "other" || AI.has(engine);
 
 /** The window's counts from the daily rows and the weekly rows; `start` is the first day this site could be counted. */
-export function visitsOf(a: { reads: readonly ReadRow[]; weeks: readonly { week_start: string; counts: Record<string, number> }[]; now: Date; start: string }): Visits {
+export function visitsOf(a: { reads: readonly ReadRow[]; weeks: readonly { publication_id: string; week_start: string; counts: Record<string, number> }[]; now: Date; start: string }): Visits {
   const bySource = { google: 0, ai: 0, other: 0 };
   let direct = 0;
   const pages: Record<string, number> = {};
@@ -61,14 +60,16 @@ export function visitsOf(a: { reads: readonly ReadRow[]; weeks: readonly { week_
     else if (AI.has(row.engine)) bySource.ai += row.hits;
   }
   const capped = [...clicks].reduce((sum, [page, n]) => sum + Math.min(n, views.get(page) ?? 0), 0);
-  const monday = Date.parse(windowStartDay(a.now, ((a.now.getUTCDay() + 6) % 7) + 1));
-  const weeks = Array.from({ length: VISIT_WEEKS }, (_, i) => {
-    const start = new Date(monday - (VISIT_WEEKS - i) * WEEK_MS).toISOString().slice(0, 10);
-    const rows = a.weeks.filter((row) => row.week_start === start);
-    // A week counted before every source was is a different measure: a gap, as a week no pass saw is.
-    if (rows.length === 0 || start < VISITS_COUNTED_FROM) return null;
-    return rows.reduce((sum, row) => sum + Object.entries(row.counts).reduce((s, [key, n]) => (key.startsWith("referral:") && isVisit(key.slice(9)) ? s + n : s), 0), 0);
-  });
+  const byWeek = new Map<string, { week: string; visits: number; aiRead: Set<string> }>();
+  // A week counted before every source was is a different measure: a gap, as a week no pass saw is.
+  for (const row of [...a.weeks].filter((w) => w.week_start >= VISITS_COUNTED_FROM).sort((x, y) => x.week_start.localeCompare(y.week_start))) {
+    const week = byWeek.get(row.week_start) ?? { week: row.week_start, visits: 0, aiRead: new Set<string>() };
+    for (const [key, n] of Object.entries(row.counts)) {
+      if (key.startsWith("referral:") && isVisit(key.slice(9))) week.visits += n;
+      if (key.startsWith("answer_fetch:") && n > 0) week.aiRead.add(row.publication_id);
+    }
+    byWeek.set(row.week_start, week);
+  }
   return {
     n: bySource.google + bySource.ai + bySource.other,
     bySource,
@@ -77,7 +78,7 @@ export function visitsOf(a: { reads: readonly ReadRow[]; weeks: readonly { week_
     clicks: ONWARD_CLICKS_COUNTED ? capped : null,
     aiRead: [...aiRead],
     since: a.start > windowStartDay(a.now, VISITS_WINDOW_D) ? a.start : null,
-    weeks,
+    byWeek: [...byWeek.values()].map((week) => ({ ...week, aiRead: [...week.aiRead] })),
   };
 }
 
@@ -94,10 +95,10 @@ export async function readVisits(a: { siteId: string; now: Date; firstLive: Date
     own(db.from<ReadRow>("publication_reads").select("publication_id, engine, kind, hits").eq("site_id", a.siteId)).gte("day", from),
     own(
       db
-        .from<{ week_start: string; counts: Record<string, number> }>("publication_weeks")
-        .select("week_start, counts")
+        .from<{ publication_id: string; week_start: string; counts: Record<string, number> }>("publication_weeks")
+        .select("publication_id, week_start, counts")
         .eq("site_id", a.siteId)
-    ).gte("week_start", windowStartDay(a.now, (VISIT_WEEKS + 1) * 7)),
+    ).gte("week_start", windowStartDay(a.now, WEEKS_READ_D)),
   ]);
   if (reads.error !== null || weeks.error !== null) return null;
   return visitsOf({ reads: reads.data ?? [], weeks: weeks.data ?? [], now: a.now, start });

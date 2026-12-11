@@ -73,15 +73,16 @@ function changeLine(key: TileKey, change: TileChange, d: TileDates): string | nu
 
 const WEEK_MS = 7 * 86_400_000;
 
-/** The same mark on every tile at every width, or the day its second reading lands. */
+/** The same mark on every tile at every width, or the day its second reading lands; no date where none is known. */
 function Trend(p: { tile: Tile; dates: TileDates }): React.JSX.Element | null {
   const series = p.tile.series ?? [];
   const read = series.filter((v) => v !== null).length;
   if (read < 2) {
-    // A WordPress site is never read, so no line is promised.
-    if (p.tile.of.kind === "wordpress") return null;
-    const starts = new Date(p.dates.due.getTime() + (read === 0 ? WEEK_MS : 0));
-    return <span className={`${INK} flex h-9 items-end`}>{copy("overview.tile.trend.soon", { date: formatShortDay(starts, p.dates.timeZone) })}</span>;
+    // Pages draws all six points the day one goes live; any other line's second reading is a Monday's check.
+    const starts = p.tile.key === "pages" ? p.dates.goLive : new Date(p.dates.due.getTime() + (read === 0 || p.tile.later ? WEEK_MS : 0));
+    // A WordPress site is never read and a failed read has no date: the space holds, so the four links share one baseline.
+    if (starts === null || p.tile.of.kind === "wordpress" || p.tile.of.kind === "unread") return <span className="block h-9" />;
+    return <span className={`${INK} flex min-h-9 items-end`}>{copy("overview.tile.trend.soon", { date: formatShortDay(starts, p.dates.timeZone) })}</span>;
   }
   const unread = copy("overview.tile.change.unread", { what: copy(TILE_UNREAD[p.tile.key]) });
   const weeks = series.map((value, i): GrowthWeek => (value === null ? { name: String(i), value: null, account: unread, cuts: true } : { name: String(i), value }));

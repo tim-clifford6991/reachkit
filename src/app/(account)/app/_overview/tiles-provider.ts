@@ -8,7 +8,7 @@ import { readPublished } from "./content-provider";
 import { aiQuestionsOf, type AiQuestions } from "./ai-pages";
 import { googleSearchOf, type GoogleSearch } from "./google-pages";
 import { buildTiles, type TilesView } from "./tiles-build";
-import { FIXTURE_VISITS, fixturePasses, tilePageOf } from "./tiles-fixture";
+import { fixturePasses, fixtureVisits, tilePageOf } from "./tiles-fixture";
 
 /** `null` where the rows could not be read: the row is not drawn, never zeros. */
 /** `coming` and `goLive` may be promises, so a screen starts the rows' reads before the values they build with land. */
@@ -25,7 +25,7 @@ export const readTiles = cache(async function readTiles(coming: number | Promise
       fixture
         ? { passes: fixturePasses(published.pages, week, answers?.pageQuestions ?? []), pages: published.pages.map(tilePageOf), gsc: null, hosted: true }
         : import("@/lib/measure/results-store").then((m) => m.readTileRows({ siteId: account.siteId, domain: account.domain, week })),
-      fixture ? FIXTURE_VISITS : import("@/lib/publish/reads/visits").then((m) => m.readVisits({ siteId: account.siteId, now: published.now, firstLive })),
+      fixture ? fixtureVisits(week) : import("@/lib/publish/reads/visits").then((m) => m.readVisits({ siteId: account.siteId, now: published.now, firstLive })),
     ]);
     // The AI tile's read line stands on these rows: unreadable on a hosted site is the error screen, never no line or 0.
     if (stored.hosted && visits === null) return null;
