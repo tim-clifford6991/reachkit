@@ -13,8 +13,6 @@ export const tags = Object.freeze({
   /** One published page. */
   page: (publicationId: string): string => `hosted:page:${publicationId}`,
   host: (host: string): string => `hosted:host:${host}`,
-  /** ReachKit's own articles, as the public footer and landing list them: any publish or takedown may be one of them. */
-  ownArticles: "hosted:own-articles",
 });
 
 type Scope = { host?: string | null | undefined; siteId?: string | undefined; publicationId?: string | null | undefined };
@@ -29,7 +27,7 @@ export async function taggedForHosted(a: Scope): Promise<void> {
  *  a clear outside a request scope (a render, a script) is logged for a person: that copy waits out its hour. */
 export function invalidateHosted(a: Scope): void {
   let outcome: "cleared" | "no_scope" = "cleared";
-  for (const tag of [...tagsOf(a), tags.ownArticles]) {
+  for (const tag of tagsOf(a)) {
     try {
       revalidateTag(tag, { expire: 0 });
     } catch {

@@ -9,6 +9,7 @@
 // and the imprint still names the operator.
 import type React from "react";
 import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -101,6 +102,9 @@ const ALWAYS: readonly { key: CopyKey; Icon: LucideIcon }[] = [
 ];
 
 export default async function AboutPage(): Promise<React.JSX.Element> {
+  // Built once: the page states the examples live at its build.
+  "use cache";
+  cacheLife("max");
   const { founder, page, report } = await readLiveExamples();
   const address = copy("about.contact.address");
 

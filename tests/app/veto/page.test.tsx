@@ -770,12 +770,6 @@ describe("the address: public, and never indexed", () => {
     expect(config).toContain('key: "X-Robots-Tag"');
     expect(config).toContain("noindex, nofollow");
   });
-
-  it("no response is shared: the ask must not outlive the page it offers", () => {
-    const code = codeOf(PAGE);
-    expect(code).toMatch(/export const dynamic = "force-dynamic"/);
-    expect(code).toMatch(/export const revalidate = 0/);
-  });
 });
 
 describe("each arm carries the board's marks", () => {

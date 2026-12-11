@@ -67,6 +67,9 @@ export function NotFoundScreen(): React.JSX.Element {
   );
 }
 
+// Allowed to block: it renders per request.
+export const instant = false;
+
 export default async function GlobalNotFound(): Promise<React.JSX.Element> {
   // Rendered per request, so its scripts carry the nonce the middleware's policy names.
   await connection();
