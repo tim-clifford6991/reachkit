@@ -210,11 +210,14 @@ export function stripeDouble(state: StripeDoubleState): Stripe {
         state.cancelled.push(id);
         return { id, status: "canceled" };
       },
-      retrieve: async (id: string) => {
+      retrieve: async (id: string, params?: { expand?: string[] }) => {
         raise(state.subscriptionRetrieveError);
         const subscription = state.subscriptions.get(id);
         if (subscription === undefined) throw new Error("no such subscription");
-        return subscription;
+        // Stripe sends a discount's coupon as its id unless the caller expands it, so a missing expand fails here too.
+        if (params?.expand?.includes("discounts.source.coupon") || !Array.isArray(subscription.discounts)) return subscription;
+        const discounts = subscription.discounts as { source: { coupon: { id: string } } }[];
+        return { ...subscription, discounts: discounts.map((d) => ({ ...d, source: { ...d.source, coupon: d.source.coupon.id } })) };
       },
       update: async (id: string, params: Record<string, unknown>) => {
         raise(state.subscriptionUpdateError);
