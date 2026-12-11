@@ -3,7 +3,7 @@
 // mail's results both read it. Pure; a week no healthy pass read is a gap, never 0.
 import { PROPERTY_NEW_D } from "@/lib/config/constants";
 import { googleStateOf } from "@/lib/measure/ladder";
-import { addressOf, googleRead, linkedByIn, searchRowsFor, type PlaceReport } from "@/lib/measure/page-reading";
+import { addressOf, FIRST_PAGE_PLACES, googleRead, linkedByIn, searchRowsFor, type PlaceReport } from "@/lib/measure/page-reading";
 import { contentOf, standingAt, type ContentModel, type PublishedPage, type PublishedRead } from "@/lib/measure/published";
 import { classifyReferences, namesOrLinks, namesSite as textNamesSite } from "@/lib/measure/drivers";
 import { newestSet } from "@/lib/market/prompts/rate";
@@ -372,6 +372,19 @@ export function serpReadOf(passes: readonly TilePass[], pages: readonly TilePage
   // A result read before the page went live says nothing of the page.
   const at = new Date(healthy.at);
   return new Set(pages.flatMap((page) => (standingAt(page, at) && page.search !== null && searchRowsFor(healthy.report, page.search, { tracked: false }).kind !== "unmeasured" ? [page.id] : [])));
+}
+
+/** How many of the site's pages one week's own results-page reads hold on Google's page one for their own question, of the pages it read; `null` where it read none.
+ *  The stored weekly read alone, no Search Console, so a hosted and a WordPress site count alike. */
+export function pagesOnPageOne(report: { pageQuestions: { rows: readonly { publicationId: string; liveUrl: string; organic?: readonly { url: string; position: number }[] | null }[] } | null } | null): { n: number; of: number } | null {
+  const read = new Map<string, boolean>();
+  for (const row of report?.pageQuestions?.rows ?? []) {
+    if (row.organic == null) continue;
+    const own = addressOf(row.liveUrl);
+    const on = row.organic.some((hit) => hit.position <= FIRST_PAGE_PLACES && addressOf(hit.url) === own);
+    read.set(row.publicationId, read.get(row.publicationId) === true || on);
+  }
+  return read.size === 0 ? null : { n: [...read.values()].filter(Boolean).length, of: read.size };
 }
 
 /** On Google's counts: the rule each row of its detail is also given (`googleStateOf`). */
