@@ -38,9 +38,6 @@ import { siteLocale } from "@/lib/locale/site";
 import { FEED_PATH } from "../[[...slug]]/present";
 import { indexDescription, indexTitle } from "../[[...slug]]/seo";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
-
 /** How many pages the feed carries: the newest, which is what a reader
  *  that polls it is asking for. */
 const FEED_ITEMS = 50;

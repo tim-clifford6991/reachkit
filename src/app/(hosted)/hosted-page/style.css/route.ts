@@ -2,9 +2,8 @@
 // served as a string can link it. Compiled once, during `next build`, from the same sheets and
 // the same Tailwind plugin `(hosted)/document.tsx` and `postcss.config.mjs` use.
 import path from "node:path";
+import { cacheLife } from "next/cache";
 import { hostedFontFaces } from "../font/faces";
-
-export const dynamic = "force-static";
 
 /** The five sheets `(hosted)/document.tsx` imports, in its order. */
 const SHEETS: readonly string[] = ["theme.css", "tailwind.css", "type.css", "layout/layout.css", "layout/surface.css"];
@@ -23,6 +22,13 @@ const HOSTED_SOURCES: readonly string[] = [
 ];
 
 export async function GET(): Promise<Response> {
+  return new Response(await compiled(), { headers: { "Content-Type": "text/css; charset=utf-8" } });
+}
+
+/** Compiled once and kept: its inputs change only with a deploy. */
+async function compiled(): Promise<string> {
+  "use cache";
+  cacheLife("max");
   const [{ default: postcss }, { default: tailwind }] = await Promise.all([
     import("postcss"),
     import("@tailwindcss/postcss"),
@@ -32,7 +38,5 @@ export async function GET(): Promise<Response> {
     postcss([tailwind()]).process(entry, { from: path.join(process.cwd(), "src", "ui", "hosted.css") }),
     hostedFontFaces(),
   ]);
-  return new Response(`${sheet.css}\n${faces.css}`, {
-    headers: { "Content-Type": "text/css; charset=utf-8" },
-  });
+  return `${sheet.css}\n${faces.css}`;
 }

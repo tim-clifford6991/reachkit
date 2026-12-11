@@ -1,6 +1,7 @@
 // SPEC §7 — a lead's free page at its own unlisted link, beside the offer. `noindex`, no canonical and no sitemap entry: the row's
 // `indexable: false` says so to the head and the sitemap, and `next.config.ts` adds the header. A removed domain is sent to its report
 // address, which answers its removal at 410 as it does for the report itself.
+import { connection } from "next/server";
 import type React from "react";
 import type { Metadata } from "next";
 import { cache } from "react";
@@ -10,8 +11,8 @@ import { publicMetadata } from "../../_seo/metadata";
 import { resolveFirstPage } from "./state";
 import { FirstPageView } from "./view";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+// Rendered per request (`connection()` below), so its scripts carry the nonce the middleware's policy names.
+export const instant = false;
 
 /** One read a request, shared by the head and the page. */
 const stateFor = cache(resolveFirstPage);
@@ -25,6 +26,7 @@ export async function generateMetadata({ params }: { params: Promise<{ leadId: s
 }
 
 export default async function FirstPagePage({ params }: { params: Promise<{ leadId: string }> }): Promise<React.JSX.Element> {
+  await connection();
   const state = await stateFor((await params).leadId);
   if (state === null) notFound();
   if (state.kind === "removed") redirect(`/scan/${state.domain}`);

@@ -2,8 +2,8 @@
 import type React from "react";
 import { LIST_PRICE_EUR_CENTS, OFFER_PLACES } from "@/lib/config/constants";
 import { euros, LEFT_SLOT, offerSlots, priceAt, SALES } from "@/lib/account/offer/launch";
-import { now } from "@/lib/config/now";
 import { copy } from "@/lib/presentation/copy";
+import { builtAt } from "./built-at";
 import { OfferBannerLeaf, type BannerWords } from "./OfferBannerLeaf";
 
 /** Every phase's words, written here so the leaf can turn at a boundary without a request or a copy key. */
@@ -38,6 +38,6 @@ function bannerWords(): BannerWords {
 }
 
 /** The static HTML carries the phase at build; the leaf corrects it on mount and at each boundary. */
-export function OfferBanner(): React.JSX.Element {
-  return <OfferBannerLeaf builtAt={now().getTime()} words={bannerWords()} />;
+export async function OfferBanner(): Promise<React.JSX.Element> {
+  return <OfferBannerLeaf builtAt={(await builtAt()).getTime()} words={bannerWords()} />;
 }

@@ -61,7 +61,7 @@ export function normaliseHost(host: string): string {
 }
 
 /** This deployment's own address, which is never a customer's host. */
-function appHost(): string {
+export function appHost(): string {
   try {
     return new URL(env.NEXT_PUBLIC_APP_URL).hostname.toLowerCase();
   } catch {

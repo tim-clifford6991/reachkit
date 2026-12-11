@@ -97,6 +97,7 @@ export function nextCache() {
     revalidatePath: () => undefined,
     // A served article tags its render; outside Next there is no cache to tag.
     unstable_cache: <A extends unknown[], R>(fn: (...args: A) => R) => fn,
+    cacheLife: () => undefined,
   };
 }
 

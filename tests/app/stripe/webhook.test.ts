@@ -125,9 +125,3 @@ describe("the two arms, and nothing in either body", () => {
     await expect(response.text()).resolves.toBe("");
   });
 });
-
-describe("the runtime is declared, so the body stays raw", () => {
-  it("route.ts exports runtime = 'nodejs'", () => {
-    expect(CODE).toMatch(/export const runtime = "nodejs"/);
-  });
-});

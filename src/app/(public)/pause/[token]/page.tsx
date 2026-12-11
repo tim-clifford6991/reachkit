@@ -2,6 +2,7 @@
 // asks, because mail scanners open links; its one button switches publishing
 // off for the token's site and says how to turn it on again. It takes no page
 // transition (ADR-080): the switch is the column every publish attempt reads.
+import { connection } from "next/server";
 import type React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -21,13 +22,14 @@ const SETTINGS = "/app/settings/pages";
 /** `noindex` and no canonical: the path is the credential. */
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.pause);
 
-// Rendered per request, so its scripts carry the nonce the middleware's policy names.
-export const dynamic = "force-dynamic";
+// Rendered per request (`connection()` below), so its scripts carry the nonce the middleware's policy names.
+export const instant = false;
 
 export default async function PausePage(p: {
   params: TokenParams | Promise<TokenParams>;
   searchParams?: Query | Promise<Query>;
 }): Promise<React.JSX.Element> {
+  await connection();
   const { token } = await p.params;
   const back = (p.searchParams === undefined ? {} : await p.searchParams).done !== undefined;
   const settings = (

@@ -596,7 +596,7 @@ export default tseslint.config(
     // `/api/health` answers a cold request: no job definition, and the database only inside the store's reads.
     files: ["src/app/api/health/route.ts"],
     plugins: { local: localImportRules },
-    rules: { "local/health-imports": ["error", { allow: ["../_adapter", "@/jobs/heartbeat", "@/jobs/schedule"] }] },
+    rules: { "local/health-imports": ["error", { allow: ["next/server", "../_adapter", "@/jobs/heartbeat", "@/jobs/schedule"] }] },
   },
   {
     files: ["src/middleware.ts", "src/proxy.ts"],

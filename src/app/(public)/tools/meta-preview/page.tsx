@@ -2,6 +2,7 @@
 // published. How the page reads in a Google result, how its link looks when
 // shared, and every tag behind the two. Nothing is stored or paid for.
 // Before an address is typed it draws the example page, in the same shape.
+import { connection } from "next/server";
 import type React from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -18,8 +19,8 @@ import { ReadProblem, ToolForm } from "../_check/ToolForm";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.metaPreview);
 
-// Rendered per request, so its scripts carry the nonce the middleware's policy names.
-export const dynamic = "force-dynamic";
+// Rendered per request (`connection()` below), so its scripts carry the nonce the middleware's policy names.
+export const instant = false;
 
 const INDEX_NAME: CopyKey = "tools.eyebrow";
 const PAGE_TEST_ID = "meta-preview";
@@ -195,6 +196,7 @@ async function Result(p: { raw: string }): Promise<React.JSX.Element> {
 }
 
 export default async function MetaPreviewPage({ searchParams }: Props): Promise<React.JSX.Element> {
+  await connection();
   const raw = (await searchParams).url;
   const value = typeof raw === "string" ? raw : "";
   return (

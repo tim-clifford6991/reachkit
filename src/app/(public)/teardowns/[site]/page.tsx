@@ -14,9 +14,6 @@ import { BackLink, BAND, CARD, LearnClose, LibraryPage, Trademarks } from "../..
 import { Sources } from "../../_library/sources";
 import { anchorOf, OnThisPage, PartSection, Sketch } from "../../_library/teardown-parts";
 
-/** Every teardown is known at build; any other address is a 404. */
-export const dynamicParams = false;
-
 export function generateStaticParams(): { site: string }[] {
   return TEARDOWNS.map((t) => ({ site: t.slug }));
 }

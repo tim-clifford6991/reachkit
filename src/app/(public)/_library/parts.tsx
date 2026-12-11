@@ -21,7 +21,7 @@ import {
 import { Surface } from "@/ui/layout";
 import { SITE_PROFILE, WORDPRESS_CONNECT } from "@/lib/config/constants";
 import { priceAt } from "@/lib/account/offer/launch";
-import { now } from "@/lib/config/now";
+import { builtAt } from "../_chrome/built-at";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { parseDomain } from "@/lib/scan/domain";
 import { ScanForm } from "../_landing/ScanForm";
@@ -357,7 +357,7 @@ export function ScanJump(): React.JSX.Element {
 }
 
 /** The weekly loop ReachKit runs, and your part in it. */
-function LearnLoop(p: { steps?: Icons["steps"] } = {}): React.JSX.Element {
+async function LearnLoop(p: { steps?: Icons["steps"] } = {}): Promise<React.JSX.Element> {
   return (
     <div className="flex min-w-0 flex-col gap-4" data-testid="learn-loop">
       <figure className="flex min-w-0 flex-col gap-3">
@@ -384,7 +384,7 @@ function LearnLoop(p: { steps?: Icons["steps"] } = {}): React.JSX.Element {
       </figure>
       <div className="rounded-box bg-base-200 flex min-w-0 flex-col gap-1 p-4 text-sm">
         <p className="flex flex-wrap items-center gap-x-1">
-          <span>{copy("landing.price.terms", { price: priceAt(now()) })}</span>
+          <span>{copy("landing.price.terms", { price: priceAt(await builtAt()) })}</span>
           <Link href={HOW_HREF} className="link link-primary inline-flex items-center gap-1">
             {copy("landing.hero.how")}
             <ArrowRight size={14} strokeWidth={1.75} aria-hidden />
@@ -396,7 +396,7 @@ function LearnLoop(p: { steps?: Icons["steps"] } = {}): React.JSX.Element {
 }
 
 /** The price, without the loop's figure. */
-export function PlanLine(): React.JSX.Element {
+export async function PlanLine(): Promise<React.JSX.Element> {
   const line = "flex min-w-0 flex-[1_1_17rem] items-start gap-2.5";
   const icon = "text-primary mt-0.5 flex-none";
   return (
@@ -404,7 +404,7 @@ export function PlanLine(): React.JSX.Element {
       <p className={line}>
         <Wallet size={20} strokeWidth={1.75} aria-hidden className={icon} />
         <span>
-          <strong>{copy("library.close.price.lead", { price: priceAt(now()) })}</strong> {copy("library.close.price.rest")}
+          <strong>{copy("library.close.price.lead", { price: priceAt(await builtAt()) })}</strong> {copy("library.close.price.rest")}
           <Link href={HOW_HREF} className="link link-primary ms-1 inline-flex min-h-11 items-center gap-1 font-semibold no-underline">
             {copy("landing.hero.how")}
             <ArrowRight size={14} strokeWidth={1.75} aria-hidden />

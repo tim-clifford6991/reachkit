@@ -4,10 +4,6 @@ import { placesTaken } from "@/lib/account/offer/places";
 import { OFFER_PLACES } from "@/lib/config/constants";
 import { offerCached } from "@/lib/scan/report-cache";
 
-export const dynamic = "force-static";
-// `COUNT_KEPT_S`: a place taken clears the `offer` tag; this is the ceiling for a clear that never landed.
-export const revalidate = 3600;
-
 export async function GET(): Promise<Response> {
   const count = await offerCached("places", async () => {
     const read = await placesTaken();

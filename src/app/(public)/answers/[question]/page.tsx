@@ -15,9 +15,6 @@ import { ANSWERS, answerOf, longDate } from "../../_library";
 import { BAND, BODY, CARD, LearnClose, LibraryPage, Pick, Tile, WeeklyLoop } from "../../_library/parts";
 import { FactsFrom } from "../../_library/sources";
 
-/** Every answer is known at build; any other address is a 404. */
-export const dynamicParams = false;
-
 export function generateStaticParams(): { question: string }[] {
   return ANSWERS.map((a) => ({ question: a.slug }));
 }

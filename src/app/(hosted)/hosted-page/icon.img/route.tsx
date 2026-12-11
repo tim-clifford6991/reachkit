@@ -19,8 +19,6 @@ import { hostedIdentity } from "@/lib/publish/destinations/hosted";
 import { iconWorthy, readSiteLogo } from "@/lib/site-profile";
 import { resolveHost } from "../../resolve-host";
 
-export const dynamic = "force-dynamic";
-
 /** The tile's size: a multiple of 48, as Google asks. */
 const TILE_PX = 96;
 const CACHE = "public, max-age=3600";

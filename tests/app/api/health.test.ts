@@ -141,11 +141,6 @@ describe("/api/health's own read", () => {
     vi.unstubAllGlobals();
   });
 
-  it("is never cached or prerendered", () => {
-    expect(route.dynamic).toBe("force-dynamic");
-    expect(route.revalidate).toBe(0);
-  });
-
   it("is one job_runs select with the service role, without the full client, and the rows it returns decide the answer", async () => {
     let tableRows: unknown[] = scheduleOf(jobs).map(({ jobId }) => ({ job_id: jobId, last_run_at: minutesAgo(5), stale_alerted_at: null }));
     const served: Request[] = [];

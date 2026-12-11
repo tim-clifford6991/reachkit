@@ -9,7 +9,8 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { HostedDocument, hostedHead, hostedLanguageOf, hostedVerification } from "../document";
 
-export const dynamic = "force-dynamic";
+// Allowed to block: it reads the Host before it can draw the document.
+export const instant = false;
 
 async function host(): Promise<string> {
   return (await headers()).get("host") ?? "";

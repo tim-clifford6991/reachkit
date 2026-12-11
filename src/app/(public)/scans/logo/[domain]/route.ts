@@ -19,8 +19,6 @@ import { hasReportOrScan, isDomainRemoved } from "@/lib/scan/removal";
 import { CACHE_CEILING_S, ceilingHour, tags } from "@/lib/scan/report-cache";
 import { readSiteLogo } from "@/lib/site-profile/store";
 
-export const dynamic = "force-dynamic";
-
 /** Four minutes in browsers and the CDN alike, no stale copy: a removed logo is gone within 5 minutes. */
 const KEPT_S = 240;
 

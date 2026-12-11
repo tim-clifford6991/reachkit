@@ -3,7 +3,7 @@
 import type React from "react";
 import { Building2, Clock4, Sparkles, User } from "lucide-react";
 import { priceAt } from "@/lib/account/offer/launch";
-import { now } from "@/lib/config/now";
+import { builtAt } from "../_chrome/built-at";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { AGENCY_BENCHMARK } from "./specimen";
 
@@ -28,8 +28,8 @@ const WAYS = [
 const ROWS = ["jobs", "time", "cost"] as const;
 
 /** The three ways side by side, with the agency fee's source under them. */
-export function ThreeWays(): React.JSX.Element {
-  const price = priceAt(now());
+export async function ThreeWays(): Promise<React.JSX.Element> {
+  const price = priceAt(await builtAt());
   const vars = { price, fee: AGENCY_BENCHMARK.fee, jobs: JOBS.length };
   return (
     <div className="flex min-w-0 flex-col gap-4">

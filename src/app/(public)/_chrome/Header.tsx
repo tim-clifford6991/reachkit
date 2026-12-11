@@ -38,8 +38,8 @@ import Link from "next/link";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { Brand } from "@/app/_brand/Brand";
 import { ThemeSwitch } from "@/app/_theme/ThemeSwitch";
-import { now } from "@/lib/config/now";
 import { priceAt, SALES } from "@/lib/account/offer/launch";
+import { builtAt } from "./built-at";
 import { DrawerLinks, HeaderCopyLink, HeaderCta, NavLink, SignedIn, type CtaWords } from "./HeaderArm";
 
 /** Which of the copy control's two homes a render is drawing — a slot
@@ -62,13 +62,13 @@ function switchNames(): { toDark: string; toLight: string } {
 }
 
 /** The button's words for every page and phase, so the leaf holds no key and turns at a sale's end without a request. */
-function ctaWords(): CtaWords {
+function ctaWords(at: number): CtaWords {
   // Each phase's price is read at its own last moment; the standing price from the last sale's end on.
   const start = (at: number): string => copy("offer.start.priced", { price: priceAt(new Date(at)) });
   return {
     scan: copy("chrome.cta.start"),
     start: { ...Object.fromEntries(SALES.map((sale) => [sale.phase, start(sale.ends - 1)])), standing: start(Math.max(...SALES.map((sale) => sale.ends))) },
-    builtAt: now().getTime(),
+    builtAt: at,
     overview: copy("first-page.overview"),
   };
 }
@@ -137,7 +137,8 @@ function PhoneMenu(): React.JSX.Element {
   );
 }
 
-export function Header(): React.JSX.Element {
+export async function Header(): Promise<React.JSX.Element> {
+  const at = (await builtAt()).getTime();
   return (
     <header className="border-base-300 sticky top-0 z-30 border-b" data-testid="public-header">
       <div aria-hidden className="bg-base-100/78 absolute inset-0 -z-10 backdrop-blur-md" />
@@ -168,7 +169,7 @@ export function Header(): React.JSX.Element {
                 <NavLink href="/signin" at={SIGNIN_AT} className="btn btn-ghost btn-sm px-2 sm:btn-md">
                   {copy("chrome.nav.signin")}
                 </NavLink>
-                <HeaderCta words={ctaWords()} />
+                <HeaderCta words={ctaWords(at)} />
               </>
             }
             in={

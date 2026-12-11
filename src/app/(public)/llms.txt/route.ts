@@ -3,10 +3,8 @@
 import { PUBLIC_ORIGIN } from "../_chrome/canonical";
 import { llmsText } from "../_library/feeds";
 
-export const dynamic = "force-static";
-
-export function GET(request: Request): Response {
-  return new Response(llmsText(PUBLIC_ORIGIN ?? new URL(request.url).origin), {
+export async function GET(request: Request): Promise<Response> {
+  return new Response(await llmsText(PUBLIC_ORIGIN ?? new URL(request.url).origin), {
     status: 200,
     headers: { "Content-Type": "text/plain; charset=utf-8" },
   });

@@ -5,6 +5,7 @@
 // when every job has stopped (RUNBOOK §4).
 import { jobsHealth, scheduleOf } from "@/jobs/heartbeat";
 import { CRON_JOBS } from "@/jobs/schedule";
+import { connection } from "next/server";
 import { adapter } from "../_adapter";
 
 const ROUTE_ID = "/api/health";
@@ -12,12 +13,10 @@ const ROUTE_ID = "/api/health";
 const SCHEDULE = scheduleOf(CRON_JOBS);
 
 // A cached answer would hold a stopped job system green.
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
-
 const HEADERS = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } as const;
 
 async function answer(withBody: boolean): Promise<Response> {
+  await connection();
   const health = await jobsHealth(SCHEDULE, new Date());
   const status = health.ok ? 200 : 503;
   return withBody

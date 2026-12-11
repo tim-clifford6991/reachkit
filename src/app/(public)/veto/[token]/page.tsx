@@ -36,6 +36,7 @@
 // redemption sit on a public, unauthenticated address, so a database that is
 // unreachable costs its reader a written line and not a page that never
 // loads — see `DEADLINE_MS`.
+import { connection } from "next/server";
 import type React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -58,12 +59,8 @@ import { staticMetadata } from "../../_seo/metadata";
 import { Surface } from "@/ui/layout";
 import type { Arm, Band } from "@/ui/layout";
 
-/** The redemption writes, so no response is ever shared or replayed: a
- *  cached confirmation would tell the next reader their page is stopped on
- *  the strength of someone else's click. The ask arm is uncached for the
- *  same reason in reverse — a stopped page must not still be offered. */
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+// Rendered per request (`connection()` below), so its scripts carry the nonce the middleware's policy names.
+export const instant = false;
 
 /** ADR-002's reasoning holds here for a stricter reason than a report's: a
  *  token in an indexed URL is a stop link published to everyone. The meta
@@ -367,6 +364,7 @@ export default async function VetoPage(p: {
   params: TokenParams | Promise<TokenParams>;
   searchParams?: Query | Promise<Query>;
 }): Promise<React.JSX.Element> {
+  await connection();
   const { token } = await p.params;
   const query = p.searchParams === undefined ? {} : await p.searchParams;
   // A changed fact's stop spans many pages, so it has its own arms.

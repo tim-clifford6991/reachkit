@@ -50,11 +50,6 @@ export const alt = copy("meta.report.og.alt");
 export const size = OG_SIZE;
 export const contentType = OG_CONTENT_TYPE;
 
-// The store answers per domain and a report is re-scanned; there is nothing
-// here to share between visitors or to hold in a proxy.
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
-
 interface Verdict {
   readonly score: number;
   readonly band: keyof typeof SCORE_BANDS;

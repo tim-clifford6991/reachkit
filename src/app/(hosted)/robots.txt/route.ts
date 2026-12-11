@@ -22,9 +22,6 @@ import { isAppHost, resolveHost, unavailableResponse } from "../resolve-host";
 
 const TEXT = "text/plain; charset=utf-8";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
-
 export async function GET(request: Request): Promise<Response> {
   // A deployment other than production names no sitemap and asks every crawler to stay out, on every host.
   if (process.env.VERCEL_ENV !== "production") {

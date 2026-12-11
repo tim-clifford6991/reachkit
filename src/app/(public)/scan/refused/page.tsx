@@ -2,6 +2,7 @@
 // served static, so it cannot read the refusal on the server. With `?domain=`
 // it draws that domain's refusal or cooldown card; with `?problem=` the
 // landing and its line. The address shadows no report, because `refused` is no domain.
+import { connection } from "next/server";
 import type React from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -14,7 +15,8 @@ import { noReportArm } from "./no-report";
 import { fixtureStateFor } from "../[domain]/_fixture/states";
 import { AddressView } from "../[domain]/_address/view";
 
-export const dynamic = "force-dynamic";
+// Rendered per request (`connection()` below), so its scripts carry the nonce the middleware's policy names.
+export const instant = false;
 
 export const metadata: Metadata = { ...landing, robots: { index: false, follow: false } };
 
@@ -23,6 +25,7 @@ type Query = { problem?: string | string[]; value?: string | string[]; domain?: 
 const one = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
 
 export default async function RefusedScan(p: { searchParams: Promise<Query> }): Promise<React.JSX.Element> {
+  await connection();
   const query = await p.searchParams;
   const parsed = parseDomain(one(query.domain) ?? "");
   if (!parsed.ok) return <LandingPage searchParams={{ problem: one(query.problem), value: one(query.value) }} />;

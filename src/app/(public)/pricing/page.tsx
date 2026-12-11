@@ -17,6 +17,7 @@
 // price from the launch rule at build.
 import React from "react";
 import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
 import { Award, CircleStop, Clock4, Gift, Globe, Pen, ShieldCheck, Store, TrendingUp, Undo2, type LucideIcon } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { WEEK_PLAN } from "@/lib/config/constants";
@@ -101,7 +102,10 @@ function questions(): readonly Question[] {
   ];
 }
 
-export default function PricingPage(): React.JSX.Element {
+export default async function PricingPage(): Promise<React.JSX.Element> {
+  // Built once: the page states the price and phase of its build.
+  "use cache";
+  cacheLife("max");
   return (
     <Surface
       arms={{

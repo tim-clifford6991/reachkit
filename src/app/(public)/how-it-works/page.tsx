@@ -10,6 +10,7 @@
 // A Server Component.
 import type React from "react";
 import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { ArrowRight, Building2, FileText, MessageSquare, RefreshCw, Sparkles, TrendingUp } from "lucide-react";
 import { Surface } from "@/ui/layout";
@@ -204,7 +205,10 @@ function questions(): readonly Question[] {
 }
 
 
-export default function HowItWorksPage(): React.JSX.Element {
+export default async function HowItWorksPage(): Promise<React.JSX.Element> {
+  // Built once: the page states the price and phase of its build.
+  "use cache";
+  cacheLife("max");
   return (
     <Surface
       arms={{

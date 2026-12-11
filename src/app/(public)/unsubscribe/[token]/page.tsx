@@ -3,6 +3,7 @@
 // the token was signed for and says what that changes, in the OptOut board's
 // "What this changes" shape. It reaches the three per-kind toggles only, never
 // the address-wide opt-out store (ADR-042).
+import { connection } from "next/server";
 import type React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -55,13 +56,14 @@ function Changes(p: { kind: NotifyKind }): React.JSX.Element {
 /** `noindex` and no canonical: the path is the credential. */
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.unsubscribe);
 
-// Rendered per request, so its scripts carry the nonce the middleware's policy names.
-export const dynamic = "force-dynamic";
+// Rendered per request (`connection()` below), so its scripts carry the nonce the middleware's policy names.
+export const instant = false;
 
 export default async function UnsubscribePage(p: {
   params: TokenParams | Promise<TokenParams>;
   searchParams?: Query | Promise<Query>;
 }): Promise<React.JSX.Element> {
+  await connection();
   const { token } = await p.params;
   const back = (p.searchParams === undefined ? {} : await p.searchParams).done !== undefined;
   const settings = (

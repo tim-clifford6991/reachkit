@@ -40,17 +40,6 @@ import { invalidateReportOnly } from "@/lib/scan/report-cache";
 // Read against `next/dist/docs` for the version in `package-lock.json`
 // (16.3.4).
 
-/** **A stream is never a cached response.** Without this the route is a
- *  candidate for static handling — it takes no dynamic API beyond its own
- *  params — and a cached progress stream is one visitor's scan replayed to
- *  the next. `revalidate = 0` is its twin, the same pair
- *  `src/app/(public)/scan/[domain]/page.tsx` and `sitemap.xml/route.ts`
- *  already declare. (`docs/01-app/02-guides/caching-without-cache-components.md`:
- *  force-dynamic "Force dynamic rendering, which will result in routes
- *  being rendered for each user at request time".) */
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
-
 /** **The invocation must outlive the pass it is watching.** The free pass
  *  is bounded at `TIMING.reportCeilingS` inside an invocation the platform
  *  freezes at `TIMING.platformCeilingS`; a stream cut off before that

@@ -26,8 +26,6 @@
 import { handleStripeWebhook } from "@/lib/account/provisioning/webhook";
 import { adapter } from "../../_adapter";
 
-export const runtime = "nodejs";
-
 const ROUTE_ID = "/api/stripe/webhook";
 const SIGNATURE_HEADER = "stripe-signature";
 const ACCEPTED = 200;

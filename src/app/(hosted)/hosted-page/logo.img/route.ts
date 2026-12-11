@@ -13,8 +13,6 @@
 import { readSiteLogo } from "@/lib/site-profile";
 import { resolveHost } from "../../resolve-host";
 
-export const dynamic = "force-dynamic";
-
 const NOT_FOUND = (): Response =>
   new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
 

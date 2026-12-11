@@ -16,6 +16,7 @@
 // scan unless removed through the removal address, never a refused site
 // (`free_scan_listing`). The page is indexed; the reports it links to are
 // not (`_seo/routes.ts`).
+import { connection } from "next/server";
 import type React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -54,8 +55,8 @@ import { ScoreLine } from "./score";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.scans);
 
-// Per request because it reflects its search; the listing itself is the `gallery` tag's cached copy.
-export const dynamic = "force-dynamic";
+// Rendered per request (`connection()` below), so its scripts carry the nonce the middleware's policy names.
+export const instant = false;
 
 /** An attribute value, never a sentence: the copy sweep reads a bare JSX attribute string as product voice. */
 const SEARCH_AUTOCOMPLETE = "off";
@@ -214,6 +215,7 @@ function SortMenu(p: { view: View }): React.JSX.Element {
 export default async function ScansPage(props: {
   searchParams: Promise<Params>;
 }): Promise<React.JSX.Element> {
+  await connection();
   const view = viewOf(await props.searchParams);
   const [gallery, sites] = await Promise.all([
     readGallery({ search: view.q, kind: view.kind, sort: view.sort, shown: view.shown }),

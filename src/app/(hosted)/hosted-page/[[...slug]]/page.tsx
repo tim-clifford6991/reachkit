@@ -87,12 +87,6 @@ import type { HostedBusiness } from "./chrome";
 import { HostedIndex, indexPageCount, pageOf, queryOf, type IndexedPage } from "./listing";
 import { indexMetadata } from "./seo";
 
-/** This route is not cached: it reads the Host header and the index's
- *  query. It draws the index and the 404 of an address that cannot name a
- *  page; an article is a static string from `hosted-live/[host]/[hour]/[slug]`. */
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
-
 /** The root of the host — no segment at all — is the index (SPEC §7,
  *  2026-09-16), not a 404. */
 function isIndex(slug: readonly string[] | undefined): boolean {

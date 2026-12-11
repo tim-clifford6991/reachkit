@@ -8,8 +8,6 @@ import { adapter } from "../../_adapter";
 import { currentSession } from "@/lib/account/identity";
 import { publishDb } from "@/lib/publish/db";
 
-export const dynamic = "force-dynamic";
-
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
 export const GET = adapter(

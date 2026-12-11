@@ -8,8 +8,6 @@
 import { adapter } from "../../../_adapter";
 import { stillFinishing } from "@/lib/scan/status";
 
-export const dynamic = "force-dynamic";
-
 export const GET = adapter(
   "GET /api/scan/[scanId]/reads",
   async (_request: Request, { params }: { params: Promise<{ scanId: string }> }): Promise<Response> => {

@@ -8,6 +8,7 @@
 // one line, the by-hand way to stop. Renders without a session, a cookie or a payment.
 //
 // Every sentence is a registry key.
+import { connection } from "next/server";
 import type React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -119,12 +120,13 @@ async function arm(token: string): Promise<{
  *  and the row's `{token}` spelling keeps any canonical from restating it. */
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.optOut);
 
-// Rendered per request, so its scripts carry the nonce the middleware's policy names.
-export const dynamic = "force-dynamic";
+// Rendered per request (`connection()` below), so its scripts carry the nonce the middleware's policy names.
+export const instant = false;
 
 export default async function OptOutPage(p: {
   params: TokenParams | Promise<TokenParams>;
 }): Promise<React.JSX.Element> {
+  await connection();
   const { token } = await p.params;
   const { head, lines, tone, icon } = await arm(token);
 

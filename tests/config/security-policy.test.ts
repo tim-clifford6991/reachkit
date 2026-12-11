@@ -8,7 +8,7 @@ import { GET } from "@/app/(public)/.well-known/security.txt/route";
 const POLICY = resolve(__dirname, "../../SECURITY.md");
 
 async function securityTxtContact(): Promise<string> {
-  const body = await GET(new Request("https://reachkit.app/.well-known/security.txt")).text();
+  const body = await (await GET(new Request("https://reachkit.app/.well-known/security.txt"))).text();
   const line = body.split("\n").find((l) => l.startsWith("Contact: "));
   return line!.slice("Contact: ".length);
 }

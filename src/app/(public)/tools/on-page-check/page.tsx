@@ -2,6 +2,7 @@
 // One page, read once, ten checks, each fine or to fix with what was found.
 // It costs nothing: no vendor, no model, nothing stored. Before an address
 // is typed it draws the example page's result, in the same shape.
+import { connection } from "next/server";
 import type React from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -31,8 +32,8 @@ import { ReadProblem, ToolForm } from "../_check/ToolForm";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.onPageCheck);
 
-// Rendered per request, so its scripts carry the nonce the middleware's policy names.
-export const dynamic = "force-dynamic";
+// Rendered per request (`connection()` below), so its scripts carry the nonce the middleware's policy names.
+export const instant = false;
 
 const INDEX_NAME: CopyKey = "tools.eyebrow";
 const PAGE_TEST_ID = "on-page-check";
@@ -211,6 +212,7 @@ async function Result(p: { raw: string }): Promise<React.JSX.Element> {
 }
 
 export default async function OnPageCheckPage({ searchParams }: Props): Promise<React.JSX.Element> {
+  await connection();
   const raw = (await searchParams).url;
   const value = typeof raw === "string" ? raw : "";
   return (

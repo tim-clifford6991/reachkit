@@ -38,8 +38,6 @@ import { OgAddress } from "@/app/(public)/_seo/og-card";
 import { resolveHost } from "../../../resolve-host";
 import { SHARE_SHAPES, SHARE_SHAPE_PARAM, type ShareShape } from "../../[[...slug]]/seo";
 
-export const dynamic = "force-dynamic";
-
 const NOT_FOUND = (): Response =>
   new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
 

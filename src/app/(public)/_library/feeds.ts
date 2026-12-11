@@ -3,7 +3,7 @@
 // composed from the articles and from copy keys, never typed twice.
 import { copy } from "@/lib/presentation/copy";
 import { priceAt } from "@/lib/account/offer/launch";
-import { now } from "@/lib/config/now";
+import { builtAt } from "../_chrome/built-at";
 import { ANSWERS, COMPARISONS, TEARDOWNS } from ".";
 import { HOW_FACTS } from "../_how/facts";
 
@@ -50,7 +50,8 @@ export function teardownsFeed(origin: string): string {
  * llms.txt (llmstxt.org): what ReachKit is and does, in the product's own
  * public sentences, then every page worth reading, each with one line.
  */
-export function llmsText(origin: string): string {
+export async function llmsText(origin: string): Promise<string> {
+  const price = priceAt(await builtAt());
   const at = (path: string): string => new URL(path, origin).toString();
   const line = (name: string, path: string, about: string): string => `- [${name}](${at(path)}): ${about}`;
   return [
@@ -68,7 +69,7 @@ export function llmsText(origin: string): string {
     "",
     line(copy("chrome.cta.scan"), "/", copy("meta.landing.description", { weekPages: HOW_FACTS.weekPages })),
     line(copy("chrome.nav.works"), "/how-it-works", copy("meta.how.description")),
-    line(copy("chrome.nav.pricing"), "/pricing", copy("meta.pricing.description", { weekPages: HOW_FACTS.weekPages, price: priceAt(now()) })),
+    line(copy("chrome.nav.pricing"), "/pricing", copy("meta.pricing.description", { weekPages: HOW_FACTS.weekPages, price })),
     line(copy("chrome.nav.scans"), "/scans", copy("meta.scans.description")),
     line(copy("chrome.nav.about"), "/about", copy("meta.about.description")),
     "",

@@ -35,6 +35,7 @@
 // `metadata` export below, and the `X-Robots-Tag` header is declared for
 // this path in `next.config.ts` so it rides on every response the path
 // produces, the 308 included. Neither half is enough alone.
+import { cacheLife } from "next/cache";
 import { permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import { parseDomain } from "@/lib/scan/domain";
@@ -49,7 +50,7 @@ import { REFUSED_IN_QUERY } from "./_modules/pricing";
 import { placesTaken } from "@/lib/account/offer/places";
 import { phaseAt } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
-import { offerCached, taggedForReport } from "@/lib/scan/report-cache";
+import { CACHE_CEILING_S, offerCached, taggedForReport } from "@/lib/scan/report-cache";
 
 /** The founder places taken, kept under the offer's tag; none is read once the Founding 20 Launch has ended. An unread count
  *  is not kept: it is left out, so the browser reads `/offer/spots` itself rather than the copy drawing none for an hour. */
@@ -63,13 +64,9 @@ async function takenNow(): Promise<number | null | undefined> {
   return offerCached("places-taken", read).catch(() => undefined);
 }
 
-export const dynamic = "force-static";
-// Equal to `expireTime`, so no copy outlives the hour a missed clear waits.
-export const revalidate = 3600;
-
-/** No address is built ahead of a request; each is rendered on its first visit. */
+/** Only the reserved fixture is built ahead of a request; every other address is rendered on its first visit. */
 export function generateStaticParams(): { domain: string }[] {
-  return [];
+  return [{ domain: "example.com" }];
 }
 
 /**
@@ -131,6 +128,13 @@ export default async function ScanAddressPage({ params }: { params: Promise<{ do
   const redirectTo = canonicalRedirect(raw);
   if (redirectTo !== null) permanentRedirect(redirectTo.redirectTo);
 
+  return report(raw);
+}
+
+/** One address's report, kept until a writer clears its tag, and at most the hour, so no copy outlives a missed clear. */
+async function report(raw: string): Promise<React.JSX.Element> {
+  "use cache";
+  cacheLife({ revalidate: CACHE_CEILING_S, expire: CACHE_CEILING_S });
   // Each read starts at once, so the report waits on the slowest, never on their sum.
   const [state, taken] = await Promise.all([resolve(raw), takenNow()]);
   // No `Surface` here. ADR-093 decision 6 puts one at every *screen* root,

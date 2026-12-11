@@ -34,6 +34,7 @@
 import type React from "react";
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { ArrowRight, Check, Sparkles } from "lucide-react";
 import { Surface } from "@/ui/layout";
@@ -118,11 +119,17 @@ export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.landing);
 /** Bound to a name: the copy sweep reads a bare JSX string as voice. */
 const BLOCKS_PAINT = "render";
 
-export default function LandingPage(props: {
+export default async function LandingPage(props: {
   searchParams?: Promise<LandingSearchParams> | LandingSearchParams;
-}): React.JSX.Element {
+}): Promise<React.JSX.Element> {
   // A plain object is a refusal a per-request page hands in; Next's own promise is never read.
-  const prefill = props.searchParams instanceof Promise ? undefined : props.searchParams;
+  return landing(props.searchParams instanceof Promise ? undefined : props.searchParams);
+}
+
+/** Built once for each refusal it shows: the page states the price and phase of its build. */
+async function landing(prefill: LandingSearchParams | undefined): Promise<React.JSX.Element> {
+  "use cache";
+  cacheLife("max");
   const words = scanFormWords();
   return (
     <Surface

@@ -16,7 +16,7 @@ function fields(body: string): Map<string, string> {
 
 describe("/.well-known/security.txt", () => {
   it("answers 200 text/plain with Contact, Preferred-Languages and its own Canonical address", async () => {
-    const res = GET(new Request("https://reachkit.app/.well-known/security.txt"));
+    const res = await GET(new Request("https://reachkit.app/.well-known/security.txt"));
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toMatch(/^text\/plain/);
     const f = fields(await res.text());
@@ -27,7 +27,7 @@ describe("/.well-known/security.txt", () => {
 
   it("expires after now and within a year", async () => {
     const before = Date.now();
-    const expires = Date.parse(fields(await GET(new Request("https://reachkit.app/.well-known/security.txt")).text()).get("Expires")!);
+    const expires = Date.parse(fields(await (await GET(new Request("https://reachkit.app/.well-known/security.txt"))).text()).get("Expires")!);
     expect(expires).toBeGreaterThan(before);
     expect(expires).toBeLessThanOrEqual(Date.now() + YEAR_MS);
   });

@@ -5,8 +5,6 @@ import { env } from "@/lib/config/env";
 import { boxTrigger } from "@/lib/ops/trigger";
 import { adapter } from "../../_adapter";
 
-export const runtime = "nodejs";
-
 export const POST = adapter("/api/ops/trigger", async (request: Request) => {
   const { status, body } = await boxTrigger({
     authorization: request.headers.get("authorization"),

@@ -43,9 +43,6 @@ import { isAppHost, resolveHost, unavailableResponse } from "../resolve-host";
 
 const XML = "application/xml; charset=utf-8";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
-
 /** The five characters XML reserves. A live URL is composed from a domain
  *  and a slug and should carry none of them; escaping is not a promise
  *  about the input, it is what keeps a malformed one from producing a

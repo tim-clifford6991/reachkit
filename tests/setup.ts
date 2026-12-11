@@ -49,6 +49,9 @@ import { registerSiteLocaleStore } from "../src/lib/locale/site";
 vi.mock("next/font/local", () => ({
   default: () => ({ className: "", style: {}, variable: "" }),
 }));
+// A test calls a handler outside Next's request and cache scopes, where these two would throw.
+vi.mock("next/cache", async (actual) => ({ ...(await actual<typeof import("next/cache")>()), cacheLife: () => undefined }));
+vi.mock("next/server", async (actual) => ({ ...(await actual<typeof import("next/server")>()), connection: async () => undefined }));
 
 refuseNetwork("tests/setup.ts", "No test in this corpus may reach a vendor — mock the call explicitly.");
 
