@@ -12,7 +12,7 @@ export const OVERVIEW_PAGES_COPY = Object.freeze({
   "overview.pages.open.name": "Open {title}",
   "overview.pages.live": "Live {date} · {place}",
   "overview.pages.crawled": "Visited by Google {date}. Not added yet.",
-  "overview.pages.foot": "Newest first. Stop or edit a page from its own screen.",
+  "overview.pages.foot": "Stop or edit a page from its own screen.",
   "overview.pages.none": "No page is live yet. Your first goes live {day} at {time}.",
   "overview.pages.paused": "Publishing is off, so no page goes live. Turn it on in Settings › Pages.",
   "overview.pages.all.label": "Every live page",

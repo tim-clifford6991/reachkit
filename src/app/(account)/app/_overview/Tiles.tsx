@@ -3,15 +3,14 @@
 // phone) above a detail. Each tile is one link to the rows it counts.
 import type React from "react";
 import Link from "next/link";
-import { ArrowRight, ChevronRight, CircleCheck, MousePointerClick, Search, Sparkles, type LucideIcon } from "lucide-react";
+import { ArrowRight, CircleCheck, MousePointerClick, Search, Sparkles, type LucideIcon } from "lucide-react";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
-import type { GrowthWeek } from "@/ui/charts/GrowthLine";
-import { TileTrend } from "./TileTrend";
+import { GrowthLine, type GrowthWeek } from "@/ui/charts/GrowthLine";
 import { formatCount, formatDate, formatShortDay } from "../_shell/format";
 import { ARROW_NUDGE, CARD_LIFT } from "@/ui/lift";
 import { Box, Waiting } from "../_shell/skeletons";
 import { REGION } from "./frame";
-import { AI_WINDOW_WEEKS, type Tile, type TileChange, type TileKey, type TilesModel } from "@/lib/measure/results";
+import { type Tile, type TileChange, type TileKey, type TilesModel } from "@/lib/measure/results";
 import { changeWords, ofWords, TILE_NAME, TILE_UNREAD, underWords } from "@/lib/measure/results-words";
 
 export const TILE_HREF: Readonly<Record<TileKey, string>> = {
@@ -72,12 +71,27 @@ function changeLine(key: TileKey, change: TileChange, d: TileDates): string | nu
   return said === null ? null : copy(said.text, said.vars);
 }
 
-function Trend(p: { tile: Tile }): React.JSX.Element | null {
-  const series = p.tile.series;
-  if (series === null || series.every((v) => v === null)) return null;
+const WEEK_MS = 7 * 86_400_000;
+
+/** The same mark on every tile at every width, or the day its second reading lands. */
+function Trend(p: { tile: Tile; dates: TileDates }): React.JSX.Element | null {
+  const series = p.tile.series ?? [];
+  const read = series.filter((v) => v !== null).length;
+  if (read < 2) {
+    // A WordPress site is never read, so no line is promised.
+    if (p.tile.of.kind === "wordpress") return null;
+    const starts = new Date(p.dates.due.getTime() + (read === 0 ? WEEK_MS : 0));
+    return <span className={`${INK} flex h-9 items-end`}>{copy("overview.tile.trend.soon", { date: formatShortDay(starts, p.dates.timeZone) })}</span>;
+  }
   const unread = copy("overview.tile.change.unread", { what: copy(TILE_UNREAD[p.tile.key]) });
   const weeks = series.map((value, i): GrowthWeek => (value === null ? { name: String(i), value: null, account: unread, cuts: true } : { name: String(i), value }));
-  return <TileTrend weeks={weeks as [GrowthWeek, ...GrowthWeek[]]} />;
+  const values = series.map((v) => (v === null ? copy("overview.tile.trend.gap") : formatCount(v))).join(", ");
+  return (
+    <span className="block h-9">
+      <span className="sr-only">{copy("overview.tile.trend.sr", { weeks: formatCount(series.length), values })}</span>
+      <GrowthLine weeks={weeks as [GrowthWeek, ...GrowthWeek[]]} compact />
+    </span>
+  );
 }
 
 const CARD = "card card-border h-full w-full bg-base-100";
@@ -103,16 +117,17 @@ export function Tiles(p: { model: TilesModel; dates: TileDates }): React.JSX.Ele
                   <span className="flex min-w-0 items-center gap-2 text-sm font-semibold lg:min-h-10">
                     <Icon className="size-4 shrink-0 text-primary" aria-hidden />
                     <span className="min-w-0">{copy(TILE_NAME[tile.key])}</span>
-                    <ChevronRight className="ms-auto hidden size-4 shrink-0 text-base-content/50 sm:block" aria-hidden />
                   </span>
                   <Figure tile={tile} className="text-3xl leading-snug font-semibold tabular-nums" />
                   <span className={`${INK} break-words`}>{ofLine(tile)}</span>
                   {shown === null ? null : <span className={`${INK} break-words`}>{shown}</span>}
-                  {change === null ? null : (
-                    <span className={`text-sm ${tile.change?.kind === "up" ? "text-success" : "text-base-content/70"}`}>{change}</span>
-                  )}
-                  <Trend tile={tile} />
-                  <span className="mt-auto flex items-center gap-1 pt-2 text-sm font-semibold text-primary">
+                  <span className="mt-auto flex min-w-0 flex-col gap-1.5">
+                    {change === null ? null : (
+                      <span className={`text-sm ${tile.change?.kind === "up" ? "text-success" : "text-base-content/70"}`}>{change}</span>
+                    )}
+                    <Trend tile={tile} dates={p.dates} />
+                  </span>
+                  <span className="flex items-center gap-1 pt-2 text-sm font-semibold text-primary">
                     {copy("overview.tile.see")}
                     <ArrowRight className={`size-4 ${ARROW_NUDGE}`} aria-hidden />
                   </span>
@@ -188,24 +203,5 @@ export function DetailTilesSkeleton(): React.JSX.Element {
         ))}
       </Waiting>
     </div>
-  );
-}
-
-/** The closed account of what each tile counts. */
-export function TilesHow(p: { noConsole: boolean }): React.JSX.Element {
-  return (
-    <details className="collapse collapse-arrow card-border min-w-0 bg-base-100" data-testid="overview-tiles-how">
-      <summary className="collapse-title font-semibold">{copy("overview.tiles.how.title")}</summary>
-      <div className="collapse-content flex flex-col gap-2 text-sm">
-        <p>{copy("overview.tiles.how.pages")}</p>
-        <p>{copy("overview.tiles.how.google")}</p>
-        {p.noConsole ? <p>{copy("overview.tiles.how.google.no-console")}</p> : null}
-        <p>{copy("overview.tiles.how.ai.read")}</p>
-        <p>{`${copy("overview.tiles.how.ai", { weeks: formatCount(AI_WINDOW_WEEKS) })} ${copy("overview.tiles.how.ai.other")}`}</p>
-        <p>{copy("overview.tiles.how.visits")}</p>
-        <p>{copy("overview.tiles.how.visits.floor")}</p>
-        <p>{copy("overview.tiles.how.change")}</p>
-      </div>
-    </details>
   );
 }
