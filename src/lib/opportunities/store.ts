@@ -852,10 +852,10 @@ export function setOpportunityStore(next: OpportunityStore | null): void {
   store = next;
 }
 
-/** The stored bought results of the scans, oldest first, so a later scan's top ten wins. */
-async function reportsOf(scanIds: readonly string[], what: string) {
+/** The stored bought results of the scans, oldest first, so a later scan's top ten wins; only `topTens` joins on the page questions, so only it reads them. */
+async function reportsOf(scanIds: readonly string[], what: "topTens" | "topTenRows") {
   if (scanIds.length === 0) return [];
-  const { data, error } = await untyped().from<Pick<StoredReport, "questions" | "serps" | "pageQuestions"> & { created_at: string }>("scans").select("questions:report->questions, serps:report->serps, pageQuestions:report->pageQuestions, created_at").in("id", [...scanIds]).order("created_at", { ascending: true });
+  const { data, error } = await untyped().from<Pick<StoredReport, "questions" | "serps"> & Partial<Pick<StoredReport, "pageQuestions">> & { created_at: string }>("scans").select(`questions:report->questions, serps:report->serps, ${what === "topTens" ? "pageQuestions:report->pageQuestions, " : ""}created_at`).in("id", [...scanIds]).order("created_at", { ascending: true });
   if (error) throw new Error(`opportunities.${what}: ${error.message}`);
   return data ?? [];
 }
