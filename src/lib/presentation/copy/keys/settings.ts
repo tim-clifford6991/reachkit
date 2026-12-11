@@ -591,9 +591,4 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.linkmap.receiving.one": "Linked from 1 page",
   "settings.linkmap.note": "We choose and check these links. When a page goes live, we update older pages to link it.",
   "settings.linkmap.receiving.count": "Linked from {count} pages",
-  "settings.known.head": "Content We Already Know About",
-  "settings.known.line": "Known",
-  "settings.known.note": "Checked before every page, so we link to what exists and never write it twice.",
-  "settings.known.ours": "{count} pages we wrote",
-  "settings.known.site": "{count} pages on your site",
 }) satisfies CopyPartition;

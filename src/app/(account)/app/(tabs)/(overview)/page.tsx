@@ -16,7 +16,7 @@ import { readNextDueOn, readPublishNext, readWeeks, readZone } from "../../_shel
 import { readOverview } from "../../_overview/provider";
 import { readWordPressWaiting } from "../../_overview/wordpress-provider";
 import { readTiles } from "../../_overview/tiles-provider";
-import { Tiles, TilesHow } from "../../_overview/Tiles";
+import { Tiles } from "../../_overview/Tiles";
 import { overviewNotice, readOnboarding, readReleaseNotice } from "../../_shell/onboarding";
 import { FirstPageNotice, ReleaseNoticeLine } from "../../_shell/OnboardingStatus";
 import { writtenLine } from "../../_shell/written";
@@ -217,10 +217,5 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
 /** The tiles stream in when their rows land; rows that could not be read leave no row, never zeros. */
 async function TilesRow(p: { read: ReturnType<typeof readTiles>; dates: React.ComponentProps<typeof Tiles>["dates"] }): Promise<React.JSX.Element | null> {
   const tiles = await p.read;
-  return tiles === null ? null : (
-    <>
-      <Tiles model={tiles} dates={p.dates} />
-      <TilesHow noConsole={tiles.google.shown.kind === "no-console"} />
-    </>
-  );
+  return tiles === null ? null : <Tiles model={tiles} dates={p.dates} />;
 }

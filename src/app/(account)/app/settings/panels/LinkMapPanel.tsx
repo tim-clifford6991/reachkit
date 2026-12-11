@@ -4,8 +4,25 @@ import type React from "react";
 import { copy } from "@/lib/presentation/copy";
 import type { LinkMap } from "@/lib/known-content/link-map";
 import { CARD, CARD_BODY, CARD_LEAD, CARD_TITLE } from "../frame";
-import { ShowList } from "./KnownContentPanel";
+import { EditDialog } from "../EditDialog";
+import { dialogWords } from "../words";
 import { SettingLine } from "./SettingRow";
+
+/** A read-only list behind *Show*: one address a row, wrapped, scrolling inside the dialog. */
+function ShowList(p: { label: string; testId: string; rows: readonly { key: string; text: React.ReactNode; line?: string }[] }): React.JSX.Element {
+  return (
+    <EditDialog label={p.label} testId={p.testId} show words={dialogWords()}>
+      <ul className="list min-w-0 overflow-y-auto">
+        {p.rows.map((row) => (
+          <li key={row.key} className="list-row flex min-w-0 flex-col items-start gap-1 px-0">
+            <span className="min-w-0 font-mono text-sm break-all">{row.text}</span>
+            {row.line === undefined ? null : <span className="text-xs text-base-content/70 wrap-anywhere">{row.line}</span>}
+          </li>
+        ))}
+      </ul>
+    </EditDialog>
+  );
+}
 
 function aloneLine(article: { linkedFrom: number; linksOut: number }): string {
   if (article.linkedFrom === 0 && article.linksOut === 0) return copy("settings.linkmap.alone.both");
