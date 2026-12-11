@@ -8,39 +8,14 @@
 // no per-route branch, and the enforcement point holds no setup knowledge
 // beyond calling it.
 //
-// **The runtime question #133 asks, answered: the gate is enforced in
-// `src/app/(account)/layout.tsx`, on the Node.js runtime, and no longer in
-// `src/middleware.ts`.** The gate has to name the asking account, which is
-// `currentSession()` — `next/headers`, a Supabase Auth round trip and
-// `dbAdmin()` reads. `src/middleware.ts` is still bundled for the **Edge**
-// runtime in this build (Next 16 gives the *new* `proxy.ts` convention the
-// Node default; the deprecated `middleware.ts` convention this repository
-// still uses lands in `server/edge/…`, checked in the build's own
-// middleware manifest), so none of those three is reachable from there.
-// The three ways out, and why this one:
+// The gate is enforced in `src/app/(account)/layout.tsx`, not in
+// `src/middleware.ts`: it names the asking account (`currentSession()` and
+// a `sites` read), and a database round trip in front of every request is
+// the cost the layout avoids, since it runs once per account screen.
 //
-//   * *Read the session some other way at the edge* — a second session
-//     reader beside identity's own. Two implementations of one trust
-//     boundary, and a database round trip in front of **every** request
-//     besides.
-//   * *Declare the Node.js runtime for middleware* — reachable only by
-//     migrating `middleware.ts` → `proxy.ts`, which `src/middleware.ts`'s
-//     own header defers to "a work order that touches BP-001's own `code:`
-//     list": an owner file, not a feature PR's.
-//   * *Move the gate into the `(account)` layout* — this. It is a server
-//     component on Node, so `currentSession()` and the
-//     `sites.setup_completed_at` read work as written; it runs once per
-//     account **screen**, not once per request; and `(account)/**` is
-//     exactly the surface REQ-025 c5 is about.
-//
-// What that costs, stated rather than hidden: `src/app/api/**` is outside
-// the `(account)` layout, so no API route is gated at all now. The
-// allow-list's four `/api/*` rows therefore no longer *do* anything — they
-// stay because the promise they record is unchanged and is now held more
-// simply (nothing to leave is gated, because no endpoint is), and because
-// they are what a future enforcement point that does see them must honour.
-// Redirecting a `fetch` to a screen was never the useful half of REQ-025
-// c5 either; every route handler authenticates on its own.
+// `src/app/api/**` is outside that layout, so no API route is gated; the
+// allow-list's four `/api/*` rows record the promise a future enforcement
+// point must honour, and every route handler authenticates on its own.
 //
 // A layout is not told its own path, so the path arrives as one request
 // header the boundary sets — `GATE_PATH_HEADER`, below.
@@ -53,11 +28,10 @@
 // there is no setup-aware branch in it to add later, because the gate
 // never runs on those paths at all.
 //
-// Pure: no clock, no database, no request object, and no import that the
-// Edge runtime lacks — `src/middleware.ts` imports `GATE_PATH_HEADER` from
-// here, so a runtime import of the session or the store into this file
-// would fail the build rather than fail a test. Which account is asking is
-// `gate-state.ts`'s, which nothing on the Edge side imports.
+// Pure: no clock, no database, no request object. `src/middleware.ts`
+// imports `GATE_PATH_HEADER` from here, so a session or store import would
+// load them in front of every request. Which account is asking is
+// `gate-state.ts`'s, which the middleware never imports.
 import type { SetupProgressState } from "./submit";
 
 /** Where an unfinished founder is sent, and where a finished one is taken

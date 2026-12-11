@@ -4,8 +4,6 @@
 import { applyUnsubscribeToken } from "@/lib/mail/notifications/unsubscribe";
 import { adapter } from "../../_adapter";
 
-export const runtime = "nodejs";
-
 const ROUTE_ID = "/api/unsubscribe/{token}";
 
 type TokenContext = { params: Promise<{ token: string }> };

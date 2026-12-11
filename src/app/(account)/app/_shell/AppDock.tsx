@@ -17,9 +17,8 @@
 // second copy of the same three links would be a second navigation.
 //
 // A client component for one reason: the pathname that marks the current
-// item. Each item is a `next/link` with the default prefetch: the
-// destination's loading screen is ready before the tap, and the shell around
-// it stays mounted.
+// item. Each item is a `next/link` prefetched as `SidebarNav.tsx`'s is, and the
+// shell around it stays mounted.
 "use client";
 
 import type React from "react";
@@ -74,6 +73,7 @@ export function AppDock(p: {
           <Link
             key={destination}
             href={DESTINATION_HREF[destination]}
+            prefetch={destination === "overview" ? true : "auto"}
             className={here ? "dock-active text-primary" : ""}
             aria-current={here ? "page" : undefined}
             data-testid={`shell-docklink-${destination}`}

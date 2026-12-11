@@ -116,7 +116,8 @@ const nextConfig: NextConfig = {
   // then has no root layout to render in; `src/app/global-not-found.tsx` is
   // Next's file for exactly that case.
   // SRI on Next's bootstrap and preinit script files; client-component and lazily loaded chunks load under `'self'` only.
-  experimental: { globalNotFound: true, sri: { algorithm: "sha256" } },
+  // A tab link prefetched in full is reused for 30 s; every other signed-in screen keeps `dynamic`'s 0 and is read fresh.
+  experimental: { globalNotFound: true, sri: { algorithm: "sha256" }, staleTimes: { static: 30 } },
   // Equal to the hosted route's revalidate, so no stale-while-revalidate is sent: a cleared copy waits for a fresh render.
   expireTime: 3600,
   // Issue #782: the waiting screen is gone — a founder waits for their pass
