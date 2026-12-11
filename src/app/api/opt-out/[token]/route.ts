@@ -36,8 +36,6 @@
 import { applyOptOutToken } from "@/lib/mail/leads";
 import { adapter } from "../../_adapter";
 
-export const runtime = "nodejs";
-
 const ROUTE_ID = "/api/opt-out/{token}";
 const APPLIED = 200;
 /** The store could not be written. Told apart from a bad token so a client

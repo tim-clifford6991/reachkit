@@ -20,13 +20,8 @@
 // makes no judgement about a signature, including the judgement that an
 // absent one is invalid — that judgement belongs to the one function that
 // makes every other judgement about signatures.
-//
-// The Node.js runtime is declared because the raw body and the vendor SDK's
-// crypto both need it.
 import { handleStripeWebhook } from "@/lib/account/provisioning/webhook";
 import { adapter } from "../../_adapter";
-
-export const runtime = "nodejs";
 
 const ROUTE_ID = "/api/stripe/webhook";
 const SIGNATURE_HEADER = "stripe-signature";

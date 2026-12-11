@@ -3,8 +3,6 @@
 import { handleMailWebhook } from "@/lib/mail/leads";
 import { adapter } from "../../_adapter";
 
-export const runtime = "nodejs";
-
 export const POST = adapter("/api/mail/webhook", async (request: Request) => {
   const payload = await request.text();
   const header = (name: string) => request.headers.get(name) ?? "";

@@ -118,7 +118,7 @@ export function CalendarView(p: {
         <WeekFoot words={p.screen.head.foot} />
         {p.anyLive === true ? (
           <p className="min-w-0 text-sm">
-            <Link href="/app/pages" className="link link-primary inline-flex min-h-11 items-center" data-testid="calendar-pages-link">
+            <Link href="/app/pages" prefetch={true} className="link link-primary inline-flex min-h-11 items-center" data-testid="calendar-pages-link">
               {p.words["calendar.pages.link"]}
             </Link>
           </p>
