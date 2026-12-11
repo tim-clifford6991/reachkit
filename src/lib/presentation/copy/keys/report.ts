@@ -104,10 +104,10 @@ export const REPORT_COPY = Object.freeze({
   // the Google half moved. `{before}` is the score as first stored. Drafted;
   // the owner corrects the wording.
   "verdict.rescored": "Updated {date}, when we changed how the Google part counts. It was {before}.",
-  // REQ-094 c1's correction control, as S2 draws it. #786 gives it its
-  // destination: an inline field that posts the corrected market to
-  // `POST /api/report/{domain}/correct` and follows the rerun's stages.
+  // The correction control opens an inline field; a report that read nothing has no AI answers to reuse, so it gets its own two lines.
   "verdict.not-your-market": "Not Your Market? Correct It",
+  "correction.open.unread": "Tell Us Your Market",
+  "correction.line.unread": "You can do this once. It’s free.",
   // The correction field, its line and its outcomes; drafted in the registry's voice for the owner to correct.
   "correction.field.label": "Your market, in a few words",
   "correction.submit": "Scan Again for This Market",
@@ -166,8 +166,8 @@ export const REPORT_COPY = Object.freeze({
   "scan.filling.search.out": "not on first page",
   "scan.filling.found": "found",
   "scan.waiting.line": "This takes under a minute. Your report stays at this link.",
-  "scan.waiting.stalled": "Your scan is still running. Reload this page to see your report when it’s done.",
-  "scan.waiting.unstarted": "We couldn’t start your scan. Reload this page to try again.",
+  "scan.waiting.stalled": "Your report isn’t ready yet. Reload this page in a minute.",
+  "scan.waiting.unstarted": "Your scan didn’t start. Reload this page to try again.",
   /** A re-measure started from a report on screen: not `scan.waiting.line` (this reader knows the
    *  address survives the wait), nor `correction.running`, which names the market they gave. */
   "scan.rescanning.line": "Scanning again. This page updates when it’s done.",
@@ -594,7 +594,7 @@ export const REPORT_COPY = Object.freeze({
   "report.list.read": "Free. Read It",
   "report.list.we-write": "We Write It",
   "report.missing.volume": "{volume} searches a month",
-  "report.unread.title": "We Didn’t Reach Your Buyers’ Searches",
+  "report.unread.title": "Your Report Is Missing Buyer Searches",
   "report.unread.line": "Without those searches, we didn’t check Google or AI answers for you.",
   "report.unread.ai": "AI mentions you",
   "report.unread.google": "You on Google",
