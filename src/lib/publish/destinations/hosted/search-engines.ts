@@ -11,6 +11,7 @@
 //      An address moved or merged away in the last `RESTORE_WITHIN_D` days that holds impressions, while the page it
 //      301s to holds none, serves the version the move took down again, once (SPEC §7, the machine's `RESTORE_EARNING`),
 //      and the page it went into answers 301 to it where both are one question.
+//      An update that lost the index, or half its impressions, in its first two weekly readings is taken down, once.
 //   4. A hosted page Google has still not crawled `UNCRAWLED_AFTER_D` days after going live is announced again, once.
 //   5. One `search_reading` per live page, assembled by
 //      `@/lib/measure/page-reading` from the newest stored report, the
@@ -28,7 +29,7 @@ import { publishDb } from "../../db";
 import { RESTORE_EARNING, transition } from "../../machine";
 import { takenDownByCustomer } from "../../take-down/standing";
 import type { TransitionRecord } from "../../types";
-import { keepWeeks, pageWeeks, type WeekRow } from "../../reads/weeks";
+import { keepWeeks, pageWeeks, type WeekReading, type WeekRow } from "../../reads/weeks";
 import { announceHosted, announceUnannounced, type AnnounceSend } from "./announce";
 import { invalidateHosted } from "./cache";
 import { addressOf, slugOf, type AddressRow } from "./moved";
@@ -159,72 +160,87 @@ interface HostedRow {
   search_reading: unknown;
   drafts: {
     state?: string;
-    first_edited_at?: unknown;
+    meta?: Record<string, unknown> | null;
     transitions?: unknown;
     opportunities: { family: string | null; target_ref: string | null; target_query: string | null; cluster_key: string | null } | null;
   } | null;
 }
 
-const restoredBy = (transitions: unknown): boolean => Array.isArray(transitions) && (transitions as Partial<TransitionRecord>[]).some((move) => move?.reason === RESTORE_EARNING);
-const lastRestored = (transitions: unknown): boolean => Array.isArray(transitions) && (transitions as Partial<TransitionRecord>[]).at(-1)?.reason === RESTORE_EARNING;
+type Week = { publication_id: string; week_start: string; reading: WeekReading };
+/** The share of its impressions a page lost between two readings; `null` where the first showed none. */
+const drop = (x?: WeekReading, y?: WeekReading): number | null => ((x?.impressions ?? 0) > 0 && y !== undefined && y.impressions !== null ? 1 - y.impressions / x!.impressions! : null);
+const restoredBy = (transitions: unknown, last = false): boolean => Array.isArray(transitions) && (transitions as Partial<TransitionRecord>[]).slice(last ? -1 : 0).some((move) => move?.reason === RESTORE_EARNING);
 
 /** Each address moved or merged away within `RESTORE_WITHIN_D` days that Google shows, where the live page it 301s to
- *  shows nothing, serves its newest version the move took down again; the machine refuses a customer's take-down and a
- *  second restore. The page it went into answers 301 to it where both are one question; one the customer edited or took
- *  down, or itself restored, is left alone. A restore whose row was not written is finished first, with no second edge. */
-async function restoreShown(a: { siteId: string; totals: readonly { page: string; impressions: number }[]; now: Date }): Promise<void> {
+ *  shows nothing, serves its newest version the move took down again, and the page it went into answers 301 to it where
+ *  both are one question. Then an update that cost its address the index or half its impressions gives way to the version
+ *  before it. The machine refuses a second restore; a version the customer edited or took down is left alone. */
+async function restoreShown(a: { siteId: string; totals: readonly { page: string; impressions: number }[]; now: Date; send?: AnnounceSend }): Promise<void> {
   const db = publishDb();
   const { data, error } = await db
     .from<HostedRow>("publications")
-    .select("id, draft_id, live_url, published_at, unpublished_at, merged_into, search_reading, drafts(state, first_edited_at:meta->first_edited_at, transitions, opportunities(family, target_ref, target_query, cluster_key))")
+    .select("id, draft_id, live_url, published_at, unpublished_at, merged_into, search_reading, drafts(state, meta, transitions, opportunities(family, target_ref, target_query, cluster_key))")
     .eq("site_id", a.siteId)
     .eq("destination", "hosted");
   if (error !== null || data === null) return;
   const rows: AddressRow[] = data.map((row) => ({ ...row, updates: row.drafts?.opportunities?.family === "improve" ? row.drafts.opportunities.target_ref : null }));
   const shown = (url: string): number => a.totals.filter((row) => pageAddress(row.page) === pageAddress(url)).reduce((sum, row) => sum + row.impressions, 0);
-  const since = a.now.getTime() - RESTORE_WITHIN_D * DAY_MS;
-  const left = data.filter((row) => row.live_url !== null && row.unpublished_at !== null && Date.parse(row.unpublished_at) >= since);
+  const left = data.filter((row) => row.live_url !== null && row.unpublished_at !== null && Date.parse(row.unpublished_at) >= a.now.getTime() - RESTORE_WITHIN_D * DAY_MS);
   const by = { kind: "system", job: "weekly/refresh" } as const;
   // An address a restore changed this pass is read again next week, from its new rows.
   const changed = new Set<string>();
   const holderOf = (slug: string): HostedRow | undefined => {
-    const address = addressOf(rows, slug);
-    const holder = address.state === "moved" ? data.find((row) => row.id === address.publicationId) : undefined;
-    const kept = holder?.live_url == null || typeof holder.drafts?.first_edited_at === "string" || takenDownByCustomer(holder.drafts?.transitions) || restoredBy(holder.drafts?.transitions);
-    return kept ? undefined : holder;
+    const address = addressOf(rows, slug), holder = address.state === "moved" ? data.find((row) => row.id === address.publicationId) : undefined;
+    return holder?.live_url == null || typeof holder.drafts?.meta?.first_edited_at === "string" || takenDownByCustomer(holder.drafts?.transitions) || restoredBy(holder.drafts?.transitions) ? undefined : holder;
   };
-  /** Serves a version whose draft took the restore edge, and 301s the page it went into to it where both are one question. */
-  const serve = async (slug: string, version: HostedRow, holder: HostedRow | undefined, impressions: number): Promise<void> => {
-    const served = await db.from<{ id: string }>("publications").update({ unpublished_at: null }).eq("id", version.id);
-    if (served.error !== null && served.error !== undefined) {
-      log("search_engine_restore_row_refused", { siteId: a.siteId, publicationId: version.id, message: served.error.message });
-      return;
-    }
+  const live = data.filter((row) => row.live_url !== null && row.published_at !== null && row.unpublished_at === null).sort((x, y) => y.published_at!.localeCompare(x.published_at!));
+  const restoredAt = (slug: string): boolean => data.some((row) => (slugOf(row.live_url ?? "") === slug && restoredBy(row.drafts?.transitions)) || slugOf(readingOf(row.search_reading)?.restored ?? "") === slug);
+  /** Serves a version whose draft took the restore edge, or takes `down` an update whose did, and 301s the page it went into to it where both are one question. */
+  const serve = async (slug: string, version: HostedRow, holder: HostedRow | undefined, impressions: number | null, down = false): Promise<void> => {
+    const served = await db.from<{ id: string }>("publications").update({ unpublished_at: down ? a.now.toISOString() : null }).eq("id", version.id);
+    if (served.error !== null && served.error !== undefined) return log("search_engine_restore_row_refused", { siteId: a.siteId, publicationId: version.id, message: served.error.message });
     invalidateHosted({ siteId: a.siteId, publicationId: version.id });
+    // A restore is news to Google like an update: the version serving again is dated and announced now.
+    const back = down ? live.find((row) => row.id !== version.id && slugOf(row.live_url!) === slug) : undefined;
+    if (back !== undefined) await Promise.all([db.from("drafts").update({ meta: { ...back.drafts?.meta, datedAs: a.now.toISOString() } }).eq("id", back.draft_id), announceHosted({ siteId: a.siteId, urls: [back.live_url!], at: a.now, ...(a.send === undefined ? {} : { send: a.send }) })]);
     changed.add(slug).add(slugOf(holder?.live_url ?? "") ?? "");
     // A move is the same page at a new address; a merge's two pages stay two unless they answer one question.
-    const was = version.drafts?.opportunities;
-    const into = holder?.drafts?.opportunities;
+    const [was, into] = [version.drafts?.opportunities, holder?.drafts?.opportunities];
     const sameKey = (x?: string | null, y?: string | null): boolean => (x ?? "").trim() !== "" && x!.trim().toLowerCase() === (y ?? "").trim().toLowerCase();
     const oneQuestion = holder?.live_url != null && (version.merged_into === null || sameKey(was?.cluster_key, into?.cluster_key) || sameKey(was?.target_query, into?.target_query));
     if (oneQuestion) await moveAddress({ from: holder.live_url!, to: { publicationId: version.id, url: version.live_url! }, at: a.now, by, merge: true });
-    log("search_engine_restored", { siteId: a.siteId, reason: RESTORE_EARNING, address: version.live_url, impressions, from: holder?.live_url ?? null, redirected: oneQuestion });
+    log("search_engine_restored", { siteId: a.siteId, reason: RESTORE_EARNING, address: version.live_url, impressions, from: holder?.live_url ?? null, redirected: oneQuestion, tookDown: down ? version.id : null });
   };
-  // A restore stopped between the edge and the row: the draft reads live, so its row is served now, whatever its age.
-  for (const version of data.filter((row) => row.live_url !== null && row.unpublished_at !== null && row.drafts?.state === "published" && lastRestored(row.drafts.transitions))) {
+  // A restore stopped between the edge and the row: the row is made to match its draft now, whatever its age.
+  for (const version of data.filter((row) => row.live_url !== null && (row.unpublished_at !== null) === (row.drafts?.state === "published") && restoredBy(row.drafts?.transitions, true))) {
     const slug = slugOf(version.live_url!);
-    if (slug !== null && !changed.has(slug)) await serve(slug, version, holderOf(slug), shown(version.live_url!));
+    if (slug !== null && !changed.has(slug)) await serve(slug, version, holderOf(slug), shown(version.live_url!), version.drafts?.state !== "published");
   }
   for (const slug of new Set(left.map((row) => slugOf(row.live_url!)))) {
     if (slug === null || changed.has(slug)) continue;
     const holder = holderOf(slug);
     if (holder?.live_url == null || shown(holder.live_url) > 0 || changed.has(slugOf(holder.live_url) ?? "")) continue;
     const version = left.filter((row) => slugOf(row.live_url!) === slug).sort((x, y) => (y.published_at ?? "").localeCompare(x.published_at ?? ""))[0]!;
-    const atAddress = data.filter((row) => slugOf(row.live_url ?? "") === slug);
-    const restoredBefore = atAddress.some((row) => restoredBy(row.drafts?.transitions)) || data.some((row) => slugOf(readingOf(row.search_reading)?.restored ?? "") === slug);
     const impressions = shown(version.live_url!);
-    const back = await transition(version.draft_id, "published", by, { at: a.now, reason: RESTORE_EARNING, earning: { impressions, restoredBefore } });
+    const back = await transition(version.draft_id, "published", by, { at: a.now, reason: RESTORE_EARNING, earning: { impressions, restoredBefore: restoredAt(slug) } });
     if (back.ok) await serve(slug, version, holder, impressions);
+  }
+  // An update the customer never touched whose first two readings lost what its address held before, and whose newest still does.
+  const { data: weeks } = await db.from<Week>("publication_weeks").select("publication_id, week_start, reading").eq("site_id", a.siteId).not("reading", "is", null).order("week_start", { ascending: true });
+  const readAt = (id: string, start: string): WeekReading | undefined => (weeks ?? []).find((week) => week.publication_id === id && week.week_start === start)?.reading;
+  for (const slug of new Set(live.map((row) => slugOf(row.live_url!)))) {
+    const [update, before] = live.filter((row) => slugOf(row.live_url!) === slug);
+    if (slug === null || before === undefined || changed.has(slug) || typeof update!.drafts?.meta?.first_edited_at === "string" || [update, before].some((row) => takenDownByCustomer(row!.drafts?.transitions))) continue;
+    const was = (weeks ?? []).filter((week) => week.publication_id === before.id && week.week_start < update!.published_at!).at(-1), after = (weeks ?? []).filter((week) => week.publication_id === update!.id);
+    // An impressions drop counts only at twice the median drop, over the same two weeks, of the pages not updated between them.
+    const lost = (now: Week): boolean => {
+      const base = [...new Set((weeks ?? []).map((week) => week.publication_id))].filter((id) => id !== before.id && id !== update!.id).map((id) => drop(readAt(id, was!.week_start), readAt(id, now.week_start))).filter((d): d is number => d !== null).sort((x, y) => x - y);
+      const own = drop(was!.reading, now.reading);
+      return (was!.reading.indexed === true && now.reading.indexed === false) || (own !== null && own >= 0.5 && base.length > 0 && own >= base[(base.length - 1) >> 1]! + base[base.length >> 1]!);
+    };
+    if (was === undefined || !after.slice(0, 2).some(lost) || !lost(after.at(-1)!)) continue;
+    const down = await transition(update!.draft_id, "unpublished", by, { at: a.now, reason: RESTORE_EARNING, earning: { impressions: was.reading.impressions, restoredBefore: restoredAt(slug) } });
+    if (down.ok) await serve(slug, update!, undefined, was.reading.impressions, true);
   }
 }
 
@@ -235,13 +251,7 @@ export async function readSearchEngines(a: { siteId: string; now: Date; deps?: S
     await announceUnannounced({ siteId: a.siteId, at: a.now, ...(deps.announce === undefined ? {} : { send: deps.announce }) });
 
     const db = publishDb();
-    const { data: pageRows, error } = await db
-      .from<PageRow>("publications")
-      .select("id, live_url, destination, published_at, acceptance, search_reading, drafts(opportunities(acceptance, target_query))")
-      .eq("site_id", a.siteId)
-      .not("published_at", "is", null)
-      .is("unpublished_at", null)
-      .order("published_at", { ascending: false });
+    const { data: pageRows, error } = await db.from<PageRow>("publications").select("id, live_url, destination, published_at, acceptance, search_reading, drafts(opportunities(acceptance, target_query))").eq("site_id", a.siteId).not("published_at", "is", null).is("unpublished_at", null).order("published_at", { ascending: false });
     if (error !== null) return;
     const pages = (pageRows ?? []).filter((row): row is PageRow & { live_url: string } => typeof row.live_url === "string");
     // A refresh leaves older versions live at one address; only the newest, which the edge serves, keeps weeks.
@@ -249,13 +259,7 @@ export async function readSearchEngines(a: { siteId: string; now: Date; deps?: S
     // A site with no live page still has its old weeks trimmed.
     if (pages.length === 0) return await keepWeeks({ siteId: a.siteId, rows: [], now: a.now });
 
-    const { data: destinations } = await db
-      .from<DestinationRow>("destinations")
-      .select("id, hostname, hostname_state, search_verification")
-      .eq("site_id", a.siteId)
-      .eq("kind", "hosted")
-      .is("deleted_at", null)
-      .limit(1);
+    const { data: destinations } = await db.from<DestinationRow>("destinations").select("id, hostname, hostname_state, search_verification").eq("site_id", a.siteId).eq("kind", "hosted").is("deleted_at", null).limit(1);
     const destination = destinations?.[0];
     const host = destination?.hostname_state === "live" ? (destination.hostname?.trim().toLowerCase() ?? null) : null;
 
@@ -280,7 +284,7 @@ export async function readSearchEngines(a: { siteId: string; now: Date; deps?: S
         verification,
         save,
         // A failed restore leaves the week's Google reading standing.
-        restore: (totals) => restoreShown({ siteId: a.siteId, totals, now: a.now }).catch((error: unknown) => log("search_engine_restore_failed", { siteId: a.siteId, message: String(error) })),
+        restore: (totals) => restoreShown({ siteId: a.siteId, totals, now: a.now, ...(deps.announce === undefined ? {} : { send: deps.announce }) }).catch((error: unknown) => log("search_engine_restore_failed", { siteId: a.siteId, message: String(error) })),
       }).catch((): GoogleUnread => "performance_unread");
     }
     const googleOf = (page: PageRow & { live_url: string }): GoogleReading | null => {

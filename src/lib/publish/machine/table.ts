@@ -223,9 +223,10 @@ export const GUARDS: Readonly<Record<string, readonly GuardId[]>> = Object.freez
   ] as const),
 });
 
-/** The system's guard set, used in place of `GUARDS` only for a system actor with reason `RESTORE_EARNING`. */
+/** The system's guard set for a system actor with reason `RESTORE_EARNING`: a version back, or an update down so the one before serves. */
 export const SYSTEM_GUARDS: Readonly<Record<string, readonly GuardId[]>> = Object.freeze({
   [edgeKey("unpublished", "published")]: Object.freeze(["unpublished_by_move", "address_earning", "address_not_restored"] as const),
+  [edgeKey("published", "unpublished")]: Object.freeze(["address_not_restored"] as const),
 });
 
 /** The guards a move is held to: the system's restore set where it names this edge, else the edge's one set. */
