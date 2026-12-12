@@ -75,7 +75,7 @@ The plain words beside a name stay "launch price" and "launch customer": a reade
 
 | Lever | Their worry | What the offer does |
 |---|---|---|
-| Dream outcome ↑ | "Buyers ask ChatGPT and hear my competitor's name" | The goal in the name and the headline: "Get Mentioned in ChatGPT and Found on Google". New pages on your own site every week |
+| Dream outcome ↑ | "Buyers ask ChatGPT and hear my competitor's name" | The goal in the name and the headline: "Get Found and Mentioned by ChatGPT", Claude, Grok, Perplexity, Gemini and Google in turn. New pages on your own site every week |
 | Likelihood ↑ | "SEO tools never did anything for me" | The free report and free first page before paying; the **30-Day Worth-It Guarantee**; the Monday email |
 | Time delay ↓ | "SEO takes six months" | "Your pages go live in week 1." (`landing.faq.results.a`, `report.ts:584`) |
 | Effort ↓ | "No time, not technical" | "Your part: one line in your domain settings." The first 20 get the founder on a 15-minute setup call |

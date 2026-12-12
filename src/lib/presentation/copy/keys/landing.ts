@@ -3,9 +3,9 @@
 import type { CopyPartition } from "../registry.ts";
 
 export const LANDING_COPY = Object.freeze({
-  /** The why badge over the hero's title, and the title's catch words: a substring of `landing.headline`. */
+  /** The why badge over the hero's title, and the title's catch words: substrings of `landing.headline`, split by `|`. */
   "landing.hero.why": "Buyers Ask ChatGPT Who to Choose",
-  "landing.headline.mark": "Mentioned in ChatGPT",
+  "landing.headline.mark": "Found|Mentioned",
   /** Every other public head's catch words, each a substring of its title key (DESIGN *Catch words*). */
   "how.headline.mark": "Gets You Found",
   "pricing.title.mark": "Everything Included",
