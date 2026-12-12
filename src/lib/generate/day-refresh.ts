@@ -144,7 +144,8 @@ export async function snippetPage(a: MendInput, cost: CostContext): Promise<DayP
 /** SPEC §7, reason 1, a duplicate of a live page (owner, 2026-11-17 ~23:45): whether a written update adds anything over
  *  its live version. A committed 0¢ `structure` mend or a `link`/`unseen` refresh never does. The day's fallback `update`
  *  does where it passed with three new sourced facts or one new question answered, and two cited pages, one read since
- *  `since`, and then keeps its `marks`. One that adds nothing gives up its date, keeps its live version's, and never enters
+ *  `since`, and then keeps its `marks`; a committed `not_indexed` refresh is held to the same, one read since its live
+ *  version's date. One that adds nothing gives up its date, keeps its live version's, and never enters
  *  review, which would date it again. */
 export async function addsOverLive(draftId: string, update?: { ok: boolean; since: Date; marks: Meta }): Promise<boolean> {
   const store = generateStore();
@@ -155,8 +156,9 @@ export async function addsOverLive(draftId: string, update?: { ok: boolean; sinc
   const live = pack?.live?.markdown ?? "", body = row?.body_md ?? "";
   const cited = pack?.claims.filter((claim) => body.includes(claim.url)) ?? [];
   const asked = (markdown: string): string[] => (markdown.match(/^#{2,3} .*\?\s*$/gm) ?? []).map(fold);
-  const substance = (cited.filter((claim) => !fold(live).includes(fold(claim.passage))).length >= 3 || asked(body).some((heading) => !asked(live).includes(heading))) && new Set(cited.map((claim) => claim.url)).size >= 2 && cited.some((claim) => Date.parse(claim.readAt) >= (update?.since.getTime() ?? 0));
-  const adds = update === undefined ? typeof meta.mendOf !== "string" && (o === null || !(o.type === "refresh_page" && (cause === "link" || cause === "unseen"))) : update.ok && substance;
+  const since = update?.since.getTime() ?? (cause === "not_indexed" ? Date.parse(pack?.live?.datedAs ?? "") : 0);
+  const substance = (cited.filter((claim) => !fold(live).includes(fold(claim.passage))).length >= 3 || asked(body).some((heading) => !asked(live).includes(heading))) && new Set(cited.map((claim) => claim.url)).size >= 2 && cited.some((claim) => Date.parse(claim.readAt) >= since);
+  const adds = update === undefined ? typeof meta.mendOf !== "string" && (o === null || !(o.type === "refresh_page" && (cause === "link" || cause === "unseen"))) && (cause !== "not_indexed" || substance) : update.ok && substance;
   if (adds) {
     if (update !== undefined) await store.patchDraft(draftId, { meta: { ...meta, ...update.marks } });
     return true;

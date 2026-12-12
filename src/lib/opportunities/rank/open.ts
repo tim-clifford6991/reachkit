@@ -22,7 +22,7 @@ import { suppressionOf, type NotWorkingVerdict } from "../suppression";
 import { footprintOpen } from "@/lib/market/footprint";
 import { pageTypeOf } from "../page-type";
 import type { Opportunity, PlaceRule, PlanReason, PointPart, Ranked } from "../types";
-import { fitOf, POINTS, pointsOf, volumeOrder, type Seen } from "./points";
+import { fitOf, POINTS, pointsOf, underHalfIndexed, unindexedFirst, volumeOrder, type Seen } from "./points";
 import { addTimely, timelyReason } from "@/lib/hot/timely";
 
 /** A site ranking fewer than `rankedBelow` searches is new, and its own offering or asked questions earn `points` (R31). */
@@ -35,9 +35,10 @@ export interface Scored {
   parts: PlanReason["parts"];
 }
 
-/** Highest first by fit, `ai_gap`, points and measured volume, then the older row, then id. */
+/** An unindexed page's update while under half indexed, then highest first by fit, `ai_gap`, points and measured volume,
+ *  then the older row, then id. */
 function byRank(a: Scored, b: Scored): number {
-  const key = (s: Scored) => [fitOf(s.opportunity), Number(s.parts.some((part) => part.part === "ai_gap")), s.points, volumeOrder(s.opportunity), -s.opportunity.createdAt.getTime()];
+  const key = (s: Scored) => [Number(unindexedFirst(s)), fitOf(s.opportunity), Number(s.parts.some((part) => part.part === "ai_gap")), s.points, volumeOrder(s.opportunity), -s.opportunity.createdAt.getTime()];
   const [x, y] = [key(a), key(b)];
   const first = x.findIndex((value, n) => value !== y[n]);
   if (first >= 0) return y[first]! - x[first]!;
@@ -55,28 +56,22 @@ export function orderRanked(scored: readonly Scored[]): Ranked[] {
   return [...scored].sort(byRank).map((entry) => ({ opportunityId: entry.opportunity.id, reason: { points: entry.points, parts: entry.parts, rule: actionOf(entry) ?? "best", ...timelyReason(entry) } }));
 }
 
-/** A Write or Earn row: a new page of the site's. */
-function newPage(o: { family: string }): boolean {
-  return o.family === "write" || o.family === "earn";
+/** What a new site writes first (R31): a new page on its own offering, or on a question buyers were seen asking, that does
+ *  not compare products. */
+function newSiteLed(o: Opportunity): boolean {
+  if ((o.family !== "write" && o.family !== "earn") || contentTypeOf(o) === "listicle") return false;
+  return (o.evidence?.family === "write" && o.evidence.askedBeside !== undefined) || pageTypeOf(o) === "product";
 }
 
-/** What a new site writes first (R31): a new page on its own offering, or
- *  on a question buyers were seen asking, that does not compare products. */
-function newSiteLed(o: Opportunity): boolean {
-  if (!newPage(o) || contentTypeOf(o) === "listicle") return false;
-  const asked = o.evidence?.family === "write" && o.evidence.askedBeside !== undefined;
-  return asked || pageTypeOf(o) === "product";
-}
+/** The refresh cause a row stores; stored jsonb: a row missing a field reads as not having it. */
+const causeOf = ({ evidence }: Opportunity) => (evidence?.family === "improve" && evidence.shortfall?.kind === "due" ? evidence.shortfall.cause : null);
 
 /** What a page's own results planned, where they planned this row. */
 function actionOf(entry: Scored): PlaceRule | null {
-  const { evidence, family } = entry.opportunity;
-  // Stored jsonb: a row missing a field reads as not having it.
-  const shortfall = evidence?.family === "improve" ? evidence.shortfall : undefined;
-  const cause = shortfall?.kind === "due" ? shortfall.cause : null;
+  const cause = causeOf(entry.opportunity);
   if (cause === "close") return "stalled near page one: gap refresh";
   if (cause === "unmet") return "not moving: refreshed once";
-  return family === "write" && entry.parts.some((part) => part.part === "linked_by_ai") ? "linked by AI: one more in its cluster" : null;
+  return entry.opportunity.family === "write" && entry.parts.some((part) => part.part === "linked_by_ai") ? "linked by AI: one more in its cluster" : null;
 }
 
 const DAY_MS = 86_400_000;
@@ -165,6 +160,8 @@ export interface RankLoad {
   footprint?: boolean;
   /** Owned URLs whose update was judged not working in two weeks; absent retires none. */
   retired?: ReadonlySet<string>;
+  /** Fewer than half of the site's older hosted pages are indexed (`underHalfIndexed`); absent is not. */
+  underHalf?: boolean;
 }
 
 /** Why a row the store holds open takes no place in the list. */
@@ -207,7 +204,7 @@ export async function loadRanking(siteId: string, at: Date, only?: ReadonlySet<s
   const linkedClusters = cited.length === 0 ? [] : await store.clustersAt(siteId, cited).catch(() => [] as readonly string[]);
   // Read only where a row could take the penalty; an unreadable footprint reads closed.
   const footprint = !rows.some((row) => waitsForFootprint(readOpportunity(row))) || (await footprintOpen(store, siteId, { report, market, record }).catch(() => false));
-  return { rows, fixRows, profile, cited, topTens, linkedClusters, ownRanked, market, live, floored: open.filter(young).map((row) => row.id), footprint, retired: suppressionOf(verdicts).retiredUrls };
+  return { rows, fixRows, profile, cited, topTens, linkedClusters, ownRanked, market, live, floored: open.filter(young).map((row) => row.id), footprint, retired: suppressionOf(verdicts).retiredUrls, underHalf: underHalfIndexed(live, at) };
 }
 
 function topTensFor(rows: readonly OpportunityRow[], only?: ReadonlySet<string>, live: readonly string[] = []) {
@@ -246,6 +243,8 @@ export function rankingOf(
   for (const cluster of new Set(load.linkedClusters ?? [])) add("linked_by_ai", POINTS.linkedByAi, [scored.filter((entry) => entry.opportunity.family === "write" && entry.opportunity.clusterKey === cluster).sort(byRank)[0]]);
   if (load.ownRanked != null && load.ownRanked < NEW_SITE.rankedBelow) add("new_site", NEW_SITE.points, scored.filter((each) => newSiteLed(each.opportunity)));
   addTimely(scored, load.at);
+  // An order, never a stop: new pages keep every day these updates do not fill.
+  if (load.underHalf === true) add("unindexed_first", 0, scored.filter((each) => causeOf(each.opportunity) === "not_indexed"));
   // A new list or comparison while the site ranks for nothing on its market ranks lower, never waits.
   if (load.footprint === false) add("no_footprint", POINTS.noFootprint, scored.filter((each) => waitsForFootprint(each.opportunity)));
   return { scored, fixes, rotation: { topTens: load.topTens }, rejected };
