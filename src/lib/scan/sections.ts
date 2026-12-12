@@ -206,7 +206,7 @@ export function pageQuestionsSectionOf(a: {
         serp === undefined || serp.kind === "unmeasured"
           ? null
           : serp.value.organic.flatMap((row) =>
-              typeof row.url === "string" && row.url !== "" ? [{ url: row.url, position: row.position }] : []
+              typeof row.url === "string" && row.url !== "" ? [{ url: row.url, position: row.position, ...(row.title ? { title: row.title } : {}) }] : []
             ),
       depth: slotDepth(candidate, index),
     };

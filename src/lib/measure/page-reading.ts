@@ -8,7 +8,7 @@
 // file, so a page at #7 on its own result is on the first page everywhere.
 //
 // Pure. Nothing is bought, and a field nothing measured is `null`, never 0.
-import { VENDOR } from "@/lib/config/constants";
+import { SNIPPET_LOW_CTR, VENDOR } from "@/lib/config/constants";
 import { googleStateOf, onGoogleSince } from "./ladder";
 import { measured, measuredZero, unmeasured, type Measured } from "./measured";
 
@@ -16,6 +16,8 @@ import { measured, measuredZero, unmeasured, type Measured } from "./measured";
 export interface PlacedUrl {
   readonly url: string;
   readonly position: number;
+  /** The title Google showed for it, where the stored row kept one. */
+  readonly title?: string;
 }
 
 /**
@@ -125,7 +127,7 @@ export function searchRowsFor(report: PlaceReport, query: string, opts: { tracke
     if (serpAt.kind === "unmeasured") return unmeasured<SearchRows>(serpAt.reason, at);
     return measured<SearchRows>(
       {
-        serp: serpAt.value.organic.map((row) => ({ url: row.url, position: row.position })),
+        serp: serpAt.value.organic.map((row) => ({ url: row.url, position: row.position, ...(row.title ? { title: row.title } : {}) })),
         ranked: report.ownRanked.kind === "unmeasured" ? [] : rankedRowsFor(report, query),
         // A ten-deep SERP cannot say a page is not at 11–20.
         complete: VENDOR.serpDepth >= TRACKED_DEPTH || rankedComplete(report),
@@ -150,18 +152,18 @@ export function searchRowsFor(report: PlaceReport, query: string, opts: { tracke
   return measured<SearchRows>({ serp, ranked: rankedRowsFor(report, query), complete: deep || (opts.tracked && rankedComplete(report)) }, at);
 }
 
-/** The page's best row on its own result, else in the ranked rows. */
-export function ownPlaceIn(rows: SearchRows, addresses: readonly string[]): { value: number; source: "serp" | "labs" } | null {
+/** The page's best row on its own result, with the title Google showed there, else in the ranked rows. */
+export function ownPlaceIn(rows: SearchRows, addresses: readonly string[]): { value: number; source: "serp" | "labs"; shownAs?: string } | null {
   const own = new Set(addresses.map(addressOf));
-  const best = (list: readonly PlacedUrl[]): number | null => {
-    let found: number | null = null;
-    for (const row of list) if (own.has(addressOf(row.url)) && (found === null || row.position < found)) found = row.position;
+  const best = (list: readonly PlacedUrl[]): PlacedUrl | null => {
+    let found: PlacedUrl | null = null;
+    for (const row of list) if (own.has(addressOf(row.url)) && (found === null || row.position < found.position)) found = row;
     return found;
   };
   const serp = best(rows.serp ?? []);
-  if (serp !== null) return { value: serp, source: "serp" };
+  if (serp !== null) return { value: serp.position, source: "serp", ...(serp.title ? { shownAs: serp.title } : {}) };
   const labs = best(rows.ranked);
-  return labs === null ? null : { value: labs, source: "labs" };
+  return labs === null ? null : { value: labs.position, source: "labs" };
 }
 
 /** The page's place as the verdict counts it: a page in no row is a measured
@@ -188,6 +190,8 @@ export interface Place {
   value: number;
   source: PlaceSource;
   query: string;
+  /** The title Google showed for the page there; absent where the row kept none. */
+  shownAs?: string;
 }
 
 /** The date each step was first reached; a step not yet reached is absent. */
@@ -307,6 +311,8 @@ export interface PageReading {
   unindexedWeeks?: number;
   /** When the page, still not crawled a week after going live, was announced again; it is announced again once. */
   reannounced?: string;
+  /** The title Google showed in the reading before this one, as `prev` is that reading's place. */
+  shownBefore?: string;
 }
 
 const REACHED_KEYS = ["found", "showing", "onGoogle", "firstPage", "readByAi", "linkedByAi", "aiVisit"] as const;
@@ -343,6 +349,13 @@ export function answeredQueries(value: unknown, impressions = 0): string[] {
   return (googleRead(readingOf(value)?.google)?.queries ?? []).filter((q) => q.position <= EARNING.offered.max && q.impressions >= impressions).map((q) => q.query);
 }
 
+/** Its searches at places 1–10 were shown `SNIPPET_LOW_CTR.impressions` times or more, with under one click per `per`. */
+export function fewClicksOnPageOne(google: GoogleReading | null | undefined): boolean {
+  const top = (googleRead(google)?.queries ?? []).filter((q) => q.position > 0 && q.position <= SNIPPET_LOW_CTR.maxPlace);
+  const shown = top.reduce((sum, q) => sum + q.impressions, 0);
+  return shown >= SNIPPET_LOW_CTR.impressions && top.reduce((sum, q) => sum + q.clicks, 0) * SNIPPET_LOW_CTR.per < shown;
+}
+
 /** The stored JSON, read defensively; `null` for a page never read. */
 export function readingOf(value: unknown): PageReading | null {
   const r = value as Record<string, unknown> | null | undefined;
@@ -361,7 +374,7 @@ export function readingOf(value: unknown): PageReading | null {
     googlebot: typeof r.googlebot === "boolean" ? r.googlebot : null,
     place:
       place != null && isNumber(place.value) && PLACE_SOURCES.includes(place.source as PlaceSource) && isText(place.query)
-        ? { value: place.value, source: place.source as PlaceSource, query: place.query }
+        ? { value: place.value, source: place.source as PlaceSource, query: place.query, ...(isText(place.shownAs) ? { shownAs: place.shownAs } : {}) }
         : null,
     first: first != null && isText(first.at) && isNumber(first.place) ? { at: first.at, place: first.place } : null,
     best: best != null && isText(best.at) && isNumber(best.place) ? { place: best.place, at: best.at } : null,
@@ -378,7 +391,25 @@ export function readingOf(value: unknown): PageReading | null {
     ...(isText(r.restored) ? { restored: r.restored } : {}),
     ...(isNumber(r.unindexedWeeks) && r.unindexedWeeks > 0 ? { unindexedWeeks: r.unindexedWeeks } : {}),
     ...(isText(r.reannounced) ? { reannounced: r.reannounced } : {}),
+    ...(isText(r.shownBefore) ? { shownBefore: r.shownBefore } : {}),
   };
+}
+
+const titleKey = (text: string): string => text.toLowerCase().replace(/\s+/g, " ").trim();
+/** Google shows the page under our title: the same words, ours with a " - Brand" or " | Brand" after it, or ours cut off. */
+function shownAsOurs(shown: string, title: string): boolean {
+  const ours = titleKey(title);
+  const whole = (text: string): boolean => text === ours || (text.startsWith(ours) && /^ [-|\u2013\u2014]/.test(text.slice(ours.length)));
+  const text = titleKey(shown);
+  const cut = text.replace(/\s*(\u2026|\.\.\.)$/, "").trim();
+  return whole(text) || (cut !== text && (ours.startsWith(cut) || whole(cut)));
+}
+
+/** Two readings in a row placed the page 1–10 on its own search under a title Google wrote, not ours. */
+export function retitledOnPageOne(reading: Partial<Pick<PageReading, "place" | "prev" | "shownBefore">> | null | undefined, title: string): boolean {
+  const { place, prev, shownBefore } = reading ?? {};
+  if (titleKey(title) === "" || place?.shownAs === undefined || shownBefore === undefined) return false;
+  return place.value <= FIRST_PAGE_PLACES && prev != null && prev <= FIRST_PAGE_PLACES && !shownAsOurs(place.shownAs, title) && !shownAsOurs(shownBefore, title);
 }
 
 /** The answer engines whose answer to the page's own question linked its
@@ -448,7 +479,7 @@ export function assembleReading(a: { before: PageReading | null; report: PlaceRe
   if (report !== null && page.search !== null) {
     const rows = searchRowsFor(report, page.search, { tracked: false });
     const own = rows.kind === "unmeasured" ? null : ownPlaceIn(rows.value, [page.liveUrl]);
-    if (own !== null) place = { value: own.value, source: own.source, query: page.search };
+    if (own !== null) place = { value: own.value, source: own.source, query: page.search, ...(own.shownAs === undefined ? {} : { shownAs: own.shownAs }) };
   }
   const google = googleRead(page.google);
   // Search Console's place counts only on the page's own search.
@@ -460,6 +491,7 @@ export function assembleReading(a: { before: PageReading | null; report: PlaceRe
   const sameWeek = before !== null && a.now.getTime() - Date.parse(before.at) < WEEK_MS;
   const sameSource = place !== null && before?.place?.source === place.source;
   const prev = !sameSource ? null : sameWeek ? before!.prev : before!.place!.value;
+  const shownBefore = !sameSource ? undefined : sameWeek ? before!.shownBefore : before!.place!.shownAs;
   const best = place !== null && (before?.best == null || place.value < before.best.place) ? { place: place.value, at: nowIso } : (before?.best ?? null);
   const linkedBy = report === null ? null : linkedByIn(report, page.id, page.liveUrl);
   const variants = report === null ? [] : variantsIn(report, page.search, [page.liveUrl]);
@@ -501,5 +533,6 @@ export function assembleReading(a: { before: PageReading | null; report: PlaceRe
     ...(before?.restored === undefined ? {} : { restored: before.restored }),
     ...(unindexedWeeks > 0 ? { unindexedWeeks } : {}),
     ...(before?.reannounced === undefined ? {} : { reannounced: before.reannounced }),
+    ...(shownBefore === undefined ? {} : { shownBefore }),
   };
 }
