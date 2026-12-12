@@ -6,27 +6,14 @@ import type React from "react";
 import { useEffect, useState } from "react";
 
 // Marks and wordmarks from the open-source lobe-icons set; each stays its owner's trademark, used only to name the engine.
-const ENGINES: readonly {
-  name: string;
-  mark: string;
-  word?: string;
-  wordOnly?: true;
-}[] = [
+// `wide` is the wordmark's viewBox width at a height of 24, so the image reserves its box before it decodes.
+const ENGINES: readonly { name: string; mark: string; word?: string; wide?: number; wordOnly?: true }[] = [
   { name: "ChatGPT", mark: "openai.svg" },
-  { name: "Claude", mark: "claude-color.svg", word: "claude-text.svg" },
-  { name: "Grok", mark: "grok.svg", word: "grok-text.svg" },
-  {
-    name: "Perplexity",
-    mark: "perplexity-color.svg",
-    word: "perplexity-text.svg",
-  },
-  { name: "Gemini", mark: "gemini-color.svg", word: "gemini-text.svg" },
-  {
-    name: "Google",
-    mark: "google-color.svg",
-    word: "google-word.svg",
-    wordOnly: true,
-  },
+  { name: "Claude", mark: "claude-color.svg", word: "claude-text.svg", wide: 97 },
+  { name: "Grok", mark: "grok.svg", word: "grok-text.svg", wide: 63 },
+  { name: "Perplexity", mark: "perplexity-color.svg", word: "perplexity-text.svg", wide: 117 },
+  { name: "Gemini", mark: "gemini-color.svg", word: "gemini-text.svg", wide: 98 },
+  { name: "Google", mark: "google-color.svg", word: "google-word.svg", wide: 77, wordOnly: true },
 ];
 const STEP_MS = 2200;
 const DECORATIVE = "";
@@ -36,7 +23,7 @@ const SPACE = " ";
 // The ink-coloured files are drawn in the light theme's ink, so the dark theme turns them light.
 const art = (file: string): { src: string; ink: string } => ({
   src: `/engines/${file}`,
-  ink: file === "openai.svg" || file === "grok.svg" || file.endsWith("-text.svg") ? "dark:invert" : "",
+  ink: file === "openai.svg" || file === "grok.svg" || file.endsWith("-text.svg") ? "dark:[filter:invert(1)]" : "",
 });
 
 function Name(p: { engine: (typeof ENGINES)[number] }): React.JSX.Element {
@@ -44,12 +31,12 @@ function Name(p: { engine: (typeof ENGINES)[number] }): React.JSX.Element {
   const word = p.engine.word === undefined ? undefined : art(p.engine.word);
   return (
     <>
-      {p.engine.wordOnly ? null : <img src={mark.src} alt={DECORATIVE} className={`size-[0.86em] shrink-0 ${mark.ink}`} />}
+      {p.engine.wordOnly ? null : <img src={mark.src} alt={DECORATIVE} width={24} height={24} className={`h-[0.9em] w-auto ${mark.ink}`} />}
       {/* No ChatGPT wordmark file exists, so its name is set in the page's own face. */}
       {word === undefined ? (
         <span className="font-semibold">{p.engine.name}</span>
       ) : (
-        <img src={word.src} alt={p.engine.name} className={`h-[0.9em] w-auto ${word.ink}`} />
+        <img src={word.src} alt={p.engine.name} width={p.engine.wide} height={24} className={`h-[0.9em] w-auto ${word.ink}`} />
       )}
     </>
   );
@@ -57,10 +44,7 @@ function Name(p: { engine: (typeof ENGINES)[number] }): React.JSX.Element {
 
 export function HeroTitle(p: { title: React.ReactNode }): React.JSX.Element {
   // `left` is the name sliding out; null until the first change, so the first paint never animates.
-  const [shown, setShown] = useState<{ at: number; left: number | null }>({
-    at: 0,
-    left: null,
-  });
+  const [shown, setShown] = useState<{ at: number; left: number | null }>({ at: 0, left: null });
   const [chosen, setChosen] = useState(false);
 
   useEffect(() => {
@@ -87,8 +71,9 @@ export function HeroTitle(p: { title: React.ReactNode }): React.JSX.Element {
               <span
                 key={engine.name}
                 aria-hidden={k === shown.at ? undefined : true}
-                className={`absolute inset-0 flex items-center justify-center gap-[0.26em] whitespace-nowrap motion-safe:transition motion-safe:duration-450 ${
-                  k === shown.at ? (shown.left === null ? "" : "starting:translate-y-[70%] starting:opacity-0") : "-translate-y-[70%] opacity-0"
+                // Reduced motion turns every transition off (`tailwind.css`), so the name is then drawn at once.
+                className={`absolute inset-0 flex items-center justify-center gap-2 whitespace-nowrap transition duration-450 ${
+                  k === shown.at ? (shown.left === null ? "" : "starting:[translate:0_70%] starting:opacity-0") : "[translate:0_-70%] opacity-0"
                 }`}
               >
                 <Name engine={engine} />
@@ -107,9 +92,9 @@ export function HeroTitle(p: { title: React.ReactNode }): React.JSX.Element {
               aria-label={engine.name}
               aria-pressed={k === shown.at}
               onClick={() => choose(k)}
-              className={`btn btn-square btn-lg bg-base-100 ${k === shown.at ? "ring-primary ring-2" : ""}`}
+              className={`btn btn-square btn-lg bg-base-100 ${k === shown.at ? "border-primary border-2" : ""}`}
             >
-              <img src={mark.src} alt={DECORATIVE} className={`size-6 ${mark.ink}`} />
+              <img src={mark.src} alt={DECORATIVE} width={24} height={24} className={`size-6 ${mark.ink}`} />
             </button>
           );
         })}
