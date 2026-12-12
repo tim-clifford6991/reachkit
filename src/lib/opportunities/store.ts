@@ -600,29 +600,11 @@ export function supabaseOpportunityStore(): OpportunityStore {
     },
 
     async topTens(scanIds) {
-      const topTens = new Map<string, readonly string[]>();
-      if (scanIds.length === 0) return topTens;
-      const { data, error } = await untyped().from<Pick<StoredReport, "questions" | "serps">>("scans").select("questions:report->questions, serps:report->serps")
-        .in("id", [...scanIds]).order("created_at", { ascending: true });
-      if (error) throw new Error(`opportunities.topTens: ${error.message}`);
-      for (const report of data ?? []) for (const [query, urls] of topTensOf(report)) topTens.set(query, urls);
-      return topTens;
+      return new Map((await reportsOf(scanIds, "topTens")).flatMap((report) => [...topTensOf(report)]));
     },
 
     async topTenRows(scanIds) {
-      const topTens = new Map<string, TopTenRead>();
-      if (scanIds.length === 0) return topTens;
-      const { data, error } = await untyped()
-        .from<Pick<StoredReport, "questions" | "serps"> & { created_at: string }>("scans")
-        .select("questions:report->questions, serps:report->serps, created_at")
-        .in("id", [...scanIds])
-        .order("created_at", { ascending: true });
-      if (error) throw new Error(`opportunities.topTenRows: ${error.message}`);
-      for (const report of data ?? []) {
-        const at = new Date(report.created_at);
-        for (const [query, read] of topTenRowsOf(report)) topTens.set(query, { at, ...read });
-      }
-      return topTens;
+      return new Map((await reportsOf(scanIds, "topTenRows")).flatMap((report) => [...topTenRowsOf(report)].map(([query, read]) => [query, { at: new Date(report.created_at), ...read }] as const)));
     },
 
     async askedBeside(siteId, days) {
@@ -868,4 +850,12 @@ export async function opportunityById(opportunityId: string): Promise<Opportunit
 /** The suites' one door in; `null` restores the real one. */
 export function setOpportunityStore(next: OpportunityStore | null): void {
   store = next;
+}
+
+/** The stored bought results of the scans, oldest first, so a later scan's top ten wins; only `topTens` joins on the page questions, so only it reads them. */
+async function reportsOf(scanIds: readonly string[], what: "topTens" | "topTenRows") {
+  if (scanIds.length === 0) return [];
+  const { data, error } = await untyped().from<Pick<StoredReport, "questions" | "serps"> & Partial<Pick<StoredReport, "pageQuestions">> & { created_at: string }>("scans").select(`questions:report->questions, serps:report->serps, ${what === "topTens" ? "pageQuestions:report->pageQuestions, " : ""}created_at`).in("id", [...scanIds]).order("created_at", { ascending: true });
+  if (error) throw new Error(`opportunities.${what}: ${error.message}`);
+  return data ?? [];
 }

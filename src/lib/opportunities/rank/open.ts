@@ -21,7 +21,7 @@ import { waitsForFootprint } from "../readiness";
 import { suppressionOf, type NotWorkingVerdict } from "../suppression";
 import { footprintOpen } from "@/lib/market/footprint";
 import { pageTypeOf } from "../page-type";
-import type { Opportunity, PlaceRule, PlanReason, Ranked } from "../types";
+import type { Opportunity, PlaceRule, PlanReason, PointPart, Ranked } from "../types";
 import { fitOf, POINTS, pointsOf, volumeOrder, type Seen } from "./points";
 import { addTimely, timelyReason } from "@/lib/hot/timely";
 
@@ -241,26 +241,12 @@ export function rankingOf(
 
   const seen: Seen = { cited: new Set(load.cited.map(canonicalUrl)), retired: load.retired };
   const scored = mixed.map((opportunity) => ({ opportunity, ...pointsOf(opportunity, seen) }));
+  const add = (part: PointPart, n: number, entries: readonly (Scored | undefined)[]) => entries.forEach((entry) => entry !== undefined && ((entry.parts = [...entry.parts, { part, n }]), (entry.points += n)));
   // A cluster an AI answer linked earns one more page: its best new page.
-  for (const cluster of new Set(load.linkedClusters ?? [])) {
-    const next = scored.filter((entry) => entry.opportunity.family === "write" && entry.opportunity.clusterKey === cluster).sort(byRank)[0];
-    if (next === undefined) continue;
-    next.parts = [...next.parts, { part: "linked_by_ai", n: POINTS.linkedByAi }];
-    next.points += POINTS.linkedByAi;
-  }
-  if (load.ownRanked != null && load.ownRanked < NEW_SITE.rankedBelow) {
-    for (const entry of scored.filter((each) => newSiteLed(each.opportunity))) {
-      entry.parts = [...entry.parts, { part: "new_site", n: NEW_SITE.points }];
-      entry.points += NEW_SITE.points;
-    }
-  }
+  for (const cluster of new Set(load.linkedClusters ?? [])) add("linked_by_ai", POINTS.linkedByAi, [scored.filter((entry) => entry.opportunity.family === "write" && entry.opportunity.clusterKey === cluster).sort(byRank)[0]]);
+  if (load.ownRanked != null && load.ownRanked < NEW_SITE.rankedBelow) add("new_site", NEW_SITE.points, scored.filter((each) => newSiteLed(each.opportunity)));
   addTimely(scored, load.at);
   // A new list or comparison while the site ranks for nothing on its market ranks lower, never waits.
-  if (load.footprint === false) {
-    for (const entry of scored.filter((each) => waitsForFootprint(each.opportunity))) {
-      entry.parts = [...entry.parts, { part: "no_footprint", n: POINTS.noFootprint }];
-      entry.points += POINTS.noFootprint;
-    }
-  }
+  if (load.footprint === false) add("no_footprint", POINTS.noFootprint, scored.filter((each) => waitsForFootprint(each.opportunity)));
   return { scored, fixes, rotation: { topTens: load.topTens }, rejected };
 }
