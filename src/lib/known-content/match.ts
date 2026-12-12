@@ -58,7 +58,7 @@ function alternativesTo(text: string, names: readonly string[]): string | null {
 }
 
 /** A page whose title asks for the alternatives to the one product this topic asks them for, whatever the topic's type. */
-function sameAlternatives(topic: PlannedTopic, page: KnownPage): boolean {
+export function sameAlternatives(topic: PlannedTopic, page: KnownPage): boolean {
   const asked = alternativesTo(page.title, topic.names ?? []);
   return asked !== null && textsOf(topic).some((text) => alternativesTo(text, topic.names ?? []) === asked);
 }
