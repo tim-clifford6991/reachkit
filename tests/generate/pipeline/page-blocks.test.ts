@@ -237,6 +237,9 @@ describe("the title, the H1 and the description are laid out in code (D51)", () 
     const laid = layoutPage(parts, TEMPLATES.update, { ...TIDY, live: { title: "Best boiler brands", markdown, year: 2026, queries: ["most reliable combi boiler"] } });
     expect(laid.sections.map((section) => section.heading)).toEqual(["Which boiler brands are best?", "Which combi boiler is most reliable?"]);
     expect(laid.body.bodyMarkdown).toContain(table);
+    const reworded = { key: "live", heading: "What is the most reliable combi boiler?", body: prose("boilers", 4, 30) };
+    const kept = layoutPage({ ...parts, sections: [...parts.sections, reworded] }, TEMPLATES.update, { ...TIDY, live: { title: "Best boiler brands", markdown, year: 2026, queries: ["most reliable combi boiler"] } });
+    expect(kept.sections.map((section) => section.heading)).toEqual(["Which boiler brands are best?", "What is the most reliable combi boiler?"]);
   });
 
   it("a word the page writes only in capitals keeps them in the title (ai-search-visibility-pricing)", () => {

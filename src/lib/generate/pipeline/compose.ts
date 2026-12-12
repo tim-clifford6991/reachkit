@@ -451,13 +451,15 @@ const liveSections = (markdown: string, closing = liveLead(markdown)?.closing ??
   });
 
 /** An update keeps its type and what Google shows it for, in code as D51 keeps its title: a live section answering one of
- *  `live.queries` that was left out, or whose table or numbered list was dropped, stands as it is live. */
+ *  `live.queries` that no draft heading holds, reworded or not, or whose table or numbered list was dropped, stands as it is live. */
 function withLiveKept<T extends { key: string; heading: string; body: string }>(sections: T[], live: TidyInputs["live"]): (T | { key: string; heading: string; body: string; from?: string[] })[] {
   const out: (T | { key: string; heading: string; body: string; from?: string[] })[] = [...sections], asked = (live?.queries ?? []).map(subtopicOf), table = /^[ \t]*\|/m;
   let after = -1;
   for (const own of live === undefined ? [] : liveSections(live.markdown)) {
-    const at = out.findIndex((section) => lower(section.heading) === lower(own.heading)), now = out[at]?.body ?? "";
-    if (at === -1 && asked.some((words) => sameSubtopic(words, subtopicOf(own.heading)))) out.splice(++after, 0, { key: "live", ...own });
+    // A draft heading holding half the live heading's own words keeps it reworded; half of the shorter one would let "boiler brands" stand for "most reliable combi boiler".
+    const words = subtopicOf(own.heading), holds = (heading: string) => ((w) => words.size > 0 && [...words].filter((word) => w.has(word)).length * 2 >= words.size)(subtopicOf(heading));
+    const at = out.findIndex((section) => lower(section.heading) === lower(own.heading) || holds(section.heading)), now = out[at]?.body ?? "";
+    if (at === -1 && asked.some((query) => sameSubtopic(query, words))) out.splice(++after, 0, { key: "live", ...own });
     else if (at !== -1 && ((table.test(own.body) && !table.test(now)) || numberedItems(now) < numberedItems(own.body))) out[at] = { ...out[at]!, body: own.body };
     if (at !== -1) after = at;
   }
