@@ -27,37 +27,16 @@ export const STATES: readonly State[] = Object.freeze([
 ] as const);
 
 /**
- * The seventeen edges, transcribed — not derived, not sorted, not generated.
- *
- * Seven are implied by §9's prose rather than drawn by its diagram, and each
- * is stated with its source:
- *
- *  - `planned → skipped` — §9's draft-by-default: the customer may stop a
- *    page before anything is generated for it, and there is no other state
- *    for a page taken off its date.
- *  - `generating → needs_attention` — §8 rule 4: "failure = regenerate,
- *    twice = needs-attention", so no failure leaves a page resting in
- *    `generating`.
- *  - `needs_attention → publishing` — §9 makes an expired credential "a
- *    **state** (reconnect prompt, queue holds), not an error loop"; the
- *    queue that holds resumes into the publish it was holding.
- *  - `needs_attention → generating` — the customer's own restart, which is
- *    why §8's bound on *automatic* regeneration is not raised by it.
- *  - `needs_attention → skipped` — §9 c3's promise that no page is left in
- *    a state it has no way out of.
- *  - `needs_attention → in_review` — a stopped page that passes every hard rule, after the founder's edit or the
- *    daily re-check under today's rules, enters review with a fresh veto window (docs/SPEC.md §7 A stopped page re-checked at 0¢).
- *  - `unpublished → published` — SPEC §7: the customer puts
- *    back a page they took down themselves, the same version at the same
- *    address, inside `TAKE_DOWN.PUT_BACK_DAYS`, after their own take-down
- *    (`put_back_window`). Its one other guard set is the system's, reason
- *    `RESTORE_EARNING` (`SYSTEM_GUARDS`): a version a move or merge took down
- *    returns, once, where its address still earns Google impressions. A page
- *    the customer or *unpublish everything* took down has no other way back.
- *
- * There is no edge back out of `skipped`, and none into `planned`: a page
- * the customer stopped is never returned to a destination by any later
- * attempt, and no attempt ever leaves `unpublished`.
+ * The seventeen edges, transcribed — not derived, not sorted, not generated. Seven come from §9's prose, not its diagram:
+ *  - `planned → skipped`: the customer stops a page before anything is generated for it;
+ *  - `generating → needs_attention`: §8 rule 4, a second failure rests the page;
+ *  - `needs_attention → publishing`: an expired credential is a state, and the held queue resumes into its publish;
+ *  - `needs_attention → generating`: the customer's own restart, outside §8's bound on automatic regeneration;
+ *  - `needs_attention → skipped`: no page is left in a state it has no way out of;
+ *  - `needs_attention → in_review`: a stopped page that now passes every hard rule (SPEC §7 A stopped page re-checked at 0¢);
+ *  - `unpublished → published`: the customer's put-back of their own take-down (`put_back_window`), or the system's one
+ *    restore of a moved version whose address still earns (`RESTORE_EARNING`, `SYSTEM_GUARDS`).
+ * Nothing leaves `skipped` and nothing enters `planned`, so a page the customer stopped never reaches a destination.
  */
 export const TRANSITIONS: readonly (readonly [State, State])[] = Object.freeze([
   Object.freeze(["planned", "generating"] as const),
@@ -105,22 +84,10 @@ export type GuardId =
   | "customer_initiated"
   /** approved/failed → publishing: the publishable rule. */
   | "publishable_and_due"
-  /** every edge whose target is `publishing`: BUILD §8 hard rule 4 and
-   *  REQ-053 c5 — no claim re-check is outstanding on this draft. On
-   *  *every* route into an attempt, because the promise is "no approval,
-   *  schedule or retry can put a page carrying a forbidden claim on the
-   *  customer's site" and a route that skipped it would be one of those
-   *  three. `publishable_and_due` reads the same fact off the draft
-   *  (criterion 2's fourth conjunct), but it is not on
-   *  `needs_attention → publishing`, so the customer's own restart would
-   *  otherwise hand the page over unchecked. */
+  /** every edge whose target is `publishing`: no claim re-check is outstanding (BUILD §8 hard rule 4), on every route,
+   *  since `needs_attention → publishing` carries no `publishable_and_due` and the customer's restart would skip it. */
   | "no_outstanding_claim_recheck"
-  /** every edge whose target is `publishing`: ReachKit has not stopped its
-   *  own work (REQ-092 c1). Evaluated first on every one of those edges —
-   *  ADR-011's precedence, in the machine: ReachKit's own stop outranks
-   *  every other cause that is also true, so where a stop and the
-   *  customer's own pause are both in force it is the stop that names
-   *  itself in the refusal. */
+  /** every edge whose target is `publishing`: ReachKit has not stopped its own work, first so the stop names itself (ADR-011). */
   | "reachkit_not_stopped"
   /** every edge whose target is `publishing`: the site is paid for (SPEC §3), so an unpaid site's page waits in its state. */
   | "site_paid"
@@ -138,7 +105,9 @@ export type GuardId =
   /** unpublished → published by the system: its address holds measured Google impressions above 0. */
   | "address_earning"
   /** unpublished → published by the system: neither this page nor its address was restored before. */
-  | "address_not_restored";
+  | "address_not_restored"
+  /** A system update, 301, rollback or withdraw of a live page: the customer's hold on it allows the move (SPEC §6, §7). */
+  | "page_not_customers";
 
 /** The key an edge is looked up under, spelled once. */
 export function edgeKey(from: State, to: State): string {
@@ -151,33 +120,10 @@ export function isTransition(from: State, to: State): boolean {
 }
 
 /**
- * The guards each edge carries, keyed `'from→to'`. An absent key means no
- * guard: the move is open the moment it is one of the seventeen.
- *
- * Every edge whose target is `publishing` carries the same six ambient
- * guards — ReachKit's own stop, the outstanding claim re-check, the paid
- * check, the switch, the ceilings and the destination — because "no publish attempt begins"
- * has to be true of every route into an attempt, not of the ordinary one
- * only. Each also carries `draft_passed_hard_rules`, third, beside the claim
- * re-check it is a sibling of: a founder's edit re-runs the battery, and an
- * edit that breaks a rule holds the page on every route.
- *
- * **`no_outstanding_claim_recheck` is second on all three, under the stop
- * and above everything else.** BUILD §8 hard rule 4 is a fact about the
- * page itself — it carries a claim the customer has forbidden — where the
- * switch, the ceilings and the destination are facts about the account's
- * circumstances. Reporting the circumstance first would tell a customer
- * their page is waiting on a ceiling when what holds it is a sentence they
- * asked never to be made. ADR-011 keeps ReachKit's own stop above it: a
- * deployment-wide halt outranks every other cause that is also true.
- *
- * **`reachkit_not_stopped` is first on all three, and the order is the
- * decision.** Guards are evaluated lazily and the first that fails names
- * itself, so the guard listed first is the cause the refusal reports. ADR-011
- * fixes which that must be: "ReachKit's own stop outranks every other cause
- * that is also true." A page held by a stop *and* by a paused switch is held
- * by the stop, here as on every surface. Re-sorting this list is not a
- * cosmetic change — it is REQ-092 c7 answered differently.
+ * The guards each edge carries, keyed `'from→to'`; an absent key means the move is open. Every route into an attempt
+ * carries the same ambient guards, since "no publish attempt begins" holds on every route, and the order is the decision,
+ * as the first failure names itself: ReachKit's own stop first (ADR-011), then the claim re-check, a fact about the page
+ * the customer forbade, above the account's circumstances, then the hard rules a founder's edit re-runs.
  */
 export const GUARDS: Readonly<Record<string, readonly GuardId[]>> = Object.freeze({
   [edgeKey("approved", "publishing")]: Object.freeze([
@@ -229,11 +175,16 @@ export const SYSTEM_GUARDS: Readonly<Record<string, readonly GuardId[]>> = Objec
   [edgeKey("published", "unpublished")]: Object.freeze(["address_not_restored"] as const),
 });
 
-/** The guards a move is held to: the system's restore set where it names this edge, else the edge's one set. */
+/** The system's edges that change a live page; the customer's own moves never cross their hold. */
+const CHANGES_LIVE_PAGE: readonly string[] = (["approved", "failed", "needs_attention"] as const).map((from) => edgeKey(from, "publishing")).concat(edgeKey("published", "unpublished"));
+
+/** The guards a move is held to: the system's restore set where it names this edge, else the edge's one set, and the
+ *  customer's hold last on a system move that changes a live page. */
 export function guardsOf(from: State, to: State, by: Actor, reason: string | undefined): readonly GuardId[] {
   const key = edgeKey(from, to);
   const restore = by.kind === "system" && reason === RESTORE_EARNING ? SYSTEM_GUARDS[key] : undefined;
-  return restore ?? GUARDS[key] ?? [];
+  const set = restore ?? GUARDS[key] ?? [];
+  return by.kind === "system" && CHANGES_LIVE_PAGE.includes(key) ? [...set, "page_not_customers"] : set;
 }
 
 /**

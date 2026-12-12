@@ -56,18 +56,16 @@ export async function moveAddress(a: {
     const left = rows.data.filter((row) => row.id !== a.to.publicationId && isLive(row) && slugOf(row.live_url ?? "") === fromSlug);
     if (left.length > 0) invalidateHosted({ siteId }); // applied when the request ends, after these writes; no throw skips it
     for (const row of left) {
+      // The machine first, so a refused move leaves the address serving; a draft down from an earlier try still gets its row.
+      const moved = await transition(row.draft_id, "unpublished", a.by, { at: a.at, reason: "moved" });
+      if (!moved.ok) console.error(JSON.stringify({ event: "hosted_move_transition_refused", draftId: row.draft_id, refused: moved.refused, state: moved.state }));
+      if (!moved.ok && moved.state !== "unpublished") continue;
       const written = await publishDb()
         .from<{ id: string }>("publications")
         .update({ unpublished_at: a.at.toISOString(), ...(a.merge === true ? { merged_into: a.to.publicationId } : {}) })
         .eq("id", row.id);
-      // A row that could not be written stays live with its draft: they leave together or not at all.
       if (written.error !== null && written.error !== undefined) {
         console.error(JSON.stringify({ event: "hosted_move_row_refused", publicationId: row.id, message: written.error.message }));
-        continue;
-      }
-      const moved = await transition(row.draft_id, "unpublished", a.by, { at: a.at, reason: "moved" });
-      if (!moved.ok) {
-        console.error(JSON.stringify({ event: "hosted_move_transition_refused", draftId: row.draft_id, refused: moved.refused, state: moved.state }));
       }
     }
 

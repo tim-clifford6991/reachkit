@@ -8,7 +8,7 @@ import { googleRead, readingOf } from "@/lib/measure/page-reading";
 import { siteLocale } from "@/lib/locale/site";
 import { opportunityById, type Opportunity } from "@/lib/opportunities";
 import { pastRefreshFloor } from "@/lib/opportunities/derive/known";
-import { addressKey, persistAssessed, refreshOfPage, stoppedRefreshes, type OwnLivePage } from "@/lib/opportunities/refresh";
+import { addressKey, persistAssessed, refreshOfPage, type OwnLivePage } from "@/lib/opportunities/refresh";
 import { opportunityStore, readOpportunity } from "@/lib/opportunities/store";
 import { isResting } from "@/lib/opportunities/types";
 import { serpOrganic } from "@/lib/vendors/dataforseo/serp";
@@ -204,11 +204,9 @@ type Candidate = { page: OwnLivePage; standard: { parts: PartMark[]; met: boolea
  * update before it (ruling 14). A page its customer edited, took down or stopped a refresh of is theirs. 0¢.
  */
 async function updateCandidates(siteId: string, at: Date, passed: string[] = []): Promise<Candidate[]> {
-  const pages = (await opportunityStore().refreshPages(siteId)).filter((page) => page.takenDown !== true);
-  const stopped = await stoppedRefreshes(siteId);
+  const pages = (await opportunityStore().refreshPages(siteId)).filter((page) => page.takenDown !== true && page.stopped !== true);
   const found: Candidate[] = [];
   for (const page of pages) {
-    if (stopped.has(addressKey(page.url))) continue;
     if (page.edited === true || page.row.targetQuery === null) {
       passed.push(page.edited === true ? "edited" : "no_query");
       continue;
