@@ -373,7 +373,7 @@ export const REPORT_COPY = Object.freeze({
 
   "place.report.first-page.rival": "No competitor yet",
   "presence.holder.source": "not a competitor",
-  "landing.headline": "Get Mentioned in ChatGPT and Found on Google",
+  "landing.headline": "Get Found and Mentioned by",
   "landing.field.label": "Your website",
   "landing.submit.label": "Scan My Site",
   "landing.problem.empty": "Type your website’s address, like example.com.",
@@ -393,9 +393,8 @@ export const REPORT_COPY = Object.freeze({
   // below are those slots, in that order, with the numbering kept in the
   // comments so the owner's list and this file cannot drift.
   //
-  // `landing.headline` above is the tagline, set by the owner's rulings of
-  // 2026-12-05 (#3695). The keys here carry the owner's approved sentences
-  // (2026-09-10, #459).
+  // `landing.headline` above is the tagline (DESIGN *The hero*). The keys
+  // here carry the owner's approved sentences (2026-09-10, #459).
   //
   // L7–L10 were the demo video block. Issue 1396 replaced the frame with
   // *What happens every day* (`landing.day.*` in `chrome.ts`).

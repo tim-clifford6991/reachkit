@@ -158,7 +158,8 @@ convention*).
   euro value and the €537 total (owner ruling 1 of 2026-12-05) and points to the card's fold-out
   "How we value the work". The banner is "Start by 15 Jan: €49 a month while you stay. €79 for new
   customers after."; the saving is said once, on the card. The founder's extras are one line plus
-  the count. The headline is "Get Mentioned in ChatGPT and Found on Google". The offer sheet and the
+  the count. The headline is "Get Found and Mentioned by" and, in turn, ChatGPT, Claude, Grok,
+  Perplexity, Gemini and Google. The offer sheet and the
   stack in `offer.md` are re-drawn from the live card. Rule 4, D2 and the playbook's setup-timing
   step are updated.
 

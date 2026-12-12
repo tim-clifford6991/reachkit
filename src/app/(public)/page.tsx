@@ -50,6 +50,7 @@ import { MondayCard } from "./_landing/MondayCard";
 import { PlanCards } from "./_landing/PlanCards";
 import { LatestArticles } from "./_landing/LatestArticles";
 import { HeroProof, ProofBand } from "./_landing/HeroProof";
+import { HeroTitle } from "./_landing/HeroTitle";
 import { WALKTHROUGH_SRC, Walkthrough } from "./_landing/Walkthrough";
 import { KIND_ICON, KIND_WORD } from "./scans/kinds";
 import { BUSINESS_KIND_NAMES } from "@/lib/market/kinds";
@@ -148,8 +149,7 @@ export default function LandingPage(props: {
                 <Sparkles size={16} strokeWidth={1.75} aria-hidden />
                 {copy("landing.hero.why")}
               </p>
-              {/* The mark's inline box is taller than t-hero's line, so the padding holds it inside the title. */}
-              <h1 className="t-hero py-1.5">{marked(copy("landing.headline"), copy("landing.headline.mark"))}</h1>
+              <HeroTitle title={marked(copy("landing.headline"), copy("landing.headline.mark"))} />
               <p className="text-lg text-base-content/70">{copy("landing.subline")}</p>
               <div className="w-full">
                 {prefill === undefined ? (

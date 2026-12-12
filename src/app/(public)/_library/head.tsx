@@ -1,17 +1,22 @@
 // The one head every public page but the landing opens with (SPEC §1 *One head on every public page*).
 import type React from "react";
 
-/** A title with its catch words in `<em>` (DESIGN *Catch words*); a mark the title does not hold marks nothing. */
+/** A title with its catch words in `<em>` (DESIGN *Catch words*); a mark names one or more, split by `|` in title order, and a part the title does not hold marks nothing. */
 export function marked(title: string, mark: string | undefined): React.ReactNode {
-  const at = mark ? title.indexOf(mark) : -1;
-  if (!mark || at < 0) return title;
-  return (
-    <>
-      {title.slice(0, at)}
-      <em className="text-primary bg-primary/15 rounded-field px-1.5 font-extrabold italic box-decoration-clone">{mark}</em>
-      {title.slice(at + mark.length)}
-    </>
-  );
+  const out: React.ReactNode[] = [];
+  let rest = title;
+  for (const word of mark ? mark.split("|") : []) {
+    const at = rest.indexOf(word);
+    if (at < 0) continue;
+    out.push(
+      rest.slice(0, at),
+      <em key={out.length} className="text-primary bg-primary/15 rounded-field px-1.5 font-extrabold italic box-decoration-clone">
+        {word}
+      </em>,
+    );
+    rest = rest.slice(at + word.length);
+  }
+  return out.length === 0 ? title : <>{out}{rest}</>;
 }
 
 /** Left: where the page sits, the title, the lead and the page's action. Right: one card; below `lg` it follows the lead. */
