@@ -238,7 +238,7 @@ export function buildWeekly(a: {
           ] as const)),
       ...(a.blogLink === undefined
         ? []
-        : [{ block: "list", items: measured([{ label: BLOG_LINK, vars: { host: a.blogLink.host }, href: a.blogLink.href }], a.blogLink.at), emptyLine: BLOG_LINK } as const]),
+        : [{ block: "list", items: measured<readonly ListRow[]>([{ label: BLOG_LINK, vars: { host: a.blogLink.host }, href: a.blogLink.href }], a.blogLink.at), emptyLine: BLOG_LINK } as const]),
       ...(a.did === undefined ? [] : didBlocks(a.did, a.calendar)),
       ...(a.results === undefined ? [] : resultBlocks(a.results)),
       ...(measuredWeek ? [{ block: "paragraph", text: STANDING, tone: "quiet" } as const] : []),
