@@ -1,4 +1,4 @@
-// SPEC §7 — the one ranked list: business fit, then `ai_gap`, then integer points (`points.ts`), then volume, age and
+// SPEC §7 — the one ranked list: business fit, then `ai_gap`, then integer points (`points.ts`), then band, volume, age and
 // id, so two reads of the same rows give one order. The week is the top of that list and keeps no rule of mix, pace
 // or cluster: the highest-value topics are written first, even of one type or one topic.
 //
@@ -21,7 +21,7 @@ import { waitsForFootprint } from "../readiness";
 import { suppressionOf, type NotWorkingVerdict } from "../suppression";
 import { footprintOpen } from "@/lib/market/footprint";
 import { pageTypeOf } from "../page-type";
-import type { Opportunity, PlaceRule, PlanReason, PointPart, Ranked } from "../types";
+import { OUTSIZED, type Opportunity, type PlaceRule, type PlanReason, type PointPart, type Ranked } from "../types";
 import { fitOf, POINTS, pointsOf, underHalfIndexed, unindexedFirst, volumeOrder, type Seen } from "./points";
 import { addTimely, timelyReason } from "@/lib/hot/timely";
 
@@ -35,10 +35,12 @@ export interface Scored {
   parts: PlanReason["parts"];
 }
 
-/** An unindexed page's update while under half indexed, then highest first by fit, `ai_gap`, points and measured volume,
+/** Winnable before reach before outsized, so a tie in points goes to what the site can win now. */
+const bandOrder = (o: Opportunity): number => (o.fitBand === "winnable" ? 2 : o.fitBand === OUTSIZED ? 0 : 1);
+/** An unindexed page's update while under half indexed, then highest first by fit, `ai_gap`, points, band and measured volume,
  *  then the older row, then id. */
 function byRank(a: Scored, b: Scored): number {
-  const key = (s: Scored) => [Number(unindexedFirst(s)), fitOf(s.opportunity), Number(s.parts.some((part) => part.part === "ai_gap")), s.points, volumeOrder(s.opportunity), -s.opportunity.createdAt.getTime()];
+  const key = (s: Scored) => [Number(unindexedFirst(s)), fitOf(s.opportunity), Number(s.parts.some((part) => part.part === "ai_gap")), s.points, bandOrder(s.opportunity), volumeOrder(s.opportunity), -s.opportunity.createdAt.getTime()];
   const [x, y] = [key(a), key(b)];
   const first = x.findIndex((value, n) => value !== y[n]);
   if (first >= 0) return y[first]! - x[first]!;

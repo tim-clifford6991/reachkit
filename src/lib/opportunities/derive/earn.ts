@@ -31,7 +31,7 @@ import { measured } from "@/lib/measure/measured";
 import { measuredLocale } from "@/lib/locale/locales";
 import type { StoredReport } from "@/lib/scan/report";
 import { assess, bandOf } from "../winnability/band";
-import { provenVolume } from "../winnability/bars";
+import { difficultyFootprint, proofOf } from "../winnability/bars";
 import { rankedCountsFor, type RankedCounts } from "../winnability/counts";
 import { FAMILY_OF, noRejections, type EarnAsset, type Evidence } from "../types";
 import { emptyDerivation, slugify, trendRead, type Candidate, type DerivationResult } from "./candidate";
@@ -111,7 +111,7 @@ export function earnCandidates(a: EarnInput): DerivationResult {
         at
       ),
       ownRanked: a.ownRanked,
-      proven: provenVolume(report),
+      proven: proofOf(report),
       volume: question.search.volume,
       difficulty: question.search.difficulty ?? null,
     });
@@ -128,7 +128,7 @@ export function earnCandidates(a: EarnInput): DerivationResult {
       // What this page is optimising for, copied at creation (issue 867).
       target: targetFactsOf({
         difficulty: question.search.difficulty,
-        ownRanked: a.ownRanked,
+        footprint: difficultyFootprint(a.ownRanked, proofOf(report)),
         answerRow: answerRows[index],
         at,
         unsized: !verdict.qualified && verdict.because === "unmeasured_top10",

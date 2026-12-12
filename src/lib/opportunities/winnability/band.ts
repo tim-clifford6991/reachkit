@@ -19,7 +19,7 @@
 // giants whose pages are weak for this search is not read as unwinnable.
 import type { Measured } from "@/lib/measure/measured";
 import type { Winnability } from "../types";
-import { difficultyCeiling, qualifyingBar, qualifyingDemand, winnableBar, winnableDemand, winnableDifficulty } from "./bars";
+import { difficultyCeiling, difficultyFootprint, qualifyingBar, qualifyingDemand, winnableBar, winnableDemand, winnableDifficulty, type Proof } from "./bars";
 
 /** The smallest count a bar can be compared against; a `zero` count is real and satisfies every bar. */
 function smallestComparable(counts: readonly Measured<number>[]): number | null {
@@ -50,28 +50,24 @@ export function bandWinnability(a: {
   return "not-yet";
 }
 
-/** The demand band of one search for this site: `winnable` at or under
- *  `winnableDemand`, `reach` at or under `qualifyingDemand`, `not-yet` — a
- *  search outsized for the site — above it. */
-export function demandBand(a: { volume: number; proven: number }): Winnability {
-  if (a.volume <= winnableDemand(a.proven)) return "winnable";
-  if (a.volume <= qualifyingDemand(a.proven)) return "reach";
+/** One search's demand band: `winnable` to `winnableDemand`, `reach` to `qualifyingDemand`, `not-yet` (outsized) above. */
+export function demandBand(a: { volume: number; proven: Proof }): Winnability {
+  if (a.volume <= winnableDemand(a.proven.volume)) return "winnable";
+  if (a.volume <= qualifyingDemand(a.proven.volume)) return "reach";
   return "not-yet";
 }
 
-/** The difficulty band of one search for this site, or `null` where the
- *  vendor gave no difficulty: `winnable` at or under `winnableDifficulty`,
- *  `reach` at or under `difficultyCeiling`, `not-yet` above it. */
-export function difficultyBand(a: { difficulty?: number | null; ownRanked: number }): Winnability | null {
+/** One search's difficulty band, `null` where unmeasured: `winnable` to `winnableDifficulty`, `reach` to `difficultyCeiling`. */
+export function difficultyBand(a: { difficulty?: number | null; ownRanked: number; proven: Proof }): Winnability | null {
   if (a.difficulty === undefined || a.difficulty === null) return null;
-  if (a.difficulty <= winnableDifficulty(a.ownRanked)) return "winnable";
-  if (a.difficulty <= difficultyCeiling(a.ownRanked)) return "reach";
+  const footprint = difficultyFootprint(a.ownRanked, a.proven);
+  if (a.difficulty <= winnableDifficulty(footprint)) return "winnable";
+  if (a.difficulty <= difficultyCeiling(footprint)) return "reach";
   return "not-yet";
 }
 
-/** One search's size band with no top ten read: its measured difficulty decides alone; else its volume against the
- *  proven limit; with neither it is `winnable`. */
-export function searchBand(a: { volume: number | null; difficulty?: number | null; ownRanked: number; proven: number }): Winnability {
+/** One search's size with no top ten read: its measured difficulty alone, else its volume, else `winnable`. */
+export function searchBand(a: { volume: number | null; difficulty?: number | null; ownRanked: number; proven: Proof }): Winnability {
   return difficultyBand(a) ?? (a.volume === null ? "winnable" : demandBand({ volume: a.volume, proven: a.proven }));
 }
 
@@ -87,11 +83,7 @@ function higher(a: Winnability, b: Winnability): Winnability {
 
 /** The competition band: the top ten's ranked counts, raised by the
  *  search's own difficulty where the vendor measured one. */
-function competitionBand(a: {
-  top10RankedCounts: readonly Measured<number>[];
-  ownRanked: number;
-  difficulty?: number | null;
-}): Winnability {
+function competitionBand(a: { top10RankedCounts: readonly Measured<number>[]; ownRanked: number; proven: Proof; difficulty?: number | null }): Winnability {
   const counts = bandWinnability(a);
   const difficulty = difficultyBand(a);
   return difficulty === null ? counts : higher(counts, difficulty);
@@ -101,7 +93,7 @@ function competitionBand(a: {
 export function rightSizedBand(a: {
   top10RankedCounts: readonly Measured<number>[];
   ownRanked: number;
-  proven: number;
+  proven: Proof;
   volume: number;
   difficulty?: number | null;
 }): Winnability {
@@ -122,7 +114,7 @@ export type Assessment =
 export function assess(a: {
   top10RankedCounts: readonly Measured<number>[];
   ownRanked: number;
-  proven: number;
+  proven: Proof;
   volume: number;
   difficulty?: number | null;
 }): Assessment {

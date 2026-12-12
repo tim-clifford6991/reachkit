@@ -305,7 +305,7 @@ describe("keywordSuggestions buys inside the right-sizing window (issue 846)", (
     const { suggestionsWindow } = await import("../../src/lib/market/questions/market-set.ts");
     const stub = stubVendorFetch(() => envelope({ items: [] }));
     const { ctx } = fakeCostContext();
-    await labs.keywordSuggestions(ctx, { locale: { country: "US", language: "en" }, seed: "project management software", rows: 50, volume: suggestionsWindow(848, 2120) });
+    await labs.keywordSuggestions(ctx, { locale: { country: "US", language: "en" }, seed: "project management software", rows: 50, volume: suggestionsWindow(848, { volume: 2120, count: 0 }) });
 
     expect(stub.tasks[0]).toMatchObject({
       keyword: "project management software",

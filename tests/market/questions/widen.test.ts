@@ -26,7 +26,7 @@ const PROFILE = FIXTURE.profile;
 /** An established site: 30,000 ranked keywords and a proven search of 30,000 put both ceilings far above every fixture
  *  search, so these suites read selection's other rules alone. */
 const OWN_RANKED = 30_000;
-const PROVEN = 30_000;
+const PROVEN = { volume: 30_000, count: 0 };
 
 beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => {});
@@ -132,7 +132,7 @@ describe("widening under the demand ceiling (issue 830)", () => {
     const selected = selectWidened({
       profile: PROFILE,
       ownRanked: 3,
-      proven: 0,
+      proven: { volume: 0, count: 0 },
       suggestions,
       pool: [{ keyword: "onboarding tooltip", volume: 20, rival: null }],
     });

@@ -32,7 +32,7 @@ import {
   type Measured,
   type UnmeasuredReason,
 } from "@/lib/measure/measured";
-import { difficultyCeiling, qualifyingDemand } from "@/lib/opportunities/winnability/bars";
+import { difficultyCeiling, difficultyFootprint, qualifyingDemand, type Proof } from "@/lib/opportunities/winnability/bars";
 import { keywordSuggestions } from "@/lib/vendors/dataforseo";
 import type { SearchTrend, VolumeWindow } from "@/lib/vendors/dataforseo/types";
 import type { Profile } from "./profile";
@@ -91,7 +91,7 @@ export interface MarketSet {
  */
 export async function deriveMarketSet(
   c: CostContext,
-  a: { seeds: string[]; ownRanked: number; proven: number; locale: Locale }
+  a: { seeds: string[]; ownRanked: number; proven: Proof; locale: Locale }
 ): Promise<Measured<SuggestionRow[]>> {
   const volume = suggestionsWindow(a.ownRanked, a.proven);
   const rows: SuggestionRow[] = [];
@@ -127,13 +127,13 @@ export async function deriveMarketSet(
  * price, so the bound keeps the long tail in them; it decides only which rows
  * a capped call returns, and searches above it still arrive from other rows.
  */
-export function suggestionsWindow(ownRanked: number, proven: number): VolumeWindow {
+export function suggestionsWindow(ownRanked: number, proven: Proof): VolumeWindow {
   return {
     min: SELECTION.volumeSteps[SELECTION.volumeSteps.length - 1]!,
-    max: qualifyingDemand(proven),
+    max: qualifyingDemand(proven.volume),
     // Issue 858: no harder than the site's difficulty ceiling, so the rows
     // bought are ones a site of this footprint can win.
-    maxDifficulty: difficultyCeiling(ownRanked),
+    maxDifficulty: difficultyCeiling(difficultyFootprint(ownRanked, proven)),
   };
 }
 

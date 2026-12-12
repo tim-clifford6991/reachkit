@@ -21,6 +21,7 @@ import type { Place } from "@/lib/locale/locales";
 import { BATTERY, SELECTION } from "@/lib/config/constants";
 import type { SuggestionRow } from "./market-set";
 import type { MeasuredMarket } from "./measured";
+import type { Proof } from "@/lib/opportunities/winnability/bars";
 import type { Profile } from "./profile";
 import type { RankedRow, SearchTrend } from "@/lib/vendors/dataforseo/types";
 import { offeringSeeds } from "./offerings";
@@ -182,7 +183,7 @@ export function selectWidened(a: {
   floors?: readonly number[];
   /** `selectTwelve`'s two ceilings, applied at every step, so widening continues until twelve right-sized searches survive. */
   ownRanked: number;
-  proven: number;
+  proven: Proof;
   /** The market in force and how many to return, as `selectTwelve` reads
    *  them (D65). */
   measured?: MeasuredMarket;

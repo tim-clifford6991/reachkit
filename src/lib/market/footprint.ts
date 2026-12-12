@@ -13,6 +13,7 @@ import { measured as measuredAs, unmeasured } from "@/lib/measure/measured";
 import type { Profile } from "@/lib/market/questions/profile";
 import type { StoredReport } from "@/lib/scan/report";
 import type { RankedRow } from "@/lib/vendors/dataforseo/types";
+import type { Proof } from "@/lib/opportunities/winnability/bars";
 
 /** One stored row that places a page of the site: where it was read, the search, its stored monthly volume, and the place. */
 export interface FootprintRow {
@@ -24,8 +25,8 @@ export interface FootprintRow {
   volume: number | null;
 }
 
-/** The biggest search the site has proven (§0 *Footprint*), at its best place. */
-export type Proven = Pick<FootprintRow, "search" | "place" | "from"> & { volume: number };
+/** What the site has proven (§0 *Footprint*): how many searches open the gate, and the biggest of them, at its best place. */
+export type Proven = Proof & Partial<Pick<FootprintRow, "search" | "place" | "from">>;
 
 type Reading = { place?: PageReading["place"]; google?: PageReading["google"] } | null | undefined;
 
@@ -97,34 +98,57 @@ function volumesOf(report: Pick<StoredReport, "market" | "questions" | "ownRanke
   return out;
 }
 
-/** The biggest volume among rows that open the gate, at its best place, or the earlier proof where it is bigger: it never falls. */
-export function provenOf(rows: readonly FootprintRow[], earlier: Proven | null | undefined): Proven | null {
-  let best = earlier ?? null;
-  for (const row of rows) {
-    if (!opensGate(row) || row.volume === null) continue;
-    if (best === null || row.volume > best.volume || (row.search === best.search && row.volume === best.volume && row.place < best.place)) best = { volume: row.volume, search: row.search, place: row.place, from: row.from };
+/** The rows that open the gate, counted by search, and the biggest volume among them at its best place; never below the earlier proof. */
+export function provenOf(rows: readonly FootprintRow[], earlier: Proven | null | undefined): Proven {
+  const opening = rows.filter(opensGate);
+  const count = Math.max(new Set(opening.map((row) => searchKey(row.search))).size, earlier?.count ?? 0);
+  let best: Proven = { ...earlier, volume: earlier?.volume ?? 0, count };
+  for (const row of opening) {
+    if (row.volume === null) continue;
+    if (row.volume > best.volume || (row.search === best.search && row.volume === best.volume && row.place < (best.place ?? Infinity))) best = { volume: row.volume, count, search: row.search, place: row.place, from: row.from };
   }
   return best;
 }
 
-/** This pass's proof over its report and the site's live pages, never below the site's last stored proof; logged. A free scan
- *  has no site, so its report's rows decide alone. */
-export async function provenForPass(a: { siteId?: string; report: StoredReport; market: MarketConclusion | null }): Promise<Proven | null> {
+/** What the proof reads besides the report: the site's live pages and its newest stored proof. */
+export interface ProofStore {
+  refreshPages(siteId: string): Promise<readonly { reading?: Reading }[]>;
+  storedProven(siteId: string): Promise<Proven | null>;
+}
+
+/** The newest proof among the site's stored reports. A report stored without one is passed over, so a pass that could not read
+ *  the proof never lowers it. Throws where unreadable. */
+async function storedProven(siteId: string): Promise<Proven | null> {
+  const { untyped } = await import("@/lib/opportunities/store");
+  const { data, error } = await untyped().from<{ proven: Proven }>("scans").select("proven:report->proven").eq("site_id", siteId).not("report->proven", "is", null).order("created_at", { ascending: false }).limit(1);
+  if (error) throw new Error(`footprint.storedProven: ${error.message}`);
+  return data?.[0]?.proven ?? null;
+}
+
+export const proofStore = async (): Promise<ProofStore> => {
+  const store = (await import("@/lib/opportunities/store")).opportunityStore();
+  return { refreshPages: (siteId) => store.refreshPages(siteId), storedProven };
+};
+
+/** This pass's proof over its report and the site's live pages, never below the site's stored proof; logged. A free scan has no
+ *  site, so its report's rows decide alone. `undefined` where the stored proof could not be read: nothing lower is stored over it. */
+export async function provenForPass(store: ProofStore, a: { siteId?: string; report: StoredReport; market: MarketConclusion | null }): Promise<Proven | undefined> {
   const siteId = a.siteId;
-  const store = siteId === undefined ? null : (await import("@/lib/opportunities/store")).opportunityStore();
-  // An unreadable page or report leaves the report's rows to decide.
-  const pages = store === null || siteId === undefined ? [] : await store.refreshPages(siteId).catch(() => []);
-  const earlier = store === null || siteId === undefined ? null : await store.currentReport(siteId).catch(() => null);
-  const proven = provenOf(footprintRows({ report: a.report, market: a.market, readings: pages.map((page) => page.reading) }), earlier?.proven);
-  console.log(JSON.stringify({ event: "proven_demand", siteId: a.siteId ?? null, volume: proven?.volume ?? 0, search: proven?.search ?? null, place: proven?.place ?? null, from: proven?.from ?? null }));
+  const earlier = siteId === undefined ? null : await store.storedProven(siteId).catch(() => undefined);
+  if (earlier === undefined) return undefined;
+  // Unreadable pages leave the report's rows to decide.
+  const pages = siteId === undefined ? [] : await store.refreshPages(siteId).catch(() => []);
+  const proven = provenOf(footprintRows({ report: a.report, market: a.market, readings: pages.map((page) => page.reading) }), earlier);
+  console.log(JSON.stringify({ event: "proven_demand", siteId: siteId ?? null, ...proven }));
   return proven;
 }
 
-/** What a purchase reads before the market is bought: the site's last stored proof, raised by this pass's ranked rows. */
-export async function provenBeforeBuying(a: { siteId?: string; domain: StoredReport["domain"]; profile: Profile; market: MarketConclusion | null; ranked: readonly RankedRow[]; at: Date }): Promise<number> {
-  const earlier = a.siteId === undefined ? null : await (await import("@/lib/opportunities/store")).opportunityStore().currentReport(a.siteId).catch(() => null);
+/** What a purchase reads before the market is bought: the site's stored proof, raised by this pass's ranked rows. */
+export async function provenBeforeBuying(a: { siteId?: string; domain: StoredReport["domain"]; profile: Profile; market: MarketConclusion | null; ranked: readonly RankedRow[]; at: Date }): Promise<Proof> {
+  const earlier = a.siteId === undefined ? null : await storedProven(a.siteId).catch(() => null);
   const report = { domain: a.domain, market: measuredAs({ profile: a.profile, suggestions: [], totalVolume: 0 }, a.at), questions: unmeasured<never[]>("not_attempted", a.at), serps: [], ownRankedRows: a.ranked, pageQuestions: null };
-  return provenOf(footprintRows({ report, market: a.market, readings: [] }), earlier?.proven)?.volume ?? 0;
+  const { volume, count } = provenOf(footprintRows({ report, market: a.market, readings: [] }), earlier);
+  return { volume, count };
 }
 
 /** What `footprintOpen` reads and writes: the opportunity store's members. */

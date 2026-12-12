@@ -91,7 +91,7 @@ const FIXTURE_QUESTIONS = Object.freeze(
  *  the stored shape: searches and volumes, never a sentence. */
 const FIXTURE_MARKET = Object.freeze({
   ownRanked: 400,
-  proven: 1000,
+  proven: { volume: 1000, count: 0 },
   profile: Object.freeze({
     category: "project management software for agencies",
     job: "manage client projects",

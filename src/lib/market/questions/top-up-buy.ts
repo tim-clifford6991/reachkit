@@ -5,6 +5,7 @@ import { withCostContext, type CostContext } from "@/lib/costs";
 import type { Locale } from "@/lib/locale/locales";
 import { keywordOverview, keywordSuggestions } from "@/lib/vendors/dataforseo";
 import { suggestionsWindow, type SuggestionRow } from "./market-set";
+import type { Proof } from "@/lib/opportunities/winnability/bars";
 import { measuredFields } from "./select";
 
 /** Suggestion seeds the top-up may buy in one week; a seed the vendor cache holds is read at 0¢ and not counted. */
@@ -31,7 +32,7 @@ export interface TopUpBought {
 /** Suggestions on up to `TOPUP_SEEDS` new seeds, then one overview of the searches still unpriced, stopping once `enough`. */
 export async function buyTopUp(
   c: CostContext,
-  a: { seeds: readonly string[]; ownRanked: number; proven: number; locale: Locale; enough: (bought: TopUpBought) => boolean; unpriced: (bought: TopUpBought) => readonly string[] }
+  a: { seeds: readonly string[]; ownRanked: number; proven: Proof; locale: Locale; enough: (bought: TopUpBought) => boolean; unpriced: (bought: TopUpBought) => readonly string[] }
 ): Promise<TopUpBought> {
   const out: TopUpBought = { suggestions: [], volumes: {}, seeds: [], cents: 0 };
   const room = () => CAPS.WEEK_C - WEEK_AFTER_C - c.spentCents();

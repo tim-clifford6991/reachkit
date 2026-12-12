@@ -7,8 +7,7 @@ import { measuredMarketOf, neverMeasured } from "@/lib/market/questions/measured
 import { opportunityStore, readOpportunity } from "./store";
 import { isResting, isRetarget, OUTSIZED, qualifiesForADay, type Winnability } from "./types";
 import { demandBand } from "./winnability/band";
-import { provenVolume } from "./winnability/bars";
-import { difficultyCeiling } from "./winnability/bars";
+import { difficultyCeiling, difficultyFootprint, proofOf, type Proof } from "./winnability/bars";
 import type { KnownMatch } from "@/lib/known-content/types";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { queryKey } from "./cluster";
@@ -63,14 +62,14 @@ export function canUpdateFrom(own: HostedOwnPages | null, touched: readonly stri
 }
 
 /** Today's band from stored numbers, so a row banded under older bars is corrected; it lifts only a page near page one. */
-export function rebandFor(o: Opportunity, ownRanked: number, proven: number): Winnability | null {
+export function rebandFor(o: Opportunity, ownRanked: number, proven: Proof): Winnability | null {
   if (o.family === "fix" || o.fitBand === null) return null;
   if (nearPageOne(o)) return qualifiesForADay(o.fitBand) ? o.fitBand : "winnable";
   if (!qualifiesForADay(o.fitBand)) return o.fitBand;
   const difficulty = "target" in o.evidence ? o.evidence.target?.difficulty : undefined;
   const volume = o.volume;
   // A measured difficulty decides alone; else the volume against the proven limit.
-  const outsized = difficulty !== undefined && difficulty.kind !== "unmeasured" ? difficulty.value > difficultyCeiling(ownRanked) : volume !== null && volume.kind !== "unmeasured" && demandBand({ volume: volume.value, proven }) === "not-yet";
+  const outsized = difficulty !== undefined && difficulty.kind !== "unmeasured" ? difficulty.value > difficultyCeiling(difficultyFootprint(ownRanked, proven)) : volume !== null && volume.kind !== "unmeasured" && demandBand({ volume: volume.value, proven }) === "not-yet";
   return outsized ? OUTSIZED : o.fitBand;
 }
 
@@ -169,7 +168,7 @@ export async function assessReadiness(
     const reshaped = shapeOf(evidence) !== shapeOf(read.evidence);
     if (reshaped) await store.setEvidence(read.id, evidence);
     const stored = reshaped ? { ...read, evidence } : read;
-    const band = ownRanked === null ? null : rebandFor(stored, ownRanked, provenVolume(report));
+    const band = ownRanked === null ? null : rebandFor(stored, ownRanked, proofOf(report));
     if (band !== null && band !== stored.fitBand) await store.setFitBand(stored.id, band);
     let opportunity: Opportunity = band === null ? stored : { ...stored, fitBand: band };
     let reason = stillStopped(opportunity) ? "resting" : eligible(opportunity, ctx);

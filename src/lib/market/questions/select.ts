@@ -25,7 +25,7 @@
 import { SHAPES, languagePack } from "@/lib/locale/language";
 import type { Language, Place } from "@/lib/locale/locales";
 import { BATTERY, SELECTION, WINNABILITY } from "@/lib/config/constants";
-import { difficultyCeiling, qualifyingDemand } from "@/lib/opportunities/winnability/bars";
+import { difficultyCeiling, difficultyFootprint, qualifyingDemand, type Proof } from "@/lib/opportunities/winnability/bars";
 import { namesPlace, saysNearMe, withoutPlace } from "@/lib/locale/place";
 import { BUSINESS_KINDS, type BusinessKind } from "@/lib/market/kinds";
 import { neverMeasured, type MeasuredMarket } from "./measured";
@@ -372,8 +372,8 @@ function byRank(a: Candidate, b: Candidate): number {
  * `score = intentWeight × log10(volume + 1)` (× `SELECTION.longTailWeight`
  * for a long-tail search at cold start, issue 858), volume floor 50/mo unless
  * the caller steps it down (SPEC §6 thin markets, `widen.ts`), difficulty
- * ceiling `difficultyCeiling(ownRanked)` where the vendor gave one, else volume
- * ceiling `qualifyingDemand(proven)` (SPEC §0 *Footprint*), own-brand
+ * ceiling `difficultyCeiling` of the footprint where the vendor gave one, else volume
+ * ceiling `qualifyingDemand` of the proven volume (SPEC §0 *Footprint*), own-brand
  * dropped, relevance guard against the profile's vocabulary, near-duplicate
  * collapse, composition constraints. Pure: no context, no clock, no I/O.
  *
@@ -395,8 +395,8 @@ export function selectTwelve(a: {
   floor?: number;
   /** How many keywords the site ranks for, which the difficulty ceiling scales with (unmeasured reads as 0). */
   ownRanked: number;
-  /** The biggest search the site has proven (§0 *Footprint*), which the volume ceiling scales with. */
-  proven: number;
+  /** What the site has proven (§0 *Footprint*): the volume ceiling scales with its biggest search, the difficulty ceiling with its count too. */
+  proven: Proof;
   /** The market in force, where the site has one (SPEC §6, owner D65, issue
    *  1303): its searched terms are measured at their own volume — the
    *  demand and difficulty ceilings are for what the site is offered to
@@ -417,10 +417,10 @@ export function selectTwelve(a: {
   const limit = a.limit ?? BATTERY.QUESTIONS;
   const floor = a.floor ?? SELECTION.volumeFloorPerMonth;
   // A search of unmeasured difficulty above the most demand this site may be offered takes no slot among the twelve.
-  const ceiling = qualifyingDemand(a.proven);
+  const ceiling = qualifyingDemand(a.proven.volume);
   // Issue 858: nor one harder than its footprint allows, by the vendor's own
   // difficulty. The ladder steps volume down; it never raises this.
-  const hardest = difficultyCeiling(a.ownRanked);
+  const hardest = difficultyCeiling(difficultyFootprint(a.ownRanked, a.proven));
   // While the demand ceiling is at its cold-start floor, specific long-tail
   // searches lead: a new site wins "seo content brief template for
   // startups", not "seo software".

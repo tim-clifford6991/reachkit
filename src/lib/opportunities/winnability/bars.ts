@@ -39,8 +39,14 @@ export function winnableDemand(proven: number): number {
   return Math.max(WINNABILITY.demandNearFloor, proven);
 }
 
-/** The proven volume a report stored; 0 on a report stored before it was kept. */
-export const provenVolume = (report: { proven?: { volume: number } | null } | null | undefined): number => report?.proven?.volume ?? 0;
+/** What a site has proven (§0 *Footprint*): its biggest proven search's volume and how many searches it has proven. */
+export type Proof = { volume: number; count: number };
+
+/** The proof a report stored; none on a report stored before it was kept. */
+export const proofOf = (report: { proven?: Partial<Proof> | null } | null | undefined): Proof => ({ volume: report?.proven?.volume ?? 0, count: report?.proven?.count ?? 0 });
+
+/** What the difficulty ceilings scale with: the vendor's count or the searches proven, whichever is larger. */
+export const difficultyFootprint = (ownRanked: number, proof: Proof): number => Math.max(ownRanked, proof.count);
 
 // The difficulty side (SPEC §6, owner walk 2026-09-17, issue 858). Volume
 // alone let a 1 000/mo head term owned by zapier.com through for a site

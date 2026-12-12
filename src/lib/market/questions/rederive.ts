@@ -10,6 +10,7 @@ import type { Profile } from "./profile";
 import { measuredFields } from "./select";
 import { templateQuestion } from "./template";
 import { LOWEST_STEP, selectWidened, type PoolRow } from "./widen";
+import type { Proof } from "@/lib/opportunities/winnability/bars";
 
 /** What a corrected category re-derives over: the profile the scan read,
  *  the market it bought and the ranked rows it pooled (SPEC §6 thin
@@ -20,7 +21,7 @@ export interface DerivableMarket {
   pool?: readonly PoolRow[];
   /** The ceilings the pass selected under, so a correction never brings back a search outsized for the site. */
   ownRanked: number;
-  proven: number;
+  proven: Proof;
 }
 
 /** The stored market cut to the rows selection can ever keep — those at or
@@ -31,7 +32,7 @@ export function derivableMarket(a: {
   suggestions: readonly SuggestionRow[];
   pool?: readonly PoolRow[];
   ownRanked: number;
-  proven: number;
+  proven: Proof;
 }): DerivableMarket {
   return {
     profile: a.profile,
