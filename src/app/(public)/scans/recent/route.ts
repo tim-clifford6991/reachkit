@@ -10,7 +10,7 @@ export async function GET(): Promise<Response> {
   const entries = await listedRecent(LOGO_BAND.read).catch(() => null);
   if (entries === null) return Response.json({ entries: [] }, { status: 503, headers: { "Cache-Control": "no-store" } });
   return Response.json(
-    { entries: entries.map(({ domain, company }) => ({ domain, company })) },
+    { entries: entries.map(({ domain, company, tone }) => ({ domain, company, tone })) },
     { headers: { "Cache-Control": `public, max-age=0, s-maxage=${KEPT_S}` } },
   );
 }
