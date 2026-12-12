@@ -296,7 +296,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     unclaimed: unclaimedSuperlatives(pack),
     // D51: an update keeps its live title, unless it breaks the title rule.
     ...(pack.type === "update" && pack.live !== null
-      ? { live: { title: pack.live.title, markdown: pack.live.markdown, year: new Date(pack.builtAt).getUTCFullYear() } }
+      ? { live: { title: pack.live.title, markdown: pack.live.markdown, year: new Date(pack.builtAt).getUTCFullYear(), queries: pack.live.queries ?? [] } }
       : {}),
   };
   const live = pack.pages.flatMap((page) => (page.status === "published" && page.url != null && page.title !== null ? [{ url: page.url, label: page.title }] : []));

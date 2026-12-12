@@ -344,7 +344,6 @@ function taskFor(a: WriteInputs): string {
         ? "`pack.live` is the page as it is live. Return every section of it under its own heading, as it stands. Add exactly one sentence, in the section that speaks most to it, that links `pack.live.linkTo.url` with link text naming what that newer page covers (`pack.live.linkTo.title`); the sentence states no figure and no fact that is not in `pack`. Change nothing else, and say in `updated`, in one sentence, that a link to the newer page was added."
         : [
             "`pack.live` is the page as it is live. Return every section of it under its own heading; rewrite only a section a fact in `pack` changes, and say in `updated`, in one sentence, what changed.",
-            "The page stays the type it is live as (`pack.live.type`): a list of named options still names each of them.",
             // Issue 1521: the answer box moves only with the answer.
             "Return the live page's short answer (its `:::answer` box) word for word unless a fact in `pack` changes the answer to `pack.target.question`; then rewrite it to the new answer.",
             ...(a.pack.gaps === undefined ? [] : [GAPS_TASK]),
