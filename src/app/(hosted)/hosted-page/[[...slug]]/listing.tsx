@@ -13,15 +13,16 @@
 //
 // **It carries the customer's identity** (SPEC §7, 2026-09-29, issue 1140;
 // the *Hosted index* board in `docs/DESIGN.md`): their header, the
-// business's name and one line, the newest page as a featured card, the
-// rest as a grid of cards, and pages of them. Paging is `?page=` on the
-// address, a link like the search is a form — no script. No ReachKit name,
-// link or colour.
+// business's name and one line, the three newest pages featured, the rest
+// as a grid of cards in numbered pages, every page A to Z in one closed
+// disclosure, and their about card. Paging is `?page=` on the address, a
+// link like the search is a form — no script. No ReachKit name, link or colour.
 import type React from "react";
 import { copy } from "@/lib/presentation/copy/reader";
 import type { HostedListing } from "@/lib/publish/destinations/hosted";
 import { Surface } from "@/ui/layout";
-import { actionsOf, BusinessLine, CompactAction, Glyph, HostedFooter, HostedHeader, type HostedBusiness } from "./chrome";
+import { readingMinutes } from "./body";
+import { AboutCard, BusinessLine, Glyph, HostedFooter, HostedHeader, type HostedBusiness } from "./chrome";
 import { TARGET, indexHref, writeDate } from "./present";
 import { blogSchema } from "./seo";
 
@@ -31,7 +32,7 @@ export function queryOf(raw: string | string[] | undefined): string {
   return (value ?? "").trim();
 }
 
-/** A listed page, with its body where a search read one. */
+/** A listed page, with its body where a search or a shown card read one. */
 export type IndexedPage = HostedListing & { bodyMd?: string };
 
 /** The pages a query keeps: every term, case-insensitively, somewhere in the
@@ -45,8 +46,10 @@ export function matchPages(pages: readonly IndexedPage[], query: string): Indexe
   });
 }
 
-/** How many cards one page of the index holds: four rows of three. */
+/** How many pages one page of the index shows: four rows of three. */
 export const INDEX_PAGE_SIZE = 12;
+/** How many of page 1's twelve the unfiltered index features above the grid. */
+const FEATURED = 3;
 
 /** The page number as the address carries it: the first `page`, a whole
  *  number from 1. Anything else is the first page. A number past the last
@@ -56,50 +59,53 @@ export function pageOf(raw: string | string[] | undefined): number {
   return value !== undefined && /^[1-9]\d*$/.test(value) ? Number(value) : 1;
 }
 
-/** How many pages one search of the index runs to: the newest page leads
- *  the first page of the whole list, and the rest are twelve a page. */
+/** How many pages one search of the index runs to, twelve a page. Never fewer than when the newest led page 1 alone,
+ *  so no `?page=` that answered before answers 404 now. */
 export function indexPageCount(pages: readonly IndexedPage[], query: string): number {
-  const matched = matchPages(pages, query);
-  const rest = query === "" ? matched.slice(1) : matched;
-  return Math.max(1, Math.ceil(rest.length / INDEX_PAGE_SIZE));
+  return Math.max(1, Math.ceil(matchPages(pages, query).length / INDEX_PAGE_SIZE));
 }
 
-/** A topic two or more live pages share: the page that leads it, and the rest. */
-interface Topic {
-  lead: IndexedPage;
-  rest: IndexedPage[];
+/** The pages one page of one search shows: on page 1 of the unfiltered index the three newest are featured. The route
+ *  reads the bodies of exactly these, for their read times. */
+export function shownOn(pages: readonly IndexedPage[], query: string, page: number): { featured: IndexedPage[]; grid: IndexedPage[] } {
+  const shown = matchPages(pages, query).slice((page - 1) * INDEX_PAGE_SIZE, page * INDEX_PAGE_SIZE);
+  const featured = query === "" && page === 1 ? shown.slice(0, FEATURED) : [];
+  return { featured, grid: shown.slice(featured.length) };
+}
+
+/** The page numbers the paging draws: every one up to seven, else the first, the current and its neighbours and the
+ *  last, with `null` for each gap a number cannot fill. */
+export function pageNumbers(current: number, count: number): (number | null)[] {
+  const keep = count <= 7 ? [] : [1, current - 1, current, current + 1, count].filter((n) => n >= 1 && n <= count);
+  const all: (number | null)[] = [];
+  for (let n = 1; n <= count; n++) {
+    if (count <= 7 || keep.includes(n)) all.push(n);
+    else if (keep.includes(n - 1) && keep.includes(n + 1)) all.push(n);
+    else if (all.at(-1) !== null) all.push(null);
+  }
+  return all;
 }
 
 function byTitle(a: IndexedPage, b: IndexedPage): number {
   return a.title.localeCompare(b.title, undefined, { sensitivity: "base" });
 }
 
-/** Every live page once, for "All guides" (owner R1, 2026-10-22): the topics
- *  (SPEC §6 clusters) two or more pages share, largest first, and every other
- *  page in one A–Z list. A topic is led by its offering page, else its oldest. */
-export function guidesByTopic(pages: readonly IndexedPage[]): { topics: Topic[]; loose: IndexedPage[] } {
-  const byCluster = new Map<string, IndexedPage[]>();
-  const loose: IndexedPage[] = [];
-  for (const page of pages) {
-    const cluster = page.cluster ?? null;
-    if (cluster === null) loose.push(page);
-    else byCluster.set(cluster, [...(byCluster.get(cluster) ?? []), page]);
+/** A title's first letter, its diacritics folded (Ä is A), or `null` for one outside A–Z. */
+function letterOf(title: string): string | null {
+  const first = title.trim().normalize("NFD").replace(/\p{M}/gu, "").charAt(0).toUpperCase();
+  return /^[A-Z]$/.test(first) ? first : null;
+}
+
+/** Every live page once, by first letter (owner R1, 2026-10-22): titles outside A–Z first, then A to Z, each A–Z within. */
+export function guidesByLetter(pages: readonly IndexedPage[]): { letter: string | null; pages: IndexedPage[] }[] {
+  const groups = new Map<string | null, IndexedPage[]>();
+  for (const page of [...pages].sort(byTitle)) {
+    const letter = letterOf(page.title);
+    groups.set(letter, [...(groups.get(letter) ?? []), page]);
   }
-  const topics: Topic[] = [];
-  for (const members of byCluster.values()) {
-    if (members.length < 2) {
-      loose.push(...members);
-      continue;
-    }
-    const [lead, ...rest] = [...members].sort(
-      (a, b) =>
-        Number(b.offering === true) - Number(a.offering === true) ||
-        a.firstPublishedAt.getTime() - b.firstPublishedAt.getTime()
-    );
-    topics.push({ lead: lead!, rest: rest.sort(byTitle) });
-  }
-  topics.sort((a, b) => b.rest.length - a.rest.length || byTitle(a.lead, b.lead));
-  return { topics, loose: loose.sort(byTitle) };
+  return [...groups.entries()]
+    .map(([letter, members]) => ({ letter, pages: members }))
+    .sort((a, b) => (a.letter ?? "").localeCompare(b.letter ?? ""));
 }
 
 function GuideLinks({ pages }: { pages: readonly IndexedPage[] }): React.JSX.Element {
@@ -116,61 +122,147 @@ function GuideLinks({ pages }: { pages: readonly IndexedPage[] }): React.JSX.Ele
   );
 }
 
-/** "All guides": every live page one click from the index, by topic. */
+/** Every live page one click from the index, A to Z, closed until a reader opens it; every link is in the HTML. */
 function AllGuides({ pages }: { pages: readonly IndexedPage[] }): React.JSX.Element {
-  const { topics, loose } = guidesByTopic(pages);
+  const groups = guidesByLetter(pages);
+  const idOf = (letter: string | null): string => `az-${letter?.toLowerCase() ?? "other"}`;
+  const labelOf = (letter: string | null): string => letter ?? copy("hosted.index.otherLetter");
   return (
-    <section aria-labelledby="all-guides" className="mt-12">
-      <h2 id="all-guides" className="text-xl font-bold tracking-tight">
-        {copy("hosted.index.all")}
-      </h2>
-      <p className="text-base-content/70 mt-1 mb-4">{copy("hosted.index.allLead")}</p>
-      {topics.length === 0 ? null : (
-        <div className="mb-4 grid gap-4 md:grid-cols-2">
-          {topics.map(({ lead, rest }) => (
-            <section key={lead.publicationId} className="card card-border bg-base-100">
-              <div className="card-body gap-2 p-5">
-                <div className="flex items-center gap-3">
-                  <span className="rounded-field bg-base-200 text-base-content grid size-8 flex-none place-items-center">
-                    <Glyph name="book-open" />
-                  </span>
-                  <h3 className="min-w-0 text-base font-bold tracking-tight">
-                    <a href={`/${lead.slug}`} className={`link link-hover text-base-content ${TARGET}`}>
-                      {lead.title}
-                    </a>
-                  </h3>
-                  <span className="text-base-content/70 text-sm">
-                    {copy("hosted.index.topicCount", { count: String(rest.length + 1) })}
-                  </span>
-                </div>
-                <GuideLinks pages={rest} />
-              </div>
+    <details className="collapse collapse-arrow card-border bg-base-100 mt-12">
+      <summary className="collapse-title flex flex-wrap items-center gap-3 font-bold">
+        {copy("hosted.index.browse", { count: String(pages.length) })}
+        <span className="badge">{pages.length}</span>
+      </summary>
+      <div className="collapse-content">
+        <nav aria-label={copy("hosted.index.letters")} className="flex flex-wrap gap-x-3">
+          {groups.map(({ letter }) => (
+            <a key={idOf(letter)} href={`#${idOf(letter)}`} className={`link min-w-6 justify-center ${TARGET}`}>
+              {labelOf(letter)}
+            </a>
+          ))}
+        </nav>
+        <div className="mt-4 gap-8 sm:columns-2 lg:columns-3">
+          {groups.map(({ letter, pages: members }) => (
+            <section key={idOf(letter)} aria-labelledby={idOf(letter)} className="mb-4 break-inside-avoid">
+              <h3 id={idOf(letter)} className="text-base-content text-lg font-extrabold">
+                {labelOf(letter)}
+              </h3>
+              <GuideLinks pages={members} />
             </section>
           ))}
         </div>
+      </div>
+    </details>
+  );
+}
+
+/** A part of a meta line after the first, set off by a dot drawn in CSS, as the footer's are. */
+const DOT = "before:mr-2.5 before:content-['·']";
+
+/** What a card states above its title: the day the page was last published, and its article's own read time. */
+function CardMeta({ page }: { page: IndexedPage }): React.JSX.Element {
+  return (
+    <p className="text-base-content/70 flex grow-0 flex-wrap gap-x-2.5 text-sm">
+      <time dateTime={page.publishedAt.toISOString().slice(0, 10)}>{writeDate(page.publishedAt, page.publisher.timeZone)}</time>
+      {page.bodyMd === undefined ? null : (
+        <span className={DOT}>{copy("hosted.readingTime", { minutes: String(readingMinutes(page.bodyMd)) })}</span>
       )}
-      {loose.length === 0 ? null : (
-        <section aria-labelledby={topics.length === 0 ? undefined : "other-guides"} className="card card-border bg-base-100">
-          <div className="card-body gap-2 p-5">
-            {topics.length === 0 ? null : (
-              <h3 id="other-guides" className="text-base font-bold tracking-tight">
-                {copy("hosted.index.other")}
-              </h3>
-            )}
-            <GuideLinks pages={loose} />
+    </p>
+  );
+}
+
+/** The hosted neutral fill for a filled action: the header's, never the product's primary colour. */
+const FILLED = "border-base-content bg-base-content text-base-100";
+
+/** A card's title link, stretched over the card so the whole card opens the guide. */
+function CardTitle({ page, lead = false, className }: { page: IndexedPage; lead?: boolean; className: string }): React.JSX.Element {
+  const Heading = lead ? "h2" : "h3";
+  return (
+    <Heading id={lead ? "featured" : undefined} className={`${className} tracking-tight text-balance`}>
+      <a href={`/${page.slug}`} className={`link link-hover text-base-content after:absolute after:inset-0 ${TARGET}`}>
+        {page.title}
+      </a>
+    </Heading>
+  );
+}
+
+/** The three newest: the newest large with its description and a button, the next two compact beside it. */
+function Featured({ pages }: { pages: readonly IndexedPage[] }): React.JSX.Element {
+  const [lead, ...next] = pages;
+  return (
+    <section aria-labelledby="featured" className="mb-12 grid gap-4 lg:grid-cols-3">
+      <article className="card bg-base-200 lg:col-span-2">
+        <div className="card-body gap-3 sm:p-8">
+          <p className="eyebrow grow-0">{copy("hosted.index.latest")}</p>
+          <CardMeta page={lead!} />
+          <CardTitle page={lead!} lead className="text-2xl font-extrabold sm:text-3xl" />
+          {lead!.description === null ? null : <p className="text-base-content/80 max-w-2xl">{lead!.description}</p>}
+          <div className="card-actions mt-2">
+            <a href={`/${lead!.slug}`} className={`btn relative z-10 ${FILLED}`}>
+              {copy("hosted.index.read")}
+            </a>
           </div>
-        </section>
+        </div>
+      </article>
+      {next.length === 0 ? null : (
+        <ul className="grid gap-4">
+          {next.map((entry) => (
+            <li key={entry.publicationId} className="card card-border bg-base-100">
+              <div className="card-body gap-2 p-5">
+                <CardMeta page={entry} />
+                <CardTitle page={entry} className="text-base font-bold" />
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );
 }
 
-/** The date a card states: the day the page was last published. */
-function CardDate({ page }: { page: IndexedPage }): React.JSX.Element {
+/** Previous, the numbers and Next; on a phone only the current number sits between the two. */
+function Paging({ query, current, count }: { query: string; current: number; count: number }): React.JSX.Element {
   return (
-    <p className="text-base-content/70 grow-0 text-sm">
-      <time dateTime={page.publishedAt.toISOString().slice(0, 10)}>
-        {writeDate(page.publishedAt, page.publisher.timeZone)}
+    <nav className="join mx-auto mt-10 flex w-fit" aria-label={copy("hosted.index.pages")}>
+      {current === 1 ? null : (
+        <a href={indexHref(query, current - 1)} rel="prev" className="btn btn-outline join-item">
+          {copy("hosted.index.newer")}
+        </a>
+      )}
+      {pageNumbers(current, count).map((n, i) =>
+        n === null ? (
+          // The gap is drawn in CSS, as the meta line's dot is: a mark, not a word.
+          <span key={`gap-${i}`} aria-hidden="true" className="btn btn-disabled join-item hidden before:content-['…'] sm:inline-flex" />
+        ) : (
+          <a
+            key={n}
+            href={indexHref(query, n)}
+            aria-label={copy("hosted.index.page", { page: String(n) })}
+            aria-current={n === current ? "page" : undefined}
+            className={`btn join-item min-w-11 ${n === current ? FILLED : "btn-outline hidden sm:inline-flex"}`}
+          >
+            {n}
+          </a>
+        )
+      )}
+      {current === count ? null : (
+        <a href={indexHref(query, current + 1)} rel="next" className="btn btn-outline join-item">
+          {copy("hosted.index.older")}
+        </a>
+      )}
+    </nav>
+  );
+}
+
+/** The count of live guides and the day the newest was added, over the title. */
+function Summary({ pages }: { pages: readonly IndexedPage[] }): React.JSX.Element {
+  const newest = pages.reduce((a, b) => (b.publishedAt > a.publishedAt ? b : a));
+  const count = pages.length === 1 ? copy("hosted.index.count.one") : copy("hosted.index.count", { count: String(pages.length) });
+  return (
+    <p className="text-base-content/70 flex flex-wrap justify-center gap-x-2.5 text-sm font-semibold">
+      <span>{count}</span>
+      <time dateTime={newest.publishedAt.toISOString().slice(0, 10)} className={DOT}>
+        {copy("hosted.index.added", { date: writeDate(newest.publishedAt, newest.publisher.timeZone) })}
       </time>
     </p>
   );
@@ -186,138 +278,94 @@ export function HostedIndex({
   business: HostedBusiness;
   /** The index's own address on the customer's host. */
   canonical: string;
-  /** Every live page, newest first. */
+  /** Every live page, newest first; the shown cards with their bodies. */
   pages: readonly IndexedPage[];
   query: string;
   /** The page of the list asked for, from 1. */
   page: number;
 }): React.JSX.Element {
   const matched = matchPages(pages, query);
-  // The newest page leads the first page of the whole list. A search is a
-  // list of matches, and a later page is more of the list: neither has one.
-  const lead = query === "" ? (matched[0] ?? null) : null;
-  const rest = lead === null ? matched : matched.slice(1);
   const pageCount = indexPageCount(pages, query);
   // The route answers a page past the end 404 before it gets here.
   const current = Math.min(page, pageCount);
-  const featured = current === 1 ? lead : null;
-  const shown = rest.slice((current - 1) * INDEX_PAGE_SIZE, current * INDEX_PAGE_SIZE);
+  const { featured, grid } = shownOn(pages, query, current);
+  const heading = query !== "" ? copy("hosted.index.matches", { query }) : copy(current === 1 ? "hosted.index.recent" : "hosted.index.earlier");
+  const label = copy("hosted.index.searchLabel");
 
   return (
     <Surface
       arms={{
-        compact: { kind: "declared", note: "their header, the cards one a line, their footer" },
-        medium: { kind: "declared", note: "the cards two a line" },
-        wide: { kind: "declared", note: "the cards three a line" },
+        compact: { kind: "declared", note: "their header, the featured and grid cards one a line, Previous · current · Next, their footer" },
+        medium: { kind: "declared", note: "the grid cards two a line, every page number" },
+        wide: { kind: "declared", note: "the newest beside the next two, the grid cards three a line" },
       }}
     >
       {/* SPEC §7 (2026-09-29, issue 1141): `Blog` with its `WebSite`, naming
           the pages this page of the list shows and no others. */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: blogSchema({
-            business,
-            canonical,
-            listed: featured === null ? shown : [featured, ...shown],
-          }),
-        }}
-      />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: blogSchema({ business, canonical, listed: [...featured, ...grid] }) }} />
 
       <HostedHeader business={business} />
 
       <main className="mx-auto w-full max-w-5xl px-4 py-10">
-        <h1 className="text-base-content text-4xl font-extrabold tracking-tight text-balance">
-          {copy("hosted.index.title", { publisher: business.name })}
-        </h1>
-        <BusinessLine business={business} className="text-base-content/70 mt-3 max-w-2xl text-lg" />
+        <div className="mx-auto flex max-w-3xl flex-col items-center gap-3 text-center">
+          {pages.length === 0 ? null : <Summary pages={pages} />}
+          <h1 className="text-base-content text-4xl font-extrabold tracking-tight text-balance">
+            {copy("hosted.index.title", { publisher: business.name })}
+          </h1>
+          <BusinessLine business={business} className="text-base-content/70 max-w-2xl text-lg" />
+          <form method="get" action="/" role="search" className="mt-5 w-full max-w-2xl">
+            <label htmlFor="q" className="sr-only">
+              {label}
+            </label>
+            <div className="join w-full">
+              <input id="q" type="search" name="q" defaultValue={query} placeholder={label} className="input input-lg join-item w-full" />
+              <button type="submit" className={`btn btn-lg join-item ${FILLED}`}>
+                <Glyph name="search" />
+                {copy("hosted.index.searchSubmit")}
+              </button>
+            </div>
+          </form>
+        </div>
 
-        <form method="get" action="/" role="search" className="my-8 w-full max-w-2xl">
-          <label htmlFor="q" className="mb-2 block text-sm font-semibold">
-            {copy("hosted.index.searchLabel")}
-          </label>
-          <div className="join w-full">
-            <input id="q" type="search" name="q" defaultValue={query} className="input join-item w-full" />
-            <button type="submit" className="btn btn-outline join-item">
-              <Glyph name="search" />
-              {copy("hosted.index.searchSubmit")}
-            </button>
-          </div>
-        </form>
+        <div className="mt-12">
+          {pages.length === 0 ? (
+            <p className="text-base-content/70">{copy("hosted.index.empty")}</p>
+          ) : matched.length === 0 ? (
+            <p className="text-base-content/70">{copy("hosted.index.noMatch", { query })}</p>
+          ) : (
+            <>
+              {featured.length === 0 ? null : <Featured pages={featured} />}
 
-        {pages.length === 0 ? (
-          <p className="text-base-content/70">{copy("hosted.index.empty")}</p>
-        ) : matched.length === 0 ? (
-          <p className="text-base-content/70">{copy("hosted.index.noMatch", { query })}</p>
-        ) : (
-          <>
-            {featured === null ? null : (
-              <section className="card card-border bg-base-100 mb-10" aria-labelledby="featured">
-                <div className="card-body gap-2 sm:p-8">
-                  <p className="eyebrow">{copy("hosted.index.latest")}</p>
-                  <CardDate page={featured} />
-                  <h2 id="featured" className="text-2xl font-extrabold tracking-tight text-balance">
-                    <a href={`/${featured.slug}`} className={`link link-hover text-base-content ${TARGET}`}>
-                      {featured.title}
-                    </a>
+              {grid.length === 0 ? null : (
+                <section aria-labelledby="articles">
+                  <h2 id="articles" className="mb-4 text-xl font-bold tracking-tight">
+                    {heading}
                   </h2>
-                  {featured.description === null ? null : (
-                    <p className="text-base-content/80 max-w-2xl">{featured.description}</p>
-                  )}
-                </div>
-              </section>
-            )}
+                  <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {grid.map((entry) => (
+                      <li key={entry.publicationId} className="card card-border bg-base-100">
+                        <div className="card-body gap-2 p-5">
+                          <CardMeta page={entry} />
+                          <CardTitle page={entry} className="text-base font-bold" />
+                          {entry.description === null ? null : <p className="text-base-content/80 line-clamp-3 text-sm">{entry.description}</p>}
+                          <p className="text-base-content mt-auto grow-0 pt-2 text-sm font-semibold">{copy("hosted.index.read")}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
 
-            {shown.length === 0 ? null : (
-              <section aria-labelledby="articles">
-                <h2 id="articles" className="mb-4 text-xl font-bold tracking-tight">
-                  {copy("hosted.index.recent")}
-                </h2>
-                <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {shown.map((entry) => (
-                    <li key={entry.publicationId} className="card card-border bg-base-100">
-                      <div className="card-body gap-2 p-5">
-                        <CardDate page={entry} />
-                        <h3 className="text-base font-bold tracking-tight">
-                          <a href={`/${entry.slug}`} className={`link link-hover text-base-content ${TARGET}`}>
-                            {entry.title}
-                          </a>
-                        </h3>
-                        {entry.description === null ? null : (
-                          <p className="text-base-content/80 line-clamp-3 text-sm">{entry.description}</p>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
+              {pageCount === 1 ? null : <Paging query={query} current={current} count={pageCount} />}
 
-            {pageCount === 1 ? null : (
-              <nav className="join mt-10" aria-label={copy("hosted.index.pages")}>
-                {current === 1 ? null : (
-                  <a href={indexHref(query, current - 1)} rel="prev" className="btn btn-outline join-item">
-                    {copy("hosted.index.newer")}
-                  </a>
-                )}
-                <span aria-current="page" className="btn btn-disabled join-item text-base-content/70">
-                  {copy("hosted.index.pageOf", { page: String(current), pages: String(pageCount) })}
-                </span>
-                {current === pageCount ? null : (
-                  <a href={indexHref(query, current + 1)} rel="next" className="btn btn-outline join-item">
-                    {copy("hosted.index.older")}
-                  </a>
-                )}
-              </nav>
-            )}
+              {/* With twelve or fewer, page 1 already links every guide; a search is a list of matches. */}
+              {query === "" && pages.length > INDEX_PAGE_SIZE ? <AllGuides pages={pages} /> : null}
+            </>
+          )}
+        </div>
 
-            {/* A search is a list of matches: the whole list is the unfiltered index's. */}
-            {query === "" ? <AllGuides pages={pages} /> : null}
-          </>
-        )}
-
-        {/* E8: the index asks once, under its guides, where a phone is stored. */}
-        {actionsOf(business).primary?.kind === "call" ? <CompactAction business={business} described /> : null}
+        {/* E8: the index asks once, under its guides, where an action is stored. */}
+        <AboutCard business={business} />
       </main>
 
       <HostedFooter business={business} />

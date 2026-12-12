@@ -4,11 +4,11 @@ The design notes the hosted boards (`HostedIndex`, `HostedArticle`, `HostedServi
 
 ## HostedIndex
 
-- Design note. Every name, figure, date and title here is a sample for the fictional Harbor Plumbing; the 555 number is fictional. Tab title is “Plumbing guides · Harbor Plumbing” (category stored), else “Guides · {name}” (R6). No ReachKit mark anywhere.
+- Design note. The board (owner, 2026-12-12) is drawn with reachkit.app’s own live guides as the sample site. Tab title is “Plumbing guides · Harbor Plumbing” (category stored), else “Guides · {name}” (R6). No ReachKit mark anywhere.
 
-- New (R2, needs an owner ruling). Every live page is one link from here, grouped by cluster; an offering page is listed first in its group. Paging above stays. Titles are samples.
+- R1 (owner, 2026-12-12). Every live page is one link from here, in one closed A to Z disclosure, drawn once the site has more guides than page 1 shows. The three newest are featured, then numbered pages of twelve. Colours follow these hosted rules, never the drawing's violet.
 
-- E8. This short block carries the one solid action and Visit only. Book and quote links never appear here or in the header; they live only in the full business block at the foot of a guide or offering page, and on the 410 page.
+- E8. The index closes with the full business block (`AboutCard`), so a stored phone is asked for once under the guides.
 
 ## HostedArticle
 
