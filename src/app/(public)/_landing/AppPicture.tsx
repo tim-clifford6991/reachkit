@@ -1,5 +1,6 @@
 // The hero's right column: the example business's Overview in a browser frame, as the app draws it (side panel, head,
 // the next page, the four tiles, This Week), from the app's own keys, tiles and badges, so it cannot say what the app does not.
+// The tiles draw no trend line: the chart library would take `/` over its script budget.
 // `inert`: nothing inside is focusable or announced; the caption describes the figure. No link into `/app` is drawn.
 import type React from "react";
 import { ChevronRight, Clock, Clock4, CircleStop, Eye, RefreshCw } from "lucide-react";
@@ -8,7 +9,7 @@ import { copy } from "@/lib/presentation/copy";
 import { FLOAT } from "@/ui/lift";
 import { SiteMark } from "@/ui/SiteMark";
 import { BrandMark } from "@/app/_brand/Brand";
-import { TileBody } from "@/app/(account)/app/_overview/Tiles";
+import { TileBody } from "@/app/(account)/app/_overview/TileBody";
 import { DESTINATIONS, DESTINATION_COPY_KEY, DESTINATION_ICON } from "@/app/(account)/app/_shell/destinations";
 import { formatDay, SHELL_LOCALE } from "@/app/(account)/app/_shell/format";
 import { KindChip, StateBadge } from "@/app/(account)/app/calendar/DayCard";
@@ -26,7 +27,7 @@ const STATE = { live: "live", waiting: "written", planned: "planned" } as const 
 
 /** Today is the drawn week's Tuesday: its page waits to go live, and the rest of the week follows. */
 const TODAY = 1;
-/** Six weeks of tiles, so the head counts the sixth week. */
+/** The example's week, as the head counts it. */
 const WEEK_N = 6;
 
 export function AppPicture(): React.JSX.Element {

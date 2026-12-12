@@ -230,12 +230,12 @@ const TIDYSLOT: Example = {
 
 export const EXAMPLES: Readonly<Record<ExampleKind, Example>> = { plumber: HARBOR, software: TIDYSLOT };
 
-/** Tidyslot's four Overview tiles as the landing's app picture draws them, six weeks each: an example, never a forecast. */
+/** Tidyslot's four Overview tiles as the landing's app picture draws them: an example, never a forecast. */
 export const EXAMPLE_TILES: readonly Tile[] = [
-  { key: "pages", n: TIDYSLOT.mail.live, of: { kind: "count", m: TIDYSLOT.mail.live }, change: { kind: "up", n: 1 }, series: [2, 4, 6, 8, 11, 12] },
-  { key: "google", n: 9, of: { kind: "count", m: TIDYSLOT.mail.live }, change: { kind: "up", n: 2 }, series: [1, 2, 4, 5, 7, 9] },
-  { key: "ai", n: 7, of: { kind: "count", m: TIDYSLOT.mail.live }, mentioned: { k: 3, n: TIDYSLOT.report.asked }, change: null, series: [0, 1, 3, 4, 6, 7] },
-  { key: "visits", n: 38, of: { kind: "window", since: null }, clicks: 6, change: { kind: "up", n: 4 }, series: [6, 11, 17, 25, 34, 38] },
+  { key: "pages", n: TIDYSLOT.mail.live, of: { kind: "count", m: TIDYSLOT.mail.live }, change: { kind: "up", n: 1 }, series: null },
+  { key: "google", n: 9, of: { kind: "count", m: TIDYSLOT.mail.live }, change: { kind: "up", n: 2 }, series: null },
+  { key: "ai", n: 7, of: { kind: "count", m: TIDYSLOT.mail.live }, mentioned: { k: 3, n: TIDYSLOT.report.asked }, change: null, series: null },
+  { key: "visits", n: 38, of: { kind: "window", since: null }, clicks: 6, change: { kind: "up", n: 4 }, series: null },
 ];
 
 /** The hour a page goes live, as the landing's week shows it. */
