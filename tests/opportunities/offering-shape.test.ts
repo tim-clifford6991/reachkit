@@ -14,6 +14,7 @@ import { pageTypeOf } from "../../src/lib/opportunities/page-type";
 import { pageForDay } from "../../src/lib/opportunities/plan";
 import { assessReadiness } from "../../src/lib/opportunities/readiness";
 import { readOpportunity, setOpportunityStore, type OpportunityRow } from "../../src/lib/opportunities/store";
+import type { OwnLivePage } from "../../src/lib/opportunities/refresh";
 import { TEMPLATES } from "../../src/lib/generate/templates";
 import { memoryStore, newMemoryState } from "./memory-store";
 import { AT, SITE_ID } from "./fixtures";
@@ -217,5 +218,19 @@ describe("readiness stores the shape, and every reader types the row by it", () 
     await assessReadiness(SITE_ID, { at: AT, now: AT });
     expect(writes).toEqual([]);
     expect(typed(state.rows[0]!)).toBe("offering");
+  });
+});
+
+describe("an update is never offered for a page the customer touched", () => {
+  afterEach(() => setOpportunityStore(null));
+
+  it("an Improve row at place 7 is ready on an untouched page, held on an edited, a stopped or a taken-down one", async () => {
+    const url = (slug: string) => `https://pages.austinplumbery.com/${slug}`;
+    const improve = (slug: string): OpportunityRow => ({ ...row(slug, `${slug} austin`, "answer_page"), type: "answerable_page", family: "improve", target_ref: url(slug), evidence: { family: "improve", query: `${slug} austin`, pageUrl: url(slug), shortfall: { kind: "position", position: { kind: "measured", value: 7, at: AT.toISOString() } } } } as OpportunityRow);
+    const state = standUp(["untouched", "edited", "stopped", "taken"].map(improve), new Map());
+    state.hostedOwnPages = { host: "pages.austinplumbery.com", slugs: ["untouched", "edited", "stopped", "taken"] };
+    state.livePages = [{ url: url("untouched") }, { url: url("edited"), edited: true }, { url: url("stopped"), stopped: true }, { url: url("taken"), takenDown: true }] as OwnLivePage[];
+    await assessReadiness(SITE_ID, { at: AT, now: AT });
+    expect(state.rows.map((stored) => [stored.id, stored.unready_reason ?? null])).toEqual([["untouched", null], ["edited", "destination_cannot_address"], ["stopped", "destination_cannot_address"], ["taken", "destination_cannot_address"]]);
   });
 });

@@ -133,8 +133,8 @@ export function improveCandidates(a: ImproveInput): DerivationResult {
     if (chosen === undefined || chosen === null) return;
     const { row, type, shortfall } = chosen;
 
-    // The same sizing a Write for this search gets, so both sides of the daily decision rank alike; an outsized one ranks lower.
-    const band = rightSizedBand({
+    // A page Google shows at 4–20 has proven the search; below that it is sized like a Write for it.
+    const band = row.position <= CLOSE_PAGE_POSITION_BAND.max ? "winnable" : rightSizedBand({
       top10RankedCounts: rankedCountsFor((resolvedRows(serp.organic) ?? []).map((organic) => registrableDomain(organic.domain) ?? organic.domain), a.rankedCounts, at),
       ownRanked: a.ownRanked,
       volume: question.search.volume,

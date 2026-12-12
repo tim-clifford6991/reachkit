@@ -11,6 +11,7 @@ import { difficultyCeiling } from "./winnability/bars";
 import type { KnownMatch } from "@/lib/known-content/types";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { queryKey } from "./cluster";
+import { nearPageOne } from "./rank/points";
 import { contentTypeOf, SHAPED } from "./content-type";
 import { asUpdate, tooYoungToRefresh, updateColumns } from "./derive/known";
 import { canonicalUrl } from "@/lib/measure/page-reading";
@@ -53,21 +54,21 @@ export function shapedEvidence(o: Opportunity, read: TopTenRead | null, business
 
 const shapeOf = (evidence: Evidence): string | undefined => ("shape" in evidence ? evidence.shape : undefined);
 
-/** Which pages the destination can update: a hosted one only its own live publications, any other answers for itself. */
-export function canUpdateFrom(own: HostedOwnPages | null): (url: string) => boolean {
+/** Which pages the destination can update: a hosted one only its own live publications the customer never touched, any other answers for itself. */
+export function canUpdateFrom(own: HostedOwnPages | null, touched: readonly string[] = []): (url: string) => boolean {
   if (own === null) return () => true;
-  return (url) => addressesOwnPage(url, own);
+  const left = { host: own.host, slugs: own.slugs.filter((slug) => !touched.some((url) => addressesOwnPage(url, { host: own.host, slugs: [slug] }))) };
+  return (url) => addressesOwnPage(url, left);
 }
 
-/** Today's band from stored numbers, so a row banded under older bars is corrected; a floor, never a promotion. */
+/** Today's band from stored numbers, so a row banded under older bars is corrected; it lifts only a page near page one. */
 export function rebandFor(o: Opportunity, ownRanked: number): Winnability | null {
   if (o.family === "fix" || o.fitBand === null) return null;
+  if (nearPageOne(o)) return qualifiesForADay(o.fitBand) ? o.fitBand : "winnable";
   if (!qualifiesForADay(o.fitBand)) return o.fitBand;
 
   const volume = o.volume;
-  if (volume !== null && volume.kind !== "unmeasured" && demandBand({ volume: volume.value, ownRanked }) === "not-yet") {
-    return OUTSIZED;
-  }
+  if (volume !== null && volume.kind !== "unmeasured" && demandBand({ volume: volume.value, ownRanked }) === "not-yet") return OUTSIZED;
   const difficulty = "target" in o.evidence ? o.evidence.target?.difficulty : undefined;
   if (difficulty !== undefined && difficulty.kind !== "unmeasured" && difficulty.value > difficultyCeiling(ownRanked)) return OUTSIZED;
   return o.fitBand;
@@ -104,8 +105,7 @@ export async function assessReadiness(
   siteId: string,
   a: {
     at: Date;
-    /** The clock a topic's rest is read against. `at` is the report's own
-     *  moment on the evening run, which can be a week old. */
+    /** The clock a topic's rest is read against. `at` is the report's own moment on the evening run, which can be a week old. */
     now?: Date;
     /** Issue 1559: only these rows — a pass's new ones, or the evening's committed week. Absent: every open row. */
     only?: ReadonlySet<string>;
@@ -135,16 +135,17 @@ export async function assessReadiness(
   };
   const measured = measuredMarketOf(market);
   const offMarket = (o: Opportunity) => (o.family === "write" || o.family === "earn") && measured !== undefined && o.targetQuery !== null && neverMeasured(o.targetQuery, measured) !== null;
-  // One narrowed read per row whose topic could be covered, before the loop,
-  // so `eligible` stays pure and synchronous.
+  // One narrowed read per row whose topic could be covered, before the loop, so `eligible` stays pure and synchronous.
   const covered = await coveredTopics(siteId, rows.map(readOpportunity), market, report?.domain ?? null);
   const ownPages = covered.size > 0 || rows.some((row) => row.family === "improve") ? await store.hostedOwnPages(siteId) : null;
+  // An update replaces the customer's edit, so a page they touched is never offered; an unreadable list offers none.
+  const touched = ownPages === null ? [] : await store.refreshPages(siteId).then((pages) => pages.filter((page) => page.edited === true || page.stopped === true || page.takenDown === true).map((page) => page.url), () => null);
   // A page an open or drafted, unpublished update already targets takes no second one.
   const updating = new Set((covered.size === 0 ? [] : await store.clusterable(siteId)).flatMap((row) => (row.status !== "done" && row.family === "improve" && row.target_ref != null ? [canonicalUrl(row.target_ref)] : [])));
   const readOf = (o: Opportunity) => (o.targetQuery === null ? null : (topTens.get(queryKey(o.targetQuery)) ?? null));
   const ctx: ReadinessContext = {
     now,
-    canUpdate: canUpdateFrom(ownPages),
+    canUpdate: canUpdateFrom(touched === null ? { host: "", slugs: [] } : ownPages, touched ?? []),
     coveredBy: (o) => covered.get(o.id) ?? null,
   };
   const business: KindOfBusiness | null =
@@ -163,8 +164,7 @@ export async function assessReadiness(
       await store.markDismissed(read.id);
       continue;
     }
-    // A row committed to a date is reshaped only by the week's full pass,
-    // so the evening check never makes more of a chosen week offering pages.
+    // A row committed to a date is reshaped only by the week's full pass, so the evening check never makes more of a chosen week offering pages.
     const evidence = a.only === undefined || row.planned_for == null ? shapedEvidence(read, fresh(read), business) : read.evidence;
     const reshaped = shapeOf(evidence) !== shapeOf(read.evidence);
     if (reshaped) await store.setEvidence(read.id, evidence);
