@@ -64,7 +64,6 @@ const PART: Record<PointPart, CopyKey> = {
   no_demand: "review.part.no_demand",
   no_footprint: "review.part.no_footprint",
   not_working: "review.part.not_working",
-  covered: "review.part.covered",
   rising: "review.part.rising",
   timely: "review.part.timely",
 };

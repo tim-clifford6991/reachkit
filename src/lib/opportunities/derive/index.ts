@@ -28,15 +28,13 @@ import { applyKnownContent, type KnownContentGate } from "./known";
 import { writeCandidates } from "./write";
 import { judgeFit, type FitJudgement, type FitSearch } from "./fit";
 import { showsDemand } from "@/lib/generate/standard";
-import { askedOfReport, askedSupply, askedTopics, brandsOf, type ProposedTopic, candidateFor, namesOwnOnly, noLongerRelevant, productsNamed, proposedTopics, rivalBrandOnly, rivalNamesOf, rivalPriceOf, sourceOf } from "./topics";
+import { askedOfReport, askedSupply, askedTopics, brandsOf, candidateFor, namesOwnOnly, noLongerRelevant, productsNamed, proposedTopics, rivalBrandOnly, rivalNamesOf, rivalPriceOf, sourceOf } from "./topics";
 import { judgeTyped, writeBuyerSearches } from "./buyer-searches";
 import { ledgerSourceOf, supplyLedger, writable, type LedgerSource, type SupplyLedger } from "./ledger";
 import { keptAfterCollapse, topUpRecord, topUpWithPurchase, type TopUpSource, type TopUpTopic } from "./top-up";
 import type { TopUpSpend } from "@/lib/market/questions/top-up-buy";
 import { competitorWins } from "@/lib/market/competitor-wins";
 import type { RankedRow } from "@/lib/vendors/dataforseo/types";
-import { EARNING, earnedSearches, pageSearchOf } from "@/lib/measure/page-reading";
-import { closestPrompt } from "../intent";
 
 export interface DeriveInput {
   siteId: string;
@@ -180,19 +178,14 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const answered = await import("@/lib/scan/health-record").then(({ healthyPrompts }) => healthyPrompts(a.siteId)).catch(() => null);
   const have = held.filter((row) => !gone.has(row.id) && !a.liveTwins?.has(row.id) && writable(row)).length;
   const topUp = a.topUp === undefined ? undefined : topUpRecord(have);
-  const earnedKeys = new Set(taken.map(queryKey));
-  const earned = earnedTopics(await store.refreshPages(a.siteId).catch(() => []), {
-    taken: earnedKeys,
-    wordings: askedTopics(seen, a.report.verdict.measuredAt, Infinity).map((topic) => topic.query),
-    refused: (query) => namesOwnOnly(query, named) || aRivalsBrand({ targetQuery: query }) || notASearch({ targetQuery: query }),
-  }).slice(0, room);
-  const { gaps, unworded } = competitorWins({ section: answered, competitors: [...business, ...searchRivals], ranked: a.rivalRows ?? new Map(), report: a.report, ownRanked: a.ownRanked, asked: askedTopics(seen, a.report.verdict.measuredAt, Infinity), taken: [...earnedKeys], market, ...named, max: room - earned.length });
-  const ownSources = [...earned, ...gaps, ...proposedTopics({
+  const takenKeys = new Set(taken.map(queryKey));
+  const { gaps, unworded } = competitorWins({ section: answered, competitors: [...business, ...searchRivals], ranked: a.rivalRows ?? new Map(), report: a.report, ownRanked: a.ownRanked, asked: askedTopics(seen, a.report.verdict.measuredAt, Infinity), taken: [...takenKeys], market, ...named, max: room });
+  const ownSources = [...gaps, ...proposedTopics({
     report: a.report,
     market,
-    taken: [...earnedKeys, ...gaps.map((gap) => gap.query)],
+    taken: [...takenKeys, ...gaps.map((gap) => gap.query)],
     ownRanked,
-    max: room - earned.length - gaps.length,
+    max: room - gaps.length,
     comparisons,
     written,
     language: locale.language,
@@ -207,7 +200,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const standing = held.filter((row) => !gone.has(row.id));
   const topTens = new Map([...(await store.topTens([...new Set(standing.map((row) => row.scanId))])), ...topTensOf(a.report)]);
   // The top-up tops up: it takes the room the pass's own live sources leave, never theirs.
-  const topping: TopUpTopic[] = topUp === undefined ? [] : await topUpWithPurchase(a.topUp?.spend, { record: topUp, report: a.report, market, ownRanked, language: locale.language, locale, ...named, written, asked: askedTopics(seen, a.report.verdict.measuredAt, Infinity), taken: [...earnedKeys, ...ownSources.map((topic) => topic.query)], held: standing, topTens, area: a.area ?? null, max: room - ownLive.length, dismissed: (query, volume) => dismissedUnchanged({ targetQuery: query, volume: measured(volume, a.report.verdict.measuredAt) }, dismissed) });
+  const topping: TopUpTopic[] = topUp === undefined ? [] : await topUpWithPurchase(a.topUp?.spend, { record: topUp, report: a.report, market, ownRanked, language: locale.language, locale, ...named, written, asked: askedTopics(seen, a.report.verdict.measuredAt, Infinity), taken: [...takenKeys, ...ownSources.map((topic) => topic.query)], held: standing, topTens, area: a.area ?? null, max: room - ownLive.length, dismissed: (query, volume) => dismissedUnchanged({ targetQuery: query, volume: measured(volume, a.report.verdict.measuredAt) }, dismissed) });
   const toppedUp = new Set<unknown>(topping);
   const proposing = [...topping, ...ownSources];
   // The top-up checked its own offers with the same predicate.
@@ -325,12 +318,6 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
         // A topic a live page covers waits as that page's update, so it fills none of the rows the week lacks.
         if ((a.known?.covered(candidate) ?? (await a.known?.read?.(candidate)) ?? null) === null) lacking -= 1;
       }
-      continue;
-    }
-    // An earned search is kept at the fit it was judged, so readiness holds a low one and an unscored one waits.
-    if (topic.source === "earned") {
-      const candidate = candidateFor(topic, { ...base, market, ownRanked });
-      if (candidate !== null) proposed.push(judged === undefined ? { ...candidate, businessFit: null } : withFact({ ...candidate, businessFit: judged.fit, title: judged.title }, judged));
       continue;
     }
     if (judged !== undefined && judged.fit < TOPIC_FIT.gate) {
@@ -458,18 +445,6 @@ export function dismissedUnchanged(
   const key = queryKey(candidate.targetQuery);
   const now = candidate.volume === null || candidate.volume.kind === "unmeasured" ? 0 : candidate.volume.value;
   return dismissed.some((row) => queryKey(row.query) === key && (row.stopped || now <= (row.volume ?? 0)));
-}
-
-/** Searches Search Console measured the live pages on at `EARNING.offered` that none targets, a typed-in prompt worded as searched. Pure; adds to `taken`. */
-export function earnedTopics(pages: readonly { reading?: unknown; row: Pick<Opportunity, "acceptance" | "targetQuery"> }[], a: { taken: Set<string>; wordings: readonly string[]; refused: (query: string) => boolean }): ProposedTopic[] {
-  const { min, max, impressions, words } = EARNING.offered;
-  const wordings = a.wordings.map((text) => ({ id: text, text }));
-  return earnedSearches(pages.map((page) => ({ reading: page.reading, search: pageSearchOf(page.row.acceptance, page.row.targetQuery) }))).flatMap((row): ProposedTopic[] => {
-    const query = queryKey(row.query.split(" ").length > words ? (closestPrompt(row.query, wordings)?.text ?? "") : row.query);
-    if (row.position < min || row.position > max || row.impressions < impressions || query === "" || a.taken.has(query) || a.refused(query)) return [];
-    a.taken.add(query);
-    return [{ query, source: "earned", volume: null, rival: null }];
-  });
 }
 
 /** A new page's evidence with the passage its fit was judged on and the angle it keeps, `null` where judged with none; unjudged has neither key. */

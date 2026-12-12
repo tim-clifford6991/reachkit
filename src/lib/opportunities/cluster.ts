@@ -39,11 +39,14 @@ export function topTensOf(report: Report): Map<string, readonly string[]> {
   return topTens;
 }
 
-/** Each live page's search to the searches Google already shows it for above `EARNING.offered.min` with
- *  `EARNING.offered.impressions`: one question with it. Places 8–30 stay earned new-page topics (SPEC §6). */
+/** Each live page's search to the searches Google shows it for at places 1–`EARNING.offered.max`: Search Console's with
+ *  `EARNING.offered.impressions`, and any results page a pass bought (`variants`). One question with it (SPEC §6). */
 export function shownFor(pages: readonly { search: string | null; reading: unknown }[]): Map<string, ReadonlySet<string>> {
-  const { min, impressions } = EARNING.offered;
-  return new Map(pages.flatMap(({ search, reading }) => (search === null ? [] : [[queryKey(search), new Set((googleRead(readingOf(reading)?.google)?.queries ?? []).filter((q) => q.position > 0 && q.position < min && q.impressions >= impressions).map((q) => queryKey(q.query)))] as const])));
+  const { max, impressions } = EARNING.offered;
+  return new Map(pages.flatMap(({ search, reading }, _, __, read = readingOf(reading)) => {
+    const shown = [...(googleRead(read?.google)?.queries ?? []).filter((q) => q.position > 0 && q.position <= max && q.impressions >= impressions), ...(read?.variants ?? []).filter((v) => v.place > 0 && v.place <= max)];
+    return search === null ? [] : [[queryKey(search), new Set(shown.map((q) => queryKey(q.query)))] as const];
+  }));
 }
 
 /** Whether two top tens make their searches one topic. */
