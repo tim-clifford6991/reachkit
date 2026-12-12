@@ -66,6 +66,7 @@ const PART: Record<PointPart, CopyKey> = {
   not_working: "review.part.not_working",
   rising: "review.part.rising",
   timely: "review.part.timely",
+  unindexed_first: "review.part.unindexed_first",
 };
 
 // A stored day is a calendar date, so it is read in UTC to keep its own weekday.
