@@ -198,7 +198,7 @@ export function refreshCauseOf(page: OwnLivePage, pools: RefreshPools, at: Date)
   if (!pastRefreshFloor(page.publishedAt, at)) return null;
   if (page.ownFigures === true) return "own_figures";
   if (unseenDue(page, at) && page.closeElsewhere === true) return "unseen";
-  if ((page.reading?.unindexedWeeks ?? 0) >= NOT_INDEXED_WEEKS) return "not_indexed";
+  if ((page.reading?.unindexedWeeks ?? 0) >= NOT_INDEXED_WEEKS && page.edited !== true && page.stopped !== true) return "not_indexed";
   const held = leftAlone(page, at);
   if (!held && page.unmet === true && page.seen !== false) return "unmet";
   if (!held && page.declined) return "lost_position";

@@ -113,3 +113,12 @@ describe("the page itself is rewritten only where D13's check, run again, finds 
     expect(refreshCauseOf({ ...unseen, publishedAt: daysAgo(60), unmet: true, seen: true }, NO_POOLS, AT)).toBe("unmet");
   });
 });
+
+describe("a page kept out of the index is never planned as not_indexed where the customer edited it or stopped its refresh", () => {
+  const unindexed = livePage("crm-for-vets", { age: 60, readings: [], reading: { first: null, best: null, unindexedWeeks: 4 } });
+  it("an untouched page is; an edited or stopped one is not", () => {
+    expect(refreshCauseOf(unindexed, NO_POOLS, AT)).toBe("not_indexed");
+    expect(refreshCauseOf({ ...unindexed, edited: true }, NO_POOLS, AT)).not.toBe("not_indexed");
+    expect(refreshCauseOf({ ...unindexed, stopped: true }, NO_POOLS, AT)).not.toBe("not_indexed");
+  });
+});
