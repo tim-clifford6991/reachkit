@@ -47,7 +47,12 @@ export function DayStateBadge(p: { cell: DayCell; filter: StageFilter; words: Da
   if (p.cell.page !== null && pageShownBy(p.cell, p.filter) === null) return null;
   if (p.cell.page === null && p.filter !== "all") return null;
   const state = dayStateOf(p.cell);
-  if (state === null) return null;
+  return state === null ? null : <StateBadge state={state} words={p.words} />;
+}
+
+/** A state's badge alone; the landing's example week draws it too. */
+export function StateBadge(p: { state: DayState; words: DayWords }): React.JSX.Element {
+  const { state } = p;
   const tone = DAY_STATE_TONE[state];
   const Icon = DAY_STATE_ICON[state];
   return (

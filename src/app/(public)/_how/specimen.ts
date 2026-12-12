@@ -4,6 +4,7 @@
 // domain ends in `.example`, so no stranger's site is ever drawn.
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { BusinessKind } from "@/lib/market/kinds";
+import type { Tile } from "@/lib/measure/results";
 
 export type ExampleKind = "plumber" | "software";
 
@@ -229,13 +230,13 @@ const TIDYSLOT: Example = {
 
 export const EXAMPLES: Readonly<Record<ExampleKind, Example>> = { plumber: HARBOR, software: TIDYSLOT };
 
-/** Tidyslot's four Overview tiles as the landing's app picture draws them: an example, never a forecast. */
-export const EXAMPLE_TILES = Object.freeze({
-  pages: { n: TIDYSLOT.mail.live, of: TIDYSLOT.mail.live, up: 1 },
-  google: { n: 9, of: TIDYSLOT.mail.live, up: 2 },
-  ai: { n: 7, of: TIDYSLOT.mail.live },
-  visits: { n: 38, up: 4, clicks: 6 },
-});
+/** Tidyslot's four Overview tiles as the landing's app picture draws them, six weeks each: an example, never a forecast. */
+export const EXAMPLE_TILES: readonly Tile[] = [
+  { key: "pages", n: TIDYSLOT.mail.live, of: { kind: "count", m: TIDYSLOT.mail.live }, change: { kind: "up", n: 1 }, series: [2, 4, 6, 8, 11, 12] },
+  { key: "google", n: 9, of: { kind: "count", m: TIDYSLOT.mail.live }, change: { kind: "up", n: 2 }, series: [1, 2, 4, 5, 7, 9] },
+  { key: "ai", n: 7, of: { kind: "count", m: TIDYSLOT.mail.live }, mentioned: { k: 3, n: TIDYSLOT.report.asked }, change: null, series: [0, 1, 3, 4, 6, 7] },
+  { key: "visits", n: 38, of: { kind: "window", since: null }, clicks: 6, change: { kind: "up", n: 4 }, series: [6, 11, 17, 25, 34, 38] },
+];
 
 /** The hour a page goes live, as the landing's week shows it. */
 export const LIVE_AT = "4:00 PM";
@@ -256,6 +257,11 @@ export function weekDays(): readonly string[] {
 export function weekDate(day: number): string {
   const month = new Date(WEEK_MONDAY).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
   return `${weekDays()[day]} ${month}`;
+}
+
+/** A day of the drawn week as a date, Monday 0; 7 is the next Monday. */
+export function drawnDay(day: number): Date {
+  return new Date(WEEK_MONDAY + day * 86_400_000);
 }
 
 /** The drawn week's span and the Monday's date, with the month: "Mon 19 – Sun 25 Oct". */

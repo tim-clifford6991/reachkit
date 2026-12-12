@@ -1,97 +1,148 @@
-// The hero's right column: the example business's Overview in a browser frame, in the order Overview runs
-// (Today's Page, the four tiles, This Week), with the same keys, so the picture cannot say what the app does not.
-// Nothing inside is focusable: the controls are drawings, and the caption describes the figure.
+// The hero's right column: the example business's Overview in a browser frame, as the app draws it (side panel, head,
+// the next page, the four tiles, This Week), from the app's own keys, tiles and badges, so it cannot say what the app does not.
+// `inert`: nothing inside is focusable or announced; the caption describes the figure. No link into `/app` is drawn.
 import type React from "react";
-import { Clock4, CircleStop, Eye } from "lucide-react";
-import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { ChevronRight, Clock, Clock4, CircleStop, Eye, RefreshCw } from "lucide-react";
+import { WEEK_PLAN } from "@/lib/config/constants";
+import { copy } from "@/lib/presentation/copy";
 import { FLOAT } from "@/ui/lift";
-import { EXAMPLES, EXAMPLE_TILES, LIVE_AT, weekDays, type PlannedDay } from "../_how/specimen";
+import { SiteMark } from "@/ui/SiteMark";
+import { BrandMark } from "@/app/_brand/Brand";
+import { TileBody } from "@/app/(account)/app/_overview/Tiles";
+import { DESTINATIONS, DESTINATION_COPY_KEY, DESTINATION_ICON } from "@/app/(account)/app/_shell/destinations";
+import { formatDay, SHELL_LOCALE } from "@/app/(account)/app/_shell/format";
+import { KindChip, StateBadge } from "@/app/(account)/app/calendar/DayCard";
+import { dayWords } from "@/app/(account)/app/calendar/words";
+import { EXAMPLES, EXAMPLE_TILES, LIVE_AT, drawnDay, weekDays, type PlannedDay } from "../_how/specimen";
 
 /** Bound to names: the copy sweep reads a bare JSX string as voice. */
 const APP_HOST = "app.reachkit.app";
 const TEST_ID = "landing-app";
-const ICON = { size: 16, strokeWidth: 1.75, "aria-hidden": true } as const;
-const TITLE = "text-sm font-bold";
+const ZONE = "UTC";
+/** The app at about a desktop's width, drawn at 60%: the real classes, a smaller picture. */
+const SCALE = "[zoom:0.6]";
 
-const TILES = [
-  { key: "pages", name: "overview.tile.pages.name", of: "overview.tile.pages.of" },
-  { key: "google", name: "overview.tile.google.name", of: "overview.tile.google.of" },
-  { key: "ai", name: "overview.tile.ai.name", of: "overview.tile.ai.of" },
-  { key: "visits", name: "overview.tile.visits.name", of: "overview.tile.visits.of" },
-] as const;
+const STATE = { live: "live", waiting: "written", planned: "planned" } as const satisfies Record<PlannedDay["state"], string>;
 
-const STATE: Readonly<Record<PlannedDay["state"], CopyKey>> = {
-  live: "calendar.stage.live",
-  waiting: "calendar.stage.scheduled",
-  planned: "calendar.stage.planned",
-};
-
-/** Today is the drawn week's Tuesday: its page waits to go live, and the next three days follow. */
+/** Today is the drawn week's Tuesday: its page waits to go live, and the rest of the week follows. */
 const TODAY = 1;
+/** Six weeks of tiles, so the head counts the sixth week. */
+const WEEK_N = 6;
 
 export function AppPicture(): React.JSX.Element {
-  const { plan } = EXAMPLES.software;
+  const { plan, business, site } = EXAMPLES.software;
   const days = weekDays();
+  const words = dayWords();
+  const live = plan.filter((day) => day.state === "live").length;
+  const title = copy("overview.week.pages", { n: String(plan.length) });
+  const dates = { due: drawnDay(7), goLive: null, timeZone: ZONE };
+  const next = new Intl.DateTimeFormat(SHELL_LOCALE, { timeZone: ZONE, day: "numeric", month: "short" }).format(drawnDay(7));
   return (
     <figure className="mx-auto flex w-full max-w-xl min-w-0 flex-col gap-3 lg:max-w-none" data-testid={TEST_ID}>
       <div className={`mockup-browser border-base-300 bg-base-100 w-full border ${FLOAT}`}>
         <div className="mockup-browser-toolbar">
           <div className="input min-w-0">{APP_HOST}</div>
         </div>
-        <div className="border-base-300 pointer-events-none flex min-w-0 flex-col gap-4 border-t p-4 text-left select-none sm:p-5">
-          <div className="card card-border bg-base-100 min-w-0">
-            <div className="card-body min-w-0 gap-3 p-4">
-              <p className="text-primary flex items-center gap-1.5 text-xs font-bold tracking-[0.1em] uppercase">
-                <Clock4 {...ICON} />
-                {copy("overview.today.eyebrow", { time: LIVE_AT })}
-              </p>
-              <p className="font-bold">{plan[TODAY]!.title}</p>
-              <span className="flex flex-wrap gap-2">
-                <span className="btn btn-soft btn-primary btn-sm">
-                  <Eye {...ICON} />
-                  {copy("overview.alert.pending-veto.action")}
+        <div inert className={`border-base-300 flex min-w-0 border-t text-left ${SCALE}`}>
+          <div className="border-base-300 hidden w-60 shrink-0 flex-col gap-5 border-e p-4 xl:flex">
+            <p className="flex min-w-0 items-center gap-2 ps-3 text-lg font-extrabold tracking-tight">
+              <BrandMark />
+              {copy("chrome.wordmark")}
+            </p>
+            <p className="flex min-w-0 items-center gap-2 px-3 text-sm">
+              <SiteMark domain={site} hasLogo={false} size={20} />
+              <span className="num text-base-content/70 truncate">{site}</span>
+            </p>
+            <ul className="menu w-full gap-1 p-0">
+              {DESTINATIONS.map((destination) => {
+                const Icon = DESTINATION_ICON[destination];
+                return (
+                  <li key={destination}>
+                    <span className={`min-h-11 content-center items-center ${destination === "overview" ? "bg-primary/10 text-primary font-semibold" : ""}`}>
+                      <Icon size={20} strokeWidth={1.75} aria-hidden />
+                      {copy(DESTINATION_COPY_KEY[destination])}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 sm:p-6">
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <p className="eyebrow">{copy("overview.head.eyebrow", { n: String(WEEK_N), day: formatDay(drawnDay(TODAY), ZONE) })}</p>
+              <p className="min-w-0 text-3xl font-bold tracking-tight">{copy("overview.head.title")}</p>
+            </div>
+            <div className="card card-border bg-base-100 min-w-0">
+              <div className="card-body min-w-0 flex-row flex-wrap items-center gap-x-5 gap-y-3.5 p-4 sm:p-5">
+                <span className="rounded-field bg-primary/10 text-primary grid size-9 shrink-0 place-items-center">
+                  <Clock4 className="size-5" strokeWidth={1.75} aria-hidden />
                 </span>
-                <span className="btn btn-ghost btn-warning btn-sm">
-                  <CircleStop {...ICON} />
-                  {copy("overview.waiting.stop")}
+                <div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-0.5">
+                  <p className="text-primary text-xs font-bold tracking-[0.1em] uppercase">{copy("overview.today.eyebrow", { time: LIVE_AT })}</p>
+                  {plan[TODAY]!.kind === "update" ? <div className="flex"><KindChip update words={words} /></div> : null}
+                  <p className="line-clamp-2 min-w-0 font-bold">{plan[TODAY]!.title}</p>
+                </div>
+                <div className="flex min-w-0 flex-wrap items-start gap-2.5">
+                  <span className="btn btn-soft btn-primary min-h-11">
+                    <Eye size={20} strokeWidth={1.75} aria-hidden />
+                    {copy("overview.alert.pending-veto.action")}
+                  </span>
+                  <span className="btn btn-ghost btn-warning min-h-11">
+                    <CircleStop size={20} strokeWidth={1.75} aria-hidden />
+                    {copy("overview.waiting.stop")}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <ul className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-4">
+              {EXAMPLE_TILES.map((tile) => (
+                <li key={tile.key} className="card card-border bg-base-100 flex min-w-0">
+                  <TileBody tile={tile} dates={dates} />
+                </li>
+              ))}
+            </ul>
+            <div className="card card-border bg-base-100 min-w-0">
+              <div className="card-body min-w-0 flex-row items-center gap-3 p-4 sm:hidden">
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-base font-bold">{title}</span>
+                  <span className="num text-base-content/70 text-sm">{copy("overview.week.summary", { live: String(live), left: String(plan.length - live) })}</span>
                 </span>
-              </span>
+                <ChevronRight aria-hidden className="text-base-content/70 size-5 shrink-0" />
+              </div>
+              <div className="card-body hidden min-w-0 gap-3.5 p-6 sm:flex">
+                <div className="flex min-w-0 items-center justify-between gap-4">
+                  <span className="text-xl font-bold tracking-tight">{title}</span>
+                  <span className="text-primary text-sm font-semibold">{copy("overview.week.calendar-link")}</span>
+                </div>
+                <ol className="grid min-w-0 auto-cols-fr grid-flow-col gap-2.5">
+                  {plan.map((day, i) => (
+                    <li key={day.title} className={`card min-w-0 items-start gap-1.5 px-2 py-3 ${i === TODAY ? "bg-primary/10 ring-primary ring-1" : "bg-base-200"}`}>
+                      <span className="num text-base-content/70 text-xs whitespace-nowrap">{days[i]}</span>
+                      <KindChip update={day.kind === "update"} words={words} />
+                      <span className="min-w-0 text-sm leading-snug font-semibold wrap-anywhere">{day.title}</span>
+                      <span className="mt-auto flex min-w-0">
+                        {day.state === "waiting" ? (
+                          <span className="badge badge-sm badge-soft badge-primary shrink-0 gap-1 font-semibold whitespace-nowrap">
+                            <Clock aria-hidden className="size-3" />
+                            {LIVE_AT}
+                          </span>
+                        ) : (
+                          <StateBadge state={STATE[day.state]} words={words} />
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+                <p className="text-base-content/70 flex min-w-0 items-center gap-2 text-sm">
+                  <RefreshCw size={16} strokeWidth={1.75} aria-hidden className="shrink-0" />
+                  {copy("overview.week.next", { date: next, n: String(WEEK_PLAN.days) })}
+                </p>
+              </div>
             </div>
           </div>
-          <ul className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4">
-            {TILES.map(({ key, name, of }) => {
-              const tile = EXAMPLE_TILES[key];
-              const m = "of" in tile ? String(tile.of) : "";
-              return (
-                <li key={key} className="card card-border bg-base-100 min-w-0">
-                  <span className="card-body min-w-0 gap-1.5 p-3">
-                    <span className="min-w-0 text-sm font-semibold">{copy(name)}</span>
-                    <span className="text-3xl leading-snug font-semibold tabular-nums">{tile.n}</span>
-                    <span className="text-base-content/70 text-sm">{key === "pages" ? copy(of, { total: m }) : copy(of, { m })}</span>
-                    {"clicks" in tile ? <span className="text-base-content/70 text-sm">{copy("overview.tile.visits.clicks", { c: String(tile.clicks) })}</span> : null}
-                    {"up" in tile ? (
-                      <span className={`text-sm ${tile.up > 0 ? "text-success" : "text-base-content/70"}`}>
-                        {tile.up > 0 ? copy("overview.tile.change.up", { n: String(tile.up) }) : copy("overview.tile.change.same")}
-                      </span>
-                    ) : null}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-          <p className={TITLE}>{copy("overview.week.title")}</p>
-          <ol className="flex min-w-0 flex-col gap-2">
-            {plan.slice(TODAY + 1, TODAY + 4).map((day, i) => (
-              <li key={day.title} className="rounded-box bg-base-200 flex min-w-0 items-center gap-3 px-3 py-2 text-sm">
-                <span className="num text-base-content/70 w-12 shrink-0 text-xs">{days[TODAY + 1 + i]}</span>
-                <span className="min-w-0 flex-1 font-semibold">{day.title}</span>
-                <span className="badge badge-ghost badge-sm shrink-0">{copy(STATE[day.state])}</span>
-              </li>
-            ))}
-          </ol>
         </div>
       </div>
-      <figcaption className="text-base-content/70 text-center text-sm">{copy("landing.inside.caption", { business: EXAMPLES.software.business })}</figcaption>
+      <figcaption className="text-base-content/70 text-center text-sm">{copy("landing.inside.caption", { business })}</figcaption>
     </figure>
   );
 }

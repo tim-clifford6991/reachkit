@@ -106,39 +106,45 @@ export function Tiles(p: { model: TilesModel; dates: TileDates }): React.JSX.Ele
   return (
     <nav className="min-w-0" aria-label={copy("overview.tiles.label")} data-testid="overview-tiles">
       <ul className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4" data-frame={REGION.tiles}>
-        {p.model.tiles.map((tile) => {
-          const Icon = ICON[tile.key];
-          const change = tile.change === null ? null : changeLine(tile.key, tile.change, p.dates);
-          const under = underWords(tile, { count: formatCount });
-          const shown = shownLine(tile, p.dates) ?? (under === null ? null : copy(under.text, under.vars));
-          return (
-            <li key={tile.key} className="flex min-w-0">
-              <Link className={`${CARD} ${LIFT}`} href={TILE_HREF[tile.key]} prefetch={true} data-testid={`overview-tile-${tile.key}`}>
-                <span className="card-body min-w-0 gap-1.5 p-3 sm:p-5">
-                  <span className="flex min-w-0 items-center gap-2 text-sm font-semibold lg:min-h-10">
-                    <Icon className="size-4 shrink-0 text-primary" aria-hidden />
-                    <span className="min-w-0">{copy(TILE_NAME[tile.key])}</span>
-                  </span>
-                  <Figure tile={tile} className="text-3xl leading-snug font-semibold tabular-nums" />
-                  <span className={`${INK} break-words`}>{ofLine(tile)}</span>
-                  {shown === null ? null : <span className={`${INK} break-words`}>{shown}</span>}
-                  <span className="mt-auto flex min-w-0 flex-col gap-1.5">
-                    {change === null ? null : (
-                      <span className={`text-sm ${tile.change?.kind === "up" ? "text-success" : "text-base-content/70"}`}>{change}</span>
-                    )}
-                    <Trend tile={tile} dates={p.dates} />
-                  </span>
-                  <span className="flex items-center gap-1 pt-2 text-sm font-semibold text-primary">
-                    {copy("overview.tile.see")}
-                    <ArrowRight className={`size-4 ${ARROW_NUDGE}`} aria-hidden />
-                  </span>
-                </span>
-              </Link>
-            </li>
-          );
-        })}
+        {p.model.tiles.map((tile) => (
+          <li key={tile.key} className="flex min-w-0">
+            <Link className={`${CARD} ${LIFT}`} href={TILE_HREF[tile.key]} prefetch={true} data-testid={`overview-tile-${tile.key}`}>
+              <TileBody tile={tile} dates={p.dates} />
+            </Link>
+          </li>
+        ))}
       </ul>
     </nav>
+  );
+}
+
+/** One full tile's inside; the landing's example picture draws it too, in a card that is no link. */
+export function TileBody(p: { tile: Tile; dates: TileDates }): React.JSX.Element {
+  const { tile } = p;
+  const Icon = ICON[tile.key];
+  const change = tile.change === null ? null : changeLine(tile.key, tile.change, p.dates);
+  const under = underWords(tile, { count: formatCount });
+  const shown = shownLine(tile, p.dates) ?? (under === null ? null : copy(under.text, under.vars));
+  return (
+    <span className="card-body min-w-0 gap-1.5 p-3 sm:p-5">
+      <span className="flex min-w-0 items-center gap-2 text-sm font-semibold lg:min-h-10">
+        <Icon className="size-4 shrink-0 text-primary" aria-hidden />
+        <span className="min-w-0">{copy(TILE_NAME[tile.key])}</span>
+      </span>
+      <Figure tile={tile} className="text-3xl leading-snug font-semibold tabular-nums" />
+      <span className={`${INK} break-words`}>{ofLine(tile)}</span>
+      {shown === null ? null : <span className={`${INK} break-words`}>{shown}</span>}
+      <span className="mt-auto flex min-w-0 flex-col gap-1.5">
+        {change === null ? null : (
+          <span className={`text-sm ${tile.change?.kind === "up" ? "text-success" : "text-base-content/70"}`}>{change}</span>
+        )}
+        <Trend tile={tile} dates={p.dates} />
+      </span>
+      <span className="flex items-center gap-1 pt-2 text-sm font-semibold text-primary">
+        {copy("overview.tile.see")}
+        <ArrowRight className={`size-4 ${ARROW_NUDGE}`} aria-hidden />
+      </span>
+    </span>
   );
 }
 
