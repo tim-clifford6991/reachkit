@@ -83,7 +83,7 @@ beforeEach(() => {
     ...memoryStore(state),
     async refreshInputs(): Promise<RefreshInputs> {
       fullReads += 1;
-      return { pages: PAGES, pools: { market: [], searches: [], ranked: [] } };
+      return { pages: PAGES, pools: { market: [], searches: [] } };
     },
   });
 });

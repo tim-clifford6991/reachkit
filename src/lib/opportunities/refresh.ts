@@ -13,8 +13,8 @@
 //                  code can repair repaired (`repairStructure`), never edited in place (ADR-080);
 //   unseen         a hosted page with no Found step `UNSEEN_AFTER_DAYS` after going live gets one link in from its
 //                  cluster's best-read page, at most one each `UNSEEN_LINK_EVERY_DAYS`, and D13's check again;
-//   close          its own address ranks 4–30 for its search and `GAP_REFRESH.stalledReadings` readings hold no gain;
-//                  it may add up to three sections the top results cover (`headingGaps`);
+//   close          `closePlace`: 4–30 on its own question with no gain, or after `snippet` 4–20 on a search Google shows it
+//                  for that is its own question; it may add up to three sections the top results cover (`headingGaps`);
 //   stale_prices   a listicle or comparison states a rival price read more than 30 days ago;
 //   not_indexed    Google's coverage line kept it out of the index for `NOT_INDEXED_WEEKS` weekly readings in a row;
 //   snippet        a hosted page Google showed `SNIPPET_REFRESH_IMPRESSIONS` times in 28 days with no click and no
@@ -47,6 +47,7 @@ import { takenDownByCustomer } from "@/lib/publish/take-down/standing";
 import { measured } from "@/lib/measure/measured";
 import { canonicalUrl, googleRead, readingOf, type PageReading } from "@/lib/measure/page-reading";
 import type { Candidate } from "./derive/candidate";
+import { ownQuestionOf, type TopicOf } from "./cluster";
 import { pastRefreshFloor } from "./derive/known";
 import { persist } from "./derive/persist";
 import { closestPrompt, measuredVolume } from "./intent";
@@ -108,7 +109,7 @@ export interface OwnLivePage {
   /** The places this version's weekly verdicts measured, oldest first. Absent reads as none. */
   readings?: readonly number[];
   /** The first and best place its stored search reading holds, and the weeks Google kept it out of the index. */
-  reading?: Pick<PageReading, "first" | "best"> & Partial<Pick<PageReading, "place" | "unindexedWeeks">>;
+  reading?: Pick<PageReading, "first" | "best"> & Partial<Pick<PageReading, "place" | "unindexedWeeks" | "variants" | "google">>;
   /** A version of this page was already refreshed for not moving. */
   flatRefreshed?: boolean;
   /** On a hosted page, its current publication and Search Console's 28 days; `searchVisits` are its counted Google
@@ -125,8 +126,8 @@ export interface RefreshPools {
   market: readonly (RecordedPassage & { readAt: Date })[];
   /** The searches the current report measured, which an unmet page with no measured search is retargeted among (D60). */
   searches?: readonly { keyword: string; volume: number }[];
-  /** The site's own ranked rows the current report holds; absent reads as none. */
-  ranked?: readonly { keyword: string; url: string; position: number }[];
+  /** Whether a search is the page's own question (`ownQuestionOf`); absent reads as only its own search. */
+  ownQuestion?: (page: TopicOf, query: string) => boolean;
 }
 
 export interface RefreshInputs {
@@ -149,21 +150,16 @@ function hasNewerFact(page: OwnLivePage, pools: RefreshPools): boolean {
   );
 }
 
-/** The best place the page's own address holds for its search in the stored ranked rows, or `null`. */
-export function ownPlace(page: Pick<OwnLivePage, "url" | "row">, pools: Pick<RefreshPools, "ranked">): number | null {
-  const search = squashed(page.row.targetQuery ?? "");
-  if (search === "") return null;
-  const address = canonicalUrl(page.url);
-  const places = (pools.ranked ?? [])
-    .filter((row) => squashed(row.keyword) === search && canonicalUrl(row.url) === address)
-    .map((row) => row.position);
-  return places.length === 0 ? null : Math.min(...places);
-}
-
-/** The page ranks 4–30 for its own search and has stopped gaining. */
-function isClose(page: OwnLivePage, pools: RefreshPools): boolean {
-  const place = ownPlace(page, pools);
-  return place !== null && place >= CLOSE_PAGE_POSITION_BAND.min && place <= GAP_REFRESH.maxPlace && stalled(page.readings ?? []);
+/** Where the page is close to page one, the first that holds: 4–30 on its own question with no gain (`own`), else 4–20
+ *  on a search a stored results page shows it for, else on a Search Console search with `CLOSE_PAGE_POSITION_BAND.impressions`,
+ *  most first; a shown search counts only where it is the page's own question. */
+export function closePlace(page: OwnLivePage, pools: Pick<RefreshPools, "ownQuestion">): { place: number; own: boolean } | null {
+  const own = page.readPlace ?? 0, inBand = (place: number): boolean => place >= CLOSE_PAGE_POSITION_BAND.min && place <= CLOSE_PAGE_POSITION_BAND.max;
+  if (own >= CLOSE_PAGE_POSITION_BAND.min && own <= GAP_REFRESH.maxPlace && stalled(page.readings ?? [])) return { place: own, own: true };
+  const searched = (googleRead(page.reading?.google)?.queries ?? []).filter((q) => inBand(q.position) && q.impressions >= CLOSE_PAGE_POSITION_BAND.impressions).sort((a, b) => b.impressions - a.impressions);
+  const shown = [...(page.reading?.variants ?? []).filter((v) => inBand(v.place)), ...searched.map((q) => ({ query: q.query, place: Math.round(q.position) }))];
+  const close = shown.find((search) => pools.ownQuestion?.(page.row, search.query) ?? squashed(search.query) === squashed(page.row.targetQuery ?? ""));
+  return close === undefined ? null : { place: close.place, own: false };
 }
 
 /** The last `GAP_REFRESH.stalledReadings` readings hold no place better than the first of them. */
@@ -206,8 +202,10 @@ export function refreshCauseOf(page: OwnLivePage, pools: RefreshPools, at: Date)
   const held = leftAlone(page, at);
   if (!held && page.unmet === true && page.seen !== false) return "unmet";
   if (!held && page.declined) return "lost_position";
-  if (!held && isClose(page, pools)) return "close";
+  const close = held ? null : closePlace(page, pools);
+  if (close?.own === true) return "close";
   if (!held && snippetDue(page, at)) return "snippet";
+  if (close !== null && page.edited !== true && page.stopped !== true) return "close";
   if (hasNewerFact(page, pools)) return "newer_fact";
   if (pricesStale(page, at)) return "stale_prices";
   if (at.getTime() - page.publishedAt.getTime() >= PACE.REFRESH_AGE_DAYS * DAY_MS) return "aged";
@@ -370,7 +368,7 @@ export function refreshCandidates(pages: readonly OwnLivePage[], pools: RefreshP
       const target = closestPrompt(row.targetQuery, open);
       if (target !== null) return [retargetCandidate(page, { target: target.text, volume: target.volume, at })];
     }
-    return [refreshOfPage(page, cause, at, undefined, page.readPlace ?? ownPlace(page, pools))];
+    return [refreshOfPage(page, cause, at, undefined, (cause === "close" ? closePlace(page, pools)?.place : page.readPlace) ?? null)];
   });
 }
 
@@ -551,9 +549,8 @@ async function readPools(siteId: string): Promise<RefreshPools> {
     report === null || report.questions.kind === "unmeasured"
       ? []
       : report.questions.value.map((question) => ({ keyword: question.search.keyword, volume: question.search.volume }));
-  // The ranked rows the pass already bought, which `close` reads.
-  const ranked = (report?.ownRankedRows ?? []).map((row) => ({ keyword: row.keyword, url: row.url, position: row.position }));
-  return { market, searches, ranked };
+  const site = report === null ? null : await import("@/lib/market/infer/stored").then(({ readSiteMarket }) => readSiteMarket(siteId)).catch(() => null);
+  return { market, searches, ...(report === null ? {} : { ownQuestion: ownQuestionOf(report, site?.stored.current ?? null) }) };
 }
 
 /** Writes the refresh of every live page of ours that is due, after the Monday verdicts and before readiness; returns
@@ -576,20 +573,16 @@ export async function planRefreshes(a: { siteId: string; at: Date }): Promise<nu
       for (const page of unseen) if (checkNearDuplicate({ rendered: renderOf(page.markdown ?? ""), comparison }) !== null) close.add(page);
     }
     const visits = await searchVisits(a.siteId, pages, a.at);
-    const stopped = unseen.length === 0 && visits.size === 0 ? new Set<string>() : await stoppedRefreshes(a.siteId);
+    const stopped = await stoppedRefreshes(a.siteId);
+    const linked = unseen.length === 0 ? new Set<string>() : await linkedLately(a.siteId, a.at);
     const checked = pages.map((page) => ({
       ...page,
       ...(close.has(page) ? { closeElsewhere: true } : {}),
-      ...(visits.has(page) ? { ...visits.get(page), stopped: stopped.has(addressKey(page.url)) } : {}),
+      ...visits.get(page),
+      stopped: stopped.has(addressKey(page.url)),
+      linkedLately: linked.has(addressKey(page.url)),
     }));
-    const linked = unseen.length === 0 ? new Set<string>() : await linkedLately(a.siteId, a.at);
-    const candidates = [
-      ...refreshCandidates(checked, pools, a.at),
-      ...unseenLinkCandidates(
-        checked.map((page) => ({ ...page, stopped: stopped.has(addressKey(page.url)), linkedLately: linked.has(addressKey(page.url)) })),
-        a.at
-      ),
-    ];
+    const candidates = [...refreshCandidates(checked, pools, a.at), ...unseenLinkCandidates(checked, a.at)];
     const { created } = await persist({ candidates });
     // A close page's refresh is its one open row.
     if (candidates.some(isCloseRefresh)) {

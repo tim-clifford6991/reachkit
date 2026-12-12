@@ -83,6 +83,12 @@ export function oneQuestion(a: {
   return (x, y) => sameTopic(x, y, a.topTens) || (keyOf(x) !== null && keyOf(x) === keyOf(y));
 }
 
+/** Whether a search is a page's own question, by the one join over a stored report, never by what Google shows. */
+export function ownQuestionOf(report: StoredReport, market: Parameters<typeof oneQuestion>[0]["market"]): (page: TopicOf, query: string) => boolean {
+  const joined = oneQuestion({ topTens: topTensOf(report), market, brandTokens: brandTokensOf(report) });
+  return (page, query) => joined(page, { targetQuery: query, clusterKey: null, absorbedQueries: [] });
+}
+
 /** The open new-page rows a just-drafted page repeats, folded in so no evening drafts the question again in other words. */
 export function nearRepeatsOf(page: Opportunity, open: readonly Opportunity[], topTens: ReadonlyMap<string, readonly string[]>): Opportunity[] {
   return open.filter((row) => row.id !== page.id && row.status === "open" && (row.family === "write" || row.family === "earn") && sameTopic(page, row, topTens));
