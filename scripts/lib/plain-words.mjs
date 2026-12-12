@@ -81,7 +81,8 @@ export const RETIRED = [
   { name: "just as good", pattern: /\b(?:just as good|as much as|better than)\b/i },
   { name: "sooner", pattern: /\b(?:sooner|faster results)\b/i },
   { name: "freshness", pattern: /\b(?:freshness|fresh content ranks)\b/i },
-  { name: "lastmod", pattern: /\b(?:lastmod|IndexNow|re-?crawl)/i },
+  // The privacy notice must name IndexNow as a recipient of page addresses; claiming it as a reward stays retired.
+  { name: "lastmod", pattern: /\b(?:lastmod|IndexNow|re-?crawl)/i, except: /\bIndexNow(?=, the address-submission service| receive only| also each site)/g },
   { name: "improved your rankings", pattern: /\bimproved your rankings?\b/i },
   // Two prices and no ladder (SPEC §1 *Two prices*): the second sale is gone.
   { name: "Kickstart", pattern: /\bKickstart\b/i },
