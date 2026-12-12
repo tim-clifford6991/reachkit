@@ -1,4 +1,4 @@
-// Is this Googlebot or an AI fetcher, or something saying it is? An agent string is free text, so a claim from
+// Is this Googlebot, bingbot or an AI fetcher, or something saying it is? An agent string is free text, so a claim from
 // `classify.ts` counts only when the address is inside the list its vendor publishes (`SEARCH_CRAWLER_RANGES`, `AI_FETCHER_RANGES`).
 // The address is checked and dropped, never returned, logged or stored; the count holds the day, page and engine (SPEC §7).
 // Ranges are read at most once a day per process, and an unread list verifies nobody. Membership is `node:net`'s `BlockList`.

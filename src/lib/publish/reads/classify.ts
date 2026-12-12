@@ -19,7 +19,7 @@ import {
 /** The AI apps we can tell apart, as handles; every word a customer reads for one is a registry key. */
 export type BlogEngine = (typeof AI_BLOG_ENGINES)[number];
 
-/** The search engine whose crawler and visitors are counted: Google only. */
+/** The search engines whose crawlers are counted; only Google's visitors are (no referrer host is Bing's). */
 export type CrawlEngine = (typeof SEARCH_CRAWLERS)[keyof typeof SEARCH_CRAWLERS];
 
 /**
@@ -43,7 +43,7 @@ export type OnwardClick = (typeof ONWARD_CLICK_ACTIONS)[number];
 
 export type BlogRead =
   | { readonly engine: BlogEngine; readonly kind: BlogReadKind }
-  /** Googlebot by agent string, still to be checked by address (`crawler.ts`). */
+  /** Googlebot or bingbot by agent string, still to be checked by address (`crawler.ts`). */
   | { readonly engine: CrawlEngine; readonly kind: "crawl" }
   /** A person arriving from Google search, from another site or directly. */
   | { readonly engine: CrawlEngine | VisitSource; readonly kind: "referral" }

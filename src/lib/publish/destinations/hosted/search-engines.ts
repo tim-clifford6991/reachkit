@@ -318,7 +318,7 @@ export async function readSearchEngines(a: { siteId: string; now: Date; deps?: S
       .from<ReadRow>("publication_reads")
       .select("publication_id, day, engine, kind, hits")
       .eq("site_id", a.siteId)
-      // Bing's rows from before only Google counted stay on file, unread.
+      // Bing's crawls are counted for the owner alone; Google's Found steps read only Google.
       .neq("engine", "bing");
     const hitsOf = (id: string, kinds: readonly string[], engines?: readonly string[]): number =>
       (reads ?? []).filter((row) => row.publication_id === id && kinds.includes(row.kind) && (engines === undefined || engines.includes(row.engine))).reduce((sum, row) => sum + row.hits, 0);

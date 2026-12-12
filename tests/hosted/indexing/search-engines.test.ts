@@ -163,7 +163,7 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
     const deps = { accounts: [], announce: send };
 
     await readSearchEngines({ siteId: "s1", now: NOW, deps });
-    expect(sent.map((request) => request.url)).toEqual([WEBSUB_HUB]);
+    expect(sent.map((request) => request.url)).toEqual([WEBSUB_HUB, "https://api.indexnow.org/indexnow"]);
     expect(db.rows("publications").find((row) => row.id === "pub-old")?.announced_at).toBe(NOW.toISOString());
 
     await readSearchEngines({ siteId: "s1", now: new Date(NOW.getTime() + 7 * 86_400_000), deps });

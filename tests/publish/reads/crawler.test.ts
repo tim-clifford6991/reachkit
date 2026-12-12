@@ -1,7 +1,7 @@
 // tests/publish/reads/crawler.test.ts — issue 1553.
 //
 // Googlebot is counted on a hosted page only from an address inside
-// Google's published ranges; Bingbot is not counted. An agent string is free text, so a
+// Google's published ranges, and bingbot from Bing's. An agent string is free text, so a
 // "Googlebot" from anywhere else is not counted at all. The ranges are the
 // engines' own JSON shape, answered by a fixture: no suite fetches them.
 import { beforeEach, describe, expect, it } from "vitest";
@@ -23,9 +23,9 @@ async function ranges(url: string): Promise<unknown> {
 beforeEach(forgetCrawlerRanges);
 
 describe("issue 1553 — a search crawler is a claim until its address proves it", () => {
-  it("Googlebot is claimed as a crawl by its agent string, and Bingbot is not counted", () => {
+  it("Googlebot and bingbot are each claimed as a crawl by its agent string", () => {
     expect(classifyBlogRead({ userAgent: GOOGLEBOT, referer: null, utmSource: null })).toEqual({ engine: "google", kind: "crawl" });
-    expect(classifyBlogRead({ userAgent: BINGBOT, referer: null, utmSource: null })).toBeNull();
+    expect(classifyBlogRead({ userAgent: BINGBOT, referer: null, utmSource: null })).toEqual({ engine: "bing", kind: "crawl" });
   });
 
   it("an address inside the engine's published ranges is counted", async () => {
