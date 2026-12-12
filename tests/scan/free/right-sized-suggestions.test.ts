@@ -18,7 +18,7 @@ import type { StoredReport } from "../../../src/lib/scan/report";
 
 const DOMAIN = "acme.com";
 const OWN_RANKED = 848;
-const CEILING = 8480; // max(300, 10 × 848)
+const CEILING = 8480; // max(300, 4 × 2120): its page at place 8 for a 2,120/mo search of its market
 
 let scanId = "";
 let run = 0;
@@ -179,6 +179,10 @@ function vendorAnswer(url: string, task: Record<string, unknown>): unknown {
         {
           keyword_data: { keyword: "acme app", keyword_info: { search_volume: 40 } },
           ranked_serp_element: { serp_item: { rank_group: 1, url: `https://${DOMAIN}/` } },
+        },
+        {
+          keyword_data: { keyword: "project management software for agencies", keyword_info: { search_volume: 2120 } },
+          ranked_serp_element: { serp_item: { rank_group: 8, url: `https://${DOMAIN}/agencies` } },
         },
       ],
     });
