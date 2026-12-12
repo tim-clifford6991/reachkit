@@ -122,3 +122,16 @@ describe("a page kept out of the index is never planned as not_indexed where the
     expect(refreshCauseOf({ ...unindexed, stopped: true }, NO_POOLS, AT)).not.toBe("not_indexed");
   });
 });
+
+describe("a page the customer edited or stopped never gets the snippet rewrite", () => {
+  const hosted = { age: 40, liveSince: daysAgo(29), publicationId: "pub", searchVisits: 0 };
+  const google = (impressions: number, clicks: number) => ({ indexed: true, lastCrawl: null, impressions, clicks, bestPlace: 6, bestQuery: "q", queries: [{ query: "q", impressions, clicks, position: 6 }] });
+  const fewClicks = livePage("boiler-repair-cost", { ...hosted, shown: { impressions: 900, clicks: 2 }, reading: { first: null, best: null, google: google(900, 2) } });
+  const shownAs = "Sourdough Delivery Berlin – Order Online";
+  const retitled = livePage("sourdough-delivery-berlin", { ...hosted, title: "Fresh sourdough delivered across Berlin", shown: { impressions: 40, clicks: 0 }, reading: { first: null, best: null, google: google(40, 0), place: { value: 6, source: "serp", query: "sourdough delivery berlin", shownAs }, prev: 6, shownBefore: shownAs } });
+  it.each([["few clicks on page one", fewClicks], ["a title Google wrote, twice on page one", retitled]])("%s: due untouched; never edited or stopped", (_, page) => {
+    expect(refreshCauseOf(page, NO_POOLS, AT)).toBe("snippet");
+    expect(refreshCauseOf({ ...page, edited: true }, NO_POOLS, AT)).not.toBe("snippet");
+    expect(refreshCauseOf({ ...page, stopped: true }, NO_POOLS, AT)).not.toBe("snippet");
+  });
+});

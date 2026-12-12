@@ -207,6 +207,8 @@ export const NOT_INDEXED_WEEKS = 4 as const;
 export const INDEXED_SHARE_AGE_DAYS = 14 as const;
 /** Google impressions over 28 days, with no click and no counted visit, from which a hosted page's title and description are rewritten (owner ruling 75). */
 export const SNIPPET_REFRESH_IMPRESSIONS = 100 as const;
+/** Page-one impressions over the title's own 28 days from which fewer than one click per `per` rewrites it too (owner 2026-12-11, #2513). */
+export const SNIPPET_LOW_CTR = Object.freeze({ impressions: 300, per: 300, maxPlace: 10 } as const);
 
 /** What a brief and the supply checks read of the site's own pages. The week
  *  itself keeps no mix: it takes the highest-value topics (owner 2026-11-08). */

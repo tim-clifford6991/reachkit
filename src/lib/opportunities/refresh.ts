@@ -17,8 +17,8 @@
 //                  for that is its own question; it may add up to three sections the top results cover (`headingGaps`);
 //   stale_prices   a listicle or comparison states a rival price read more than 30 days ago;
 //   not_indexed    Google's coverage line kept it out of the index for `NOT_INDEXED_WEEKS` weekly readings in a row;
-//   snippet        a hosted page Google showed `SNIPPET_REFRESH_IMPRESSIONS` times in 28 days with no click and no
-//                  counted visit: its title and description are rewritten, nothing else.
+//   snippet        a hosted page Google showed with no click, on page one with few clicks, or twice on page one under a
+//                  title Google wrote (`snippetDue`): its title and description are rewritten, nothing else.
 // §6's floor (`pastRefreshFloor`) stands for every cause. A page the customer edited, stopped a refresh of, or took
 // down is theirs: no cause plans it. A climbing page is left alone by every cause its results drive; one still not
 // moving 8 weeks after its refresh has its question retired. A page never seen in a stored SERP or ranked row is not
@@ -45,7 +45,7 @@ import { ownMeasurementIn } from "@/lib/generate/rules/figures";
 import { storedStructure, structureDefects, type StructureDefect } from "@/lib/generate/rules/structure";
 import { takenDownByCustomer } from "@/lib/publish/take-down/standing";
 import { measured } from "@/lib/measure/measured";
-import { canonicalUrl, googleRead, readingOf, type PageReading } from "@/lib/measure/page-reading";
+import { canonicalUrl, fewClicksOnPageOne, googleRead, readingOf, retitledOnPageOne, type PageReading } from "@/lib/measure/page-reading";
 import type { Candidate } from "./derive/candidate";
 import { ownQuestionOf, type TopicOf } from "./cluster";
 import { pastRefreshFloor } from "./derive/known";
@@ -109,7 +109,7 @@ export interface OwnLivePage {
   /** The places this version's weekly verdicts measured, oldest first. Absent reads as none. */
   readings?: readonly number[];
   /** The first and best place its stored search reading holds, and the weeks Google kept it out of the index. */
-  reading?: Pick<PageReading, "first" | "best"> & Partial<Pick<PageReading, "place" | "unindexedWeeks" | "variants" | "google">>;
+  reading?: Pick<PageReading, "first" | "best"> & Partial<Pick<PageReading, "place" | "unindexedWeeks" | "variants" | "prev" | "shownBefore" | "google">>;
   /** A version of this page was already refreshed for not moving. */
   flatRefreshed?: boolean;
   /** On a hosted page, its current publication and Search Console's 28 days; `searchVisits` are its counted Google
@@ -183,14 +183,14 @@ function pricesStale(page: Pick<OwnLivePage, "oldestPrice">, at: Date): boolean 
   return page.oldestPrice !== undefined && at.getTime() - page.oldestPrice.getTime() > RIVAL_PRICE_MAX_AGE_D * DAY_MS;
 }
 
-const shownUnclicked = (page: OwnLivePage): boolean =>
-  page.publicationId !== undefined && (page.shown?.impressions ?? 0) >= SNIPPET_REFRESH_IMPRESSIONS && page.shown?.clicks === 0;
-
-/** Google shows it and nobody comes: read only where both counts were read, and never on a page the customer owns. */
-function snippetDue(page: OwnLivePage, at: Date): boolean {
+/** What Google shows of a hosted page faults its title (SPEC §6 ladder); with no `at`, whether its visits are read. */
+function snippetDue(page: OwnLivePage, at?: Date): boolean {
   // A snippet version keeps its date, so the 28 days judged must all be this version's own title.
-  const ownWindow = page.liveSince !== undefined && at.getTime() - page.liveSince.getTime() >= SEARCH_READING_WINDOW_D * DAY_MS;
-  return ownWindow && shownUnclicked(page) && page.searchVisits === 0 && page.edited !== true && page.stopped !== true;
+  const ownWindow = at === undefined || (page.liveSince !== undefined && at.getTime() - page.liveSince.getTime() >= SEARCH_READING_WINDOW_D * DAY_MS);
+  if (!ownWindow || page.publicationId === undefined || page.edited === true || page.stopped === true) return false;
+  if (fewClicksOnPageOne(page.reading?.google)) return true;
+  if ((page.shown?.impressions ?? 0) >= SNIPPET_REFRESH_IMPRESSIONS) return page.shown?.clicks === 0 && (at === undefined || page.searchVisits === 0);
+  return retitledOnPageOne(page.reading, page.title ?? "");
 }
 
 /** Why this page is due at `at`, or `null` where it is not. */
@@ -309,7 +309,7 @@ function linkBacksAmong(pages: readonly OwnLivePage[], freshUrl: string, at: Dat
 
 /** The refresh of one page, for one cause; a live page the topic recheck keeps is refreshed this way too. */
 export function refreshOfPage(
-  page: Pick<OwnLivePage, "url" | "publishedAt" | "row"> & Partial<Pick<OwnLivePage, "structure" | "shown">>,
+  page: Pick<OwnLivePage, "url" | "publishedAt" | "row"> & Partial<Pick<OwnLivePage, "structure" | "shown" | "searchVisits">>,
   cause: RefreshCause,
   at: Date,
   link?: { url: string; title: string; replaces?: string },
@@ -329,7 +329,7 @@ export function refreshOfPage(
       ...(link === undefined ? {} : { link }),
       ...(cause === "structure" ? { defects: [...(page.structure ?? [])] } : {}),
       ...(place === null ? {} : { place }),
-      ...(cause === "snippet" && page.shown !== undefined ? { shown: page.shown.impressions } : {}),
+      ...(cause === "snippet" && page.shown?.clicks === 0 && page.searchVisits === 0 ? { shown: page.shown.impressions } : {}), // its why-line says "no visits"
     },
     ...("target" in row.evidence && row.evidence.target !== undefined ? { target: row.evidence.target } : {}),
   };
@@ -463,7 +463,7 @@ export async function ownLivePages(siteId: string, indexStateOf: ReturnType<type
     const reading = readingOf(publication.search_reading);
     const readPlace = reading?.place?.value;
     const found = foundIn(publication.search_reading, publication.destination);
-    const shown = publication.destination === "hosted" ? googleRead(reading?.google) : null;
+    const hosted = publication.destination === "hosted", shown = hosted ? googleRead(reading?.google) : null;
     if (isFlatRefresh(readOpportunity(opportunity))) flat.add(url);
     // A mended version is dated as the one it mended, so a repair in code does not make a page look newer than its words.
     const dated = typeof meta.datedAs === "string" ? new Date(meta.datedAs) : null;
@@ -487,7 +487,7 @@ export async function ownLivePages(siteId: string, indexStateOf: ReturnType<type
       readings: readings.get(publication.id) ?? [],
       ...(reading === null ? {} : { reading }),
       flatRefreshed: flat.has(url),
-      ...(shown === null ? {} : { publicationId: publication.id, shown: { impressions: shown.impressions, clicks: shown.clicks, indexed: shown.indexed } }),
+      ...(hosted ? { publicationId: publication.id, ...(shown === null ? {} : { shown: { impressions: shown.impressions, clicks: shown.clicks, indexed: shown.indexed } }) } : {}),
       structure: structureDefects(
         storedStructure({
           markdown: publication.drafts?.body_md ?? "",
@@ -596,14 +596,14 @@ export async function planRefreshes(a: { siteId: string; at: Date }): Promise<nu
   }
 }
 
-/** Each hosted page Google showed with no click, with its counted Google visits; a page whose count was unread is left out. */
-async function searchVisits(siteId: string, pages: readonly OwnLivePage[], at: Date): Promise<Map<OwnLivePage, { searchVisits: number }>> {
+/** Each hosted page Google's showing may fault, with its counted Google visits where they were read. */
+async function searchVisits(siteId: string, pages: readonly OwnLivePage[], at: Date): Promise<Map<OwnLivePage, { searchVisits?: number }>> {
   const { readPageVisits } = await import("@/lib/publish/reads/store");
-  const read = new Map<OwnLivePage, { searchVisits: number }>();
+  const read = new Map<OwnLivePage, { searchVisits?: number }>();
   for (const page of pages) {
-    if (!shownUnclicked(page)) continue;
+    if (!snippetDue(page)) continue;
     const visits = await readPageVisits({ siteId, publicationId: page.publicationId!, since: page.publishedAt, now: at });
-    if (visits.kind === "counted" || visits.kind === "none") read.set(page, { searchVisits: visits.kind === "counted" ? visits.n : 0 });
+    read.set(page, visits.kind === "counted" || visits.kind === "none" ? { searchVisits: visits.kind === "counted" ? visits.n : 0 } : {});
   }
   return read;
 }

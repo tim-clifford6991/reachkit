@@ -121,7 +121,7 @@ export async function snippetPage(a: MendInput, cost: CostContext): Promise<DayP
     instructions: ["task", "locale"],
     locale: await siteLocale(a.siteId),
     input: {
-      task: `Google shows this page for the searches in shownFor, and nobody clicks it. Rewrite its HTML title (${TITLE.chars.min} to ${TITLE.chars.max} characters, leading with the search) and its meta description (${TITLE.description.min} to ${TITLE.description.max} characters, whole sentences) so a searcher sees the page answers them. Use only what the page text states.`,
+      task: `Google shows this page for the searches in shownFor, and few click it. Rewrite its HTML title (${TITLE.chars.min} to ${TITLE.chars.max} characters, leading with the search) and its meta description (${TITLE.description.min} to ${TITLE.description.max} characters, whole sentences) so a searcher sees the page answers them. Use only what the page text states.`,
       search: a.opportunity.targetQuery,
       shownFor: (googleRead(readingOf(live.reading)?.google)?.queries ?? []).slice(0, 5).map((q) => q.query),
       current,
