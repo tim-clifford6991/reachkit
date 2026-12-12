@@ -4,8 +4,9 @@
 // rule lets through: the board's three problems over 40 pages read, a page
 // address longer than a phone is wide, a slow page with its two-read time,
 // a fault of the whole site, broken links with the pages that hold them, and
-// the checks that must not show: ReachKit's own work.
+// the checks that must not show: ReachKit's own work. And a hosted blog the main site does not link.
 import type { SiteIssuesSection } from "@/lib/site-issues/types";
+import type { BlogLink } from "@/lib/site-profile/blog-link";
 
 const SITE = "https://example.com";
 const LONG_PAGE = `${SITE}/guides/onboarding/how-to-choose-an-onboarding-tool-for-a-small-team-without-a-dedicated-customer-success-person`;
@@ -35,3 +36,5 @@ export const FIXTURE_SITE_ISSUES: SiteIssuesSection = {
     { check: "ai_readers_blocked", ran: true, count: 2, over: 6, unit: "ai_readers", severity: "worth_fixing", doer: "free_fix", pages: [] },
   ],
 };
+
+export const FIXTURE_BLOG_LINK: BlogLink = { host: "blog.example.com", state: "not_linked", since: FIXTURE_MEASURED_AT };

@@ -4,8 +4,9 @@
 import type React from "react";
 import Link from "next/link";
 import { parseAsString, useQueryState } from "nuqs";
-import { ArrowLeft, ExternalLink, Wrench } from "lucide-react";
+import { ArrowLeft, ExternalLink, Link as LinkIcon, Wrench } from "lucide-react";
 import { SITE_CHECK_ICON } from "@/lib/presentation/site-issues";
+import { CopyValue } from "../../_destination/CnameRecord";
 import type { FixRow, FixTone, SiteFixesScreen } from "./screen";
 
 const WIDE = "(min-width: 64rem)";
@@ -24,7 +25,7 @@ const TILE: Readonly<Record<FixTone, string>> = {
 };
 
 function Tile(p: { row: FixRow }): React.JSX.Element {
-  const Icon = SITE_CHECK_ICON[p.row.id];
+  const Icon = p.row.id === "blog_link" ? LinkIcon : SITE_CHECK_ICON[p.row.id];
   return (
     <span aria-hidden className={`rounded-field grid size-9 shrink-0 place-items-center ${TILE[p.row.tone]}`}>
       <Icon className="size-5" strokeWidth={1.75} aria-hidden />
@@ -66,6 +67,12 @@ function Detail(p: { row: FixRow; words: SiteFixesScreen["words"]; onBack: () =>
             {row.fix}
           </p>
         </div>
+        {row.paste === undefined ? null : (
+          <div className="flex min-w-0 flex-col items-start gap-2" data-testid="fix-paste">
+            <pre className="w-full min-w-0 rounded-box bg-base-200 p-3 font-mono text-sm break-all whitespace-pre-wrap">{row.paste.link}</pre>
+            <CopyValue text={row.paste.link} field={row.paste.field} name={row.paste.name} words={row.paste.words} />
+          </div>
+        )}
         {row.heading === null ? null : (
           <>
             <p className="eyebrow" id="fix-pages-name">
@@ -133,6 +140,7 @@ export function FixList(p: { screen: SiteFixesScreen; head: React.ReactNode }): 
                     <span className="list-col-grow min-w-0">
                       <span className="block font-semibold">{row.name}</span>
                       {row.share === null ? null : <span className="block text-sm text-base-content/70">{row.share}</span>}
+                      {row.paste === undefined ? null : <span className="block font-mono text-sm break-all text-base-content/70">{row.paste.host}</span>}
                     </span>
                     <span className={BADGE[row.tone]}>{row.badge}</span>
                   </Link>

@@ -21,6 +21,6 @@ export const metadata: Metadata = { title: copy("meta.app.issues.title") };
 
 export default async function IssuesPage(): Promise<React.JSX.Element> {
   // The same next Monday check This Week's head names.
-  const [reading, { timeZone }, head, today] = await Promise.all([readIssues(), requireSetUpAccount(), readPlanHead(), planToday()]);
-  return <IssuesView screen={siteFixesScreen(reading, timeZone, checkDays(head, today).next)} />;
+  const [{ reading, blog }, { timeZone }, head, today] = await Promise.all([readIssues(), requireSetUpAccount(), readPlanHead(), planToday()]);
+  return <IssuesView screen={siteFixesScreen(reading, blog, timeZone, checkDays(head, today).next)} />;
 }

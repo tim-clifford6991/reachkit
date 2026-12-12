@@ -266,6 +266,10 @@ describe("a week whose rows all go unready mid-week is committed again from the 
     const repeat = Object.assign(state.rows.find((row) => row.planned_for === days[6])!, { type: "listed_page", target_query: "best emergency plumber austin", title: "Best Emergency Plumber in Austin: 5 Answers" });
     state.livePages = [{ ...page, url: `https://${site.domain}/best`, title: "Best emergency plumber in Austin: 6 options compared", row: readOpportunity({ ...repeat, id: "best", target_query: "most reliable emergency plumbing services austin" }) } as unknown as OwnLivePage];
     expect((await pageForDay(SITE_ID, days[6]!, AT, true))?.id).not.toBe(repeat.id);
+    // Production, 9 Dec: a row titled for the alternatives to the rival a live page on another search lists the alternatives to.
+    const rival = site.market.rivals[0]!.name, alts = Object.assign(repeat, { type: "comparison_page", target_query: `plumbers like ${rival} in austin`, title: `Alternatives to ${rival} in Austin` });
+    state.livePages = [{ ...page, url: `https://${site.domain}/alts`, title: `6 ${rival} Alternatives`, row: readOpportunity({ ...alts, id: "alts", target_query: `${rival} alternatives`, title: null }) } as unknown as OwnLivePage];
+    expect((await pageForDay(SITE_ID, days[6]!, AT, true))?.id).not.toBe(alts.id);
     const second = await monday();
     await short(second.state, second.days[1]!);
     const places = second.state.rows.flatMap((row) => (row.plan_place == null ? [] : [row.plan_place]));

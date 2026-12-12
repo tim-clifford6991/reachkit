@@ -159,6 +159,12 @@ export function linkOf(pages: readonly PageLinks[], ours: OurPages, host: string
   return linked ? "not_followed" : "not_linked";
 }
 
+/** Each host not linked keeps when a reading first found it so, which the weekly mail names it once by. */
+export function keepSince(read: MainSite, before: MainSite | null, at: Date): MainSite {
+  const was = new Map((before?.links ?? []).map((link) => [link.host, link.since]));
+  return { ...read, links: read.links.map((link) => (link.state === "linked" ? link : { ...link, since: was.get(link.host) ?? at.toISOString() })) };
+}
+
 /** Each kind's words, matched as a whole address segment or as whole words
  *  of the link's own text, in every supported language. */
 const ACTION_WORDS: readonly { kind: MainSiteAction["kind"]; paths: ReadonlySet<string>; phrases: readonly RegExp[] }[] = (
