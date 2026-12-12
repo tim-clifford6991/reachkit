@@ -434,6 +434,8 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.tile.google.name": "Pages on Google",
   "overview.tile.google.of": "of {m} live",
   "overview.tile.google.of.unchecked": "of {m} live · {u} not checked yet",
+  "overview.tile.google.of.first": "of {m} live · {n} on the first page",
+  "overview.tile.google.of.unchecked.first": "of {m} live · {n} on the first page · {u} not checked yet",
   "overview.tile.google.shown": "Shown {n} times in 28 days",
   "overview.tile.google.shown.one": "Shown once in 28 days",
   "overview.tile.google.shown.none": "Not shown in a search in 28 days",
