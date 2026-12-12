@@ -20,8 +20,8 @@ import { EXAMPLES, EXAMPLE_TILES, LIVE_AT, drawnDay, weekDays, type PlannedDay }
 const APP_HOST = "app.reachkit.app";
 const TEST_ID = "landing-app";
 const ZONE = "UTC";
-/** The app at about a desktop's width, drawn at 60%: the real classes, a smaller picture. */
-const SCALE = "[zoom:0.6]";
+/** The app at about a desktop's width, drawn at 60%: the real classes, a smaller picture. Inline, so it adds no rule to the stylesheet. */
+const SCALE = { zoom: 0.6 } as const;
 
 const STATE = { live: "live", waiting: "written", planned: "planned" } as const satisfies Record<PlannedDay["state"], string>;
 
@@ -44,8 +44,8 @@ export function AppPicture(): React.JSX.Element {
         <div className="mockup-browser-toolbar">
           <div className="input min-w-0">{APP_HOST}</div>
         </div>
-        <div inert className={`border-base-300 flex min-w-0 border-t text-left ${SCALE}`}>
-          <div className="border-base-300 hidden w-60 shrink-0 flex-col gap-5 border-e p-4 xl:flex">
+        <div inert className="border-base-300 flex min-w-0 border-t text-left" style={SCALE}>
+          <div className="border-base-300 hidden w-60 shrink-0 content-start gap-5 border-e p-4 xl:grid">
             <p className="flex min-w-0 items-center gap-2 ps-3 text-lg font-extrabold tracking-tight">
               <BrandMark />
               {copy("chrome.wordmark")}
