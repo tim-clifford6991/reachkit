@@ -106,10 +106,10 @@ function seed(a: { kind?: "hosted" | "wordpress"; hostState?: "live" | "pending_
 describe("a hosted publish tells the hub, once", () => {
   beforeEach(() => seed());
 
-  it("a new page pings the feed's hub once, and nothing else", async () => {
+  it("a new page pings the feed's hub and IndexNow once each, and nothing else", async () => {
     expect(await publish({ draftId: "dN", destination: "hosted", by: SYSTEM, at: AT, deps: openDeps(), announce: send })).toMatchObject({ ok: true, liveUrl: PAGE });
 
-    expect(sent.map((request) => request.url)).toEqual([WEBSUB_HUB]);
+    expect(sent.map((request) => request.url)).toEqual([WEBSUB_HUB, "https://api.indexnow.org/indexnow"]);
     expect(new URLSearchParams(hub()[0]?.opts.body ?? "").get("hub.url")).toBe(`https://${HOST}/rss.xml`);
     expect(new URLSearchParams(hub()[0]?.opts.body ?? "").get("hub.mode")).toBe("publish");
   });

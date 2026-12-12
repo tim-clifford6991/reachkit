@@ -100,13 +100,14 @@ export const ONWARD_CLICK_ACTIONS = Object.freeze(["site", "book", "quote", "cal
 /** The one switch for onward clicks: off, no page asks for a ping, none is counted and no screen or mail draws a click. */
 export const ONWARD_CLICKS_COUNTED = true as boolean;
 
-/** The one search crawler a hosted page counts, by the token Google
- *  documents for its agent string. An agent claiming it is counted only from
- *  an address inside Google's published ranges (`SEARCH_CRAWLER_RANGES`):
+/** The search crawlers a hosted page counts, by the token each engine
+ *  documents for its agent string. An agent claiming one is counted only from
+ *  an address inside that engine's published ranges (`SEARCH_CRAWLER_RANGES`):
  *  the agent string is free text, the address is not. Case-sensitive, as the
  *  AI tokens above are. */
 export const SEARCH_CRAWLERS = Object.freeze({
   Googlebot: "google",
+  bingbot: "bing",
 } as const);
 
 /** The search hosts a hosted page's visitor counts as coming from, matched
@@ -129,11 +130,12 @@ export const SEARCH_REFERRER_HOSTS: Readonly<Record<string, (typeof SEARCH_CRAWL
   Object.fromEntries(GOOGLE_SEARCH_TLDS.flatMap((tld) => ["google." + tld, "www.google." + tld]).map((host): [string, "google"] => [host, "google"]))
 );
 
-/** Where Google publishes its crawler's addresses, as JSON
+/** Where each engine publishes its crawler's addresses, as JSON
  *  `{ prefixes: [{ ipv4Prefix } | { ipv6Prefix }] }` (Google, "Verifying
- *  Googlebot"). Read at most once a day per process. */
+ *  Googlebot"; Bing, "Verifying Bingbot"). Read at most once a day per process. */
 export const SEARCH_CRAWLER_RANGES = Object.freeze({
   google: "https://developers.google.com/static/search/apis/ipranges/googlebot.json",
+  bing: "https://www.bing.com/toolbox/bingbot.json",
 } as const);
 export const SEARCH_CRAWLER_RANGES_TTL_H = 24 as const;
 

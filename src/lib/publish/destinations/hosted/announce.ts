@@ -1,9 +1,10 @@
-// SPEC §7 — Google is told about a hosted page the moment it changes, through the feed's WebSub hub.
-// One ping per change; a move is one change. Hosted and live hosts only: the feed is served on our hosts alone.
-// Never in the way: a refusal, a 429 or a network failure is logged and dropped, with no retry. The hub is free, so 0¢.
-// An accepted ping stamps `publications.announced_at` on the touched addresses; `announceUnannounced` pings once for
-// live pages with no stamp.
+// SPEC §7 — search engines are told about a hosted page the moment it changes: the feed's WebSub hub, and IndexNow.
+// One request each per change; a move is one change. Hosted and live hosts only: the feed and the key file are ours alone.
+// Never in the way: a refusal, a 429 or a network failure is logged and dropped, with no retry. Both are free, so 0¢.
+// An accepted hub ping stamps `publications.announced_at` on the touched addresses; `announceUnannounced` sends once for
+// live pages with no stamp, or one from before IndexNow came back.
 import { safeFetch, type FetchOutcome, type SafeFetchOpts } from "@/lib/egress";
+import { INDEXNOW_SINCE, sendIndexNow } from "@/lib/vendors/indexnow";
 import { publishDb } from "../../db";
 import { hostedHostFor } from "./hostname";
 
@@ -40,7 +41,7 @@ function statusOf(outcome: FetchOutcome | null): number | string {
   return outcome.ok ? outcome.status : (outcome.status ?? outcome.reason);
 }
 
-/** Tells the WebSub hub that `urls` changed on the hosted host; answers whether the hub accepted. Never throws, never retries. */
+/** Tells the WebSub hub and IndexNow that `urls` changed on the hosted host; answers whether the hub accepted. Never throws, never retries. */
 export async function announceHosted(a: { siteId: string; urls: readonly string[]; send?: AnnounceSend; at?: Date }): Promise<boolean> {
   try {
     const live = await hostedHostFor(a.siteId);
@@ -52,17 +53,13 @@ export async function announceHosted(a: { siteId: string; urls: readonly string[
     const send = a.send ?? safeFetch;
 
     const feed = `https://${host}${HOSTED_FEED_PATH}`;
-    const hub = await send(WEBSUB_HUB, {
-      ...SEND_OPTS,
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ "hub.mode": "publish", "hub.url": feed }).toString(),
-    }).catch(() => null);
-    if (!accepted(hub)) {
-      log("websub_dropped", { siteId: a.siteId, status: statusOf(hub) });
-      return false;
-    }
-    log("websub_sent", { siteId: a.siteId, urls: urlList.length });
+    const [hub, indexNow] = await Promise.all([
+      send(WEBSUB_HUB, { ...SEND_OPTS, method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ "hub.mode": "publish", "hub.url": feed }).toString() }).catch(() => null),
+      sendIndexNow({ host, siteId: a.siteId, urlList, send, opts: SEND_OPTS }),
+    ]);
+    log(accepted(indexNow) ? "indexnow_sent" : "indexnow_dropped", { siteId: a.siteId, status: statusOf(indexNow), urls: urlList.length });
+    log(accepted(hub) ? "websub_sent" : "websub_dropped", { siteId: a.siteId, status: statusOf(hub), urls: urlList.length });
+    if (!accepted(hub)) return false;
     await publishDb()
       .from("publications")
       .update({ announced_at: (a.at ?? new Date()).toISOString() })
@@ -88,18 +85,19 @@ export async function announceForDraft(a: { draftId: string; urls: readonly stri
   }
 }
 
-/** Pings the hub once for every live hosted page no accepted ping has stamped. Never throws. */
+/** Sends once for every live hosted page no accepted ping has stamped since IndexNow came back. Never throws. */
 export async function announceUnannounced(a: { siteId: string; send?: AnnounceSend; at?: Date }): Promise<void> {
   try {
     const { data } = await publishDb()
-      .from<{ live_url: string | null }>("publications")
-      .select("live_url")
+      .from<{ live_url: string | null; announced_at: string | null }>("publications")
+      .select("live_url, announced_at")
       .eq("site_id", a.siteId)
       .eq("destination", "hosted")
       .not("published_at", "is", null)
-      .is("unpublished_at", null)
-      .is("announced_at", null);
-    const urls = (data ?? []).map((row) => row.live_url).filter((url): url is string => typeof url === "string");
+      .is("unpublished_at", null);
+    // A pass dated before the cut-off sends only the unstamped; after it, a stamp from before IndexNow is sent once more.
+    const cutoff = (a.at ?? new Date()).getTime() >= Date.parse(INDEXNOW_SINCE) ? Date.parse(INDEXNOW_SINCE) : -Infinity;
+    const urls = (data ?? []).filter((row) => row.announced_at === null || Date.parse(row.announced_at) < cutoff).flatMap((row) => (typeof row.live_url === "string" ? [row.live_url] : []));
     if (urls.length === 0) return;
     await announceHosted({ siteId: a.siteId, urls, ...(a.send === undefined ? {} : { send: a.send }), ...(a.at === undefined ? {} : { at: a.at }) });
   } catch (error) {

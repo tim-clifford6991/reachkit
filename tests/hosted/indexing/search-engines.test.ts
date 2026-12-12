@@ -163,7 +163,7 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
     const deps = { accounts: [], announce: send };
 
     await readSearchEngines({ siteId: "s1", now: NOW, deps });
-    expect(sent.map((request) => request.url)).toEqual([WEBSUB_HUB]);
+    expect(sent.map((request) => request.url)).toEqual([WEBSUB_HUB, "https://api.indexnow.org/indexnow"]);
     expect(db.rows("publications").find((row) => row.id === "pub-old")?.announced_at).toBe(NOW.toISOString());
 
     await readSearchEngines({ siteId: "s1", now: new Date(NOW.getTime() + 7 * 86_400_000), deps });
@@ -224,7 +224,7 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
     expect(db.rows("drafts").find((row) => row.id === "d-new")?.transitions).toHaveLength(restored ? 1 : 0);
     // The version serving again is dated now, so the sitemap and the refresh floor read the restore, and announced once more.
     expect(db.rows("drafts").find((row) => row.id === "d-old")?.meta).toEqual(restored ? { datedAs: NOW.toISOString() } : {});
-    expect(hub).toHaveLength(restored ? 1 : 0);
+    expect(hub).toEqual(restored ? [WEBSUB_HUB, "https://api.indexnow.org/indexnow"] : []);
   });
 
   it("issue 1538's seen state reads URL Inspection: a page Google calls indexed is seen", async () => {
