@@ -2,6 +2,8 @@
 import "../env";
 import { describe, expect, it } from "vitest";
 import { WINNABILITY } from "../../../src/lib/config/constants";
+import { suggestionsWindow } from "@/lib/market/questions/market-set";
+import { difficultyBand } from "@/lib/opportunities/winnability/band";
 import { footprintRows, provenForPass, provenOf, type Proven } from "@/lib/market/footprint";
 import type { Profile } from "@/lib/market/questions/profile";
 import { measured, unmeasured } from "@/lib/measure/measured";
@@ -86,6 +88,12 @@ describe("the difficulty ceilings scale with the site's own footprint (SPEC §6,
       previous = ceiling;
     }
     expect(difficultyCeiling(30_000)).toBeGreaterThan(difficultyCeiling(3));
+  });
+
+  it("the searches a site has proven raise the ceiling the vendor's count alone would set", () => {
+    expect(difficultyBand({ difficulty: 37, ownRanked: 0, proven: { volume: 0, count: 5 } })).toBe("reach");
+    expect(difficultyBand({ difficulty: 37, ownRanked: 0, proven: { volume: 0, count: 0 } })).toBe("not-yet");
+    expect(suggestionsWindow(0, { volume: 0, count: 5 }).maxDifficulty).toBe(38);
   });
 });
 
