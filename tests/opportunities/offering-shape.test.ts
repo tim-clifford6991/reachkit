@@ -229,7 +229,7 @@ describe("an update is never offered for a page the customer touched", () => {
     const improve = (slug: string): OpportunityRow => ({ ...row(slug, `${slug} austin`, "answer_page"), type: "answerable_page", family: "improve", target_ref: url(slug), evidence: { family: "improve", query: `${slug} austin`, pageUrl: url(slug), shortfall: { kind: "position", position: { kind: "measured", value: 7, at: AT.toISOString() } } } } as OpportunityRow);
     const state = standUp(["untouched", "edited", "stopped", "taken"].map(improve), new Map());
     state.hostedOwnPages = { host: "pages.austinplumbery.com", slugs: ["untouched", "edited", "stopped", "taken"] };
-    state.livePages = [{ url: url("untouched") }, { url: url("edited"), edited: true }, { url: url("stopped"), stopped: true }, { url: url("taken"), takenDown: true }] as OwnLivePage[];
+    state.livePages = [{ url: url("untouched") }, { url: url("edited"), held: "edited" }, { url: url("stopped"), held: "stopped" }, { url: url("taken"), held: "taken_down" }] as OwnLivePage[];
     await assessReadiness(SITE_ID, { at: AT, now: AT });
     expect(state.rows.map((stored) => [stored.id, stored.unready_reason ?? null])).toEqual([["untouched", null], ["edited", "destination_cannot_address"], ["stopped", "destination_cannot_address"], ["taken", "destination_cannot_address"]]);
   });

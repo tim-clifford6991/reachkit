@@ -7,7 +7,7 @@ import { generateStore } from "@/lib/generate/store";
 import { claimForDraft, opportunityById } from "@/lib/opportunities";
 import { pastRefreshFloor } from "@/lib/opportunities/derive/known";
 import { persist } from "@/lib/opportunities/derive/persist";
-import { addressKey, refreshOfPage, stoppedRefreshes } from "@/lib/opportunities/refresh";
+import { addressKey, refreshOfPage } from "@/lib/opportunities/refresh";
 import { opportunityStore } from "@/lib/opportunities/store";
 import { weekStartFor, weekStartInstant } from "@/lib/scan/weekly/week";
 import { appliedSets, storePages, type SetPage } from "./store";
@@ -25,14 +25,14 @@ export async function rewriteChangedFact(a: { siteId: string; hour: Date; now: D
     // Room is a whole attempt: the date's context holds one page below its cap, so less left than that waits, unclaimed.
     const opened = await dayOpensAt(a.siteId, a.hour);
     if (opened === null || opened >= CAPS.DRAFT_C - DAY_PAGE_C) return "no_room";
-    const [own, stopped] = await Promise.all([opportunityStore().refreshPages(a.siteId), stoppedRefreshes(a.siteId)]);
+    const own = await opportunityStore().refreshPages(a.siteId);
     const ranked = [];
     // One a set: a set any of whose pages was taken by the lane, or planned by Monday, is not offered again.
     for (const set of sets.filter((one) => one.pages.every((page) => page.rewrite === undefined))) {
       for (const page of set.pages) {
         const live = own.find((each) => addressKey(each.url) === addressKey(page.url));
         if (page.about === undefined) continue;
-        if (live === undefined || live.edited === true || live.takenDown === true || stopped.has(addressKey(page.url))) {
+        if (live === undefined || live.edited === true || live.takenDown === true || live.stopped === true) {
           // A row this lane claimed for a page that is no longer its to rewrite is closed, never left queued without a draft.
           if (page.row !== undefined && (await opportunityStore().byId(page.row))?.status === "queued") await opportunityStore().markDone(page.row);
           continue;

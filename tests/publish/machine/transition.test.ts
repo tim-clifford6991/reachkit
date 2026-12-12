@@ -14,6 +14,7 @@ const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 import {
+  DEFAULT_GUARD_DEPS,
   STATES,
   TRANSITIONS,
   transition,
@@ -482,5 +483,44 @@ describe("a draft that does not exist moves nothing", () => {
     const result = await transition("nope", "skipped", CUSTOMER, { at: AT, deps: openDeps() });
     expect(result.ok).toBe(false);
     expect(db.rpcCalls).toHaveLength(0);
+  });
+});
+
+describe("a system move never crosses the customer's hold on a live page (SPEC §6, §7), hosted and WordPress alike", () => {
+  const ALL = ["edited", "taken_down", "stopped"] as const;
+  const HOLD: Record<(typeof ALL)[number], Row> = { edited: { meta: { first_edited_at: "2026-09-01T00:00:00.000Z" } }, taken_down: { transitions: [{ from: "published", to: "unpublished", actor: CUSTOMER, reason: "take_down", at: "2026-09-01T00:00:00.000Z" }] }, stopped: {} };
+  const URL_OF = { hosted: "https://content.example.com/page", wordpress: "https://example.com/blog/page/" } as const;
+  // An update's hold is the live version's at its address; a take-down's, the live draft's own.
+  function seedHeld(hold: (typeof ALL)[number], destination: keyof typeof URL_OF, state: State, d1: Row = {}): void {
+    const url = URL_OF[destination], live = state === "published" ? "d1" : "v0";
+    seedDraft(state, { opportunity_id: "o1", meta: {}, ...d1, ...(live === "d1" ? HOLD[hold] : {}) });
+    if (live === "v0") db.seed("drafts", [...db.rows("drafts"), { id: "v0", site_id: "s1", state: "published", meta: {}, transitions: [], ...HOLD[hold] }]);
+    db.seed("publications", [{ id: "p0", site_id: "s1", draft_id: live, destination, live_url: url, published_at: "2026-09-01T00:00:00.000Z", unpublished_at: null }]);
+    db.seed("opportunities", [{ id: "o1", site_id: "s1", family: "improve", target_ref: url }, ...(hold === "stopped" ? [{ id: "o0", site_id: "s1", type: "refresh_page", target_ref: url, status: "dismissed", stopped: true }] : [])]);
+  }
+  const MOVES: [string, State, State, string | undefined, Row, readonly string[]][] = [
+    ["update", "approved", "publishing", undefined, {}, ALL],
+    ["update retried", "failed", "publishing", undefined, {}, ALL],
+    ["update resumed", "needs_attention", "publishing", undefined, {}, ALL],
+    ["fact correction", "approved", "publishing", undefined, { meta: {} }, ALL],
+    ["301 away", "published", "unpublished", "moved", {}, ALL],
+    ["rollback", "published", "unpublished", "restore:earning", {}, ["edited", "taken_down"]],
+    ["withdraw", "published", "unpublished", "unpublish", {}, ["edited"]],
+  ];
+  const cases = MOVES.flatMap((move) => ALL.flatMap((hold) => (["hosted", "wordpress"] as const).map((dest) => [...move, hold, dest] as const)));
+
+  it.each(cases)("%s (%s → %s) of a page the customer holds", async (_, from, to, reason, d1, refusedBy, hold, dest) => {
+    seedHeld(hold, dest, from, d1.meta === undefined ? d1 : { meta: { correction: { at: URL_OF[dest] } } });
+    const result = await transition("d1", to, SYSTEM, { at: AT, deps: { ...openDeps(), customersHold: DEFAULT_GUARD_DEPS.customersHold! }, ...(reason === undefined ? {} : { reason }), earning: { impressions: 40, restoredBefore: false } });
+    expect(result).toEqual(refusedBy.includes(hold) ? { ok: false, refused: "guard", failedGuard: "page_not_customers", state: from } : { ok: true, state: to });
+    expect(draftRow().state).toBe(refusedBy.includes(hold) ? from : to);
+  });
+
+  it("the customer's own edit publishes over the page, and their take-down is theirs", async () => {
+    const deps = { ...openDeps(), customersHold: DEFAULT_GUARD_DEPS.customersHold! };
+    seedHeld("stopped", "wordpress", "approved", { meta: { first_edited_at: "2026-09-02T00:00:00.000Z" } });
+    expect(await transition("d1", "publishing", SYSTEM, { at: AT, deps })).toEqual({ ok: true, state: "publishing" });
+    seedHeld("edited", "hosted", "published");
+    expect(await transition("d1", "unpublished", CUSTOMER, { at: AT, deps, reason: "take_down" })).toEqual({ ok: true, state: "unpublished" });
   });
 });

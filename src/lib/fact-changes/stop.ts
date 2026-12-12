@@ -17,6 +17,8 @@ const HKDF_INFO = "reachkit/fact-change-stop-token/v1";
 /** Neither a veto token (bare base64url) nor a planned stop (`.`) ever holds it. */
 const SEPARATOR = "~";
 const WAITING = ["in_review", "approved", "publishing"];
+/** The pages left because they are the customer's, as `holdOf` names them: each listed as still stating the old fact. */
+const LEFT_THEIRS = ["left:edited", "left:stopped", "left:taken_down"];
 
 export const factStopPath = (a: { siteId: string; setKey: string }): string => {
   const payload = `${a.siteId}:${a.setKey}`;
@@ -103,7 +105,7 @@ export async function previewFactStop(token: string): Promise<FactStopRead> {
   // While publishing is off no go-live time holds, so none is given.
   if (n > 0) return { ok: true, set: (await isPublishingOn(read!.siteId)) ? set : { ...set, at: null }, n };
   const written = set.pages.filter((page) => page.draftId !== null);
-  if (written.some((page) => page.outcome === "left:stopped") && written.every((page) => page.outcome === "left:stopped" || page.outcome === "left:edited")) return { ok: false, reason: "used", set };
+  if (written.some((page) => page.outcome === "left:stopped") && written.every((page) => LEFT_THEIRS.includes(page.outcome))) return { ok: false, reason: "used", set };
   return set.versions.some((version) => version.state === "approved") ? { ok: false, reason: "closed", at: set.at, zone: set.zone } : { ok: false, reason: "unknown" };
 }
 
@@ -176,7 +178,7 @@ export async function weekNotices(siteId: string, scanId: string): Promise<FactN
     for (const set of sets) {
       const going = set.versions.filter((version) => WAITING.includes(version.state) || version.state === "published");
       const n = set.pages.filter((page) => page.scan === scanId && page.outcome === "corrected" && going.some((version) => version.id === page.draftId)).length;
-      const left = set.pages.filter((page) => page.scan === scanId && (page.outcome === "left:edited" || page.outcome === "left:stopped") && page.live !== undefined);
+      const left = set.pages.filter((page) => page.scan === scanId && LEFT_THEIRS.includes(page.outcome) && page.live !== undefined);
       // Pages left alone are told with the set's first line only, never again each week.
       if (n === 0 && (left.length === 0 || set.scan !== scanId)) continue;
       const titles = left.length === 0 ? [] : ((await dbAdmin().from("drafts").select("id, title").in("id", left.slice(0, 3).map((page) => page.live!))).data ?? []);

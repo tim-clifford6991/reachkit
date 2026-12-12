@@ -16,7 +16,7 @@ import type { Candidate } from "./derive/candidate";
 import { deriveOpportunities, type DeriveInput } from "./derive";
 import { afterReadiness, shortfallOf } from "./derive/ledger";
 import { liveTwinIds } from "./plan";
-import { assessReadiness, canUpdateFrom } from "./readiness";
+import { assessReadiness, canUpdateOf } from "./readiness";
 import { opportunityStore, readOpportunity } from "./store";
 import { rankedCountsFromSizes, type RankedCounts } from "./winnability/counts";
 
@@ -45,7 +45,7 @@ export const cachedRivalRows = (siteId: string) => async (domains: readonly stri
 async function knownGateFor(a: { siteId: string; report: StoredReport; market: DeriveInput["market"] }): Promise<DeriveInput["known"]> {
   const { alreadyCovered, productsOf } = await import("@/lib/known-content/match");
   const store = opportunityStore();
-  const canUpdate = canUpdateFrom(await store.hostedOwnPages(a.siteId));
+  const canUpdate = await canUpdateOf(a.siteId);
   // One read per search, resolved first so the gate the candidates pass through is pure.
   const near = new Map<string, readonly KnownPage[]>();
   const queries = a.report.questions.kind === "unmeasured" ? [] : a.report.questions.value.map((question) => question.search.keyword);
