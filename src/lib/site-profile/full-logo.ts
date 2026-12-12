@@ -130,7 +130,8 @@ export function fullLogoCandidates(a: { html: string; homeUrl: string; company: 
     .filter((url): url is string => url !== null)
     .map((url) => ({ source: url, evidence: fileName(url) }));
   const seen = new Set<string>();
-  return [...inline, ...addressed].filter((c) => {
+  const all: Candidate[] = [...inline, ...addressed];
+  return all.filter((c) => {
     const key = c.inline ?? c.source;
     if (seen.has(key)) return false;
     seen.add(key);
