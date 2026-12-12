@@ -39,8 +39,9 @@ export interface MainSite {
   aboutPages: readonly AboutPage[];
   /** Per content host ReachKit serves for this domain (without `www.`):
    *  whether the main site's own pages link it. Empty where the domain has
-   *  none, or where which pages are ours could not be read. */
-  links: readonly { host: string; state: MainSiteLink }[];
+   *  none, or where which pages are ours could not be read. `since` is when a
+   *  reading first found it unlinked, kept while it stays so. */
+  links: readonly { host: string; state: MainSiteLink; since?: string }[];
   /** The book and quote pages the home's own header or nav links, on the
    *  business's own site, at most one of each and never two at one address.
    *  Empty where it links none, or on a reading stored before. */
@@ -93,9 +94,8 @@ export function mainSiteOf(value: unknown): MainSite | null {
     links: Array.isArray(row.links)
       ? row.links.flatMap((entry) => {
           const link = entry as Record<string, unknown> | null;
-          return typeof link?.host === "string" && states.includes(link.state as MainSiteLink)
-            ? [{ host: link.host, state: link.state as MainSiteLink }]
-            : [];
+          if (typeof link?.host !== "string" || !states.includes(link.state as MainSiteLink)) return [];
+          return [{ host: link.host, state: link.state as MainSiteLink, ...(typeof link.since === "string" ? { since: link.since } : {}) }];
         })
       : [],
     actions: Array.isArray(row.actions)

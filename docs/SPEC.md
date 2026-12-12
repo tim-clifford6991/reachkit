@@ -244,15 +244,15 @@ Pinned numbers live in `src/lib/config/constants.ts`. Each section states the ou
 
 ## §9 Technical issues
 
-**User gets** Faults in plain words, with a count and a severity, on the report, the dashboard and mail. Who fixes each (them in ten minutes, or ReachKit). Re-checked every Monday.
+**User gets** Faults in plain words, with a count and severity, on the report, dashboard and mail; who fixes each (them in ten minutes, or ReachKit); re-checked each Monday.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
-| The checks | warn | Across up to 100 crawled profile pages: missing or duplicate title or meta description, `noindex` on a page that should be indexed, no sitemap, slow pages (3 s or more on two reads), broken internal links, not usable on a phone, missing structured data, and answer readers blocked. A `noindex` home page is Readiness 0, not unmeasured. A page that says `noindex` and is in no sitemap, or whose canonical names another page, is not counted. | SPEC, 2026-09-12; owner, 2026-10-03, #1169; owner, 2026-10-19, #1550 |
-| Answer readers and training crawlers are two lists | warn | Answer readers (Googlebot, OAI-SearchBot, Claude-SearchBot, PerplexityBot) are what an AI answer reads; training crawlers (GPTBot, ClaudeBot, Google-Extended) feed training. Only a blocked answer reader is an issue. The hosted robots policy allows all seven. | owner D14, 2026-09-29, #1145 |
-| Severity and who does it | warn | Severity is Critical, Worth fixing or Nothing to fix: a site-wide fault is always Critical; a per-page count is Worth fixing from one page, Critical at 25%. Who does it is "Free fix · 10 min", "ReachKit writes" or "ReachKit rewrites". A fault ReachKit can fix becomes a Fix opportunity, ranked just ahead of the first new writing in its cluster. | SPEC, 2026-09-14 |
-| A check that could not run | warn | Absent with one why-line, never "no issues found", and not paywalled. | SPEC, 2026-09-12 |
-| Delivery is re-attempted for seven days | warn | A page out of delivery retries is re-attempted daily for `DELIVERY_REATTEMPT_DAYS` (7), then is critical. | owner O7, 2026-10-31, #2163 |
+| The checks | warn | Up to 100 crawled pages: missing or duplicate title or meta description, `noindex` on a page meant to be indexed, no sitemap, slow pages (3 s+ on two reads), broken internal links, unusable on phones, missing structured data, answer readers blocked. A `noindex` home is Readiness 0, not unmeasured. A `noindex` page in no sitemap, or whose canonical names another, is not counted. One more where ReachKit hosts the blog, optional, named once: the main site does not link it, with the link to paste. | SPEC, 2026-09-12; owner, 2026-10-03, #1169; owner, 2026-10-19, #1550; owner, 2026-12-11, #2513 |
+| Answer readers and training crawlers are two lists | warn | Answer readers (Googlebot, OAI-SearchBot, Claude-SearchBot, PerplexityBot) feed AI answers; training crawlers (GPTBot, ClaudeBot, Google-Extended) feed training. Only a blocked answer reader is an issue; the hosted robots policy allows all seven. | owner D14, 2026-09-29, #1145 |
+| Severity and who does it | warn | Severity is Critical, Worth fixing or Nothing to fix: site-wide is always Critical; per page, Worth fixing from one, Critical at 25%. Who: "Free fix · 10 min", "ReachKit writes" or "ReachKit rewrites". A fault ReachKit can fix is a Fix opportunity, just ahead of its cluster's first new page. | SPEC, 2026-09-14 |
+| A check that could not run | warn | Absent with one why-line, never "no issues found", not paywalled. | SPEC, 2026-09-12 |
+| Delivery is re-attempted for seven days | warn | A page out of retries is re-attempted daily for `DELIVERY_REATTEMPT_DAYS` (7), then is critical. | owner O7, 2026-10-31, #2163 |
 | Analytics | warn | Five server events, no person. `web_vitals`: sampled LCP, INP, TTFB, route pattern, country, device, nav. | owner, 2026-12-09, #2513 |
 
 **Done when** A `noindex` home, no sitemap and a blocked answer reader show as three named issues. A pasteable fix is on the free report. Fixing one drops it next Monday.

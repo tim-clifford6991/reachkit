@@ -34,6 +34,7 @@ import { sendEmail } from "../send";
 import {
   buildWeekly,
   nameOf,
+  type WeeklyBlogLink,
   type WeeklyCalendar,
   type WeeklyDid,
   type WeeklyDidPage,
@@ -111,6 +112,7 @@ export async function sendWeeklyDigest(a: {
 
   const connect = await addressToConnect(a.siteId, recipient);
   const needsYou = await oneNeedsYou(a.siteId, now);
+  const blogLink = await blogLinkToName(a.siteId, recipient.domain);
   const settings = await readPublishingSettings(a.siteId).catch(() => null);
   const zone = settings?.timezone ?? "UTC";
   // `created_at` is not null in the schema; a row read without one counts this as its first week.
@@ -124,7 +126,7 @@ export async function sendWeeklyDigest(a: {
           time: formatMailClock(settings.publishTime),
           planHref: appHref("/app/calendar"),
         };
-  const head = { greeting, ...(connect === undefined ? {} : { connect }), ...(needsYou === undefined ? {} : { needsYou }) };
+  const head = { greeting, ...(connect === undefined ? {} : { connect }), ...(needsYou === undefined ? {} : { needsYou }), ...(blogLink === undefined ? {} : { blogLink }) };
   const { mail, measurement } =
     account.kind === "not_measured"
       ? // No numbers: the whole-mail line already says the week was not measured; a changed fact is still told.
@@ -197,6 +199,21 @@ async function addressToConnect(siteId: string, recipient: { userId: string; ema
     const { signInLinkTo } = await import("@/lib/account/identity/wire");
     const signed = await signInLinkTo({ userId: recipient.userId, to: recipient.email, landsOn: PAGES_LANDING_PATH }).catch(() => null);
     return { host: recipient.domain, href: signed ?? appHref(PAGES_LANDING_PATH), text: CONNECT_WORDPRESS };
+  } catch {
+    return undefined;
+  }
+}
+
+/** The hosted blog the main site does not link, named in the first mail sent after a reading found it and never again:
+ *  a digest already sent since then has named it. A failed read names nothing. */
+async function blogLinkToName(siteId: string, domain: string): Promise<WeeklyBlogLink | undefined> {
+  try {
+    const { BLOG_LINK, readBlogLink } = await import("@/lib/site-profile/blog-link");
+    const blog = await readBlogLink({ siteId, domain });
+    if (blog?.since == null) return undefined;
+    const { data, error } = await untyped().from<{ id: string }>("scans").select("id").eq("site_id", siteId).gte("digest_sent_at", blog.since.toISOString()).limit(1);
+    if (error !== null || data === null || data.length > 0) return undefined;
+    return { host: blog.host, href: appHref(`/app/issues?fix=${BLOG_LINK}`), at: blog.since };
   } catch {
     return undefined;
   }

@@ -91,6 +91,13 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.issues.pages": "The {count} Pages",
   "overview.issues.pages.one": "The Page",
   "overview.issues.back": "Back to Site Fixes",
+  // Where ReachKit hosts the blog and the main site does not link it: Site Fixes' row, and the weekly mail's one line.
+  "check.blog-link.title": "Link your pages from your website",
+  "check.blog-link.fix": "We found no link to {host} on your website. Paste this in your menu or footer, so visitors and Google can reach it.",
+  "check.blog-link.fix.not-followed": "Your website links to {host}, but asks Google not to follow it. Remove nofollow, sponsored or ugc from that link, or paste this one instead.",
+  "check.blog-link.anchor": "Blog",
+  "check.blog-link.field": "Menu link",
+  "mail.weekly.blog-link": "{host} needs a link from your website that Google can follow. Copy the link in Site Fixes.",
   "overview.alerts.empty": "Nothing needs you today.",
 
   // ── The one supply statement Overview may make, resolved in this order.
