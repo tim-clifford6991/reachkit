@@ -277,8 +277,9 @@ export async function readGallery(a: GalleryView): Promise<GalleryPage> {
   return { ...page, entries: page.entries.map((entry) => ({ ...entry, scannedAt: new Date(entry.scannedAt) })) };
 }
 
-/** One slide of the landing's logo band: the site's logo and name, never a score or a date. */
-export type StripEntry = Pick<GalleryEntry, "domain" | "company">;
+/** One slide of the landing's logo band: the site's logo and name, never a score or a date.
+ *  `tone` says a full logo is kept and the tile it reads on; `null` draws the icon. */
+export type StripEntry = Pick<GalleryEntry, "domain" | "company"> & { tone: "light" | "dark" | null };
 
 const TITLED = /(?:^|\s)(?:Mr|Mrs|Ms|Dr|Herr|Frau|Prof)\.?\s+\p{Lu}/u;
 
@@ -296,15 +297,15 @@ function domainWords(domain: string): string {
   return domain.split(/[-.]/).map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 }
 
-/** The `n` newest listed sites the landing's logo band may show: each with a
- *  logo, scanned by an owner rather than by us, and not named as a person.
+/** The `n` newest listed sites the landing's logo band may show: each with a full
+ *  logo or an icon, scanned by an owner rather than by us, and not named as a person.
  *  Uncached for the landing's build; `/scans/recent` reads `listedRecent`. */
 export async function readRecent(n: number): Promise<readonly StripEntry[]> {
   const { data, error } = await listed(
     untyped()
-      .from<Pick<Row, "domain" | "company">>("free_scan_listing")
-      .select("domain, company")
-      .is("has_logo", true),
+      .from<Pick<Row, "domain" | "company"> & { logo_full_tone: StripEntry["tone"] }>("free_scan_listing")
+      .select("domain, company, logo_full_tone")
+      .or("has_logo.is.true,logo_full_tone.not.is.null"),
     await withdrawnMarkets(),
   )
     .order("scanned_at", { ascending: false })
@@ -316,7 +317,7 @@ export async function readRecent(n: number): Promise<readonly StripEntry[]> {
   const titles = await homeTitles((data ?? []).map((row) => row.domain));
   return (data ?? [])
     .filter((row) => !(unnamed(row) && readsAsPerson(domainWords(row.domain))))
-    .map((row) => ({ domain: row.domain, company: shownCompany(row, titles.get(row.domain)) }))
+    .map((row) => ({ domain: row.domain, company: shownCompany(row, titles.get(row.domain)), tone: row.logo_full_tone }))
     .filter((entry) => !readsAsPerson(entry.company))
     .slice(0, n);
 }

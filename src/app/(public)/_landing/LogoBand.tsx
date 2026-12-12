@@ -6,10 +6,14 @@ import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Pause, Play } from "lucide-react";
-import { SiteMark } from "@/ui/SiteMark";
+import { siteLogoSrc } from "@/ui/SiteMark";
+import type { StripEntry as Slide } from "@/lib/scan/gallery";
 import { LOGO_BAND } from "./sections";
 
-type Slide = { domain: string; company: string };
+// Fixed grounds, not theme slots: the artwork's own tone decides, so a dark logo never lands on the dark theme's ground.
+const GROUND = { light: "bg-zinc-900", dark: "bg-white" } as const;
+/** The link's screen-reader text names the site, so the picture is decorative. */
+const NO_ALT = "";
 
 const SKELETONS = Array.from({ length: LOGO_BAND.from }, (_, i) => i);
 
@@ -89,14 +93,20 @@ export function LogoBand(p: { label: string; pause: string; play: string }): Rea
                     <div
                       key={i}
                       inert={i >= slides.length}
-                      className={`carousel-item h-20 w-32 ${i >= slides.length ? "motion-reduce:hidden" : ""}`}
+                      className={`carousel-item h-20 ${i >= slides.length ? "motion-reduce:hidden" : ""}`}
                     >
                       <Link
                         href={`/scan/${slide.domain}`}
                         prefetch={false}
-                        className="card card-sm bg-base-100 shadow-(--shadow-card) size-full items-center justify-center"
+                        className={`card card-sm shadow-(--shadow-card) h-full min-w-32 items-center justify-center px-5 ${slide.tone ? GROUND[slide.tone] : "bg-base-100"}`}
                       >
-                        <SiteMark domain={slide.domain} hasLogo size={48} />
+                        {/* A plain <img>: the logo route serves a small stored file; a full logo is its own width, at most 12rem. */}
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={slide.tone ? `${siteLogoSrc(slide.domain)}?full` : siteLogoSrc(slide.domain)}
+                          alt={NO_ALT}
+                          className={slide.tone ? "h-10 w-auto max-w-48 object-contain" : "size-12 object-contain"}
+                        />
                         <span className="sr-only">{slide.company}</span>
                       </Link>
                     </div>
