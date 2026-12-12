@@ -43,8 +43,8 @@ export async function stoppedRefreshes(siteId: string): Promise<Set<string>> {
   return new Set((data ?? []).flatMap((row) => (row.target_ref === null ? [] : [addressKey(row.target_ref)])));
 }
 
-/** The hold a system move of this draft crosses: an update's is the newest version live at its address, unless the draft
- *  carries the customer's own edit; any other move's is the draft's own. Unreadable reads as held, the safe direction. */
+/** The hold a system move of this draft crosses: an update's is the newest live version at its address, unless the draft
+ *  was saved after it copied the live meta (edit mark included); any other move's is its own. Unreadable reads as held. */
 export async function holdFor(draftId: string, to: State): Promise<Hold | null> {
   try {
     const [{ publishDb }, { storedAddressesNow }] = await Promise.all([import("../db"), import("../destinations/hosted/store")]);
@@ -58,8 +58,10 @@ export async function holdFor(draftId: string, to: State): Promise<Hold | null> 
     if (live.error !== null) return "edited";
     if (to !== "publishing") return holdOf({ ...draft, url: now(live.data?.find((row) => row.draft_id === draftId)?.live_url ?? "") }, stopped);
     const target = typeof draft.meta?.correction?.at === "string" ? draft.meta.correction.at : draft.opportunities?.family === "improve" ? draft.opportunities.target_ref : null;
-    const newest = target == null || typeof draft.meta?.first_edited_at === "string" ? undefined : live.data?.filter((row) => addressKey(now(row.live_url)) === addressKey(now(target))).at(-1);
-    return newest === undefined ? null : holdOf({ ...newest.drafts, url: now(newest.live_url) }, stopped);
+    const newest = target == null ? undefined : live.data?.filter((row) => addressKey(now(row.live_url)) === addressKey(now(target))).at(-1);
+    const saved = (meta: unknown) => (meta as { last_saved_at?: unknown } | null | undefined)?.last_saved_at;
+    if (newest === undefined || (typeof draft.meta?.first_edited_at === "string" && saved(draft.meta) !== saved(newest.drafts?.meta))) return null;
+    return holdOf({ ...newest.drafts, url: now(newest.live_url) }, stopped);
   } catch {
     return "edited";
   }
