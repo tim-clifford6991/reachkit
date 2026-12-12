@@ -452,8 +452,8 @@ const liveSections = (markdown: string, closing = liveLead(markdown)?.closing ??
 
 /** An update keeps its type and what Google shows it for, in code as D51 keeps its title: a live section answering one of
  *  `live.queries` that was left out, or whose table or numbered list was dropped, stands as it is live. */
-function withLiveKept<T extends { key: string; heading: string; body: string }>(sections: T[], live: TidyInputs["live"]): (T | { key: string; heading: string; body: string })[] {
-  const out: (T | { key: string; heading: string; body: string })[] = [...sections], asked = (live?.queries ?? []).map(subtopicOf), table = /^[ \t]*\|/m;
+function withLiveKept<T extends { key: string; heading: string; body: string }>(sections: T[], live: TidyInputs["live"]): (T | { key: string; heading: string; body: string; from?: string[] })[] {
+  const out: (T | { key: string; heading: string; body: string; from?: string[] })[] = [...sections], asked = (live?.queries ?? []).map(subtopicOf), table = /^[ \t]*\|/m;
   let after = -1;
   for (const own of live === undefined ? [] : liveSections(live.markdown)) {
     const at = out.findIndex((section) => lower(section.heading) === lower(own.heading)), now = out[at]?.body ?? "";
