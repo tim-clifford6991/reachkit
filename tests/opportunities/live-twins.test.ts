@@ -8,8 +8,10 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 vi.mock("next/cache", () => ({ revalidateTag: () => undefined }));
 
 import { choose } from "@/lib/opportunities/choose";
-import { oneHead } from "@/lib/opportunities/cluster";
-import { liveTopicVerdict, retireOffTopicPages, type LiveTopicPage, type LiveTopicSite } from "@/lib/opportunities/live-topics";
+import { liveQuestion, oneHead } from "@/lib/opportunities/cluster";
+import { livePairs, liveTopicVerdict, liveTwins, retireOffTopicPages, type LiveTopicPage, type LiveTopicSite } from "@/lib/opportunities/live-topics";
+import type { OwnLivePage } from "@/lib/opportunities/refresh";
+import { readOpportunity, type OpportunityRow } from "@/lib/opportunities/store";
 import { AT as PANEL_AT, panelSite, rowOf } from "../golden/plan/panel";
 import type { Opportunity } from "@/lib/opportunities/types";
 
@@ -73,6 +75,16 @@ describe("live twins", () => {
     expect(db.rows("publications").every((p) => p.unpublished_at === null)).toBe(true);
   });
 
+  it("holds a pair while an update of one is in review, and never merges a page the customer edited", async () => {
+    db.seed("opportunities", [...db.rows("opportunities"), { ...row("oU", "ai visibility pricing"), status: "open", target_ref: B }]);
+    db.seed("drafts", [...db.rows("drafts"), { id: "dU", site_id: "s1", opportunity_id: "oU", state: "in_review", transitions: [], meta: {}, body_md: "" }]);
+    const held = await retireOffTopicPages({ now: AT });
+    expect([held.merged, held.twins.map((twin) => twin.why)]).toEqual([[], ["draft_in_review"]]);
+    seed(read(40));
+    db.rows("drafts").find((d) => d.id === "dB")!.meta = { first_edited_at: "2026-11-01T00:00:00.000Z" };
+    expect((await retireOffTopicPages({ now: AT })).merged).toEqual([]);
+  });
+
   it("merges the newer of a pair both measured at 0 impressions and 0 clicks into the older", async () => {
     seed(read(0, 0), read(0, 0));
     expect((await retireOffTopicPages({ now: AT })).merged).toEqual([{ liveUrl: A, into: B }]);
@@ -119,5 +131,36 @@ describe("a planned page that names a live page's product, with no top ten read"
     const searches = [["A", "ai visibility tool", 300], ["B", "ai search visibility tool", 200], ["C", "search visibility software", 100], ["D", "local seo agency pricing", 50]] as const;
     const rows = searches.map(([id, query, volume], n) => ({ ...rowOf("x.com", { query, status: "open", type: "keyword_page", fit: 3, volume, ready: true }, n), id }));
     expect(choose({ rows, fixRows: [], profile: panelSite("savvycal.com").profile, cited: [], topTens: new Map(), live: [], at: PANEL_AT, from: "2026-10-20", days: 4 }).committed.map((e) => e.opportunityId)).toEqual(["A", "C", "D", "B"]);
+  });
+});
+
+describe("live pairs a pass merges", () => {
+  const page = (slug: string, query: string, impressions: number, type = "keyword_page", title?: string) =>
+    ({ liveUrl: `https://${HOST}/${slug}`, hosted: true, title, opportunity: { ...readOpportunity(row(slug, query) as unknown as OpportunityRow), type, clusterKey: slug }, google: { impressions, clicks: 0 }, signals: { firstLive: new Date("2026-10-01"), publishedAt: new Date("2026-10-01") } }) as unknown as LiveTopicPage;
+
+  it("merges one pair a pass, and the next at the next pass", () => {
+    const [a, b, c] = [page("a", "a", 90), page("b", "b", 50), page("c", "c", 10)];
+    const first = liveTwins([a, b, c], { joined: () => true });
+    expect([first.merge.map(({ page }) => page.liveUrl), first.held.map((held) => [held.liveUrl, held.why])]).toEqual([[b.liveUrl], [[c.liveUrl, "one_merge_a_pass"]]]);
+    expect(liveTwins([a, c], { joined: () => true }).merge.map(({ page }) => page.liveUrl)).toEqual([c.liveUrl]);
+  });
+
+  it("Production, 12 Dec: an alternatives page and a page titled as the alternatives to the same one rival are one question, whatever its type", () => {
+    const panel = panelSite("savvycal.com").market!, rival = panel.rivals[0]!;
+    const market = { ...panel, rivals: [{ ...rival, domain: "tryprofound.com", name: "Profound" }, { ...rival, domain: "otterly.ai", name: "Otterly" }] };
+    const joined = livePairs(liveQuestion({ topTens: new Map(), market, brandTokens: [] }));
+    const titled = page("profound-ai-visibility-tool", "profound ai visibility tool", 0, "keyword_page", "Profound Alternatives: How to Choose an AI Visibility Tool");
+    const alternatives = page("profound-alternatives", "profound alternatives", 0, "comparison_page");
+    expect([joined(alternatives, titled), joined(titled, alternatives), joined(page("otterly-alternatives", "otterly alternatives", 0, "comparison_page"), titled)]).toEqual([true, true, false]);
+  });
+});
+
+describe("a planned page that is a live page's twin", () => {
+  it("becomes that page's update, never one the customer edited, stopped a refresh of, or took down", () => {
+    const open = { ...rowOf("x.com", { query: "ai visibility tool", status: "open", type: "keyword_page", fit: 3, volume: 300, ready: true }, 0), id: "A" };
+    const live = { url: "https://x.com/ai-visibility-tool", publishedAt: new Date(PANEL_AT.getTime() - 60 * 86_400_000), row: readOpportunity({ ...open, id: "live", status: "done" }), declined: false };
+    const week = (own: object) => choose({ rows: [open], fixRows: [], profile: panelSite("savvycal.com").profile, cited: [], topTens: new Map(), live: [{ ...live, ...own } as unknown as OwnLivePage], at: PANEL_AT, from: "2026-10-20", days: 4 });
+    expect(week({}).committed.map((entry) => [entry.opportunityId, entry.set?.family])).toEqual([["A", "improve"]]);
+    for (const own of [{ edited: true }, { stopped: true }, { takenDown: true }]) expect([week(own).committed, week(own).rejected]).toEqual([[], [{ opportunityId: "A", reason: "live_twin" }]]);
   });
 });

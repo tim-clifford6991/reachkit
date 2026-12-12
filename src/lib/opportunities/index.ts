@@ -4,76 +4,27 @@
 // nothing else. The family derivations, the candidate shape, the store
 // port's row type and the winnability bars are internal: a caller that
 // reached them could produce an opportunity measured evidence did not.
-export type {
-  Acceptance,
-  Barrier,
-  Evidence,
-  Family,
-  Opportunity,
-  OpportunityType,
-  Ranked,
-  Winnability,
-} from "./types";
-export {
-  ASSET_KIND_OF,
-  BARRIERS,
-  FAMILY_OF,
-  OPPORTUNITY_TYPES,
-  UNREADY_REASONS,
-} from "./types";
-
-export { bandWinnability, qualifies } from "./winnability/band";
-export { qualifyingBar, winnableBar } from "./winnability/bars";
-export {
-  rankedCountFrom,
-  rankedCountsFromSizes,
-  type RankedCounts,
-} from "./winnability/counts";
+export type { Opportunity } from "./types";
+export { ASSET_KIND_OF } from "./types";
 
 export { rankOpen } from "./rank/open";
 export { planLinkBacks, planMovedLinks, planRefreshes } from "./refresh";
-export { assessFixPages, fixPageReadiness, type FixDelivery } from "./fix-page";
-export { assessReadiness, eligible, type ReadinessContext } from "./readiness";
-export { clusterKey, collapse, comparePrecedence } from "./cluster";
-export { suppressionOf, type NotWorkingVerdict, type Suppression } from "./suppression";
-export {
-  committedWeek,
-  weekChosenOn,
-  pageForDay,
-  planFirstWeek,
-  planWeek,
-  supplyDepth,
-  supplyMeasured,
-  supplyNotice,
-  supplyState,
-  type Depth,
-  type SupplyNotice,
-  type SupplyState,
-} from "./plan";
-export { contentTypeOf, CONTENT_TYPES, type ContentType } from "./content-type";
-export { pageTypeOf, type PageType } from "./page-type";
+export { eligible } from "./readiness";
+export { clusterKey } from "./cluster";
+export { committedWeek, weekChosenOn, pageForDay, planFirstWeek, planWeek, supplyDepth, supplyMeasured, supplyNotice, supplyState, type SupplyNotice } from "./plan";
+export { contentTypeOf, type ContentType } from "./content-type";
+export { pageTypeOf } from "./page-type";
 export { sitePagesFor, type SitePage } from "./site-pages";
 export { claimForDraft, dismissForVeto, giveBackClaim, queueForDraft, restTopic } from "./drafted";
-
-export { deriveOpportunities, type DeriveInput, type DeriveOutcome } from "./derive";
 export { choiceOf, explainChoice, type Choice } from "./derive/explain";
-
-export { opportunityById, setOpportunityStore, type OpportunityStore } from "./store";
+export { opportunityById, setOpportunityStore } from "./store";
 
 // What a paid pass does with what it measured: derive, then count the writable days of a committed week.
-export { cachedRivalRows, deriveForPass, rankedCountsOf, type PassOutcome, type PassTier } from "./pass";
+export { cachedRivalRows, deriveForPass } from "./pass";
 
 // §9's weekly judgement of the pages the engine's opportunities became
 // (REQ-063). It lives under `opportunities/` because a verdict is the
 // acceptance test an opportunity was created with, decided — not a second
 // fact about a page.
-export type {
-  Movement,
-  NotJudgeableCause,
-  PageStanding,
-  Verdict,
-  VerifyNote,
-  WeekStanding,
-  WeekStart,
-} from "./verdicts";
-export { judgeWeek, readWeek, setVerdictStore } from "./verdicts";
+export type { PageStanding } from "./verdicts";
+export { judgeWeek, readWeek } from "./verdicts";

@@ -12,7 +12,7 @@
 import { AI_BLOG_ENGINES } from "@/lib/config/constants";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { canonicalUrl, googleRead, readingOf } from "@/lib/measure/page-reading";
-import { oneQuestion, queryKey, shownFor } from "./cluster";
+import { liveQuestion, queryKey, shownFor, type LivePageText } from "./cluster";
 import { pastRefreshFloor } from "./derive/known";
 import { productsNamed, rivalNamesOf } from "./derive/topics";
 import { freshTopTen, otherKindTopTen, type KindOfBusiness, type OtherKind, type TopTenRow } from "./derive/top-ten-kind";
@@ -58,6 +58,8 @@ export interface LiveTopicPage {
   google?: { impressions: number; clicks: number; googleCanonical?: string } | null;
   /** An update of the page is drafted and not yet live. */
   updating?: boolean;
+  /** The live version's title, which planning's title tests read. */
+  title?: string;
 }
 
 /** What a site's live pages are read against. */
@@ -70,8 +72,8 @@ export interface LiveTopicSite {
   /** The site's open rows, ready or not. */
   open: readonly Opportunity[];
   pages: readonly LiveTopicPage[];
-  /** B1's one-question join of two rows; absent joins none. */
-  joined?: (a: Opportunity, b: Opportunity) => boolean;
+  /** Whether two live pages are one question; absent joins none. */
+  joined?: (a: LiveTopicPage, b: LiveTopicPage) => boolean;
   /** The products a search names; absent names none. */
   products?: (query: string) => string;
 }
@@ -164,8 +166,11 @@ export function liveTopicVerdict(page: LiveTopicPage, site: LiveTopicSite, now: 
   return close === undefined ? { kind: "withdraw", failure } : merge(close.liveUrl, "closest");
 }
 
-/** Why two live twins are not merged. */
-export type TwinHeld = "twin_waits_on_reading" | "own_host" | "draft_in_review" | "names_other_products";
+/** Why two live twins are not merged; past `TWIN_MERGES_A_PASS` a twin waits for the next pass. */
+export type TwinHeld = "twin_waits_on_reading" | "own_host" | "draft_in_review" | "names_other_products" | "one_merge_a_pass";
+
+/** SPEC §0's volume cap on merges: a site's pages fold one 301 an hourly pass, so Google reads each move before the next. */
+export const TWIN_MERGES_A_PASS = 1;
 
 /** Of the live pages that pass the topic rules, each whose Google canonical is another of them, or that is one question
  *  with a page holding more Google impressions (then clicks, then the older address), is merged into that page once
@@ -183,7 +188,8 @@ export function liveTwins(pages: readonly LiveTopicPage[], site: Pick<LiveTopicS
       : page.updating === true || into.updating === true ? "draft_in_review"
       : products(page) !== products(into) ? "names_other_products"
       : null;
-    if (why === null) out.merge.push({ page, into });
+    if (why === null && out.merge.length < TWIN_MERGES_A_PASS) out.merge.push({ page, into });
+    else if (why === null) out.held.push({ liveUrl: page.liveUrl, into: into.liveUrl, why: "one_merge_a_pass" });
     else out.held.push({ liveUrl: page.liveUrl, into: into.liveUrl, why });
   };
   const chosen = (page: LiveTopicPage) => page.google?.googleCanonical === undefined ? undefined : pages.find((other) => other !== page && canonicalUrl(other.liveUrl) === canonicalUrl(page.google!.googleCanonical!));
@@ -191,7 +197,7 @@ export function liveTwins(pages: readonly LiveTopicPage[], site: Pick<LiveTopicS
   const named = pages.filter((page) => chosen(page) !== undefined && chosen(chosen(page)!) === undefined);
   for (const page of named) decide(page, chosen(page)!);
   const rest = pages.filter((page) => !named.includes(page));
-  const twins = (a: LiveTopicPage, b: LiveTopicPage) => a !== b && site.joined !== undefined && site.joined(a.opportunity, b.opportunity);
+  const twins = (a: LiveTopicPage, b: LiveTopicPage) => a !== b && site.joined !== undefined && site.joined(a, b);
   const read = rest.filter((page) => page.google != null);
   read.sort((a, b) => b.google!.impressions - a.google!.impressions || b.google!.clicks - a.google!.clicks || a.signals.firstLive.getTime() - b.signals.firstLive.getTime());
   const kept: LiveTopicPage[] = [];
@@ -322,21 +328,7 @@ export async function retireOffTopicPages(a: { now: Date; deps?: LiveTopicDeps; 
       console.log(JSON.stringify({ event: "twin_absorb_failed", draftId: into.draftId, because: String(error) }));
     });
   }
-  console.log(
-    JSON.stringify({
-      event: "live_topic_recheck",
-      dry: a.dry === true,
-      checked: outcome.checked,
-      failed: outcome.failed,
-      withdrawn: outcome.withdrawn.map((page) => ({ url: page.liveUrl, rule: page.rule })),
-      retargeted: outcome.retargeted,
-      merged: outcome.merged,
-      twins: outcome.twins,
-      refreshed: outcome.refreshed,
-      cancelled: outcome.cancelled,
-      stillLive: outcome.stillLive,
-    })
-  );
+  console.log(JSON.stringify({ event: "live_topic_recheck", dry: a.dry === true, ...outcome, withdrawn: outcome.withdrawn.map((page) => ({ url: page.liveUrl, rule: page.rule })) }));
   return outcome;
 }
 
@@ -349,7 +341,7 @@ export interface LiveRow {
   published_at: string;
   site_id: string;
   search_reading?: unknown;
-  drafts: { first_edited_at?: unknown; transitions?: unknown; opportunities: unknown } | null;
+  drafts: { title?: string | null; first_edited_at?: unknown; transitions?: unknown; opportunities: unknown } | null;
 }
 
 /** One address's live versions, newest first, with the row its newest was written for. */
@@ -390,6 +382,14 @@ export function rankedWithin(rows: readonly { url: string; position: number }[],
   return rows.some((row) => row.position <= RETIRE_RANKED_WITHIN && canonicalUrl(row.url) === own);
 }
 
+/** Whether two live pages are one question: planning's tests read a live page, under the title it went live with and
+ *  never its body (the hourly run stays light), against a row, so either way round. */
+export function livePairs(twinOf: (page: LivePageText, o: Opportunity) => boolean): (a: LiveTopicPage, b: LiveTopicPage) => boolean {
+  const text = (page: LiveTopicPage) => ({ row: page.opportunity, url: page.liveUrl, publishedAt: page.signals.publishedAt, ...(page.title === undefined ? {} : { title: page.title }) });
+  const titled = (page: LiveTopicPage): Opportunity => ({ ...page.opportunity, title: page.title ?? page.opportunity.title });
+  return (a, b) => twinOf(text(a), titled(b)) || twinOf(text(b), titled(a));
+}
+
 /** A draft of a page's update that is not yet live. */
 const PENDING = ["generating", "in_review", "approved", "publishing"];
 
@@ -410,7 +410,7 @@ async function defaultDeps(): Promise<LiveTopicDeps> {
       const db = publishDb();
       const live = await db
         .from<LiveRow>("publications")
-        .select(`id, draft_id, destination, live_url, published_at, site_id, search_reading, drafts(first_edited_at:meta->first_edited_at, transitions, opportunities(${COLUMNS}))`)
+        .select(`id, draft_id, destination, live_url, published_at, site_id, search_reading, drafts(title, first_edited_at:meta->first_edited_at, transitions, opportunities(${COLUMNS}))`)
         .not("published_at", "is", null)
         .is("unpublished_at", null);
       if (live.error !== null || live.data === null) throw new Error(`live-topics: reading publications: ${live.error?.message ?? "no rows"}`);
@@ -451,7 +451,7 @@ async function defaultDeps(): Promise<LiveTopicDeps> {
         if (pending.error !== null) throw new Error(`live-topics: reading drafts: ${pending.error.message}`);
         const updating = new Set((pending.data ?? []).flatMap((row) => (row.opportunities?.target_ref == null ? [] : [canonicalUrl(row.opportunities.target_ref)])));
         if (scans.error !== null) throw new Error(`live-topics: reading ranked keywords: ${scans.error.message}`);
-        const market = site?.stored.current ?? null;
+        const market = site?.stored.current ?? null, twinOf = liveQuestion({ topTens: topTenUrls, shown: shownFor(held.map((address) => ({ search: address.opportunity.targetQuery, reading: address.versions[0]!.search_reading }))), market, brandTokens: profile?.brandTokens ?? [] });
         const topTens = await store.topTenRows([...new Set(held.map((address) => address.opportunity.scanId))]);
         const pages: LiveTopicPage[] = held.map((address) => {
           const own = new Set(address.versions.map((version) => version.id));
@@ -476,6 +476,7 @@ async function defaultDeps(): Promise<LiveTopicDeps> {
             ...(older.length === 0 ? {} : { olderVersions: older.map((version) => version.draft_id) }),
             google: googleRead(readingOf(newest!.search_reading)?.google),
             updating: updating.has(canonicalUrl(address.liveUrl)),
+            ...(newest!.drafts?.title == null ? {} : { title: newest!.drafts.title }),
           };
         });
         out.push({
@@ -484,7 +485,7 @@ async function defaultDeps(): Promise<LiveTopicDeps> {
           topTen: (query) => freshTopTen(topTens.get(queryKey(query)), new Date()),
           open: open.map(readOpportunity),
           pages,
-          joined: oneQuestion({ topTens: topTenUrls, shown: shownFor(held.map((address) => ({ search: address.opportunity.targetQuery, reading: address.versions[0]!.search_reading }))), market, brandTokens: profile?.brandTokens ?? [] }),
+          joined: livePairs(twinOf),
           products: (query) => productsNamed(query, { market, rivals: report === null ? [] : rivalNamesOf({ report, market }).map((rival) => rival.name) }),
         });
       }

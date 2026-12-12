@@ -1,14 +1,17 @@
 // SPEC §6 *One URL per question*: two searches are one topic where they share a mechanical word key (`clusterKey`),
 // their stored top tens share `SAME_TOPIC_SHARED_ADDRESSES` addresses, or the pass's one same-question judgement
 // pairs them. Pure: both are handed in, and nothing is bought or asked here.
-import { PRICE_WORDS } from "@/lib/locale/language";
-import { SAME_TOPIC_SHARED_ADDRESSES, TOPIC_FIT } from "@/lib/config/constants";
+import { KNOWN_CONTENT, SAME_TOPIC_SHARED_ADDRESSES, TOPIC_FIT } from "@/lib/config/constants";
+import { closestKnown, sameAlternatives } from "@/lib/known-content/match";
+import type { KnownPage } from "@/lib/known-content/types";
+import { PRICE_WORDS, SHAPES } from "@/lib/locale/language";
 import { marketTokens, type MarketWords } from "@/lib/market/infer/terms";
 import { contentTokens, GENERIC_TOKENS, ownBrandTokens, stemKey } from "@/lib/market/questions/select";
 import { googleWrapper, registrableDomain, resolvedOf } from "@/lib/market/rivals/domains";
 import { canonicalUrl, EARNING, googleRead, readingOf } from "@/lib/measure/page-reading";
 import type { StoredReport } from "@/lib/scan/report";
 import type { Candidate } from "./derive/candidate";
+import type { OwnLivePage } from "./refresh";
 import { isOwnRefresh, qualifiesForADay, type Family, type Opportunity, type OpportunityType, type Winnability } from "./types";
 
 /** How a search is looked up in a top-ten map or a judgement. */
@@ -78,13 +81,10 @@ export async function answeredHere(siteId: string, own: Pick<Opportunity, "id" |
   return queries.filter((query) => !held.has(queryKey(query)));
 }
 
+type JoinOf = { topTens: ReadonlyMap<string, readonly string[]>; shown?: ReadonlyMap<string, ReadonlySet<string>>; market: (MarketWords & { rivals?: readonly { domain: string; name?: string }[] }) | null; brandTokens: readonly string[] };
+
 /** B1's one-question join: `sameTopic`, or one market-aware cluster key; given no market, only `sameTopic`. */
-export function oneQuestion(a: {
-  topTens: ReadonlyMap<string, readonly string[]>;
-  shown?: ReadonlyMap<string, ReadonlySet<string>>;
-  market: (MarketWords & { rivals?: readonly { domain: string }[] }) | null;
-  brandTokens: readonly string[];
-}): (x: TopicOf, y: TopicOf) => boolean {
+export function oneQuestion(a: JoinOf): (x: TopicOf, y: TopicOf) => boolean {
   const rivals = (a.market?.rivals ?? []).map((rival) => (registrableDomain(rival.domain) ?? rival.domain).split(".")[0] ?? "");
   const keys = new Map<TopicOf, string | null>();
   const keyOf = (o: TopicOf) => keys.get(o) ?? keys.set(o, a.market === null ? null : clusterKey(o.targetQuery, [...a.brandTokens, ...rivals], a.market)).get(o)!;
@@ -95,6 +95,33 @@ export function oneQuestion(a: {
 export function ownQuestionOf(report: StoredReport, market: Parameters<typeof oneQuestion>[0]["market"]): (page: TopicOf, query: string) => boolean {
   const joined = oneQuestion({ topTens: topTensOf(report), market, brandTokens: brandTokensOf(report) });
   return (page, query) => joined(page, { targetQuery: query, clusterKey: null, absorbedQueries: [] });
+}
+
+/** What planning's tests read of a live page; a body left out reads no answer-box question. */
+export type LivePageText = Pick<OwnLivePage, "row" | "url" | "publishedAt" | "title" | "markdown">;
+
+/** SPEC §6: a live page of ours and a row are one question by B1's join or by planning's own tests (`liveTwin`). */
+export function liveQuestion(a: JoinOf): (page: LivePageText, o: Opportunity) => boolean {
+  const joined = oneQuestion(a), names = (a.market?.rivals ?? []).flatMap((rival) => rival.name ?? []);
+  return (page, o) => joined(page.row, o) || liveTwin(page, o, a.topTens, names);
+}
+
+const searchesOf = (o: Opportunity): string[] => [o.targetQuery ?? [], ...o.absorbedQueries].flat().map(queryKey);
+
+/** Beside B1's join, a live page of ours answers a row's question where either holds a search of the other, two of their
+ *  searches share a top ten, they name one product (`oneHead`), or its title or answer-box question is the row's topic by
+ *  its own words at `LIVE_TWIN_MIN` (the market's words make one market's titles alike). Every live page is compared. */
+function liveTwin(page: LivePageText, o: Opportunity, topTens: ReadonlyMap<string, readonly string[]>, names: readonly string[]): boolean {
+  const [mine, theirs] = [searchesOf(o), searchesOf(page.row)];
+  if (mine.some((q) => theirs.includes(q))) return true;
+  const tens = (qs: string[]) => qs.flatMap((q) => (topTens.has(q) ? [topTens.get(q)!] : []));
+  if (tens(mine).some((a) => tens(theirs).some((b) => shareATopTen(a, b)))) return true;
+  const question = /^##\s+(.+)$/m.exec(page.markdown ?? "")?.[1]?.trim();
+  const known: KnownPage = { source: "reachkit", ref: page.row.id, url: page.url, title: page.title ?? "", headings: question === undefined ? [] : [question], live: true, publishedAt: page.publishedAt };
+  // A comparison is one question only with the same products: the keys above, or the alternatives to one of the market's rivals.
+  if ([o.targetQuery ?? "", page.row.targetQuery ?? "", page.title ?? ""].some((text) => SHAPES.comparison.test(text.toLowerCase()))) return sameAlternatives({ query: o.targetQuery, title: o.title, names }, known);
+  if (oneHead([o.targetQuery, o.title], [page.row.targetQuery, page.title, question])) return true;
+  return (closestKnown({ query: o.targetQuery, title: o.title }, [known])?.score ?? 0) >= KNOWN_CONTENT.LIVE_TWIN_MIN;
 }
 
 /** The open new-page rows a just-drafted page repeats, folded in so no evening drafts the question again in other words. */
@@ -226,7 +253,7 @@ export function collapse(a: {
   /** The site's concluded market, whose own words join two searches. Absent joins by the words alone. */
   market?: MarketWords | null;
   /** The rows behind the site's live pages; a `done` row reads as live too. */
-  live?: ReadonlySet<string>;
+  live?: Pick<ReadonlySet<string>, "has">;
 }): CollapsePlan {
   const byKey = new Map<string, Member[]>();
   const insert: ClusteredCandidate[] = [];

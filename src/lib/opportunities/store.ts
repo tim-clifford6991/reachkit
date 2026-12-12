@@ -140,8 +140,8 @@ export interface OpportunityStore {
   clusterable(siteId: string): Promise<readonly OpportunityRow[]>;
   /** The ids of rows a draft was ever written from, published or not: the rows a pass's relevance prune never touches. */
   draftedOpportunityIds(siteId: string): Promise<ReadonlySet<string>>;
-  /** The rows behind the site's live pages, whatever their status: a published page's row may still read `queued`. */
-  liveOpportunityIds?(siteId: string): Promise<ReadonlySet<string>>;
+  /** When each row behind the site's live pages first went live, whatever its status: a published page's row may still read `queued`. */
+  liveOpportunityIds?(siteId: string): Promise<ReadonlyMap<string, Date>>;
   /** The site's drafted pages, newest date first, at most `limit`: what a brief is told is covered, and where the week starts. */
   draftedPages(siteId: string, limit: number): Promise<readonly DraftedPage[]>;
   /** Q8: every draft of the site, newest first, with its row and what its pack's research read. Optional: absent reads none. */
@@ -182,8 +182,8 @@ export interface OpportunityStore {
    *  the moment supply hit zero. `null` where the site has never held one. */
   lastStatusChangeAt(siteId: string): Promise<Date | null>;
   /** Fallback for `exhaustedSince` on a site that has never held an
-   *  opportunity: the completion time of its most recent completed scan. */
-  latestCompletedScanAt(siteId: string): Promise<Date | null>;
+   *  opportunity: the completion time of its most recent completed scan, other than `except`. */
+  latestCompletedScanAt(siteId: string, except?: string): Promise<Date | null>;
   byId(opportunityId: string): Promise<OpportunityRow | null>;
   byIds(opportunityIds: readonly string[]): Promise<OpportunityRow[]>;
   /** Open `fix_page` rows for one site, ready or not, oldest first — the
@@ -279,8 +279,8 @@ export interface OpportunityStore {
    *  site, each at its current version, and the two pools a newer fact is
    *  read from. */
   refreshInputs(siteId: string): Promise<RefreshInputs>;
-  /** `refreshInputs`' pages without its pools, for the planners that read
-   *  no text: a link back, a moved link and the hourly re-check. */
+  /** `refreshInputs`' pages without its pools, each marked where the customer stopped a refresh of it (never folded
+   *  into an update): for the planners that read no text, the commit, a link back, a moved link and the hourly re-check. */
   refreshPages(siteId: string): Promise<readonly OwnLivePage[]>;
   /** SPEC §6 (D60, issue 1288): the prompts the site tracks today, which a
    *  topic's intent is matched against. */
@@ -520,10 +520,10 @@ export function supabaseOpportunityStore(): OpportunityStore {
     },
 
     async liveOpportunityIds(siteId) {
-      const { data, error } = await untyped().from<{ drafts: { opportunity_id: string | null } | null }>("publications").select("drafts(opportunity_id)")
-        .eq("site_id", siteId).not("published_at", "is", null).not("live_url", "is", null).is("unpublished_at", null);
+      const { data, error } = await untyped().from<{ published_at: string; drafts: { opportunity_id: string | null } | null }>("publications").select("published_at, drafts(opportunity_id)")
+        .eq("site_id", siteId).not("published_at", "is", null).not("live_url", "is", null).is("unpublished_at", null).order("published_at", { ascending: false });
       if (error) throw new Error(`opportunities.liveOpportunityIds: ${error.message}`);
-      return new Set((data ?? []).flatMap((page) => page.drafts?.opportunity_id ?? []));
+      return new Map((data ?? []).flatMap((page) => (page.drafts?.opportunity_id == null ? [] : [[page.drafts.opportunity_id, new Date(page.published_at)] as const])));
     },
 
     async draftedPages(siteId, limit) {
@@ -642,9 +642,9 @@ export function supabaseOpportunityStore(): OpportunityStore {
       return at === undefined ? null : new Date(at);
     },
 
-    async latestCompletedScanAt(siteId) {
-      const { data, error } = await untyped().from<{ created_at: string }>("scans").select("created_at")
-        .eq("site_id", siteId).in("status", ["done", "degraded"]).order("created_at", { ascending: false }).limit(1);
+    async latestCompletedScanAt(siteId, except) {
+      const completed = untyped().from<{ created_at: string }>("scans").select("created_at").eq("site_id", siteId).in("status", ["done", "degraded"]);
+      const { data, error } = await (except === undefined ? completed : completed.neq("id", except)).order("created_at", { ascending: false }).limit(1);
       if (error) throw new Error(`opportunities.latestCompletedScanAt: ${error.message}`);
       const at = data?.[0]?.created_at;
       return at === undefined ? null : new Date(at);
@@ -807,7 +807,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
     },
 
     refreshInputs: async (siteId) => (await import("./refresh")).readRefreshInputs(siteId),
-    refreshPages: async (siteId) => (await import("./refresh")).ownLivePages(siteId),
+    refreshPages: async (siteId) => import("./refresh").then(async ({ addressKey, ownLivePages, stoppedRefreshes }) => { const [pages, stopped] = await Promise.all([ownLivePages(siteId), stoppedRefreshes(siteId)]); return pages.map((page) => ({ ...page, stopped: stopped.has(addressKey(page.url)) })); }),
     trackedPrompts: async (siteId) => (await (await import("@/lib/market/prompts/store")).readPromptSet(siteId)).prompts,
 
     inventoryFor: (domain) => import("@/lib/site-profile/store").then(async (m) => (await m.readSiteProfile(domain))?.inventory ?? []).catch(() => []),

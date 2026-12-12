@@ -1,15 +1,13 @@
 // SPEC §7: the week a pass commits, from stored rows alone and pure, so the golden plans can hold it.
-import { KNOWN_CONTENT, WEEK_PLAN, WEEK_RESEARCH } from "@/lib/config/constants";
+import { WEEK_PLAN, WEEK_RESEARCH } from "@/lib/config/constants";
 import { meetsStandard, mustShowDemand, typeTheResearchFills, type ResearchRead } from "@/lib/generate/standard";
-import { closestKnown, pageScore, sameAlternatives } from "@/lib/known-content/match";
+import { pageScore } from "@/lib/known-content/match";
 import type { KnownPage } from "@/lib/known-content/types";
-import { SHAPES } from "@/lib/locale/language";
 import { canonicalUrl } from "@/lib/measure/page-reading";
-import { oneHead, oneQuestion, queryKey, shareATopTen, shownFor } from "./cluster";
+import { liveQuestion, oneHead, oneQuestion, queryKey, shownFor } from "./cluster";
 import { asUpdate, tooYoungToRefresh, updateColumns } from "./derive/known";
 import { placeFixPages, rankingOf, type RankLoad, type Rejection } from "./rank/open";
 import { hotResearch, timelyFirst } from "@/lib/hot/timely";
-import type { OwnLivePage } from "./refresh";
 import { readOpportunity, type PlanEntry } from "./store";
 import { PLAN_WRITE_AS, type Opportunity, type Ranked } from "./types";
 
@@ -88,7 +86,7 @@ type Joined = Ranked & Pick<PlanEntry, "set">;
 function oneTopicEach(ranked: readonly Ranked[], input: Parameters<typeof liveTwinsOf>[0], rejected: Choice["rejected"]): Joined[] {
   if (input.market === undefined && input.live === undefined) return [...ranked];
   const market = input.market ?? null;
-  const joined = oneQuestion({ topTens: input.topTens, shown: shownFor((input.live ?? []).map((page) => ({ search: page.row.targetQuery, reading: page.reading }))), market, brandTokens: input.profile?.brandTokens ?? [] });
+  const join = { topTens: input.topTens, shown: shownFor((input.live ?? []).map((page) => ({ search: page.row.targetQuery, reading: page.reading }))), market, brandTokens: input.profile?.brandTokens ?? [] }, joined = oneQuestion(join), twinOf = liveQuestion(join);
   const rows = new Map(input.rows.map((row) => [row.id, readOpportunity(row)]));
   // A page an open refresh already updates takes no second update.
   const updated = new Set([...rows.values()].flatMap((o) => (o.type === "refresh_page" && o.targetRef !== null ? [canonicalUrl(o.targetRef)] : [])));
@@ -108,9 +106,10 @@ function oneTopicEach(ranked: readonly Ranked[], input: Parameters<typeof liveTw
       rejected.push({ opportunityId: o.id, reason: "same_topic" });
       continue;
     }
-    const live = (input.live ?? []).find((page) => joined(page.row, o) || liveTwin(page, o, input.topTens, market?.rivals.map((rival) => rival.name)));
+    const live = (input.live ?? []).find((page) => twinOf(page, o));
     const page: KnownPage | null = live === undefined ? null : { source: "reachkit", ref: live.row.id, url: live.url, title: live.title ?? live.row.title ?? "", headings: [], live: true, publishedAt: live.publishedAt };
-    if (page !== null && (tooYoungToRefresh(page, input.at) || updated.has(canonicalUrl(page.url!)))) {
+    // A page the customer edited, stopped a refresh of, or took down is theirs: its twin is never folded into an update of it.
+    if (page !== null && (live!.edited === true || live!.stopped === true || live!.takenDown === true || tooYoungToRefresh(page, input.at) || updated.has(canonicalUrl(page.url!)))) {
       rejected.push({ opportunityId: o.id, reason: "live_twin" });
       continue;
     }
@@ -133,21 +132,3 @@ export function liveTwinsOf(input: Pick<ChooseInput, "rows" | "live" | "topTens"
 
 /** SPEC §5: the row a free page's search names, its own target first, else the first that absorbed it. */
 export const carriedRow = <T extends Pick<Opportunity, "targetQuery" | "absorbedQueries">>(rows: readonly T[], search: string): T | undefined => rows.find((o) => queryKey(o.targetQuery ?? "") === queryKey(search)) ?? rows.find((o) => o.absorbedQueries.some((q) => queryKey(q) === queryKey(search)));
-
-const searchesOf = (o: Opportunity): string[] => [o.targetQuery ?? [], ...o.absorbedQueries].flat().map(queryKey);
-
-/** Beside B1's join, a live page of ours answers a row's question where either holds a search of the other, two of their
- *  searches share a top ten, they name one product (`oneHead`), or its title or answer-box question is the row's topic by
- *  its own words at `LIVE_TWIN_MIN` (the market's words make one market's titles alike). Every live page is compared. */
-export function liveTwin(page: OwnLivePage, o: Opportunity, topTens: ReadonlyMap<string, readonly string[]>, names: readonly string[] = []): boolean {
-  const [mine, theirs] = [searchesOf(o), searchesOf(page.row)];
-  if (mine.some((q) => theirs.includes(q))) return true;
-  const tens = (qs: string[]) => qs.flatMap((q) => (topTens.has(q) ? [topTens.get(q)!] : []));
-  if (tens(mine).some((a) => tens(theirs).some((b) => shareATopTen(a, b)))) return true;
-  const question = /^##\s+(.+)$/m.exec(page.markdown ?? "")?.[1]?.trim();
-  const known: KnownPage = { source: "reachkit", ref: page.row.id, url: page.url, title: page.title ?? "", headings: question === undefined ? [] : [question], live: true, publishedAt: page.publishedAt };
-  // A comparison is one question only with the same products: the keys above, or the alternatives to one of the market's rivals.
-  if ([o.targetQuery ?? "", page.row.targetQuery ?? "", page.title ?? ""].some((text) => SHAPES.comparison.test(text.toLowerCase()))) return sameAlternatives({ query: o.targetQuery, title: o.title, names }, known);
-  if (oneHead([o.targetQuery, o.title], [page.row.targetQuery, page.title, question])) return true;
-  return (closestKnown({ query: o.targetQuery, title: o.title }, [known])?.score ?? 0) >= KNOWN_CONTENT.LIVE_TWIN_MIN;
-}

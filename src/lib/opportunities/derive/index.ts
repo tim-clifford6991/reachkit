@@ -18,11 +18,11 @@ import type { Candidate } from "./candidate";
 import { earnCandidates } from "./earn";
 import { fixCandidates } from "./fix";
 import { improveCandidates } from "./improve";
-import { brandTokensOf, collapse, queryKey, topTenRowsOf, topTensOf, type Dismissal } from "../cluster";
+import { brandTokensOf, clusterKey, collapse, queryKey, topTenRowsOf, topTensOf, type Dismissal } from "../cluster";
 import { rebandFor } from "../readiness";
 import { opportunityStore, readOpportunity, type DismissedSearch } from "../store";
 import { persist } from "./persist";
-import { judgeSameQuestion } from "./same-question";
+import { judgeSameQuestion, LIVE_ASK_BATCH, liveAsk } from "./same-question";
 import { refineType } from "./typing";
 import { applyKnownContent, type KnownContentGate } from "./known";
 import { writeCandidates } from "./write";
@@ -367,19 +367,31 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const brandTokens = brandTokensOf(a.report);
   const measuredOwnRanked = a.ownRanked.kind === "unmeasured" ? null : a.ownRanked.value;
 
+  // Each live page's search is asked once, by when it first went live (SPEC §6 *One URL per question*).
+  const firstLive = (await store.liveOpportunityIds?.(a.siteId).catch(() => undefined)) ?? new Map<string, Date>();
+  // By search, the newest row last: the row a live page's newest version was written for, which the hourly recheck reads.
+  const liveOf = new Map(existing.flatMap((row) => (firstLive.has(row.id) && row.targetQuery !== null ? [[queryKey(row.targetQuery), row] as const] : [])));
+  const ask = liveAsk(new Map([...liveOf].map(([search, row]) => [search, firstLive.get(row.id)!])), await store.latestCompletedScanAt(a.siteId, a.scanId).catch(() => undefined), a.report.verdict.measuredAt);
   // Held open rows are judged too, against each other and every topic with a page behind it, published ones included.
-  const judgedSame = await judgeSameQuestion(c, {
-    searches: [
-      ...labelled.filter(isNewPage).flatMap((candidate) => candidate.targetQuery ?? []),
-      ...existing.filter((row) => row.status === "open" && isNewPage(row)).flatMap((row) => row.targetQuery ?? []),
-    ],
+  const judging = {
     topics: existing.flatMap((row) => row.targetQuery ?? []),
     buyer: market?.buyer,
     angles: new Map([...existing, ...labelled].flatMap((row) => (row.targetQuery === null || row.title == null ? [] : [[queryKey(row.targetQuery), row.title] as const]))),
+  };
+  const judgedSame = await judgeSameQuestion(c, {
+    ...judging,
+    searches: [
+      ...labelled.filter(isNewPage).flatMap((candidate) => candidate.targetQuery ?? []),
+      ...existing.filter((row) => row.status === "open" && isNewPage(row)).flatMap((row) => row.targetQuery ?? []),
+      ...(ask.backfill ? [] : ask.searches),
+    ],
   });
+  // The backfill asks apart, so it never cuts the candidates' judgement short under the call's output pin.
+  const judgedLive = new Map<string, string>();
+  for (let i = 0; ask.backfill && i < ask.searches.length; i += LIVE_ASK_BATCH) for (const pair of await judgeSameQuestion(c, { ...judging, searches: ask.searches.slice(i, i + LIVE_ASK_BATCH) })) judgedLive.set(...pair);
   // Two searches that name different products are never one question, whatever the judgement says.
   const products = (query: string): string => productsNamed(query, { market, rivals: named.rivals });
-  const sameQuestion = new Map([...judgedSame].filter(([search, sameAs]) => products(search) === products(sameAs)));
+  const sameQuestion = new Map([...judgedSame, ...judgedLive].filter(([search, sameAs]) => products(search) === products(sameAs)));
 
   const plan = collapse({
     existing,
@@ -388,7 +400,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     topTens,
     sameQuestion,
     market,
-    live: await store.liveOpportunityIds?.(a.siteId).catch(() => undefined),
+    live: firstLive,
     ...(measuredOwnRanked === null
       ? {}
       : { today: (row: Opportunity) => rebandFor(row, measuredOwnRanked) }),
@@ -396,6 +408,18 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   if (topUp !== undefined) keptAfterCollapse(topUp, addedUp, plan.insert);
   // Every survivor is written before any loser is dismissed, so a failure part-way dismisses no topic.
   for (const row of plan.update) await store.setCluster(row.id, row.clusterKey, row.absorbedQueries);
+  // Two live pages judged one question share a cluster key, which the hourly recheck merges (`liveTwins`).
+  const keys = new Map(plan.update.map((row) => [row.id, row] as const)), pairs: { page: string; into: string }[] = [];
+  const keyOf = (row: Opportunity) => keys.get(row.id)?.clusterKey ?? row.clusterKey ?? clusterKey(row.targetQuery, brandTokens, market);
+  for (const [search, sameAs] of sameQuestion) {
+    const [page, into] = [liveOf.get(search), liveOf.get(queryKey(sameAs))], key = into === undefined ? null : keyOf(into);
+    if (page === undefined || key === null || keyOf(page) === key) continue;
+    const absorbedQueries = keys.get(page.id)?.absorbedQueries ?? page.absorbedQueries;
+    keys.set(page.id, { id: page.id, clusterKey: key, absorbedQueries });
+    await store.setCluster(page.id, key, absorbedQueries);
+    pairs.push({ page: search, into: queryKey(sameAs) });
+  }
+  console.log(JSON.stringify({ event: "live_same_question", siteId: a.siteId, asked: ask.searches.length, backfill: ask.backfill, pairs }));
   const { created, duplicates } = await persist({ candidates: plan.insert });
   const lost: Dismissal[] = [...[...gone].map(([id, by]) => ({ id, query: held.find((row) => row.id === id)?.targetQuery ?? null, into: null, by })), ...plan.dismiss];
   for (const { id } of lost) await store.markDismissed(id);

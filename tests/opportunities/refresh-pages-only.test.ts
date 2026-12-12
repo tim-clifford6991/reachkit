@@ -18,7 +18,7 @@ import { setOpportunityStore } from "../../src/lib/opportunities/store";
 import type { Opportunity } from "../../src/lib/opportunities/types";
 import { memoryStore, newMemoryState, type MemoryState } from "./memory-store";
 
-// The one direct read these planners make, the stopped refreshes: none.
+// The stopped refreshes the store reads with the pages: none.
 vi.mock("@/lib/db", () => {
   const empty = {
     select: () => empty,

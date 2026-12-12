@@ -7,6 +7,12 @@ import { queryKey } from "../cluster";
 
 export const SAME_QUESTION_CALL_SITE = "topic-same-question";
 
+/** A site's first pass whose previous completed scan predates this asks about every live page once (the backfill). */
+export const LIVE_ASK_FROM = new Date("2026-12-14T00:00:00Z");
+
+/** Live searches one backfill call asks: about 1,000 output tokens, under the call's pin. */
+export const LIVE_ASK_BATCH = 100;
+
 const SAME_QUESTION_SCHEMA = z.strictObject({
   pairs: z.array(z.strictObject({ i: z.number().int(), sameAs: z.number().int() })),
 });
@@ -47,4 +53,13 @@ export async function judgeSameQuestion(
     if (search !== undefined && sameAs !== undefined && search !== sameAs && asked.has(search)) judged.set(search, sameAs);
   }
   return judged;
+}
+
+/** The live searches a pass at `at` asks about, by when each first went live: those since the previous completed scan, or
+ *  every one on the backfill. A pass before `LIVE_ASK_FROM`, or whose previous scan could not be read, asks none, so the
+ *  backfill runs once: on the first pass from that date. */
+export function liveAsk(live: ReadonlyMap<string, Date>, previous: Date | null | undefined, at: Date): { searches: string[]; backfill: boolean } {
+  if (at < LIVE_ASK_FROM || previous === undefined) return { searches: [], backfill: false };
+  const backfill = previous === null || previous < LIVE_ASK_FROM;
+  return { searches: [...live].flatMap(([search, first]) => (backfill || first > previous! ? [search] : [])), backfill };
 }
