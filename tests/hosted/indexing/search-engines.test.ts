@@ -9,7 +9,7 @@
 // once, and never twice. No suite calls Google.
 import { generateKeyPairSync } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fakeDb } from "../../publish/harness";
+import { fakeDb, installTransitionRpc } from "../../publish/harness";
 import type { FetchOutcome, SafeFetchOpts } from "@/lib/egress";
 
 const db = fakeDb();
@@ -197,6 +197,34 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
     db.seed("publication_weeks", ["2026-09-28", "2026-10-05", "2026-10-12"].map((week_start) => ({ publication_id: "pub-old", site_id: "s1", week_start, counts: {}, reading: null })));
     await readSearchEngines({ siteId: "s1", now: NOW, deps: { accounts: [], announce: async () => ok({}) } });
     expect(db.rows("publication_weeks").map((row) => `${row.publication_id} ${row.week_start}`).sort()).toEqual(["pub-new 2026-10-12", "pub-old 2026-09-28", "pub-old 2026-10-05"]);
+  });
+
+  it.each([
+    ["an update that lost the index is taken down, once, and the version before it serves, dated and announced now", {}, true],
+    ["one that halved its impressions while the pages not updated held theirs too", { after: { impressions: 20 } }, true],
+    ["never a halving the pages not updated shared", { after: { impressions: 20 }, cmp: 20 }, false],
+    ["never a halving with no page to compare it with", { after: { impressions: 20 }, cmp: null }, false],
+    ["never a version the customer edited", { edited: true }, false],
+    ["never an address with no earlier version", { alone: true }, false],
+    ["never a dip whose newest reading has recovered", { recovered: true }, false],
+  ])("%s", async (_, c: { after?: object; cmp?: number | null; edited?: boolean; alone?: boolean; recovered?: boolean }, restored) => {
+    const at = "2026-01-01T00:00:00.000Z";
+    db.seed("destinations", db.rows("destinations").map((row) => ({ ...row, search_verification: { google: { account: ACCOUNT.client_email, token: "t", verifiedAt: at, sitemapAt: at } } })));
+    db.seed("publications", db.rows("publications").filter((row) => c.alone !== true || row.id === "pub-new").map((row) => ({ ...row, live_url: OLD, announced_at: at })));
+    db.seed("drafts", ["d-old", "d-new"].map((id) => ({ id, site_id: "s1", state: "published", transitions: [], meta: id === "d-new" && c.edited === true ? { first_edited_at: at } : {} })));
+    const week = (publication_id: string, week_start: string, reading: object) => ({ publication_id, site_id: "s1", week_start, counts: {}, reading: { indexed: true, impressions: 40, clicks: 0, place: null, linkedBy: [], ...reading } });
+    const compared = c.cmp === null ? [] : [week("pub-cmp", "2026-09-28", {}), week("pub-cmp", "2026-10-05", { impressions: c.cmp ?? 40 })];
+    db.seed("publication_weeks", [week("pub-old", "2026-09-28", {}), week("pub-new", "2026-10-05", c.after ?? { indexed: false }), ...compared, ...(c.recovered === true ? [week("pub-new", "2026-10-12", {})] : [])]);
+    installTransitionRpc(db);
+    // The second run is the job's duplicate: it restores nothing more.
+    const hub: string[] = [];
+    const run = () => readSearchEngines({ siteId: "s1", now: NOW, deps: { accounts: [ACCOUNT], gscSend: google, announce: async (url) => (hub.push(url), ok({})) } });
+    await run().then(run);
+    expect(db.rows("publications").map((row) => row.unpublished_at)).toEqual([...(c.alone === true ? [] : [null]), restored ? NOW.toISOString() : null]);
+    expect(db.rows("drafts").find((row) => row.id === "d-new")?.transitions).toHaveLength(restored ? 1 : 0);
+    // The version serving again is dated now, so the sitemap and the refresh floor read the restore, and announced once more.
+    expect(db.rows("drafts").find((row) => row.id === "d-old")?.meta).toEqual(restored ? { datedAs: NOW.toISOString() } : {});
+    expect(hub).toHaveLength(restored ? 1 : 0);
   });
 
   it("issue 1538's seen state reads URL Inspection: a page Google calls indexed is seen", async () => {
