@@ -11,7 +11,7 @@ import type { StripEntry as Slide } from "@/lib/scan/gallery";
 import { LOGO_BAND } from "./sections";
 
 // Fixed grounds, not theme slots: the artwork's own tone decides, so a dark logo never lands on the dark theme's ground.
-const GROUND = { light: "bg-zinc-900", dark: "bg-white" } as const;
+const GROUND = { light: "bg-black", dark: "bg-white" } as const;
 /** The link's screen-reader text names the site, so the picture is decorative. */
 const NO_ALT = "";
 
@@ -98,14 +98,14 @@ export function LogoBand(p: { label: string; pause: string; play: string }): Rea
                       <Link
                         href={`/scan/${slide.domain}`}
                         prefetch={false}
-                        className={`card card-sm shadow-(--shadow-card) h-full min-w-32 items-center justify-center px-5 ${slide.tone ? GROUND[slide.tone] : "bg-base-100"}`}
+                        className={`card card-sm shadow-(--shadow-card) h-full min-w-28 items-center justify-center px-5 ${slide.tone ? GROUND[slide.tone] : "bg-base-100"}`}
                       >
-                        {/* A plain <img>: the logo route serves a small stored file; a full logo is its own width, at most 12rem. */}
+                        {/* A plain <img>: the logo route serves a small stored file; a full logo is its own width, at most 16rem. */}
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={slide.tone ? `${siteLogoSrc(slide.domain)}?full` : siteLogoSrc(slide.domain)}
                           alt={NO_ALT}
-                          className={slide.tone ? "h-10 w-auto max-w-48 object-contain" : "size-12 object-contain"}
+                          className={slide.tone ? "h-10 w-auto max-w-64 object-contain" : "size-12 object-contain"}
                         />
                         <span className="sr-only">{slide.company}</span>
                       </Link>
