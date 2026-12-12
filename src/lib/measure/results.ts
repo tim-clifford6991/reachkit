@@ -286,9 +286,9 @@ export function tilesOf(a: {
 
   // On Google: the figure is the Google list's; the weeks before are rebuilt from each page's first date on Google.
   const g = a.lists.google;
-  // Pages on the first page for their own search, at the latest healthy Monday check.
+  // Pages on the first page for their own search at the latest healthy Monday check, of those still live now, so it never exceeds {m}.
   const checked = passes.filter((pass) => pass.healthy).at(-1);
-  const first = checked === undefined ? null : pagesOnPageOne(checked, a.pages);
+  const first = checked === undefined ? null : pagesOnPageOne(checked, a.pages.filter((page) => standingAt(page, a.now)));
   const googleValue = (pass: TilePass): number | null => (pass === latest ? g.on : onGoogleIn(pass, a.pages));
   const google: Tile =
     g.live === 0
