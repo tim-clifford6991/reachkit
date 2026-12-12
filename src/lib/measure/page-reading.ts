@@ -59,8 +59,8 @@ export interface PlaceReport {
 /** The deepest place the verdict counts and the first-page line. */
 export const TRACKED_DEPTH = 20;
 export const FIRST_PAGE_PLACES = 10;
-/** The searches a page earns on that its stored reading keeps, and the places a refresh answers them from. */
-export const EARNING = Object.freeze({ kept: 20, answered: { min: 8, max: TRACKED_DEPTH }, offered: { min: 8, max: 30, impressions: 5, words: 6 } } as const);
+/** The searches a page earns on that its stored reading keeps, the impressions over the window a new section on one needs, and the places offered. */
+export const EARNING = Object.freeze({ kept: 20, section: 20, offered: { min: 8, max: 30, impressions: 5, words: 6 } } as const);
 
 /** One page's address as two readings of it compare: tracking parameters,
  *  the fragment, the scheme, `www.` and a trailing slash dropped, lower-cased. */
@@ -338,10 +338,9 @@ function engineOf(value: unknown): GoogleReading | null {
   };
 }
 
-/** The searches a stored reading holds the page at `EARNING.answered` places on, the one its refresh answers. */
-export function answeredQueries(value: unknown): string[] {
-  const { min, max } = EARNING.answered;
-  return (googleRead(readingOf(value)?.google)?.queries ?? []).filter((q) => q.position >= min && q.position <= max).map((q) => q.query);
+/** The searches a stored reading shows the page for within `EARNING.offered.max` places, most impressions first, each with at least `impressions`. */
+export function answeredQueries(value: unknown, impressions = 0): string[] {
+  return (googleRead(readingOf(value)?.google)?.queries ?? []).filter((q) => q.position <= EARNING.offered.max && q.impressions >= impressions).map((q) => q.query);
 }
 
 /** One search Search Console showed the site's live pages on: impressions summed, position their impression-weighted mean. */

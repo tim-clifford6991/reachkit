@@ -98,13 +98,13 @@ export const COVERING: ReadonlySet<string> = new Set(["how_to", "qa"]);
 export const GROWING_CAUSES: readonly string[] = Object.freeze(["close", "unmet", "lost_position"]);
 
 /** Whether an update's live page may grow by new sections: an update of a
- *  covering type or one Google already shows near page one for a search it
- *  never answered always, any other only near page one on its own search,
+ *  covering type or one Google shows for a search off `target` earning a section always, any other only near page one on its own search,
  *  where the extra write and fix are worth paying for. A link-only update never does. */
-export function grows(live: { cause?: string; place?: number; linkTo?: unknown; type?: string; queries?: readonly string[] }): boolean {
+export function grows(live: { cause?: string; place?: number; linkTo?: unknown; type?: string; searched?: readonly string[] }, target = ""): boolean {
   const near = HEADING_GAPS.nearPageOne;
   if (live.linkTo !== undefined) return false;
-  return COVERING.has(live.type ?? "") || (live.queries ?? []).length > 0 || (GROWING_CAUSES.includes(live.cause ?? "") && live.place !== undefined && live.place >= near.min && live.place <= near.max);
+  const own = topicWords(target), off = (live.searched ?? []).some((query) => [...subtopicOf(query)].some((word) => !own.has(word)));
+  return COVERING.has(live.type ?? "") || off || (GROWING_CAUSES.includes(live.cause ?? "") && live.place !== undefined && live.place >= near.min && live.place <= near.max);
 }
 
 /**

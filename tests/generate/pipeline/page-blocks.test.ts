@@ -230,6 +230,18 @@ describe("the title, the H1 and the description are laid out in code (D51)", () 
     expect(same.body.title).toBe(live.title);
   });
 
+  it("an update puts back a live section answering a search Google shows it for, and a brand table the rewrite dropped (AEO services, 27 Nov)", () => {
+    const table = "| Brand | Warranty |\n| --- | --- |\n| Worcester Bosch | 10 years |\n| Vaillant | 10 years |";
+    const markdown = `## Which boiler brands are best?\n\n${prose("boilers", 1, 30)}\n\n${table}\n\n## Which combi boiler is most reliable?\n\n${prose("boilers", 2, 30)}`;
+    const parts = pageParts(CLEAN_MARKDOWN, { sections: [{ key: "live", heading: "Which boiler brands are best?", body: prose("boilers", 3, 30) }] });
+    const laid = layoutPage(parts, TEMPLATES.update, { ...TIDY, live: { title: "Best boiler brands", markdown, year: 2026, queries: ["most reliable combi boiler"] } });
+    expect(laid.sections.map((section) => section.heading)).toEqual(["Which boiler brands are best?", "Which combi boiler is most reliable?"]);
+    expect(laid.body.bodyMarkdown).toContain(table);
+    const reworded = { key: "live", heading: "What is the most reliable combi boiler?", body: prose("boilers", 4, 30) };
+    const kept = layoutPage({ ...parts, sections: [...parts.sections, reworded] }, TEMPLATES.update, { ...TIDY, live: { title: "Best boiler brands", markdown, year: 2026, queries: ["most reliable combi boiler"] } });
+    expect(kept.sections.map((section) => section.heading)).toEqual(["Which boiler brands are best?", "What is the most reliable combi boiler?"]);
+  });
+
   it("a word the page writes only in capitals keeps them in the title (ai-search-visibility-pricing)", () => {
     const answer = "AI search visibility pricing ranges from $29 a month for prompt-based tracking to €189 for daily reports.";
     const parts = pageParts(CLEAN_MARKDOWN, { titles: ["ai visibility tracking pricing: Peec AI starts at 50 prompts"], answer });
