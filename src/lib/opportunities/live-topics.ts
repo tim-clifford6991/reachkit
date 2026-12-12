@@ -12,7 +12,7 @@
 import { AI_BLOG_ENGINES } from "@/lib/config/constants";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { canonicalUrl, googleRead, readingOf } from "@/lib/measure/page-reading";
-import { oneQuestion, queryKey } from "./cluster";
+import { oneQuestion, queryKey, shownFor } from "./cluster";
 import { pastRefreshFloor } from "./derive/known";
 import { productsNamed, rivalNamesOf } from "./derive/topics";
 import { freshTopTen, otherKindTopTen, type KindOfBusiness, type OtherKind, type TopTenRow } from "./derive/top-ten-kind";
@@ -484,7 +484,7 @@ async function defaultDeps(): Promise<LiveTopicDeps> {
           topTen: (query) => freshTopTen(topTens.get(queryKey(query)), new Date()),
           open: open.map(readOpportunity),
           pages,
-          joined: oneQuestion({ topTens: topTenUrls, market, brandTokens: profile?.brandTokens ?? [] }),
+          joined: oneQuestion({ topTens: topTenUrls, shown: shownFor(held.map((address) => ({ search: address.opportunity.targetQuery, reading: address.versions[0]!.search_reading }))), market, brandTokens: profile?.brandTokens ?? [] }),
           products: (query) => productsNamed(query, { market, rivals: report === null ? [] : rivalNamesOf({ report, market }).map((rival) => rival.name) }),
         });
       }
