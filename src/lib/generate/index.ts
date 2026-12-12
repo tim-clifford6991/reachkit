@@ -29,7 +29,7 @@
 //     left, the day's fallback updates a page (`refreshForDay`).
 //
 // `regenerateRestarted` is the customer's Regenerate carried out: the next draft tick rewrites the row for its date.
-import { answeredQueries } from "@/lib/measure/page-reading";
+import { EARNING, answeredQueries } from "@/lib/measure/page-reading";
 import { answeredHere } from "@/lib/opportunities/cluster";
 import { plannedTopic } from "@/lib/opportunities/plan";
 import {
@@ -459,10 +459,10 @@ async function livePageOf(
   // The date the live version is dated as, which a refresh that says nothing new keeps.
   const versionMeta = (version?.draft.meta ?? null) as Record<string, unknown> | null;
   const datedAs = version === null ? undefined : typeof versionMeta?.datedAs === "string" ? versionMeta.datedAs : version.publishedAt.toISOString();
-  const queries = await answeredHere(a.siteId, opportunity, answeredQueries(version?.reading));
+  const queries = answeredQueries(version?.reading), searched = await answeredHere(a.siteId, opportunity, answeredQueries(version?.reading, EARNING.section));
+  const search = evidence?.shortfall?.kind === "covered" ? readPack(versionMeta)?.target.searches[0] : undefined;
   // A link to a page that moved is pointed at its new address in code, by the name the row records.
-  const moved =
-    linkTo?.replaces === undefined ? markdown : withMovedLink(markdown, { from: (href) => href === linkTo.replaces, to: linkTo.url, text: linkTo.title }).markdown;
+  const moved = linkTo?.replaces === undefined ? markdown : withMovedLink(markdown, { from: (href) => href === linkTo.replaces, to: linkTo.url, text: linkTo.title }).markdown;
   return {
     url,
     title,
@@ -472,7 +472,7 @@ async function livePageOf(
     ...(evidence?.shortfall?.kind === "due" && typeof evidence.shortfall.cause === "string" ? { cause: evidence.shortfall.cause } : {}),
     ...(evidence?.shortfall?.kind === "due" && typeof evidence.shortfall.place === "number" ? { place: evidence.shortfall.place } : {}),
     ...(datedAs === undefined ? {} : { datedAs }),
-    ...(queries.length === 0 ? {} : { queries }),
+    ...(queries.length === 0 ? {} : { queries }), ...(searched.length === 0 ? {} : { searched }), ...(search === undefined ? {} : { search }),
     ...(linkTo === null ? {} : { linkTo }),
     ...(ours?.reportPassages === undefined ? {} : { reportPassages: ours.reportPassages }),
     // The type it was first written as: an update's own pack carries its live page's.

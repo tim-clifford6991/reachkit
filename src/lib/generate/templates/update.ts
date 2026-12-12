@@ -19,7 +19,7 @@ export const update: Template = {
   sections: [
     {
       key: "live",
-      task: "One section of the live page, under its own heading and in its own place. Return it as it stands unless a new fact changes what it says. Where `pack.gaps` is given, it may also be a new section on one of them.",
+      task: "One section of the live page, under its own heading and in its own place. Return it as it stands unless a new fact changes what it says; a section that answers one of `pack.live.queries` is always returned, still answering it. Where `pack.gaps` is given, it may also be a new section on one of them.",
       repeat: { min: 2, max: 12 + HEADING_GAPS.sectionsMax },
     },
   ],

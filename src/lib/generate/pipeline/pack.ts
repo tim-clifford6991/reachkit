@@ -82,14 +82,9 @@ export interface PackLivePage {
   markdown: string;
   /** Why it is refreshed (issue 1139), as the row records it. */
   why: string | null;
-  /** Issue 1391: the newer live page this refresh adds one sentence linking
-   *  to. Present on a refresh planned for that, and only there. Issue
-   *  1487: `replaces` is the old address of a page that moved, which the
-   *  live page links; code has already pointed that link at `url`. */
+  /** The newer live page a refresh planned for it links in one sentence; `replaces` is a moved page's old address, already pointed at `url`. */
   linkTo?: { url: string; title: string; replaces?: string };
-  /** Issue 1490: the report sentences the live page's own pack held, where
-   *  it was not a research page. The refresh may state none of their
-   *  measurements. Absent reads as none. */
+  /** The report sentences its own pack held off a research page, whose measurements the refresh may not state; absent is none. */
   reportPassages?: string[];
   /** The refresh cause its row records (`RefreshCause`) on one of ours; absent on any other update. */
   cause?: string;
@@ -98,8 +93,12 @@ export interface PackLivePage {
   place?: number;
   /** The date the live version is dated as, which a refresh that changes nothing it says keeps; absent where unknown. */
   datedAs?: string;
-  /** The searches Google shows the page for at places 8–20, which its refresh answers; absent where none. */
+  /** The searches Google shows the page for within `EARNING.offered.max` places, most impressions first, whose sections it keeps; absent where none. */
   queries?: string[];
+  /** Those with `EARNING.section` impressions no other row targets, on which it may add a section; absent where none. */
+  searched?: string[];
+  /** The search a page of ours was written to, kept as the question of a duplicate folded into it as its update. */
+  search?: string;
   /** The type the live page of ours was written as, where it is known. */
   type?: string;
 }
@@ -622,7 +621,7 @@ export function freshFirst<T extends { fact: { passage: string } }>(facts: reado
 }
 
 export function buildPack(a: PackInputs): ContextPack {
-  const searches = [...(a.opportunity.targetQuery === null ? [] : [a.opportunity.targetQuery]), ...a.opportunity.absorbedQueries];
+  const searches = [...new Set([...(a.type === "update" && a.live?.search !== undefined ? [a.live.search] : []), ...(a.opportunity.targetQuery === null ? [] : [a.opportunity.targetQuery]), ...a.opportunity.absorbedQueries])];
   const angle = a.opportunity.evidence !== undefined && "angle" in a.opportunity.evidence ? a.opportunity.evidence.angle : null, question = (angle == null ? null : a.opportunity.title) ?? searches[0] ?? a.opportunity.title ?? a.opportunity.targetRef; // a kept angle is the page's question
   // Issue 1490: the site's own measurements only on a research page.
   const allowed = freshFirst(
@@ -665,9 +664,9 @@ export function buildPack(a: PackInputs): ContextPack {
   const planned = TEMPLATES[a.type].sections.filter((slot) => slot.repeat === undefined && slot.key !== "business").map((slot) => slot.key.replace(/_/g, " "));
   const covered =
     a.type === "update"
-      ? a.live != null && grows(a.live) ? headingLines(a.live.markdown) : null
+      ? a.live != null && grows(a.live, question) ? headingLines(a.live.markdown) : null
       : COVERING.has(a.type) && a.pageType !== "product" ? [...planned, ...questions] : null;
-  const gaps = covered === null ? [] : headingGaps({ topResults: a.research.topResults ?? [], covered, target: question, claims, searched: a.live?.queries ?? [] });
+  const gaps = covered === null ? [] : headingGaps({ topResults: a.research.topResults ?? [], covered, target: question, claims, searched: a.live?.searched ?? [] });
   const pack: Omit<ContextPack, "missing"> = {
     version: 1,
     type: a.type, ...(a.own === undefined ? {} : { own: a.own }),
