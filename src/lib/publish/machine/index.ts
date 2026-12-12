@@ -1,9 +1,7 @@
 // BUILD §9 — `transition()`, the only mover of state: nothing else writes `drafts.state`. The state change and its
 // record are one statement (`publish_transition`), so a move without a record is a write Postgres cannot perform.
-// In order:
-//   1. membership: a move outside the seventeen writes nothing;
-//   2. the named guards, in list order, lazily, first failure wins;
-//   3. the update-and-append, conditional on the checked state (an optimistic lock, so two movers cannot both win).
+// In order: membership, so a move outside the seventeen writes nothing; the named guards, lazily, first failure wins;
+// the update-and-append, conditional on the checked state, so two movers cannot both win.
 // A refusal is a value, never an exception, and its `state` is the one the page still holds.
 import type { StopReason } from "../record/needs-you";
 import { governingVetoHours } from "../settings/veto";
@@ -87,15 +85,16 @@ export async function transition<To extends State>(
 
   const deps = options.deps ?? DEFAULT_GUARD_DEPS;
 
-  // BUILD §8 hard rule 4 · REQ-053 c5 — the hand-off gate and the one read of the claim re-check, only on edges into
-  // `publishing`; the guard and the publishable rule's fourth conjunct see the same value.
-  const gated: MachineDraft =
-    to === "publishing"
-      ? { ...draft, claimRecheckOutstanding: await deps.claimRecheckOutstanding(draftId) }
-      : draft;
+  // The claim re-check and the customer's hold are each read once, so every guard and the publishable rule see one value.
+  const guards = guardsOf(from, to, by, options.reason);
+  const gated: MachineDraft = {
+    ...draft,
+    ...(to === "publishing" ? { claimRecheckOutstanding: await deps.claimRecheckOutstanding(draftId) } : {}),
+    ...(guards.includes("page_not_customers") ? { hold: (await deps.customersHold?.(draftId, to)) ?? null } : {}),
+  };
 
-  for (const guard of guardsOf(from, to, by, options.reason)) {
-    const passed = await GUARD_FNS[guard]({ draft: gated, by, at, deps, ...(options.earning === undefined ? {} : { earning: options.earning }) });
+  for (const guard of guards) {
+    const passed = await GUARD_FNS[guard]({ draft: gated, by, at, deps, ...(options.earning === undefined ? {} : { earning: options.earning }), ...(options.reason === undefined ? {} : { reason: options.reason }) });
     if (!passed) {
       // The customer's own words travel in the refusal, never into the log line.
       const held =

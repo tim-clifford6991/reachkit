@@ -10,7 +10,7 @@ import { generateStore } from "@/lib/generate/store";
 import { siteLocale } from "@/lib/locale/site";
 import { readMeasuredText } from "@/lib/measure/text";
 import { opportunityById } from "@/lib/opportunities";
-import { addressKey, stoppedRefreshes } from "@/lib/opportunities/refresh";
+import { holdOf, stoppedRefreshes } from "@/lib/publish/take-down/standing";
 import { correctPage } from "./correct";
 import { askedChanges, changedPages, lastTwoReads, type FactChange } from "./detect";
 import { mentionsOn, type LiveWords, type Whose } from "./match";
@@ -80,8 +80,8 @@ export async function correctChangedFacts(a: { siteId: string; domain: string; s
       const record = (outcome: { draftId: string | null; outcome: string; cents: number; live?: string }) => {
         for (const change of touched) pages.get(change.key)!.set(url, { url, ...outcome, ...(outcome.outcome === "corrected" ? about(change.key) : {}), cents: (tried(change)?.cents ?? 0) + outcome.cents, tries: (tried(change)?.tries ?? 0) + (outcome.draftId === null ? 0 : 1), scan: a.scanId });
       };
-      // The customer's words, and a page whose refresh they stopped, are theirs: listed, never corrected.
-      const why = typeof meta.first_edited_at === "string" ? "edited" : stopped.has(addressKey(url)) ? "stopped" : null;
+      // A page the customer edited, stopped or took down is theirs: listed, never corrected.
+      const why = holdOf({ meta, transitions: live.draft.transitions, url }, stopped);
       if (why !== null) {
         record({ draftId: null, outcome: `left:${why}`, cents: 0, live: live.draft.id });
         continue;

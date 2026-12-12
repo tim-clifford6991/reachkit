@@ -43,7 +43,7 @@ import { withheldReportPassages } from "@/lib/generate/pipeline/report-scope";
 import { withheldMeasurements } from "@/lib/generate/rules/brief";
 import { ownMeasurementIn } from "@/lib/generate/rules/figures";
 import { storedStructure, structureDefects, type StructureDefect } from "@/lib/generate/rules/structure";
-import { takenDownByCustomer } from "@/lib/publish/take-down/standing";
+import { addressKey, holdOf, stoppedRefreshes, takenDownByCustomer, type Hold } from "@/lib/publish/take-down/standing";
 import { measured } from "@/lib/measure/measured";
 import { canonicalUrl, fewClicksOnPageOne, googleRead, readingOf, retitledOnPageOne, type PageReading } from "@/lib/measure/page-reading";
 import type { Candidate } from "./derive/candidate";
@@ -57,6 +57,7 @@ import type { indexStateIn } from "./verdicts/seen";
 import { climbing } from "./verdicts/verdict";
 import { COLUMNS, opportunityStore, readOpportunity, untyped, type OpportunityRow } from "./store";
 import { FAMILY_OF, isOwnRefresh, isRetarget, type Evidence, type Opportunity, type RefreshCause } from "./types";
+export { addressKey };
 
 const DAY_MS = 86_400_000;
 
@@ -86,6 +87,8 @@ export interface OwnLivePage {
   markdown?: string;
   edited?: boolean;
   stopped?: boolean;
+  /** The customer's hold on this page, the one answer readiness reads. */
+  held?: Hold | null;
   /** This version is not a research page and states one of the site's own measurements its pack held. */
   ownFigures?: boolean;
   /** What this version breaks of the consistency rules, where the customer did not edit it. */
@@ -250,11 +253,6 @@ export function unseenLinkCandidates(pages: readonly OwnLivePage[], at: Date): C
     planned.set(addressKey(strongest.url), refreshOfPage(strongest, "link", at, { url: page.url, title }));
   }
   return [...planned.values()];
-}
-
-/** The address as two addresses are compared: host without `www.`, no trailing slash, case folded. */
-export function addressKey(url: string): string {
-  return url.trim().toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/[#?].*$/, "").replace(/\/+$/, "");
 }
 
 /** The older live pages that gain a link to the page at `freshUrl`, nearest first, at most `CROSS_LINKS.BACK_PAGES_MAX`.
@@ -441,7 +439,7 @@ export async function ownLivePages(siteId: string, indexStateOf: ReturnType<type
 
   // The address each page answers at now (SPEC §7, 2026-09-18; issue 1182).
   const { storedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
-  const now = await storedAddressesNow(siteId);
+  const [now, stopped] = await Promise.all([storedAddressesNow(siteId), stoppedRefreshes(siteId)]);
   const pages = new Map<string, OwnLivePage>();
   const ours = new Set<string>();
   // What the page at an address was first written as; a refresh's own version records `update`.
@@ -481,6 +479,8 @@ export async function ownLivePages(siteId: string, indexStateOf: ReturnType<type
       edited: typeof meta.first_edited_at === "string",
       ownFigures: statesOwnFigures(meta, publication.drafts?.body_md ?? ""),
       takenDown: takenDownByCustomer(publication.drafts?.transitions),
+      stopped: stopped.has(addressKey(url)),
+      held: holdOf({ meta, transitions: publication.drafts?.transitions, url }, stopped),
       ...((state) => (state === null ? {} : { seen: state === "seen" }))(indexStateOf === null ? null : indexStateOf([url, publication.live_url])),
       ...(found === undefined ? {} : { found }),
       ...(readPlace === undefined ? {} : { readPlace }),
@@ -573,13 +573,11 @@ export async function planRefreshes(a: { siteId: string; at: Date }): Promise<nu
       for (const page of unseen) if (checkNearDuplicate({ rendered: renderOf(page.markdown ?? ""), comparison }) !== null) close.add(page);
     }
     const visits = await searchVisits(a.siteId, pages, a.at);
-    const stopped = await stoppedRefreshes(a.siteId);
     const linked = unseen.length === 0 ? new Set<string>() : await linkedLately(a.siteId, a.at);
     const checked = pages.map((page) => ({
       ...page,
       ...(close.has(page) ? { closeElsewhere: true } : {}),
       ...visits.get(page),
-      stopped: stopped.has(addressKey(page.url)),
       linkedLately: linked.has(addressKey(page.url)),
     }));
     const candidates = [...refreshCandidates(checked, pools, a.at), ...unseenLinkCandidates(checked, a.at)];
@@ -623,18 +621,6 @@ function isCloseRefresh(candidate: Candidate): boolean {
 export function absorbedBy(candidates: readonly Candidate[], open: readonly Pick<Opportunity, "id" | "type" | "targetRef">[]): string[] {
   const close = new Set(candidates.filter(isCloseRefresh).map((candidate) => canonicalUrl(candidate.targetRef)));
   return open.filter((row) => row.type === "answerable_page" && close.has(canonicalUrl(row.targetRef))).map((row) => row.id);
-}
-
-/** The addresses whose refresh the customer stopped: a stopped draft dismisses its row. */
-export async function stoppedRefreshes(siteId: string): Promise<Set<string>> {
-  const { data, error } = await untyped()
-    .from<{ target_ref: string | null }>("opportunities")
-    .select("target_ref")
-    .eq("site_id", siteId)
-    .eq("type", "refresh_page")
-    .eq("status", "dismissed");
-  if (error) throw new Error(`refresh: reading stopped refreshes for ${siteId}: ${error.message}`);
-  return new Set((data ?? []).flatMap((row) => (row.target_ref === null ? [] : [addressKey(row.target_ref)])));
 }
 
 /** The addresses a `link` refresh planned within `UNSEEN_LINK_EVERY_DAYS` links to, whatever became of it. */

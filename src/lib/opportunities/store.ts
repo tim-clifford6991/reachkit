@@ -807,7 +807,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
     },
 
     refreshInputs: async (siteId) => (await import("./refresh")).readRefreshInputs(siteId),
-    refreshPages: async (siteId) => import("./refresh").then(async ({ addressKey, ownLivePages, stoppedRefreshes }) => { const [pages, stopped] = await Promise.all([ownLivePages(siteId), stoppedRefreshes(siteId)]); return pages.map((page) => ({ ...page, stopped: stopped.has(addressKey(page.url)) })); }),
+    refreshPages: async (siteId) => (await import("./refresh")).ownLivePages(siteId),
     trackedPrompts: async (siteId) => (await (await import("@/lib/market/prompts/store")).readPromptSet(siteId)).prompts,
 
     inventoryFor: (domain) => import("@/lib/site-profile/store").then(async (m) => (await m.readSiteProfile(domain))?.inventory ?? []).catch(() => []),

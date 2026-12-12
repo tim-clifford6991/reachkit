@@ -145,6 +145,13 @@ describe("a retarget moves the page to an address that says its new topic", () =
     expect(old?.transitions).toEqual([expect.objectContaining({ from: "published", to: "unpublished", reason: "moved" })]);
   });
 
+  it("a 301 the machine refuses, of a page the customer edited, leaves the old address serving", async () => {
+    Object.assign(db.rows("drafts").find((row) => row.id === "dC")!, { meta: { first_edited_at: "2026-10-08T00:00:00.000Z" } });
+    db.seed("publications", [...db.rows("publications"), { ...LIVE, id: "pN", draft_id: "dR", live_url: NEW, published_at: AT.toISOString() }]);
+    await moveAddress({ from: OLD, to: { publicationId: "pN", url: NEW }, at: AT, by: SYSTEM });
+    expect([db.rows("publications").find((row) => row.id === "pC")?.unpublished_at, db.rows("drafts").find((row) => row.id === "dC")?.state]).toEqual([null, "published"]);
+  });
+
   it("no live page's text is edited: the page that links the old address keeps its body", async () => {
     await publishRetarget();
     expect(db.rows("drafts").find((row) => row.id === "dD")?.body_md).toContain(OLD);

@@ -2,6 +2,7 @@
 import { TOPIC_FIT } from "@/lib/config/constants";
 import type { StoredReport } from "@/lib/scan/report";
 import { addressesOwnPage, type HostedOwnPages } from "@/lib/publish/destinations/hosted/own-page";
+import { addressKey } from "@/lib/publish/take-down/standing";
 import { newestStop, readsAsBefore } from "./drafted";
 import { measuredMarketOf, neverMeasured } from "@/lib/market/questions/measured";
 import { opportunityStore, readOpportunity } from "./store";
@@ -54,11 +55,18 @@ export function shapedEvidence(o: Opportunity, read: TopTenRead | null, business
 
 const shapeOf = (evidence: Evidence): string | undefined => ("shape" in evidence ? evidence.shape : undefined);
 
-/** Which pages the destination can update: a hosted one only its own live publications the customer never touched, any other answers for itself. */
-export function canUpdateFrom(own: HostedOwnPages | null, touched: readonly string[] = []): (url: string) => boolean {
-  if (own === null) return () => true;
-  const left = { host: own.host, slugs: own.slugs.filter((slug) => !touched.some((url) => addressesOwnPage(url, { host: own.host, slugs: [slug] }))) };
-  return (url) => addressesOwnPage(url, left);
+/** Which pages the destination can update: none the customer holds, and on a hosted one only its own live publications. */
+export function canUpdateFrom(own: HostedOwnPages | null, held: readonly string[] = []): (url: string) => boolean {
+  const theirs = new Set(held.map(addressKey));
+  return (url) => !theirs.has(addressKey(url)) && (own === null || addressesOwnPage(url, own));
+}
+
+/** `canUpdateFrom` for a site, its holds read off its live pages so no cent is spent on an update the machine refuses;
+ *  a list that cannot be read offers none. */
+export async function canUpdateOf(siteId: string): Promise<(url: string) => boolean> {
+  const store = opportunityStore();
+  const [own, pages] = await Promise.all([store.hostedOwnPages(siteId), store.refreshPages(siteId).catch(() => null)]);
+  return pages === null ? () => false : canUpdateFrom(own, pages.flatMap((page) => (page.held == null ? [] : [page.url])));
 }
 
 /** Today's band from stored numbers, so a row banded under older bars is corrected; it lifts only a page near page one. */
@@ -136,15 +144,13 @@ export async function assessReadiness(
   const offMarket = (o: Opportunity) => (o.family === "write" || o.family === "earn") && measured !== undefined && o.targetQuery !== null && neverMeasured(o.targetQuery, measured) !== null;
   // One narrowed read per row whose topic could be covered, before the loop, so `eligible` stays pure and synchronous.
   const covered = await coveredTopics(siteId, rows.map(readOpportunity), market, report?.domain ?? null);
-  const ownPages = covered.size > 0 || rows.some((row) => row.family === "improve") ? await store.hostedOwnPages(siteId) : null;
-  // An update replaces the customer's edit, so a page they touched is never offered; an unreadable list offers none.
-  const touched = ownPages === null ? [] : await store.refreshPages(siteId).then((pages) => pages.filter((page) => page.edited === true || page.stopped === true || page.takenDown === true).map((page) => page.url), () => null);
+  const canUpdate = covered.size > 0 || rows.some((row) => row.family === "improve") ? await canUpdateOf(siteId) : () => true;
   // A page an open or drafted, unpublished update already targets takes no second one.
   const updating = new Set((covered.size === 0 ? [] : await store.clusterable(siteId)).flatMap((row) => (row.status !== "done" && row.family === "improve" && row.target_ref != null ? [canonicalUrl(row.target_ref)] : [])));
   const readOf = (o: Opportunity) => (o.targetQuery === null ? null : (topTens.get(queryKey(o.targetQuery)) ?? null));
   const ctx: ReadinessContext = {
     now,
-    canUpdate: canUpdateFrom(touched === null ? { host: "", slugs: [] } : ownPages, touched ?? []),
+    canUpdate,
     coveredBy: (o) => covered.get(o.id) ?? null,
   };
   const business: KindOfBusiness | null =

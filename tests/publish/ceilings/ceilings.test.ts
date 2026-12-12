@@ -29,7 +29,7 @@ import { rewriteChangedFact } from "@/lib/fact-changes/rewrite";
 import { CAPS } from "@/lib/config/constants";
 import { DAY_PAGE_C } from "@/lib/generate/cost";
 import { transition } from "@/lib/publish/machine";
-import { addressKey, stoppedRefreshes } from "@/lib/opportunities/refresh";
+import { addressKey, stoppedRefreshes } from "@/lib/publish/take-down/standing";
 
 const ZONE = "America/New_York";
 
