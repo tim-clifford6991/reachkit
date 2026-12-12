@@ -159,6 +159,10 @@ export const SITE_LOGO = Object.freeze({
   BUDGET_MS: 3_000,
   MAX_BYTES: 65_536,
   MIN_ICON_PX: 96,
+  /** The full logo's tone, read off its opaque pixels; fitted to 24 sites, so tuned here. Under `EMPTY` cover it drew
+   *  nothing, from `OPAQUE` it carries its own background, `LIGHT` white with under `DARK` dark needs a dark tile,
+   *  and `MIXED` white beside `DARK` dark is legible on no tile. */
+  TONE: { EMPTY: 0.02, OPAQUE: 0.95, LIGHT: 0.6, MIXED: 0.25, DARK: 0.1, WHITE_L: 230, DARK_L: 100 },
 } as const);
 
 /** SPEC §9's technical-issue checks over the crawled pages.
