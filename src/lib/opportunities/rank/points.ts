@@ -66,7 +66,7 @@ function aiGapOf(o: Scorable): boolean {
   return o.source === "ai_gap" || (o.evidence?.family === "earn" && o.evidence.source?.surface === "ai_answer");
 }
 
-function nearPageOne(o: Scorable): boolean {
+export function nearPageOne(o: Scorable): boolean {
   const improve = improveOf(o);
   const shortfall = improve?.shortfall;
   if (shortfall?.kind === "due") return shortfall.cause === "close";

@@ -11,6 +11,7 @@ import { difficultyCeiling } from "./winnability/bars";
 import type { KnownMatch } from "@/lib/known-content/types";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { queryKey } from "./cluster";
+import { nearPageOne } from "./rank/points";
 import { contentTypeOf, SHAPED } from "./content-type";
 import { asUpdate, tooYoungToRefresh, updateColumns } from "./derive/known";
 import { canonicalUrl } from "@/lib/measure/page-reading";
@@ -59,15 +60,14 @@ export function canUpdateFrom(own: HostedOwnPages | null): (url: string) => bool
   return (url) => addressesOwnPage(url, own);
 }
 
-/** Today's band from stored numbers, so a row banded under older bars is corrected; a floor, never a promotion. */
+/** Today's band from stored numbers, so a row banded under older bars is corrected; it lifts only a page near page one. */
 export function rebandFor(o: Opportunity, ownRanked: number): Winnability | null {
   if (o.family === "fix" || o.fitBand === null) return null;
+  if (nearPageOne(o)) return qualifiesForADay(o.fitBand) ? o.fitBand : "winnable";
   if (!qualifiesForADay(o.fitBand)) return o.fitBand;
 
   const volume = o.volume;
-  if (volume !== null && volume.kind !== "unmeasured" && demandBand({ volume: volume.value, ownRanked }) === "not-yet") {
-    return OUTSIZED;
-  }
+  if (volume !== null && volume.kind !== "unmeasured" && demandBand({ volume: volume.value, ownRanked }) === "not-yet") return OUTSIZED;
   const difficulty = "target" in o.evidence ? o.evidence.target?.difficulty : undefined;
   if (difficulty !== undefined && difficulty.kind !== "unmeasured" && difficulty.value > difficultyCeiling(ownRanked)) return OUTSIZED;
   return o.fitBand;
