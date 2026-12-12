@@ -86,7 +86,7 @@ const TAG_RE = /<(link|meta|img)\b([^>]*)>/gi;
 const ATTR_RE = /([^\s=/"'<>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g;
 const HEADER_RE = /<header\b[\s\S]*?<\/header>/i;
 
-function attributes(raw: string): Map<string, string> {
+export function attributes(raw: string): Map<string, string> {
   const out = new Map<string, string>();
   ATTR_RE.lastIndex = 0;
   for (let m = ATTR_RE.exec(raw); m !== null; m = ATTR_RE.exec(raw)) {
@@ -136,7 +136,7 @@ function relTokens(attrs: Map<string, string>): string[] {
   return (attrs.get("rel") ?? "").toLowerCase().split(/\s+/);
 }
 
-function resolve(href: string | undefined, base: string): string | null {
+export function resolve(href: string | undefined, base: string): string | null {
   if (href === undefined || href === "") return null;
   try {
     const url = new URL(href, base);

@@ -43,10 +43,11 @@ import { brandName, imageAlts, publishedNames } from "./site-name";
 import { deriveVoice, voicePages } from "./summary";
 import { readsAsUnread } from "@/lib/locale/language";
 import { isEmptyShell } from "./knowledge/rendered";
-import { readMainSite as readStoredMainSite, writeMainSite, writeSiteLogo, writeSiteProfile } from "./store";
+import { readMainSite as readStoredMainSite, writeFullLogo, writeMainSite, writeSiteLogo, writeSiteProfile } from "./store";
 import { keepSince, readMainSite } from "./main-site";
 import type { OurPages } from "@/lib/known-content/ours";
 import { captureLogo } from "./logo";
+import { captureFullLogo } from "./full-logo";
 import type { InventoryRow, SiteProfile } from "./types";
 
 export { readSiteProfile, adoptVoiceText, saveVoiceText, saveWritingVoice, readSiteLogo, hasSiteLogo } from "./store";
@@ -211,22 +212,20 @@ export async function buildSiteProfileWithCrawl(
     }
   }
 
-  // The site's own mark for the gallery and the landing's strip (#1069),
-  // read off the same home document: 0¢ and inside `SITE_LOGO.BUDGET_MS`.
-  // A logo that could not be stored is not the profile's failure.
+  // The site's own mark for the gallery and the landing's strip (#1069), and
+  // its full logo beside it, read together off the same home document: 0¢
+  // and inside one `SITE_LOGO.BUDGET_MS`. A logo that could not be stored is
+  // not the profile's failure.
   const homeHtml = a.homeHtml ?? crawl.homeHtml;
   if (homeHtml !== null && homeHtml !== "") {
-    const logo = await captureLogo({ html: homeHtml, homeUrl: a.homeUrl });
-    if (logo !== null) {
-      await writeSiteLogo(a.domain, logo).catch((error: unknown) => {
-        console.log(
-          JSON.stringify({
-            event: "site_logo_unstored",
-            because: error instanceof Error ? error.message : String(error),
-          })
-        );
-      });
-    }
+    const unstored = (error: unknown): void =>
+      console.log(JSON.stringify({ event: "site_logo_unstored", because: error instanceof Error ? error.message : String(error) }));
+    const [logo, full] = await Promise.all([
+      captureLogo({ html: homeHtml, homeUrl: a.homeUrl }),
+      captureFullLogo({ html: homeHtml, homeUrl: a.homeUrl, company: profile.siteName ?? a.domain, domain: a.domain }),
+    ]);
+    if (logo !== null) await writeSiteLogo(a.domain, logo).catch(unstored);
+    if (full !== null) await writeFullLogo(a.domain, full.kept).catch(unstored);
   }
   return { profile, crawl };
 }

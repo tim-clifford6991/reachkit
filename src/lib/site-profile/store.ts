@@ -23,6 +23,7 @@
 import { dbAdmin } from "@/lib/db";
 import type { InventoryRow, SiteProfile, VoiceSummary } from "./types";
 import { LOGO_TYPES, type LogoType, type SiteLogo } from "./logo";
+import type { FullLogo } from "./full-logo";
 import { storedSiteName } from "./site-name";
 import { mainSiteOf, type MainSite } from "./main-site-row";
 import { invalidateReport } from "@/lib/scan/report-cache";
@@ -251,19 +252,38 @@ export async function writeSiteLogo(domain: string, logo: SiteLogo): Promise<voi
   invalidateReport(domain);
 }
 
-/** The stored logo of one domain, or `null` where no pass kept one. */
-export async function readSiteLogo(domain: string): Promise<{ bytes: Buffer; type: LogoType } | null> {
+/**
+ * The full logo a pass judged, beside the mark and never touching it: kept, or cleared where the pass found
+ * definitely none, because a full logo that now reads wrong must not keep showing. A read that timed out never
+ * comes here.
+ */
+export async function writeFullLogo(domain: string, logo: FullLogo | null): Promise<void> {
+  const { error } = await untyped()
+    .from<ProfileRow>("site_profiles")
+    .update({
+      logo_full_image: logo === null ? null : `\\x${logo.bytes.toString("hex")}`,
+      logo_full_type: logo?.type ?? null,
+      logo_full_source: logo?.source ?? null,
+      logo_full_tone: logo?.tone ?? null,
+    })
+    .eq("domain", domain);
+  if (error) throw new Error(`site profile: could not write the full logo of ${domain}: ${error.message}`);
+  invalidateReport(domain);
+}
+
+/** The stored logo of one domain, the square mark or with `full` the full logo, or `null` where no pass kept one. */
+export async function readSiteLogo(domain: string, full = false): Promise<{ bytes: Buffer; type: LogoType } | null> {
+  const [image, kind] = full ? ["logo_full_image", "logo_full_type"] : ["logo_image", "logo_type"];
   const { data, error } = await untyped()
-    .from<{ logo_image: string | null; logo_type: string | null }>("site_profiles")
-    .select("logo_image, logo_type")
+    .from<Record<string, string | null>>("site_profiles")
+    .select(`${image}, ${kind}`)
     .eq("domain", domain)
     .limit(1);
   if (error) throw new Error(`site profile: could not read the logo of ${domain}: ${error.message}`);
-  const row = data?.[0];
-  if (row?.logo_image == null || row.logo_type == null) return null;
-  const type = LOGO_TYPES.find((t) => t === row.logo_type);
-  if (type === undefined || !row.logo_image.startsWith("\\x")) return null;
-  return { bytes: Buffer.from(row.logo_image.slice(2), "hex"), type };
+  const bytes = data?.[0]?.[image];
+  const type = LOGO_TYPES.find((t) => t === data?.[0]?.[kind]);
+  if (bytes == null || type === undefined || !bytes.startsWith("\\x")) return null;
+  return { bytes: Buffer.from(bytes.slice(2), "hex"), type };
 }
 
 /** Whether a logo is stored for the domain, read without its bytes. */

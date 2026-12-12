@@ -1638,6 +1638,10 @@ export type Database = {
           domain: string
           inventory: NonNullable<Json>
           knowledge: NonNullable<Json>
+          logo_full_image: string | null
+          logo_full_source: string | null
+          logo_full_tone: string | null
+          logo_full_type: string | null
           logo_image: string | null
           logo_source: string | null
           logo_type: string | null
@@ -1653,6 +1657,10 @@ export type Database = {
           domain: string
           inventory?: NonNullable<Json>
           knowledge?: NonNullable<Json>
+          logo_full_image?: string | null
+          logo_full_source?: string | null
+          logo_full_tone?: string | null
+          logo_full_type?: string | null
           logo_image?: string | null
           logo_source?: string | null
           logo_type?: string | null
@@ -1668,6 +1676,10 @@ export type Database = {
           domain?: string
           inventory?: NonNullable<Json>
           knowledge?: NonNullable<Json>
+          logo_full_image?: string | null
+          logo_full_source?: string | null
+          logo_full_tone?: string | null
+          logo_full_type?: string | null
           logo_image?: string | null
           logo_source?: string | null
           logo_type?: string | null
@@ -1967,6 +1979,7 @@ export type Database = {
           company_key: string | null
           domain: string | null
           has_logo: boolean | null
+          logo_full_tone: string | null
           scanned_at: string | null
           score: number | null
         }
