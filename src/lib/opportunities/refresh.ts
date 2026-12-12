@@ -661,8 +661,7 @@ export async function planLinkBacks(a: { siteId: string; url: string; at: Date }
     const store = opportunityStore();
     const pages = await store.refreshPages(a.siteId);
     if (pages.length < 2) return 0;
-    const stopped = await stoppedRefreshes(a.siteId);
-    const candidates = linkBackCandidates(pages.map((page) => ({ ...page, stopped: stopped.has(addressKey(page.url)) })), a.url, a.at);
+    const candidates = linkBackCandidates(pages, a.url, a.at);
     return await persistAssessed(a.siteId, candidates, a.at);
   } catch (error) {
     console.error(JSON.stringify({ event: "link_back_plan_failed", siteId: a.siteId, message: String(error) }));
@@ -701,12 +700,7 @@ export async function planMovedLinks(a: { siteId: string; from: readonly string[
   try {
     const store = opportunityStore();
     const pages = await store.refreshPages(a.siteId);
-    const stopped = await stoppedRefreshes(a.siteId);
-    const candidates = movedLinkCandidates(
-      pages.map((page) => ({ ...page, stopped: stopped.has(addressKey(page.url)) })),
-      a,
-      a.at
-    );
+    const candidates = movedLinkCandidates(pages, a, a.at);
     return await persistAssessed(a.siteId, candidates, a.at);
   } catch (error) {
     console.error(JSON.stringify({ event: "moved_link_plan_failed", siteId: a.siteId, message: String(error) }));
@@ -742,9 +736,7 @@ export async function planStructureRefreshes(a: { siteId: string; at: Date }): P
     const store = opportunityStore();
     const pages = await store.refreshPages(a.siteId);
     if (pages.length === 0) return 0;
-    const stopped = await stoppedRefreshes(a.siteId);
-    const held = pages.map((page) => ({ ...page, stopped: stopped.has(addressKey(page.url)) }));
-    const candidates = [...stalePriceCandidates(held, a.at), ...structureCandidates(held, a.at)];
+    const candidates = [...stalePriceCandidates(pages, a.at), ...structureCandidates(pages, a.at)];
     return await persistAssessed(a.siteId, candidates, a.at);
   } catch (error) {
     console.error(JSON.stringify({ event: "structure_plan_failed", siteId: a.siteId, message: String(error) }));

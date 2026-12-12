@@ -4,7 +4,7 @@ import path from "node:path";
 
 const PARTS = {
   // A duplicate: the same-question predicates are cluster.ts's alone to export or call.
-  predicates: { kind: "use", home: ["src/lib/opportunities/cluster.ts"], names: ["oneQuestion", "liveTwin", "oneHead", "alreadyCovered", "closestKnown"], what: "a same-question predicate, which only src/lib/opportunities/cluster.ts may export or call" },
+  predicates: { kind: "use", home: ["src/lib/opportunities/cluster.ts"], names: ["oneQuestion", "liveQuestion", "liveTwin", "oneHead", "alreadyCovered", "closestKnown"], what: "a same-question predicate, which only src/lib/opportunities/cluster.ts may export or call" },
   // §6's refresh floor is compared in derive/known.ts alone; its constant's declaration is no comparison.
   floor: { kind: "ref", home: ["src/lib/opportunities/derive/known.ts"], names: ["REFRESH_MIN_AGE_DAYS"], what: "REFRESH_MIN_AGE_DAYS, which only src/lib/opportunities/derive/known.ts may compare against" },
   // Only Monday's pass ranks: the day, the jobs and the replan read what it committed.
