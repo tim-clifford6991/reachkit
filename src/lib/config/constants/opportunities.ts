@@ -236,8 +236,9 @@ export const IMPROVE_POSITION_BAND = Object.freeze({ min: 4, max: 30 } as const)
 
 /** SPEC §6 (D15): a live page is close to being quoted where it ranks inside
  *  this band for its target, inclusive, or an answer to a tracked prompt
- *  cited it inside `ANSWER_RATE_WEEKS`. Its update has first claim on a day. */
-export const CLOSE_PAGE_POSITION_BAND = Object.freeze({ min: 4, max: 20 } as const); // §6
+ *  cited it inside `ANSWER_RATE_WEEKS`. Its update has first claim on a day. A search Google shows it for that is its
+ *  own question counts with `impressions` over 28 days. */
+export const CLOSE_PAGE_POSITION_BAND = Object.freeze({ min: 4, max: 20, impressions: 20 } as const); // §6
 
 /** What "page thin" means, in the unit the parser measures
  *  (`OnPageFacts.visibleChars`). Chosen: §7 states the trigger and no number.

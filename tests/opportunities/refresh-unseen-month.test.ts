@@ -81,7 +81,7 @@ beforeEach(() => {
   setOpportunityStore({
     ...memoryStore(state),
     async refreshInputs(): Promise<RefreshInputs> {
-      return { pages: [UNFOUND, STRONG, NEXT], pools: { market: [], searches: [], ranked: [] } };
+      return { pages: [UNFOUND, STRONG, NEXT], pools: { market: [], searches: [] } };
     },
   });
   setGenerateStore(generateMemory());
