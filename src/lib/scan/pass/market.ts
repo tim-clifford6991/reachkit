@@ -19,6 +19,7 @@ import { searchFootprintOf, type ThinFootprint } from "../search-footprint";
 import { attempt, failed, localeOfPass, ownRankedValue, poolOf, type StageArgs, type StageFailure, untyped } from "./sections";
 import { holdsTown, inPlace, outOfPlace, townFromPage } from "./place";
 import { sizeTrackedRivals } from "./rivals";
+import { provenBeforeBuying } from "@/lib/market/footprint";
 
 /** What the profile call reads (§6.7 step 1): the site's own home and pricing text, or `null` where there is none.
  *  A site bot protection kept the reader off, whose home page did not answer in time or says nothing of what it sells has no text of its own;
@@ -209,12 +210,13 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   const boughtWithFirst = (seed: string): boolean => withFirst.some((x) => x.trim().toLowerCase() === seed.toLowerCase());
   const leading = seeds.slice(1).findIndex((seed) => !boughtWithFirst(seed));
   const upfront = Math.min(leading === -1 ? seeds.length - 1 : leading, a.parameters.extraSeeds);
-  // The site's own footprint, read before any market is bought: each suggestions purchase asks only for rows inside its window,
-  // and selection never takes a search outsized for it (SPEC §6 right-sizing).
+  // The site's footprint, read before any market is bought: each suggestions purchase asks only for rows inside its window,
+  // and selection never takes a search outsized for it (SPEC §0 *Footprint*).
   const ownRanked = ownRankedValue(measurement.ownRanked);
-  if (bounds.stopNow() !== null) return;
+  const proven = await provenBeforeBuying({ ...(a.siteId === undefined ? {} : { siteId: a.siteId }), domain: a.domain, profile: selecting, market: sections.market, ranked: measurement.ownRankedRows, at: a.startedAt });
+  if (abandoned() || bounds.stopNow() !== null) return;
   const market = await attempt("reading_your_market", () =>
-    deriveMarketSet(cost, { seeds: seeds.slice(0, 1 + upfront), ownRanked, locale: localeOfPass(a) })
+    deriveMarketSet(cost, { seeds: seeds.slice(0, 1 + upfront), ownRanked, proven, locale: localeOfPass(a) })
   );
   if (abandoned()) return;
   // Suggestions that did not come back are not the end of the market: the site's ranked rows and any rival's are the pool selection widens into,
@@ -249,6 +251,7 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
           suggestions: rows.kind === "unmeasured" ? [] : rows.value,
           pool: poolOf(sections),
           ownRanked,
+          proven,
           ...category(),
           ...(floors === undefined ? {} : { floors }),
           limit: wanted,
@@ -284,7 +287,7 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
     return phrase(a, abandoned);
   };
 
-  sections.selected = spread((limit) => selectTwelve({ profile: selecting, market: [...bought], ownRanked, ...category(), limit }));
+  sections.selected = spread((limit) => selectTwelve({ profile: selecting, market: [...bought], ownRanked, proven, ...category(), limit }));
   if (!isShort(sections.selected)) return judgeThenPhrase();
 
   // Short. Widen in SPEC §6's order, stopping as soon as twelve survive:
@@ -307,7 +310,7 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
     if (readEnough() || bounds.stopNow() !== null) break;
     // Widening never spends what the questions already held are asked with.
     if (!affordsSeed({ remainingCents: bounds.remainingCents(), selected: held() })) break;
-    const more = await attempt("reading_your_market", () => deriveMarketSet(cost, { seeds: [seed], ownRanked, locale: localeOfPass(a) }));
+    const more = await attempt("reading_your_market", () => deriveMarketSet(cost, { seeds: [seed], ownRanked, proven, locale: localeOfPass(a) }));
     if (abandoned()) return;
     if (failed(more)) break;
     sections.marketRows = joinMarketSets(sections.marketRows, more);

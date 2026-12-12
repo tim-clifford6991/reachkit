@@ -23,10 +23,10 @@ const FIXTURE = JSON.parse(
   readFileSync(path.join(__dirname, "fixtures/market-set.json"), "utf8")
 ) as { profile: Profile; market: SuggestionRow[] };
 const PROFILE = FIXTURE.profile;
-/** An established site: 30,000 ranked keywords puts the demand ceiling
- *  (`qualifyingDemand`) far above every fixture search, so these suites
- *  read selection's other rules alone. */
+/** An established site: 30,000 ranked keywords and a proven search of 30,000 put both ceilings far above every fixture
+ *  search, so these suites read selection's other rules alone. */
 const OWN_RANKED = 30_000;
+const PROVEN = 30_000;
 
 beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => {});
@@ -69,8 +69,8 @@ describe("the pool and the steps", () => {
       { keyword: "appcues pricing", volume: 90000, rival: "appcues.com" },
       { keyword: "onboarding", volume: 50000, rival: null },
     ];
-    expect(selectWidened({ profile: PROFILE, ownRanked: OWN_RANKED, suggestions: FIXTURE.market, pool })).toEqual(
-      selectTwelve({ profile: PROFILE, ownRanked: OWN_RANKED, market: FIXTURE.market })
+    expect(selectWidened({ profile: PROFILE, ownRanked: OWN_RANKED, proven: PROVEN, suggestions: FIXTURE.market, pool })).toEqual(
+      selectTwelve({ profile: PROFILE, ownRanked: OWN_RANKED, proven: PROVEN, market: FIXTURE.market })
     );
   });
 
@@ -92,7 +92,7 @@ describe("the pool and the steps", () => {
       { keyword: "product tour tool", volume: 10 },
       { keyword: "walkthrough software", volume: 9 },
     ];
-    const selected = selectWidened({ profile: PROFILE, ownRanked: OWN_RANKED, suggestions, pool: [] });
+    const selected = selectWidened({ profile: PROFILE, ownRanked: OWN_RANKED, proven: PROVEN, suggestions, pool: [] });
     expect(selected.map((s) => [s.keyword, s.floor])).toEqual(
       expect.arrayContaining([
         ["user onboarding software", 50],
@@ -105,14 +105,14 @@ describe("the pool and the steps", () => {
   });
 
   it("stops at the first step that reaches twelve", () => {
-    const eleven = selectTwelve({ profile: PROFILE, ownRanked: OWN_RANKED, market: FIXTURE.market })
+    const eleven = selectTwelve({ profile: PROFILE, ownRanked: OWN_RANKED, proven: PROVEN, market: FIXTURE.market })
       .slice(0, 11)
       .map((s) => ({ keyword: s.keyword, volume: s.volume }));
-    expect(selectTwelve({ profile: PROFILE, ownRanked: OWN_RANKED, market: eleven })).toHaveLength(11);
+    expect(selectTwelve({ profile: PROFILE, ownRanked: OWN_RANKED, proven: PROVEN, market: eleven })).toHaveLength(11);
 
     const selected = selectWidened({
       profile: PROFILE,
-      ownRanked: OWN_RANKED,
+      ownRanked: OWN_RANKED, proven: PROVEN,
       suggestions: [...eleven, { keyword: "tooltip software", volume: 25 }, { keyword: "signup checklist", volume: 12 }],
       pool: [],
     });
@@ -124,21 +124,22 @@ describe("the pool and the steps", () => {
 
 describe("widening under the demand ceiling (issue 830)", () => {
   it("a head term a small site cannot win takes no slot, so widening keeps reading until right-sized searches fill it", () => {
-    const eleven = selectTwelve({ profile: PROFILE, ownRanked: OWN_RANKED, market: FIXTURE.market })
-      .filter((s) => s.volume <= qualifyingDemand(3))
+    const eleven = selectTwelve({ profile: PROFILE, ownRanked: OWN_RANKED, proven: PROVEN, market: FIXTURE.market })
+      .filter((s) => s.volume <= qualifyingDemand(0))
       .map((s) => ({ keyword: s.keyword, volume: s.volume }));
     const suggestions = [...eleven, { keyword: "user onboarding software", volume: 22_000 }];
 
     const selected = selectWidened({
       profile: PROFILE,
       ownRanked: 3,
+      proven: 0,
       suggestions,
       pool: [{ keyword: "onboarding tooltip", volume: 20, rival: null }],
     });
 
     expect(selected.map((s) => s.keyword)).not.toContain("user onboarding software");
     expect(selected.map((s) => s.keyword)).toContain("onboarding tooltip");
-    for (const search of selected) expect(search.volume).toBeLessThanOrEqual(qualifyingDemand(3));
+    for (const search of selected) expect(search.volume).toBeLessThanOrEqual(qualifyingDemand(0));
   });
 });
 
@@ -157,7 +158,7 @@ describe("a category corrected at setup re-derives with the same pool and steps"
   it("a thin stored market yields questions where the 50/mo cut yielded none", () => {
     const carried = derivableMarket({
       profile: PROFILE,
-      ownRanked: OWN_RANKED,
+      ownRanked: OWN_RANKED, proven: PROVEN,
       suggestions: [
         { keyword: "employee scheduling app", volume: 20 },
         { keyword: "shift planner", volume: 4 },

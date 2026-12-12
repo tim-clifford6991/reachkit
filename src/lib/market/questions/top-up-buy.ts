@@ -31,7 +31,7 @@ export interface TopUpBought {
 /** Suggestions on up to `TOPUP_SEEDS` new seeds, then one overview of the searches still unpriced, stopping once `enough`. */
 export async function buyTopUp(
   c: CostContext,
-  a: { seeds: readonly string[]; ownRanked: number; locale: Locale; enough: (bought: TopUpBought) => boolean; unpriced: (bought: TopUpBought) => readonly string[] }
+  a: { seeds: readonly string[]; ownRanked: number; proven: number; locale: Locale; enough: (bought: TopUpBought) => boolean; unpriced: (bought: TopUpBought) => readonly string[] }
 ): Promise<TopUpBought> {
   const out: TopUpBought = { suggestions: [], volumes: {}, seeds: [], cents: 0 };
   const room = () => CAPS.WEEK_C - WEEK_AFTER_C - c.spentCents();
@@ -42,7 +42,7 @@ export async function buyTopUp(
       break;
     }
     const before = c.spentCents();
-    const read = await keywordSuggestions(c, { seed, rows: VENDOR.suggestionsRows, volume: suggestionsWindow(a.ownRanked), locale: a.locale });
+    const read = await keywordSuggestions(c, { seed, rows: VENDOR.suggestionsRows, volume: suggestionsWindow(a.ownRanked, a.proven), locale: a.locale });
     if (c.degraded()) {
       out.degraded = "spend_ceiling";
       break;

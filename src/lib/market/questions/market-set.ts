@@ -91,9 +91,9 @@ export interface MarketSet {
  */
 export async function deriveMarketSet(
   c: CostContext,
-  a: { seeds: string[]; ownRanked: number; locale: Locale }
+  a: { seeds: string[]; ownRanked: number; proven: number; locale: Locale }
 ): Promise<Measured<SuggestionRow[]>> {
-  const volume = suggestionsWindow(a.ownRanked);
+  const volume = suggestionsWindow(a.ownRanked, a.proven);
   const rows: SuggestionRow[] = [];
   const seen = new Set<string>();
   let anyMeasured = false;
@@ -122,16 +122,15 @@ export async function deriveMarketSet(
 
 /**
  * The window every suggestions purchase asks the vendor for (issue 846):
- * from the lowest volume step a pass may walk down to, up to the demand
- * ceiling right-sizing allows this site (SPEC §6, issue 830). Bought
- * without it, the vendor's top rows by volume in an established category
- * are all outsized, and selection is left with nothing it may use.
- * Selection still applies its own floor and ceiling to every row.
+ * from the lowest volume step a pass may walk down to, up to the proven limit
+ * (SPEC §0 *Footprint*). A purchase returns its rows largest first at one
+ * price, so the bound keeps the long tail in them; it decides only which rows
+ * a capped call returns, and searches above it still arrive from other rows.
  */
-export function suggestionsWindow(ownRanked: number): VolumeWindow {
+export function suggestionsWindow(ownRanked: number, proven: number): VolumeWindow {
   return {
     min: SELECTION.volumeSteps[SELECTION.volumeSteps.length - 1]!,
-    max: qualifyingDemand(ownRanked),
+    max: qualifyingDemand(proven),
     // Issue 858: no harder than the site's difficulty ceiling, so the rows
     // bought are ones a site of this footprint can win.
     maxDifficulty: difficultyCeiling(ownRanked),

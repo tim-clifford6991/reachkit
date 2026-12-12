@@ -103,7 +103,7 @@ describe("the twelve hold the market's own searches", () => {
   ];
 
   it("measures the searched terms at their own volume beside the long-tail searches, and nothing off the market", () => {
-    const selected = selectTwelve({ profile: P, market: rows, ownRanked: 0, category: PLUMBER.category, measured: measuredMarketOf(PLUMBER)! });
+    const selected = selectTwelve({ profile: P, market: rows, ownRanked: 0, proven: 0, category: PLUMBER.category, measured: measuredMarketOf(PLUMBER)! });
     const keywords = selected.map((s) => s.keyword);
     expect(keywords).toEqual(expect.arrayContaining(["emergency plumber", "boiler repair", "24 hour plumber", "how to fix a leaking boiler", "emergency boiler repair cost"]));
     expect(keywords).not.toContain("plumbing supplies near me");
@@ -111,7 +111,7 @@ describe("the twelve hold the market's own searches", () => {
   });
 
   it("selects as it always did for a site with no market", () => {
-    const selected = selectTwelve({ profile: P, market: rows, ownRanked: 0, category: "Emergency plumbing" });
+    const selected = selectTwelve({ profile: P, market: rows, ownRanked: 0, proven: 0, category: "Emergency plumbing" });
     expect(selected.map((s) => s.keyword)).toContain("plumbing supplies near me");
     expect(selected.some((s) => s.term === true)).toBe(false);
   });

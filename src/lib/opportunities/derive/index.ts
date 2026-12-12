@@ -20,6 +20,7 @@ import { fixCandidates } from "./fix";
 import { improveCandidates } from "./improve";
 import { brandTokensOf, clusterKey, collapse, queryKey, topTenRowsOf, topTensOf, type Dismissal } from "../cluster";
 import { rebandFor } from "../readiness";
+import { provenVolume } from "../winnability/bars";
 import { opportunityStore, readOpportunity, type DismissedSearch } from "../store";
 import { persist } from "./persist";
 import { judgeSameQuestion, LIVE_ASK_BATCH, liveAsk } from "./same-question";
@@ -403,7 +404,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     live: firstLive,
     ...(measuredOwnRanked === null
       ? {}
-      : { today: (row: Opportunity) => rebandFor(row, measuredOwnRanked) }),
+      : { today: (row: Opportunity) => rebandFor(row, measuredOwnRanked, provenVolume(a.report)) }),
   });
   if (topUp !== undefined) keptAfterCollapse(topUp, addedUp, plan.insert);
   // Every survivor is written before any loser is dismissed, so a failure part-way dismisses no topic.

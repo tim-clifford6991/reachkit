@@ -11,6 +11,7 @@ import { measured } from "@/lib/measure/measured";
 import type { StoredReport } from "@/lib/scan/report";
 import type { InventoryRow } from "@/lib/site-profile/types";
 import { rightSizedBand } from "../winnability/band";
+import { provenVolume } from "../winnability/bars";
 import { rankedCountsFor, type RankedCounts } from "../winnability/counts";
 import { FAMILY_OF, noRejections, type Evidence, type Shortfall } from "../types";
 import { canonicalUrl } from "@/lib/measure/page-reading";
@@ -137,7 +138,9 @@ export function improveCandidates(a: ImproveInput): DerivationResult {
     const band = row.position <= CLOSE_PAGE_POSITION_BAND.max ? "winnable" : rightSizedBand({
       top10RankedCounts: rankedCountsFor((resolvedRows(serp.organic) ?? []).map((organic) => registrableDomain(organic.domain) ?? organic.domain), a.rankedCounts, at),
       ownRanked: a.ownRanked,
+      proven: provenVolume(report),
       volume: question.search.volume,
+      difficulty: question.search.difficulty ?? null,
     });
 
     const volume = measured(question.search.volume, at);

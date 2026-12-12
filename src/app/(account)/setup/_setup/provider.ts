@@ -363,7 +363,7 @@ async function readQuestionsFor(domain: string): Promise<SetupQuestions | null> 
   const report = await storedReportFor(domain);
   const rows = report?.aiAnswers?.rows ?? [];
   if (report === null || rows.length === 0) return null;
-  const { derivableMarket } = await import("@/lib/market/questions/rederive");
+  const [{ derivableMarket }, { provenVolume }] = await Promise.all([import("@/lib/market/questions/rederive"), import("@/lib/opportunities/winnability/bars")]);
   return {
     scanId: report.scanId,
     items: rows.map((row) => row.question),
@@ -372,9 +372,9 @@ async function readQuestionsFor(domain: string): Promise<SetupQuestions | null> 
         ? null
         : derivableMarket({
             ...report.market.value,
-            // The cold-start 0 where the scan could not count — the same
-            // reading the pass selected under (issue 830).
+            // The readings the pass selected under; an unmeasured count is the cold-start 0.
             ownRanked: report.ownRanked.kind === "unmeasured" ? 0 : report.ownRanked.value,
+            proven: provenVolume(report),
           }),
   };
 }

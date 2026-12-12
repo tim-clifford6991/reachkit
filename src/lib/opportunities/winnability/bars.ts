@@ -5,12 +5,7 @@
 // the qualifying bar. The band inside it — Winnable rather than Reach — is
 // the same shape one notch tighter, `max(100, 2× customer's)`.
 //
-// Both take one number and nothing else: no site id, no options object, no
-// configuration. The threshold applied to one customer is therefore
-// identical to the threshold applied to every other by construction, since
-// there is no argument through which a per-customer bar could arrive.
-// Tuning the engine per customer is a §17 non-goal; this is what makes it
-// unrepresentable rather than merely discouraged.
+// Each bar takes one number and nothing else, so no per-customer bar can arrive (tuning per customer is a §17 non-goal).
 //
 // The numbers are `WINNABILITY`'s and are imported, never restated.
 import { WINNABILITY } from "@/lib/config/constants";
@@ -31,23 +26,21 @@ export function winnableBar(ownRanked: number): number {
   return Math.max(WINNABILITY.nearFloor, WINNABILITY.nearMultiple * ownRanked);
 }
 
-// The demand side of the right-sizing law (SPEC §6, 2026-09-16, #779). The
-// same shape as the two bars above, over a search's monthly volume instead
-// of a rival's ranked count: a search bigger than this is outsized for the
-// site, however small the domains that rank for it today.
+// The demand side (SPEC §0 *Footprint*): over a search's monthly volume, scaled by the biggest search the site has proven,
+// so a site is offered what it has shown it can place for. Read only where the vendor measured no difficulty.
 
-/** `max(300, 10 × ownRanked)` searches a month — the most demand a target
- *  may carry and still be offered at all. */
-export function qualifyingDemand(ownRanked: number): number {
-  return Math.max(WINNABILITY.demandFloor, WINNABILITY.demandMultiple * ownRanked);
+/** `max(300, 4 × proven)` searches a month: above it, a search of unmeasured difficulty is outsized. */
+export function qualifyingDemand(proven: number): number {
+  return Math.max(WINNABILITY.demandFloor, WINNABILITY.provenMultiple * proven);
 }
 
-/** `max(100, 2 × ownRanked)` searches a month — the demand under which a
- *  target is Winnable rather than Reach, so a small site's ranking prefers
- *  its small, specific searches. */
-export function winnableDemand(ownRanked: number): number {
-  return Math.max(WINNABILITY.demandNearFloor, WINNABILITY.demandNearMultiple * ownRanked);
+/** `max(100, proven)` searches a month: the demand under which a target is Winnable rather than Reach. */
+export function winnableDemand(proven: number): number {
+  return Math.max(WINNABILITY.demandNearFloor, proven);
 }
+
+/** The proven volume a report stored; 0 on a report stored before it was kept. */
+export const provenVolume = (report: { proven?: { volume: number } | null } | null | undefined): number => report?.proven?.volume ?? 0;
 
 // The difficulty side (SPEC §6, owner walk 2026-09-17, issue 858). Volume
 // alone let a 1 000/mo head term owned by zapier.com through for a site

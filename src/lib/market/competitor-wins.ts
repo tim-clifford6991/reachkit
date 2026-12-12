@@ -11,8 +11,8 @@ import type { RankedRow } from "@/lib/vendors/dataforseo/types";
 import { queryKey } from "@/lib/opportunities/cluster";
 import { closestPrompt } from "@/lib/opportunities/intent";
 import { askedOnMarket, rivalBrandOnly, type AskedTopic, type ProposedTopic } from "@/lib/opportunities/derive/topics";
-import { demandBand, difficultyBand } from "@/lib/opportunities/winnability/band";
-import { qualifyingDemand } from "@/lib/opportunities/winnability/bars";
+import { searchBand } from "@/lib/opportunities/winnability/band";
+import { provenVolume } from "@/lib/opportunities/winnability/bars";
 
 /** A competitor's place on a search counts down to here; the site's absence is read against the same. */
 const RANKED_PLACE_MAX = 20;
@@ -112,8 +112,7 @@ export function competitorWins(a: {
   const ownRanked = a.ownRanked.kind === "unmeasured" ? 0 : a.ownRanked.value;
   const wins = [...a.ranked].filter(([domain]) => competitors.has(registrableDomain(domain) ?? domain)).flatMap(([domain, rows]) =>
     rows.flatMap((row) => {
-      const band = difficultyBand({ difficulty: row.difficulty, ownRanked }) ?? demandBand({ volume: row.searchVolume, ownRanked });
-      const sized = row.searchVolume <= qualifyingDemand(ownRanked) && band !== "not-yet";
+      const sized = searchBand({ volume: row.searchVolume, difficulty: row.difficulty, ownRanked, proven: provenVolume(a.report) }) !== "not-yet";
       const absent = row.position <= RANKED_PLACE_MAX ? siteAbsent(queryKey(row.keyword), a) : null;
       return absent === null ? [] : [{ row, domain, absent, sized }];
     })

@@ -22,6 +22,7 @@ import type { RivalCandidate } from "@/lib/market/rivals/derive";
 import type { RivalSize } from "@/lib/market/rivals/size";
 import type { PresenceCard } from "@/lib/market/rivals/presence";
 import type { Measured } from "@/lib/measure/measured";
+import type { Proven } from "@/lib/market/footprint";
 import type { OnPageFacts } from "@/lib/measure/parse";
 import type { GeneratedText } from "@/lib/presentation/generated";
 import type { Verdict } from "@/lib/measure/verdict";
@@ -173,8 +174,7 @@ export interface FreePageSection {
 /** What `GET /scan/{domain}` renders. One date governs the whole blob:
  *  `verdict.measuredAt` — every figure under it is that scan's. */
 export interface StoredReport {
-  /** The blob is versioned; readers branch on nothing else. */
-  version: number;
+  version: number; // the blob is versioned; readers branch on nothing else
   scanId: string;
   /** The one canonical domain key. */
   domain: CanonicalDomain;
@@ -204,8 +204,7 @@ export interface StoredReport {
   /** The twelve, with the selected search each was phrased from: the measurement the opportunity ranking and the paid pass's frozen set read.
    *  `aiAnswers.rows[].question` is its projection, not a second home. */
   questions: Measured<Question[]>;
-  /** The bought top-tens, one per question, in question order. Every card
-   *  above was counted over exactly these. */
+  /** The bought top-tens, one per question, in question order. Every card above was counted over exactly these. */
   serps: readonly Measured<SerpResult>[];
   rivals: Measured<RivalCandidate[]>;
   /** §6.6's sizing, one entry per rival sized, read only by §7's winnability through `rankedCountsFromSizes`.
@@ -217,8 +216,9 @@ export interface StoredReport {
   /** The rows `ownRanked` counts: each search the customer ranks for, its position and url, bought once. Improve reads its update candidates here.
    *  Empty where the call failed, and on reports before it was kept. */
   ownRankedRows: readonly RankedRow[];
-  /** §6.6's platform partition — the "sources" half. Stored, not rendered
-   *  in MVP. */
+  /** The biggest search the site has proven this pass (§0 *Footprint*), never below the last; absent on an older report, read as 0. */
+  proven?: Proven | null;
+  /** §6.6's platform partition — the "sources" half. Stored, not rendered in MVP. */
   sources: readonly string[];
   onPage: Measured<OnPageFacts>;
   robots: Measured<RobotsPolicy>;

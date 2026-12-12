@@ -33,7 +33,7 @@ vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit)
 const { withCostContext } = await import("@/lib/costs");
 const { buyTopUp, topUpSpend } = await import("@/lib/market/questions/top-up-buy");
 const buy = (c: Parameters<typeof buyTopUp>[0]) =>
-  buyTopUp(c, { seeds: ["plumber", "emergency plumber"], ownRanked: 0, locale: DEFAULT_LOCALE, enough: (b) => b.seeds.length >= 1, unpriced: () => [] });
+  buyTopUp(c, { seeds: ["plumber", "emergency plumber"], ownRanked: 0, proven: 0, locale: DEFAULT_LOCALE, enough: (b) => b.seeds.length >= 1, unpriced: () => [] });
 
 beforeEach(() => {
   calls.vendor.length = 0;

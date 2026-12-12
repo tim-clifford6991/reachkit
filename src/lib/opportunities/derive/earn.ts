@@ -31,6 +31,7 @@ import { measured } from "@/lib/measure/measured";
 import { measuredLocale } from "@/lib/locale/locales";
 import type { StoredReport } from "@/lib/scan/report";
 import { assess, bandOf } from "../winnability/band";
+import { provenVolume } from "../winnability/bars";
 import { rankedCountsFor, type RankedCounts } from "../winnability/counts";
 import { FAMILY_OF, noRejections, type EarnAsset, type Evidence } from "../types";
 import { emptyDerivation, slugify, trendRead, type Candidate, type DerivationResult } from "./candidate";
@@ -110,6 +111,7 @@ export function earnCandidates(a: EarnInput): DerivationResult {
         at
       ),
       ownRanked: a.ownRanked,
+      proven: provenVolume(report),
       volume: question.search.volume,
       difficulty: question.search.difficulty ?? null,
     });

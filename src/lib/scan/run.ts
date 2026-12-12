@@ -24,6 +24,7 @@ import { adoptClaimedRow, claimPassRow } from "./pass/row";
 import { runStages } from "./pass/sequence";
 import { offeredCard } from "@/lib/mail/leads/writer";
 import { composeReport, score } from "./pass/compose";
+import { provenForPass } from "@/lib/market/footprint";
 export { TIER_PARAMETERS } from "./pass/tier";
 export { claimOnboardingPass } from "./pass/row";
 
@@ -209,6 +210,8 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
     correctionState,
     ...(retry === undefined ? {} : { carried: retry.report }),
   });
+  // Stored once per pass, before the card that is sized by it.
+  composed.report.proven = await provenForPass({ ...(a.siteId === undefined ? {} : { siteId: a.siteId }), report: composed.report, market: sections.market }).catch(() => null);
   // Worked out once, while this pass's text is stored, so a report view reads the card and walks nothing.
   composed.report.freePage = await offeredCard(composed.report);
 

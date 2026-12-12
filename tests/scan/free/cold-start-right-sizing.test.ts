@@ -276,7 +276,7 @@ describe("a cold-start site's free report asks right-sized questions (issue 858)
       expect(request.task.filters).toEqual([
         ["keyword_info.search_volume", ">=", 10],
         "and",
-        ["keyword_info.search_volume", "<=", qualifyingDemand(OWN_RANKED)],
+        ["keyword_info.search_volume", "<=", qualifyingDemand(0)],
         "and",
         [
           ["keyword_properties.keyword_difficulty", "<=", difficultyCeiling(OWN_RANKED)],
@@ -294,7 +294,7 @@ describe("a cold-start site's free report asks right-sized questions (issue 858)
     expect(searches.length).toBeGreaterThan(0);
     for (const head of HEAD_TERMS) expect(searches.map((s) => s.keyword)).not.toContain(head);
     for (const search of searches) {
-      expect(search.volume).toBeLessThanOrEqual(qualifyingDemand(OWN_RANKED));
+      expect(search.volume).toBeLessThanOrEqual(qualifyingDemand(0));
       if (search.difficulty !== undefined) expect(search.difficulty).toBeLessThanOrEqual(difficultyCeiling(OWN_RANKED));
     }
     // Long-tail leads: the first question is a specific search of 3+ words.

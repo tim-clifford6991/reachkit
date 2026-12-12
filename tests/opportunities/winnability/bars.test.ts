@@ -58,16 +58,12 @@ describe("the bar takes one number and nothing else", () => {
   });
 });
 
-describe("the demand ceilings scale with the site's own footprint (SPEC §6, 2026-09-16)", () => {
+describe("the demand ceilings scale with the site's proven search (SPEC §0 Footprint)", () => {
   it("read the pins, and the winnable ceiling sits strictly inside the qualifying one", () => {
-    for (const ownRanked of [0, 3, 99, 100, 500, 30_000]) {
-      expect(qualifyingDemand(ownRanked)).toBe(
-        Math.max(WINNABILITY.demandFloor, WINNABILITY.demandMultiple * ownRanked)
-      );
-      expect(winnableDemand(ownRanked)).toBe(
-        Math.max(WINNABILITY.demandNearFloor, WINNABILITY.demandNearMultiple * ownRanked)
-      );
-      expect(winnableDemand(ownRanked)).toBeLessThan(qualifyingDemand(ownRanked));
+    for (const proven of [0, 3, 99, 100, 320, 30_000]) {
+      expect(qualifyingDemand(proven)).toBe(Math.max(WINNABILITY.demandFloor, WINNABILITY.provenMultiple * proven));
+      expect(winnableDemand(proven)).toBe(Math.max(WINNABILITY.demandNearFloor, proven));
+      expect(winnableDemand(proven)).toBeLessThan(qualifyingDemand(proven));
     }
   });
 });

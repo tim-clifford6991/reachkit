@@ -127,38 +127,25 @@ export const PLATFORM_DOMAINS = Object.freeze([
 ] as const);
 
 /** SPEC §6, right-sizing law: a target is offered only if it is winnable *for
- *  this site's presence*. Two proportions, both scaled by the site's own
- *  ranked count (its footprint, §0):
+ *  this site's presence*:
  *
  *  - **Competition** — `qualify*` / `near*`: at least one top-ten domain ranks
  *    for no more than `max(500, 5 × own)` keywords (Reach), `max(100, 2 × own)`
  *    (Winnable). Rivals' sizes against the site's own.
- *  - **Demand** — `demand*`: the search itself is no bigger than
- *    `max(300, 10 × own)` searches a month (Reach), `max(100, 2 × own)`
- *    (Winnable). Above the first it is outsized for the site and refused for
- *    every Write and Earn type — a site that ranks for three keywords is
- *    offered a 20/mo long-tail answer, never a 50,000/mo head term; a site
- *    that ranks for 30,000 is. The floors keep a site ranking for nothing
- *    supplied with small targets (the thin-market steps read down to 10/mo).
- *
- *  A target's band is the lower of the two. Competition still gates only
- *  `keyword_page`; demand gates every new target. Improve reads competition
- *  only — the site already ranks for that search.
- *
+ *  - **Demand** — `demand*`, `provenMultiple`: where the vendor measured no difficulty, the search is no bigger than
+ *    `max(300, 4 × proven)` searches a month (Reach), `max(100, proven)` (Winnable), where `proven` is the biggest
+ *    search a page of the site shows for at place 20 or better (§0 *Footprint*). Above the first it is outsized: ranked
+ *    lower, never dropped. A measured difficulty decides alone, and volume only lifts rank.
  *  - **Difficulty** — `difficulty*`: the vendor's own keyword difficulty
  *    (0–100, "difficulty of ranking in the first top-10 organic results", log
  *    scale) may be no higher than `30 + 10 × log10(1 + own)` (Reach),
  *    `15 + 10 × log10(1 + own)` (Winnable), never above 100. A search harder
- *    than the first is outsized exactly as a search too big is. Where the
- *    vendor gives no difficulty the search is read on volume and competition
- *    alone.
+ *    than the first is outsized.
  *
- *  The cold-start demand floors are low enough that a broad head term is never
- *  offered to a site ranking for three keywords. The numbers are
- *  owner-correctable defaults. */
+ *  The numbers are owner-correctable defaults. */
 export const WINNABILITY = Object.freeze({
   qualifyFloor: 500, qualifyMultiple: 5, nearFloor: 100, nearMultiple: 2,
-  demandFloor: 300, demandMultiple: 10, demandNearFloor: 100, demandNearMultiple: 2,
+  demandFloor: 300, provenMultiple: 4, demandNearFloor: 100,
   difficultyFloor: 30, difficultyNearFloor: 15, difficultyPerDecade: 10, difficultyMax: 100,
 } as const);
 

@@ -26,6 +26,7 @@ import { holderOf, sourceReadingOf, writeCandidates } from "./derive/write";
 import { OUTSIZED, type Opportunity, type Winnability } from "./types";
 import { pointsOf, volumeOrder } from "./rank/points";
 import { demandBand } from "./winnability/band";
+import { provenVolume } from "./winnability/bars";
 import { rankedCountsFromSizes } from "./winnability/counts";
 
 const BAND_ORDER: Readonly<Record<Winnability, number>> = Object.freeze({ winnable: 0, reach: 1, "not-yet": 2 });
@@ -62,7 +63,7 @@ export function rankedFreePages(report: Omit<StoredReport, "freePage">): Candida
       // A keyword page over a top ten no one sized is not offered, nor is an outsized search.
       const unsized = candidate.evidence.family === "write" && candidate.evidence.target?.topTen !== undefined;
       const unread = !sized && candidate.type === "keyword_page" && unsized;
-      const band: Winnability = sized || unread || (candidate.fitBand === OUTSIZED && !unsized) ? (candidate.fitBand ?? OUTSIZED) : demandBand({ volume: volumeOf(candidate), ownRanked });
+      const band: Winnability = sized || unread || (candidate.fitBand === OUTSIZED && !unsized) ? (candidate.fitBand ?? OUTSIZED) : demandBand({ volume: volumeOf(candidate), proven: provenVolume(report) });
       const { points } = pointsOf(candidate, { cited: new Set() });
       return { candidate, band, points, rival: rivalsOnly(candidate.targetQuery) };
     })
