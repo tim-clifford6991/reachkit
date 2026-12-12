@@ -9,6 +9,7 @@ import { localOfReport } from "@/lib/scan/cards";
 import type { StoredReport } from "@/lib/scan/report";
 import type { SerpResult } from "@/lib/vendors/dataforseo/types";
 import { assess, bandOf } from "../winnability/band";
+import { difficultyFootprint, proofOf } from "../winnability/bars";
 import { rankedCountsFor, type RankedCounts } from "../winnability/counts";
 import { FAMILY_OF, noRejections, type Evidence, type OpportunityType, type TopicSource, type WriteRival } from "../types";
 import { emptyDerivation, slugify, trendRead, type Candidate, type DerivationResult } from "./candidate";
@@ -117,7 +118,7 @@ export function writeCandidates(a: WriteInput): DerivationResult {
       at
     );
     // The search's own difficulty reads a top ten the counts could not. Right-sizing ranks and never drops (SPEC §6).
-    const verdict = assess({ top10RankedCounts, ownRanked: a.ownRanked, volume: question.search.volume, difficulty: question.search.difficulty ?? null });
+    const verdict = assess({ top10RankedCounts, ownRanked: a.ownRanked, proven: proofOf(report), volume: question.search.volume, difficulty: question.search.difficulty ?? null });
     const fitBand = bandOf(verdict);
 
     // A top ten made entirely of the customer's own pages is not a gap.
@@ -149,7 +150,7 @@ export function writeCandidates(a: WriteInput): DerivationResult {
       // What this page is optimising for, copied at creation (issue 867).
       target: targetFactsOf({
         difficulty: question.search.difficulty,
-        ownRanked: a.ownRanked,
+        footprint: difficultyFootprint(a.ownRanked, proofOf(report)),
         answerRow: row,
         at,
         unsized: !verdict.qualified && verdict.because === "unmeasured_top10",

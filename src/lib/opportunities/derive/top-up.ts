@@ -12,8 +12,8 @@ import { classifyIntent } from "@/lib/market/questions/select";
 import { malformedSearch } from "@/lib/market/questions/well-formed";
 import type { StoredReport } from "@/lib/scan/report";
 import { brandTokensOf, clusterKey, queryKey, sameTopic, type TopicOf } from "../cluster";
-import { demandBand, difficultyBand } from "../winnability/band";
-import { qualifyingDemand } from "../winnability/bars";
+import { searchBand } from "../winnability/band";
+import { proofOf } from "../winnability/bars";
 import { OUTSIZED, type Winnability } from "../types";
 import { composedSearches, namesOwnOnly, noLongerRelevant, rivalBrandOnly, sourceOf, type AskedTopic, type ProposedTopic } from "./topics";
 
@@ -67,7 +67,7 @@ export async function topUpWithPurchase(spend: TopUpSpend | undefined, a: TopUpA
   const trial = (bought: TopUpBought, unpriced?: string[]) => topUpTopics({ ...a, record: topUpRecord(a.record.have), bought, ...(unpriced === undefined ? {} : { unpriced }) });
   const seeds = profile === null ? [] : seedLadder(profile, a.market?.category, a.market?.synonyms ?? [], marketSeeds(a.market));
   // A purchase that cannot run leaves the week its 0¢ offers, never a failed pass.
-  const bought = await spend((c) => buyTopUp(c, { seeds, ownRanked: a.ownRanked, locale: a.locale, enough: (b) => trial(b).length >= wanted(a), unpriced: (b) => { const out: string[] = []; trial(b, out); return out; } })).catch(() => null);
+  const bought = await spend((c) => buyTopUp(c, { seeds, ownRanked: a.ownRanked, proven: proofOf(a.report), locale: a.locale, enough: (b) => trial(b).length >= wanted(a), unpriced: (b) => { const out: string[] = []; trial(b, out); return out; } })).catch(() => null);
   if (bought === null) {
     a.record.bought = { seeds: [], cents: 0, degraded: "failed" };
     return free;
@@ -111,7 +111,6 @@ export function topUpTopics(a: TopUpArgs): TopUpTopic[] {
   ];
 
   const seen = new Set(a.taken.map(queryKey));
-  const ceiling = qualifyingDemand(a.ownRanked);
   const out: TopUpTopic[] = [];
   const reasonOf = (key: string, read: { volume: number; difficulty: number | null } | undefined): "not_a_topic" | "unmeasured" | Winnability => {
     const named = { market: a.market, own: a.own, rivals: a.rivals };
@@ -120,9 +119,8 @@ export function topUpTopics(a: TopUpArgs): TopUpTopic[] {
       a.unpriced?.push(key);
       return "unmeasured";
     }
-    // A search under the floor ranks by its demand, and one too big for the site ranks last; neither is dropped.
-    const band = difficultyBand({ difficulty: read.difficulty, ownRanked: a.ownRanked }) ?? demandBand({ volume: read.volume, ownRanked: a.ownRanked });
-    return read.volume > ceiling ? OUTSIZED : band;
+    // One too hard or too big for the site ranks last; none is dropped.
+    return searchBand({ ...read, ownRanked: a.ownRanked, proven: proofOf(a.report) });
   };
   for (const offer of offers) {
     const key = queryKey(offer.query);

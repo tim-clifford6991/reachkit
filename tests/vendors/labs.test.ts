@@ -301,11 +301,11 @@ describe('BUILD §6.4 — "Cache windows: own domain 7d · rivals 30d … sugges
 });
 
 describe("keywordSuggestions buys inside the right-sizing window (issue 846)", () => {
-  it("the request for a site ranking for 848 filters search volume to 10–8480, difficulty to its ceiling, and orders by volume, largest first", async () => {
+  it("the request for a site ranking for 848 with a proven search of 2120 filters search volume to 10–8480, difficulty to its ceiling, and orders by volume, largest first", async () => {
     const { suggestionsWindow } = await import("../../src/lib/market/questions/market-set.ts");
     const stub = stubVendorFetch(() => envelope({ items: [] }));
     const { ctx } = fakeCostContext();
-    await labs.keywordSuggestions(ctx, { locale: { country: "US", language: "en" }, seed: "project management software", rows: 50, volume: suggestionsWindow(848) });
+    await labs.keywordSuggestions(ctx, { locale: { country: "US", language: "en" }, seed: "project management software", rows: 50, volume: suggestionsWindow(848, { volume: 2120, count: 0 }) });
 
     expect(stub.tasks[0]).toMatchObject({
       keyword: "project management software",

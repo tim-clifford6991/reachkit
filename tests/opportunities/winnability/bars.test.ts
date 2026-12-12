@@ -2,6 +2,12 @@
 import "../env";
 import { describe, expect, it } from "vitest";
 import { WINNABILITY } from "../../../src/lib/config/constants";
+import { suggestionsWindow } from "@/lib/market/questions/market-set";
+import { difficultyBand } from "@/lib/opportunities/winnability/band";
+import { footprintRows, provenForPass, provenOf, type Proven } from "@/lib/market/footprint";
+import type { Profile } from "@/lib/market/questions/profile";
+import { measured, unmeasured } from "@/lib/measure/measured";
+import type { StoredReport } from "@/lib/scan/report";
 import {
   difficultyCeiling,
   winnableDifficulty,
@@ -58,16 +64,12 @@ describe("the bar takes one number and nothing else", () => {
   });
 });
 
-describe("the demand ceilings scale with the site's own footprint (SPEC §6, 2026-09-16)", () => {
+describe("the demand ceilings scale with the site's proven search (SPEC §0 Footprint)", () => {
   it("read the pins, and the winnable ceiling sits strictly inside the qualifying one", () => {
-    for (const ownRanked of [0, 3, 99, 100, 500, 30_000]) {
-      expect(qualifyingDemand(ownRanked)).toBe(
-        Math.max(WINNABILITY.demandFloor, WINNABILITY.demandMultiple * ownRanked)
-      );
-      expect(winnableDemand(ownRanked)).toBe(
-        Math.max(WINNABILITY.demandNearFloor, WINNABILITY.demandNearMultiple * ownRanked)
-      );
-      expect(winnableDemand(ownRanked)).toBeLessThan(qualifyingDemand(ownRanked));
+    for (const proven of [0, 3, 99, 100, 320, 30_000]) {
+      expect(qualifyingDemand(proven)).toBe(Math.max(WINNABILITY.demandFloor, WINNABILITY.provenMultiple * proven));
+      expect(winnableDemand(proven)).toBe(Math.max(WINNABILITY.demandNearFloor, proven));
+      expect(winnableDemand(proven)).toBeLessThan(qualifyingDemand(proven));
     }
   });
 });
@@ -86,5 +88,72 @@ describe("the difficulty ceilings scale with the site's own footprint (SPEC §6,
       previous = ceiling;
     }
     expect(difficultyCeiling(30_000)).toBeGreaterThan(difficultyCeiling(3));
+  });
+
+  it("the searches a site has proven raise the ceiling the vendor's count alone would set", () => {
+    expect(difficultyBand({ difficulty: 37, ownRanked: 0, proven: { volume: 0, count: 5 } })).toBe("reach");
+    expect(difficultyBand({ difficulty: 37, ownRanked: 0, proven: { volume: 0, count: 0 } })).toBe("not-yet");
+    expect(suggestionsWindow(0, { volume: 0, count: 5 }).maxDifficulty).toBe(38);
+  });
+});
+
+// What a site has proven (SPEC §0 Footprint): read from stored rows only, never from its own name or another market, and never falling.
+const PROOF_AT = new Date("2026-12-12T00:00:00Z");
+const DOMAIN = "acmeplumbing.com";
+const PROFILE: Profile = { category: "plumbing", job: "fix leaks and blocked drains", offeringType: "plumbing", audienceTerms: ["homeowners"], namedRivals: [], vocabulary: ["plumber", "plumbing", "drain"], brandTokens: ["acmeplumbing"] };
+const hit = (domain: string, position: number) => ({ domain, url: `https://${domain}/`, position, title: "" });
+
+/** A plumber with no Search Console: an organic place and a local pack place in its twelve, its own name and another market in its ranked rows. */
+function plumber(): StoredReport {
+  const searches = [{ keyword: "blocked drain plumber", volume: 1300 }, { keyword: "plumber near me", volume: 2400 }];
+  return {
+    domain: DOMAIN,
+    market: measured({ profile: PROFILE, suggestions: [], totalVolume: 0 }, PROOF_AT),
+    questions: measured(searches.map((search) => ({ search })), PROOF_AT),
+    serps: [measured({ organic: [hit("rival.example", 1), hit(DOMAIN, 4)], localPack: [] }, PROOF_AT), measured({ organic: [hit("rival.example", 1)], localPack: [hit(DOMAIN, 1)] }, PROOF_AT)],
+    ownRankedRows: [
+      { keyword: "acmeplumbing reviews", position: 1, searchVolume: 5000, url: `https://${DOMAIN}/` },
+      { keyword: "cheap flights to austin", position: 2, searchVolume: 90_000, url: `https://${DOMAIN}/blog` },
+    ],
+    pageQuestions: null,
+  } as unknown as StoredReport;
+}
+
+const NEW_SITE = { ...plumber(), questions: unmeasured("not_attempted", PROOF_AT), serps: [], ownRankedRows: [] } as StoredReport;
+const rows = (report: StoredReport) => footprintRows({ report, market: null, readings: [] });
+
+describe("the proof", () => {
+  it("a site with no Search Console gets its figure from its stored results pages, a local pack place included", () => {
+    const proven = provenOf(rows(plumber()), null);
+    expect(proven).toEqual({ volume: 2400, count: 2, search: "plumber near me", place: 1, from: "local_pack" });
+    expect(qualifyingDemand(proven.volume)).toBe(9600);
+  });
+
+  it("a new site stays at 300", () => {
+    const proven = provenOf(rows(NEW_SITE), null);
+    expect(proven).toMatchObject({ volume: 0, count: 0 });
+    expect(qualifyingDemand(proven.volume)).toBe(300);
+  });
+
+  it("its own name and another market's searches are excluded, however big", () => {
+    const ranked = rows(plumber()).filter((row) => row.from === "ranked");
+    expect(ranked.map((row) => ({ search: row.search, branded: row.branded, onMarket: row.onMarket }))).toEqual([
+      { search: "acmeplumbing reviews", branded: true, onMarket: false },
+      { search: "cheap flights to austin", branded: false, onMarket: false },
+    ]);
+    expect(provenOf(ranked, null)).toMatchObject({ volume: 0, count: 0 });
+  });
+
+  it("never falls below the stored proof", () => {
+    const stored: Proven = { volume: 5400, count: 9, search: "water heater repair", place: 12, from: "console" };
+    expect(provenOf(rows(plumber()), stored)).toEqual(stored);
+    expect(provenOf(rows(NEW_SITE), stored)).toEqual(stored);
+  });
+
+  it("a pass that cannot read the stored proof stores none, so the stored one stands", async () => {
+    const store = { refreshPages: async () => [], storedProven: async (): Promise<Proven | null> => Promise.reject(new Error("read failed")) };
+    expect(await provenForPass(store, { siteId: "site", report: NEW_SITE, market: null })).toBeUndefined();
+    const stored: Proven = { volume: 5400, count: 9 };
+    expect(await provenForPass({ ...store, storedProven: async () => stored }, { siteId: "site", report: NEW_SITE, market: null })).toEqual(stored);
   });
 });

@@ -188,7 +188,7 @@ export interface TargetFacts {
   /** The search's own difficulty, 0–100. `unmeasured` where the vendor gave
    *  none — the honest arm, never a 0, which reads as "nothing to beat". */
   difficulty: Measured<number>;
-  /** `difficultyCeiling(ownRanked)` at creation — what the number above is judged against. */
+  /** `difficultyCeiling(difficultyFootprint(ownRanked, proven))` at creation — what the number above is judged against. */
   ceiling: number;
   /** One entry per engine the pass carried, in `BATTERY_ENGINES` order. */
   engines: readonly TargetEngine[];

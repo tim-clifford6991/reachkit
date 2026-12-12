@@ -206,6 +206,8 @@ export const FIXTURE_REPORT: StoredReport = {
     MEASURED_AT
   ),
   ownRanked: measured(900, MEASURED_AT),
+  // A proven search of 2,250 puts the demand limit at 9,000, over every search the fixture measures.
+  proven: { volume: 2250, count: 1, search: SEARCHES[4]!, place: 6, from: "serp" },
   // The one record member the screen *does* read: the category has one
   // home (`market.profile.category`, #103) and the header strip names it
   // beside the measured date (UI-SPEC S2). The record's own arm above is

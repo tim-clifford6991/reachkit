@@ -10,7 +10,7 @@ function standingOf(cell: AnswerCell): string | undefined {
   const answerRow = { question: {}, cell, engines: [{ engine: "ai_overview", cell }] } as unknown as Parameters<
     typeof targetFactsOf
   >[0]["answerRow"];
-  return targetFactsOf({ difficulty: 10, ownRanked: 0, answerRow, at: AT }).engines[0]?.standing;
+  return targetFactsOf({ difficulty: 10, footprint: 0, answerRow, at: AT }).engines[0]?.standing;
 }
 
 describe("an engine's standing on a target's question", () => {

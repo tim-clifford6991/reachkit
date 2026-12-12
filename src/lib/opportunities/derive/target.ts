@@ -54,7 +54,7 @@ function enginesOf(row: AnswerRow | undefined): TargetEngine[] {
  */
 export function targetFactsOf(a: {
   difficulty: number | undefined;
-  ownRanked: number;
+  footprint: number;
   answerRow: AnswerRow | undefined;
   at: Date;
   unsized?: boolean;
@@ -63,7 +63,7 @@ export function targetFactsOf(a: {
     a.difficulty === undefined ? unmeasured<number>("undeterminable", a.at) : measured(a.difficulty, a.at);
   return {
     difficulty,
-    ceiling: difficultyCeiling(a.ownRanked),
+    ceiling: difficultyCeiling(a.footprint),
     engines: enginesOf(a.answerRow),
     ...(a.unsized === true ? { topTen: { kind: "unmeasured" as const, reason: "undeterminable" as const, at: a.at } } : {}),
   };

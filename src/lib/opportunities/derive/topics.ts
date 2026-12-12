@@ -14,8 +14,8 @@ import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import type { PromptAnswer, StoredReport } from "@/lib/scan/report";
 import { queryKey } from "../cluster";
 import { FAMILY_OF, type Evidence, type ReadTrend, type TopicSource } from "../types";
-import { demandBand, difficultyBand } from "../winnability/band";
-import { qualifyingDemand } from "../winnability/bars";
+import { searchBand } from "../winnability/band";
+import { proofOf } from "../winnability/bars";
 import { slugify, trendRead, type Candidate } from "./candidate";
 
 /** A "vs" that also asks for alternatives, a price or an integration is anchored on a product by those words. */
@@ -570,10 +570,10 @@ export function proposedTopics(a: {
   }
 
   // What the pass read and did not ask: its market set, right-sized first, then largest first; never its own name.
-  const ceiling = qualifyingDemand(a.ownRanked);
+  const outsized = (row: (typeof suggestions)[number]) => Number(searchBand({ ...row, ownRanked: a.ownRanked, proven: proofOf(a.report) }) === "not-yet");
   const read = [...suggestions]
     .filter((row) => profile === null || classifyIntent(row.keyword, profile) !== "own_brand")
-    .sort((x, y) => Number(x.volume > ceiling) - Number(y.volume > ceiling) || y.volume - x.volume || (x.keyword < y.keyword ? -1 : 1));
+    .sort((x, y) => outsized(x) - outsized(y) || y.volume - x.volume || (x.keyword < y.keyword ? -1 : 1));
   for (const row of read) add(row.keyword, sourceOf(row.keyword, { brands }), null);
 
   return out;
@@ -607,8 +607,7 @@ export function candidateFor(
 ): Candidate {
   const at = a.report.verdict.measuredAt;
   const rival = rivalFor(topic, a);
-  const hard = difficultyBand({ difficulty: topic.difficulty, ownRanked: a.ownRanked }) === "not-yet";
-  const band = hard ? "not-yet" : topic.volume === null ? "winnable" : demandBand({ volume: topic.volume, ownRanked: a.ownRanked });
+  const band = searchBand({ volume: topic.volume, difficulty: topic.difficulty, ownRanked: a.ownRanked, proven: proofOf(a.report) });
 
   const volume: Measured<number> =
     topic.volume === null ? unmeasured<number>("not_attempted", at) : measured(topic.volume, at);

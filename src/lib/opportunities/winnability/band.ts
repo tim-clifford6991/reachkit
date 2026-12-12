@@ -7,22 +7,19 @@
 // Only a `measured` or `zero` count can satisfy a bar (see `counts.ts`), so an
 // all-`unmeasured` top ten does not qualify; `assess()` says which of the two it was.
 //
-// Right-sizing (SPEC §6, 2026-09-16, #779): the bars above measure the
-// competition against the site's own footprint; `demandBand` measures the
-// search itself against it. A target's band is the lower of the two, and a
-// search above the demand ceiling is outsized for the site — `assess()`
-// refuses it as `not_yet` before the competition is read at all.
+// Right-sizing (SPEC §0 *Footprint*): where the vendor measured no difficulty, `demandBand` measures the search against the
+// biggest search the site has proven; the band is the lower of it and the competition's, and above the limit it is outsized.
 //
 // Difficulty (SPEC §6, owner walk 2026-09-17, issue 858): the vendor's own
-// keyword difficulty for the search, where it gave one. Above the site's
-// difficulty ceiling the search is outsized, like a search too big. At or
+// keyword difficulty for the search, where it gave one, decides alone: above the site's
+// difficulty ceiling the search is outsized, and its volume never is. At or
 // under it, difficulty is a measurement of that very top ten — so it bands
 // the competition where the top ten's ranked counts could not be read (the
 // small domains of a long-tail SERP are never sized), and a top ten of
 // giants whose pages are weak for this search is not read as unwinnable.
 import type { Measured } from "@/lib/measure/measured";
 import type { Winnability } from "../types";
-import { difficultyCeiling, qualifyingBar, qualifyingDemand, winnableBar, winnableDemand, winnableDifficulty } from "./bars";
+import { difficultyCeiling, difficultyFootprint, qualifyingBar, qualifyingDemand, winnableBar, winnableDemand, winnableDifficulty, type Proof } from "./bars";
 
 /** The smallest count a bar can be compared against; a `zero` count is real and satisfies every bar. */
 function smallestComparable(counts: readonly Measured<number>[]): number | null {
@@ -53,23 +50,25 @@ export function bandWinnability(a: {
   return "not-yet";
 }
 
-/** The demand band of one search for this site: `winnable` at or under
- *  `winnableDemand`, `reach` at or under `qualifyingDemand`, `not-yet` — a
- *  search outsized for the site — above it. */
-export function demandBand(a: { volume: number; ownRanked: number }): Winnability {
-  if (a.volume <= winnableDemand(a.ownRanked)) return "winnable";
-  if (a.volume <= qualifyingDemand(a.ownRanked)) return "reach";
+/** One search's demand band: `winnable` to `winnableDemand`, `reach` to `qualifyingDemand`, `not-yet` (outsized) above. */
+export function demandBand(a: { volume: number; proven: Proof }): Winnability {
+  if (a.volume <= winnableDemand(a.proven.volume)) return "winnable";
+  if (a.volume <= qualifyingDemand(a.proven.volume)) return "reach";
   return "not-yet";
 }
 
-/** The difficulty band of one search for this site, or `null` where the
- *  vendor gave no difficulty: `winnable` at or under `winnableDifficulty`,
- *  `reach` at or under `difficultyCeiling`, `not-yet` above it. */
-export function difficultyBand(a: { difficulty?: number | null; ownRanked: number }): Winnability | null {
+/** One search's difficulty band, `null` where unmeasured: `winnable` to `winnableDifficulty`, `reach` to `difficultyCeiling`. */
+export function difficultyBand(a: { difficulty?: number | null; ownRanked: number; proven: Proof }): Winnability | null {
   if (a.difficulty === undefined || a.difficulty === null) return null;
-  if (a.difficulty <= winnableDifficulty(a.ownRanked)) return "winnable";
-  if (a.difficulty <= difficultyCeiling(a.ownRanked)) return "reach";
+  const footprint = difficultyFootprint(a.ownRanked, a.proven);
+  if (a.difficulty <= winnableDifficulty(footprint)) return "winnable";
+  if (a.difficulty <= difficultyCeiling(footprint)) return "reach";
   return "not-yet";
+}
+
+/** One search's size with no top ten read: its measured difficulty alone, else its volume, else `winnable`. */
+export function searchBand(a: { volume: number | null; difficulty?: number | null; ownRanked: number; proven: Proof }): Winnability {
+  return difficultyBand(a) ?? (a.volume === null ? "winnable" : demandBand({ volume: a.volume, proven: a.proven }));
 }
 
 const ORDER: readonly Winnability[] = ["not-yet", "reach", "winnable"];
@@ -84,35 +83,30 @@ function higher(a: Winnability, b: Winnability): Winnability {
 
 /** The competition band: the top ten's ranked counts, raised by the
  *  search's own difficulty where the vendor measured one. */
-function competitionBand(a: {
-  top10RankedCounts: readonly Measured<number>[];
-  ownRanked: number;
-  difficulty?: number | null;
-}): Winnability {
+function competitionBand(a: { top10RankedCounts: readonly Measured<number>[]; ownRanked: number; proven: Proof; difficulty?: number | null }): Winnability {
   const counts = bandWinnability(a);
   const difficulty = difficultyBand(a);
   return difficulty === null ? counts : higher(counts, difficulty);
 }
 
-/** A target's right-sized band: the lower of its competition band and its
- *  demand band, so a small top ten does not make a head term winnable for a
- *  site that ranks for nothing. */
+/** A target's right-sized band: its competition band, lowered by its demand band only where no difficulty was measured. */
 export function rightSizedBand(a: {
   top10RankedCounts: readonly Measured<number>[];
   ownRanked: number;
+  proven: Proof;
   volume: number;
   difficulty?: number | null;
 }): Winnability {
-  const band = lower(competitionBand(a), demandBand(a));
-  return difficultyBand(a) === "not-yet" ? "not-yet" : band;
+  const difficulty = difficultyBand(a);
+  if (difficulty === null) return lower(bandWinnability(a), demandBand(a));
+  return difficulty === "not-yet" ? "not-yet" : competitionBand(a);
 }
 
 /** Why a target did not qualify, or the band it qualified into. One call,
  *  so a derivation never has to decide for itself which of the two
  *  rejection counters a failure belongs in.
  *
- *  `outsized` is the search's demand, or its difficulty, above the site's
- *  ceiling. Neither failure drops a target: `bandOf` gives the band it ranks in. */
+ *  `outsized` is the search's difficulty above the site's ceiling, or, where none was measured, its demand. Neither failure drops a target: `bandOf` gives the band it ranks in. */
 export type Assessment =
   | { qualified: true; band: Winnability }
   | { qualified: false; because: "outsized" | "not_yet" | "unmeasured_top10" };
@@ -120,12 +114,12 @@ export type Assessment =
 export function assess(a: {
   top10RankedCounts: readonly Measured<number>[];
   ownRanked: number;
+  proven: Proof;
   volume: number;
   difficulty?: number | null;
 }): Assessment {
-  if (demandBand(a) === "not-yet") return { qualified: false, because: "outsized" };
   const difficulty = difficultyBand(a);
-  if (difficulty === "not-yet") return { qualified: false, because: "outsized" };
+  if ((difficulty ?? demandBand(a)) === "not-yet") return { qualified: false, because: "outsized" };
   // A measured difficulty inside the ceiling is a reading of this top ten:
   // the search qualifies on it, whatever the counts could or could not say.
   if (difficulty !== null) return { qualified: true, band: rightSizedBand(a) };

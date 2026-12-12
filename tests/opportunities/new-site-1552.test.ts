@@ -5,7 +5,8 @@ import "./env";
 import { afterEach, describe, expect, it } from "vitest";
 import { measured, unmeasured } from "../../src/lib/measure/measured";
 import { choose, type ChooseInput } from "../../src/lib/opportunities/choose";
-import { rankOpen } from "../../src/lib/opportunities/rank/open";
+import { orderRanked, rankOpen } from "../../src/lib/opportunities/rank/open";
+import { opportunity } from "../generate/fixtures";
 import { setOpportunityStore, type OpportunityRow } from "../../src/lib/opportunities/store";
 import type { StoredReport } from "../../src/lib/scan/report";
 import { AT, panelSite, rowOf, SITE_ID } from "../golden/plan/panel";
@@ -97,4 +98,12 @@ describe("the ranking reads whether the site is new from its current report", ()
     expect((await rank(reportWith(measured(30, AT))))[0]).toBe(KINDS.local.comparison);
     expect((await rank(null))[0]).toBe(KINDS.local.comparison);
   });
+});
+
+// On a tie in points the order prefers what the site can win now over the bigger search.
+it("on a tie in points a winnable topic ranks ahead of a bigger reach topic", () => {
+  const reach = opportunity({ id: "reach", fitBand: "reach", volume: measured(1900, AT) });
+  const winnable = opportunity({ id: "winnable", fitBand: "winnable", volume: measured(200, AT) });
+  const order = orderRanked([reach, winnable].map((o) => ({ opportunity: o, points: 3, parts: [] })));
+  expect(order.map((ranked) => ranked.opportunityId)).toEqual(["winnable", "reach"]);
 });

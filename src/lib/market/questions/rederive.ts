@@ -10,6 +10,7 @@ import type { Profile } from "./profile";
 import { measuredFields } from "./select";
 import { templateQuestion } from "./template";
 import { LOWEST_STEP, selectWidened, type PoolRow } from "./widen";
+import type { Proof } from "@/lib/opportunities/winnability/bars";
 
 /** What a corrected category re-derives over: the profile the scan read,
  *  the market it bought and the ranked rows it pooled (SPEC §6 thin
@@ -18,10 +19,9 @@ export interface DerivableMarket {
   profile: Profile;
   market: readonly SuggestionRow[];
   pool?: readonly PoolRow[];
-  /** The site's own ranked count the scan measured — the demand ceiling
-   *  the pass selected under (issue 830), so a correction never brings
-   *  back a search outsized for the site. */
+  /** The ceilings the pass selected under, so a correction never brings back a search outsized for the site. */
   ownRanked: number;
+  proven: Proof;
 }
 
 /** The stored market cut to the rows selection can ever keep — those at or
@@ -32,10 +32,12 @@ export function derivableMarket(a: {
   suggestions: readonly SuggestionRow[];
   pool?: readonly PoolRow[];
   ownRanked: number;
+  proven: Proof;
 }): DerivableMarket {
   return {
     profile: a.profile,
     ownRanked: a.ownRanked,
+    proven: a.proven,
     market: a.suggestions
       .filter((row) => row.volume >= LOWEST_STEP)
       .map((row) => ({ keyword: row.keyword, volume: row.volume, ...measuredFields(row) })),
@@ -58,7 +60,7 @@ export function rederiveQuestions(
   // The same widening the pass read the market with (SPEC §6 thin markets):
   // the suggestions at 50/mo first, then the pool and the lower steps only
   // while short — never the bare 50/mo cut.
-  return selectWidened({ profile, suggestions: a.market, pool: a.pool ?? [], ownRanked: a.ownRanked }).map((search) => ({
+  return selectWidened({ profile, suggestions: a.market, pool: a.pool ?? [], ownRanked: a.ownRanked, proven: a.proven }).map((search) => ({
     search: search.keyword,
     wording: templateQuestion(search.keyword),
   }));

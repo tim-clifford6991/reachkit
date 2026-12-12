@@ -21,6 +21,7 @@ import type { Place } from "@/lib/locale/locales";
 import { BATTERY, SELECTION } from "@/lib/config/constants";
 import type { SuggestionRow } from "./market-set";
 import type { MeasuredMarket } from "./measured";
+import type { Proof } from "@/lib/opportunities/winnability/bars";
 import type { Profile } from "./profile";
 import type { RankedRow, SearchTrend } from "@/lib/vendors/dataforseo/types";
 import { offeringSeeds } from "./offerings";
@@ -180,10 +181,9 @@ export function selectWidened(a: {
   suggestions: readonly SuggestionRow[];
   pool: readonly PoolRow[];
   floors?: readonly number[];
-  /** The site's own ranked count — `selectTwelve`'s demand ceiling, applied
-   *  at every step, so widening continues until twelve right-sized
-   *  searches survive (issue 830). */
+  /** `selectTwelve`'s two ceilings, applied at every step, so widening continues until twelve right-sized searches survive. */
   ownRanked: number;
+  proven: Proof;
   /** The market in force and how many to return, as `selectTwelve` reads
    *  them (D65). */
   measured?: MeasuredMarket;
@@ -202,14 +202,14 @@ export function selectWidened(a: {
     ...(a.limit === undefined ? {} : { limit: a.limit }),
     ...(a.recent === undefined ? {} : { recent: a.recent }),
   };
-  const { ownRanked } = a;
+  const { ownRanked, proven } = a;
   const enough = a.limit ?? BATTERY.QUESTIONS;
-  let best = selectTwelve({ profile: a.profile, market: a.suggestions, ownRanked, ...category });
+  let best = selectTwelve({ profile: a.profile, market: a.suggestions, ownRanked, proven, ...category });
   if (best.length >= enough) return best;
 
   const market = pooledMarket(a.suggestions, a.pool);
   for (const floor of a.floors ?? SELECTION.volumeSteps) {
-    const widened = selectTwelve({ profile: a.profile, market, floor, ownRanked, ...category });
+    const widened = selectTwelve({ profile: a.profile, market, floor, ownRanked, proven, ...category });
     if (widened.length > best.length) best = widened;
     if (best.length >= enough) break;
   }
