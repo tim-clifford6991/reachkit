@@ -6,20 +6,21 @@
 // nothing else; the store is imported at the call, because it resolves
 // `@/lib/db` and the reserved account reaches no database.
 import { cache } from "react";
+import type { BlogLink } from "@/lib/site-profile/blog-link";
 import { isReservedFixtureAccount, requireSetUpAccount } from "../_session/account";
 import { issuesReading, type IssuesReading } from "../_overview/alerts";
-import { FIXTURE_MEASURED_AT, FIXTURE_SITE_ISSUES } from "./fixture";
+import { FIXTURE_BLOG_LINK, FIXTURE_MEASURED_AT, FIXTURE_SITE_ISSUES } from "./fixture";
 
-/** `null` where the stored report could not be read. The session is read
- *  first and outside that, so its redirect to sign-in or setup stands. */
-export const readIssues = cache(async function readIssues(): Promise<IssuesReading | null> {
+/** `reading` is `null` where the stored report could not be read; `blog` where the main site links the hosted blog
+ *  or none is live. The session is read first and outside that, so its redirect to sign-in or setup stands. */
+export const readIssues = cache(async function readIssues(): Promise<{ reading: IssuesReading | null; blog: BlogLink | null }> {
   const account = await requireSetUpAccount();
-  if (isReservedFixtureAccount(account)) return issuesReading(FIXTURE_SITE_ISSUES, FIXTURE_MEASURED_AT);
+  if (isReservedFixtureAccount(account)) return { reading: issuesReading(FIXTURE_SITE_ISSUES, FIXTURE_MEASURED_AT), blog: FIXTURE_BLOG_LINK };
 
-  try {
-    const { readWaitingIssues } = await import("../_overview/store");
-    return await readWaitingIssues({ siteId: account.siteId, timeZone: account.timeZone, domain: account.domain });
-  } catch {
-    return null;
-  }
+  const site = { siteId: account.siteId, timeZone: account.timeZone, domain: account.domain };
+  const [reading, blog] = await Promise.all([
+    import("../_overview/store").then(({ readWaitingIssues }) => readWaitingIssues(site)).catch(() => null),
+    import("@/lib/site-profile/blog-link").then(({ readBlogLink }) => readBlogLink(site)).catch(() => null),
+  ]);
+  return { reading, blog };
 });

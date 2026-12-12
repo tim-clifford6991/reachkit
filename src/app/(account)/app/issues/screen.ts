@@ -4,6 +4,8 @@ import { SITE_ISSUES } from "@/lib/config/constants";
 import { copy } from "@/lib/presentation/copy";
 import { SITE_CHECK_TITLE, SITE_SEVERITY_WORD } from "@/lib/presentation/site-issues";
 import { SITE_CHECKS, type SiteCheck } from "@/lib/site-issues/types";
+import { BLOG_LINK, pasteLink, type BlogLink } from "@/lib/site-profile/blog-link";
+import { copyValueWords, type CopyValueWords } from "../../_destination/words";
 import type { DayKey } from "../calendar/dates";
 import type { IssuesReading, WaitingIssue } from "../_overview/alerts";
 import { formatCount } from "../_overview/present";
@@ -20,7 +22,7 @@ export interface FixPage {
 }
 
 export interface FixRow {
-  id: SiteCheck;
+  id: SiteCheck | typeof BLOG_LINK;
   name: string;
   tone: FixTone;
   badge: string;
@@ -36,6 +38,8 @@ export interface FixRow {
   heading: string | null;
   pages: readonly FixPage[];
   note: string | null;
+  /** The menu link to paste, with its copy button's words; only on the blog link's row. */
+  paste?: { host: string; link: string; field: string; name: string; words: CopyValueWords };
 }
 
 export interface SiteFixesScreen {
@@ -78,18 +82,27 @@ function rowOf(issue: WaitingIssue, total: number): FixRow {
   };
 }
 
+function blogRow(blog: BlogLink): FixRow {
+  const fix = blog.state === "not_followed" ? "check.blog-link.fix.not-followed" : "check.blog-link.fix";
+  const field = copy("check.blog-link.field");
+  const paste = { host: blog.host, link: pasteLink(blog.host, copy("check.blog-link.anchor")), field, name: copy("setup.connect.record.copy", { field }), words: copyValueWords() };
+  return { id: BLOG_LINK, name: copy("check.blog-link.title"), tone: "worth_fixing", badge: copy(SITE_SEVERITY_WORD.worth_fixing), share: null, figure: 0, named: 0, fix: copy(fix, { host: blog.host }), heading: null, pages: [], note: null, paste };
+}
+
 function notRunRow(check: SiteCheck): FixRow {
   return { id: check, name: copy(SITE_CHECK_TITLE[check]), tone: "not_run", badge: copy("check.status.not-run"), share: null, figure: 0, named: 0, fix: copy("check.not-run"), heading: null, pages: [], note: null };
 }
 
-/** Critical first, then the most pages, then SPEC §9's order; a check that could not run last. */
+/** Critical first, then the most pages, then SPEC §9's order and the blog link after it; a check that could not run last. */
 function byRank(a: FixRow, b: FixRow): number {
   const rank = (row: FixRow) => (row.tone === "critical" ? 0 : row.tone === "worth_fixing" ? 1 : 2);
-  return rank(a) - rank(b) || b.named - a.named || SITE_CHECKS.indexOf(a.id) - SITE_CHECKS.indexOf(b.id);
+  const order = (row: FixRow) => (row.id === BLOG_LINK ? SITE_CHECKS.length : SITE_CHECKS.indexOf(row.id));
+  return rank(a) - rank(b) || b.named - a.named || order(a) - order(b);
 }
 
-/** The screen for one reading: `null` where the stored report could not be read. `next` is the plan's next Monday check. */
-export function siteFixesScreen(reading: IssuesReading | null, timeZone: string, next: DayKey): SiteFixesScreen {
+/** The screen for one reading: `null` where the stored report could not be read. `next` is the plan's next Monday check.
+ *  `blog` is the hosted blog the main site does not link, where it holds. */
+export function siteFixesScreen(reading: IssuesReading | null, blog: BlogLink | null, timeZone: string, next: DayKey): SiteFixesScreen {
   const words = { back: copy("overview.issues.back"), fixLabel: copy("overview.issues.fix"), newTab: copy("draft.live.new-tab"), list: copy("overview.issues.title") };
   const date = reading?.measuredAt == null ? null : scanDay(reading.measuredAt, timeZone);
   const lead = date === null ? copy("overview.issues.lead") : `${copy("overview.issues.lead")} ${copy("overview.issues.found", { date })}`;
@@ -97,7 +110,7 @@ export function siteFixesScreen(reading: IssuesReading | null, timeZone: string,
   if (date === null || reading.pagesChecked === null) return { lead, state: "unscanned", line: copy("overview.issues.unscanned"), summary: null, rows: [], words };
 
   const read = reading.pagesChecked;
-  const rows = [...reading.issues.map((issue) => rowOf(issue, read)), ...reading.notRun.map(notRunRow)].sort(byRank);
+  const rows = [...reading.issues.map((issue) => rowOf(issue, read)), ...reading.notRun.map(notRunRow), ...(blog === null ? [] : [blogRow(blog)])].sort(byRank);
   // A page two fixes name is one page, and only a page that was read is counted.
   const checked = reading.splittable === null ? null : new Set(reading.splittable);
   const problem = checked === null ? null : new Set(reading.issues.flatMap((issue) => issue.pages).filter((page) => checked.has(page))).size;
