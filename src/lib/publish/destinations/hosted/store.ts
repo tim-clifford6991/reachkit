@@ -79,9 +79,6 @@ export interface HostedListing {
   /** SPEC §0 business fit of the page's opportunity, 0–3, or `null` where
    *  no pass judged it: only a 3 earns the compact block. */
   businessFit?: number | null;
-  /** SPEC §6 parent topic of the page's opportunity (`opportunities/cluster.ts`),
-   *  or `null` where it has none; absent reads as none. */
-  cluster?: string | null;
   /** When this version went live. On a page that has been refreshed it is
    *  the update's date, and `firstPublishedAt` is the page's own. */
   publishedAt: Date;
@@ -140,7 +137,6 @@ interface PublicationRow {
       id: string;
       target_query: string;
       business_fit: number | null;
-      cluster_key: string | null;
       scans: { created_at: string } | null;
     } | null;
   } | null;
@@ -155,7 +151,7 @@ const LIST_COLUMNS = (body: boolean): string =>
   "drafts!inner(title, attribution, opportunity_id, " +
   "heading:meta->>heading, description:meta->>description, dated_as:meta->>datedAs, corrected_at:meta->>correctedAt, content_type:meta->>contentType, " +
   (body ? "body_md, " : "") +
-  "opportunities!inner(id, target_query, business_fit, cluster_key, scans(created_at)))";
+  "opportunities!inner(id, target_query, business_fit, scans(created_at)))";
 
 /** The site served on this host, or `null`. The label is the customer's (SPEC §5), so the host is stored and matched
  *  whole: exact match, no fallback, and the partial unique index gives one answer. Only a live host serves: a site
@@ -220,7 +216,6 @@ function toListing(row: PublicationRow, host: string): HostedListing | null {
     byline: emptyToNull(draft.attribution ?? null),
     offering: draft.content_type === "offering",
     businessFit: opportunity.business_fit ?? null,
-    cluster: opportunity.cluster_key ?? null,
     publishedAt: datedAt(meta) ?? new Date(row.published_at),
     firstPublishedAt: datedAt(meta) ?? new Date(row.published_at),
     liveUrl,
@@ -318,18 +313,18 @@ export function identityOfRows({ domain, profile: row, market: stored, job, main
 
 /** Every live hosted page, newest first, on `host`: the sitemap is exactly this list and the render finds its page in
  *  it. `host` is an argument (SPEC §7), so a page states the address it answers at by construction. One page per
- *  address: the newest live row at a slug, never listed beside the versions it replaced. Bodies only for a search. */
+ *  address: the newest live row at a slug, never listed beside the versions it replaced. Bodies only for a search, or for `only` ids. */
 export async function livePagesForSite(siteId: string, host: string, a?: { orThrow: true }): Promise<HostedListing[]>;
-export async function livePagesForSite(siteId: string, host: string, a: { withBody: true }): Promise<(HostedListing & { bodyMd: string })[]>;
-export async function livePagesForSite(siteId: string, host: string, a?: { withBody?: true; orThrow?: true }): Promise<HostedListing[]> {
-  const { data, error } = await publishDb()
+export async function livePagesForSite(siteId: string, host: string, a: { withBody: true; only?: readonly string[] }): Promise<(HostedListing & { bodyMd: string })[]>;
+export async function livePagesForSite(siteId: string, host: string, a?: { withBody?: true; orThrow?: true; only?: readonly string[] }): Promise<HostedListing[]> {
+  const rows = publishDb()
     .from<PublicationRow>("publications")
     .select(LIST_COLUMNS(a?.withBody === true))
     .eq("site_id", siteId)
     .eq("destination", "hosted")
     .not("published_at", "is", null)
-    .is("unpublished_at", null)
-    .order("published_at", { ascending: false });
+    .is("unpublished_at", null);
+  const { data, error } = await (a?.only === undefined ? rows : rows.in("id", [...a.only])).order("published_at", { ascending: false });
   if ((error !== null || data === null) && a?.orThrow === true) throw new Error("hosted pages read failed");
   if (error !== null || data === null) return [];
   // The first row at a slug is the page; later ones are older versions, giving its first date.

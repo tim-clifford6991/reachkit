@@ -22,10 +22,6 @@ export const GLYPHS = {
     ["path", { d: "M7 7h10v10" }],
     ["path", { d: "M7 17 17 7" }],
   ],
-  "book-open": [
-    ["path", { d: "M12 5v16" }],
-    ["path", { d: "M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z" }],
-  ],
   "calendar-check": [
     ["path", { d: "M8 2v3" }],
     ["path", { d: "M16 2v3" }],
@@ -264,29 +260,15 @@ function compactHeading(business: HostedBusiness): string {
 }
 
 /** The compact block: one question, the primary action and Visit, never a quiet
- *  link. Nothing where no action is stored. Where it draws the business
- *  (`described`), its line and place follow the question in one sentence. */
-export function CompactAction({ business, described = false, ping = false }: { business: HostedBusiness; described?: boolean; ping?: boolean }): React.JSX.Element | null {
+ *  link. Nothing where no action is stored. */
+export function CompactAction({ business, ping = false }: { business: HostedBusiness; ping?: boolean }): React.JSX.Element | null {
   const { primary } = actionsOf(business);
   if (primary === null) return null;
   const heading = compactHeading(business);
-  const place = described ? servesOf(business) : null;
-  const line = described ? business.line : null;
   return (
     <aside className="card bg-base-200 my-8" aria-label={heading}>
       <div className="card-body flex-row flex-wrap items-center justify-between gap-3 p-5">
-        {line === null && place === null ? (
-          <p className="text-base-content min-w-0 font-bold">{heading}</p>
-        ) : (
-          <div className="min-w-0 flex-1 basis-60">
-            <p className="text-base-content font-bold">{heading}</p>
-            <p className="text-base-content/70 text-sm">
-              {line}
-              {line === null || place === null ? null : " "}
-              {place === null ? null : <Serves place={place} />}
-            </p>
-          </div>
-        )}
+        <p className="text-base-content min-w-0 font-bold">{heading}</p>
         <PrimaryButton action={primary} text={primary.label} width={CARD_BUTTON} ping={ping} />
         <VisitButton business={business} width={CARD_BUTTON} ping={ping} />
       </div>

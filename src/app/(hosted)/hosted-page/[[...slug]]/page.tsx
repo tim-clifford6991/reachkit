@@ -84,7 +84,7 @@ import { livePagesForSite } from "@/lib/publish/destinations/hosted";
 import { resolveHost } from "../../resolve-host";
 import { businessOf } from "./article";
 import type { HostedBusiness } from "./chrome";
-import { HostedIndex, indexPageCount, pageOf, queryOf, type IndexedPage } from "./listing";
+import { HostedIndex, indexPageCount, pageOf, queryOf, shownOn, type IndexedPage } from "./listing";
 import { indexMetadata } from "./seo";
 
 /** This route is not cached: it reads the Host header and the index's
@@ -103,6 +103,7 @@ interface IndexResolved {
   business: HostedBusiness;
   canonical: string;
   pages: IndexedPage[];
+  site: { siteId: string; host: string };
 }
 
 /** The index's one resolution per request: the site this Host serves and
@@ -116,7 +117,7 @@ const loadIndex = cache(async (search: boolean): Promise<IndexResolved | null> =
     businessOf(disposition),
     search ? livePagesForSite(disposition.siteId, disposition.host, { withBody: true }) : livePagesForSite(disposition.siteId, disposition.host),
   ]);
-  return { business, canonical: `https://${disposition.host}/`, pages };
+  return { business, canonical: `https://${disposition.host}/`, pages, site: { siteId: disposition.siteId, host: disposition.host } };
 });
 
 type Search = Promise<Record<string, string | string[] | undefined>> | undefined;
@@ -161,5 +162,17 @@ export default async function HostedPageRoute({
   // An unknown or stopped Host has no index either: the same 404.
   const list = await listOf(searchParams);
   if (list === null) notFound();
-  return <HostedIndex {...list} />;
+  return <HostedIndex business={list.business} canonical={list.canonical} pages={await withShownBodies(list)} query={list.query} page={list.page} />;
+}
+
+/** Each shown card states its article's own read time, so the unfiltered index reads the bodies of just those cards,
+ *  at most twelve, in one select; the list read stays body-free, and a search already holds every body. */
+async function withShownBodies(list: IndexResolved & { query: string; page: number }): Promise<IndexedPage[]> {
+  if (list.query !== "") return list.pages;
+  const { featured, grid } = shownOn(list.pages, list.query, list.page);
+  const only = [...featured, ...grid].map((page) => page.publicationId);
+  if (only.length === 0) return list.pages;
+  const read = await livePagesForSite(list.site.siteId, list.site.host, { withBody: true, only });
+  const bodies = new Map(read.map((page) => [page.publicationId, page.bodyMd]));
+  return list.pages.map((page) => (bodies.has(page.publicationId) ? { ...page, bodyMd: bodies.get(page.publicationId) } : page));
 }

@@ -308,7 +308,7 @@ export const PUBLISH_COPY = Object.freeze({
   "hosted.index.searchLabel": "Search the guides",
   "hosted.index.searchSubmit": "Search",
   "hosted.index.empty": "Nothing has been published here yet.",
-  "hosted.index.noMatch": "No articles match “{query}”.",
+  "hosted.index.noMatch": "No guide matches “{query}”.",
 
   // SPEC §7 (2026-09-29, issue 1140) — the hosted blog carries the
   // customer's identity. Every line is structure around their own name and
@@ -355,19 +355,26 @@ export const PUBLISH_COPY = Object.freeze({
   // business with no line of its own (issue 1141). Drafted under #759's
   // ruling; the owner corrects the wording.
   "hosted.index.description": "Articles and guides from {publisher}.",
-  "hosted.index.latest": "Latest",
-  "hosted.index.pages": "Pages of articles",
-  "hosted.index.newer": "Previous page",
-  "hosted.index.older": "Next page",
+  "hosted.index.latest": "Latest guide",
+  "hosted.index.read": "Read the guide",
+  "hosted.index.pages": "Pages of guides",
+  "hosted.index.newer": "Previous",
+  "hosted.index.older": "Next",
+  "hosted.index.page": "Page {page}",
+  // Over the title: the count, then `added` in a `<time>` after a CSS dot.
+  "hosted.index.count": "{count} guides",
+  "hosted.index.count.one": "1 guide",
+  "hosted.index.added": "last added {date}",
   // The index's H1 and its grid's heading; the head, breadcrumb and feed keep `hosted.index.heading`.
   "hosted.index.title": "Guides from {publisher}",
   "hosted.index.recent": "Recent guides",
+  "hosted.index.earlier": "Earlier guides",
+  "hosted.index.matches": "Guides matching “{query}”",
   "hosted.index.pageOf": "Page {page} of {pages}",
-  // Every live guide one click from the index, by topic (owner R1, 2026-10-22).
-  "hosted.index.all": "All guides",
-  "hosted.index.allLead": "Every guide on this site, by topic.",
-  "hosted.index.topicCount": "{count} guides",
-  "hosted.index.other": "Other guides",
+  // Every live guide one click from the index, A to Z (owner R1, 2026-10-22).
+  "hosted.index.browse": "Browse all {count} guides, A to Z",
+  "hosted.index.letters": "Guides by first letter",
+  "hosted.index.otherLetter": "#",
 
   // Issue 2091: a plugin was detected but did not take the title and description (drafted).
   "publish.wordpress.seoNotAccepted": "A plugin was found, and it didn’t take the title and description. The page is live all the same.",
