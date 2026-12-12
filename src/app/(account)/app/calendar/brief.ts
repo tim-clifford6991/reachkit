@@ -85,8 +85,9 @@ function sentenceOf(part: PlanReason["parts"][number], evidence: Evidence): stri
       return copy("calendar.reason.no-footprint");
     case "not_working":
       return copy("calendar.reason.not-working");
-    // A dated event says its own sentence first; a search with no demand is never in a week.
+    // A dated event says its own sentence first; an order alone says none; a search with no demand is never in a week.
     case "timely":
+    case "unindexed_first":
     case "no_demand":
       return null;
   }

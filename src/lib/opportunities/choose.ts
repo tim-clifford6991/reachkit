@@ -8,6 +8,7 @@ import { canonicalUrl } from "@/lib/measure/page-reading";
 import { oneHead, oneQuestion, queryKey, shareATopTen, shownFor } from "./cluster";
 import { asUpdate, tooYoungToRefresh, updateColumns } from "./derive/known";
 import { placeFixPages, rankingOf, type RankLoad, type Rejection } from "./rank/open";
+import { unindexedFirst } from "./rank/points";
 import { hotResearch, timelyFirst } from "@/lib/hot/timely";
 import type { OwnLivePage } from "./refresh";
 import { readOpportunity, type PlanEntry } from "./store";
@@ -76,7 +77,8 @@ function byResearch(ranked: Joined[], input: ChooseInput): Joined[] {
     const filled = read != null && standard.met && PLAN_WRITE_AS.find((each) => each === type);
     return { ...entry, ...(filled ? { writeAs: filled } : {}), reason: { ...entry.reason, research: { state, ...(hot?.read ?? { R: read?.R ?? null, Q: read?.Q ?? null, F: read?.F ?? null, urls: read?.urls ?? [] }), estWords: words, ...(state === "short" ? { short: standard.parts.filter((part) => part.state === "short").map((part) => part.part) } : {}) } } };
   });
-  const tier = (entry: Joined) => TIERS.indexOf(entry.reason.research?.state ?? "met");
+  // An unindexed page's update keeps its lead over every new page, unless its research is short.
+  const tier = (entry: Joined, state = entry.reason.research?.state ?? "met") => TIERS.indexOf(state) - (unindexedFirst(entry.reason) && state !== "short" ? TIERS.length : 0);
   return [...head.sort((a, b) => tier(a) - tier(b)), ...ranked.slice(WEEK_RESEARCH.rowsMax).map((entry) => stored(entry) ?? entry)];
 }
 

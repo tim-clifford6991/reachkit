@@ -1,7 +1,7 @@
 // SPEC §7 — a row's integer points, each part read off what the row and
 // the site's stored answers already hold. Pure, and a leaf: the week's
 // commit, the supply count and the free report's first page all score here.
-import { CLOSE_PAGE_POSITION_BAND, WRITE_VOLUME_FLOOR_PER_MONTH } from "@/lib/config/constants";
+import { CLOSE_PAGE_POSITION_BAND, INDEXED_SHARE_AGE_DAYS, WRITE_VOLUME_FLOOR_PER_MONTH } from "@/lib/config/constants";
 import { canonicalUrl } from "@/lib/measure/page-reading";
 import { measuredVolume } from "../intent";
 import { urlKey } from "../suppression";
@@ -75,36 +75,35 @@ function nearPageOne(o: Scorable): boolean {
   return position?.kind === "measured" && position.value >= CLOSE_PAGE_POSITION_BAND.min && position.value <= CLOSE_PAGE_POSITION_BAND.max;
 }
 
-function linkedByAi(o: Scorable, seen: Seen): boolean {
-  const pageUrl = improveOf(o)?.pageUrl;
-  return typeof pageUrl === "string" && seen.cited.has(canonicalUrl(pageUrl));
-}
-
-function notMoving(o: Scorable): boolean {
-  const shortfall = improveOf(o)?.shortfall;
-  return shortfall?.kind === "due" && shortfall.cause === "unmet";
-}
-
 /** The row's points and the parts they sum from, in a fixed order. */
 export function pointsOf(o: Scorable, seen: Seen): Omit<PlanReason, "rule"> {
   const parts: PlanReason["parts"] = [];
-  const fit = POINTS.fit[fitOf(o)] ?? 0;
+  const fit = POINTS.fit[fitOf(o)] ?? 0, { shortfall: due, pageUrl } = improveOf(o) ?? {};
   if (fit > 0) parts.push({ part: "fit", n: fit });
   const demand = demandOf(o);
   if (demand > 0) parts.push({ part: "demand", n: demand });
   if (aiGapOf(o)) parts.push({ part: "ai_gap", n: POINTS.aiGap });
   if (isRising(o.evidence)) parts.push({ part: "rising", n: POINTS.rising });
   if (nearPageOne(o)) parts.push({ part: "near_page_one", n: POINTS.nearPageOne });
-  if (linkedByAi(o, seen)) parts.push({ part: "linked_by_ai", n: POINTS.linkedByAi });
+  if (typeof pageUrl === "string" && seen.cited.has(canonicalUrl(pageUrl))) parts.push({ part: "linked_by_ai", n: POINTS.linkedByAi });
   // Stored though it adds nothing: it is why the refresh is in the list.
-  if (notMoving(o)) parts.push({ part: "not_moving", n: POINTS.notMoving });
-  const due = improveOf(o)?.shortfall;
+  if (due?.kind === "due" && due.cause === "unmet") parts.push({ part: "not_moving", n: POINTS.notMoving });
   if (due?.kind === "due" && due.cause === "snippet" && typeof due.shown === "number") parts.push({ part: "shown_no_visits", n: 0, shown: due.shown });
   // Too big for the site today ranks lower, and is still written when nothing ranks above it.
   if (o.fitBand === OUTSIZED) parts.push({ part: "outsized", n: POINTS.outsized });
   if (o.family !== "fix" && o.targetRef !== undefined && seen.retired?.has(urlKey(o.targetRef))) parts.push({ part: "not_working", n: POINTS.notWorking });
   return { points: parts.reduce((sum, part) => sum + part.n, 0), parts };
 }
+
+/** SPEC §7 (owner, 2026-12-11): fewer than half of the site's hosted pages `INDEXED_SHARE_AGE_DAYS` old or more that URL
+ *  Inspection read are indexed. A site with none read is not under half. */
+export function underHalfIndexed(live: readonly { publishedAt: Date; shown?: { indexed?: boolean | null } }[], at: Date): boolean {
+  const read = live.filter((page) => typeof page.shown?.indexed === "boolean" && at.getTime() - page.publishedAt.getTime() >= INDEXED_SHARE_AGE_DAYS * 86_400_000);
+  return read.filter((page) => page.shown!.indexed).length * 2 < read.length;
+}
+
+/** The update of an unindexed page that comes before every new page while the site is under half indexed. */
+export const unindexedFirst = (reason: Pick<PlanReason, "parts">): boolean => reason.parts.some((part) => part.part === "unindexed_first");
 
 /** A measured volume orders a tie; an unmeasured one ranks below any. */
 export function volumeOrder(o: Pick<Opportunity, "volume">): number {

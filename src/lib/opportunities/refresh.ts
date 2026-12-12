@@ -115,7 +115,7 @@ export interface OwnLivePage {
   /** On a hosted page, its current publication and Search Console's 28 days; `searchVisits` are its counted Google
    *  visits over the same days, absent where unread. */
   publicationId?: string;
-  shown?: { impressions: number; clicks: number };
+  shown?: { impressions: number; clicks: number; indexed?: boolean | null };
   searchVisits?: number;
   /** When this version itself went live, whatever date it carries. */
   liveSince?: Date;
@@ -487,7 +487,7 @@ export async function ownLivePages(siteId: string, indexStateOf: ReturnType<type
       readings: readings.get(publication.id) ?? [],
       ...(reading === null ? {} : { reading }),
       flatRefreshed: flat.has(url),
-      ...(shown === null ? {} : { publicationId: publication.id, shown: { impressions: shown.impressions, clicks: shown.clicks } }),
+      ...(shown === null ? {} : { publicationId: publication.id, shown: { impressions: shown.impressions, clicks: shown.clicks, indexed: shown.indexed } }),
       structure: structureDefects(
         storedStructure({
           markdown: publication.drafts?.body_md ?? "",

@@ -2,6 +2,7 @@
 // open dates. Pure.
 import { TEMPLATES } from "@/lib/generate/templates";
 import type { Scored } from "@/lib/opportunities/rank/open";
+import { unindexedFirst } from "@/lib/opportunities/rank/points";
 import { hotFacts } from "./facts";
 import type { Opportunity, PlanReason } from "@/lib/opportunities/types";
 
@@ -39,8 +40,9 @@ export function timelyReason(entry: Scored): Pick<PlanReason, "hot"> {
   return hot === undefined || !entry.parts.some((part) => part.part === "timely") ? {} : { hot };
 }
 
-/** The week's dated rows with the timely ones first, freshest event first, in rank order otherwise. */
+/** The week's dated rows with an unindexed page's update first (`unindexedFirst`), then the timely ones, freshest event
+ *  first, in rank order otherwise. */
 export function timelyFirst<T extends { reason: Pick<PlanReason, "parts"> }>(entries: readonly T[]): T[] {
-  const n = (entry: T): number => entry.reason.parts.find((part) => part.part === "timely")?.n ?? 0;
+  const n = (entry: T): number => (unindexedFirst(entry.reason) ? Number.MAX_SAFE_INTEGER : (entry.reason.parts.find((part) => part.part === "timely")?.n ?? 0));
   return [...entries].sort((a, b) => n(b) - n(a));
 }

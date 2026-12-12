@@ -65,6 +65,7 @@ export const REVIEW_COPY = Object.freeze({
   "review.part.not_working": "update judged not working twice",
   "review.part.rising": "rising",
   "review.part.timely": "in the news",
+  "review.part.unindexed_first": "unindexed, first while under half indexed",
   "review.rejected.title": "Not chosen ({count}), and why",
   "review.pages.empty": "No live pages yet.",
   "review.label.working": "Working",
