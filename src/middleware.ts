@@ -320,6 +320,8 @@ export const GUARDED_SEGMENTS: readonly string[] = [
   // `src/app/(account)/**` — the two segments §4.3 and §4.4 serve.
   "app",
   "setup",
+  // The live demo, closed until its own pass opens it to strangers.
+  "demo",
   // `src/app/(hosted)/**` — the two destinations `hostedRewrite` writes.
   // Guarded rather than left to fall through: they are reachable by path on
   // a ReachKit host as well as by rewrite on a `content.` one, and an

@@ -15,6 +15,7 @@ interface MinimalResult<T> {
 interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
   select(columns: string): MinimalQuery<T>;
   eq(column: string, value: unknown): MinimalQuery<T>;
+  in(column: string, values: readonly unknown[]): MinimalQuery<T>;
   limit(n: number): MinimalQuery<T>;
 }
 
@@ -41,6 +42,13 @@ export async function demoSite(
     .limit(1);
   if (error !== null || data === null) return null;
   return data[0] ?? null;
+}
+
+/** A site's waiting and live drafts, at most 200, for the live demo's build. */
+export async function shownDraftIds(siteId: string): Promise<string[]> {
+  const client = dbAdmin() as unknown as MinimalClient;
+  const { data } = await client.from<{ id: string }>("drafts").select("id").eq("site_id", siteId).in("state", ["in_review", "approved", "published"]).limit(200);
+  return (data ?? []).map((row) => row.id);
 }
 
 /**
