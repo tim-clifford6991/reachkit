@@ -20,15 +20,12 @@ import { EXAMPLES, EXAMPLE_TILES, LIVE_AT, drawnDay, weekDays, type PlannedDay }
 const APP_HOST = "app.reachkit.app";
 const TEST_ID = "landing-app";
 const ZONE = "UTC";
-/** The app at about a desktop's width, drawn at 60%: the real classes, a smaller picture. Inline, so it adds no rule to the stylesheet. */
-const SCALE = { zoom: 0.6 } as const;
-
 const STATE = { live: "live", waiting: "written", planned: "planned" } as const satisfies Record<PlannedDay["state"], string>;
 
 /** Today is the drawn week's Tuesday: its page waits to go live, and the rest of the week follows. */
 const TODAY = 1;
-/** The example's week, as the head counts it. */
-const WEEK_N = 6;
+/** Week 3: 12 live with 1 this week leaves 11 before it, two weeks at 7 a week. */
+const WEEK_N = 3;
 
 export function AppPicture(): React.JSX.Element {
   const { plan, business, site } = EXAMPLES.software;
@@ -44,7 +41,8 @@ export function AppPicture(): React.JSX.Element {
         <div className="mockup-browser-toolbar">
           <div className="input min-w-0">{APP_HOST}</div>
         </div>
-        <div inert className="border-base-300 flex min-w-0 border-t text-left" style={SCALE}>
+        {/* From `sm` the app at about a desktop's width shows at 60%; below it the phone layout draws at full size, so its text stays readable. */}
+        <div inert className="border-base-300 flex min-w-0 border-t text-left sm:[zoom:0.6]">
           <div className="border-base-300 hidden w-60 shrink-0 content-start gap-5 border-e p-4 xl:grid">
             <p className="flex min-w-0 items-center gap-2 ps-3 text-lg font-extrabold tracking-tight">
               <BrandMark />
