@@ -8,6 +8,7 @@
 // The three maps below are keyed by `Destination`, so each is total by
 // construction: a fourth member is a compile error in three places at once,
 // not a nav entry that silently renders with no address and no name.
+import { Calendar, House, Settings, type LucideIcon } from "lucide-react";
 import type { CopyKey } from "@/lib/presentation/copy";
 
 export const DESTINATIONS = ["overview", "calendar", "settings"] as const;
@@ -36,6 +37,14 @@ export const DESTINATION_COPY_KEY = {
   calendar: "shell.nav.plan",
   settings: "shell.nav.settings",
 } as const satisfies Record<Destination, CopyKey>;
+
+/** Each destination's glyph. A `Record` over the one tuple, so a fourth
+ *  destination without a glyph is a compile error. */
+export const DESTINATION_ICON: Record<Destination, LucideIcon> = {
+  overview: House,
+  calendar: Calendar,
+  settings: Settings,
+};
 
 /** Which destination carries the waiting count. SPEC §4 (2026-09-20) moves
  *  it from Plan to Overview: Overview is where the page waiting for review

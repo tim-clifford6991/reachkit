@@ -27,24 +27,15 @@ import type React from "react";
 import { Suspense, use } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Calendar, House, Settings, type LucideIcon } from "lucide-react";
 import {
   DESTINATIONS,
   DESTINATION_COPY_KEY,
   DESTINATION_HREF,
+  DESTINATION_ICON,
   WAITING_ON,
   destinationOf,
-  type Destination,
 } from "./destinations";
 import type { NavWords } from "./words";
-
-/** Each destination's glyph. A `Record` over the one tuple, so a fourth
- *  destination without a glyph is a compile error. */
-export const DESTINATION_ICON: Record<Destination, LucideIcon> = {
-  overview: House,
-  calendar: Calendar,
-  settings: Settings,
-};
 
 /**
  * How the current destination is marked, in both arms.

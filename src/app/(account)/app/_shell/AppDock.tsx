@@ -29,10 +29,10 @@ import {
   DESTINATIONS,
   DESTINATION_COPY_KEY,
   DESTINATION_HREF,
+  DESTINATION_ICON,
   WAITING_ON,
   destinationOf,
 } from "./destinations";
-import { DESTINATION_ICON } from "./SidebarNav";
 import type { NavWords } from "./words";
 
 /** The count, once it is known — the dock's own copy of the panel's rule
