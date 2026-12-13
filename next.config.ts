@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 import { derivation, factsVersion, plannerVersion, standardVersion, textVersion } from "./scripts/derivation.mjs";
 import { removedDomains } from "./scripts/removed-domains.mjs";
-import { contentSecurityPolicy, STATIC_PAGES_SOURCE } from "./src/app/_root/csp";
+import { contentSecurityPolicy, demoOrigins, STATIC_PAGES_SOURCE } from "./src/app/_root/csp";
 
 // BP-001's own file (`code:` glob `next.config.ts`). WO-001 step 3 and the
 // file plan: typed config; `serverExternalPackages` for the Supabase admin
@@ -43,10 +43,9 @@ const NOINDEX = "noindex, nofollow" as const;
 // renderer reads the nonce back off the *request* header the proxy set
 // (`next/dist/server/app-render/app-render.js`, `parseRequestHeaders`).
 // So `src/middleware.ts` owns the CSP — including its `frame-ancestors` —
-// and this file owns `X-Frame-Options`, that directive's legacy twin,
-// which does reach the static bundles, and the fixed CSP of what the
-// middleware skips: the machine endpoints (`MACHINE_CSP`), which render
-// nothing, and the static pages, which reflect no request value.
+// and this file owns the fixed CSP of what the middleware skips: the machine
+// endpoints (`MACHINE_CSP`), which render nothing, the static pages, which
+// reflect no request value, and the live demo's host.
 //
 // Every value below is internal (rule 1.1): a header's wire name and its
 // attributes. None is a sentence anybody reads, so none is a copy key.
@@ -84,9 +83,6 @@ export const SECURITY_HEADERS: readonly { key: string; value: string }[] = [
   { key: "Strict-Transport-Security", value: HSTS },
   { key: "Referrer-Policy", value: REFERRER_POLICY },
   { key: "Permissions-Policy", value: PERMISSIONS_POLICY },
-  // `frame-ancestors 'none'`'s twin, for the responses the CSP does not
-  // reach and for anything that still reads only this one.
-  { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
 ];
 
@@ -99,6 +95,13 @@ const REACHKIT_HOSTS = "(?:dev\\.)?reachkit\\.app" as const;
  *  renders, so the policy loads nothing and is framed by nothing. */
 const MACHINE_CSP = "default-src 'none'; frame-ancestors 'none'" as const;
 const MACHINE_SOURCES = ["/api/jobs/:path*", "/api/stripe/webhook", "/api/health"] as const;
+
+/** The live demo's host answers from the CDN with no function: its `/app` addresses are the demo's cached copy, and
+ *  every other path but the copy's own assets goes to the app host, so no account screen and no `/demo/live` is
+ *  reachable there. `src/middleware.ts`'s matcher skips the same host as a literal. */
+const DEMO = demoOrigins();
+const ON_DEMO = DEMO === null ? [] : [{ type: "host" as const, value: new URL(DEMO.demo).hostname.replaceAll(".", "\\.") }];
+const DEMO_LEAVES = "/:path((?!app(?:/|$)|_next/|brand/|icon\\.|apple-icon\\.|manifest\\.webmanifest$).*)";
 
 const nextConfig: NextConfig = {
   // The Tailwind compiler and its native addons are required as they ship, never bundled: the
@@ -132,13 +135,23 @@ const nextConfig: NextConfig = {
       { source: "/app/settings/publishing", destination: "/app/settings/pages#publishing", permanent: true },
       { source: "/app/settings/mail", destination: "/app/settings/pages#mail", permanent: true },
       { source: "/app/settings/billing", destination: "/app/settings/account#billing", permanent: true },
+      ...(DEMO === null ? [] : [{ source: DEMO_LEAVES, has: ON_DEMO, destination: `${DEMO.app}/:path`, permanent: true }]),
     ];
   },
   // A removed report's address answers 410 from the handler that re-checks it; the page shows the removal line until then.
   async rewrites() {
     const domains: string[] = await removedDomains();
     return {
-      beforeFiles: domains.map((d) => ({ source: `/scan/${d}`, destination: `/api/report/${d}/removed` })),
+      beforeFiles: [
+        ...domains.map((d) => ({ source: `/scan/${d}`, destination: `/api/report/${d}/removed` })),
+        // The demo's static copy of an `/app` address drops the query, so the Visits drill-down has an address of its own.
+        ...(DEMO === null
+          ? []
+          : [
+              { source: "/app/pages", has: [...ON_DEMO, { type: "query" as const, key: "from", value: "visits" }], destination: "/demo/live/pages/visits" },
+              { source: "/app/:path*", has: ON_DEMO, destination: "/demo/live/:path*" },
+            ]),
+      ],
       afterFiles: [],
       fallback: [],
     };
@@ -169,6 +182,21 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      // The demo is a cached copy, so it carries no nonce, and only the app host may frame it.
+      ...(DEMO === null
+        ? []
+        : [
+            {
+              source: "/:path*",
+              has: ON_DEMO,
+              headers: [
+                {
+                  key: "Content-Security-Policy",
+                  value: contentSecurityPolicy("fixed", process.env.NODE_ENV === "development", false, process.env.VERCEL_ENV !== "production", DEMO.app),
+                },
+              ],
+            },
+          ]),
       // A copy of the product that is not production stays out of every index, on every host it serves.
       ...(process.env.VERCEL_ENV === "production"
         ? []

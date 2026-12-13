@@ -46,10 +46,10 @@ const PER_ROUTE_BROWSER_MS = 120_000;
  *  rather than imported from the config: this suite is the independent
  *  reading of what a browser got, and a suite that imported the value it
  *  is checking would pass on a config that had quietly emptied itself. */
-const FIXED_HEADERS: Readonly<Record<string, string>> = {
+const FIXED_HEADERS: Readonly<Record<string, string | undefined>> = {
   "strict-transport-security": "max-age=63072000; includeSubDomains",
   "referrer-policy": "strict-origin-when-cross-origin",
-  "x-frame-options": "DENY",
+  "x-frame-options": undefined, // `frame-ancestors` alone states who may frame a page
   "x-content-type-options": "nosniff",
 };
 

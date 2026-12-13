@@ -115,7 +115,7 @@ Pinned numbers live in `src/lib/config/constants.ts`. Each section states the ou
 | A changed market is measured now | warn | A market the founder changes starts a pass at once, and every line about it says so with roughly what it costs, never a Monday date. A refused start says why in one line. | owner, 2026-09-17, #866, #837 |
 | The owner's cost screen | warn | `/app/costs` is owner-only and not in the navigation: estimated beside billed spend per site, week and vendor day. No customer screen shows a cost, a vendor or an activity. | owner, 2026-10-11, #1408 |
 
-**Done when** Sign-in lands on `/app` with three nav items. No session on `/app` goes to `/signin`, unless the visitor opened the live demo, which shows ReachKit's own account read-only. A paid account before its first Monday shows no invented score or rivals.
+**Done when** Sign-in lands on `/app` with three nav items. No session on `/app` goes to `/signin`, except the live demo (`/demo` or the demo host): ReachKit's own account, read-only. A paid account before its first Monday shows no invented score or rivals.
 
 ## §5 Onboarding
 
