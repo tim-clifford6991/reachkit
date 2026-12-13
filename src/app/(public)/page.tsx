@@ -173,7 +173,10 @@ export default function LandingPage(props: {
                 <HeroProof />
               </Suspense>
             </div>
-            <AppPicture />
+            {/* A plain `<a>`: `next/link` would prefetch the demo from `/`. */}
+            <a href="/demo" className="block min-w-0">
+              <AppPicture />
+            </a>
           </div>
         </section>
 

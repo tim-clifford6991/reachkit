@@ -34,6 +34,8 @@ export const LANDING_COPY = Object.freeze({
   "landing.inside.autopilot": "Autopilot on",
   /** The hero's app picture: its figures are an example business's, never a forecast (SPEC §4). */
   "landing.inside.caption": "Example: {business}’s Overview, a sample business.",
+  /** The picture's second caption line, inside its link to the live demo. */
+  "landing.inside.demo": "Open the Live Demo: ReachKit’s own account, the app you get.",
   "landing.inside.research": "Research",
   "landing.inside.new": "New page",
   "landing.inside.done": "Done",
