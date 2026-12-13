@@ -52,7 +52,7 @@ function RowLine(p: { row: NotificationRow; vetoHours: number; words: Notificati
 export function NotificationsPanel(p: { settings: SettingsModel; words: NotificationsWords }): React.JSX.Element {
   const w = p.words;
   const writer = useSetting(w);
-  // Where nothing may be written the switches state the settings, and there is no address to name.
+  // Where nothing may be written only the rows that are on are drawn, without a switch, and no address is named.
   const writable = useWritable();
   /** The switches as this render believes them, which during a write is the
    *  state the write asks for; without it a switch snaps back when pressed. */
@@ -85,7 +85,7 @@ export function NotificationsPanel(p: { settings: SettingsModel; words: Notifica
         </div>
 
         <div className="flex min-w-0 flex-col" data-testid="setting-notifications">
-          {rows.map((row) => (
+          {rows.filter((row) => writable || row.on).map((row) => (
             <div
               key={row.kind}
               className="border-base-300 flex min-w-0 items-start justify-between gap-3 border-t py-2 first:border-t-0"
@@ -95,17 +95,17 @@ export function NotificationsPanel(p: { settings: SettingsModel; words: Notifica
                 <label htmlFor={`notify-${row.kind}`} className="text-sm font-semibold wrap-anywhere">{w[row.copyKey]}</label>
                 <RowLine row={row} vetoHours={p.settings.publishing.vetoHours} words={w} />
               </div>
-              <label className="flex min-h-11 shrink-0 cursor-pointer items-start lg:-mt-0.5 lg:min-h-8">
+              {writable ? <label className="flex min-h-11 shrink-0 cursor-pointer items-start lg:-mt-0.5 lg:min-h-8">
                 <input
                   id={`notify-${row.kind}`}
                   type="checkbox"
                   role="switch"
                   className="toggle toggle-primary"
                   checked={row.on}
-                  disabled={writer.busy || !writable}
+                  disabled={writer.busy}
                   onChange={(e) => toggle(row.kind, e.target.checked)}
                 />
-              </label>
+              </label> : null}
             </div>
           ))}
         </div>

@@ -160,7 +160,7 @@ export function PublishingPanel(p: { settings: SettingsModel; next?: NextPage; w
   const next = p.next ?? NO_NEXT_PAGE;
   const { publishing, destinations } = p.settings;
   const writer = useSetting(w);
-  // Where nothing may be written the switch still states the setting, and cannot change it.
+  // Where nothing may be written the switch is not drawn: the lead states the setting.
   const writable = useWritable();
   /** Without an optimistic arm the switch snaps back the instant it is pressed; a refused write drops it. */
   const [enabled, expectEnabled] = useOptimistic(publishing.enabled);
@@ -184,18 +184,18 @@ export function PublishingPanel(p: { settings: SettingsModel; next?: NextPage; w
               {w[writer.busy ? "settings.publishing.saving" : enabled ? "settings.publishing.on.lead" : "settings.publishing.off.lead"]}
             </p>
           </div>
-          <label className="flex min-h-11 shrink-0 cursor-pointer items-start pt-1 lg:min-h-8" data-testid="setting-publishing_enabled">
+          {writable ? <label className="flex min-h-11 shrink-0 cursor-pointer items-start pt-1 lg:min-h-8" data-testid="setting-publishing_enabled">
             <input
               type="checkbox"
               role="switch"
               className="toggle toggle-primary"
               aria-label={w["settings.publishing.title"]}
               checked={enabled}
-              disabled={writer.busy || !writable}
+              disabled={writer.busy}
               data-testid="publishing-enabled"
               onChange={(e) => toggle(e.target.checked)}
             />
-          </label>
+          </label> : null}
         </div>
 
         {!enabled ? null : next.live === null ? (
