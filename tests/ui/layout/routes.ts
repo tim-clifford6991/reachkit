@@ -487,7 +487,7 @@ export function enumerateRoutes(appRoot: string, options: EnumerateOptions = {})
 
     for (const segment of segments) {
       if (isRouteGroup(segment)) {
-        if (segment === "(account)") {
+        if (segment === "(account)" || segment === "(demo)") {
           cookie = accountCookie;
         }
         if (segment === "(hosted)") {

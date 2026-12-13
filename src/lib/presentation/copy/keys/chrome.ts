@@ -1,16 +1,11 @@
 // BUILD §3 — the public shell's sentences, and the three legal pages.
-// src/lib/presentation/copy/keys/chrome.ts — issue #266
-//
 // The fourteenth partition. `BUILD.md` names no public chrome at all —
 // §3 says v3 "follows the shipped reachkit.app journey" and fixes the
 // landing as "one field, one button", and no section of §4 describes a
 // header, a footer or a legal page. The owner's 2026-09-07 review
 // ("barely a shell — we are clearly missing the UI framework, navbars,
-// footers") is what opened it, and the surfaces are built under the
-// ruling on #266, with the mockup linked there and
-// labelled *proposed — not in the approved idiom*: no approved artifact
-// draws either surface, which is why every sentence below that the set
-// does not write is the owner's rather than transcribed from one.
+// footers") is what opened it. No approved artifact draws either surface,
+// so every sentence below the set does not write is the owner's.
 import type { CopyPartition } from "../registry.ts";
 
 export const CHROME_COPY = Object.freeze({
@@ -64,6 +59,10 @@ export const CHROME_COPY = Object.freeze({
   /** The way out of a subscription, from every public page; signed out the app sends it to sign-in first. */
   "chrome.footer.cancel": "Cancel Your Contract",
   "chrome.footer.rights": "© 2026 ReachKit",
+  /* ── The live demo's bar; the short line stands in below `sm`, so a phone reads two lines ── */
+  "demo.bar.label": "Live Demo",
+  "demo.bar.line": "The app you get, on ReachKit’s own site, as of {asOf}. Nothing you press changes it.",
+  "demo.bar.line.short": "ReachKit’s own site, as of {asOf}.",
 
   /* ── The pricing page (board Pricing) ─────────────────────────────── */
   "pricing.title": "One Plan, Everything Included",

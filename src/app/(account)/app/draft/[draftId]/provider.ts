@@ -22,7 +22,7 @@
 // `React.cache` is what makes it one read per request even though the page
 // and its siblings each ask.
 import { cache } from "react";
-import { isReservedFixtureAccount, requireSetUpAccount } from "../../_session/account";
+import { demoAccount, isReservedFixtureAccount, requireSetUpAccount } from "../../_session/account";
 import { assembleDraft, type DraftView } from "./model";
 import { FIXTURE_DRAFTS } from "./fixture";
 import { pageTitle } from "@/lib/presentation/page-title";
@@ -64,4 +64,13 @@ export async function readDraftTitle(draftId: string): Promise<string | null> {
   const { ownedDraftRow } = await import("./store");
   const row = await ownedDraftRow(draftId, account.siteId);
   return row === null ? null : pageTitle(row.title, row.sites?.language);
+}
+
+/** The demo site's waiting and live drafts, which the demo's build renders ahead; a later one renders on its first request. */
+export async function demoDraftIds(): Promise<string[]> {
+  const result = await demoAccount();
+  if (!result.ok) return [];
+  if (isReservedFixtureAccount(result.account)) return Object.keys(FIXTURE_DRAFTS);
+  const { shownDraftIds } = await import("../../_session/store");
+  return shownDraftIds(result.account.siteId);
 }
