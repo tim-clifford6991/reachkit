@@ -3,6 +3,7 @@ import { cache } from "react";
 import { isReservedFixtureAccount, requireSetUpAccount } from "../_session/account";
 import { assemblePrompts, type PromptsModel } from "./prompts-model";
 import { FIXTURE_PROMPT_WINDOW } from "./prompts-fixture";
+import { spare } from "../_session/demo";
 
 /** The window as the pass of `weekStart` read it: the month's reputation.
  *  `none` where that week is not given or cannot be read. */
@@ -13,5 +14,5 @@ export const readPromptsAt = cache(async function readPromptsAt(weekStart: strin
   const { readPromptWindow } = await import("@/lib/scan/weekly");
   return readPromptWindow({ siteId: account.siteId, zone: account.timeZone, weekStart })
     .then((window) => assemblePrompts(window))
-    .catch((): PromptsModel => ({ kind: "none" }));
+    .catch(spare<PromptsModel>({ kind: "none" }));
 });

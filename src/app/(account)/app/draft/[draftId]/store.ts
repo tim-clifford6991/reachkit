@@ -82,6 +82,7 @@ import {
   type RuleFacts,
   liveEditFor,
 } from "./model";
+import { spare } from "../../_session/demo";
 
 interface DraftRow {
   id: string;
@@ -299,8 +300,7 @@ export function claimStateOf(claimCheck: unknown): ClaimState {
     : { state: "passed", at: verdict.at };
 }
 
-/** When the page-ready mail left, off `drafts.told`; `null` where the
- *  record does not say a mail did. */
+/** When the page-ready mail left, off `drafts.told`; `null` where the record does not say a mail did. */
 export function emailedAtOf(told: DraftRow["told"]): Date | null {
   if (told?.mailed !== true || typeof told.sentAt !== "string") return null;
   const at = new Date(told.sentAt);
@@ -320,8 +320,8 @@ async function readOpportunity(opportunityId: string | null): Promise<{ opportun
     const { opportunityById, choiceOf } = await import("@/lib/opportunities");
     const opportunity = await opportunityById(opportunityId);
     return opportunity === null ? null : { opportunity, choice: choiceOf(opportunity) };
-  } catch {
-    return null;
+  } catch (error) {
+    return spare(null)(error);
   }
 }
 
@@ -379,7 +379,7 @@ function targetOf(choice: Choice | null): DraftTarget {
  * already carries them, off the same `drafts.meta` key, because #931's
  * *Written from your business* card draws them — one record, read once.
  *
- * **Every failure is `NO_RULE_FACTS`, never a throw.** This screen's job is
+ * **Every failure is `NO_RULE_FACTS`, never a throw** (bar the demo's). This screen's job is
  * to show a page; a founder whose lists could not be read still gets the
  * page, the editor and every rule that needs the text alone, and the save
  * still runs the whole battery and still holds the page. A screen that
@@ -388,9 +388,7 @@ function targetOf(choice: Choice | null): DraftTarget {
  */
 async function ruleFactsOf(siteId: string, read: Promise<{ opportunity: Opportunity } | null>): Promise<RuleFacts> {
   try {
-    // Lazily, like `readOpportunity` above and for the same reason: a static
-    // import of the engine's store from here would pull it into every
-    // module that names this file's types.
+    // Lazily, like `readOpportunity` above and for the same reason.
     const { generateStore } = await import("@/lib/generate/store");
     const [site, opportunity] = await Promise.all([generateStore().siteFacts(siteId), read]);
     if (site === null) return NO_RULE_FACTS;
@@ -409,6 +407,7 @@ async function ruleFactsOf(siteId: string, read: Promise<{ opportunity: Opportun
       pageType: pageTypeOf(opportunity.opportunity),
     };
   } catch (error) {
+    spare(null)(error);
     console.warn(JSON.stringify({ event: "draft_rule_facts_unread", detail: String(error) }));
     return NO_RULE_FACTS;
   }
@@ -452,8 +451,8 @@ async function knownCheckFor(a: {
               linked: match.page.url !== null && a.body.includes(match.page.url),
             },
     };
-  } catch {
-    return null;
+  } catch (error) {
+    return spare(null)(error);
   }
 }
 
@@ -594,7 +593,7 @@ async function liveOfDraft(client: MinimalClient, siteId: string, draftId: strin
   const since = new Date(row.published_at!);
   const label = reading === null ? null : verdict(reading, at);
   const [visits, planned, edit] = await Promise.all([
-    row.destination === "wordpress" ? ("wordpress" as const) : readVisits({ siteId, now: at, firstLive: since, publicationId: row.id }).catch(() => null),
+    row.destination === "wordpress" ? ("wordpress" as const) : readVisits({ siteId, now: at, firstLive: since, publicationId: row.id }).catch(spare(null)),
     label === "not_moving" ? plannedUpdateOf(siteId, url) : null,
     liveEditOf(siteId, draftId),
   ]);
@@ -606,7 +605,7 @@ async function liveEditOf(siteId: string, draftId: string): Promise<LiveFacts["e
   try {
     const { waitingVersion } = await import("@/lib/generate/edit-live");
     return liveEditFor(await waitingVersion(siteId, draftId));
-  } catch {
-    return null;
+  } catch (error) {
+    return spare(null)(error);
   }
 }

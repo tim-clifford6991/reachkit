@@ -50,6 +50,7 @@ import { FIXTURE_DOMAIN } from "../_shell/fixture";
 import type { CalendarSite, StoredBody } from "./store";
 import { readPublishedFor } from "../_overview/content-provider";
 import type { PublishedRead } from "@/lib/measure/published";
+import { spare } from "../_session/demo";
 
 /** The reserved fixture account: the one site whose calendar is drawn from
  *  `fixture.ts`. `example.com` is IANA-reserved and can never be a
@@ -158,7 +159,7 @@ export const readSupplyNotice = cache(async function readSupplyNotice(): Promise
   const [{ supplyNotice, supplyState }, { siteDepth }] = await Promise.all([import("@/lib/opportunities"), import("./store")]);
   const notice = await supplyNotice({ siteId: site.siteId, depth: await siteDepth(site.siteId) });
   if (notice?.kind !== "exhausted") return notice;
-  const state = await supplyState(site.siteId).catch(() => null);
+  const state = await supplyState(site.siteId).catch(spare(null));
   if (state === null) return null;
   // Issue 855: a pass stopped on a ceiling is still being measured.
   if (state === "measuring") return { kind: "measuring" };
@@ -176,7 +177,7 @@ export const readStalledWeek = cache(async function readStalledWeek(): Promise<S
   if (site === null) return null;
   const today = dayKeyOf(clock(), site.timeZone);
   const { stalledBySite } = await import("@/lib/publish/record/stalled-read");
-  const counts = await stalledBySite({ siteId: site.siteId, from: addDays(today, -6), to: today }).catch(() => null);
+  const counts = await stalledBySite({ siteId: site.siteId, from: addDays(today, -6), to: today }).catch(spare(null));
   return counts?.get(site.siteId) ?? null;
 });
 
@@ -201,9 +202,9 @@ export const readPlanHead = cache(async function readPlanHead(): Promise<PlanHea
   if (site === null) return FIXTURE_PLAN_HEAD;
   const now = clock();
   const [commitStart, settings, lastCheck, head] = await Promise.all([
-    import("@/lib/opportunities").then(({ weekChosenOn }) => weekChosenOn(site.siteId)).catch(() => null),
-    import("@/lib/publish/settings/settings").then(({ readPublishingSettings }) => readPublishingSettings(site.siteId)).catch(() => null),
-    import("@/lib/opportunities/store").then(({ opportunityStore }) => opportunityStore().weeklyCommit(site.siteId)).catch(() => null),
+    import("@/lib/opportunities").then(({ weekChosenOn }) => weekChosenOn(site.siteId)).catch(spare(null)),
+    import("@/lib/publish/settings/settings").then(({ readPublishingSettings }) => readPublishingSettings(site.siteId)).catch(spare(null)),
+    import("@/lib/opportunities/store").then(({ opportunityStore }) => opportunityStore().weeklyCommit(site.siteId)).catch(spare(null)),
     weekHead(site, now),
   ]);
   return {

@@ -45,6 +45,7 @@ import {
   type AnswersFacts,
   type AnswerWeekFacts,
 } from "./answers-model";
+import { spare } from "../_session/demo";
 
 export interface AnswersSite {
   siteId: string;
@@ -91,7 +92,7 @@ export async function readAnswerFacts(site: AnswersSite, at: Date): Promise<Answ
     // question is still drawn, and its marks are still true. So this one
     // degrades rather than propagating — unlike the passes, which are the
     // screen's whole subject.
-    readOwnPages(site.siteId).catch(() => new Map<string, AnswerPage>()),
+    readOwnPages(site.siteId).catch(spare(new Map<string, AnswerPage>())),
   ]);
 
   const weeks: AnswerWeekFacts[] = [];

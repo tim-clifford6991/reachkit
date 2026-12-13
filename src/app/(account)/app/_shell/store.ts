@@ -39,6 +39,7 @@ import { measuredWeeksOf } from "./week-rows";
 import { localDate } from "./format";
 import { pageTitle } from "@/lib/presentation/page-title";
 import type { ComingDay, NextPage, ShellFacts, WaitingPage } from "./model";
+import { spare } from "../_session/demo";
 
 /** One site's account, as the shell needs it. Declared by the caller
  *  (`_session/account.ts`) and narrowed here to the members this file
@@ -254,7 +255,7 @@ function goesLiveAtOf(row: ScheduledDraftRow): Date | null {
 /** Whether the site still has its destination to connect, hosted or WordPress. A read that fails is not waiting. */
 async function destinationWaiting(siteId: string): Promise<boolean> {
   const { destinationWaitingToConnect } = await import("@/lib/publish/destinations");
-  return (await destinationWaitingToConnect(siteId).catch(() => null)) !== null;
+  return (await destinationWaitingToConnect(siteId).catch(spare(null))) !== null;
 }
 
 /** Whether the site's own logo is stored: the one column the free scan's
@@ -265,6 +266,7 @@ async function logoStored(domain: string): Promise<boolean> {
     .select("logo_type")
     .eq("domain", domain)
     .limit(1);
+  if (error !== null) spare(null)(new Error(`logoStored: ${error.message}`));
   return error === null && data?.[0]?.logo_type != null;
 }
 
@@ -283,7 +285,7 @@ async function plannedTopics(siteId: string, today: string): Promise<ComingDay[]
         .gte("publish_date", today),
       client().from<{ language: string | null }>("sites").select("language").eq("id", siteId).limit(1),
     ]);
-    if (drafts.error !== null || days.error !== null) return [];
+    if (drafts.error !== null || days.error !== null) return spare([])(new Error("plannedTopics: unread"));
     const taken = new Set<string | null>([
       ...(drafts.data ?? []).map((row) => row.scheduled_for),
       ...(days.data ?? []).filter((day) => day.outcome !== null).map((day) => day.publish_date),
@@ -293,8 +295,8 @@ async function plannedTopics(siteId: string, today: string): Promise<ComingDay[]
       const topic = day.opportunity.title?.trim() || day.opportunity.targetQuery;
       return day.date < today || taken.has(day.date) || !topic ? [] : [{ kind: "topic", on: day.date, topic: pageTitle(topic, site.data?.[0]?.language) }];
     });
-  } catch {
-    return [];
+  } catch (error) {
+    return spare([])(error);
   }
 }
 

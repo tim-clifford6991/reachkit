@@ -2,6 +2,7 @@
 // does not pay for Your business's whole read. `null` where none is stored or the read fails.
 import { cache } from "react";
 import { isReservedFixtureAccount, requireSetUpAccount } from "../../_session/account";
+import { spare } from "../../_session/demo";
 
 export const readBusinessName = cache(async function readBusinessName(): Promise<string | null> {
   const account = await requireSetUpAccount();
@@ -12,7 +13,7 @@ export const readBusinessName = cache(async function readBusinessName(): Promise
   try {
     const { readSiteProfile } = await import("@/lib/site-profile");
     return (await readSiteProfile(account.domain))?.siteName ?? null;
-  } catch {
-    return null;
+  } catch (error) {
+    return spare(null)(error);
   }
 });

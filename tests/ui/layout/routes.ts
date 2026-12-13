@@ -502,6 +502,7 @@ export function enumerateRoutes(appRoot: string, options: EnumerateOptions = {})
         }
         continue; // route groups are stripped from the URL (Next.js semantics).
       }
+      if (segment === "[copy]" && cookie === "rk_demo=1") continue; // the middleware adds the demo's hidden segment
       if (isDynamicSegment(segment)) {
         const value = segmentFixtures[segment];
         if (value === undefined) {

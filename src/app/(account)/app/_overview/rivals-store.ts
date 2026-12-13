@@ -11,6 +11,7 @@ import { isPlatformDomain, registrableDomain, resolvedRows } from "@/lib/market/
 import { trackedRivals } from "@/lib/market/rivals/tracked";
 import { onFirstPage } from "@/lib/measure/results-store";
 import type { RivalSearchRow, RivalSearchStatus, RivalsFacts } from "./rivals-model";
+import { spare } from "../_session/demo";
 
 export interface RivalsSite {
   siteId: string;
@@ -170,7 +171,7 @@ async function startedAt(
   for (let back = 1; back < OVERVIEW_TRAILING_WEEKS; back += 1) {
     weeks.unshift(previousWeekStart(weeks[0] as string));
   }
-  const scans = await readWeekScans({ siteId: site.siteId, weekStarts: weeks }).catch(() => null);
+  const scans = await readWeekScans({ siteId: site.siteId, weekStarts: weeks }).catch(spare(null));
   if (scans === null) return null;
   const measuredWeeks = weeks.filter((week) => scans.get(week)?.report != null);
   if (measuredWeeks.length < 2) return null;

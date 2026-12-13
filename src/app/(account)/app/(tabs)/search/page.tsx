@@ -22,6 +22,7 @@ import { OVERVIEW } from "../../_overview/frame";
 import { TabHead } from "../../_overview/TabHead";
 import { DetailTiles } from "../../_overview/Tiles";
 import { readTiles } from "../../_overview/tiles-provider";
+import { spare } from "../../_session/demo";
 
 /** /app/search's own `<title>` (#945). */
 export const metadata: Metadata = { title: copy("meta.app.search.title") };
@@ -52,7 +53,7 @@ function RivalsCard(p: { card: PresenceCard }): React.JSX.Element | null {
 }
 
 export default async function SearchTabPage(): Promise<React.JSX.Element> {
-  const [timeZone, nextDueOn, publishing, tiles, planned, rivals] = await Promise.all([readZone(), readNextDueOn(), readPublishNext(), readTiles(0, false), readPlanned(), readRivals().catch(() => null)]);
+  const [timeZone, nextDueOn, publishing, tiles, planned, rivals] = await Promise.all([readZone(), readNextDueOn(), readPublishNext(), readTiles(0, false), readPlanned(), readRivals().catch(spare(null))]);
   // Unread rows are an error, never the no-pages line.
   if (tiles === null) throw new Error("search: tiles unreadable");
   const tile = tiles.tiles.find((t) => t.key === "google");

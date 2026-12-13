@@ -27,6 +27,6 @@ export function missingDemoTwins(root) {
   const app = "src/app/(account)/app";
   return readdirSync(path.join(root, app), { recursive: true })
     .filter((rel) => path.basename(rel) === "page.tsx" && !/^(?:costs|review)\//.test(rel))
-    .filter((rel) => !existsSync(path.join(root, "src/app/(demo)/demo", rel)))
-    .map((rel) => `${app}/${rel} has no twin under src/app/(demo)/demo`);
+    .filter((rel) => !existsSync(path.join(root, "src/app/(demo)/demo/[copy]", rel)))
+    .map((rel) => `${app}/${rel} has no twin under src/app/(demo)/demo/[copy]`);
 }
