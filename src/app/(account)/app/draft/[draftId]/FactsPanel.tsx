@@ -35,6 +35,7 @@ import type { QuotableFact } from "@/lib/site-profile/business/types";
 import { switchFactOffAction, switchFactOnAction } from "../../settings/business-actions";
 import { BUSINESS_FACT_FIELD } from "../../settings/panel-state";
 import { SAVED_BADGE_CLASS, useSetting } from "../../settings/panels/useSetting";
+import { useWritable } from "../../_shell/writable";
 import type { FactsWords } from "./words";
 
 /** The page an address belongs to, as a reader reads it: the path, or the
@@ -52,7 +53,7 @@ function shortAddress(url: string): string {
 
 function Fact(p: {
   fact: QuotableFact;
-  writer: ReturnType<typeof useSetting>;
+  writer: ReturnType<typeof useSetting> | null;
   words: FactsWords;
 }): React.JSX.Element {
   const { fact, writer } = p;
@@ -90,7 +91,7 @@ function Fact(p: {
         </span>
       </div>
       {/* `list-row` is a grid: on a phone the control wraps under the passage, from `sm` it ends the row. */}
-      <form
+      {writer === null ? null : <form
         action={(form) => writer.press(action, form)}
         className="list-col-wrap col-start-2 w-full shrink-0 sm:col-start-3 sm:row-start-1 sm:w-auto"
       >
@@ -103,13 +104,15 @@ function Fact(p: {
           {writer.busy ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
           {p.words[fact.on ? "settings.business.facts.switch-off" : "settings.business.facts.switch-on"]}
         </button>
-      </form>
+      </form>}
     </li>
   );
 }
 
 export function FactsPanel(p: { facts: readonly QuotableFact[]; words: FactsWords }): React.JSX.Element {
   const writer = useSetting(p.words);
+  // Where nothing may be written a fact is read, never switched.
+  const writable = useWritable();
 
   return (
     <details className="collapse collapse-arrow card-border min-w-0 bg-base-100" data-testid="settings-business-facts">
@@ -127,7 +130,7 @@ export function FactsPanel(p: { facts: readonly QuotableFact[]; words: FactsWord
         ) : (
           <ul className="list bg-base-100 min-w-0 rounded-box">
             {p.facts.map((fact) => (
-              <Fact key={fact.passage} fact={fact} writer={writer} words={p.words} />
+              <Fact key={fact.passage} fact={fact} writer={writable ? writer : null} words={p.words} />
             ))}
           </ul>
         )}

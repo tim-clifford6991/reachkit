@@ -25,15 +25,17 @@ import type React from "react";
 import { useState, useTransition } from "react";
 import { CircleCheck, CircleStop, CircleX } from "lucide-react";
 import { stopPage } from "./stop-actions";
+import { useWritable } from "../_shell/writable";
 import type { StopWords } from "./words";
 
 /** What the machine last said. `idle` is "nothing has been asked yet" and is
  *  not a result: the line stays empty until there is one. */
 type Answer = "idle" | "stopped" | "refused";
 
-export function StopThisPage(p: { draftId: string; words: StopWords }): React.JSX.Element {
+export function StopThisPage(p: { draftId: string; words: StopWords }): React.JSX.Element | null {
   const [answer, setAnswer] = useState<Answer>("idle");
   const [pending, startTransition] = useTransition();
+  if (!useWritable()) return null;
 
   const stop = (): void => {
     // The Server Function revalidates `/app` on a stop, so the screen that

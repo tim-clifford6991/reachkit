@@ -14,6 +14,7 @@ import { CnameRecord } from "../../../_destination/CnameRecord";
 import { ConnectDestination, type CredentialAction } from "./ConnectDestination";
 import { SettingLine } from "./SettingRow";
 import { useSetting } from "./useSetting";
+import { useWritable } from "../../_shell/writable";
 import { EditDialog, fromSetting } from "../EditDialog";
 import { CARD, CARD_BODY, CARD_LEAD, CARD_TITLE } from "../frame";
 import { savePublishTimeAction, saveTimeZoneAction, saveVetoHoursAction, setPublishingAction } from "../panel-actions";
@@ -159,6 +160,8 @@ export function PublishingPanel(p: { settings: SettingsModel; next?: NextPage; w
   const next = p.next ?? NO_NEXT_PAGE;
   const { publishing, destinations } = p.settings;
   const writer = useSetting(w);
+  // Where nothing may be written the switch is not drawn: the lead states the setting.
+  const writable = useWritable();
   /** Without an optimistic arm the switch snaps back the instant it is pressed; a refused write drops it. */
   const [enabled, expectEnabled] = useOptimistic(publishing.enabled);
   const stop = vetoWindowLabel(publishing.vetoHours, w);
@@ -181,7 +184,7 @@ export function PublishingPanel(p: { settings: SettingsModel; next?: NextPage; w
               {w[writer.busy ? "settings.publishing.saving" : enabled ? "settings.publishing.on.lead" : "settings.publishing.off.lead"]}
             </p>
           </div>
-          <label className="flex min-h-11 shrink-0 cursor-pointer items-start pt-1 lg:min-h-8" data-testid="setting-publishing_enabled">
+          {writable ? <label className="flex min-h-11 shrink-0 cursor-pointer items-start pt-1 lg:min-h-8" data-testid="setting-publishing_enabled">
             <input
               type="checkbox"
               role="switch"
@@ -192,7 +195,7 @@ export function PublishingPanel(p: { settings: SettingsModel; next?: NextPage; w
               data-testid="publishing-enabled"
               onChange={(e) => toggle(e.target.checked)}
             />
-          </label>
+          </label> : null}
         </div>
 
         {!enabled ? null : next.live === null ? (

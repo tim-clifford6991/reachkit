@@ -11,6 +11,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { ERASURE_DAYS, GUARANTEE_DAYS } from "@/lib/config/constants";
 import { fill } from "@/lib/presentation/copy/fill";
 import { useAction } from "./useAction";
+import { useWritable } from "../../_shell/writable";
 import type { ActionKey } from "../settable";
 import { SETTINGS_TAB_HREF } from "../tabs";
 import { handoverState, runDangerAction } from "../danger-actions";
@@ -62,9 +63,10 @@ const DANGER: readonly { action: Extract<ActionKey, "unpublish_all" | "delete_ac
   },
 ];
 
-export function DangerZone(p: { words: DangerWords }): React.JSX.Element {
+export function DangerZone(p: { words: DangerWords }): React.JSX.Element | null {
   const w = p.words;
   const action = useAction(w);
+  if (!useWritable()) return null;
 
   return (
     <section className={CARD} data-testid="settings-danger">

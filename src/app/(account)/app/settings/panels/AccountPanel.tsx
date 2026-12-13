@@ -9,6 +9,7 @@ import { CircleQuestionMark, Download, ExternalLink, LogOut } from "lucide-react
 import { useTransition } from "react";
 import { fill } from "@/lib/presentation/copy/fill";
 import { useAction } from "./useAction";
+import { useWritable } from "../../_shell/writable";
 import { SettingLine } from "./SettingRow";
 import { EditDialog, TextField, type DialogAnswer } from "../EditDialog";
 import { beginEmailChangeAction, cancelEmailChangeAction } from "../account-actions";
@@ -27,10 +28,11 @@ async function changeEmail(form: FormData, w: AccountWords): Promise<DialogAnswe
   return refusal === null ? { ok: true } : { ok: false, line: w[refusal] };
 }
 
-export function AccountPanel(p: { account: SettingsModel["account"]; pages: number; blog: string | null; words: AccountWords }): React.JSX.Element {
+export function AccountPanel(p: { account: SettingsModel["account"]; pages: number; blog: string | null; words: AccountWords }): React.JSX.Element | null {
   const w = p.words;
   const action = useAction(w);
   const [cancelling, startCancelling] = useTransition();
+  if (!useWritable()) return null;
   const pending = p.account.pending;
   const name = p.account.name ?? "";
   // The first note belongs under the address; the rest say where the change does not reach, so they sit in its dialog.

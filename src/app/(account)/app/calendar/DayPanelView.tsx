@@ -26,6 +26,7 @@ import { STAGE_OF } from "./stages";
 import { COMMAND_TARGET, publishing } from "./publishing";
 import { say } from "../../../_toast/say";
 import { TakeDownControl } from "./TakeDown";
+import { useWritable } from "../_shell/writable";
 import { stopWords } from "./take-down-words";
 import type { DayCell } from "./month";
 import type { CardModel, PaneFact, PaneModel } from "./week-screen";
@@ -65,8 +66,10 @@ function DayActions(p: {
   commandsOnly?: boolean;
   words: CalendarWords;
 }): React.JSX.Element | null {
-  const actions = actionsFor(p.cell, p.destination).filter((action) => p.commandsOnly !== true || action.kind === "command");
-  if (actions.length === 0 && p.takeDown === null) return null;
+  const writable = useWritable();
+  // Where nothing may be written only the links stay.
+  const actions = actionsFor(p.cell, p.destination).filter((action) => (p.commandsOnly !== true || action.kind === "command") && (writable || action.kind === "link"));
+  if (actions.length === 0 && (p.takeDown === null || !writable)) return null;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="day-actions">
       {actions.map((action) => {
@@ -256,7 +259,9 @@ function ChosenAndRead(p: { facts: readonly PaneFact[]; brief: Brief; words: Cal
 function PlannedStop(p: { cell: DayCell; words: CalendarWords }): React.JSX.Element | null {
   const [busy, startTransition] = useTransition();
   const [pressed, setPressed] = useState<DayCommand | null>(null);
+  const writable = useWritable();
   const href = p.cell.page?.stopHref;
+  if (!writable) return null;
   if (href !== undefined) {
     return <Link href={href} className="btn btn-ghost btn-warning min-h-11 self-start" data-testid="day-action-calendar.week.stop">{p.words["calendar.week.stop"]}</Link>;
   }

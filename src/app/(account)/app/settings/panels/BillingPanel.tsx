@@ -10,6 +10,7 @@ import { RESTARTED_QUERY_KEY } from "@/lib/account/identity/addresses";
 import { Check } from "lucide-react";
 import { fill } from "@/lib/presentation/copy/fill";
 import { useAction } from "./useAction";
+import { useWritable } from "../../_shell/writable";
 import { SettingLine } from "./SettingRow";
 import { UNREACHABLE_BILLING_KEYS, type BillingSummary } from "../billing";
 import type { BillingWords } from "../words";
@@ -17,7 +18,7 @@ import { CARD, CARD_BODY, CARD_FOOT, CARD_LEAD, CARD_TITLE, TARGET } from "../fr
 import { GUARANTEE_DAYS, OFFER_PLACES, WEEK_PLAN } from "@/lib/config/constants";
 import { priceAt } from "@/lib/account/offer/launch";
 
-export function BillingPanel(p: { billing: BillingSummary; restarted?: boolean; words: BillingWords }): React.JSX.Element {
+export function BillingPanel(p: { billing: BillingSummary; restarted?: boolean; words: BillingWords }): React.JSX.Element | null {
   const { billing } = p;
   const w = p.words;
   const action = useAction(w);
@@ -31,6 +32,7 @@ export function BillingPanel(p: { billing: BillingSummary; restarted?: boolean; 
     url.searchParams.delete(RESTARTED_QUERY_KEY);
     window.history.replaceState(window.history.state, "", url);
   }, [p.restarted, billing, w]);
+  if (!useWritable()) return null;
   const ended = billing.readable && billing.state === "ended";
   const cancelled = billing.readable && billing.state === "cancelled";
   const failed = billing.readable && !ended && billing.paymentFailed === true;

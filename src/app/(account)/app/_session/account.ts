@@ -172,6 +172,11 @@ export function enterDemo(): void {
   demoRender().on = true;
 }
 
+/** Whether this render draws the demo account. */
+export function inDemo(): boolean {
+  return demoRender().on;
+}
+
 let reader: AppAccountReader = fromSession;
 
 /** The one door in, for suites. `null` restores the real reader, which is

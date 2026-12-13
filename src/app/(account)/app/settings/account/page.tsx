@@ -10,6 +10,7 @@ import { ANCHORED, SETTINGS_ANCHOR } from "../tabs";
 import { CARD_COLUMN, CARD_GRID } from "../frame";
 import { recorded } from "@/lib/ops/events";
 import { RESTARTED_QUERY_KEY } from "@/lib/account/identity/addresses";
+import { inDemo } from "../../_session/account";
 import { Part } from "../../_shell/Part";
 import { partWords } from "../../_shell/words";
 import { readBlog, readInFlight } from "../../_shell/provider";
@@ -31,6 +32,21 @@ const BILLING_HEIGHT = { height: "max(398px, calc(509px - (100vw - 390px) * 0.29
 type Query = Promise<Record<string, string | string[] | undefined>>;
 
 export default function SettingsAccountTab(p: { searchParams: Query }): React.JSX.Element {
+  const month = (
+    <Part testId="settings-month-failed" words={partWords()}>
+      <Suspense fallback={<CardSkeleton testId="billing-month-skeleton" rows={3} />}>
+        <Month />
+      </Suspense>
+    </Part>
+  );
+  // The demo holds no billing or account of its own, so only the month is drawn and nothing else is read.
+  if (inDemo()) {
+    return (
+      <div className={CARD_GRID} data-testid="settings-tab-panel-account">
+        <div className={CARD_COLUMN}>{month}</div>
+      </div>
+    );
+  }
   return (
     <div className={CARD_GRID} data-testid="settings-tab-panel-account">
       <div id={SETTINGS_ANCHOR.billing} className={ANCHORED}>
@@ -40,11 +56,7 @@ export default function SettingsAccountTab(p: { searchParams: Query }): React.JS
               <Billing query={p.searchParams} />
             </Suspense>
           </Part>
-          <Part testId="settings-month-failed" words={partWords()}>
-            <Suspense fallback={<CardSkeleton testId="billing-month-skeleton" rows={3} />}>
-              <Month />
-            </Suspense>
-          </Part>
+          {month}
         </div>
       </div>
       <div className={CARD_COLUMN}>

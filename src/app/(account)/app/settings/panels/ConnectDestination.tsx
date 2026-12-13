@@ -6,6 +6,7 @@
 import type React from "react";
 import { useCallback, useState, useTransition } from "react";
 import { connectWordPress } from "../destination-actions";
+import { useWritable } from "../../_shell/writable";
 import type { PublishingWords } from "../words";
 
 /** The three states this form answers, and the word each is offered under.
@@ -19,7 +20,7 @@ const ACTION_COPY_KEY = {
   reconnect_other_account: "settings.publishing.reconnect-other-account",
 } as const satisfies Record<CredentialAction, keyof PublishingWords>;
 
-export function ConnectDestination(p: { action: CredentialAction; words: PublishingWords }): React.JSX.Element {
+export function ConnectDestination(p: { action: CredentialAction; words: PublishingWords }): React.JSX.Element | null {
   const w = p.words;
   const [siteUrl, setSiteUrl] = useState("");
   const [username, setUsername] = useState("");
@@ -44,6 +45,7 @@ export function ConnectDestination(p: { action: CredentialAction; words: Publish
       if (outcome === null) setLine("settings.answer.could-not-ask");
     });
   }, [applicationPassword, siteUrl, username]);
+  if (!useWritable()) return null;
 
   const field = (
     label: string,

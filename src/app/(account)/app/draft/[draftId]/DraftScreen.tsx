@@ -50,6 +50,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { parseAsString, useQueryState } from "nuqs";
 import { useRefreshWhenMoved } from "@/app/_poll/useRefreshWhenMoved";
+import { useWritable } from "../../_shell/writable";
 import { fill } from "@/lib/presentation/copy/fill";
 import { ArrowLeft, Check, CircleCheck, LoaderCircle, Plus, RefreshCw, Search, TriangleAlert } from "lucide-react";
 import { formatCount, formatDate, formatTime } from "../../_shell/format";
@@ -195,6 +196,7 @@ export function DraftScreen(p: {
   /** Which command the pending press is, so only its button spins (issue
    *  1196). The pending state itself is the transition's. */
   const [pressed, setPressed] = useState<DraftCommand | null>(null);
+  const writable = useWritable();
 
   /** What each decision says once the machine has answered. */
   function decisionLine(command: DraftCommand): string {
@@ -841,7 +843,7 @@ export function DraftScreen(p: {
 
       <div className={SHAPE.grid}>
         <header className={SHAPE.head} data-testid="draft-head">
-          {state === "generating" ? <Rewriting draftId={view.draftId} line={p.words["draft.rewriting"]} /> : null}
+          {state === "generating" && writable ? <Rewriting draftId={view.draftId} line={p.words["draft.rewriting"]} /> : null}
           <h1 className="line-clamp-2 min-w-0 wrap-anywhere" title={view.shownTitle} data-testid="draft-title">
             {view.shownTitle}
           </h1>
@@ -902,14 +904,9 @@ export function DraftScreen(p: {
   );
 }
 
-/**
- * Issue 1196: a page being written again is rewritten by the draft tick,
- * not by the press. While it is, the screen says so and asks the draft's
- * state at the heartbeat, re-reading itself only once that state has moved,
- * so the new draft appears when it lands rather than on the next navigation.
- * Mounted only in that state, so no other state of the screen holds a router
- * or a timer.
- */
+/** A page being written again is rewritten by the draft tick, not the press: the screen says so and asks the
+ *  draft's state at the heartbeat, re-reading itself once it moves. Mounted only in that state and never where
+ *  nothing may be written, so no other screen holds a router or a timer. */
 function Rewriting(p: { draftId: string; line: string }): React.JSX.Element {
   const url = `/api/draft-state/${encodeURIComponent(p.draftId)}`;
   useRefreshWhenMoved({ url, everyMs: TIMING.progressHeartbeatS * 1000, field: "state", waiting: "generating" });

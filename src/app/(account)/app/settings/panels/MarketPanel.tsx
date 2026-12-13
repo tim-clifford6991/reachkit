@@ -25,6 +25,7 @@ import {
 } from "../market-state";
 import type { SettingsModel } from "../model";
 import { SettingLine } from "./SettingRow";
+import { useWritable } from "../../_shell/writable";
 import type { MarketWords } from "../words";
 
 const REFUSED = (w: MarketWords): DialogAnswer => ({ ok: false, line: w["settings.answer.refused"] });
@@ -59,6 +60,7 @@ function CheckNow(p: { next: string; words: MarketWords }): React.JSX.Element {
   const w = p.words;
   const [answer, setAnswer] = useState<MarketRemeasureState>(MARKET_REMEASURE_INITIAL);
   const [measuring, start] = useTransition();
+  const writable = useWritable();
   function press(): void {
     start(async () => {
       const next = await remeasureNowAction().catch((): MarketRemeasureState => ({ answer: "refused", line: w["settings.answer.could-not-ask"] }));
@@ -73,10 +75,12 @@ function CheckNow(p: { next: string; words: MarketWords }): React.JSX.Element {
       <p className="text-xs text-base-content/70 wrap-anywhere" data-testid="market-next">
         {p.next}
       </p>
-      <button type="button" className={SOFT} disabled={measuring} onClick={press} data-testid="market-remeasure-press">
-        {measuring ? <span className="loading loading-spinner loading-xs" aria-hidden /> : <RefreshCw size={16} strokeWidth={1.75} aria-hidden />}
-        {w["settings.market.remeasure.action"]}
-      </button>
+      {writable ? (
+        <button type="button" className={SOFT} disabled={measuring} onClick={press} data-testid="market-remeasure-press">
+          {measuring ? <span className="loading loading-spinner loading-xs" aria-hidden /> : <RefreshCw size={16} strokeWidth={1.75} aria-hidden />}
+          {w["settings.market.remeasure.action"]}
+        </button>
+      ) : null}
       {answer.answer === "refused" ? (
         <p className="w-full text-sm text-error wrap-anywhere" role="alert" data-testid="market-remeasure-line">
           {answer.line}

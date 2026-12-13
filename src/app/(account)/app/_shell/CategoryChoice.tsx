@@ -13,13 +13,15 @@ import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { RefreshCw } from "lucide-react";
 import { remeasureAction } from "./remeasure-actions";
+import { useWritable } from "./writable";
 import { REMEASURE_CATEGORY_FIELD, REMEASURE_INITIAL } from "./remeasure-shared";
 
 export function CategoryChoice(p: {
   suggestions: readonly string[];
   words: { suggested: string; own: string; submit: string };
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const [state, formAction, pending] = useActionState(remeasureAction, REMEASURE_INITIAL);
+  if (!useWritable()) return null;
 
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="category-choice">
