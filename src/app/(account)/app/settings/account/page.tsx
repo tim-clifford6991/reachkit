@@ -22,6 +22,7 @@ import { BillingPanel } from "../panels/BillingPanel";
 import { DangerZone } from "../panels/DangerZone";
 import { MonthPanel } from "../panels/MonthPanel";
 import { accountWords, billingWords, dangerWords } from "../words";
+import { spare } from "../../_session/demo";
 
 export const metadata: Metadata = { title: copy("meta.app.settings.account.title") };
 
@@ -81,7 +82,7 @@ async function Billing(p: { query: Query }): Promise<React.JSX.Element> {
 async function Month(): Promise<React.JSX.Element> {
   const today = recorded(planToday(), "today");
   // This week's pages still to go live, as Plan shows them; unread is never zero.
-  const toGo = today.then((day) => recorded(readWeekToGo(day), "week")).catch(() => null);
+  const toGo = today.then((day) => recorded(readWeekToGo(day), "week")).catch(spare(null));
   const [month, shell, planned] = await Promise.all([recorded(readMonthGot(), "month"), recorded(readInFlight(), "shell"), toGo, today]);
   return (
     <MonthPanel
@@ -98,6 +99,6 @@ async function Month(): Promise<React.JSX.Element> {
 
 async function Account(): Promise<React.JSX.Element> {
   // The shortcuts need the blog address; without it the card still stands, with Help and no blog link.
-  const [card, blog] = await Promise.all([recorded(readAccountCard(), "account"), recorded(readBlog(), "shell").catch(() => null)]);
+  const [card, blog] = await Promise.all([recorded(readAccountCard(), "account"), recorded(readBlog(), "shell").catch(spare(null))]);
   return <AccountPanel account={card.account} pages={card.pages} blog={blog} words={accountWords()} />;
 }

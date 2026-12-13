@@ -17,6 +17,7 @@
 // and this file only ever hands it instants.
 import { weekKey, weekStartFor as localWeekStart, weeksAlreadyStamped } from "@/lib/scan/weekly";
 import type { MeasuredWeek } from "./weeks";
+import { spare } from "../_session/demo";
 
 const MS_PER_DAY = 86_400_000;
 
@@ -85,7 +86,8 @@ export async function measuredWeeksOf(a: {
   let stamped: ReadonlySet<string>;
   try {
     stamped = await weeksAlreadyStamped([a.site.siteId], starts);
-  } catch {
+  } catch (error) {
+    spare(null)(error);
     // A read that could not be made is not a week that was not measured.
     // Stating "no week has been measured" on a failed read would put the
     // never-measured line on an account that has been measured for months;

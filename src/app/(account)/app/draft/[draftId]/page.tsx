@@ -40,6 +40,7 @@ import { readDraft, readDraftTitle } from "./provider";
 import { readWeekBodies } from "../../calendar/provider";
 import { sourcesOf } from "../../calendar/week-screen";
 import { pageCitations } from "@/lib/generate/citations";
+import { spare } from "../../_session/demo";
 
 /**
  * /app/draft/{draftId}'s own `<title>`.
@@ -76,7 +77,7 @@ export default async function DraftPage(p: {
 }): Promise<React.JSX.Element> {
   const { draftId } = await p.params;
   // The bodies read filters by the session's own site, so starting it beside the draft shows a stranger's id nothing.
-  const [view, bodies] = await Promise.all([readDraft(draftId), readWeekBodies([draftId]).catch(() => null)]);
+  const [view, bodies] = await Promise.all([readDraft(draftId), readWeekBodies([draftId]).catch(spare(null))]);
 
   if (view === null) {
     // "A draft the customer does not own, or an id that does not exist,

@@ -15,7 +15,6 @@ interface MinimalResult<T> {
 interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
   select(columns: string): MinimalQuery<T>;
   eq(column: string, value: unknown): MinimalQuery<T>;
-  in(column: string, values: readonly unknown[]): MinimalQuery<T>;
   limit(n: number): MinimalQuery<T>;
 }
 
@@ -30,7 +29,7 @@ export async function recordAccountSeen(userId: string, at: Date): Promise<void>
   await retentionStore().recordSeen(userId, at);
 }
 
-/** The live demo's site, by its bound domain; `null` where none is read. */
+/** The live demo's site, by its bound domain; `null` where none is held. A failed read throws: the demo's copy is cached. */
 export async function demoSite(
   domain: string
 ): Promise<{ id: string; domain: string; timezone: string | null; created_at: string } | null> {
@@ -40,15 +39,8 @@ export async function demoSite(
     .select("id, domain, timezone, created_at")
     .eq("domain", domain)
     .limit(1);
-  if (error !== null || data === null) return null;
-  return data[0] ?? null;
-}
-
-/** A site's waiting and live drafts, at most 200, for the live demo's build. */
-export async function shownDraftIds(siteId: string): Promise<string[]> {
-  const client = dbAdmin() as unknown as MinimalClient;
-  const { data } = await client.from<{ id: string }>("drafts").select("id").eq("site_id", siteId).in("state", ["in_review", "approved", "published"]).limit(200);
-  return (data ?? []).map((row) => row.id);
+  if (error !== null) throw new Error(`demoSite: ${error.message}`);
+  return data?.[0] ?? null;
 }
 
 /**

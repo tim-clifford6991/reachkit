@@ -31,6 +31,7 @@ import { BusinessPanel } from "../panels/BusinessPanel";
 import { CompetitorsPanel } from "../panels/CompetitorsPanel";
 import { MarketPanel } from "../panels/MarketPanel";
 import { VoicePanel } from "../panels/VoicePanel";
+import { spare } from "../../_session/demo";
 
 /** `/app/settings` keeps "Settings · ReachKit": it is the address the menu points at (#945). */
 export const metadata: Metadata = { title: copy("meta.app.settings.title") };
@@ -41,7 +42,7 @@ async function screenOf(input: Pick<BusinessScreenInput, "business" | "kind" | "
   return businessScreen({ now: now(), timeZone: account.timeZone, ...input });
 }
 
-const soft = <T,>(work: Promise<T>, read: string): Promise<T | null> => recorded(work, read).catch(() => null);
+const soft = <T,>(work: Promise<T>, read: string): Promise<T | null> => recorded(work, read).catch(spare(null));
 
 export default function SettingsBusinessTab(): React.JSX.Element {
   return (

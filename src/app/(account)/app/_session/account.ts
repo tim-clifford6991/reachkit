@@ -32,6 +32,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { FIXTURE_DOMAIN, FIXTURE_SHELL_FACTS } from "../_shell/fixture";
+import { inDemo } from "./demo";
 
 /** The reserved fixture account's domain. Imported from the shell's own
  *  fixture so that the name has one spelling in the product; this module
@@ -164,18 +165,7 @@ export async function demoAccount(): Promise<AppAccountResult> {
   };
 }
 
-// Per render, never module state, so one visitor's demo cannot reach another request.
-const demoRender = cache((): { on: boolean } => ({ on: false }));
-
-/** Draws this render as the demo account. Writes never consult it. */
-export function enterDemo(): void {
-  demoRender().on = true;
-}
-
-/** Whether this render draws the demo account. */
-export function inDemo(): boolean {
-  return demoRender().on;
-}
+export { enterDemo, inDemo } from "./demo";
 
 let reader: AppAccountReader = fromSession;
 
@@ -189,7 +179,7 @@ export function setAppAccountReader(next: AppAccountReader | null): void {
 /** Who is asking, or why not. Request-cached, so every surface on one
  *  render resolves the same account without asking twice. */
 export const appAccount = cache(async function appAccount(): Promise<AppAccountResult> {
-  return demoRender().on ? demoAccount() : reader("page");
+  return inDemo() ? demoAccount() : reader("page");
 });
 
 /** Who is asking a Server Function that writes, with Supabase checking the

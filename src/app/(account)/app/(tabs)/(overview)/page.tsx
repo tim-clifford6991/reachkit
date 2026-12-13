@@ -29,6 +29,7 @@ import { WaitingPageCard } from "../../_overview/WaitingPageCard";
 import { WeekWaiting } from "../../_overview/WeekWaiting";
 import { HEAD, OVERVIEW, REGION } from "../../_overview/frame";
 import { TilesSkeleton } from "../../_overview/skeletons";
+import { spare } from "../../_session/demo";
 
 export const metadata: Metadata = { title: copy("meta.app.overview.title") };
 
@@ -52,7 +53,7 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
   // read the week is not drawn and the rest stands.
   const thisWeekRead = import("../../_overview/this-week")
     .then(async (m) => ({ week: await m.readThisWeek(), ThisWeek: m.ThisWeek }))
-    .catch(() => null);
+    .catch(spare(null));
   const noticeRead = readReleaseNotice();
   const tilesRead = readTiles(
     Promise.all([onboardingRead, thisWeekRead]).then(([state, read]) => (state.kind === "running" ? 0 : (read?.week?.coming ?? 0))),

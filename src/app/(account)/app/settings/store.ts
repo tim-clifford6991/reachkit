@@ -34,6 +34,7 @@ import { paymentFailedOf } from "./billing";
 import { OVERVIEW_TRAILING_WEEKS } from "@/lib/config/constants";
 import { swapOffer } from "@/lib/market/rivals/offer";
 import { monthWeekOf } from "@/lib/measure/figures";
+import { spare } from "../_session/demo";
 
 /** One read, its module resolved at the call; a real failure is recorded under its name and rethrown. */
 function logged<M, T>(name: string, load: () => Promise<M>, call: (loaded: M) => Promise<T>, siteId: string | null = null): Promise<T> {
@@ -53,8 +54,8 @@ async function read<M, T>(
 ): Promise<Read<T>> {
   try {
     return { ok: true, value: await logged(name, load, call, siteId) };
-  } catch {
-    return { ok: false };
+  } catch (error) {
+    return spare({ ok: false } as const)(error);
   }
 }
 
@@ -143,7 +144,8 @@ export async function readLiveSettingsFacts(
   const demo = isDemoAccount(account);
   const unread: SettingsRead[] = [];
   const settle = <T,>(name: SettingsRead, work: Promise<T>): Promise<T | undefined> =>
-    work.catch(() => {
+    work.catch((error: unknown) => {
+      spare(null)(error);
       unread.push(name);
       return undefined;
     });
@@ -162,7 +164,7 @@ export async function readLiveSettingsFacts(
       concludedFor(siteId),
       localeFor(siteId),
       // Issue 1390. A read that fails is "not chosen": the select then shows what ReachKit does, which is choose.
-      logged("writingVoice", () => import("@/lib/generate/store"), async (m) => m.generateStore().writingVoice(siteId), siteId).catch(() => null),
+      logged("writingVoice", () => import("@/lib/generate/store"), async (m) => m.generateStore().writingVoice(siteId), siteId).catch(spare(null)),
       // The record's value, this site's own, as setup reads it.
       import("@/lib/publish/destinations/hosted/hostname").then((m) => m.siteEdgeOf(siteId)),
     ]);
@@ -277,8 +279,8 @@ async function localeFor(siteId: string): Promise<Pick<SettingsFacts, "locale">>
         alsoServes: Array.isArray(tags) ? tags.filter((tag): tag is string => typeof tag === "string") : [],
       },
     };
-  } catch {
-    return {};
+  } catch (error) {
+    return spare({})(error);
   }
 }
 
@@ -298,8 +300,8 @@ async function concludedFor(siteId: string): Promise<SettingsFacts["concluded"]>
       categoryOverridden: stored.categoryOverridden,
       rivalsOverridden: stored.rivalsOverridden,
     };
-  } catch {
-    return null;
+  } catch (error) {
+    return spare(null)(error);
   }
 }
 

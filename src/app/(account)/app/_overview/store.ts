@@ -104,6 +104,7 @@ import { enginesAsked } from "./ai-mark";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { STAGE_FILTER_COPY_KEY, stageOf } from "../calendar/stages";
+import { spare } from "../_session/demo";
 
 export interface OverviewSite {
   siteId: string;
@@ -438,10 +439,9 @@ async function waitingTargetOf(
   now: Date
 ): Promise<{ target: WaitingTarget | null; update: boolean }> {
   if (opportunityId === null) return { target: null, update: false };
-  // Lazily, the way this file already reaches `supplyDepth`: a static import
-  // of a `@/lib/db`-reaching module from here hangs the job tests.
+  // Lazily, as this file reaches `supplyDepth`: a static `@/lib/db`-reaching import here hangs the job tests.
   const { explainChoice } = await import("@/lib/opportunities/derive/explain");
-  const choice = await explainChoice(opportunityId).catch(() => null);
+  const choice = await explainChoice(opportunityId).catch(spare(null));
   if (choice === null) return { target: null, update: false };
   const { pageTargetOf } = await import("../_shell/page-target");
   const { askedAs, doneWhen } = await import("../calendar/store");
@@ -474,7 +474,7 @@ async function waitingTargetOf(
  *  address. */
 async function readerHostOf(siteId: string): Promise<string | null> {
   const { listDestinations } = await import("@/lib/publish/destinations");
-  const destinations = await listDestinations(siteId).catch(() => []);
+  const destinations = await listDestinations(siteId).catch(spare([]));
   for (const destination of destinations) {
     const hostname = destination.hostname;
     if (typeof hostname === "string" && hostname.trim() !== "") return hostname;
@@ -893,7 +893,7 @@ export async function readOverviewFacts(site: OverviewSite): Promise<OverviewFac
   // issue 765/issue 784: a zero is either a market used up or one never measured, and
   // only a read that answered may say which — an unreadable one says neither.
   // Issue 855: or a market still being measured, which neither of those is.
-  const state = depth.unused === 0 ? await supplyState(site.siteId).catch(() => null) : null;
+  const state = depth.unused === 0 ? await supplyState(site.siteId).catch(spare(null)) : null;
 
   return {
     timeZone: site.timeZone,
@@ -962,8 +962,8 @@ async function addressWaiting(siteId: string): Promise<AddressWaiting | null> {
     const [{ edgeForSite, recordForHost }, { env }] = await Promise.all([import("@/lib/publish/setup/cards"), import("@/lib/config/env")]);
     const record = recordForHost({ hostname: host.hostname, siteEdge: edgeForSite({ edge: env.HOSTED_EDGE_CNAME_TARGET, siteId, since: host.since }) });
     return record === null ? null : { hostname: host.hostname, record, checkedAt: host.checkedAt, since: host.since };
-  } catch {
-    return null;
+  } catch (error) {
+    return spare(null)(error);
   }
 }
 

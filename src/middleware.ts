@@ -337,12 +337,13 @@ export const GUARDED_SEGMENTS: readonly string[] = [
 /** Marks a browser that opened the live demo (SPEC §4); it grants nothing, so a session always wins over it. */
 const DEMO_COOKIE = "rk_demo";
 const DEMO_PREFIX = "/demo";
+const DEMO_COPY = `${DEMO_PREFIX}/live`; // one hidden segment, so the build renders no demo page
 
 /** The demo's static copy of an `/app` address, which drops the query, so the Visits drill-down has an address of its own. */
 function demoTwin(pathname: string, search: URLSearchParams): string | null {
   if (pathname !== "/app" && !pathname.startsWith("/app/")) return null;
-  if (pathname === "/app/pages" && search.get("from") === "visits") return `${DEMO_PREFIX}/pages/visits`;
-  return `${DEMO_PREFIX}${pathname.slice("/app".length)}`;
+  if (pathname === "/app/pages" && search.get("from") === "visits") return `${DEMO_COPY}/pages/visits`;
+  return `${DEMO_COPY}${pathname.slice("/app".length)}`;
 }
 
 /** Whether this product serves anything at all under the path's own
@@ -444,7 +445,7 @@ export async function middleware(
   // Only the cookie's presence: an expired session still goes to sign-in rather than to the demo.
   const signedOut = !req.cookies.getAll().some((c) => isAuthCookieName(c.name));
   const demo = signedOut && req.cookies.has(DEMO_COOKIE) ? demoTwin(pathname, req.nextUrl.searchParams) : null;
-  // The demo is prerendered, so its HTML carries no nonce to match.
+  // The demo is a cached copy, so its HTML carries no nonce to match.
   const script: ScriptRule = demo === null && nonceRoute(pathname) ? { nonce: mintNonce() } : "fixed";
   const policy = contentSecurityPolicy(script, process.env.NODE_ENV === "development", SITE_ICON_PATHS.includes(pathname), toolbar);
   if (script !== "fixed") forwarded.set(CSP_HEADER, policy);

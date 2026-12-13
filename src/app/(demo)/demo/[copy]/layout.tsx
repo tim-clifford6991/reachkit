@@ -17,6 +17,11 @@ export const metadata: Metadata = { title: copy("chrome.wordmark"), robots: { in
 export const dynamic = "force-static";
 export const revalidate = 3600;
 
+// No copy at build: each page renders on its first request, so a deploy never waits on the live database.
+export function generateStaticParams(): { copy: string }[] {
+  return [];
+}
+
 export default async function DemoLayout({ children }: { children: React.ReactNode }): Promise<React.JSX.Element> {
   enterDemo();
   const { timeZone } = await requireSetUpAccount();

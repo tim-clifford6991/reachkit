@@ -9,13 +9,14 @@ import { aiQuestionsOf, type AiQuestions } from "./ai-pages";
 import { googleSearchOf, type GoogleSearch } from "./google-pages";
 import { buildTiles, type TilesView } from "./tiles-build";
 import { fixturePasses, fixtureVisits, tilePageOf } from "./tiles-fixture";
+import { spare } from "../_session/demo";
 
 /** `null` where the rows could not be read: the row is not drawn, never zeros. */
 /** `coming` and `goLive` may be promises, so a screen starts the rows' reads before the values they build with land. */
 export const readTiles = cache(async function readTiles(coming: number | Promise<number>, goLive: boolean | Promise<boolean>): Promise<(TilesView & { questions: AiQuestions | null; search: GoogleSearch }) | null> {
   const account = await requireSetUpAccount();
   try {
-    const [published, answers] = await Promise.all([readPublished(), readAnswers().catch(() => null)]);
+    const [published, answers] = await Promise.all([readPublished(), readAnswers().catch(spare(null))]);
     if (published.pages === null) return null;
     const week = weekStartFor({ at: published.now, zone: account.timeZone });
     const firstLive = published.pages.reduce<Date | null>((first, page) => (first === null || page.publishedAt < first ? page.publishedAt : first), null);
@@ -42,7 +43,7 @@ export const readTiles = cache(async function readTiles(coming: number | Promise
       goLive: await goLive,
     });
     return view === null ? null : { ...view, questions: aiQuestionsOf(view.ai, stored.passes, account.domain), search: googleSearchOf(view.google, stored.pages, stored.passes, account.domain) };
-  } catch {
-    return null;
+  } catch (error) {
+    return spare(null)(error);
   }
 });

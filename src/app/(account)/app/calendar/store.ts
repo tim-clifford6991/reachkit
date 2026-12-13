@@ -70,6 +70,7 @@ import type { BestRival } from "./target";
 import type { CalendarFacts, DraftOnDay, WhyThisPage } from "./month";
 import type { Opportunity, PlanWriteAs } from "@/lib/opportunities/types";
 import { contentTypeOf, type ContentType } from "@/lib/opportunities/content-type";
+import { spare } from "../_session/demo";
 
 /** The site one calendar belongs to. Which site that is, is
  *  `currentSession()`'s (issue #35) — `provider.ts` names the gap. */
@@ -379,6 +380,7 @@ async function readStandings(a: {
       });
     }
   } catch (error) {
+    spare(null)(error);
     // A standing nobody could read is not a page with no place: every live
     // card then draws the day its place is first measured, which is what a
     // founder would be told by a week that has not run. Never a zero and
@@ -413,11 +415,11 @@ const pageFacts = cache((siteId: string) => Promise.all([committedWeek(siteId), 
 const siteFacts = cache((siteId: string) =>
   Promise.all([
     // The week never waits on the ranking: no ready row left is the one zero it can prove cheaply, and anything else states no supply.
-    opportunityStore().countUnused(siteId).then((n) => (n === 0 ? 0 : null), () => null),
+    opportunityStore().countUnused(siteId).then((n) => (n === 0 ? 0 : null), spare(null)),
     // §11's stop, read where the shell reads it. A read that throws claims neither way: the day falls to `unattributed`.
-    readStop().catch(() => null),
+    readStop().catch(spare(null)),
     // A hold that could not be read holds nothing; the day's account falls through to the arms read from their own rows.
-    Promise.all([declaredAnswers(siteId), measuredAnswers(siteId), declaredTimezone(siteId)]).catch(() => null),
+    Promise.all([declaredAnswers(siteId), measuredAnswers(siteId), declaredTimezone(siteId)]).catch(spare(null)),
   ])
 );
 
@@ -510,7 +512,7 @@ export async function readCalendarFacts(a: {
   // and the empty day says which. Read only where the depth is a proven
   // zero — no other day can reach either supply arm — and a read that
   // throws states neither.
-  const measured = depth === 0 ? await supplyMeasured(a.site.siteId).catch(() => null) : null;
+  const measured = depth === 0 ? await supplyMeasured(a.site.siteId).catch(spare(null)) : null;
 
   // Each committed row on the date it was committed for; a date no commit
   // covers stays empty and says why (issue 1559).

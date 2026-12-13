@@ -35,6 +35,7 @@ import { DRAFT_BODY_CLASSES } from "../draft/[draftId]/present";
 import { headOf, weekScreen, writtenDrafts } from "./week-screen";
 import { addsLine } from "./brief";
 import { bracketed, numbered, pageCitations, type PageCitations } from "@/lib/generate/citations";
+import { spare } from "../_session/demo";
 
 /** /app/calendar's own `<title>`. */
 export const metadata: Metadata = { title: copy("meta.app.plan.title") };
@@ -42,7 +43,7 @@ export const metadata: Metadata = { title: copy("meta.app.plan.title") };
 export default async function CalendarPage(): Promise<React.JSX.Element> {
   // Started before the week is awaited and awaited in their own boundaries below, so none holds it.
   for (const read of [readSupplyNotice(), readStalledWeek()]) read.catch(() => null);
-  const [week, onboarding, head, published] = await Promise.all([planToday().then(readWeek), readOnboarding(), readPlanHead(), readPlanPublished().catch(() => null)]);
+  const [week, onboarding, head, published] = await Promise.all([planToday().then(readWeek), readOnboarding(), readPlanHead(), readPlanPublished().catch(spare(null))]);
   return (
     <div className={PLAN}>
       <PlanHead words={headOf(head, week)} />
@@ -65,7 +66,7 @@ export default async function CalendarPage(): Promise<React.JSX.Element> {
 
 /** The cards and the pane, which wait on the week's bodies and their render. */
 async function Week({ week, head, published }: { week: WeekModel; head: PlanHeadFacts; published: PublishedRead | null }): Promise<React.JSX.Element> {
-  const read = await readWeekBodies(writtenDrafts(week)).catch(() => null);
+  const read = await readWeekBodies(writtenDrafts(week)).catch(spare(null));
   const sources = new Map<string, PageCitations>([...(read ?? [])].map(([id, row]) => [id, pageCitations(row)]));
   const adds = new Map([...(read ?? [])].map(([id, row]) => [id, addsLine(row.meta)] as const));
   const screen = weekScreen({ week, head, published, bodies: read === null ? null : new Set(read.keys()), sources, adds });

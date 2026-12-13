@@ -11,6 +11,7 @@ import { dayNumber, weekdayShort } from "../calendar/dates";
 import type { WeekModel } from "../calendar/month";
 import { searchKey, type Planned } from "./search-model";
 import { googleCountsOf, type GoogleConsole, type GoogleCounts, type TilePage, type TilePass } from "@/lib/measure/results";
+import { spare } from "../_session/demo";
 
 const MS_PER_WEEK = 7 * 86_400_000;
 
@@ -151,7 +152,7 @@ export async function readPlanned(): Promise<ReadonlyMap<string, Planned>> {
   try {
     const { planToday, readWeek } = await import("../calendar/provider");
     return plannedOf(await readWeek(await planToday()));
-  } catch {
-    return new Map();
+  } catch (error) {
+    return spare(new Map<string, Planned>())(error);
   }
 }

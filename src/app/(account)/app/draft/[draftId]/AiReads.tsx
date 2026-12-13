@@ -7,6 +7,7 @@ import type { BlogEngine } from "@/lib/publish/reads/classify";
 import type { BlogReadsModel } from "@/lib/publish/reads/model";
 import { readBlogReads } from "../../_overview/blog-reads-provider";
 import { CLOSED, formatCount } from "../../_overview/present";
+import { spare } from "../../_session/demo";
 
 const BLOG_ENGINE: Readonly<Record<BlogEngine, CopyKey>> = Object.freeze({
   chatgpt: "ai-answers.engine.chatgpt",
@@ -53,7 +54,7 @@ function WhoReads(p: { reads: BlogReadsModel }): React.JSX.Element | null {
 }
 
 async function Reads(): Promise<React.JSX.Element | null> {
-  const reads = await readBlogReads().catch(() => null);
+  const reads = await readBlogReads().catch(spare(null));
   return reads === null ? null : <WhoReads reads={reads} />;
 }
 

@@ -40,6 +40,7 @@ import { heldPages, isPublishingOn } from "@/lib/publish/switch";
 import type { DestinationKind, State } from "@/lib/publish/types";
 import { daysOfMonth, type DayKey, type MonthKey } from "./dates";
 import type { HeldBySetting } from "./empty";
+import { spare } from "../_session/demo";
 
 export type { ScheduledPage };
 
@@ -140,6 +141,7 @@ export async function readPublishingFacts(a: {
       import("@/lib/account/billing").then((billing) => billing.accessCause(a.siteId)),
     ]);
   } catch (error) {
+    spare(null)(error);
     console.warn(
       JSON.stringify({ event: "calendar_publishing_unreadable", siteId: a.siteId, month: a.month, detail: String(error) })
     );
@@ -158,7 +160,7 @@ export async function readPublishingFacts(a: {
   }
 
   // The stamp is extra: unreadable, the month still reads, with each page's own insert time.
-  const stamped = await startedBetween(a.siteId, from, to).catch(() => new Map<string, Date>());
+  const stamped = await startedBetween(a.siteId, from, to).catch(spare(new Map<string, Date>()));
   const startedAt = new Map<DayKey, Date>([...pagesByDay].flatMap(([day, page]) => (page.createdAt === null ? [] : [[day, page.createdAt] as const])));
   for (const [day, at] of stamped) startedAt.set(day as DayKey, at);
 
