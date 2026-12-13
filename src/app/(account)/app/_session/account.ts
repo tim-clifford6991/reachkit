@@ -31,7 +31,7 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { FIXTURE_DOMAIN } from "../_shell/fixture";
+import { FIXTURE_DOMAIN, FIXTURE_SHELL_FACTS } from "../_shell/fixture";
 
 /** The reserved fixture account's domain. Imported from the shell's own
  *  fixture so that the name has one spelling in the product; this module
@@ -127,6 +127,51 @@ const fromSession: AppAccountReader = async (check) => {
   };
 };
 
+/** The nil UUID: no `users` row holds it, so every email, billing,
+ *  notification and owner read keyed on the demo's user finds nothing. */
+const DEMO_USER_ID = "00000000-0000-0000-0000-000000000000";
+
+const FIXTURE_DEMO: AppAccount = Object.freeze({
+  userId: DEMO_USER_ID,
+  siteId: DEMO_USER_ID,
+  domain: RESERVED_FIXTURE_DOMAIN,
+  createdAt: FIXTURE_SHELL_FACTS.firstDueOn,
+  timeZone: FIXTURE_SHELL_FACTS.timeZone,
+  mode: "autopilot",
+});
+
+/** ReachKit's own account, read-only: the `DEMO_DOMAIN` site, else the
+ *  reserved fixture. No session, no visit stamp. */
+export async function demoAccount(): Promise<AppAccountResult> {
+  // Read raw first so an unbound build never parses every binding (see `fromSession`).
+  if (process.env.DEMO_DOMAIN === undefined) return { ok: true, account: FIXTURE_DEMO };
+  const [{ env }, { demoSite }] = await Promise.all([import("@/lib/config/env"), import("./store")]);
+  const row = env.DEMO_DOMAIN === undefined ? null : await demoSite(env.DEMO_DOMAIN);
+  if (row === null) {
+    console.warn(JSON.stringify({ event: "demo_site_unread", domain: env.DEMO_DOMAIN }));
+    return { ok: true, account: FIXTURE_DEMO };
+  }
+  return {
+    ok: true,
+    account: {
+      userId: DEMO_USER_ID,
+      siteId: row.id,
+      domain: row.domain,
+      createdAt: new Date(row.created_at),
+      timeZone: row.timezone,
+      mode: "autopilot",
+    },
+  };
+}
+
+// Per render, never module state, so one visitor's demo cannot reach another request.
+const demoRender = cache((): { on: boolean } => ({ on: false }));
+
+/** Draws this render as the demo account. Writes never consult it. */
+export function enterDemo(): void {
+  demoRender().on = true;
+}
+
 let reader: AppAccountReader = fromSession;
 
 /** The one door in, for suites. `null` restores the real reader, which is
@@ -139,7 +184,7 @@ export function setAppAccountReader(next: AppAccountReader | null): void {
 /** Who is asking, or why not. Request-cached, so every surface on one
  *  render resolves the same account without asking twice. */
 export const appAccount = cache(async function appAccount(): Promise<AppAccountResult> {
-  return reader("page");
+  return demoRender().on ? demoAccount() : reader("page");
 });
 
 /** Who is asking a Server Function that writes, with Supabase checking the
