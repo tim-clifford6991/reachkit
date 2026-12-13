@@ -179,3 +179,18 @@ describe("the test sites' shared day", () => {
     daily.registerPayingSiteCounter(null);
   });
 });
+
+// The production build of the live demo failed here: ReachKit's own site under the demo's nil user.
+describe("the live demo's settings", () => {
+  it("make no read keyed on the demo's user, so no panel is unread for one and the month is counted", async () => {
+    const [seam, settings, { readsLanded }] = await Promise.all([import("@/app/(account)/app/_session/account"), import("@/app/(account)/app/settings/provider"), import("@/app/(account)/app/settings/model")]);
+    const site = "00000000-0000-4000-8000-0000000000d1";
+    run(`with u as (insert into users (email, plan_status) values ('demo-owner@example.org', 'active') returning id) insert into sites (id, user_id, domain, timezone) select '${site}', id, 'bakery.example.org', 'UTC' from u;`);
+    seam.setAppAccountReader(async () => ({ ok: true, account: { userId: "00000000-0000-0000-0000-000000000000", siteId: site, domain: "bakery.example.org", createdAt: new Date(), timeZone: "UTC", mode: "autopilot" } }));
+    const read = await settings.readSettings();
+    expect(read.unread.filter((name) => name === "notify" || name === "card")).toEqual([]);
+    expect(() => readsLanded(read, "notify", "card")).not.toThrow();
+    expect((await settings.readMonthGot()).got).not.toBeNull();
+    seam.setAppAccountReader(null);
+  });
+});
