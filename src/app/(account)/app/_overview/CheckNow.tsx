@@ -12,6 +12,7 @@ import { fill } from "@/lib/presentation/copy/fill";
 import { checkConnection, type ConnectionCheck } from "../../_destination/check-actions";
 import { formatTime } from "../_shell/format";
 import { SETTINGS_TAB_HREF } from "../settings/tabs";
+import { useWritable } from "../_shell/writable";
 import type { CheckWords } from "./words";
 
 /** What a press adds under the status line, already written. */
@@ -48,6 +49,7 @@ export function CheckNow(p: {
   const [checkedAt, setCheckedAt] = useState(p.checkedAt);
   const [live, setLive] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const writable = useWritable();
 
   async function press(): Promise<void> {
     setRunning(true);
@@ -77,7 +79,7 @@ export function CheckNow(p: {
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <button
+        {writable ? <button
           type="button"
           className="btn btn-primary"
           disabled={running}
@@ -88,7 +90,7 @@ export function CheckNow(p: {
         >
           <RefreshCw aria-hidden size={16} strokeWidth={1.75} />
           {p.words["overview.connect.check"]}
-        </button>
+        </button> : null}
         <Link className="link link-primary link-hover inline-flex min-h-11 items-center text-sm font-semibold no-underline" href={SETTINGS_TAB_HREF.pages} data-testid="connect-guide">
           {p.words["overview.connect.guide"]}
         </Link>

@@ -7,6 +7,7 @@ import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { say } from "@/app/_toast/say";
 import { fill } from "@/lib/presentation/copy/fill";
+import { useWritable } from "../_shell/writable";
 import { DIALOG_BOX, TARGET } from "./frame";
 import type { SettingAnswer } from "./panel-state";
 import type { DialogWords } from "./words";
@@ -86,11 +87,14 @@ export function EditDialog(p: {
   verb?: string;
   words: DialogWords;
   children: React.ReactNode;
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const [opened, setOpened] = useState(0);
   const title = useId();
+  const writable = useWritable();
+  // A read-only list still opens; a dialog that changes something is not drawn where nothing may be written.
+  if (p.show !== true && !writable) return null;
 
   function open(): void {
     setOpened((n) => n + 1);

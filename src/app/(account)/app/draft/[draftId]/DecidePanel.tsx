@@ -13,6 +13,7 @@ import { fill } from "@/lib/presentation/copy/fill";
 import { formatDateTime, formatShortDay, formatTime, localDate } from "../../_shell/format";
 import { draftActionsFor, type DraftCommand } from "./actions";
 import { CopyOut } from "./CopyOut";
+import { useWritable } from "../../_shell/writable";
 import type { State } from "../../calendar/stages";
 import { firstReadingOn, type DraftView } from "./model";
 import { SHAPE } from "./shape";
@@ -109,6 +110,7 @@ export function DecidePanel(p: {
 }): React.JSX.Element {
   const { view } = p;
   const actions = draftActionsFor({ state: p.state, enteredReview: view.enteredReview });
+  const writable = useWritable();
   const publishesAt = view.doNothing.publishesAt;
   /** Stated only while the page can still be stopped: the moment Stop is
    *  pressed the controls leave and so does it. */
@@ -138,7 +140,7 @@ export function DecidePanel(p: {
           aria-label={p.words["draft.decide.title"]}
           data-testid="draft-decide-bar"
         >
-          {actions.length === 0 ? null : (
+          {actions.length === 0 || !writable ? null : (
             <div
               className="grid grid-cols-1 gap-2 max-lg:auto-cols-fr max-lg:grid-flow-col max-lg:grid-cols-none"
               data-testid="draft-actions"

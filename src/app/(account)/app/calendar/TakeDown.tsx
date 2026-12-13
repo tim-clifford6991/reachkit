@@ -16,6 +16,7 @@ import { useTransition } from "react";
 import { ArchiveRestore, CircleStop } from "lucide-react";
 import { say } from "../../../_toast/say";
 import { putBackDraft, takeDownDraft } from "./publishing-actions";
+import { useWritable } from "../_shell/writable";
 
 export interface ControlWords {
   action: string;
@@ -35,8 +36,9 @@ export function TakeDownControl(p: {
   describedBy?: string;
   /** A quiet link under a list row, rather than a button. */
   quiet?: boolean;
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const [busy, startTransition] = useTransition();
+  if (!useWritable()) return null;
 
   function press(): void {
     startTransition(async () => {

@@ -12,6 +12,7 @@ import { useRealtime } from "inngest/react";
 import { TIMING } from "@/lib/config/constants";
 import type { PassProgress } from "@/app/(account)/setup/_setup/progress";
 import { formatTime } from "./format";
+import { useWritable } from "./writable";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { PassWords } from "./words";
 import type { OnboardingStage } from "@/lib/scan/deep/progress";
@@ -38,7 +39,12 @@ function pushedStage(message: unknown): OnboardingStage | null | undefined {
   return rowOf(stage as OnboardingStage) === null ? undefined : (stage as OnboardingStage);
 }
 
-export function OnboardingPanel(p: {
+// Not mounted where nothing may be written: there it would poll endpoints that refuse and show a pass long ended.
+export function OnboardingPanel(p: Parameters<typeof Progress>[0]): React.JSX.Element | null {
+  return useWritable() ? <Progress {...p} /> : null;
+}
+
+function Progress(p: {
   heading: string;
   stage: OnboardingStage;
   /** When the current step began, as the server read it. */

@@ -14,6 +14,7 @@ import { CnameRecord } from "../../../_destination/CnameRecord";
 import { ConnectDestination, type CredentialAction } from "./ConnectDestination";
 import { SettingLine } from "./SettingRow";
 import { useSetting } from "./useSetting";
+import { useWritable } from "../../_shell/writable";
 import { EditDialog, fromSetting } from "../EditDialog";
 import { CARD, CARD_BODY, CARD_LEAD, CARD_TITLE } from "../frame";
 import { savePublishTimeAction, saveTimeZoneAction, saveVetoHoursAction, setPublishingAction } from "../panel-actions";
@@ -159,6 +160,8 @@ export function PublishingPanel(p: { settings: SettingsModel; next?: NextPage; w
   const next = p.next ?? NO_NEXT_PAGE;
   const { publishing, destinations } = p.settings;
   const writer = useSetting(w);
+  // Where nothing may be written the switch still states the setting, and cannot change it.
+  const writable = useWritable();
   /** Without an optimistic arm the switch snaps back the instant it is pressed; a refused write drops it. */
   const [enabled, expectEnabled] = useOptimistic(publishing.enabled);
   const stop = vetoWindowLabel(publishing.vetoHours, w);
@@ -188,7 +191,7 @@ export function PublishingPanel(p: { settings: SettingsModel; next?: NextPage; w
               className="toggle toggle-primary"
               aria-label={w["settings.publishing.title"]}
               checked={enabled}
-              disabled={writer.busy}
+              disabled={writer.busy || !writable}
               data-testid="publishing-enabled"
               onChange={(e) => toggle(e.target.checked)}
             />

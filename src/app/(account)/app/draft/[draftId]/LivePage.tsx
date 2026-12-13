@@ -20,6 +20,7 @@ import { LabelBadge } from "../../_shell/verdict";
 import { ENGINE_LABEL } from "../../_shell/page-target-words";
 import { TakeDownControl } from "../../calendar/TakeDown";
 import { putBackWords, stopWords } from "../../calendar/take-down-words";
+import { useWritable } from "../../_shell/writable";
 import type { DraftView, LiveFacts } from "./model";
 import { SHAPE } from "./shape";
 import type { DraftWords } from "./words";
@@ -277,6 +278,7 @@ export function LiveAddress(p: { url: string; words: DraftWords }): React.JSX.El
 export function LiveRail(p: { view: DraftView; live: LiveFacts; onEdit: () => void; words: DraftWords }): React.JSX.Element {
   const { view, live } = p;
   const standing = view.takeDown;
+  const writable = useWritable();
   return (
     <aside className={SHAPE.rail} aria-label={p.words["draft.decide.title"]} data-testid="live-rail">
       <div className="card-body min-w-0 gap-4 p-5">
@@ -299,10 +301,12 @@ export function LiveRail(p: { view: DraftView; live: LiveFacts; onEdit: () => vo
               {fill(p.words["draft.live.since"], { date: formatShortDay(live.since, view.timeZone).split(" ").slice(1).join(" ") })}
             </p>
             <div className={SHAPE.foot} role="group" aria-label={p.words["draft.decide.title"]} data-testid="live-controls">
-              <div className="grid grid-cols-1 gap-2 max-lg:auto-cols-fr max-lg:grid-flow-col max-lg:grid-cols-none">
-                <EditControl edit={live.edit} onEdit={p.onEdit} words={p.words} />
-                <TakeDownControl draftId={view.draftId} mode="stop" words={stopWords(p.words)} describedBy={STOP_NOTE_ID} />
-              </div>
+              {writable ? (
+                <div className="grid grid-cols-1 gap-2 max-lg:auto-cols-fr max-lg:grid-flow-col max-lg:grid-cols-none">
+                  <EditControl edit={live.edit} onEdit={p.onEdit} words={p.words} />
+                  <TakeDownControl draftId={view.draftId} mode="stop" words={stopWords(p.words)} describedBy={STOP_NOTE_ID} />
+                </div>
+              ) : null}
               <p id={STOP_NOTE_ID} className="text-xs text-base-content/70 max-md:order-first" data-testid="live-stop-note">
                 {p.words["draft.live.stop-note"]} {p.words["draft.live.pause-lead"]}
                 {/* Underlined because it sits in a sentence: colour alone does not mark a link (WCAG 1.4.1, axe link-in-text-block). */}

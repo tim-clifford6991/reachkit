@@ -440,8 +440,41 @@ const STRUCTURAL_ATTRIBUTES = [
 ];
 
 // Exported so tests run the exact rule objects this file defines.
+/** A client control that writes reads `useWritable()`, so the read-only demo never draws it; a write reached only
+ *  through `EditDialog`'s `save` is covered there, a press of `useAction`/`useSetting` never is. */
+const actionNeedsWritable = {
+  meta: { type: "problem", docs: { description: "An /app client component that writes reads useWritable()." } },
+  create(context) {
+    let client = false;
+    let reads = false;
+    let dialog = false;
+    let hook = null;
+    let write = null;
+    return {
+      Program(node) {
+        client = directiveOf(node) === "use client";
+      },
+      ImportDeclaration(node) {
+        if (node.importKind === "type" || node.specifiers.every((s) => s.importKind === "type")) return;
+        const from = String(node.source.value);
+        if (/(^|\/)use(Action|Setting)$/.test(from)) hook ??= node;
+        else if (/-actions$|(^|\/)publishing$/.test(from)) write ??= node;
+        if (/\/EditDialog$/.test(from)) dialog = true;
+      },
+      CallExpression(node) {
+        if (node.callee.type === "Identifier" && node.callee.name === "useWritable") reads = true;
+      },
+      "Program:exit"() {
+        const at = hook ?? (dialog ? null : write);
+        if (client && !reads && at !== null) context.report({ node: at, message: "A control that writes reads useWritable() and is not drawn when it is false (the live demo)." });
+      },
+    };
+  },
+};
+
 export const localImportRules = {
   rules: {
+    "action-needs-writable": actionNeedsWritable,
     "serp-normal-queue": serpNormalQueue,
     "one-check-per-reason": oneCheckPerReason,
     // (a) BP-002: outside src/lib/db only its public entries are reached.
@@ -688,6 +721,11 @@ export default tseslint.config(
     files: ["src/app/(account)/**/*.tsx"],
     plugins: { local: localImportRules },
     rules: { "local/no-plain-app-link": ["error", { names: true }] },
+  },
+  {
+    files: ["src/app/(account)/app/**/*.{ts,tsx}"],
+    plugins: { local: localImportRules },
+    rules: { "local/action-needs-writable": "error" },
   },
   {
     // (j) — the daily path.

@@ -25,6 +25,7 @@ import {
   BUSINESS_REMOVED_FIELD,
 } from "../panel-state";
 import { SettingLine } from "./SettingRow";
+import { useWritable } from "../../_shell/writable";
 import type { BusinessWords, ListWords } from "../words";
 
 /** A business list's dialog: its items, and Save writes what the customer left in one write. */
@@ -104,6 +105,7 @@ function ReadAgain(p: { lastRead: string; words: BusinessWords }): React.JSX.Ele
   const [answer, setAnswer] = useState<MarketRemeasureState>(MARKET_REMEASURE_INITIAL);
   const [busy, start] = useTransition();
   const [failed, setFailed] = useState(false);
+  const writable = useWritable();
 
   function readAgain(): void {
     start(async () => {
@@ -126,10 +128,12 @@ function ReadAgain(p: { lastRead: string; words: BusinessWords }): React.JSX.Ele
       <p className="text-xs text-base-content/70 wrap-anywhere" data-testid="business-read-line">
         {p.lastRead}
       </p>
-      <button type="button" className={SOFT} disabled={busy} onClick={readAgain} data-testid="business-read-again">
-        {busy ? <span className="loading loading-spinner loading-xs" aria-hidden /> : <RefreshCw size={16} strokeWidth={1.75} aria-hidden />}
-        {w["settings.business.read-again"]}
-      </button>
+      {writable ? (
+        <button type="button" className={SOFT} disabled={busy} onClick={readAgain} data-testid="business-read-again">
+          {busy ? <span className="loading loading-spinner loading-xs" aria-hidden /> : <RefreshCw size={16} strokeWidth={1.75} aria-hidden />}
+          {w["settings.business.read-again"]}
+        </button>
+      ) : null}
       {line === null ? null : (
         <p role="alert" className="w-full text-sm text-error wrap-anywhere" data-testid="business-read-again-line">
           {line}

@@ -6,10 +6,13 @@
 import type React from "react";
 import { useQueryStates } from "nuqs";
 import { ROWS, SHOW_ALL } from "./frame";
+import { useWritable } from "../_shell/writable";
 
 export function ShowAll(p: { total: number; label: string; shallow?: boolean }): React.JSX.Element | null {
   const [{ all }, set] = useQueryStates(SHOW_ALL, { shallow: p.shallow === true });
-  if (all || p.total <= ROWS.below) return null;
+  // A static demo draws its rows on the server once, so only a press the client draws itself can show more there.
+  const drawn = useWritable() || p.shallow === true;
+  if (all || p.total <= ROWS.below || !drawn) return null;
   return (
     <button
       type="button"
