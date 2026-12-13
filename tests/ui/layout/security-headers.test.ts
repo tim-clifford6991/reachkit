@@ -101,7 +101,7 @@ describe(`issue #331 — the security headers, on all ${routes.length} route(s)`
         const csp = headers["content-security-policy"];
         expect(csp, `${route.path} must carry a Content-Security-Policy`).toBeDefined();
         // A customer's host runs no script; a nonce route keeps its nonce; every other page is fixed.
-        const nonce = route.host === undefined && nonceRoute(landed);
+        const nonce = route.host === undefined && nonceRoute(landed) && !route.path.startsWith("/demo");
         const script = route.host !== undefined ? /script-src 'none'/ : nonce ? /script-src 'self' 'nonce-[^']+'/ : /script-src 'self' 'unsafe-inline'/;
         expect(csp, `${route.path}'s script policy`).toMatch(script);
         // The lead's free page inserts model-written HTML raw, so it keeps the nonce whatever the class list says.

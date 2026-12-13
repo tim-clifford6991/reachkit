@@ -95,6 +95,18 @@ describe("§4.3 — signed in as a founder still in setup, the setup screens ans
   }, 60_000);
 });
 
+describe("SPEC §4 — the live demo shows at /app until a session wins", () => {
+  const demoAt = (path: string, cookie?: string): Promise<unknown[]> => withPage(WIDTH, async (page) => {
+    const csp = (await page.goto(baseURL() + path))?.headers()["content-security-policy"] ?? "";
+    return [new URL(page.url()).pathname, await page.getByTestId("demo-bar").count(), csp.includes("'nonce-")];
+  }, cookie === undefined ? {} : { extraHTTPHeaders: { Cookie: cookie } });
+  it("/demo lands at /app drawn as the demo under the fixed policy; a session draws its own /app with its nonce", async () => {
+    expect(await demoAt("/demo")).toEqual(["/app", 1, false]);
+    // Both in one header: Chromium sends a redirect's stored cookie in place of an injected one.
+    expect(await demoAt("/app", `${getAccountCookie()}; rk_demo=1`)).toEqual(["/app", 0, true]);
+  }, 60_000);
+});
+
 describe("§4.3 — signed out, the same addresses answer the sign-in prompt", () => {
   it.each(APP_ADDRESSES)("%s with no cookie lands on the sign-in prompt", async (path) => {
     // The boundary is `src/middleware.ts`'s and it is default-deny. This is
