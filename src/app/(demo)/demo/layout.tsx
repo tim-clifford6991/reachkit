@@ -1,7 +1,6 @@
 // SPEC §4 — the live demo: ReachKit's own account drawn in the /app frame from a stored copy, so a visitor costs no read.
 import type React from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { copy } from "@/lib/presentation/copy";
 import { now } from "@/lib/config/now";
@@ -35,9 +34,9 @@ export default async function DemoLayout({ children }: { children: React.ReactNo
                 <p className="sm:hidden">{copy("demo.bar.line.short", { asOf })}</p>
                 <p className="max-sm:hidden">{copy("demo.bar.line", { asOf })}</p>
               </div>
-              <Link href="/scan" className="btn btn-primary">
+              <a href="/scan" className="btn btn-primary">
                 {copy("chrome.cta.scan")}
-              </Link>
+              </a>
             </div>
             {children}
           </Frame>
