@@ -27,7 +27,7 @@ export {
   type BillingSummaryResult,
   type PlanState,
 } from "./summary";
-export { monthGot, periodEnding, type MonthGot } from "./month";
+export { monthEnding, monthGot, periodEnding, type MonthGot } from "./month";
 export {
   PORTAL_FEATURES,
   portalLink,

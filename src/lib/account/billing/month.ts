@@ -42,7 +42,12 @@ function newestAsked(report: unknown): MonthGot["asked"] {
 export async function monthGot(userId: string, siteId: string): Promise<MonthGot | null> {
   const account = await billingStore().account(userId);
   if (!account.ok || account.account === null) return null;
-  const { from, to } = periodEnding(new Date(account.account.paid_through));
+  return monthEnding(siteId, new Date(account.account.paid_through));
+}
+
+/** The month ending at `end`, counted from the site's rows alone. `null` where it could not be read. */
+export async function monthEnding(siteId: string, end: Date): Promise<MonthGot | null> {
+  const { from, to } = periodEnding(end);
   const read = await billingStore().period(siteId, from, to);
   if (!read.ok) return null;
   const pages = read.pages.filter((row) => !row.refresh);
