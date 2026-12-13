@@ -1,9 +1,9 @@
 // The hero's right column: the example business's Overview in a browser frame, as the app draws it (side panel, head,
 // the next page, the four tiles, This Week), from the app's own keys, tiles and badges, so it cannot say what the app does not.
 // The tiles draw no trend line: the chart library would take `/` over its script budget.
-// `inert`: nothing inside is focusable or announced; the caption describes the figure. No link into `/app` is drawn.
+// `inert`: nothing inside is focusable or announced; the landing wraps the figure in one link to the live demo, named by the caption.
 import type React from "react";
-import { ChevronRight, Clock, Clock4, CircleStop, Eye, RefreshCw } from "lucide-react";
+import { ArrowRight, ChevronRight, Clock, Clock4, CircleStop, Eye, RefreshCw } from "lucide-react";
 import { WEEK_PLAN } from "@/lib/config/constants";
 import { copy } from "@/lib/presentation/copy";
 import { FLOAT } from "@/ui/lift";
@@ -141,7 +141,13 @@ export function AppPicture(): React.JSX.Element {
           </div>
         </div>
       </div>
-      <figcaption className="text-base-content/70 text-center text-sm">{copy("landing.inside.caption", { business })}</figcaption>
+      <figcaption className="text-base-content/70 flex flex-col items-center gap-1 text-center text-sm">
+        {copy("landing.inside.caption", { business })}
+        <span className="link link-primary inline-flex items-center gap-1 font-semibold">
+          {copy("landing.inside.demo")}
+          <ArrowRight size={14} strokeWidth={1.75} aria-hidden />
+        </span>
+      </figcaption>
     </figure>
   );
 }
