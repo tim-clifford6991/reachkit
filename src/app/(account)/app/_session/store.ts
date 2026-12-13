@@ -29,6 +29,20 @@ export async function recordAccountSeen(userId: string, at: Date): Promise<void>
   await retentionStore().recordSeen(userId, at);
 }
 
+/** The live demo's site, by its bound domain; `null` where none is read. */
+export async function demoSite(
+  domain: string
+): Promise<{ id: string; domain: string; timezone: string | null; created_at: string } | null> {
+  const client = dbAdmin() as unknown as MinimalClient;
+  const { data, error } = await client
+    .from<{ id: string; domain: string; timezone: string | null; created_at: string }>("sites")
+    .select("id, domain, timezone, created_at")
+    .eq("domain", domain)
+    .limit(1);
+  if (error !== null || data === null) return null;
+  return data[0] ?? null;
+}
+
 /**
  * Whether this site owns this draft.
  *

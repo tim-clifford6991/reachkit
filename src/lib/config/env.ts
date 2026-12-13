@@ -127,6 +127,8 @@ const schema = z.object({
   // the ladder shows only the steps ReachKit can prove from its own rows
   // (`src/lib/vendors/gsc`).
   GOOGLE_SEARCH_CONSOLE_KEYS: z.string().min(1).optional(),
+  // The live demo's site: ReachKit's own domain in production. `.optional()`: unset, the demo draws the reserved fixture.
+  DEMO_DOMAIN: z.string().min(1).optional(),
 });
 
 // `z.infer` alone would make `NANO_API_KEY` `string | undefined` (the

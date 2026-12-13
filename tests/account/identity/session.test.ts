@@ -145,6 +145,14 @@ describe("a render's session is the signed token, held to the same row", () => {
     expect(await pageSession()).toMatchObject({ userId: user.id });
     expect(await currentSession()).toBeNull();
   });
+
+  it("the live demo reads the fixture with no database call, and a write under it has no session", async () => {
+    const seam = await import("../../../src/app/(account)/app/_session/account");
+    delete process.env.DEMO_DOMAIN;
+    seam.enterDemo();
+    expect(await seam.demoAccount()).toMatchObject({ ok: true, account: { domain: seam.RESERVED_FIXTURE_DOMAIN } });
+    expect(await seam.appAccountForWrite()).toEqual({ ok: false, because: "no_session" });
+  });
 });
 
 describe('REQ-077 c5 — "that session ends and returning requires a fresh sign-in link"', () => {
