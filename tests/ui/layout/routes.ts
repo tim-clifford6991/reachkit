@@ -488,7 +488,7 @@ export function enumerateRoutes(appRoot: string, options: EnumerateOptions = {})
     for (const segment of segments) {
       if (isRouteGroup(segment)) {
         if (segment === "(account)" || segment === "(demo)") {
-          cookie = accountCookie;
+          cookie = segment === "(demo)" ? "rk_demo=1" : accountCookie;
         }
         if (segment === "(hosted)") {
           const h = hostFixtures[fsRoute];

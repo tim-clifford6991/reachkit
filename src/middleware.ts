@@ -320,7 +320,7 @@ export const GUARDED_SEGMENTS: readonly string[] = [
   // `src/app/(account)/**` — the two segments §4.3 and §4.4 serve.
   "app",
   "setup",
-  // The live demo, closed until its own pass opens it to strangers.
+  // The live demo's static copy, reached only through `/app` under the demo cookie (`demoTwin`).
   "demo",
   // `src/app/(hosted)/**` — the two destinations `hostedRewrite` writes.
   // Guarded rather than left to fall through: they are reachable by path on
@@ -333,6 +333,17 @@ export const GUARDED_SEGMENTS: readonly string[] = [
   // in its path, so a session must not be a way to read it here.
   HOSTED_LIVE_SEGMENT,
 ];
+
+/** Marks a browser that opened the live demo (SPEC §4); it grants nothing, so a session always wins over it. */
+const DEMO_COOKIE = "rk_demo";
+const DEMO_PREFIX = "/demo";
+
+/** The demo's static copy of an `/app` address, which drops the query, so the Visits drill-down has an address of its own. */
+function demoTwin(pathname: string, search: URLSearchParams): string | null {
+  if (pathname !== "/app" && !pathname.startsWith("/app/")) return null;
+  if (pathname === "/app/pages" && search.get("from") === "visits") return `${DEMO_PREFIX}/pages/visits`;
+  return `${DEMO_PREFIX}${pathname.slice("/app".length)}`;
+}
 
 /** Whether this product serves anything at all under the path's own
  *  top-level segment. `/` has none, and is public. */
@@ -430,7 +441,11 @@ export async function middleware(
     return hosted;
   }
 
-  const script: ScriptRule = nonceRoute(pathname) ? { nonce: mintNonce() } : "fixed";
+  // Only the cookie's presence: an expired session still goes to sign-in rather than to the demo.
+  const signedOut = !req.cookies.getAll().some((c) => isAuthCookieName(c.name));
+  const demo = signedOut && req.cookies.has(DEMO_COOKIE) ? demoTwin(pathname, req.nextUrl.searchParams) : null;
+  // The demo is prerendered, so its HTML carries no nonce to match.
+  const script: ScriptRule = demo === null && nonceRoute(pathname) ? { nonce: mintNonce() } : "fixed";
   const policy = contentSecurityPolicy(script, process.env.NODE_ENV === "development", SITE_ICON_PATHS.includes(pathname), toolbar);
   if (script !== "fixed") forwarded.set(CSP_HEADER, policy);
 
@@ -469,7 +484,23 @@ export async function middleware(
   // check rather than after it, so a stranger and a signed-in customer are
   // told the same thing at the same address. Sealed like every other
   // answer (#331): a 404 is a rendered screen and carries the same policy.
-  if (!isGuarded(pathname)) return sealed(NextResponse.next({ request: { headers: forwarded } }));
+  if (!isGuarded(pathname)) {
+    const res = NextResponse.next({ request: { headers: forwarded } });
+    if (pathname === SIGNIN_PATH && req.cookies.has(DEMO_COOKIE)) res.cookies.delete(DEMO_COOKIE);
+    return sealed(res);
+  }
+
+  // The demo keeps the visitor at `/app` addresses, so the frame's own links work unchanged.
+  if (pathname === DEMO_PREFIX || pathname.startsWith(`${DEMO_PREFIX}/`)) {
+    const res = NextResponse.redirect(new URL(`/app${pathname.slice(DEMO_PREFIX.length)}`, req.url));
+    res.cookies.set(DEMO_COOKIE, "1", { httpOnly: true, sameSite: "lax", path: "/" });
+    return sealed(res);
+  }
+  if (demo !== null) {
+    const twin = req.nextUrl.clone();
+    twin.pathname = demo;
+    return sealed(NextResponse.rewrite(twin, { request: { headers: forwarded } }));
+  }
 
   const session = await sessionOf(req);
   if (session.signedIn) {
