@@ -186,7 +186,7 @@ it("the live demo's settings make no read keyed on its user, so neither notify n
   const site = "00000000-0000-4000-8000-0000000000d1";
   run(`with u as (insert into users (email, plan_status) values ('demo-owner@example.org', 'active') returning id) insert into sites (id, user_id, domain, timezone) select '${site}', id, 'bakery.example.org', 'UTC' from u;`);
   seam.setAppAccountReader(async () => ({ ok: true, account: { userId: "00000000-0000-0000-0000-000000000000", siteId: site, domain: "bakery.example.org", createdAt: new Date(), timeZone: "UTC", mode: "autopilot" } }));
-  expect(readsLanded(await settings.readSettings(), "notify", "card").unread).toBeDefined();
+  expect(readsLanded(await settings.readSettings(), "notify", "card").notifications.filter((row) => row.kind === "draft-ready" && row.on)).toEqual([]);
   expect((await settings.readMonthGot()).got).not.toBeNull();
   seam.setAppAccountReader(null);
 });

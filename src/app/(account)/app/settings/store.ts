@@ -139,7 +139,7 @@ export async function readLiveSettingsFacts(
   account: AppAccount & { timeZone: string }
 ): Promise<SettingsFacts> {
   const { siteId, userId } = account;
-  // The demo's user has no row, so its switches stay unset and its card names no address.
+  // The demo's user has no row: its switches read as an account past its first Monday mail, and its card names no address.
   const demo = isDemoAccount(account);
   const unread: SettingsRead[] = [];
   const settle = <T,>(name: SettingsRead, work: Promise<T>): Promise<T | undefined> =>
@@ -155,7 +155,7 @@ export async function readLiveSettingsFacts(
       settle("publishing", logged("publishing", () => import("@/lib/publish/settings"), (m) => m.readPublishingSettings(siteId), siteId)),
       settle("publishingOn", logged("publishingOn", () => import("@/lib/publish/switch"), (m) => m.isPublishingOn(siteId), siteId)),
       settle("site", logged("site", () => import("@/lib/generate/store"), (m) => m.generateStore().siteFacts(siteId), siteId)),
-      settle("notify", demo ? Promise.resolve(undefined) : logged("notify", () => import("@/lib/mail/notifications"), (m) => m.readNotifyPrefs(userId), siteId)),
+      settle("notify", demo ? Promise.resolve({ "draft-ready": false }) : logged("notify", () => import("@/lib/mail/notifications"), (m) => m.readNotifyPrefs(userId), siteId)),
       settle("pages", logged("pages", () => import("./pages"), (m) => m.livePageCount(siteId), siteId)),
       settle("destinations", logged("destinations", () => import("@/lib/publish/destinations"), (m) => m.listDestinations(siteId), siteId)),
       settle("card", demo ? Promise.resolve(undefined) : readAccountFacts(userId)),
