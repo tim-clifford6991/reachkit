@@ -539,9 +539,12 @@ export const config = {
   // `proxy.md` "Negative matching": static internals never invoke this function. The machine endpoints and the static pages
   // (`@/app/_root/csp`, the same two lists) skip it only on ReachKit's own hosts, where
   // `next.config.ts` gives them a fixed policy and a CDN hit runs no function; elsewhere the
-  // hosted edge answers.
+  // hosted edge answers. The live demo's host never runs it: `next.config.ts` answers that host whole.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|api/jobs(?:/|$)|api/stripe/webhook$|api/health$|(?:pricing|about|how-it-works|privacy|terms|imprint|dpa|compare|teardowns|tools)?$|(?:compare|teardowns|answers)/[^/]+$).*)",
+    {
+      source: "/((?!_next/static|_next/image|favicon.ico|api/jobs(?:/|$)|api/stripe/webhook$|api/health$|(?:pricing|about|how-it-works|privacy|terms|imprint|dpa|compare|teardowns|tools)?$|(?:compare|teardowns|answers)/[^/]+$).*)",
+      missing: [{ type: "host", value: "demo\\.(?:(?:dev\\.)?reachkit\\.app|localhost)" }],
+    },
     { source: "/api/(jobs|jobs/.*|stripe/webhook|health)", missing: [{ type: "host", value: "(?:dev\\.)?reachkit\\.app" }] },
     { source: "/((?:pricing|about|how-it-works|privacy|terms|imprint|dpa|compare|teardowns|tools)?|(?:compare|teardowns|answers)/[^/]+)", missing: [{ type: "host", value: "(?:dev\\.)?reachkit\\.app" }] },
   ],

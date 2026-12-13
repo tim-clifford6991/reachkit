@@ -20,6 +20,19 @@ const VERCEL_LIVE_SOCKET = "wss://ws-us3.pusher.com";
 const STRIPE_CHECKOUT = "https://checkout.stripe.com";
 const STRIPE_BILLING = "https://billing.stripe.com";
 
+/** The live demo's own host, `demo.` before the app's, so no session cookie reaches it; a loopback app's is
+ *  `demo.localhost`, which needs no DNS. Both origins are null when the binding does not parse. */
+export function demoOrigins(): { app: string; demo: string } | null {
+  try {
+    const url = new URL(process.env.NEXT_PUBLIC_APP_URL ?? "");
+    const app = url.origin;
+    url.hostname = `demo.${["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ? "localhost" : url.hostname}`;
+    return { app, demo: url.origin };
+  } catch {
+    return null;
+  }
+}
+
 /** The root document's before-paint theme script, by hash: a page rendered
  *  per request no longer reads its nonce to stamp it. */
 const THEME_HASH = `'sha256-${createHash("sha256").update(THEME_SCRIPT).digest("base64")}'`;
@@ -43,14 +56,15 @@ export type ScriptRule = { nonce: string } | "fixed" | "none";
  * `style-src` keeps `'unsafe-inline'`: no nonce reaches a `style="…"`
  * attribute. `upgrade-insecure-requests` is absent; HSTS does its job.
  */
-export function contentSecurityPolicy(script: ScriptRule, isDev: boolean, siteIcons = false, toolbar = true): string {
+export function contentSecurityPolicy(script: ScriptRule, isDev: boolean, siteIcons = false, toolbar = true, framedBy = "'none'"): string {
   const live = (...origins: string[]): string => (toolbar ? ` ${origins.join(" ")}` : "");
+  const demo = demoOrigins();
   const allowed = typeof script === "object" ? ` 'nonce-${script.nonce}' ${THEME_HASH}` : " 'unsafe-inline'";
   return [
     "default-src 'self'",
     "base-uri 'self'",
     "object-src 'none'",
-    "frame-ancestors 'none'",
+    `frame-ancestors ${framedBy}`,
     `form-action 'self' ${STRIPE_CHECKOUT} ${STRIPE_BILLING}`,
     // React reconstructs server stacks with `eval` in development and nowhere else.
     script === "none" ? "script-src 'none'" : `script-src 'self'${allowed}${live(VERCEL_LIVE)}${isDev ? " 'unsafe-eval'" : ""}`,
@@ -58,7 +72,8 @@ export function contentSecurityPolicy(script: ScriptRule, isDev: boolean, siteIc
     `img-src 'self' data: blob:${live(VERCEL_LIVE, VERCEL_LIVE_IMG)}${siteIcons ? " https:" : ""}`,
     `font-src 'self'${live(VERCEL_LIVE, VERCEL_LIVE_FONTS)}`,
     `connect-src 'self'${live(VERCEL_LIVE, VERCEL_LIVE_SOCKET)}${isDev ? " ws:" : ""}`,
-    `frame-src 'self'${live(VERCEL_LIVE)}`,
+    // The landing frames the live demo, which answers on its own host.
+    `frame-src 'self'${demo === null ? "" : ` ${demo.demo}`}${live(VERCEL_LIVE)}`,
   ].join("; ");
 }
 

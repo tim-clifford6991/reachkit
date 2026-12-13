@@ -95,7 +95,7 @@ describe("§4.3 — signed in as a founder still in setup, the setup screens ans
   }, 60_000);
 });
 
-describe("SPEC §4 — the live demo shows at /app until a session wins", () => {
+describe("SPEC §4 — the live demo shows at /app until a session wins, and on its own host to anyone", () => {
   const demoAt = (path: string, cookie?: string): Promise<unknown[]> => withPage(WIDTH, async (page) => {
     const csp = (await page.goto(baseURL() + path))?.headers()["content-security-policy"] ?? "";
     return [new URL(page.url()).pathname, await page.getByTestId("demo-bar").count(), csp.includes("'nonce-")];
@@ -105,6 +105,20 @@ describe("SPEC §4 — the live demo shows at /app until a session wins", () => 
     // Both in one header: Chromium sends a redirect's stored cookie in place of an injected one.
     expect(await demoAt("/app", `${getAccountCookie()}; rk_demo=1`)).toEqual(["/app", 0, true]);
   }, 60_000);
+  it("the demo host draws the demo whatever the cookies, sets none, is framed by the app alone, and sends every other path there", async () => {
+    const app = new URL(process.env.NEXT_PUBLIC_APP_URL ?? "").origin;
+    const at = (path: string): Promise<unknown[]> => withPage(WIDTH, async (page) => {
+      const url = new URL(baseURL() + path);
+      url.hostname = "demo.localhost";
+      // The first answer, unfollowed: the app host it sends a visitor to is not this suite's server.
+      const first = page.waitForResponse((r) => r.request().redirectedFrom() === null);
+      await page.goto(url.toString()).catch(() => null);
+      const h = (await first).headers();
+      return [(await first).status(), h["location"] ?? (await page.getByTestId("demo-bar").count()), /frame-ancestors ([^;]+)/.exec(h["content-security-policy"] ?? "")?.[1], h["set-cookie"] ?? h["x-frame-options"]];
+    }, { extraHTTPHeaders: { Cookie: `${getAccountCookie()}; rk_demo=1` } });
+    for (const path of ["/app", "/app/pages?from=visits", "/app/calendar", "/app/settings/account"]) expect(await at(path)).toEqual([200, 1, app, undefined]);
+    for (const path of ["/", "/signin", "/demo", "/demo/live", "/api/health"]) expect((await at(path)).slice(0, 2)).toEqual([308, app + path]);
+  }, 120_000);
 });
 
 describe("§4.3 — signed out, the same addresses answer the sign-in prompt", () => {
