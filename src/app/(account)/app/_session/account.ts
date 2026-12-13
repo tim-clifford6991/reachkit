@@ -259,3 +259,8 @@ export async function redirectForMissingZone(): Promise<never> {
 export function isReservedFixtureAccount(account: AppAccount): boolean {
   return account.domain === RESERVED_FIXTURE_DOMAIN;
 }
+
+/** The live demo's account: no `users` row holds its user, so nothing keyed on it may be read. */
+export function isDemoAccount(account: AppAccount): boolean {
+  return account.userId === DEMO_USER_ID;
+}

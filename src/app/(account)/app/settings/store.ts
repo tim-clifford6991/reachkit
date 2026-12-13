@@ -26,7 +26,7 @@
 // sequential reads would be ten round trips deep on a database that is slow.
 // A read waits for its answer; only a real failure leaves its panel unread.
 import { now as clock } from "@/lib/config/now";
-import type { AppAccount } from "../_session/account";
+import { isDemoAccount, type AppAccount } from "../_session/account";
 import { ACCOUNT_NOTE_KEYS } from "@/lib/account/identity/notes";
 import { recorded } from "@/lib/ops/events";
 import type { AccountFacts, BillingFacts, SettingsFacts, SettingsRead } from "./model";
@@ -139,6 +139,8 @@ export async function readLiveSettingsFacts(
   account: AppAccount & { timeZone: string }
 ): Promise<SettingsFacts> {
   const { siteId, userId } = account;
+  // The demo's user has no row, so its switches stay unset and its card names no address.
+  const demo = isDemoAccount(account);
   const unread: SettingsRead[] = [];
   const settle = <T,>(name: SettingsRead, work: Promise<T>): Promise<T | undefined> =>
     work.catch(() => {
@@ -153,10 +155,10 @@ export async function readLiveSettingsFacts(
       settle("publishing", logged("publishing", () => import("@/lib/publish/settings"), (m) => m.readPublishingSettings(siteId), siteId)),
       settle("publishingOn", logged("publishingOn", () => import("@/lib/publish/switch"), (m) => m.isPublishingOn(siteId), siteId)),
       settle("site", logged("site", () => import("@/lib/generate/store"), (m) => m.generateStore().siteFacts(siteId), siteId)),
-      settle("notify", logged("notify", () => import("@/lib/mail/notifications"), (m) => m.readNotifyPrefs(userId), siteId)),
+      settle("notify", demo ? Promise.resolve(undefined) : logged("notify", () => import("@/lib/mail/notifications"), (m) => m.readNotifyPrefs(userId), siteId)),
       settle("pages", logged("pages", () => import("./pages"), (m) => m.livePageCount(siteId), siteId)),
       settle("destinations", logged("destinations", () => import("@/lib/publish/destinations"), (m) => m.listDestinations(siteId), siteId)),
-      settle("card", readAccountFacts(userId)),
+      settle("card", demo ? Promise.resolve(undefined) : readAccountFacts(userId)),
       concludedFor(siteId),
       localeFor(siteId),
       // Issue 1390. A read that fails is "not chosen": the select then shows what ReachKit does, which is choose.

@@ -47,8 +47,9 @@ import { cache } from "react";
 import { accountCardOf, assembleSettings, billingSummaryOf, type AccountCardView, type SettingsModel } from "./model";
 import type { BillingSummary } from "./billing";
 import { FIXTURE_BILLING, FIXTURE_MONTH_GOT, FIXTURE_SETTINGS_FACTS } from "./fixture";
-import { isReservedFixtureAccount, requireSetUpAccount } from "../_session/account";
+import { isDemoAccount, isReservedFixtureAccount, requireSetUpAccount } from "../_session/account";
 import { recorded } from "@/lib/ops/events";
+import { now as clock } from "@/lib/config/now";
 
 // **Every read moved to `./store` in #228.** They lived here while this
 // screen's facts were a fixture with four live overrides; now that every
@@ -76,6 +77,7 @@ export const readSettings = cache(async function readSettings(): Promise<Setting
 export const readBillingSummary = cache(async function readBillingSummary(restarted = false): Promise<BillingSummary> {
   const account = await requireSetUpAccount();
   if (isReservedFixtureAccount(account)) return billingSummaryOf(FIXTURE_BILLING, FIXTURE_SETTINGS_FACTS.timeZone, FIXTURE_SETTINGS_FACTS.now);
+  if (isDemoAccount(account)) throw new Error("the live demo holds no billing");
   if (restarted) await import("@/lib/account/billing").then(({ applyPaidRestart }) => applyPaidRestart(account.userId)).catch(() => undefined);
   const { readBilling } = await import("./store");
   return billingSummaryOf(await readBilling(account.userId), account.timeZone, new Date());
@@ -85,6 +87,7 @@ export const readBillingSummary = cache(async function readBillingSummary(restar
 export const readAccountCard = cache(async function readAccountCard(): Promise<{ account: AccountCardView; pages: number }> {
   const account = await requireSetUpAccount();
   if (isReservedFixtureAccount(account)) return { account: accountCardOf(FIXTURE_SETTINGS_FACTS, FIXTURE_SETTINGS_FACTS.timeZone), pages: FIXTURE_SETTINGS_FACTS.publishedPages };
+  if (isDemoAccount(account)) throw new Error("the live demo holds no account card");
   const [{ readAccountFacts }, { livePageCount }] = await Promise.all([import("./store"), import("./pages")]);
   const [card, pages] = await Promise.all([readAccountFacts(account.userId), recorded(livePageCount(account.siteId), "pages", account.siteId)]);
   return { account: accountCardOf(card, account.timeZone), pages };
@@ -133,6 +136,8 @@ export const readLinkMap = cache(async function readLinkMap(): Promise<LinkMap> 
 export const readMonthGot = cache(async function readMonthGot(): Promise<{ got: MonthGot | null; timeZone: string }> {
   const account = await requireSetUpAccount();
   if (isReservedFixtureAccount(account)) return { got: FIXTURE_MONTH_GOT, timeZone: account.timeZone };
-  const { monthGot } = await import("@/lib/account/billing");
-  return { got: await monthGot(account.userId, account.siteId), timeZone: account.timeZone };
+  const { monthEnding, monthGot } = await import("@/lib/account/billing");
+  // The demo has no paid period of its own, so its month ends now.
+  const got = isDemoAccount(account) ? monthEnding(account.siteId, clock()) : monthGot(account.userId, account.siteId);
+  return { got: await got, timeZone: account.timeZone };
 });
