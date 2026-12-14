@@ -409,23 +409,18 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   if (topUp !== undefined) keptAfterCollapse(topUp, addedUp, plan.insert);
   // Every survivor is written before any loser is dismissed, so a failure part-way dismisses no topic.
   for (const row of plan.update) await store.setCluster(row.id, row.clusterKey, row.absorbedQueries);
-  // Two live pages judged one question share a cluster key, which the hourly recheck merges (`liveTwins`).
+  // Two live pages judged one question share a cluster key, which the hourly recheck merges (`liveTwins`), unless `opportunities_open_cluster_uniq` (one open or queued non-Fix row a key) refuses it.
   const keys = new Map(plan.update.map((row) => [row.id, row] as const)), pairs: { page: string; into: string }[] = [];
   const keyOf = (row: Opportunity) => keys.get(row.id)?.clusterKey ?? row.clusterKey ?? clusterKey(row.targetQuery, brandTokens, market);
-  // `opportunities_open_cluster_uniq` holds one open or queued row a key, so such a page never takes a key another holds.
-  const indexed = (row: Opportunity) => (row.status === "open" || row.status === "queued") && row.family !== "fix";
-  const keyHeld = (row: Opportunity, key: string) => indexed(row) && held.some((other) => other.id !== row.id && indexed(other) && (keys.get(other.id)?.clusterKey ?? other.clusterKey) === key);
-  const unkeyed: typeof pairs = [];
   for (const [search, sameAs] of sameQuestion) {
     const [page, into] = [liveOf.get(search), liveOf.get(queryKey(sameAs))], key = into === undefined ? null : keyOf(into);
-    if (page === undefined || key === null || keyOf(page) === key) continue;
-    if (keyHeld(page, key)) { unkeyed.push({ page: search, into: queryKey(sameAs) }); continue; }
+    if (page === undefined || key === null || keyOf(page) === key || held.some((other) => other.id !== page.id && (keys.get(other.id)?.clusterKey ?? other.clusterKey) === key && ![page, other].some((row) => row.status === "done" || row.family === "fix"))) continue;
     const absorbedQueries = keys.get(page.id)?.absorbedQueries ?? page.absorbedQueries;
     keys.set(page.id, { id: page.id, clusterKey: key, absorbedQueries });
     await store.setCluster(page.id, key, absorbedQueries);
     pairs.push({ page: search, into: queryKey(sameAs) });
   }
-  console.log(JSON.stringify({ event: "live_same_question", siteId: a.siteId, asked: ask.searches.length, backfill: ask.backfill, pairs, unkeyed }));
+  console.log(JSON.stringify({ event: "live_same_question", siteId: a.siteId, asked: ask.searches.length, backfill: ask.backfill, pairs }));
   const { created, duplicates } = await persist({ candidates: plan.insert });
   const lost: Dismissal[] = [...[...gone].map(([id, by]) => ({ id, query: held.find((row) => row.id === id)?.targetQuery ?? null, into: null, by })), ...plan.dismiss];
   for (const { id } of lost) await store.markDismissed(id);
