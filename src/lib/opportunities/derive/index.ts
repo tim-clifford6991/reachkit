@@ -409,12 +409,12 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   if (topUp !== undefined) keptAfterCollapse(topUp, addedUp, plan.insert);
   // Every survivor is written before any loser is dismissed, so a failure part-way dismisses no topic.
   for (const row of plan.update) await store.setCluster(row.id, row.clusterKey, row.absorbedQueries);
-  // Two live pages judged one question share a cluster key, which the hourly recheck merges (`liveTwins`).
+  // Two live pages judged one question share a cluster key, which the hourly recheck merges (`liveTwins`), unless `opportunities_open_cluster_uniq` (one open or queued non-Fix row a key) refuses it.
   const keys = new Map(plan.update.map((row) => [row.id, row] as const)), pairs: { page: string; into: string }[] = [];
   const keyOf = (row: Opportunity) => keys.get(row.id)?.clusterKey ?? row.clusterKey ?? clusterKey(row.targetQuery, brandTokens, market);
   for (const [search, sameAs] of sameQuestion) {
     const [page, into] = [liveOf.get(search), liveOf.get(queryKey(sameAs))], key = into === undefined ? null : keyOf(into);
-    if (page === undefined || key === null || keyOf(page) === key) continue;
+    if (page === undefined || key === null || keyOf(page) === key || held.some((other) => other.id !== page.id && (keys.get(other.id)?.clusterKey ?? other.clusterKey) === key && ![page, other].some((row) => row.status === "done" || row.family === "fix"))) continue;
     const absorbedQueries = keys.get(page.id)?.absorbedQueries ?? page.absorbedQueries;
     keys.set(page.id, { id: page.id, clusterKey: key, absorbedQueries });
     await store.setCluster(page.id, key, absorbedQueries);
