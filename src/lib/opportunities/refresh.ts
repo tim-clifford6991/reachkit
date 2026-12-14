@@ -19,8 +19,8 @@
 //   not_indexed    Google's coverage line kept it out of the index for `NOT_INDEXED_WEEKS` weekly readings in a row;
 //   snippet        a hosted page Google showed with no click, on page one with few clicks, or twice on page one under a
 //                  title Google wrote (`snippetDue`): its title and description are rewritten, nothing else.
-// §6's floor (`pastRefreshFloor`) stands for every cause. A page the customer edited, stopped a refresh of, or took
-// down is theirs: no cause plans it. A climbing page is left alone by every cause its results drive; one still not
+// §6's floor (`pastRefreshFloor`) stands for every cause. A page the customer holds (`held`) is theirs: whatever its
+// cause, no row is written for it (`unheld`). A climbing page is left alone by every cause its results drive; one still not
 // moving 8 weeks after its refresh has its question retired. A page never seen in a stored SERP or ranked row is not
 // retargeted for `unmet`. Nothing is bought and no model is asked; the partial unique index keeps one open or queued
 // refresh a page.
@@ -43,7 +43,7 @@ import { withheldReportPassages } from "@/lib/generate/pipeline/report-scope";
 import { withheldMeasurements } from "@/lib/generate/rules/brief";
 import { ownMeasurementIn } from "@/lib/generate/rules/figures";
 import { storedStructure, structureDefects, type StructureDefect } from "@/lib/generate/rules/structure";
-import { addressKey, holdOf, stoppedRefreshes, takenDownByCustomer, type Hold } from "@/lib/publish/take-down/standing";
+import { addressKey, holdsOf, type Hold } from "@/lib/publish/take-down/standing";
 import { measured } from "@/lib/measure/measured";
 import { canonicalUrl, fewClicksOnPageOne, googleRead, readingOf, retitledOnPageOne, type PageReading } from "@/lib/measure/page-reading";
 import type { Candidate } from "./derive/candidate";
@@ -81,20 +81,15 @@ export interface OwnLivePage {
    *  the top 20 for its search nor cited for its prompt. Absent reads as not so. */
   unmet?: boolean;
   marketFacts: readonly RecordedPassage[];
-  /** What a link back is chosen from: the title, the live body, whether the customer edited this version, and whether
-   *  they stopped a refresh of this page. Absent reads as an untitled, empty, untouched page. */
+  /** What a link back is chosen from: the title and the live body. Absent reads as an untitled, empty page. */
   title?: string;
   markdown?: string;
-  edited?: boolean;
-  stopped?: boolean;
-  /** The customer's hold on this page, the one answer readiness reads. */
+  /** The customer's hold on this page, the one answer every planner and readiness read; absent reads as none. */
   held?: Hold | null;
   /** This version is not a research page and states one of the site's own measurements its pack held. */
   ownFigures?: boolean;
-  /** What this version breaks of the consistency rules, where the customer did not edit it. */
+  /** What this version breaks of the consistency rules. */
   structure?: readonly StructureDefect[];
-  /** The customer took this page down and put it back. */
-  takenDown?: boolean;
   /** Whether any stored SERP or ranked row held this page: `false` is `not_verified`; absent is not known, and plans nothing. */
   seen?: boolean;
   /** Whether its stored search reading reached Found. `false` only where Found is measured (a hosted page with a
@@ -190,7 +185,7 @@ function pricesStale(page: Pick<OwnLivePage, "oldestPrice">, at: Date): boolean 
 function snippetDue(page: OwnLivePage, at?: Date): boolean {
   // A snippet version keeps its date, so the 28 days judged must all be this version's own title.
   const ownWindow = at === undefined || (page.liveSince !== undefined && at.getTime() - page.liveSince.getTime() >= SEARCH_READING_WINDOW_D * DAY_MS);
-  if (!ownWindow || page.publicationId === undefined || page.edited === true || page.stopped === true) return false;
+  if (!ownWindow || page.publicationId === undefined) return false;
   if (fewClicksOnPageOne(page.reading?.google)) return true;
   if ((page.shown?.impressions ?? 0) >= SNIPPET_REFRESH_IMPRESSIONS) return page.shown?.clicks === 0 && (at === undefined || page.searchVisits === 0);
   return retitledOnPageOne(page.reading, page.title ?? "");
@@ -201,32 +196,31 @@ export function refreshCauseOf(page: OwnLivePage, pools: RefreshPools, at: Date)
   if (!pastRefreshFloor(page.publishedAt, at)) return null;
   if (page.ownFigures === true) return "own_figures";
   if (unseenDue(page, at) && page.closeElsewhere === true) return "unseen";
-  if ((page.reading?.unindexedWeeks ?? 0) >= NOT_INDEXED_WEEKS && page.edited !== true && page.stopped !== true) return "not_indexed";
+  if ((page.reading?.unindexedWeeks ?? 0) >= NOT_INDEXED_WEEKS) return "not_indexed";
   const held = leftAlone(page, at);
   if (!held && page.unmet === true && page.seen !== false) return "unmet";
   if (!held && page.declined) return "lost_position";
   const close = held ? null : closePlace(page, pools);
   if (close?.own === true) return "close";
   if (!held && snippetDue(page, at)) return "snippet";
-  if (close !== null && page.edited !== true && page.stopped !== true) return "close";
+  if (close !== null) return "close";
   if (hasNewerFact(page, pools)) return "newer_fact";
   if (pricesStale(page, at)) return "stale_prices";
   if (at.getTime() - page.publishedAt.getTime() >= PACE.REFRESH_AGE_DAYS * DAY_MS) return "aged";
   // Any refresh starts from the repaired text, so this cause is named only where no other is due.
-  return (page.structure ?? []).length > 0 && page.edited !== true ? "structure" : null;
+  return (page.structure ?? []).length > 0 ? "structure" : null;
 }
 
 /** A live page of ours whose reading holds no Found step `UNSEEN_AFTER_DAYS` after its version went live. */
 export function unseenDue(page: OwnLivePage, at: Date): boolean {
   return (
     page.found === false &&
-    page.takenDown !== true &&
     page.row.targetQuery !== null &&
     at.getTime() - page.publishedAt.getTime() >= UNSEEN_AFTER_DAYS * DAY_MS
   );
 }
 
-/** For each page `unseenDue`, a `link` refresh of its cluster's best-placed found sibling the customer left alone,
+/** For each page `unseenDue`, a `link` refresh of its cluster's best-placed found sibling the customer does not hold,
  *  past the floor; none where a sibling links it, one was planned lately, or no sibling qualifies. One row a sibling. Pure. */
 export function unseenLinkCandidates(pages: readonly OwnLivePage[], at: Date): Candidate[] {
   const planned = new Map<string, Candidate>();
@@ -234,15 +228,10 @@ export function unseenLinkCandidates(pages: readonly OwnLivePage[], at: Date): C
     if (!unseenDue(page, at) || page.linkedLately === true) continue;
     const cluster = page.row.clusterKey ?? null;
     if (cluster === null) continue;
-    const siblings = pages.filter(
-      (other) =>
-        other.row.clusterKey === cluster &&
-        other.takenDown !== true &&
-        addressKey(other.url) !== addressKey(page.url)
-    );
+    const siblings = pages.filter((other) => other.row.clusterKey === cluster && addressKey(other.url) !== addressKey(page.url));
     if (siblings.some((other) => (other.markdown ?? "").toLowerCase().includes(addressKey(page.url)))) continue;
     const strongest = siblings
-      .filter((other) => other.row.targetQuery !== null && other.found !== false && other.edited !== true && other.stopped !== true && pastRefreshFloor(other.publishedAt, at))
+      .filter((other) => other.row.targetQuery !== null && other.found !== false && other.held == null && pastRefreshFloor(other.publishedAt, at))
       .sort(
         (x, y) =>
           (x.readPlace ?? Number.POSITIVE_INFINITY) - (y.readPlace ?? Number.POSITIVE_INFINITY) ||
@@ -259,15 +248,6 @@ export function unseenLinkCandidates(pages: readonly OwnLivePage[], at: Date): C
  *  Nearest weighs each shared title or search word by how few pages carry it, so the common subject counts most and
  *  "best" little; the same cluster comes first, and no shared word of four letters is not near. Pure. */
 export function linkBackCandidates(pages: readonly OwnLivePage[], freshUrl: string, at: Date): Candidate[] {
-  return linkBacksAmong(pages, freshUrl, at).filter((candidate) => !takenDownAt(pages, candidate.targetRef));
-}
-
-/** Whether the page at `url` is one its customer took down. */
-function takenDownAt(pages: readonly OwnLivePage[], url: string | null): boolean {
-  return url !== null && pages.some((page) => page.takenDown === true && addressKey(page.url) === addressKey(url));
-}
-
-function linkBacksAmong(pages: readonly OwnLivePage[], freshUrl: string, at: Date): Candidate[] {
   const fresh = pages.find((page) => addressKey(page.url) === addressKey(freshUrl));
   // A page going live for the first time: a refresh of an old page is not news its neighbours owe a link to.
   if (fresh === undefined || (fresh.row.family !== "write" && fresh.row.family !== "earn")) return [];
@@ -294,8 +274,7 @@ function linkBacksAmong(pages: readonly OwnLivePage[], freshUrl: string, at: Dat
         page.row.targetQuery !== null &&
         page.publishedAt.getTime() < fresh.publishedAt.getTime() &&
         pastRefreshFloor(page.publishedAt, at) &&
-        page.edited !== true &&
-        page.stopped !== true &&
+        page.held == null &&
         !(page.markdown ?? "").toLowerCase().includes(addressKey(fresh.url))
     )
     .map((page) => ({ page, score: near(page) }))
@@ -354,7 +333,6 @@ export function refreshOfPage(
 export function refreshCandidates(pages: readonly OwnLivePage[], pools: RefreshPools, at: Date): Candidate[] {
   return pages.flatMap((page): Candidate[] => {
     const { row } = page;
-    if (page.takenDown === true) return [];
     const cause = refreshCauseOf(page, pools, at);
     if (cause === null || row.targetQuery === null) return [];
     // D60: an unmet page whose search has no measured volume is rewritten for the closest measured one, if any.
@@ -439,7 +417,7 @@ export async function ownLivePages(siteId: string, indexStateOf: ReturnType<type
 
   // The address each page answers at now (SPEC §7, 2026-09-18; issue 1182).
   const { storedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
-  const [now, stopped] = await Promise.all([storedAddressesNow(siteId), stoppedRefreshes(siteId)]);
+  const [now, holdAt] = await Promise.all([storedAddressesNow(siteId), holdsOf(siteId)]);
   const pages = new Map<string, OwnLivePage>();
   const ours = new Set<string>();
   // What the page at an address was first written as; a refresh's own version records `update`.
@@ -475,12 +453,8 @@ export async function ownLivePages(siteId: string, indexStateOf: ReturnType<type
       marketFacts: passagesOf(meta.marketFacts),
       title: (publication.drafts?.title ?? "").trim(),
       markdown: publication.drafts?.body_md ?? "",
-      // `generate/edit.ts` stamps the first save a customer makes.
-      edited: typeof meta.first_edited_at === "string",
       ownFigures: statesOwnFigures(meta, publication.drafts?.body_md ?? ""),
-      takenDown: takenDownByCustomer(publication.drafts?.transitions),
-      stopped: stopped.has(addressKey(url)),
-      held: holdOf({ meta, transitions: publication.drafts?.transitions, url }, stopped),
+      held: holdAt({ meta, transitions: publication.drafts?.transitions, url }),
       ...((state) => (state === null ? {} : { seen: state === "seen" }))(indexStateOf === null ? null : indexStateOf([url, publication.live_url])),
       ...(found === undefined ? {} : { found }),
       ...(readPlace === undefined ? {} : { readPlace }),
@@ -580,7 +554,7 @@ export async function planRefreshes(a: { siteId: string; at: Date }): Promise<nu
       ...visits.get(page),
       linkedLately: linked.has(addressKey(page.url)),
     }));
-    const candidates = [...refreshCandidates(checked, pools, a.at), ...unseenLinkCandidates(checked, a.at)];
+    const candidates = unheld(pages, [...refreshCandidates(checked, pools, a.at), ...unseenLinkCandidates(checked, a.at)]);
     const { created } = await persist({ candidates });
     // A close page's refresh is its one open row.
     if (candidates.some(isCloseRefresh)) {
@@ -604,6 +578,12 @@ async function searchVisits(siteId: string, pages: readonly OwnLivePage[], at: D
     read.set(page, visits.kind === "counted" || visits.kind === "none" ? { searchVisits: visits.kind === "counted" ? visits.n : 0 } : {});
   }
   return read;
+}
+
+/** The candidates of pages ReachKit may change: none of a page the customer holds, whatever its cause (SPEC §7). Pure. */
+export function unheld(pages: readonly OwnLivePage[], candidates: readonly Candidate[]): Candidate[] {
+  const theirs = new Set(pages.flatMap((page) => (page.held == null ? [] : [addressKey(page.url)])));
+  return candidates.filter((candidate) => !theirs.has(addressKey(candidate.targetRef ?? "")));
 }
 
 /** Writes rows planned between Mondays and assesses them at once, so their own week can see them; a failed read leaves them `not_assessed` for Monday. */
@@ -647,8 +627,7 @@ export async function planLinkBacks(a: { siteId: string; url: string; at: Date }
     const store = opportunityStore();
     const pages = await store.refreshPages(a.siteId);
     if (pages.length < 2) return 0;
-    const candidates = linkBackCandidates(pages, a.url, a.at);
-    return await persistAssessed(a.siteId, candidates, a.at);
+    return await persistAssessed(a.siteId, unheld(pages, linkBackCandidates(pages, a.url, a.at)), a.at);
   } catch (error) {
     console.error(JSON.stringify({ event: "link_back_plan_failed", siteId: a.siteId, message: String(error) }));
     return 0;
@@ -666,7 +645,7 @@ function linkInto(markdown: string, from: readonly string[]): string | null {
 }
 
 /** A page that moved: each live page linking its old address is planned a `link` refresh linking `to`, named `title`,
- *  unless the customer edited or stopped it or it is younger than the floor. Pure. */
+ *  unless it is younger than the floor. Pure. */
 export function movedLinkCandidates(
   pages: readonly OwnLivePage[],
   moved: { from: readonly string[]; to: string; title: string },
@@ -674,7 +653,6 @@ export function movedLinkCandidates(
 ): Candidate[] {
   return pages.flatMap((page): Candidate[] => {
     if (addressKey(page.url) === addressKey(moved.to) || page.row.targetQuery === null) return [];
-    if (page.edited === true || page.stopped === true || page.takenDown === true) return [];
     if (!pastRefreshFloor(page.publishedAt, at)) return [];
     const replaces = linkInto(page.markdown ?? "", moved.from);
     return replaces === null ? [] : [refreshOfPage(page, "link", at, { url: moved.to, title: moved.title, replaces })];
@@ -686,19 +664,18 @@ export async function planMovedLinks(a: { siteId: string; from: readonly string[
   try {
     const store = opportunityStore();
     const pages = await store.refreshPages(a.siteId);
-    const candidates = movedLinkCandidates(pages, a, a.at);
-    return await persistAssessed(a.siteId, candidates, a.at);
+    return await persistAssessed(a.siteId, unheld(pages, movedLinkCandidates(pages, a, a.at)), a.at);
   } catch (error) {
     console.error(JSON.stringify({ event: "moved_link_plan_failed", siteId: a.siteId, message: String(error) }));
     return 0;
   }
 }
 
-/** The live pages of ours that break a consistency rule, each planned a `structure` refresh, unless the customer
- *  edited or stopped it or it is younger than the floor. Pure. */
+/** The live pages of ours that break a consistency rule, each planned a `structure` refresh, unless it is younger
+ *  than the floor. Pure. */
 export function structureCandidates(pages: readonly OwnLivePage[], at: Date): Candidate[] {
   return pages.flatMap((page): Candidate[] => {
-    if (page.row.targetQuery === null || page.edited === true || page.stopped === true || page.takenDown === true) return [];
+    if (page.row.targetQuery === null) return [];
     if ((page.structure ?? []).length === 0) return [];
     if (!pastRefreshFloor(page.publishedAt, at)) return [];
     return [refreshOfPage(page, "structure", at)];
@@ -706,10 +683,10 @@ export function structureCandidates(pages: readonly OwnLivePage[], at: Date): Ca
 }
 
 /** The live listicles and comparisons of ours whose oldest rival price is older than D59's 30 days, each planned a
- *  `stale_prices` refresh, unless the customer stopped it or it is younger than the floor. Pure. */
+ *  `stale_prices` refresh, unless it is younger than the floor. Pure. */
 export function stalePriceCandidates(pages: readonly OwnLivePage[], at: Date): Candidate[] {
   return pages.flatMap((page): Candidate[] => {
-    if (page.row.targetQuery === null || page.stopped === true || page.takenDown === true || !pricesStale(page, at)) return [];
+    if (page.row.targetQuery === null || !pricesStale(page, at)) return [];
     if (!pastRefreshFloor(page.publishedAt, at)) return [];
     return [refreshOfPage(page, "stale_prices", at)];
   });
@@ -722,8 +699,7 @@ export async function planStructureRefreshes(a: { siteId: string; at: Date }): P
     const store = opportunityStore();
     const pages = await store.refreshPages(a.siteId);
     if (pages.length === 0) return 0;
-    const candidates = [...stalePriceCandidates(pages, a.at), ...structureCandidates(pages, a.at)];
-    return await persistAssessed(a.siteId, candidates, a.at);
+    return await persistAssessed(a.siteId, unheld(pages, [...stalePriceCandidates(pages, a.at), ...structureCandidates(pages, a.at)]), a.at);
   } catch (error) {
     console.error(JSON.stringify({ event: "structure_plan_failed", siteId: a.siteId, message: String(error) }));
     return 0;

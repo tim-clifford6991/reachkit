@@ -27,7 +27,7 @@ import { readStoredReport, type StoredReport } from "@/lib/scan/report";
 import { moveAddress } from "../../attempt/move";
 import { publishDb } from "../../db";
 import { RESTORE_EARNING, transition } from "../../machine";
-import { takenDownByCustomer } from "../../take-down/standing";
+import { holdsOf } from "../../take-down/standing";
 import type { TransitionRecord } from "../../types";
 import { keepWeeks, pageWeeks, type WeekReading, type WeekRow } from "../../reads/weeks";
 import { announceHosted, announceUnannounced, type AnnounceSend } from "./announce";
@@ -174,7 +174,7 @@ const restoredBy = (transitions: unknown, last = false): boolean => Array.isArra
 /** Each address moved or merged away within `RESTORE_WITHIN_D` days that Google shows, where the live page it 301s to
  *  shows nothing, serves its newest version the move took down again, and the page it went into answers 301 to it where
  *  both are one question. Then an update that cost its address the index or half its impressions gives way to the version
- *  before it. The machine refuses a second restore; a version the customer edited or took down is left alone. */
+ *  before it. The machine refuses a second restore and a held page's move, so no page is restored beside a held one. */
 async function restoreShown(a: { siteId: string; totals: readonly { page: string; impressions: number }[]; now: Date; send?: AnnounceSend }): Promise<void> {
   const db = publishDb();
   const { data, error } = await db
@@ -186,12 +186,12 @@ async function restoreShown(a: { siteId: string; totals: readonly { page: string
   const rows: AddressRow[] = data.map((row) => ({ ...row, updates: row.drafts?.opportunities?.family === "improve" ? row.drafts.opportunities.target_ref : null }));
   const shown = (url: string): number => a.totals.filter((row) => pageAddress(row.page) === pageAddress(url)).reduce((sum, row) => sum + row.impressions, 0);
   const left = data.filter((row) => row.live_url !== null && row.unpublished_at !== null && Date.parse(row.unpublished_at) >= a.now.getTime() - RESTORE_WITHIN_D * DAY_MS);
-  const by = { kind: "system", job: "weekly/refresh" } as const;
+  const by = { kind: "system", job: "weekly/refresh" } as const, holdAt = await holdsOf(a.siteId);
   // An address a restore changed this pass is read again next week, from its new rows.
   const changed = new Set<string>();
   const holderOf = (slug: string): HostedRow | undefined => {
     const address = addressOf(rows, slug), holder = address.state === "moved" ? data.find((row) => row.id === address.publicationId) : undefined;
-    return holder?.live_url == null || typeof holder.drafts?.meta?.first_edited_at === "string" || takenDownByCustomer(holder.drafts?.transitions) || restoredBy(holder.drafts?.transitions) ? undefined : holder;
+    return holder?.live_url == null || holdAt({ ...holder.drafts, url: holder.live_url }) !== null || restoredBy(holder.drafts?.transitions) ? undefined : holder;
   };
   const live = data.filter((row) => row.live_url !== null && row.published_at !== null && row.unpublished_at === null).sort((x, y) => y.published_at!.localeCompare(x.published_at!));
   const restoredAt = (slug: string): boolean => data.some((row) => (slugOf(row.live_url ?? "") === slug && restoredBy(row.drafts?.transitions)) || slugOf(readingOf(row.search_reading)?.restored ?? "") === slug);
@@ -225,12 +225,12 @@ async function restoreShown(a: { siteId: string; totals: readonly { page: string
     const back = await transition(version.draft_id, "published", by, { at: a.now, reason: RESTORE_EARNING, earning: { impressions, restoredBefore: restoredAt(slug) } });
     if (back.ok) await serve(slug, version, holder, impressions);
   }
-  // An update the customer never touched whose first two readings lost what its address held before, and whose newest still does.
+  // An update whose first two readings lost what its address held before, and whose newest still does.
   const { data: weeks } = await db.from<Week>("publication_weeks").select("publication_id, week_start, reading").eq("site_id", a.siteId).not("reading", "is", null).order("week_start", { ascending: true });
   const readAt = (id: string, start: string): WeekReading | undefined => (weeks ?? []).find((week) => week.publication_id === id && week.week_start === start)?.reading;
   for (const slug of new Set(live.map((row) => slugOf(row.live_url!)))) {
     const [update, before] = live.filter((row) => slugOf(row.live_url!) === slug);
-    if (slug === null || before === undefined || changed.has(slug) || typeof update!.drafts?.meta?.first_edited_at === "string" || [update, before].some((row) => takenDownByCustomer(row!.drafts?.transitions))) continue;
+    if (slug === null || before === undefined || changed.has(slug)) continue;
     const was = (weeks ?? []).filter((week) => week.publication_id === before.id && week.week_start < update!.published_at!).at(-1), after = (weeks ?? []).filter((week) => week.publication_id === update!.id);
     // An impressions drop counts only at twice the median drop, over the same two weeks, of the pages not updated between them.
     const lost = (now: Week): boolean => {

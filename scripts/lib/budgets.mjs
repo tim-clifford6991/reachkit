@@ -63,7 +63,8 @@ export function budgetFindings({ budgets, base, files, decided = false }) {
       }
     } else if (!key.startsWith("blockRules.") && was.has(key) && value > was.get(key)) {
       findings.push(`scripts/budgets.json raises ${key} from ${was.get(key)} to ${value}; a budget only goes down`);
-    } else if (key.startsWith("oneCheck.") && base?.oneCheck && !was.has(key)) {
+    } else if (key.startsWith("oneCheck.") && base?.oneCheck?.[key.split(".")[1]] !== undefined && !was.has(key)) {
+      // A new part starts at today's copies; an existing part never gains a file.
       findings.push(`scripts/budgets.json adds ${key}: a reason's one check is called, never copied into another file`);
     }
   }

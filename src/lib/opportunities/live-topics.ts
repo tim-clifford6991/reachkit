@@ -17,7 +17,7 @@ import { pastRefreshFloor } from "./derive/known";
 import { productsNamed, rivalNamesOf } from "./derive/topics";
 import { freshTopTen, otherKindTopTen, type KindOfBusiness, type OtherKind, type TopTenRow } from "./derive/top-ten-kind";
 import { isRetarget, type Opportunity } from "./types";
-import { takenDownByCustomer } from "@/lib/publish/take-down/standing";
+import type { Hold } from "@/lib/publish/take-down/standing";
 
 /** How old an address must be before topic rules alone may retire it, where no verdict has yet judged it. */
 export const RETIRE_MIN_AGE_DAYS = 90;
@@ -341,7 +341,7 @@ export interface LiveRow {
   published_at: string;
   site_id: string;
   search_reading?: unknown;
-  drafts: { title?: string | null; first_edited_at?: unknown; transitions?: unknown; opportunities: unknown } | null;
+  drafts: { title?: string | null; meta?: unknown; transitions?: unknown; opportunities: unknown } | null;
 }
 
 /** One address's live versions, newest first, with the row its newest was written for. */
@@ -354,11 +354,10 @@ export interface LiveAddress {
 
 /**
  * The addresses the run reads: each with its live versions, newest first.
- * A page the customer edited is theirs (`edit.ts` stamps
- * `meta.first_edited_at` on the first save) and is left out, as is a page
- * they took down and put back (issue 1532) and a page with no row. Pure.
+ * A page the customer holds (`holdAt` of its newest version) is theirs and
+ * is left out, as is a page with no row. Pure.
  */
-export function liveAddressesOf(rows: readonly LiveRow[], read: (row: unknown) => Opportunity): LiveAddress[] {
+export function liveAddressesOf(rows: readonly LiveRow[], read: (row: unknown) => Opportunity, holdAt: (newest: LiveRow) => Hold | null): LiveAddress[] {
   const byUrl = new Map<string, LiveRow[]>();
   for (const row of rows) {
     if (row.live_url === null) continue;
@@ -369,8 +368,7 @@ export function liveAddressesOf(rows: readonly LiveRow[], read: (row: unknown) =
     const versions = [...held].sort((x, y) => y.published_at.localeCompare(x.published_at));
     const newest = versions[0]!;
     const stored = newest.drafts?.opportunities;
-    if (typeof newest.drafts?.first_edited_at === "string" || stored == null || Array.isArray(stored)) continue;
-    if (takenDownByCustomer(newest.drafts?.transitions)) continue;
+    if (holdAt(newest) !== null || stored == null || Array.isArray(stored)) continue;
     out.push({ siteId: newest.site_id, liveUrl, versions, opportunity: read(stored) });
   }
   return out;
@@ -410,11 +408,17 @@ async function defaultDeps(): Promise<LiveTopicDeps> {
       const db = publishDb();
       const live = await db
         .from<LiveRow>("publications")
-        .select(`id, draft_id, destination, live_url, published_at, site_id, search_reading, drafts(title, first_edited_at:meta->first_edited_at, transitions, opportunities(${COLUMNS}))`)
+        .select(`id, draft_id, destination, live_url, published_at, site_id, search_reading, drafts(title, meta, transitions, opportunities(${COLUMNS}))`)
         .not("published_at", "is", null)
         .is("unpublished_at", null);
       if (live.error !== null || live.data === null) throw new Error(`live-topics: reading publications: ${live.error?.message ?? "no rows"}`);
-      const addresses = liveAddressesOf(live.data, (row) => readOpportunity(row as Parameters<typeof readOpportunity>[0]));
+      const { holdsOf } = await import("@/lib/publish/take-down/standing");
+      const { storedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
+      const holds = new Map(await Promise.all([...new Set(live.data.map((row) => row.site_id))].map(async (siteId) => {
+        const [now, holdAt] = await Promise.all([storedAddressesNow(siteId), holdsOf(siteId)]);
+        return [siteId, (row: LiveRow) => holdAt({ meta: row.drafts?.meta, transitions: row.drafts?.transitions, url: now(row.live_url ?? "") })] as const;
+      })));
+      const addresses = liveAddressesOf(live.data, (row) => readOpportunity(row as Parameters<typeof readOpportunity>[0]), (row) => holds.get(row.site_id)!(row));
       const ids = addresses.flatMap((address) => address.versions.map((version) => version.id));
       const [verdicts, reads] =
         ids.length === 0
@@ -509,8 +513,7 @@ async function defaultDeps(): Promise<LiveTopicDeps> {
     },
     async merge(page, into, at) {
       const { moveAddress } = await import("@/lib/publish/attempt/move");
-      await moveAddress({ from: page.liveUrl, to: { publicationId: into.publicationId, url: into.liveUrl }, at, by: RECHECK, merge: true });
-      return true;
+      return moveAddress({ from: page.liveUrl, to: { publicationId: into.publicationId, url: into.liveUrl }, at, by: RECHECK, merge: true });
     },
     async absorb(into, queries) {
       const written = await publishDb().from<{ id: string }>("opportunities").update({ absorbed_queries: [...queries] }).eq("id", into.opportunity.id);

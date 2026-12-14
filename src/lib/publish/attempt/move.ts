@@ -4,7 +4,7 @@
 //   · every live page linking the old address is planned a `link` refresh (§7); no live page's text is edited in place.
 // A merge is the same move into a page at its own address, and the rows it leaves name it (`merged_into`).
 // `repairMoves` runs hourly for a retarget whose move was never written or did not complete. 0¢: rows only.
-// It never throws: the page is live at its new address either way, and the log says what was not written.
+// It never throws; `false` means a refused version or a failed read may leave the old address serving its page.
 import { pageName } from "@/lib/generate/links/text";
 import { publishDb } from "../db";
 import { invalidateHosted } from "../destinations/hosted/cache";
@@ -34,17 +34,17 @@ export async function moveAddress(a: {
   by: Actor;
   /** The old page went into `to`, a page for its own search, so each row left there names `to` (`merged_into`). */
   merge?: boolean;
-}): Promise<void> {
+}): Promise<boolean> {
   try {
     const fromSlug = slugOf(a.from);
     const host = hostOf(a.to.url);
-    if (fromSlug === null || host === null) return;
+    if (fromSlug === null || host === null) return false;
     const own = await publishDb()
       .from<Row>("publications")
       .select("id, site_id, draft_id, live_url, published_at, unpublished_at")
       .eq("id", a.to.publicationId)
       .single();
-    if (own.error !== null || own.data === null) return;
+    if (own.error !== null || own.data === null) return false;
     const siteId = own.data.site_id;
 
     const rows = await publishDb()
@@ -53,13 +53,13 @@ export async function moveAddress(a: {
       .eq("site_id", siteId)
       .eq("destination", "hosted");
     if (rows.error !== null || rows.data === null) throw new Error(rows.error?.message ?? "no rows");
-    const left = rows.data.filter((row) => row.id !== a.to.publicationId && isLive(row) && slugOf(row.live_url ?? "") === fromSlug);
+    const left = rows.data.filter((row) => row.id !== a.to.publicationId && isLive(row) && slugOf(row.live_url ?? "") === fromSlug), kept: Row[] = [];
     if (left.length > 0) invalidateHosted({ siteId }); // applied when the request ends, after these writes; no throw skips it
     for (const row of left) {
       // The machine first, so a refused move leaves the address serving; a draft down from an earlier try still gets its row.
       const moved = await transition(row.draft_id, "unpublished", a.by, { at: a.at, reason: "moved" });
       if (!moved.ok) console.error(JSON.stringify({ event: "hosted_move_transition_refused", draftId: row.draft_id, refused: moved.refused, state: moved.state }));
-      if (!moved.ok && moved.state !== "unpublished") continue;
+      if (!moved.ok && moved.state !== "unpublished") { kept.push(row); continue; }
       const written = await publishDb()
         .from<{ id: string }>("publications")
         .update({ unpublished_at: a.at.toISOString(), ...(a.merge === true ? { merged_into: a.to.publicationId } : {}) })
@@ -73,12 +73,14 @@ export async function moveAddress(a: {
     const pages = await livePagesForSite(siteId, host);
     const moved = pages.find((page) => page.publicationId === a.to.publicationId);
     const title = moved === undefined ? "" : pageName({ url: a.to.url, title: moved.title, h1: moved.heading ?? "" });
-    if (title !== "") {
+    if (title !== "" && kept.length === 0) {
       const { planMovedLinks } = await import("@/lib/opportunities");
       await planMovedLinks({ siteId, from: [a.from, `https://${host}/${fromSlug}`], to: a.to.url, title, at: a.at });
     }
+    return kept.length === 0;
   } catch (error) {
     console.error(JSON.stringify({ event: "hosted_move_failed", from: a.from, to: a.to.url, message: String(error) }));
+    return false;
   }
 }
 

@@ -176,7 +176,7 @@ export async function addsOverLive(draftId: string, update?: { ok: boolean; sinc
  *  nature, and its shortfall is not shown. A read that fails reads as an established site, which shows it. */
 export async function newSite(siteId: string, at: Date): Promise<boolean> {
   const pages = await opportunityStore().refreshPages(siteId).catch(() => null);
-  return pages !== null && !pages.some((page) => page.takenDown !== true && pastRefreshFloor(page.publishedAt, at));
+  return pages !== null && !pages.some((page) => page.held !== "taken_down" && pastRefreshFloor(page.publishedAt, at));
 }
 
 /** R31's rivals of a `vs` topic, as its pack names them: the domains a page on it must read first-hand. */
@@ -204,11 +204,10 @@ type Candidate = { page: OwnLivePage; standard: { parts: PartMark[]; met: boolea
  * update before it (ruling 14). A page its customer edited, took down or stopped a refresh of is theirs. 0¢.
  */
 async function updateCandidates(siteId: string, at: Date, passed: string[] = []): Promise<Candidate[]> {
-  const pages = (await opportunityStore().refreshPages(siteId)).filter((page) => page.takenDown !== true && page.stopped !== true);
   const found: Candidate[] = [];
-  for (const page of pages) {
-    if (page.edited === true || page.row.targetQuery === null) {
-      passed.push(page.edited === true ? "edited" : "no_query");
+  for (const page of await opportunityStore().refreshPages(siteId)) {
+    if (page.held != null || page.row.targetQuery === null) {
+      passed.push(page.held ?? "no_query");
       continue;
     }
     const meta = metaOf((await generateStore().liveVersionAt(siteId, page.url))?.draft.meta);

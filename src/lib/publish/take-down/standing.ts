@@ -43,6 +43,9 @@ export async function stoppedRefreshes(siteId: string): Promise<Set<string>> {
   return new Set((data ?? []).flatMap((row) => (row.target_ref === null ? [] : [addressKey(row.target_ref)])));
 }
 
+/** `holdOf` for one site's live versions, its stopped addresses read once. */
+export const holdsOf = async (siteId: string) => ((stopped: ReadonlySet<string>) => (version: Parameters<typeof holdOf>[0]) => holdOf(version, stopped))(await stoppedRefreshes(siteId));
+
 /** The hold a system move of this draft crosses: an update's is the newest live version at its address, unless the draft
  *  was saved after it copied the live meta (edit mark included); any other move's is its own. Unreadable reads as held. */
 export async function holdFor(draftId: string, to: State): Promise<Hold | null> {

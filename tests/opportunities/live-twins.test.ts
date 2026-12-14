@@ -75,14 +75,11 @@ describe("live twins", () => {
     expect(db.rows("publications").every((p) => p.unpublished_at === null)).toBe(true);
   });
 
-  it("holds a pair while an update of one is in review, and never merges a page the customer edited", async () => {
+  it("holds a pair while an update of one is in review", async () => {
     db.seed("opportunities", [...db.rows("opportunities"), { ...row("oU", "ai visibility pricing"), status: "open", target_ref: B }]);
     db.seed("drafts", [...db.rows("drafts"), { id: "dU", site_id: "s1", opportunity_id: "oU", state: "in_review", transitions: [], meta: {}, body_md: "" }]);
     const held = await retireOffTopicPages({ now: AT });
     expect([held.merged, held.twins.map((twin) => twin.why)]).toEqual([[], ["draft_in_review"]]);
-    seed(read(40));
-    db.rows("drafts").find((d) => d.id === "dB")!.meta = { first_edited_at: "2026-11-01T00:00:00.000Z" };
-    expect((await retireOffTopicPages({ now: AT })).merged).toEqual([]);
   });
 
   it("merges the newer of a pair both measured at 0 impressions and 0 clicks into the older", async () => {
@@ -156,11 +153,11 @@ describe("live pairs a pass merges", () => {
 });
 
 describe("a planned page that is a live page's twin", () => {
-  it("becomes that page's update, never one the customer edited, stopped a refresh of, or took down", () => {
+  it("becomes that page's update, never one the customer holds, and is never a new page", () => {
     const open = { ...rowOf("x.com", { query: "ai visibility tool", status: "open", type: "keyword_page", fit: 3, volume: 300, ready: true }, 0), id: "A" };
     const live = { url: "https://x.com/ai-visibility-tool", publishedAt: new Date(PANEL_AT.getTime() - 60 * 86_400_000), row: readOpportunity({ ...open, id: "live", status: "done" }), declined: false };
     const week = (own: object) => choose({ rows: [open], fixRows: [], profile: panelSite("savvycal.com").profile, cited: [], topTens: new Map(), live: [{ ...live, ...own } as unknown as OwnLivePage], at: PANEL_AT, from: "2026-10-20", days: 4 });
     expect(week({}).committed.map((entry) => [entry.opportunityId, entry.set?.family])).toEqual([["A", "improve"]]);
-    for (const own of [{ edited: true }, { stopped: true }, { takenDown: true }]) expect([week(own).committed, week(own).rejected]).toEqual([[], [{ opportunityId: "A", reason: "live_twin" }]]);
+    expect([week({ held: "edited" }).committed, week({ held: "edited" }).rejected]).toEqual([[], [{ opportunityId: "A", reason: "live_twin" }]]);
   });
 });

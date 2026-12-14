@@ -32,7 +32,7 @@ export async function rewriteChangedFact(a: { siteId: string; hour: Date; now: D
       for (const page of set.pages) {
         const live = own.find((each) => addressKey(each.url) === addressKey(page.url));
         if (page.about === undefined) continue;
-        if (live === undefined || live.edited === true || live.takenDown === true || live.stopped === true) {
+        if (live === undefined || live.held != null) {
           // A row this lane claimed for a page that is no longer its to rewrite is closed, never left queued without a draft.
           if (page.row !== undefined && (await opportunityStore().byId(page.row))?.status === "queued") await opportunityStore().markDone(page.row);
           continue;
