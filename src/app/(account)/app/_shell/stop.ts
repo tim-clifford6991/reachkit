@@ -22,6 +22,7 @@
 import { unstable_cache } from "next/cache";
 import { now as clock } from "@/lib/config/now";
 import { stopCause, type WorkStop } from "@/lib/presentation/stopped";
+import { inDemo } from "../_session/demo";
 
 /** Whether the day's product-wide spend has reached the day's ceiling,
  *  over the same ledger the cost seam refuses calls from. A ledger that
@@ -61,7 +62,8 @@ async function ceilingReachedNow(): Promise<boolean> {
 export async function readStop(): Promise<WorkStop | null> {
   const { reachKitStopped } = await import("@/lib/publish/switch");
   const foundAt = clock();
-  const [killSwitch, capHit] = await Promise.all([reachKitStopped(), ceilingReachedNow()]);
+  // The demo's copy renders once per revalidate, so it reads the sum itself; a 60 s cache would shorten the copy's own.
+  const [killSwitch, capHit] = await Promise.all([reachKitStopped(), inDemo() ? dayCeilingReached(foundAt) : ceilingReachedNow()]);
   const cause = stopCause({ capHit, killSwitch });
   if (cause === null) return null;
   return {

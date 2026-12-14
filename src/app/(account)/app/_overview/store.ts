@@ -104,7 +104,7 @@ import { enginesAsked } from "./ai-mark";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { STAGE_FILTER_COPY_KEY, stageOf } from "../calendar/stages";
-import { spare } from "../_session/demo";
+import { inDemo, spare } from "../_session/demo";
 
 export interface OverviewSite {
   siteId: string;
@@ -872,7 +872,7 @@ export async function readOverviewFacts(site: OverviewSite): Promise<OverviewFac
   const [firstDueOn, published, depth, waiting, series, ranking, deepPass, waitingPage, connect, lastLive, week] = await Promise.all([
     nextDueOn({ siteId: site.siteId, now }),
     pagesPublished(site.siteId, now),
-    supplyDepth(site.siteId),
+    supplyDepth(site.siteId, inDemo() ? false : undefined),
     waitingItems(site.siteId),
     weeklySeries(site, now, deepRead),
     // The week the standings are read for is the site's current one — the
