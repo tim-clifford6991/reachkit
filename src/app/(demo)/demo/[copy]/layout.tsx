@@ -10,6 +10,15 @@ import { readingShell } from "@/app/(account)/app/_shell/slots";
 import { formatShortDay } from "@/app/(account)/app/_shell/format";
 import { ReadOnly } from "@/app/(account)/app/_shell/writable";
 import { enterDemo, requireSetUpAccount } from "@/app/(account)/app/_session/account";
+import { demoOrigins } from "@/app/_root/csp";
+import { THEME_STORAGE_KEY } from "@/app/_theme/theme";
+
+// Framed in the landing's hero: a click adds no entry to the landing's history, a link that leaves `/app` opens in the
+// top window, and the theme follows the landing's (`?theme=`, then each change it posts from the app origin only).
+const FRAMED = `if(self!==top){var d=document.documentElement,h=history;d.setAttribute("data-framed","");h.pushState=h.replaceState.bind(h);
+function t(v){if(v!=="light"&&v!=="dark"&&v!=="system")return;if(v==="system")d.removeAttribute("data-theme");else d.setAttribute("data-theme",v);try{localStorage.setItem(${JSON.stringify(THEME_STORAGE_KEY)},v)}catch(e){}}
+t(new URLSearchParams(location.search).get("theme"));addEventListener("message",function(e){if(e.origin===${JSON.stringify(demoOrigins()?.app ?? "")})t(e.data)});
+addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href]");if(!a||a.target)return;var u=new URL(a.href);if(u.origin!==location.origin||!/^\/app(\/|$)/.test(u.pathname))a.target="_top"},true)}`;
 
 export const metadata: Metadata = { title: copy("chrome.wordmark"), robots: { index: false } };
 
@@ -30,6 +39,7 @@ export default async function DemoLayout({ children }: { children: React.ReactNo
   // No `BrowserZone`: it writes the visitor's zone onto the account.
   return (
     <ReachKitDocument>
+      <script dangerouslySetInnerHTML={{ __html: FRAMED }} />
       <NuqsAdapter>
         <ReadOnly>
           <Frame nonce={undefined} shell={readingShell()}>
@@ -39,7 +49,7 @@ export default async function DemoLayout({ children }: { children: React.ReactNo
                 <p className="sm:hidden">{copy("demo.bar.line.short", { asOf })}</p>
                 <p className="max-sm:hidden">{copy("demo.bar.line", { asOf })}</p>
               </div>
-              <a href="/scan" className="btn btn-primary">
+              <a href="/scan" className="btn btn-primary in-data-framed:hidden">
                 {copy("chrome.cta.scan")}
               </a>
             </div>

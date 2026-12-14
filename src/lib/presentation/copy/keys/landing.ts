@@ -1,4 +1,4 @@
-// The landing above How it works: the hero's offer and count, the app picture
+// The landing above How it works: the hero's offer and count, the live demo
 // and the walkthrough, then How it works, the plan and the articles (boards PubLanding and PubLandingPhone, version 37).
 import type { CopyPartition } from "../registry.ts";
 
@@ -32,10 +32,10 @@ export const LANDING_COPY = Object.freeze({
   "landing.glance.more": "+{more} more",
   "landing.glance.free": "Free report",
   "landing.inside.autopilot": "Autopilot on",
-  /** The hero's app picture: its figures are an example business's, never a forecast (SPEC §4). */
-  "landing.inside.caption": "Example: {business}’s Overview, a sample business.",
-  /** The picture's second caption line, inside its link to the live demo. */
-  "landing.inside.demo": "Open the Live Demo: ReachKit’s own account, the app you get.",
+  /** The hero's live demo: the frame's name, the link under it, and the phone's one button to it. */
+  "landing.demo.frame.title": "Live Demo: ReachKit’s own account",
+  "landing.demo.open": "Open the Live Demo full size",
+  "landing.demo.open.phone": "Open the Live Demo",
   "landing.inside.research": "Research",
   "landing.inside.new": "New page",
   "landing.inside.done": "Done",
