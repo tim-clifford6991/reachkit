@@ -147,6 +147,9 @@ FONT_PRELOADS=$(pin HOSTED_FONT_PRELOADS)   # issue 1514: a hosted page's preloa
 HOSTED_URL="${SMOKE_HOSTED_URL:-}"
 [ -z "$HOSTED_URL" ] && [ "$BASE_URL" = "https://reachkit.app" ] && HOSTED_URL="https://content.reachkit.app"
 HOSTED_URL="${HOSTED_URL%/}"
+# Set empty, no demo is warmed, even on production.
+DEMO_URL="${SMOKE_DEMO_URL-}"
+[ -z "${SMOKE_DEMO_URL+set}" ] && [ "$BASE_URL" = "https://reachkit.app" ] && DEMO_URL="https://demo.reachkit.app"
 
 if [ -n "$FREE" ]; then
   echo "smoke: $BASE_URL · free · GETs only"
@@ -238,6 +241,17 @@ fields=$(grep -o 'name="value"' "$body" | wc -l)
 [ "$fields" -ge 1 ] || fail "$step" "GET / carries no domain field (name=\"value\")"
 grep -q 'type="submit"' "$body" || fail "$step" "GET / carries no submit control"
 ok "$step" "200 · the one field and its CTA"
+
+# ── 1. demo ──────────────────────────────────────────────────────────────
+# After a deploy the free walk renders the live demo's copy, so no visitor waits for it; GETs only.
+if [ -n "$FREE" ]; then
+  step=demo
+  if [ -z "$DEMO_URL" ]; then note "no demo host to warm (SMOKE_DEMO_URL) — demo step skipped"
+  else
+    bash "$REPO/scripts/warm-demo.sh" "$DEMO_URL" || fail "$step" "a demo address answered other than 200"
+    ok "$step" "every /app address the demo links answered 200"
+  fi
+fi
 
 # ── 1a. old-paths ────────────────────────────────────────────────────────
 # Every address ReachKit ever published still answers 200, its 301 or 410: a

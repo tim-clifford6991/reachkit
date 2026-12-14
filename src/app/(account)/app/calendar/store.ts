@@ -70,7 +70,7 @@ import type { BestRival } from "./target";
 import type { CalendarFacts, DraftOnDay, WhyThisPage } from "./month";
 import type { Opportunity, PlanWriteAs } from "@/lib/opportunities/types";
 import { contentTypeOf, type ContentType } from "@/lib/opportunities/content-type";
-import { spare } from "../_session/demo";
+import { inDemo, spare } from "../_session/demo";
 
 /** The site one calendar belongs to. Which site that is, is
  *  `currentSession()`'s (issue #35) — `provider.ts` names the gap. */
@@ -424,7 +424,7 @@ const siteFacts = cache((siteId: string) =>
 );
 
 /** Supply depth for the supply statement, read once per request: it ranks every open row, so the week does not ask. */
-export const siteDepth = cache((siteId: string) => supplyDepth(siteId));
+export const siteDepth = cache((siteId: string) => supplyDepth(siteId, inDemo() ? false : undefined));
 
 /**
  * Everything the calendar reads, for one real site and one month.

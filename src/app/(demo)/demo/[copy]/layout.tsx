@@ -22,9 +22,9 @@ addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a
 
 export const metadata: Metadata = { title: copy("chrome.wordmark"), robots: { index: false } };
 
-// Hourly, so "today" on a quiet demo is never a day behind; each refresh is one render, never one per visitor.
+// Fresh for half the global `expireTime`, then served stale while one render refreshes it, so no visitor waits on a render.
 export const dynamic = "force-static";
-export const revalidate = 3600;
+export const revalidate = 1800;
 
 // No copy at build: each page renders on its first request, so a deploy never waits on the live database.
 export function generateStaticParams(): { copy: string }[] {

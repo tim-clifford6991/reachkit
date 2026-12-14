@@ -135,11 +135,11 @@ export interface Depth {
   exhaustedSince: Date | null;
 }
 
-/** Held per site: nav prefetch renders several screens at once, and each would rank every open row. */
-export async function supplyDepth(siteId: string): Promise<Depth> {
+/** Held per site, as nav prefetch renders several screens at once; `false` holds it until a write clears the tag. */
+export async function supplyDepth(siteId: string, revalidate: number | false = 300): Promise<Depth> {
   // Outside Next (a suite, a script) there is no cache to hold it.
   if (process.env.NEXT_RUNTIME === undefined) return readDepth(siteId);
-  const depth = await unstable_cache(readDepth, ["supply-depth"], { tags: [supplyTag(siteId)], revalidate: 300 })(siteId);
+  const depth = await unstable_cache(readDepth, ["supply-depth"], { tags: [supplyTag(siteId)], revalidate })(siteId);
   // The cache hands back JSON, so the date is a string again.
   return { ...depth, exhaustedSince: depth.exhaustedSince === null ? null : new Date(depth.exhaustedSince) };
 }

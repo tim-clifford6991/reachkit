@@ -97,7 +97,7 @@ async function production(faults: Faults = {}) {
   writeFileSync(path.join(dir, ".curlrc"), `connect-to = "reachkit.app:443:${at}"\ninsecure\n`);
   const preload = path.join(dir, "fetch-to-stub.mjs");
   writeFileSync(preload, `const real = globalThis.fetch;\nglobalThis.fetch = (url, init) => real(String(url).replace("${PRODUCTION}", "https://${at}"), init);\n`);
-  const env = { CURL_HOME: dir, NODE_OPTIONS: `--import ${pathToFileURL(preload).href}`, NODE_TLS_REJECT_UNAUTHORIZED: "0", SMOKE_HOSTED_URL: await hosted() };
+  const env = { CURL_HOME: dir, NODE_OPTIONS: `--import ${pathToFileURL(preload).href}`, NODE_TLS_REJECT_UNAUTHORIZED: "0", SMOKE_HOSTED_URL: await hosted(), SMOKE_DEMO_URL: "" };
   return { env, paths };
 }
 
