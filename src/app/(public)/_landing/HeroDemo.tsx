@@ -25,7 +25,7 @@ export function HeroDemo({ origin, title }: { origin: string; title: string }): 
     const start = (): void => void idle(() => setSrc(`${origin}/app?theme=${readThemeChoice()}`), { timeout: 1000 });
     if (document.readyState === "complete") start();
     else window.addEventListener("load", start, { once: true });
-    const resized = new ResizeObserver(([entry]) => setScale(entry.contentRect.width / WIDTH));
+    const resized = new ResizeObserver((entries) => setScale((entries[0]?.contentRect.width ?? 0) / WIDTH));
     if (box.current) resized.observe(box.current);
     const unsubscribe = subscribeThemeChoice(() => frame.current?.contentWindow?.postMessage(readThemeChoice(), origin));
     return () => {
