@@ -176,8 +176,8 @@ export default function LandingPage(props: {
                 <HeroProof />
               </Suspense>
             </div>
-            {/* Plain `<a>`s: `next/link` would prefetch the demo from `/`. */}
-            <div className="flex min-w-0 flex-col items-center gap-3">
+            {/* Plain `<a>`s: `next/link` would prefetch the demo from `/`. Capped while stacked, so the demo is never drawn above real size. */}
+            <div className="mx-auto flex w-full max-w-4xl min-w-0 flex-col items-center gap-3 xl:max-w-none">
               {DEMO !== null && <HeroDemo origin={DEMO.demo} title={copy("landing.demo.frame.title")} />}
               <a href="/demo" className="link link-primary text-sm font-semibold max-md:hidden">
                 {copy("landing.demo.open")}
