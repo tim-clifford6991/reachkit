@@ -181,7 +181,7 @@ export default function LandingPage(props: {
               <a href="/demo" className="link link-primary text-sm font-semibold max-sm:hidden">
                 {copy("landing.demo.open")}
               </a>
-              <a href="/demo" className="btn btn-outline btn-block min-h-11 sm:hidden">
+              <a href="/demo" className="btn btn-soft btn-primary btn-block min-h-11 sm:hidden">
                 {copy("landing.demo.open.phone")}
               </a>
             </div>
