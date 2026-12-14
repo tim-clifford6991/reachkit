@@ -64,7 +64,8 @@ const schema = z.object({
   NANO_API_KEY: z.string().min(1).optional(),
   INNGEST_SIGNING_KEY: z.string().min(1).optional(),
   INNGEST_EVENT_KEY: z.string().min(1).optional(),
-  IP_HASH_SALT: z.string().min(1),
+  // Every server key is derived from it, so a short one is refused at boot; the previous root may stay short until it is dropped.
+  IP_HASH_SALT: z.string().min(32, "IP_HASH_SALT must be at least 32 characters"),
   // The root before the last rotation: it only opens and verifies what was sealed or signed under it.
   IP_HASH_SALT_PREVIOUS: z.string().min(1).optional(),
   // Boolean-ish.

@@ -159,7 +159,7 @@ Sensitive rows are write-only. Agents never see a value.
 | The box, `/root/ops/reachkit/secrets/box-trigger.secret` (mode 600) | `BOX_TRIGGER_SECRET`'s value, the box's only token for the trigger; never `INNGEST_EVENT_KEY` |
 
 `VERCEL_API_TOKEN` must be scoped to the team `timclifford`; a token of another scope is answered 403
-even with `VERCEL_TEAM_ID` set. `IP_HASH_SALT` is a fresh random value per environment.
+even with `VERCEL_TEAM_ID` set. `IP_HASH_SALT` is a fresh random value per environment, at least 32 characters, or the app does not start.
 
 ### Rotating a secret
 

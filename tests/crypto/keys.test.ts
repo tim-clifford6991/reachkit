@@ -5,9 +5,9 @@ import { applyEnvFixture } from "../mail/env-fixture";
 async function under(current: string, previous?: string) {
   vi.resetModules();
   applyEnvFixture();
-  process.env.IP_HASH_SALT = current;
+  process.env.IP_HASH_SALT = current.padEnd(32, ".");
   if (previous === undefined) delete process.env.IP_HASH_SALT_PREVIOUS;
-  else process.env.IP_HASH_SALT_PREVIOUS = previous;
+  else process.env.IP_HASH_SALT_PREVIOUS = previous.padEnd(32, ".");
   return {
     config: await import("@/lib/publish/destinations/config/seal"),
     optOut: await import("@/lib/mail/leads/optout"),
