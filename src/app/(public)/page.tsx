@@ -9,7 +9,7 @@
 // the group layout draws:
 //   1. the hero — the why badge, the title with its catch words, subline, the
 //      one field, the offer and the count of sites scanned (`HeroProof.tsx`),
-//      centred — beside ReachKit's live demo, framed from its own host (`HeroDemo.tsx`), which on a phone is a
+//      centred — beside ReachKit's live demo, framed from its own host (`HeroDemo.tsx`), which below `md` is a
 //      button to `/demo` after the ticks; from 8 logos, the count labels the
 //      logo band under both columns instead (`LogoBand.tsx`);
 //   2. the walkthrough video, once its file exists (`Walkthrough.tsx`);
@@ -145,7 +145,8 @@ export default function LandingPage(props: {
         {/* First paint waits until the section after the hero is parsed: painted half-parsed, the centred columns jump as the demo's box fills in. */}
         <link rel="expect" href={`#${HOW_SECTION_ID}`} blocking={BLOCKS_PAINT} />
         <section id={FIELD_SECTION_ID} className="scroll-mt-20 pt-6 pb-12 lg:pt-10 lg:pb-22">
-          <div className={`${INNER} grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-12`}>
+          {/* Wider than the other bands, so the 1024-wide demo is never drawn below a 0.70 scale. */}
+          <div className="mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-8 px-4 lg:gap-12 xl:grid-cols-[minmax(0,3fr)_minmax(0,5fr)] 2xl:max-w-[90rem]">
             <div className="flex min-w-0 flex-col items-center gap-5 text-center lg:gap-6">
               <p className="badge badge-soft badge-primary badge-lg gap-1.5 font-semibold">
                 <Sparkles size={16} strokeWidth={1.75} aria-hidden />
@@ -175,13 +176,13 @@ export default function LandingPage(props: {
                 <HeroProof />
               </Suspense>
             </div>
-            {/* Plain `<a>`s: `next/link` would prefetch the demo from `/`. */}
-            <div className="flex min-w-0 flex-col items-center gap-3">
+            {/* Plain `<a>`s: `next/link` would prefetch the demo from `/`. Capped while stacked, so the demo is never drawn above real size. */}
+            <div className="mx-auto flex w-full max-w-4xl min-w-0 flex-col items-center gap-3 xl:max-w-none">
               {DEMO !== null && <HeroDemo origin={DEMO.demo} title={copy("landing.demo.frame.title")} />}
-              <a href="/demo" className="link link-primary text-sm font-semibold max-sm:hidden">
+              <a href="/demo" className="link link-primary text-sm font-semibold max-md:hidden">
                 {copy("landing.demo.open")}
               </a>
-              <a href="/demo" className="btn btn-soft btn-primary btn-block min-h-11 sm:hidden">
+              <a href="/demo" className="btn btn-soft btn-primary btn-block min-h-11 md:hidden">
                 {copy("landing.demo.open.phone")}
               </a>
             </div>

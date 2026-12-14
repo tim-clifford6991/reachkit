@@ -56,7 +56,7 @@ export type ScriptRule = { nonce: string } | "fixed" | "none";
  * `style-src` keeps `'unsafe-inline'`: no nonce reaches a `style="…"`
  * attribute. `upgrade-insecure-requests` is absent; HSTS does its job.
  */
-export function contentSecurityPolicy(script: ScriptRule, isDev: boolean, siteIcons = false, toolbar = true, framedBy = "'none'"): string {
+export function contentSecurityPolicy(script: ScriptRule, isDev: boolean, siteIcons: boolean | string = false, toolbar = true, framedBy = "'none'"): string {
   const live = (...origins: string[]): string => (toolbar ? ` ${origins.join(" ")}` : "");
   const demo = demoOrigins();
   const allowed = typeof script === "object" ? ` 'nonce-${script.nonce}' ${THEME_HASH}` : " 'unsafe-inline'";
@@ -69,7 +69,7 @@ export function contentSecurityPolicy(script: ScriptRule, isDev: boolean, siteIc
     // React reconstructs server stacks with `eval` in development and nowhere else.
     script === "none" ? "script-src 'none'" : `script-src 'self'${allowed}${live(VERCEL_LIVE)}${isDev ? " 'unsafe-eval'" : ""}`,
     `style-src 'self' 'unsafe-inline'${live(VERCEL_LIVE)}`,
-    `img-src 'self' data: blob:${live(VERCEL_LIVE, VERCEL_LIVE_IMG)}${siteIcons ? " https:" : ""}`,
+    `img-src 'self' data: blob:${live(VERCEL_LIVE, VERCEL_LIVE_IMG)}${siteIcons === true ? " https:" : siteIcons ? ` ${siteIcons}` : ""}`,
     `font-src 'self'${live(VERCEL_LIVE, VERCEL_LIVE_FONTS)}`,
     `connect-src 'self'${live(VERCEL_LIVE, VERCEL_LIVE_SOCKET)}${isDev ? " ws:" : ""}`,
     // The landing frames the live demo, which answers on its own host.
