@@ -9,8 +9,8 @@
 // the group layout draws:
 //   1. the hero — the why badge, the title with its catch words, subline, the
 //      one field, the offer and the count of sites scanned (`HeroProof.tsx`),
-//      centred — beside the example business's Overview in a browser frame
-//      (`AppPicture.tsx`), which on a phone comes after the ticks; from 8 logos, the count labels the
+//      centred — beside ReachKit's live demo, framed from its own host (`HeroDemo.tsx`), which on a phone is a
+//      button to `/demo` after the ticks; from 8 logos, the count labels the
 //      logo band under both columns instead (`LogoBand.tsx`);
 //   2. the walkthrough video, once its file exists (`Walkthrough.tsx`);
 //   3. the three steps, each beside its picture, and one link to How it works;
@@ -43,7 +43,8 @@ import { ScanForm, ScanFormFromQuery, type LandingSearchParams } from "./_landin
 import { scanFormWords } from "./_landing/scan-form-words";
 import { InsideReachKit } from "./_landing/InsideReachKit";
 import { ReportAtGlance } from "./_landing/ReportAtGlance";
-import { AppPicture } from "./_landing/AppPicture";
+import { HeroDemo } from "./_landing/HeroDemo";
+import { demoOrigins } from "@/app/_root/csp";
 import { Features } from "./_landing/Features";
 import { FieldCta } from "./_landing/FieldCta";
 import { MondayCard } from "./_landing/MondayCard";
@@ -118,6 +119,7 @@ export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.landing);
 
 /** Bound to a name: the copy sweep reads a bare JSX string as voice. */
 const BLOCKS_PAINT = "render";
+const DEMO = demoOrigins();
 
 export default function LandingPage(props: {
   searchParams?: Promise<LandingSearchParams> | LandingSearchParams;
@@ -140,7 +142,7 @@ export default function LandingPage(props: {
       <main className="flex flex-col" data-page={PAGE_NAME}>
         <JsonLd blocks={homeSchemas()} />
         {/* ══ HERO ══ */}
-        {/* First paint waits until the section after the hero is parsed: painted half-parsed, the centred columns jump as the example's frame fills in. */}
+        {/* First paint waits until the section after the hero is parsed: painted half-parsed, the centred columns jump as the demo's box fills in. */}
         <link rel="expect" href={`#${HOW_SECTION_ID}`} blocking={BLOCKS_PAINT} />
         <section id={FIELD_SECTION_ID} className="scroll-mt-20 pt-6 pb-12 lg:pt-10 lg:pb-22">
           <div className={`${INNER} grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-12`}>
@@ -173,10 +175,16 @@ export default function LandingPage(props: {
                 <HeroProof />
               </Suspense>
             </div>
-            {/* A plain `<a>`: `next/link` would prefetch the demo from `/`. */}
-            <a href="/demo" className="block min-w-0">
-              <AppPicture />
-            </a>
+            {/* Plain `<a>`s: `next/link` would prefetch the demo from `/`. */}
+            <div className="flex min-w-0 flex-col items-center gap-3">
+              {DEMO !== null && <HeroDemo origin={DEMO.demo} title={copy("landing.demo.frame.title")} />}
+              <a href="/demo" className="link link-primary text-sm font-semibold max-sm:hidden">
+                {copy("landing.demo.open")}
+              </a>
+              <a href="/demo" className="btn btn-outline btn-block min-h-11 sm:hidden">
+                {copy("landing.demo.open.phone")}
+              </a>
+            </div>
           </div>
         </section>
 
