@@ -15,10 +15,11 @@ import { THEME_STORAGE_KEY } from "@/app/_theme/theme";
 
 // Framed in the landing's hero: a click adds no entry to the landing's history, a link that leaves `/app` opens in the
 // top window, and the theme follows the landing's (`?theme=`, then each change it posts from the app origin only).
+// The path is tested as a string: this template literal would drop the backslashes a regex literal needs.
 const FRAMED = `if(self!==top){var d=document.documentElement,h=history;d.setAttribute("data-framed","");h.pushState=h.replaceState.bind(h);
 function t(v){if(v!=="light"&&v!=="dark"&&v!=="system")return;if(v==="system")d.removeAttribute("data-theme");else d.setAttribute("data-theme",v);try{localStorage.setItem(${JSON.stringify(THEME_STORAGE_KEY)},v)}catch(e){}}
 t(new URLSearchParams(location.search).get("theme"));addEventListener("message",function(e){if(e.origin===${JSON.stringify(demoOrigins()?.app ?? "")})t(e.data)});
-addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href]");if(!a||a.target)return;var u=new URL(a.href);if(u.origin!==location.origin||!/^\/app(\/|$)/.test(u.pathname))a.target="_top"},true)}`;
+addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href]");if(!a||a.target)return;var u=new URL(a.href),p=u.pathname;if(u.origin!==location.origin||(p!=="/app"&&p.indexOf("/app/")!==0))a.target="_top"},true)}`;
 
 export const metadata: Metadata = { title: copy("chrome.wordmark"), robots: { index: false } };
 

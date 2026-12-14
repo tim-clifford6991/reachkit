@@ -182,7 +182,7 @@ const nextConfig: NextConfig = {
           },
         ],
       },
-      // The demo is a cached copy, so it carries no nonce, and only the app host may frame it.
+      // The demo is a cached copy, so it carries no nonce, and only the app host may frame it; its site icons 308 to the app host.
       ...(DEMO === null
         ? []
         : [
@@ -192,7 +192,7 @@ const nextConfig: NextConfig = {
               headers: [
                 {
                   key: "Content-Security-Policy",
-                  value: contentSecurityPolicy("fixed", process.env.NODE_ENV === "development", false, process.env.VERCEL_ENV !== "production", DEMO.app),
+                  value: contentSecurityPolicy("fixed", process.env.NODE_ENV === "development", DEMO.app, process.env.VERCEL_ENV !== "production", DEMO.app),
                 },
               ],
             },

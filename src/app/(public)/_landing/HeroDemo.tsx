@@ -1,6 +1,6 @@
 "use client";
-// The hero's right column from `sm`: the live demo, framed from its own host at a desktop's 1024×800 so the app draws
-// its side panel, scaled to the column. It starts only after the landing's `load` and an idle moment, so it never
+// The hero's live demo from `md`, framed from its own host at a desktop's 1024×800 so the app draws its side panel,
+// scaled to its box, never below 0.70. It starts only after the landing's `load` and an idle moment, so it never
 // competes with the landing's first paint; phones never start it. The box keeps its size, so the swap shifts nothing.
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
@@ -9,7 +9,7 @@ import { FLOAT } from "@/ui/lift";
 import { readThemeChoice, subscribeThemeChoice } from "@/app/_theme/theme";
 
 const WIDTH = 1024;
-const SM = "(min-width: 640px)";
+const MD = "(min-width: 768px)";
 
 export function HeroDemo({ origin, title }: { origin: string; title: string }): React.JSX.Element {
   const box = useRef<HTMLDivElement>(null);
@@ -19,7 +19,7 @@ export function HeroDemo({ origin, title }: { origin: string; title: string }): 
   const [scale, setScale] = useState(0);
 
   useEffect(() => {
-    if (!window.matchMedia(SM).matches) return;
+    if (!window.matchMedia(MD).matches) return;
     preconnect(origin);
     const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 1));
     const start = (): void => void idle(() => setSrc(`${origin}/app?theme=${readThemeChoice()}`), { timeout: 1000 });
@@ -36,7 +36,7 @@ export function HeroDemo({ origin, title }: { origin: string; title: string }): 
   }, [origin]);
 
   return (
-    <div className={`mockup-browser border-base-300 bg-base-100 w-full scroll-mt-20 border ${FLOAT} max-sm:hidden`}>
+    <div className={`mockup-browser border-base-300 bg-base-100 w-full scroll-mt-20 border ${FLOAT} max-md:hidden`}>
       <div className="mockup-browser-toolbar">
         <div className="input min-w-0">{new URL(origin).host}</div>
       </div>
