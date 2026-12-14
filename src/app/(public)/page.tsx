@@ -146,7 +146,7 @@ export default function LandingPage(props: {
         <link rel="expect" href={`#${HOW_SECTION_ID}`} blocking={BLOCKS_PAINT} />
         <section id={FIELD_SECTION_ID} className="scroll-mt-20 pt-6 pb-12 lg:pt-10 lg:pb-22">
           {/* Wider than the other bands, so the 1024-wide demo is never drawn below a 0.70 scale. */}
-          <div className="mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-8 px-4 lg:gap-12 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] 2xl:max-w-[90rem]">
+          <div className="mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-8 px-4 lg:gap-12 xl:grid-cols-[minmax(0,3fr)_minmax(0,5fr)] 2xl:max-w-[90rem]">
             <div className="flex min-w-0 flex-col items-center gap-5 text-center lg:gap-6">
               <p className="badge badge-soft badge-primary badge-lg gap-1.5 font-semibold">
                 <Sparkles size={16} strokeWidth={1.75} aria-hidden />
