@@ -182,6 +182,9 @@ export const OFFER_COPY = Object.freeze({
   // A selling note's deadline as text worked out at send: `{days}` counts UTC days to the end, both ends counted.
   "mail.deadline.left": "{days} days left. Ends {endsAt}.",
   "mail.deadline.left.last": "Last day. Ends {endsAt}.",
+  // The selling mails' clock image: its alt names the end once, and once the sale is over the image says what is true now.
+  "mail.clock.alt": "Time left until {endsOn}, 23:59 UTC",
+  "mail.clock.ended": "Ended {endsOn}, 23:59 UTC. Now {listPrice} a month.",
   // The follow-ups' reasons, each read from the lead's own report at send, and the fallback's headings where none was read.
   "mail.note.page.heading": "Your Page Is Written, Not Live",
   "mail.note.page.reason": "Buyers search “{search}” {volume} times a month. No page of yours answers it.",

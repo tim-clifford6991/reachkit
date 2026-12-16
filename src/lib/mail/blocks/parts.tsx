@@ -16,6 +16,9 @@ const FOUNDER_PHOTO_SRC = "https://reachkit.app/brand/Tim_ProfilePic-224.jpg";
 const FOUNDER_PHOTO_W = 56;
 const FOUNDER_PHOTO_H = 48;
 const FOUNDER_PHOTO_ALT = "";
+/** Half the clock picture's drawn size, which fits the 311px column at 375. */
+const CLOCK_W = 300;
+const CLOCK_H = 60;
 
 /** One cell holding a box, since inboxes keep a cell's background where they drop a `div`'s; its 1px line of the fill's own
  *  colour keeps the edge where a forced-dark inbox strips the fill. */
@@ -187,6 +190,16 @@ export function PageFrame(p: {
         </tr>
       </tbody>
     </table>
+  );
+}
+
+/** The end as text, then the clock picture at a fixed size, so nothing moves as it loads; not a link, so images off loses no control. */
+export function MailClock({ line, src, alt }: { line: string; src: string; alt: string }): ReactNode {
+  return (
+    <>
+      <div style={{ fontSize: token("--t-body"), lineHeight: 1.5, color: token("--color-base-content") }}>{line}</div>
+      <Img src={src} width={CLOCK_W} height={CLOCK_H} alt={alt} style={{ display: "block", border: 0, marginTop: "8px", maxWidth: FULL, height: "auto" }} />
+    </>
   );
 }
 

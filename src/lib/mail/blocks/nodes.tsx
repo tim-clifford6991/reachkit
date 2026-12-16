@@ -9,7 +9,7 @@ import { token } from "../shell/tokens";
 import { formatStat } from "./format";
 import { isMeasuredEmpty, omittedIndexes } from "./omit";
 import { BOX_RADIUS, Bars, Eyebrow, FULL, GAP, Mono, PRESENTATION, RIGHT, SMALL_SIZE, Tiles } from "./figures";
-import { Founder, OfferBand, PageFrame, Pill, PriceBlock, SolidButton, safeHref } from "./parts";
+import { Founder, MailClock, OfferBand, PageFrame, Pill, PriceBlock, SolidButton, safeHref } from "./parts";
 import { factRowsOf, rowsOf, statRowsOf, type RenderedRow, type StatRowText } from "./rows";
 import type { MailBlock } from "./types";
 
@@ -438,6 +438,8 @@ function arm(block: MailBlock): ReactNode {
         />
       );
     }
+    case "clock":
+      return <MailClock line={copy("offer.banner.timer", block.vars)} src={block.src} alt={copy("mail.clock.alt", block.vars)} />;
     case "priceBlock":
       return <PriceBlock at={block.at} label={copy(block.action.label, block.action.labelVars)} href={safeHref(block.action.href)} />;
   }
