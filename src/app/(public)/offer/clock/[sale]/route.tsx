@@ -84,7 +84,7 @@ function keep(store: Map<string, Promise<Buffer>>, key: string, draw: () => Prom
 const secondsChips = new Map<string, Promise<Buffer>>();
 
 /** The minute from the UTC second `second`; a frame past the end is the ended picture, never zeros. */
-async function clockGif(ends: number, second: number): Promise<Uint8Array> {
+async function clockGif(ends: number, second: number): Promise<Uint8Array<ArrayBuffer>> {
   const drawn = new Map<string, Promise<Buffer>>();
   const frames = await Promise.all(
     Array.from({ length: FRAMES }, async (_, i) => {
