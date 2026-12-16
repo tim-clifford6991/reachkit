@@ -49,7 +49,7 @@ const unseen = livePage("crm-for-dentists", { age: 28, found: false, seen: false
 const siblings = [
   livePage("crm-pricing", { age: 200, found: true, readPlace: 12 }),
   livePage("best-crm", { age: 100, found: true, readPlace: 4 }),
-  livePage("crm-setup", { age: 300, found: true, readPlace: 2, edited: true }),
+  livePage("crm-setup", { age: 300, found: true, readPlace: 2, held: "edited" }),
   livePage("crm-glossary", { age: 90, found: true, readPlace: 1, row: { ...livePage("x", { age: 1 }).row, clusterKey: "other" } }),
 ];
 const linkedTo = (pages: readonly OwnLivePage[]) => unseenLinkCandidates(pages, AT).map((candidate) => candidate.targetRef);
@@ -114,24 +114,20 @@ describe("the page itself is rewritten only where D13's check, run again, finds 
   });
 });
 
-describe("a page kept out of the index is never planned as not_indexed where the customer edited it or stopped its refresh", () => {
+describe("a page kept out of the index is planned as not_indexed", () => {
   const unindexed = livePage("crm-for-vets", { age: 60, readings: [], reading: { first: null, best: null, unindexedWeeks: 4 } });
-  it("an untouched page is; an edited or stopped one is not", () => {
+  it("after four weekly readings out of it", () => {
     expect(refreshCauseOf(unindexed, NO_POOLS, AT)).toBe("not_indexed");
-    expect(refreshCauseOf({ ...unindexed, edited: true }, NO_POOLS, AT)).not.toBe("not_indexed");
-    expect(refreshCauseOf({ ...unindexed, stopped: true }, NO_POOLS, AT)).not.toBe("not_indexed");
   });
 });
 
-describe("a page the customer edited or stopped never gets the snippet rewrite", () => {
+describe("a page whose title Google faults gets the snippet rewrite", () => {
   const hosted = { age: 40, liveSince: daysAgo(29), publicationId: "pub", searchVisits: 0 };
   const google = (impressions: number, clicks: number) => ({ indexed: true, lastCrawl: null, impressions, clicks, bestPlace: 6, bestQuery: "q", queries: [{ query: "q", impressions, clicks, position: 6 }] });
   const fewClicks = livePage("boiler-repair-cost", { ...hosted, shown: { impressions: 900, clicks: 2 }, reading: { first: null, best: null, google: google(900, 2) } });
   const shownAs = "Sourdough Delivery Berlin – Order Online";
   const retitled = livePage("sourdough-delivery-berlin", { ...hosted, title: "Fresh sourdough delivered across Berlin", shown: { impressions: 40, clicks: 0 }, reading: { first: null, best: null, google: google(40, 0), place: { value: 6, source: "serp", query: "sourdough delivery berlin", shownAs }, prev: 6, shownBefore: shownAs } });
-  it.each([["few clicks on page one", fewClicks], ["a title Google wrote, twice on page one", retitled]])("%s: due untouched; never edited or stopped", (_, page) => {
+  it.each([["few clicks on page one", fewClicks], ["a title Google wrote, twice on page one", retitled]])("%s", (_, page) => {
     expect(refreshCauseOf(page, NO_POOLS, AT)).toBe("snippet");
-    expect(refreshCauseOf({ ...page, edited: true }, NO_POOLS, AT)).not.toBe("snippet");
-    expect(refreshCauseOf({ ...page, stopped: true }, NO_POOLS, AT)).not.toBe("snippet");
   });
 });

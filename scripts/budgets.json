@@ -12,6 +12,7 @@
   "oneCheck": {
     "predicates": { "src/app/(account)/app/draft/[draftId]/store.ts": 1, "src/lib/known-content/index.ts": 1, "src/lib/known-content/match.ts": 3, "src/lib/opportunities/choose.ts": 3, "src/lib/opportunities/live-topics.ts": 1, "src/lib/opportunities/pass.ts": 1, "src/lib/opportunities/readiness.ts": 1 },
     "floor": {},
+    "holds": { "src/lib/fact-changes/index.ts": 1, "src/lib/generate/edit.ts": 1, "src/lib/generate/live-recheck.ts": 1, "src/lib/generate/recheck.ts": 1, "src/lib/publish/machine/guards.ts": 1, "src/lib/publish/record/index.ts": 2, "src/lib/publish/record/needs-you.ts": 2 },
     "ranking": {}
   },
   "blockRules": { "§0": 5, "§1": 0, "§2": 0, "§3": 0, "§4": 0, "§5": 0, "§6": 0, "§7": 0, "§8": 0, "§9": 0, "§11": 0, "§12": 0 }

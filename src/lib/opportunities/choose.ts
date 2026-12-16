@@ -110,8 +110,8 @@ function oneTopicEach(ranked: readonly Ranked[], input: Parameters<typeof liveTw
     }
     const live = (input.live ?? []).find((page) => twinOf(page, o));
     const page: KnownPage | null = live === undefined ? null : { source: "reachkit", ref: live.row.id, url: live.url, title: live.title ?? live.row.title ?? "", headings: [], live: true, publishedAt: live.publishedAt };
-    // A page the customer edited, stopped a refresh of, or took down is theirs: its twin is never folded into an update of it.
-    if (page !== null && (live!.edited === true || live!.stopped === true || live!.takenDown === true || tooYoungToRefresh(page, input.at) || updated.has(canonicalUrl(page.url!)))) {
+    // A page the customer holds is theirs: its twin is never folded into an update of it, nor written as a new page.
+    if (page !== null && (live!.held != null || tooYoungToRefresh(page, input.at) || updated.has(canonicalUrl(page.url!)))) {
       rejected.push({ opportunityId: o.id, reason: "live_twin" });
       continue;
     }
