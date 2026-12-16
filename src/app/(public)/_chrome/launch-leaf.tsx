@@ -5,7 +5,7 @@
 import type React from "react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { OFFER_PLACES } from "@/lib/config/constants";
-import { LEFT_SLOT, launchState, phaseAt, placesSaid, type LaunchState, type Phase } from "@/lib/account/offer/launch";
+import { LEFT_SLOT, clockParts, launchState, phaseAt, placesSaid, type LaunchState, type Phase } from "@/lib/account/offer/launch";
 
 const beats = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -58,29 +58,21 @@ export function ByPhase(p: { builtAt: number; arms: Partial<Record<Phase, React.
 
 /** The units a clock prints after each figure, as written by the server. */
 export type ClockUnits = readonly [days: string, hours: string, minutes: string, seconds: string];
-/** Seconds in each unit, and how many of it the next unit up holds. */
-const UNITS = [
-  { span: 86_400, wrap: Infinity },
-  { span: 3_600, wrap: 24 },
-  { span: 60, wrap: 60 },
-  { span: 1, wrap: 60 },
-] as const;
-
 /**
  * Time left to `ends` as four fixed-width chips of plain figures. Dashes until mounted, never a built or zero time.
  * Hidden from assistive tech: the caller names the end once.
  */
 export function Clock(p: { ends: number; second: number | null; units: ClockUnits; chip: string; className?: string }): React.JSX.Element {
-  const left = p.second === null ? null : Math.max(0, Math.floor(p.ends / 1000) - p.second);
+  const parts = p.second === null ? null : clockParts(p.ends, p.second);
   return (
     <span aria-hidden className={p.className ?? "inline-flex gap-1"}>
-      {UNITS.map(({ span, wrap }, i) => {
-        const value = left === null ? null : Math.floor(left / span) % wrap;
+      {p.units.map((unit, i) => {
+        const value = parts?.[i];
         return (
-          <span key={span} className={`rounded-md px-1.5 py-0.5 tabular-nums ${p.chip}`}>
+          <span key={i} className={`rounded-md px-1.5 py-0.5 tabular-nums ${p.chip}`}>
             {/* Two figures wide in both states, so the figures arriving move nothing. */}
-            <span className="inline-block w-[2ch] text-end">{value === null ? "--" : String(value).padStart(2, "0")}</span>
-            {p.units[i]}
+            <span className="inline-block w-[2ch] text-end">{value === undefined ? "--" : String(value).padStart(2, "0")}</span>
+            {unit}
           </span>
         );
       })}

@@ -160,6 +160,13 @@ export type MailBlock =
       readonly block: "priceBlock";
       readonly at: Date;
       readonly action: { readonly label: CopyKey; readonly labelVars?: CopyVars; readonly href: string };
+    }
+  | {
+      /** The sale's clock: the end as text, then the picture `src` draws at each open. The text twin says `twin`, true at send. */
+      readonly block: "clock";
+      readonly src: string;
+      readonly vars: CopyVars;
+      readonly twin: CopyKey;
     };
 
 /** The arms that depend on a measurement; `shell/compose.ts`'s nothing-to-report line counts over these.

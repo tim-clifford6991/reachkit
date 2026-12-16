@@ -130,6 +130,9 @@ export function renderBlocksText(blocks: readonly MailBlock[]): {
         if (band !== null) parts.push([band.eyebrow, band.launch].join("\n"));
         break;
       }
+      case "clock":
+        parts.push(copy(block.twin, block.vars));
+        break;
       case "priceBlock": {
         // The same order the block is read in, the standard price and the price as one sentence.
         const lines = priceLinesOf(block.at);

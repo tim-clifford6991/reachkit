@@ -1,7 +1,8 @@
-// The parts every selling note shares: the deadline as text, the price block holding the one Start, the guarantee under it, the places line.
+// The parts every selling note shares: the deadline as text with its clock, the price block holding the one Start, the guarantee under it, the places line.
 // Every figure is `launch.ts`'s at send; after the sale the block is the plain price and nothing names a deadline or a place.
-import { launchState, offerSlots, priceAt } from "@/lib/account/offer/launch";
+import { launchState, offerSlots, phaseAt, priceAt } from "@/lib/account/offer/launch";
 import { OFFER_PLACES } from "@/lib/config/constants";
+import { env } from "@/lib/config/env";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import type { CopyVars, MailBlock } from "../../blocks/types";
 import { firstLinesText, firstPageHref, guaranteeBlocks, reportHref } from "../first-page";
@@ -53,12 +54,16 @@ function placesLine(left: number | null, vars: CopyVars): MailBlock[] {
   return [{ block: "paragraph", text: left > 0 ? PLACES : PLACES_GONE, vars: { ...vars, left } }];
 }
 
+/** The clock picture's address, absolute since a mail has no origin. */
+const clockSrc = (at: Date): string => new URL(`/offer/clock/${phaseAt(at).sale.phase}`, env.NEXT_PUBLIC_APP_URL).toString();
+
 /** From the deadline line to the places line. `timer` is for a mail whose headline already counts the days; `left` is `null` where not read. */
 export function sellingBlocks(a: { domain: string; at: Date; vars: CopyVars; left: number | null; timer?: boolean }): MailBlock[] {
   const sale = launchState(a.at).arm === "before";
-  const deadline: CopyKey = a.timer === true ? TIMER : daysLeft(a.at) > 1 ? LEFT : LEFT_LAST;
+  // The day count is true only at send, so it stays in the plain text; beside the clock the HTML names the end alone.
+  const twin: CopyKey = a.timer === true ? TIMER : daysLeft(a.at) > 1 ? LEFT : LEFT_LAST;
   return [
-    ...(sale ? [{ block: "paragraph", text: deadline, vars: a.vars } as const] : []),
+    ...(sale ? [{ block: "clock", src: clockSrc(a.at), vars: a.vars, twin } as const] : []),
     // The report's own Start opens checkout with its scan: a link that started one would be opened by every link scanner.
     { block: "priceBlock", at: a.at, action: { label: START, labelVars: { price: priceAt(a.at) }, href: reportHref(a.domain, "#start") } },
     ...guaranteeBlocks(a.at),

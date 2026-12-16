@@ -1,4 +1,4 @@
-// The launch's three deadline mails, sent as `nurture` notes: each names the hours left as the absolute end, since a mail cannot tick.
+// The launch's three deadline mails, sent as `nurture` notes: each names the absolute end beside a clock the server draws at each open.
 import { NURTURE_MAX_TOUCHES, WEEK_PLAN } from "@/lib/config/constants";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { CopyVars, MailBlock } from "../../blocks/types";

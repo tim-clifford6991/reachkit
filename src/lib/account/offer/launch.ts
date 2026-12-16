@@ -29,6 +29,12 @@ export function launchState(at: Date, ends: number = phaseAt(at).sale.ends): Lau
   return { arm: at.getTime() < ends ? "before" : "after", ends };
 }
 
+/** Days, hours, minutes and seconds from the UTC second `second` to `ends`, never below zero; the web clock and the mail clock both count by it. */
+export function clockParts(ends: number, second: number): readonly [number, number, number, number] {
+  const left = Math.max(0, Math.floor(ends / 1000) - second);
+  return [Math.floor(left / 86_400), Math.floor(left / 3_600) % 24, Math.floor(left / 60) % 60, left % 60];
+}
+
 /** The monthly price of a subscription whose checkout starts at `at`. */
 export function priceCentsAt(at: Date): number {
   const { phase, sale } = phaseAt(at);
