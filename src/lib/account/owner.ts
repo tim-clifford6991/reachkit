@@ -2,11 +2,16 @@
 import { env } from "@/lib/config/env";
 import { dbAdmin } from "@/lib/db";
 
+/** Whether an address is an owner's, whatever its case. */
+export function isOwnerEmail(email: string): boolean {
+  return env.OWNER_EMAILS.some((owner) => owner.toLowerCase() === email.toLowerCase());
+}
+
 /** Whether `userId`'s sign-in address is an owner's. */
 export async function isOwner(userId: string): Promise<boolean> {
   const { data, error } = await dbAdmin().from("users").select("email").eq("id", userId).limit(1);
-  const email = error === null ? data?.[0]?.email?.toLowerCase() : undefined;
-  return email !== undefined && env.OWNER_EMAILS.some((owner) => owner.toLowerCase() === email);
+  const email = error === null ? data?.[0]?.email : undefined;
+  return email !== undefined && isOwnerEmail(email);
 }
 
 /** Whether the site's account is an owner's. */

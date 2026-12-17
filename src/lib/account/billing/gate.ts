@@ -4,7 +4,7 @@
 // recorded `plan_status` other than `past_due`: paid through today, with no
 // outstanding invoice (`docs/SPEC.md §3 Paid means no outstanding invoice`). Both
 // columns are read in the one row read, through `sites.user_id`. No vendor
-// call.
+// call. The owner's own account (`OWNER_EMAILS`) is paid without a payment.
 //
 // `canceled` is not in the clause: a cancelled customer owes nothing and
 // keeps the month they paid for (REQ-076 c3). Deletion moves `paid_through`
@@ -18,7 +18,7 @@
 // The failure is loud in its own way: the tick reports a degraded run.
 import { billingStore } from "./store";
 
-/** THE access gate: paid through today, with no outstanding invoice.
+/** THE access gate: paid through today with no outstanding invoice, or the owner's own.
  *
  *  One indexed read through `sites.user_id`, by the same filter the count
  *  below uses; p95 ≤ 10 ms, because three subsystems call it per unit of

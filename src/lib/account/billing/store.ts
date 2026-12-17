@@ -17,6 +17,7 @@
 // module must still answer about a deleted account is whether to keep
 // serving its pages — a question a policy that hid the row would answer
 // wrong by hiding it.
+import { env } from "@/lib/config/env";
 import { dbAdmin } from "@/lib/db";
 import { SITE_PASS_TIERS } from "@/lib/scan/report";
 
@@ -87,7 +88,7 @@ export interface PeriodPageRow {
 export type HostingNotice = "access_ended" | "seven_days";
 
 export interface BillingStore {
-  /** How many sites' owners are paid through past `at`, of `siteId` alone
+  /** How many sites' accounts are paid through past `at` or are the owner's own, of `siteId` alone
    *  where given: the access gate's one comparison, for one site or for the
    *  day's spend ceiling. */
   payingSiteCount(at: Date, siteId?: string): Promise<{ ok: true; count: number } | { ok: false }>;
@@ -167,10 +168,9 @@ interface QueryResult<T> {
 
 interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
   select(columns: string, options?: { count: "exact"; head: true }): MinimalQueryBuilder<T>;
-  gt(column: string, value: string): MinimalQueryBuilder<T>;
+  or(filters: string, options: { referencedTable: string }): MinimalQueryBuilder<T>;
   update(patch: object): MinimalQueryBuilder<T>;
   eq(column: string, value: string): MinimalQueryBuilder<T>;
-  neq(column: string, value: string): MinimalQueryBuilder<T>;
   is(column: string, value: null): MinimalQueryBuilder<T>;
   not(column: string, operator: string, value: null): MinimalQueryBuilder<T>;
   lte(column: string, value: string): MinimalQueryBuilder<T>;
@@ -264,12 +264,16 @@ export function supabaseBillingStore(): BillingStore {
 
   return {
     async payingSiteCount(at, siteId) {
-      // No owner or no date is excluded by the inner join and `gt`, so the gate fails closed; an outstanding invoice is `past_due`.
+      // No account or no date is excluded by the inner join and `gt`, so the gate fails closed; an outstanding invoice is `past_due`.
+      // The owner's own account needs no payment until it is deleted; `_` is escaped because `ilike` reads it as any character.
+      const owners = env.OWNER_EMAILS.map((email) => `email.ilike."${email.replaceAll("_", "\\\\_")}"`).join(",");
       const paying = untyped()
         .from("sites")
         .select("id, users!inner(paid_through, plan_status)", { count: "exact", head: true })
-        .gt("users.paid_through", at.toISOString())
-        .neq("users.plan_status", "past_due");
+        .or(
+          `and(paid_through.gt.${at.toISOString()},plan_status.neq.past_due),and(deleted_at.is.null,or(${owners}))`,
+          { referencedTable: "users" }
+        );
       const { count, error } = await (siteId === undefined ? paying : paying.eq("id", siteId));
       if (error || typeof count !== "number") return { ok: false };
       return { ok: true, count };
