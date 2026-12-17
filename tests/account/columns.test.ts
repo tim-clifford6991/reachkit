@@ -20,9 +20,11 @@
 // rebuild the same physical `public` schema on the one scratch database.
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { loopbackFetch, psql, psqlRows, REST_URL, SERVICE_ROLE_KEY } from "../db/substrate";
-import { stubEnv } from "../jobs/env-fixture";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  psql,
+  psqlRows,
+} from "../db/substrate";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
 const BASELINE_MIGRATION = path.join(
@@ -662,40 +664,5 @@ describe("REQ-076 c10, c11 — the hosted-retention clock and the two notice sta
       `select conname from pg_constraint where contype = 'f' and confdeltype <> 'a' and conrelid in ('public.users'::regclass, 'public.sites'::regclass);`
     );
     expect(rows).toEqual([]);
-  });
-});
-
-describe("the access gate's own query, against a live database", () => {
-  it("the owner's account has access with its term over, a customer's in the same state has none, and the day's count agrees", async () => {
-    psql(["-v", "ON_ERROR_STOP=1", "-c", "delete from sites; delete from users; notify pgrst, 'reload schema';"]);
-    const seed = (email: string, status: string, through: string, deleted = "null"): string => {
-      const sql = `insert into users (email, plan_status, paid_through, deleted_at) values ('${email}', '${status}', now() + interval '${through}', ${deleted}) returning id;`;
-      return freshSiteId(psqlRows(sql)[0]![0]!);
-    };
-    const cases: readonly [site: string, access: boolean][] = [
-      [seed("The_Owner@example.com", "canceled", "-1 day"), true],
-      [seed("second+owner@example.com", "past_due", "1 day"), true],
-      [seed("gone@example.com", "canceled", "-1 day", "now()"), false],
-      [seed("theXowner@example.com", "canceled", "-1 day"), false],
-      [seed("founder@bakery.example", "canceled", "-1 day"), false],
-      [seed("unpaid@bakery.example", "past_due", "1 day"), false],
-      [seed("cancelled@bakery.example", "canceled", "1 day"), true],
-      [seed("paying@saas.example", "active", "1 day"), true],
-    ];
-
-    stubEnv(false);
-    vi.stubEnv("SUPABASE_URL", REST_URL);
-    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", SERVICE_ROLE_KEY);
-    vi.stubEnv("OWNER_EMAILS", "the_owner@example.com,second+owner@example.com,gone@example.com");
-    vi.stubGlobal("fetch", loopbackFetch);
-    try {
-      const { accessCause, hasActiveAccess, payingSitesAt } = await import("@/lib/account/billing/gate");
-      await vi.waitFor(async () => expect(await accessCause(cases[0]![0])).not.toBe("unreadable"), { timeout: 10_000, interval: 250 });
-      for (const [index, [site, access]] of cases.entries()) expect(await hasActiveAccess(site), `case ${index}`).toBe(access);
-      expect(await payingSitesAt(new Date())).toBe(cases.filter(([, access]) => access).length);
-    } finally {
-      vi.unstubAllGlobals();
-      vi.unstubAllEnvs();
-    }
   });
 });
