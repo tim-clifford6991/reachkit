@@ -25,7 +25,7 @@
 import { sendEmail } from "@/lib/mail/send";
 import { formatMailDate } from "@/lib/mail/blocks/format";
 import { buildHostingEnd } from "@/lib/mail/templates/account";
-import { hostedServingEndsAt } from "./hosting-end";
+import { hostedServingEndsAt, hostingCanEnd } from "./hosting-end";
 import { billingStore, type HostingNotice } from "./store";
 
 export type HostingNoticeOutcome =
@@ -47,10 +47,7 @@ export async function sendHostingEndNotice(siteId: string): Promise<HostingNotic
   const site = read.site;
   if (site === null) return { sent: false, because: "not_due" };
 
-  // A deleted account is told nothing about a day it did not choose
-  // (REQ-079 c6), and a site with no hosted destination has no such day.
-  if (site.owner_deleted_at !== null) return { sent: false, because: "not_due" };
-  if (!site.hasHostedPages) return { sent: false, because: "not_due" };
+  if (!hostingCanEnd(site)) return { sent: false, because: "not_due" };
 
   const which: HostingNotice | null =
     site.hosting_end_notice_at === null

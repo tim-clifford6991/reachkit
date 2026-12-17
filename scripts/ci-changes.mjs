@@ -83,7 +83,7 @@ const DB = [
   /^src\/lib\/known-content\/store\.ts$/,
   /^src\/lib\/scan\/weekly\/(index|access|store|market-changes|rerun)\.ts$/,
   /^src\/lib\/generate\/test-draft\.ts$/,
-  /^src\/lib\/account\/billing\/index\.ts$/,
+  /^src\/lib\/account\/billing\/(index|gate|store)\.ts$/,
   /^src\/app\/\(account\)\/app\/(_session\/account|settings\/(provider|store|model))\.ts$/,
   /^src\/lib\/account\/lifecycle\/purge\.ts$/,
   /^src\/lib\/account\/identity\/auth\.ts$/,

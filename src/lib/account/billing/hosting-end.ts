@@ -39,6 +39,7 @@
 // chose (REQ-076 c10, c11; REQ-079 c6). `hostedServingState` already
 // refuses to serve such a site, so there is nothing here left to stop.
 import { addDays } from "date-fns";
+import { isOwnerEmail } from "@/lib/account/owner";
 import { HOSTED_RETENTION_DAYS, HOSTING_END_REMINDER_DAYS } from "@/lib/config/constants";
 import { billingStore, type HostingRow, type HostingNotice } from "./store";
 
@@ -49,6 +50,11 @@ import { billingStore, type HostingRow, type HostingNotice } from "./store";
 export interface HostingNoticeDue {
   readonly siteId: string;
   readonly which: HostingNotice;
+}
+
+/** Whether hosting can end for this site: it has hosted pages, its account is not deleted, and it is not the owner's own. */
+export function hostingCanEnd(site: HostingRow): boolean {
+  return site.hasHostedPages && site.owner_deleted_at === null && !isOwnerEmail(site.owner_email);
 }
 
 /** Whether this site's owner's access has ended at `now`. `paid_through`
@@ -71,8 +77,7 @@ export async function hostingEndNoticesDue(now: Date): Promise<readonly HostingN
   const ended = await store.sitesWithEndedAccess(now);
   if (ended.ok) {
     for (const site of ended.sites) {
-      if (!site.hasHostedPages) continue;
-      if (site.owner_deleted_at !== null) continue;
+      if (!hostingCanEnd(site)) continue;
       if (!accessEnded(site, now)) continue;
       if (site.hosting_end_notice_at !== null) continue;
       due.push({ siteId: site.id, which: "access_ended" });
@@ -85,8 +90,7 @@ export async function hostingEndNoticesDue(now: Date): Promise<readonly HostingN
   const approaching = await store.sitesServingEndingBy(addDays(now, HOSTING_END_REMINDER_DAYS));
   if (approaching.ok) {
     for (const site of approaching.sites) {
-      if (!site.hasHostedPages) continue;
-      if (site.owner_deleted_at !== null) continue;
+      if (!hostingCanEnd(site)) continue;
       if (site.hosting_end_reminder_at !== null) continue;
       due.push({ siteId: site.id, which: "seven_days" });
     }
@@ -127,10 +131,7 @@ export async function sitesDueHostingStop(now: Date): Promise<readonly string[]>
 
   const stoppable: string[] = [];
   for (const site of read.sites) {
-    // A site with no hosted destination has nothing to stop serving.
-    if (!site.hasHostedPages) continue;
-    // Deletion already stopped serving; it is not this queue's ending.
-    if (site.owner_deleted_at !== null) continue;
+    if (!hostingCanEnd(site)) continue;
 
     const missing: HostingNotice[] = [];
     if (site.hosting_end_notice_at === null) missing.push("access_ended");

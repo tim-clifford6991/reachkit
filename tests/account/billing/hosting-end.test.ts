@@ -18,6 +18,8 @@ const {
 const { HOSTED_RETENTION_DAYS, HOSTING_END_REMINDER_DAYS } = await import(
   "@/lib/config/constants"
 );
+const { sendHostingEndNotice } = await import("@/lib/account/billing");
+const { winbackDue } = await import("@/lib/mail/retention/rules");
 const { memoryBillingStore, newMemoryBilling, site } = await import("./memory-store");
 
 let state = newMemoryBilling();
@@ -235,5 +237,34 @@ describe("REQ-076 c10 — the stop, and the two stamps that gate it", () => {
       site({ id: "s1", user_id: "u1", owner_paid_through: days(-1).toISOString() })
     );
     expect(await sitesDueHostingEndNotice(NOW)).toEqual(["s1"]);
+  });
+});
+
+describe("the owner's own account never lapses", () => {
+  const ended = days(-HOSTED_RETENTION_DAYS - 1);
+
+  it("is in neither queue, and is sent no access-ended, reminder or come-back mail; a customer's is", async () => {
+    for (const [owner_email, due] of [["Owner@Example.com", false], ["founder@bakery.example", true]] as const) {
+      state = newMemoryBilling();
+      setBillingStore(memoryBillingStore(state));
+      const lapsed = { user_id: "u1", owner_email, owner_paid_through: ended.toISOString() };
+      const told = { hosted_serving_ends_at: days(-1).toISOString(), hosting_end_notice_at: ended.toISOString() };
+      state.sites.push(
+        site({ id: "unstamped", ...lapsed }),
+        site({ id: "told-once", ...lapsed, ...told }),
+        site({ id: "told-twice", ...lapsed, ...told, hosting_end_reminder_at: days(-7).toISOString() })
+      );
+      expect(await hostingEndNoticesDue(NOW), owner_email).toHaveLength(due ? 2 : 0);
+      expect(await sitesDueHostingStop(NOW), owner_email).toEqual(due ? ["told-twice"] : []);
+      if (!due) {
+        for (const id of ["unstamped", "told-once"]) expect(await sendHostingEndNotice(id)).toEqual({ sent: false, because: "not_due" });
+        expect(state.sites[0]?.hosted_serving_ends_at).toBeNull();
+      }
+      const account = {
+        id: "u1", email: owner_email, planStatus: "canceled", paidThrough: ended, cancelledAt: ended, deletedAt: null,
+        paymentFailedMailedAt: null, cancellationMailedAt: ended, winbackSentAt: null,
+      };
+      expect(winbackDue({ account, now: NOW }), owner_email).toBe(due);
+    }
   });
 });

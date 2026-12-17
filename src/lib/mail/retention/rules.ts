@@ -5,7 +5,8 @@
 //   cancelled        cancellation    cancelled, not mailed since           resume
 //   (access ended)   hosting-end     `account/billing/hosting-notices.ts`  resume
 //   access +30 d     win-back        cancelled, access ended ≥ 30 d ago,   resume; never repeats
-//                                    never sent
+//                                    never sent, not the owner's account
+import { isOwnerEmail } from "@/lib/account/owner";
 import { RETENTION_MAIL } from "@/lib/config/constants";
 
 const MS_PER_DAY = 86_400_000;
@@ -39,7 +40,7 @@ export function cancellationDue(account: RetentionAccount): boolean {
 export function winbackDue(a: { account: RetentionAccount; now: Date }): boolean {
   const { account } = a;
   if (account.deletedAt !== null || account.cancelledAt === null) return false;
-  if (account.winbackSentAt !== null) return false;
+  if (account.winbackSentAt !== null || isOwnerEmail(account.email)) return false;
   const since = a.now.getTime() - account.paidThrough.getTime();
   return since >= RETENTION_MAIL.winbackAfterAccessDays * MS_PER_DAY;
 }
