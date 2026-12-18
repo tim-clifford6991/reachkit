@@ -39,18 +39,15 @@ export interface TidyInputs {
   queries: readonly string[];
   /** Names that keep their capital in a heading: the business, its rivals. */
   names: readonly string[];
-  /** Each passage with the page it was read from, so a pull-quote of one
-   *  that came back without its link is given it (SPEC §7, 2026-09-29, D5:
-   *  "renders as a quotation with a small link to its source"). */
+  /** Each passage with the page it was read from, so a pull-quote of one that came back without its link is given it
+   *  (SPEC §7, 2026-09-29, D5: "renders as a quotation with a small link to its source"). */
   sources?: readonly { passage: string; url: string }[];
-  /** An update's live page and the current year (D51): the page keeps the
-   *  live title, and its year moves only where the body changed. */
+  /** An update's live page and the current year (D51): the page keeps the live title, and its year moves only where the body changed. */
   live?: { title: string; markdown: string; year: number; faq?: readonly FaqEntry[] };
-  /** Which of the titles the writer proposed is the page's (issue 1389),
-   *  told the page they are for. Absent, it is the first. */
+  /** A retarget's live page, whose every section stands as an update's does, under the new search's title. */ kept?: string;
+  /** Which of the titles the writer proposed is the page's (issue 1389), told the page they are for. Absent, it is the first. */
   pickTitle?: (proposed: readonly string[], on: { description: string; sections: readonly LaidSection[] }) => string;
-  /** What the business does not claim, taken out of each proposed title and
-   *  the description (`unclaimedSuperlatives`). Absent, nothing is. */
+  /** What the business does not claim, taken out of each proposed title and the description (`unclaimedSuperlatives`). Absent, nothing is. */
   unclaimed?: (line: string) => string;
 }
 
@@ -445,16 +442,16 @@ export function liveLead(markdown: string): { answer: string; takeaways: string[
 /** A body's numbered items, bulleted items and table rows: an update keeps at least as many of each as its live section. */
 const itemsOf = (body: string): number[] => [/^\d+[.)]\s/, /^[ \t]*[-*+]\s/, /^[ \t]*\|/].map((kind) => body.split("\n").filter((line) => kind.test(line)).length);
 /** The live page's H2 sections, its sources list left out and its closing line taken off the last. */
-const liveSections = (markdown: string, closing = liveLead(markdown)?.closing ?? ""): { heading: string; body: string }[] =>
+export const liveSections = (markdown: string, closing = liveLead(markdown)?.closing ?? ""): { heading: string; body: string }[] =>
   markdown.split(/^[ \t]*##[ \t]+/m).slice(1).flatMap((chunk) => {
     const [first = "", ...rest] = chunk.split("\n"), heading = first.trim(), body = rest.join("\n").trim();
     return SOURCES_HEADING_RE.test(heading) ? [] : [{ heading, body: closing !== "" && body.endsWith(closing) ? body.slice(0, -closing.length).trim() : body }];
   });
 
 /** An update never says less than its live page, Search Console or not: a live section no draft heading holds, or one listing more, stands as it is live. */
-function withLiveKept<T extends { key: string; heading: string; body: string }>(sections: T[], live: TidyInputs["live"]): (T | { key: string; heading: string; body: string; from?: string[] })[] {
+function withLiveKept<T extends { key: string; heading: string; body: string }>(sections: T[], live: string | undefined): (T | { key: string; heading: string; body: string; from?: string[] })[] {
   const out: (T | { key: string; heading: string; body: string; from?: string[] })[] = [...sections], taken = new Set<object>(), free = (match: (heading: string) => boolean) => out.findIndex((section) => !taken.has(section) && match(section.heading));
-  const owns = live === undefined ? [] : liveSections(live.markdown), heads = new Set(owns.map((own) => lower(own.heading)));
+  const owns = live === undefined ? [] : liveSections(live), heads = new Set(owns.map((own) => lower(own.heading)));
   let after = -1;
   for (const own of owns) {
     // Half the live heading's words keep it reworded, from a heading no other live one is or holds: "ReachKit offer" never stands for "Profound offer".
@@ -466,9 +463,8 @@ function withLiveKept<T extends { key: string; heading: string; body: string }>(
   return out;
 }
 
-/** One section as the page carries it, recorded with the row
- *  (`drafts.meta.sections`) so the blocks check knows which heading is which
- *  of the template's sections. */
+/** One section as the page carries it, recorded with the row (`drafts.meta.sections`) so the blocks check knows which
+ *  heading is which of the template's sections. */
 export interface LaidSection {
   key: string;
   heading: string;
@@ -487,9 +483,8 @@ export interface LaidPage {
   sections: LaidSection[];
   /** An update's note of what changed; empty otherwise. */
   updated: string;
-  /** Issue 1521: an update that says nothing the live page does not. It
-   *  keeps the live short answer, takeaways and closing line, and its dates
-   *  (as issue 1507). `false` on every other page. */
+  /** Issue 1521: an update that says nothing the live page does not. It keeps the live short answer, takeaways and
+   *  closing line, and its dates (as issue 1507). `false` on every other page. */
   kept: boolean;
 }
 
@@ -517,17 +512,13 @@ function withTitleFigure(takeaways: string[], title: string, near: string, sourc
 }
 
 /**
- * The page, laid out from the writer's parts in the template's order (SPEC
- * §7, D42: "one fixed template each"): the short-answer box, the takeaways,
- * then each section under its heading — the template's sections in turn, a
- * repeated one as often as the writer returned it up to its most, and a
- * section whose key the template does not have left out. An update keeps
- * the order the writer returned, which is the live page's.
+ * The page, laid out from the writer's parts in the template's order (SPEC §7, D42: "one fixed template each"): the
+ * short-answer box, the takeaways, then each section under its heading — the template's sections in turn, a repeated one
+ * as often as the writer returned it up to its most, and a section whose key the template does not have left out. An
+ * update keeps the order the writer returned, which is the live page's.
  *
- * `closing` is returned apart from the body because the page's links are
- * settled over the body first (`../links/apply.ts` may append the chosen
- * pages the text did not reach), and the closing line is the page's last
- * word after that.
+ * `closing` is returned apart from the body because the page's links are settled over the body first
+ * (`../links/apply.ts` may append the chosen pages the text did not reach), and the closing line is its last word after that.
  */
 export function layoutPage(parts: PageParts, template: Template, a: TidyInputs): LaidPage {
   const proper = properNouns([...parts.sections.map((section) => section.body), ...a.facts], a.names);
@@ -548,9 +539,8 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
     const slot = slotKey(section.key);
     const body = sectionBody(section.body, heading);
     return [{ key: slot, heading, body: slot === "business" ? withPromisesAtMost(body, a.promises) : body, from: section.from }];
-  }), a.live);
-  // Issue 1521: an update keeps its live short answer where nothing it
-  // says changed; the writer rewrites it only where the answer did.
+  }), a.live?.markdown ?? a.kept);
+  // Issue 1521: an update keeps its live short answer where nothing it says changed; the writer rewrites it only where the answer did.
   const changed = a.live !== undefined && changesLive(a.live, sections.map((section) => ({ heading: section.heading, body: tidy(section.body, a) })));
   const kept = a.live === undefined || changed ? null : liveLead(a.live.markdown);
   const listed = (kept?.takeaways ?? parts.takeaways)

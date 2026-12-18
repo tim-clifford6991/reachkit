@@ -1,5 +1,6 @@
 // SPEC §6 *One URL per question*, §7 *Stop a live page*: two live hosted pages of one question merge into the one with
-// more Google impressions, through the real re-check, move and state machine; only the database is doubled.
+// more Google impressions as its next update, through the real re-check, publish, move and state machine; only the
+// database is doubled.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, installTransitionRpc, type Row } from "../publish/harness";
 
@@ -7,7 +8,9 @@ const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 vi.mock("next/cache", () => ({ revalidateTag: () => undefined }));
 
+import { withMerged } from "@/lib/generate/merged";
 import { choose } from "@/lib/opportunities/choose";
+import { publish } from "@/lib/publish/attempt";
 import { liveQuestion, oneHead } from "@/lib/opportunities/cluster";
 import { livePairs, liveTopicVerdict, liveTwins, retireOffTopicPages, type LiveTopicPage, type LiveTopicSite } from "@/lib/opportunities/live-topics";
 import type { OwnLivePage } from "@/lib/opportunities/refresh";
@@ -22,6 +25,9 @@ const B = `https://${HOST}/ai-visibility-pricing`;
 const VOLUME = { kind: "measured", value: 50, at: "2026-10-05T00:00:00.000Z" };
 const read = (impressions: number, clicks = 1) => ({ at: "2026-11-16T05:00:00.000Z", google: { impressions, clicks, indexed: true, lastCrawl: null } });
 const reason = (google: unknown) => ({ at: "2026-11-16T05:00:00.000Z", google });
+const A_BODY = ":::answer\nPlans start at $29.\n:::\n\n:::takeaways\n- Plans start at $29.\n:::\n\n## Plans\n\n| Plan | Price |\n|---|---|\n| Starter | $29 |\n\n## Free tier\n\nThere is a free tier.\n\nPick the plan that fits.";
+const B_BODY = ":::answer\nEvery plan tracks prompts.\n:::\n\n## What a plan includes\n\n- Prompt tracking\n- Weekly reports\n\n## Free tier\n\nThere is a free tier with ten prompts a month.\n\nStart free.";
+const OPEN_GUARDS = { claimRecheckOutstanding: async () => false, outstandingMatch: async () => null, reachKitStopped: async () => false, isPublishingOn: async () => true, hasCeilingRoom: async () => true, destinationWorking: async () => true, rule: { becomesPublishable: () => true } };
 
 function row(id: string, query: string): Row {
   return {
@@ -34,11 +40,11 @@ function row(id: string, query: string): Row {
 function seed(bReading: unknown, aReading: unknown = read(120)): void {
   db.reset();
   installTransitionRpc(db);
-  db.seed("sites", [{ id: "s1", domain: "reachkit.app", market: null }]);
+  db.seed("sites", [{ id: "s1", domain: "reachkit.app", market: null, mode: "autopilot", veto_hours: 24, publishing_enabled: true, timezone: "UTC" }]);
   db.seed("destinations", [{ id: "dest-1", site_id: "s1", kind: "hosted", hostname: HOST, health: "ok", config: null, deleted_at: null }]);
   db.seed("opportunities", [row("oA", "ai search visibility pricing"), row("oB", "ai visibility pricing")]);
-  const draft = { site_id: "s1", state: "published", transitions: [], meta: {}, body_md: "# Pricing" };
-  db.seed("drafts", [{ ...draft, id: "dA", opportunity_id: "oA", title: "AI search visibility pricing" }, { ...draft, id: "dB", opportunity_id: "oB", title: "AI visibility pricing" }]);
+  const draft = { site_id: "s1", state: "published", transitions: [], meta: {} };
+  db.seed("drafts", [{ ...draft, id: "dA", opportunity_id: "oA", title: "AI search visibility pricing", body_md: A_BODY }, { ...draft, id: "dB", opportunity_id: "oB", title: "AI visibility pricing", body_md: B_BODY }]);
   const live = { site_id: "s1", destination: "hosted", delivery_state: "delivered", unpublished_at: null };
   db.seed("publications", [
     { ...live, id: "pA", draft_id: "dA", live_url: A, published_at: "2026-10-07T07:00:00.000Z", search_reading: aReading },
@@ -49,18 +55,27 @@ function seed(bReading: unknown, aReading: unknown = read(120)): void {
 describe("live twins", () => {
   beforeEach(() => seed(read(40)));
 
-  it("merges the page with fewer impressions into the other through the state machine, keeping every row", async () => {
+  it("merges the page with fewer impressions as the other's update: both stay live until it publishes with both pages' sections, then the merged address answers 301", async () => {
     const outcome = await retireOffTopicPages({ now: AT });
     const pub = (id: string) => db.rows("publications").find((p) => p.id === id);
 
     expect(outcome.merged).toEqual([{ liveUrl: B, into: A }]);
-    expect(pub("pB")).toMatchObject({ unpublished_at: AT.toISOString(), merged_into: "pA" });
-    expect(db.rows("drafts").find((d) => d.id === "dB")).toMatchObject({ state: "unpublished" });
-    expect(pub("pA")).toMatchObject({ unpublished_at: null, live_url: A });
-    expect(pub("pA")?.merged_into).toBeUndefined();
-    expect(db.rows("drafts").find((d) => d.id === "dA")?.state).toBe("published");
-    expect([db.rows("publications").length, db.rows("drafts").length]).toEqual([2, 2]);
-    expect(db.rows("opportunities").find((o) => o.id === "oA")?.absorbed_queries).toEqual(["ai visibility pricing"]);
+    expect(db.rows("publications").every((p) => p.unpublished_at === null)).toBe(true);
+    const update = db.rows("opportunities").find((o) => o.family === "improve" && o.target_ref === A);
+    expect(update?.evidence).toMatchObject({ merges: [B], shortfall: { kind: "due", cause: "merge" } });
+
+    const body = withMerged(A_BODY, [B_BODY]);
+    for (const kept of ["## Plans", "| Starter | $29 |", "## What a plan includes", "- Weekly reports", "ten prompts a month"]) expect(body).toContain(kept);
+    expect(body.trimEnd().endsWith("Pick the plan that fits.")).toBe(true);
+    const ready = { site_id: "s1", transitions: [], hard_rules_passed: true, publishable_since: null, veto_deadline: null, approved_at: null };
+    db.seed("drafts", [...db.rows("drafts"), { ...ready, id: "dM", opportunity_id: update!.id, state: "approved", title: "AI search visibility pricing", body_md: body, meta: { pack: { live: { merged: [B] } } } }]);
+    const published = await publish({ draftId: "dM", destination: "hosted", by: { kind: "system", job: "publish/execute" }, at: AT, deps: OPEN_GUARDS });
+
+    expect(published).toMatchObject({ ok: true, liveUrl: A });
+    expect(pub("pB")).toMatchObject({ unpublished_at: AT.toISOString(), merged_into: published.ok ? published.publicationId : null });
+    expect(db.rows("drafts").find((d) => d.id === "dB")?.state).toBe("unpublished");
+    expect(db.rows("publications").find((p) => p.draft_id === "dM")).toMatchObject({ delivery_state: "delivered", live_url: A });
+    expect(db.rows("drafts").length).toBe(3);
   });
 
   it.each([
