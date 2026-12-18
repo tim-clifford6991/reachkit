@@ -4,7 +4,7 @@
 // the kind of business before its industry (board PubReport v36).
 
 // The "still reading" line's leaf asks the router to refresh.
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ refresh: () => {} }) }));
 
 import { describe, expect, it, vi } from "vitest";
 import { copy } from "@/lib/presentation/copy";
