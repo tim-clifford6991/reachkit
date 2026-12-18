@@ -42,7 +42,7 @@ Pinned numbers live in `src/lib/config/constants.ts`. Each section states the ou
 
 ## §1 Landing and marketing
 
-**User gets** One field, no account: type a domain and scan. Why AI answers matter, what ReachKit does, how to start. One plan on `/pricing` at the day's price, kept while the subscription runs. The founder's extras for the first 20 customers. Cancel in one click. Privacy, terms and imprint one click from every public page.
+**User gets** Start on every page, or a free scan: one field, no account. Why AI answers matter, what ReachKit does, how to start. One plan on `/pricing` at the day's price, kept while the subscription runs. The founder's extras for the first 20 customers. Cancel in one click. Privacy, terms and imprint one click from every public page.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
@@ -54,7 +54,7 @@ Pinned numbers live in `src/lib/config/constants.ts`. Each section states the ou
 | Only what it does today | warn | Public pages state only what the product does today, and describe autopilot: a page goes live on its own, and the customer may edit or stop it first. | owner, 2026-10-10, #1396 |
 | Every old address answers | warn | Every address an earlier ReachKit published answers again: 301 to today's page, or 410. A customer's hosted page is never moved by it. | owner, 2026-10-15, #1458 |
 
-**Done when** `Example.com`, `https://www.example.com/pricing` and `EXAMPLE.COM` hit the same report. `/pricing` states the price of a checkout started now and has one checkout control, plus the phone offer bar below `md` (owner, 2026-11-20, #2981). `/privacy`, `/terms` and `/imprint` are in the landing footer.
+**Done when** `Example.com`, `https://www.example.com/pricing` and `EXAMPLE.COM` hit the same report. `/pricing` states the price of a checkout started now and has one checkout control, plus the offer bar (owner, 2026-12-18, #4092). `/privacy`, `/terms` and `/imprint` are in the landing footer.
 
 ## §2 Free scan
 

@@ -18,8 +18,8 @@
 // the promise, and there is no screen that renders it.
 //
 // **The same header on every public route** (docs/SPEC.md §1 Same chrome
-// on every public page: no exceptions). What changes between routes is what the CTA
-// does — on `/` it brings the hero's own field into view, elsewhere it links
+// on every public page: no exceptions). What changes between routes is where the scan
+// goes — on `/` it brings the hero's own field into view, elsewhere it links
 // to the landing — and the report address adds its copy control beside the
 // pair. `_chrome/action.ts`'s `headerActionFor` is that one rule.
 //
@@ -54,6 +54,8 @@ import type React from "react";
 import { Header } from "./_chrome/Header";
 import { OfferBanner } from "./_chrome/OfferBanner";
 import { Footer } from "./_chrome/Footer";
+import { startCheckout } from "./pricing/actions";
+import { REFUSED_IN_QUERY, StartBar } from "./scan/[domain]/_modules/pricing";
 import { ENTER_PUBLIC } from "@/ui/motion";
 import ReachKitDocument from "../_root/document";
 
@@ -69,6 +71,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
         <Header />
         {children}
         <Footer />
+        <StartBar startAction={startCheckout.bind(null, "bar")} refused={REFUSED_IN_QUERY} />
       </div>
     </ReachKitDocument>
   );

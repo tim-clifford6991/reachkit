@@ -1,12 +1,18 @@
-// Pricing's one control: start checkout with no account asked first, and land on the vendor or on the refused line.
+// The scanless checkout: no account asked first, landing on the vendor or on pricing's refused line. The session and analytics
+// modules load inside the action, so the pages that draw a Start need no Stripe or deployment bindings to render.
 "use server";
 
-import { captureAfterResponse } from "@/lib/analytics";
-import { startCheckoutFrom } from "@/lib/account/checkout/session";
+import type { StartSurface } from "@/lib/analytics";
 import { PRICING_PATH } from "./state";
 
-export async function startCheckout(): Promise<void> {
+/** The surfaces that post this action. */
+const SURFACES = ["pricing", "how_it_works", "bar"] as const satisfies readonly StartSurface[];
+
+export async function startCheckout(pressed: (typeof SURFACES)[number]): Promise<void> {
+  const [{ startCheckoutFrom }, { captureAfterResponse }] = await Promise.all([import("@/lib/account/checkout/session"), import("@/lib/analytics")]);
+  // The argument comes from the browser, so only a listed surface is recorded.
+  const surface = SURFACES.find((known) => known === pressed) ?? "pricing";
   // A scanless press is about no one, so its subject is the surface itself.
-  captureAfterResponse("start_pressed", { subject: "pricing", surface: "pricing" });
+  captureAfterResponse("start_pressed", { subject: surface, surface });
   await startCheckoutFrom({ kind: "pricing" }, PRICING_PATH);
 }

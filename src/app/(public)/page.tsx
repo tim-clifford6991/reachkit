@@ -22,7 +22,7 @@
 //   8. the closing band, whose one button returns to the field.
 //
 // One solid button per section (DESIGN, the calm layer): the hero's Scan,
-// the price band's and the closing band's, all "Scan My Site". Every other way on is a plain link.
+// the price band's and the closing band's, all "Scan My Site"; Start Now is the header's and the offer bar's. Every other way on is a plain link.
 //
 // The bands run the viewport's width (#1107), each keeping its content at
 // the footer's `max-w-6xl px-4`.

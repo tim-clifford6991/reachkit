@@ -520,10 +520,10 @@ export function ReportView(p: {
           />
         </div>
 
-        {/* The offer card at the close, `/pricing`'s own; its phone bar is the first screen's. None where nothing was measured. */}
+        {/* The offer card at the close, `/pricing`'s own; the phone bar is the first screen's. None where nothing was measured. */}
         {unread ? null : (
           <div className="col-span-full">
-            <PricingCard startAction={start} {...p.offer} firstPage={report.freePage !== null} bar={false} />
+            <PricingCard startAction={start} {...p.offer} firstPage={report.freePage !== null} tiles={false} />
           </div>
         )}
       </main>

@@ -225,7 +225,7 @@
   }
 }
 
-/* The phone offer bar's height until the bar measures itself; a page that carries the bar reserves it at its foot. */
+/* The offer bar's height until the bar measures itself; a page that carries the bar reserves it at its foot. */
 :root {
   --offer-bar-h: calc(6rem + env(safe-area-inset-bottom));
 }

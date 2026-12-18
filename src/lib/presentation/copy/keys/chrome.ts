@@ -19,12 +19,7 @@ export const CHROME_COPY = Object.freeze({
   // The footer's two Product links (UI-SPEC 3a). Approved as written.
   "chrome.nav.pricing": "Pricing",
   "chrome.nav.signin": "Sign In",
-  /** The header's one solid CTA (UI-SPEC 3a). **It IS rendered on the
-   *  landing** since ruling 2b of 2026-09-08 — "two solid primaries per
-   *  screen are allowed where the artifact draws them (landing: header CTA
-   *  + hero CTA)" — which supersedes the one-primary reading #290 applied
-   *  here. The set brackets the label, so it is the owner's (approved
-   *  2026-09-10, #459). */
+  /** The scan as a plain link: the footer, the demo and `llms.txt`. */
   "chrome.cta.scan": "Scan My Site",
   /** The accessible name of the compact-band control that opens the
    *  links. It is the registered `Collapse`, listing them under the
@@ -40,9 +35,8 @@ export const CHROME_COPY = Object.freeze({
   "chrome.theme.to-light": "Switch to light theme",
   /** The gallery, third of the header's three links (owner 2026-10-20, Q1). */
   "chrome.nav.scans": "Scan Library",
-  "chrome.cta.start": "Scan My Site",
   /** Signed in, the header's one solid button into the app, in place of
-   *  *Sign in* and *Start free* (owner 2026-09-26, #1125). The owner's
+   *  *Sign in* and the two asks (owner 2026-09-26, #1125). The owner's
    *  word, kept over the verb-first press rule. The arrow is its icon. */
   "chrome.cta.app": "Dashboard",
   /* ── The footer ──────────────────────────────────────────────────── */
