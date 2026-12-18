@@ -123,7 +123,7 @@ export type Shortfall =
  *  site (`unseen`, issue 1538), its own address ranks 4–20 for its search (`close`), Google kept it out of the index
  *  four weeks running (`not_indexed`),
  *  Google showed it 100 times in 28 days with no click or visit from it (`snippet`), or its customer saved changed
- *  words for it (`edited`). */
+ *  words for it (`edited`), or a live page of its question merges into it (`merge`). */
 export type RefreshCause =
   | "aged"
   | "lost_position"
@@ -136,7 +136,8 @@ export type RefreshCause =
   | "close"
   | "not_indexed"
   | "snippet"
-  | "edited";
+  | "edited"
+  | "merge";
 
 /** §7's Fix trigger — "any access gate fails" — as the closed set of gates the measurement engine can actually
  *  report. A sixth barrier is a change to what the product measures, not a string a caller may pass. */
@@ -243,6 +244,8 @@ export type Evidence =
       shortfall: Shortfall;
       /** issue 867. Absent on a row derived before it. */
       target?: TargetFacts;
+      /** SPEC §6: live addresses of its question merged into this update, each answering 301 once it publishes. */
+      merges?: string[];
     }
   | { family: "fix"; barrier: Barrier; foundOnUrl: string }
   /** SPEC §9 (#690): a crawled page failed checks ReachKit fixes. `pageUrl` is the page the update changes; `issues`

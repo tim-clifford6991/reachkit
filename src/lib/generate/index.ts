@@ -39,6 +39,8 @@ import {
   restTopic,
   type Opportunity,
 } from "@/lib/opportunities";
+import { isRetarget } from "@/lib/opportunities/types";
+import { faqIn, mergedLive } from "./merged";
 import type { StoredReport } from "@/lib/scan/report";
 import type { CostContext } from "@/lib/costs";
 import { DAY_TOPICS_MAX, PIPELINE } from "@/lib/config/constants";
@@ -463,16 +465,17 @@ async function livePageOf(
   const search = evidence?.shortfall?.kind === "covered" ? readPack(versionMeta)?.target.searches[0] : undefined;
   // A link to a page that moved is pointed at its new address in code, by the name the row records.
   const moved = linkTo?.replaces === undefined ? markdown : withMovedLink(markdown, { from: (href) => href === linkTo.replaces, to: linkTo.url, text: linkTo.title }).markdown;
+  const joined = await mergedLive(a.siteId, (opportunity.evidence as { merges?: string[] } | undefined)?.merges ?? [], { markdown: moved, faq: faqIn(versionMeta) });
   return {
     url,
     title,
-    markdown: moved,
+    markdown: joined.markdown,
     why: typeof evidence?.shortfall?.kind === "string" ? evidence.shortfall.kind : null,
     // Issue 1521: why one of ours is refreshed, which says whether it may grow.
     ...(evidence?.shortfall?.kind === "due" && typeof evidence.shortfall.cause === "string" ? { cause: evidence.shortfall.cause } : {}),
     ...(evidence?.shortfall?.kind === "due" && typeof evidence.shortfall.place === "number" ? { place: evidence.shortfall.place } : {}),
     ...(datedAs === undefined ? {} : { datedAs }),
-    faq: (Array.isArray(versionMeta?.faq) ? (versionMeta?.faq as ({ question?: unknown; answer?: unknown } | null)[]) : []).flatMap((entry) => (typeof entry?.question === "string" && typeof entry.answer === "string" ? [{ question: entry.question, answer: entry.answer }] : [])),
+    faq: joined.faq, ...(joined.merged === undefined ? {} : { merged: joined.merged }),
     ...(queries.length === 0 ? {} : { queries }), ...(searched.length === 0 ? {} : { searched }), ...(search === undefined ? {} : { search }),
     ...(linkTo === null ? {} : { linkTo }),
     ...(ours?.reportPassages === undefined ? {} : { reportPassages: ours.reportPassages }),
@@ -496,7 +499,8 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
     if (type === null) return null;
     const as = researchedAs(type, own);
     const links = linksFor(o).filter((link) => link.url !== o.targetRef);
-    const live = type === "update" ? await livePageOf(a, o, known, facts) : null;
+    // A retarget keeps every live section too, whatever type its new search is written as.
+    const live = type === "update" || isRetarget(o) ? await livePageOf(a, o, known, facts) : null;
     const previousResearch = type === "research" ? await previousResearchOf(a.siteId) : null;
     // SPEC §7: the stored market changes on its topic, read at 0¢; an unreadable store cites only the page's own event.
     const day = a.publishDate ?? new Date().toISOString().slice(0, 10), recent = recentFacts(o, await storedChanges(a.siteId, day).catch(() => []), day);
@@ -526,8 +530,8 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
         previousResearch,
         now: new Date(),
         locale,
-        // An update is not held to what its own live text says.
-        livePages: livePages.filter((page) => urlKey(page.url) !== urlKey(o.targetRef)).map((page) => page.markdown),
+        // An update is not held to what its own live text, or a page merged into it, says.
+        livePages: livePages.filter((page) => ![o.targetRef, ...(live?.merged ?? []).map((page) => page.url)].some((url) => urlKey(url) === urlKey(page.url))).map((page) => page.markdown),
       });
     // 2. Research, for the types that read public pages (`researchFor`).
     const market = await researchFor(cost, { ...a, o, type, as, own, locale, writingFor });

@@ -294,10 +294,10 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     queries: searches,
     names: [...names, ...pack.products.map((product) => product.domain.split(".")[0] ?? "")],
     unclaimed: unclaimedSuperlatives(pack),
-    // D51: an update keeps its live title, unless it breaks the title rule.
-    ...(pack.type === "update" && pack.live !== null
+    // D51: an update keeps its live title, unless it breaks the title rule; a retarget takes its new search's but keeps every live section.
+    ...(pack.live === null ? {} : pack.type === "update"
       ? { live: { title: pack.live.title, markdown: pack.live.markdown, year: new Date(pack.builtAt).getUTCFullYear(), faq: pack.live.faq ?? [] } }
-      : {}),
+      : { kept: pack.live.markdown }),
   };
   const live = pack.pages.flatMap((page) => (page.status === "published" && page.url != null && page.title !== null ? [{ url: page.url, label: page.title }] : []));
   const linking = { domain: a.site.domain, targets: a.links, live, groundedUrl: grounding?.fact.url, factUrls: [...pack.facts.map((fact) => fact.url), ...(pack.fitFact?.url == null ? [] : [pack.fitFact.url])], dated: { dated: basis.dated, language: pack.locale?.language ?? "en" } };

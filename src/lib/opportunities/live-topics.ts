@@ -4,11 +4,12 @@
 // refreshed at its own address where Google measured impressions on it, is retargeted to a ready topic of its cluster,
 // waits while young and unjudged, is kept and refreshed where it otherwise earns (a `working` verdict, a top-30 ranked
 // keyword, an answer-engine read, or a host the weekly measurement cannot see), is merged into the live page of its
-// cluster with the most impressions (its address answering 301, `merged_into`, through the move) once it is measured, or
-// is otherwise kept as it is: a topic is never a reason to take a page down. Of two live pages that pass and are one question (SPEC
-// §6), the one with fewer Google impressions, or the newer of a measured 0–0 pair, is merged into the other once both are
-// read. A page on the customer's own host has no 301 of ours: it stays live and is named in the run's report. A page is
-// never corrected by a row edit alone (ADR-080).
+// cluster with the most impressions once it is measured, or is otherwise kept as it is: a topic is never a reason to take
+// a page down. Of two live pages that pass and are one question (SPEC §6), the one with fewer Google impressions, or the
+// newer of a measured 0–0 pair, is merged into the other once both are read. A merge is the survivor's next update, which
+// keeps every section of both; the merged address answers 301 (`merged_into`) when it publishes. A page on the
+// customer's own host has no 301 of ours: it stays live and is named in the run's report. A page is never corrected by a
+// row edit alone (ADR-080).
 import { AI_BLOG_ENGINES } from "@/lib/config/constants";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { canonicalUrl, googleRead, readingOf } from "@/lib/measure/page-reading";
@@ -16,7 +17,7 @@ import { liveQuestion, queryKey, shownFor, type LivePageText } from "./cluster";
 import { pastRefreshFloor } from "./derive/known";
 import { productsNamed, rivalNamesOf } from "./derive/topics";
 import { freshTopTen, otherKindTopTen, type KindOfBusiness, type OtherKind, type TopTenRow } from "./derive/top-ten-kind";
-import { isRetarget, type Opportunity } from "./types";
+import { isRetarget, type Evidence, type Opportunity } from "./types";
 import type { Hold } from "@/lib/publish/take-down/standing";
 
 /** How old an address must be before topic rules alone may retire it, where no verdict has yet judged it. */
@@ -89,7 +90,7 @@ export type LiveTopicVerdict =
   | { kind: "waits"; failure: LiveTopicFailure }
   /** Kept for what it already earns, and planned as a refresh. */
   | { kind: "refresh"; failure: LiveTopicFailure; signals: readonly KeepSignal[] }
-  /** Merged into another live page, its address answering 301 there. */
+  /** Merged into another live page's next update, its address answering 301 once that publishes. */
   | { kind: "redirect"; failure: LiveTopicFailure; into: string; why: "replaced" | "same_search" | "closest" };
 
 /** Why the page's topic would not be chosen today, or `null` where it would. Pure. */
@@ -209,13 +210,6 @@ export function liveTwins(pages: readonly LiveTopicPage[], site: Pick<LiveTopicS
   return out;
 }
 
-/** The survivor's absorbed searches with each merged page's own, so its next update covers them. */
-export function absorbedBy(into: LiveTopicPage, merged: readonly LiveTopicPage[]): string[] {
-  const own = queryKey(into.opportunity.targetQuery ?? "");
-  const all = [...into.opportunity.absorbedQueries, ...merged.flatMap((page) => [page.opportunity.targetQuery ?? "", ...page.opportunity.absorbedQueries])];
-  return [...new Set(all.filter((query) => query.trim() !== "" && queryKey(query) !== own))].sort();
-}
-
 export interface LiveTopicOutcome {
   checked: number;
   /** Every page that failed, with what was done or would be done, for the run's report. */
@@ -228,6 +222,7 @@ export interface LiveTopicOutcome {
     why?: "replaced" | "same_search" | "closest";
   }[];
   retargeted: { liveUrl: string; to: string }[];
+  /** Merges planned into, or joined to, the survivor's open update. */
   merged: { liveUrl: string; into: string }[];
   /** Live twins merged or held, with why. */
   twins: { liveUrl: string; into: string; why: "merged" | TwinHeld }[];
@@ -244,10 +239,8 @@ export interface LiveTopicDeps {
   retarget: (page: LiveTopicPage, to: Opportunity, at: Date) => Promise<boolean>;
   /** Plans a refresh of the live page. */
   refresh: (page: LiveTopicPage, at: Date) => Promise<boolean>;
-  /** Merges the hosted page into another, its address answering 301. */
-  merge: (page: LiveTopicPage, into: LiveTopicPage, at: Date) => Promise<boolean>;
-  /** Writes the survivor row's absorbed searches. */
-  absorb: (into: LiveTopicPage, queries: readonly string[]) => Promise<void>;
+  /** Plans the survivor's update carrying the hosted page, or adds it to `open`, the survivor's open update. */
+  merge: (page: LiveTopicPage, into: LiveTopicPage, open: Opportunity | undefined, at: Date) => Promise<boolean>;
   /** Dismisses a planned retarget of a page Google shows. */
   cancel: (opportunityId: string) => Promise<boolean>;
 }
@@ -261,6 +254,14 @@ export async function retireOffTopicPages(a: { now: Date; deps?: LiveTopicDeps; 
   const outcome: LiveTopicOutcome = { checked: 0, failed: [], retargeted: [], merged: [], twins: [], refreshed: [], cancelled: [], stillLive: [] };
   for (const site of sites) {
     const passing: LiveTopicPage[] = [];
+    // §6's floor spaces content changes: the merged page past it, and the survivor too unless its open update takes the merge;
+    // a survivor whose update is already written waits for it.
+    const fold = async (page: LiveTopicPage, into: LiveTopicPage): Promise<void> => {
+      const open = site.open.find((row) => row.family === "improve" && row.targetRef === into.liveUrl);
+      if (page.updating === true || into.updating === true || !pastRefreshFloor(page.signals.publishedAt, a.now) || (open === undefined && !pastRefreshFloor(into.signals.publishedAt, a.now))) return;
+      if (await deps.merge(page, into, open, a.now)) outcome.merged.push({ liveUrl: page.liveUrl, into: into.liveUrl });
+      else outcome.stillLive.push(page.liveUrl);
+    };
     for (const page of site.pages) {
       outcome.checked += 1;
       const verdict = liveTopicVerdict(page, site, a.now);
@@ -290,26 +291,12 @@ export async function retireOffTopicPages(a: { now: Date; deps?: LiveTopicDeps; 
       } else if (verdict.kind === "redirect") {
         const into = site.pages.find((other) => other.liveUrl === verdict.into);
         // A 301 of ours is a hosted address's; the customer's own host keeps its page.
-        if (into === undefined || !page.hosted || !into.hosted) continue;
-        if (await deps.merge(page, into, a.now)) outcome.merged.push({ liveUrl: page.liveUrl, into: into.liveUrl });
-        else outcome.stillLive.push(page.liveUrl);
+        if (into !== undefined && page.hosted && into.hosted) await fold(page, into);
       }
     }
     const twins = liveTwins(passing, site);
     outcome.twins.push(...twins.held, ...twins.merge.map(({ page, into }) => ({ liveUrl: page.liveUrl, into: into.liveUrl, why: "merged" as const })));
-    if (a.dry === true) continue;
-    const absorbed = new Map<LiveTopicPage, LiveTopicPage[]>();
-    for (const { page, into } of twins.merge) {
-      if (!(await deps.merge(page, into, a.now))) outcome.stillLive.push(page.liveUrl);
-      else {
-        outcome.merged.push({ liveUrl: page.liveUrl, into: into.liveUrl });
-        absorbed.set(into, [...(absorbed.get(into) ?? []), page]);
-      }
-    }
-    // The pages are merged either way; a survivor row not written now covers the search at its next pass.
-    for (const [into, merged] of absorbed) await deps.absorb(into, absorbedBy(into, merged)).catch((error: unknown) => {
-      console.log(JSON.stringify({ event: "twin_absorb_failed", draftId: into.draftId, because: String(error) }));
-    });
+    if (a.dry !== true) for (const { page, into } of twins.merge) await fold(page, into);
   }
   console.log(JSON.stringify({ event: "live_topic_recheck", dry: a.dry === true, ...outcome }));
   return outcome;
@@ -371,11 +358,8 @@ export function livePairs(twinOf: (page: LivePageText, o: Opportunity) => boolea
   return (a, b) => twinOf(text(a), titled(b)) || twinOf(text(b), titled(a));
 }
 
-/** A draft of a page's update that is not yet live. */
+/** A draft of a page's update that is not yet live; a merge update stopped for review holds too, so it is not paid for again each hour. */
 const PENDING = ["generating", "in_review", "approved", "publishing"];
-
-/** The system actor of the live rechecks. */
-const RECHECK = { kind: "system", job: "content/recheck" } as const;
 
 async function defaultDeps(): Promise<LiveTopicDeps> {
   const { publishDb } = await import("@/lib/publish/db");
@@ -431,10 +415,10 @@ async function defaultDeps(): Promise<LiveTopicDeps> {
             .gte("created_at", firstLive.toISOString()),
           store.profileForSite(siteId),
           store.topTens([...new Set(held.map((address) => address.opportunity.scanId))]),
-          db.from<{ opportunities: { target_ref: string | null } | null }>("drafts").select("opportunities(target_ref)").eq("site_id", siteId).in("state", PENDING),
+          db.from<{ state: string; opportunities: { target_ref: string | null; evidence: { shortfall?: { cause?: string } } | null } | null }>("drafts").select("state, opportunities(target_ref, evidence)").eq("site_id", siteId).in("state", [...PENDING, "needs_attention"]),
         ]);
         if (pending.error !== null) throw new Error(`live-topics: reading drafts: ${pending.error.message}`);
-        const updating = new Set((pending.data ?? []).flatMap((row) => (row.opportunities?.target_ref == null ? [] : [canonicalUrl(row.opportunities.target_ref)])));
+        const updating = new Set((pending.data ?? []).flatMap((row) => (row.opportunities?.target_ref == null || (row.state === "needs_attention" && row.opportunities.evidence?.shortfall?.cause !== "merge") ? [] : [canonicalUrl(row.opportunities.target_ref)])));
         if (scans.error !== null) throw new Error(`live-topics: reading ranked keywords: ${scans.error.message}`);
         const market = site?.stored.current ?? null, twinOf = liveQuestion({ topTens: topTenUrls, shown: shownFor(held.map((address) => ({ search: address.opportunity.targetQuery, reading: address.versions[0]!.search_reading }))), market, brandTokens: profile?.brandTokens ?? [] });
         const topTens = await store.topTenRows([...new Set(held.map((address) => address.opportunity.scanId))]);
@@ -491,13 +475,15 @@ async function defaultDeps(): Promise<LiveTopicDeps> {
       );
       return outcome.outcome === "created";
     },
-    async merge(page, into, at) {
-      const { moveAddress } = await import("@/lib/publish/attempt/move");
-      return moveAddress({ from: page.liveUrl, to: { publicationId: into.publicationId, url: into.liveUrl }, at, by: RECHECK, merge: true });
-    },
-    async absorb(into, queries) {
-      const written = await publishDb().from<{ id: string }>("opportunities").update({ absorbed_queries: [...queries] }).eq("id", into.opportunity.id);
-      if (written.error !== null && written.error !== undefined) throw new Error(written.error.message);
+    async merge(page, into, open, at) {
+      if (open === undefined) {
+        const planned = refreshOfPage({ url: into.liveUrl, publishedAt: into.signals.publishedAt, row: into.opportunity }, "merge", at);
+        return (await opportunityStore().insert(insertFor({ ...planned, evidence: { ...planned.evidence, merges: [page.liveUrl] } as Evidence }))).outcome === "created";
+      }
+      const merges = open.evidence.family === "improve" ? (open.evidence.merges ?? []) : [];
+      if (merges.includes(page.liveUrl)) return true;
+      const written = await publishDb().from<{ id: string }>("opportunities").update({ evidence: { ...open.evidence, merges: [...merges, page.liveUrl] } }).eq("id", open.id).eq("status", "open");
+      return written.error === null || written.error === undefined;
     },
     cancel: async (id) => (await opportunityStore().markDismissed(id), true),
   };
