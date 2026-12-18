@@ -124,7 +124,7 @@ export default function PricingPage(): React.JSX.Element {
           />
           {/* Full width under the head, so Start sits near the top of the page at every width. */}
           <div className="mt-8 lg:mt-6">
-            <PricingCard startAction={startCheckout} refused={REFUSED_IN_QUERY} scanFirst={`#${START_ID}`} firstPage={false} />
+            <PricingCard startAction={startCheckout.bind(null, "pricing")} refused={REFUSED_IN_QUERY} scanFirst={`#${START_ID}`} firstPage={false} />
           </div>
         </section>
 

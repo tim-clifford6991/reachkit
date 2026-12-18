@@ -3,7 +3,7 @@
 // next at its boundary without a reload; the founder places are read once per page. It holds no copy key, so the registry
 // stays out of the public bundle.
 import type React from "react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { OFFER_PLACES } from "@/lib/config/constants";
 import { LEFT_SLOT, clockParts, launchState, phaseAt, placesSaid, type LaunchState, type Phase } from "@/lib/account/offer/launch";
 
@@ -80,27 +80,30 @@ export function Clock(p: { ends: number; second: number | null; units: ClockUnit
   );
 }
 
-/** One request per page, shared by every offer block on it; a failed read is `null`, never 0. */
-let asked: Promise<number | null> | null = null;
-const askTaken = (): Promise<number | null> =>
-  (asked ??= fetch("/offer/spots")
-    .then((response) => (response.ok ? (response.json() as Promise<{ taken?: unknown }>) : null))
-    .then((body) => (typeof body?.taken === "number" ? body.taken : null))
-    .catch(() => null));
+/** One request per visit, shared by every offer block; a failed read is `null`, never 0. Kept, so the next page draws the count at once and nothing moves under a reader sent to the price. */
+let known: number | null | undefined;
+let asked = false;
+const readers = new Set<() => void>();
+function onTaken(listener: () => void): () => void {
+  readers.add(listener);
+  if (!asked) {
+    asked = true;
+    void fetch("/offer/spots")
+      .then((response) => (response.ok ? (response.json() as Promise<{ taken?: unknown }>) : null))
+      .then((body) => (typeof body?.taken === "number" ? body.taken : null))
+      .catch(() => null)
+      .then((taken) => {
+        known = taken;
+        readers.forEach((told) => told());
+      });
+  }
+  return () => readers.delete(listener);
+}
+const unasked = () => () => undefined;
 
-/** The places taken: the server's count where it read one, else the page's one browser read; `undefined` until then, `null` if it failed. */
+/** The places taken: the server's count where it read one, else the browser's one read; `undefined` until then, `null` if it failed. */
 export function useTaken(served?: number | null): number | null | undefined {
-  const [read, setRead] = useState<number | null | undefined>(undefined);
-  useEffect(() => {
-    if (served !== undefined) return;
-    let live = true;
-    void askTaken().then((taken) => {
-      if (live) setRead(taken);
-    });
-    return () => {
-      live = false;
-    };
-  }, [served]);
+  const read = useSyncExternalStore(served === undefined ? onTaken : unasked, () => known, () => undefined);
   return served === undefined ? read : served;
 }
 

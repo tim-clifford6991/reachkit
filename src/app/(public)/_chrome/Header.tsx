@@ -5,16 +5,16 @@
 //
 //   · **The header** — sticky, a 78% surface ground under a 12px blur. The
 //     mark and *How it works · Pricing · About · Scan library* on the left; on the
-//     right the one theme button, *Sign in* as a ghost, and *Scan my site* solid.
+//     right the one theme button, *Sign in* as a ghost, *Scan My Site* soft and *Start Now* solid.
 //     The link to the page the reader is on is in the primary ink, with
 //     `aria-current` (`NavLink`). The `/app` shell keeps its three-way dropdown.
 //   · **Below `lg`** the links move into a daisyUI `drawer` from the right;
-//     below `sm` the switch and *Sign in* follow them. *Start free* never
+//     with the scan, which leaves the bar below `md`; below `sm` the switch follows, and *Sign in* below 360. *Start Now* never
 //     leaves the bar, and the bar never wraps (#936).
 //
-// On the landing *Start free* brings the hero's field
+// On the landing the scan brings the hero's field
 // into view (`HeaderArm.tsx`), so the page keeps exactly one submit control;
-// elsewhere they link to it. SPEC §1, owner 2026-09-15 (issue 714): the same
+// elsewhere it links to it. SPEC §1, owner 2026-09-15 (issue 714): the same
 // chrome on every public route, the report adding its copy control.
 //
 // **A Server Component since #988, and it takes no path.** The pieces that
@@ -22,7 +22,7 @@
 // and hold no copy key; every `copy()` call below runs on the server, and
 // each leaf is handed its sentence already written.
 //
-// **Signed in** (owner 2026-09-26, #1125) *Sign in* and *Start free* give
+// **Signed in** (owner 2026-09-26, #1125) *Sign in*, the scan and *Start Now* give
 // way to one solid *Dashboard* into `/app`, in the bar and never in
 // the drawer. The page is static, so it paints signed out and `SignedIn`
 // switches it after hydration; `/app`'s own gate sends a site-less account
@@ -40,7 +40,7 @@ import { Brand } from "@/app/_brand/Brand";
 import { ThemeSwitch } from "@/app/_theme/ThemeSwitch";
 import { now } from "@/lib/config/now";
 import { priceAt, SALES } from "@/lib/account/offer/launch";
-import { DrawerLinks, HeaderCopyLink, HeaderCta, NavLink, SignedIn, type CtaWords } from "./HeaderArm";
+import { DrawerLinks, HeaderCopyLink, HeaderCta, NavLink, SignedIn, ToField, type CtaWords } from "./HeaderArm";
 
 /** Which of the copy control's two homes a render is drawing — a slot
  *  name, never a sentence. Bound to a name because the copy sweep reads a
@@ -61,12 +61,12 @@ function switchNames(): { toDark: string; toLight: string } {
   return { toDark: copy("chrome.theme.to-dark"), toLight: copy("chrome.theme.to-light") };
 }
 
-/** The button's words for every page and phase, so the leaf holds no key and turns at a sale's end without a request. */
+/** The buttons' words for every page and phase, so the leaf holds no key and turns at a sale's end without a request. */
 function ctaWords(): CtaWords {
   // Each phase's price is read at its own last moment; the standing price from the last sale's end on.
   const start = (at: number): string => copy("offer.start.priced", { price: priceAt(new Date(at)) });
   return {
-    scan: copy("chrome.cta.start"),
+    scan: copy("landing.submit.label"),
     start: { ...Object.fromEntries(SALES.map((sale) => [sale.phase, start(sale.ends - 1)])), standing: start(Math.max(...SALES.map((sale) => sale.ends))) },
     builtAt: now().getTime(),
     overview: copy("first-page.overview"),
@@ -125,9 +125,12 @@ function PhoneMenu(): React.JSX.Element {
             </div>
             <SignedIn
               out={
-                <NavLink href="/signin" at={SIGNIN_AT} className="btn btn-ghost justify-start sm:hidden">
-                  {copy("chrome.nav.signin")}
-                </NavLink>
+                <>
+                  <ToField className="btn btn-soft btn-primary group-has-[[data-paid]]/shell:hidden md:hidden">{copy("landing.submit.label")}</ToField>
+                  <NavLink href="/signin" at={SIGNIN_AT} className="btn btn-ghost justify-start sm:hidden">
+                    {copy("chrome.nav.signin")}
+                  </NavLink>
+                </>
               }
             />
           </DrawerLinks>
@@ -165,7 +168,7 @@ export function Header(): React.JSX.Element {
           <SignedIn
             out={
               <>
-                <NavLink href="/signin" at={SIGNIN_AT} className="btn btn-ghost btn-sm px-2 sm:btn-md">
+                <NavLink href="/signin" at={SIGNIN_AT} className="btn btn-ghost btn-sm px-2 max-[359px]:hidden sm:btn-md">
                   {copy("chrome.nav.signin")}
                 </NavLink>
                 <HeaderCta words={ctaWords()} />

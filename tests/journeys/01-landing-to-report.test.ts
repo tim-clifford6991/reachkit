@@ -99,7 +99,7 @@ vi.mock("@/lib/egress/safe-fetch", () => ({
 // to ask the server to re-resolve when the stream ends (REQ-003 c3), which
 // is an effect `renderToStaticMarkup` never runs; mocking the hook lets the
 // server-side tree render so the markup can be read.
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ refresh: vi.fn() }) }));
 
 vi.mock("@/lib/egress/robots", async () => (await import("./harness")).openRobots({ readAt: () => READ_AT, disallowedAgents: { gptbot: true } }));
 

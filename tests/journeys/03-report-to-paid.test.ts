@@ -398,7 +398,7 @@ describe("Start → Checkout → webhook → magic link → /setup (JN-002 steps
 
   it("Pricing's Start, which the landing's phone bar posts too, sends a visitor past the limit to Pricing with the limit marker", async () => {
     vi.spyOn(db.client, "rpc").mockImplementationOnce(() => Promise.resolve({ data: false, error: null }));
-    const thrown: unknown = await startPricingCheckout().catch((error: unknown) => error);
+    const thrown: unknown = await startPricingCheckout("pricing").catch((error: unknown) => error);
     expect((thrown as { digest?: string }).digest).toContain("/pricing?checkout=limited");
     expect(vendor.created).toEqual([]);
   });

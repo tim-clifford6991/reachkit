@@ -46,12 +46,12 @@ function armHere(pathname: string | null): HeaderAction {
  * A way to the landing's field, in whichever of its two forms this route
  * takes: on the landing it is a button that brings the field into view with
  * the cursor in it, so the page keeps exactly one submit control; everywhere
- * else it is a link to that field on the landing. The header's *Start free*
+ * else it is a link to that field on the landing. Every scan in the chrome
  * is this (SPEC §1 One field).
  */
 export function ToField(p: { className: string; children: React.ReactNode }): React.JSX.Element {
   return armHere(usePathname()).kind === "landing" ? (
-    <button type="button" className={p.className} onClick={focusField}>
+    <button type="button" data-to-field className={p.className} onClick={focusField}>
       {p.children}
     </button>
   ) : (
@@ -61,27 +61,39 @@ export function ToField(p: { className: string; children: React.ReactNode }): Re
   );
 }
 
-/** The header button's words, written by the server: Scan My Site, Start by phase, and a paid first page's way on. */
+/** The header buttons' words, written by the server: the scan, Start by phase, and a paid first page's way on. */
 export type CtaWords = { scan: string; start: Partial<Record<Phase, string>>; builtAt: number; overview: string };
 
-/** The pages whose ask is Start: the report and the free first page. */
+/** The pages with their own price card at `#start`: the report and the free first page. */
 const STARTS = ["/scan/", "/first-page/"];
 const CTA = "btn btn-primary btn-sm px-3 sm:btn-md sm:px-4";
 
-/** The header's solid button, with no arrow (board PubLanding v36), narrower on a phone so the wordmark fits: Scan My Site, or on the report and first page what that page asks. */
+const SCAN = "btn btn-soft btn-primary max-md:hidden group-has-[[data-paid]]/shell:hidden";
+/** On a page with its own price card or a paid first page the plain Start gives way; only `STARTS` reads this, as `#start` is a scan field elsewhere. */
+const GIVES_WAY = "group-has-[#start]/shell:hidden group-has-[[data-paid]]/shell:hidden";
+
+/** The header's two asks: Start Now solid, narrower on a phone so the wordmark fits, and from `md` the scan; below it the scan is in the menu. */
 export function HeaderCta(p: { words: CtaWords }): React.JSX.Element {
   const path = usePathname() ?? "";
-  if (!STARTS.some((prefix) => path.startsWith(prefix))) return <ToField className={CTA}>{p.words.scan}</ToField>;
-  // The page says what it asks: its price card is `#start`, a paid first page carries `data-paid`; CSS reads it, so nothing flickers.
+  const owns = STARTS.some((prefix) => path.startsWith(prefix));
+  const start = <ByPhase builtAt={p.words.builtAt} arms={p.words.start} />;
   return (
     <>
-      <ToField className={`${CTA} group-has-[#start]/shell:hidden group-has-[[data-paid]]/shell:hidden`}>{p.words.scan}</ToField>
-      <a href="#start" className={`${CTA} hidden group-has-[#start]/shell:inline-flex`}>
-        <ByPhase builtAt={p.words.builtAt} arms={p.words.start} />
-      </a>
-      <Link href="/app" className={`${CTA} hidden group-has-[[data-paid]]/shell:inline-flex`}>
-        {p.words.overview}
+      <ToField className={SCAN}>{p.words.scan}</ToField>
+      <Link href="/pricing#offer" prefetch={false} className={`${CTA} ${owns ? GIVES_WAY : ""}`}>
+        {start}
       </Link>
+      {/* The page says what it asks: its price card is `#start`, a paid first page carries `data-paid`; CSS reads it, so nothing flickers. */}
+      {owns && (
+        <>
+          <a href="#start" className={`${CTA} hidden group-has-[#start]/shell:inline-flex`}>
+            {start}
+          </a>
+          <Link href="/app" className={`${CTA} hidden group-has-[[data-paid]]/shell:inline-flex`}>
+            {p.words.overview}
+          </Link>
+        </>
+      )}
     </>
   );
 }
@@ -126,7 +138,7 @@ export function DrawerLinks(p: { toggleId: string; children: React.ReactNode }):
     <div
       className="contents"
       onClickCapture={(event) => {
-        if (!(event.target instanceof Element) || event.target.closest("a") === null) return;
+        if (!(event.target instanceof Element) || event.target.closest("a, [data-to-field]") === null) return;
         const toggle = document.getElementById(p.toggleId);
         if (toggle instanceof HTMLInputElement) toggle.checked = false;
       }}

@@ -32,7 +32,7 @@
 //
 // **The header's slot is ruling 3a's pair.** An address that matches no
 // route is not the landing, not a report and not a token page, so it takes
-// the default arm every other route takes: quiet *Sign in*, one solid CTA.
+// the default arm every other route takes: quiet *Sign in*, the scan, Start solid.
 // Since #988 the bar reads the address itself rather than being handed an
 // arm, and `headerActionFor` gives exactly that default for every address
 // this screen can be reached at — `/` and `/scan/{domain}` both match a
@@ -51,6 +51,8 @@ import { connection } from "next/server";
 import PublicNotFound from "@/app/(public)/not-found";
 import { Header } from "@/app/(public)/_chrome/Header";
 import { Footer } from "@/app/(public)/_chrome/Footer";
+import { startCheckout } from "@/app/(public)/pricing/actions";
+import { REFUSED_IN_QUERY, StartBar } from "@/app/(public)/scan/[domain]/_modules/pricing";
 import ReachKitDocument from "./_root/document";
 
 /** A test hook, never a sentence — bound to a name for the same reason
@@ -63,6 +65,7 @@ export function NotFoundScreen(): React.JSX.Element {
       <Header />
       <PublicNotFound />
       <Footer />
+      <StartBar startAction={startCheckout.bind(null, "bar")} refused={REFUSED_IN_QUERY} />
     </div>
   );
 }

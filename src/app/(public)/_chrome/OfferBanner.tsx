@@ -31,7 +31,7 @@ function bannerWords(): BannerWords {
     see: copy("offer.banner.see"),
     seeShort: copy("offer.banner.see.short"),
     standing: copy("offer.banner.standing"),
-    scan: copy("chrome.cta.start"),
+    scan: copy("landing.submit.label"),
     places: { left: copy("offer.banner.places", { left: LEFT_SLOT, places: String(OFFER_PLACES) }), all: copy("offer.places.all", { places: String(OFFER_PLACES) }) },
     units: [copy("offer.clock.days"), copy("offer.clock.hours"), copy("offer.clock.minutes"), copy("offer.clock.seconds")],
   };

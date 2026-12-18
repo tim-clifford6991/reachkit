@@ -70,7 +70,7 @@ vi.mock("@/lib/presentation/copy", async (importOriginal) => {
 // `useRouter` throws outside a mounted App Router; the report screen's
 // client islands reach for it. `renderToStaticMarkup` runs no effect, so
 // mocking the hook is all the server-side tree needs.
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ refresh: vi.fn() }) }));
 // Outside a request `after` has no scope; the queued send is the job's, which this journey runs itself.
 vi.mock("next/server", async (importOriginal) => ({ ...(await importOriginal<object>()), after: () => {} }));
 

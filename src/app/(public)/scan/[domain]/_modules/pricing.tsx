@@ -184,14 +184,14 @@ function SaleClock(p: { ends: number; s: ReturnType<typeof slotsOf>; line: strin
   return <Deadline builtAt={now().getTime()} ends={p.ends} chip={p.chip} words={{ ends: p.line, last: copy("offer.ends.last"), timer: p.timer ?? copy("offer.banner.timer", p.s), units: units() }} />;
 }
 
-/** The launch places left; its height is held from first paint, so what follows never moves when the count arrives. */
+/** The launch places left; its height, two lines on a phone, is held from first paint, so what follows never moves when the count arrives. */
 function Places(p: { s: ReturnType<typeof slotsOf>; taken?: number | null; badge?: string }): React.JSX.Element {
   return (
-    <div className="flex min-h-8 items-center justify-center">
+    <div className={`flex items-center justify-center ${p.badge === undefined ? "min-h-9 max-sm:min-h-15" : "min-h-8"}`}>
       <ByPlaces
         served={p.taken}
         gone={<p className="text-center text-sm font-semibold">{copy("offer.places.gone", p.s)}</p>}
-        open={<PlacesText served={p.taken} left={copy("offer.places.left", { left: LEFT_SLOT, places: p.s.places })} all={copy("offer.places.all", p.s)} className={p.badge ?? "badge badge-soft badge-warning badge-lg w-full font-semibold"} />}
+        open={<PlacesText served={p.taken} left={copy("offer.places.left", { left: LEFT_SLOT, places: p.s.places })} all={copy("offer.places.all", p.s)} className={p.badge ?? "badge badge-soft badge-warning badge-lg h-auto w-full py-1 text-center font-semibold whitespace-normal"} />}
       />
     </div>
   );
@@ -315,25 +315,25 @@ function Panel(p: { arm: (typeof ARMS)[number]; start: React.ReactNode; refused?
   );
 }
 
-/** The phone offer bar: `startAction` is the page's own checkout start, posted from a second form. */
-export function PhoneOfferBar(p: { startAction: () => Promise<void>; refused?: Refused; pinned?: boolean }): React.JSX.Element {
+/** The offer bar's words and Starts, by phase; `pinned` is the report's and first page's own phone bar. */
+export function StartBar(p: { startAction: () => Promise<void>; refused?: Refused; pinned?: boolean }): React.JSX.Element {
   const arms = Object.fromEntries(
     ARMS.map((arm): [Phase, BarArm] => {
       const s = slotsOf(arm);
       const start = (
-        <form action={p.startAction}>
+        <form action={p.startAction} className="shrink-0">
           <StartButton label={copy("offer.start.priced", s)} className="min-h-11" submit />
         </form>
       );
       const said = `${copy("offer.banner.standard", s)} ${s.price}`;
-      return [arm.phase, { start, sale: arm.ends === null ? undefined : { ends: arm.ends, said, struck: s.standardPrice, price: s.price } }];
+      return [arm.phase, { start, price: s.price, sale: arm.ends === null ? undefined : { ends: arm.ends, said, struck: s.standardPrice } }];
     })
   ) as Record<Phase, BarArm>;
   return (
     <OfferBar
       builtAt={now().getTime()}
       arms={arms}
-      words={{ endsIn: copy("offer.banner.ends"), units: units(), refused: { refused: copy(REFUSAL_LINE.refused), limited: copy(REFUSAL_LINE.limited) } }}
+      words={{ scan: copy("landing.submit.label"), interval: copy("price.interval"), endsIn: copy("offer.banner.ends"), units: units(), refused: { refused: copy(REFUSAL_LINE.refused), limited: copy(REFUSAL_LINE.limited) } }}
       refused={p.refused}
       pinned={p.pinned}
     />
@@ -393,7 +393,7 @@ export function PriceCard(p: { startAction: () => Promise<void>; refused?: Refus
           );
         })}
       </div>
-      <PhoneOfferBar startAction={p.startAction} refused={p.refused} pinned />
+      <StartBar startAction={p.startAction} refused={p.refused} pinned />
     </section>
   );
 }
@@ -407,8 +407,8 @@ export function PricingCard(
     taken?: number | null;
     /** The report's first page is drawn, so the free line links to it. */
     firstPage?: boolean;
-    /** Whether the card brings the phone bar and the tiles; the report's first screen already draws both. */
-    bar?: boolean;
+    /** Whether the card brings the tiles; the report's first screen already draws them. */
+    tiles?: boolean;
     /** The page's scan field, linked under Start. */
     scanFirst?: string;
   } = {}
@@ -417,13 +417,11 @@ export function PricingCard(
     const button = <StartButton label={label} className="btn-lg h-auto min-h-12 py-3 text-balance" submit={p.startAction !== undefined} />;
     return p.startAction ? <form action={p.startAction}>{button}</form> : button;
   };
-  // Below `md` the same action, in a second form, stays in reach from the card's top.
-  const bar = p.startAction && p.bar !== false ? <PhoneOfferBar startAction={p.startAction} refused={p.refused} /> : null;
   // Word joiners round the dash, so the fee never breaks across lines.
   const agency = { fee: AGENCY_BENCHMARK.fee.replace("–", "\u2060–\u2060"), providers: AGENCY_BENCHMARK.providers, year: AGENCY_BENCHMARK.year };
 
   return (
-    <section data-offer-card className={`card card-border bg-base-100 overflow-hidden ${FLOAT}`}>
+    <section className={`card card-border bg-base-100 overflow-hidden ${FLOAT}`}>
       <div className="border-base-300 border-b bg-(--accent-bg) px-5 py-6 md:px-10">
         <h2 className="text-2xl font-bold text-balance md:text-3xl">
           {phased((arm) => copy(NAME[arm.phase], slotsOf(arm)))}
@@ -435,7 +433,7 @@ export function PricingCard(
             <p className="text-2xl font-bold text-balance">{copy("offer.week")}</p>
             <p className="text-base-content/70 font-semibold">{copy("offer.work")}</p>
           </div>
-          {p.bar === false ? null : <Work />}
+          {p.tiles === false ? null : <Work />}
           <p className="font-semibold">{copy("offer.say")}</p>
           <p className="flex flex-wrap items-baseline gap-x-1.5">
             <span className="font-semibold">{copy("offer.agency", agency)}</span>
@@ -445,11 +443,11 @@ export function PricingCard(
           </p>
           {phased((arm) => (arm.phase === "launch" ? <Bonuses taken={p.taken} /> : null))}
         </div>
-        <div className="min-w-0 shrink-0 lg:w-96">
+        {/* Start Now lands here, so the price and the paying button show together. */}
+        <div id="offer" className="min-w-0 shrink-0 scroll-mt-20 lg:w-96">
           {phased((arm) => <Panel arm={arm} start={start(copy("offer.start.priced", slotsOf(arm)))} refused={p.refused} taken={p.taken} firstPage={p.firstPage} scanFirst={p.scanFirst} />)}
         </div>
       </div>
-      {bar}
     </section>
   );
 }

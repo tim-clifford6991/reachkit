@@ -26,7 +26,7 @@ export type BannerWords = {
 };
 
 /** Pages a person opens to stop something carry no ask. */
-const QUIET = ["/opt-out/", "/unsubscribe/", "/veto/", "/pause/"];
+export const QUIET = ["/opt-out/", "/unsubscribe/", "/veto/", "/pause/"];
 /** The brand purple in both themes, as on the boards; `bg-primary` turns light blue in dark. */
 const BAND = "bg-(--brand) text-white";
 /** A 44px target on a 36px row: the hit area reaches into the banner's padding. */

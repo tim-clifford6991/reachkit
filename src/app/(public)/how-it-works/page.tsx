@@ -253,7 +253,7 @@ export default function HowItWorksPage(): React.JSX.Element {
 
         <Section id="value" band title={<PriceHeading />} body={copy("how.value.body")}>
           <div className="w-full max-w-md" data-testid={CHECKOUT_TEST_ID}>
-            <PriceBand startAction={startCheckout} scanFirst={`#${START_ID}`} />
+            <PriceBand startAction={startCheckout.bind(null, "how_it_works")} scanFirst={`#${START_ID}`} />
           </div>
         </Section>
 
