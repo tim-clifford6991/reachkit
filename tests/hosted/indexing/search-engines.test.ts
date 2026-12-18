@@ -36,7 +36,7 @@ function ok(body: unknown, status = 200): FetchOutcome {
 }
 
 let sent: { url: string; opts: SafeFetchOpts }[] = [], days: object[] = [];
-const span = (n: number, f: (day: string) => object[]) => Array.from({ length: n }, (_, i) => f(new Date(Date.UTC(2026, 8, 24 + i)).toISOString().slice(0, 10))).flat();
+const span = <T,>(n: number, f: (day: string) => T[]): T[] => Array.from({ length: n }, (_, i) => f(new Date(Date.UTC(2026, 8, 24 + i)).toISOString().slice(0, 10))).flat();
 
 /** Google, as its documentation answers. */
 async function google(url: string, opts: SafeFetchOpts): Promise<FetchOutcome> {
