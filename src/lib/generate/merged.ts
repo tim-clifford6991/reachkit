@@ -1,5 +1,6 @@
 // SPEC §6 *One URL per question*: a live page merged into another is that page's next update, which keeps every section,
 // list, table and buyer question of both; the merged address answers 301 only once the update carrying it publishes.
+import { PAGE_BLOCKS } from "@/lib/config/constants";
 import { liveSections } from "./pipeline/compose";
 import type { FaqEntry } from "./pipeline/write";
 import { generateStore } from "./store";
@@ -30,11 +31,11 @@ export function withMerged(own: string, merged: readonly string[]): string {
   return block === "" ? out : at === -1 ? `${out.trimEnd()}\n\n${block}\n` : `${out.slice(0, at)}${block}\n\n${out.slice(at)}`;
 }
 
-/** The live page an update refreshes with each of `merges` still live folded in, their questions after its own, and the
- *  addresses it now carries with the version copied from each, which its publish answers 301 while that version serves. */
+/** The live page an update refreshes with each of `merges` still live folded in, their questions after its own (one past the
+ *  FAQ's six as its own section), and the addresses it carries with the version copied, 301 while that version serves. */
 export async function mergedLive(siteId: string, merges: readonly string[], own: { markdown: string; faq: FaqEntry[] }): Promise<{ markdown: string; faq: FaqEntry[]; merged?: { url: string; draftId: string }[] }> {
   const live = (await Promise.all(merges.map(async (url) => ({ url, version: await generateStore().liveVersionAt(siteId, url) })))).flatMap(({ url, version }) => ((version?.draft.body_md ?? "").trim() === "" ? [] : [{ url, draftId: version!.draft.id, markdown: version!.draft.body_md!, faq: faqIn(version!.draft.meta as Record<string, unknown> | null) }]));
   const asked = new Set(own.faq.map((entry) => keyOf(entry.question)));
-  const faq = [...own.faq, ...live.flatMap((page) => page.faq).filter((entry) => !asked.has(keyOf(entry.question)) && asked.add(keyOf(entry.question)))];
-  return live.length === 0 ? own : { markdown: withMerged(own.markdown, live.map((page) => page.markdown)), faq, merged: live.map(({ url, draftId }) => ({ url, draftId })) };
+  const more = live.flatMap((page) => page.faq).filter((entry) => !asked.has(keyOf(entry.question)) && asked.add(keyOf(entry.question))), room = Math.max(0, PAGE_BLOCKS.faq.max - own.faq.length);
+  return live.length === 0 ? own : { markdown: withMerged(own.markdown, [...live.map((page) => page.markdown), more.slice(room).map((entry) => `## ${entry.question}\n\n${entry.answer}`).join("\n\n")]), faq: [...own.faq, ...more.slice(0, room)], merged: live.map(({ url, draftId }) => ({ url, draftId })) };
 }

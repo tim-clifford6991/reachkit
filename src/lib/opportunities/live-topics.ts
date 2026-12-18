@@ -358,7 +358,7 @@ export function livePairs(twinOf: (page: LivePageText, o: Opportunity) => boolea
   return (a, b) => twinOf(text(a), titled(b)) || twinOf(text(b), titled(a));
 }
 
-/** A draft of a page's update that is not yet live. */
+/** A draft of a page's update that is not yet live; a merge update stopped for review holds too, so it is not paid for again each hour. */
 const PENDING = ["generating", "in_review", "approved", "publishing"];
 
 async function defaultDeps(): Promise<LiveTopicDeps> {
@@ -415,10 +415,10 @@ async function defaultDeps(): Promise<LiveTopicDeps> {
             .gte("created_at", firstLive.toISOString()),
           store.profileForSite(siteId),
           store.topTens([...new Set(held.map((address) => address.opportunity.scanId))]),
-          db.from<{ opportunities: { target_ref: string | null } | null }>("drafts").select("opportunities(target_ref)").eq("site_id", siteId).in("state", PENDING),
+          db.from<{ state: string; opportunities: { target_ref: string | null; evidence: { shortfall?: { cause?: string } } | null } | null }>("drafts").select("state, opportunities(target_ref, evidence)").eq("site_id", siteId).in("state", [...PENDING, "needs_attention"]),
         ]);
         if (pending.error !== null) throw new Error(`live-topics: reading drafts: ${pending.error.message}`);
-        const updating = new Set((pending.data ?? []).flatMap((row) => (row.opportunities?.target_ref == null ? [] : [canonicalUrl(row.opportunities.target_ref)])));
+        const updating = new Set((pending.data ?? []).flatMap((row) => (row.opportunities?.target_ref == null || (row.state === "needs_attention" && row.opportunities.evidence?.shortfall?.cause !== "merge") ? [] : [canonicalUrl(row.opportunities.target_ref)])));
         if (scans.error !== null) throw new Error(`live-topics: reading ranked keywords: ${scans.error.message}`);
         const market = site?.stored.current ?? null, twinOf = liveQuestion({ topTens: topTenUrls, shown: shownFor(held.map((address) => ({ search: address.opportunity.targetQuery, reading: address.versions[0]!.search_reading }))), market, brandTokens: profile?.brandTokens ?? [] });
         const topTens = await store.topTenRows([...new Set(held.map((address) => address.opportunity.scanId))]);

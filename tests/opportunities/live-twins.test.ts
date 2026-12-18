@@ -8,7 +8,7 @@ const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 vi.mock("next/cache", () => ({ revalidateTag: () => undefined }));
 
-import { withMerged } from "@/lib/generate/merged";
+import { mergedLive, withMerged } from "@/lib/generate/merged";
 import { choose } from "@/lib/opportunities/choose";
 import { publish } from "@/lib/publish/attempt";
 import { liveQuestion, oneHead } from "@/lib/opportunities/cluster";
@@ -65,6 +65,10 @@ describe("live twins", () => {
     const update = db.rows("opportunities").find((o) => o.family === "improve" && o.target_ref === A);
     expect(update?.evidence).toMatchObject({ merges: [B], shortfall: { kind: "due", cause: "merge" } });
 
+    const six = [1, 2, 3, 4, 5, 6].map((n) => ({ question: `A question ${n}?`, answer: `A answer ${n}.` })), three = [1, 2, 3].map((n) => ({ question: `B question ${n}?`, answer: `B answer ${n}.` }));
+    db.seed("drafts", db.rows("drafts").map((d) => (d.id === "dB" ? { ...d, meta: { faq: three } } : d)));
+    const sixAndThree = await mergedLive("s1", [B], { markdown: A_BODY, faq: six });
+    expect([three.every(({ answer }) => sixAndThree.markdown.includes(answer)), sixAndThree.faq.length, sixAndThree.merged]).toEqual([true, 6, [{ url: B, draftId: "dB" }]]);
     const body = withMerged(A_BODY, [B_BODY]);
     for (const kept of ["## Plans", "| Starter | $29 |", "## What a plan includes", "- Weekly reports", "ten prompts a month"]) expect(body).toContain(kept);
     expect(body.trimEnd().endsWith("Pick the plan that fits.")).toBe(true);
@@ -102,9 +106,12 @@ describe("live twins", () => {
     expect(db.rows("publications").every((p) => p.unpublished_at === null)).toBe(true);
   });
 
-  it("holds a pair while an update of one is in review", async () => {
-    db.seed("opportunities", [...db.rows("opportunities"), { ...row("oU", "ai visibility pricing"), status: "open", target_ref: B }]);
-    db.seed("drafts", [...db.rows("drafts"), { id: "dU", site_id: "s1", opportunity_id: "oU", state: "in_review", transitions: [], meta: {}, body_md: "" }]);
+  it.each([
+    ["an update of one is in review", "in_review", undefined],
+    ["a merge update of one stopped for review, so it is not planned and paid for again", "needs_attention", { shortfall: { kind: "due", cause: "merge" } }],
+  ])("holds a pair while %s", async (_, state, evidence) => {
+    db.seed("opportunities", [...db.rows("opportunities"), { ...row("oU", "ai visibility pricing"), status: "done", target_ref: B, ...(evidence === undefined ? {} : { evidence }) }]);
+    db.seed("drafts", [...db.rows("drafts"), { id: "dU", site_id: "s1", opportunity_id: "oU", state, transitions: [], meta: {}, body_md: "" }]);
     const held = await retireOffTopicPages({ now: AT });
     expect([held.merged, held.twins.map((twin) => twin.why)]).toEqual([[], ["draft_in_review"]]);
   });
