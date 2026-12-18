@@ -1,30 +1,10 @@
-// SPEC §7 (issue 1485) — the live pages, re-checked against the rival rules.
-//
-// Found live: content.reachkit.app/profound-alternatives set Profound's free
-// trial out as the product, cited a reviewer's "$99" beside Profound's own
-// pricing page, and its FAQ said Profound has no free tier. The rules that
-// would have stopped it are new (`./rules/rivals.ts`): a rival's claim keeps
-// its plan and its own page, and nothing is denied of a
-// rival that no source denies (`rival_claim`).
-//
-// A page written before them is read again here, **from its own row** — the
-// body, the FAQ beside it and the market facts its pack recorded, each with
-// the rival it is from or about. Nothing is fetched and no model is asked:
-// 0¢. A page that fails is withdrawn through `unpublish()`, the same edge
-// the customer's own stop takes, by the system actor `content/recheck`; at a
-// hosted address the edge then answers 410, as for any page taken down
-// (issue 1458). It is never left live with a false rival claim, and it is
-// never corrected by a direct row edit (ADR-080).
-//
-// A page the customer edited is theirs: its words are read by the rules
-// when they save it, and not here.
-//
-// A page written since carries `meta.rivalScope`: the battery that let it
-// through already asked both rules of it, so it is not read again.
-import { restWithdrawn } from "@/lib/publish/take-down/standing";
+// SPEC §7 *Live pages re-checked hourly*: a live page written before the rival rules is read again from its own row,
+// at 0¢. A sentence that breaks them is removed, alone, in a new version at the same address through the fact-change
+// correction (never a row edit, ADR-080); the page is never taken down for it. A page the customer edited is theirs,
+// and one written since carries `meta.rivalScope`: the battery already asked both rules of it.
 import type { MarketFactRead } from "./rules/brief";
 import { checkRivalNegative, checkRivalScope, namedRivals, type NamedRival } from "./rules/rivals";
-import { withoutReferenceLists } from "./rules/text";
+import { sentencesOf, withoutReferenceLists } from "./rules/text";
 import type { RuleFailure } from "./rules/types";
 
 /** What `meta.rivalScope` holds on a page the rival rules of issue 1485
@@ -39,10 +19,6 @@ export interface StoredLivePage {
   faq: readonly { question: string; answer: string }[];
   rivals: readonly NamedRival[];
   marketFacts: readonly MarketFactRead[];
-  /** The older versions still live at the same address, which the newest
-   *  replaced. A withdrawal takes them too: otherwise the address would
-   *  serve the version before. */
-  olderVersions?: readonly string[];
 }
 
 /** What the two rules find on a stored page. Pure. */
@@ -114,49 +90,80 @@ export function storedLivePage(row: {
   };
 }
 
+/** One failing claim's span, removed alone: the sentence, or its whole line where nothing else stands there. */
+export interface ClaimSpan {
+  place: "body" | "answer";
+  text: string;
+}
+
+const BARE_LINE = /^[ \t]*(?:[-*+>]|\d+[.)])?[ \t]*$/;
+const TABLE_ROW = /^[ \t]*\|.*\|[ \t]*$/;
+
+/** The least that takes the failing sentence out: a prose sentence, its whole line where nothing else stands there, or
+ *  in a table or list the one cell or item that fails on its own, so every row and item stays listed. */
+function spanIn(page: StoredLivePage, markdown: string, sentence: string): string | null {
+  const raw = sentencesOf(withoutReferenceLists(markdown)).find((each) => each.text === sentence)?.raw.trim();
+  if (raw === undefined || raw === "" || !markdown.includes(raw)) return null;
+  if (raw.includes("\n")) {
+    const alone = (text: string) => text.trim() !== "" && recheckLivePage({ ...page, markdown: text, faq: [] }).length > 0;
+    for (const line of raw.split("\n")) {
+      const cell = TABLE_ROW.test(line) ? line.split("|").slice(2, -1).find(alone) : alone(line) ? `${line}\n` : undefined;
+      if (cell !== undefined && markdown.includes(cell)) return cell;
+    }
+    return null;
+  }
+  const line = markdown.split("\n").find((each) => each.includes(raw));
+  if (line !== undefined && BARE_LINE.test(line.replace(raw, ""))) return markdown.includes(`${line}\n`) ? `${line}\n` : line;
+  return markdown.includes(` ${raw}`) ? ` ${raw}` : raw;
+}
+
+/** The spans whose removal leaves the page passing both rules, or `null` where a failing sentence cannot be found. Pure. */
+export function failingClaims(page: StoredLivePage): ClaimSpan[] | null {
+  const spans: ClaimSpan[] = [];
+  let { markdown, faq } = page;
+  // Each rule names its first failing sentence, so the page is read again after each removal.
+  for (let round = 0; round < 20; round++) {
+    const failure = recheckLivePage({ ...page, markdown, faq })[0];
+    if (failure === undefined) return spans;
+    const sentence = failure.detail !== undefined && "sentence" in failure.detail ? failure.detail.sentence : undefined;
+    if (sentence === undefined) return null;
+    const body = spanIn(page, markdown, sentence);
+    const answer = body === null ? faq.map((pair) => spanIn(page, pair.answer, sentence)).find((text) => text !== null) ?? null : null;
+    // The correction swaps each span in the live words, so one that only a removal created is not used.
+    if (body !== null ? !page.markdown.includes(body) : answer !== null && !page.faq.some((pair) => pair.answer.includes(answer))) return null;
+    if (body !== null) markdown = markdown.split(body).join("");
+    else if (answer !== null) faq = faq.map((pair) => ({ ...pair, answer: pair.answer.split(answer).join("") }));
+    else return null;
+    spans.push({ place: body !== null ? "body" : "answer", text: (body ?? answer)! });
+  }
+  return null;
+}
+
 export interface RecheckOutcome {
   checked: number;
-  /** Each page taken down, by address, with the rules it failed. */
-  withdrawn: { draftId: string; liveUrl: string; rules: string[] }[];
-  /** A page that failed and whose unpublish did not complete: still live,
-   *  and read again on the next tick. */
-  stillLive: string[];
+  /** Each failing page, by address, with its correction's outcome. */
+  corrected: { liveUrl: string; outcome: string }[];
 }
 
 export interface RecheckDeps {
   livePages: () => Promise<StoredLivePage[]>;
-  withdraw: (draftId: string, at: Date) => Promise<boolean>;
-  /** Rests the topics the withdrawn drafts were written for until `until`
-   *  (issue 1549). */
-  rest?: (draftIds: readonly string[], until: Date) => Promise<void>;
+  /** Enters a new version with only these spans removed; returns the outcome. */
+  correct: (page: StoredLivePage, spans: readonly ClaimSpan[], at: Date) => Promise<string>;
 }
 
-/** Every live page read again, and each that fails withdrawn. A failed
- *  read withdraws nothing; a failed withdrawal is read again next time. */
-export async function withdrawFailingPages(a: { now: Date; deps?: RecheckDeps }): Promise<RecheckOutcome> {
+/** Every live page read again, and each that fails corrected. A failed read changes nothing; one correction is tried
+ *  per live version, so a version set aside is not bought again each hour. */
+export async function correctFailingPages(a: { now: Date; deps?: RecheckDeps }): Promise<RecheckOutcome> {
   const deps = a.deps ?? (await defaultDeps());
   const pages = await deps.livePages();
-  const outcome: RecheckOutcome = { checked: pages.length, withdrawn: [], stillLive: [] };
+  const outcome: RecheckOutcome = { checked: pages.length, corrected: [] };
   for (const page of pages) {
-    const failed = recheckLivePage(page);
-    if (failed.length === 0) continue;
-    const rules = failed.map((failure) => failure.rule);
-    let down = await deps.withdraw(page.draftId, a.now);
-    for (const older of page.olderVersions ?? []) down = (await deps.withdraw(older, a.now)) && down;
-    if (down) outcome.withdrawn.push({ draftId: page.draftId, liveUrl: page.liveUrl, rules });
-    else outcome.stillLive.push(page.liveUrl);
-    // Issue 1549: the page is down, so its topic is not left `queued`; it
-    // rests as a stopped one does and may be written again under the rules.
-    if (down && deps.rest !== undefined) await restWithdrawn({ rest: deps.rest }, [page.draftId, ...(page.olderVersions ?? [])], a.now);
+    if (recheckLivePage(page).length === 0) continue;
+    const spans = failingClaims(page);
+    const done = spans === null ? "left:not_found" : await deps.correct(page, spans, a.now).catch((error: unknown) => `left:${error instanceof Error ? error.message : "error"}`);
+    outcome.corrected.push({ liveUrl: page.liveUrl, outcome: done });
   }
-  console.log(
-    JSON.stringify({
-      event: "live_rival_recheck",
-      checked: outcome.checked,
-      withdrawn: outcome.withdrawn.map((page) => ({ url: page.liveUrl, rules: page.rules })),
-      stillLive: outcome.stillLive,
-    })
-  );
+  console.log(JSON.stringify({ event: "live_rival_recheck", ...outcome }));
   return outcome;
 }
 
@@ -170,10 +177,8 @@ interface LiveRow {
 
 async function defaultDeps(): Promise<RecheckDeps> {
   const { publishDb } = await import("@/lib/publish/db");
-  const { unpublish } = await import("@/lib/publish/attempt/unpublish");
-  const { restTopicsOfDrafts } = await import("@/lib/publish/attempt/take-down");
+  const siteOf = new Map<string, string>();
   return {
-    rest: restTopicsOfDrafts,
     async livePages() {
       const db = publishDb();
       const live = await db
@@ -189,18 +194,16 @@ async function defaultDeps(): Promise<RecheckDeps> {
         const stored = site.data?.[0]?.competitors;
         competitors.set(siteId, Array.isArray(stored) ? stored.filter((rival): rival is string => typeof rival === "string") : []);
       }
-      // An address's newest version is the one it serves; an older one live
-      // at the same address is a version a refresh already replaced.
+      // An address's newest version is the one it serves.
       const newest = new Map<string, LiveRow>();
-      const versions = new Map<string, string[]>();
       for (const row of live.data) {
         if (row.live_url === null) continue;
-        versions.set(row.live_url, [...(versions.get(row.live_url) ?? []), row.draft_id]);
         const held = newest.get(row.live_url);
         if (held === undefined || row.published_at > held.published_at) newest.set(row.live_url, row);
       }
       return [...newest.values()].flatMap((row) => {
         if (row.live_url === null || row.drafts === null) return [];
+        siteOf.set(row.draft_id, row.site_id);
         const page = storedLivePage({
           draftId: row.draft_id,
           liveUrl: row.live_url,
@@ -208,15 +211,28 @@ async function defaultDeps(): Promise<RecheckDeps> {
           meta: row.drafts.meta,
           competitors: competitors.get(row.site_id) ?? [],
         });
-        if (page === null) return [];
-        const older = (versions.get(row.live_url) ?? []).filter((draftId) => draftId !== row.draft_id);
-        return [older.length === 0 ? page : { ...page, olderVersions: older }];
+        return page === null ? [] : [page];
       });
     },
-    async withdraw(draftId, at) {
-      const result = await unpublish({ draftId, by: { kind: "system", job: "content/recheck" }, at });
-      // `unreachable` took the edge too: the page is no longer live here.
-      return result.ok;
+    async correct(page, spans, at) {
+      const siteId = siteOf.get(page.draftId)!;
+      const { generateStore } = await import("./store");
+      const store = generateStore();
+      const live = await store.liveVersionAt(siteId, page.liveUrl);
+      if (live === null || live.draft.id !== page.draftId) return "left:moved";
+      const tried = await publishDb().from<{ from: string | null }>("drafts").select("from:meta->correction->>from").eq("site_id", siteId).eq("opportunity_id", live.draft.opportunity_id);
+      if (tried.error !== null) throw new Error(tried.error.message);
+      if ((tried.data ?? []).some((row) => row.from === page.draftId)) return "left:tried";
+      const [{ opportunityById }, { siteLocale }, { siteSets }, { correctPage }] = await Promise.all([import("@/lib/opportunities"), import("@/lib/locale/site"), import("./recheck"), import("@/lib/fact-changes/correct")]);
+      const [site, report, opportunity, locale] = await Promise.all([store.siteFacts(siteId), store.latestReport(siteId), opportunityById(live.draft.opportunity_id), siteLocale(siteId)]);
+      if (site === null || report === null || opportunity === null) return "left:no_site";
+      const meta = (live.draft.meta ?? {}) as { heading?: unknown; description?: unknown };
+      const words = { title: live.draft.title ?? "", heading: typeof meta.heading === "string" ? meta.heading : null, description: typeof meta.description === "string" ? meta.description : null, faq: page.faq, body: page.markdown };
+      // A removal is a swap to nothing, so no call is made: 0¢.
+      const mentions = spans.map((span) => ({ ...span, set: "rival_claim", fix: { swap: "" } }));
+      const world = { ...(await siteSets(siteId, site, report)), opportunity, now: at };
+      const done = await correctPage({ siteId, scanId: report.scanId, url: page.liveUrl, live, words, mentions, changes: [], world, language: locale.language, locale, now: at, priorCents: 0, windowless: true });
+      return done.outcome;
     },
   };
 }

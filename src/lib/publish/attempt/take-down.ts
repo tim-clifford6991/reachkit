@@ -167,24 +167,6 @@ async function draftsOf(ids: readonly string[]): Promise<DraftRow[]> {
   return error !== null || data === null ? [] : data;
 }
 
-/** The topics of pages the system withdrew (`content/recheck`) rest as a stopped one's do, never left `queued`, which
- *  would hold their search and cluster for ever. */
-export async function restTopicsOfDrafts(draftIds: readonly string[], until: Date): Promise<void> {
-  await restTopics(await opportunitiesOf(draftIds), until);
-}
-
-/** The topics of pages withdrawn as off the site's topic are dismissed, never left `queued`. */
-export async function dismissTopicsOfDrafts(draftIds: readonly string[]): Promise<void> {
-  const ids = await opportunitiesOf(draftIds);
-  if (ids.length === 0) return;
-  const { error } = await publishDb()
-    .from<{ id: string }>("opportunities")
-    .update({ status: "dismissed" })
-    .in("id", [...ids])
-    .in("status", ["open", "queued"]);
-  if (error !== null) throw new Error(`take-down: dismissing topics: ${error.message}`);
-}
-
 /** The distinct rows these drafts were written for. */
 async function opportunitiesOf(draftIds: readonly string[]): Promise<string[]> {
   const drafts = await draftsOf(draftIds);
@@ -200,17 +182,6 @@ async function dropTopics(ids: readonly string[]): Promise<void> {
     .in("id", [...ids])
     .in("status", ["open", "queued", "done"]);
   if (error !== null) throw new Error(`take-down: dropping topics: ${error.message}`);
-}
-
-/** A withdrawn page's topic rests, `open` and holding its place in the unique index until the rest is over. */
-async function restTopics(ids: readonly string[], until: Date): Promise<void> {
-  if (ids.length === 0) return;
-  const { error } = await publishDb()
-    .from<{ id: string }>("opportunities")
-    .update({ status: "open", rest_until: until.toISOString(), ready: false, unready_reason: "resting" })
-    .in("id", [...ids])
-    .in("status", ["open", "queued", "done"]);
-  if (error !== null) throw new Error(`take-down: resting topics: ${error.message}`);
 }
 
 /** An unsent refresh of the address would put the page back without the customer: its draft is stopped and an

@@ -103,6 +103,8 @@ export async function correctPage(a: {
   now: Date;
   /** What this page's earlier tries spent, so its calls never pass `PAGE_CALL_C` in all. */
   priorCents: number;
+  /** A false claim goes at the next publish time, not after the customer's window. */
+  windowless?: boolean;
 }): Promise<PageOutcome> {
   const store = generateStore();
   const meta = (typeof a.live.draft.meta === "object" && a.live.draft.meta !== null ? a.live.draft.meta : {}) as Record<string, unknown>;
@@ -136,7 +138,7 @@ export async function correctPage(a: {
     // The verdict is on the battery's mended copy, so a span this correction wrote that the mending cut was never judged.
     const texts = (body: string, faq: readonly { question: string; answer: string }[]) => [body, ...faq.flatMap((pair) => [pair.question, pair.answer])].join("\u0000");
     const judged = texts(checked.patch.body_md ?? "", (checked.patch.meta as { faq?: { question: string; answer: string }[] }).faq ?? []), ours = texts(done.words.body, done.words.faq);
-    if (done.spans.some((span) => !["title", "heading", "description"].includes(span.place) && judged.split(span.to).length < ours.split(span.to).length)) return aside("repair");
+    if (done.spans.some((span) => span.to !== "" && !["title", "heading", "description"].includes(span.place) && judged.split(span.to).length < ours.split(span.to).length)) return aside("repair");
     // Only a stop the correction adds holds back its true figure; one its live page fails today too is inherited.
     const own = stoppedBy(checked);
     const liveRun = own.length === 0 ? null : await checkStoredAt0({ ...a.live.draft, rule_failures: null, hard_rule_attempts: 0 }, a.words.body, world);
@@ -145,7 +147,7 @@ export async function correctPage(a: {
     await store.patchDraft(draftId, { body_md: done.words.body, meta, claim_check: checked.patch.claim_check, rule_failures: checked.patch.rule_failures, hard_rules_passed: own.length === inherited.length, title: done.words.title, cost_cents: call.cents });
     if (own.length > inherited.length) return aside(`rules:${own.filter((rule) => !inherited.includes(rule)).join(",")}`);
     const { enterReview, publishDueAt } = await import("@/lib/publish/attempt/window");
-    const entry = await enterReview({ draftId, at: a.now });
+    const entry = await enterReview({ draftId, at: a.now, windowless: a.windowless === true });
     if (entry.kind !== "entered") return aside(entry.reason);
     entered = true;
     // The engines' date is the moment the corrected words go out; the planner's stays the live version's.

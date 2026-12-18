@@ -52,7 +52,7 @@ async function liveDestination(siteId: string): Promise<DestinationRow | null> {
 
 /** `generating → in_review`, with its window and its telling; any other state is left. With a customer or the daily
  *  re-check as `by`, it opens from `needs_attention` (SPEC §7): the stopped page now passes every hard rule. */
-export async function enterReview(a: { draftId: string; at: Date; by?: Actor; reason?: string }): Promise<ReviewEntry> {
+export async function enterReview(a: { draftId: string; at: Date; by?: Actor; reason?: string; windowless?: boolean }): Promise<ReviewEntry> {
   const by = a.by ?? OPENED_BY;
   const from = by.kind === "customer" || by.job === "draft/recheck" ? "needs_attention" : "generating";
   const draft = await machineDraftFor(a.draftId);
@@ -67,9 +67,9 @@ export async function enterReview(a: { draftId: string; at: Date; by?: Actor; re
 
   // The owner's own sites take 0 h from `OWNER_EMAILS`, never from a setting, so no customer can choose it.
   const hours = (await isOwnerSite(draft.siteId)) ? 0 : draft.governing.vetoHours > 0 ? draft.governing.vetoHours : VETO.defaultHours;
-  // A fact's correction or rewrite is no day's page and takes no date; a correction alone takes no draft-ready mail, and at 0 h goes at the next publish time.
+  // A fact's correction or rewrite is no day's page and takes no date; a correction alone takes no draft-ready mail, and at 0 h or windowless goes at the next publish time.
   const correction = draft.outside === "correction";
-  const deadline = correction && hours === 0 ? a.at : reviewDeadline(a.at, hours, draft.scheduledFor ?? null, settingsOf(draft.governing));
+  const deadline = correction && (hours === 0 || a.windowless === true) ? a.at : reviewDeadline(a.at, hours, draft.scheduledFor ?? null, settingsOf(draft.governing));
   const stamped = await publishDb()
     .from<{ id: string }>("drafts")
     .update({ veto_deadline: deadline.toISOString() })

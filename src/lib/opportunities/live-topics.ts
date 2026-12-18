@@ -5,7 +5,7 @@
 // waits while young and unjudged, is kept and refreshed where it otherwise earns (a `working` verdict, a top-30 ranked
 // keyword, an answer-engine read, or a host the weekly measurement cannot see), is merged into the live page of its
 // cluster with the most impressions (its address answering 301, `merged_into`, through the move) once it is measured, or
-// is otherwise withdrawn through `unpublish()` and answers 410. Of two live pages that pass and are one question (SPEC
+// is otherwise kept as it is: a topic is never a reason to take a page down. Of two live pages that pass and are one question (SPEC
 // §6), the one with fewer Google impressions, or the newer of a measured 0–0 pair, is merged into the other once both are
 // read. A page on the customer's own host has no 301 of ours: it stays live and is named in the run's report. A page is
 // never corrected by a row edit alone (ADR-080).
@@ -51,9 +51,6 @@ export interface LiveTopicPage {
   liveUrl: string;
   opportunity: Opportunity;
   signals: LiveSignals;
-  /** The older versions still live at the same address. A withdrawal takes
-   *  them too, or the address would serve the version before. */
-  olderVersions?: readonly string[];
   /** Google's figures over the reading window, or `null` where the page holds no reading: not measured is never 0. */
   google?: { impressions: number; clicks: number; googleCanonical?: string } | null;
   /** An update of the page is drafted and not yet live. */
@@ -93,8 +90,7 @@ export type LiveTopicVerdict =
   /** Kept for what it already earns, and planned as a refresh. */
   | { kind: "refresh"; failure: LiveTopicFailure; signals: readonly KeepSignal[] }
   /** Merged into another live page, its address answering 301 there. */
-  | { kind: "redirect"; failure: LiveTopicFailure; into: string; why: "replaced" | "same_search" | "closest" }
-  | { kind: "withdraw"; failure: LiveTopicFailure };
+  | { kind: "redirect"; failure: LiveTopicFailure; into: string; why: "replaced" | "same_search" | "closest" };
 
 /** Why the page's topic would not be chosen today, or `null` where it would. Pure. */
 export function liveTopicFailure(page: LiveTopicPage, site: LiveTopicSite): LiveTopicFailure | null {
@@ -132,7 +128,7 @@ export function keepSignals(page: LiveTopicPage, site: Pick<LiveTopicSite, "doma
 export function liveTopicVerdict(page: LiveTopicPage, site: LiveTopicSite, now: Date): LiveTopicVerdict {
   const failure = liveTopicFailure(page, site);
   if (failure === null) return { kind: "keeps" };
-  // A page Google shows is never moved, merged or withdrawn, nor by a retarget already planned: it is refreshed where it stands.
+  // A page Google shows is never moved or merged, nor by a retarget already planned: it is refreshed where it stands.
   if ((page.google?.impressions ?? 0) > 0) return { kind: "refresh", failure, signals: ["impressions", ...keepSignals(page, site)] };
   if (site.open.some((row) => isRetarget(row) && row.targetRef === page.liveUrl)) return { kind: "moving", failure };
   // Merges go into the page with more impressions; a stable sort keeps today's order where none differ.
@@ -163,7 +159,7 @@ export function liveTopicVerdict(page: LiveTopicPage, site: LiveTopicSite, now: 
   const signals = keepSignals(page, site);
   if (signals.length > 0) return { kind: "refresh", failure, signals };
   const close = sameCluster[0];
-  return close === undefined ? { kind: "withdraw", failure } : merge(close.liveUrl, "closest");
+  return close === undefined ? { kind: "keeps" } : merge(close.liveUrl, "closest");
 }
 
 /** Why two live twins are not merged; past `TWIN_MERGES_A_PASS` a twin waits for the next pass. */
@@ -231,7 +227,6 @@ export interface LiveTopicOutcome {
     into?: string;
     why?: "replaced" | "same_search" | "closest";
   }[];
-  withdrawn: { draftId: string; liveUrl: string; rule: LiveTopicFailure["rule"] }[];
   retargeted: { liveUrl: string; to: string }[];
   merged: { liveUrl: string; into: string }[];
   /** Live twins merged or held, with why. */
@@ -239,7 +234,7 @@ export interface LiveTopicOutcome {
   refreshed: string[];
   /** Pages Google shows whose planned retarget was dismissed. */
   cancelled: string[];
-  /** A page whose withdrawal, retarget or refresh did not complete: read again on the next tick. */
+  /** A page whose retarget, merge or refresh did not complete: read again on the next tick. */
   stillLive: string[];
 }
 
@@ -253,11 +248,8 @@ export interface LiveTopicDeps {
   merge: (page: LiveTopicPage, into: LiveTopicPage, at: Date) => Promise<boolean>;
   /** Writes the survivor row's absorbed searches. */
   absorb: (into: LiveTopicPage, queries: readonly string[]) => Promise<void>;
-  withdraw: (draftId: string, at: Date) => Promise<boolean>;
   /** Dismisses a planned retarget of a page Google shows. */
   cancel: (opportunityId: string) => Promise<boolean>;
-  /** Dismisses the topics the withdrawn drafts were written for. */
-  dismiss?: (draftIds: readonly string[]) => Promise<void>;
 }
 
 /** Every live page read again, and each that fails handled as its verdict
@@ -266,7 +258,7 @@ export interface LiveTopicDeps {
 export async function retireOffTopicPages(a: { now: Date; deps?: LiveTopicDeps; dry?: boolean }): Promise<LiveTopicOutcome> {
   const deps = a.deps ?? (await defaultDeps());
   const sites = await deps.sites();
-  const outcome: LiveTopicOutcome = { checked: 0, failed: [], withdrawn: [], retargeted: [], merged: [], twins: [], refreshed: [], cancelled: [], stillLive: [] };
+  const outcome: LiveTopicOutcome = { checked: 0, failed: [], retargeted: [], merged: [], twins: [], refreshed: [], cancelled: [], stillLive: [] };
   for (const site of sites) {
     const passing: LiveTopicPage[] = [];
     for (const page of site.pages) {
@@ -301,15 +293,6 @@ export async function retireOffTopicPages(a: { now: Date; deps?: LiveTopicDeps; 
         if (into === undefined || !page.hosted || !into.hosted) continue;
         if (await deps.merge(page, into, a.now)) outcome.merged.push({ liveUrl: page.liveUrl, into: into.liveUrl });
         else outcome.stillLive.push(page.liveUrl);
-      } else if (verdict.kind === "withdraw") {
-        let down = await deps.withdraw(page.draftId, a.now);
-        for (const older of page.olderVersions ?? []) down = (await deps.withdraw(older, a.now)) && down;
-        if (down) outcome.withdrawn.push({ draftId: page.draftId, liveUrl: page.liveUrl, rule: verdict.failure.rule });
-        else outcome.stillLive.push(page.liveUrl);
-        // An off-topic page's topic is not left `queued` behind an address that is gone; the page is down either way.
-        if (down && deps.dismiss !== undefined) await deps.dismiss([page.draftId, ...(page.olderVersions ?? [])]).catch((error: unknown) => {
-          console.log(JSON.stringify({ event: "withdrawn_topic_dismiss_failed", draftId: page.draftId, because: String(error) }));
-        });
       }
     }
     const twins = liveTwins(passing, site);
@@ -328,7 +311,7 @@ export async function retireOffTopicPages(a: { now: Date; deps?: LiveTopicDeps; 
       console.log(JSON.stringify({ event: "twin_absorb_failed", draftId: into.draftId, because: String(error) }));
     });
   }
-  console.log(JSON.stringify({ event: "live_topic_recheck", dry: a.dry === true, ...outcome, withdrawn: outcome.withdrawn.map((page) => ({ url: page.liveUrl, rule: page.rule })) }));
+  console.log(JSON.stringify({ event: "live_topic_recheck", dry: a.dry === true, ...outcome }));
   return outcome;
 }
 
@@ -396,8 +379,6 @@ const RECHECK = { kind: "system", job: "content/recheck" } as const;
 
 async function defaultDeps(): Promise<LiveTopicDeps> {
   const { publishDb } = await import("@/lib/publish/db");
-  const { unpublish } = await import("@/lib/publish/attempt/unpublish");
-  const { dismissTopicsOfDrafts } = await import("@/lib/publish/attempt/take-down");
   const { opportunityStore, readOpportunity, COLUMNS } = await import("./store");
   const { insertFor } = await import("./derive/persist");
   const { retargetCandidate } = await import("./retarget");
@@ -463,7 +444,7 @@ async function defaultDeps(): Promise<LiveTopicDeps> {
           const ranked = (scans.data ?? [])
             .filter((scan) => Date.parse(scan.created_at) >= since)
             .flatMap((scan) => (Array.isArray(scan.ranked) ? (scan.ranked as { url: string; position: number }[]) : []));
-          const [newest, ...older] = address.versions;
+          const newest = address.versions[0];
           return {
             draftId: newest!.draft_id,
             publicationId: newest!.id,
@@ -477,7 +458,6 @@ async function defaultDeps(): Promise<LiveTopicDeps> {
               ranked: rankedWithin(ranked, address.liveUrl),
               reads: reads.filter((row) => own.has(row.publication_id)).reduce((sum, row) => sum + row.hits, 0),
             },
-            ...(older.length === 0 ? {} : { olderVersions: older.map((version) => version.draft_id) }),
             google: googleRead(readingOf(newest!.search_reading)?.google),
             updating: updating.has(canonicalUrl(address.liveUrl)),
             ...(newest!.drafts?.title == null ? {} : { title: newest!.drafts.title }),
@@ -519,11 +499,6 @@ async function defaultDeps(): Promise<LiveTopicDeps> {
       const written = await publishDb().from<{ id: string }>("opportunities").update({ absorbed_queries: [...queries] }).eq("id", into.opportunity.id);
       if (written.error !== null && written.error !== undefined) throw new Error(written.error.message);
     },
-    async withdraw(draftId, at) {
-      const result = await unpublish({ draftId, by: RECHECK, at });
-      return result.ok;
-    },
-    dismiss: dismissTopicsOfDrafts,
     cancel: async (id) => (await opportunityStore().markDismissed(id), true),
   };
 }
