@@ -321,7 +321,7 @@ export function StartBar(p: { startAction: () => Promise<void>; refused?: Refuse
     ARMS.map((arm): [Phase, BarArm] => {
       const s = slotsOf(arm);
       const start = (
-        <form action={p.startAction}>
+        <form action={p.startAction} className="shrink-0">
           <StartButton label={copy("offer.start.priced", s)} className="min-h-11" submit />
         </form>
       );
