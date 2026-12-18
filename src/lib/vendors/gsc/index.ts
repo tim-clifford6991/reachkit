@@ -161,18 +161,18 @@ export function gscClient(account: GscAccount, send: GscSend = safeFetch, onRefu
       if (status === undefined) return null;
       return { indexed: status.verdict === "PASS", lastCrawl: typeof status.lastCrawlTime === "string" ? status.lastCrawlTime : null, ...statedOf(status) };
     },
-    /** Search Analytics over `[start, end]` (`YYYY-MM-DD`), by page and query, or by page alone, whose totals keep the
-     *  anonymised queries Google drops from rows grouped by query; a page-only row's `query` is "". */
+    /** Search Analytics over `[start, end]` (`YYYY-MM-DD`), by page and query, or by page and day, whose totals keep the
+     *  anonymised queries Google drops from rows grouped by query; a day row's `query` is "", a query row's `date` "". */
     async performance(
       siteUrl: string,
       start: string,
       end: string,
       byQuery = true
-    ): Promise<{ page: string; query: string; impressions: number; clicks: number; position: number }[] | null> {
+    ): Promise<{ page: string; query: string; date: string; impressions: number; clicks: number; position: number }[] | null> {
       const outcome = await call("analytics", `${property(siteUrl)}/searchAnalytics/query`, "POST", {
         startDate: start,
         endDate: end,
-        dimensions: byQuery ? ["page", "query"] : ["page"],
+        dimensions: byQuery ? ["page", "query"] : ["page", "date"],
         rowLimit: 25000,
       });
       if (outcome === null || !success(outcome)) return null;
@@ -181,9 +181,9 @@ export function gscClient(account: GscAccount, send: GscSend = safeFetch, onRefu
       if (!Array.isArray(rows)) return null;
       return rows.flatMap((row) => {
         const r = row as { keys?: unknown; impressions?: unknown; clicks?: unknown; position?: unknown };
-        const [page, query = ""] = Array.isArray(r.keys) ? r.keys : [];
-        if (typeof page !== "string" || typeof query !== "string" || typeof r.position !== "number") return [];
-        return [{ page, query, impressions: Number(r.impressions) || 0, clicks: Number(r.clicks) || 0, position: r.position }];
+        const [page, key = ""] = Array.isArray(r.keys) ? r.keys : [];
+        if (typeof page !== "string" || typeof key !== "string" || typeof r.position !== "number") return [];
+        return [{ page, query: byQuery ? key : "", date: byQuery ? "" : key, impressions: Number(r.impressions) || 0, clicks: Number(r.clicks) || 0, position: r.position }];
       });
     },
     /** One page's days on one search over `[start, end]`, for the history command. */

@@ -11,7 +11,7 @@
 //      An address moved or merged away in the last `RESTORE_WITHIN_D` days that holds impressions, while the page it
 //      301s to holds none, serves the version the move took down again, once (SPEC §7, the machine's `RESTORE_EARNING`),
 //      and the page it went into answers 301 to it where both are one question.
-//      An update that lost the index, or half its impressions, in its first two weekly readings is taken down, once.
+//      An update that lost the index, or half its address's Google days in its first 7 after Google crawled it, is taken down, once.
 //   4. A hosted page Google has still not crawled `UNCRAWLED_AFTER_D` days after going live is announced again, once.
 //   5. One `search_reading` per live page, assembled by
 //      `@/lib/measure/page-reading` from the newest stored report, the
@@ -35,7 +35,7 @@ import { invalidateHosted } from "./cache";
 import { addressOf, slugOf, type AddressRow } from "./moved";
 
 const DAY_MS = 86_400_000;
-const RESTORE_WITHIN_D = 90;
+const RESTORE_WITHIN_D = 90, VISITS_READ = 14;
 
 /** `destinations.search_verification`. */
 export interface SearchVerification {
@@ -65,17 +65,8 @@ interface PageRow {
   drafts: { opportunities: { acceptance: unknown; target_query: string | null } | null } | null;
 }
 
-interface ReadRow {
-  publication_id: string;
-  day: string;
-  engine: string;
-  kind: string;
-  hits: number;
-}
-
-function log(event: string, fields: Record<string, unknown>): void {
-  console.log(JSON.stringify({ event, ...fields }));
-}
+type ReadRow = { publication_id: string; day: string; engine: string; kind: string; hits: number };
+const log = (event: string, fields: Record<string, unknown>): void => console.log(JSON.stringify({ event, ...fields }));
 
 const day = (at: Date): string => at.toISOString().slice(0, 10);
 
@@ -104,8 +95,8 @@ async function readGoogle(a: {
   onRefused: (refusal: GscRefusal) => void;
   verification: SearchVerification;
   save: () => Promise<void>;
-  /** Restores the addresses Google still shows, from the week's measured totals. */
-  restore: (totals: readonly { page: string; impressions: number }[]) => Promise<void>;
+  /** Restores the addresses Google still shows, from the window's measured days. */
+  restore: (totals: readonly Day[]) => Promise<void>;
 }): Promise<Map<string, GoogleReading> | GoogleUnread> {
   const { entries, accounts } = a.pool;
   if (accounts.length < entries) log("gsc_key_unreadable", { entries, usable: accounts.length });
@@ -167,15 +158,14 @@ interface HostedRow {
 }
 
 type Week = { publication_id: string; week_start: string; reading: WeekReading };
-/** The share of its impressions a page lost between two readings; `null` where the first showed none. */
-const drop = (x?: WeekReading, y?: WeekReading): number | null => ((x?.impressions ?? 0) > 0 && y !== undefined && y.impressions !== null ? 1 - y.impressions / x!.impressions! : null);
+type Day = { page: string; date: string; impressions: number };
 const restoredBy = (transitions: unknown, last = false): boolean => Array.isArray(transitions) && (transitions as Partial<TransitionRecord>[]).slice(last ? -1 : 0).some((move) => move?.reason === RESTORE_EARNING);
 
 /** Each address moved or merged away within `RESTORE_WITHIN_D` days that Google shows, where the live page it 301s to
  *  shows nothing, serves its newest version the move took down again, and the page it went into answers 301 to it where
  *  both are one question. Then an update that cost its address the index or half its impressions gives way to the version
  *  before it. The machine refuses a second restore and a held page's move, so no page is restored beside a held one. */
-async function restoreShown(a: { siteId: string; totals: readonly { page: string; impressions: number }[]; now: Date; send?: AnnounceSend }): Promise<void> {
+async function restoreShown(a: { siteId: string; totals: readonly Day[] | null; now: Date; send?: AnnounceSend }): Promise<void> {
   const db = publishDb();
   const { data, error } = await db
     .from<HostedRow>("publications")
@@ -184,8 +174,8 @@ async function restoreShown(a: { siteId: string; totals: readonly { page: string
     .eq("destination", "hosted");
   if (error !== null || data === null) return;
   const rows: AddressRow[] = data.map((row) => ({ ...row, updates: row.drafts?.opportunities?.family === "improve" ? row.drafts.opportunities.target_ref : null }));
-  const shown = (url: string): number => a.totals.filter((row) => pageAddress(row.page) === pageAddress(url)).reduce((sum, row) => sum + row.impressions, 0);
-  const left = data.filter((row) => row.live_url !== null && row.unpublished_at !== null && Date.parse(row.unpublished_at) >= a.now.getTime() - RESTORE_WITHIN_D * DAY_MS);
+  const shown = (url: string): number => (a.totals ?? []).filter((row) => pageAddress(row.page) === pageAddress(url)).reduce((sum, row) => sum + row.impressions, 0);
+  const left = data.filter((row) => a.totals !== null && row.live_url !== null && row.unpublished_at !== null && Date.parse(row.unpublished_at) >= a.now.getTime() - RESTORE_WITHIN_D * DAY_MS);
   const by = { kind: "system", job: "weekly/refresh" } as const, holdAt = await holdsOf(a.siteId);
   // An address a restore changed this pass is read again next week, from its new rows.
   const changed = new Set<string>();
@@ -225,22 +215,27 @@ async function restoreShown(a: { siteId: string; totals: readonly { page: string
     const back = await transition(version.draft_id, "published", by, { at: a.now, reason: RESTORE_EARNING, earning: { impressions, restoredBefore: restoredAt(slug) } });
     if (back.ok) await serve(slug, version, holder, impressions);
   }
-  // An update whose first two readings lost what its address held before, and whose newest still does.
-  const { data: weeks } = await db.from<Week>("publication_weeks").select("publication_id, week_start, reading").eq("site_id", a.siteId).not("reading", "is", null).order("week_start", { ascending: true });
-  const readAt = (id: string, start: string): WeekReading | undefined => (weeks ?? []).find((week) => week.publication_id === id && week.week_start === start)?.reading;
+  // An update whose first 7 complete days after Google's first counted crawl of it (or 3 days after it went live) lost what its
+  // address held the 7 days before, at least `VISITS_READ`: Search Console's days, or counted Google visits where it was not read.
+  const [{ data: weeks }, { data: reads }] = await Promise.all([db.from<Week>("publication_weeks").select("publication_id, week_start, reading").eq("site_id", a.siteId).not("reading", "is", null).order("week_start", { ascending: true }), db.from<ReadRow>("publication_reads").select("publication_id, day, engine, kind, hits").eq("site_id", a.siteId).eq("engine", "google")]);
+  const days = a.totals?.map((row) => ({ slug: slugOf(row.page), at: Date.parse(row.date), n: row.impressions })) ?? (reads ?? []).filter((row) => row.kind === "referral").map((row) => ({ slug: slugOf(data.find((page) => page.id === row.publication_id)?.live_url ?? ""), at: Date.parse(row.day), n: row.hits }));
+  // Search Console's newest day is its last complete one; a counted day is complete once it has passed.
+  const through = a.totals === null ? Date.parse(day(a.now)) : Math.max(0, ...days.map((row) => row.at + DAY_MS));
   for (const slug of new Set(live.map((row) => slugOf(row.live_url!)))) {
     const [update, before] = live.filter((row) => slugOf(row.live_url!) === slug);
     if (slug === null || before === undefined || changed.has(slug)) continue;
-    const was = (weeks ?? []).filter((week) => week.publication_id === before.id && week.week_start < update!.published_at!).at(-1), after = (weeks ?? []).filter((week) => week.publication_id === update!.id);
-    // An impressions drop counts only at twice the median drop, over the same two weeks, of the pages not updated between them.
-    const lost = (now: Week): boolean => {
-      const base = [...new Set((weeks ?? []).map((week) => week.publication_id))].filter((id) => id !== before.id && id !== update!.id).map((id) => drop(readAt(id, was!.week_start), readAt(id, now.week_start))).filter((d): d is number => d !== null).sort((x, y) => x - y);
-      const own = drop(was!.reading, now.reading);
-      return (was!.reading.indexed === true && now.reading.indexed === false) || (own !== null && own >= 0.5 && base.length > 0 && own >= base[(base.length - 1) >> 1]! + base[base.length >> 1]!);
-    };
-    if (was === undefined || !after.slice(0, 2).some(lost) || !lost(after.at(-1)!)) continue;
-    const down = await transition(update!.draft_id, "unpublished", by, { at: a.now, reason: RESTORE_EARNING, earning: { impressions: was.reading.impressions, restoredBefore: restoredAt(slug) } });
-    if (down.ok) await serve(slug, update!, undefined, was.reading.impressions, true);
+    const went = Date.parse(update!.published_at!.slice(0, 10)), crawls = (reads ?? []).filter((row) => row.publication_id === update!.id && row.kind === "crawl").map((row) => Date.parse(row.day));
+    const crawled = crawls.length > 0 ? Math.min(...crawls) : went + 3 * DAY_MS, done = crawled + 8 * DAY_MS <= through, ready = done && went - 7 * DAY_MS >= Date.parse(day(a.now)) - SEARCH_READING_WINDOW_D * DAY_MS;
+    const sum = (s: string | null, from: number): number => days.filter((row) => row.slug === s && row.at >= from && row.at < from + 7 * DAY_MS).reduce((n, row) => n + row.n, 0);
+    const held = sum(slug, went - 7 * DAY_MS), loss = (s: string | null): number | null => (ready && sum(s, went - 7 * DAY_MS) >= VISITS_READ ? 1 - sum(s, crawled + DAY_MS) / sum(s, went - 7 * DAY_MS) : null);
+    // A loss counts only at twice the median loss, over the same days, of the site's other addresses.
+    const own = loss(slug), base = [...new Set(days.map((row) => row.slug))].filter((s) => s !== slug).map(loss).filter((d): d is number => d !== null).sort((x, y) => x - y);
+    const was = (weeks ?? []).filter((week) => week.publication_id === before.id && week.week_start < update!.published_at!).at(-1), now = (weeks ?? []).filter((week) => week.publication_id === update!.id).at(-1);
+    // Said once, the week its 14 days complete: too few reads before it, or days older than the window kept.
+    if (done && crawled + 15 * DAY_MS > through && own === null) log("search_engine_restore_unread", { siteId: a.siteId, address: update!.live_url, reason: ready ? "few_reads" : "window_passed", reads: held, floor: VISITS_READ, searchConsole: a.totals !== null });
+    if (!(was?.reading.indexed === true && now?.reading.indexed === false) && !(own !== null && own >= 0.5 && base.length > 0 && own >= base[(base.length - 1) >> 1]! + base[base.length >> 1]!)) continue;
+    const down = await transition(update!.draft_id, "unpublished", by, { at: a.now, reason: RESTORE_EARNING, earning: { impressions: held, restoredBefore: restoredAt(slug) } });
+    if (down.ok) await serve(slug, update!, undefined, held, true);
   }
 }
 
@@ -269,11 +264,12 @@ export async function readSearchEngines(a: { siteId: string; now: Date; deps?: S
     let google: Map<string, GoogleReading> | GoogleUnread = "not_in_property";
     let refusal: GscRefusal | undefined;
     const siteUrl = host === null || host === "" ? null : `https://${host}/`;
+    // A failed restore leaves the week's Google reading standing; a host Search Console did not read restores from counted visits.
+    let restored = false;
+    const restore = (totals: readonly Day[] | null): Promise<void> => ((restored = true), restoreShown({ siteId: a.siteId, totals, now: a.now, ...(deps.announce === undefined ? {} : { send: deps.announce }) }).catch((error: unknown) => log("search_engine_restore_failed", { siteId: a.siteId, message: String(error) })));
     if (destination !== undefined && siteUrl !== null) {
       const verification: SearchVerification = { ...(destination.search_verification ?? {}) };
-      const save = async (): Promise<void> => {
-        await db.from("destinations").update({ search_verification: verification }).eq("id", destination.id);
-      };
+      const save = async (): Promise<void> => void (await db.from("destinations").update({ search_verification: verification }).eq("id", destination.id));
       google = await readGoogle({
         siteUrl,
         pages: pages.filter((page) => page.live_url.startsWith(siteUrl)).map((page) => ({ url: page.live_url, search: searchOf(page) })),
@@ -283,10 +279,10 @@ export async function readSearchEngines(a: { siteId: string; now: Date; deps?: S
         onRefused: (last) => (refusal = last),
         verification,
         save,
-        // A failed restore leaves the week's Google reading standing.
-        restore: (totals) => restoreShown({ siteId: a.siteId, totals, now: a.now, ...(deps.announce === undefined ? {} : { send: deps.announce }) }).catch((error: unknown) => log("search_engine_restore_failed", { siteId: a.siteId, message: String(error) })),
+        restore,
       }).catch((): GoogleUnread => "performance_unread");
     }
+    if (destination !== undefined && !restored) await restore(null);
     const googleOf = (page: PageRow & { live_url: string }): GoogleReading | null => {
       if (page.destination !== "hosted") return null;
       if (typeof google === "string") return { unread: google };
