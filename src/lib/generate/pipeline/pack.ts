@@ -100,7 +100,7 @@ export interface PackLivePage {
   /** The search a page of ours was written to, kept as the question of a duplicate folded into it as its update. */
   search?: string;
   /** The type the live page of ours was written as, where it is known. */ type?: string;
-  /** SPEC §6: the live addresses merged into it, whose sections it holds and which answer 301 once it publishes. */ merged?: string[];
+  /** SPEC §6: the live addresses merged into it, whose sections it holds and which answer 301 once it publishes while still serving that version. */ merged?: { url: string; draftId: string }[];
 }
 
 /** One subtopic the pages above an update cover and it does not (issue

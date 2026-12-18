@@ -34,6 +34,8 @@ export async function moveAddress(a: {
   by: Actor;
   /** The old page went into `to`, a page for its own search, so each row left there names `to` (`merged_into`). */
   merge?: boolean;
+  /** The version the merge copied: an address serving a newer one stays, so none of its sections leaves the site. */
+  version?: string;
 }): Promise<boolean> {
   try {
     const fromSlug = slugOf(a.from);
@@ -54,6 +56,7 @@ export async function moveAddress(a: {
       .eq("destination", "hosted");
     if (rows.error !== null || rows.data === null) throw new Error(rows.error?.message ?? "no rows");
     const left = rows.data.filter((row) => row.id !== a.to.publicationId && isLive(row) && slugOf(row.live_url ?? "") === fromSlug), kept: Row[] = [];
+    if (a.version !== undefined && left.length > 0 && [...left].sort((x, y) => (y.published_at ?? "").localeCompare(x.published_at ?? ""))[0]!.draft_id !== a.version) return false;
     if (left.length > 0) invalidateHosted({ siteId }); // applied when the request ends, after these writes; no throw skips it
     for (const row of left) {
       // The machine first, so a refused move leaves the address serving; a draft down from an earlier try still gets its row.

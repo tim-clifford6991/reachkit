@@ -258,7 +258,7 @@ export async function retireOffTopicPages(a: { now: Date; deps?: LiveTopicDeps; 
     // a survivor whose update is already written waits for it.
     const fold = async (page: LiveTopicPage, into: LiveTopicPage): Promise<void> => {
       const open = site.open.find((row) => row.family === "improve" && row.targetRef === into.liveUrl);
-      if (into.updating === true || !pastRefreshFloor(page.signals.publishedAt, a.now) || (open === undefined && !pastRefreshFloor(into.signals.publishedAt, a.now))) return;
+      if (page.updating === true || into.updating === true || !pastRefreshFloor(page.signals.publishedAt, a.now) || (open === undefined && !pastRefreshFloor(into.signals.publishedAt, a.now))) return;
       if (await deps.merge(page, into, open, a.now)) outcome.merged.push({ liveUrl: page.liveUrl, into: into.liveUrl });
       else outcome.stillLive.push(page.liveUrl);
     };

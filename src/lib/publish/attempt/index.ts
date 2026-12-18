@@ -150,8 +150,8 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
   // SPEC §7: a moved page leaves its old address, which answers 301, and its linkers are planned an update; only where
   // it did publish elsewhere, since WordPress keeps the post's address. SPEC §6: each page merged into it, and carried
   // by its pack, answers 301 here from now.
-  const merged = a.destination === "hosted" ? ((page.meta.pack as { live?: { merged?: string[] } | null } | undefined)?.live?.merged ?? []) : [];
-  const moves = [...(page.moveTo !== undefined && page.updateOf !== undefined && liveUrl?.endsWith(`/${page.moveTo}`) === true ? [{ from: page.updateOf }] : []), ...merged.map((from) => ({ from, merge: true }))];
+  const merged = a.destination === "hosted" ? ((page.meta.pack as { live?: { merged?: { url: string; draftId: string }[] } | null } | undefined)?.live?.merged ?? []) : [];
+  const moves = [...(page.moveTo !== undefined && page.updateOf !== undefined && liveUrl?.endsWith(`/${page.moveTo}`) === true ? [{ from: page.updateOf }] : []), ...merged.map(({ url, draftId }) => ({ from: url, merge: true, version: draftId }))];
   if (liveUrl !== null) for (const move of moves) await (await import("./move")).moveAddress({ ...move, to: { publicationId: claimed.publicationId, url: liveUrl }, at, by: a.by });
 
   await transition(a.draftId, "published", a.by, {
@@ -163,7 +163,7 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
   // SPEC §7: engines are told once which addresses changed, a move's old one with its new; hosted only, never failing delivery.
   if (a.destination === "hosted" && liveUrl !== null) {
     const { announceForDraft } = await import("../destinations/hosted/announce");
-    await announceForDraft({ draftId: a.draftId, urls: [...(page.updateOf === undefined ? [] : [page.updateOf]), ...merged, liveUrl], ...(a.announce === undefined ? {} : { send: a.announce }) });
+    await announceForDraft({ draftId: a.draftId, urls: [...(page.updateOf === undefined ? [] : [page.updateOf]), ...merged.map((page) => page.url), liveUrl], ...(a.announce === undefined ? {} : { send: a.announce }) });
   }
 
   return {

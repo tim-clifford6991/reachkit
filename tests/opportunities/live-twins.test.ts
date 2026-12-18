@@ -27,6 +27,7 @@ const read = (impressions: number, clicks = 1) => ({ at: "2026-11-16T05:00:00.00
 const reason = (google: unknown) => ({ at: "2026-11-16T05:00:00.000Z", google });
 const A_BODY = ":::answer\nPlans start at $29.\n:::\n\n:::takeaways\n- Plans start at $29.\n:::\n\n## Plans\n\n| Plan | Price |\n|---|---|\n| Starter | $29 |\n\n## Free tier\n\nThere is a free tier.\n\nPick the plan that fits.";
 const B_BODY = ":::answer\nEvery plan tracks prompts.\n:::\n\n## What a plan includes\n\n- Prompt tracking\n- Weekly reports\n\n## Free tier\n\nThere is a free tier with ten prompts a month.\n\nStart free.";
+const READY = { site_id: "s1", transitions: [], hard_rules_passed: true, publishable_since: null, veto_deadline: null, approved_at: null, state: "approved", title: "AI search visibility pricing" };
 const OPEN_GUARDS = { claimRecheckOutstanding: async () => false, outstandingMatch: async () => null, reachKitStopped: async () => false, isPublishingOn: async () => true, hasCeilingRoom: async () => true, destinationWorking: async () => true, rule: { becomesPublishable: () => true } };
 
 function row(id: string, query: string): Row {
@@ -67,8 +68,7 @@ describe("live twins", () => {
     const body = withMerged(A_BODY, [B_BODY]);
     for (const kept of ["## Plans", "| Starter | $29 |", "## What a plan includes", "- Weekly reports", "ten prompts a month"]) expect(body).toContain(kept);
     expect(body.trimEnd().endsWith("Pick the plan that fits.")).toBe(true);
-    const ready = { site_id: "s1", transitions: [], hard_rules_passed: true, publishable_since: null, veto_deadline: null, approved_at: null };
-    db.seed("drafts", [...db.rows("drafts"), { ...ready, id: "dM", opportunity_id: update!.id, state: "approved", title: "AI search visibility pricing", body_md: body, meta: { pack: { live: { merged: [B] } } } }]);
+    db.seed("drafts", [...db.rows("drafts"), { ...READY, id: "dM", opportunity_id: update!.id, body_md: body, meta: { pack: { live: { merged: [{ url: B, draftId: "dB" }] } } } }]);
     const published = await publish({ draftId: "dM", destination: "hosted", by: { kind: "system", job: "publish/execute" }, at: AT, deps: OPEN_GUARDS });
 
     expect(published).toMatchObject({ ok: true, liveUrl: A });
@@ -76,6 +76,18 @@ describe("live twins", () => {
     expect(db.rows("drafts").find((d) => d.id === "dB")?.state).toBe("unpublished");
     expect(db.rows("publications").find((p) => p.draft_id === "dM")).toMatchObject({ delivery_state: "delivered", live_url: A });
     expect(db.rows("drafts").length).toBe(3);
+  });
+
+  it("leaves the merged address live when it published a newer version after the update copied it, so none of its sections leaves the site", async () => {
+    await retireOffTopicPages({ now: AT });
+    const update = db.rows("opportunities").find((o) => o.family === "improve" && o.target_ref === A);
+    db.seed("drafts", [...db.rows("drafts"), { ...READY, id: "dB2", opportunity_id: "oB", state: "published", body_md: `${B_BODY}\n\n## Annual billing\n\nTwo months free.` }, { ...READY, id: "dM", opportunity_id: update!.id, body_md: withMerged(A_BODY, [B_BODY]), meta: { pack: { live: { merged: [{ url: B, draftId: "dB" }] } } } }]);
+    db.seed("publications", [...db.rows("publications").map((p) => (p.id === "pB" ? { ...p, unpublished_at: "2026-11-17T07:00:00.000Z" } : p)), { site_id: "s1", destination: "hosted", delivery_state: "delivered", unpublished_at: null, id: "pB2", draft_id: "dB2", live_url: B, published_at: "2026-11-17T07:00:00.000Z" }]);
+
+    expect(await publish({ draftId: "dM", destination: "hosted", by: { kind: "system", job: "publish/execute" }, at: AT, deps: OPEN_GUARDS })).toMatchObject({ ok: true, liveUrl: A });
+    expect(db.rows("publications").find((p) => p.id === "pB2")).toMatchObject({ unpublished_at: null });
+    expect(db.rows("publications").find((p) => p.id === "pB2")?.merged_into ?? null).toBeNull();
+    expect(db.rows("drafts").find((d) => d.id === "dB2")?.state).toBe("published");
   });
 
   it.each([

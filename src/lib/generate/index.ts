@@ -531,7 +531,7 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
         now: new Date(),
         locale,
         // An update is not held to what its own live text, or a page merged into it, says.
-        livePages: livePages.filter((page) => ![o.targetRef, ...(live?.merged ?? [])].some((url) => urlKey(url) === urlKey(page.url))).map((page) => page.markdown),
+        livePages: livePages.filter((page) => ![o.targetRef, ...(live?.merged ?? []).map((page) => page.url)].some((url) => urlKey(url) === urlKey(page.url))).map((page) => page.markdown),
       });
     // 2. Research, for the types that read public pages (`researchFor`).
     const market = await researchFor(cost, { ...a, o, type, as, own, locale, writingFor });
