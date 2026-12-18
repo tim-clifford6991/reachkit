@@ -82,15 +82,15 @@ export function OfferBar(p: {
     let frame = 0;
     const check = (): void => {
       frame = 0;
+      // The bar outlives a page, so the refusal is read from the address as it stands.
+      const refused = p.refused === "query" ? refusalIn(new URLSearchParams(location.search).get(CHECKOUT_QUERY_KEY)) : (p.refused ?? null);
       const boxes = Array.from(document.querySelectorAll(ASKS), (el) => el.getBoundingClientRect()).filter((box) => box.width > 0);
-      // Once the first screen's own Start has scrolled away, or that whole screen where it holds none.
+      // Once the first screen's own Start has scrolled away, or that whole screen where it holds none; a refusal shows at once, as the card's own line is further down.
       const first = boxes[0] === undefined ? Infinity : boxes[0].bottom + window.scrollY;
-      const passed = window.scrollY >= Math.min(first, window.innerHeight);
+      const passed = refused !== null || window.scrollY >= Math.min(first, window.innerHeight);
       const onScreen = boxes.some((box) => box.bottom > 0 && box.top < window.innerHeight);
       // A phone's keyboard is up while a field has focus; the bar would sit on it.
       const typing = document.activeElement?.matches("input, textarea, select, [contenteditable]") === true;
-      // The bar outlives a page, so the refusal is read from the address as it stands.
-      const refused = p.refused === "query" ? refusalIn(new URLSearchParams(location.search).get(CHECKOUT_QUERY_KEY)) : (p.refused ?? null);
       setAt((was) => (was?.refused === refused ? was : { body: document.body, refused }));
       setShown((p.pinned === true || (passed && !onScreen)) && !typing);
     };
