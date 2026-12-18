@@ -296,7 +296,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     unclaimed: unclaimedSuperlatives(pack),
     // D51: an update keeps its live title, unless it breaks the title rule.
     ...(pack.type === "update" && pack.live !== null
-      ? { live: { title: pack.live.title, markdown: pack.live.markdown, year: new Date(pack.builtAt).getUTCFullYear(), queries: pack.live.queries ?? [] } }
+      ? { live: { title: pack.live.title, markdown: pack.live.markdown, year: new Date(pack.builtAt).getUTCFullYear(), faq: pack.live.faq ?? [] } }
       : {}),
   };
   const live = pack.pages.flatMap((page) => (page.status === "published" && page.url != null && page.title !== null ? [{ url: page.url, label: page.title }] : []));
@@ -307,6 +307,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
    *  built, under its at-a-glance section's opening paragraph (D47), the pages the body did not reach are listed, the
    *  closing is the link to its action, and the sources list of the market pages the body cites is written here and
    *  never by the model (issue 1135). */
+  const rows = (markdown: string): number => markdown.split("\n").filter((line) => /^[ \t]*\|/.test(line)).length;
   const finish = (asWritten: PageParts): Finished => {
     // Owner P2b and P3: the row's fit fact stands in the short answer and the business section, added in code at 0¢.
     const parts = grounding === undefined ? asWritten : withFitFact(asWritten, { pack, template, businessName: a.site.businessName });
@@ -337,7 +338,8 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       // The closing is laid as its link only while a repair left it as written.
       const closed = closing !== "" && words.trimEnd().endsWith(closing);
       const body = closed ? words.trimEnd().slice(0, -closing.length) : words;
-      const tabled = table === null ? body : withTable(body, glance, [table.markdown, table.currencies, table.checked].filter((line) => line !== null).join("\n\n"));
+      // An update never lists fewer rows than its live page: code's table replaces the live one only where it holds as many.
+      const tabled = table === null || rows(table.markdown) < rows(pack.live?.markdown ?? "") ? body : withTable(body, glance, [table.markdown, table.currencies, table.checked].filter((line) => line !== null).join("\n\n"));
       return withList(withClosing(applyLinks(tabled, { ...linking, appendUnder: own, appendLead: copyIn(pack.locale?.language ?? "en", "body.related.lead") }), closed ? closing : "", a.links[0]?.url ?? `https://${a.site.domain}/`));
     };
     return { laid, writer, markdown: lay(writer), lay, titles, notes: notes.dropped };
