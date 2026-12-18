@@ -520,8 +520,8 @@ export async function publishDue(a: {
 // ── The live pages, re-checked against the rival rules — SPEC §7, issue 1485.
 //
 // Each hour, before any page is attempted, a live page written before the
-// rival rules is read again from its own row at 0¢, and one that fails is
-// withdrawn through `unpublish()`. A read that fails withdraws nothing and
+// rival rules is read again from its own row at 0¢, and one that fails has
+// that claim removed in a new version. A read that fails changes nothing and
 // stops nothing: the next tick reads again. Then (issue 1507) each live page
 // of ours that breaks a consistency rule is planned a refresh, 0¢.
 //
@@ -529,15 +529,15 @@ export async function publishDue(a: {
 // is read against the topic rules — a "vs" needs measured demand, and a top
 // ten of another kind of business is not the business's market. One that
 // fails is retargeted to a ready topic in its cluster, kept and refreshed
-// where it already earns anything or its host is unmeasured, or withdrawn.
+// where it already earns anything or its host is unmeasured, or else kept.
 // Each part reads and fails on its own.
 
-export async function recheckLivePages(now: Date): Promise<{ readonly withdrawn: number }> {
-  let withdrawn = 0;
+export async function recheckLivePages(now: Date): Promise<{ readonly changed: number }> {
+  let changed = 0;
   try {
-    const { withdrawFailingPages } = await import("@/lib/generate/live-recheck");
-    const outcome = await withdrawFailingPages({ now });
-    withdrawn += outcome.withdrawn.length;
+    const { correctFailingPages } = await import("@/lib/generate/live-recheck");
+    const outcome = await correctFailingPages({ now });
+    changed += outcome.corrected.length;
   } catch (error) {
     console.log(JSON.stringify({ event: "live_rival_recheck_failed", error: error instanceof Error ? error.message : "unknown" }));
   }
@@ -553,11 +553,11 @@ export async function recheckLivePages(now: Date): Promise<{ readonly withdrawn:
   try {
     const { retireOffTopicPages } = await import("@/lib/opportunities/live-topics");
     const outcome = await retireOffTopicPages({ now });
-    withdrawn += outcome.withdrawn.length + outcome.retargeted.length;
+    changed += outcome.retargeted.length;
   } catch (error) {
     console.log(JSON.stringify({ event: "live_topic_recheck_failed", error: error instanceof Error ? error.message : "unknown" }));
   }
-  return { withdrawn };
+  return { changed };
 }
 
 // ── A retargeted page's move, finished — SPEC §7, issue 1487.
