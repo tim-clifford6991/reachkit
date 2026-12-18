@@ -244,6 +244,8 @@ export interface EngineReading extends Stated {
   queries?: { query: string; impressions: number; clicks: number; position: number }[];
   /** Set where URL Inspection was not read; the figures still stand. */
   unread?: "inspect_unread";
+  /** Impressions by day (`YYYY-MM-DD`) over the window; a day Google shows nothing on is absent. */
+  days?: Record<string, number>;
 }
 
 /** Why Google was not read for a page this week. */
@@ -260,7 +262,7 @@ export function googleRead(google: GoogleReading | null | undefined): EngineRead
 
 /** A page's Google reading from its Search Analytics totals (page only), its rows by query and its URL Inspection. */
 export function engineReadingOf(
-  totals: readonly { page: string; impressions: number; clicks: number }[],
+  totals: readonly { page: string; date?: string; impressions: number; clicks: number }[],
   rows: readonly { page: string; query: string; impressions: number; clicks: number; position: number }[],
   url: string,
   search: string | null,
@@ -279,6 +281,7 @@ export function engineReadingOf(
     bestPlace: top === null ? null : Math.round(top.position * 10) / 10,
     bestQuery: top?.query ?? null,
     queries: [...own].sort((x, y) => y.impressions - x.impressions).slice(0, EARNING.kept).map(({ query, impressions, clicks, position }) => ({ query, impressions, clicks, position })),
+    days: Object.fromEntries(total.filter((row) => row.date !== undefined && row.date !== "").map((row) => [row.date, row.impressions])),
     ...(inspected === null ? { unread: "inspect_unread" as const } : statedOf({ ...inspected })),
   };
 }

@@ -16,6 +16,8 @@ export interface WeekReading {
   clicks: number | null;
   place: { value: number; source: string } | null;
   linkedBy: string[] | null;
+  /** Search Console's impressions by day over the pass's window; absent on a week stored before. */
+  days?: Record<string, number>;
 }
 
 /** `publication_weeks`: `counts` is the week's daily cells summed, keyed `kind:engine`. */
@@ -56,6 +58,7 @@ export function pageWeeks(a: {
     clicks: google?.clicks ?? null,
     place: a.reading.place === null ? null : { value: a.reading.place.value, source: a.reading.place.source },
     linkedBy: a.reading.linkedBy,
+    ...(google?.days === undefined ? {} : { days: google.days }),
   };
   const live = Date.parse(a.page.published_at ?? "");
   const weeks = closedWeeks(a.now);
