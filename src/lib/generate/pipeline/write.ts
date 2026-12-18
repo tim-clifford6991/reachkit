@@ -16,7 +16,7 @@
 // the response is ever logged. The ceiling is read before each call; a call
 // the page cannot afford is `not_attempted`, never a rule that failed.
 import { z } from "zod";
-import { HEADING_GAPS, RESEARCH, RIVAL_PRICE_MAX_AGE_D, TITLE, VOICE, WRITE_AIM_MAX_WORDS } from "@/lib/config/constants";
+import { HEADING_GAPS, RESEARCH, TITLE, VOICE, WRITE_AIM_MAX_WORDS } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
 import type { Tier } from "@/lib/llm/tiers";
@@ -261,10 +261,6 @@ const OWN_DATA_RULE =
 const GAPS_TASK =
   `\`pack.gaps\` are subtopics the pages ranked above this one cover, or searches Google already shows it for, that it does not answer. Add at most ${HEADING_GAPS.sectionsMax} new sections, each on one of them: headed by that gap's \`heading\`, worded as a reader asks it, placed where it fits among the live sections, written only from the \`pack.claims\` whose \`url\` is in that gap's \`claims\`, and linking at least one of those urls. On a gap whose heading is one of \`pack.live.queries\`, head its section with that search as the question a searcher asks. Add none on a gap those claims give nothing to say about, and say in \`updated\` which sections were added.`;
 
-/** A comparison whose rival prices are older than D59 allows. */
-const STALE_PRICES_TASK =
-  `The live page states rival prices read more than ${RIVAL_PRICE_MAX_AGE_D} days ago: state each rival's price as \`pack.claims\` now give it, and drop a rival price no claim in \`pack\` states.`;
-
 /** SPEC §6 *Where topics come from*: the competitor a question's `ai_gap` row was found winning, which research reads first. */
 export function competitorOf(o: Pick<Opportunity, "evidence">): string | null {
   return o.evidence.family === "write" ? (o.evidence.win?.competitor ?? null) : null;
@@ -347,7 +343,6 @@ function taskFor(a: WriteInputs): string {
             // Issue 1521: the answer box moves only with the answer.
             "Return the live page's short answer (its `:::answer` box) word for word unless a fact in `pack` changes the answer to `pack.target.question`; then rewrite it to the new answer.",
             ...(a.pack.gaps === undefined ? [] : [GAPS_TASK]),
-            ...(a.pack.live?.cause === "stale_prices" ? [STALE_PRICES_TASK] : []),
           ].join(" ")
       : "`updated` is empty.",
     ...(a.free === true ? [`Each section's \`from\` is the \`url\` of each \`pack.facts\` entry its body states, exactly as given, each url once and at most ${FROM_MAX}; empty where it states none.`] : []),

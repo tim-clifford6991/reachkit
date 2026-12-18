@@ -15,7 +15,6 @@
 //                  cluster's best-read page, at most one each `UNSEEN_LINK_EVERY_DAYS`, and D13's check again;
 //   close          `closePlace`: 4–30 on its own question with no gain, or after `snippet` 4–20 on a search Google shows it
 //                  for that is its own question; it may add up to three sections the top results cover (`headingGaps`);
-//   stale_prices   a listicle or comparison states a rival price read more than 30 days ago;
 //   not_indexed    Google's coverage line kept it out of the index for `NOT_INDEXED_WEEKS` weekly readings in a row;
 //   snippet        a hosted page Google showed with no click, on page one with few clicks, or twice on page one under a
 //                  title Google wrote (`snippetDue`): its title and description are rewritten, nothing else.
@@ -32,7 +31,6 @@ import {
   INTENT_UNMET_WEEKS,
   NOT_INDEXED_WEEKS,
   PACE,
-  RIVAL_PRICE_MAX_AGE_D,
   SEARCH_READING_WINDOW_D,
   SNIPPET_REFRESH_IMPRESSIONS,
   UNSEEN_AFTER_DAYS,
@@ -102,8 +100,6 @@ export interface OwnLivePage {
   closeElsewhere?: boolean;
   /** The place the page's stored search reading holds for it, where one was read. */
   readPlace?: number;
-  /** On a listicle or comparison, when the oldest rival price this version was written from was read. */
-  oldestPrice?: Date;
   /** The places this version's weekly verdicts measured, oldest first. Absent reads as none. */
   readings?: readonly number[];
   /** The first and best place its stored search reading holds, and the weeks Google kept it out of the index. */
@@ -176,11 +172,6 @@ function isFlatRefresh(o: Pick<Opportunity, "evidence">): boolean {
   return o.evidence?.family === "improve" && o.evidence.shortfall?.kind === "due" && o.evidence.shortfall.cause === "unmet";
 }
 
-/** A rival price the page was written from is older than D59 lets a pack hold one. */
-function pricesStale(page: Pick<OwnLivePage, "oldestPrice">, at: Date): boolean {
-  return page.oldestPrice !== undefined && at.getTime() - page.oldestPrice.getTime() > RIVAL_PRICE_MAX_AGE_D * DAY_MS;
-}
-
 /** What Google shows of a hosted page faults its title (SPEC §6 ladder); with no `at`, whether its visits are read. */
 function snippetDue(page: OwnLivePage, at?: Date): boolean {
   // A snippet version keeps its date, so the 28 days judged must all be this version's own title.
@@ -205,7 +196,6 @@ export function refreshCauseOf(page: OwnLivePage, pools: RefreshPools, at: Date)
   if (!held && snippetDue(page, at)) return "snippet";
   if (close !== null) return "close";
   if (hasNewerFact(page, pools)) return "newer_fact";
-  if (pricesStale(page, at)) return "stale_prices";
   if (at.getTime() - page.publishedAt.getTime() >= PACE.REFRESH_AGE_DAYS * DAY_MS) return "aged";
   // Any refresh starts from the repaired text, so this cause is named only where no other is due.
   return (page.structure ?? []).length > 0 ? "structure" : null;
@@ -435,7 +425,6 @@ export async function ownLivePages(siteId: string, indexStateOf: ReturnType<type
     const meta = publication.drafts?.meta ?? {};
     const type = typeof meta.contentType === "string" && meta.contentType !== "update" ? meta.contentType : (writtenAs.get(url) ?? null);
     if (type !== null) writtenAs.set(url, type);
-    const oldestPrice = type === "listicle" ? oldestPriceOf(meta.marketFacts) : undefined;
     const reading = readingOf(publication.search_reading);
     const readPlace = reading?.place?.value;
     const found = foundIn(publication.search_reading, publication.destination);
@@ -470,7 +459,6 @@ export async function ownLivePages(siteId: string, indexStateOf: ReturnType<type
           publishedAt: new Date(publication.published_at),
         })
       ),
-      ...(oldestPrice === undefined ? {} : { oldestPrice }),
     });
   }
   return [...pages.values()].filter((page) => ours.has(page.url));
@@ -480,19 +468,6 @@ export async function ownLivePages(siteId: string, indexStateOf: ReturnType<type
 export function foundIn(searchReading: unknown, destination: string | undefined): boolean | undefined {
   const reading = readingOf(searchReading);
   return reading === null || destination === "wordpress" ? undefined : reading.reached.found !== undefined;
-}
-
-/** When the oldest rival price among a version's recorded market facts was read, or `undefined`. */
-export function oldestPriceOf(value: unknown): Date | undefined {
-  if (!Array.isArray(value)) return undefined;
-  let oldest: Date | undefined;
-  for (const item of value) {
-    const { kind, readAt } = (item ?? {}) as { kind?: unknown; readAt?: unknown };
-    if (kind !== "rival_pricing" || typeof readAt !== "string") continue;
-    const read = new Date(readAt);
-    if (!Number.isNaN(read.getTime()) && (oldest === undefined || read < oldest)) oldest = read;
-  }
-  return oldest;
 }
 
 /** D60: `INTENT_UNMET_WEEKS` weekly verdicts, and none of them working. */
@@ -682,24 +657,13 @@ export function structureCandidates(pages: readonly OwnLivePage[], at: Date): Ca
   });
 }
 
-/** The live listicles and comparisons of ours whose oldest rival price is older than D59's 30 days, each planned a
- *  `stale_prices` refresh, unless it is younger than the floor. Pure. */
-export function stalePriceCandidates(pages: readonly OwnLivePage[], at: Date): Candidate[] {
-  return pages.flatMap((page): Candidate[] => {
-    if (page.row.targetQuery === null || !pricesStale(page, at)) return [];
-    if (!pastRefreshFloor(page.publishedAt, at)) return [];
-    return [refreshOfPage(page, "stale_prices", at)];
-  });
-}
-
-/** Plans `stalePriceCandidates`, then `structureCandidates`, for one site, so a page due both is refreshed for its
- *  prices from repaired text; returns the rows added, and never throws. */
+/** Plans `structureCandidates` for one site; returns the rows added, and never throws. */
 export async function planStructureRefreshes(a: { siteId: string; at: Date }): Promise<number> {
   try {
     const store = opportunityStore();
     const pages = await store.refreshPages(a.siteId);
     if (pages.length === 0) return 0;
-    return await persistAssessed(a.siteId, unheld(pages, [...stalePriceCandidates(pages, a.at), ...structureCandidates(pages, a.at)]), a.at);
+    return await persistAssessed(a.siteId, unheld(pages, structureCandidates(pages, a.at)), a.at);
   } catch (error) {
     console.error(JSON.stringify({ event: "structure_plan_failed", siteId: a.siteId, message: String(error) }));
     return 0;

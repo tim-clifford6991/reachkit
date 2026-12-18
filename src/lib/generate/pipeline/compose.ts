@@ -23,7 +23,7 @@
 // Deterministic, no I/O.
 import { PAGE_BLOCKS, TITLE } from "@/lib/config/constants";
 import { FACT_LABEL_RE } from "../rules/blocks";
-import { sameSubtopic, subtopicOf } from "../rules/gaps";
+import { subtopicOf } from "../rules/gaps";
 import { numeralsOf } from "../rules/figures";
 import { SENTENCE_END_RE, isQuestionShaped, renderOf, sourceBlocksOf } from "../rules/text";
 import { countedIn } from "../rules/title";
@@ -45,7 +45,7 @@ export interface TidyInputs {
   sources?: readonly { passage: string; url: string }[];
   /** An update's live page and the current year (D51): the page keeps the
    *  live title, and its year moves only where the body changed. */
-  live?: { title: string; markdown: string; year: number; queries?: readonly string[] };
+  live?: { title: string; markdown: string; year: number; faq?: readonly FaqEntry[] };
   /** Which of the titles the writer proposed is the page's (issue 1389),
    *  told the page they are for. Absent, it is the first. */
   pickTitle?: (proposed: readonly string[], on: { description: string; sections: readonly LaidSection[] }) => string;
@@ -298,10 +298,10 @@ function sectionBody(body: string, heading: string): string {
     .trim();
 }
 
-/** The buyer questions as they are stored: whole pairs, tidied, the first
- *  six. Fewer than three is the structure rule's to refuse. */
-export function faqOf(entries: readonly FaqEntry[]): FaqEntry[] {
-  return entries
+/** The buyer questions as stored: whole pairs, tidied, the first six, an update's live ones first. Fewer than three is the structure rule's to refuse. */
+export function faqOf(entries: readonly FaqEntry[], live: readonly FaqEntry[] = []): FaqEntry[] {
+  const holds = (one: FaqEntry) => (other: FaqEntry): boolean => lower(one.question) === lower(other.question);
+  return [...live.map((own) => entries.find(holds(own)) ?? own), ...entries.filter((entry) => !live.some(holds(entry)))]
     .map((entry) => ({ question: tidyText(collapse(entry.question)), answer: tidyText(collapse(entry.answer)) }))
     .filter((entry) => entry.question !== "" && entry.answer !== "")
     .slice(0, PAGE_BLOCKS.faq.max);
@@ -442,7 +442,8 @@ export function liveLead(markdown: string): { answer: string; takeaways: string[
   return { answer, takeaways, closing: paragraphs.at(-1)?.raw.trim() ?? "" };
 }
 
-const numberedItems = (body: string): number => body.split("\n").filter((line) => /^\d+[.)]\s/.test(line)).length;
+/** A body's numbered items, bulleted items and table rows: an update keeps at least as many of each as its live section. */
+const itemsOf = (body: string): number[] => [/^\d+[.)]\s/, /^[ \t]*[-*+]\s/, /^[ \t]*\|/].map((kind) => body.split("\n").filter((line) => kind.test(line)).length);
 /** The live page's H2 sections, its sources list left out and its closing line taken off the last. */
 const liveSections = (markdown: string, closing = liveLead(markdown)?.closing ?? ""): { heading: string; body: string }[] =>
   markdown.split(/^[ \t]*##[ \t]+/m).slice(1).flatMap((chunk) => {
@@ -450,18 +451,17 @@ const liveSections = (markdown: string, closing = liveLead(markdown)?.closing ??
     return SOURCES_HEADING_RE.test(heading) ? [] : [{ heading, body: closing !== "" && body.endsWith(closing) ? body.slice(0, -closing.length).trim() : body }];
   });
 
-/** An update keeps its type and what Google shows it for, in code as D51 keeps its title: a live section answering one of
- *  `live.queries` that no draft heading holds, reworded or not, or whose table or numbered list was dropped, stands as it is live. */
+/** An update never says less than its live page, Search Console or not: a live section no draft heading holds, or one listing more, stands as it is live. */
 function withLiveKept<T extends { key: string; heading: string; body: string }>(sections: T[], live: TidyInputs["live"]): (T | { key: string; heading: string; body: string; from?: string[] })[] {
-  const out: (T | { key: string; heading: string; body: string; from?: string[] })[] = [...sections], asked = (live?.queries ?? []).map(subtopicOf), table = /^[ \t]*\|/m;
+  const out: (T | { key: string; heading: string; body: string; from?: string[] })[] = [...sections], taken = new Set<object>(), free = (match: (heading: string) => boolean) => out.findIndex((section) => !taken.has(section) && match(section.heading));
+  const owns = live === undefined ? [] : liveSections(live.markdown), heads = new Set(owns.map((own) => lower(own.heading)));
   let after = -1;
-  for (const own of live === undefined ? [] : liveSections(live.markdown)) {
-    // A draft heading holding half the live heading's own words keeps it reworded; half of the shorter one would let "boiler brands" stand for "most reliable combi boiler".
-    const words = subtopicOf(own.heading), holds = (heading: string) => ((w) => words.size > 0 && [...words].filter((word) => w.has(word)).length * 2 >= words.size)(subtopicOf(heading));
-    const at = out.findIndex((section) => lower(section.heading) === lower(own.heading) || holds(section.heading)), now = out[at]?.body ?? "";
-    if (at === -1 && asked.some((query) => sameSubtopic(query, words))) out.splice(++after, 0, { key: "live", ...own });
-    else if (at !== -1 && ((table.test(own.body) && !table.test(now)) || numberedItems(now) < numberedItems(own.body))) out[at] = { ...out[at]!, body: own.body };
-    if (at !== -1) after = at;
+  for (const own of owns) {
+    // Half the live heading's words keep it reworded, from a heading no other live one is or holds: "ReachKit offer" never stands for "Profound offer".
+    const words = subtopicOf(own.heading), holds = (heading: string) => !heads.has(lower(heading)) && ((w) => words.size > 0 && [...words].filter((word) => w.has(word)).length * 2 >= words.size)(subtopicOf(heading));
+    const at = ((exact) => (exact === -1 ? free(holds) : exact))(free((heading) => lower(heading) === lower(own.heading))), held = out[at];
+    if (held === undefined) out.splice(++after, 0, { key: "live", ...own });
+    else taken.add((out[(after = at)] = itemsOf(own.body).some((count, kind) => itemsOf(held.body)[kind]! < count) ? { ...held, body: own.body } : held));
   }
   return out;
 }
@@ -535,7 +535,7 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
   const written = parts.sections.filter((section) => section.body.trim() !== "" && section.heading.trim() !== "");
   // E10: steps a section may leave out stand only where they are as many as the template's least.
   const short = (slot: Template["sections"][number], body: string): boolean =>
-    slot.block === "steps" && slot.repeat?.min === 0 && numberedItems(body) < (template.blocks.steps?.min ?? 0);
+    slot.block === "steps" && slot.repeat?.min === 0 && itemsOf(body)[0]! < (template.blocks.steps?.min ?? 0);
   const ordered = template.sections.flatMap((slot) =>
     written.filter((section) => slotKey(section.key) === slot.key && !short(slot, section.body)).slice(0, slot.repeat?.max ?? 1)
   );
@@ -563,7 +563,7 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
   const unclaimed = a.unclaimed ?? ((line: string) => line);
   const description = fitDescription(tidyText(collapse(unclaimed(parts.description))), kept?.answer ?? parts.answer);
   const laid = sections.map(({ key, heading, body, from }) => {
-    const items = numberedItems(body);
+    const items = itemsOf(body)[0]!;
     return { key, heading, ...(items > 1 ? { items } : {}), ...(from === undefined ? {} : { from }) };
   });
   const proposed = parts.titles.map((each) => cleaned(unclaimed(each))).filter((each) => each !== "");
@@ -592,7 +592,7 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
             .filter((section) => section.key === "question")
             .map((section) => ({ question: section.heading, answer: openingOf(section.body) }))
             .filter((entry) => entry.answer !== "")
-        : faqOf(parts.faq).slice(0, template.blocks.faq.max),
+        : faqOf(parts.faq, a.live?.faq).slice(0, template.blocks.faq.max),
     sections: laid,
     updated: kept === null ? tidyText(oneLine(parts.updated)) : "",
     kept: kept !== null,

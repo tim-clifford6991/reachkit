@@ -88,9 +88,9 @@ export interface PackLivePage {
   reportPassages?: string[];
   /** The refresh cause its row records (`RefreshCause`) on one of ours; absent on any other update. */
   cause?: string;
-  /** The page's own place for its search when its refresh was planned.
-   *  Absent where none was read. */
+  /** The page's own place for its search when its refresh was planned; absent where none was read. */
   place?: number;
+  /** Its buyer questions as live, each of which an update keeps. */ faq?: { question: string; answer: string }[];
   /** The date the live version is dated as, which a refresh that changes nothing it says keeps; absent where unknown. */
   datedAs?: string;
   /** The searches Google shows the page for within `EARNING.offered.max` places, most impressions first, whose sections it keeps; absent where none. */

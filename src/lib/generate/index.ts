@@ -472,6 +472,7 @@ async function livePageOf(
     ...(evidence?.shortfall?.kind === "due" && typeof evidence.shortfall.cause === "string" ? { cause: evidence.shortfall.cause } : {}),
     ...(evidence?.shortfall?.kind === "due" && typeof evidence.shortfall.place === "number" ? { place: evidence.shortfall.place } : {}),
     ...(datedAs === undefined ? {} : { datedAs }),
+    faq: (Array.isArray(versionMeta?.faq) ? (versionMeta?.faq as ({ question?: unknown; answer?: unknown } | null)[]) : []).flatMap((entry) => (typeof entry?.question === "string" && typeof entry.answer === "string" ? [{ question: entry.question, answer: entry.answer }] : [])),
     ...(queries.length === 0 ? {} : { queries }), ...(searched.length === 0 ? {} : { searched }), ...(search === undefined ? {} : { search }),
     ...(linkTo === null ? {} : { linkTo }),
     ...(ours?.reportPassages === undefined ? {} : { reportPassages: ours.reportPassages }),
