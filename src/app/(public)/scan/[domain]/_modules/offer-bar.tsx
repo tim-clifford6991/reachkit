@@ -70,7 +70,7 @@ export function OfferBar(p: {
   /** A refusal's line is drawn in place of the price line, so it never makes the bar taller; `query` reads it from the address. */
   refused: CheckoutRefusal | null | "query" | undefined;
   pinned?: boolean;
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const path = usePathname() ?? "";
   const second = useSecond();
   const [at, setAt] = useState<{ body: HTMLElement; refused: CheckoutRefusal | null } | null>(null);
