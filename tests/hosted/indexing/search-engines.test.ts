@@ -206,21 +206,22 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
     ["one whose 7 days after Google's crawl held 133 a day of the 385 before, while the site's other page held its own", { gsc: 133 }, true],
     ["never a loss the site's other pages shared", { gsc: 133, cmp: 13 }, false],
     ["never a loss with no page to compare it with", { gsc: 133, cmp: null }, false],
+    ["never one with fewer than 14 impressions in the 7 days before", { pre: 1, gsc: 0 }, false],
     ["without Search Console, one whose counted Google visits fell from 21 to none", { visits: 3 }, true],
     ["without Search Console, never one with fewer than 14 counted visits before", { visits: 1 }, false],
     ["never a version the customer edited", { edited: true }, false],
     ["never an address with no earlier version", { alone: true }, false],
     ["never a dip whose newest reading has recovered", { recovered: true }, false],
-  ])("%s", async (_, c: { gsc?: number; visits?: number; cmp?: number | null; edited?: boolean; alone?: boolean; recovered?: boolean }, restored) => {
+  ])("%s", async (_, c: { pre?: number; gsc?: number; visits?: number; cmp?: number | null; edited?: boolean; alone?: boolean; recovered?: boolean }, restored) => {
     const at = "2026-01-01T00:00:00.000Z";
     db.seed("destinations", db.rows("destinations").map((row) => ({ ...row, search_verification: { google: { account: ACCOUNT.client_email, token: "t", verifiedAt: at, sitemapAt: at } } })));
     db.seed("publications", db.rows("publications").filter((row) => c.alone !== true || row.id === "pub-new").map((row) => ({ ...row, live_url: OLD, announced_at: at, published_at: row.id === "pub-new" ? "2026-10-01T09:00:00.000Z" : "2026-09-01T09:00:00.000Z" })));
     db.rows("publications").push({ id: "pub-cmp", site_id: "s1", destination: "hosted", live_url: `${SITE_URL}cmp`, published_at: at, unpublished_at: null, announced_at: at });
-    days = c.gsc === undefined ? [] : span(24, (d) => [{ keys: [OLD, d], impressions: d < "2026-10-01" ? 385 : c.gsc, position: 9 }, ...(c.cmp === null ? [] : [{ keys: [`${SITE_URL}cmp`, d], impressions: d < "2026-10-01" ? 40 : (c.cmp ?? 40), position: 9 }])]);
+    days = c.gsc === undefined ? [] : span(24, (d) => [{ keys: [OLD, d], impressions: d < "2026-10-01" ? (c.pre ?? 385) : c.gsc, position: 9 }, ...(c.cmp === null ? [] : [{ keys: [`${SITE_URL}cmp`, d], impressions: d < "2026-10-01" ? 40 : (c.cmp ?? 40), position: 9 }])]);
     db.seed("publication_reads", [{ site_id: "s1", publication_id: "pub-new", day: "2026-10-02", engine: "google", kind: "crawl", hits: 1 }, ...span(24, (d) => [{ site_id: "s1", publication_id: d < "2026-10-01" ? "pub-old" : "pub-new", day: d, engine: "google", kind: "referral", hits: d < "2026-10-01" ? (c.visits ?? 0) : 0 }, { site_id: "s1", publication_id: "pub-cmp", day: d, engine: "google", kind: "referral", hits: 3 }])]);
     db.seed("drafts", ["d-old", "d-new"].map((id) => ({ id, site_id: "s1", state: "published", transitions: [], meta: id === "d-new" && c.edited === true ? { first_edited_at: at } : {} })));
     const week = (publication_id: string, week_start: string, reading: object) => ({ publication_id, site_id: "s1", week_start, counts: {}, reading: { indexed: true, impressions: 40, clicks: 0, place: null, linkedBy: [], ...reading } });
-    db.seed("publication_weeks", [week("pub-old", "2026-09-28", {}), week("pub-new", "2026-10-05", c.gsc ?? c.visits ? {} : { indexed: false }), ...(c.recovered === true ? [week("pub-new", "2026-10-12", {})] : [])]);
+    db.seed("publication_weeks", [week("pub-old", "2026-09-28", {}), week("pub-new", "2026-10-05", c.pre ?? c.gsc ?? c.visits ? {} : { indexed: false }), ...(c.recovered === true ? [week("pub-new", "2026-10-12", {})] : [])]);
     installTransitionRpc(db);
     // The second run is the job's duplicate: it restores nothing more.
     const hub: string[] = [];

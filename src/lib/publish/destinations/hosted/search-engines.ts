@@ -216,22 +216,23 @@ async function restoreShown(a: { siteId: string; totals: readonly Day[] | null; 
     if (back.ok) await serve(slug, version, holder, impressions);
   }
   // An update whose first 7 complete days after Google's first counted crawl of it (or 3 days after it went live) lost what its
-  // address held the 7 days before: Search Console's days, or counted Google visits, at least `VISITS_READ`, where it was not read.
+  // address held the 7 days before, at least `VISITS_READ`: Search Console's days, or counted Google visits where it was not read.
   const [{ data: weeks }, { data: reads }] = await Promise.all([db.from<Week>("publication_weeks").select("publication_id, week_start, reading").eq("site_id", a.siteId).not("reading", "is", null).order("week_start", { ascending: true }), db.from<ReadRow>("publication_reads").select("publication_id, day, engine, kind, hits").eq("site_id", a.siteId).eq("engine", "google")]);
   const days = a.totals?.map((row) => ({ slug: slugOf(row.page), at: Date.parse(row.date), n: row.impressions })) ?? (reads ?? []).filter((row) => row.kind === "referral").map((row) => ({ slug: slugOf(data.find((page) => page.id === row.publication_id)?.live_url ?? ""), at: Date.parse(row.day), n: row.hits }));
   // Search Console's newest day is its last complete one; a counted day is complete once it has passed.
-  const through = a.totals === null ? Date.parse(day(a.now)) : Math.max(0, ...days.map((row) => row.at + DAY_MS)), floor = a.totals === null ? VISITS_READ : 1;
+  const through = a.totals === null ? Date.parse(day(a.now)) : Math.max(0, ...days.map((row) => row.at + DAY_MS));
   for (const slug of new Set(live.map((row) => slugOf(row.live_url!)))) {
     const [update, before] = live.filter((row) => slugOf(row.live_url!) === slug);
     if (slug === null || before === undefined || changed.has(slug)) continue;
     const went = Date.parse(update!.published_at!.slice(0, 10)), crawls = (reads ?? []).filter((row) => row.publication_id === update!.id && row.kind === "crawl").map((row) => Date.parse(row.day));
-    const crawled = crawls.length > 0 ? Math.min(...crawls) : went + 3 * DAY_MS, ready = crawled + 8 * DAY_MS <= through && went - 7 * DAY_MS >= Date.parse(day(a.now)) - SEARCH_READING_WINDOW_D * DAY_MS;
+    const crawled = crawls.length > 0 ? Math.min(...crawls) : went + 3 * DAY_MS, done = crawled + 8 * DAY_MS <= through, ready = done && went - 7 * DAY_MS >= Date.parse(day(a.now)) - SEARCH_READING_WINDOW_D * DAY_MS;
     const sum = (s: string | null, from: number): number => days.filter((row) => row.slug === s && row.at >= from && row.at < from + 7 * DAY_MS).reduce((n, row) => n + row.n, 0);
-    const held = sum(slug, went - 7 * DAY_MS), loss = (s: string | null): number | null => (ready && sum(s, went - 7 * DAY_MS) >= floor ? 1 - sum(s, crawled + DAY_MS) / sum(s, went - 7 * DAY_MS) : null);
+    const held = sum(slug, went - 7 * DAY_MS), loss = (s: string | null): number | null => (ready && sum(s, went - 7 * DAY_MS) >= VISITS_READ ? 1 - sum(s, crawled + DAY_MS) / sum(s, went - 7 * DAY_MS) : null);
     // A loss counts only at twice the median loss, over the same days, of the site's other addresses.
     const own = loss(slug), base = [...new Set(days.map((row) => row.slug))].filter((s) => s !== slug).map(loss).filter((d): d is number => d !== null).sort((x, y) => x - y);
     const was = (weeks ?? []).filter((week) => week.publication_id === before.id && week.week_start < update!.published_at!).at(-1), now = (weeks ?? []).filter((week) => week.publication_id === update!.id).at(-1);
-    if (ready && own === null && a.totals === null) log("search_engine_restore_unread", { siteId: a.siteId, address: update!.live_url, visits: held, floor });
+    // Said once, the week its 14 days complete: too few reads before it, or days older than the window kept.
+    if (done && crawled + 15 * DAY_MS > through && own === null) log("search_engine_restore_unread", { siteId: a.siteId, address: update!.live_url, reason: ready ? "few_reads" : "window_passed", reads: held, floor: VISITS_READ, searchConsole: a.totals !== null });
     if (!(was?.reading.indexed === true && now?.reading.indexed === false) && !(own !== null && own >= 0.5 && base.length > 0 && own >= base[(base.length - 1) >> 1]! + base[base.length >> 1]!)) continue;
     const down = await transition(update!.draft_id, "unpublished", by, { at: a.now, reason: RESTORE_EARNING, earning: { impressions: held, restoredBefore: restoredAt(slug) } });
     if (down.ok) await serve(slug, update!, undefined, held, true);
