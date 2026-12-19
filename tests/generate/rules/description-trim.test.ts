@@ -8,7 +8,7 @@ import stored from "../fixtures/dogfood-drafts-2026-10.min.json";
 import { fitDescription } from "../../../src/lib/generate/pipeline/compose";
 import { checkTitle, type TitleRuleInputs } from "../../../src/lib/generate/rules/title";
 
-const TITLE = "7 best AI visibility tools for small businesses (2026)";
+const TITLE = "7 best AI visibility tools for small businesses";
 const rule = (description: string): TitleRuleInputs => ({
   type: "listicle",
   terms: ["ai visibility tool"],
