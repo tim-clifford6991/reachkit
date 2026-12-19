@@ -8,7 +8,7 @@ import path from "node:path";
 import { INFERENCE_MAX_OUTPUT_TOKENS } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { costCentsFor } from "@/lib/llm/tiers";
-import { ASK_BATCH, judgeSameQuestion, oneProduct, SAME_QUESTION_CALL_SITE, sameQuestionInput, type Entry } from "@/lib/opportunities/derive/same-question";
+import { ASK_BATCH, judgeSameQuestion, oneProduct, SAME_QUESTION_CALL_SITE, SAME_QUESTION_TIER, sameQuestionInput, type Entry } from "@/lib/opportunities/derive/same-question";
 import { productsNamed } from "@/lib/opportunities/derive/topics";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { panelSite, storedEvidence, storedPayloads } from "../../tests/golden/plan/panel";
@@ -45,7 +45,7 @@ export function itemsFor(domain: string): Items {
   return { pages: [], topics, ask: new Set(searches), buyer: panel.market.buyer, market: panel.market };
 }
 
-export const hashOf = (items: Items): string => createHash("sha256").update(JSON.stringify(sameQuestionInput(items))).digest("hex");
+export const hashOf = (items: Items): string => `${SAME_QUESTION_TIER}-${createHash("sha256").update(JSON.stringify(sameQuestionInput(items))).digest("hex")}`;
 const link = ([a, b]: readonly string[]) => [a, b].sort().join(" = ");
 
 export async function main(a: { live: boolean; sites: readonly string[]; capCents: number; asks?: number }): Promise<number> {
@@ -53,8 +53,8 @@ export async function main(a: { live: boolean; sites: readonly string[]; capCent
   let spent = 0, failed = false;
   for (const domain of a.sites) {
     const items = itemsFor(domain), hash = hashOf(items), kept = keptOf(domain), answers = (kept.answers[hash] ??= []);
-    const worst = costCentsFor("haiku", Math.ceil(JSON.stringify(sameQuestionInput(items)).length / 3), INFERENCE_MAX_OUTPUT_TOKENS[SAME_QUESTION_CALL_SITE]);
-    console.log(`\n${domain}: ${items.pages.length} pages, ${items.ask.size} topics asked, ${answers.length} answers kept for ${hash.slice(0, 8)}; a call costs ${worst.toFixed(2)}¢ at most`);
+    const worst = costCentsFor(SAME_QUESTION_TIER, Math.ceil(JSON.stringify(sameQuestionInput(items)).length / 3), INFERENCE_MAX_OUTPUT_TOKENS[SAME_QUESTION_CALL_SITE]);
+    console.log(`\n${domain}: ${items.pages.length} pages, ${items.ask.size} topics asked, ${answers.length} answers kept for ${hash.slice(0, 15)}; a call costs ${worst.toFixed(2)}¢ at most`);
     while (answers.length < asks) {
       if (!a.live) { console.log("  refused: no kept answer, and --live was not given"); break; }
       if (spent + worst > a.capCents) { console.log(`  refused: ${spent.toFixed(2)}¢ spent, and one more call could pass ${a.capCents}¢`); break; }

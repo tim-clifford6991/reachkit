@@ -311,8 +311,6 @@ export const INFERENCE_TEMPERATURE: Readonly<Partial<Record<keyof typeof INFEREN
   Object.freeze({
     "topic-buyer-searches": 0,
     "topic-typed": 0,
-    // One site's pages and topics asked twice are the same topics.
-    "topic-same-question": 0,
     // The same page read twice says the same thing about the business.
     "site-knowledge": 0,
   });

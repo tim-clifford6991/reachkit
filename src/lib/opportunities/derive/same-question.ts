@@ -1,4 +1,4 @@
-// SPEC §6 *One URL per question*: the one check that a topic is a duplicate (§0). Once a pass, one small-tier judgement
+// SPEC §6 *One URL per question*: the one check that a topic is a duplicate (§0). Once a pass, one judgement
 // reads every live page ReachKit wrote for the site and every planned topic, and names what already answers each topic it is asked about.
 // It cannot add, drop or re-target a search, and no answer is no judgement.
 import { z } from "zod";
@@ -6,6 +6,7 @@ import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
 
 export const SAME_QUESTION_CALL_SITE = "topic-same-question";
+export const SAME_QUESTION_TIER = "sonnet";
 
 /** Topics one call asks about: about 1,000 output tokens, under the call's pin. */
 export const ASK_BATCH = 100;
@@ -80,7 +81,7 @@ export async function judgeSameQuestion(
   if (a.pages.length + a.topics.length < 2) return { same, judged };
   for (let i = 0; i < asked.length; i += ASK_BATCH) {
     const batch = { ...a, ask: new Set(asked.slice(i, i + ASK_BATCH)) };
-    const answer = await llm(c, { site: SAME_QUESTION_CALL_SITE, input: sameQuestionInput(batch), schema: SAME_QUESTION_SCHEMA, tier: "haiku" });
+    const answer = await llm(c, { site: SAME_QUESTION_CALL_SITE, input: sameQuestionInput(batch), schema: SAME_QUESTION_SCHEMA, tier: SAME_QUESTION_TIER });
     if (answer.kind === "unmeasured") continue;
     for (const id of batch.ask) judged.add(id);
     for (const [topic, answeredBy] of readGroups(answer.value.groups, batch)) same.set(topic, answeredBy);
