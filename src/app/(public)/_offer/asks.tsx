@@ -100,9 +100,10 @@ export function TwoDoors(p: Offer & { domain?: string }): React.JSX.Element {
   );
 }
 
-/** Each band's words: the closing band's, the one after the landing's eight jobs, the tools index's, and those under a tool's result. */
+/** Each band's words: the closing band's, About's, the one after the landing's eight jobs, the tools index's, and those under a tool's result. */
 const BAND = {
   close: ["ask.band.heading", "ask.band.line"],
+  about: ["about.close.heading", "ask.band.line"],
   jobs: ["landing.jobs.band", "offer.week"],
   tools: ["tools.ask.heading", "ask.band.line"],
   result: ["tools.ask.page.heading", "tools.ask.page.line"],

@@ -1,6 +1,7 @@
 // The eight jobs in four chapters, drawn by How it works in full and by the landing in short, so the two never differ.
 import type React from "react";
-import { Building2, Calendar, Check, FileText, MessageSquare, RefreshCw, Search, ShieldCheck, Users, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Building2, Calendar, Check, FileText, MessageSquare, RefreshCw, Search, ShieldCheck, Users, type LucideIcon } from "lucide-react";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { HOW_FACTS as F } from "./facts";
 import { AskedToAi, BeforeLive, CARD, FactFile, MondayLabels, PageWithSources, SearchList, WeekPlan, WhoGetsThem } from "./visuals";
@@ -53,6 +54,16 @@ export const Points = (p: { lines: readonly string[]; className?: string }): Rea
     ))}
   </ul>
 );
+
+/** The way to How it works, or to one job's own section there; `py-3` on a 20px line makes it a 44px target. */
+export function See(p: { name?: JobName }): React.JSX.Element {
+  return (
+    <Link href={p.name === undefined ? "/how-it-works" : `/how-it-works#${JOBS[p.name].id}`} prefetch={false} className="link link-hover link-primary inline-flex items-center gap-1 py-3 text-sm font-semibold">
+      {copy(p.name === undefined ? "landing.work.link" : `job.${p.name}.link`)}
+      <ArrowRight size={14} strokeWidth={1.75} aria-hidden />
+    </Link>
+  );
+}
 
 /** A job beside its picture: the buyer's question, what we do, then whatever the page adds. */
 export function Job(p: { name: JobName; headingId?: string; children: React.ReactNode }): React.JSX.Element {

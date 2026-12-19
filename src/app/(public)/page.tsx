@@ -6,8 +6,7 @@
 import type React from "react";
 import { Fragment, Suspense } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowRight, Check, Sparkles } from "lucide-react";
+import { Check, Sparkles } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { copy } from "@/lib/presentation/copy";
 import { ScanForm, ScanFormFromQuery, type LandingSearchParams } from "./_landing/ScanForm";
@@ -20,7 +19,7 @@ import { WALKTHROUGH_SRC, Walkthrough } from "./_landing/Walkthrough";
 import { Receipts } from "./_landing/Receipts";
 import { WorkLog } from "./_landing/WorkLog";
 import { FIELD_SECTION_ID, HOW_SECTION_ID, PRICE_SECTION_ID, SECTION_HEADING } from "./_landing/sections";
-import { CHAPTERS, Job, JOB_NAMES, jobLines, JOBS, Numbers, Points, type JobName } from "./_how/jobs";
+import { CHAPTERS, Job, JOB_NAMES, jobLines, JOBS, Numbers, Points, See, type JobName } from "./_how/jobs";
 import { EXAMPLES } from "./_how/specimen";
 import { Road } from "./_how/visuals";
 import { PUBLIC_ROUTE_SEO } from "./_seo/routes";
@@ -55,16 +54,6 @@ const Ask = (p: { children: React.ReactNode }): React.JSX.Element => (
     <div className={INNER}>{p.children}</div>
   </div>
 );
-
-/** The way to How it works, or to one job's own section there; `py-3` on a 20px line makes it a 44px target. */
-function See(p: { name?: JobName }): React.JSX.Element {
-  return (
-    <Link href={p.name === undefined ? "/how-it-works" : `/how-it-works#${JOBS[p.name].id}`} prefetch={false} className="link link-hover link-primary inline-flex items-center gap-1 py-3 text-sm font-semibold">
-      {copy(p.name === undefined ? "landing.work.link" : `job.${p.name}.link`)}
-      <ArrowRight size={14} strokeWidth={1.75} aria-hidden />
-    </Link>
-  );
-}
 
 /** The customer's whole part: what is asked, and how many. */
 const TODO = [
