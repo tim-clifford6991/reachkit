@@ -407,6 +407,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.today.eyebrow.tomorrow": "Goes live tomorrow at {time}",
   "overview.today.eyebrow.on": "Goes live {day} at {time}",
   "overview.today.stop-note": "Stop: it won’t go live, and we won’t write this topic again. Tomorrow’s page is not affected.",
+  "overview.today.stop-note.update": "Stop: your live page stays as it is, and we won’t write this topic again. Tomorrow’s page is not affected.",
   // A page published since the last reading is left out of each step's count.
   "overview.ladder.unread": "{k} not checked yet",
   // ── The head, this week's pages, the site-fix line and the states without

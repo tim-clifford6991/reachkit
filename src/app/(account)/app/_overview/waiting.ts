@@ -61,6 +61,9 @@ export interface WaitingPageFacts {
   goesLiveAt: Date | null;
   /** `null` for a Fix page, which has no market target at all (SPEC §9). */
   target: WaitingTarget | null;
+  /** Whether this page updates one the site already has (SPEC §7,
+   *  2026-09-20's known-content rule) rather than adding a new one. */
+  update: boolean;
   /** The first lines of the body, as readers will see them. Empty before the
    *  page has been written, and the small view then shows its title alone. */
   lead: string;
@@ -87,6 +90,8 @@ export interface WaitingPage {
   stageKey: CopyKey;
   goesLiveAt: Date | null;
   reason: WaitingReason;
+  /** Whether this page updates one the site already has. */
+  update: boolean;
   lead: string;
   readerHost: string | null;
   /** The one address both controls act on: *Read it* opens it, *Stop this
@@ -119,6 +124,7 @@ export function readWaitingPage(facts: WaitingPageFacts): WaitingPage {
     stageKey: STAGE_KEY[facts.stage],
     goesLiveAt: facts.goesLiveAt,
     reason: reasonOf(facts.target),
+    update: facts.update,
     lead: facts.lead,
     readerHost: facts.readerHost,
     href: `/app/draft/${facts.draftId}`,
