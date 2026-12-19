@@ -55,12 +55,14 @@ export interface Example {
   url: string;
   before: string;
   after: string;
+  /** The first changed word's place, where a cut stays centred. */
+  word: number;
 }
 
 function exampleOf(page: SetPage, version: Version, language: string): Example {
   const [before, after] = [page.spans?.[0]?.from ?? "", page.spans?.[0]?.to ?? ""].map((text) => squash(renderOf(text))) as [string, string];
-  const now = after.split(" "), at = before.split(" ").findIndex((word, n) => word !== now[n]);
-  return { draftId: version.id, title: pageTitle(version.title?.trim() || new URL(page.url).pathname, language), url: page.url, before: clip(before, at), after: clip(after, at) };
+  const now = after.split(" "), word = before.split(" ").findIndex((each, n) => each !== now[n]);
+  return { draftId: version.id, title: pageTitle(version.title?.trim() || new URL(page.url).pathname, language), url: page.url, before, after, word };
 }
 
 interface Version {
@@ -136,16 +138,16 @@ export async function previewFactStop(token: string): Promise<FactStopRead> {
 async function previewSet(siteId: string, setKey: string): Promise<FactStopRead> {
   const set = (await setsOf(siteId, [setKey]))[0];
   if (set === undefined) return { ok: false, reason: "unknown" };
+  const open = new Set(set.versions.filter((version) => version.state === "in_review").map((version) => version.id)), n = open.size;
+  // While publishing is off no go-live time holds, so none is given.
+  if (n > 0) return { ok: true, set: { ...set, changed: set.changed.filter((page) => open.has(page.draftId)), ...((await isPublishingOn(siteId)) ? {} : { at: null }) }, n };
+  const written = set.pages.filter((page) => page.draftId !== null);
+  if (set.pages.some((page) => page.pressed !== undefined) || (written.some((page) => page.outcome === "left:stopped") && written.every((page) => LEFT_THEIRS.includes(page.outcome)))) return { ok: false, reason: "used", set };
   const published = set.versions.filter((version) => version.state === "published" || version.state === "publishing");
   if (published.length > 0) {
     const at = Math.min(...published.map((version) => Date.parse(version.correctedAt ?? version.veto_deadline ?? "")).filter((ms) => !Number.isNaN(ms)));
     return { ok: false, reason: "closed", at: Number.isFinite(at) ? new Date(at) : null, zone: set.zone };
   }
-  const open = new Set(set.versions.filter((version) => version.state === "in_review").map((version) => version.id)), n = open.size;
-  // While publishing is off no go-live time holds, so none is given.
-  if (n > 0) return { ok: true, set: { ...set, changed: set.changed.filter((page) => open.has(page.draftId)), ...((await isPublishingOn(siteId)) ? {} : { at: null }) }, n };
-  const written = set.pages.filter((page) => page.draftId !== null);
-  if (written.some((page) => page.outcome === "left:stopped") && written.every((page) => LEFT_THEIRS.includes(page.outcome))) return { ok: false, reason: "used", set };
   return set.versions.some((version) => version.state === "approved") ? { ok: false, reason: "closed", at: set.at, zone: set.zone } : { ok: false, reason: "unknown" };
 }
 
@@ -250,7 +252,7 @@ async function rowsOf(sets: readonly FactSet[], scanId: string, since: number): 
     return [{
       key: set.key, said: saidOf(set), n, at: set.at, zone: set.zone,
       stands: n === 0 ? (stopped ? "stopped" : "left") : waiting.length === 0 ? "changed" : open && !over ? "waiting" : "going",
-      stoppable: open && !set.versions.some((each) => each.state === "published" || each.state === "publishing"),
+      stoppable: open,
       changed: set.changed.filter((page) => pages.some((each) => each.draftId === page.draftId)),
       left: left.map((page) => ({ url: page.url, live: page.live!, title: null })),
       fresh: n === 0 || pages.some((page) => page.scan === scanId),

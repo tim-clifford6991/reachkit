@@ -6,6 +6,7 @@
 // Composed from stored figures, never re-measured, so the mail reports the week it announces.
 import { dbAdmin } from "@/lib/db";
 import { env } from "@/lib/config/env";
+import type { Example } from "@/lib/fact-changes/stop";
 import { PAGES_LANDING_PATH } from "@/lib/account/identity/addresses";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { unmeasured, measured, type Measured } from "@/lib/measure/measured";
@@ -312,14 +313,14 @@ async function pagesLiveLastWeek(siteId: string, weekStart: string, zone: string
     });
 }
 
-/** An example's three words, without the version it stands on. */
-const exampleVars = ({ title, before, after }: { title: string; before: string; after: string }) => ({ title, before, after });
+/** An example's three words, its sentences cut short for the mail around the first changed word. */
+const exampleVars = ({ title, before, after, word }: Example, clip: (text: string, at: number) => string) => ({ title, before: clip(before, word), after: clip(after, word) });
 
 /** The competitor claims removed since the last mail. */
 async function rivalOf(siteId: string, scanId: string): Promise<Pick<WeeklyDid, "rival">> {
-  const told = await (await import("@/lib/fact-changes/stop")).rivalNotice(siteId, scanId);
+  const { clip, rivalNotice } = await import("@/lib/fact-changes/stop"), told = await rivalNotice(siteId, scanId);
   const example = told?.changed.find((page) => page.before !== "");
-  return told === null ? {} : { rival: { n: told.n, ...(example === undefined ? {} : { example: exampleVars(example) }) } };
+  return told === null ? {} : { rival: { n: told.n, ...(example === undefined ? {} : { example: exampleVars(example, clip) }) } };
 }
 
 /** An unmeasured week's one part of what we did: this pass's changed facts, which are counts of our own pages, not readings. */
@@ -330,14 +331,14 @@ async function unmeasuredFacts(siteId: string, scanId: string, now: Date): Promi
 
 /** This week's changed facts, each at its first go-live in the site's own day and clock. Fails soft: no line, not no mail. */
 async function factsOf(siteId: string, scanId: string): Promise<WeeklyFact[]> {
-  const { weekNotices } = await import("@/lib/fact-changes/stop");
+  const { clip, weekNotices } = await import("@/lib/fact-changes/stop");
   const [notices, on, locale] = await Promise.all([weekNotices(siteId, scanId), isPublishingOn(siteId).catch(() => true), readStoredLocale(siteId).catch(() => null)]);
   const clock = (at: Date, zone: string) => formatMailClock(new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at));
   return notices.map((fact): WeeklyFact => {
     const example = fact.changed.find((page) => page.before !== "");
     return {
       said: fact.said,
-      ...(example === undefined ? {} : { example: exampleVars(example) }),
+      ...(example === undefined ? {} : { example: exampleVars(example, clip) }),
       n: fact.n,
       ...(fact.at === null ? {} : { when: { day: formatMailDayMonth(localDay(fact.at, fact.zone)), time: clock(fact.at, fact.zone) } }),
       paused: !on,
