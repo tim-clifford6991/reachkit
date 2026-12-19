@@ -318,7 +318,8 @@ const exampleVars = ({ title, before, after }: { title: string; before: string; 
 /** The competitor claims removed since the last mail. */
 async function rivalOf(siteId: string, scanId: string): Promise<Pick<WeeklyDid, "rival">> {
   const told = await (await import("@/lib/fact-changes/stop")).rivalNotice(siteId, scanId);
-  return told === null ? {} : { rival: { n: told.n, ...(told.example === null ? {} : { example: exampleVars(told.example) }) } };
+  const example = told?.changed.find((page) => page.before !== "");
+  return told === null ? {} : { rival: { n: told.n, ...(example === undefined ? {} : { example: exampleVars(example) }) } };
 }
 
 /** An unmeasured week's one part of what we did: this pass's changed facts, which are counts of our own pages, not readings. */
@@ -329,16 +330,14 @@ async function unmeasuredFacts(siteId: string, scanId: string, now: Date): Promi
 
 /** This week's changed facts, each at its first go-live in the site's own day and clock. Fails soft: no line, not no mail. */
 async function factsOf(siteId: string, scanId: string): Promise<WeeklyFact[]> {
-  const { clip, weekNotices } = await import("@/lib/fact-changes/stop");
+  const { weekNotices } = await import("@/lib/fact-changes/stop");
   const [notices, on, locale] = await Promise.all([weekNotices(siteId, scanId), isPublishingOn(siteId).catch(() => true), readStoredLocale(siteId).catch(() => null)]);
   const clock = (at: Date, zone: string) => formatMailClock(new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at));
   return notices.map((fact): WeeklyFact => {
-    // The site's or the customer's own words, cut whole at a word, never reworded; the line closes the quote with its own full stop.
-    const quoted = (text: string) => clip(text.replace(/\.\s*$/, "")), old = quoted(fact.old);
-    const path = fact.settings ? "" : new URL(fact.source).pathname, page = path === "/" ? copy("mail.weekly.fact.home") : path;
+    const example = fact.changed.find((page) => page.before !== "");
     return {
-      said: fact.settings ? { arm: "settings", vars: { old } } : fact.now === "" ? { arm: "gone", vars: { page, old } } : { arm: "now", vars: { page, new: quoted(fact.now) } },
-      ...(fact.example === null ? {} : { example: exampleVars(fact.example) }),
+      said: fact.said,
+      ...(example === undefined ? {} : { example: exampleVars(example) }),
       n: fact.n,
       ...(fact.at === null ? {} : { when: { day: formatMailDayMonth(localDay(fact.at, fact.zone)), time: clock(fact.at, fact.zone) } }),
       paused: !on,

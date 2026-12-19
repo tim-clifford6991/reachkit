@@ -26,6 +26,7 @@
 // caller ever asks.
 import { cache } from "react";
 import { isReservedFixtureAccount, requireSetUpAccount } from "../_session/account";
+import { spare } from "../_session/demo";
 import { assembleOverview, type OverviewModel } from "./model";
 import { FIXTURE_OVERVIEW_FACTS } from "./fixture";
 
@@ -40,4 +41,13 @@ export const readOverview = cache(async function readOverview(): Promise<Overvie
   return assembleOverview(
     await readOverviewFacts({ siteId: account.siteId, timeZone: account.timeZone, domain: account.domain })
   );
+});
+
+type Facts = Awaited<ReturnType<typeof import("@/lib/fact-changes/stop").factsNow>>;
+
+/** The changed facts Overview's card tells. A failed read draws no card. */
+export const readFacts = cache(async function readFacts(): Promise<Facts | null> {
+  const account = await requireSetUpAccount();
+  if (isReservedFixtureAccount(account)) return null;
+  return import("@/lib/fact-changes/stop").then((m) => m.factsNow(account.siteId)).catch(spare(null));
 });

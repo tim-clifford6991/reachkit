@@ -14,6 +14,8 @@ export interface SetPage {
   scan: string;
   /** The live version a page left for the customer stands as, so the mail can link it. */
   live?: string;
+  /** When the customer pressed this set's own stop; absent where another change's stop took the page. */
+  pressed?: string;
   /** The first places corrected, for the mail and the stop page. */
   spans?: readonly Span[];
 }

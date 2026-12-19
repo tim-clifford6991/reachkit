@@ -3,7 +3,7 @@
 import type React from "react";
 import { redirect } from "next/navigation";
 import { MessageCircleWarning } from "lucide-react";
-import { formatTime } from "@/app/(account)/app/_shell/format";
+import { FactSentences, factWhen } from "@/app/(account)/app/_overview/FactSentences";
 import { clip, stopFactChange, type FactStopRead } from "@/lib/fact-changes/stop";
 import { formatMailDayMonth } from "@/lib/mail/blocks/format";
 import { copy } from "@/lib/presentation/copy";
@@ -14,7 +14,7 @@ import { StopButton } from "./StopButton";
 
 /** The pages written out; the rest are counted. */
 const SHOWN = 3;
-// A changed fact never shows on This Week, so its arms sign in without promising it.
+// A changed fact shows on Overview, never on This Week, so its arms sign in without promising that.
 const SIGN_IN = (): string => copy("chrome.nav.signin");
 
 const day = (at: Date, zone: string): string => formatMailDayMonth(localDay(at, zone));
@@ -44,7 +44,7 @@ export function FactChange(p: { token: string; read: FactStopRead | null; presse
 
   // A paused site's time will not hold, so the read gives none and none is said.
   const { set, n } = read, path = set.settings ? null : new URL(set.source).pathname;
-  const when = set.at === null ? null : `${day(set.at, set.zone)}, ${formatTime(set.at, set.zone)}`;
+  const when = set.at === null ? null : factWhen(set.at, set.zone);
   const form = (
     <form action={stop} className="flex flex-col gap-2">
       <StopButton label={copy("publish.veto.fact.action")} block ghost />
@@ -81,18 +81,7 @@ export function FactChange(p: { token: string; read: FactStopRead | null; presse
       {set.changed.slice(0, SHOWN).map((page) => (
         <section key={page.draftId} className="border-base-300 flex min-w-0 flex-col gap-2 border-t pt-3 text-sm">
           <h2 className="text-base break-words">{page.title}</h2>
-          {page.before === "" ? null : (
-            <dl className="grid grid-cols-1 gap-2">
-              <dt className="text-base-content/70">{copy("publish.veto.fact.row.before")}</dt>
-              <dd className="min-w-0 break-words">
-                <q>{page.before}</q>
-              </dd>
-              <dt className="text-base-content/70">{copy("publish.veto.fact.row.after")}</dt>
-              <dd className="min-w-0 break-words">
-                <q>{page.after}</q>
-              </dd>
-            </dl>
-          )}
+          <FactSentences before={page.before} after={page.after} />
         </section>
       ))}
       {set.changed.length > SHOWN ? <p className="text-base-content/70 text-sm">{copy("publish.veto.fact.more", { m: set.changed.length - SHOWN })}</p> : null}
