@@ -340,12 +340,12 @@ export async function generateDraft(a: {
   readonly siteId: string;
   readonly publishDate: string;
   readonly now: Date; readonly clock?: Date; // spend is read since `now`, the date's due hour, on every delivery; review is entered at `clock`, the run's own time
-  /** The per-site run's durable steps: decide, write (in one cost context) and review, then refresh where the day's own page did not pass. */
+  /** The per-site run's durable steps: decide, write (in one cost context) and review. */
   readonly step?: StepRunner;
   readonly again?: boolean; // decided again against a newer week: a page the system stopped gives up the date first
 }): Promise<EngineResult> {
   const step: StepRunner = a.step ?? ((_name, body) => body());
-  const { decideDayPage, generateDayPage, refreshForDay } = await import("@/lib/generate");
+  const { decideDayPage, generateDayPage } = await import("@/lib/generate");
   const day = { siteId: a.siteId, publishDate: a.publishDate, now: a.now, since: a.now };
   // Before the plan is read: deciding a day's page writes the week's plan.
   const { startDay } = await import("@/lib/publish/daily");
@@ -357,37 +357,31 @@ export async function generateDraft(a: {
   if (a.again === true) await step("release", () => releaseStoppedDate(day));
   await step("recheck", rescue);
   const decided = await step("select", () => decideDayPage(day));
-  const instead = async (trigger: string, from: "select" | "write", stopped: string | null, topic = ""): Promise<EngineResult> => {
-    const taken = trigger === "generate:no_site" || trigger === "generate:no_scan" ? null : await step("refresh", () => refreshForDay({ siteId: a.siteId, publishDate: a.publishDate, trigger, from, stopped, now: a.now, since: day.since }));
-    const ended = async (why: string): Promise<EngineResult> => ({ degraded: `${trigger}${topic}${why}${await step("ceiling", async () => { const daily = await import("@/lib/costs/daily"), at = new Date(), [site, product, ceiling] = await Promise.all([daily.readSiteDaySpendCents(a.siteId, at), daily.readDaySpendCents(at), daily.readDayCeilingCents(at)]); return site !== null && daily.siteCeilingReached(site) ? ";ceiling:site" : product !== null && daily.ceilingReached(product, ceiling) ? ";ceiling:product" : ""; })}` });
-    if (taken === null || (!taken.ok && taken.because === "already_drafted")) return taken === null ? ended("") : { done: true };
-    if (!taken.ok && taken.because === "passed") return ended(`;${taken.why}`);
-    const reviewed = await step("refresh-review", () => reviewWritten(taken, a.now, day.since, a.clock));
-    return "done" in reviewed ? { done: true, instead: `refresh:${trigger}` } : reviewed;
-  };
-  if (!decided.ok) return decided.because === "already_drafted" ? { done: true } : instead(`generate:${decided.because}`, "select", null);
+  // A day with no page ends with its reason, and whether a spend ceiling was reached.
+  const instead = async (trigger: string, topic = ""): Promise<EngineResult> =>
+    ({ degraded: `${trigger}${topic}${await step("ceiling", async () => { const daily = await import("@/lib/costs/daily"), at = new Date(), [site, product, ceiling] = await Promise.all([daily.readSiteDaySpendCents(a.siteId, at), daily.readDaySpendCents(at), daily.readDayCeilingCents(at)]); return site !== null && daily.siteCeilingReached(site) ? ";ceiling:site" : product !== null && daily.ceilingReached(product, ceiling) ? ";ceiling:product" : ""; })}` });
+  if (!decided.ok) return decided.because === "already_drafted" ? { done: true } : instead(`generate:${decided.because}`);
   // Research SERPs are queued before the write, which reads them at 0¢; run inline (the first draft), no step waits.
   const { askDayResearch, COLLECT } = await import("@/lib/generate/research-queue");
   const research = { siteId: a.siteId, opportunityId: decided.opportunityId, now: a.now, since: day.since };
   let left = await step("research-post", () => askDayResearch({ ...research, waitMs: COLLECT.askMs }));
   for (let round = 1; a.step !== undefined && left > 0 && round <= COLLECT.rounds; round++) left = await step(`research-collect-${round}`, () => askDayResearch({ ...research, waitMs: COLLECT.stepMs }));
   // The write never waits on the queue: research still out is no page today and no rest, and the next tick asks again.
-  if (left > 0) return instead("generate:research_pending", "select", null, `;topic:${decided.opportunityId}`);
+  if (left > 0) return instead("generate:research_pending", `;topic:${decided.opportunityId}`);
   const outcome = await step("write", () => generateDayPage({ ...day, opportunityId: decided.opportunityId }));
   if (!outcome.ok && outcome.because === "already_drafted") return { done: true };
   const reviewed = await step("review", () => reviewWritten(outcome, a.now, day.since, a.clock));
   const stopped = !outcome.ok && "draftId" in outcome ? outcome.draftId : null, topic = `;topic:${decided.opportunityId}${stopped === null ? "" : `;draft:${stopped}`}`;
   if (!("degraded" in reviewed) || !reviewed.degraded.startsWith("generate:")) return reviewed;
-  if (stopped === null) return instead(reviewed.degraded, "write", null, topic);
-  // SPEC §7: a stopped page gives up the date to its own 0¢ re-check, then to the week's next spare, and only then to an update; only an unread ledger skips the spare.
+  if (stopped === null) return instead(reviewed.degraded, topic);
+  // SPEC §7: a stopped page gives up the date to its own 0¢ re-check, then to the week's next spare; only an unread ledger skips the spare.
   await step("release-stopped", () => releaseStoppedDate(day));
   if ((await step("recheck-stopped", rescue)) !== null) return { done: true, instead: `recheck:${reviewed.degraded}` };
   const spare = await step("spare", async () => ((await (await import("@/lib/generate/cost")).dayOpensAt(a.siteId, day.since)) === null ? null : generateDayPage(day)));
-  // A date the stopped row still holds, or another delivery took, is the update's to settle.
-  if (spare === null || (!spare.ok && (spare.because === "no_opportunity" || spare.because === "already_drafted"))) return instead(reviewed.degraded, "write", stopped, `${topic}${spare === null ? ";spare:unread" : ""}`);
+  if (spare === null || (!spare.ok && (spare.because === "no_opportunity" || spare.because === "already_drafted"))) return instead(reviewed.degraded, `${topic}${spare === null ? ";spare:unread" : ""}`);
   const kept = await step("spare-review", () => reviewWritten(spare, a.now, day.since, a.clock));
   if (!("degraded" in kept) || !kept.degraded.startsWith("generate:")) return "done" in kept ? { done: true, instead: `spare:${reviewed.degraded}` } : kept;
-  const spareRow = !spare.ok && "draftId" in spare ? spare.draftId : null; return instead(reviewed.degraded, "write", spareRow, `${topic};spare:${kept.degraded}${spareRow === null ? "" : `;draft:${spareRow}`}`);
+  const spareRow = !spare.ok && "draftId" in spare ? spare.draftId : null; return instead(reviewed.degraded, `${topic};spare:${kept.degraded}${spareRow === null ? "" : `;draft:${spareRow}`}`);
 }
 
 /** Of these site days, the ones owed and no due hour recorded an ending for, and those to decide `again`. */
@@ -517,64 +511,15 @@ export async function publishDue(a: {
 // `now` comes from the tick, which is what makes due-ness testable without
 // a scheduler.
 
-// ── The live pages, re-checked against the rival rules — SPEC §7, issue 1485.
-//
-// Each hour, before any page is attempted, a live page written before the
-// rival rules is read again from its own row at 0¢, and one that fails has
-// that claim removed in a new version. A read that fails changes nothing and
-// stops nothing: the next tick reads again. Then (issue 1507) each live page
-// of ours that breaks a consistency rule is planned a refresh, 0¢.
-//
-// Issue 1506: in the same tick, each live page the customer has not edited
-// is read against the topic rules — a "vs" needs measured demand, and a top
-// ten of another kind of business is not the business's market. One that
-// fails is retargeted to a ready topic in its cluster, kept and refreshed
-// where it already earns anything or its host is unmeasured, or else kept.
-// Each part reads and fails on its own.
-
-export async function recheckLivePages(now: Date): Promise<{ readonly changed: number }> {
-  let changed = 0;
+/** Ends every planned or written update of a live page that is no longer made (SPEC §7), before a due one can publish;
+ *  a failure here never stops the hour's publishing, and the next tick reads again. */
+export async function retireUpdates(now: Date): Promise<{ readonly retired: number }> {
   try {
-    const { correctFailingPages } = await import("@/lib/generate/live-recheck");
-    const outcome = await correctFailingPages({ now });
-    changed += outcome.corrected.length;
+    const { retireUpdates: retire } = await import("@/lib/opportunities/retire-updates");
+    return await retire(now);
   } catch (error) {
-    console.log(JSON.stringify({ event: "live_rival_recheck_failed", error: error instanceof Error ? error.message : "unknown" }));
-  }
-  try {
-    // Issue 1507: a live page that breaks a consistency rule is planned a
-    // refresh, written from its text with what code can repair repaired.
-    const { planStructureRefreshesEverywhere } = await import("@/lib/opportunities/refresh");
-    const planned = await planStructureRefreshesEverywhere({ at: now });
-    console.log(JSON.stringify({ event: "live_structure_recheck", planned }));
-  } catch (error) {
-    console.log(JSON.stringify({ event: "live_structure_recheck_failed", error: error instanceof Error ? error.message : "unknown" }));
-  }
-  try {
-    const { retireOffTopicPages } = await import("@/lib/opportunities/live-topics");
-    const outcome = await retireOffTopicPages({ now });
-    changed += outcome.retargeted.length;
-  } catch (error) {
-    console.log(JSON.stringify({ event: "live_topic_recheck_failed", error: error instanceof Error ? error.message : "unknown" }));
-  }
-  return { changed };
-}
-
-// ── A retargeted page's move, finished — SPEC §7, issue 1487.
-//
-// Each hour, a live hosted retarget still at its old address is recorded at
-// the address its new search names, the versions left at the old address
-// leave through the state machine, and the pages that link it are planned
-// a link refresh. 0¢. A read that fails moves nothing: the next tick reads
-// again.
-
-export async function repairMovedPages(now: Date): Promise<{ readonly moved: number }> {
-  try {
-    const { repairMoves } = await import("@/lib/publish/attempt/move");
-    return await repairMoves({ now });
-  } catch (error) {
-    console.log(JSON.stringify({ event: "hosted_move_repair_failed", error: error instanceof Error ? error.message : "unknown" }));
-    return { moved: 0 };
+    console.log(JSON.stringify({ event: "updates_retire_failed", error: error instanceof Error ? error.message : "unknown" }));
+    return { retired: 0 };
   }
 }
 

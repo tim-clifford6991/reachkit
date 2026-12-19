@@ -12,7 +12,7 @@
 // draft holds and no daily run can have claimed. No pass runs and nothing is bought.
 //
 // This box's Node has no type stripping, so the repo's own Vite loads the
-// TypeScript, as `scripts/retarget.mjs` does.
+// TypeScript, as `scripts/page.mjs` does.
 import path from "node:path";
 import process from "node:process";
 import { createServer } from "vite";

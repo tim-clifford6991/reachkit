@@ -189,8 +189,6 @@ export interface RenderedPage {
   site?: { domain: string; language: Language };
   /** The existing page this updates (§7's third asset kind); an adapter changes that address and never mints a second. */
   updateOf?: string;
-  /** SPEC §7: a retarget's new slug, beside `updateOf` only; hosted moves there with a 301, WordPress keeps its address. */
-  moveTo?: string;
   /** SPEC §9: change only the title and/or SEO description, beside `updateOf` only; an adapter that cannot, refuses. */
   metadataOnly?: { title: string | null; description: string | null };
 }

@@ -1,11 +1,7 @@
 // SPEC §7: the week a pass commits, from stored rows alone and pure, so the golden plans can hold it.
 import { WEEK_PLAN, WEEK_RESEARCH } from "@/lib/config/constants";
 import { meetsStandard, mustShowDemand, typeTheResearchFills, type ResearchRead } from "@/lib/generate/standard";
-import { pageScore } from "@/lib/known-content/match";
-import type { KnownPage } from "@/lib/known-content/types";
-import { canonicalUrl } from "@/lib/measure/page-reading";
 import { liveQuestion, oneHead, oneQuestion, queryKey, shownFor } from "./cluster";
-import { asUpdate, tooYoungToRefresh, updateColumns } from "./derive/known";
 import { placeFixPages, rankingOf, type RankLoad, type Rejection } from "./rank/open";
 import { unindexedFirst } from "./rank/points";
 import { hotResearch, timelyFirst } from "@/lib/hot/timely";
@@ -43,7 +39,7 @@ export function choose(input: ChooseInput): Choice {
   // The carried row ranks first into the duplicate check, so it keeps its topic and a same-topic twin is absorbed into it.
   const lead = input.carry === undefined ? undefined : carriedRow([...new Set([...placed.map((e) => e.opportunityId), ...rows.keys()])].flatMap((id) => rows.get(id) ?? []).filter((o) => o.family !== "fix"), input.carry), at = placed.findIndex((e) => lead !== undefined && e.opportunityId === lead.id && lead.family !== "improve");
   const ranked = byResearch(oneTopicEach(at < 0 ? placed : [placed[at]!, ...placed.filter((_, i) => i !== at)], input, rejected), input), carried = ranked.find((e) => e.opportunityId === lead?.id);
-  const why = lead === undefined ? "not_a_candidate" : lead.family === "improve" || carried?.set?.family === "improve" ? "improve" : carried?.reason.research?.state === "short" ? "short" : (rejected.find((r) => r.opportunityId === lead.id)?.reason ?? (carried === undefined ? "not_a_candidate" : null));
+  const why = lead === undefined ? "not_a_candidate" : lead.family === "improve" ? "improve" : carried?.reason.research?.state === "short" ? "short" : (rejected.find((r) => r.opportunityId === lead.id)?.reason ?? (carried === undefined ? "not_a_candidate" : null));
   // A row it cannot lift leaves the week exactly as without it: the duplicate stop and the standard win.
   if (input.carry !== undefined && why !== null) return { ...choose({ ...input, carry: undefined }), carried: { reason: why } };
   const first = Math.floor(Date.parse(`${input.from}T00:00:00Z`) / DAY_MS);
@@ -84,14 +80,12 @@ type Joined = Ranked & Pick<PlanEntry, "set">;
 
 /** SPEC §6 *One URL per question*, from stored rows: of two open rows of one topic the higher-ranked is the new page and
  *  absorbs the other's search, and one naming a kept row's product ranks after the rest; a twin of a live page of ours is
- *  its update, waiting while the page is younger than the refresh floor. Given no market nor live pages, the ranking's order. */
+ *  not written. Given no market nor live pages, the ranking's order. */
 function oneTopicEach(ranked: readonly Ranked[], input: Parameters<typeof liveTwinsOf>[0], rejected: Choice["rejected"]): Joined[] {
   if (input.market === undefined && input.live === undefined) return [...ranked];
   const market = input.market ?? null;
   const join = { topTens: input.topTens, shown: shownFor((input.live ?? []).map((page) => ({ search: page.row.targetQuery, reading: page.reading }))), market, brandTokens: input.profile?.brandTokens ?? [] }, joined = oneQuestion(join), twinOf = liveQuestion(join);
   const rows = new Map(input.rows.map((row) => [row.id, readOpportunity(row)]));
-  // A page an open refresh already updates takes no second update.
-  const updated = new Set([...rows.values()].flatMap((o) => (o.type === "refresh_page" && o.targetRef !== null ? [canonicalUrl(o.targetRef)] : [])));
   const kept: { o: Opportunity; entry: Joined }[] = [];
   const out: Joined[] = [], later: Joined[] = [], first: Opportunity[] = [];
   for (const entry of ranked) {
@@ -108,15 +102,12 @@ function oneTopicEach(ranked: readonly Ranked[], input: Parameters<typeof liveTw
       rejected.push({ opportunityId: o.id, reason: "same_topic" });
       continue;
     }
-    const live = (input.live ?? []).find((page) => twinOf(page, o));
-    const page: KnownPage | null = live === undefined ? null : { source: "reachkit", ref: live.row.id, url: live.url, title: live.title ?? live.row.title ?? "", headings: [], live: true, publishedAt: live.publishedAt };
-    // A page the customer holds is theirs: its twin is never folded into an update of it, nor written as a new page.
-    if (page !== null && (live!.held != null || tooYoungToRefresh(page, input.at) || updated.has(canonicalUrl(page.url!)))) {
+    // A live page is never written over (SPEC §7), so its twin is neither its update nor a new page.
+    if ((input.live ?? []).some((page) => twinOf(page, o))) {
       rejected.push({ opportunityId: o.id, reason: "live_twin" });
       continue;
     }
-    const held: Joined = page === null ? { ...entry } : { opportunityId: entry.opportunityId, reason: entry.reason, set: updateColumns(asUpdate(o, { page, score: pageScore({ query: o.targetQuery, title: o.title }, page, market) }, input.at)) };
-    if (page !== null) updated.add(canonicalUrl(page.url!));
+    const held: Joined = { ...entry };
     // Only a row placed in `out` ranks another down, so a ranked-down row never chains a third.
     const named = first.some((k) => oneHead([k.targetQuery, k.title], [o.targetQuery, o.title]));
     (named ? later : out).push(held);
@@ -128,8 +119,9 @@ function oneTopicEach(ranked: readonly Ranked[], input: Parameters<typeof liveTw
 
 /** The rows a live page of ours already is, by the commit's own check over the rows unranked; `asNew` adds what no day writes as new. */
 export function liveTwinsOf(input: Pick<ChooseInput, "rows" | "live" | "topTens" | "market" | "profile" | "at">, asNew = false): Set<string> {
-  const rejected: Choice["rejected"] = [], kept = oneTopicEach(input.rows.map((row) => ({ opportunityId: row.id }) as Ranked), input, rejected);
-  return new Set([...rejected.filter((r) => r.reason === "live_twin" || (asNew && r.reason === "same_topic")), ...kept.filter((e) => asNew && e.set?.family === "improve")].map((r) => r.opportunityId));
+  const rejected: Choice["rejected"] = [];
+  oneTopicEach(input.rows.map((row) => ({ opportunityId: row.id }) as Ranked), input, rejected);
+  return new Set(rejected.filter((r) => r.reason === "live_twin" || (asNew && r.reason === "same_topic")).map((r) => r.opportunityId));
 }
 
 /** SPEC §5: the row a free page's search names, its own target first, else the first that absorbed it. */

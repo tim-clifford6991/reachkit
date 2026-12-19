@@ -1,7 +1,7 @@
 // BUILD §7 — the one door between the opportunity engine and Postgres: the only place in the engine that names a
 // table or a column. `dbAdmin()`, not `db()`: RLS gives `opportunities` no insert or update policy, the engine runs in
 // jobs with no `auth.uid()`, and every call below is scoped by an explicit `site_id` predicate instead.
-import type { OwnLivePage, RefreshInputs } from "./refresh";
+import type { OwnLivePage } from "./refresh";
 import type { DraftOnTopic } from "./drafted";
 import type { KnowledgeDigest } from "@/lib/site-profile/knowledge/read";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -241,10 +241,6 @@ export interface OpportunityStore {
    *  `open` and not ready (`resting`) until `until`. `open` and `queued`
    *  move; `done` and `dismissed` stay. */
   rest(opportunityId: string, until: Date): Promise<void>;
-  /** A planned new page that becomes an update of a page the site already
-   *  has (SPEC §7, D12, issue 1143): the row keeps its search, its status
-   *  and its cluster, and takes the update's type, target and evidence. */
-  becomeUpdate(opportunityId: string, update: Pick<OpportunityInsert, "type" | "family" | "target_ref" | "proposed_slug" | "title" | "effort" | "evidence"> & { plan_write_as?: null }): Promise<void>;
   /** The host the site's live hosted destination serves at, or `null`. */
   hostedHostFor(siteId: string): Promise<string | null>;
   /** The pages the site's hosted destination could update — its host and
@@ -275,12 +271,7 @@ export interface OpportunityStore {
     domain: string;
     inventory: readonly InventoryRow[];
   }): Promise<void>;
-  /** SPEC §7 (*Pace*, issue 1139): the live pages ReachKit wrote for this
-   *  site, each at its current version, and the two pools a newer fact is
-   *  read from. */
-  refreshInputs(siteId: string): Promise<RefreshInputs>;
-  /** `refreshInputs`' pages without its pools, each marked where the customer stopped a refresh of it (never folded
-   *  into an update): for the planners that read no text, the commit, a link back, a moved link and the hourly re-check. */
+  /** The live pages ReachKit wrote for this site, each at its current version and marked with the customer's hold on it. */
   refreshPages(siteId: string): Promise<readonly OwnLivePage[]>;
   /** SPEC §6 (D60, issue 1288): the prompts the site tracks today, which a
    *  topic's intent is matched against. */
@@ -769,8 +760,6 @@ export function supabaseOpportunityStore(): OpportunityStore {
     rest: (opportunityId, until) =>
       updateRow("rest", opportunityId, { status: "open", rest_until: until.toISOString(), ready: false, unready_reason: "resting" }, ["open", "queued"]),
 
-    becomeUpdate: (opportunityId, update) => updateRow("becomeUpdate", opportunityId, update),
-
     async hostedHostFor(siteId) {
       const { data, error } = await untyped()
         .from<{ hostname: string | null }>("destinations")
@@ -806,7 +795,6 @@ export function supabaseOpportunityStore(): OpportunityStore {
       }
     },
 
-    refreshInputs: async (siteId) => (await import("./refresh")).readRefreshInputs(siteId),
     refreshPages: async (siteId) => (await import("./refresh")).ownLivePages(siteId),
     trackedPrompts: async (siteId) => (await (await import("@/lib/market/prompts/store")).readPromptSet(siteId)).prompts,
 

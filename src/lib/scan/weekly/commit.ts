@@ -3,7 +3,7 @@
 // researched and recorded the same way (SPEC §5).
 import { WEEK_PLAN } from "@/lib/config/constants";
 import type { Checks, WeekRow } from "@/lib/generate/research-queue";
-import { judgeWeek, planRefreshes, planWeek } from "@/lib/opportunities";
+import { judgeWeek, planWeek } from "@/lib/opportunities";
 import { weekCandidates } from "@/lib/opportunities/plan";
 import { opportunityStore, type OpportunityRow } from "@/lib/opportunities/store";
 import type { PlanReason } from "@/lib/opportunities/types";
@@ -22,12 +22,10 @@ async function topUpOf(siteId: string, scanId: string | undefined): Promise<{ of
   return { offered: sources.reduce((n, s) => n + s.offered, 0), bought: record.sources[2].offered, kept: sources.reduce((n, s) => n + s.added, 0) };
 }
 
-/** The week's events as topics, its verdicts and its refreshes, then the `WEEK_RESEARCH.rowsMax` best-ranked writable rows the commit checks. */
+/** The week's events as topics, and its verdicts, then the `WEEK_RESEARCH.rowsMax` best-ranked writable rows the commit checks. */
 export async function judgeWeekRows(a: { siteId: string; scanId?: string; weekStart: string; now: Date }): Promise<WeekRow[]> {
   if (a.scanId !== undefined) await (await import("@/lib/hot/offer")).offerHotTopics({ siteId: a.siteId, scanId: a.scanId, now: a.now });
   await judgeWeek({ siteId: a.siteId, week: a.weekStart });
-  // The live pages due a refresh are planned before readiness is recorded on them.
-  await planRefreshes({ siteId: a.siteId, at: a.now });
   return weekRows(await weekCandidates(a.siteId, a.now));
 }
 

@@ -196,11 +196,6 @@ function linkRepeats(markdown: string): { line: number; token: string; repeat: b
   return out;
 }
 
-/** Whether a body links one anchor twice, or one page under two addresses. */
-export function hasRepeatedLinks(markdown: string): boolean {
-  return linkRepeats(markdown).some((link) => link.repeat);
-}
-
 /** A body with each repeated link gone: a list item that is only that link is dropped, and a link inside a sentence is
  *  unwrapped to its words. The first link of each anchor and each page stands. Nothing is written. */
 export function dedupeLinks(markdown: string): string {

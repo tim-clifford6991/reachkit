@@ -1,11 +1,9 @@
-// SPEC §7 *Known content*: a planned page that repeats one the site has becomes that page's `refresh_page` update where
-// the destination can publish to it and the page is past the refresh floor; otherwise it stays as it was, and readiness
-// makes it the update once it may be one or holds it `destination_cannot_address`. Pure: the matches are handed in and
-// the destination's answer is a predicate. A Fix and an Improve are never converted: an Improve already updates a page.
+// SPEC §7 *Known content*: a candidate that repeats a page the site has is turned into that page's update, which the pass
+// then takes as answered and never stores; where it cannot be, it stays as it was and readiness holds it
+// `destination_cannot_address`. Pure: the matches are handed in and the destination's answer is a predicate.
 import { EFFORT_BY_TYPE, REFRESH_MIN_AGE_DAYS } from "@/lib/config/constants";
 import { measured } from "@/lib/measure/measured";
 import type { KnownMatch } from "@/lib/known-content/types";
-import type { OpportunityInsert } from "../store";
 import { FAMILY_OF, type Evidence } from "../types";
 import type { Candidate } from "./candidate";
 
@@ -59,11 +57,6 @@ export function asUpdate(candidate: Candidate, match: KnownMatch, at: Date): Can
     effort: EFFORT_BY_TYPE.refresh_page,
     evidence,
   };
-}
-
-/** The columns that make a stored row the update `asUpdate` describes. */
-export function updateColumns(u: Candidate): Pick<OpportunityInsert, "type" | "family" | "target_ref" | "proposed_slug" | "title" | "effort" | "evidence"> {
-  return { type: u.type, family: u.family, target_ref: u.targetRef, proposed_slug: null, title: u.title, effort: u.effort, evidence: u.evidence };
 }
 
 /** SPEC §6 (2026-10-02, #1181): a page younger than `REFRESH_MIN_AGE_DAYS`

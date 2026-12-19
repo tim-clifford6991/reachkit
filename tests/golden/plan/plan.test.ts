@@ -134,7 +134,7 @@ function liveWeek(domain: string, absorbed: readonly number[] = []) {
   const gone = new Set(plan.dismiss.map(({ id }) => id));
   const after: OpportunityRow[] = held.map((row) => ({ ...row, absorbed_queries: [...(plan.update.find((u) => u.id === row.id)?.absorbedQueries ?? row.absorbed_queries)] }));
   const open = after.filter((row) => row.status === "open" && !gone.has(row.id));
-  const pages = after.filter((row) => live.has(row.id)).map((row) => ({ url: `https://${domain}/${row.id}`, publishedAt: new Date(AT.getTime() - 5 * 86_400_000), row: readOpportunity(row), declined: false }) as unknown as OwnLivePage);
+  const pages = after.filter((row) => live.has(row.id)).map((row) => ({ url: `https://${domain}/${row.id}`, publishedAt: new Date(AT.getTime() - 5 * 86_400_000), row: readOpportunity(row) }) as unknown as OwnLivePage);
   const choice = choose({ rows: open, fixRows: [], profile: site.profile, market: site.market, cited: [], topTens, linkedClusters: [], live: pages, at: AT, from: FROM });
   return { site, live, held: keyed, plan, gone, open, choice };
 }
@@ -249,7 +249,7 @@ describe("a week whose rows all go unready mid-week is committed again from the 
     // The date's row and the spares rest, so its run recommits.
     const short = (state: MemoryState, date: string) => {
       for (const row of state.rows) if (row.plan_place != null && (row.planned_for == null || row.planned_for === date)) Object.assign(row, { ready: false, unready_reason: "resting" });
-      return pageForDay(SITE_ID, date, AT, true);
+      return pageForDay(SITE_ID, date, AT);
     };
     const { state, days } = await monday();
     const later = () => state.rows.filter((row) => row.planned_for != null && row.planned_for > days[3]!).map((row) => [row.id, row.plan_place, row.planned_for]);
@@ -259,17 +259,17 @@ describe("a week whose rows all go unready mid-week is committed again from the 
     expect([await short(state, days[3]!), await short(state, days[4]!)].map((page) => page === null)).toEqual([true, false]);
     expect((state.recommits ?? []).map((r) => r.date)).toEqual([days[3], days[4]]);
     // Production, 26 Nov: a live page published nine days ago answers a dated row's question, so its day writes another topic.
-    const twin = state.rows.find((row) => row.planned_for === days[5])!, page = { url: `https://${site.domain}/live`, publishedAt: new Date(AT.getTime() - 9 * 86_400_000), row: readOpportunity({ ...twin, id: "live" }), declined: false };
+    const twin = state.rows.find((row) => row.planned_for === days[5])!, page = { url: `https://${site.domain}/live`, publishedAt: new Date(AT.getTime() - 9 * 86_400_000), row: readOpportunity({ ...twin, id: "live" }) };
     state.livePages = [page as unknown as OwnLivePage];
-    expect([await pageForDay(SITE_ID, days[5]!, AT, true)].map((o) => [o === null, o?.id === twin.id])).toEqual([[false, false]]);
+    expect([await pageForDay(SITE_ID, days[5]!, AT)].map((o) => [o === null, o?.id === twin.id])).toEqual([[false, false]]);
     // And its repeat: a dated roundup whose title nearly copies a week-old live page's, on another search.
     const repeat = Object.assign(state.rows.find((row) => row.planned_for === days[6])!, { type: "listed_page", target_query: "best emergency plumber austin", title: "Best Emergency Plumber in Austin: 5 Answers" });
     state.livePages = [{ ...page, url: `https://${site.domain}/best`, title: "Best emergency plumber in Austin: 6 options compared", row: readOpportunity({ ...repeat, id: "best", target_query: "most reliable emergency plumbing services austin" }) } as unknown as OwnLivePage];
-    expect((await pageForDay(SITE_ID, days[6]!, AT, true))?.id).not.toBe(repeat.id);
+    expect((await pageForDay(SITE_ID, days[6]!, AT))?.id).not.toBe(repeat.id);
     // Production, 9 Dec: a row titled for the alternatives to the rival a live page on another search lists the alternatives to.
     const rival = site.market.rivals[0]!.name, alts = Object.assign(repeat, { type: "comparison_page", target_query: `plumbers like ${rival} in austin`, title: `Alternatives to ${rival} in Austin` });
     state.livePages = [{ ...page, url: `https://${site.domain}/alts`, title: `6 ${rival} Alternatives`, row: readOpportunity({ ...alts, id: "alts", target_query: `${rival} alternatives`, title: null }) } as unknown as OwnLivePage];
-    expect((await pageForDay(SITE_ID, days[6]!, AT, true))?.id).not.toBe(alts.id);
+    expect((await pageForDay(SITE_ID, days[6]!, AT))?.id).not.toBe(alts.id);
     const second = await monday();
     await short(second.state, second.days[1]!);
     const places = second.state.rows.flatMap((row) => (row.plan_place == null ? [] : [row.plan_place]));

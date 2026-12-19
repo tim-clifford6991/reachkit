@@ -14,8 +14,6 @@ import type { MarketConclusion } from "@/lib/market/infer/types";
 import { queryKey } from "./cluster";
 import { nearPageOne } from "./rank/points";
 import { contentTypeOf, SHAPED } from "./content-type";
-import { asUpdate, tooYoungToRefresh, updateColumns } from "./derive/known";
-import { canonicalUrl } from "@/lib/measure/page-reading";
 import { freshRead, offeringTopTen, type KindOfBusiness, type TopTenRead } from "./derive/top-ten-kind";
 import type { Evidence, Opportunity, UnreadyReason } from "./types";
 
@@ -32,7 +30,7 @@ export interface ReadinessContext {
 export function eligible(o: Opportunity, ctx: ReadinessContext): UnreadyReason | null {
   if (isResting(o, ctx.now)) return "resting";
   if (o.family === "improve" && !ctx.canUpdate(o.targetRef)) return "destination_cannot_address";
-  // An Improve row is the update of the page that covers its topic.
+  // A topic a page of the site covers is not written again.
   if (o.family !== "improve" && ctx.coveredBy(o) !== null) return "destination_cannot_address";
   // Fit ranks a row; only a search the business does not sell is held, and an unscored one ranks as a 2.
   if (o.family !== "fix" && (o.businessFit ?? TOPIC_FIT.gate) < TOPIC_FIT.gate) return "low_fit";
@@ -144,9 +142,7 @@ export async function assessReadiness(
   const offMarket = (o: Opportunity) => (o.family === "write" || o.family === "earn") && measured !== undefined && o.targetQuery !== null && neverMeasured(o.targetQuery, measured) !== null;
   // One narrowed read per row whose topic could be covered, before the loop, so `eligible` stays pure and synchronous.
   const covered = await coveredTopics(siteId, rows.map(readOpportunity), market, report?.domain ?? null);
-  const canUpdate = covered.size > 0 || rows.some((row) => row.family === "improve") ? await canUpdateOf(siteId) : () => true;
-  // A page an open or drafted, unpublished update already targets takes no second one.
-  const updating = new Set((covered.size === 0 ? [] : await store.clusterable(siteId)).flatMap((row) => (row.status !== "done" && row.family === "improve" && row.target_ref != null ? [canonicalUrl(row.target_ref)] : [])));
+  const canUpdate = rows.some((row) => row.family === "improve") ? await canUpdateOf(siteId) : () => true;
   const readOf = (o: Opportunity) => (o.targetQuery === null ? null : (topTens.get(queryKey(o.targetQuery)) ?? null));
   const ctx: ReadinessContext = {
     now,
@@ -176,16 +172,8 @@ export async function assessReadiness(
     const stored = reshaped ? { ...read, evidence } : read;
     const band = ownRanked === null ? null : rebandFor(stored, ownRanked, proofOf(report));
     if (band !== null && band !== stored.fitBand) await store.setFitBand(stored.id, band);
-    let opportunity: Opportunity = band === null ? stored : { ...stored, fitBand: band };
-    let reason = stillStopped(opportunity) ? "resting" : eligible(opportunity, ctx);
-    // A duplicate of a live page that may be updated now is that page's update, so the hold costs no day.
-    const match = reason === "destination_cannot_address" ? covered.get(opportunity.id) : undefined, url = match?.page.url, update = url != null && match!.page.live && !("hot" in opportunity.evidence) && !tooYoungToRefresh(match!.page, now) && ctx.canUpdate(url) && !updating.has(canonicalUrl(url)) ? asUpdate(opportunity, match!, now) : null;
-    // A row the store will not convert (an update of the same search already queued) stays held.
-    if (update !== null && (await store.becomeUpdate(opportunity.id, { ...updateColumns(update), plan_write_as: null }).then(() => true, (error: unknown) => (console.warn(JSON.stringify({ event: "covered_update_refused", id: opportunity.id, error: String(error).slice(0, 200) })), false)))) {
-      updating.add(canonicalUrl(url!));
-      opportunity = { ...opportunity, ...update };
-      reason = eligible(opportunity, ctx);
-    }
+    const opportunity: Opportunity = band === null ? stored : { ...stored, fitBand: band };
+    const reason = stillStopped(opportunity) ? "resting" : eligible(opportunity, ctx);
     if (reason === null) ready += 1;
     if (stored.ready !== (reason === null) || stored.unreadyReason !== reason) {
       await store.setReadiness(opportunity.id, reason);

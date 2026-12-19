@@ -13,8 +13,6 @@ import { reportFactsAllowed } from "@/lib/generate/pipeline/report-scope";
 import { repairMechanical } from "@/lib/generate/pipeline/repair";
 import type { SourcedFact } from "@/lib/generate/pipeline/grounding";
 import { checkTraceableNumerals } from "@/lib/generate/rules/brief";
-import { refreshCauseOf, statesOwnFigures, type OwnLivePage } from "@/lib/opportunities/refresh";
-import type { Opportunity } from "@/lib/opportunities/types";
 import { readStoredReport } from "@/lib/scan/report";
 import { AT, FACTS, opportunity, report } from "../fixtures";
 
@@ -85,31 +83,5 @@ describe("a page that is not research states none of the site's own measurements
   it("the repair drops the sentence, rather than linking the figure to the report", () => {
     const body = "We write one page a day. AI answers named reachkit.app in 0 of the 12 buyer searches.";
     expect(repairMechanical(body, ["traceable_numerals"], { brief: brief(true), sources: [] }).trim()).toBe("We write one page a day.");
-  });
-});
-
-describe("a live page that states one is refreshed at 0¢", () => {
-  const meta = (type: string) => ({ pack: { type, facts: [{ passage: SENTENCES[1], url: reportAddress("reachkit.app"), readAt: AT.toISOString(), report: true }] } });
-  const body = "## Where you stand\n\nAI answers named reachkit.app in 0 of the 12\nbuyer searches.";
-
-  it("reads the figure off the version's own pack, and never off a research page", () => {
-    expect(SENTENCES[1]).toContain("0 of the 12");
-    expect(statesOwnFigures(meta("how_to"), body)).toBe(true);
-    expect(statesOwnFigures(meta("research"), body)).toBe(false);
-    expect(statesOwnFigures(meta("how_to"), "AI answers cover 12 buyer searches.")).toBe(false);
-    expect(statesOwnFigures({}, body)).toBe(false);
-  });
-
-  it("is due for its own cause once past §6's floor", () => {
-    const page = (age: number): OwnLivePage => ({
-      url: "https://blog.reachkit.app/how-to",
-      publishedAt: new Date(AT.getTime() - age * 86_400_000),
-      row: { targetQuery: "how to" } as unknown as Opportunity,
-      declined: false,
-      marketFacts: [],
-      ownFigures: true,
-    });
-    expect(refreshCauseOf(page(31), { market: [] }, AT)).toBe("own_figures");
-    expect(refreshCauseOf(page(5), { market: [] }, AT)).toBeNull();
   });
 });

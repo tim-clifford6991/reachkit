@@ -155,10 +155,9 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   };
   const ownNewPage = (candidate: Candidate): boolean => candidate.family === "write" && namesOwnOnly(candidate.targetQuery ?? "", named);
   const mine = planned.filter((candidate) => !aRivalsPrice(candidate) && !aRivalsBrand(candidate) && !notASearch(candidate) && !ownNewPage(candidate) && notDismissed(candidate));
-  const derived: Candidate[] = [
-    ...(a.known === undefined ? mine : applyKnownContent(mine, a.known)),
-    ...fix.candidates,
-  ];
+  const covered = a.known === undefined ? mine : applyKnownContent(mine, a.known);
+  // A search a page of the site already answers is taken, and no update of that page is planned (SPEC §7).
+  const derived: Candidate[] = [...covered.filter((candidate) => candidate.family !== "improve"), ...fix.candidates];
 
   // One fit judgement a pass, over derived, proposed and unjudged open rows; stored on the row.
   const judgedHere = derived.filter((candidate) => candidate.family !== "fix" && candidate.targetQuery !== null);
@@ -169,7 +168,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const asked = askedTopics(seen, a.report.verdict.measuredAt);
   const ownSearches = [...planned.filter(ownNewPage).flatMap((row) => row.targetQuery ?? []), ...written, ...askedTopics(seen, a.report.verdict.measuredAt, Infinity).map((topic) => topic.query)];
   const ownBrand = new Set(ownSearches.filter((query) => namesOwnOnly(query, named)).map(queryKey)).size;
-  const taken = [...derived, ...held].flatMap((row) => row.targetQuery ?? []);
+  const taken = [...covered, ...derived, ...held].flatMap((row) => row.targetQuery ?? []);
   // The asked questions this pass would write unscored are scored in its one fit call, as no score is not planned.
   const unreached = askedSupply({ report: a.report, market, asked: seen, refused: [], taken: [...taken, ...held.flatMap((row) => row.absorbedQueries)], dismissed: dismissed.map((row) => row.query), now: a.report.verdict.measuredAt });
   const beyond = unreached.filter((topic) => !asked.some((one) => queryKey(one.query) === queryKey(topic.query))).length;
@@ -358,7 +357,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     market,
     asked: seen,
     refused,
-    taken: [...labelled.flatMap((row) => row.targetQuery ?? []), ...existing.flatMap((row) => [row.targetQuery ?? [], ...row.absorbedQueries].flat())],
+    taken: [...[...covered, ...labelled].flatMap((row) => row.targetQuery ?? []), ...existing.flatMap((row) => [row.targetQuery ?? [], ...row.absorbedQueries].flat())],
     dismissed: dismissed.map((row) => row.query),
     now: a.report.verdict.measuredAt,
   }).map((topic) => candidateFor(topic, { ...base, market, ownRanked }));
@@ -370,7 +369,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
 
   // Each live page's search is asked once, by when it first went live (SPEC §6 *One URL per question*).
   const firstLive = (await store.liveOpportunityIds?.(a.siteId).catch(() => undefined)) ?? new Map<string, Date>();
-  // By search, the newest row last: the row a live page's newest version was written for, which the hourly recheck reads.
+  // By search, the newest row last: the row a live page's newest version was written for.
   const liveOf = new Map(existing.flatMap((row) => (firstLive.has(row.id) && row.targetQuery !== null ? [[queryKey(row.targetQuery), row] as const] : [])));
   const ask = liveAsk(new Map([...liveOf].map(([search, row]) => [search, firstLive.get(row.id)!])), await store.latestCompletedScanAt(a.siteId, a.scanId).catch(() => undefined), a.report.verdict.measuredAt);
   // Held open rows are judged too, against each other and every topic with a page behind it, published ones included.
@@ -409,7 +408,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   if (topUp !== undefined) keptAfterCollapse(topUp, addedUp, plan.insert);
   // Every survivor is written before any loser is dismissed, so a failure part-way dismisses no topic.
   for (const row of plan.update) await store.setCluster(row.id, row.clusterKey, row.absorbedQueries);
-  // Two live pages judged one question share a cluster key, which the hourly recheck merges (`liveTwins`), unless `opportunities_open_cluster_uniq` (one open or queued non-Fix row a key) refuses it.
+  // Two live pages judged one question share a cluster key, unless `opportunities_open_cluster_uniq` (one open or queued non-Fix row a key) refuses it.
   const keys = new Map(plan.update.map((row) => [row.id, row] as const)), pairs: { page: string; into: string }[] = [];
   const keyOf = (row: Opportunity) => keys.get(row.id)?.clusterKey ?? row.clusterKey ?? clusterKey(row.targetQuery, brandTokens, market);
   for (const [search, sameAs] of sameQuestion) {

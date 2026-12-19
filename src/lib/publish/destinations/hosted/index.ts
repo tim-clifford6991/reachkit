@@ -82,10 +82,6 @@ export const HOSTED_ADAPTER: DestinationAdapter = Object.freeze({
       if (!addressesOwnPage(page.updateOf, { host: site.host, slugs })) {
         return { ok: false, madeLive: false, reason: "destination_rejected" };
       }
-      // SPEC §7: a retarget moves to its new search's address, never onto another live page, already that search's.
-      if (page.moveTo !== undefined && slugs.includes(page.moveTo)) {
-        return { ok: false, madeLive: false, reason: "destination_rejected" };
-      }
     }
     // A metadata-only update has no body to serve; hosted pages get no Fix opportunity (SPEC §9), so this is a guard.
     if (page.metadataOnly !== undefined) {
@@ -99,7 +95,7 @@ export const HOSTED_ADAPTER: DestinationAdapter = Object.freeze({
       ok: true,
       madeLive: true,
       // The host read off the site, never recomposed, so the recorded address and the edge's cannot disagree.
-      liveUrl: liveUrlOnHost({ host: site.host, slug: page.moveTo ?? page.slug }),
+      liveUrl: liveUrlOnHost({ host: site.host, slug: page.slug }),
     };
   },
 

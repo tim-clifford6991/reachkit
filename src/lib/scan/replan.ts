@@ -232,7 +232,7 @@ const READS = new Set<keyof OpportunityStore>([
   "openRankable", "countUnused", "clusterable", "draftedOpportunityIds", "liveOpportunityIds", "draftedPages", "citedPages", "clustersAt", "topTens",
   "topTenRows", "askedBeside", "dismissedSearches", "plannedRows", "weeklyCommit", "currentReport",
   "lastStatusChangeAt", "latestCompletedScanAt", "byId", "byIds", "openFixPages", "marketFor", "notWorkingVerdicts", "hostedHostFor",
-  "hostedOwnPages", "inventoryFor", "profileForSite", "knownContentNear", "refreshInputs", "refreshPages", "trackedPrompts", "footprintOpened",
+  "hostedOwnPages", "inventoryFor", "profileForSite", "knownContentNear", "refreshPages", "trackedPrompts", "footprintOpened",
   "draftsOnTopics", "researchHeld",
 ]);
 
@@ -246,7 +246,6 @@ function dryStore(base: OpportunityStore): OpportunityStore {
     markDone: () => ({ status: "done" }),
     markDismissed: () => ({ status: "dismissed", ready: false }),
     rest: (until: Date) => ({ rest_until: until.toISOString(), ready: false, unready_reason: "resting" }),
-    becomeUpdate: (update: Partial<OpportunityRow>) => update,
   };
   const patch = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(patch);

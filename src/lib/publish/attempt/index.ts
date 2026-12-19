@@ -21,12 +21,9 @@ import type {
   RenderedPage,
 } from "../types";
 import { checkPageLinks, type AskAddress } from "../links/live";
-import { slugify } from "@/lib/opportunities/derive/candidate";
-import { isRetarget } from "@/lib/opportunities/types";
 import { withCitations } from "@/lib/generate/citations";
 import { claim, type HeldBy } from "./claim";
 import type { AnnounceSend } from "../destinations/hosted/announce";
-import type { RetargetPaths } from "./move";
 
 export type { FailureReason } from "../types";
 
@@ -147,23 +144,16 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
   // Never published without its address and remote id: a retryable failure, and the retry's idempotency key reconciles.
   if (recorded.error !== null) return failWith(a, claimed.publicationId, claimed.attemptNo, "network", at);
 
-  // SPEC §7: a moved page leaves its old address, which answers 301, and its linkers are planned an update; only where
-  // it did publish elsewhere, since WordPress keeps the post's address. SPEC §6: each page merged into it, and carried
-  // by its pack, answers 301 here from now.
-  const merged = a.destination === "hosted" ? ((page.meta.pack as { live?: { merged?: { url: string; draftId: string }[] } | null } | undefined)?.live?.merged ?? []) : [];
-  const moves = [...(page.moveTo !== undefined && page.updateOf !== undefined && liveUrl?.endsWith(`/${page.moveTo}`) === true ? [{ from: page.updateOf }] : []), ...merged.map(({ url, draftId }) => ({ from: url, merge: true, version: draftId }))];
-  if (liveUrl !== null) for (const move of moves) await (await import("./move")).moveAddress({ ...move, to: { publicationId: claimed.publicationId, url: liveUrl }, at, by: a.by });
-
   await transition(a.draftId, "published", a.by, {
     at,
     ...(a.deps === undefined ? {} : { deps: a.deps }),
     reason: "delivered",
   });
 
-  // SPEC §7: engines are told once which addresses changed, a move's old one with its new; hosted only, never failing delivery.
+  // SPEC §7: engines are told once which addresses changed; hosted only, never failing delivery.
   if (a.destination === "hosted" && liveUrl !== null) {
     const { announceForDraft } = await import("../destinations/hosted/announce");
-    await announceForDraft({ draftId: a.draftId, urls: [...(page.updateOf === undefined ? [] : [page.updateOf]), ...merged.map((page) => page.url), liveUrl], ...(a.announce === undefined ? {} : { send: a.announce }) });
+    await announceForDraft({ draftId: a.draftId, urls: [...(page.updateOf === undefined ? [] : [page.updateOf]), liveUrl], ...(a.announce === undefined ? {} : { send: a.announce }) });
   }
 
   return {
@@ -260,13 +250,12 @@ interface DraftPageRow {
   attribution?: string | null;
   meta: Record<string, unknown> | null;
   sites?: { domain: string | null } | null;
-  opportunities?: ({
+  opportunities?: {
     family?: string | null;
     type?: string | null;
     proposed_slug?: string | null;
     target_ref?: string | null;
-    target_query?: string | null;
-  } & RetargetPaths) | null;
+  } | null;
 }
 
 /** `drafts.meta.fix`'s new values, read defensively off jsonb. */
@@ -307,10 +296,9 @@ async function siteOf(row: DraftPageRow): Promise<Pick<RenderedPage, "site">> {
 /** What the adapter is handed: the page's facts, no rendering and no sentence. A Write target publishes at its proposed
  *  slug, an Improve target changes the page it named (§7); a fix's `target_ref` is a barrier, not a page to rewrite. */
 async function renderedPage(draftId: string): Promise<RenderedPage | null> {
-  const { evidenceOf, RETARGET_PATHS } = await import("./move");
   const { data, error } = await publishDb()
     .from<DraftPageRow>("drafts")
-    .select(`site_id, title, body_md, attribution, meta, sites(domain), opportunities(family, type, proposed_slug, target_ref, target_query, ${RETARGET_PATHS})`)
+    .select("site_id, title, body_md, attribution, meta, sites(domain), opportunities(family, type, proposed_slug, target_ref)")
     .eq("id", draftId)
     .single();
   if (error !== null || data === null) return null;
@@ -339,10 +327,7 @@ async function renderedPage(draftId: string): Promise<RenderedPage | null> {
     if (typeof stored !== "string" || stored.length === 0) return null;
     // SPEC §7: updated at the host it answers at now, as the stored address may name a moved host the adapter refuses.
     const updateOf = (await storedAddressesNow(data.site_id))(stored);
-    const slug = slugOfUrl(updateOf) ?? "";
-    // SPEC §7: a retarget's address says its new search, in the site's language; a refresh keeps its address.
-    const moveTo = typeof corrects !== "string" && opportunity !== null && isRetarget(evidenceOf(opportunity)) ? slugify(opportunity.target_query ?? "", page.site?.language) : "";
-    return { ...page, slug, updateOf, ...(moveTo === "" || moveTo === slug ? {} : { moveTo }) };
+    return { ...page, slug: slugOfUrl(updateOf) ?? "", updateOf };
   }
 
   const slug = opportunity?.proposed_slug;

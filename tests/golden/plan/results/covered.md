@@ -1,24 +1,24 @@
-top booking tools for consultants: placed, update of https://savvycal.com/blog/roundup
+top booking tools for consultants: held, destination_cannot_address
 savvycal vs calendly: placed
-meeting scheduler apps compared: which one to pick: placed, update of https://savvycal.com/blog/best
+meeting scheduler apps compared: which one to pick: held, destination_cannot_address
 meeting scheduling software pricing: placed
-top software for scheduling in meetings: placed, update of https://savvycal.com/blog/best
-scheduling tool: placed, update of https://savvycal.com/blog/best
-meeting scheduler tool: placed, update of https://savvycal.com/blog/tools
-calendly meeting scheduling: placed, update of https://savvycal.com/blog/alternatives
+top software for scheduling in meetings: held, destination_cannot_address
+scheduling tool: held, destination_cannot_address
+meeting scheduler tool: held, destination_cannot_address
+calendly meeting scheduling: held, destination_cannot_address
 calendly pricing: placed
 what is calendly: placed
 calendly vs acuity scheduling: placed
 acuity scheduling alternatives: placed
-meeting scheduler startups: how to pick the right one: placed, update of https://savvycal.com/blog/tools
+meeting scheduler startups: how to pick the right one: held, destination_cannot_address
 how to choose a wedding photographer: placed
-how to monitor visits to your calendar scheduling tool: placed, update of https://savvycal.com/blog/measure
+how to monitor visits to your calendar scheduling tool: held, destination_cannot_address
 how to get appointment booking software cited by chatgpt: placed
 how to measure team productivity: placed
-what strategies improve team calendar visibility: placed, update of https://savvycal.com/blog/build
-how to use round robin scheduling for sales teams: placed, update of https://savvycal.com/blog/steps
-group scheduling meaning: what it means for you: placed, update of https://savvycal.com/blog/gs
-group scheduling options: how to choose: placed, update of https://savvycal.com/blog/services
+what strategies improve team calendar visibility: held, destination_cannot_address
+how to use round robin scheduling for sales teams: held, destination_cannot_address
+group scheduling meaning: what it means for you: held, destination_cannot_address
+group scheduling options: how to choose: held, destination_cannot_address
 how to improve booking page visibility in google: placed
 how to measure team calendar visibility: placed
 what drives team calendar visibility: placed

@@ -11,13 +11,11 @@ import type { Actor, DraftView, State, ToldRecord, TransitionRecord } from "../t
 import {
   DEFAULT_GUARD_DEPS,
   GUARD_FNS,
-  type EarningAddress,
   type GuardDeps,
   type MachineDraft,
 } from "./guards";
 import {
   GUARDS,
-  RESTORE_EARNING,
   STATES,
   TERMINAL,
   TRANSITIONS,
@@ -28,13 +26,12 @@ import {
   type Refusal,
 } from "./table";
 
-export { STATES, TRANSITIONS, TERMINAL, GUARDS, RESTORE_EARNING, edgeKey, isTransition };
+export { STATES, TRANSITIONS, TERMINAL, GUARDS, edgeKey, isTransition };
 export type { GuardId, Refusal };
 export {
   DEFAULT_GUARD_DEPS,
   GUARD_FNS,
   type GuardDeps,
-  type EarningAddress,
   type GuardContext,
   type MachineDraft,
   type PublishableRule,
@@ -59,8 +56,6 @@ export interface TransitionOptions<To extends State = State> {
   deps?: GuardDeps;
   /** The guards' clock; a caller that fixed a moment passes it so its whole pass agrees. */
   at?: Date;
-  /** A system restore's address facts (`RESTORE_EARNING`). */
-  earning?: EarningAddress;
 }
 
 export async function transition<To extends State>(
@@ -86,15 +81,15 @@ export async function transition<To extends State>(
   const deps = options.deps ?? DEFAULT_GUARD_DEPS;
 
   // The claim re-check and the customer's hold are each read once, so every guard and the publishable rule see one value.
-  const guards = guardsOf(from, to, by, options.reason);
+  const guards = guardsOf(from, to, by);
   const gated: MachineDraft = {
     ...draft,
     ...(to === "publishing" ? { claimRecheckOutstanding: await deps.claimRecheckOutstanding(draftId) } : {}),
-    ...(guards.includes("page_not_customers") ? { hold: (await deps.customersHold?.(draftId, to)) ?? null } : {}),
+    ...(guards.includes("page_not_customers") ? { hold: (await deps.customersHold?.(draftId)) ?? null } : {}),
   };
 
   for (const guard of guards) {
-    const passed = await GUARD_FNS[guard]({ draft: gated, by, at, deps, ...(options.earning === undefined ? {} : { earning: options.earning }), ...(options.reason === undefined ? {} : { reason: options.reason }) });
+    const passed = await GUARD_FNS[guard]({ draft: gated, by, at, deps });
     if (!passed) {
       // The customer's own words travel in the refusal, never into the log line.
       const held =

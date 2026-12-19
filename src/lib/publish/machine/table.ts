@@ -5,7 +5,7 @@
 //     planned → generating → in_review → approved → publishing → published
 //                               ↓ veto                  ↓ fail
 //                            skipped            failed → retry ×3 → needs_attention
-//     published → unpublished (always available)
+//     published → unpublished (the customer's take-down, always available)
 //     unpublished → published (the customer's put-back)
 //
 // Seventeen edges, ten states, one terminal, as data only so it is asserted without a database; `transition()`
@@ -34,8 +34,7 @@ export const STATES: readonly State[] = Object.freeze([
  *  - `needs_attention → generating`: the customer's own restart, outside §8's bound on automatic regeneration;
  *  - `needs_attention → skipped`: no page is left in a state it has no way out of;
  *  - `needs_attention → in_review`: a stopped page that now passes every hard rule (SPEC §7 A stopped page re-checked at 0¢);
- *  - `unpublished → published`: the customer's put-back of their own take-down (`put_back_window`), or the system's one
- *    restore of a moved version whose address still earns (`RESTORE_EARNING`, `SYSTEM_GUARDS`).
+ *  - `unpublished → published`: the customer's put-back of their own take-down (`put_back_window`).
  * Nothing leaves `skipped` and nothing enters `planned`, so a page the customer stopped never reaches a destination.
  */
 export const TRANSITIONS: readonly (readonly [State, State])[] = Object.freeze([
@@ -64,9 +63,6 @@ export const TERMINAL: readonly State[] = Object.freeze(["skipped"] as const);
 /** Not one of the seventeen, or a named guard said no; never an exception, never the page moved elsewhere. */
 export type Refusal = "not_a_transition" | "guard";
 
-/** The reason the system's restore of an earning address is recorded and guarded under. */
-export const RESTORE_EARNING = "restore:earning";
-
 /** The named guards. A guard is a condition on an *edge*, evaluated
  *  in list order; the first that fails names itself in the refusal. */
 export type GuardId =
@@ -79,8 +75,7 @@ export type GuardId =
    *  never entered review, so §8's bound on automatic regeneration is never
    *  raised and a page that went out is never sent back for review. */
   | "never_entered_review"
-  /** needs_attention → generating / in_review: and only when the customer
-   *  starts it. */
+  /** needs_attention → generating, published → unpublished and back: only when the customer starts it. */
   | "customer_initiated"
   /** approved/failed → publishing: the publishable rule. */
   | "publishable_and_due"
@@ -99,14 +94,7 @@ export type GuardId =
   | "destination_working"
   /** unpublished → published: the page's last move is its customer's own take-down, inside `TAKE_DOWN.PUT_BACK_DAYS`. */
   | "put_back_window"
-  /** unpublished → published by the system: the page's last move took it down for a move or merge, and the customer
-   *  never took it down. */
-  | "unpublished_by_move"
-  /** unpublished → published by the system: its address holds measured Google impressions above 0. */
-  | "address_earning"
-  /** unpublished → published by the system: neither this page nor its address was restored before. */
-  | "address_not_restored"
-  /** A system update, 301, rollback or withdraw of a live page: the customer's hold on it allows the move (SPEC §6, §7). */
+  /** A system update of a live page: the customer does not hold it (SPEC §6, §7). */
   | "page_not_customers";
 
 /** The key an edge is looked up under, spelled once. */
@@ -163,27 +151,20 @@ export const GUARDS: Readonly<Record<string, readonly GuardId[]>> = Object.freez
     "never_entered_review",
     "draft_passed_hard_rules",
   ] as const),
+  [edgeKey("published", "unpublished")]: Object.freeze(["customer_initiated"] as const),
   [edgeKey("unpublished", "published")]: Object.freeze([
     "customer_initiated",
     "put_back_window",
   ] as const),
 });
 
-/** The system's guard set for a system actor with reason `RESTORE_EARNING`: a version back, or an update down so the one before serves. */
-export const SYSTEM_GUARDS: Readonly<Record<string, readonly GuardId[]>> = Object.freeze({
-  [edgeKey("unpublished", "published")]: Object.freeze(["unpublished_by_move", "address_earning", "address_not_restored"] as const),
-  [edgeKey("published", "unpublished")]: Object.freeze(["address_not_restored"] as const),
-});
-
 /** The system's edges that change a live page; the customer's own moves never cross their hold. */
-const CHANGES_LIVE_PAGE: readonly string[] = (["approved", "failed", "needs_attention"] as const).map((from) => edgeKey(from, "publishing")).concat(edgeKey("published", "unpublished"));
+const CHANGES_LIVE_PAGE: readonly string[] = (["approved", "failed", "needs_attention"] as const).map((from) => edgeKey(from, "publishing"));
 
-/** The guards a move is held to: the system's restore set where it names this edge, else the edge's one set, and the
- *  customer's hold last on a system move that changes a live page. */
-export function guardsOf(from: State, to: State, by: Actor, reason: string | undefined): readonly GuardId[] {
+/** The guards a move is held to: the edge's one set, and the customer's hold last on a system move that changes a live page. */
+export function guardsOf(from: State, to: State, by: Actor): readonly GuardId[] {
   const key = edgeKey(from, to);
-  const restore = by.kind === "system" && reason === RESTORE_EARNING ? SYSTEM_GUARDS[key] : undefined;
-  const set = restore ?? GUARDS[key] ?? [];
+  const set = GUARDS[key] ?? [];
   return by.kind === "system" && CHANGES_LIVE_PAGE.includes(key) ? [...set, "page_not_customers"] : set;
 }
 

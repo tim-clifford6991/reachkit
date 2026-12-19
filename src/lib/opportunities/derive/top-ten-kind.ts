@@ -1,62 +1,16 @@
-// SPEC §6 *Topics by business fit*: a search whose top ten is another kind of business.
-//
-// reachkit.app, a software product, went live on "best answer engine
-// optimization services": the top ten were agencies and lists of agencies.
-// A buyer there is choosing whom to hire, and no page of a product's
-// answers that. So a search whose stored top ten holds six or more results
-// of the kind of business that is not this one's, read off a SERP stored no
-// more than 30 days before, is `low_fit`, whatever its volume (the SEO
-// master review of 2026-10-18 on the issue):
-//
-//   software       agencies — a firm that does the work by hand;
-//   shop           directories — review sites and listings — where it sells
-//                  everywhere: a shop that serves one place is found
-//                  through them ("bakery near me" is Yelp and Tripadvisor
-//                  for every bakery on the panel), so they are its market;
-//   local service  publishers — articles and round-ups, not providers —
-//                  for a page that sells: a Q&A, how-to or documentation
-//                  page answers, and its top ten is articles for every
-//                  kind (issue 1561).
-//
-// Hospitality, professional services and creators have no such kind: a
-// café's market is its listings, an agency's is agencies, and a teacher's
-// is articles. A market concluded before kinds (D69) is read as none.
-//
-// The reading of each result is the rivals' own (`market/rivals/domains`):
-// a listing host is a directory and a round-up or article row is a
-// publisher, the same signal that keeps a publisher out of the rivals, with
-// a ranked title in any language beside it. An agency is read off the
-// result's own title in every language's words.
-// Pure, and stored evidence only: it buys nothing.
+// SPEC §6 *Topics by business fit*: a search's stored top ten, and whether it asks for a provider's own page. The reading
+// of each result is the rivals' own (`market/rivals/domains`). Pure, and stored evidence only: it buys nothing.
 import { SHAPES } from "@/lib/locale/language";
 import type { BusinessKind } from "@/lib/market/kinds";
 import {
-  isArticleRow,
   isJobRow,
-  isListingHost,
   isMarketplaceHost,
   isPublicHost,
-  isRankedTitle,
-  isRoundupPage,
   pageClass,
   titleWords as words,
   type PageClass,
 } from "@/lib/market/rivals/domains";
-import { CONTENT_MIX } from "@/lib/config/constants";
-import { isLocalSearch, saysNearMe } from "@/lib/locale/place";
 import type { Place } from "@/lib/locale/locales";
-import { contentTypeOf } from "../content-type";
-import type { Opportunity } from "../types";
-
-export type OtherKind = "agency" | "directory" | "publisher";
-
-/** The kind of business whose top ten is not this kind's market. Drafted
- *  (issue 1506); the owner may correct it. */
-export const OTHER_KIND: Readonly<Partial<Record<BusinessKind, OtherKind>>> = Object.freeze({
-  software: "agency",
-  shop: "directory",
-  "local-service": "publisher",
-});
 
 /** The business as this reads it: its kind, and the one place it serves
  *  (`MarketConclusion.serves`), `null` where it sells everywhere. */
@@ -68,9 +22,8 @@ export interface KindOfBusiness {
   words?: string;
 }
 
-/** How many of a top ten's results of the other kind make it that kind's
- *  market, and how old a stored SERP may be to say so. */
-export const OTHER_KIND_TOP_TEN = Object.freeze({ min: 6, maxAgeDays: 30 });
+/** How old a stored SERP may be to say anything of its search. */
+const TOP_TEN_MAX_AGE_DAYS = 30;
 
 /** A stored top ten and when its SERP was bought. */
 export interface TopTenRead {
@@ -80,16 +33,10 @@ export interface TopTenRead {
   localPack?: boolean;
 }
 
-/** The rows of a stored top ten still young enough to say anything at
- *  `now`, or `null`. */
-export function freshTopTen(read: TopTenRead | null | undefined, now: Date): readonly TopTenRow[] | null {
-  return freshRead(read, now)?.rows ?? null;
-}
-
 /** A stored top ten still young enough to say anything at `now`, or `null`. */
 export function freshRead(read: TopTenRead | null | undefined, now: Date): TopTenRead | null {
   if (read == null) return null;
-  return now.getTime() - read.at.getTime() <= OTHER_KIND_TOP_TEN.maxAgeDays * 86_400_000 ? read : null;
+  return now.getTime() - read.at.getTime() <= TOP_TEN_MAX_AGE_DAYS * 86_400_000 ? read : null;
 }
 
 export interface TopTenRow {
@@ -98,42 +45,10 @@ export interface TopTenRow {
   title?: string;
 }
 
-/** Whether one result is a business of `kind`, read off its own address and
- *  title. */
-export function resultIs(row: TopTenRow, kind: OtherKind): boolean {
-  if (kind === "directory") return isListingHost(row.url ?? row.domain) || isListingHost(row.domain);
-  if (kind === "publisher") return !isListingHost(row.domain) && (isRoundupPage(row) || isArticleRow(row) || isRankedTitle(row.title));
-  return row.title !== undefined && SHAPES.agency.test(words(row.title));
-}
-
 /** The one place the business serves, or `null`. */
 export function servedPlace(business: KindOfBusiness | null | undefined): Place | null {
   const serves = business?.serves;
   return typeof serves === "object" && serves !== null && typeof (serves as Place).name === "string" ? (serves as Place) : null;
-}
-
-/** A Q&A, how-to or documentation page whose search asks for no place, so a publishers' top ten names no other market. */
-export function answersQuestion(page: Pick<Opportunity, "type" | "targetQuery">, business: KindOfBusiness | null): boolean {
-  const type = contentTypeOf(page);
-  if (type === null || !(CONTENT_MIX.NON_COMMERCIAL_TYPES as readonly string[]).includes(type)) return false;
-  const query = page.targetQuery ?? "";
-  const place = servedPlace(business);
-  return !(place === null ? saysNearMe(query) : isLocalSearch(query, place));
-}
-
-/** The other kind of business six of a stored top ten's first results are, else `null`; silent on a page that answers. */
-export function otherKindTopTen(
-  rows: readonly TopTenRow[],
-  business: KindOfBusiness | null,
-  page?: Pick<Opportunity, "type" | "targetQuery">
-): OtherKind | null {
-  const kind = business?.kind ?? null;
-  const other = kind === null ? undefined : OTHER_KIND[kind];
-  if (other === undefined) return null;
-  if (other === "directory" && business?.serves != null) return null;
-  if (other === "publisher" && page !== undefined && answersQuestion(page, business)) return null;
-  const held = rows.slice(0, 10).filter((row) => resultIs(row, other)).length;
-  return held >= OTHER_KIND_TOP_TEN.min ? other : null;
 }
 
 /** The drafted thresholds of an offering results page (SEO ruling on

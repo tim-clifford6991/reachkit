@@ -22,9 +22,9 @@ const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 import { unpublish } from "@/lib/publish/attempt/unpublish";
-import type { Actor, DestinationAdapter, UnpublishResult } from "@/lib/publish/types";
+import type { DestinationAdapter, UnpublishResult } from "@/lib/publish/types";
 
-const CUSTOMER: Actor = { kind: "customer", userId: "u1" };
+const CUSTOMER = { kind: "customer", userId: "u1" } as const;
 const AT = new Date(Date.UTC(2026, 8, 20, 12, 0, 0));
 const SOURCE = path.resolve(import.meta.dirname, "../../../src/lib/publish/attempt/unpublish.ts");
 

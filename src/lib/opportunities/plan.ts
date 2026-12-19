@@ -79,8 +79,8 @@ export async function planFirstWeek(siteId: string, now: Date = new Date(), rese
 
 /** The page a date's run writes: its planned row where it still stands, else the next spare; nothing ranks here. A date
  *  no commit covers is committed from the date; one whose slot and spares are used up while ready rows wait commits its
- *  own date and spares, once. `null` where nothing left can be written; `updatesTried` once the update fallback had its turn. */
-export async function pageForDay(siteId: string, date: string, now: Date = new Date(), updatesTried = false): Promise<Opportunity | null> {
+ *  own date and spares, once. `null` where nothing left can be written. */
+export async function pageForDay(siteId: string, date: string, now: Date = new Date()): Promise<Opportunity | null> {
   const store = opportunityStore(), held = await store.plannedRows(siteId);
   if (!held.some((row) => row.planned_for != null && row.planned_for >= date)) {
     await planWeek(siteId, { now, from: date });
@@ -92,8 +92,6 @@ export async function pageForDay(siteId: string, date: string, now: Date = new D
   }
   const { open, topic } = await plannedTopic(siteId, date, now);
   if (topic !== null) return topic;
-  // A ready update dated later is the day's update fallback's to take first, so the recommit stays the last resort.
-  if (!updatesTried && open.some((r) => r.family === "improve" && r.planned_for != null && r.planned_for > date)) return null;
   const waiting = (await store.countUnused(siteId)) - open.filter((r) => r.family !== "fix").length;
   if (waiting <= 0 || !(await store.claimRecommit(siteId, date))) return null;
   await planWeek(siteId, { now, from: date, keepLater: true });

@@ -12,7 +12,7 @@
 // # Why a loader
 //
 // This box's Node has no type stripping, so the repo's own Vite loads the
-// TypeScript, as `scripts/retarget.mjs` does.
+// TypeScript, as `scripts/page.mjs` does.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";

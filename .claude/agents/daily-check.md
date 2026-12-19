@@ -27,7 +27,7 @@ For each one, report the evidence and PASS / FAIL / NO-DATA. NO-DATA is not a fa
    - **Research:** from `get_runtime_logs`, the `draft_researched` and `draft_research_failed` lines of 24 h. A draft the type ladder moves logs one per type tried, so keep the last `skipped` line of each `opportunity`, then count by outcome: researched (no `skipped`), failed, or `skipped` with its reason (`type`, `held`, `cap`). A `type` skip whose opportunity's `target_query` reads as a how-to (the `guide` and `guideStart` words in `src/lib/locale/language/`) is a WARN; name the query.
 4. **Posting and serving:** new `publications`; live hosted pages answer 200 (sample up to 3 from the sitemap); the sitemap and RSS answer 200; a page that should be live is not 404 or 410.
    - `announced_at` is the WebSub hub ping (0¢, never a mail): print "hub ping {time}". A stamp after the publish time is the one-time re-announce of a page Google left uncrawled 7 days: name it so, never a mail risk or WARN. Duplicate mails are item 5's.
-   - Each update or merge of a live address in 24 h against the version before: fewer H2s, list items, table rows or FAQ answers, beyond a removed claim, is a FAIL.
+   - Each update of a live address in 24 h against the version before: fewer H2s, list items, table rows or FAQ answers, beyond a removed claim, is a FAIL.
 5. **Mails:** the mail and job tables show sends, or show none due; `job_error_mails` rows (each one is an incident).
 6. **Jobs:**
    - cadence is read from `job_runs` only: every cron job's row ran within its expected cadence, with `last_outcome` ok, ran or skipped;

@@ -3,8 +3,10 @@ import { publishDb } from "../db";
 import { ADDRESS_COLUMNS, toAddressRow, type AddressJoin } from "../destinations/hosted/answer";
 import { addressOf, slugOf } from "../destinations/hosted/moved";
 import type { AddressNow } from "../destinations/hosted/store";
-import { RESTORE_EARNING } from "../machine/table";
 import type { State, TransitionRecord } from "../types";
+
+/** The reason older records hold for a version the system undid; nothing writes it any more. */
+const RESTORE_EARNING = "restore:earning";
 
 /** `into` is the live page the address leads to; `version` is another version live at the same address. */
 export type PageEnd = { at: Date } & ({ kind: "stopped" | "withdrawn" } | { kind: "merged" | "moved" | "restored" | "version"; into: { title: string | null; url: string } });

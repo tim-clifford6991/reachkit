@@ -187,29 +187,8 @@ export const SAME_TOPIC_SHARED_ADDRESSES = 4 as const;        // §6
  *  Drafted default; the owner may correct it. */
 export const REFRESH_MIN_AGE_DAYS = 30 as const;               // §6
 
-/** A page of ours at 4–30 for its search is refreshed for the gap only
- *  once this many weekly readings in a row hold no gain (SPEC §7). */
-export const GAP_REFRESH = Object.freeze({ maxPlace: 30, stalledReadings: 3 } as const);
-
-/** A live page whose stored reading holds no Found step after this many days
- *  is due the `unseen` fix — a link in from its cluster's strongest live
- *  page, and D13's check run again on its text — and gains at most one such
- *  link in each `UNSEEN_LINK_EVERY_DAYS`. */
-export const UNSEEN_AFTER_DAYS = 28 as const;
-export const UNSEEN_LINK_EVERY_DAYS = 30 as const;
-
-/** SPEC §6 (D60): a page that has reached neither of its goals after this
- *  many weekly verdicts gets a refresh or a retarget queued. */
-export const INTENT_UNMET_WEEKS = 8 as const;                 // §6
-/** Weekly readings in a row Google keeps a page out of the index ("Crawled" or "Discovered – currently not indexed") before it is refreshed. */
-export const NOT_INDEXED_WEEKS = 4 as const;
 /** SPEC §7: the age from which a hosted page counts in the site's indexed share (owner, 2026-12-11). */
 export const INDEXED_SHARE_AGE_DAYS = 14 as const;
-/** Google impressions over 28 days, with no click and no counted visit, from which a hosted page's title and description are rewritten (owner ruling 75). */
-export const SNIPPET_REFRESH_IMPRESSIONS = 100 as const;
-/** Page-one impressions over the title's own 28 days from which fewer than one click per `per` rewrites it too (owner 2026-12-11, #2513). */
-export const SNIPPET_LOW_CTR = Object.freeze({ impressions: 300, per: 300, maxPlace: 10 } as const);
-
 /** What a brief and the supply checks read of the site's own pages. The week
  *  itself keeps no mix: it takes the highest-value topics (owner 2026-11-08). */
 export const CONTENT_MIX = Object.freeze({
@@ -220,12 +199,6 @@ export const CONTENT_MIX = Object.freeze({
   /** How many of the site's own published and planned pages a brief is
    *  handed, newest first. */
   BRIEF_PAGES_MAX: 100,
-});                                                            // §7
-
-/** SPEC §7 (*Pace*): one of ReachKit's own live pages is due a refresh once
- *  its current version is `REFRESH_AGE_DAYS` old. */
-export const PACE = Object.freeze({
-  REFRESH_AGE_DAYS: 90,
 });                                                            // §7
 
 /** Two `not_working` verdicts on Improve of one URL retire that URL, counted

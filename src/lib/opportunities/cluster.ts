@@ -91,12 +91,6 @@ export function oneQuestion(a: JoinOf): (x: TopicOf, y: TopicOf) => boolean {
   return (x, y) => sameTopic(x, y, a.topTens, a.shown) || (keyOf(x) !== null && keyOf(x) === keyOf(y));
 }
 
-/** Whether a search is a page's own question, by the one join over a stored report, never by what Google shows. */
-export function ownQuestionOf(report: StoredReport, market: Parameters<typeof oneQuestion>[0]["market"]): (page: TopicOf, query: string) => boolean {
-  const joined = oneQuestion({ topTens: topTensOf(report), market, brandTokens: brandTokensOf(report) });
-  return (page, query) => joined(page, { targetQuery: query, clusterKey: null, absorbedQueries: [] });
-}
-
 /** What planning's tests read of a live page; a body left out reads no answer-box question. */
 export type LivePageText = Pick<OwnLivePage, "row" | "url" | "publishedAt" | "title" | "markdown">;
 

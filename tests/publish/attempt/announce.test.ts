@@ -20,11 +20,11 @@ import type { GuardDeps } from "@/lib/publish/machine";
 import type { Actor, DestinationAdapter } from "@/lib/publish/types";
 
 const SYSTEM: Actor = { kind: "system", job: "publish/execute" };
+const CUSTOMER = { kind: "customer", userId: "u1" } as const;
 const AT = new Date(Date.UTC(2026, 9, 18, 7, 0, 0));
 const HOST = "content.example.com";
 const PAGE = `https://${HOST}/best-onboarding-tools`;
 const OLD = `https://${HOST}/onboarding-tools`;
-const NEW = `https://${HOST}/how-to-onboard-users`;
 
 function openDeps(): GuardDeps {
   return {
@@ -90,7 +90,7 @@ function seed(a: { kind?: "hosted" | "wordpress"; hostState?: "live" | "pending_
       target_query: "how to onboard users",
       proposed_slug: null,
       target_ref: OLD,
-      evidence: { family: "improve", query: "how to onboard users", pageUrl: OLD, shortfall: { kind: "retarget" } },
+      evidence: { family: "improve", query: "how to onboard users", pageUrl: OLD, shortfall: { kind: "due", cause: "link" } },
     },
   ]);
   db.seed("drafts", [
@@ -114,14 +114,14 @@ describe("a hosted publish tells the hub, once", () => {
     expect(new URLSearchParams(hub()[0]?.opts.body ?? "").get("hub.mode")).toBe("publish");
   });
 
-  it("a move pings once", async () => {
-    expect(await publish({ draftId: "dR", destination: "hosted", by: SYSTEM, at: AT, deps: openDeps(), announce: send })).toMatchObject({ ok: true, liveUrl: NEW });
+  it("an update pings once, at the address it keeps", async () => {
+    expect(await publish({ draftId: "dR", destination: "hosted", by: SYSTEM, at: AT, deps: openDeps(), announce: send })).toMatchObject({ ok: true, liveUrl: OLD });
 
     expect(hub()).toHaveLength(1);
   });
 
   it("an unpublish pings once", async () => {
-    expect(await unpublish({ draftId: "dO", by: SYSTEM, at: AT, deps: openDeps(), announce: send })).toMatchObject({ ok: true, outcome: "removed" });
+    expect(await unpublish({ draftId: "dO", by: CUSTOMER, at: AT, deps: openDeps(), announce: send })).toMatchObject({ ok: true, outcome: "removed" });
 
     expect(hub()).toHaveLength(1);
   });
@@ -164,7 +164,7 @@ describe("nothing is sent off a live hosted host", () => {
     expect(
       await publish({ draftId: "dN", destination: "wordpress", by: SYSTEM, at: AT, deps: openDeps(), adapterFor: () => wordpress, announce: send })
     ).toMatchObject({ ok: true });
-    expect(await unpublish({ draftId: "dO", by: SYSTEM, at: AT, deps: openDeps(), adapterFor: () => wordpress, announce: send })).toMatchObject({ ok: true });
+    expect(await unpublish({ draftId: "dO", by: CUSTOMER, at: AT, deps: openDeps(), adapterFor: () => wordpress, announce: send })).toMatchObject({ ok: true });
     expect(sent).toEqual([]);
   });
 });

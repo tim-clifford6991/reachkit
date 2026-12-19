@@ -23,7 +23,8 @@ export interface UnpublishArgs {
   draftId: string;
   /** The publication to take down; without it, the draft's live one. */
   publicationId?: string;
-  by: Actor;
+  /** The customer alone: no system job takes a live page down (SPEC §7). */
+  by: Extract<Actor, { kind: "customer" }>;
   at?: Date;
   deps?: GuardDeps;
   adapterFor?: (destination: DestinationKind) => DestinationAdapter | null;

@@ -8,7 +8,7 @@ export type { Opportunity } from "./types";
 export { ASSET_KIND_OF } from "./types";
 
 export { rankOpen } from "./rank/open";
-export { planLinkBacks, planMovedLinks, planRefreshes } from "./refresh";
+export { planLinkBacks } from "./refresh";
 export { eligible } from "./readiness";
 export { clusterKey } from "./cluster";
 export { committedWeek, weekChosenOn, pageForDay, planFirstWeek, planWeek, supplyDepth, supplyMeasured, supplyNotice, supplyState, type SupplyNotice } from "./plan";

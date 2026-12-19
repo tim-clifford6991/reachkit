@@ -1,10 +1,10 @@
 {
   "citations": 3725,
-  "bytes": { "docs/SPEC.md": 69306, ".claude/agents": 89755, "docs/DESIGN.md": 105460 },
-  "testFiles": { "live": 571, "layout": 14 },
+  "bytes": { "docs/SPEC.md": 65250, ".claude/agents": 89755, "docs/DESIGN.md": 105460 },
+  "testFiles": { "live": 567, "layout": 14 },
   "lines": {
     "fileMax": 600,
-    "areas": { "src/lib/opportunities": 9000, "src/lib/generate": 17010, "src/lib/publish": 12876 },
+    "areas": { "src/lib/opportunities": 8876, "src/lib/generate": 16495, "src/lib/publish": 12448 },
     "tests": { "share": 0.3333, "floor": 200 }
   },
   "ratchets": { "dbAdminCasts": 81, "minimalClients": 63, "fixtureBranches": 32, "timeoutCopies": 3 },

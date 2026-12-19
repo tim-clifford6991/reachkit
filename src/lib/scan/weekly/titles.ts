@@ -1,7 +1,7 @@
 // SPEC §6 *Every topic is an angle*: every page a committed week holds has a title. A new page the fit call gave no
 // angle (a fit of 2, a top-up, a row held from an earlier pass), or whose stored title fails today's checks, is asked in one batched call on the fit call's tier,
 // in a context of its own from the week's one sum, `CAPS.WEEK_C`, beside the titles the
-// commit's research already read for each search, at 0¢; an update shows its live page's own title, at 0¢. A search
+// commit's research already read for each search, at 0¢. A search
 // whose every angle fails is asked once more with its failed gates named, then keeps its angle with the fewest faults once
 // repaired, else its stored title, else its own words in Title Case: a title gate ranks and never leaves a row untitled.
 // A call that does not answer leaves its rows, named, to the site's next daily run.
@@ -15,9 +15,7 @@ import { researchSerps } from "@/lib/generate/pipeline/research";
 import type { Locale } from "@/lib/locale/locales";
 import { ANGLE_ASK, ANGLE_PATTERNS, angleGates, casedTitle, claimsNothing, pickAngle, repairedAngle, UNSUPPORTED, type AngleContext, type ProposedAngle } from "@/lib/market/questions/angle";
 import { brandOf } from "@/lib/market/questions/select";
-import { canonicalUrl } from "@/lib/measure/page-reading";
 import { queryKey, topTenRowsOf } from "@/lib/opportunities/cluster";
-import { addressKey, ownLivePages } from "@/lib/opportunities/refresh";
 import { opportunityStore, readOpportunity, type OpportunityRow } from "@/lib/opportunities/store";
 import { readScanReport, type StoredReport } from "@/lib/scan/report";
 import { cachedSerp } from "@/lib/vendors/dataforseo/serp";
@@ -38,44 +36,25 @@ const RETRY = [
   "Each search's `rejected` angles failed the `gates` named: term, it does not lead with the search's main noun phrase; banned, a hype word, a trope or a word said twice; year, it carries a year; claim, a clause about this business after the search's words, with or without a break, what it sells or promises, or a buyer the site does not state; promise_figure, a price leading a page not about price, or a news page's title without its event and a figure its claims state; pattern, the pattern does not fit the search; names, it names what no source writes; rival, it names a rival the search does not; restates, it adds nothing to the search; ask, it drops a word the search asks for, or the question it asks; fact, its passage was not shown. Give new angles that pass them.",
 ].join(" ");
 
-/** Titles the open rows of the site's committed week that have none, or a new page's that fails today's title checks,
+/** Titles the new pages of the site's committed week that have no title, or one that fails today's title checks,
  *  from `scanId`'s report (else its latest paid pass's); how many it titled. Never throws. */
 export async function titleWeek(siteId: string, scanId?: string): Promise<number> {
   try {
     const store = opportunityStore();
     // A new page's stored title is read again in `angleTitles`: a title planned by older rules would be published as it stands.
-    const rows = (await store.plannedRows(siteId)).filter((row) => row.status === "open" && ((row.title ?? "").trim() === "" || row.family === "write" || row.family === "earn"));
+    const rows = (await store.plannedRows(siteId)).filter((row) => row.status === "open" && (row.family === "write" || row.family === "earn"));
     if (rows.length === 0) return 0;
     const at = scanId ?? (await latestPass(siteId));
     const report = at === null ? null : await readScanReport(at);
     if (at === null || report === null) return 0;
-    let titled = await liveTitles(siteId, report.domain, rows.filter((row) => row.family === "improve" && (row.title ?? "").trim() === ""));
-    const pages = rows.filter((row) => row.family === "write" || row.family === "earn");
     const spend = { scanId: at, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" } as const;
-    const asked = pages.length === 0 ? { titled: 0, unreached: [] } : await withCostContext(spend, (c) => angleTitles(c, siteId, pages, report));
-    titled += asked.titled;
-    console.log(JSON.stringify({ event: "week_titled", siteId, untitled: rows.length, titled, unreached: asked.unreached }));
+    const { titled, unreached } = await withCostContext(spend, (c) => angleTitles(c, siteId, rows, report));
+    console.log(JSON.stringify({ event: "week_titled", siteId, untitled: rows.length, titled, unreached }));
     return titled;
   } catch (error) {
     console.warn(JSON.stringify({ event: "week_titles_failed", siteId, detail: String(error).slice(0, 200) }));
     return 0;
   }
-}
-
-/** An update's title is its live page's: ReachKit's own version, else the crawl's read of the site's page. 0¢. */
-async function liveTitles(siteId: string, domain: string, rows: readonly OpportunityRow[]): Promise<number> {
-  if (rows.length === 0) return 0;
-  const store = opportunityStore();
-  const own = new Map((await ownLivePages(siteId)).map((page) => [addressKey(page.url), (page.title ?? "").trim()]));
-  const crawled = new Map((await store.inventoryFor(domain)).map((page) => [canonicalUrl(page.url), (page.title || page.h1).trim()]));
-  let titled = 0;
-  for (const row of rows) {
-    const title = own.get(addressKey(row.target_ref)) || crawled.get(canonicalUrl(row.target_ref)) || "";
-    if (title === "") continue;
-    await store.setEvidence(row.id, readOpportunity(row).evidence, title);
-    titled += 1;
-  }
-  return titled;
 }
 
 /** One call for the week's new pages untitled or titled by older rules (`staleTitle`), and one more for the searches it
