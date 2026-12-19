@@ -231,7 +231,7 @@ async function measuredWeek(a: {
   const { siteId, weekStart, zone, now } = a;
   // Overview's own reads over the same rows, read at the send; a failed read draws no results, never zeros.
   const week = weekStartFor({ at: now, zone });
-  const [rows, published, pages, setAside, market, next, firsts, facts] = await Promise.all([
+  const [rows, published, pages, setAside, market, next, firsts, facts, rival] = await Promise.all([
     readTileRows({ siteId, domain: a.domain, week }).catch(() => null),
     readPublishedPages(siteId, now).catch(() => null),
     pagesLiveLastWeek(siteId, weekStart, zone).catch(() => []),
@@ -240,6 +240,7 @@ async function measuredWeek(a: {
     theWeek(siteId, weekStart, now),
     firstsIn({ siteId, from: plusDays(weekStart, -7), to: weekStart }).catch(() => null),
     factsOf(siteId, a.scanId).catch((): WeeklyFact[] => []),
+    rivalOf(siteId, a.scanId),
   ]);
   const pass = rows?.passes.find((each) => each.weekStart === weekStart);
   const asked = pass === undefined ? null : askedOf(pass);
@@ -250,6 +251,7 @@ async function measuredWeek(a: {
     market,
     ...(asked === null || asked.searches === 0 ? {} : { checked: asked }),
     ...(facts.length === 0 ? {} : { facts }),
+    ...rival,
   };
   const firstDay = next.kind === "unmeasured" ? undefined : next.value[0]?.day;
   if (rows === null || published === null) return { did, next };
@@ -310,30 +312,38 @@ async function pagesLiveLastWeek(siteId: string, weekStart: string, zone: string
     });
 }
 
+/** An example's three words, without the version it stands on. */
+const exampleVars = ({ title, before, after }: { title: string; before: string; after: string }) => ({ title, before, after });
+
+/** The competitor claims removed since the last mail. */
+async function rivalOf(siteId: string, scanId: string): Promise<Pick<WeeklyDid, "rival">> {
+  const told = await (await import("@/lib/fact-changes/stop")).rivalNotice(siteId, scanId);
+  return told === null ? {} : { rival: { n: told.n, ...(told.example === null ? {} : { example: exampleVars(told.example) }) } };
+}
+
 /** An unmeasured week's one part of what we did: this pass's changed facts, which are counts of our own pages, not readings. */
 async function unmeasuredFacts(siteId: string, scanId: string, now: Date): Promise<{ did?: WeeklyDid }> {
-  const facts = await factsOf(siteId, scanId).catch((): WeeklyFact[] => []);
-  return facts.length === 0 ? {} : { did: { at: now, pages: [], facts } };
+  const [facts, rival] = await Promise.all([factsOf(siteId, scanId).catch((): WeeklyFact[] => []), rivalOf(siteId, scanId)]);
+  return facts.length === 0 && rival.rival === undefined ? {} : { did: { at: now, pages: [], facts, ...rival } };
 }
 
 /** This week's changed facts, each at its first go-live in the site's own day and clock. Fails soft: no line, not no mail. */
 async function factsOf(siteId: string, scanId: string): Promise<WeeklyFact[]> {
-  const { weekNotices } = await import("@/lib/fact-changes/stop");
+  const { clip, weekNotices } = await import("@/lib/fact-changes/stop");
   const [notices, on, locale] = await Promise.all([weekNotices(siteId, scanId), isPublishingOn(siteId).catch(() => true), readStoredLocale(siteId).catch(() => null)]);
   const clock = (at: Date, zone: string) => formatMailClock(new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at));
-  return notices.map((fact) => {
-    // The line closes the quote with its own full stop.
-    const path = new URL(fact.source).pathname, said = fact.now.replace(/\.\s*$/, ""), words = said.split(/\s+/);
+  return notices.map((fact): WeeklyFact => {
+    // The site's or the customer's own words, cut whole at a word, never reworded; the line closes the quote with its own full stop.
+    const quoted = (text: string) => clip(text.replace(/\.\s*$/, "")), old = quoted(fact.old);
+    const path = fact.settings ? "" : new URL(fact.source).pathname, page = path === "/" ? copy("mail.weekly.fact.home") : path;
     return {
-      page: path === "/" ? copy("mail.weekly.fact.home") : path,
-      // The site's own words, cut whole at a word, never reworded.
-      new: words.length > 25 ? `${words.slice(0, 25).join(" ")}…` : said,
+      said: fact.settings ? { arm: "settings", vars: { old } } : fact.now === "" ? { arm: "gone", vars: { page, old } } : { arm: "now", vars: { page, new: quoted(fact.now) } },
+      ...(fact.example === null ? {} : { example: exampleVars(fact.example) }),
       n: fact.n,
       ...(fact.at === null ? {} : { when: { day: formatMailDayMonth(localDay(fact.at, fact.zone)), time: clock(fact.at, fact.zone) } }),
       paused: !on,
       done: fact.done,
       ...(fact.stopPath === null ? {} : { stopHref: appHref(fact.stopPath) }),
-      old: fact.old,
       left: fact.left.slice(0, 3).map((page) => ({ search: pageTitle(page.title?.trim() || nameOf(null, page.url), locale?.language), href: appHref(`/app/draft/${encodeURIComponent(page.live)}`) })),
       k: fact.left.length,
     };

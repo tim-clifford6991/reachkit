@@ -25,7 +25,9 @@ const DID = "mail.weekly.did" satisfies CopyKey;
 const DID_KIND = { new: "calendar.card.new-page", update: "calendar.card.update" } as const satisfies Record<string, CopyKey>;
 const DID_CHECKED = "mail.weekly.did.checked" satisfies CopyKey;
 const FACT = {
-  now: "mail.weekly.fact.now",
+  said: { now: "mail.weekly.fact.now", gone: "mail.weekly.fact.gone", settings: "mail.weekly.fact.settings" },
+  example: "mail.weekly.fact.example",
+  rival: { one: "mail.weekly.fact.rival.done.one", many: "mail.weekly.fact.rival.done", example: "mail.weekly.fact.rival.example" },
   pending: { one: "mail.weekly.fact.pending.one", many: "mail.weekly.fact.pending" },
   paused: { one: "mail.weekly.fact.paused.one", many: "mail.weekly.fact.paused" },
   done: { one: "mail.weekly.fact.done.one", many: "mail.weekly.fact.done" },
@@ -147,13 +149,22 @@ export interface WeeklyDid {
   readonly checked?: { readonly searches: number; readonly questions: number };
   /** Each fact the business changed that this week's pass set our pages to match (SPEC §7). */
   readonly facts?: readonly WeeklyFact[];
+  /** Competitor claims removed since the last mail, told once and without a stop. */
+  readonly rival?: { readonly n: number; readonly example?: WeeklyExample };
 }
 
-/** One changed fact: where the business changed it, its new words, and the pages we change or left. */
+/** One page's sentence before and after its correction. */
+export interface WeeklyExample {
+  readonly title: string;
+  readonly before: string;
+  readonly after: string;
+}
+
+/** One changed fact: where the business changed it, its words, and the pages we change or left. */
 export interface WeeklyFact {
-  /** The source page's path, or its home page's name. */
-  readonly page: string;
-  readonly new: string;
+  /** The site says something new, no longer says the old words, or the customer changed them in Settings. */
+  readonly said: { readonly arm: "now" | "gone" | "settings"; readonly vars: CopyVars };
+  readonly example?: WeeklyExample;
   /** The pages we change; 0 where every page was left. */
   readonly n: number;
   /** The first go-live, in the site's day and clock; absent where none is known. */
@@ -162,8 +173,6 @@ export interface WeeklyFact {
   /** The window is 0 h: said in the past tense, with no stop. */
   readonly done: boolean;
   readonly stopHref?: string;
-  /** The old figure, as the site wrote it. */
-  readonly old: string;
   /** The first pages left, each by its search and its own screen; `k` counts them all. */
   readonly left: readonly { readonly search: string; readonly href: string }[];
   readonly k: number;
@@ -279,6 +288,7 @@ function didBlocks(did: WeeklyDid, calendar: WeeklyCalendar | undefined): readon
   else if (aside !== undefined && aside.n > 1) lines.push({ block: "paragraph", text: SET_ASIDE[aside.arm].many, vars: { n: String(aside.n) } });
   for (const change of did.market ?? []) lines.push({ block: "paragraph", text: change.line, vars: change.vars });
   for (const fact of did.facts ?? []) lines.push({ block: "list", items: measured(factRows(fact), did.at), emptyLine: DID });
+  if (did.rival !== undefined) lines.push({ block: "list", items: measured(rivalRows(did.rival), did.at), emptyLine: DID });
   if (rows.length === 0 && did.checked !== undefined) {
     lines.push({ block: "paragraph", text: DID_CHECKED, vars: { searches: String(did.checked.searches), questions: String(did.checked.questions) } });
   }
@@ -293,20 +303,22 @@ function didBlocks(did: WeeklyDid, calendar: WeeklyCalendar | undefined): readon
 /** One fact's paragraph: its line with its Stop, then the pages left, three by name and the rest counted. A clause it
  *  cannot state truly (no page changed, no known time, publishing paused) is dropped, never written as 0. */
 function factRows(f: WeeklyFact): ListRow[] {
-  const vars = { page: f.page, new: f.new }, size = f.n === 1 ? "one" : "many";
-  const line: ListRow =
-    f.n === 0 || (!f.done && (f.paused || f.when === undefined))
-      ? { label: FACT.now, vars }
-      : f.done
-        ? { label: FACT.done[size], vars: { ...vars, n: String(f.n) } }
-        : { label: FACT.pending[size], vars: { ...vars, n: String(f.n), day: f.when!.day, time: f.when!.time } };
+  const size = f.n === 1 ? "one" : "many", n = String(f.n);
+  const effect = f.n === 0 ? [] : f.done ? [{ text: FACT.done[size], vars: { n } }] : f.paused ? [{ text: FACT.paused[size], vars: { n } }] : f.when === undefined ? [] : [{ text: FACT.pending[size], vars: { n, ...f.when } }];
   return [
-    { ...line, ...(!f.done && f.paused && f.n > 0 ? { detail: [{ text: FACT.paused[size], vars: { n: String(f.n) } }] } : {}), ...(f.stopHref === undefined || f.n === 0 ? {} : { links: [{ label: FACT.stop, href: f.stopHref }] }) },
-    ...(f.k === 0 ? [] : [{ label: f.k === 1 ? FACT.left.one : FACT.left.many, vars: { k: String(f.k), old: f.old } }]),
+    { label: FACT.said[f.said.arm], vars: f.said.vars, detail: effect, ...(f.stopHref === undefined || f.n === 0 ? {} : { links: [{ label: FACT.stop, href: f.stopHref }] }) },
+    ...(f.example === undefined || f.n === 0 ? [] : [{ label: FACT.example, vars: { ...f.example } }]),
+    ...(f.k === 0 ? [] : [{ label: f.k === 1 ? FACT.left.one : FACT.left.many, vars: { k: String(f.k) } }]),
     ...f.left.slice(0, WRITTEN_OUT).map((page) => ({ label: FACT.left.item, vars: { search: page.search }, href: page.href })),
     ...(f.k > WRITTEN_OUT ? [{ label: FACT.left.more, vars: { m: String(f.k - WRITTEN_OUT) } }] : []),
   ];
 }
+
+/** The competitor claims removed: how many pages, and one page's removed sentence. */
+const rivalRows = (r: NonNullable<WeeklyDid["rival"]>): ListRow[] => [
+  { label: r.n === 1 ? FACT.rival.one : FACT.rival.many, vars: { n: String(r.n) } },
+  ...(r.example === undefined ? [] : [{ label: FACT.rival.example, vars: { title: r.example.title, before: r.example.before } }]),
+];
 
 /** Overview's four tiles, each with its figure, of line, change line and the line beneath, in the tile's own words. */
 function resultBlocks(r: WeeklyResults): readonly MailBlock[] {

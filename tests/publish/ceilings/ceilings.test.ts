@@ -318,12 +318,16 @@ describe("stale facts from recorded answers", () => {
       answers: [{ page: 0, kind: "price", unit: "€", old: ["4.2"], now: cut }, { page: 0, kind: "price", unit: "€", old: ["3.5"], now: cut }], pages: [["roggenbrot", "Unser Roggenbrot kostet 4,20 € und hält fünf Tage.\n\nEin Brötchen kostet 0,60 €."]] },
     { name: "a plumber", language: "en", reads: read("https://plumber-example.co.uk/prices", ["Call-out fee: £60.\nPrices checked on 15 October 2026.", "Call-out fee: £60.\nPrices checked on 15 October 2026.", "Call-out fee: £75.\nPrices checked on 5 December 2026."]), whose: { name: "Example Plumbing", domain: "plumber-example.co.uk", rivals: [] },
       answers: [{ page: 0, kind: "price", unit: "£", old: ["60"], now: "Call-out fee: £75." }, { page: 0, kind: "count", unit: "october", old: ["15"], now: "Prices checked on 5 December 2026." }], pages: [["boiler-repair", "Our call-out fee is £60, and prices were checked on 15 October 2026."]] },
+    { name: "a cafe", language: "en", reads: read("https://cafe-example.ie/lunch", ["Set lunch: €14.\nOpen every day.", "Set lunch: €14.\nOpen every day.", "Set lunch: €16.\nOpen every day."]), whose: { name: "Cafe Example", domain: "cafe-example.ie", rivals: ["Harbour Cafe"] },
+      answers: [{ page: 0, kind: "price", unit: "€", old: ["14"], now: "Set lunch: €16." }], pages: [["lunch-in-galway", "## Set lunch\n\nOur set lunch is €14.\n\n- Soup is included.\n\nHarbour Cafe charges €14."]] },
+    { name: "a bakery that drops a loaf", language: "en", cited: ["We bake a spelt loaf every Friday.", "Our ovens are lit at four."], reads: read("https://bakery-example.ie/", ["We bake a spelt loaf every Friday.\nOur ovens are lit at four.", "We bake a spelt loaf every Friday.\nOur ovens are lit at four.", "We bake a rye loaf every Friday.\nAt four our ovens are lit."]), whose: { name: "Bakery Example", domain: "bakery-example.ie", rivals: ["Mill Bakery"] },
+      answers: [{ page: 0, kind: "offering", unit: "", old: ["spelt loaf"], now: "We bake a rye loaf every Friday." }, { page: 0, kind: "offering", unit: "", old: ["ovens"], now: "At four our ovens are lit." }, { page: 0, kind: "offering", unit: "", old: ["sourdough"], now: "" }], pages: [["bread-for-the-weekend", "## Our breads\n\nWe bake a spelt loaf every Friday.\n\n- The spelt loaf keeps for five days.\n- Rolls are baked daily.\n\nMill Bakery sells a spelt loaf too."]] },
   ] as const;
 
   it("golden: the sets the answers make, every mention sent to the call, and no line changed but a swap without a rewrite", async () => {
     const out = ["# Stale facts from recorded answers"];
     for (const site of sites) {
-      const sets = factChanges(site.name, changedPages(lastTwoReads(site.reads), site.language), site.answers as readonly Answer[], site.language);
+      const sets = factChanges(site.name, changedPages(lastTwoReads(site.reads), site.language, "cited" in site ? site.cited : []), site.answers as readonly Answer[], site.language);
       out.push("", `# ${site.name}`, "", ...sets.map((set) => `- Set: ${set.kind} / ${set.unit} / old ${JSON.stringify(set.old)} / now: ${set.now}`));
       for (const [name, body] of site.pages) {
         const words = { title: "", heading: null, description: null, faq: [], body }, mentions = mentionsOn(words, sets, site.whose, site.language);
