@@ -141,7 +141,7 @@ export function SearchList(): React.JSX.Element {
           return (
             <Row
               key={q.search}
-              name={q.reason === "how.reason.off" ? <s>{search}</s> : search}
+              name={q.reason === "how.reason.off" ? <s className="inline-block">{search}</s> : search}
               line={copy("how.pick.volume", { n: q.volume.toLocaleString("en-US") })}
               end={<Tag tone={REASON_TONE[q.reason]}>{copy(q.reason)}</Tag>}
             />
