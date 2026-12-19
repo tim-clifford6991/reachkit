@@ -46,14 +46,14 @@ export function WorkLog(): React.JSX.Element {
         <p className="font-semibold">
           <Addressed text={copy("landing.work.log", { site: E.site })} address={E.site} />
         </p>
-        <ol className="timeline timeline-vertical timeline-compact min-w-0">
+        <ol className="timeline timeline-vertical timeline-compact timeline-snap-icon min-w-0">
           {DAYS.map(({ day, lines }, i) => (
             <li key={day}>
               {i > 0 ? <hr className="bg-base-300" /> : null}
               <div className="timeline-middle">
                 <span aria-hidden className="status status-primary" />
               </div>
-              <div className="timeline-end mb-3 flex min-w-0 flex-col gap-2">
+              <div className="timeline-end mb-3 ps-2 flex min-w-0 flex-col gap-2">
                 <p className="text-primary text-sm font-semibold">{copy(day, SLOTS)}</p>
                 <ul className="flex flex-col gap-1.5 text-sm">
                   {lines.map((line) => (
