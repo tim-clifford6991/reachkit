@@ -65,6 +65,19 @@ export function FactChange(p: { token: string; read: FactStopRead | null; presse
           )}
         </dd>
       </dl>
+      {p.pressed ? (
+        <div role="alert" className="rounded-box border-base-300 flex flex-col gap-3 border p-4">
+          <span className={`${CHIP} border-warning text-warning border`}>
+            <MessageCircleWarning size={20} strokeWidth={1.75} aria-hidden />
+          </span>
+          <h2 className="text-xl">{copy("publish.veto.failed.head")}</h2>
+          <p>{copy("publish.veto.fact.failed")}</p>
+          {when === null ? null : <p className="rounded-box bg-base-200 px-3 py-2 text-sm">{copy("publish.veto.failed.still", { when })}</p>}
+          {form}
+        </div>
+      ) : (
+        form
+      )}
       {set.changed.slice(0, SHOWN).map((page) => (
         <section key={page.draftId} className="border-base-300 flex min-w-0 flex-col gap-2 border-t pt-3 text-sm">
           <h2 className="text-base break-words">{page.title}</h2>
@@ -83,19 +96,6 @@ export function FactChange(p: { token: string; read: FactStopRead | null; presse
         </section>
       ))}
       {set.changed.length > SHOWN ? <p className="text-base-content/70 text-sm">{copy("publish.veto.fact.more", { m: set.changed.length - SHOWN })}</p> : null}
-      {p.pressed ? (
-        <div role="alert" className="rounded-box border-base-300 flex flex-col gap-3 border p-4">
-          <span className={`${CHIP} border-warning text-warning border`}>
-            <MessageCircleWarning size={20} strokeWidth={1.75} aria-hidden />
-          </span>
-          <h2 className="text-xl">{copy("publish.veto.failed.head")}</h2>
-          <p>{copy("publish.veto.fact.failed")}</p>
-          {when === null ? null : <p className="rounded-box bg-base-200 px-3 py-2 text-sm">{copy("publish.veto.failed.still", { when })}</p>}
-          {form}
-        </div>
-      ) : (
-        form
-      )}
       <p className="text-base-content/70 border-base-300 border-t pt-3 text-sm">{copy("publish.veto.ask.do-nothing")}</p>
     </>,
     null
