@@ -2,8 +2,8 @@
 // src/app/(public)/about/page.tsx
 //
 // Board `PubAbout`: the lead and who builds it, why it exists with the
-// before and now pictures, the four steps, the rules, a real site, then the
-// short scan close. The founder's name and place, the newest page of
+// before and now pictures, the four chapters, the rules, a real site and the
+// road, with the asks between them; each Start goes to pricing's offer. The founder's name and place, the newest page of
 // ReachKit's own blog and the listed example report are read from stored
 // rows (`_how/examples.ts`); where none is stored, that line is not drawn
 // and the imprint still names the operator.
@@ -11,25 +11,7 @@ import type React from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import {
-  ArrowRight,
-  Ban,
-  Building2,
-  ChevronRight,
-  CircleCheck,
-  CircleX,
-  FileText,
-  Info,
-  Link as LinkIcon,
-  Mail,
-  MessageSquare,
-  Search,
-  ShieldCheck,
-  Sparkles,
-  TrendingUp,
-  User,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowRight, Ban, ChevronRight, CircleCheck, CircleX, FileText, Info, Link as LinkIcon, Mail, Search, ShieldCheck, Sparkles, User, type LucideIcon } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { SiteMark } from "@/ui/SiteMark";
 import { BrandMark } from "@/app/_brand/Brand";
@@ -37,9 +19,11 @@ import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
 import { readLiveExamples } from "../_how/examples";
-import { HOW_FACTS as F } from "../_how/facts";
+import { CHAPTERS, Numbers, See, SLOTS, type JobName } from "../_how/jobs";
+import { Road } from "../_how/visuals";
+import { SECTION_HEADING } from "../_landing/sections";
 import { Head } from "../_library/head";
-import { BAND, LearnClose } from "../_library/parts";
+import { OfferStrip, PurpleBand, ScoreTeaser, TwoDoors } from "../_offer/asks";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.about);
 
@@ -47,13 +31,11 @@ export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.about);
 const CARD = "card bg-base-100 shadow-(--shadow-card) min-w-0";
 const ROW_CARD = `${CARD} flex-row items-start gap-3 p-5`;
 const BODY = "card-body gap-3";
-const SECTION = "flex min-w-0 flex-col gap-4 scroll-mt-16";
+const SECTION = "border-t border-base-300 py-16 lg:py-24 scroll-mt-16";
+const WHITE = `${SECTION} bg-base-100`;
+const INNER = "mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-10 px-4";
 const EYEBROW = "text-primary text-xs font-semibold tracking-wide uppercase";
 const SMALL = "text-base-content/70 text-sm";
-/** Every heading reads near-black over the page's softer body text, the close's included. */
-const HEADINGS = "[&_:is(h1,h2,h3)]:text-base-content";
-/** The solid number tile the boards draw on each step. */
-const STEP_TILE = "rounded-field bg-primary text-primary-content grid size-10 shrink-0 place-items-center font-extrabold";
 const TILE = "rounded-field bg-primary/10 text-primary grid size-10 shrink-0 place-items-center";
 const RULE_TILE = "rounded-field grid size-8 shrink-0 place-items-center";
 const ICON = { size: 16, strokeWidth: 1.75, "aria-hidden": true } as const;
@@ -62,7 +44,8 @@ const NEW_TAB = { target: "_blank", rel: "noopener" } as const;
 const PAGE_TEST_ID = "about";
 const DISCLOSURE_TEST_ID = "about-disclosure";
 const REPORT_TEST_ID = "about-report";
-const HOW = "/how-it-works";
+/** Two Doors holds `#start`, so the teaser takes its own name. */
+const SCORE_ID = "score";
 const FOUNDER_PHOTO = "/brand/Tim_ProfilePic.jpg";
 
 /** The board's specimen, a fictional invoicing app's buyer; every domain is reserved. */
@@ -85,13 +68,15 @@ function Answer(): React.JSX.Element {
   return <>{parts.map((part, i) => ((SPECIMEN.named as readonly string[]).includes(part) ? <strong key={i}>{part}</strong> : part))}</>;
 }
 
-/** The four steps, each opening the How it works section that tells it. */
-const STEPS: readonly { n: number; href: string; title: CopyKey; line: CopyKey; Icon: LucideIcon }[] = [
-  { n: 1, href: `${HOW}#research`, title: "how.step.1.title", line: "about.step.research", Icon: Building2 },
-  { n: 2, href: `${HOW}#questions`, title: "how.step.2.title", line: "how.step.2.line", Icon: MessageSquare },
-  { n: 3, href: `${HOW}#pages`, title: "how.step.3.title", line: "about.step.pages", Icon: FileText },
-  { n: 4, href: `${HOW}#found`, title: "how.step.4.title", line: "how.step.4.line", Icon: TrendingUp },
-];
+/** The job each chapter's link opens, by chapter. */
+const OPENS: Record<(typeof CHAPTERS)[number]["n"], JobName> = { 1: "know", 2: "competitors", 3: "true", 4: "current" };
+
+/** An ask between two sections. */
+const Ask = (p: { children: React.ReactNode }): React.JSX.Element => (
+  <div className="border-base-300 border-t py-12 lg:py-16">
+    <div className={INNER}>{p.children}</div>
+  </div>
+);
 
 const NEVER: readonly CopyKey[] = ["how.never.invent", "how.never.hide", "about.never.filler"];
 const ALWAYS: readonly { key: CopyKey; Icon: LucideIcon }[] = [
@@ -107,65 +92,68 @@ export default async function AboutPage(): Promise<React.JSX.Element> {
   return (
     <Surface
       arms={{
-        compact: { kind: "declared", note: "one reading column with its own 16px gutter, as the v36 boards draw it" },
+        compact: { kind: "declared", note: "full-width bands: the head, why, the four chapters, the rules, a real site and the road, with an ask between them; each capped at max-w-6xl" },
         medium: { kind: "same-as-below" },
         wide: { kind: "same-as-below" },
       }}
     >
-      <main className={`text-base-content/80 ${HEADINGS} mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-10 px-4 py-12 leading-relaxed`} data-testid={PAGE_TEST_ID}>
-        <Head
-          id="top-h"
-          title={copy("about.title")}
-          mark={copy("about.title.mark")}
-          lead={<p>{copy("about.lead")}</p>}
-          aside={
-            <section aria-labelledby="who-h" className={CARD}>
-              <div className={BODY}>
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className={TILE}>
-                    <User {...TILE_ICON} />
-                  </span>
-                  <h2 id="who-h" className="text-lg">
-                    {copy("about.who.title")}
-                  </h2>
-                </div>
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="avatar shrink-0">
-                    <span className="size-12 rounded-full">
-                      <Image src={FOUNDER_PHOTO} alt={copy("about.photo.alt")} width={48} height={48} className="object-cover" />
+      <main className="flex flex-col" data-testid={PAGE_TEST_ID}>
+        <div className={`${INNER} py-12 lg:pt-16`}>
+          <Head
+            id="top-h"
+            title={copy("about.title")}
+            mark={copy("about.title.mark")}
+            lead={<p className="text-base-content/70 text-lg">{copy("about.lead")}</p>}
+            aside={
+              <section aria-labelledby="who-h" className={CARD}>
+                <div className={BODY}>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className={TILE}>
+                      <User {...TILE_ICON} />
                     </span>
-                  </span>
-                  <p className="min-w-0">
-                    {founder === null
-                      ? null
-                      : `${
-                          founder.place === null
-                            ? copy("about.who.founder", { name: founder.name })
-                            : copy("about.who.founder.place", { name: founder.name, place: founder.place })
-                        } `}
-                    <Link href="/imprint" className="link-hover">
-                      {copy("about.who.imprint")}
-                    </Link>
-                  </p>
+                    <h2 id="who-h" className="text-lg">
+                      {copy("about.who.title")}
+                    </h2>
+                  </div>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="avatar shrink-0">
+                      <span className="size-12 rounded-full">
+                        <Image src={FOUNDER_PHOTO} alt={copy("about.photo.alt")} width={48} height={48} className="object-cover" />
+                      </span>
+                    </span>
+                    <p className="min-w-0">
+                      {founder === null
+                        ? null
+                        : `${founder.place === null ? copy("about.who.founder", { name: founder.name }) : copy("about.who.founder.place", { name: founder.name, place: founder.place })} `}
+                      <Link href="/imprint" className="link-hover">
+                        {copy("about.who.imprint")}
+                      </Link>
+                    </p>
+                  </div>
+                  <a href={`mailto:${address}`} className="rounded-box bg-base-200 flex min-h-11 min-w-0 items-center gap-3 p-3">
+                    <span className={TILE}>
+                      <Mail {...TILE_ICON} />
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="font-semibold">{copy("about.who.ask")}</span>
+                      <span className={`${SMALL} break-all`}>{address}</span>
+                    </span>
+                    <ChevronRight {...TILE_ICON} className="text-primary shrink-0" />
+                  </a>
                 </div>
-                <a href={`mailto:${address}`} className="rounded-box bg-base-200 flex min-h-11 min-w-0 items-center gap-3 p-3">
-                  <span className={TILE}>
-                    <Mail {...TILE_ICON} />
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="font-semibold">{copy("about.who.ask")}</span>
-                    <span className={`${SMALL} break-all`}>{address}</span>
-                  </span>
-                  <ChevronRight {...TILE_ICON} className="text-primary shrink-0" />
-                </a>
-              </div>
-            </section>
-          }
-        />
-        <article className="mx-auto flex w-full min-w-0 max-w-(--w-read) flex-col gap-10">
-          <section id="why" aria-labelledby="why-h" className={`${SECTION} ${BAND}`}>
-            <h2 id="why-h">{copy("about.why.title")}</h2>
-            <p>{`${copy("about.why.problem")} ${copy("about.why.answer")}`}</p>
+              </section>
+            }
+          />
+        </div>
+
+        <section id="why" aria-labelledby="why-h" className={WHITE}>
+          <div className={INNER}>
+            <div className="flex flex-col gap-3">
+              <h2 id="why-h" className={SECTION_HEADING}>
+                {copy("about.why.title")}
+              </h2>
+              <p className="text-base-content/70 text-lg">{`${copy("about.why.problem")} ${copy("about.why.answer")}`}</p>
+            </div>
             <div className="grid min-w-0 grid-cols-1 items-center gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
               <figure className={CARD}>
                 <div className={BODY}>
@@ -181,7 +169,7 @@ export default async function AboutPage(): Promise<React.JSX.Element> {
                         <SiteMark domain={r.site} hasLogo={false} size={32} />
                         <span className="flex min-w-0 flex-col">
                           <span className="text-sm font-semibold">{r.name}</span>
-                          <span className="num text-base-content/70 text-xs break-all">{`${r.site} › ${r.path}`}</span>
+                          <span className="font-mono text-base-content/70 text-xs break-all">{`${r.site} › ${r.path}`}</span>
                           <span className="text-primary text-sm">{r.title}</span>
                           <span aria-hidden="true" className="bg-base-300 mt-1.5 block h-2 w-3/4 rounded-full" />
                         </span>
@@ -212,40 +200,45 @@ export default async function AboutPage(): Promise<React.JSX.Element> {
                 </div>
               </figure>
             </div>
-          </section>
+          </div>
+        </section>
 
-          <section id="does" aria-labelledby="does-h" className={SECTION}>
-            <h2 id="does-h">{copy("about.does.title")}</h2>
-            <ol className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-              {STEPS.map((s) => (
-                <li key={s.n} className="min-w-0">
-                  <Link href={s.href} className={`${CARD} h-full`}>
-                    <div className={BODY}>
-                      <span className="flex items-center justify-between gap-2">
-                        <span className={STEP_TILE} aria-hidden>
-                          {s.n}
-                        </span>
-                        <span className={TILE}>
-                          <s.Icon {...TILE_ICON} />
-                        </span>
-                      </span>
-                      <h3>{copy(s.title)}</h3>
-                      <span className={SMALL}>{copy(s.line, { weekPages: F.weekPages })}</span>
-                    </div>
-                  </Link>
+        <Ask>
+          <ScoreTeaser id={SCORE_ID} />
+        </Ask>
+
+        <section id="does" aria-labelledby="does-h" className={SECTION}>
+          <div className={INNER}>
+            <h2 id="does-h" className={SECTION_HEADING}>
+              {copy("about.does.title")}
+            </h2>
+            <ol className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+              {CHAPTERS.map(({ n }) => (
+                <li key={n} className={`${CARD} flex-row items-start gap-4 p-5`}>
+                  <span className="text-primary text-5xl font-extrabold tracking-tight" aria-hidden>
+                    {n}
+                  </span>
+                  <div className="flex min-w-0 flex-col items-start gap-1">
+                    <h3 className="text-lg font-bold">{copy(`chapter.${n}.name`)}</h3>
+                    <p className="text-base-content/70">{copy(`chapter.${n}.short`, SLOTS)}</p>
+                    <See name={OPENS[n]} />
+                  </div>
                 </li>
               ))}
             </ol>
-            <div className="rounded-box bg-base-200 flex flex-col gap-2 p-4 text-sm">
-              <p className="flex items-start gap-2" data-testid={DISCLOSURE_TEST_ID}>
-                <Sparkles {...ICON} className="text-primary mt-0.5 shrink-0" />
-                <span>{copy("how.disclosure")}</span>
-              </p>
-            </div>
-          </section>
+            <Numbers />
+            <p className="flex items-start gap-2 text-sm" data-testid={DISCLOSURE_TEST_ID}>
+              <Sparkles {...ICON} className="text-primary mt-0.5 shrink-0" />
+              {copy("how.disclosure")}
+            </p>
+          </div>
+        </section>
 
-          <section id="rules" aria-labelledby="rules-h" className={`${SECTION} ${BAND}`}>
-            <h2 id="rules-h">{copy("about.rules.title")}</h2>
+        <section id="rules" aria-labelledby="rules-h" className={WHITE}>
+          <div className={INNER}>
+            <h2 id="rules-h" className={SECTION_HEADING}>
+              {copy("about.rules.title")}
+            </h2>
             <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
               <div className="flex min-w-0 flex-col gap-2">
                 <h3 className="text-error flex items-center gap-2">
@@ -280,11 +273,17 @@ export default async function AboutPage(): Promise<React.JSX.Element> {
                 </ul>
               </div>
             </div>
-          </section>
+          </div>
+        </section>
 
-          {page === null && report === null ? null : (
-            <section id="proof" aria-labelledby="proof-h" className={SECTION}>
-              <h2 id="proof-h">
+        <Ask>
+          <OfferStrip />
+        </Ask>
+
+        {page === null && report === null ? null : (
+          <section id="proof" aria-labelledby="proof-h" className={SECTION}>
+            <div className={INNER}>
+              <h2 id="proof-h" className={SECTION_HEADING}>
                 {copy("about.proof.title")}
               </h2>
               <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
@@ -315,11 +314,26 @@ export default async function AboutPage(): Promise<React.JSX.Element> {
                   </Link>
                 )}
               </div>
-            </section>
-          )}
+            </div>
+          </section>
+        )}
 
-          <LearnClose variant="about" />
-        </article>
+        <Ask>
+          <TwoDoors />
+        </Ask>
+
+        <section aria-labelledby="road-h" className={WHITE}>
+          <div className={INNER}>
+            <h2 id="road-h" className={`text-center ${SECTION_HEADING}`}>
+              {copy("landing.road.heading")}
+            </h2>
+            <Road />
+          </div>
+        </section>
+
+        <div className={`${INNER} py-16 lg:py-24`}>
+          <PurpleBand variant="about" />
+        </div>
       </main>
     </Surface>
   );

@@ -174,7 +174,6 @@ interface Close {
 const TEARDOWN_ROW_1: Row = ["library.close.teardown.1.them", "library.close.teardown.1.us"];
 const TEARDOWN_ROW_3: Row = ["library.close.teardown.3.them", "library.close.teardown.3.us"];
 const CLOSE = {
-  about: { glance: false, short: true },
   compare: { glance: false, short: true },
   "compare-tool": { glance: false, short: true },
   answer: { glance: false, short: true },
