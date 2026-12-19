@@ -33,7 +33,7 @@ function Addressed(p: { text: string; address: string }): React.JSX.Element {
   return (
     <span className="min-w-0">
       {before}
-      {after === undefined ? null : <span className="font-mono break-all">{p.address}</span>}
+      {after === undefined ? null : <span className="inline-block font-mono break-all">{p.address}</span>}
       {after}
     </span>
   );
@@ -43,10 +43,10 @@ export function WorkLog(): React.JSX.Element {
   return (
     <div className="card card-border bg-base-100 min-w-0">
       <div className="card-body gap-4 p-5 lg:p-6">
-        <p className="font-semibold">
+        <p className="flex font-semibold">
           <Addressed text={copy("landing.work.log", { site: E.site })} address={E.site} />
         </p>
-        <ol className="timeline timeline-vertical timeline-compact timeline-snap-icon min-w-0">
+        <ol className="timeline timeline-vertical timeline-compact timeline-snap-icon min-w-0 [&>li]:[--timeline-col-start:0]">
           {DAYS.map(({ day, lines }, i) => (
             <li key={day}>
               {i > 0 ? <hr className="bg-base-300" /> : null}
