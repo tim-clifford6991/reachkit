@@ -9,7 +9,6 @@
 //
 // **The voice text is read and never written.** `sites.voice_text` is the customer's field; nothing here copies it
 // onto a draft, caches it, or carries an earlier version of it. See `voice/inputs.ts`.
-import { ELSEWHERE } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import type { KnownPage } from "@/lib/known-content/types";
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
@@ -140,12 +139,6 @@ export interface GenerateStore {
   liveVersionAt(siteId: string, url: string): Promise<{ draft: DraftRow; publishedAt: Date; reading?: unknown } | null>;
   /** Issue 1509: each address of this site live now, with the Markdown of the version it serves. */
   livePages(siteId: string): Promise<{ url: string; markdown: string }[]>;
-  /** SPEC §7 (D13, issue 1144): the text of every draft and live page
-   *  written for a site **other** than `siteId` since `since`, newest first,
-   *  at most `limit`. The one read in this file that crosses sites, and it
-   *  returns the Markdown alone — no id, title or site — so nothing that
-   *  could name another customer's page leaves the store. */
-  pagesElsewhere(siteId: string, since: Date, limit: number): Promise<string[]>;
   /** Drafts short of hand-off, for the claim sweep — never one already handed to a destination or already live. */
   draftsShortOfHandOff(siteId: string, limit: number): Promise<DraftRow[]>;
   /** How many of them there are, so a truncated sweep can report the rest as deferred rather than as finished. */
@@ -196,10 +189,6 @@ const HANDED_OVER = ["publishing", "published", "unpublished"] as const;
  *  be read, read and approved, or stopped. `skipped` is not among them — a
  *  vetoed page will not go anywhere and holds nothing back. */
 const SHORT_OF_HAND_OFF = ["generating", "in_review", "approved", "failed", "needs_attention"] as const;
-
-/** A page on its way out or out: what "live" means to the cross-site check
- *  (issue 1144). A page taken down or skipped is neither a draft nor live. */
-const LIVE = ["publishing", "published"] as const;
 
 // ── The default, Postgres-backed store ──────────────────────────────────
 //
@@ -278,16 +267,6 @@ function pathOf(address: string): string | null {
 export function pageOf(row: DraftRow): StoredPage {
   const reportPassages = withheldReportPassages(row.meta);
   return { ref: row.id, title: row.title ?? "", markdown: row.body_md ?? "", ...(reportPassages.length === 0 ? {} : { reportPassages }) };
-}
-
-/** The Markdown of the pages written for other sites in the `ELSEWHERE.months` before `now`: what plans an `unseen`
- *  refresh, and stops nothing. */
-export async function readPagesElsewhere(siteId: string, now: Date): Promise<string[]> {
-  const since = new Date(now);
-  since.setUTCMonth(since.getUTCMonth() - ELSEWHERE.months);
-  const others = await generateStore().pagesElsewhere(siteId, since, ELSEWHERE.pagesMax);
-  if (others.length >= ELSEWHERE.pagesMax) console.warn(JSON.stringify({ event: "elsewhere_read_capped", siteId, pages: others.length }));
-  return others;
 }
 
 export function supabaseGenerateStore(): GenerateStore {
@@ -435,20 +414,6 @@ export function supabaseGenerateStore(): GenerateStore {
         served.set(row.live_url, row.drafts?.body_md ?? "");
       }
       return [...served].map(([url, markdown]) => ({ url, markdown })).filter((page) => page.markdown !== "");
-    },
-
-    async pagesElsewhere(siteId, since, limit) {
-      const result = await untyped()
-        .from<{ body_md: string | null }>("drafts")
-        .select("body_md")
-        .neq("site_id", siteId)
-        .in("state", [...SHORT_OF_HAND_OFF, ...LIVE])
-        .gte("created_at", since.toISOString())
-        .not("body_md", "is", null)
-        .order("created_at", { ascending: false })
-        .limit(limit);
-      if (result.error) throw new Error(`generate/store: read from drafts failed: ${result.error.message}`);
-      return (result.data ?? []).map((row) => row.body_md ?? "").filter((markdown) => markdown !== "");
     },
 
     async draftsShortOfHandOff(siteId, limit) {

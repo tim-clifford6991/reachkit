@@ -4,15 +4,15 @@
   "testFiles": { "live": 567, "layout": 14 },
   "lines": {
     "fileMax": 600,
-    "areas": { "src/lib/opportunities": 8876, "src/lib/generate": 16495, "src/lib/publish": 12448 },
+    "areas": { "src/lib/opportunities": 8876, "src/lib/generate": 16265, "src/lib/publish": 12484 },
     "tests": { "share": 0.3333, "floor": 200 }
   },
   "ratchets": { "dbAdminCasts": 81, "minimalClients": 63, "fixtureBranches": 32, "timeoutCopies": 3 },
-  "lists": { "hardRules": 15, "stoppingRules": 7, "mechanicalRules": 5, "pipelineSteps": 5, "planStops": 15 },
+  "lists": { "hardRules": 15, "stoppingRules": 7, "mechanicalRules": 5, "pipelineSteps": 5, "planStops": 14 },
   "oneCheck": {
-    "predicates": { "src/lib/known-content/match.ts": 3, "src/lib/opportunities/choose.ts": 3, "src/lib/opportunities/live-topics.ts": 1, "src/lib/opportunities/pass.ts": 1, "src/lib/opportunities/readiness.ts": 1 },
+    "predicates": { "src/lib/known-content/match.ts": 3, "src/lib/opportunities/choose.ts": 3, "src/lib/opportunities/pass.ts": 1, "src/lib/opportunities/readiness.ts": 1 },
     "floor": {},
-    "holds": { "src/lib/fact-changes/index.ts": 1, "src/lib/generate/edit.ts": 1, "src/lib/generate/live-recheck.ts": 1, "src/lib/generate/recheck.ts": 1, "src/lib/publish/machine/guards.ts": 1, "src/lib/publish/record/index.ts": 2, "src/lib/publish/record/needs-you.ts": 2 },
+    "holds": { "src/lib/fact-changes/index.ts": 1, "src/lib/generate/edit.ts": 1, "src/lib/generate/live-recheck.ts": 1, "src/lib/generate/recheck.ts": 1, "src/lib/publish/record/index.ts": 2, "src/lib/publish/record/needs-you.ts": 2 },
     "ranking": {}
   },
   "blockRules": { "§0": 5, "§1": 0, "§2": 0, "§3": 0, "§4": 0, "§5": 0, "§6": 0, "§7": 0, "§8": 0, "§9": 0, "§11": 0, "§12": 0 }
