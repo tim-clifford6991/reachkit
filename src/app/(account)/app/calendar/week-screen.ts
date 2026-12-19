@@ -11,16 +11,15 @@ import type { PublishedPage, PublishedRead } from "@/lib/measure/published";
 import type { AnswerEngine } from "@/lib/opportunities/types";
 import type { CitationEntry, PageCitations } from "@/lib/generate/citations";
 import { whenSaid } from "@/lib/generate/rules/prose";
-import { pageTypeWord } from "@/lib/presentation/page-type";
 import { formatCount, formatDate, formatDateTime, formatShortDay, formatTime } from "../_shell/format";
 import { writtenLine } from "../_shell/written";
 import { ENGINE_LABEL, ENGINE_STANDING } from "../_shell/page-target-words";
-import { briefOf, type Brief } from "./brief";
-import { cardLabel, cardLineFor, stateLineOf } from "./card-lines";
+import { briefOf, type Brief, type ReasonRow } from "./brief";
+import { cardLabel, cardLineFor, chipOf, LED_TO, stateLineOf, typeOf } from "./card-lines";
 import { CHANGE_COPY_KEY } from "./change-line";
 import { addDays, cardDate, dayNumber, fullDate, weekdayShort, type DayKey } from "./dates";
 import { EMPTY_ACCOUNT_COPY_KEY, HELD_BY_SETTING_COPY_KEY, isLawCause, isSupplyCause, stopForEmptyDay, type OneLineCause } from "./empty";
-import { dayStateOf, pagesThisWeek, type DayCell, type PageOnDay, type WeekModel } from "./month";
+import { dayStateOf, nothingToWrite, pagesThisWeek, type DayCell, type DayEnd, type PageOnDay, type WeekModel } from "./month";
 import type { PlanHeadFacts } from "./provider";
 import { DAY_STATE_COPY_KEY, type DayState } from "./stages";
 import { weekGoesLive } from "./WeekCard";
@@ -34,6 +33,8 @@ export interface ScreenHead {
   line: string | null;
   /** Stated in place of the go-live clause while publishing is paused. */
   paused: string | null;
+  /** The week's pages counted by the type each chip says; `null` with no page. */
+  mix: string | null;
   /** The line names the time the week's pages go live. */
   timed: boolean;
   foot: ScreenFoot;
@@ -70,7 +71,7 @@ export type PaneModel =
       sources: SourcesModel | null;
     }
   | { kind: "planned"; date: string; title: string; titleLabel?: string; moved: string | null; facts: PaneFact[]; next: string | null; brief: Brief }
-  | { kind: "lines"; date: string; lines: string[]; writing?: { title: string; titleLabel?: string; facts: PaneFact[]; brief: Brief } };
+  | { kind: "lines"; date: string; lines: string[]; writing?: { title: string; titleLabel?: string; facts: PaneFact[]; brief: Brief }; ended?: { title: string; titleLabel?: string; line: ReasonRow } };
 
 export interface SourceEntryModel {
   n: number | null;
@@ -164,6 +165,14 @@ export function checkDays(facts: PlanHeadFacts, today: DayKey): { chosen: DayKey
   };
 }
 
+/** "3 how-tos, 2 comparisons": the very pages the cards' chips name, the largest count first. */
+function mixOf(week: WeekModel): string | null {
+  const counts = new Map<ReturnType<typeof typeOf>, number>();
+  for (const { page } of week.cells) if (page !== null) counts.set(typeOf(page), (counts.get(typeOf(page)) ?? 0) + 1);
+  const parts = [...counts].sort(([, x], [, y]) => y - x).map(([type, n]) => (n === 1 ? copy(`calendar.week.mix.${type}.one`) : copy(`calendar.week.mix.${type}`, { n: formatCount(n) })));
+  return parts.length === 0 ? null : copy("calendar.week.mix", { mix: parts.join(", ") });
+}
+
 export function headOf(facts: PlanHeadFacts, week: WeekModel): ScreenHead {
   const pages = pagesThisWeek(week);
   const time = weekGoesLive(week, facts.publishTime);
@@ -183,6 +192,7 @@ export function headOf(facts: PlanHeadFacts, week: WeekModel): ScreenHead {
           ? copy("calendar.head.line.held", { date: chosen, next })
           : copy("calendar.head.line", { date: chosen, time, next }),
     paused: week.held === "publishing_off" ? copy("calendar.head.paused") : null,
+    mix: mixOf(week),
     timed: chosen !== null && time !== null,
     foot: {
       title: copy("calendar.chosen.title"),
@@ -336,7 +346,7 @@ function cardOf(
   const stateLine = stateLineOf(cell, a.firstSkip);
   // A stopped or skipped day's own sentence says it; its two words would repeat the badge.
   const emptyLine = stateLine !== null && (state === "stopped" || state === "skipped") ? null : cardLineFor(cell, "all");
-  const chip = page === null ? null : (pageTypeWord(page.update ? "update" : (page.type ?? null)) ?? copy("calendar.chip.new"));
+  const chip = page === null ? null : chipOf(page);
   const checkDay = `${weekdayShort(a.check)} ${dayNumber(a.check)}`;
   const base = {
     cell,
@@ -369,6 +379,11 @@ function cardOf(
   }
 
   const kind = page.update ? "update" : "new";
+  const label = page.titleLabel === undefined ? {} : { titleLabel: page.titleLabel };
+  if (page.ended !== undefined && "into" in page.ended) {
+    const pane = { title: page.title, ...label, line: endedRow(page.ended, stateLine) };
+    return { ...base, ariaLabel: labelled(page.title, page.titleLabel, stateLine), kind, title: page.title, ...label, lines: [], pane: { kind: "lines", date, lines: [], ended: pane } };
+  }
   if (state === "writing") {
     const started = page.startedAt == null ? null : formatTime(page.startedAt, week.timeZone);
     const lines = started === null ? [] : [copy("calendar.day.writing.line", { time: started })];
@@ -467,6 +482,13 @@ function cardOf(
   };
 }
 
+/** Where the page lives now: its line with the title linked, or the title alone where another version serves its address. */
+function endedRow(ended: Extract<DayEnd, { into: unknown }>, line: string | null): ReasonRow {
+  if (ended.kind === "restored") return { text: line ?? "", link: null };
+  const [text, after] = ended.kind === "version" ? ["", ""] : copy(LED_TO[ended.kind], { title: "\n" }).split("\n");
+  return { text: text!, link: { words: ended.into.title, href: ended.into.url, after: after! } };
+}
+
 /** A page a hot page moved, on its new day; `null` on any other. */
 function movedLine(page: PageOnDay, day: DayKey): string | null {
   const short = (on: string) => `${weekdayShort(on as DayKey)} ${dayNumber(on as DayKey)}`;
@@ -484,11 +506,11 @@ export function waitsToGoLive(cell: DayCell, today: DayKey): boolean {
   return (cell.page?.stage === "your_review" || cell.page?.stage === "scheduled") && cell.day >= today;
 }
 
-/** The drafts whose body the pane draws: a page written or live, never one still planned or being written. */
+/** The drafts whose body the pane draws: a page written or live, never one still planned, being written or since replaced. */
 export function writtenDrafts(week: WeekModel): string[] {
   return [...week.cells, ...week.after].flatMap((cell) => {
     const page = cell.page;
-    return page === null || page.draftId === null || page.state === "generating" || page.state === "planned" ? [] : [page.draftId];
+    return page === null || page.draftId === null || page.ended !== undefined || page.state === "generating" || page.state === "planned" ? [] : [page.draftId];
   });
 }
 
@@ -508,7 +530,7 @@ export function weekScreen(a: {
   const time = weekGoesLive(week, a.head.publishTime);
   const check = checkDays(a.head, week.today).next;
   const next = shortDay(check);
-  const firstSkip = week.cells.find((cell) => cell.day >= week.today && dayStateOf(cell) === "skipped")?.day ?? null;
+  const firstSkip = week.cells.find((cell) => cell.day >= week.today && nothingToWrite(cell))?.day ?? null;
   const published = new Map((a.published?.pages ?? []).flatMap((page) => (page.draftId === undefined ? [] : [[page.draftId, page] as const])));
   const bodies = a.bodies === undefined ? new Set(writtenDrafts(week)) : a.bodies;
   const card = (cell: DayCell): CardModel => cardOf(cell, { week, time, next, check, firstSkip: cell.day === firstSkip, published, bodies, sources: a.sources ?? new Map(), adds: a.adds ?? new Map() });

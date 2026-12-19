@@ -119,7 +119,7 @@ describe.each([
   ["in review", { state: "in_review" }],
   ["approved", { state: "approved", publishAt: at("2026-09-15T13:00:00Z") }],
   ["failed for good", { state: "needs_attention", needsYou: { kind: "live_edit" } }],
-  ["stopped", { state: "skipped", stoppedByYou: true }],
+  ["stopped", { state: "skipped", ended: { kind: "stopped", on: "2026-09-15" } }],
   ["live", { state: "published" }],
 ] as const satisfies readonly [string, Partial<DraftOnDay> & { state: State }][])("a day before today, %s", (_, as) => {
   const facts: CalendarFacts = {

@@ -277,6 +277,7 @@ const DRAFTS: readonly DraftOnDay[] = Object.entries(SCHEDULE).map(([day, state]
           ? { kind: "never", because: "taken_down_first" }
           : { kind: "never", because: "no_live_address" },
     unpublishOutcome: state === "unpublished" ? "removed" : null,
+    ...(state === "unpublished" || state === "skipped" ? { ended: { kind: "stopped" as const, on: day } } : {}),
     // Issue 880: the fixture's one page that needs the founder is the
     // `needs_attention` one, held on the founder's own edit: a cause critical
     // for them (owner O7), so it still says Needs you.

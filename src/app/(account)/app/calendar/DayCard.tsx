@@ -21,13 +21,13 @@ export function pageShownBy(cell: DayCell, filter: StageFilter): PageOnDay | nul
   return filter === "all" || cell.page.stage === filter ? cell.page : null;
 }
 
-/** What a page is, as the board's chip: New, or Update; `label` where the chip names the type too. */
-export function KindChip(p: { update: boolean; label?: string; words: DayWords }): React.JSX.Element {
+/** What a page is, as the board's chip: Update, or New and its type (`chipOf`). It wraps inside Overview's narrow day. */
+export function KindChip(p: { update: boolean; label: string }): React.JSX.Element {
   const Icon = p.update ? RefreshCw : Plus;
   return (
-    <span className="badge badge-sm badge-soft badge-primary shrink-0 gap-1 font-semibold" data-testid="day-kind">
-      <Icon aria-hidden className="size-3" />
-      {p.label ?? p.words[p.update ? "calendar.card.update" : "calendar.chip.new"]}
+    <span className="badge badge-sm badge-soft badge-primary h-auto min-w-0 max-w-full gap-1 rounded-box py-0.5 font-semibold" data-testid="day-kind">
+      <Icon aria-hidden className="size-3 shrink-0" />
+      {p.label}
     </span>
   );
 }

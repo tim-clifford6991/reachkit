@@ -16,6 +16,7 @@ import { publishDb } from "../db";
 import { hostedAddressesNow } from "../destinations/hosted/store";
 import type { State, UnpublishOutcome, VerifyDisposition } from "../types";
 import { dispositionOf, DISPOSITION_COLUMNS, type DispositionRow } from "../verify/due";
+import { endsOf, type PageEnd } from "./ended";
 import { becameUpdate, needsYouOf, setAsideOf, type NeedsYouCause } from "./needs-you";
 
 /** How an address may be spoken of, by the page's current state: two keys, never one with the tense interpolated. */
@@ -237,8 +238,8 @@ export interface ScheduledPage {
   readonly edited: boolean;
   /** When the row was inserted, at the day's write. */
   readonly createdAt: Date | null;
-  /** Whether the customer, not the system, took the page off its day. */
-  readonly stoppedByCustomer: boolean;
+  /** Who took the page off its day, when, and the page its address answers with now. */
+  readonly ended: PageEnd | null;
 }
 
 interface ScheduledDraftRow {
@@ -279,15 +280,6 @@ function enteredReviewFrom(transitions: unknown): boolean {
   );
 }
 
-/** Whether the last move to `skipped` was the customer's own. */
-function stoppedByCustomerFrom(transitions: unknown): boolean {
-  if (!Array.isArray(transitions)) return false;
-  const last = transitions.filter((record) => typeof record === "object" && record !== null && (record as { to?: unknown }).to === "skipped").at(-1) as
-    | { actor?: { kind?: unknown } }
-    | undefined;
-  return last?.actor?.kind === "customer";
-}
-
 /** Every page scheduled between two site-local dates, inclusive, in two indexed reads whatever the window; empty is legitimate. */
 export async function scheduledPagesFor(a: {
   siteId: string;
@@ -325,6 +317,7 @@ export async function scheduledPagesFor(a: {
   const addressNow = await hostedAddressesNow(a.siteId);
 
   const now = a.now ?? new Date();
+  const ends = await endsOf(a.siteId, rows.map((row) => ({ draftId: row.id, state: row.state as State, transitions: row.transitions, publicationId: byDraft.get(row.id)?.id ?? null })), addressNow);
   return rows.map((row): ScheduledPage => {
     const state = row.state as State;
     const publication = byDraft.get(row.id);
@@ -344,7 +337,7 @@ export async function scheduledPagesFor(a: {
       becameUpdate: becameUpdate(row.meta),
       edited: typeof (row.meta as { first_edited_at?: unknown } | null)?.first_edited_at === "string",
       createdAt: asDate(row.created_at),
-      stoppedByCustomer: state === "skipped" && stoppedByCustomerFrom(row.transitions),
+      ended: ends.get(row.id) ?? null,
       liveUrl:
         state === "published" && publication?.made_live_by_us === true && publication.live_url !== null
           ? addressNow({ destination: publication.destination, liveUrl: publication.live_url })

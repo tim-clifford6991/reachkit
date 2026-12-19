@@ -67,7 +67,7 @@ import { urlKey } from "@/lib/generate/links/select";
 import { weekStartFor } from "@/lib/scan/weekly/week";
 import type { PageStanding } from "./day-number";
 import type { BestRival } from "./target";
-import type { CalendarFacts, DraftOnDay, WhyThisPage } from "./month";
+import type { CalendarFacts, DayEnd, DraftOnDay, WhyThisPage } from "./month";
 import type { Opportunity, PlanWriteAs } from "@/lib/opportunities/types";
 import { contentTypeOf, type ContentType } from "@/lib/opportunities/content-type";
 import { inDemo, spare } from "../_session/demo";
@@ -213,6 +213,7 @@ function pageOn(a: {
   language: Language;
   /** When work on the page's day began. */
   startedAt: Date | null;
+  timeZone: string;
   writeAs: PlanWriteAs | undefined;
   now: Date;
 }): DraftOnDay {
@@ -250,8 +251,15 @@ function pageOn(a: {
     whyLine: whySentenceOf(a.choice.planReason),
     ...hotOf(a.choice),
     startedAt: a.startedAt,
-    stoppedByYou: a.page.stoppedByCustomer,
+    ...endOf(a.page.ended, a.timeZone, a.language),
   };
+}
+
+/** The page's end on the site's own day, naming the page in its place by its title, else its address. */
+function endOf(end: ScheduledPage["ended"], timeZone: string, language: Language): { ended?: DayEnd } {
+  if (end === null) return {};
+  const on = dayKeyOf(end.at, timeZone);
+  return { ended: "into" in end ? { kind: end.kind, on, into: { url: end.into.url, title: pageTitle(end.into.title?.trim() ?? "", language) || end.into.url } } : { kind: end.kind, on } };
 }
 
 /** One planned date. `draftId` is null and every §9 field is null: nothing
@@ -538,6 +546,7 @@ export async function readCalendarFacts(a: {
         standing: page.publicationId === null ? null : (standings.get(page.publicationId) ?? null),
         plannedNew: planned === "write" || planned === "earn",
         language: locale.language,
+        timeZone: a.site.timeZone,
         startedAt: publishing.startedAt.get(page.scheduledFor as DayKey) ?? null,
         writeAs: week.days.find((day) => day.opportunity.id === page.opportunityId)?.opportunity.writeAs,
         now: a.now,

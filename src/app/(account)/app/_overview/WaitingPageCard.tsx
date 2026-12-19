@@ -9,7 +9,6 @@ import { formatDateTime, formatShortDay, formatTime } from "../_shell/format";
 import { writtenLine } from "../_shell/written";
 import { addDays, dayKeyOf } from "../calendar/dates";
 import { KindChip } from "../calendar/DayCard";
-import { dayWords } from "../calendar/words";
 import { StopThisPage } from "./StopThisPage";
 import { stopWords } from "./words";
 import type { WaitingPage } from "./waiting";
@@ -65,7 +64,7 @@ export function WaitingPageCard(p: {
               <When goesLiveAt={page.goesLiveAt} timeZone={p.timeZone} now={p.now} />
             </p>
           )}
-          {page.update ? <div className="flex"><KindChip update words={dayWords()} /></div> : null}
+          {page.update ? <div className="flex"><KindChip update label={copy("calendar.card.update")} /></div> : null}
           <p className="line-clamp-2 min-w-0 font-bold" title={page.title} data-testid="overview-waiting-title">
             {page.title}
           </p>

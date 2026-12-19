@@ -30,7 +30,7 @@ import { useWritable } from "../_shell/writable";
 import { stopWords } from "./take-down-words";
 import type { DayCell } from "./month";
 import type { CardModel, PaneFact, PaneModel } from "./week-screen";
-import type { Brief } from "./brief";
+import type { Brief, ReasonRow } from "./brief";
 import { SourcedBody } from "./PageSources";
 import type { CalendarWords } from "./words";
 
@@ -214,9 +214,16 @@ export function DayPanelView(p: {
     );
   }
   const writing = pane.kind === "lines" ? pane.writing : undefined;
+  const ended = pane.kind === "lines" ? pane.ended : undefined;
   return (
     <Panel {...frame} cell={card.cell} date={pane.date}>
       {writing === undefined ? null : <DayTitle title={writing.title} label={writing.titleLabel} />}
+      {ended === undefined ? null : (
+        <>
+          <DayTitle title={ended.title} label={ended.titleLabel} />
+          <p className="min-w-0 grow-0 text-sm wrap-anywhere" data-testid="day-ended"><Reason row={ended.line} words={p.words} /></p>
+        </>
+      )}
       <div className="flex flex-col gap-2 text-sm" data-testid="day-account">
         {(pane.kind === "lines" ? pane.lines : []).map((line) => (
           <p key={line} className="grow-0" data-testid="day-empty-line">
@@ -306,7 +313,7 @@ function PageDayPanel(p: {
   const stage = state === page.state ? page.stage : STAGE_OF[state];
   const shown: DayCell =
     stage === null
-      ? { ...card.cell, page: null, empty: { cause: "page_cannot_go_live", state: "skipped" }, stoppedByYou: true }
+      ? { ...card.cell, page: null, empty: { cause: "page_cannot_go_live", state: "skipped" }, ended: { kind: "stopped", on: card.day } }
       : { ...card.cell, page: { ...page, state, stage } };
   const takeDown = page.stage === "live" && page.liveUrl !== null && page.draftId !== null ? page.draftId : null;
 
@@ -371,6 +378,25 @@ function Facts(p: { facts: readonly { label: string; value: string; mono?: boole
   );
 }
 
+/** One sentence, with the page it names linked. */
+function Reason({ row, words }: { row: ReasonRow; words: CalendarWords }): React.JSX.Element {
+  return (
+    <>
+      {row.text}
+      {row.link === null ? null : (
+        <>
+          {/* eslint-disable-next-line local/no-plain-app-link -- the customer's own page, not a screen of the app */}
+          <a href={row.link.href} target="_blank" rel="noopener noreferrer" className="link">
+            {row.link.words}
+            <span className="sr-only"> {words["draft.live.new-tab"]}</span>
+          </a>
+          {row.link.after}
+        </>
+      )}
+    </>
+  );
+}
+
 /** Each stored reason as one sentence, then the parts that lowered its rank as a quiet note. */
 function WhyWeChose(p: { brief: Brief; words: CalendarWords }): React.JSX.Element | null {
   const { reasons, notes } = p.brief;
@@ -381,17 +407,7 @@ function WhyWeChose(p: { brief: Brief; words: CalendarWords }): React.JSX.Elemen
         {reasons.map((reason) => (
           <li key={reason.text + (reason.link?.words ?? "")} className="list-row min-w-0 px-0 py-1.5 text-sm">
             <span className="min-w-0 wrap-anywhere">
-              {reason.text}
-              {reason.link === null ? null : (
-                <>
-                  {/* eslint-disable-next-line local/no-plain-app-link -- the customer's own page, not a screen of the app */}
-                  <a href={reason.link.href} target="_blank" rel="noopener noreferrer" className="link">
-                    {reason.link.words}
-                    <span className="sr-only"> {p.words["draft.live.new-tab"]}</span>
-                  </a>
-                  {reason.link.after}
-                </>
-              )}
+              <Reason row={reason} words={p.words} />
             </span>
           </li>
         ))}
