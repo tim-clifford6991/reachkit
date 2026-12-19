@@ -69,7 +69,7 @@ import { DraftDateTaken, PageStopped, generateStore, pageOf, type RestartedDraft
 import { inTest } from "./test-draft";
 import { recentFacts, storedChanges } from "@/lib/hot/detect";
 
-export type { GroundedFact, HardRule, RuleFailure, ComparisonSet, SiteRuleInputs } from "./rules/types";
+export type { GroundedFact, HardRule, RuleFailure, SiteRuleInputs } from "./rules/types";
 
 export { type BatteryOutcome } from "./rules";
 
@@ -80,7 +80,6 @@ export { type Recovery } from "./claims/recovery";
 
 export { refreshForDay } from "./day-refresh";
 export { type GenerateOutcome } from "./pipeline";
-export { type NearDuplicateCause } from "./pipeline/rejection";
 export { type PipelineStep } from "./pipeline";
 export { type ContextPack } from "./pipeline/pack";
 export { type Template } from "./templates";

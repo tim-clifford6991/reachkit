@@ -53,7 +53,7 @@ describe("the headline counts what the run recorded", () => {
     for (const rule of SWITCHED_RULES.filter((switched) => switched !== "do_not_claim")) {
       expect(statusOf(list, rule), rule).toBeUndefined();
     }
-    expect(statusOf(list, "near_duplicate")).toBe("passed");
+    expect(statusOf(list, "unsafe_markup")).toBe("passed");
   });
 
   it("text no battery has checked draws only the two rules the screen answers itself", () => {

@@ -43,7 +43,6 @@ export type HardRule =
   | "nothing_invented"
   /** SPEC §7: nothing hidden from the reader and nothing addressed to a machine (`./hidden.ts`); the kind goes in `detail`. */
   | "unsafe_markup"
-  | "near_duplicate"
   /** SPEC §7 · issue 475: the rules that read what the brief handed the model (`./brief.ts`). */
   | "traceable_numerals"
   | "first_block_answers"
@@ -82,7 +81,6 @@ export const HARD_RULES: readonly HardRule[] = Object.freeze([
   "rival_claim",
   "nothing_invented",
   "unsafe_markup",
-  "near_duplicate",
   "traceable_numerals",
   "first_block_answers",
   "required_blocks",
@@ -152,10 +150,6 @@ export interface GroundedFact {
   passage: string;
 }
 
-/** Which page a candidate duplicated: three sets of this customer's, and `elsewhere`, the pages written for other
- *  sites (D13), whose member is never named: its `ref` and `title` are empty. */
-export type DuplicateKind = "published" | "measured" | "queued" | "elsewhere";
-
 /** Which of `nothing_invented`'s faults a page has: a person, a review, a self-ranked "#1", a test or a case study. */
 export type InventedKind = "people" | "testimonial" | "ranked" | "test" | "provenance";
 
@@ -164,11 +158,6 @@ export interface RuleFailure {
   /** Only ever a stored value or a handle — never a sentence and never
    *  model output. */
   detail?:
-    | {
-        rule: "near_duplicate";
-        duplicateOf: { kind: DuplicateKind; ref: string; title: string };
-        similarity: number;
-      }
     /** The customer's own recorded words, read back from their list; `demo`, a whole sentence of the site's demo or
      *  menu text, or a fact the customer switched off. */
     | { rule: "do_not_claim"; matchedEntry: string; source?: "demo" }
@@ -215,15 +204,4 @@ export interface SiteRuleInputs {
   timeZone?: string | null;
   /** A site with no page past the refresh floor: its pages are short by nature, so the Checks list draws no `HIDDEN_RULES` row. */
   young?: true;
-}
-
-/** The three sets a candidate is compared against, all this customer's.
- *  `rendered` is the words a reader of that page meets, never its
- *  Markdown — the same derivation on both sides of every comparison. */
-export interface ComparisonSet {
-  published: Array<{ ref: string; title: string; rendered: string }>;
-  measured: Array<{ ref: string; title: string; rendered: string }>;
-  queued: Array<{ ref: string; title: string; rendered: string }>;
-  /** Pages written for other sites in the last `ELSEWHERE.months`, text alone. Absent reads as none. */
-  elsewhere?: Array<{ ref: string; title: string; rendered: string }>;
 }

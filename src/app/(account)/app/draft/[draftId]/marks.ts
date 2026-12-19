@@ -16,19 +16,13 @@
 // avoid: the mark a founder sees while typing and the verdict that holds
 // the page would then be two opinions about the same words.
 //
-// **Twelve of the eighteen run here. Six do not, and are named.**
+// **Twelve run here. The ones that do not are named.**
 //
 //   `grounding`          reads the *source page's* text as the measurement
 //                        fetched it — a document this screen does not hold
 //                        and would have to fetch to hold. Its break is
 //                        already on the screen in its own words: the
 //                        grounded block prints the fact the edit removed.
-//   `near_duplicate`     compares the page against every other page of the
-//                        site (published, measured and queued). That corpus
-//                        is the site's whole content; shipping it to a
-//                        browser to underline one sentence is not a trade
-//                        worth making, and the rule is not sentence-shaped
-//                        in any case — its answer is about the page.
 //   `fit_claim`          is a model's judgement against the knowledge base
 //                        (`claims/fit.ts`), made when ReachKit writes the
 //                        page. A founder's own edit is the founder's word.
@@ -45,8 +39,7 @@
 //                        `do_not_claim` reads beside the customer's list,
 //                        are the save's: this screen does not hold them.
 //
-// The first two still run on every save, where they always have, and both
-// still hold the page. What this file changes is *when the founder hears
+// `grounding` still runs on every save and still holds the page. What this file changes is *when the founder hears
 // about the other twelve*, not which rules decide.
 //
 // **Where a break is placed.** A `RuleFailure` carries a handle and, for

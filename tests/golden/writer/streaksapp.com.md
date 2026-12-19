@@ -6,7 +6,6 @@
 | rival_claim | passed | passed |
 | nothing_invented | passed | passed |
 | unsafe_markup | passed | passed |
-| near_duplicate | passed | passed |
 | traceable_numerals | failed {"figure":"11"} | passed |
 | first_block_answers | passed | passed |
 | no_placeholder_cell | passed | passed |

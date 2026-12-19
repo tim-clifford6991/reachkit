@@ -13,8 +13,6 @@
 //   `nearKnownContent`  the rows worth scoring against one planned topic,
 //                       narrowed by the database's own full-text and trigram
 //                       indexes (`known_content_near`).
-//   `countKnownContent` how many pages the site has, for the one line
-//                       Settings states.
 //
 // **Nothing here scores and nothing here decides.** The threshold lives in
 // `KNOWN_CONTENT.COVERED_MIN` and the measure in `./similarity.ts`; this file
@@ -26,13 +24,13 @@ import type { KnownPage, KnownSource } from "./types";
 
 /** The generated `Database` type does not carry `known_content` — the same
  *  narrow cast `@/lib/site-profile/store` documents, kept to the surface
- *  these four functions use. */
+ *  these functions use. */
 interface MinimalResult<T> {
   data: T[] | null;
   error: { message: string } | null;
 }
 interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
-  select(columns: string, options?: { count: "exact"; head: true }): MinimalQuery<T>;
+  select(columns: string): MinimalQuery<T>;
   upsert(values: Record<string, unknown>[], options: { onConflict: string }): MinimalQuery<T>;
   delete(): MinimalQuery<T>;
   eq(column: string, value: unknown): MinimalQuery<T>;
@@ -42,10 +40,6 @@ interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
   not(column: string, operator: string, value: unknown): MinimalQuery<T>;
   order(column: string, options: { ascending: boolean; nullsFirst?: boolean }): MinimalQuery<T>;
   limit(n: number): MinimalQuery<T>;
-}
-interface CountResult {
-  count: number | null;
-  error: { message: string } | null;
 }
 interface MinimalClient {
   from<T>(table: string): MinimalQuery<T>;
@@ -206,17 +200,6 @@ export async function nearKnownContent(a: { siteId: string; query: string }): Pr
   });
   if (error) throw new Error(`known content: matching ${a.siteId}: ${error.message}`);
   return atCurrentHost(a.siteId, (data ?? []).map(pageOf).filter((page): page is KnownPage => page !== null));
-}
-
-/** How many pages the site already has, all sources. The one number
- *  Settings and the draft's checks state. */
-export async function countKnownContent(siteId: string): Promise<number> {
-  const { count, error } = (await untyped()
-    .from<KnownRow>("known_content")
-    .select("ref", { count: "exact", head: true })
-    .eq("site_id", siteId)) as unknown as CountResult;
-  if (error) throw new Error(`known content: counting ${siteId}: ${error.message}`);
-  return count ?? 0;
 }
 
 // ── Our own pages, as the index holds them ──────────────────────────────

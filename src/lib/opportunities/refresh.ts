@@ -28,6 +28,7 @@ import {
   CROSS_LINKS,
   EFFORT_BY_TYPE,
   GAP_REFRESH,
+  GENERATION,
   INTENT_UNMET_WEEKS,
   NOT_INDEXED_WEEKS,
   PACE,
@@ -95,8 +96,7 @@ export interface OwnLivePage {
   found?: boolean;
   /** A `link` refresh into this page was planned within `UNSEEN_LINK_EVERY_DAYS`. */
   linkedLately?: boolean;
-  /** D13's check, run again on the live text, found a page written for another site as close as the near-duplicate
-   *  bar. Read only for a page `unseenDue`. */
+  /** The live text is as close as `GENERATION.duplicateThreshold` to a page written for another site. Read only for a page `unseenDue`. */
   closeElsewhere?: boolean;
   /** The place the page's stored search reading holds for it, where one was read. */
   readPlace?: number;
@@ -513,13 +513,13 @@ export async function planRefreshes(a: { siteId: string; at: Date }): Promise<nu
     for (const { row } of pages) {
       if (row.status === "queued" && isOwnRefresh(row)) await store.markDone(row.id);
     }
-    // D13's check, run again on the live text of each page no stored search result has held: a database read.
     const unseen = pages.filter((page) => unseenDue(page, a.at));
     const close = new Set<OwnLivePage>();
     if (unseen.length > 0) {
-      const [{ pagesElsewhere }, { checkNearDuplicate }, { renderOf }] = await Promise.all([import("@/lib/generate/pipeline/comparison"), import("@/lib/generate/rules/nearduplicate"), import("@/lib/generate/rules/text")]);
-      const comparison = { published: [], measured: [], queued: [], elsewhere: await pagesElsewhere(a.siteId, a.at) };
-      for (const page of unseen) if (checkNearDuplicate({ rendered: renderOf(page.markdown ?? ""), comparison }) !== null) close.add(page);
+      const [{ readPagesElsewhere }, { similarity }, { renderOf }] = await Promise.all([import("@/lib/generate/store"), import("@/lib/generate/rules/similarity"), import("@/lib/generate/rules/text")]);
+      const others = (await readPagesElsewhere(a.siteId, a.at)).map((markdown) => renderOf(markdown));
+      const near = (own: string) => others.some((other) => similarity(own, other) >= GENERATION.duplicateThreshold);
+      for (const page of unseen) if (near(renderOf(page.markdown ?? ""))) close.add(page);
     }
     const visits = await searchVisits(a.siteId, pages, a.at);
     const linked = unseen.length === 0 ? new Set<string>() : await linkedLately(a.siteId, a.at);

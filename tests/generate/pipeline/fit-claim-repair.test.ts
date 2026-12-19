@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import row from "../fixtures/q4-0f95686d-2026-11.json";
 import october from "../fixtures/fit-claim-stopped-2026-10.json";
-import { FACTS, SITE_ID, emptyComparison, fakeCost, memoryStore, opportunity } from "../fixtures";
+import { FACTS, SITE_ID, fakeCost, memoryStore, opportunity } from "../fixtures";
 
 const { llmMock, runSpy } = vi.hoisted(() => ({ llmMock: vi.fn(), runSpy: vi.fn() }));
 vi.mock("@/lib/llm", () => ({ llm: llmMock }));
@@ -37,7 +37,7 @@ const TAKEAWAYS = ["Tracking-only tools like Otterly and Peec AI show where you 
 
 const texts = (markdown: string) => sentencesOf(markdown).map((sentence) => sentence.text);
 const failedRules = (outcome: { passed: boolean; failed?: { rule: string }[] }) => (outcome.passed ? [] : outcome.failed!.map((failure) => failure.rule));
-const check = (markdown: string, fit?: FitVerdict) => checkPage(fakeCost(), BASIS, PAGE, markdown, { siteId: SITE_ID, draftId: "0f95686d", comparison: emptyComparison(), ...(fit === undefined ? {} : { fit }) });
+const check = (markdown: string, fit?: FitVerdict) => checkPage(fakeCost(), BASIS, PAGE, markdown, { siteId: SITE_ID, draftId: "0f95686d", ...(fit === undefined ? {} : { fit }) });
 
 /** The fit check doubled: it names the sentences of `named` it is handed. Any other call fails the test. */
 function fitAnswers(named: readonly string[]): void {

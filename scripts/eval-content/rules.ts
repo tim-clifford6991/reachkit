@@ -30,7 +30,7 @@ import path from "node:path";
 import { fixNotes } from "@/lib/generate/pipeline/repair";
 import { runDeterministicRules } from "@/lib/generate/rules";
 import { renderOf, sourceBlocksOf } from "@/lib/generate/rules/text";
-import { HARD_RULES, type ComparisonSet, type HardRule, type ModelRule } from "@/lib/generate/rules/types";
+import { HARD_RULES, type HardRule, type ModelRule } from "@/lib/generate/rules/types";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
 import type { OpportunityType } from "@/lib/opportunities/types";
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
@@ -169,13 +169,6 @@ function firesOn(
   a: { report: StoredReport; snapshot: Snapshot; rivals: string[]; earlier: Page[] }
 ): { rules: Deterministic[]; sentences: Record<string, string[]> } {
   const source = page.grounded === null ? undefined : a.snapshot.pages.find((p) => p.url === page.grounded!.url);
-  const comparison: ComparisonSet = {
-    published: a.earlier
-      .filter((other) => other.recorded !== null && other.recorded.length === 0)
-      .map((other) => ({ ref: other.id, title: other.title, rendered: renderOf(other.markdown) })),
-    measured: a.snapshot.pages.map((p) => ({ ref: p.url, title: p.title, rendered: p.text })),
-    queued: [],
-  };
   const brief = { facts: page.facts, queries: page.queries };
   const site = { businessName: brandOf(a.report), domain: page.domain };
   const outcome = runDeterministicRules({
@@ -189,7 +182,6 @@ function firesOn(
       doNotClaim: [],
       rivals: a.rivals,
     },
-    comparison,
     // The page a passage was read from has changed since: where the snapshot
     // no longer holds it, the passage is taken as read, as the row's trigger
     // froze it. A page with no recorded passage is not judged on grounding.
@@ -232,7 +224,6 @@ function ownPageFires(domain: string): { blocks: number; fires: Record<string, n
         rendered: block,
         pageType: null,
         site: { businessName: brandOf(report), domain, doNotClaim: [], rivals },
-        comparison: { published: [], measured: [], queued: [] },
         grounded: { url: page.url, readAt: new Date(page.readAt), passage: block },
         sourceText: block,
         brief: { facts: [block], queries: [] },
@@ -387,7 +378,6 @@ export async function main(opts: RulesOptions): Promise<number> {
     "",
     "- Every draft and every evaluation draft is for reachkit.app. The other five sites are measured on their own pages only, because no draft of theirs was kept; writing new ones is a model call, which D34 keeps out of this issue.",
     "- A draft's outline is not stored, so `no_new_question_heading` could not be re-run on any page, and the evaluation drafts' facts are the snapshot's pages rather than the passages each was handed.",
-    "- `near_duplicate` is compared with the stored drafts that passed before it and the site's measured pages, not with the set that stood on the day.",
     "- `do_not_claim` is a model call and reachkit.app's list is empty; it was not re-run.",
     ""
   );

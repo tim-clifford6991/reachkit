@@ -11,7 +11,7 @@ import { sourcesNeed, TEMPLATES } from "../templates";
 import { runHardRules, type BatteryOutcome } from "../rules";
 import { namedRivals } from "../rules/rivals";
 import { headingsOf, renderOf } from "../rules/text";
-import type { ComparisonSet, HardRule, SiteRuleInputs } from "../rules/types";
+import type { HardRule, SiteRuleInputs } from "../rules/types";
 import type { SiteFacts } from "../store";
 import type { StoredReport } from "@/lib/scan/report";
 import { localeTag } from "@/lib/locale/locales";
@@ -142,7 +142,7 @@ export function blockInputs(b: BatteryBasis, page: CheckedPage) {
 
 /** Everything `runHardRules` is handed for one text of the page: the writer's words, and `laid`, the page code lays
  *  out of them. `settled` is the page after its fix call, whose title no longer stops it for want of a specific. */
-export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: string, comparison: ComparisonSet, settled = false, fit?: FitVerdict, laid?: string) {
+export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: string, settled = false, fit?: FitVerdict, laid?: string) {
   const { pack, site } = b;
   return {
     ...(fit === undefined ? {} : { fit }),
@@ -156,7 +156,6 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
       ? { knowledge: pack.profile.knowledge, market: pack.business.market }
       : {}),
     site,
-    comparison,
     grounded: b.grounding?.fact ?? null,
     sourceText: b.grounding?.sourceText ?? "",
     brief: b.brief,
@@ -196,17 +195,17 @@ export async function checkPage(
   b: BatteryBasis,
   page: CheckedPage,
   written: string,
-  at: { siteId: string; draftId: string; comparison: ComparisonSet; broken?: Set<HardRule>; fit?: FitVerdict; lay?: (writer: string) => string },
+  at: { siteId: string; draftId: string; broken?: Set<HardRule>; fit?: FitVerdict; lay?: (writer: string) => string },
   settled = false
 ) {
   const lay = at.lay ?? b.withStoredList;
-  const read = (text: string, laid: string, fit?: FitVerdict) => runHardRules(c, batteryInputs(b, page, text, at.comparison, settled, fit, laid));
+  const read = (text: string, laid: string, fit?: FitVerdict) => runHardRules(c, batteryInputs(b, page, text, settled, fit, laid));
   let writer = written;
   let markdown = at.lay?.(written) ?? written;
   let outcome: BatteryOutcome = await read(writer, markdown, at.fit);
   for (const failure of outcome.failed) at.broken?.add(failure.rule);
   const repairs: RepairRecord[] = [];
-  const inputs = batteryInputs(b, page, writer, at.comparison, settled);
+  const inputs = batteryInputs(b, page, writer, settled);
   const reading = (text: string) => ({ title: page.title, markdown: text, businessName: b.site.businessName, domain: b.site.domain, titleOwed: (inputs.titleRule.business?.length ?? 0) > 0 });
   const stopping = (o: BatteryOutcome): Set<HardRule> => new Set(o.failed.filter((failure) => stops(failure)).map((failure) => failure.rule));
   const tried = repairable(outcome.failed);

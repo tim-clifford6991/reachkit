@@ -12,7 +12,6 @@ import type { StoredReport } from "../../src/lib/scan/report";
 import { assembleReport } from "../../src/lib/scan/store";
 import { measured } from "../../src/lib/measure/measured";
 import type {
-  ComparisonSet,
   GroundedFact,
   SiteRuleInputs,
 } from "../../src/lib/generate/rules/types";
@@ -99,10 +98,6 @@ export function siteInputs(over: Partial<SiteRuleInputs> = {}): SiteRuleInputs {
     rivals: [],
     ...over,
   };
-}
-
-export function emptyComparison(over: Partial<ComparisonSet> = {}): ComparisonSet {
-  return { published: [], measured: [], queued: [], ...over };
 }
 
 /** A draft body that passes every deterministic rule: the brand is not
@@ -238,11 +233,6 @@ export function memoryStore(over: Partial<MemoryStore> = {}): MemoryStore {
     async publishedPages() {
       return store.published;
     },
-    async queuedPages(_siteId, exceptDraftId) {
-      return [...rows.values()]
-        .filter((row) => row.id !== exceptDraftId && row.state !== "published")
-        .map((row) => ({ ref: row.id, title: row.title ?? "", markdown: row.body_md ?? "" }));
-    },
     async pagesElsewhere() {
       return store.elsewhere;
     },
@@ -283,9 +273,6 @@ export function memoryStore(over: Partial<MemoryStore> = {}): MemoryStore {
     },
     async liveVersionAt() {
       return null;
-    },
-    async versionsAt() {
-      return [];
     },
     async livePages() {
       return [];

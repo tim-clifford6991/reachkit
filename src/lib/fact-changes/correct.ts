@@ -97,7 +97,7 @@ export async function correctPage(a: {
   words: LiveWords;
   mentions: readonly Mention[];
   changes: readonly FactChange[];
-  world: Omit<RecheckWorld, "versionsAt">;
+  world: RecheckWorld;
   language: Language;
   locale: Locale;
   now: Date;
@@ -132,7 +132,7 @@ export async function correctPage(a: {
     if (done.left.length > 0 || !done.whole) return aside(done.whole ? [...new Set(done.left.map((mention) => mention.place))].join(",") : "spans");
     const words = { ...versionMeta, heading: done.words.heading, description: done.words.description, faq: done.words.faq };
     const version: DraftRow = { ...a.live.draft, id: draftId, title: done.words.title, grounded_fact: grounded, rule_failures: null, hard_rule_attempts: 0, meta: words };
-    const world = { ...a.world, now: a.now, versionsAt: { url: a.url, draftIds: await store.versionsAt(a.siteId, a.url) } };
+    const world = { ...a.world, now: a.now };
     const checked = await checkStoredAt0(version, done.words.body, world);
     if (checked.kind !== "checked") return aside(checked.kind === "held" ? "title" : "no_page");
     // The verdict is on the battery's mended copy, so a span this correction wrote that the mending cut was never judged.

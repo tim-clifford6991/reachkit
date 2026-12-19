@@ -73,7 +73,7 @@ async function mendedVersion(a: MendInput): Promise<Mended | null> {
   const version = { ...live.draft, meta: { ...meta, datedAs: typeof meta.datedAs === "string" ? meta.datedAs : live.publishedAt.toISOString(), mendOf: live.draft.id } };
   // The live text passed the rules of its own day; its new version enters review only on today's.
   const sets = await siteSets(a.siteId, a.site, a.report);
-  const checked = await checkStoredAt0(version, body, { ...sets, opportunity: a.opportunity, now: new Date(), versionsAt: { url, draftIds: await store.versionsAt(a.siteId, url) } });
+  const checked = await checkStoredAt0(version, body, { ...sets, opportunity: a.opportunity, now: new Date() });
   return checked.kind === "checked" ? { version, body, checked } : notMended(a.siteId, a.opportunity, checked.kind === "held" ? "held" : "no_pack");
 }
 
@@ -134,7 +134,7 @@ export async function snippetPage(a: MendInput, cost: CostContext): Promise<DayP
   const datedAs = typeof meta.datedAs === "string" ? meta.datedAs : live.publishedAt.toISOString();
   const version = { ...live.draft, title: written.value.title.trim(), meta: { ...meta, heading, description: written.value.description.trim(), datedAs, snippetOf: live.draft.id } };
   const sets = await siteSets(a.siteId, a.site, a.report);
-  const checked = await checkStoredAt0(version, body, { ...sets, opportunity: a.opportunity, now: new Date(), versionsAt: { url: a.opportunity.targetRef, draftIds: await store.versionsAt(a.siteId, a.opportunity.targetRef) } });
+  const checked = await checkStoredAt0(version, body, { ...sets, opportunity: a.opportunity, now: new Date() });
   if (checked.kind !== "checked") return failed;
   const draftId = await insertMended(a, { version, body, checked }, cost.spentCents());
   await cost.forDraft?.(draftId);

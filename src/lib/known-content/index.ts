@@ -14,7 +14,6 @@ import type { InventoryRow } from "@/lib/site-profile/types";
 import type { KnownPage } from "./types";
 import type { KnownRefresh } from "./refresh";
 
-export { closestKnown, type PlannedTopic } from "./match";
 export { type KnownMatch, type KnownPage, type KnownSource } from "./types";
 export { type KnownRefresh } from "./refresh";
 export { type LinkMap } from "./link-map";
@@ -30,12 +29,6 @@ export async function knownContentFor(siteId: string): Promise<KnownPage[]> {
 export async function knownContentNear(a: { siteId: string; query: string }): Promise<KnownPage[]> {
   const { nearKnownContent } = await import("./store");
   return nearKnownContent(a);
-}
-
-/** How many pages this site already has. The one number Settings states. */
-export async function knownContentCount(siteId: string): Promise<number> {
-  const { countKnownContent } = await import("./store");
-  return countKnownContent(siteId);
 }
 
 /**

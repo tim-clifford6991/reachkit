@@ -25,10 +25,9 @@
 //   `do_not_claim` — the claim check's own state, which the badge at the
 //                    head of the card already carries. It is re-run after
 //                    generation, so the battery's record of it is stale.
-import { NEAR_DUPLICATE_MAX } from "@/lib/config/constants";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { HARD_RULES, type HardRule, type RecordedChecks } from "@/lib/generate/rules/types";
-import type { ClaimState, KnownCheck } from "./model";
+import type { ClaimState } from "./model";
 
 /** Every rule's sentence. Total over `HardRule`. */
 export const CHECKS = Object.freeze({
@@ -41,7 +40,6 @@ export const CHECKS = Object.freeze({
   do_not_claim: { key: "draft.checks.rule.do-not-claim" },
   fit_claim: { key: "draft.checks.rule.fit-claim" },
   unsafe_markup: { key: "draft.checks.rule.unsafe-markup" },
-  near_duplicate: { key: "draft.checks.rule.near-duplicate" },
   title: { key: "draft.checks.rule.title" },
   first_block_answers: { key: "draft.checks.rule.first-block-answers" },
   required_blocks: { key: "draft.checks.rule.required-blocks" },
@@ -67,7 +65,7 @@ const KIND_KEYS = Object.freeze({
 const KIND_KEY: Readonly<Record<string, (typeof KIND_KEYS)[keyof typeof KIND_KEYS]>> = KIND_KEYS;
 /** Every sentence a row can say, so the screen's server parent reads exactly these. */
 export const CHECK_KEYS = [
-  ...Object.values(CHECKS).map((check) => check.key), ...Object.values(KIND_KEYS), "draft.checks.not-a-repeat", "draft.checks.not-a-repeat.unlinked",
+  ...Object.values(CHECKS).map((check) => check.key), ...Object.values(KIND_KEYS),
 ] as const;
 
 export type CheckStatus = "passed" | "skipped" | "failed" | "pending";
@@ -77,7 +75,6 @@ export interface CheckRow {
   rule: HardRule;
   status: CheckStatus;
   key: (typeof CHECK_KEYS)[number];
-  vars?: Record<string, string | number>;
 }
 
 /** The list, and the counts its headline states. `total` and `passed` are
@@ -101,19 +98,12 @@ export function checkList(a: {
   /** The last battery, as `drafts.rule_failures` and `drafts.meta.checks`
    *  record it. `NO_CHECKS` where none is recorded for this text. */
   recorded: RecordedChecks;
-  /** SPEC §7 (2026-09-20, #928): the site's known pages and the closest of
-   *  them to this page. `null` for a site whose index holds none. */
-  known?: KnownCheck | null;
 }): CheckList {
   const rows: CheckRow[] = [];
   for (const rule of HARD_RULES) {
     const status = statusOf(rule, a);
     if (status === null) continue;
-    rows.push(
-      rule === "near_duplicate"
-        ? { rule, status, ...nearDuplicate(status, a.known ?? null) }
-        : { rule, status, key: (status === "failed" ? KIND_KEY[a.recorded.kinds?.[rule] ?? ""] : undefined) ?? CHECKS[rule].key }
-    );
+    rows.push({ rule, status, key: (status === "failed" ? KIND_KEY[a.recorded.kinds?.[rule] ?? ""] : undefined) ?? CHECKS[rule].key });
   }
   const count = (status: CheckStatus): number => rows.filter((row) => row.status === status).length;
   return {
@@ -146,22 +136,4 @@ function statusOf(
   if (a.recorded.passed.includes(rule)) return "passed";
   if (a.recorded.failed.includes(rule)) return "failed";
   return a.recorded.skipped?.includes(rule) === true ? "skipped" : null;
-}
-
-/**
- * The near-duplicate row, as full as the facts allow (#928).
- *
- * A pass on a site whose index holds pages names what it was checked
- * against and the closest of them — linked from this page, or not: a post
- * still unpublished, a page on a host we do not link to. Otherwise the row
- * states the rule and its ceiling, read from `NEAR_DUPLICATE_MAX`.
- */
-function nearDuplicate(status: CheckStatus, known: KnownCheck | null): Pick<CheckRow, "key" | "vars"> {
-  if (status !== "passed" || known === null || known.pages === 0 || known.closest === null) {
-    return { key: CHECKS.near_duplicate.key, vars: { percent: Math.round(NEAR_DUPLICATE_MAX * 100) } };
-  }
-  return {
-    key: known.closest.linked ? "draft.checks.not-a-repeat" : "draft.checks.not-a-repeat.unlinked",
-    vars: { n: known.pages, title: known.closest.title },
-  };
 }

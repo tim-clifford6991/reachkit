@@ -60,7 +60,6 @@ import { HARD_RULES, type GroundedFact, type HardRule, type RuleFailure, type Si
 import { generateStore, type DraftRow } from "../store";
 import type { PackNeed } from "../templates";
 import { profileItemsUsed } from "../voice/profile-block";
-import { buildComparisonSet, ownVersions } from "./comparison";
 import { layoutPage, withClosing, type LaidPage } from "./compose";
 import { recordedRead, type SourcedFact } from "./grounding";
 import { packStatements, type ContextPack } from "./pack";
@@ -397,12 +396,11 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
   const page = finish(written.value);
   const draftId = await writeRow({ title: page.laid.body.title, body_md: page.markdown, meta: metaOf(page, []) });
 
-  // 4. Check: code only, against this customer's own sets and the pages written for other sites.
-  const comparison = await buildComparisonSet({ siteId: a.siteId, exceptDraftId: draftId, elsewhere: true, ...(await ownVersions(a.siteId, a.opportunity)) });
+  // 4. Check: code only.
   const check = async (candidate: Finished) => {
     const { laid } = candidate;
     const page = { title: laid.body.title, heading: laid.body.heading, description: laid.body.description, sections: laid.sections, faq: laid.faq };
-    const checked = await checkPage(c, basis, page, candidate.writer, { siteId: a.siteId, draftId, comparison, broken, lay: candidate.lay });
+    const checked = await checkPage(c, basis, page, candidate.writer, { siteId: a.siteId, draftId, broken, lay: candidate.lay });
     return { ...checked, page: { ...candidate, writer: checked.writer, markdown: checked.markdown } };
   };
 

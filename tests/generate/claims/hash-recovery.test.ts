@@ -48,7 +48,7 @@ describe("recoveryOutcome — one automatic regeneration, and never after review
     expect(GENERATION.regenerations).toBe(1);
   });
 
-  const failed: HardRule[] = ["near_duplicate"];
+  const failed: HardRule[] = ["grounding"];
 
   it("a pre-review draft failing a rule with no automatic attempt yet regenerates once", () => {
     expect(recoveryOutcome({ failed, automaticAttempts: 0, enteredReview: false })).toBe(

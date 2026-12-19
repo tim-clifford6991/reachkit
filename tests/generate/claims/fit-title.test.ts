@@ -5,7 +5,7 @@
 // them ("ReachKit vs Seobility") is read as a claim of fit.
 import "../env";
 import { describe, expect, it, vi } from "vitest";
-import { AT, CLEAN_MARKDOWN, GROUNDED, SOURCE_TEXT, emptyComparison, fakeCost, siteInputs } from "../fixtures";
+import { AT, CLEAN_MARKDOWN, GROUNDED, SOURCE_TEXT, fakeCost, siteInputs } from "../fixtures";
 
 const { llmMock } = vi.hoisted(() => ({ llmMock: vi.fn() }));
 vi.mock("@/lib/llm", () => ({ llm: llmMock }));
@@ -35,7 +35,6 @@ describe("a title the title rule makes name the business is not a fit claim", ()
       rendered: renderOf(CLEAN_MARKDOWN),
       pageType: "answer",
       site: siteInputs(SITE),
-      comparison: emptyComparison(),
       grounded: GROUNDED,
       sourceText: SOURCE_TEXT,
       brief: { facts: [GROUNDED.passage], queries: [] },

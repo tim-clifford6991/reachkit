@@ -1,7 +1,7 @@
 // SPEC §2 · §8 — the lead's first page. A lead has no site, so `generateDraft` cannot run; this runs §7's stages with no rule of its own.
 // The pack is the domain's own passages and stored report: no knowledge base, answers or research. One write call under `CAPS.FREE_C`,
 // ledgered against the scan, with no fix call. Nothing is stored here: `deliverFirstPage` stores the page on the scan.
-import { BATTERY, PACK } from "@/lib/config/constants";
+import { PACK } from "@/lib/config/constants";
 import { withCostContext } from "@/lib/costs";
 import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
 import { bodyWords, lengthRangeFor } from "@/lib/generate/length";
@@ -153,14 +153,6 @@ export const writeLeadPage: DraftWriter = async (a) => {
         rendered: renderOf(markdown),
         pageType,
         site,
-        // A lead has no published pages; its own measured pages are the set not to duplicate.
-        comparison: {
-          published: [],
-          queued: [],
-          measured: pages
-            .slice(0, BATTERY.MEASURED_PAGES_MAX)
-            .map((page) => ({ ref: page.url, title: page.url, rendered: page.text })),
-        },
         grounded: grounding.fact,
         sourceText: grounding.sourceText,
         brief: { facts: passages, queries: targetSearches(opportunity) },

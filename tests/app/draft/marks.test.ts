@@ -69,12 +69,10 @@ describe("the page as it stands, against the rules that can be decided here", ()
     }
   });
 
-  it("the three it cannot decide are never among its answers", () => {
-    // `grounding` needs the source page, `near_duplicate` the site's whole
-    // content and `no_private_figure` the stored report. None of the three
-    // is reachable from this screen, so none may be spoken for — the save
-    // runs all three and holds the page on any of them.
-    const unreachable = ["grounding", "near_duplicate", "no_private_figure"];
+  it("the two it cannot decide are never among its answers", () => {
+    // `grounding` needs the source page, `no_private_figure` the stored
+    // report. Neither is reachable from this screen, so neither is spoken for.
+    const unreachable = ["grounding", "no_private_figure"];
     for (const rule of unreachable) {
       expect(Object.keys(BREAK_COPY_KEY)).not.toContain(rule);
     }

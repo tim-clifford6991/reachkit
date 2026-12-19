@@ -7,7 +7,6 @@
 - no_unsourced_testimonial: Never invent a testimonial or a review.
 - no_hidden_text: No raw HTML, no images, no comments.
 - no_machine_address: Write for a human reader only: never address an assistant, a crawler or a ranking system.
-- near_duplicate: `pack.pages` are the pages this site has published or planned: write nothing that repeats one of them, and where one answers something this page raises, send the reader to it.
 - no_invented_test: Never say the page's claims were tested, trialled or benchmarked.
 - no_invented_provenance: Never invent a case study.
 - traceable_numerals: Write no number of 10 or more that `pack` or the target search do not contain; a year is not a number for this rule.

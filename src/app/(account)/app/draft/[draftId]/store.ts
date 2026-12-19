@@ -77,7 +77,6 @@ import {
   type DraftFacts,
   type PageAdds,
   type DraftTarget,
-  type KnownCheck,
   type LiveFacts,
   type RuleFacts,
   liveEditFor,
@@ -413,49 +412,6 @@ async function ruleFactsOf(siteId: string, read: Promise<{ opportunity: Opportun
   }
 }
 
-/**
- * SPEC §7 (2026-09-20, #928) — what this page was held against.
- *
- * Two facts, both about the site's own pages: how many the index holds, and
- * the closest of them to this page's topic. The closeness is
- * `known-content`'s own measure over the database's own narrowing — the same
- * two the derivation used — and `linked` is read off this page's body, so
- * the sentence that says the page links to it is checked rather than
- * claimed.
- *
- * `null` where the index holds nothing, or could not be read: the rail then
- * states the near-duplicate gate alone rather than naming a page or a
- * number it does not have.
- */
-async function knownCheckFor(a: {
-  siteId: string;
-  query: Promise<string>;
-  body: string;
-}): Promise<KnownCheck | null> {
-  try {
-    const { knownContentCount, knownContentNear, closestKnown } = await import("@/lib/known-content");
-    const [pages, [query, near]] = await Promise.all([
-      knownContentCount(a.siteId),
-      a.query.then(async (query) => [query, query.trim() === "" ? [] : await knownContentNear({ siteId: a.siteId, query })] as const),
-    ]);
-    if (pages === 0) return null;
-    const match = closestKnown({ query }, near);
-    return {
-      pages,
-      closest:
-        match === null
-          ? null
-          : {
-              title: match.page.title,
-              url: match.page.url,
-              linked: match.page.url !== null && a.body.includes(match.page.url),
-            },
-    };
-  } catch (error) {
-    return spare(null)(error);
-  }
-}
-
 export interface DraftSite {
   siteId: string;
   timeZone: string;
@@ -501,7 +457,7 @@ export async function readDraftRow(a: {
   // Only after the row above proves ownership (asking first would answer about a page the caller may not see), all at once.
   const opportunity = readOpportunity(row.opportunity_id);
   const choice = opportunity.then((read) => read?.choice ?? null);
-  const [[record, live], cause, target, knownCheck, ruleFacts] = await Promise.all([
+  const [[record, live], cause, target, ruleFacts] = await Promise.all([
     // What became of this page (#217): `pageRecordFor` is the one read behind every surface that states a page's
     // standing; nothing here re-derives liveness from a column.
     pageRecordFor(a.draftId).then(
@@ -512,8 +468,6 @@ export async function readDraftRow(a: {
       ? import("@/lib/account/billing").then(({ accessCause }) => accessCause(a.site.siteId))
       : undefined,
     choice.then(targetOf),
-    // What the site already has, and the closest of it to this page.
-    knownCheckFor({ siteId: a.site.siteId, query: choice.then(targetQueryOf), body: bodyMd }),
     ruleFactsOf(a.site.siteId, opportunity),
   ]);
   const { pack } = packAt(row.meta, at);
@@ -574,7 +528,6 @@ export async function readDraftRow(a: {
     recordedChecks: recordedChecks(row.rule_failures, readRecordedRun(row.meta)),
     rulesFailed: rulesFailedOf(row.rule_failures),
     target,
-    knownCheck,
     timeZone: a.site.timeZone,
     ruleFacts,
   };

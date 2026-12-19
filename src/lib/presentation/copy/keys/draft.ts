@@ -205,8 +205,8 @@ export const DRAFT_COPY = Object.freeze({
 
   // SPEC §7 (2026-10-10, issue 1394): the Checks list. The headline is the
   // glance; the closed note under it holds every hard rule in plain words,
-  // in three groups. Every number is a slot — the total is the length of
-  // the rule list and the ceiling is `NEAR_DUPLICATE_MAX`.
+  // in three groups. Every number is a slot: the total is the length of
+  // the rule list.
   "draft.checks.headline": "Checks: {passed} of {total} passed",
   "draft.checks.count.fixed": "{n} fixed automatically",
   "draft.checks.status.skipped": "Not needed for this page",
@@ -239,15 +239,6 @@ export const DRAFT_COPY = Object.freeze({
   "draft.checks.rule.no-demo-text": "No menu or sample text from your site",
   "draft.checks.rule.standalone-lead": "Each section starts with a sentence that makes sense on its own",
   "draft.checks.rule.plain-prose": "Reads like a person wrote it: no stock phrases, few dashes, varied sentences",
-  "draft.checks.rule.near-duplicate": "Not a repeat of a page you have ({percent}% at most)",
-  // SPEC §7 (2026-09-20, #928) — "The page's checks say it is not a repeat
-  // and name the closest existing page." The owner's own drafted sentence,
-  // and the same one without its last clause for a closest page this page
-  // does not link to: a post still in draft on their blog, or one on a host
-  // we do not link into. A site whose index holds nothing keeps the line
-  // above — there is no page to name and no number worth stating.
-  "draft.checks.not-a-repeat": "Not a repeat of your {n} other pages. The closest is “{title}”, and this page links to it.",
-  "draft.checks.not-a-repeat.unlinked": "Not a repeat of your {n} other pages. The closest is “{title}”.",
 
   // S17, the edit arm. The back link, the two state badges the read view's
   // claim badge cannot say (`draft.claim.outstanding` is the third), the
@@ -451,7 +442,7 @@ export const DRAFT_COPY = Object.freeze({
   "draft.preview.caption": "Preview on your site",
   "draft.search-result.caption": "Google can choose other words.",
   "draft.checks.more": "and {n} more",
-  "draft.checks.decided": "A page that fails a check on facts, honesty, spam or repeats doesn’t go live. The other checks show where a page could be better.",
+  "draft.checks.decided": "A page that fails a check on facts, honesty or spam doesn’t go live. The other checks show where a page could be better.",
   // Q6 (owner 2026-10-20, #1718): a stopped topic is dropped for good.
   "draft.decide.stop-note": "It won’t go live, and this topic is dropped. Other days are not affected.",
   "draft.decide.stop-note.update": "This update won’t go live. Your live page stays as it is, and this topic is dropped.",

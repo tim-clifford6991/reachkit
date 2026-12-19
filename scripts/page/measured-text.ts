@@ -1,7 +1,7 @@
 // scripts/eval-content/measured-text.ts — the one read the run replaces.
 //
 // `scripts/eval-content.mjs` aliases this module over `@/lib/measure/text`
-// for the run only, so the grounding read and the near-duplicate sets get the
+// for the run only, so the grounding read gets the
 // snapshot's pages instead of a Postgres read. What they then do with the
 // pages is the product's own code. The signatures are the real module's.
 import type { MeasuredText } from "../../src/lib/measure/text";
