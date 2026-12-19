@@ -332,7 +332,7 @@ async function factsOf(siteId: string, scanId: string): Promise<WeeklyFact[]> {
   const { clip, weekNotices } = await import("@/lib/fact-changes/stop");
   const [notices, on, locale] = await Promise.all([weekNotices(siteId, scanId), isPublishingOn(siteId).catch(() => true), readStoredLocale(siteId).catch(() => null)]);
   const clock = (at: Date, zone: string) => formatMailClock(new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at));
-  return notices.map((fact) => {
+  return notices.map((fact): WeeklyFact => {
     // The site's or the customer's own words, cut whole at a word, never reworded; the line closes the quote with its own full stop.
     const quoted = (text: string) => clip(text.replace(/\.\s*$/, "")), old = quoted(fact.old);
     const path = fact.settings ? "" : new URL(fact.source).pathname, page = path === "/" ? copy("mail.weekly.fact.home") : path;

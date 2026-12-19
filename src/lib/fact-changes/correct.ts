@@ -57,7 +57,7 @@ export function corrected(words: LiveWords, mentions: readonly Mention[], rewrit
 const structureOf = (words: LiveWords, items: boolean): string =>
   JSON.stringify([words.faq.length, ...words.body.split("\n").flatMap((line) => {
     const mark = /^\s*(#{1,6}(?=\s)|\||[-*+](?=\s)|\d+[.)](?=\s))/.exec(line)?.[1];
-    return mark === undefined ? [] : mark.startsWith("#") ? [mark] : mark === "|" ? [line.split("|").length] : items ? ["-"] : [];
+    return mark === undefined ? [] : mark.startsWith("#") ? [mark] : mark === "|" ? [`|${line.split("|").length}`] : items ? ["-"] : [];
   })]);
 
 /** A recorded source that states an old figure or item, read again as the new sentence and the page it was read on. */
