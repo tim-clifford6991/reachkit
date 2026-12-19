@@ -174,7 +174,6 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.means": "What this means",
   "overview.search.doing.today": "Goes live today",
   "overview.search.doing.page": "Page {day}",
-  "overview.search.doing.update": "Update {day}",
   "overview.search.doing.climbing": "Climbing, so we wait",
 
   // ── On Google's detail (plates O4, O8): each live page on its own search, its place and who leads it.

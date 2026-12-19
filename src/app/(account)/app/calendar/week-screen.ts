@@ -59,7 +59,6 @@ export type PaneModel =
       host: string | null;
       title: string;
       titleLabel?: string;
-      becameUpdate: string | null;
       /** The reason the week stored for it. */
       why: string | null;
       /** What it adds over Google's top pages, where `meta.adds` is stored. */
@@ -471,7 +470,6 @@ function cardOf(
       host: page.liveUrl === null ? null : hostOf(page.liveUrl),
       title: page.title,
       ...(page.titleLabel === undefined ? {} : { titleLabel: page.titleLabel }),
-      becameUpdate: page.becameUpdate === true ? copy("calendar.day.became-update.line") : null,
       why: page.whyLine,
       adds: page.draftId === null ? null : (a.adds.get(page.draftId) ?? null),
       notes: [...[movedLine(page, cell.day)].filter((line) => line !== null), ...movedOut(page), ...(needsYou === null ? [] : [copy(needsYou)]), ...(held === null ? [] : [held])],

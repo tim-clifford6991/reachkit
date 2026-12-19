@@ -361,24 +361,20 @@ async function setAsideLastWeek(siteId: string, weekStart: string): Promise<Week
     return setAsideOf({ state: "skipped", transitions: row.transitions }) && at >= to - 7 * 86_400_000 && at < to;
   }).length;
   if (n === 0) return undefined;
-  return { n, arm: await filledBy(siteId, weekDates(new Date(to - 7 * 86_400_000).toISOString().slice(0, 10)), n) };
+  return { n, arm: await filledBy(siteId, weekDates(new Date(to - 7 * 86_400_000).toISOString().slice(0, 10))) };
 }
 
-/** No set-aside page is paired with the date it gave up, so the claim is the week's: updated only where updates could
- *  have filled every set-aside page's day, and never for a mixed week. */
-async function filledBy(siteId: string, days: readonly string[], n: number): Promise<NonNullable<WeeklyDid["setAside"]>["arm"]> {
+/** No set-aside page is paired with the date it gave up, so the claim is the week's: replaced only where new pages filled every day. */
+async function filledBy(siteId: string, days: readonly string[]): Promise<NonNullable<WeeklyDid["setAside"]>["arm"]> {
   const [first, last] = [days[0]!, days.at(-1)!];
   const [outcomes, drafts] = await Promise.all([
     untyped().from<{ publish_date: string; outcome: string | null }>("draft_days").select("publish_date, outcome").eq("site_id", siteId).gte("publish_date", first).lte("publish_date", last),
-    untyped().from<{ state: string; meta: unknown }>("drafts").select("state, meta").eq("site_id", siteId).gte("scheduled_for", first).lte("scheduled_for", last),
+    untyped().from<{ meta: unknown }>("drafts").select("meta").eq("site_id", siteId).gte("scheduled_for", first).lte("scheduled_for", last),
   ]);
   if (outcomes.error !== null || drafts.error !== null) return "unreplaced";
   const drafted = new Set((outcomes.data ?? []).filter((day) => day.outcome === "drafted").map((day) => day.publish_date));
-  const updates = (drafts.data ?? []).filter((draft) => becameUpdate(draft.meta));
-  // An update that never went live, stopped or not, filled nothing: its day is a gap.
-  if (days.some((day) => !drafted.has(day)) || updates.some((draft) => draft.state !== "published")) return "unreplaced";
-  const u = updates.length;
-  return u === 0 ? "replaced" : u >= n ? "updated" : "unreplaced";
+  // A past update wrote no next page.
+  return days.some((day) => !drafted.has(day)) || (drafts.data ?? []).some((draft) => becameUpdate(draft.meta)) ? "unreplaced" : "replaced";
 }
 
 /** The week's pages by Plan's rule: each date's scheduled draft, else its committed row. */
@@ -406,7 +402,7 @@ async function weekEntries(
   return { entries, committed };
 }
 
-/** The week's pages with day, update flag, why and links. An empty week is one stated line, never padded. */
+/** The week's pages with day, why and links. An empty week is one stated line, never padded. */
 async function theWeek(siteId: string, weekStart: string, at: Date): Promise<Measured<readonly WeeklyNext[]>> {
   const [{ entries, committed }, locale] = await Promise.all([weekEntries(siteId, weekStart), readStoredLocale(siteId).catch(() => null)]);
   const open = new Map(committed.days.map(({ opportunity }) => [opportunity.id, opportunity]));
@@ -421,7 +417,6 @@ async function theWeek(siteId: string, weekStart: string, at: Date): Promise<Mea
       // The page's planned title, as This Week names it; its search only where no title was stored.
       targetQuery: pageTitle(opportunity.title?.trim() || opportunity.targetQuery, locale?.language),
       day: entry.day,
-      update: opportunity.evidence.family === "improve" || opportunity.evidence.family === "fix",
       ...(why === undefined ? {} : { why: copy(why.sentence, why.values) }),
       // A written page is stopped where it is read; a planned one by its own signed link.
       stopHref: draftHref ?? appHref(plannedStopPath({ siteId, opportunityId: opportunity.id, day: entry.day })),

@@ -17,7 +17,7 @@ import { hostedAddressesNow } from "../destinations/hosted/store";
 import type { State, UnpublishOutcome, VerifyDisposition } from "../types";
 import { dispositionOf, DISPOSITION_COLUMNS, type DispositionRow } from "../verify/due";
 import { endsOf, type PageEnd } from "./ended";
-import { becameUpdate, needsYouOf, setAsideOf, type NeedsYouCause } from "./needs-you";
+import { needsYouOf, type NeedsYouCause } from "./needs-you";
 
 /** How an address may be spoken of, by the page's current state: two keys, never one with the tense interpolated. */
 export type AddressLabel =
@@ -230,10 +230,6 @@ export interface ScheduledPage {
   readonly unpublishOutcome: UnpublishOutcome | null;
   /** Why the page needs the customer, from its transitions; `null` in any other state. */
   readonly needsYou: NeedsYouCause | null;
-  /** Whether the daily re-check set the page aside, from its transitions. */
-  readonly setAside: boolean;
-  /** Whether the page is the day's fallback update of a live page, from its own meta. */
-  readonly becameUpdate: boolean;
   /** Whether the customer has saved an edit to it, from its own meta. */
   readonly edited: boolean;
   /** When the row was inserted, at the day's write. */
@@ -333,8 +329,6 @@ export async function scheduledPagesFor(a: {
       enteredReview: enteredReviewFrom(row.transitions),
       // From its own record, never its stage.
       needsYou: needsYouOf({ state, transitions: row.transitions, meta: row.meta }),
-      setAside: setAsideOf({ state, transitions: row.transitions }),
-      becameUpdate: becameUpdate(row.meta),
       edited: typeof (row.meta as { first_edited_at?: unknown } | null)?.first_edited_at === "string",
       createdAt: asDate(row.created_at),
       ended: ends.get(row.id) ?? null,

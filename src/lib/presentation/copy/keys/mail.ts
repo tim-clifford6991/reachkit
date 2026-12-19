@@ -204,13 +204,11 @@ export const MAIL_COPY = Object.freeze({
   // What we did: last week's live pages by their search, the set-aside line, or what the week's pass checked.
   "mail.weekly.did": "What We Did",
   "mail.weekly.did.checked": "We checked {searches} Google searches and asked AI {questions} questions your buyers search.",
-  // The week's stored days pick the arm: no gap is replaced, or updated where updates filled every one.
+  // The week's stored days pick the arm: replaced only where new pages left no gap.
   "mail.weekly.setAside.one": "One page didn’t pass our checks. We set it aside and wrote the next one.",
   "mail.weekly.setAside.many": "{n} pages didn’t pass our checks. We set them aside and wrote the next ones.",
   "mail.weekly.setAside.one.unreplaced": "One page didn’t pass our checks, so we held it back.",
   "mail.weekly.setAside.many.unreplaced": "{n} pages didn’t pass our checks, so we held them back.",
-  "mail.weekly.setAside.one.updated": "One page didn’t pass our checks. We set it aside and improved a live page instead.",
-  "mail.weekly.setAside.many.updated": "{n} pages didn’t pass our checks. We set them aside and improved live pages instead.",
   "mail.weekly.results": "How Your Pages Are Doing",
   "mail.weekly.standing": "Your Overview shows where each page stands this week.",
   // The first row while the hosted address waits for its record, every Monday until it is connected. Drafted (#759).
@@ -225,8 +223,6 @@ export const MAIL_COPY = Object.freeze({
   // One row per page: its day, its search, why, and its two links.
   "mail.weekly.next.day.new.today": "{day} · New page · goes live today, {time}",
   "mail.weekly.next.day.new": "{day} · New page · goes live {date}, {time}",
-  "mail.weekly.next.day.update.today": "{day} · Update · goes live today, {time}",
-  "mail.weekly.next.day.update": "{day} · Update · goes live {date}, {time}",
   "mail.weekly.next.why": "Why: {reason}",
   "mail.weekly.next.stop": "Stop This Page",
   "mail.weekly.next.edit": "Edit",
