@@ -44,7 +44,7 @@ function doing(row: RivalSearchRow, planned: ReadonlyMap<string, Planned>): stri
   const week = planned.get(searchKey(row.search));
   if (week === undefined) return copy(RIVAL_STATUS_COPY_KEY[row.status]);
   if (week.today) return copy("overview.search.doing.today");
-  return copy(week.update ? "overview.search.doing.update" : "overview.search.doing.page", { day: week.day });
+  return copy("overview.search.doing.page", { day: week.day });
 }
 
 /** One wrapping line whose parts never break inside themselves. */

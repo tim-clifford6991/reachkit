@@ -200,7 +200,6 @@ const EMAIL_OF: Readonly<Record<string, string>> = {
   [UNCONNECTED_ACCOUNT.userId]: "layout-sweep-unconnected@example.com",
   "00000000-0000-0000-0000-0000000000a7": "layout-sweep-wordpress@example.com", // seed-wordpress.ts
   "00000000-0000-0000-0000-0000000000a8": "layout-sweep-thin-market@example.com", // seed-thin-market.ts
-  "00000000-0000-0000-0000-0000000000a9": "layout-sweep-became-update@example.com", // seed-became-update.ts
   "00000000-0000-0000-0000-0000000000aa": "layout-sweep-unpaid@example.com", // seed-unpaid.ts
 };
 

@@ -409,7 +409,7 @@ async function waitingPageFacts(
   const row = data?.[0];
   if (error !== null || row === undefined) return null;
 
-  const [{ target, update }, readerHost] = await Promise.all([
+  const [target, readerHost] = await Promise.all([
     waitingTargetOf(row.opportunity_id, now),
     readerHostOf(site.siteId),
   ]);
@@ -425,28 +425,25 @@ async function waitingPageFacts(
     // never a default counted here.
     goesLiveAt: goesLiveAtOf(row),
     target,
-    update,
     lead: leadOf(row.body_md),
     readerHost,
   };
 }
 
 /** What the pass measured about the search a page in review is written to
- *  win, `null` for a Fix page and for an opportunity that could not be read;
- *  and whether it updates a page the site has, by the draft screen's own test. */
+ *  win, `null` for a Fix page and for an opportunity that could not be read. */
 async function waitingTargetOf(
   opportunityId: string | null,
   now: Date
-): Promise<{ target: WaitingTarget | null; update: boolean }> {
-  if (opportunityId === null) return { target: null, update: false };
+): Promise<WaitingTarget | null> {
+  if (opportunityId === null) return null;
   // Lazily, as this file reaches `supplyDepth`: a static `@/lib/db`-reaching import here hangs the job tests.
   const { explainChoice } = await import("@/lib/opportunities/derive/explain");
   const choice = await explainChoice(opportunityId).catch(spare(null));
-  if (choice === null) return { target: null, update: false };
+  if (choice === null) return null;
   const { pageTargetOf } = await import("../_shell/page-target");
   const { askedAs, doneWhen } = await import("../calendar/store");
   const evidence = choice.evidence;
-  const update = evidence.family === "improve" || evidence.family === "fix";
   const search = evidence.family === "fix" ? "" : evidence.query;
   const target = pageTargetOf({
     choice,
@@ -454,8 +451,8 @@ async function waitingTargetOf(
     doneWhen: doneWhen(choice),
     at: now,
   });
-  if (target === null) return { target: null, update };
-  return { update, target: {
+  if (target === null) return null;
+  return {
     search: target.search,
     volume: target.volume,
     winnability: target.winnability,
@@ -464,7 +461,7 @@ async function waitingTargetOf(
     // target is the customer's own page, so nobody else holds it.
     answeredTodayBy:
       (evidence.family === "write" || evidence.family === "earn") && evidence.rival !== null ? [evidence.rival.domain] : [],
-  } };
+  };
 }
 
 /** The address readers reach a page at, where the site's destination has one

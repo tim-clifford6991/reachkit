@@ -323,7 +323,6 @@ function PageDayPanel(p: {
         {pane.title}
       </h2>
       {pane.titleLabel === undefined ? null : <span className="min-w-0 text-xs wrap-anywhere text-base-content/70" data-testid="day-title-label">{pane.titleLabel}</span>}
-      {pane.becameUpdate === null ? null : <p className="grow-0 text-sm" data-testid="day-became-update-line">{pane.becameUpdate}</p>}
       {pane.notes.map((note) => (
         <p key={note} className="grow-0 text-sm" data-testid="day-needs-you-line">
           {note}

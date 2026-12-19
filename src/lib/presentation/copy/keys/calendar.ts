@@ -108,9 +108,6 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.day.written": "Written",
   "calendar.day.stopped": "Stopped",
   "calendar.day.skipped": "Skipped",
-  "calendar.day.set-aside": "Set aside",
-  "calendar.day.became-update": "Now an update",
-  "calendar.day.became-update.line": "This day now improves a live page instead of a new one. Nothing is needed from you.",
   // A planned page a page on something new in the market moved: always its first planned day.
   "calendar.day.moved": "Moved from {day}",
   "calendar.day.moved.line": "This page moved from {from} to {to} to make room for “{search}”. Nothing is needed from you.",
@@ -206,7 +203,6 @@ export const CALENDAR_COPY = Object.freeze({
   // words are the owner's.
   "calendar.empty.instruction": "This date holds a fix on your own site. Only you can make it.",
   "calendar.empty.page-cannot-go-live": "The page for this date was stopped or taken down, so it won’t go live. No page replaces it.",
-  "calendar.empty.page-set-aside": "This page didn’t pass our checks, so we set it aside. Nothing is needed from you.",
   // #754 (owner 2026-09-16): the one held line offered both causes when the
   // app knows which it is. Split into one line per setting — and a host
   // waiting for its CNAME points at the record Settings shows. Drafted and
@@ -303,7 +299,6 @@ export const CALENDAR_COPY = Object.freeze({
   // in half. Drafted under issue 759's ruling; the owner corrects them.
   "calendar.empty.short.instruction": "Your fix",
   "calendar.empty.short.page-cannot-go-live": "Stopped",
-  "calendar.empty.short.page-set-aside": "Didn’t pass our checks",
   "calendar.empty.short.change-holds-pages": "On hold",
   "calendar.empty.short.customer-change-holds-pages": "Held back",
   "calendar.empty.short.page-held": "Held back",

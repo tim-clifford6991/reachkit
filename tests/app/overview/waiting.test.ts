@@ -26,7 +26,6 @@ function facts(over: Partial<WaitingPageFacts> = {}): WaitingPageFacts {
       winnability: "winnable",
       answeredTodayBy: ["rival.example"],
     },
-    update: false,
     lead: "Most teams compare on price first.",
     readerHost: "content.example.com",
     ...over,

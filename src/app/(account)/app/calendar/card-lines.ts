@@ -46,7 +46,6 @@ export const EMPTY_SHORT_COPY_KEY: Readonly<Record<EmptyCause, CopyKey>> = Objec
   instruction: "calendar.empty.short.instruction",
   reachkit_stopped: "calendar.empty.short.reachkit-stopped",
   page_cannot_go_live: "calendar.empty.short.page-cannot-go-live",
-  page_set_aside: "calendar.empty.short.page-set-aside",
   customer_change_holds_pages: "calendar.empty.short.customer-change-holds-pages",
   change_holds_generation: "calendar.empty.short.change-holds-pages",
   page_held: "calendar.empty.short.page-held",
@@ -138,7 +137,7 @@ export const LED_TO = { merged: "calendar.day.merged.line", moved: "calendar.day
 /** "Mon 23", a day as a state line names it. */
 const named = (day: DayKey): string => `${weekdayShort(day)} ${dayNumber(day)}`;
 
-/** A day's state line: where a page moved, merged or rolled back lives now; that a page became an update; who took a
+/** A day's state line: where a page moved, merged or rolled back lives now; who took a
  *  page off its day and when; what became of a past day; else the week's first skip. */
 export function stateLineOf(cell: DayCell, firstSkip: boolean): string | null {
   const ended = cell.page?.ended ?? cell.ended;
@@ -146,7 +145,7 @@ export function stateLineOf(cell: DayCell, firstSkip: boolean): string | null {
     return ended.kind === "restored" ? copy("calendar.day.restored.line", { day: named(ended.on) }) : copy(LED_TO[ended.kind], { title: ended.into.title });
   if (cell.page !== null) {
     const moved = cell.page.moved?.from as DayKey | undefined;
-    return cell.page.becameUpdate === true ? copy("calendar.day.became-update") : moved === undefined ? null : copy("calendar.day.moved", { day: named(moved) });
+    return moved === undefined ? null : copy("calendar.day.moved", { day: named(moved) });
   }
   const cause = cell.empty?.cause;
   if (cause === "page_cannot_go_live" && ended !== undefined) return copy(ended.kind === "stopped" ? "calendar.day.stopped.line" : "calendar.day.withdrawn.line", { day: named(ended.on) });

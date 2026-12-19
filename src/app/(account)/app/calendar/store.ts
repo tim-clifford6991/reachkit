@@ -207,8 +207,6 @@ function pageOn(a: {
    *  weekly judgement recorded it — or `null` where this week measured
    *  none (issue 930). Read once for the site and handed in. */
   standing: PageStanding | null;
-  /** Whether the committed week's row for the page's date reads as a new page; `false` where none can be read. */
-  plannedNew: boolean;
   /** The site's language, which its titles are cased in. */
   language: Language;
   /** When work on the page's day began. */
@@ -240,9 +238,6 @@ function pageOn(a: {
     unpublishOutcome: a.page.unpublishOutcome,
     // Issue 880: why the page needs them, as §9's record derived it.
     needsYou: a.page.needsYou,
-    setAside: a.page.setAside,
-    // Only where the row the week showed for this date was provably a new page.
-    becameUpdate: a.page.becameUpdate && a.plannedNew,
     // Issue 930: this week's place, read and never re-measured.
     standing: a.standing,
     update: isUpdate(a.choice),
@@ -537,14 +532,12 @@ export async function readCalendarFacts(a: {
     const row = rowsById.get(page.opportunityId);
     const choice = row === undefined ? null : choiceOf(readOpportunity(row));
     if (choice == null) continue;
-    const planned = week.days.find((day) => day.date === page.scheduledFor)?.opportunity.family;
     drafts.push(
       pageOn({
         page,
         choice,
         publishAt: publishing.publishAt.get(page.draftId) ?? null,
         standing: page.publicationId === null ? null : (standings.get(page.publicationId) ?? null),
-        plannedNew: planned === "write" || planned === "earn",
         language: locale.language,
         timeZone: a.site.timeZone,
         startedAt: publishing.startedAt.get(page.scheduledFor as DayKey) ?? null,

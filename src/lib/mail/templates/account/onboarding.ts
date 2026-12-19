@@ -22,7 +22,6 @@ const SETUP_HEADING = "mail.account.setup_done.heading" satisfies CopyKey;
 const SETUP_HEADING_ONE = "mail.account.setup_done.one.heading" satisfies CopyKey;
 const SETUP_HEADING_NONE = "mail.account.setup_done.none.heading" satisfies CopyKey;
 const NEW_PAGE = "calendar.card.new-page" satisfies CopyKey;
-const UPDATE = "calendar.card.update" satisfies CopyKey;
 const WEEK = "mail.weekly.next" satisfies CopyKey;
 const WEEK_ITEM = "mail.weekly.next.item" satisfies CopyKey;
 const CONNECTED_SUBJECT = "mail.account.connected.subject" satisfies CopyKey;
@@ -42,8 +41,8 @@ export interface SetupDoneInput {
   readonly searches: number | null;
   /** Whether the first check ended without measuring everything. */
   readonly partial: boolean;
-  /** The committed week's dated pages, `YYYY-MM-DD`, search, and whether it updates a page the site has. */
-  readonly week: readonly { readonly date: string; readonly search: string; readonly update: boolean }[];
+  /** The committed week's dated pages, `YYYY-MM-DD`, and search. */
+  readonly week: readonly { readonly date: string; readonly search: string }[];
   readonly planHref: string;
   readonly at: Date;
 }
@@ -56,7 +55,7 @@ export function buildSetupDone(a: SetupDoneInput): AccountMail {
     lead: { text: SETUP_DAY, vars: { day: formatMailDay(page.date) } },
     label: WEEK_ITEM,
     vars: { search: page.search },
-    pill: { text: page.update ? UPDATE : NEW_PAGE },
+    pill: { text: NEW_PAGE },
   }));
   const heading: MailBlock =
     rows.length === 0

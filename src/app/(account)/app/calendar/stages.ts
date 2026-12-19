@@ -131,7 +131,7 @@ export const STAGE_BEACON: Readonly<Record<Stage, string>> = Object.freeze({
 
 /** This Week's day states (SPEC §7): what became of a day, in the customer's words rather than §9's. One word each,
  *  read by This Week and Overview alike. */
-export const DAY_STATES = ["planned", "writing", "written", "needs_you", "live", "stopped", "skipped", "set_aside"] as const;
+export const DAY_STATES = ["planned", "writing", "written", "needs_you", "live", "stopped", "skipped"] as const;
 export type DayState = (typeof DAY_STATES)[number];
 
 export const DAY_STATE_COPY_KEY = Object.freeze({
@@ -142,7 +142,6 @@ export const DAY_STATE_COPY_KEY = Object.freeze({
   live: "calendar.stage.live",
   stopped: "calendar.day.stopped",
   skipped: "calendar.day.skipped",
-  set_aside: "calendar.day.set-aside",
 } as const satisfies Record<DayState, CopyKey>);
 
 export const DAY_STATE_TONE: Readonly<Record<DayState, Tone>> = Object.freeze({
@@ -153,5 +152,4 @@ export const DAY_STATE_TONE: Readonly<Record<DayState, Tone>> = Object.freeze({
   live: "ok",
   stopped: "warn",
   skipped: "neutral",
-  set_aside: "neutral",
 });

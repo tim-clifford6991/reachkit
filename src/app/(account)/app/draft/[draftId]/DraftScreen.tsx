@@ -877,7 +877,6 @@ export function DraftScreen(p: {
             </p>
           )}
           {matchedLine === null ? null : <p className="text-sm">{matchedLine}</p>}
-          {stage === "set_aside_standard" ? <p className="text-sm" data-testid="draft-set-aside-standard">{p.words["draft.set-aside.standard"]}</p> : null}
         </header>
 
         {live === null ? (
