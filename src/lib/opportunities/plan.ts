@@ -3,7 +3,6 @@ import { unstable_cache } from "next/cache";
 import { PLAN_DEPTH, SUPPLY_SHORT_BELOW, WEEK_PLAN, WEEK_RESEARCH } from "@/lib/config/constants";
 import { stoppedOnCeiling } from "@/lib/scan/market-floor";
 import { choose, liveTwinsOf } from "./choose";
-import { assessFixPages } from "./fix-page";
 import { firstOpenDay, loadRanking, writableDays } from "./rank/open";
 import { assessReadiness } from "./readiness";
 import { opportunityStore, readOpportunity, supplyTag, type OpportunityRow, type PlanEntry } from "./store";
@@ -21,7 +20,6 @@ async function ranked(siteId: string, a: { now: Date; from?: string; record?: bo
   // A re-plan leaves the committed week's readiness as the pass read it: only rows outside it are checked again.
   const only = a.keepDates ? new Set((await store.openRankable(siteId)).flatMap((r) => (held.has(r.id) ? [] : [r.id]))) : undefined;
   await assessReadiness(siteId, { at: a.now, now: a.now, ...(only === undefined ? {} : { only }) });
-  await assessFixPages(siteId, { report: null, now: a.now });
   // SPEC §5: only a site's very first commit, with no plan and no Monday pass, carries the search its free page was written for.
   const monday = await store.weeklyCommit(siteId), first = monday === null && (a.keepDates ? committed : await store.plannedRows(siteId)).length === 0, carry = first ? ((await store.freePageSearch?.(siteId)) ?? undefined) : undefined;
   // Before the first weekly pass, the dated days stop where that Monday's pass opens the next week: a Wednesday 5, a Monday 7.
@@ -32,7 +30,7 @@ async function ranked(siteId: string, a: { now: Date; from?: string; record?: bo
   const load = await loadRanking(siteId, a.now, undefined, a.record === true), free = (r: OpportunityRow) => !later.has(r.id);
   const keep = a.keepDates ? new Map(committed.flatMap((r) => (r.planned_for != null && r.planned_for >= from ? [[r.id, r.planned_for] as const] : []))) : undefined;
   const verdicts = new Map(committed.flatMap((r) => (r.plan_reason?.research == null ? [] : [[r.id, { writeAs: r.plan_write_as ?? null, reason: r.plan_reason }] as const])));
-  const input = { ...load, rows: load.rows.filter(free), fixRows: load.fixRows.filter(free), at: a.now, from, days, ...(keep === undefined ? {} : { keep }), ...(verdicts.size === 0 ? {} : { verdicts }), ...(carry === undefined ? {} : { carry }) };
+  const input = { ...load, rows: load.rows.filter(free), at: a.now, from, days, ...(keep === undefined ? {} : { keep }), ...(verdicts.size === 0 ? {} : { verdicts }), ...(carry === undefined ? {} : { carry }) };
   const order = choose(input), best = new Set([...order.committed, ...order.rejected.filter((r) => r.reason === "after_the_week")].slice(0, WEEK_RESEARCH.rowsMax).map((r) => r.opportunityId));
   return { input, order, best: [...best].flatMap((id) => input.rows.filter((r) => r.id === id)), later, top, from, days, first };
 }
@@ -44,10 +42,10 @@ export async function liveTwinIds(siteId: string, now: Date, asNew = false, rows
   return liveTwinsOf({ rows: ready, live, market, profile, topTens, at: now }, asNew);
 }
 
-/** A date's page as its day reads it, never planned: its row, else the first spare, less a live page's twin, whose date the next spare or the recommit takes. */
+/** A date's page as its day reads it, never planned: its row (a fix an earlier plan dated is none), else the first spare, less a live page's twin, whose date the next spare or the recommit takes. */
 export async function plannedTopic(siteId: string, date: string, now: Date = new Date()): Promise<{ open: OpportunityRow[]; topic: Opportunity | null }> {
   const held = await opportunityStore().plannedRows(siteId), twins = await liveTwinIds(siteId, now, true, held);
-  const open = held.filter((row) => row.status === "open" && row.ready && !twins.has(row.id)), row = open.find((r) => r.planned_for === date) ?? open.find((r) => r.planned_for == null);
+  const open = held.filter((row) => row.status === "open" && row.ready && row.family !== "fix" && !twins.has(row.id)), row = open.find((r) => r.planned_for === date) ?? open.find((r) => r.planned_for == null);
   return { open, topic: row === undefined ? null : planned(row) };
 }
 
@@ -86,13 +84,11 @@ export async function pageForDay(siteId: string, date: string, now: Date = new D
     await planWeek(siteId, { now, from: date });
   } else {
     // The 0¢ evening check, on the week's rows alone.
-    const only = new Set(held.map((row) => row.id));
-    await assessReadiness(siteId, { at: now, now, only });
-    await assessFixPages(siteId, { report: null, now, only });
+    await assessReadiness(siteId, { at: now, now, only: new Set(held.map((row) => row.id)) });
   }
   const { open, topic } = await plannedTopic(siteId, date, now);
   if (topic !== null) return topic;
-  const waiting = (await store.countUnused(siteId)) - open.filter((r) => r.family !== "fix").length;
+  const waiting = (await store.countUnused(siteId)) - open.length;
   if (waiting <= 0 || !(await store.claimRecommit(siteId, date))) return null;
   await planWeek(siteId, { now, from: date, keepLater: true });
   const slot = (await store.plannedRows(siteId)).find((r) => r.planned_for === date);

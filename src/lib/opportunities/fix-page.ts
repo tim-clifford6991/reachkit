@@ -5,8 +5,8 @@
 // that update — a WordPress destination, on the page's own host, at a page
 // with a slug to find it by, for fixes WordPress has a field for (a post's
 // title, and its SEO plugin's description). Anything else is created and
-// left not ready with `destination_cannot_address`, so the day picker never
-// reaches it.
+// left not ready with `destination_cannot_address`. Ready or not, it is an
+// instruction: no day is given to one.
 //
 // **Retirement**: "Fixing one drops it next Monday." A week's scan that
 // checked the page and found every named check passing marks the row
@@ -86,19 +86,17 @@ function fixOf(o: Opportunity): { pageUrl: string; issues: readonly PageFix[] } 
  */
 export async function assessFixPages(
   siteId: string,
-  a: { report: StoredReport | null; delivery?: FixDelivery; now?: Date; only?: ReadonlySet<string> }
+  a: { report: StoredReport | null; delivery?: FixDelivery; now?: Date }
 ): Promise<{ done: number; ready: number }> {
   const now = a.now ?? new Date();
   const store = opportunityStore();
   const open = await store.openFixPages(siteId);
-  // Issue 1559: the evening asks only of its committed week.
-  const rows = a.only === undefined ? open : open.filter((row) => a.only!.has(row.id));
-  if (rows.length === 0) return { done: 0, ready: 0 };
+  if (open.length === 0) return { done: 0, ready: 0 };
 
   const delivery = a.delivery ?? (await fixDeliveryFor(siteId));
   let done = 0;
   let ready = 0;
-  for (const row of rows) {
+  for (const row of open) {
     const opportunity = readOpportunity(row);
     const fix = fixOf(opportunity);
     if (fix === null) continue;

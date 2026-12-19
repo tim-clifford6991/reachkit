@@ -178,7 +178,7 @@ export async function dryReplan(
   const from = a.from ?? (await firstUnwritten(siteId, a.now, a.clock));
   const dry = dryStore(base);
   const entries = await storeScope.run(dry, () => planWeek(siteId, { now: a.now, from, keepDates: true }));
-  const rows = new Map([...committed, ...(await dry.openRankable(siteId)), ...(await dry.openFixPages(siteId))].map((row) => [row.id, row]));
+  const rows = new Map([...committed, ...(await dry.openRankable(siteId))].map((row) => [row.id, row]));
   const report = await base.currentReport(siteId);
   const before = committed.filter((row) => row.status === "open" && (row.planned_for == null || row.planned_for >= from));
   const plan: Replan = {
@@ -199,7 +199,7 @@ export async function dryReplan(
   const twins = new Set([...(entries.rejected.live_twin?.ids ?? []), ...(entries.rejected.same_topic?.ids ?? [])]);
   const count = (week: [string | null, OpportunityRow | undefined][]) => {
     const dated = week.filter(([date]) => date !== null);
-    return { dated: dated.length, writable: dated.filter(([, row]) => row?.status === "open" && row.ready && !twins.has(row.id)).length };
+    return { dated: dated.length, writable: dated.filter(([, row]) => row?.status === "open" && row.ready && row.family !== "fix" && !twins.has(row.id)).length };
   };
   const days = {
     before: count(before.map((row) => [row.planned_for ?? null, rows.get(row.id) ?? row])),
@@ -231,7 +231,7 @@ function weekRow(row: OpportunityRow, date: string | null, reason: PlanReason | 
 const READS = new Set<keyof OpportunityStore>([
   "openRankable", "countUnused", "clusterable", "draftedOpportunityIds", "liveOpportunityIds", "draftedPages", "citedPages", "clustersAt", "topTens",
   "topTenRows", "askedBeside", "dismissedSearches", "plannedRows", "weeklyCommit", "currentReport",
-  "lastStatusChangeAt", "latestCompletedScanAt", "byId", "byIds", "openFixPages", "marketFor", "notWorkingVerdicts", "hostedHostFor",
+  "lastStatusChangeAt", "latestCompletedScanAt", "byId", "byIds", "marketFor", "judgedVersions", "hostedHostFor",
   "hostedOwnPages", "inventoryFor", "profileForSite", "knownContentNear", "refreshPages", "trackedPrompts", "footprintOpened",
   "draftsOnTopics", "researchHeld",
 ]);

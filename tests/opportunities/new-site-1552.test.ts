@@ -43,7 +43,7 @@ function rows(kind: Kind): OpportunityRow[] {
 
 function week(kind: Kind, site: Partial<ChooseInput>) {
   const { profile } = panelSite(kind.domain);
-  return choose({ rows: [], fixRows: [], profile, cited: [], topTens: new Map(), at: AT, from: FROM, ...site });
+  return choose({ rows: [], profile, topTens: new Map(), at: AT, from: FROM, ...site });
 }
 
 const queries = (kind: Kind, input: Partial<ChooseInput>) => {

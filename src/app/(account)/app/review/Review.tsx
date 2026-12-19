@@ -55,18 +55,15 @@ const PART: Record<PointPart, CopyKey> = {
   fit: "review.part.fit",
   demand: "review.part.demand",
   ai_gap: "review.part.ai_gap",
-  near_page_one: "review.part.near_page_one",
   linked_by_ai: "review.part.linked_by_ai",
-  not_moving: "review.part.not_moving",
-  shown_no_visits: "review.part.shown_no_visits",
   new_site: "review.part.new_site",
   outsized: "review.part.outsized",
   no_demand: "review.part.no_demand",
   no_footprint: "review.part.no_footprint",
-  not_working: "review.part.not_working",
+  works_here: "review.part.works_here",
+  not_working_here: "review.part.not_working_here",
   rising: "review.part.rising",
   timely: "review.part.timely",
-  unindexed_first: "review.part.unindexed_first",
 };
 
 // A stored day is a calendar date, so it is read in UTC to keep its own weekday.
@@ -119,8 +116,9 @@ function Committed(p: { site: ReviewSite; marks: Marks }): React.JSX.Element {
               <td className={CELL}>
                 <span className="flex flex-wrap items-center gap-1">
                   <strong className={NUM}>{cell(row.points)}</strong>
-                  {row.parts.map((part) => (
-                    <span key={part.part} className="badge badge-soft badge-primary badge-sm">{`${copy(PART[part.part])} ${part.n}`}</span>
+                  {/* A stored part since deleted has no word. */}
+                  {row.parts.filter((part) => part.part in PART).map((part) => (
+                    <span key={part.part} className="badge badge-soft badge-primary badge-sm">{`${copy(PART[part.part], { working: part.working ?? 0, notMoving: part.notMoving ?? 0 })} ${part.n}`}</span>
                   ))}
                 </span>
               </td>

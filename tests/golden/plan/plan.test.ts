@@ -6,7 +6,7 @@ import "../../opportunities/env";
 import { readdirSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { PLAN_DEPTH, TOPIC_FIT, WEEK_PLAN } from "@/lib/config/constants";
-import { measured, unmeasured } from "@/lib/measure/measured";
+import { unmeasured } from "@/lib/measure/measured";
 import { choose, type Choice } from "@/lib/opportunities/choose";
 import { brandTokensOf, clusterKey, collapse } from "@/lib/opportunities/cluster";
 import { contentTypeOf } from "@/lib/opportunities/content-type";
@@ -31,7 +31,7 @@ const FROM = AT.toISOString().slice(0, 10);
 const REJECTED_SHOWN = 20;
 
 function chosen(site: PanelSite, linkedClusters: readonly string[] = []): Choice {
-  return choose({ rows: site.rows, fixRows: [], profile: site.profile, market: site.market, cited: [], topTens: new Map(), linkedClusters, at: AT, from: FROM });
+  return choose({ rows: site.rows, profile: site.profile, market: site.market, topTens: new Map(), linkedClusters, at: AT, from: FROM });
 }
 
 function render(site: PanelSite, choice: Choice): string {
@@ -135,7 +135,7 @@ function liveWeek(domain: string, absorbed: readonly number[] = []) {
   const after: OpportunityRow[] = held.map((row) => ({ ...row, absorbed_queries: [...(plan.update.find((u) => u.id === row.id)?.absorbedQueries ?? row.absorbed_queries)] }));
   const open = after.filter((row) => row.status === "open" && !gone.has(row.id));
   const pages = after.filter((row) => live.has(row.id)).map((row) => ({ url: `https://${domain}/${row.id}`, publishedAt: new Date(AT.getTime() - 5 * 86_400_000), row: readOpportunity(row) }) as unknown as OwnLivePage);
-  const choice = choose({ rows: open, fixRows: [], profile: site.profile, market: site.market, cited: [], topTens, linkedClusters: [], live: pages, at: AT, from: FROM });
+  const choice = choose({ rows: open, profile: site.profile, market: site.market, topTens, linkedClusters: [], live: pages, at: AT, from: FROM });
   return { site, live, held: keyed, plan, gone, open, choice };
 }
 
@@ -171,24 +171,10 @@ describe("the goldens are the customer panel's", () => {
   });
 });
 
-/** The site's first two topics as live pages, refreshed: the first stalled
- *  near page one, the second not moving. Its last two topics share a cluster
- *  an AI answer linked. */
+/** The site with its last two ready topics in a cluster an AI answer linked. */
 function withResults(site: PanelSite): PanelSite {
-  const ready = site.rows.filter((row) => row.ready);
-  const [stalled, flat] = ready;
-  const linked = new Set(ready.slice(-2).map((row) => row.id));
-  const refresh = (row: OpportunityRow, cause: "close" | "unmet"): OpportunityRow => {
-    const url = `https://blog.${site.domain}/${row.target_query!.replaceAll(" ", "-")}`;
-    const volume = (row.evidence as { volume: unknown }).volume;
-    const since = measured(new Date(AT.getTime() - 60 * 86_400_000), AT);
-    const evidence = { family: "improve", query: row.target_query, volume, pageUrl: url, shortfall: { kind: "due", cause, since } };
-    return { ...row, id: `${row.id}:${cause}`, type: "refresh_page", family: "improve", target_ref: url, evidence };
-  };
-  const rows = site.rows.flatMap((row) =>
-    row === stalled ? [refresh(row, "close")] : row === flat ? [refresh(row, "unmet")] : [linked.has(row.id) ? { ...row, cluster_key: "linked" } : row]
-  );
-  return { ...site, rows };
+  const linked = new Set(site.rows.filter((row) => row.ready).slice(-2).map((row) => row.id));
+  return { ...site, rows: site.rows.map((row) => (linked.has(row.id) ? { ...row, cluster_key: "linked" } : row)) };
 }
 
 describe("each action a page's own results take is the stored rule", () => {

@@ -1,8 +1,9 @@
 // SPEC §7 *This week* — a planned day's why and what has been read for it, and what a written page adds: every
 // sentence from the reason, evidence and draft the week already read, at 0¢. A field not stored says nothing.
+import { TOO_EARLY_WEEKS } from "@/lib/config/constants";
 import { copy } from "@/lib/presentation/copy";
 import type { Evidence, PlanReason, PointPart } from "@/lib/opportunities/types";
-import { WHY_LINE, whyOf, writtenDay } from "@/lib/opportunities/why";
+import { judgedOf, WHY_LINE, whyOf, writtenDay } from "@/lib/opportunities/why";
 import { formatCount } from "../_shell/format";
 
 /** One sentence; `link` is a passage inside it that opens its source, with the words that follow it. */
@@ -28,7 +29,7 @@ export interface Brief {
 }
 
 const ORDER: readonly PointPart[] = [...new Set(WHY_LINE.map((line) => line.part)), "rising", "new_site"];
-const LOWERING: readonly PointPart[] = ["outsized", "no_footprint", "not_working"];
+const LOWERING: readonly PointPart[] = ["outsized", "no_footprint", "not_working_here"];
 
 const row = (text: string): ReasonRow => ({ text, link: null });
 
@@ -69,25 +70,20 @@ function sentenceOf(part: PlanReason["parts"][number], evidence: Evidence): stri
       if (since !== null) return copy("calendar.reason.rising.new", { date: since });
       return typeof trend?.quarterly === "number" ? copy("calendar.reason.rising", { pct: formatCount(Math.round(trend.quarterly)) }) : null;
     }
-    case "near_page_one":
-      return copy("calendar.reason.near-page-one");
-    case "not_moving":
-      return copy("calendar.reason.not-moving");
-    case "shown_no_visits":
-      return copy("calendar.reason.shown-no-visits", { n: formatCount(part.shown ?? part.n) });
     case "linked_by_ai":
       return copy("calendar.reason.linked-by-ai");
+    case "works_here":
+      return copy("calendar.reason.works-here", judgedOf(part));
     case "new_site":
       return copy("calendar.reason.new-site");
     case "outsized":
       return copy("calendar.reason.outsized");
     case "no_footprint":
       return copy("calendar.reason.no-footprint");
-    case "not_working":
-      return copy("calendar.reason.not-working");
-    // A dated event says its own sentence first; an order alone says none; a search with no demand is never in a week.
+    case "not_working_here":
+      return copy("calendar.reason.not-working-here", { notMoving: formatCount(part.notMoving ?? 0), weeks: formatCount(TOO_EARLY_WEEKS) });
+    // A dated event says its own sentence first; a search with no demand is never in a week.
     case "timely":
-    case "unindexed_first":
     case "no_demand":
       return null;
   }

@@ -187,8 +187,6 @@ export const SAME_TOPIC_SHARED_ADDRESSES = 4 as const;        // §6
  *  Drafted default; the owner may correct it. */
 export const REFRESH_MIN_AGE_DAYS = 30 as const;               // §6
 
-/** SPEC §7: the age from which a hosted page counts in the site's indexed share (owner, 2026-12-11). */
-export const INDEXED_SHARE_AGE_DAYS = 14 as const;
 /** What a brief and the supply checks read of the site's own pages. The week
  *  itself keeps no mix: it takes the highest-value topics (owner 2026-11-08). */
 export const CONTENT_MIX = Object.freeze({
@@ -201,9 +199,8 @@ export const CONTENT_MIX = Object.freeze({
   BRIEF_PAGES_MAX: 100,
 });                                                            // §7
 
-/** Two `not_working` verdicts on Improve of one URL retire that URL, counted
- *  in distinct Monday weeks. */
-export const IMPROVE_RETIRE_AFTER_NOT_WORKING = 2 as const;   // §6
+/** How many live pages of one content type judged *Not moving*, with none *Working*, rank new topics of it lower. */
+export const KIND_NOT_WORKING_AT = 2 as const;                 // §6
 
 /** §7's Improve trigger: "Customer ranks 4–30, page thin". The band is
  *  inclusive at both ends. The bought SERP is a top ten (`transport.ts` fixes

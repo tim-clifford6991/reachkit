@@ -118,11 +118,9 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.week.stop": "Stop This Page",
   // Why the week holds a page: its most specific reason, one line. A dated event in the news comes first.
   "calendar.week.why.news": "In the news since {day}: {event}",
-  "calendar.week.why.near-page-one": "Close to Google’s first page",
-  "calendar.week.why.not-moving": "No movement in 8 weeks",
-  "calendar.week.why.shown-no-visits": "Shown on Google, no visits",
   "calendar.week.why.ai-gap": "AI answers link a competitor",
   "calendar.week.why.linked-by-ai": "AI answers link your page on this topic",
+  "calendar.week.why.works-here": "More of what works for you",
   "calendar.week.why.searched": "Searched every month",
   "calendar.week.why.asked": "Buyers ask this",
   "calendar.week.why.fit": "A close fit for your business",
@@ -372,11 +370,9 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.chip.new": "New",
   // Why the week holds a page, as a sentence from its most specific stored part.
   "calendar.reason.news": "{event}: reported on {date} by {a} and {b}. This page says what it means for your buyers.",
-  "calendar.reason.near-page-one": "Your page is close to Google’s first page for this search. This update adds what the pages above cover.",
-  "calendar.reason.not-moving": "Your page has not moved in 8 weeks. This rewrite matches what Google now shows for it.",
-  "calendar.reason.shown-no-visits": "Shown on Google {n} times in 28 days, with no visits from it. We’re rewriting its title and description.",
   "calendar.reason.ai-gap": "AI answers link to a competitor’s page for this question. Yours can answer it from your own work.",
   "calendar.reason.linked-by-ai": "An AI answer linked your page on this topic. This one builds on it.",
+  "calendar.reason.works-here": "We do more of what works. Pages like this: {working} of {judged} judged working or climbing.",
   "calendar.reason.searched": "Buyers search for this every month.",
   "calendar.reason.asked": "Buyers ask this question before they buy.",
   "calendar.reason.fit": "A close fit for what your business offers.",
@@ -390,10 +386,10 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.reason.angle.one": "Its angle: {promise}. 1 of Google’s top 5 results makes the same promise.",
   "calendar.reason.angle.none": "Its angle: {promise}. None of Google’s top 5 results promise it.",
   "calendar.reason.new-site": "Your site shows up in few searches so far. Pages on what you offer and what buyers ask come first.",
-  // The two parts that lower a page's rank, said as a note and never as a reason it was picked.
+  // The parts that lower a page's rank, said as a note and never as a reason it was picked.
   "calendar.reason.outsized": "This search is bigger than your site usually wins today. It’s in the week because nothing better-sized was ready.",
   "calendar.reason.no-footprint": "List and comparison pages do better once your site shows up in your market’s searches. Yours doesn’t yet, so this one ranked lower.",
-  "calendar.reason.not-working": "Two weekly checks after we updated this page found it off Google’s first 2 pages. No AI answer linked it, so this one ranked lower.",
+  "calendar.reason.not-working-here": "{notMoving} of your pages like this haven’t moved in {weeks} weeks. This one ranked lower, and still made the week.",
   "calendar.day.held-for-fix": "Waiting on your fix: {fix}.",
   "calendar.day.held-for-fix.link": "Open This Fix in Site Fixes",
   "calendar.day.stopped.line": "Stopped by you on {day}. Other days are not affected.",

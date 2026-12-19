@@ -12,7 +12,6 @@ import { difficultyCeiling, difficultyFootprint, proofOf, type Proof } from "./w
 import type { KnownMatch } from "@/lib/known-content/types";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { queryKey } from "./cluster";
-import { nearPageOne } from "./rank/points";
 import { contentTypeOf, SHAPED } from "./content-type";
 import { freshRead, offeringTopTen, type KindOfBusiness, type TopTenRead } from "./derive/top-ten-kind";
 import type { Evidence, Opportunity, UnreadyReason } from "./types";
@@ -67,10 +66,9 @@ export async function canUpdateOf(siteId: string): Promise<(url: string) => bool
   return pages === null ? () => false : canUpdateFrom(own, pages.flatMap((page) => (page.held == null ? [] : [page.url])));
 }
 
-/** Today's band from stored numbers, so a row banded under older bars is corrected; it lifts only a page near page one. */
+/** Today's band from stored numbers, so a row banded under older bars is corrected. */
 export function rebandFor(o: Opportunity, ownRanked: number, proven: Proof): Winnability | null {
   if (o.family === "fix" || o.fitBand === null) return null;
-  if (nearPageOne(o)) return qualifiesForADay(o.fitBand) ? o.fitBand : "winnable";
   if (!qualifiesForADay(o.fitBand)) return o.fitBand;
   const difficulty = "target" in o.evidence ? o.evidence.target?.difficulty : undefined;
   const volume = o.volume;
