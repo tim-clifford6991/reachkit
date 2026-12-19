@@ -1,5 +1,5 @@
 // SPEC §4 *Overview is board Main* — `/app`, in order: the head, today's page
-// (or the line or card in its place), the four tiles and what they count, this
+// (or the line or card in its place), a changed fact's card, the four tiles and what they count, this
 // week's pages, and the one optional line about the customer's own site.
 //
 // **Every read is a stored one.** No module fetches for itself, so the render
@@ -13,7 +13,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Wrench } from "lucide-react";
 import { readNextDueOn, readPublishNext, readWeeks, readZone } from "../../_shell/provider";
-import { readOverview } from "../../_overview/provider";
+import { readFacts, readOverview } from "../../_overview/provider";
 import { readWordPressWaiting } from "../../_overview/wordpress-provider";
 import { readTiles } from "../../_overview/tiles-provider";
 import { Tiles } from "../../_overview/Tiles";
@@ -25,6 +25,7 @@ import { copy } from "@/lib/presentation/copy";
 import { dayKeyOf } from "../../calendar/dates";
 import { ISSUES_HREF } from "../../_overview/alerts";
 import { OverviewHead } from "../../_overview/OverviewHead";
+import { FactsCard } from "../../_overview/FactsCard";
 import { WaitingPageCard } from "../../_overview/WaitingPageCard";
 import { WeekWaiting } from "../../_overview/WeekWaiting";
 import { HEAD, OVERVIEW, REGION } from "../../_overview/frame";
@@ -55,11 +56,12 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
     .then(async (m) => ({ week: await m.readThisWeek(), ThisWeek: m.ThisWeek }))
     .catch(spare(null));
   const noticeRead = readReleaseNotice();
+  const factsRead = readFacts();
   const tilesRead = readTiles(
     Promise.all([onboardingRead, thisWeekRead]).then(([state, read]) => (state.kind === "running" ? 0 : (read?.week?.coming ?? 0))),
     publishingRead.then((publishing) => publishing.next !== null)
   );
-  for (const read of [noticeRead, tilesRead]) read.catch(() => null);
+  for (const read of [noticeRead, factsRead, tilesRead]) read.catch(() => null);
   const [timeZone, weeks, nextDueOn, publishing, overview, onboarding, wordpressWaiting] = await Promise.all([readZone(), readWeeks(), readNextDueOn(), publishingRead, readOverview(), onboardingRead, readWordPressWaiting()]);
   // Until the address is connected no page can go live: the screen is the
   // connect arm alone, and no part of it names a go-live time or a total.
@@ -102,6 +104,7 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
       ? overviewNotice({ onboarding, notice: await noticeRead, weekZero: weeks.kind !== "counted" })
       : null;
 
+  const facts = await factsRead;
   const week = thisWeek?.week ?? null;
   const weekPages = week?.pages ?? 0;
 
@@ -178,6 +181,8 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
           {quiet}
         </p>
       )}
+
+      {facts === null ? null : <FactsCard {...facts} held={publishing.next === null} />}
 
       <Suspense fallback={<TilesSkeleton />}>
         <TilesRow read={tilesRead} dates={{ due: nextDueOn, goLive: publishing.next, timeZone: timeZone }} />

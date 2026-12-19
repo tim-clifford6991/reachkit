@@ -22,6 +22,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { requireSetUpAccount } from "../_session/account";
 import { publishing } from "../calendar/publishing";
 
 export async function stopPage(draftId: string): Promise<boolean> {
@@ -33,4 +34,17 @@ export async function stopPage(draftId: string): Promise<boolean> {
   }
   revalidatePath("/app");
   return true;
+}
+
+/** Stops one changed fact's waiting pages. `false` only where the change still waits; one already out is drawn as it now stands. */
+export async function stopFact(setKey: string): Promise<boolean> {
+  const account = await requireSetUpAccount("write");
+  try {
+    const { stopFactSet } = await import("@/lib/fact-changes/stop");
+    return !(await stopFactSet(account.siteId, setKey)).ok;
+  } catch {
+    return false;
+  } finally {
+    revalidatePath("/app");
+  }
 }

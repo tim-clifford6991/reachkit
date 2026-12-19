@@ -6,6 +6,7 @@
 // Composed from stored figures, never re-measured, so the mail reports the week it announces.
 import { dbAdmin } from "@/lib/db";
 import { env } from "@/lib/config/env";
+import type { Example } from "@/lib/fact-changes/stop";
 import { PAGES_LANDING_PATH } from "@/lib/account/identity/addresses";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { unmeasured, measured, type Measured } from "@/lib/measure/measured";
@@ -312,13 +313,14 @@ async function pagesLiveLastWeek(siteId: string, weekStart: string, zone: string
     });
 }
 
-/** An example's three words, without the version it stands on. */
-const exampleVars = ({ title, before, after }: { title: string; before: string; after: string }) => ({ title, before, after });
+/** An example's three words, its sentences cut short for the mail around the first changed word. */
+const exampleVars = ({ title, before, after, word }: Example, clip: (text: string, at: number) => string) => ({ title, before: clip(before, word), after: clip(after, word) });
 
 /** The competitor claims removed since the last mail. */
 async function rivalOf(siteId: string, scanId: string): Promise<Pick<WeeklyDid, "rival">> {
-  const told = await (await import("@/lib/fact-changes/stop")).rivalNotice(siteId, scanId);
-  return told === null ? {} : { rival: { n: told.n, ...(told.example === null ? {} : { example: exampleVars(told.example) }) } };
+  const { clip, rivalNotice } = await import("@/lib/fact-changes/stop"), told = await rivalNotice(siteId, scanId);
+  const example = told?.changed.find((page) => page.before !== "");
+  return told === null ? {} : { rival: { n: told.n, ...(example === undefined ? {} : { example: exampleVars(example, clip) }) } };
 }
 
 /** An unmeasured week's one part of what we did: this pass's changed facts, which are counts of our own pages, not readings. */
@@ -333,12 +335,10 @@ async function factsOf(siteId: string, scanId: string): Promise<WeeklyFact[]> {
   const [notices, on, locale] = await Promise.all([weekNotices(siteId, scanId), isPublishingOn(siteId).catch(() => true), readStoredLocale(siteId).catch(() => null)]);
   const clock = (at: Date, zone: string) => formatMailClock(new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at));
   return notices.map((fact): WeeklyFact => {
-    // The site's or the customer's own words, cut whole at a word, never reworded; the line closes the quote with its own full stop.
-    const quoted = (text: string) => clip(text.replace(/\.\s*$/, "")), old = quoted(fact.old);
-    const path = fact.settings ? "" : new URL(fact.source).pathname, page = path === "/" ? copy("mail.weekly.fact.home") : path;
+    const example = fact.changed.find((page) => page.before !== "");
     return {
-      said: fact.settings ? { arm: "settings", vars: { old } } : fact.now === "" ? { arm: "gone", vars: { page, old } } : { arm: "now", vars: { page, new: quoted(fact.now) } },
-      ...(fact.example === null ? {} : { example: exampleVars(fact.example) }),
+      said: fact.said,
+      ...(example === undefined ? {} : { example: exampleVars(example, clip) }),
       n: fact.n,
       ...(fact.at === null ? {} : { when: { day: formatMailDayMonth(localDay(fact.at, fact.zone)), time: clock(fact.at, fact.zone) } }),
       paused: !on,

@@ -492,6 +492,11 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.tile.short.visits": "Visits",
   "overview.detail.checked": "Checked {date}",
 
+  // ── A changed business fact, beside the Monday mail's own words for it.
+  "overview.facts.going": "This change is going live now, so it can’t be stopped. Once it’s done, you can edit any page yourself.",
+  "overview.facts.refused": "That didn’t work, so this change is still planned. Press Stop This Change again.",
+  "overview.facts.row.was": "Page said before",
+
   // ── The AI mark and the place words every Overview detail states.
   "overview.mark.links": "Links to you",
   "overview.mark.mentions": "Mentions you",

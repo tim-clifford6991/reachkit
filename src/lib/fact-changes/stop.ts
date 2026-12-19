@@ -1,5 +1,5 @@
 // SPEC §7 *The veto window* — a changed fact's one stop: *Stop This Change* in the Monday mail is signed over the site and
-// the set and stores nothing. Arriving reads; pressing moves every version of the set still in review to `skipped`
+// the set and stores nothing; Overview's takes the site from the session. Arriving reads; pressing moves every version of the set still in review to `skipped`
 // through the machine (ADR-080) as the customer, and each page is kept as `left:stopped`, so no later pass offers it.
 // The customer's own edit of a live page stops that page's version the same way, as `left:edited`.
 import { isOwnerSite } from "@/lib/account/owner";
@@ -8,6 +8,7 @@ import { dbAdmin } from "@/lib/db";
 import { renderOf } from "@/lib/generate/rules/text";
 import { siteLocale } from "@/lib/locale/site";
 import { figuresIn, type Figure } from "@/lib/market/prompts/misstated";
+import { copy } from "@/lib/presentation/copy";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { vetoLinkPath } from "@/lib/publish/publishable/veto";
 import { isPublishingOn } from "@/lib/publish/switch";
@@ -51,14 +52,17 @@ export function clip(text: string, at = 0): string {
 export interface Example {
   draftId: string;
   title: string;
+  url: string;
   before: string;
   after: string;
+  /** The first changed word's place, where a cut stays centred. */
+  word: number;
 }
 
 function exampleOf(page: SetPage, version: Version, language: string): Example {
   const [before, after] = [page.spans?.[0]?.from ?? "", page.spans?.[0]?.to ?? ""].map((text) => squash(renderOf(text))) as [string, string];
-  const now = after.split(" "), at = before.split(" ").findIndex((word, n) => word !== now[n]);
-  return { draftId: version.id, title: pageTitle(version.title?.trim() || new URL(page.url).pathname, language), before: clip(before, at), after: clip(after, at) };
+  const now = after.split(" "), word = before.split(" ").findIndex((each, n) => each !== now[n]);
+  return { draftId: version.id, title: pageTitle(version.title?.trim() || new URL(page.url).pathname, language), url: page.url, before, after, word };
 }
 
 interface Version {
@@ -96,7 +100,7 @@ export interface FactSet {
 }
 
 async function setsOf(siteId: string, keys?: readonly string[]): Promise<FactSet[]> {
-  let query = dbAdmin().from("fact_changes").select("set_key, kind, unit, old, was, now, source_url, pages, scan_id").eq("site_id", siteId);
+  let query = dbAdmin().from("fact_changes").select("set_key, kind, unit, old, was, now, source_url, pages, scan_id").eq("site_id", siteId).order("set_key", { ascending: true });
   if (keys !== undefined) query = query.in("set_key", [...keys]);
   const [{ data, error }, site, { language }] = await Promise.all([query, dbAdmin().from("sites").select("timezone, user_id").eq("id", siteId).limit(1), siteLocale(siteId)]);
   if (error) throw new Error(`fact-changes: could not read the sets: ${error.message}`);
@@ -128,30 +132,39 @@ export type FactStopRead =
 /** What the link would stop: the versions still in review, or why there is none. Reads only. */
 export async function previewFactStop(token: string): Promise<FactStopRead> {
   const read = readToken(token);
-  const set = read === null ? undefined : (await setsOf(read.siteId, [read.setKey]))[0];
+  return read === null ? { ok: false, reason: "unknown" } : previewSet(read.siteId, read.setKey);
+}
+
+async function previewSet(siteId: string, setKey: string): Promise<FactStopRead> {
+  const set = (await setsOf(siteId, [setKey]))[0];
   if (set === undefined) return { ok: false, reason: "unknown" };
+  const open = new Set(set.versions.filter((version) => version.state === "in_review").map((version) => version.id)), n = open.size;
+  // While publishing is off no go-live time holds, so none is given.
+  if (n > 0) return { ok: true, set: { ...set, changed: set.changed.filter((page) => open.has(page.draftId)), ...((await isPublishingOn(siteId)) ? {} : { at: null }) }, n };
+  const written = set.pages.filter((page) => page.draftId !== null);
+  if (set.pages.some((page) => page.pressed !== undefined) || (written.some((page) => page.outcome === "left:stopped") && written.every((page) => LEFT_THEIRS.includes(page.outcome)))) return { ok: false, reason: "used", set };
   const published = set.versions.filter((version) => version.state === "published" || version.state === "publishing");
   if (published.length > 0) {
     const at = Math.min(...published.map((version) => Date.parse(version.correctedAt ?? version.veto_deadline ?? "")).filter((ms) => !Number.isNaN(ms)));
     return { ok: false, reason: "closed", at: Number.isFinite(at) ? new Date(at) : null, zone: set.zone };
   }
-  const open = new Set(set.versions.filter((version) => version.state === "in_review").map((version) => version.id)), n = open.size;
-  // While publishing is off no go-live time holds, so none is given.
-  if (n > 0) return { ok: true, set: { ...set, changed: set.changed.filter((page) => open.has(page.draftId)), ...((await isPublishingOn(read!.siteId)) ? {} : { at: null }) }, n };
-  const written = set.pages.filter((page) => page.draftId !== null);
-  if (written.some((page) => page.outcome === "left:stopped") && written.every((page) => LEFT_THEIRS.includes(page.outcome))) return { ok: false, reason: "used", set };
   return set.versions.some((version) => version.state === "approved") ? { ok: false, reason: "closed", at: set.at, zone: set.zone } : { ok: false, reason: "unknown" };
 }
 
-/** Stops every version of the set still in review, as the site's own customer, then reads the set again. */
+/** The mail's stop: the set its token names. */
 export async function stopFactChange(token: string): Promise<FactStopRead> {
-  const read = await previewFactStop(token);
+  const read = readToken(token);
+  return read === null ? { ok: false, reason: "unknown" } : stopFactSet(read.siteId, read.setKey);
+}
+
+/** Stops every version of the site's set still in review, as the site's own customer, then reads the set again. */
+export async function stopFactSet(siteId: string, setKey: string): Promise<FactStopRead> {
+  const read = await previewSet(siteId, setKey);
   if (!read.ok || read.set.userId === null) return read;
   const by: Actor = { kind: "customer", userId: read.set.userId };
-  const { siteId } = readToken(token)!;
-  await stopVersions(siteId, read.set.versions.filter((version) => version.state === "in_review"), by, "left:stopped");
+  await stopVersions(siteId, read.set.versions.filter((version) => version.state === "in_review"), by, "left:stopped", new Date(), setKey);
   console.log(JSON.stringify({ event: "fact_change_stopped", siteId, set: read.set.key }));
-  return previewFactStop(token);
+  return previewSet(siteId, setKey);
 }
 
 /** A pass's judgement re-checks what waits: each correction still in review whose every set was found on a page this
@@ -174,7 +187,7 @@ export async function editWins(siteId: string, liveDraftId: string, by: Actor, a
   await stopVersions(siteId, versions, by, "left:edited", at);
 }
 
-async function stopVersions(siteId: string, versions: readonly Version[], by: Actor, outcome: "left:stopped" | "left:edited", at = new Date()): Promise<void> {
+async function stopVersions(siteId: string, versions: readonly Version[], by: Actor, outcome: "left:stopped" | "left:edited", at = new Date(), pressed?: string): Promise<void> {
   const { transition } = await import("@/lib/publish/machine");
   const left = new Map<string, Version>();
   for (const version of versions) if ((await transition(version.id, "skipped", by, { at })).ok) left.set(version.id, version);
@@ -182,62 +195,123 @@ async function stopVersions(siteId: string, versions: readonly Version[], by: Ac
   for (const [key, pages] of await setPages(siteId, keys)) {
     const kept = pages.map((page) => {
       const version = page.draftId === null ? undefined : left.get(page.draftId);
-      return version === undefined ? page : { ...page, outcome, ...(typeof version.correction?.from === "string" ? { live: version.correction.from } : {}) };
+      return version === undefined ? page : { ...page, outcome, ...(typeof version.correction?.from === "string" ? { live: version.correction.from } : {}), ...(key === pressed ? { pressed: at.toISOString() } : {}) };
     });
     await storePages(siteId, key, kept, null);
   }
 }
 
-/** One set as this week's Monday mail tells it, or `null` where it has nothing to tell this week. */
-export interface FactNotice {
-  settings: boolean;
-  source: string;
-  now: string;
-  old: string;
-  /** The pages this pass gave a version that is waiting or out; never the pages left. */
+/** The arm of `mail.weekly.fact.*` that says what changed, and its slots. */
+type Said = { arm: "now"; vars: { page: string; new: string } } | { arm: "gone"; vars: { page: string; old: string } } | { arm: "settings"; vars: { old: string } };
+
+/** Where the business changed the fact and its words, cut whole at a word and never reworded. The line closes the quote with its own full stop. */
+function saidOf(fact: FactSet): Said {
+  const quoted = (text: string) => clip(text.replace(/\.\s*$/, "")), old = quoted(fact.old);
+  if (fact.settings) return { arm: "settings", vars: { old } };
+  const path = new URL(fact.source).pathname, page = path === "/" ? copy("mail.weekly.fact.home") : path;
+  return fact.now === "" ? { arm: "gone", vars: { page, old } } : { arm: "now", vars: { page, new: quoted(fact.now) } };
+}
+
+/** One set as the Monday mail and Overview tell it. */
+export interface FactRow {
+  key: string;
+  said: Said;
+  /** `going` is past its window and not yet out; `left` has only pages left for the customer. */
+  stands: "waiting" | "going" | "changed" | "stopped" | "left";
+  /** A press would stop something, as `previewSet` judges it. */
+  stoppable: boolean;
+  /** The pages waiting, else those out; never the pages left. */
   n: number;
   at: Date | null;
   zone: string;
+  changed: Example[];
+  /** The pages left for the customer's own words or their stop, each by its live version. */
+  left: { url: string; live: string; title: string | null }[];
+  /** This pass corrected a page of it, or first found it with pages left. */
+  fresh: boolean;
+}
+
+const movesOf = (version: Version | undefined) => (Array.isArray(version?.transitions) ? (version.transitions as { to?: unknown; at?: unknown; actor?: { kind?: unknown } }[]) : []);
+const wentLive = (version: Version) => Math.max(0, ...movesOf(version).filter((move) => move.to === "published").map((move) => Date.parse(String(move.at))));
+const stoppedByCustomer = (version: Version | undefined) => version?.state === "skipped" && movesOf(version).at(-1)?.actor?.kind === "customer";
+
+/** Each changed fact the pass `scanId`, begun at `since`, has to tell, and any still waiting from an earlier one. */
+async function rowsOf(sets: readonly FactSet[], scanId: string, since: number): Promise<FactRow[]> {
+  const rows = sets.filter((set) => set.kind !== "rival").flatMap((set): FactRow[] => {
+    const version = (page: SetPage) => set.versions.find((each) => each.id === page.draftId);
+    const corrected = set.pages.filter((page) => page.outcome === "corrected");
+    const waiting = corrected.filter((page) => WAITING.includes(version(page)?.state ?? ""));
+    const out = corrected.filter((page) => version(page)?.state === "published" && (page.scan === scanId || wentLive(version(page)!) >= since));
+    const pages = waiting.length > 0 ? waiting : out, n = pages.length;
+    const stopped = n === 0 && set.pages.some((page) => page.pressed !== undefined && (page.scan === scanId || Date.parse(page.pressed) >= since));
+    // A version ReachKit set aside itself is also kept as `left:stopped`, and is nobody's stop.
+    const left = set.pages.filter((page) => (page.pressed === undefined || n > 0) && (page.scan === scanId || waiting.length > 0) && LEFT_THEIRS.includes(page.outcome) && page.live !== undefined && (page.draftId === null || stoppedByCustomer(version(page))));
+    // Pages left alone are told with the set's first line only; a set whose every page went with another's stop is not told.
+    if (n === 0 && !stopped && (set.scan !== scanId || !left.some((page) => page.draftId === null || page.outcome === "left:edited"))) return [];
+    const open = waiting.some((page) => version(page)?.state === "in_review"), over = set.at !== null && set.at.getTime() <= Date.now();
+    return [{
+      key: set.key, said: saidOf(set), n, at: set.at, zone: set.zone,
+      stands: n === 0 ? (stopped ? "stopped" : "left") : waiting.length === 0 ? "changed" : open && !over ? "waiting" : "going",
+      stoppable: open,
+      changed: set.changed.filter((page) => pages.some((each) => each.draftId === page.draftId)),
+      left: left.map((page) => ({ url: page.url, live: page.live!, title: null })),
+      fresh: n === 0 || pages.some((page) => page.scan === scanId),
+    }];
+  });
+  const ids = rows.flatMap((row) => row.left.map((page) => page.live));
+  const titles = new Map<string, string | null>(ids.length === 0 ? [] : ((await dbAdmin().from("drafts").select("id, title").in("id", ids)).data ?? []).map((row) => [row.id, row.title] as const));
+  return rows.map((row) => ({ ...row, left: row.left.map((page) => ({ ...page, title: titles.get(page.live) ?? null })) }));
+}
+
+export interface FactNotice extends FactRow {
   /** Past tense and no stop where the window is 0 h. */
   done: boolean;
   stopPath: string | null;
-  example: Example | null;
-  /** The pages left for the customer's own words or their stop, each by its live version. */
-  left: { url: string; live: string; title: string | null }[];
 }
 
 /** The sets this week's pass corrected pages of, or first found with pages left. Never throws: no line, not no mail. */
 export async function weekNotices(siteId: string, scanId: string): Promise<FactNotice[]> {
   try {
     const [sets, done] = await Promise.all([setsOf(siteId), isOwnerSite(siteId)]);
-    const out: FactNotice[] = [];
-    for (const set of sets.filter((each) => each.kind !== "rival")) {
-      const going = set.versions.filter((version) => WAITING.includes(version.state) || version.state === "published");
-      const mine = set.pages.filter((page) => page.scan === scanId && page.outcome === "corrected" && going.some((version) => version.id === page.draftId)), n = mine.length;
-      const left = set.pages.filter((page) => page.scan === scanId && LEFT_THEIRS.includes(page.outcome) && page.live !== undefined);
-      // Pages left alone are told with the set's first line only, never again each week.
-      if (n === 0 && (left.length === 0 || set.scan !== scanId)) continue;
-      const titles = left.length === 0 ? [] : ((await dbAdmin().from("drafts").select("id, title").in("id", left.slice(0, 3).map((page) => page.live!))).data ?? []);
-      out.push({ settings: set.settings, example: set.changed.find((page) => page.before !== "" && mine.some((each) => each.draftId === page.draftId)) ?? null, source: set.source, now: set.now, old: set.old, n, at: set.at, zone: set.zone, done, stopPath: done || n === 0 ? null : factStopPath({ siteId, setKey: set.key }), left: left.map((page) => ({ url: page.url, live: page.live!, title: titles.find((row) => row.id === page.live)?.title ?? null })) });
-    }
-    return out;
+    const rows = await rowsOf(sets, scanId, Infinity);
+    return rows.filter((row) => row.fresh && row.stands !== "stopped").map((row) => ({ ...row, done, stopPath: done || row.n === 0 ? null : factStopPath({ siteId, setKey: row.key }) }));
   } catch (error) {
     console.warn(JSON.stringify({ event: "fact_notice_unread", siteId, error: error instanceof Error ? error.message : String(error) }));
     return [];
   }
 }
 
+export interface RivalNotice {
+  n: number;
+  changed: Example[];
+}
+
+async function rivalRow(sets: readonly FactSet[], siteId: string, scanId: string): Promise<RivalNotice | null> {
+  const rivals = sets.filter((set) => set.kind === "rival");
+  if (rivals.length === 0) return null;
+  const mails = await dbAdmin().from("scans").select("id, digest_sent_at").eq("site_id", siteId).not("digest_sent_at", "is", null).order("digest_sent_at", { ascending: false }).limit(2);
+  if (mails.error) throw new Error(mails.error.message);
+  const last = Date.parse((mails.data ?? []).find((row) => row.id !== scanId)?.digest_sent_at ?? "") || 0;
+  const told = rivals.filter((set) => set.versions.some((version) => version.state === "published" && wentLive(version) > last));
+  return told.length === 0 ? null : { n: told.length, changed: told.flatMap((set) => set.changed) };
+}
+
 /** The competitor claims removed since the last Monday mail, each once its version is live. Never throws. */
-export async function rivalNotice(siteId: string, scanId: string): Promise<{ n: number; example: Example | null } | null> {
+export async function rivalNotice(siteId: string, scanId: string): Promise<RivalNotice | null> {
   try {
-    const [sets, mails] = await Promise.all([setsOf(siteId), dbAdmin().from("scans").select("id, digest_sent_at").eq("site_id", siteId).not("digest_sent_at", "is", null).order("digest_sent_at", { ascending: false }).limit(2)]);
-    if (mails.error) throw new Error(mails.error.message);
-    const last = Date.parse((mails.data ?? []).find((row) => row.id !== scanId)?.digest_sent_at ?? "") || 0;
-    const wentLive = (version: Version) => Math.max(0, ...(Array.isArray(version.transitions) ? (version.transitions as { to?: unknown; at?: unknown }[]) : []).filter((move) => move.to === "published").map((move) => Date.parse(String(move.at))));
-    const told = sets.filter((set) => set.kind === "rival" && set.versions.some((version) => version.state === "published" && wentLive(version) > last));
-    return told.length === 0 ? null : { n: told.length, example: told.flatMap((set) => set.changed).find((page) => page.before !== "") ?? null };
+    return await rivalRow(await setsOf(siteId), siteId, scanId);
   } catch (error) {
     console.warn(JSON.stringify({ event: "rival_notice_unread", siteId, error: error instanceof Error ? error.message : String(error) }));
     return null;
   }
+}
+
+/** What Overview tells until the next Monday check: the latest pass's changes, and any still waiting. */
+export async function factsNow(siteId: string): Promise<{ facts: FactRow[]; rival: RivalNotice | null }> {
+  const [sets, scans] = await Promise.all([setsOf(siteId), dbAdmin().from("scans").select("id, created_at").eq("site_id", siteId).eq("tier", "weekly").order("created_at", { ascending: false }).limit(1)]);
+  if (scans.error) throw new Error(`fact-changes: could not read the latest pass: ${scans.error.message}`);
+  const pass = scans.data?.[0];
+  if (pass === undefined || sets.length === 0) return { facts: [], rival: null };
+  const [facts, rival] = await Promise.all([rowsOf(sets, pass.id, Date.parse(pass.created_at)), rivalRow(sets, siteId, pass.id)]);
+  return { facts, rival };
 }
