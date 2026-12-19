@@ -439,6 +439,8 @@ export const REPORT_COPY = Object.freeze({
   "landing.faq.start.q": "What do I need to start?",
   "landing.faq.start.a": "A website. After you pay, check what we found and paste one line into your domain settings. That’s all.",
   "landing.faq.german.q": "Does it work in German?",
+  "landing.faq.trial.q": "Can I see the work before I pay?",
+  "landing.faq.trial.a": "Yes. Your scan and first page are free, with no account.",
   /** Pricing's short answer on stopping, and the one answer on German. */
   "landing.faq.stop.short": "Cancel any time in Settings; you’re not charged again. Your export of every page stays available.",
   "landing.faq.german.short": "Yes, sites in {germanCountries} are checked and written in German. Everywhere else gets English.",
