@@ -181,7 +181,6 @@ export const CHROME_COPY = Object.freeze({
   "how.eyebrow": "How It Works",
   "how.headline": "You Run Your Business, ReachKit Gets You Found",
   "how.lead": "Eight jobs in four chapters. See how we do each one for {business}, our example business.",
-  "how.top.monday": "Checked what {buyers} search and ask AI",
   "how.steps.jump": "The Four Chapters",
   "how.step.1.title": "We Research You",
   "how.step.2.title": "We Pick What Buyers Ask",
@@ -254,8 +253,6 @@ export const CHROME_COPY = Object.freeze({
   // found
   "how.found.title": "See It Working From Week {week}",
   "how.found.body": "Every Monday an email shows what went live and how your pages are doing. It also shows what goes live next.",
-  "how.mail.subject": "AI mentioned you 3 more times",
-  "how.mail.calm": "Nothing needs you. Each page goes live at {time} on its day unless you stop it.",
   "how.mail.why": "Why: {why}",
   "how.when.title": "What to expect, when",
   "how.when.first.at": "Week one",
@@ -352,10 +349,8 @@ export const CHROME_COPY = Object.freeze({
   "chrome.nav.compare": "Compare",
   "chrome.nav.tools": "Free Tools",
   "chrome.nav.teardowns": "Teardowns",
-  // Issue 1512: ReachKit's own published articles, on its content host, linked from the footer and the landing.
+  // Issue 1512: ReachKit's own published articles, on its content host, linked from the footer.
   "chrome.nav.articles": "Articles",
-  "landing.articles.heading": "Written by ReachKit",
-  "landing.articles.all": "All articles",
   "library.sources": "Sources",
   "library.checked": "Facts checked on {date}.",
   "library.source": "{label} ({host})",

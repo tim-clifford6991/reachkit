@@ -1,7 +1,7 @@
 // BUILD §3 — the public chrome: the header.
 // src/app/(public)/_chrome/Header.tsx
 //
-// Boards `PubLanding` and `PubLandingPhone` (owner 2026-10-20):
+// Board `PubLanding` (owner 2026-10-20):
 //
 //   · **The header** — sticky, a 78% surface ground under a 12px blur. The
 //     mark and *How it works · Pricing · About · Scan library* on the left; on the

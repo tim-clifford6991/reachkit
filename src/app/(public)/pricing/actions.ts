@@ -6,7 +6,7 @@ import type { StartSurface } from "@/lib/analytics";
 import { PRICING_PATH } from "./state";
 
 /** The surfaces that post this action. */
-const SURFACES = ["pricing", "how_it_works", "bar"] as const satisfies readonly StartSurface[];
+const SURFACES = ["pricing", "how_it_works", "landing", "bar"] as const satisfies readonly StartSurface[];
 
 export async function startCheckout(pressed: (typeof SURFACES)[number]): Promise<void> {
   const [{ startCheckoutFrom }, { captureAfterResponse }] = await Promise.all([import("@/lib/account/checkout/session"), import("@/lib/analytics")]);

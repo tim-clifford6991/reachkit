@@ -69,8 +69,8 @@ const STARTS = ["/scan/", "/first-page/"];
 const CTA = "btn btn-primary btn-sm px-3 sm:btn-md sm:px-4";
 
 const SCAN = "btn btn-soft btn-primary max-md:hidden group-has-[[data-paid]]/shell:hidden";
-/** On a page with its own price card or a paid first page the plain Start gives way; only `STARTS` reads this, as `#start` is a scan field elsewhere. */
-const GIVES_WAY = "group-has-[#start]/shell:hidden group-has-[[data-paid]]/shell:hidden";
+/** On a page with its own price card or a paid first page the plain Start gives way; the price card is a `div`, so the scan section the landing names `#start` is not one. */
+const GIVES_WAY = "group-has-[div#start]/shell:hidden group-has-[[data-paid]]/shell:hidden";
 
 /** The header's two asks: Start Now solid, narrower on a phone so the wordmark fits, and from `md` the scan; below it the scan is in the menu. */
 export function HeaderCta(p: { words: CtaWords }): React.JSX.Element {
@@ -80,13 +80,13 @@ export function HeaderCta(p: { words: CtaWords }): React.JSX.Element {
   return (
     <>
       <ToField className={SCAN}>{p.words.scan}</ToField>
-      <Link href="/pricing#offer" prefetch={false} className={`${CTA} ${owns ? GIVES_WAY : ""}`}>
+      <Link href={path === "/" ? "#offer" : "/pricing#offer"} prefetch={false} className={`${CTA} ${owns ? GIVES_WAY : ""}`}>
         {start}
       </Link>
       {/* The page says what it asks: its price card is `#start`, a paid first page carries `data-paid`; CSS reads it, so nothing flickers. */}
       {owns && (
         <>
-          <a href="#start" className={`${CTA} hidden group-has-[#start]/shell:inline-flex`}>
+          <a href="#start" className={`${CTA} hidden group-has-[div#start]/shell:inline-flex`}>
             {start}
           </a>
           <Link href="/app" className={`${CTA} hidden group-has-[[data-paid]]/shell:inline-flex`}>

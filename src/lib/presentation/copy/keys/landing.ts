@@ -1,5 +1,5 @@
-// The landing above How it works: the hero's offer and count, the live demo
-// and the walkthrough, then How it works, the plan and the articles (boards PubLanding and PubLandingPhone, version 37).
+// The landing's own words (board PubLanding): the hero's offer and count, the live demo, the walkthrough, and the
+// heads of its eight jobs, whose words are in `jobs.ts`.
 import type { CopyPartition } from "../registry.ts";
 
 export const LANDING_COPY = Object.freeze({
@@ -13,7 +13,8 @@ export const LANDING_COPY = Object.freeze({
   "compare.title.mark": "ReachKit",
   "tools.title.mark": "Free",
   "gallery.heading.mark": "in the Open",
-  /** The two lines under the field, one tick each. */
+  "landing.hero.or": "or",
+  /** The two lines under Start, one tick each. */
   "landing.hero.offer.free": "Free report. Free first page.",
   "landing.hero.offer.quick": "No account. Under a minute.",
   /** The count of sites scanned, drawn only from a stored count of 100 or more. */
@@ -23,50 +24,23 @@ export const LANDING_COPY = Object.freeze({
   "landing.proof.label": "{count}+ Sites Scanned",
   "landing.proof.pause": "Pause the logos",
   "landing.proof.play": "Play the logos",
-  /** The label over the six kinds of business: a list label, not a heading. */
-  "landing.hero.kinds.label": "Works for any business with a website",
   /** The walkthrough band, drawn only once the video file exists. */
   "landing.walkthrough.eyebrow": "Walkthrough",
   "landing.walkthrough.heading": "See ReachKit in 2 Minutes",
-  /** How it works: step 1's report header, step 2's days, step 3's Monday email (v36). */
-  "landing.glance.more": "+{more} more",
+  /** The score ask's eyebrow. */
   "landing.glance.free": "Free report",
-  "landing.inside.autopilot": "Autopilot on",
   /** The hero's live demo: the frame's name, the link under it, and the phone's one button to it. */
   "landing.demo.frame.title": "Live Demo: ReachKit’s own account",
   "landing.demo.open": "Open the Live Demo full size",
   "landing.demo.open.phone": "Open the Live Demo",
-  "landing.inside.research": "Research",
-  "landing.inside.new": "New page",
-  "landing.inside.done": "Done",
-  "landing.inside.tomorrow": "Tomorrow",
-  "landing.mail.title": "The Monday email",
-  "landing.mail.live": "pages live",
-  "landing.mail.planned": "planned this week",
-  "landing.mail.row": "{day} · New page · live today, {time}",
-  /** *What {price} a month gets you*: each card a title and one line, then the price band; its terms are the wording `landing.trust` shipped. */
-  "landing.plan.pages": "Up to {weekPages} Pages a Week",
-  "landing.plan.pages.line": "New or updated, and live on your own site.",
-  "landing.plan.facts": "Facts From Your Site",
-  "landing.plan.facts.line": "Every fact linked to its source. Up to {checks} checks before a page goes live.",
-  "landing.plan.mail": "An Email Every Monday",
-  "landing.plan.mail.line": "What went live and what’s next. In week 1, one for each page too.",
-  "landing.plan.rivals": "Up to {rivals} Competitors",
-  "landing.plan.rivals.line": "Watched every week.",
-  "landing.plan.site": "Site Checks",
-  "landing.plan.site.line": "Your whole site checked for problems, with the fix for each.",
-  "landing.plan.tracking": "Google and ChatGPT Tracking",
-  "landing.plan.tracking.line": "Where your pages sit in Google, and which ones Google’s AI and ChatGPT link to.",
-  "landing.plan.control": "Edit or Stop Any Page",
-  "landing.plan.control.line": "Each page waits {hours} hours before it goes live. Edit it, stop it, or do nothing.",
-  "landing.plan.one": "One Plan, Everything in It",
   "landing.plan.terms": "Cancel any time.",
-  /** The article band under the questions: one line under its heading, and each card's way in. */
-  "landing.articles.sub": "ReachKit wrote and published each article, the same way it works for you.",
-  "landing.articles.read": "Read",
   // The short Learn close (canvas v36): the price, its lead in bold.
   "library.close.price.lead": "{price} a month.",
   "library.close.price.rest": "One plan. Cancel any time.",
+  "landing.jobs.eyebrow": "How we work",
+  "landing.jobs.heading": "Eight Jobs. We Do Every One",
+  "landing.jobs.lead": "Pick a question to see how we handle it.",
+  "landing.jobs.band": "Eight Jobs. None of Them Yours",
   /** The road every page takes, and the answers How it works adds. */
   "landing.road.heading": "Every Page Takes the Same Road",
   "landing.road.1": "Written",

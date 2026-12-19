@@ -1,5 +1,4 @@
-// The two example businesses the public pages draw: Harbor Plumbing on How it works and the library, Tidyslot on
-// the landing. Values only: what ReachKit itself says is in the copy registry. Every domain ends in `.example`,
+// The example business the public pages draw, Harbor Plumbing; a library page also names Tidyslot. Values only: what ReachKit itself says is in the copy registry. Every domain ends in `.example`,
 // so no stranger's site is ever drawn.
 import type { CopyKey } from "@/lib/presentation/copy";
 
@@ -75,24 +74,7 @@ const HARBOR = Object.freeze({
 
 export type Example = typeof HARBOR;
 
-const TIDYSLOT = Object.freeze({
-  business: "Tidyslot",
-  site: "tidyslot.example",
-  buyers: "team leads",
-  mentioned: ["bookwell.example", "slotly.example"],
-  plan: [{ title: "How to stop double bookings across Outlook and Google" }, { title: "How to cut no-shows with reminders" }],
-  mail: { live: 12, planned: 7, why: "your core feature; AI answers link to a competitor for it" },
-  report: {
-    score: 31,
-    missing: 11,
-    /** Who buyers pick instead, the leader first. */
-    rivals: ["bookwell.example", "slotly.example", "a software review site"],
-    /** The first page the report proposes, free. */
-    firstPage: "How to stop double bookings across Outlook and Google",
-  },
-});
-
-export const EXAMPLES = Object.freeze({ plumber: HARBOR, software: TIDYSLOT });
+export const EXAMPLES = Object.freeze({ plumber: HARBOR, software: { business: "Tidyslot" } });
 
 /** The hour a page goes live on every card: the product's default. */
 export const LIVE_AT = "09:00";

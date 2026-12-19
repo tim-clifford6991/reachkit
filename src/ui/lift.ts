@@ -10,8 +10,8 @@
 // clickable card, which is also the `group` its arrow reads; `ARROW_NUDGE`
 // goes on that arrow. A card that opens nothing takes neither.
 //
-// `FLOAT` is `--shadow-float` (`theme.css`), for the landing's product
-// preview and the report's price card and nothing else.
+// `FLOAT` is `--shadow-float` (`theme.css`), for the landing's live demo
+// and the offer card and nothing else.
 
 export const CARD_LIFT =
   "group transition-[transform,box-shadow,border-color] duration-200 motion-safe:hover:-translate-y-0.5 hover:shadow-md";

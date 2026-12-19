@@ -41,7 +41,7 @@ export function Start(p: Offer & { className?: string }): React.JSX.Element {
   );
 }
 
-const ShortGuarantee = (): React.JSX.Element => <p className="text-sm">{copy("ask.guarantee.short", offerSlots(now()))}</p>;
+export const ShortGuarantee = (): React.JSX.Element => <p className="text-sm">{copy("ask.guarantee.short", offerSlots(now()))}</p>;
 
 /** The scan beside a Start: soft, its checked address kept, and stacked where the button carries that address. */
 function Scan(p: { domain?: string }): React.JSX.Element {
@@ -100,9 +100,10 @@ export function TwoDoors(p: Offer & { domain?: string }): React.JSX.Element {
   );
 }
 
-/** Each band's words: the closing band's, the tools index's, and those under a tool's result. */
+/** Each band's words: the closing band's, the one after the landing's eight jobs, the tools index's, and those under a tool's result. */
 const BAND = {
   close: ["ask.band.heading", "ask.band.line"],
+  jobs: ["landing.jobs.band", "offer.week"],
   tools: ["tools.ask.heading", "ask.band.line"],
   result: ["tools.ask.page.heading", "tools.ask.page.line"],
 } as const satisfies Record<string, readonly [CopyKey, CopyKey]>;
