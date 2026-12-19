@@ -1211,10 +1211,10 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     expect([ended, drafts.filter((d) => d.scheduled_for === date).map((d) => [d.opportunity_id, d.state]), drafts.find((d) => d.opportunity_id === first)?.state, ["generate.write", "generate.fix"].map((source) => ledger().filter((r) => r.source === source).length)])
       .toEqual([{ done: true, instead: "spare:generate:rules" }, [[spare, "in_review"]], "needs_attention", [2, 1]]);
   }, JOURNEY_TIMEOUT_MS);
-  it("a day decided again re-checks its stopped update at 0¢ against every page but the live versions it replaces, and the update enters review; a fact's correction is left to its own step", async () => {
+  it("a day decided again re-checks its stopped update at 0¢, and the update enters review; a fact's correction is left to its own step", async () => {
     const live = await generateTonightsPage(), page = generateStore.rows.get(live)!, url = `${WP_BASE}${LIVE_PATH}`;
     // The page went out, and the day's update of it was stopped by a rule the code repairs; one table in production.
-    [page.state, generateStore.published, generateStore.versionsAt] = ["published", [{ ref: live, title: page.title ?? "", markdown: page.body_md ?? "" }], async () => [live]];
+    page.state = "published";
     const refresh = await seedOneOpportunity(url, { type: "refresh_page", shortfall: { kind: "due", cause: "aged" } });
     const moved = { state: "needs_attention", scheduled_for: null, opportunity_id: refresh, transitions: [{ from: "generating", to: "needs_attention", at: EVENING.toISOString(), reason: "rules:rival_claim" }] }, base = db.rows("drafts").find((d) => d.id === live);
     db.seed("drafts", [...db.rows("drafts"), ...[{ ...moved, id: "fix-1", body_md: "Our plan now includes the first 20 customers.", meta: { ...(page.meta as object), correction: { from: live } }, transitions: [{ ...moved.transitions[0], reason: "rules:grounding" }] }, { ...moved, id: "update-1" }].map((row) => (generateStore.seed({ ...page, ...row } as never), { ...base, ...row }))]);

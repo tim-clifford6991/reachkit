@@ -6,7 +6,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { runHardRules } from "../../../src/lib/generate/rules";
 import { checkProse, proseFaults, proseNotes, proseScore, type ProseFault } from "../../../src/lib/generate/rules/prose";
-import { emptyComparison, fakeCost, siteInputs } from "../fixtures";
+import { fakeCost, siteInputs } from "../fixtures";
 
 // reachkit.app's how-to as it went live on 10 October 2026, the page the
 // issue counted.
@@ -79,7 +79,6 @@ describe("plain_prose", () => {
       rendered: reframed,
       pageType: null,
       site: siteInputs(),
-      comparison: emptyComparison(),
       grounded: null,
       sourceText: "",
       brief: { facts: [], queries: [] },

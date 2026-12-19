@@ -65,7 +65,6 @@ async function stage4(domain: string): Promise<string> {
       rendered: renderOf(text),
       pageType: pageTypeOf({ type: ROW_TYPE[pack.type] ?? "keyword_page", targetQuery: pack.target.question }),
       site,
-      comparison: { published: [], measured: [], queued: [] },
       grounded: { url: grounded.url, readAt: new Date(grounded.readAt), passage: grounded.passage },
       sourceText: grounded.passage,
       brief,

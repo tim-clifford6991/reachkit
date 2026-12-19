@@ -155,9 +155,6 @@ export function memoryStore(snapshot: PageSnapshot, report: ReturnType<typeof re
     async publishedPages() {
       return (snapshot.written ?? []).map((page) => ({ ref: page.url, title: page.title, markdown: page.markdown }));
     },
-    async queuedPages() {
-      return [];
-    },
     // One site at a time: there is no other customer's page to compare with.
     async pagesElsewhere() {
       return [];
@@ -188,9 +185,6 @@ export function memoryStore(snapshot: PageSnapshot, report: ReturnType<typeof re
     },
     async liveVersionAt() {
       return null;
-    },
-    async versionsAt() {
-      return [];
     },
     async livePages() {
       return [];

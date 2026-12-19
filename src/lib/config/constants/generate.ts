@@ -111,11 +111,10 @@ export const FIT_CHECK_MAX_SENTENCES = 40;
 
 // Generation
 export const SHINGLE_SIZE = 5 as const;
-export const NEAR_DUPLICATE_MAX = 0.85 as const;             // BUILD §8
 
-/** SPEC §7 (D13): a draft is compared with what ReachKit wrote for **other**
- *  sites, at `NEAR_DUPLICATE_MAX` — the same bar as the same-site check, so
- *  there is no second threshold here. `months` is the ruling's; `pagesMax`
+/** A live page no search result has held is compared with what ReachKit
+ *  wrote for **other** sites, at `GENERATION.duplicateThreshold`, to plan its
+ *  refresh. `months` is the ruling's; `pagesMax`
  *  bounds one read, newest first (a drafted default: a run that reaches it
  *  logs that it did). */
 export const ELSEWHERE = Object.freeze({ months: 12, pagesMax: 1000 } as const);

@@ -33,7 +33,6 @@ import type { State } from "@/lib/publish/types";
 import { withDraftCost } from "./cost";
 import { claimCheck, type ClaimVerdict } from "./claims/check";
 import { readRecordedFact } from "./fact";
-import { buildComparisonSet, ownVersions } from "./pipeline/comparison";
 import { allowedFacts, readAllFacts } from "./pipeline/grounding";
 import { siteRulesOf } from "./pipeline/battery";
 import { targetSearches } from "./pipeline";
@@ -274,7 +273,6 @@ async function recheck(
       // nothing here and the self-ranked "#1" still reads the page.
       pageType: opportunity === null ? null : pageTypeOf(opportunity),
       site: siteInputs,
-      comparison: await buildComparisonSet({ siteId: a.siteId, exceptDraftId: a.draftId, ...(await ownVersions(a.siteId, opportunity)) }),
       grounded:
         recordedFact === null
           ? null

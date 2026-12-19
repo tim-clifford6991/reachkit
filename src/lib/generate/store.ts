@@ -9,6 +9,7 @@
 //
 // **The voice text is read and never written.** `sites.voice_text` is the customer's field; nothing here copies it
 // onto a draft, caches it, or carries an earlier version of it. See `voice/inputs.ts`.
+import { ELSEWHERE } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import type { KnownPage } from "@/lib/known-content/types";
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
@@ -110,7 +111,7 @@ export interface SiteFacts {
   timeZone?: string | null;
 }
 
-/** A page of the customer's own, as the near-duplicate gate compares it. */
+/** A page of the customer's own, as its row holds it. */
 export interface StoredPage {
   ref: string;
   title: string;
@@ -132,18 +133,13 @@ export interface GenerateStore {
   insertDraft(row: DraftInsert): Promise<string>;
   patchDraft(draftId: string, patch: DraftPatch): Promise<void>;
   draftById(draftId: string): Promise<DraftRow | null>;
-  /** This site's published pages, and this site's queued-not-yet-published
-   *  drafts, for the near-duplicate gate. Site-scoped by predicate: no code
-   *  path here takes a site id other than the one it was called with. */
+  /** This site's published pages. */
   publishedPages(siteId: string): Promise<StoredPage[]>;
   /** SPEC §7 (issue 1507): the version live at an address — its row, and
    *  when it went live, and its stored search reading — or `null` where none is. */
   liveVersionAt(siteId: string, url: string): Promise<{ draft: DraftRow; publishedAt: Date; reading?: unknown } | null>;
-  /** Every version that went live at an address, live now or not, by its draft id. */
-  versionsAt(siteId: string, url: string): Promise<string[]>;
   /** Issue 1509: each address of this site live now, with the Markdown of the version it serves. */
   livePages(siteId: string): Promise<{ url: string; markdown: string }[]>;
-  queuedPages(siteId: string, exceptDraftId: string | null): Promise<StoredPage[]>;
   /** SPEC §7 (D13, issue 1144): the text of every draft and live page
    *  written for a site **other** than `siteId` since `since`, newest first,
    *  at most `limit`. The one read in this file that crosses sites, and it
@@ -284,6 +280,16 @@ export function pageOf(row: DraftRow): StoredPage {
   return { ref: row.id, title: row.title ?? "", markdown: row.body_md ?? "", ...(reportPassages.length === 0 ? {} : { reportPassages }) };
 }
 
+/** The Markdown of the pages written for other sites in the `ELSEWHERE.months` before `now`: what plans an `unseen`
+ *  refresh, and stops nothing. */
+export async function readPagesElsewhere(siteId: string, now: Date): Promise<string[]> {
+  const since = new Date(now);
+  since.setUTCMonth(since.getUTCMonth() - ELSEWHERE.months);
+  const others = await generateStore().pagesElsewhere(siteId, since, ELSEWHERE.pagesMax);
+  if (others.length >= ELSEWHERE.pagesMax) console.warn(JSON.stringify({ event: "elsewhere_read_capped", siteId, pages: others.length }));
+  return others;
+}
+
 export function supabaseGenerateStore(): GenerateStore {
   return {
     // Read apart from `siteFacts`, and a failed read is "not chosen": a
@@ -413,17 +419,6 @@ export function supabaseGenerateStore(): GenerateStore {
       return draft === null ? null : { draft, publishedAt: new Date(newest.published_at), reading: newest.search_reading };
     },
 
-    async versionsAt(siteId, url) {
-      const went = await untyped()
-        .from<{ draft_id: string; live_url: string | null }>("publications")
-        .select("draft_id, live_url")
-        .eq("site_id", siteId)
-        .not("published_at", "is", null);
-      if (went.error) throw new Error(`generate/store: read from publications failed: ${went.error.message}`);
-      const wanted = pathOf(url);
-      return (went.data ?? []).filter((row) => row.live_url !== null && wanted !== null && pathOf(row.live_url) === wanted).map((row) => row.draft_id);
-    },
-
     async livePages(siteId) {
       const live = await untyped()
         .from<{ live_url: string | null; published_at: string; drafts: { body_md: string | null } | null }>("publications")
@@ -440,18 +435,6 @@ export function supabaseGenerateStore(): GenerateStore {
         served.set(row.live_url, row.drafts?.body_md ?? "");
       }
       return [...served].map(([url, markdown]) => ({ url, markdown })).filter((page) => page.markdown !== "");
-    },
-
-    async queuedPages(siteId, exceptDraftId) {
-      let query = untyped()
-        .from<DraftRow>("drafts")
-        .select(DRAFT_COLUMNS)
-        .eq("site_id", siteId)
-        .in("state", [...SHORT_OF_HAND_OFF]);
-      if (exceptDraftId !== null) query = query.neq("id", exceptDraftId);
-      const result = await query;
-      if (result.error) throw new Error(`generate/store: read from drafts failed: ${result.error.message}`);
-      return (result.data ?? []).map(pageOf);
     },
 
     async pagesElsewhere(siteId, since, limit) {

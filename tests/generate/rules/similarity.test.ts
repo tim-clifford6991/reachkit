@@ -7,10 +7,8 @@
 // and no threshold argument, so no per-customer threshold can arrive.
 import "../env";
 import { describe, expect, it } from "vitest";
-import { NEAR_DUPLICATE_MAX, SHINGLE_SIZE } from "../../../src/lib/config/constants";
+import { SHINGLE_SIZE } from "../../../src/lib/config/constants";
 import { similarity } from "../../../src/lib/generate/rules/similarity";
-import { checkNearDuplicate } from "../../../src/lib/generate/rules/nearduplicate";
-import { emptyComparison } from "../fixtures";
 
 const A = "The seat limit is the constraint teams notice last and feel most, every single time.";
 const B = "A seat limit is the constraint that teams notice last and that they feel the most.";
@@ -51,53 +49,5 @@ describe("similarity — one fixed, recorded measure", () => {
   it("two empty texts are identical; an empty text shares nothing with a written one", () => {
     expect(similarity("", "")).toBe(1);
     expect(similarity("", A)).toBe(0);
-  });
-});
-
-describe("§8 hard rule 5 — the near-duplicate gate", () => {
-  const member = { ref: "page-1", title: "Choosing a tool", rendered: A };
-
-  it("a candidate at or above the threshold fails, carrying the page it duplicated", () => {
-    const failure = checkNearDuplicate({
-      rendered: A,
-      comparison: emptyComparison({ queued: [member] }),
-    });
-    expect(failure?.rule).toBe("near_duplicate");
-    expect(failure?.detail).toEqual({
-      rule: "near_duplicate",
-      duplicateOf: { kind: "queued", ref: "page-1", title: "Choosing a tool" },
-      similarity: 1,
-    });
-  });
-
-  it("the threshold is §8's 85 per cent", () => {
-    expect(NEAR_DUPLICATE_MAX).toBe(0.85);
-  });
-
-  it("a candidate below the threshold passes", () => {
-    expect(
-      checkNearDuplicate({ rendered: B, comparison: emptyComparison({ queued: [member] }) })
-    ).toBeNull();
-  });
-
-  it("a duplicate of a measured page carries `measured`, and of a published page `published`", () => {
-    expect(
-      checkNearDuplicate({ rendered: A, comparison: emptyComparison({ measured: [member] }) })?.detail
-    ).toMatchObject({ duplicateOf: { kind: "measured" } });
-    expect(
-      checkNearDuplicate({ rendered: A, comparison: emptyComparison({ published: [member] }) })?.detail
-    ).toMatchObject({ duplicateOf: { kind: "published" } });
-  });
-
-  it("published outranks measured outranks queued, so a candidate duplicating two sets always names the same one", () => {
-    const failure = checkNearDuplicate({
-      rendered: A,
-      comparison: emptyComparison({ published: [member], measured: [member], queued: [member] }),
-    });
-    expect(failure?.detail).toMatchObject({ duplicateOf: { kind: "published" } });
-  });
-
-  it("an empty comparison set fails nothing — a customer's first page duplicates nothing", () => {
-    expect(checkNearDuplicate({ rendered: A, comparison: emptyComparison() })).toBeNull();
   });
 });

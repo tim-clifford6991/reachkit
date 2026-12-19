@@ -12,7 +12,6 @@ import {
   CLEAN_MARKDOWN,
   GROUNDED,
   SOURCE_TEXT,
-  emptyComparison,
   fakeCost,
   siteInputs,
 } from "../fixtures";
@@ -42,7 +41,6 @@ function run(markdown: string, over: Parameters<typeof siteInputs>[0] = {}) {
     rendered: renderOf(markdown),
     pageType: "answer",
     site: siteInputs(over),
-    comparison: emptyComparison(),
     grounded: GROUNDED,
     sourceText: SOURCE_TEXT,
     brief: { facts: [GROUNDED.passage], queries: [] },
@@ -65,7 +63,7 @@ describe("the outcome names the rules it asked (issue 1394)", () => {
     for (const rule of ["required_blocks", "title", "distinct_headings", "cites_market", "fit_claim", "do_not_claim"]) {
       expect(outcome.asked, rule).not.toContain(rule);
     }
-    expect(outcome.asked).toEqual(expect.arrayContaining(["grounding", "near_duplicate", "traceable_numerals"]));
+    expect(outcome.asked).toEqual(expect.arrayContaining(["grounding", "traceable_numerals"]));
     expect((await run(CLEAN_MARKDOWN, { doNotClaim: ["the cheapest on the market"] })).asked).toContain("do_not_claim");
   });
 });

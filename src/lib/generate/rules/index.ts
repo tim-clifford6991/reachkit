@@ -36,7 +36,6 @@ import { checkDistinctHeadings } from "./headings";
 import { checkHonestRow, checkSelfRanked } from "./honest";
 import { checkGrounding } from "./grounding";
 import { checkHiddenText, checkMachineAddress } from "./hidden";
-import { checkNearDuplicate } from "./nearduplicate";
 import { checkInventedPeople, checkUnsourcedTestimonial } from "./people";
 import { checkProse, proseText, type ProseRuleInputs } from "./prose";
 import { checkRivalNegative, checkRivalScope, checkRivalSource, namedRivals, type NamedRival } from "./rivals";
@@ -45,7 +44,7 @@ import { checkStandaloneLead } from "./standalone";
 import { checkTitle, titleFigures, type TitleRuleInputs } from "./title";
 import { stops } from "../record";
 import { HARD_RULES, SWITCHED_RULES } from "./types";
-import type { ComparisonSet, GroundedFact, HardRule, ModelRule, RuleFailure, SiteRuleInputs } from "./types";
+import type { GroundedFact, HardRule, ModelRule, RuleFailure, SiteRuleInputs } from "./types";
 import type { PageType } from "@/lib/opportunities/types";
 
 /** `fit` is the fit verdict the page is held to, carried beside the claim
@@ -130,7 +129,6 @@ export interface DeterministicInputs {
    *  holds no row — and then neither is read. */
   pageType: PageType | null;
   site: SiteRuleInputs;
-  comparison: ComparisonSet;
   grounded: GroundedFact | null;
   /** The rendered text of the customer's own page the grounded fact was
    *  drawn from, as the measurement read it on that fact's read date. The
@@ -212,7 +210,6 @@ export function runDeterministicRules(
       checkInventedTest({ markdown: a.markdown, brief: a.brief }) ??
       checkInventedProvenance({ markdown: a.markdown, brief: a.brief }),
     unsafe_markup: checkHiddenText({ markdown: a.laid ?? a.markdown }) ?? checkMachineAddress({ rendered: a.rendered }),
-    near_duplicate: checkNearDuplicate({ rendered: a.rendered, comparison: a.comparison }),
     traceable_numerals: checkTraceableNumerals({ markdown: a.markdown, brief: a.brief }) ?? titleFigure(a),
     first_block_answers: checkFirstBlockAnswers({ markdown: a.markdown }),
     required_blocks:

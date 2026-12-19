@@ -17,7 +17,6 @@ import type { Actor, TransitionRecord } from "@/lib/publish/types";
 import { stillAsked, type FitVerdict } from "./claims/fit";
 import { readRecordedFact } from "./fact";
 import { batteryBasis, checkPage, siteRulesOf, type BatteryBasis, type CheckedPage } from "./pipeline/battery";
-import { buildComparisonSet, ownVersions } from "./pipeline/comparison";
 import { fitDescription } from "./pipeline/compose";
 import { allowedFacts, readAllFacts, readDemoPhrases, recordedRead, type SourcedFact } from "./pipeline/grounding";
 import type { ContextPack } from "./pipeline/pack";
@@ -54,8 +53,6 @@ export interface RecheckWorld {
   demoPhrases?: readonly string[];
   opportunity: Opportunity;
   now: Date;
-  /** A new version of a live page is not compared with the versions it replaces at its address. */
-  versionsAt?: { url: string; draftIds: readonly string[] };
 }
 
 export type RecheckOutcome =
@@ -89,8 +86,8 @@ export function candidacy(row: DraftRow, now: Date): NotCandidate | null {
   return now.getTime() - builtAt(row) <= TOPIC_REST_DAYS * DAY_MS ? null : "stale";
 }
 
-/** One stored row under today's rules: what it fails now, and what to record. Reads only the site's own pages and
- *  the pages written for other sites; writes nothing. */
+/** One stored row under today's rules: what it fails now, and what to record. Reads only the site's own pages;
+ *  writes nothing. */
 export async function recheckRow(row: DraftRow, world: RecheckWorld): Promise<RecheckOutcome> {
   const skipped = candidacy(row, world.now);
   return skipped === null ? checkStoredAt0(row, row.body_md!, world) : { kind: "skipped", reason: skipped };
@@ -111,9 +108,8 @@ export async function checkStoredAt0(row: DraftRow, body: string, world: Recheck
   const figures = promiseFigures(title, pack);
   if (figures.length > 0) return { kind: "held", reason: "title_promise_figure", figures };
   const fit = storedFit(row, stopped, { title, markdown, site: world.site, titleOwed: (titleRuleFor(pack, page).business?.length ?? 0) > 0 });
-  const comparison = await buildComparisonSet({ siteId: row.site_id, exceptDraftId: row.id, elsewhere: true, ...(world.versionsAt === undefined ? {} : { exceptVersionsAt: world.versionsAt }) });
   const broken = new Set<HardRule>();
-  const at = { siteId: row.site_id, draftId: row.id, comparison, broken, ...(fit === undefined ? {} : { fit }) };
+  const at = { siteId: row.site_id, draftId: row.id, broken, ...(fit === undefined ? {} : { fit }) };
   const settled = row.hard_rule_attempts >= 2;
   const checked = await checkPage(REFUSED, basis, page, markdown, at, settled);
 
@@ -266,8 +262,7 @@ async function rescue(a: { siteId: string; publishDate: string; now: Date }): Pr
   for (const row of rows) {
     const opportunity = await opportunityById(row.opportunity_id);
     if (opportunity === null) continue;
-    // An update is a new version of its live page, so the versions it replaces are not what it may not repeat.
-    const outcome = await recheckRow(row, { ...sets, opportunity, now: a.now, ...(opportunity.type === "refresh_page" ? { versionsAt: (await ownVersions(a.siteId, opportunity)).exceptVersionsAt! } : {}) });
+    const outcome = await recheckRow(row, { ...sets, opportunity, now: a.now });
     console.log(JSON.stringify({ event: "draft_rechecked", siteId: a.siteId, draftId: row.id, outcome: outcome.kind === "checked" ? (outcome.passed ? "passed" : "failed") : outcome.reason, ...(outcome.kind === "checked" ? { failed: outcome.failed.map((failure) => failure.rule).join(",") } : {}) }));
     if (outcome.kind === "skipped") continue;
     if (outcome.kind === "checked") await store.patchDraft(row.id, outcome.patch);

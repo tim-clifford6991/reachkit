@@ -285,7 +285,7 @@ function CheckItem(p: { row: CheckRow; words: DraftWords }): React.JSX.Element {
         <Icon size={12} strokeWidth={2.5} />
       </span>
       <span className="flex min-w-0 flex-col">
-        <span className={p.row.status === "passed" ? undefined : "text-base-content/70"}>{fill(p.words[p.row.key], p.row.vars)}</span>
+        <span className={p.row.status === "passed" ? undefined : "text-base-content/70"}>{p.words[p.row.key]}</span>
         {status === null ? null : <span className="text-xs text-base-content/70">{status}</span>}
       </span>
     </li>

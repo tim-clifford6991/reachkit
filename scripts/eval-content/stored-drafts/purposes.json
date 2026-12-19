@@ -35,10 +35,6 @@
     "guards": "Unsafe markup: a sentence addressed to an assistant, a crawler or a ranking system.",
     "decision": "Kept, unchanged."
   },
-  "near_duplicate": {
-    "guards": "Structure: the page is not a repeat of one the site already has.",
-    "decision": "Kept, unchanged."
-  },
   "no_invented_test": {
     "guards": "Invented facts: a test nobody ran.",
     "decision": "Narrowed. A cited page's title inside a link is that page's claim, not ours, and \"hands-on\" alone is an adjective."

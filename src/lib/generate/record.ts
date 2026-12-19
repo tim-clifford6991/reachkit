@@ -24,7 +24,7 @@
 // module never saw. What separates a recorded pass from an assumed one is
 // the difference between `null` and `[]`: a row no battery has written is
 // `null` and passes nothing, and a row a battery passed carries the empty
-// list. `rules/index.ts` spells the sixteen arms as a total record, so a rule
+// list. `rules/index.ts` spells the arms as a total record, so a rule
 // that stopped being decided is a compile error rather than a pass this
 // reader would hand out for free.
 //

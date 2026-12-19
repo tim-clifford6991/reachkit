@@ -6,7 +6,6 @@
 | rival_claim | passed | — |
 | nothing_invented | passed | — |
 | unsafe_markup | passed | — |
-| near_duplicate | passed | — |
 | traceable_numerals | passed | — |
 | first_block_answers | passed | — |
 | no_placeholder_cell | passed | — |

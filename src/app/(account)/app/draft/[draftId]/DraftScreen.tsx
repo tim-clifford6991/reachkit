@@ -748,7 +748,7 @@ export function DraftScreen(p: {
   // Near enough to read at a glance: the nearest hundred from 200, else the nearest ten.
   const words = fill(p.words["draft.words"], { words: formatCount(n >= 200 ? Math.round(n / 100) * 100 : Math.round(n / 10) * 10) });
   const why = view.target.kind === "target" ? p.planWhy : view.target.kind === "fix" ? p.words["draft.target.fix"] : null;
-  const checks = checkList({ grounded, claim, recorded: recordedChecks, known: view.knownCheck });
+  const checks = checkList({ grounded, claim, recorded: recordedChecks });
   const links = linksOnPage(bodyMd, { domain: view.domain, record: view.linkRecord ?? NO_LINK_RECORD });
   const publishesAt = view.doNothing.publishesAt;
   const timeline = live === null && publishesAt !== null && state === view.state ? (
