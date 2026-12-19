@@ -52,6 +52,7 @@ import {
   regenerateDraft,
   restartedDrafts,
   missedDays,
+  schedulePublish,
 } from "@/jobs/engine";
 import { JOB_SUBJECT_CONCURRENCY, LLM_RUN_THROTTLE } from "@/lib/config/constants";
 import { fanOut, sendSubjects, settle } from "./fan-out";
@@ -81,6 +82,16 @@ export function dayEvent(site: Site, day: { publishDate: string; hour: Date; aga
     key: `draft:${site.siteId}:${day.publishDate}${day.again ? `:again${day.rewrite === undefined ? "" : `:${day.rewrite}`}` : day.first ? ":first" : ""}`,
     data: { siteId: site.siteId, publishDate: day.publishDate, hour: day.hour.toISOString(), timeZone: site.timeZone, publishTime: site.publishTime, vetoHours: site.vetoHours, ...(day.again ? { again: true } : {}) },
   };
+}
+
+/** SPEC §7: each newer page linked from its older neighbours; a failure here never costs the site its day. */
+async function addLinks(a: { siteId: string; now: Date }): Promise<void> {
+  try {
+    const { addLinkBacks } = await import("@/lib/generate/link-back");
+    for (const draftId of await addLinkBacks(a)) await schedulePublish({ draftId });
+  } catch (error) {
+    console.log(JSON.stringify({ event: "links_failed", siteId: a.siteId, error: error instanceof Error ? error.message : "unknown" }));
+  }
 }
 
 /** One site's page for one date: the breakage notice, the page in its own
@@ -116,6 +127,7 @@ async function draftSite(input: JobInput): Promise<Outcome> {
         ? { siteId, publishDate, outcome: "no_page", reason: result.degraded, at }
         : { siteId, publishDate, outcome: "drafted", reason: result.instead ?? null, at }
     );
+    await step("links", () => addLinks({ siteId, now: input.now }));
     // Last, so a page the review let through is seen and nothing it covered is mailed.
     if (site !== null) await step("alert", () => alertSiteDay({ site, hour }));
     return "degraded" in result ? { outcome: "degraded", subjectId: siteId, step: result.degraded } : { outcome: "ran", subjectId: siteId };

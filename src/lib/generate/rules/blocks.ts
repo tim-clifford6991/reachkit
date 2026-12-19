@@ -24,9 +24,8 @@
 // Lexical and deterministic, like every rule beside it: it reads lines, not
 // a tree, so the editor's bundle never has to carry a Markdown parser for it.
 import { PAGE_BLOCKS } from "@/lib/config/constants";
-import { bodyWords, sectionWords, type LengthRange } from "../length";
+import { bodyWords, type LengthRange } from "../length";
 import type { Template } from "../templates";
-import { newSectionsHold } from "./gaps";
 import { alikeHeadings } from "./headings";
 import { hasLink, headingKey, sourceBlocksOf, type SourceBlock } from "./text";
 import type { RuleFailure } from "./types";
@@ -51,9 +50,6 @@ export type RequiredBlock =
   /** Issue 1486: more of a how-to's steps are the business's own than its
    *  template allows. */
   | "own_steps"
-  /** Issue 1521: a growing refresh added more sections than three, or one
-   *  that is on none of its pack's gaps or links none of the gap's claims. */
-  | "new_sections"
   | "dated_sources"
   | "verdict"
   | "business_section"
@@ -70,7 +66,7 @@ export interface BlockRuleInputs {
    *  fills (`drafts.meta.sections`). */
   sections: readonly { key: string; heading: string }[];
   /** The words of body text the page is held to; `null` where it has no
-   *  range — an update with no live page to measure against. */
+   *  range. */
   length: LengthRange | null;
   /** The buyer questions stored beside the page (`drafts.meta.faq`). */
   faq: readonly { question: string; answer: string }[];
@@ -173,32 +169,6 @@ export function repeatedHeadings(markdown: string, title: string): string[] {
     if (heading === undefined || heading === null || heading === "") return [];
     return said.some((text) => headingKey(text) === headingKey(heading)) ? [heading] : [];
   });
-}
-
-/** The body without the headings that repeat its title or its answer box;
- *  what stood under each stays where it was. */
-export function withoutRepeatedHeadings(markdown: string, title: string): string {
-  const repeated = new Set(repeatedHeadings(markdown, title));
-  if (repeated.size === 0) return markdown;
-  return proseLines(markdown)
-    .filter(({ line, code }) => {
-      const heading = code ? undefined : HEADING_RE.exec(line)?.[2]?.trim();
-      return heading === undefined || !repeated.has(heading);
-    })
-    .map(({ line }) => line)
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .replace(/^\n+/, "");
-}
-
-/** The body with its headings moved down one level where it holds an H1,
- *  so its shallowest is an H2 under the page's title — what the hosted
- *  renderer already draws, now true of the bytes every destination gets. */
-export function withoutBodyH1(markdown: string): string {
-  if (bodyH1s(markdown).length === 0) return markdown;
-  return proseLines(markdown)
-    .map(({ line, code }) => (code || HEADING_RE.exec(line)?.[1]?.length === 6 || !HEADING_RE.test(line) ? line : line.replace(/^([ \t]*)#/, "$1##")))
-    .join("\n");
 }
 
 /** A top-level numbered item: its number and the marker after it. */
@@ -387,18 +357,8 @@ export function missingBlock(a: { markdown: string; title: string; blocks: Block
   if (at !== blocks.sections.length) return "sections";
   // H2 then H3, in order: nothing above an H2, nothing below an H3.
   if (levels.some((level) => level < 2 || level > 3) || levels[0] !== 2) return "sections";
-  // An update's headings are the live page's own.
-  if (template.type !== "update" && asked.some((section) => !section.heading.endsWith("?"))) return "question_headings";
+  if (asked.some((section) => !section.heading.endsWith("?"))) return "question_headings";
   if (asked.some((section) => !isParagraph(section.blocks[0]))) return "section_opening";
-  if (
-    blocks.growth !== undefined &&
-    !newSectionsHold(
-      asked.map((section) => ({ heading: section.heading, text: section.blocks.map((block) => block.raw).join("\n\n") })),
-      blocks.growth
-    )
-  ) {
-    return "new_sections";
-  }
 
   const keyed = asked.map((section, index) => ({ ...section, key: blocks.sections[index]!.key }));
   if (template.blocks.table !== undefined) {
@@ -460,10 +420,10 @@ export function missingBlock(a: { markdown: string; title: string; blocks: Block
   return outOfRange(markdown, blocks) !== null ? "length" : null;
 }
 
-/** Which side of its length the body is on, in words counted on the page as laid out; an update is measured as its live page was, by the words under its headings. */
+/** Which side of its length the body is on, in words counted on the page as laid out. */
 function outOfRange(markdown: string, blocks: BlockRuleInputs): "under" | "over" | null {
   if (blocks.length === null) return null;
-  const words = blocks.template.type === "update" ? sectionWords(markdown) : bodyWords(markdown);
+  const words = bodyWords(markdown);
   return words < blocks.length.floor ? "under" : words > blocks.length.ceiling ? "over" : null;
 }
 

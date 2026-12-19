@@ -13,7 +13,6 @@
 //
 // **Both engine seams are real**: `activeSites()` is the tick's site list and `publishApproved()` the deliver edge, so
 // this stays a journey rather than a copy of the engine; `tests/jobs/engine-daily.test.ts` owns the runner's plumbing.
-// **The `draft-ready` mail is sent**, and the stop link the veto tests redeem is read back out of it.
 // **The copy registry is a fixture**, as in journeys 02–04: `copy()` refuses an owner-owed key; `COPY` stays real.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { captureMail } from "./harness";
@@ -197,7 +196,7 @@ vi.mock("@/lib/egress", () => ({
 // ── Anthropic ───────────────────────────────────────────────────────────
 
 const modelCalls: { task: string; tokens: number }[] = [];
-const asText: Record<string, (list: unknown[]) => unknown>[] = [];
+const linkReplies: object[] = [], asText: Record<string, (list: unknown[]) => unknown>[] = [];
 
 /** A page that passes every one of §8's deterministic rules: the brand is
  *  not named in the opening, the grounded passage is stated word for word
@@ -237,7 +236,7 @@ vi.mock("@anthropic-ai/sdk", () => {
         modelCalls.push({ task: asked.task, tokens: input.length });
         // The one write call's answer: the page in its template's parts.
         const { partsFromPage } = await import("../generate/fixtures");
-        const answer = partsFromPage(PAGE_BODY, "tool");
+        const answer = (linkReplies.shift() ?? partsFromPage(PAGE_BODY, "tool")) as ReturnType<typeof partsFromPage>;
         for (const [key, text] of Object.entries(asText.shift() ?? {})) Object.assign(answer, { [key]: text(answer[key as keyof typeof answer] as unknown[]) });
         return {
           content: [{ type: "text", text: JSON.stringify(answer) }],
@@ -287,7 +286,6 @@ const { sendDraftReadyMail } = await import("../../src/lib/mail/draft-ready");
 const { enterReview, dueApprovals } = await import("../../src/lib/publish/attempt/window");
 
 const generateFixtures = await import("../generate/fixtures");
-const { liveLead } = await import("../../src/lib/generate/pipeline/compose");
 const opportunityDoubles = await import("../opportunities/memory-store");
 
 // ── The one site, and its day ───────────────────────────────────────────
@@ -356,7 +354,7 @@ function joinedGenerateStore(): ReturnType<typeof generateFixtures.memoryStore> 
   inner.insertDraft = async (row) => {
     const id = await insertDraft(row);
     const machine = { publishable_since: null, veto_deadline: null, approved_at: null, approved_by: null, told: null, veto_token_hash: null, veto_token_expires_at: null, veto_token_used_at: null };
-    db.seed("drafts", [...db.rows("drafts"), { id, site_id: SITE_ID, opportunity_id: row.opportunity_id, state: row.state, title: row.title, body_md: row.body_md, meta: {}, transitions: [], hard_rules_passed: false, ...machine, scheduled_for: row.scheduled_for }]);
+    db.seed("drafts", [...db.rows("drafts"), { id, site_id: SITE_ID, opportunity_id: row.opportunity_id, state: row.state, title: row.title, body_md: row.body_md, meta: row.meta ?? {}, transitions: [], hard_rules_passed: false, ...machine, scheduled_for: row.scheduled_for }]);
     return id;
   };
 
@@ -364,9 +362,7 @@ function joinedGenerateStore(): ReturnType<typeof generateFixtures.memoryStore> 
     await patchDraft(draftId, patch);
     const row = db.rows("drafts").find((d) => d.id === draftId);
     if (row === undefined) return;
-    // The columns §9 reads off the same row, copied as written — including
-    // `hard_rules_passed`, which only the run that put the page through
-    // the battery may set, and which the machine's own guard reads.
+    // The columns §9 reads off the same row, copied as written.
     for (const column of ["state", "title", "body_md", "hard_rules_passed", "scheduled_for"]) {
       if (column in patch) row[column] = (patch as Record<string, unknown>)[column];
     }
@@ -408,11 +404,8 @@ function ledger(): { source: string; costCents: number }[] {
 beforeEach(async () => {
   db.reset();
   installTransitionRpc(db);
-  // The product's day ledger holds nothing yet; an unreadable one would
-  // refuse every paid call (issue #792).
+  // Both day ledgers hold nothing yet; an unreadable one would refuse every paid call.
   db.rpcs.set("fetches_spend_since", () => 0);
-  // And the site's own day (issue 885), read by the same seam before the
-  // same calls.
   installSiteSpendRpc(db);
   installRedeemRpc(db);
   modelCalls.length = 0;
@@ -429,9 +422,7 @@ beforeEach(async () => {
   db.seed("destinations", [{ id: DEST_ID, site_id: SITE_ID, kind: "wordpress", health: "ok", config: seal({ baseUrl: WP_BASE, username: "reachkit", applicationPassword: "abcd efgh ijkl mnop" }) }]);
   db.seed("drafts", []);
   db.seed("publications", []);
-  // The scan that grounds the day's page, and the one own-document read
-  // the measurement ledgered for it (§8 reads the bytes already in hand
-  // rather than fetching the customer's server again).
+  // The scan that grounds the day's page, and the one own-document read the measurement ledgered for it.
   db.seed("scans", [{ id: SCAN_ID, site_id: SITE_ID }]);
   const readAt = new Date("2026-09-01T09:00:00.000Z").toISOString();
   const ownRead = { id: "fetch-own-1", scan_id: SCAN_ID, source: "egress.safeFetch", cache_key: `https://${SITE_DOMAIN}/pricing`, created_at: readAt, cost_cents: 0, payload: { url: `https://${SITE_DOMAIN}/pricing`, status: 200, html: SOURCE_HTML, bytes: SOURCE_HTML.length, readAt } };
@@ -464,11 +455,8 @@ afterEach(() => {
 
 // ── The day, in the order it happens ────────────────────────────────────
 
-/** The opportunity §7 left for this site — yesterday's supply, which is
- *  what the evening tick picks from. */
+/** The opportunity §7 left for this site, which the evening tick picks from. */
 async function seedOneOpportunity(search = TARGET_SEARCH, over: { type?: "refresh_page"; shortfall?: object } = {}): Promise<string> {
-  // A plain search: the shared fixture's "best …" is a listicle, a type the
-  // mix leaves out for now (D46), so it would fill no day.
   const base = generateFixtures.opportunity();
   const seedRow = generateFixtures.opportunity({
     targetQuery: search,
@@ -494,9 +482,7 @@ async function seedOneOpportunity(search = TARGET_SEARCH, over: { type?: "refres
     effort: seedRow.effort, business_fit: 3,
   });
   if (inserted.outcome !== "created") throw new Error("the fixture opportunity was refused");
-  // §9 reads the page's slug off `opportunities`, through the embedding its
-  // own delivery select uses. It is the same row §7's store holds; here the
-  // two views are two doubles, joined once, under the id §7 minted.
+  // The same row §7's store holds, as §9's delivery select reads its slug: two doubles joined under one id.
   db.seed("opportunities", [...db.rows("opportunities"), { id: inserted.row.id, proposed_slug: seedRow.targetRef }]);
   return inserted.row.id;
 }
@@ -1129,13 +1115,27 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     },
     JOURNEY_TIMEOUT_MS
   );
-  it.each(["set aside", "stopped by the customer"] as const)("a day whose first topic is %s writes its spare through the one loop: one page on the date", async (path) => {
+  it("a day whose first topic is stopped by the customer writes its spare through the one loop: one page on the date", async () => {
     const date = nextPublishDate(EVENING, SITE_CLOCK), insert = generateStore.insertDraft;
-    const { ids: [first, spare], row } = await committed(date, ["task tracking for agencies", TARGET_SEARCH], 1, path === "set aside" ? { type: "refresh_page", shortfall: { kind: "due", cause: "link" } } : {});
-    // The customer stops the first page as it is saved: no row, and the topic is theirs.
-    if (path === "stopped by the customer") generateStore.insertDraft = async (draft) => (draft.opportunity_id === first ? ((row(first!).status = "dismissed"), Promise.reject(new PageStopped(first!))) : insert(draft));
-    expect(await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING })).toEqual({ done: true, instead: expect.stringContaining(`next:tried:${first}=${path === "set aside" ? "step_failed:adds;draft:" : "customer_stop"}`) });
-    expect([db.rows("drafts").filter((d) => d.scheduled_for === date).map((d) => d.opportunity_id), db.rows("drafts").length]).toEqual([[spare], path === "set aside" ? 2 : 1]);
+    const { ids: [first, spare], row } = await committed(date, ["task tracking for agencies", TARGET_SEARCH], 1);
+    generateStore.insertDraft = async (draft) => (draft.opportunity_id === first ? ((row(first!).status = "dismissed"), Promise.reject(new PageStopped(first!))) : insert(draft));
+    expect(await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING })).toEqual({ done: true, instead: expect.stringContaining(`next:tried:${first}=customer_stop`) });
+    expect([db.rows("drafts").filter((d) => d.scheduled_for === date).map((d) => d.opportunity_id), db.rows("drafts").length]).toEqual([[spare], 1]);
+  }, JOURNEY_TIMEOUT_MS);
+  it("a newer page's link is one sentence on the older live page, asked for once; a bad reply writes no version", async () => {
+    const { addLinkBacks } = await import("../../src/lib/generate/link-back"), liveId = await generateTonightsPage(), live = generateStore.rows.get(liveId)!, at = `https://${SITE_DOMAIN}/live`, url = `https://${SITE_DOMAIN}/newer`;
+    Object.assign(db.rows("drafts").find((d) => d.id === liveId)!, { state: "published" });
+    db.seed("publications", [{ id: "pub-live", site_id: SITE_ID, draft_id: liveId, destination_id: DEST_ID, live_url: at, published_at: EVENING.toISOString(), unpublished_at: null }]);
+    generateStore.liveVersionAt = async () => ({ draft: live, publishedAt: EVENING });
+    const id = await seedOneOpportunity("seat plans", { type: "refresh_page", shortfall: { kind: "due", cause: "link", link: { url, title: "Seat plans for crews" } } }), row = opportunities.rows.find((each) => each.id === id)!;
+    for (const each of [row, db.rows("opportunities").find((o) => o.id === id)!]) Object.assign(each, { site_id: SITE_ID, type: "refresh_page", status: "open", target_ref: at });
+    const heading = /^## (.+)$/m.exec(live.body_md!)![1]!, before = modelCalls.length, run = async (...sentences: string[]) => (linkReplies.push(...sentences.map((sentence) => ({ heading, sentence }))), [(await addLinkBacks({ siteId: SITE_ID, now: EVENING })).length, modelCalls.length - before]);
+    expect([await run("Crews can compare seat plans first."), row.status, db.rows("drafts").length, await run()]).toEqual([[0, 1], "done", 1, [0, 1]]);
+    const sentence = `Crews can compare [seat plans for crews](${url}) first.`;
+    row.status = "open";
+    expect([await run(sentence), await run()]).toEqual([[1, 2], [0, 2]]);
+    const version = db.rows("drafts").find((d) => d.id !== liveId)!, [left, right] = String(version.body_md).split(sentence);
+    expect([version.state, version.scheduled_for, left!.trimEnd() + right!]).toEqual(["in_review", null, live.body_md]);
   }, JOURNEY_TIMEOUT_MS);
   it("an interrupted write is stopped and its date freed, and the next tick writes the day again: one page on the date", async () => {
     const [date, later, cut] = [nextPublishDate(EVENING, SITE_CLOCK), new Date(EVENING.getTime() + 3 * 3_600_000), await seedOneOpportunity("task tracking for agencies")];
@@ -1157,7 +1157,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     expect([await generateDayPage(day), modelCalls.length, warned.mock.calls.map((c) => String(c[0])).filter((line) => line.includes("write_list_unread"))]).toEqual([expect.objectContaining({ because: "step_failed", step: "write" }), 1, [expect.stringMatching(/^\{"event":"write_list_unread","list":"faq","why":"json","length":\d+\}$/)]]);
     asText.push({ sections: (list) => JSON.stringify(list.map((s, i) => (i === 1 ? { ...(s as object), heading: null } : i % 2 ? s : { ...(s as object), block: "steps" }))).replace(/\\n/g, "\n"), titles: (list) => String(list[0]), takeaways: JSON.stringify, faq: JSON.stringify });
     expect([await generateDayPage(day), warned.mock.calls.map((c) => String(c[0])).filter((line) => line.includes("write_section_dropped"))]).toEqual([expect.objectContaining({ ok: true }), ['{"event":"write_section_dropped","section":"sections[1].heading","was":"null"}']]);
-    const written = async (takeaways: (list: unknown[]) => unknown) => (db.seed("drafts", []), setGenerateStore(joinedGenerateStore()), asText.push({ takeaways }), await generateDayPage({ ...day, opportunityId }), db.rows("drafts").map((row) => liveLead(String(row.body_md))?.takeaways));
+    const written = async (takeaways: (list: unknown[]) => unknown) => (db.seed("drafts", []), setGenerateStore(joinedGenerateStore()), asText.push({ takeaways }), await generateDayPage({ ...day, opportunityId }), db.rows("drafts").map((row) => (/:::takeaways\n([\s\S]*?)\n:::/.exec(String(row.body_md))?.[1] ?? "").split("\n").map((line) => line.replace(/^- /, ""))));
     const items = generateFixtures.partsFromPage(PAGE_BODY, "tool").takeaways, lines = (event: string) => warned.mock.calls.map((c) => String(c[0])).filter((line) => line.includes(event));
     expect([await written((list) => list.map((text) => ({ text }))), await written((list) => `${list[0]}\n\n${list[1]}\n- ${list[2]}`), lines("write_list_refused"), (asText.push({ takeaways: () => [1, 2] }), await written(() => [1, 2]), db.rows("fetches").filter((row) => JSON.stringify(row.payload).includes("takeaways:invalid_union")).length), lines("write_list_refused")]).toEqual([[items], [items], [], 1, Array(2).fill('{"event":"write_list_refused","list":"takeaways","shape":"array<number>"}')]);
     warned.mockRestore();
@@ -1187,9 +1187,9 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
   // A section the page claims a test nobody ran in, which its fix call leaves standing.
   const invented = { sections: (list: unknown[]) => list.map((s, i) => ({ ...(s as object), heading: `Agency step ${i}`, body: `Agencies log client hours weekly and bill monthly, step ${i}. We tested every plan with our own team for a month.` })) };
   /** The committed week: the first topic on the date, then its spares by place; what is left after them is off the week. */
-  async function committed(date: string, searches: readonly string[], spares: number, over: Parameters<typeof seedOneOpportunity>[1] = {}): Promise<{ ids: string[]; row: (id: string) => (typeof opportunities.rows)[number] }> {
+  async function committed(date: string, searches: readonly string[], spares: number): Promise<{ ids: string[]; row: (id: string) => (typeof opportunities.rows)[number] }> {
     const ids: string[] = [], row = (id: string) => opportunities.rows.find((each) => each.id === id)!;
-    for (const search of searches) ids.push(await seedOneOpportunity(search, ids.length === 0 ? over : {}));
+    for (const search of searches) ids.push(await seedOneOpportunity(search));
     await pageForDay(SITE_ID, date, EVENING);
     ids.forEach((id, i) => Object.assign(row(id), { plan_place: i <= spares ? i + 1 : null, planned_for: i === 0 ? date : null, plan_write_as: "tool", ready: true, unready_reason: null }));
     return { ids, row };

@@ -11,7 +11,7 @@
 // no word is left out, so the measure is the one a reader would make.
 //
 // The check reads a Q&A's question headings and no other page's: a
-// comparison's options and an update's live sections are headed alike on
+// comparison's options are headed alike on
 // purpose ("What does A cost?", "What does B cost?").
 import { DISTINCT_HEADINGS } from "@/lib/config/constants";
 import type { RuleFailure } from "./types";

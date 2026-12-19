@@ -62,7 +62,7 @@ export interface PlaceReport {
 export const TRACKED_DEPTH = 20;
 export const FIRST_PAGE_PLACES = 10;
 /** The searches a page earns on that its stored reading keeps, the impressions over the window a new section on one needs, and the places a live page is shown at that join a search to it. */
-export const EARNING = Object.freeze({ kept: 20, section: 20, offered: { max: 30, impressions: 5 } } as const);
+export const EARNING = Object.freeze({ kept: 20, offered: { max: 30, impressions: 5 } } as const);
 
 /** One page's address as two readings of it compare: tracking parameters,
  *  the fragment, the scheme, `www.` and a trailing slash dropped, lower-cased. */
@@ -341,11 +341,6 @@ function engineOf(value: unknown): GoogleReading | null {
     ...(Array.isArray(e.queries) ? { queries: e.queries.filter((q) => isText(q?.query) && isNumber(q.impressions) && isNumber(q.clicks) && isNumber(q.position)) } : {}),
     ...statedOf({ ...e }),
   };
-}
-
-/** The searches a stored reading shows the page for within `EARNING.offered.max` places, most impressions first, each with at least `impressions`. */
-export function answeredQueries(value: unknown, impressions = 0): string[] {
-  return (googleRead(readingOf(value)?.google)?.queries ?? []).filter((q) => q.position <= EARNING.offered.max && q.impressions >= impressions).map((q) => q.query);
 }
 
 /** The stored JSON, read defensively; `null` for a page never read. */

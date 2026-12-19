@@ -14,6 +14,6 @@ const NEW_TYPE: Readonly<Record<Exclude<ContentType, "update">, CopyKey>> = {
 
 /** "Update", or "New · {type}"; `null` for a page with no type (an unblock). */
 export function pageTypeWord(type: ContentType | null): string | null {
-  if (type === "update") return copy("review.page.update");
-  return type === null ? null : copy("review.page.new", { type: copy(NEW_TYPE[type]) });
+  if (type === null) return null;
+  return type !== "update" ? copy("review.page.new", { type: copy(NEW_TYPE[type]) }) : copy("review.page.update");
 }

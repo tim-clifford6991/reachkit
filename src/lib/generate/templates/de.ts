@@ -27,7 +27,6 @@ export const DE_TEMPLATES: TemplateWords = {
     research: { titles: ["{finding with its number}: {scope}"] },
     qa: { titles: ["{The buyer's question as typed, in German} {its answer's number, price or place from pack}", "{the search as typed}: {the answer's number, price or place from pack}"] },
     insights: { titles: ["{platform} {change}: {die Zahl, der Preis oder das Produkt, das sich geändert hat}"] },
-    update: { titles: ["The live page's own title."] },
     offering: {
       titles: ["{das Angebot in den Worten der Suche}: {sein Preis oder ein Ort aus pack}"],
       titleNever: "Never name a place the business's own pages do not state it serves. Never state opening hours, days or availability times; the business has no stored hours fact.",

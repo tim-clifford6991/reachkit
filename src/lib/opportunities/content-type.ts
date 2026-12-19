@@ -6,14 +6,16 @@ import { ASSET_KIND_OF, isRetarget, type Opportunity, type OpportunityType } fro
 
 export type ContentType = "listicle" | "how_to" | "documentation" | "research" | "qa" | "insights" | "update" | "offering";
 
-export const CONTENT_TYPES: readonly ContentType[] = Object.freeze([
+/** The types a page is written as: a live page is never written again. */
+export type WrittenType = Exclude<ContentType, "update">;
+
+export const CONTENT_TYPES: readonly WrittenType[] = Object.freeze([
   "listicle",
   "how_to",
   "documentation",
   "research",
   "qa",
   "insights",
-  "update",
   "offering",
 ]);
 

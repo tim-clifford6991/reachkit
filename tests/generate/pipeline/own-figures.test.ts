@@ -39,7 +39,7 @@ const brief = (withheld: boolean) => ({
 describe("a page that is not research states none of the site's own measurements", () => {
   it("only a research page may hold the report's sentences", () => {
     expect(reportFactsAllowed("research")).toBe(true);
-    for (const type of ["listicle", "how_to", "documentation", "qa", "insights", "update"] as const) {
+    for (const type of ["listicle", "how_to", "documentation", "qa", "insights"] as const) {
       expect(reportFactsAllowed(type)).toBe(false);
     }
   });

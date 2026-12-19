@@ -15,8 +15,8 @@ import { isListingAddress, isMarketplaceHost, isOwnDomain, isPlatformDomain, goo
 import { stemKey } from "@/lib/market/questions/select";
 import { opportunityById } from "@/lib/opportunities";
 import type { OpportunityRow } from "@/lib/opportunities/store";
-import { contentTypeOf, type ContentType } from "@/lib/opportunities/content-type";
-import type { Opportunity, PlanWriteAs } from "@/lib/opportunities/types";
+import { contentTypeOf, type WrittenType } from "@/lib/opportunities/content-type";
+import { ASSET_KIND_OF, type Opportunity, type PlanWriteAs } from "@/lib/opportunities/types";
 import type { Locale } from "@/lib/locale/locales";
 import type { StoredReport } from "@/lib/scan/report";
 import { serpNews } from "@/lib/vendors/dataforseo";
@@ -70,17 +70,17 @@ const recentTerms = (o: Opportunity, writingFor: Pick<WritingMarket, "category" 
 
 /** A day's page type, its stored one else the one its cached research fills, and its query's own type where the ladder
  *  fell from it, read at 0¢; a stored type that is its shape's own reads nothing, and nothing cached keeps the shape's.
- *  An offering is never fallen to, so one whose cached results page is not held keeps no other type's needs. */
-export async function dayTypes(siteId: string, o: Opportunity, now: Date, cost?: CostContext): Promise<{ type: ContentType | null; own?: ContentType }> {
+ *  A live page's row has none: it is never written again. An offering is never fallen to, so one whose cached results page is not held keeps no other type's needs. */
+export async function dayTypes(siteId: string, o: Opportunity, now: Date, cost?: CostContext): Promise<{ type: WrittenType | null; own?: WrittenType }> {
   const read = o.writeAs !== undefined && o.writeAs === contentTypeOf(o) ? null : ((await researchHeld(siteId, [{ id: o.id, target_query: o.targetQuery }], now, o.writeAs === undefined ? cost : undefined)).get(o.id) ?? null);
-  const type = o.writeAs ?? typeTheResearchFills(o, read), own = ownTypeOf(o, read);
+  const own = ASSET_KIND_OF[o.type] === "update" ? null : ownTypeOf(o, read), type = own === null ? null : (o.writeAs ?? typeTheResearchFills(o, read));
   return { type, ...(type !== null && fellTo(type, own) ? { own } : {}) };
 }
 
 /** A topic's research for its date, ledgered at 0¢ beside its own calls, so a row's owed fix step reads only what the run
  *  already bought and never buys a topic's research again.
  *  Research bought logs its own `draft_researched`; any other outcome logs one saying why, so a skip reads as one. */
-export async function heldResearch(cost: CostContext, a: { key: string; reuse: boolean; researched: boolean; line: { site: string; draft: string | null; opportunity: string; type: ContentType } }, stored: () => MarketResearch, buy: () => Promise<MarketResearch>): Promise<MarketResearch> {
+export async function heldResearch(cost: CostContext, a: { key: string; reuse: boolean; researched: boolean; line: { site: string; draft: string | null; opportunity: string; type: WrittenType } }, stored: () => MarketResearch, buy: () => Promise<MarketResearch>): Promise<MarketResearch> {
   const skipped = (reason: "type" | "held" | "cap", research: MarketResearch) => (console.log(JSON.stringify({ event: "draft_researched", skipped: reason, ...a.line })), research);
   if (!a.researched) return skipped("type", stored());
   // A 0¢ reservation passes at the cap, where research itself would stop at once without a line.
@@ -96,7 +96,7 @@ export async function heldResearch(cost: CostContext, a: { key: string; reuse: b
  *  to its business facts and never stops it. */
 export async function researchFor(
   cost: CostContext,
-  a: { siteId: string; site: SiteFacts; report: StoredReport; draftId?: string; publishDate: string | null; fixStep?: "owe" | "owed"; o: Opportunity; type: ContentType; as: ContentType; own?: ContentType; locale: Locale; writingFor: WritingMarket }
+  a: { siteId: string; site: SiteFacts; report: StoredReport; draftId?: string; publishDate: string | null; fixStep?: "owe" | "owed"; o: Opportunity; type: WrittenType; as: WrittenType; own?: WrittenType; locale: Locale; writingFor: WritingMarket }
 ): Promise<MarketResearch> {
   const { site, report, o, type, as, locale, writingFor } = a;
   const category = writingFor.category;
@@ -117,7 +117,7 @@ export async function researchFor(
           today: new Date(),
           // Every page that is researched reads what buyers ask beside its target, for its headings.
           questions: true,
-          look: lookOf(o), study: as !== "update",
+          look: lookOf(o),
           ...(as === "insights"
             ? { recent: { searches: recentTerms(o, writingFor), days: RESEARCH.recentDays, market: writingFor } }
             : {}),

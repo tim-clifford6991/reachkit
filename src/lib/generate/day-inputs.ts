@@ -3,7 +3,7 @@ import { siteLocale } from "@/lib/locale/site";
 import { sitePagesFor, type Opportunity } from "@/lib/opportunities";
 import type { StoredReport } from "@/lib/scan/report";
 import { newSite } from "./day-refresh";
-import { clusterLinkTargets, knownLinkTargets as knownContentTargets, siteLinkTargets, urlKey, type LinkTarget } from "./links/select";
+import { clusterLinkTargets, knownLinkTargets as knownContentTargets, siteLinkTargets, type LinkTarget } from "./links/select";
 import { targetSearches } from "./pipeline";
 import { siteRulesOf } from "./pipeline/battery";
 import { allowedFacts, readAllFacts, readDemoPhrases } from "./pipeline/grounding";
@@ -12,15 +12,6 @@ import { siteWritingMarket } from "./voice/market";
 import { generateStore, type SiteFacts } from "./store";
 
 export type DayInputs = Awaited<ReturnType<typeof dayInputs>>;
-
-/** SPEC §7 (2026-10-10, issue 1391): the newer live page a refresh planned
- *  for `link` adds a link to, as its row records it. */
-export function linkBackOf(opportunity: Opportunity): { url: string; title: string; replaces?: string } | null {
-  const shortfall = (opportunity.evidence as { shortfall?: { cause?: unknown; link?: { url?: unknown; title?: unknown; replaces?: unknown } } } | undefined)?.shortfall;
-  const link = shortfall?.cause === "link" ? shortfall.link : undefined;
-  if (typeof link?.url !== "string" || typeof link.title !== "string") return null;
-  return { url: link.url, title: link.title, ...(typeof link.replaces === "string" ? { replaces: link.replaces } : {}) };
-}
 
 export async function dayInputs(a: { siteId: string; site: SiteFacts; report: StoredReport; opportunity: Opportunity }) {
   const store = generateStore();
@@ -49,12 +40,9 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
   const known = await store.knownPages(a.siteId);
   const linksFor = (o: Opportunity): LinkTarget[] => {
     const selfUrl = o.family === "improve" ? o.targetRef : null;
-    // Issue 1391: a refresh planned to link a newer page links it first.
-    const newer = linkBackOf(o);
     const chosen: LinkTarget[] = [
       ...siteLinkTargets({ domain: site.domain, inventory, query: o.targetQuery ?? "", selfUrl }),
-      ...(newer === null ? [] : [{ source: "known" as const, url: newer.url, label: newer.title, why: { kind: "newer" as const } }]),
-      ...clusterLinkTargets(earlier).filter((target) => newer === null || urlKey(target.url) !== urlKey(newer.url)),
+      ...clusterLinkTargets(earlier),
     ];
     return [
       ...chosen,

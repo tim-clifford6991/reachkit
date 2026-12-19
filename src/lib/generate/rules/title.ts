@@ -3,7 +3,7 @@
 // question only where the search is one, no year, no banned pattern, not another page's title, the business on
 // a page that compares products, an H1 that is the title, and a meta description that is there at all.
 //
-// A planned title (a kept angle's, or an update's live page's) stands, held only to its figures: one beside a rival no
+// A planned title (a kept angle's) stands, held only to its figures: one beside a rival no
 // owner holds, and a description figure the body never states. Otherwise the writer proposes several and `pickTitle`
 // chooses by these same rules: no model judges a title. A founder's own edit is asked nothing.
 //
@@ -32,7 +32,7 @@
 import { languagePack, SHAPES } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import { TITLE } from "@/lib/config/constants";
-import type { ContentType } from "@/lib/opportunities/content-type";
+import type { WrittenType } from "@/lib/opportunities/content-type";
 import { figuresOf, numeralsOf, REGISTER_FLOOR, valuesStated } from "./figures";
 import { renderOf } from "./text";
 import type { RuleFailure } from "./types";
@@ -66,7 +66,7 @@ export interface FigureOwner {
 }
 
 export interface TitleRuleInputs {
-  type: ContentType;
+  type: WrittenType;
   /** The searches the title may lead with: D49's `searchTerm` where the market holds one, and the target query. */
   terms: readonly string[];
   /** The follow-up questions buyers were seen to ask about the target, where the pack holds them. A title may lead with one as with a search. */
@@ -410,9 +410,9 @@ export function titleFaults(title: string, a: TitleRuleInputs, heading: string =
 }
 
 /** The figures the title or its description states that no source holds, each with what the fix call is told:
- *  `traceable_numerals` reads them beside the body's. An update's live title is not read again. */
+ *  `traceable_numerals` reads them beside the body's. */
 export function titleFigures(title: string, a: TitleRuleInputs, markdown: string): { figure: string; note: string }[] {
-  const owned = a.type === "update" ? null : figureUnowned(title, a);
+  const owned = figureUnowned(title, a);
   const missing = descriptionFiguresMissing(a.description, markdown, figureReading(a));
   return [
     ...(owned === null ? [] : [{ figure: owned, note: "title: a figure beside a product's name must be one that product's own pages state, or the business's own where the title names the business too; state no figure that belongs to another" }]),
@@ -426,8 +426,8 @@ export const specificOnly = (faults: readonly TitleFault[]): boolean => faults.l
 export function checkTitle(a: { title: string; heading?: string; rule: TitleRuleInputs | null }): RuleFailure | null {
   if (a.rule === null) return null;
   const rule = a.rule;
-  // A planned title stands, and an update's live title is not read again.
-  const all: TitleFault[] = rule.planned === true || rule.type === "update" ? [] : titleFaults(a.title, rule, a.heading);
+  // A planned title stands.
+  const all: TitleFault[] = rule.planned === true ? [] : titleFaults(a.title, rule, a.heading);
   // The specific is tried for and never stops a page on its own.
   const faults = rule.settled === true && specificOnly(all) ? [] : all;
   return faults.length === 0 ? null : { rule: "title", detail: { rule: "title", faults } };

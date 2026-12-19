@@ -11,7 +11,7 @@
 //   1. **decide** — the week the weekly pass committed supplies the
 //      opportunity planned for the date (`pageForDay`, issue 1559), or
 //      nothing when the week holds none: supply is the cap. Its type is read
-//      off the row (`typeTheResearchFills`): new or an update, one of seven;
+//      off the row (`typeTheResearchFills`), one of seven;
 //   2. **context pack** — the knowledge base and the founder's answers, the
 //      market, the site's pages, its own passages and what the research step
 //      read (`pipeline/pack.ts`), inside the one `CAP_DRAFT` context;
@@ -20,15 +20,13 @@
 //
 //   * a draft the checks stopped rests in `needs_attention` (#788) and its
 //     topic rests until the site's next weekly commit;
-//   * a stopped draft, a customer's stop or an update that adds nothing over its live page does not cost its day (D26):
+//   * a stopped draft or a customer's stop does not cost its day (D26):
 //     the day's loop (`src/jobs/engine.ts`) writes the next topic (`pageForDay`), each call here being one topic's;
 //   * a short pack writes the planned page with what it holds; only a
-//     comparison with no first-hand evidence for a product it names, or an
-//     update with no live page, writes no row and rests its topic.
+//     comparison with no first-hand evidence for a product it names writes
+//     no row and rests its topic.
 //
 // `regenerateRestarted` is the customer's Regenerate carried out: the next draft tick rewrites the row for its date.
-import { EARNING, answeredQueries } from "@/lib/measure/page-reading";
-import { answeredHere } from "@/lib/opportunities/cluster";
 import { plannedTopic } from "@/lib/opportunities/plan";
 import {
   opportunityById,
@@ -37,32 +35,27 @@ import {
   restTopic,
   type Opportunity,
 } from "@/lib/opportunities";
-import { isRetarget } from "@/lib/opportunities/types";
 import type { StoredReport } from "@/lib/scan/report";
 import type { CostContext } from "@/lib/costs";
 import { PIPELINE } from "@/lib/config/constants";
-import type { KnownPage } from "@/lib/known-content/types";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
 import { intentFor } from "@/lib/opportunities/intent";
 import { openDayCost, withDraftCost } from "./cost";
 import { readRecordedRules, stops } from "./record";
 import { COLLECT, askDayResearch, dayTypes, researchFor } from "./research-queue";
-import { dayInputs, linkBackOf } from "./day-inputs";
-import { repairStructure } from "./rules/structure";
-import { addsOverLive, rivalsAnswer } from "./day-refresh";
+import { dayInputs } from "./day-inputs";
+import { rivalsAnswer } from "./day-refresh";
 import { writtenFor } from "./fix-step";
-import { urlKey, type LinkTarget } from "./links/select";
-import { withMovedLink } from "./links/moved";
+import type { LinkTarget } from "./links/select";
 import { generateDraft, lostBeforeRewrite, type GenerateOutcome } from "./pipeline";
-import type { SourcedFact } from "./pipeline/grounding";
-import { buildPack, readPack, type ContextPack, type PackLivePage, type PackMeasurements } from "./pipeline/pack";
+import { buildPack, readPack, type ContextPack, type PackMeasurements } from "./pipeline/pack";
 import { meetsStandard, researchedAs } from "./standard";
 import { generatePageFix } from "./pipeline/page-fix";
 import type { FixNote } from "./pipeline/repair";
 import type { MarketResearch } from "./pipeline/research";
 import { owedToRow, withFirstAsk } from "./interrupted";
 import { localDay } from "@/lib/scan/weekly/week";
-import { DraftDateTaken, PageStopped, generateStore, pageOf, type RestartedDraft, type SiteFacts } from "./store";
+import { DraftDateTaken, PageStopped, generateStore, type RestartedDraft, type SiteFacts } from "./store";
 import { inTest } from "./test-draft";
 import { recentFacts, storedChanges } from "@/lib/hot/detect";
 
@@ -195,8 +188,6 @@ export async function generateDayPage(a: {
       // A test draft is one page that moves no topic: its row is ended by `writeTestDraft`.
       if (inTest()) return outcome;
       await settle(outcome, opportunity.id, now, site);
-      // A committed page that adds nothing over its live version is set aside, and the day moves on as from a stop.
-      if (outcome.ok && !(await addsOverLive(outcome.draftId))) return { ok: false, because: "step_failed", draftId: outcome.draftId, step: "adds" };
       // A topic its pack cannot fill rests as a stopped one does.
       if (!outcome.ok && outcome.because === "step_failed" && outcome.draftId === null && outcome.step.startsWith("pack")) await restTopic(opportunity.id, now, { zone: site.timeZone });
       return outcome;
@@ -404,71 +395,21 @@ async function fixPage(a: PageInput, cost: CostContext): Promise<DayPageOutcome>
   return { ok: false, because: "rules", draftId: fixed.draftId, attempts: fixed.attempt };
 }
 
-/** A version's buyer questions as stored, whole pairs only. */
-const faqIn = (meta: Record<string, unknown> | null): PackLivePage["faq"] => (Array.isArray(meta?.faq) ? (meta.faq as ({ question?: unknown; answer?: unknown } | null)[]) : []).flatMap((entry) => (typeof entry?.question === "string" && typeof entry.answer === "string" ? [{ question: entry.question, answer: entry.answer }] : []));
-
-/** The page an update refreshes, as the pack holds it: ReachKit's own page live at its address (a planned refresh's
- *  row has no title), by title only where we never published there, else the site's own page as the measurement read it. */
-async function livePageOf(
-  a: PageInput,
-  opportunity: Opportunity,
-  known: readonly KnownPage[],
-  facts: readonly SourcedFact[]
-): Promise<PackLivePage | null> {
-  const url = opportunity.targetRef;
-  const key = urlKey(url);
-  const version = await generateStore().liveVersionAt(a.siteId, url);
-  const listed = known.find((page) => page.url !== null && urlKey(page.url) === key);
-  const title = version?.draft.title ?? listed?.title ?? opportunity.title ?? "";
-  const ours = version !== null ? pageOf(version.draft) : title === "" ? undefined : (await generateStore().publishedPages(a.siteId)).find((page) => page.title === title);
-  // A page of ours is refreshed from its text with what code can repair of the consistency rules repaired, never edited live.
-  const markdown =
-    (ours === undefined ? undefined : repairStructure(ours.markdown, { title: ours.title })) ?? facts.find((sourced) => urlKey(sourced.fact.url) === key)?.sourceText ?? "";
-  if (markdown.trim() === "") return null;
-  const evidence = opportunity.evidence as { shortfall?: { kind?: unknown; cause?: unknown; place?: unknown } } | undefined;
-  const linkTo = linkBackOf(opportunity);
-  // The date the live version is dated as, which a refresh that says nothing new keeps.
-  const versionMeta = (version?.draft.meta ?? null) as Record<string, unknown> | null;
-  const datedAs = version === null ? undefined : typeof versionMeta?.datedAs === "string" ? versionMeta.datedAs : version.publishedAt.toISOString();
-  const queries = answeredQueries(version?.reading), searched = await answeredHere(a.siteId, opportunity, answeredQueries(version?.reading, EARNING.section));
-  const search = evidence?.shortfall?.kind === "covered" ? readPack(versionMeta)?.target.searches[0] : undefined;
-  // A link to a page that moved is pointed at its new address in code, by the name the row records.
-  const moved = linkTo?.replaces === undefined ? markdown : withMovedLink(markdown, { from: (href) => href === linkTo.replaces, to: linkTo.url, text: linkTo.title }).markdown;
-  return {
-    url,
-    title,
-    markdown: moved,
-    why: typeof evidence?.shortfall?.kind === "string" ? evidence.shortfall.kind : null,
-    // Issue 1521: why one of ours is refreshed, which says whether it may grow.
-    ...(evidence?.shortfall?.kind === "due" && typeof evidence.shortfall.cause === "string" ? { cause: evidence.shortfall.cause } : {}),
-    ...(evidence?.shortfall?.kind === "due" && typeof evidence.shortfall.place === "number" ? { place: evidence.shortfall.place } : {}),
-    ...(datedAs === undefined ? {} : { datedAs }),
-    faq: faqIn(versionMeta),
-    ...(queries.length === 0 ? {} : { queries }), ...(searched.length === 0 ? {} : { searched }), ...(search === undefined ? {} : { search }),
-    ...(linkTo === null ? {} : { linkTo }),
-    ...(ours?.reportPassages === undefined ? {} : { reportPassages: ours.reportPassages }),
-    // The type it was first written as: an update's own pack carries its live page's.
-    ...(typeof versionMeta?.contentType === "string" ? { type: (versionMeta.pack as { live?: { type?: string } } | undefined)?.live?.type ?? versionMeta.contentType } : {}),
-  };
-}
-
 async function writePage(a: PageInput & { attempts: number; startedAt?: number }, cost: CostContext): Promise<DayPageOutcome> {
   const { site, report } = a;
   const startedAt = a.startedAt ?? Date.now();
   const opportunity = a.opportunity;
 
-  const { ruleInputs, confirmed, locale, writingVoice, writingFor, category, known, linksFor, sitePages, facts, demoPhrases, livePages } = await dayInputs(a);
+  const { ruleInputs, confirmed, locale, writingVoice, writingFor, category, linksFor, sitePages, facts, demoPhrases, livePages } = await dayInputs(a);
 
   /** Stages 1 and 2 for one opportunity: its type, then its context pack. */
   const packFor = async (o: Opportunity): Promise<{ pack: ContextPack; links: LinkTarget[]; pending?: true } | null> => {
-    // 1. Decide (code only): new or an update, and which of the seven types.
+    // 1. Decide (code only): which of the seven types.
     // The commit's stored type stands; a row with none takes the type its cached research fills, read at 0¢.
     const { type, own } = await dayTypes(a.siteId, o, new Date(), cost);
     if (type === null) return null;
     const as = researchedAs(type, own);
     const links = linksFor(o).filter((link) => link.url !== o.targetRef);
-    // A retarget keeps every live section too, whatever type its new search is written as.
-    const live = type === "update" || isRetarget(o) ? await livePageOf(a, o, known, facts) : null;
     const previousResearch = type === "research" ? await previousResearchOf(a.siteId) : null;
     // SPEC §7: the stored market changes on its topic, read at 0¢; an unreadable store cites only the page's own event.
     const day = a.publishDate ?? new Date().toISOString().slice(0, 10), recent = recentFacts(o, await storedChanges(a.siteId, day).catch(() => []), day);
@@ -493,13 +434,11 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
         report,
         sitePages,
         links,
-        live,
         pageType: pageTypeOf(o),
         previousResearch,
         now: new Date(),
         locale,
-        // An update is not held to what its own live text says.
-        livePages: livePages.filter((page) => urlKey(o.targetRef) !== urlKey(page.url)).map((page) => page.markdown),
+        livePages: livePages.map((page) => page.markdown),
       });
     // 2. Research, for the types that read public pages (`researchFor`).
     const market = await researchFor(cost, { ...a, o, type, as, own, locale, writingFor });

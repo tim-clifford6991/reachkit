@@ -4,9 +4,8 @@
 import { TAKE_DOWN } from "@/lib/config/constants";
 import type { State, TransitionRecord, UnpublishOutcome } from "../types";
 
-/** The reason a customer's take-down is recorded under. */
+/** The reasons the customer's take-down and put-back are recorded under. */
 export const TAKE_DOWN_REASON = "take_down";
-/** The reason the customer's put-back is recorded under. */
 export const PUT_BACK_REASON = "put_back";
 
 const DAY_MS = 86_400_000;
@@ -51,16 +50,17 @@ export const holdsOf = async (siteId: string) => ((stopped: ReadonlySet<string>)
 export async function holdFor(draftId: string): Promise<Hold | null> {
   try {
     const [{ publishDb }, { storedAddressesNow }] = await Promise.all([import("../db"), import("../destinations/hosted/store")]);
-    const draft = (await publishDb().from<{ site_id: string; meta: { first_edited_at?: unknown; correction?: { at?: unknown } } | null; opportunities: { family: string | null; target_ref: string | null } | null }>("drafts").select("site_id, meta, opportunities(family, target_ref)").eq("id", draftId).single()).data;
+    const draft = (await publishDb().from<{ site_id: string; meta: { first_edited_at?: unknown; correction?: { at?: unknown; from?: unknown; link?: unknown } } | null; opportunities: { family: string | null; target_ref: string | null } | null }>("drafts").select("site_id, meta, opportunities(family, target_ref)").eq("id", draftId).single()).data;
     if (draft === null) return "edited";
     const [now, stopped, live] = await Promise.all([
       storedAddressesNow(draft.site_id),
       stoppedRefreshes(draft.site_id),
-      publishDb().from<{ live_url: string; drafts: { meta: unknown; transitions: unknown } | null }>("publications").select("live_url, drafts(meta, transitions)").eq("site_id", draft.site_id).not("published_at", "is", null).not("live_url", "is", null).is("unpublished_at", null).order("published_at", { ascending: true }),
+      publishDb().from<{ draft_id: string; live_url: string; drafts: { meta: unknown; transitions: unknown } | null }>("publications").select("draft_id, live_url, drafts(meta, transitions)").eq("site_id", draft.site_id).not("published_at", "is", null).not("live_url", "is", null).is("unpublished_at", null).order("published_at", { ascending: true }),
     ]);
     if (live.error !== null) return "edited";
     const target = typeof draft.meta?.correction?.at === "string" ? draft.meta.correction.at : draft.opportunities?.family === "improve" ? draft.opportunities.target_ref : null;
     const newest = target == null ? undefined : live.data?.filter((row) => addressKey(now(row.live_url)) === addressKey(now(target))).at(-1);
+    if (draft.meta?.correction?.link !== undefined && newest?.draft_id !== draft.meta.correction.from) return "edited"; // Its words were since replaced.
     const saved = (meta: unknown) => (meta as { last_saved_at?: unknown } | null | undefined)?.last_saved_at;
     if (newest === undefined || (typeof draft.meta?.first_edited_at === "string" && saved(draft.meta) !== saved(newest.drafts?.meta))) return null;
     return holdOf({ ...newest.drafts, url: now(newest.live_url) }, stopped);

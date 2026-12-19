@@ -85,7 +85,7 @@ interface World {
 /** Stages 1 and 2 for one topic, as `writePage` runs them; a named reason where the page stops before the write. */
 function packed(w: World, o: Opportunity, as?: "documentation"): string {
   const type = as ?? o.writeAs ?? contentTypeOf(o);
-  if (type === null) return "pack";
+  if (type === null || type === "update") return "pack";
   const researched = TEMPLATES[type].research;
   const research = researched || type === "offering" ? storedAsk(w.report, [o.targetQuery ?? ""]) : NO_RESEARCH;
   const rivals = w.site.market.rivals.map((rival) => rival.domain);

@@ -14,20 +14,20 @@ import type { HostedOwnPages } from "@/lib/publish/destinations/hosted/own-page"
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
 import type { InventoryRow } from "@/lib/site-profile/types";
 import type { MarketConclusion } from "@/lib/market/infer/types";
-import type {
-  Acceptance,
-  BusinessFit,
-  Evidence,
-  Family,
-  Opportunity,
-  OpportunityStatus,
-  OpportunityType,
-  PageType,
-  PlanReason,
-  PlanWriteAs,
-  TopicSource,
-  UnreadyReason,
-  Winnability,
+import {
+  linkBackOf,
+  type Acceptance,
+  type BusinessFit,
+  type Evidence,
+  type Family,
+  type Opportunity,
+  type OpportunityStatus,
+  type OpportunityType,
+  type PageType,
+  type PlanReason,
+  type PlanWriteAs,
+  type TopicSource,
+  type UnreadyReason, type Winnability,
 } from "./types";
 import { isSourceHost } from "@/lib/market/rivals/domains";
 import { topTenRowsOf, topTensOf } from "./cluster";
@@ -475,7 +475,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
       const { data, error } = await untyped().from<OpportunityRow>("opportunities").select(COLUMNS).eq("site_id", siteId)
         .eq("status", "open").neq("family", "fix").order("created_at", { ascending: true });
       if (error) throw new Error(`opportunities.openRankable: ${error.message}`);
-      return atCurrentHost(siteId, data ?? []);
+      return atCurrentHost(siteId, (data ?? []).filter((row) => linkBackOf(row) === null));
     },
 
     async countUnused(siteId) {

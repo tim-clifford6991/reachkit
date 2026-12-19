@@ -44,7 +44,7 @@ import { TEMPLATES } from "@/lib/generate/templates";
 import { chooseVoice, voiceLength } from "@/lib/generate/voice/register";
 import type { Language } from "@/lib/locale/locales";
 import { templateQuestion } from "@/lib/market/questions/template";
-import type { ContentType } from "@/lib/opportunities/content-type";
+import type { WrittenType } from "@/lib/opportunities/content-type";
 import { proofLedger } from "../page/ledger";
 import { appendSpend } from "../spend-log.mjs";
 import { judgePair, type JudgeSpend, type PairVerdict } from "./judge";
@@ -67,7 +67,7 @@ interface ProofSite {
   /** Used where no stored panel run holds the site. */
   name?: string;
   category?: string;
-  type: ContentType;
+  type: WrittenType;
   /** The page's target; absent, the site's best-fitting stored search. */
   target?: string;
   questions?: string[];
@@ -164,7 +164,6 @@ function packFor(site: ProofSite, panel: PanelSite | null, facts: ContextPack["f
     questions: asked.slice(0, 8),
     voice: chooseVoice({ setting: null, voiceText: null, category, question, type: site.type, language: site.language }),
     measurements: null,
-    live: null,
     adds: { claims: [], short: false },
     missing: [],
   };

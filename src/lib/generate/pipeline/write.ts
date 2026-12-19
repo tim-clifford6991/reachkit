@@ -16,7 +16,7 @@
 // the response is ever logged. The ceiling is read before each call; a call
 // the page cannot afford is `not_attempted`, never a rule that failed.
 import { z } from "zod";
-import { HEADING_GAPS, RESEARCH, TITLE, VOICE, WRITE_AIM_MAX_WORDS } from "@/lib/config/constants";
+import { RESEARCH, TITLE, VOICE, WRITE_AIM_MAX_WORDS } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
 import type { Tier } from "@/lib/llm/tiers";
@@ -94,7 +94,7 @@ const ANSWER_SCHEMA = z.strictObject({
   sections: listOrText("sections", SECTIONS),
   closing: z.string(),
   faq: listOrText("faq", FAQ),
-  /** An update's note of what changed, in one sentence; empty otherwise. */
+  /** Always empty. */
   updated: z.string(),
 });
 const FREE_SCHEMA = ANSWER_SCHEMA.extend({ sections: listOrText("sections", z.array(z.strictObject({ ...SECTION, from: FROM }))) });
@@ -258,10 +258,6 @@ const CORRECTIONS_RULE =
 const OWN_DATA_RULE =
   "`pack.ownData` is this business's own measurement. State it once, in one sentence of your own in the section it fits best, as our measurements with its date and its figures exactly as `passage` gives them. Say only what was measured: never what it proves, causes or will lead to, and never who else measured it.";
 
-/** What a growing refresh may add. */
-const GAPS_TASK =
-  `\`pack.gaps\` are subtopics the pages ranked above this one cover, or searches Google already shows it for, that it does not answer. Add at most ${HEADING_GAPS.sectionsMax} new sections, each on one of them: headed by that gap's \`heading\`, worded as a reader asks it, placed where it fits among the live sections, written only from the \`pack.claims\` whose \`url\` is in that gap's \`claims\`, and linking at least one of those urls. On a gap whose heading is one of \`pack.live.queries\`, head its section with that search as the question a searcher asks. Add none on a gap those claims give nothing to say about, and say in \`updated\` which sections were added.`;
-
 /** SPEC §6 *Where topics come from*: the competitor a question's `ai_gap` row was found winning, which research reads first. */
 export function competitorOf(o: Pick<Opportunity, "evidence">): string | null {
   return o.evidence.family === "write" ? (o.evidence.win?.competitor ?? null) : null;
@@ -310,7 +306,7 @@ function lengthTask(a: WriteInputs): string {
   const { floor, ceiling } = a.length;
   // Asked for what one call's output holds, so the first write is never cut off, in shares of the sections the page will have.
   const target = Math.max(floor, Math.min(a.length.target ?? Math.round((floor + ceiling) / 2), a.free === true ? ceiling : WRITE_AIM_MAX_WORDS));
-  const counted = a.pack.type === "update" ? "The page's sections together — the short answer and the takeaways are not counted —" : "The page's body — the short answer, the takeaways and every section together —";
+  const counted = "The page's body — the short answer, the takeaways and every section together —";
   const table = tableOf(a);
   const sections = Math.max(1, a.template.sections.reduce((sum, slot) => sum + (table !== null && slot.key === "option" ? table.options.length : table !== null && slot.key === "baseline" ? Number(table.baseline !== null) : (slot.repeat?.min ?? 1)), 0));
   const each = a.length.each ?? (floor > 0 ? Math.round(target / sections) : Math.round((AIM * ceiling) / sectionBounds(a.template).max));
@@ -334,18 +330,7 @@ function taskFor(a: WriteInputs): string {
       : faq.max === 0
       ? "`faq` is empty: no buyer question this pack can answer was asked, so the page carries none."
       : `\`faq\`: ${faq.min} to ${faq.max} questions, each one of \`pack.questions\` as the buyer asked it, tidied into a sentence, those the headings do not already ask first, and never a question about the business, its product or this site; each answer is two or three sentences and opens as a section's \`body\` does; code prints them as a section of the page.`,
-    a.pack.type === "update"
-      ? a.pack.live?.linkTo?.replaces !== undefined
-        ? "`pack.live` is the page as it is live, its link to a page that moved already pointed in code at that page's new address (`pack.live.linkTo.url`) and named `pack.live.linkTo.title`. Return every section of it under its own heading, as it stands, that link included. Change nothing else, and say in `updated`, in one sentence, that a link now points at the page's new address."
-        : a.pack.live?.linkTo !== undefined
-        ? "`pack.live` is the page as it is live. Return every section of it under its own heading, as it stands. Add exactly one sentence, in the section that speaks most to it, that links `pack.live.linkTo.url` with link text naming what that newer page covers (`pack.live.linkTo.title`); the sentence states no figure and no fact that is not in `pack`. Change nothing else, and say in `updated`, in one sentence, that a link to the newer page was added."
-        : [
-            "`pack.live` is the page as it is live. Return every section of it under its own heading; rewrite only a section a fact in `pack` changes, and say in `updated`, in one sentence, what changed.",
-            // Issue 1521: the answer box moves only with the answer.
-            "Return the live page's short answer (its `:::answer` box) word for word unless a fact in `pack` changes the answer to `pack.target.question`; then rewrite it to the new answer.",
-            ...(a.pack.gaps === undefined ? [] : [GAPS_TASK]),
-          ].join(" ")
-      : "`updated` is empty.",
+    "`updated` is empty.",
     ...(a.free === true ? [`Each section's \`from\` is the \`url\` of each \`pack.facts\` entry its body states, exactly as given, each url once and at most ${FROM_MAX}; empty where it states none.`] : []),
     "`rules` hold throughout, and `honesty` says how this business appears on the page.",
   ].join(" ");
@@ -376,7 +361,7 @@ function inputFor(a: WriteInputs, extra: Record<string, unknown> = {}): Record<s
       ...((a.pack.corrections ?? []).length === 0 ? [] : [CORRECTIONS_RULE]),
       ...(a.pack.ownData === undefined ? [] : [OWN_DATA_RULE]),
       ...(a.pack.voice === undefined ? [] : voiceRules(a.pack.voice)),
-      ...(a.pack.type === "qa" || a.pack.type === "update" || a.pack.questions.length === 0 ? [] : [ASKED_HEADINGS_RULE]),
+      ...(a.pack.type === "qa" || a.pack.questions.length === 0 ? [] : [ASKED_HEADINGS_RULE]),
       ...(table === null ? [WRITTEN_TABLE_RULE] : [BUILT_TABLE_RULE, COUNTED_OPTIONS_RULE]),
       ...(table !== null && table.options.length < RESEARCH.optionsAim ? [fewOptionsRule(table.options.length)] : []),
       ...(unpriced.length === 0 ? [] : [UNPRICED_RULE]),

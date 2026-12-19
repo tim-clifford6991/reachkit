@@ -13,7 +13,6 @@ import { googleRead, readingOf, type PageReading } from "@/lib/measure/page-read
 import type { Candidate } from "./derive/candidate";
 import { pastRefreshFloor } from "./derive/known";
 import { persist } from "./derive/persist";
-import { assessReadiness } from "./readiness";
 import { COLUMNS, opportunityStore, readOpportunity, untyped, type OpportunityRow } from "./store";
 import { FAMILY_OF, isOwnRefresh, isRetarget, type Evidence, type Opportunity, type RefreshCause } from "./types";
 export { addressKey };
@@ -185,13 +184,6 @@ export function unheld(pages: readonly OwnLivePage[], candidates: readonly Candi
   return candidates.filter((candidate) => !theirs.has(addressKey(candidate.targetRef ?? "")));
 }
 
-/** Writes rows planned between Mondays and assesses them at once, so their own week can see them; a failed read leaves them `not_assessed` for Monday. */
-export async function persistAssessed(siteId: string, candidates: readonly Candidate[], at: Date): Promise<number> {
-  const { created } = await persist({ candidates });
-  if (created.length > 0) await assessReadiness(siteId, { at, now: at, only: new Set(created.map((row) => row.id)) }).catch((error: unknown) => console.error(JSON.stringify({ event: "refresh_assess_failed", siteId, message: String(error) })));
-  return created.length;
-}
-
 /** When the page at `url` goes live, the nearest older live pages are each planned a refresh linking it; returns the
  *  rows added. It never throws: a page that went live is live whether or not its neighbours could be read. */
 export async function planLinkBacks(a: { siteId: string; url: string; at: Date }): Promise<number> {
@@ -201,7 +193,7 @@ export async function planLinkBacks(a: { siteId: string; url: string; at: Date }
     // A refresh whose version is live is finished; a queued one would hold the page's one open place forever.
     for (const { row } of pages) if (row.status === "queued" && isOwnRefresh(row)) await store.markDone(row.id);
     if (pages.length < 2) return 0;
-    return await persistAssessed(a.siteId, unheld(pages, linkBackCandidates(pages, a.url, a.at)), a.at);
+    return (await persist({ candidates: unheld(pages, linkBackCandidates(pages, a.url, a.at)) })).created.length;
   } catch (error) {
     console.error(JSON.stringify({ event: "link_back_plan_failed", siteId: a.siteId, message: String(error) }));
     return 0;

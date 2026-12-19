@@ -91,8 +91,7 @@ function hostOf(href: string): string | null {
  *  the grader and the writer cannot hold different ones. */
 export function targetOf(type: OpportunityType, query: string): { floor: number; ceiling: number; kind: string } | null {
   const kind = contentTypeOf({ type, targetQuery: query });
-  const range = kind === null ? null : lengthRangeFor(TEMPLATES[kind]);
-  return kind === null || range === null ? null : { ...range, kind };
+  return kind === null || kind === "update" ? null : { ...lengthRangeFor(TEMPLATES[kind]), kind };
 }
 
 export interface Checklist {

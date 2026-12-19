@@ -61,12 +61,12 @@ function rivals(pack: ContextPack): (claim: ContextPack["claims"][number]) => bo
     (priced && (named.some((name) => names(claim.passage, name)) || /[$€£¥]/.test(claim.passage) || SHAPES.price.test(claim.passage.toLowerCase())));
 }
 
-/** A title's figure describes the page, so the business's own words count only on the page that sells or refreshes them. */
+/** A title's figure describes the page, so the business's own words count only on the page that sells them. */
 function evidenceOf(pack: ContextPack): string[] {
   // A rival's plan or price line is the rival's, never this page's specific; nor is a figure nobody can date.
   const rival = rivals(pack);
   const claims = pack.claims.filter((claim) => !rival(claim) && claim.secondHand !== true && !undatedTimely(claim)).map((claim) => claim.passage);
-  return pack.type === "offering" || pack.type === "update" ? [...pack.facts.map((fact) => fact.passage), ...claims, ...packStatements(pack)] : claims;
+  return pack.type === "offering" ? [...pack.facts.map((fact) => fact.passage), ...claims, ...packStatements(pack)] : claims;
 }
 
 export function titleRuleFor(pack: ContextPack, page: TitledPage): TitleRuleInputs {
@@ -113,7 +113,7 @@ export function titleRuleFor(pack: ContextPack, page: TitledPage): TitleRuleInpu
     ].join("\n"),
     year: new Date(pack.builtAt).getUTCFullYear(),
     titles: pack.pages.flatMap((each) => text(each.title)),
-    ...(plannedTitle(pack) === null ? {} : { planned: true as const }),
+    ...(plannedTitle(pack) === null && pack.refreshed !== true ? {} : { planned: true as const }),
     description: page.description,
     ...(pack.locale === undefined ? {} : { language }),
     ...(pack.hot === true ? { hot: true as const } : {}),
@@ -141,21 +141,19 @@ export function floorTitle(pack: ContextPack): string | null {
   return titles.find((title) => [...title].length >= TITLE.chars.min && [...title].length <= TITLE.chars.max && closestTitle(title, rule.titles) === null) ?? null;
 }
 
-/** The title the row was planned with: an update's live page's, else its kept angle's, which is the page's question,
+/** The title the row was planned with: its kept angle's, which is the page's question,
  *  held only to a title's maximum, since This Week already shows it. `null` where the row holds none. */
-export function plannedTitle(pack: Pick<ContextPack, "type" | "live" | "target">): string | null {
-  if (pack.type === "update") return text(pack.live?.title)[0] ?? null;
+export function plannedTitle(pack: Pick<ContextPack, "target">): string | null {
   const planned = pack.target.promise === undefined ? "" : undated(pack.target.question.trim());
   return planned !== "" && [...planned].length <= TITLE.chars.max ? planned : null;
 }
 
 /** The page's title as the reader sees it, cased first so the rules judge that text and the row stores it: the planned
- *  title where the row holds one (an update's is code's live title with its year moved, `compose.ts` `liveTitle`, never
- *  the writer's), else the pick among the writer's titles and the floor. */
+ *  title where the row holds one, else the pick among the writer's titles and the floor. */
 export function pickCased(pack: ContextPack, proposed: readonly string[], page: TitledPage): ReturnType<typeof pickTitle> {
   const cased = (title: string): string => pageTitle(title, pack.locale?.language);
   const planned = plannedTitle(pack);
-  if (planned !== null) return { chosen: cased(pack.type === "update" ? (proposed[0] ?? planned) : planned), candidates: [] };
+  if (planned !== null) return { chosen: cased(planned), candidates: [] };
   const floor = floorTitle(pack);
   return pickTitle(proposed.map(cased), titleRuleFor(pack, page), floor === null ? null : cased(floor));
 }
@@ -171,9 +169,9 @@ function figuresOf(pack: ContextPack): string[] {
 }
 
 /** The figures a title states that are the business's own promise, offer or price: a promise figure is never a
- *  title's specific on a page that does not sell it (owner OR4, 2026-10-31). Empty on an offering page or an update. */
+ *  title's specific on a page that does not sell it (owner OR4, 2026-10-31). Empty on an offering page or a live page an earlier rule refreshed. */
 export function promiseFigures(title: string, pack: ContextPack): string[] {
-  if (pack.type === "offering" || pack.type === "update") return [];
+  if (pack.type === "offering" || pack.refreshed === true) return [];
   const knowledge = pack.profile?.knowledge;
   const own = [
     ...(pack.profile?.promises ?? []),

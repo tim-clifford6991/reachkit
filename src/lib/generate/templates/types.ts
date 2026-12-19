@@ -7,7 +7,7 @@
 // the blocks check (`../rules/blocks.ts`) and the pack (`../pipeline/pack.ts`)
 // — so the page a writer is asked for and the page the checks hold it to are
 // one description. Nothing here is a customer-facing sentence.
-import type { ContentType } from "@/lib/opportunities/content-type";
+import type { WrittenType } from "@/lib/opportunities/content-type";
 
 export interface TemplateSection {
   /** The section's handle, recorded with the page (`drafts.meta.sections`). */
@@ -58,10 +58,6 @@ export type PackRequirement =
   | { need: "buyer_questions"; min: number }
   /** Web results published inside `days`, each with its date and a claim. */
   | { need: "recent_results"; min: number; days: number }
-  /** The live page's text and recorded facts. */
-  | { need: "live_page" }
-  /** A fact the live page does not already state. */
-  | { need: "new_fact"; min: number }
   /** No template's: on a "vs" between rivals that leaves out the business,
    *  a claim about each rival off its own site, a study or a primary source. */
   | { need: "rival_evidence" };
@@ -71,7 +67,7 @@ export type PackRequirement =
 export type PackNeed = PackRequirement["need"] | "facts_few";
 
 export interface Template {
-  type: ContentType;
+  type: WrittenType;
   /** What a page of this type must do, in one sentence. */
   for: string;
   /** How its `<title>` reads: D51's formulas, one of which it follows. */
@@ -91,10 +87,8 @@ export interface Template {
     /** Every repeated section carries a date and a link to its source. */
     datedSources?: boolean;
   };
-  /** Words of body text. An update keeps within a share of its live page;
-   *  one that may add sections grows up to `grownShare` (issue 1521).
-   *  A new page's `target` is what it aims at; `kept` and `keptAim` are a kept product page's own row (owner, 2026-11-17, #2722). */
-  length: { floor: number; target: number; ceiling: number; kept?: number; keptAim?: { floor: number; target: number } } | { withinShareOfLive: number; grownShare?: number };
+  /** Words of body text. A page's `target` is what it aims at; `kept` and `keptAim` are a kept product page's own row (owner, 2026-11-17, #2722). */
+  length: { floor: number; target: number; ceiling: number; kept?: number; keptAim?: { floor: number; target: number } };
   /** Whether stage 2 reads public pages for this type. */
   research: boolean;
   /** The independent pages its body is asked to cite (`sourcesNeed`): a brief ask, a reserved room and a warning, never a stop. */
@@ -109,6 +103,6 @@ export interface Template {
  * beside the house rules. English is the templates as they are written.
  */
 export interface TemplateWords {
-  titles: Readonly<Record<ContentType, { titles: readonly string[]; titleNever?: string }>>;
+  titles: Readonly<Record<WrittenType, { titles: readonly string[]; titleNever?: string }>>;
   rules: readonly string[];
 }

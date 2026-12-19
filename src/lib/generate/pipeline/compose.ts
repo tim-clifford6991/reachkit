@@ -23,7 +23,6 @@
 // Deterministic, no I/O.
 import { PAGE_BLOCKS, TITLE } from "@/lib/config/constants";
 import { FACT_LABEL_RE } from "../rules/blocks";
-import { subtopicOf } from "../rules/gaps";
 import { numeralsOf } from "../rules/figures";
 import { SENTENCE_END_RE, isQuestionShaped, renderOf, sourceBlocksOf } from "../rules/text";
 import { countedIn } from "../rules/title";
@@ -42,9 +41,6 @@ export interface TidyInputs {
   /** Each passage with the page it was read from, so a pull-quote of one that came back without its link is given it
    *  (SPEC §7, 2026-09-29, D5: "renders as a quotation with a small link to its source"). */
   sources?: readonly { passage: string; url: string }[];
-  /** An update's live page and the current year (D51): the page keeps the live title, and its year moves only where the body changed. */
-  live?: { title: string; markdown: string; year: number; faq?: readonly FaqEntry[] };
-  /** A retarget's live page, whose every section stands as an update's does, under the new search's title. */ kept?: string;
   /** Which of the titles the writer proposed is the page's (issue 1389), told the page they are for. Absent, it is the first. */
   pickTitle?: (proposed: readonly string[], on: { description: string; sections: readonly LaidSection[] }) => string;
   /** What the business does not claim, taken out of each proposed title and the description (`unclaimedSuperlatives`). Absent, nothing is. */
@@ -295,10 +291,9 @@ function sectionBody(body: string, heading: string): string {
     .trim();
 }
 
-/** The buyer questions as stored: whole pairs, tidied, the first six, an update's live ones first. Fewer than three is the structure rule's to refuse. */
-export function faqOf(entries: readonly FaqEntry[], live: readonly FaqEntry[] = []): FaqEntry[] {
-  const holds = (one: FaqEntry) => (other: FaqEntry): boolean => lower(one.question) === lower(other.question);
-  return [...live.map((own) => entries.find(holds(own)) ?? own), ...entries.filter((entry) => !live.some(holds(entry)))]
+/** The buyer questions as stored: whole pairs, tidied, the first six. Fewer than three is the structure rule's to refuse. */
+export function faqOf(entries: readonly FaqEntry[]): FaqEntry[] {
+  return entries
     .map((entry) => ({ question: tidyText(collapse(entry.question)), answer: tidyText(collapse(entry.answer)) }))
     .filter((entry) => entry.question !== "" && entry.answer !== "")
     .slice(0, PAGE_BLOCKS.faq.max);
@@ -396,72 +391,8 @@ export function fitDescription(text: string, answer: string): string {
   return collapse(renderOf(answer)).split(SENTENCE_END_RE).find(fits) ?? clause ?? text;
 }
 
-/** The heading of the sources list code writes, in each language. */
-const SOURCES_HEADING_RE = /^(?:sources|references|quellen)$/i;
-
-/** Whether an update says something the live page does not: a section
- *  that no longer reads as the live page has it, one it does not head, or
- *  one of its sections left out (issue 1521). The words a reader meets, so a
- *  link or a line break is not a change. */
-function changesLive(live: NonNullable<TidyInputs["live"]>, sections: readonly { heading: string; body: string }[]): boolean {
-  const stands = lower(renderOf(live.markdown));
-  const headed = [...live.markdown.matchAll(/^[ \t]*##[ \t]+(.+?)[ \t]*$/gm)].map((match) => lower(match[1] ?? ""));
-  const heads = new Set(sections.map((section) => lower(section.heading)));
-  return (
-    sections.some((section) => !headed.includes(lower(section.heading)) || !stands.includes(lower(renderOf(section.body)))) ||
-    headed.some((heading) => !heads.has(heading) && !SOURCES_HEADING_RE.test(heading))
-  );
-}
-
-/** An update's title (D51): the live page's own, its year moved to this one
- *  only where a section no longer reads as the live page has it. Code's floor title takes its place where it breaks the title rule. */
-function liveTitle(live: NonNullable<TidyInputs["live"]>, changed: boolean): string {
-  return changed ? live.title.replace(/\b20\d\d\b/g, String(live.year)) : live.title;
-}
-
-const ANSWER_BOX_RE = /^[ \t]*:::answer[ \t]*\n([\s\S]*?)\n[ \t]*:::[ \t]*$/m;
-const TAKEAWAYS_BOX_RE = /^[ \t]*:::takeaways[ \t]*\n([\s\S]*?)\n[ \t]*:::[ \t]*$/m;
-
-/** The live page's short answer, takeaways and closing line as they stand
- *  (issue 1521), or `null` for a page written before it carried both boxes.
- *  The closing line is its last paragraph: only the sources list follows. */
-export function liveLead(markdown: string): { answer: string; takeaways: string[]; closing: string } | null {
-  const answer = ANSWER_BOX_RE.exec(markdown)?.[1]?.trim();
-  const box = TAKEAWAYS_BOX_RE.exec(markdown)?.[1];
-  if (answer === undefined || answer === "" || box === undefined) return null;
-  const takeaways = box
-    .split("\n")
-    .map((line) => line.replace(/^[ \t]*[-*+][ \t]+/, "").trim())
-    .filter((line) => line !== "");
-  const paragraphs = sourceBlocksOf(markdown.replace(ANSWER_BOX_RE, "").replace(TAKEAWAYS_BOX_RE, "")).filter(
-    (block) => !/^[ \t]*(?:#|[-*+][ \t]|\d+[.)][ \t]|\||:::|```)/.test(block.raw)
-  );
-  return { answer, takeaways, closing: paragraphs.at(-1)?.raw.trim() ?? "" };
-}
-
-/** A body's numbered items, bulleted items and table rows: an update keeps at least as many of each as its live section. */
-const itemsOf = (body: string): number[] => [/^\d+[.)]\s/, /^[ \t]*[-*+]\s/, /^[ \t]*\|/].map((kind) => body.split("\n").filter((line) => kind.test(line)).length);
-/** The live page's H2 sections, its sources list left out and its closing line taken off the last. */
-export const liveSections = (markdown: string, closing = liveLead(markdown)?.closing ?? ""): { heading: string; body: string }[] =>
-  markdown.split(/^[ \t]*##[ \t]+/m).slice(1).flatMap((chunk) => {
-    const [first = "", ...rest] = chunk.split("\n"), heading = first.trim(), body = rest.join("\n").trim();
-    return SOURCES_HEADING_RE.test(heading) ? [] : [{ heading, body: closing !== "" && body.endsWith(closing) ? body.slice(0, -closing.length).trim() : body }];
-  });
-
-/** An update never says less than its live page, Search Console or not: a live section no draft heading holds, or one listing more, stands as it is live. */
-function withLiveKept<T extends { key: string; heading: string; body: string }>(sections: T[], live: string | undefined): (T | { key: string; heading: string; body: string; from?: string[] })[] {
-  const out: (T | { key: string; heading: string; body: string; from?: string[] })[] = [...sections], taken = new Set<object>(), free = (match: (heading: string) => boolean) => out.findIndex((section) => !taken.has(section) && match(section.heading));
-  const owns = live === undefined ? [] : liveSections(live), heads = new Set(owns.map((own) => lower(own.heading)));
-  let after = -1;
-  for (const own of owns) {
-    // Half the live heading's words keep it reworded, from a heading no other live one is or holds: "ReachKit offer" never stands for "Profound offer".
-    const words = subtopicOf(own.heading), holds = (heading: string) => !heads.has(lower(heading)) && ((w) => words.size > 0 && [...words].filter((word) => w.has(word)).length * 2 >= words.size)(subtopicOf(heading));
-    const at = ((exact) => (exact === -1 ? free(holds) : exact))(free((heading) => lower(heading) === lower(own.heading))), held = out[at];
-    if (held === undefined) out.splice(++after, 0, { key: "live", ...own });
-    else taken.add((out[(after = at)] = itemsOf(own.body).some((count, kind) => itemsOf(held.body)[kind]! < count) ? { ...held, body: own.body } : held));
-  }
-  return out;
-}
+/** How many numbered items a body lists. */
+const stepsOf = (body: string): number => body.split("\n").filter((line) => /^\d+[.)]\s/.test(line)).length;
 
 /** One section as the page carries it, recorded with the row (`drafts.meta.sections`) so the blocks check knows which
  *  heading is which of the template's sections. */
@@ -481,11 +412,6 @@ export interface LaidPage {
   closing: string;
   faq: FaqEntry[];
   sections: LaidSection[];
-  /** An update's note of what changed; empty otherwise. */
-  updated: string;
-  /** Issue 1521: an update that says nothing the live page does not. It keeps the live short answer, takeaways and
-   *  closing line, and its dates (as issue 1507). `false` on every other page. */
-  kept: boolean;
 }
 
 /** A passage that reads as a sentence on its own: it ends as one and opens on no label ("Your part: …"). */
@@ -514,8 +440,7 @@ function withTitleFigure(takeaways: string[], title: string, near: string, sourc
 /**
  * The page, laid out from the writer's parts in the template's order (SPEC §7, D42: "one fixed template each"): the
  * short-answer box, the takeaways, then each section under its heading — the template's sections in turn, a repeated one
- * as often as the writer returned it up to its most, and a section whose key the template does not have left out. An
- * update keeps the order the writer returned, which is the live page's.
+ * as often as the writer returned it up to its most, and a section whose key the template does not have left out.
  *
  * `closing` is returned apart from the body because the page's links are settled over the body first
  * (`../links/apply.ts` may append the chosen pages the text did not reach), and the closing line is its last word after that.
@@ -526,12 +451,12 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
   const written = parts.sections.filter((section) => section.body.trim() !== "" && section.heading.trim() !== "");
   // E10: steps a section may leave out stand only where they are as many as the template's least.
   const short = (slot: Template["sections"][number], body: string): boolean =>
-    slot.block === "steps" && slot.repeat?.min === 0 && itemsOf(body)[0]! < (template.blocks.steps?.min ?? 0);
+    slot.block === "steps" && slot.repeat?.min === 0 && stepsOf(body) < (template.blocks.steps?.min ?? 0);
   const ordered = template.sections.flatMap((slot) =>
     written.filter((section) => slotKey(section.key) === slot.key && !short(slot, section.body)).slice(0, slot.repeat?.max ?? 1)
   );
   const seen = new Set<string>();
-  const sections = withLiveKept(ordered.flatMap((section) => {
+  const sections = ordered.flatMap((section) => {
     const heading = headingOf(section.heading, proper, cased);
     const key = lower(heading);
     if (heading === "" || seen.has(key)) return [];
@@ -539,29 +464,23 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
     const slot = slotKey(section.key);
     const body = sectionBody(section.body, heading);
     return [{ key: slot, heading, body: slot === "business" ? withPromisesAtMost(body, a.promises) : body, from: section.from }];
-  }), a.live?.markdown ?? a.kept);
-  // Issue 1521: an update keeps its live short answer where nothing it says changed; the writer rewrites it only where the answer did.
-  const changed = a.live !== undefined && changesLive(a.live, sections.map((section) => ({ heading: section.heading, body: tidy(section.body, a) })));
-  const kept = a.live === undefined || changed ? null : liveLead(a.live.markdown);
-  const listed = (kept?.takeaways ?? parts.takeaways)
+  });
+  const listed = parts.takeaways
     .map((item) => tidyText(oneLine(item)))
     .filter((item) => item !== "")
     .slice(0, PAGE_BLOCKS.takeaways.max);
-  const box = kept === null ? answerBox(parts.answer) : `:::answer\n${kept.answer}\n:::`;
+  const box = answerBox(parts.answer);
   const text = sections.map((section) => `## ${section.heading}${section.body === "" ? "" : `\n\n${section.body}`}`);
   const cleaned = (text: string): string => recased(sentenceCase(tidyText(collapse(text)), proper), cased);
   const unclaimed = a.unclaimed ?? ((line: string) => line);
-  const description = fitDescription(tidyText(collapse(unclaimed(parts.description))), kept?.answer ?? parts.answer);
+  const description = fitDescription(tidyText(collapse(unclaimed(parts.description))), parts.answer);
   const laid = sections.map(({ key, heading, body, from }) => {
-    const items = itemsOf(body)[0]!;
+    const items = stepsOf(body);
     return { key, heading, ...(items > 1 ? { items } : {}), ...(from === undefined ? {} : { from }) };
   });
   const proposed = parts.titles.map((each) => cleaned(unclaimed(each))).filter((each) => each !== "");
-  const title =
-    a.live === undefined
-      ? (a.pickTitle?.(proposed, { description, sections: laid }) ?? proposed[0] ?? "")
-      : (a.pickTitle?.([liveTitle(a.live, changed)], { description, sections: laid }) ?? liveTitle(a.live, changed));
-  const takeaways = kept === null ? withTitleFigure(listed, title, [box, ...listed, text[0] ?? ""].join("\n"), a.sources ?? []) : listed;
+  const title = a.pickTitle?.(proposed, { description, sections: laid }) ?? proposed[0] ?? "";
+  const takeaways = withTitleFigure(listed, title, [box, ...listed, text[0] ?? ""].join("\n"), a.sources ?? []);
   const lead = [box, `:::takeaways\n${takeaways.map((item) => `- ${item}`).join("\n")}\n:::`];
   return {
     body: {
@@ -573,7 +492,7 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
       description,
       bodyMarkdown: `${lead.join("\n\n")}\n\n${tidy(text.join("\n\n"), a)}`,
     },
-    closing: kept === null ? tidyText(oneLine(parts.closing)) : kept.closing,
+    closing: tidyText(oneLine(parts.closing)),
     // D42, Q&A: the page's own questions are its FAQ data, and it stores no
     // others — each question with the paragraph that answers it.
     faq:
@@ -582,9 +501,7 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
             .filter((section) => section.key === "question")
             .map((section) => ({ question: section.heading, answer: openingOf(section.body) }))
             .filter((entry) => entry.answer !== "")
-        : faqOf(parts.faq, a.live?.faq).slice(0, template.blocks.faq.max),
+        : faqOf(parts.faq).slice(0, template.blocks.faq.max),
     sections: laid,
-    updated: kept === null ? tidyText(oneLine(parts.updated)) : "",
-    kept: kept !== null,
   };
 }
