@@ -1,4 +1,4 @@
--- supabase/migrations/20261219010000_fact_changes_offering_rival.sql
+-- supabase/migrations/20261219010000_sites_content_fact_changes_kinds.sql
 --
 -- SPEC §7 *A fact the business changed* (owner, 2026-12-18, 2026-12-19): a set may be a product, fact or answer by its own
 -- words (`offering`) or a claim about a competitor our page may not make (`rival`), beside a price and a count.
