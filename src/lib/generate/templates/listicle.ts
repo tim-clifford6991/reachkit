@@ -32,11 +32,11 @@ export const listicle: Template = {
   for: "Help a buyer choose among options, with this business as an honest row: what the options are, what distinguishes them, and which case each one suits.",
   // D51: a listicle, a comparison of named products, or an alternatives page.
   titles: [
-    "{N} best {term} for {audience} ({year})",
-    "{A} vs {B} ({year}): {the price or number from pack that separates them}",
+    "{N} best {term} for {audience}",
+    "{A} vs {B}: {the price or number from pack that separates them}",
     // D50: where the search names two rivals, this business is the third.
-    "{A} vs {B} vs {this business} ({year}): {the price or number from pack that separates them}",
-    "{N} {rival} alternatives for {audience} ({year})",
+    "{A} vs {B} vs {this business}: {the price or number from pack that separates them}",
+    "{N} {rival} alternatives for {audience}",
   ],
   titleNever: "Never name this business as \"#1\" or \"best\".",
   sections: [

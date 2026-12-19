@@ -219,9 +219,6 @@ export const TITLE = Object.freeze({
   /** Token overlap with a title the site has published or planned. */
   overlapMax: 0.8,
   description: { min: 120, max: 155 },
-  /** The types whose title may carry the current year. A comparison and an
-   *  alternatives page are listicles (D42). */
-  yearTypes: ["listicle", "research", "insights"],
   banned: [
     "questions, answered",
     "buyer questions",

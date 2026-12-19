@@ -11,7 +11,7 @@ import { briefLinesOf } from "../rules/brief-lines";
 import { topicWords } from "../rules/gaps";
 import { namedRivals } from "../rules/rivals";
 import { numeralsOf } from "../rules/figures";
-import { addedNames, asksQuestion, closestTitle, countedIn, names, pickTitle, withoutSerials, type TitleRuleInputs } from "../rules/title";
+import { addedNames, asksQuestion, carriesYear, closestTitle, countedIn, names, pickTitle, undated, withoutSerials, type TitleRuleInputs } from "../rules/title";
 import { undatedTimely } from "./claims";
 import { ownCapitals, recased } from "./compose";
 import { packStatements, type ContextPack } from "./pack";
@@ -99,7 +99,7 @@ export function titleRuleFor(pack: ContextPack, page: TitledPage): TitleRuleInpu
   const sectionCounts = serp.filter((title) => countedIn(title) !== null).length >= 2 ? [counts.get("question") ?? 0, counts.get("steps") ?? 0, ...listed] : [];
   return {
     type: pack.type,
-    terms: [...new Set([...searches, pack.target.question])],
+    terms: [...new Set([...searches, pack.target.question].map(undated))],
     follow: pack.questions,
     asks: (searches.length === 0 ? [pack.target.question] : searches).some((search) => asksQuestion(search, language)),
     // A rival's name is a title's detail only on the page that compares
@@ -133,12 +133,11 @@ function casedAsPack(term: string, pack: ContextPack, rule: TitleRuleInputs): st
 }
 
 /** The title code builds at 0¢, picked only where every writer title stops the page: the first of the searches that
- *  fits a title's length and reads unlike the site's titles, cased as the pack cases it, with the year on a type that
- *  carries one. `null` where none does. */
+ *  fits a title's length and reads unlike the site's titles, cased as the pack cases it and
+ *  with no year. `null` where none does. */
 export function floorTitle(pack: ContextPack): string | null {
   const rule = titleRuleFor(pack, { description: "" });
-  const dated = (TITLE.yearTypes as readonly string[]).includes(pack.type);
-  const titles = rule.terms.map((term) => (dated ? `${casedAsPack(term, pack, rule)} (${rule.year})` : casedAsPack(term, pack, rule)));
+  const titles = rule.terms.filter((term) => !carriesYear(term)).map((term) => casedAsPack(term, pack, rule));
   return titles.find((title) => [...title].length >= TITLE.chars.min && [...title].length <= TITLE.chars.max && closestTitle(title, rule.titles) === null) ?? null;
 }
 
@@ -146,7 +145,7 @@ export function floorTitle(pack: ContextPack): string | null {
  *  held only to a title's maximum, since This Week already shows it. `null` where the row holds none. */
 export function plannedTitle(pack: Pick<ContextPack, "type" | "live" | "target">): string | null {
   if (pack.type === "update") return text(pack.live?.title)[0] ?? null;
-  const planned = pack.target.promise === undefined ? "" : pack.target.question.trim();
+  const planned = pack.target.promise === undefined ? "" : undated(pack.target.question.trim());
   return planned !== "" && [...planned].length <= TITLE.chars.max ? planned : null;
 }
 
@@ -194,14 +193,12 @@ export function titleBrief(pack: ContextPack): Record<string, unknown> {
   const planned = plannedTitle(pack);
   if (planned !== null) return { title: planned };
   const rule = titleRuleFor(pack, { description: "" });
-  const dated = (TITLE.yearTypes as readonly string[]).includes(pack.type);
   const titled = (specific: string): string => `${casedAsPack(rule.terms[0] ?? "", pack, rule)}: ${specific}`;
   const passes = (specific: string): boolean => pickTitle([titled(specific)], rule).candidates[0]?.faults.length === 0 && promiseFigures(titled(specific), pack).length === 0;
   const names = addedNames(rule).filter(passes).slice(0, TITLE.namesTold);
   const floor = floorTitle(pack);
   return {
     searches: rule.terms,
-    year: dated ? rule.year : null,
     // The rivals and the place that count as the title's specific.
     names,
     // Whole sentences `pack` states a figure in, never the business's promise off the page that sells it.

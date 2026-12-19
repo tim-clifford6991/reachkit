@@ -15,7 +15,7 @@
 - Stopped on: rival_negative, required_blocks, no_demo_text, title
 - Today: passes, 0¢
 - Warns required_blocks: {"block":"sections","length":true}
-- Warns title: {"faults":["specific"]} (goes on at 0¢ once it is the only failure)
+- Warns title: {"faults":["specific","year"]}
 - Warns cites_market: {"cited":0,"min":1}
 - A price linked to the site's own page, which no passage read there states, [$29](https://reachkit.app/compare/seositecheckup): caught by no rule
 
