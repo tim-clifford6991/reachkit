@@ -1,19 +1,10 @@
-// docs/SPEC.md §7 A stopped page re-checked at 0¢ — a page the rules stopped is read again under today's
-// rules at the start of its site's daily run, at 0¢, and the newest that passes enters review with a fresh veto window.
-//
-// A candidate never entered review, was stopped by the rules at generation, carries no edit of the customer's, has a
-// body, and was written from a pack no older than a topic's rest. Its stored words go through the same battery a page
-// as written does (`./pipeline/battery.ts`), with every model call refused: the fit check's stored verdict stands for
-// the sentences today's reading still asks about. Before the battery, code mends what it can from the row's own words:
-// the planned title stands, held where it carries the business's promise figure (OR4); the description is fitted; a FAQ pair or a do-not-claim sentence the rules fail is dropped, and so is a
-// sentence the stored fit verdict named (issue 2375). A page whose one failure left is its title's want of a specific
-// goes on without it, as at stage 4 (ruling 2026-10-11). What still fails, or was never a page to check, is set aside
-// at 0¢ (`needs_attention → skipped`), the row kept and its topic's rest as the stop left it.
-import { TOPIC_REST_DAYS } from "@/lib/config/constants";
+// A stored page's words through the same battery a page as written goes through (`./pipeline/battery.ts`), at 0¢ with
+// every model call refused: the fit check's stored verdict stands for the sentences today's reading still asks about.
+// First code mends what it can from the row's own words: the planned title stands, held where it carries the business's
+// promise figure (OR4); the description is fitted; a FAQ pair or a do-not-claim sentence the rules fail is dropped, and so
+// is a sentence the stored fit verdict named (issue 2375). A title's want of a specific alone never fails it (ruling 2026-10-11).
 import type { CostContext } from "@/lib/costs";
 import type { Opportunity } from "@/lib/opportunities";
-import { needsYouCauseOf } from "@/lib/publish/record/needs-you";
-import type { Actor, TransitionRecord } from "@/lib/publish/types";
 import { stillAsked, type FitVerdict } from "./claims/fit";
 import { readRecordedFact } from "./fact";
 import { batteryBasis, checkPage, siteRulesOf, type BatteryBasis, type CheckedPage } from "./pipeline/battery";
@@ -28,13 +19,8 @@ import { batteryCleared } from "./rules";
 import { answerBoxOf } from "./rules/blocks";
 import type { HardRule, RuleFailure, SiteRuleInputs } from "./rules/types";
 import type { StoredReport } from "@/lib/scan/report";
-import { generateStore, type DraftPatch, type DraftRow, type SiteFacts } from "./store";
+import type { DraftPatch, DraftRow, SiteFacts } from "./store";
 import { confirmedForWriting } from "./voice/confirmed";
-
-const RECHECK: Actor = { kind: "system", job: "draft/recheck" };
-const DAY_MS = 86_400_000;
-/** A site's rows short of hand-off are its pages in flight, far fewer than this. */
-const ROWS_READ = 200;
 
 /** Every model call refused, so the re-check buys nothing. */
 const REFUSED: CostContext = {
@@ -45,8 +31,6 @@ const REFUSED: CostContext = {
   degraded: () => false,
 };
 
-export type NotCandidate = "not_stopped" | "correction" | "entered_review" | "edited" | "no_page" | "not_rules" | "stale";
-
 export interface RecheckWorld {
   site: SiteRuleInputs;
   facts: readonly SourcedFact[];
@@ -56,7 +40,7 @@ export interface RecheckWorld {
 }
 
 export type RecheckOutcome =
-  | { kind: "skipped"; reason: NotCandidate }
+  | { kind: "skipped"; reason: "no_page" }
   | { kind: "held"; reason: "title_promise_figure"; figures: string[] }
   | { kind: "checked"; passed: boolean; failed: RuleFailure[]; cleared: HardRule[]; fit: FitVerdict["state"]; spentCents: number; patch: DraftPatch };
 
@@ -71,27 +55,6 @@ export interface RecheckFixes {
 type Meta = Record<string, unknown>;
 const metaOf = (row: DraftRow): Meta => (typeof row.meta === "object" && row.meta !== null ? (row.meta as Meta) : {});
 const packOf = (row: DraftRow): ContextPack | null => (metaOf(row).pack as ContextPack | undefined) ?? null;
-const builtAt = (row: DraftRow): number => Date.parse(packOf(row)?.builtAt ?? "");
-
-/** Why a stored row is not re-checked, or `null` where it is; a fact's correction is retried only by its own step's tries. */
-export function candidacy(row: DraftRow, now: Date): NotCandidate | null {
-  if (row.state !== "needs_attention") return "not_stopped";
-  if (metaOf(row).correction !== undefined) return "correction";
-  const moves = Array.isArray(row.transitions) ? (row.transitions as Partial<TransitionRecord>[]) : [];
-  if (moves.some((move) => move?.to === "in_review")) return "entered_review";
-  if (metaOf(row).first_edited_at !== undefined) return "edited";
-  if (!row.body_md || packOf(row) === null || readRecordedFact(row.grounded_fact) === null) return "no_page";
-  const last = moves.at(-1);
-  if (last?.from !== "generating" || !(last.reason ?? "").startsWith("rules:")) return "not_rules";
-  return now.getTime() - builtAt(row) <= TOPIC_REST_DAYS * DAY_MS ? null : "stale";
-}
-
-/** One stored row under today's rules: what it fails now, and what to record. Reads only the site's own pages;
- *  writes nothing. */
-export async function recheckRow(row: DraftRow, world: RecheckWorld): Promise<RecheckOutcome> {
-  const skipped = candidacy(row, world.now);
-  return skipped === null ? checkStoredAt0(row, row.body_md!, world) : { kind: "skipped", reason: skipped };
-}
 
 /** A stored page's words as `body` under today's whole battery, every model call refused: what code mends of them,
  *  what still fails, and what to record. A row with no body, pack or grounded fact was never a page to check. */
@@ -180,24 +143,6 @@ function storedFitSentences(stopped: readonly RuleFailure[]): string[] {
   return failure?.detail?.rule === "fit_claim" ? failure.detail.sentences : [];
 }
 
-/** The reason a row the battery need not read is set aside with, or `null` where it is read or left alone: a pack
- *  older than a topic's rest, or a page the writing stopped before it was one. */
-export function retiredUnread(row: DraftRow, now: Date): string | null {
-  const why = candidacy(row, now);
-  if (why === "stale") return "retired:stale";
-  if (why !== "no_page" && why !== "not_rules") return null;
-  const last = (Array.isArray(row.transitions) ? (row.transitions as Partial<TransitionRecord>[]) : []).at(-1);
-  if (last?.from !== "generating" || !(last.reason ?? "").startsWith("step_failed:")) return null;
-  const cause = needsYouCauseOf(last.reason ?? null);
-  return `retired:${cause.kind === "step" ? cause.step : cause.kind}`;
-}
-
-/** The reason a read row that still fails is set aside with, or `null` where it passed or was not read. A title held
- *  for its promise figure has no clean exit (OR4), so it fails as its title. */
-export function retiredFor(outcome: RecheckOutcome): string | null {
-  return outcome.kind === "held" ? "retired:title" : outcome.kind === "checked" && !outcome.passed ? `retired:${stoppedBy(outcome).join(",")}` : null;
-}
-
 /** The stops a checked page fails, never a warning; with none, the check that could not run at 0¢, as the record names it. */
 export function stoppedBy(outcome: Extract<RecheckOutcome, { kind: "checked" }>): string[] {
   const rules = outcome.passed ? [] : [...new Set(outcome.failed.filter((failure) => stops(failure)).map((failure) => failure.rule))];
@@ -212,68 +157,10 @@ function storedFit(row: DraftRow, stopped: readonly RuleFailure[], page: { title
   return stillAsked({ state: "failed", sentences: failure.detail.sentences }, { title: page.title, markdown: page.markdown, businessName: page.site.businessName, domain: page.site.domain, titleOwed: page.titleOwed });
 }
 
-/** The daily re-check for one site and date: nothing where the date already holds a page; otherwise each candidate
- *  read, newest first, is set aside while it still fails, and the first that passes enters review. The id of a page
- *  entered and told, or `null`. Never a throw: a re-check that could not read leaves the day to its own write. */
-export async function recheckStopped(a: { siteId: string; publishDate: string; now: Date }): Promise<string | null> {
-  try {
-    return await rescue(a);
-  } catch (error) {
-    console.warn(JSON.stringify({ event: "draft_recheck_failed", siteId: a.siteId, error: error instanceof Error ? error.name : "unknown" }));
-    return null;
-  }
-}
-
-/** A day decided again: a page the system stopped before review, unedited, gives up the date, which the re-check and
- *  the week's spares then take as the day's own run does after a stop. */
-export async function releaseStoppedDate(a: { siteId: string; publishDate: string; now: Date }): Promise<void> {
-  const store = generateStore();
-  for (const row of await store.draftsShortOfHandOff(a.siteId, ROWS_READ)) {
-    const why = candidacy(row, a.now);
-    if (row.scheduled_for === a.publishDate && why !== "not_stopped" && why !== "entered_review" && why !== "edited") await store.patchDraft(row.id, { scheduled_for: null });
-  }
-}
-
 /** The site's own sets as the battery reads them: its rules, the facts it allows, and the demo text it must not repeat. */
 export async function siteSets(siteId: string, site: SiteFacts, report: StoredReport): Promise<Pick<RecheckWorld, "site" | "facts" | "demoPhrases">> {
   const confirmed = await confirmedForWriting({ siteId, domain: site.domain });
   const facts = allowedFacts(await readAllFacts({ siteId }), confirmed.factsOff);
   const demoPhrases = [...(await readDemoPhrases({ siteId }).catch(() => [])), ...confirmed.factsOff];
   return { site: siteRulesOf(site, report, await (await import("./day-refresh")).newSite(siteId, new Date())), facts, demoPhrases };
-}
-
-async function rescue(a: { siteId: string; publishDate: string; now: Date }): Promise<string | null> {
-  const store = generateStore();
-  if (await store.draftOnDate(a.siteId, a.publishDate)) return null;
-  const shortOf = await store.draftsShortOfHandOff(a.siteId, ROWS_READ);
-  const { transition } = await import("@/lib/publish/machine");
-  const retire = (id: string, reason: string) => transition(id, "skipped", RECHECK, { at: a.now, reason });
-  for (const row of shortOf) {
-    const reason = retiredUnread(row, a.now);
-    if (reason !== null) await retire(row.id, reason);
-  }
-  const rows = shortOf.filter((row) => candidacy(row, a.now) === null).sort((x, y) => builtAt(y) - builtAt(x));
-  if (rows.length === 0) return null;
-  const [site, report] = [await store.siteFacts(a.siteId), await store.latestReport(a.siteId)];
-  if (site === null || report === null) return null;
-
-  const sets = await siteSets(a.siteId, site, report);
-  const { opportunityById } = await import("@/lib/opportunities");
-  for (const row of rows) {
-    const opportunity = await opportunityById(row.opportunity_id);
-    if (opportunity === null) continue;
-    const outcome = await recheckRow(row, { ...sets, opportunity, now: a.now });
-    console.log(JSON.stringify({ event: "draft_rechecked", siteId: a.siteId, draftId: row.id, outcome: outcome.kind === "checked" ? (outcome.passed ? "passed" : "failed") : outcome.reason, ...(outcome.kind === "checked" ? { failed: outcome.failed.map((failure) => failure.rule).join(",") } : {}) }));
-    if (outcome.kind === "skipped") continue;
-    if (outcome.kind === "checked") await store.patchDraft(row.id, outcome.patch);
-    const retired = retiredFor(outcome);
-    if (retired !== null) await retire(row.id, retired);
-    if (retired !== null || outcome.kind !== "checked") continue;
-    const { enterReview } = await import("@/lib/publish/attempt/window");
-    const entry = await enterReview({ draftId: row.id, at: a.now, by: RECHECK, reason: `recheck:${outcome.cleared.join(",")}` });
-    // A page that could not enter review is not left marked as one that may.
-    if (entry.kind === "not_entered") await store.patchDraft(row.id, { hard_rules_passed: false });
-    return entry.kind === "entered" ? row.id : null;
-  }
-  return null;
 }

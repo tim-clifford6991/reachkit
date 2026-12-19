@@ -199,20 +199,19 @@ describe("a move that is one of the fifteen moves the page and records it", () =
   });
 });
 
-describe("a stopped page set aside by the recheck keeps its topic's rest as the stop left it", () => {
-  const RECHECK: Actor = { kind: "system", job: "draft/recheck" };
+describe("a stopped page the day moves on from keeps its topic's rest as the stop left it", () => {
   const stop = { from: "generating", to: "needs_attention", actor: { kind: "system", job: "draft/generate" }, reason: "rules:plain_prose", at: AT.toISOString() };
 
   it.each([
-    ["the recheck's retire", RECHECK, null],
+    ["the day's skip", { kind: "system", job: "draft/generate" }, null],
     ["the customer's skip", CUSTOMER, new Date(AT.getTime() + 28 * 86_400_000).toISOString()],
   ] as const)("%s: one record appended, earlier ones byte for byte, and rest_until %s", async (_, by, restUntil) => {
     seedDraft("needs_attention", { opportunity_id: "o1", transitions: [stop] });
     db.seed("opportunities", [{ id: "o1", site_id: "s1", status: "queued", rest_until: null, evidence: {} }]);
     const before = JSON.stringify(draftRow().transitions);
-    expect(await transition("d1", "skipped", by, { at: AT, reason: "retired:plain_prose" })).toEqual({ ok: true, state: "skipped" });
+    expect(await transition("d1", "skipped", by, { at: AT, reason: "stopped:plain_prose" })).toEqual({ ok: true, state: "skipped" });
     const records = draftRow().transitions as TransitionRecord[];
-    expect([JSON.stringify(records.slice(0, -1)), records.at(-1)]).toEqual([`[${before.slice(1, -1)}]`, { from: "needs_attention", to: "skipped", actor: by, reason: "retired:plain_prose", at: AT.toISOString() }]);
+    expect([JSON.stringify(records.slice(0, -1)), records.at(-1)]).toEqual([`[${before.slice(1, -1)}]`, { from: "needs_attention", to: "skipped", actor: by, reason: "stopped:plain_prose", at: AT.toISOString() }]);
     expect(db.rows("opportunities")[0]!.rest_until ?? null).toBe(restUntil);
   });
 });
@@ -366,16 +365,6 @@ describe("the named guards refuse the edge, each in its turn", () => {
     seedDraft("needs_attention");
     const result = await transition("d1", "generating", SYSTEM, { at: AT, deps: openDeps() });
     expect(result).toMatchObject({ failedGuard: "customer_initiated" });
-  });
-
-  it("the daily re-check takes a stopped page into review only when its hard rules passed, appending one record", async () => {
-    const RECHECK: Actor = { kind: "system", job: "draft/recheck" };
-    const stopped = [{ from: "generating", to: "needs_attention", actor: { kind: "system", job: "draft/generate" }, reason: "rules:title", at: AT.toISOString() }];
-    seedDraft("needs_attention", { hard_rules_passed: false, transitions: stopped });
-    expect(await transition("d1", "in_review", RECHECK, { at: AT, deps: openDeps() })).toMatchObject({ failedGuard: "draft_passed_hard_rules" });
-    seedDraft("needs_attention", { transitions: stopped });
-    expect(await transition("d1", "in_review", RECHECK, { at: AT, reason: "recheck:title", deps: openDeps() })).toEqual({ ok: true, state: "in_review" });
-    expect(draftRow().transitions).toEqual([...stopped, { from: "needs_attention", to: "in_review", actor: RECHECK, reason: "recheck:title", at: AT.toISOString() }]);
   });
 
   it("needs_attention → generating is refused for a draft that entered review", async () => {

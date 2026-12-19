@@ -109,14 +109,14 @@ async function draftSite(input: JobInput): Promise<Outcome> {
     // Before the write, so the day's own row is still open and a title planned by older rules is asked again.
     await step("titles", async () => (await import("@/lib/scan/weekly/titles")).titleWeek(siteId));
     // Every delivery of a date, a rewrite's too, spends what is left of the date's one cap, counted from its due hour.
-    const result = await generateDraft({ siteId, publishDate, now: hour, clock: input.now, again, ...(input.step === undefined ? {} : { step: input.step }) });
+    const result = await generateDraft({ siteId, publishDate, now: hour, clock: input.now, ...(input.step === undefined ? {} : { step: input.step }) });
     // Issue 1455: the day keeps its reason after the next tick has run.
     await recordDraftDay(
       "degraded" in result
         ? { siteId, publishDate, outcome: "no_page", reason: result.degraded, at }
         : { siteId, publishDate, outcome: "drafted", reason: result.instead ?? null, at }
     );
-    // Last, so a page the recheck rescued or the review let through is seen and nothing it covered is mailed.
+    // Last, so a page the review let through is seen and nothing it covered is mailed.
     if (site !== null) await step("alert", () => alertSiteDay({ site, hour }));
     return "degraded" in result ? { outcome: "degraded", subjectId: siteId, step: result.degraded } : { outcome: "ran", subjectId: siteId };
   } catch (error) {

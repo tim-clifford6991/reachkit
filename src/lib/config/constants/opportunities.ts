@@ -170,10 +170,6 @@ export const TAKE_DOWN = Object.freeze({
   PUT_BACK_DAYS: 7,
 } as const);                                                   // §7
 
-/** SPEC §7 (D26): when the day's draft is stopped, the same run
- *  tries the next-ranked opportunity for the date "at most once more". */
-export const DAY_TOPICS_MAX = 2 as const;                     // §7
-
 /** Autopilot publishes one page every `cadenceDays`, and a site that has gone
  *  `stallFactor` times that with no page delivered is told to the owner, on
  *  that day and every such span after it until one is. */

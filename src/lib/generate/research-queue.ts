@@ -40,7 +40,7 @@ export const COLLECT = Object.freeze({ rounds: 11, stepMs: 240_000, askMs: 20_00
 
 /** Asks for the day's research reads inside the day's draft cap, each waiting `waitMs`. Returns how many are still on
  *  the queue; a type that reads no research has none. */
-export async function askDayResearch(a: { siteId: string; opportunityId: string; writeAs?: PlanWriteAs; now: Date; since?: Date; waitMs: number }): Promise<number> {
+export async function askDayResearch(a: { siteId: string; opportunityId: string; writeAs?: PlanWriteAs; now: Date; since?: Date; further?: boolean; waitMs: number }): Promise<number> {
   const [o, report, site] = await Promise.all([opportunityById(a.opportunityId), generateStore().latestReport(a.siteId), generateStore().siteFacts(a.siteId)]);
   const { type, own } = o === null ? { type: null } : await dayTypes(a.siteId, { ...o, writeAs: a.writeAs ?? o.writeAs }, a.now);
   const target = o === null ? undefined : targetSearches(o)[0];
@@ -53,7 +53,7 @@ export async function askDayResearch(a: { siteId: string; opportunityId: string;
   // A resolved news read takes minutes, so the day's first ask buys it in its own step and the write reads it from the cache; a collect round never buys it again.
   const news = as !== "insights" || reads.length === 0 || writingFor === null || a.waitMs !== COLLECT.askMs ? [] : newsReads({ siteId: a.siteId, locale, recent: { searches: recentTerms(o!, writingFor) } });
   if (reads.length === 0) return 0;
-  return openDayCost({ scanId: report.scanId, siteId: a.siteId, since: a.since ?? a.now }, async (cost) => {
+  return openDayCost({ scanId: report.scanId, siteId: a.siteId, since: a.since ?? a.now, further: a.further }, async (cost) => {
     let waiting = 0;
     const onFailure = (failed: { taskId?: string }) => void (waiting += failed.taskId === undefined ? 0 : 1);
     // Together, since every read waits to the one `untilMs`.
