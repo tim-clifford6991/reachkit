@@ -442,7 +442,7 @@ export const DRAFT_COPY = Object.freeze({
   "draft.preview.caption": "Preview on your site",
   "draft.search-result.caption": "Google can choose other words.",
   "draft.checks.more": "and {n} more",
-  "draft.checks.decided": "A page that fails a check on facts, honesty, spam or repeats doesn’t go live. The other checks show where a page could be better.",
+  "draft.checks.decided": "A page that fails a check on facts, honesty or spam doesn’t go live. The other checks show where a page could be better.",
   // Q6 (owner 2026-10-20, #1718): a stopped topic is dropped for good.
   "draft.decide.stop-note": "It won’t go live, and this topic is dropped. Other days are not affected.",
   "draft.decide.stop-note.update": "This update won’t go live. Your live page stays as it is, and this topic is dropped.",
