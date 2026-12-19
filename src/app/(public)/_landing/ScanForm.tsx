@@ -50,6 +50,8 @@ type ScanFormProps = {
   hero?: boolean;
   /** A head card's field: soft, so the close's button stays the screen's one solid one. */
   soft?: boolean;
+  /** The button under the field, for a submit label that carries an address. */
+  stacked?: boolean;
 };
 
 /** The landing's form, prefilled from `?problem=&value=` in the browser, so
@@ -62,6 +64,7 @@ export function ScanFormFromQuery(props: Omit<ScanFormProps, "initial">): React.
 
 export function ScanForm(props: ScanFormProps): React.JSX.Element {
   const hero = props.hero === true;
+  const stacked = props.stacked === true;
   const initial = props.initial ?? {};
   const initialProblem = isDomainProblem(initial.problem, props.words.problem)
     ? initial.problem
@@ -113,22 +116,22 @@ export function ScanForm(props: ScanFormProps): React.JSX.Element {
       <label htmlFor={fieldId} className={hero ? "text-base font-bold" : "text-sm font-semibold"}>
         {props.words.fieldLabel}
       </label>
-      {/* One control: the field and its button joined into one pill on every width. */}
-      <div className="join w-full">
+      {/* One control: the field and its button joined into one pill, unless the label is too long to sit beside it. */}
+      <div className={stacked ? "flex flex-col gap-2" : "join w-full"}>
         <input
           id={fieldId}
           type="text"
           name="value"
           placeholder={props.words.placeholder}
-          className={`input join-item rounded-s-full ${hero ? "input-lg" : "h-12"} ${problem ? "input-error" : ""} w-full min-w-0 flex-1 placeholder:font-mono`}
+          className={`input ${stacked ? "rounded-full" : "join-item rounded-s-full"} ${hero ? "input-lg" : "h-12"} ${problem ? "input-error" : ""} w-full min-w-0 ${stacked ? "" : "flex-1"} placeholder:font-mono`}
           value={value}
           onChange={(e) => setValue(e.target.value)}
           aria-invalid={problem !== undefined}
           aria-describedby={problem ? problemId : undefined}
         />
-        <button type="submit" className={`btn btn-primary join-item rounded-e-full ${props.soft === true ? "btn-soft" : ""} ${hero ? "btn-lg" : "h-12"}`} disabled={submitting} aria-busy={submitting || undefined}>
+        <button type="submit" className={`btn btn-primary ${stacked ? "h-auto min-h-12 rounded-3xl py-2 wrap-anywhere whitespace-normal" : `join-item rounded-e-full ${hero ? "btn-lg" : "h-12"}`} ${props.soft === true ? "btn-soft" : ""}`} disabled={submitting} aria-busy={submitting || undefined}>
           {props.words.submit}
-          <ArrowRight aria-hidden size={20} strokeWidth={1.75} />
+          <ArrowRight aria-hidden size={20} strokeWidth={1.75} className="shrink-0" />
         </button>
       </div>
       {problem ? (

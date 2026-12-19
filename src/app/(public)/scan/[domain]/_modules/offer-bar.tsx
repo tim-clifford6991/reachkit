@@ -19,7 +19,7 @@ const NO_BAR = [...QUIET, "/terms", "/privacy", "/imprint", "/dpa", "/signin", "
 const NOT_ON_ERROR = "[body:has([data-testid=public-error])_&]:hidden";
 
 /** The clock's chips: large boxes on the card, small ones in the bar. */
-const CARD_CHIP = "bg-base-200 rounded-box py-2 text-center text-xl font-bold";
+const CARD_CHIP = "bg-base-200 rounded-box py-2 text-center text-xl font-bold max-sm:text-lg";
 const BAR_CHIP = "bg-base-200";
 /** On the report's dark bar the chips take the text's own colour, so they hold in both themes. */
 const DARK_CHIP = "bg-current/15";

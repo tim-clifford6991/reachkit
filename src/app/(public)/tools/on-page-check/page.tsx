@@ -22,7 +22,8 @@ import {
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { PUBLIC_ROUTE_SEO } from "../../_seo/routes";
 import { staticMetadata } from "../../_seo/metadata";
-import { BAND, BODY, CARD, checkedDomain, LearnClose, LibraryPage, Tile, Trail } from "../../_library/parts";
+import { BAND, BODY, CARD, checkedDomain, LibraryPage, Tile, ToolCompare, Trail } from "../../_library/parts";
+import { OfferStrip, PurpleBand, TwoDoors } from "../../_offer/asks";
 import { CHECK_GROUPS, onPageChecks, type CheckResult } from "../_check/checks";
 import { EXAMPLE_ON_PAGE } from "../_check/example";
 import { Callout, pagePlace, ResultHead, RESULT_ID, Status } from "../_check/parts";
@@ -223,7 +224,12 @@ export default async function OnPageCheckPage({ searchParams }: Props): Promise<
       wide
     >
       {value === "" ? <OnPageResult tags={EXAMPLE_ON_PAGE} /> : <Result raw={value} />}
-      <LearnClose variant="tool-on-page" domain={checkedDomain(value)} />
+      <div className="flex min-w-0 flex-col gap-10 pt-6">
+        <PurpleBand variant="result" />
+        <ToolCompare variant="onpage" />
+        <OfferStrip />
+        <TwoDoors domain={checkedDomain(value)} />
+      </div>
     </LibraryPage>
   );
 }

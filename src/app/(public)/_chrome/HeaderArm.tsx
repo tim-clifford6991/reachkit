@@ -51,7 +51,7 @@ function armHere(pathname: string | null): HeaderAction {
  */
 export function ToField(p: { className: string; children: React.ReactNode }): React.JSX.Element {
   return armHere(usePathname()).kind === "landing" ? (
-    <button type="button" data-to-field className={p.className} onClick={focusField}>
+    <button type="button" data-to-field className={p.className} onClick={() => focusField()}>
       {p.children}
     </button>
   ) : (

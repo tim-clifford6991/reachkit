@@ -9,18 +9,18 @@ import type React from "react";
 import { ArrowRight } from "lucide-react";
 import { FIELD_SECTION_ID } from "./sections";
 
-/** Brings the hero's field into view with the cursor in it. Shared by this
+/** Brings a section's field into view with the cursor in it, the hero's unless named. Shared by this
  *  button and the header's own CTA and banner link on the landing. */
-export function focusField(): void {
-  const section = document.getElementById(FIELD_SECTION_ID);
+export function focusField(id: string = FIELD_SECTION_ID): void {
+  const section = document.getElementById(id);
   section?.scrollIntoView({ block: "start" });
   section?.querySelector("input")?.focus({ preventScroll: true });
 }
 
 /** `className` is the button's daisyUI look; each band names its own. */
-export function FieldCta(p: { label: string; className: string }): React.JSX.Element {
+export function FieldCta(p: { label: string; className: string; section?: string }): React.JSX.Element {
   return (
-    <button type="button" className={p.className} onClick={focusField}>
+    <button type="button" className={p.className} onClick={() => focusField(p.section)}>
       {p.label}
       <ArrowRight size={20} strokeWidth={1.75} aria-hidden />
     </button>
