@@ -1,5 +1,5 @@
 // Issue 1458 — the frame every library page shares: the about page's
-// reading column, the closing block, and the sources line. daisyUI
+// reading column, the compare rows, and the sources line. daisyUI
 // classes in place, no wrapper of a daisyUI part.
 import type React from "react";
 import Link from "next/link";
@@ -20,8 +20,6 @@ import { Surface } from "@/ui/layout";
 import { SITE_PROFILE, WORDPRESS_CONNECT } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { parseDomain } from "@/lib/scan/domain";
-import { ScanForm } from "../_landing/ScanForm";
-import { scanFormWords } from "../_landing/scan-form-words";
 import { HOW_FACTS } from "../_how/facts";
 import { Head } from "./head";
 import { type ComparisonGroup } from ".";
@@ -310,19 +308,6 @@ const COMPARES = {
 /** A page's compare rows under their heading, on a white band. */
 export function Compare(p: { variant: keyof typeof COMPARES }): React.JSX.Element {
   return <WeeklyLoop w={wordsOf(COMPARES[p.variant])} />;
-}
-
-/** About's close: the scan field in a tinted band. */
-export function LearnClose(): React.JSX.Element {
-  return (
-    <section id={START_ID} aria-labelledby="start-h" className="rounded-box border-primary/20 bg-primary/10 mt-6 flex scroll-mt-20 flex-col items-center gap-3.5 border px-5 py-8 text-center sm:px-10 sm:py-12">
-      <h2 id="start-h">{copy("landing.close.heading")}</h2>
-      <div className="w-full max-w-xl text-start">
-        <ScanForm words={scanFormWords(copy("landing.start.cta"))} />
-      </div>
-      <p className="text-base-content/70 text-sm">{copy("landing.hero.assurance")}</p>
-    </section>
-  );
 }
 
 /** Every page that names another company's product says whose name it is. */

@@ -420,8 +420,6 @@ export const REPORT_COPY = Object.freeze({
   /** The line under the field. Approved (11a). */
   "landing.hero.assurance": "free · no account · under a minute",
 
-  /** A scan close's heading. */
-  "landing.close.heading": "See Who Gets Your Buyers Today",
   "landing.price.heading": "What’s Included for {price}/month?",
   "landing.price.month": "a month",
   /** The questions owners ask, each a question and its answer. */
