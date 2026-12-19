@@ -50,7 +50,7 @@ const sentences = (text: string, language: Language): { text: string; figures: F
 /** The newer read's new sentences the call may judge a lost cited one against. */
 const FRESH = 40;
 
-/** The pages the call reads, one an address (its newest read), by address, within 12,000 characters. `cited` holds the
+/** The pages the call reads, one an address (its newest read), those that lost a figure first, within 12,000 characters. `cited` holds the
  *  business's passages our live pages were written from. */
 export function changedPages(reads: readonly { before: PageRead; after: PageRead; seen: readonly string[] }[], language: Language, cited: readonly string[] = []): ChangedPage[] {
   const passages = cited.map(fold).filter((passage) => passage !== ""), parts = new Set(cited.flatMap((passage) => sentences(passage, language).map((sentence) => fold(sentence.text))));
@@ -64,7 +64,8 @@ export function changedPages(reads: readonly { before: PageRead; after: PageRead
     if (gone.length > 0) pages.set(after.url, { after, gone, now: [...newer.filter((sentence) => sentence.figures.length > 0), ...fresh].map((sentence) => sentence.text), said });
   }
   let room = 12_000;
-  return [...pages.values()].sort((x, y) => (x.after.url < y.after.url ? -1 : 1)).filter((page) => (room -= JSON.stringify([page.gone.map((s) => s.text), page.now]).length) >= 0);
+  const priced = (page: ChangedPage) => Number(page.gone.some((sentence) => sentence.figures.length > 0));
+  return [...pages.values()].sort((x, y) => priced(y) - priced(x) || (x.after.url < y.after.url ? -1 : 1)).filter((page) => (room -= JSON.stringify([page.gone.map((s) => s.text), page.now]).length) >= 0);
 }
 
 /** The sets the call's answers make: each kept where the newer read states its sentence, a lost sentence its values, and

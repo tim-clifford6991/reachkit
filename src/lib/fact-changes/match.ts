@@ -43,13 +43,10 @@ function rivalOnly(text: string, whose: Whose): boolean {
   return whose.rivals.some((rival) => says(text, rival)) && !namesSite(text, whose.name, whose.domain);
 }
 
-/** Whether a text names an offering's old words: an old passage of several sentences by any one its new words drop. */
+/** Whether a text names an offering's old words: any sentence of them its new words no longer contain. */
 export function namesOld(text: string, change: FactChange): boolean {
   const plain = (change.keeps ?? []).reduce((left, keep) => left.split(fold(keep)).join(" "), fold(renderOf(text)));
-  return change.old.some((old) => {
-    const parts = splitSentences(squash(old));
-    return (parts.length < 2 ? [squash(old)] : parts.filter((part) => !fold(change.now).includes(fold(part)))).some((part) => says(plain, part));
-  });
+  return change.old.some((old) => splitSentences(squash(old)).some((part) => !fold(change.now).includes(fold(part)) && says(plain, part)));
 }
 
 /** How one place stating `change`'s old figure or item is corrected, or `null` where it is not a mention. */
