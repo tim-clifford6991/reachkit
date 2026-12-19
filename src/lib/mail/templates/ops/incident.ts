@@ -183,7 +183,7 @@ function factsOf(incident: AtOnce): FactRow[] {
         { label: "mail.ops.incident.fact.site", value: closedDomain(incident.domain) },
         { label: "mail.ops.incident.fact.date", value: closedDate(incident.date) },
         // The attempts name their own pages, so the cause keeps the chain's codes and the date's spend of its cap.
-        { label: "mail.ops.incident.fact.cause", value: `${closedReason(incident.reason.replace(/;(?:topic|draft):[0-9a-f-]+/g, ""))}${incident.attempts?.length ? ` · ${count(incident.attempts.reduce((sum, t) => sum + t.cents, 0))}¢ of ${CAPS.DRAFT_C}¢` : ""}` },
+        { label: "mail.ops.incident.fact.cause", value: `${closedReason(incident.reason.replace(/;(?:topic|draft):[0-9a-f-]+|[0-9a-f-]{36}=/g, ""))}${incident.attempts?.length ? ` · ${count(incident.attempts.reduce((sum, t) => sum + t.cents, 0))}¢ of ${CAPS.DRAFT_C}¢` : ""}` },
         ...(incident.attempts ?? []).map((t): FactRow => ({ label: "mail.ops.incident.fact.attempt", value: sentenceValue(`${t.topic || "untitled"} — ${t.stopped} (${count(t.cents)}¢)`) })),
         ...(incident.stalled === undefined ? [] : stallFacts(incident.stalled)),
       ];

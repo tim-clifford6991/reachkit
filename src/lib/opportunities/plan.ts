@@ -42,10 +42,10 @@ export async function liveTwinIds(siteId: string, now: Date, asNew = false, rows
   return liveTwinsOf({ rows: ready, live, market, profile, topTens, at: now }, asNew);
 }
 
-/** A date's page as its day reads it, never planned: its row (a fix an earlier plan dated is none), else the first spare, less a live page's twin, whose date the next spare or the recommit takes. */
-export async function plannedTopic(siteId: string, date: string, now: Date = new Date()): Promise<{ open: OpportunityRow[]; topic: Opportunity | null }> {
+/** A date's page as its day reads it, never planned: its row (a fix an earlier plan dated is none), else the first spare, less a live page's twin, whose date the next spare or the recommit takes, and less what the attempt already `tried`. */
+export async function plannedTopic(siteId: string, date: string, now: Date = new Date(), tried: readonly string[] = []): Promise<{ open: OpportunityRow[]; topic: Opportunity | null }> {
   const held = await opportunityStore().plannedRows(siteId), twins = await liveTwinIds(siteId, now, true, held);
-  const open = held.filter((row) => row.status === "open" && row.ready && row.family !== "fix" && !twins.has(row.id)), row = open.find((r) => r.planned_for === date) ?? open.find((r) => r.planned_for == null);
+  const open = held.filter((row) => row.status === "open" && row.ready && row.family !== "fix" && !twins.has(row.id)), left = open.filter((each) => !tried.includes(each.id)), row = left.find((r) => r.planned_for === date) ?? left.find((r) => r.planned_for == null);
   return { open, topic: row === undefined ? null : planned(row) };
 }
 
@@ -77,8 +77,8 @@ export async function planFirstWeek(siteId: string, now: Date = new Date(), rese
 
 /** The page a date's run writes: its planned row where it still stands, else the next spare; nothing ranks here. A date
  *  no commit covers is committed from the date; one whose slot and spares are used up while ready rows wait commits its
- *  own date and spares, once. `null` where nothing left can be written. */
-export async function pageForDay(siteId: string, date: string, now: Date = new Date()): Promise<Opportunity | null> {
+ *  own date and spares, once. One the attempt `tried` is passed over. `null` where nothing left can be written. */
+export async function pageForDay(siteId: string, date: string, now: Date = new Date(), tried: readonly string[] = []): Promise<Opportunity | null> {
   const store = opportunityStore(), held = await store.plannedRows(siteId);
   if (!held.some((row) => row.planned_for != null && row.planned_for >= date)) {
     await planWeek(siteId, { now, from: date });
@@ -86,13 +86,12 @@ export async function pageForDay(siteId: string, date: string, now: Date = new D
     // The 0¢ evening check, on the week's rows alone.
     await assessReadiness(siteId, { at: now, now, only: new Set(held.map((row) => row.id)) });
   }
-  const { open, topic } = await plannedTopic(siteId, date, now);
+  const { open, topic } = await plannedTopic(siteId, date, now, tried);
   if (topic !== null) return topic;
   const waiting = (await store.countUnused(siteId)) - open.length;
   if (waiting <= 0 || !(await store.claimRecommit(siteId, date))) return null;
   await planWeek(siteId, { now, from: date, keepLater: true });
-  const slot = (await store.plannedRows(siteId)).find((r) => r.planned_for === date);
-  return slot === undefined ? null : planned(slot);
+  return (await plannedTopic(siteId, date, now, tried)).topic;
 }
 
 /** The committed week as the digest, the calendar and the daily job read it: the open dated rows, by date, and the open

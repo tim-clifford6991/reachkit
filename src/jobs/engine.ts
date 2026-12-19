@@ -336,52 +336,51 @@ export async function finishReads(a: { readonly scanId: string; readonly now: Da
 
 // ── Generation — BUILD §8. `src/lib/generate/` owns the pipeline; a day with no page is `degraded`, never a throw (§7), and a
 // passing page enters review in the same call (`publish/attempt/window.ts`); a telling that could not leave holds it there.
+
+/** The endings every topic would meet the same, so they end the attempt; any other ends its topic alone. */
+const ENDS_ATTEMPT = /^generate:(?:no_site|no_scan|no_own_facts|vendor_funds|research_pending)\b/;
+
+/** SPEC §7 *Every day has a new page*: the date's topic, then the next spare, then the next ranked new topic, each in its own steps. */
 export async function generateDraft(a: {
   readonly siteId: string;
   readonly publishDate: string;
   readonly now: Date; readonly clock?: Date; // spend is read since `now`, the date's due hour, on every delivery; review is entered at `clock`, the run's own time
-  /** The per-site run's durable steps: decide, write (in one cost context) and review. */
+  /** The per-site run's durable steps, a topic's named by its turn. */
   readonly step?: StepRunner;
-  readonly again?: boolean; // decided again against a newer week: a page the system stopped gives up the date first
 }): Promise<EngineResult> {
   const step: StepRunner = a.step ?? ((_name, body) => body());
-  const { decideDayPage, generateDayPage } = await import("@/lib/generate");
-  const day = { siteId: a.siteId, publishDate: a.publishDate, now: a.now, since: a.now };
+  const [{ decideDayPage, generateDayPage, stopPage }, { roomForTopic }, { askDayResearch, COLLECT }, { startDay }] = await Promise.all([import("@/lib/generate"), import("@/lib/generate/cost"), import("@/lib/generate/research-queue"), import("@/lib/publish/daily")]);
   // Before the plan is read: deciding a day's page writes the week's plan.
-  const { startDay } = await import("@/lib/publish/daily");
   const held = await step("hold", () => startDay(a.siteId, a.publishDate));
   if (held !== null) return { degraded: held };
-  // A stopped page that passes today's rules takes the date at 0¢, so the day's write answers `already_drafted`.
-  const { recheckStopped, releaseStoppedDate } = await import("@/lib/generate/recheck");
-  const rescue = async () => { const rescued = await recheckStopped(day); if (rescued !== null) await schedulePublish({ draftId: rescued }); return rescued; };
-  if (a.again === true) await step("release", () => releaseStoppedDate(day));
-  await step("recheck", rescue);
-  const decided = await step("select", () => decideDayPage(day));
-  // A day with no page ends with its reason, and whether a spend ceiling was reached.
-  const instead = async (trigger: string, topic = ""): Promise<EngineResult> =>
-    ({ degraded: `${trigger}${topic}${await step("ceiling", async () => { const daily = await import("@/lib/costs/daily"), at = new Date(), [site, product, ceiling] = await Promise.all([daily.readSiteDaySpendCents(a.siteId, at), daily.readDaySpendCents(at), daily.readDayCeilingCents(at)]); return site !== null && daily.siteCeilingReached(site) ? ";ceiling:site" : product !== null && daily.ceilingReached(product, ceiling) ? ";ceiling:product" : ""; })}` });
-  if (!decided.ok) return decided.because === "already_drafted" ? { done: true } : instead(`generate:${decided.because}`);
-  // Research SERPs are queued before the write, which reads them at 0¢; run inline (the first draft), no step waits.
-  const { askDayResearch, COLLECT } = await import("@/lib/generate/research-queue");
-  const research = { siteId: a.siteId, opportunityId: decided.opportunityId, now: a.now, since: day.since };
-  let left = await step("research-post", () => askDayResearch({ ...research, waitMs: COLLECT.askMs }));
-  for (let round = 1; a.step !== undefined && left > 0 && round <= COLLECT.rounds; round++) left = await step(`research-collect-${round}`, () => askDayResearch({ ...research, waitMs: COLLECT.stepMs }));
-  // The write never waits on the queue: research still out is no page today and no rest, and the next tick asks again.
-  if (left > 0) return instead("generate:research_pending", `;topic:${decided.opportunityId}`);
-  const outcome = await step("write", () => generateDayPage({ ...day, opportunityId: decided.opportunityId }));
-  if (!outcome.ok && outcome.because === "already_drafted") return { done: true };
-  const reviewed = await step("review", () => reviewWritten(outcome, a.now, day.since, a.clock));
-  const stopped = !outcome.ok && "draftId" in outcome ? outcome.draftId : null, topic = `;topic:${decided.opportunityId}${stopped === null ? "" : `;draft:${stopped}`}`;
-  if (!("degraded" in reviewed) || !reviewed.degraded.startsWith("generate:")) return reviewed;
-  if (stopped === null) return instead(reviewed.degraded, topic);
-  // SPEC §7: a stopped page gives up the date to its own 0¢ re-check, then to the week's next spare; only an unread ledger skips the spare.
-  await step("release-stopped", () => releaseStoppedDate(day));
-  if ((await step("recheck-stopped", rescue)) !== null) return { done: true, instead: `recheck:${reviewed.degraded}` };
-  const spare = await step("spare", async () => ((await (await import("@/lib/generate/cost")).dayOpensAt(a.siteId, day.since)) === null ? null : generateDayPage(day)));
-  if (spare === null || (!spare.ok && (spare.because === "no_opportunity" || spare.because === "already_drafted"))) return instead(reviewed.degraded, `${topic}${spare === null ? ";spare:unread" : ""}`);
-  const kept = await step("spare-review", () => reviewWritten(spare, a.now, day.since, a.clock));
-  if (!("degraded" in kept) || !kept.degraded.startsWith("generate:")) return "done" in kept ? { done: true, instead: `spare:${reviewed.degraded}` } : kept;
-  const spareRow = !spare.ok && "draftId" in spare ? spare.draftId : null; return instead(reviewed.degraded, `${topic};spare:${kept.degraded}${spareRow === null ? "" : `;draft:${spareRow}`}`);
+  const ceiling = async () => { const daily = await import("@/lib/costs/daily"), at = new Date(), [site, product, cents] = await Promise.all([daily.readSiteDaySpendCents(a.siteId, at), daily.readDaySpendCents(at), daily.readDayCeilingCents(at)]); return site !== null && daily.siteCeilingReached(site) ? ";ceiling:site" : product !== null && daily.ceilingReached(product, cents) ? ";ceiling:product" : ""; };
+  const tried: string[] = [], trail: string[] = [], told = () => (trail.length === 0 ? [] : [`tried:${trail.join(",")}`]);
+  const written = (): EngineResult => ({ done: true, ...(trail.length === 0 ? {} : { instead: `next:${told()[0]}` }) });
+  // A day with no page ends with why, each topic tried, and whether a spend ceiling was reached.
+  const ended = async (why: string, topic = ""): Promise<EngineResult> => ({ degraded: `${[why, ...told()].join(";")}${topic}${await step("ceiling", ceiling)}` });
+  for (let turn = 1; ; turn++) {
+    const named = (name: string) => (turn === 1 ? name : `${name}-${turn}`);
+    const day = { siteId: a.siteId, publishDate: a.publishDate, now: a.now, since: a.now, further: turn > 1 };
+    const decided = await step(named("select"), () => decideDayPage({ ...day, tried }));
+    trail.push(...(decided.rested ?? []).map((id) => `${id}=step_failed:pack:rival_evidence`));
+    if (!decided.ok) return decided.because === "already_drafted" ? written() : ended(`generate:${decided.because}`);
+    // Research SERPs are queued before the write, which reads them at 0¢; run inline (the first draft), no step waits.
+    const topic = { ...day, opportunityId: decided.opportunityId };
+    let left = await step(named("research-post"), () => askDayResearch({ ...topic, waitMs: COLLECT.askMs }));
+    for (let round = 1; a.step !== undefined && left > 0 && round <= COLLECT.rounds; round++) left = await step(named(`research-collect-${round}`), () => askDayResearch({ ...topic, waitMs: COLLECT.stepMs }));
+    // The write never waits on the queue: research still out is no page today and no rest, and the next tick asks again.
+    if (left > 0) return ended("generate:research_pending", `;topic:${topic.opportunityId}`);
+    const outcome = await step(named("write"), () => generateDayPage(topic));
+    if (!outcome.ok && outcome.because === "already_drafted") return written();
+    const reviewed = await step(named("review"), () => reviewWritten(outcome, { ...day, clock: a.clock }));
+    if (!("degraded" in reviewed)) return written();
+    if (!reviewed.degraded.startsWith("generate:")) return reviewed;
+    if (ENDS_ATTEMPT.test(reviewed.degraded)) return ended(reviewed.degraded, `;topic:${topic.opportunityId}`);
+    const why = reviewed.degraded.slice("generate:".length), draftId = !outcome.ok && "draftId" in outcome ? outcome.draftId : null;
+    tried.push(topic.opportunityId);
+    trail.push(`${topic.opportunityId}=${draftId === null ? why.replaceAll(",", "+") : `${await step(named("stop"), () => stopPage(draftId, why))};draft:${draftId}`}`);
+    if (!(await step(named("room"), async () => (await ceiling()) === "" && roomForTopic(a.siteId, a.now)))) return ended("generate:no_room");
+  }
 }
 
 /** Of these site days, the ones owed and no due hour recorded an ending for, and those to decide `again`. */
@@ -405,16 +404,16 @@ export async function restartedDrafts(
  *  passing one enters review exactly as the evening's does. */
 export async function regenerateDraft(a: { readonly siteId: string; readonly draftId: string; readonly now: Date }): Promise<EngineResult> {
   const { regenerateRestarted } = await import("@/lib/generate");
-  return reviewWritten(await regenerateRestarted({ siteId: a.siteId, draftId: a.draftId, now: a.now }), a.now);
+  return reviewWritten(await regenerateRestarted({ siteId: a.siteId, draftId: a.draftId, now: a.now }), { now: a.now });
 }
 
-async function reviewWritten(outcome: DayPageOutcome, now: Date, since = now, clock = now): Promise<EngineResult> {
+async function reviewWritten(outcome: DayPageOutcome, a: { now: Date; since?: Date; clock?: Date | undefined; further?: boolean }): Promise<EngineResult> {
   // A page its write step had no room to fix takes its one fix call here, in this step's own time, before review.
-  if (!outcome.ok && outcome.because === "fix_owed") return reviewWritten(await (await import("@/lib/generate/fix-step")).fixOwedPage({ draftId: outcome.draftId, now, since }), now, since, clock);
+  if (!outcome.ok && outcome.because === "fix_owed") return reviewWritten(await (await import("@/lib/generate/fix-step")).fixOwedPage({ draftId: outcome.draftId, now: a.now, since: a.since, further: a.further }), a);
   // Issue 1536: a step names itself, and a short pack what it lacked, so the day's kept reason says which stage left it without a page.
   if (!outcome.ok) return { degraded: outcome.because === "step_failed" || outcome.because === "no_own_facts" ? `generate:${outcome.because}:${outcome.step}` : `generate:${(outcome.because === "rules" ? outcome.stop : undefined) ?? outcome.because}` };
   const { enterReview } = await import("@/lib/publish/attempt/window");
-  const entry = await enterReview({ draftId: outcome.draftId, at: clock });
+  const entry = await enterReview({ draftId: outcome.draftId, at: a.clock ?? a.now });
   if (entry.kind === "not_entered") return { degraded: `review:${entry.reason}` };
   await schedulePublish({ draftId: outcome.draftId });
   return { done: true };

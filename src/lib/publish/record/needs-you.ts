@@ -95,11 +95,11 @@ export function needsYouCauseOf(reason: string | null): NeedsYouCause {
   return { kind: "unknown" };
 }
 
-/** The causes the writing stops a page with, which the daily re-check rescues or sets aside. */
+/** The causes the writing stops a page with, which the day's loop skips and moves on from. */
 const WRITING_STOPS: ReadonlySet<NeedsYouKind> = new Set(["rules", "step", "adds", "elsewhere", "pack"]);
 
 /** The cause for a page resting in `needs_attention`; `null` in any other state. A stopped page the customer edited
- *  holds their words, which no re-check touches, so it is theirs to act on. */
+ *  holds their words, so it is theirs to act on. */
 export function needsYouOf(a: { state: State; transitions: unknown; meta: unknown }): NeedsYouCause | null {
   if (a.state !== "needs_attention") return null;
   const cause = needsYouCauseOf(restedReasonOf(a.transitions));
@@ -144,7 +144,7 @@ export function waitsOnDestination(cause: NeedsYouCause | null): boolean {
 }
 
 /** Whether the cause is critical for the customer (owner O7): a destination they must fix, their own words, or a cause
- *  this build cannot read. A page the writing stopped is the system's to rescue or set aside, and a publish that did not
+ *  this build cannot read. A page the writing stopped is the system's to move on from, and a publish that did not
  *  go is re-attempted daily until it is older than `DELIVERY_REATTEMPT_DAYS`. Only a critical cause is told; no cause is none. */
 export function critical(cause: NeedsYouCause | null, now: Date): boolean {
   switch (cause?.kind) {

@@ -33,14 +33,14 @@ export const RUNWAY_SQL = `select s.id as site_id, s.domain,
         and (o.status = 'open' or o.status_changed_at > coalesce(d.decided_at, d.publish_date + 1))
     ) open
     cross join lateral (select case
-      when d.reason = 'generate:rules' then 'rules'
-      when d.reason in ('generate:vendor_funds', 'generate:budget', 'generate:time')
+      when d.reason like 'generate:rules%' then 'rules'
+      when d.reason ~ '^generate:(vendor_funds|no_room|budget|time)'
         or d.reason ~ '^generate:step_failed:.*(cap|time)' then 'budget'
       when d.reason like 'generate:step_failed:%' then 'step_failed'
-      when d.reason = 'generate:no_opportunity' and open.rows = 0 then 'no_opportunity_empty'
-      when d.reason = 'generate:no_opportunity' and open.rows = open.ungrounded then 'grounding_failed'
-      when d.reason = 'generate:no_opportunity' and open.ready > 0 then 'no_opportunity_ready_rows'
-      when d.reason = 'generate:no_opportunity' then 'no_opportunity_none_ready'
+      when d.reason like 'generate:no_opportunity%' and open.rows = 0 then 'no_opportunity_empty'
+      when d.reason like 'generate:no_opportunity%' and open.rows = open.ungrounded then 'grounding_failed'
+      when d.reason like 'generate:no_opportunity%' and open.ready > 0 then 'no_opportunity_ready_rows'
+      when d.reason like 'generate:no_opportunity%' then 'no_opportunity_none_ready'
       when d.outcome = 'no_page' then 'other: ' || coalesce(d.reason, 'no_page')
       else 'other: ' || d.outcome || coalesce(':' || d.reason, '')
     end as class) c

@@ -4,12 +4,9 @@
  *
  *  `fixBeforeMs`: the one fix call is started only while the page has been
  *  in the making for less than this, so research, the write call and the fix
- *  call stay inside the draft job's invocation (`TIMING.jobsCeilingS`).
- *  `nextTopicBeforeMs`: D26's next topic is tried in the same run only this
- *  early, for the same reason. */
+ *  call stay inside the draft job's invocation (`TIMING.jobsCeilingS`). */
 export const PIPELINE = Object.freeze({
   fixBeforeMs: 165_000,
-  nextTopicBeforeMs: 120_000,
 } as const);
 
 /** What a context pack carries at most (SPEC §7, D41 stage 2): the business
