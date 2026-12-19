@@ -9,13 +9,12 @@
 // and a lost visitor.
 //
 // **An error boundary is a Client Component**, and that is Next's
-// requirement rather than this screen's: nothing here is interactive except
-// the field, which is a client leaf in its own right.
+// requirement rather than this screen's: nothing here is interactive.
 //
 // **This file is the boundary and nothing else** (#988). Next loads a
 // route's error boundary with the page it guards, so what this module
 // imports, every visitor downloads — and the screen it draws imports the
-// `ErrorScreen` frame, the scan field and `copy()`'s whole merged registry.
+// `ErrorScreen` frame and `copy()`'s whole merged registry.
 // That is 39 kB of the 130 kB the landing page was over its script budget
 // by, carried for a screen almost nobody is shown. The screen itself is
 // `_fallback/PublicErrorBody.tsx`, one dynamic import away: its chunk is

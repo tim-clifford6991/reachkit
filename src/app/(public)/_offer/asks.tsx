@@ -10,7 +10,7 @@ import { HOW_FACTS } from "../_how/facts";
 import { FieldCta } from "../_landing/FieldCta";
 import { ScanForm } from "../_landing/ScanForm";
 import { scanFormWords } from "../_landing/scan-form-words";
-import { SECTION_HEADING } from "../_landing/sections";
+import { FIELD_SECTION_ID, SECTION_HEADING } from "../_landing/sections";
 import { START_ID } from "../_library/parts";
 import { Guarantee, phased, Places, PlainPrice, SaleClock, SalePrice, slotsOf } from "../scan/[domain]/_modules/pricing";
 
@@ -100,27 +100,37 @@ export function TwoDoors(p: Offer & { domain?: string }): React.JSX.Element {
   );
 }
 
-/** Each band's words: the closing band's, About's, the one after the landing's eight jobs, the tools index's, and those under a tool's result. */
+/** Each band's words: the closing band's, About's, the one after the landing's eight jobs, the tools index's, the scan library's, and those under a tool's result. */
 const BAND = {
   close: ["ask.band.heading", "ask.band.line"],
   about: ["about.close.heading", "ask.band.line"],
   jobs: ["landing.jobs.band", "offer.week"],
   tools: ["tools.ask.heading", "ask.band.line"],
+  scans: ["scans.ask.heading", "ask.band.line"],
   result: ["tools.ask.page.heading", "tools.ask.page.line"],
 } as const satisfies Record<string, readonly [CopyKey, CopyKey]>;
 
-/** Full width and loud, with a heading that answers the section above; its scan goes to the page's own field. */
-export function PurpleBand(p: Offer & { variant: keyof typeof BAND }): React.JSX.Element {
+const BAND_SCAN = "btn btn-lg border-white/40 bg-transparent text-white focus-visible:outline-white!";
+
+/** Full width and loud, with a heading that answers the section above; its scan goes to the page's own field.
+ *  `small` is for a page with no field: its scan goes to the landing's. */
+export function PurpleBand(p: Offer & { variant: keyof typeof BAND; small?: true }): React.JSX.Element {
   const [heading, line] = BAND[p.variant];
   return (
     <section className="card bg-(--brand) text-white">
-      <div className="card-body items-center gap-3.5 px-5 py-10 text-center lg:py-16">
+      <div className={`card-body items-center gap-3.5 px-5 text-center ${p.small ? "py-8" : "py-10 lg:py-16"}`}>
         {/* Important, because a library page sets its headings' ink from above. */}
         <h2 className={`text-white! ${SECTION_HEADING}`}>{copy(heading)}</h2>
         <p className="text-lg">{copy(line, { weekPages: HOW_FACTS.weekPages })}</p>
         <div className="flex flex-wrap items-center justify-center gap-3">
           <Start offer={p.offer} className="border-0 bg-white text-(--brand) focus-visible:outline-white!" />
-          <FieldCta section={START_ID} label={copy("landing.submit.label")} className="btn btn-lg border-white/40 bg-transparent text-white focus-visible:outline-white!" />
+          {p.small ? (
+            <Link href={`/#${FIELD_SECTION_ID}`} className={BAND_SCAN}>
+              {copy("landing.submit.label")}
+            </Link>
+          ) : (
+            <FieldCta section={START_ID} label={copy("landing.submit.label")} className={BAND_SCAN} />
+          )}
         </div>
         <ShortGuarantee />
       </div>

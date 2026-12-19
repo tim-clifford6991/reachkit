@@ -9,7 +9,8 @@ import { ARROW_NUDGE, CARD_LIFT } from "@/ui/lift";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
 import { cardLines, COMPARISONS, COMPARISON_GROUPS, type Comparison } from "../_library";
-import { BAND, CompareCard, GROUP_ICON, LearnClose, LibraryPage, ScanJump, Tile, Trademarks, PlanLine } from "../_library/parts";
+import { BAND, CompareCard, GROUP_ICON, LibraryPage, ScanJump, Tile, Trademarks } from "../_library/parts";
+import { OfferStrip, TwoDoors } from "../_offer/asks";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.compare);
 
@@ -71,7 +72,6 @@ export default function ComparePage(): React.JSX.Element {
         </>
       }
       aside={<CompareCard />}
-      wide
     >
       <nav aria-labelledby={JUMP_ID} className="flex min-w-0 flex-col gap-2" data-testid="compare-jump">
         <p id={JUMP_ID} className="text-base-content/70 text-xs font-semibold tracking-wide uppercase">
@@ -114,8 +114,10 @@ export default function ComparePage(): React.JSX.Element {
           </ul>
         </section>
       ))}
-      <PlanLine />
-      <LearnClose variant="compare" />
+      <div className="flex min-w-0 flex-col gap-10 pt-6">
+        <OfferStrip />
+        <TwoDoors />
+      </div>
       <Trademarks />
     </LibraryPage>
   );

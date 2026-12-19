@@ -9,7 +9,7 @@ import { CircleCheck, Image as ImageIcon, Search, Share2, TriangleAlert } from "
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { PUBLIC_ROUTE_SEO } from "../../_seo/routes";
 import { staticMetadata } from "../../_seo/metadata";
-import { BAND, BODY, CARD, checkedDomain, LibraryPage, ToolCompare, Trail } from "../../_library/parts";
+import { BAND, BODY, CARD, checkedDomain, LibraryPage, Compare, Trail } from "../../_library/parts";
 import { OfferStrip, PurpleBand, TwoDoors } from "../../_offer/asks";
 import { DESCRIPTION_MAX, PREVIEW_TAGS, tagName, tagValue, tagWords, TITLE_MAX } from "../_check/checks";
 import { EXAMPLE_META } from "../_check/example";
@@ -205,12 +205,11 @@ export default async function MetaPreviewPage({ searchParams }: Props): Promise<
       title={copy("tools.meta.name")}
       lead={<p className="text-lg">{copy("tools.meta.intro")}</p>}
       aside={<ToolForm value={value} />}
-      wide
     >
       {value === "" ? <Preview tags={EXAMPLE_META} /> : <Result raw={value} />}
       <div className="flex min-w-0 flex-col gap-10 pt-6">
         <PurpleBand variant="result" />
-        <ToolCompare variant="meta" />
+        <Compare variant="meta" />
         <OfferStrip />
         <TwoDoors domain={checkedDomain(value)} />
       </div>

@@ -22,7 +22,7 @@ import {
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { PUBLIC_ROUTE_SEO } from "../../_seo/routes";
 import { staticMetadata } from "../../_seo/metadata";
-import { BAND, BODY, CARD, checkedDomain, LibraryPage, Tile, ToolCompare, Trail } from "../../_library/parts";
+import { BAND, BODY, CARD, checkedDomain, LibraryPage, Tile, Compare, Trail } from "../../_library/parts";
 import { OfferStrip, PurpleBand, TwoDoors } from "../../_offer/asks";
 import { CHECK_GROUPS, onPageChecks, type CheckResult } from "../_check/checks";
 import { EXAMPLE_ON_PAGE } from "../_check/example";
@@ -221,12 +221,11 @@ export default async function OnPageCheckPage({ searchParams }: Props): Promise<
       title={copy("tools.onpage.name")}
       lead={<p className="text-lg">{copy("tools.onpage.intro")}</p>}
       aside={<ToolForm value={value} />}
-      wide
     >
       {value === "" ? <OnPageResult tags={EXAMPLE_ON_PAGE} /> : <Result raw={value} />}
       <div className="flex min-w-0 flex-col gap-10 pt-6">
         <PurpleBand variant="result" />
-        <ToolCompare variant="onpage" />
+        <Compare variant="onpage" />
         <OfferStrip />
         <TwoDoors domain={checkedDomain(value)} />
       </div>

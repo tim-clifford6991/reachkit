@@ -168,6 +168,7 @@ export const OFFER_COPY = Object.freeze({
   "ask.band.heading": "Get Found. We Do the Work",
   "ask.band.line": "You paste one line. We write your pages and put them live.",
   "tools.ask.heading": "Get Your Pages Done for You",
+  "scans.ask.heading": "A Score Won’t Write Your Pages",
   "tools.ask.page.heading": "Now Let Us Write the Pages",
   "tools.ask.page.line": "A tidy page still has to be found. We write up to {weekPages} more a week.",
   "offer.free": "Free before you pay: your report and first page.",

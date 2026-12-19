@@ -36,7 +36,7 @@ const SMALL_ICON = { size: 12, strokeWidth: 1.75, "aria-hidden": true } as const
 export const RING_TRACK = "radial-progress after:hidden shadow-[inset_0_0_0_5px_var(--color-base-200)] [--thickness:5px]";
 export const SCORE_RING = `${RING_TRACK} text-primary`;
 /** The icon tile a figure opens with. */
-export const ICON_TILE = "rounded-field grid size-9 flex-none place-items-center bg-base-200";
+const ICON_TILE = "rounded-field grid size-9 flex-none place-items-center bg-base-200";
 
 const E = EXAMPLES.plumber;
 /** The day a planned page goes live, the first on Tuesday. */
@@ -402,9 +402,8 @@ export function YourPart(): React.JSX.Element {
   );
 }
 
-/** `#start`, and every Learn page's close with its own caption: the three
- *  figures a free report opens on: the score in its ring, and an icon tile on each other figure. */
-export function ReportGlance(e: Example, caption?: string): React.JSX.Element {
+/** The three figures a free report opens on: the score in its ring, and an icon tile on each other figure. */
+export function ReportGlance(e: Example): React.JSX.Element {
   return (
     <figure className={CARD} aria-label={copy("how.start.glance")}>
       <div className="card-body gap-3">
@@ -439,7 +438,7 @@ export function ReportGlance(e: Example, caption?: string): React.JSX.Element {
             </div>
           </div>
         </div>
-        <figcaption className={SMALL}>{caption ?? copy("how.start.caption", { business: e.business })}</figcaption>
+        <figcaption className={SMALL}>{copy("how.start.caption", { business: e.business })}</figcaption>
       </div>
     </figure>
   );

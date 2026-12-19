@@ -12,7 +12,8 @@ import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
 import { TEARDOWNS, type Teardown } from "../_library";
 import { TEARDOWN_PARTS } from "../_library/types";
-import { BAND, LearnClose, LibraryPage } from "../_library/parts";
+import { BAND, Compare, LibraryPage } from "../_library/parts";
+import { OfferStrip, PurpleBand, ScoreTeaser } from "../_offer/asks";
 
 const FEED = "/teardowns/rss.xml";
 const head = staticMetadata(PUBLIC_ROUTE_SEO.teardowns);
@@ -185,7 +186,6 @@ export default function TeardownsPage(): React.JSX.Element {
       title={copy("teardowns.title")}
       lead={<p className="text-lg">{copy("teardowns.lead")}</p>}
       aside={<EveryRead />}
-      wide
     >
       <section className={`flex min-w-0 flex-col gap-4 ${BAND}`} aria-labelledby={ALL_ID}>
         <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
@@ -206,7 +206,12 @@ export default function TeardownsPage(): React.JSX.Element {
           ))}
         </ul>
       </section>
-      <LearnClose variant="teardowns" />
+      <div className="flex min-w-0 flex-col gap-10 pt-6">
+        <ScoreTeaser />
+        <Compare variant="teardowns" />
+        <OfferStrip />
+        <PurpleBand variant="close" />
+      </div>
     </LibraryPage>
   );
 }

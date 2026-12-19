@@ -12,7 +12,7 @@ import { staticMetadata } from "../_seo/metadata";
 import { ScanForm } from "../_landing/ScanForm";
 import { scanFormWords } from "../_landing/scan-form-words";
 import { EXAMPLES } from "../_how/specimen";
-import { BAND, LibraryPage, Tile, ToolCompare } from "../_library/parts";
+import { BAND, LibraryPage, Tile, Compare } from "../_library/parts";
 import { OfferStrip, PurpleBand, ScoreTeaser } from "../_offer/asks";
 import { onPageChecks } from "./_check/checks";
 import { EXAMPLE_META, EXAMPLE_ON_PAGE } from "./_check/example";
@@ -148,7 +148,6 @@ export default function ToolsPage(): React.JSX.Element {
           </div>
         </div>
       }
-      wide
     >
       <section aria-label={copy("tools.list.label")} className={BAND}>
         <ul className="grid min-w-0 gap-3 sm:grid-cols-2">
@@ -159,7 +158,7 @@ export default function ToolsPage(): React.JSX.Element {
       </section>
       <div className="flex min-w-0 flex-col gap-10 pt-6">
         <ScoreTeaser />
-        <ToolCompare variant="tools" />
+        <Compare variant="tools" />
         <OfferStrip />
         <PurpleBand variant="tools" />
       </div>

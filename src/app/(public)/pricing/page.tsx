@@ -1,17 +1,15 @@
 // src/app/(public)/pricing/page.tsx — BUILD §4.1 module 6, REQ-021 c4/c5 (issue #19)
 //
 // The one price surface away from any report (board Pricing): the head, the
-// plan card full width under it, the comparison
-// with the other ways, the questions asked before paying, and the free scan
-// for anyone not ready yet.
+// plan card full width under it, the guarantee, the comparison
+// with the other ways, the questions asked before paying, and the Score
+// Teaser for anyone not ready yet.
 //
 // Served static (owner R-B, 2026-11-07): a refused checkout's marker is read
 // in the browser (`./refused.tsx`).
 //
 // The offer is `PricingCard`, the report's own component, so the two
 // surfaces state the same price and one Start (REQ-021 c4). Its control begins a scanless checkout and nothing is asked before it.
-// The scan field at the foot is the landing's own form, a second path that
-// asks for a website and never for an account.
 //
 // No figure is typed: counts come from `_how/facts.ts` and the constants, and the
 // price from the launch rule at build.
@@ -22,10 +20,10 @@ import { Surface } from "@/ui/layout";
 import { WEEK_PLAN } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { PricingCard, REFUSED_IN_QUERY } from "../scan/[domain]/_modules/pricing";
-import { ScanForm } from "../_landing/ScanForm";
-import { scanFormWords } from "../_landing/scan-form-words";
 import { ThreeWays } from "../_how/compare";
 import { Head } from "../_library/head";
+import { START_ID } from "../_library/parts";
+import { GuaranteeCard, ScoreTeaser } from "../_offer/asks";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
 import { startCheckout } from "./actions";
@@ -35,8 +33,7 @@ import { now } from "@/lib/config/now";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.pricing);
 
-/** The anchor of the closing field, which the card links to under Start. */
-const START_ID = "start";
+const OFFER = "#offer";
 
 const INNER = "mx-auto w-full max-w-6xl px-4";
 const LEAD = "text-base-content/70 max-w-2xl text-lg";
@@ -106,7 +103,7 @@ export default function PricingPage(): React.JSX.Element {
       arms={{
         compact: {
           kind: "declared",
-          note: "full-width bands: the head, the price card under it, the comparison, the questions, the closing card; each capped at max-w-6xl",
+          note: "full-width bands: the head, the price card and the guarantee under it, the comparison, the questions, the score ask; each capped at max-w-6xl",
         },
         medium: { kind: "same-as-below" },
         wide: { kind: "same-as-below" },
@@ -124,6 +121,9 @@ export default function PricingPage(): React.JSX.Element {
           {/* Full width under the head, so Start sits near the top of the page at every width. */}
           <div className="mt-8 lg:mt-6">
             <PricingCard startAction={startCheckout.bind(null, "pricing")} refused={REFUSED_IN_QUERY} scanFirst={`#${START_ID}`} firstPage={false} />
+          </div>
+          <div className="mt-8">
+            <GuaranteeCard offer={OFFER} />
           </div>
         </section>
 
@@ -165,21 +165,7 @@ export default function PricingPage(): React.JSX.Element {
         </Section>
 
         <div className={`${INNER} pb-16`}>
-          <section
-            id={START_ID}
-            aria-labelledby={`${START_ID}-h`}
-            className="card card-border bg-primary/5 scroll-mt-16"
-          >
-            <div className="card-body items-center gap-4 px-5 py-10 text-center lg:px-10">
-              <h2 id={`${START_ID}-h`} className="m-0 max-w-md">
-                {copy("pricing.close.title")}
-              </h2>
-              <div className="w-full max-w-xl text-left">
-                <ScanForm words={scanFormWords(copy("landing.start.cta"))} />
-              </div>
-              <p className="text-base-content/70 text-sm">{copy("landing.close.assurance")}</p>
-            </div>
-          </section>
+          <ScoreTeaser offer={OFFER} />
         </div>
       </main>
     </Surface>

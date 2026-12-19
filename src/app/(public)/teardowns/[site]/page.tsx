@@ -10,7 +10,8 @@ import { PUBLIC_ROUTE_SEO } from "../../_seo/routes";
 import { publicMetadata } from "../../_seo/metadata";
 import { JsonLd, articleSchemas, homeCrumb } from "../../_seo/structured";
 import { TEARDOWNS, longDate, teardownOf } from "../../_library";
-import { BackLink, BAND, CARD, LearnClose, LibraryPage, Trademarks } from "../../_library/parts";
+import { BackLink, BAND, CARD, Compare, LibraryPage, Trademarks } from "../../_library/parts";
+import { OfferStrip, PurpleBand, ScoreTeaser } from "../../_offer/asks";
 import { Sources } from "../../_library/sources";
 import { anchorOf, OnThisPage, PartSection, Sketch } from "../../_library/teardown-parts";
 
@@ -49,7 +50,6 @@ export default async function TeardownPage({ params }: Params): Promise<React.JS
     <LibraryPage
       testId={PAGE_TEST_ID}
       title={t.title}
-      wide
       trail={
         <>
           <nav aria-label={copy("compare.item.trail")} className="breadcrumbs text-base-content/70 py-0 text-sm">
@@ -127,7 +127,12 @@ export default async function TeardownPage({ params }: Params): Promise<React.JS
           ]}
         />
       </div>
-      <LearnClose variant="teardown" />
+      <div className="flex min-w-0 flex-col gap-10 pt-6">
+        <ScoreTeaser />
+        <Compare variant="teardown" />
+        <OfferStrip />
+        <PurpleBand variant="close" />
+      </div>
       <Trademarks />
       <BackLink href={INDEX} label={MORE} />
     </LibraryPage>

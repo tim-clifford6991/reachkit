@@ -34,9 +34,6 @@ export const LANDING_COPY = Object.freeze({
   "landing.demo.open": "Open the Live Demo full size",
   "landing.demo.open.phone": "Open the Live Demo",
   "landing.plan.terms": "Cancel any time.",
-  // The short Learn close (canvas v36): the price, its lead in bold.
-  "library.close.price.lead": "{price} a month.",
-  "library.close.price.rest": "One plan. Cancel any time.",
   "landing.jobs.eyebrow": "How we work",
   "landing.jobs.heading": "Eight Jobs. We Do Every One",
   "landing.jobs.lead": "Pick a question to see how we handle it.",
