@@ -169,7 +169,7 @@ export default async function AboutPage(): Promise<React.JSX.Element> {
                         <SiteMark domain={r.site} hasLogo={false} size={32} />
                         <span className="flex min-w-0 flex-col">
                           <span className="text-sm font-semibold">{r.name}</span>
-                          <span className="num text-base-content/70 text-xs break-all">{`${r.site} › ${r.path}`}</span>
+                          <span className="font-mono text-base-content/70 text-xs break-all">{`${r.site} › ${r.path}`}</span>
                           <span className="text-primary text-sm">{r.title}</span>
                           <span aria-hidden="true" className="bg-base-300 mt-1.5 block h-2 w-3/4 rounded-full" />
                         </span>
