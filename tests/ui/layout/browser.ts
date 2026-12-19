@@ -48,7 +48,6 @@ import {
 } from "./seed";
 import { seedWordPressUnconnectedAccount, WORDPRESS_UNCONNECTED_ACCOUNT } from "./seed-wordpress";
 import { seedThinMarketAccount, THIN_MARKET_ACCOUNT } from "./seed-thin-market";
-import { BECAME_UPDATE_ACCOUNT, seedBecameUpdateAccount } from "./seed-became-update";
 import { UNPAID_ACCOUNT, seedUnpaidAccount } from "./seed-unpaid";
 import { SWEEP_NOW } from "./seed-rows";
 
@@ -101,7 +100,6 @@ interface BrowserState {
   wordpressUnconnectedAccountCookie: string;
   /** The same, for a first-week customer whose market was too small. */
   thinMarketAccountCookie: string;
-  becameUpdateAccountCookie: string;
   unpaidAccountCookie: string;
 }
 
@@ -228,7 +226,6 @@ export default async function setup(): Promise<() => Promise<void>> {
   seedUnconnectedAccount();
   seedWordPressUnconnectedAccount();
   seedThinMarketAccount();
-  seedBecameUpdateAccount();
   seedUnpaidAccount();
   seedFreeScans();
   seedLedger();
@@ -245,7 +242,6 @@ export default async function setup(): Promise<() => Promise<void>> {
   const unconnectedAccountCookie = seededSessionCookie(authStub, UNCONNECTED_ACCOUNT);
   const wordpressUnconnectedAccountCookie = seededSessionCookie(authStub, WORDPRESS_UNCONNECTED_ACCOUNT);
   const thinMarketAccountCookie = seededSessionCookie(authStub, THIN_MARKET_ACCOUNT);
-  const becameUpdateAccountCookie = seededSessionCookie(authStub, BECAME_UPDATE_ACCOUNT);
   const unpaidAccountCookie = seededSessionCookie(authStub, UNPAID_ACCOUNT);
 
   const routes = enumerateRoutes(path.join(ROOT, "src/app"), { accountCookie });
@@ -269,7 +265,6 @@ export default async function setup(): Promise<() => Promise<void>> {
     unconnectedAccountCookie,
     wordpressUnconnectedAccountCookie,
     thinMarketAccountCookie,
-    becameUpdateAccountCookie,
     unpaidAccountCookie,
   };
   const stateDir = mkdtempSync(path.join(os.tmpdir(), STATE_DIR_PREFIX));
@@ -361,11 +356,6 @@ export function getWordPressUnconnectedAccountCookie(): string {
 /** The seeded session for the first-week customer whose market was too small. */
 export function getThinMarketAccountCookie(): string {
   return readState().thinMarketAccountCookie;
-}
-
-/** The seeded session for the customer whose planned new page became an update of a live page. */
-export function getBecameUpdateAccountCookie(): string {
-  return readState().becameUpdateAccountCookie;
 }
 
 /** The seeded session for the customer whose billing the unpaid-times case moves. */

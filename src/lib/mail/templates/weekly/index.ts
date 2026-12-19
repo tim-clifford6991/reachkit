@@ -37,7 +37,6 @@ const FACT = {
 const SET_ASIDE = {
   replaced: { one: "mail.weekly.setAside.one", many: "mail.weekly.setAside.many" },
   unreplaced: { one: "mail.weekly.setAside.one.unreplaced", many: "mail.weekly.setAside.many.unreplaced" },
-  updated: { one: "mail.weekly.setAside.one.updated", many: "mail.weekly.setAside.many.updated" },
 } as const satisfies Record<string, Record<string, CopyKey>>;
 const RESULTS = "mail.weekly.results" satisfies CopyKey;
 const STANDING = "mail.weekly.standing" satisfies CopyKey;
@@ -73,11 +72,8 @@ const PREHEADER = {
 /** The first-ever events, in the order a subject takes them. */
 const FIRSTS = ["firstPage", "firstVisit", "firstClick"] as const;
 
-/** A page's day line, by whether it updates a page and whether it goes live today. */
-const DAY_LINE = {
-  new: { today: "mail.weekly.next.day.new.today", later: "mail.weekly.next.day.new" },
-  update: { today: "mail.weekly.next.day.update.today", later: "mail.weekly.next.day.update" },
-} as const satisfies Record<string, Record<string, CopyKey>>;
+/** A page's day line, by whether it goes live today. */
+const DAY_LINE = { today: "mail.weekly.next.day.new.today", later: "mail.weekly.next.day.new" } as const satisfies Record<string, CopyKey>;
 
 /** Each list writes out the first three and links the rest to Plan. */
 const WRITTEN_OUT = 3;
@@ -86,12 +82,11 @@ const WRITTEN_OUT = 3;
 const FULL_WEEK = 7;
 
 /** A page the week planned: its search and, once its day is committed,
- *  that day, whether it updates a page, why it was chosen and its two links. */
+ *  that day, why it was chosen and its two links. */
 export interface WeeklyNext {
   readonly targetQuery: string;
   /** `YYYY-MM-DD`, site-local. */
   readonly day?: string;
-  readonly update?: boolean;
   /** Why the week chose it, as Plan says it; absent where nothing is stored. */
   readonly why?: string;
   readonly stopHref?: string;
@@ -142,7 +137,7 @@ export interface WeeklyDid {
   readonly at: Date;
   readonly pages: readonly WeeklyDidPage[];
   /** Pages the daily re-check set aside, and what the week's stored days say filled them; absent or 0, no line. */
-  readonly setAside?: { readonly n: number; readonly arm: "updated" | "replaced" | "unreplaced" };
+  readonly setAside?: { readonly n: number; readonly arm: "replaced" | "unreplaced" };
   /** A competitor or category ReachKit itself changed (owner G), each with its reason. */
   readonly market?: readonly { readonly line: CopyKey; readonly vars: CopyVars }[];
   /** This week's pass: Google searches read and AI questions asked; said only when no page went live. */
@@ -354,11 +349,10 @@ function nextRows(next: readonly WeeklyNext[], calendar: WeeklyCalendar | undefi
   const shown = calendar === undefined ? next : next.slice(0, WRITTEN_OUT);
   const rows = shown.map((page): ListRow => {
     if (page.day === undefined || calendar === undefined) return { label: NEXT_ITEM, vars: { search: page.targetQuery } };
-    const kind = DAY_LINE[page.update === true ? "update" : "new"];
     const today = page.day === calendar.today;
     return {
       lead: {
-        text: today ? kind.today : kind.later,
+        text: today ? DAY_LINE.today : DAY_LINE.later,
         vars: { day: formatMailWeekday(page.day), time: calendar.time, ...(today ? {} : { date: formatMailDayMonth(page.day) }) },
       },
       label: NEXT_ITEM,

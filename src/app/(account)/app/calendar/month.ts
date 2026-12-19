@@ -101,10 +101,6 @@ export interface DraftOnDay {
    *  it to decide which control the page earns — never its stage, which
    *  says only that something is wanted of them. */
   needsYou: NeedsYouCause | null;
-  /** The daily re-check set this page aside: it did not pass our checks, and its date says so, asking nothing. */
-  setAside?: boolean;
-  /** The date's committed row was a new page, and an update of a live page filled the day instead. */
-  becameUpdate?: boolean;
   /**
    * Where the site stands for this page's search, as §9's weekly judgement
    * recorded it (issue 930). `null` for a page that is not live, and for a
@@ -291,12 +287,7 @@ function emptyFactsFor(day: DayKey, facts: CalendarFacts, draft: DraftOnDay | un
     // Only the two states `STAGE_OF` sends to `null` reach here, and the
     // narrowing is by that table rather than by a second list of state
     // names this file would have to keep in step.
-    pageCannotGoLive:
-      cannotGoLive === "skipped" && draft?.setAside === true
-        ? "set_aside"
-        : cannotGoLive === "skipped" || cannotGoLive === "unpublished"
-          ? cannotGoLive
-          : null,
+    pageCannotGoLive: cannotGoLive === "skipped" || cannotGoLive === "unpublished" ? cannotGoLive : null,
     customerChangeHoldsPages: facts.customerChangeHoldsPages,
     // Site-wide and not per-date: a market answer under replacement holds
     // every date until the pass adopts it.
@@ -473,7 +464,6 @@ export function dayStateOf(cell: DayCell): DayState | null {
     return cell.page.stage === "live" ? "live" : cell.page.stage === "planned" ? "planned" : "written";
   }
   const cause = cell.empty?.cause;
-  if (cause === "page_set_aside") return "set_aside";
   const past = cell.when === "past" && cell.inMonth;
   if (cause === "page_cannot_go_live") return cell.ended?.kind === "stopped" ? "stopped" : "skipped";
   if (cause === "supply_exhausted" || cause === "supply_unmeasured" || past) return "skipped";

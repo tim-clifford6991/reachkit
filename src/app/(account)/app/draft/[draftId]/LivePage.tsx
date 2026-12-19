@@ -233,13 +233,6 @@ function EditControl(p: { edit: LiveFacts["edit"]; onEdit: () => void; words: Dr
   );
 }
 
-/** What happens next: a not-moving page names its planned update where the plan holds one. */
-function nextStep(live: LiveFacts, timeZone: string, w: DraftWords): string {
-  if (live.label === null) return w["draft.next.unmeasured"];
-  if (live.planned === null) return w[NEXT[live.label]];
-  return fill(w["draft.next.not_moving.planned"], { day: formatShortDay(new Date(`${live.planned.on}T12:00:00Z`), timeZone), reason: live.planned.reason ?? "" }).trim();
-}
-
 /** *How It's Doing*: the week's figure, the two ladders and what happens next. */
 export function HowItsDoing(p: { live: LiveFacts; stopped: boolean; timeZone: string; words: DraftWords }): React.JSX.Element {
   const { live, timeZone } = p;
@@ -255,7 +248,7 @@ export function HowItsDoing(p: { live: LiveFacts; stopped: boolean; timeZone: st
         <p className="rounded-box bg-base-200 flex min-w-0 items-start gap-2.5 p-3 text-sm" data-testid="live-next">
           <RefreshCw size={16} strokeWidth={1.75} className="text-primary mt-0.5 shrink-0" aria-hidden />
           <span className="min-w-0 wrap-anywhere">
-            <strong>{p.words["draft.next.title"]}</strong> {nextStep(live, timeZone, p.words)}
+            <strong>{p.words["draft.next.title"]}</strong> {p.words[live.label === null ? "draft.next.unmeasured" : NEXT[live.label]]}
           </span>
         </p>
       )}

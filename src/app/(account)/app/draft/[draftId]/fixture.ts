@@ -397,7 +397,6 @@ const PUBLISHED: DraftFacts = {
     url: "https://blog.example.com/how-to-choose-a-crm-for-a-small-team",
     wordpress: false,
     visits: { n: 14, bySource: { google: 9, ai: 2, other: 3 }, pages: {}, direct: 4, clicks: 2, aiRead: [], since: null, byWeek: [] },
-    planned: null,
     reading: {
       at: "2026-10-05T06:00:00.000Z",
       googlebot: true,

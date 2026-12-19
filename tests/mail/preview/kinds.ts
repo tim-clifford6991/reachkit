@@ -115,17 +115,16 @@ const PUBLISHED_TELLING: PublishedTelling = {
 const WEEK_DAYS = ["2026-10-19", "2026-10-20", "2026-10-21", "2026-10-22", "2026-10-23", "2026-10-24", "2026-10-25"];
 const WEEKLY_CALENDAR = { today: WEEK_DAYS[0]!, time: "4:00 PM", planHref: `${APP}/app/calendar` };
 const WEEKLY_NEXT = [
-  ["emergency plumber austin", false, "calendar.reason.ai-gap"],
-  ["toilet repair austin", true, "calendar.reason.linked-by-ai"],
-  ["slab leak repair cost austin", false, "calendar.reason.asked"],
-  ["water heater installation austin", false, null],
-  ["drain cleaning austin", true, null],
-  ["sewer line repair cost austin", false, null],
-  ["gas leak plumber austin", false, null],
-].map(([targetQuery, update, why], i) => ({
+  ["emergency plumber austin", "calendar.reason.ai-gap"],
+  ["toilet repair austin", "calendar.reason.linked-by-ai"],
+  ["slab leak repair cost austin", "calendar.reason.asked"],
+  ["water heater installation austin", null],
+  ["drain cleaning austin", null],
+  ["sewer line repair cost austin", null],
+  ["gas leak plumber austin", null],
+].map(([targetQuery, why], i) => ({
   targetQuery: targetQuery as string,
   day: WEEK_DAYS[i]!,
-  update: update as boolean,
   ...(why === null ? {} : { why: COPY[why as CopyKey] }),
   stopHref: `${APP}/veto/preview-${i}`,
   editHref: `${APP}/app/calendar`,
@@ -279,7 +278,7 @@ const tile = (key: Tile["key"], n: number | null, m: number | null, change: Tile
  *  short plan; and a site's first week, waiting on its address, before anything was counted. */
 export const SAMPLE_WEEKS = {
   gains: {
-    did: { at: AT, pages: DID_PAGES, setAside: { n: 2, arm: "updated" } },
+    did: { at: AT, pages: DID_PAGES, setAside: { n: 2, arm: "replaced" } },
     tiles: [tile("pages", 12, 12, { kind: "up", n: 1 }), tile("google", 8, 12, { kind: "up", n: 3 }), tile("ai", 6, 12, null, { k: 6, n: 40 }), visits(48, { kind: "up", n: 9 })],
   },
   page: {

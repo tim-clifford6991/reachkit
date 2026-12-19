@@ -60,7 +60,6 @@ import { pageRecordFor } from "@/lib/publish/record";
 import { standingAtRead } from "./stage";
 import { readingOf } from "@/lib/measure/page-reading";
 import { readVisits } from "@/lib/publish/reads/visits";
-import { plannedUpdateOf } from "./planned";
 import { verdict } from "@/lib/opportunities/verdicts/verdict";
 import { takeDownStanding } from "@/lib/publish/take-down/standing";
 import { askedAs, doneWhen } from "../../calendar/store";
@@ -545,12 +544,11 @@ async function liveOfDraft(client: MinimalClient, siteId: string, draftId: strin
   const reading = readingOf(row.search_reading);
   const since = new Date(row.published_at!);
   const label = reading === null ? null : verdict(reading, at);
-  const [visits, planned, edit] = await Promise.all([
+  const [visits, edit] = await Promise.all([
     row.destination === "wordpress" ? ("wordpress" as const) : readVisits({ siteId, now: at, firstLive: since, publicationId: row.id }).catch(spare(null)),
-    label === "not_moving" ? plannedUpdateOf(siteId, url) : null,
     liveEditOf(siteId, draftId),
   ]);
-  return { since, url, wordpress: row.destination === "wordpress", reading, label, visits, planned, edit };
+  return { since, url, wordpress: row.destination === "wordpress", reading, label, visits, edit };
 }
 
 /** A read that fails draws no *Edit this page* rather than failing the screen. */

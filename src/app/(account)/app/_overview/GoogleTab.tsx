@@ -10,7 +10,6 @@ import type { GoogleSearchRow } from "./google-pages";
 import { googleWords } from "./place-words";
 import type { GOOGLE_SHOWN } from "./frame";
 import { GoogleRows } from "./GoogleFilter";
-import { searchKey, type Planned } from "./search-model";
 
 const INK = "text-base-content/70";
 
@@ -35,9 +34,7 @@ function Search(p: { row: GoogleSearchRow; plain?: boolean }): React.JSX.Element
   );
 }
 
-function doing(row: GoogleSearchRow, planned: ReadonlyMap<string, Planned>): string {
-  const update = row.search === null ? undefined : planned.get(searchKey(row.search));
-  if (update?.update === true) return copy("overview.search.doing.update", { day: update.day });
+function doing(row: GoogleSearchRow): string {
   return row.page.label === "climbing" ? copy("overview.search.doing.climbing") : copy("overview.search.status.live");
 }
 
@@ -47,7 +44,6 @@ export function GoogleTable(p: {
   notYet: readonly GoogleSearchRow[];
   /** The next check's day, for a page not checked yet. */
   next: string;
-  planned: ReadonlyMap<string, Planned>;
   /** Each pill's line where it picks no row. */
   empty: Readonly<Record<(typeof GOOGLE_SHOWN)[number], string>>;
   /** "Checked {date}", where a pass read the places. */
@@ -73,14 +69,14 @@ export function GoogleTable(p: {
                 <td className="break-words">
                   {row.rival === null ? <Dash sr={copy("overview.google.unread.sr")} /> : copy("overview.google.rival", { name: row.rival.name, n: formatCount(row.rival.place) })}
                 </td>
-                <td>{doing(row, p.planned)}</td>
+                <td>{doing(row)}</td>
               </>
             ),
             card: (
               <>
                 <Search row={row} plain />
                 <span className="font-semibold">{googleWords(row.page.reading, row.page.state, row.page.line.kind === "flat" ? row.page.line.weeks : 0, p.next)}</span>
-                <span className={`text-sm ${INK}`}>{doing(row, p.planned)}</span>
+                <span className={`text-sm ${INK}`}>{doing(row)}</span>
               </>
             ),
           }))}

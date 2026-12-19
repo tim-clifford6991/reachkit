@@ -117,8 +117,6 @@ export const PUBLISH_COPY = Object.freeze({
   "publish.needs-you.pack.need.changed_figures": "a figure that has changed since your last research page",
   "publish.needs-you.pack.need.buyer_questions": "enough questions that buyers were measured or recorded asking",
   "publish.needs-you.pack.need.recent_results": "enough recent web results, each with its date and something it says",
-  "publish.needs-you.pack.need.live_page": "the text of the live page this one updates",
-  "publish.needs-you.pack.need.new_fact": "a fact the live page doesn’t already state",
   "publish.needs-you.pack.need.rival_evidence": "a fact about each competitor from its own site or a study",
   // Why a page needs the customer, one sentence per cause that can be critical (owner O7), from the page's own record
   // (`src/lib/publish/record/needs-you.ts`). Drafted under issue 759's ruling; the owner corrects the wording.

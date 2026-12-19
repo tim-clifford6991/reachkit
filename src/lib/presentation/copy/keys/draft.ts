@@ -185,8 +185,6 @@ export const DRAFT_COPY = Object.freeze({
   /** Issue 1196: a page pressed *Write it again*, while the draft tick has
    *  not written it yet. Drafted; the owner may correct it. */
   "draft.rewriting": "We’re writing this page again. It’s ready within the hour, and this screen updates itself when it is.",
-  // Under the chip of a page set aside for a newer standard.
-  "draft.set-aside.standard": "Our page checks changed and this version no longer passed, so we set it aside. This week shows what goes live on its date.",
   "draft.unsaved": "Not saved. Your text is kept here; check your connection, then make any change to save it.",
   "draft.not-found": "This page isn’t here. It may have been stopped or replaced.",
 
@@ -419,10 +417,9 @@ export const DRAFT_COPY = Object.freeze({
   "draft.ladder.unmeasured": "not checked yet",
   "draft.ladder.not-yet": "not yet",
   "draft.next.title": "Next:",
-  "draft.next.working": "working, so we leave it alone. If it slips, it gets an update.",
-  "draft.next.climbing": "still climbing, so we leave it alone. If it slips, it gets an update.",
-  "draft.next.not_moving": "it has stopped gaining, so a Monday check may pick it for an update.",
-  "draft.next.not_moving.planned": "it has an update planned for {day}. {reason}",
+  "draft.next.working": "working, so we leave it alone. What works shapes next week’s topics.",
+  "draft.next.climbing": "still climbing, so we leave it alone. We check it again every Monday.",
+  "draft.next.not_moving": "it has stopped gaining, and that steers what we write next. The page itself stays as it is.",
   "draft.next.too_early": "it’s too early to tell. We check it again every Monday.",
   "draft.next.unmeasured": "we check it on Google and in AI answers every Monday.",
   "draft.live.stop-note": "Stop takes this page off your site and drops its topic. Tomorrow’s page is not affected.",

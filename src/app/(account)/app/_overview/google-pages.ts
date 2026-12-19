@@ -141,7 +141,7 @@ export function plannedOf(week: Pick<WeekModel, "cells" | "today">): ReadonlyMap
     const page = cell.page;
     if (page === null || page.stage === "live" || cell.day < week.today) continue;
     const key = searchKey(page.why.search);
-    if (!out.has(key)) out.set(key, { day: `${weekdayShort(cell.day)} ${dayNumber(cell.day)}`, today: cell.day === week.today, update: page.update });
+    if (!out.has(key)) out.set(key, { day: `${weekdayShort(cell.day)} ${dayNumber(cell.day)}`, today: cell.day === week.today });
   }
   return out;
 }

@@ -206,8 +206,6 @@ export const PACK_NEED_COPY: Readonly<Record<PackNeed, CopyKey>> = Object.freeze
   changed_figures: "publish.needs-you.pack.need.changed_figures",
   buyer_questions: "publish.needs-you.pack.need.buyer_questions",
   recent_results: "publish.needs-you.pack.need.recent_results",
-  live_page: "publish.needs-you.pack.need.live_page",
-  new_fact: "publish.needs-you.pack.need.new_fact",
   rival_evidence: "publish.needs-you.pack.need.rival_evidence",
 });
 
@@ -359,9 +357,8 @@ export interface LiveFacts {
   wordpress: boolean;
   reading: PageReading | null;
   label: Label | null;
-  /** Its own 28-day visits (`null` where unread, never 0), and the update the plan holds for it while not moving. */
+  /** Its own 28-day visits (`null` where unread, never 0). */
   visits: Visits | "wordpress" | null;
-  planned: { on: string; reason: string | null } | null;
   /** What *Edit this page* does (R19): opens the editor on this version, or
    *  opens the version of this address already waiting; `null` draws no
    *  button (a version being written or going out, the reserved account). */
