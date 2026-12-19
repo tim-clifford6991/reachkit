@@ -9,7 +9,7 @@
 // once, and never twice. No suite calls Google.
 import { generateKeyPairSync } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fakeDb, installTransitionRpc } from "../../publish/harness";
+import { fakeDb } from "../../publish/harness";
 import type { FetchOutcome, SafeFetchOpts } from "@/lib/egress";
 
 const db = fakeDb();
@@ -35,8 +35,7 @@ function ok(body: unknown, status = 200): FetchOutcome {
   return { ok: true, status, url: "", html: body === null ? "" : JSON.stringify(body), bytes: 0, readAt: NOW, headers: {} };
 }
 
-let sent: { url: string; opts: SafeFetchOpts }[] = [], days: object[] = [];
-const span = <T,>(n: number, f: (day: string) => T[]): T[] => Array.from({ length: n }, (_, i) => f(new Date(Date.UTC(2026, 8, 24 + i)).toISOString().slice(0, 10))).flat();
+let sent: { url: string; opts: SafeFetchOpts }[] = [];
 
 /** Google, as its documentation answers. */
 async function google(url: string, opts: SafeFetchOpts): Promise<FetchOutcome> {
@@ -46,7 +45,7 @@ async function google(url: string, opts: SafeFetchOpts): Promise<FetchOutcome> {
   if (url.includes("/siteVerification/v1/webResource")) return ok({ id: SITE_URL, owners: [ACCOUNT.client_email] });
   if (url.endsWith("/searchAnalytics/query")) {
     // By page alone Google keeps the anonymised queries the page × query rows leave out.
-    if (opts.body?.includes('"date"')) return ok({ rows: days.length > 0 ? days : [{ keys: [OLD, "2026-10-12"], clicks: 2, impressions: 40, position: 40 }] });
+    if (opts.body?.includes('"date"')) return ok({ rows: [{ keys: [OLD, "2026-10-12"], clicks: 2, impressions: 40, position: 40 }] });
     return ok({
       rows: [
         { keys: [OLD, "How to  rank"], clicks: 1, impressions: 30, ctr: 0.03, position: 34.2 },
@@ -71,7 +70,6 @@ async function google(url: string, opts: SafeFetchOpts): Promise<FetchOutcome> {
 
 function seed(): void {
   sent = [];
-  days = [];
   db.reset();
   db.seed("destinations", [{ id: "dest-1", site_id: "s1", kind: "hosted", hostname: HOST, hostname_state: "live", deleted_at: null, search_verification: null }]);
   db.seed("publications", [
@@ -199,39 +197,6 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
     db.seed("publication_weeks", ["2026-09-28", "2026-10-05", "2026-10-12"].map((week_start) => ({ publication_id: "pub-old", site_id: "s1", week_start, counts: {}, reading: null })));
     await readSearchEngines({ siteId: "s1", now: NOW, deps: { accounts: [], announce: async () => ok({}) } });
     expect(db.rows("publication_weeks").map((row) => `${row.publication_id} ${row.week_start}`).sort()).toEqual(["pub-new 2026-10-12", "pub-old 2026-09-28", "pub-old 2026-10-05"]);
-  });
-
-  it.each([
-    ["an update that lost the index is taken down, once, and the version before it serves, dated and announced now", {}, true],
-    ["one whose 7 days after Google's crawl held 133 a day of the 385 before, while the site's other page held its own", { gsc: 133 }, true],
-    ["never a loss the site's other pages shared", { gsc: 133, cmp: 13 }, false],
-    ["never a loss with no page to compare it with", { gsc: 133, cmp: null }, false],
-    ["never one with fewer than 14 impressions in the 7 days before", { pre: 1, gsc: 0 }, false],
-    ["without Search Console, one whose counted Google visits fell from 21 to none", { visits: 3 }, true],
-    ["without Search Console, never one with fewer than 14 counted visits before", { visits: 1 }, false],
-    ["never a version the customer edited", { edited: true }, false],
-    ["never an address with no earlier version", { alone: true }, false],
-    ["never a dip whose newest reading has recovered", { recovered: true }, false],
-  ])("%s", async (_, c: { pre?: number; gsc?: number; visits?: number; cmp?: number | null; edited?: boolean; alone?: boolean; recovered?: boolean }, restored) => {
-    const at = "2026-01-01T00:00:00.000Z";
-    db.seed("destinations", db.rows("destinations").map((row) => ({ ...row, search_verification: { google: { account: ACCOUNT.client_email, token: "t", verifiedAt: at, sitemapAt: at } } })));
-    db.seed("publications", db.rows("publications").filter((row) => c.alone !== true || row.id === "pub-new").map((row) => ({ ...row, live_url: OLD, announced_at: at, published_at: row.id === "pub-new" ? "2026-10-01T09:00:00.000Z" : "2026-09-01T09:00:00.000Z" })));
-    db.rows("publications").push({ id: "pub-cmp", site_id: "s1", destination: "hosted", live_url: `${SITE_URL}cmp`, published_at: at, unpublished_at: null, announced_at: at });
-    days = c.gsc === undefined ? [] : span(24, (d) => [{ keys: [OLD, d], impressions: d < "2026-10-01" ? (c.pre ?? 385) : c.gsc, position: 9 }, ...(c.cmp === null ? [] : [{ keys: [`${SITE_URL}cmp`, d], impressions: d < "2026-10-01" ? 40 : (c.cmp ?? 40), position: 9 }])]);
-    db.seed("publication_reads", [{ site_id: "s1", publication_id: "pub-new", day: "2026-10-02", engine: "google", kind: "crawl", hits: 1 }, ...span(24, (d) => [{ site_id: "s1", publication_id: d < "2026-10-01" ? "pub-old" : "pub-new", day: d, engine: "google", kind: "referral", hits: d < "2026-10-01" ? (c.visits ?? 0) : 0 }, { site_id: "s1", publication_id: "pub-cmp", day: d, engine: "google", kind: "referral", hits: 3 }])]);
-    db.seed("drafts", ["d-old", "d-new"].map((id) => ({ id, site_id: "s1", state: "published", transitions: [], meta: id === "d-new" && c.edited === true ? { first_edited_at: at } : {} })));
-    const week = (publication_id: string, week_start: string, reading: object) => ({ publication_id, site_id: "s1", week_start, counts: {}, reading: { indexed: true, impressions: 40, clicks: 0, place: null, linkedBy: [], ...reading } });
-    db.seed("publication_weeks", [week("pub-old", "2026-09-28", {}), week("pub-new", "2026-10-05", c.pre ?? c.gsc ?? c.visits ? {} : { indexed: false }), ...(c.recovered === true ? [week("pub-new", "2026-10-12", {})] : [])]);
-    installTransitionRpc(db);
-    // The second run is the job's duplicate: it restores nothing more.
-    const hub: string[] = [];
-    const run = () => readSearchEngines({ siteId: "s1", now: NOW, deps: { accounts: c.visits === undefined ? [ACCOUNT] : [], gscSend: google, announce: async (url) => (hub.push(url), ok({})) } });
-    await run().then(run);
-    expect(db.rows("publications").map((row) => row.unpublished_at)).toEqual([...(c.alone === true ? [] : [null]), restored ? NOW.toISOString() : null, null]);
-    expect(db.rows("drafts").find((row) => row.id === "d-new")?.transitions).toHaveLength(restored ? 1 : 0);
-    // The version serving again is dated now, so the sitemap and the refresh floor read the restore, and announced once more.
-    expect(db.rows("drafts").find((row) => row.id === "d-old")?.meta).toEqual(restored ? { datedAs: NOW.toISOString() } : {});
-    expect(hub).toEqual(restored ? [WEBSUB_HUB, "https://api.indexnow.org/indexnow"] : []);
   });
 
   it("issue 1538's seen state reads URL Inspection: a page Google calls indexed is seen", async () => {

@@ -122,7 +122,7 @@ const blocked = (cell: string) => !OUTCOMES.some((outcome) => cell.startsWith(ou
 async function day(w: World, date: string): Promise<string> {
   const tried: string[] = [];
   let first: Opportunity | null = null;
-  for (let o = await pageForDay(SITE_ID, date, AT, true); o !== null; o = await pageForDay(SITE_ID, date, AT, true)) {
+  for (let o = await pageForDay(SITE_ID, date, AT); o !== null; o = await pageForDay(SITE_ID, date, AT)) {
     if (tried.length > 0 && (o.id === first?.id || tried.length > 20)) break;
     first ??= o;
     const cell = packed(w, o);

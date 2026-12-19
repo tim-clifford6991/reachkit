@@ -101,7 +101,7 @@ export const CROSS_LINKS = Object.freeze({
 } as const);
 
 export const GENERATION = Object.freeze({
-  duplicateThreshold: 0.85, regenerations: 1,
+  regenerations: 1,
 } as const);
 
 /** SPEC §7 *honesty by page type*: the most sentences naming the business one
@@ -111,13 +111,6 @@ export const FIT_CHECK_MAX_SENTENCES = 40;
 
 // Generation
 export const SHINGLE_SIZE = 5 as const;
-
-/** A live page no search result has held is compared with what ReachKit
- *  wrote for **other** sites, at `GENERATION.duplicateThreshold`, to plan its
- *  refresh. `months` is the ruling's; `pagesMax`
- *  bounds one read, newest first (a drafted default: a run that reaches it
- *  logs that it did). */
-export const ELSEWHERE = Object.freeze({ months: 12, pagesMax: 1000 } as const);
 
 /** The pinned battery behind `unsafe_markup`'s `machine` kind: an instruction or
  *  assertion directed at an assistant, a crawler or a ranking system about

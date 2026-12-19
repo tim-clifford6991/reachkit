@@ -1,7 +1,6 @@
-// SPEC §7 *Live pages re-checked hourly*: a live page written before the rival rules is read again from its own row,
-// at 0¢. A sentence that breaks them is removed, alone, in a new version at the same address through the fact-change
-// correction (never a row edit, ADR-080); the page is never taken down for it. A page the customer edited is theirs,
-// and one written since carries `meta.rivalScope`: the battery already asked both rules of it.
+// A live page written before the rival rules, read again from its own row at 0¢: which sentences break them, and the
+// least that takes each out. A page the customer edited is theirs, and one written since carries `meta.rivalScope`:
+// the battery already asked both rules of it.
 import type { MarketFactRead } from "./rules/brief";
 import { checkRivalNegative, checkRivalScope, namedRivals, type NamedRival } from "./rules/rivals";
 import { sentencesOf, withoutReferenceLists } from "./rules/text";
@@ -137,102 +136,4 @@ export function failingClaims(page: StoredLivePage): ClaimSpan[] | null {
     spans.push({ place: body !== null ? "body" : "answer", text: (body ?? answer)! });
   }
   return null;
-}
-
-export interface RecheckOutcome {
-  checked: number;
-  /** Each failing page, by address, with its correction's outcome. */
-  corrected: { liveUrl: string; outcome: string }[];
-}
-
-export interface RecheckDeps {
-  livePages: () => Promise<StoredLivePage[]>;
-  /** Enters a new version with only these spans removed; returns the outcome. */
-  correct: (page: StoredLivePage, spans: readonly ClaimSpan[], at: Date) => Promise<string>;
-}
-
-/** Every live page read again, and each that fails corrected. A failed read changes nothing; one correction is tried
- *  per live version, so a version set aside is not bought again each hour. */
-export async function correctFailingPages(a: { now: Date; deps?: RecheckDeps }): Promise<RecheckOutcome> {
-  const deps = a.deps ?? (await defaultDeps());
-  const pages = await deps.livePages();
-  const outcome: RecheckOutcome = { checked: pages.length, corrected: [] };
-  for (const page of pages) {
-    if (recheckLivePage(page).length === 0) continue;
-    const spans = failingClaims(page);
-    const done = spans === null ? "left:not_found" : await deps.correct(page, spans, a.now).catch((error: unknown) => `left:${error instanceof Error ? error.message : "error"}`);
-    outcome.corrected.push({ liveUrl: page.liveUrl, outcome: done });
-  }
-  console.log(JSON.stringify({ event: "live_rival_recheck", ...outcome }));
-  return outcome;
-}
-
-interface LiveRow {
-  draft_id: string;
-  live_url: string | null;
-  published_at: string;
-  site_id: string;
-  drafts: { body_md: string | null; meta: unknown } | null;
-}
-
-async function defaultDeps(): Promise<RecheckDeps> {
-  const { publishDb } = await import("@/lib/publish/db");
-  const siteOf = new Map<string, string>();
-  return {
-    async livePages() {
-      const db = publishDb();
-      const live = await db
-        .from<LiveRow>("publications")
-        .select("draft_id, live_url, published_at, site_id, drafts(body_md, meta)")
-        .not("published_at", "is", null)
-        .is("unpublished_at", null);
-      if (live.error !== null || live.data === null) throw new Error(`live-recheck: reading publications: ${live.error?.message ?? "no rows"}`);
-      const sites = [...new Set(live.data.map((row) => row.site_id))];
-      const competitors = new Map<string, string[]>();
-      for (const siteId of sites) {
-        const site = await db.from<{ competitors: unknown }>("sites").select("competitors").eq("id", siteId);
-        const stored = site.data?.[0]?.competitors;
-        competitors.set(siteId, Array.isArray(stored) ? stored.filter((rival): rival is string => typeof rival === "string") : []);
-      }
-      // An address's newest version is the one it serves.
-      const newest = new Map<string, LiveRow>();
-      for (const row of live.data) {
-        if (row.live_url === null) continue;
-        const held = newest.get(row.live_url);
-        if (held === undefined || row.published_at > held.published_at) newest.set(row.live_url, row);
-      }
-      return [...newest.values()].flatMap((row) => {
-        if (row.live_url === null || row.drafts === null) return [];
-        siteOf.set(row.draft_id, row.site_id);
-        const page = storedLivePage({
-          draftId: row.draft_id,
-          liveUrl: row.live_url,
-          markdown: row.drafts.body_md ?? "",
-          meta: row.drafts.meta,
-          competitors: competitors.get(row.site_id) ?? [],
-        });
-        return page === null ? [] : [page];
-      });
-    },
-    async correct(page, spans, at) {
-      const siteId = siteOf.get(page.draftId)!;
-      const { generateStore } = await import("./store");
-      const store = generateStore();
-      const live = await store.liveVersionAt(siteId, page.liveUrl);
-      if (live === null || live.draft.id !== page.draftId) return "left:moved";
-      const tried = await publishDb().from<{ from: string | null }>("drafts").select("from:meta->correction->>from").eq("site_id", siteId).eq("opportunity_id", live.draft.opportunity_id);
-      if (tried.error !== null) throw new Error(tried.error.message);
-      if ((tried.data ?? []).some((row) => row.from === page.draftId)) return "left:tried";
-      const [{ opportunityById }, { siteLocale }, { siteSets }, { correctPage }] = await Promise.all([import("@/lib/opportunities"), import("@/lib/locale/site"), import("./recheck"), import("@/lib/fact-changes/correct")]);
-      const [site, report, opportunity, locale] = await Promise.all([store.siteFacts(siteId), store.latestReport(siteId), opportunityById(live.draft.opportunity_id), siteLocale(siteId)]);
-      if (site === null || report === null || opportunity === null) return "left:no_site";
-      const meta = (live.draft.meta ?? {}) as { heading?: unknown; description?: unknown };
-      const words = { title: live.draft.title ?? "", heading: typeof meta.heading === "string" ? meta.heading : null, description: typeof meta.description === "string" ? meta.description : null, faq: page.faq, body: page.markdown };
-      // A removal is a swap to nothing, so no call is made: 0¢.
-      const mentions = spans.map((span) => ({ ...span, set: "rival_claim", fix: { swap: "" } }));
-      const world = { ...(await siteSets(siteId, site, report)), opportunity, now: at };
-      const done = await correctPage({ siteId, scanId: report.scanId, url: page.liveUrl, live, words, mentions, changes: [], world, language: locale.language, locale, now: at, priorCents: 0, windowless: true });
-      return done.outcome;
-    },
-  };
 }

@@ -1,10 +1,8 @@
 // SPEC §6 (issue 1561) — a local business's service asked for in its place
-// is commercial, and the article rule a local service's top ten is read by
-// spares the pages that answer. Pure; 0¢.
+// is commercial. Pure; 0¢.
 import { describe, expect, it } from "vitest";
 import { classifyIntent, type PlacedBusiness } from "../../src/lib/market/questions/select";
 import type { Profile } from "../../src/lib/market/questions/profile";
-import { otherKindTopTen, type TopTenRow } from "../../src/lib/opportunities/derive/top-ten-kind";
 
 const PLUMBER: Profile = {
   category: "plumbing services",
@@ -49,32 +47,5 @@ describe("a search naming the site's service and a place it serves is commercial
       classifyIntent("austin weather today", PLUMBER, AUSTIN),
       classifyIntent("emergency plumber austin", PLUMBER, { ...AUSTIN, kind: "software" }),
     ]).toEqual(["solution", "problem", "decision", "informational", "informational"]);
-  });
-});
-
-describe("a local service's article rule does not apply to a Q&A or how-to page", () => {
-  const article = (n: number): TopTenRow => ({
-    domain: `homeblog${n}.example`,
-    url: `https://homeblog${n}.example/blog/drains-${n}`,
-    title: `Drain advice ${n}`,
-  });
-  const ARTICLES = Array.from({ length: 10 }, (_, n) => article(n));
-  const business = { kind: "local-service" as const, serves: { name: "Austin", region: "Texas" } };
-  const read = (type: "keyword_page" | "answer_page", targetQuery: string) => otherKindTopTen(ARTICLES, business, { type, targetQuery });
-
-  it.each([
-    ["how to unclog a drain", "keyword_page"],
-    ["water heater repair cost", "keyword_page"],
-    ["why is my water heater leaking", "answer_page"],
-  ] as const)("%s", (targetQuery, type) => {
-    expect(read(type, targetQuery)).toBeNull();
-  });
-
-  it("only those: a page that sells, or one asked for in the place, is still held", () => {
-    expect([
-      read("keyword_page", "how to unclog a drain"),
-      read("keyword_page", "best plumbers austin"),
-      read("keyword_page", "plumber austin"),
-    ]).toEqual([null, "publisher", "publisher"]);
   });
 });

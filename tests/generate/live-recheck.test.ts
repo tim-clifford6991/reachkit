@@ -1,10 +1,10 @@
 // tests/generate/live-recheck.test.ts — SPEC §7: a live page written before the rival rules is read again from its own
-// row, at 0¢, and a failing one has only its false claims removed in a new version, never taken down.
+// row, at 0¢, and only its false sentences are named.
 import "./env";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { RIVAL_SCOPE_VERSION, correctFailingPages, recheckLivePage, storedLivePage, type ClaimSpan, type StoredLivePage } from "../../src/lib/generate/live-recheck";
+import { RIVAL_SCOPE_VERSION, failingClaims, recheckLivePage, storedLivePage, type ClaimSpan, type StoredLivePage } from "../../src/lib/generate/live-recheck";
 
 /** The two rows as production stored them on 2026-10-17. */
 const STORED = JSON.parse(readFileSync(path.join(__dirname, "live-rival-pages-1485.json"), "utf8")) as {
@@ -41,16 +41,10 @@ describe("the live pages, re-read from their rows", () => {
     expect(storedLivePage({ ...row, meta: { ...row.meta, rivalScope: RIVAL_SCOPE_VERSION }, competitors: [] })).toBeNull();
   });
 
-  it("a failing page loses only its false sentences, in a new version; every heading, row and other sentence stays", async () => {
-    const sent: ClaimSpan[][] = [];
-    const outcome = await correctFailingPages({ now: new Date("2026-10-17T19:00:00Z"), deps: { livePages: async () => [PROFOUND, AEO], correct: async (_, spans) => (sent.push([...spans]), "corrected") } });
-    expect(outcome).toEqual({ checked: 2, corrected: [{ liveUrl: "https://content.reachkit.app/profound-alternatives", outcome: "corrected" }] });
-    const cut = (text: string, place: ClaimSpan["place"]) => sent[0]!.filter((span) => span.place === place).reduce((left, span) => left.split(span.text).join(""), text);
-    const markdown = cut(PROFOUND.markdown, "body"), faq = PROFOUND.faq.map((pair) => ({ ...pair, answer: cut(pair.answer, "answer") }));
-    expect(recheckLivePage({ ...PROFOUND, markdown, faq })).toEqual([]);
-    const kept = (text: string) => text.split("\n").filter((line) => /^\s*#/.test(line) || /^\s*\|/.test(line)).map((line) => line.split("|")[1] ?? line);
-    expect(kept(markdown)).toEqual(kept(PROFOUND.markdown));
-    expect(faq.map((pair) => pair.question)).toEqual(PROFOUND.faq.map((pair) => pair.question));
-    expect(sent[0]!.map((span) => span.text.trim().split(/(?<=[.!?])\s/).length)).toEqual(sent[0]!.map(() => 1));
+  it("what it names to cut is whole sentences, and without them the page holds", () => {
+    const spans = failingClaims(PROFOUND)!;
+    const cut = (text: string, place: ClaimSpan["place"]) => spans.filter((span) => span.place === place).reduce((left, span) => left.split(span.text).join(""), text);
+    expect(recheckLivePage({ ...PROFOUND, markdown: cut(PROFOUND.markdown, "body"), faq: PROFOUND.faq.map((pair) => ({ ...pair, answer: cut(pair.answer, "answer") })) })).toEqual([]);
+    expect(spans.map((span) => span.text.trim().split(/(?<=[.!?])\s/).length)).toEqual(spans.map(() => 1));
   });
 });

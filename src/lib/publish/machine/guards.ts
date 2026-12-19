@@ -1,13 +1,13 @@
 // BUILD §9 — the named guards, one function each, each delegating every fact it does not own (the switch, the
 // ceilings, the veto leaf's rule), since a second copy of a rule drifts.
 // Evaluated lazily in `GUARDS` order, the first failure naming itself, so a move the switch refuses never counts a week first.
-import type { Actor, DraftView, State, TransitionRecord } from "../types";
+import type { Actor, DraftView, TransitionRecord } from "../types";
 import { isPublishingOn, reachKitStopped } from "../switch";
 import { ceilingRoom } from "../ceilings";
 import { destinationWorking } from "../destinations";
 import { PUBLISHABLE_RULE } from "../publishable/rule";
-import { canPutBack, takenDownByCustomer, type Hold } from "../take-down/standing";
-import { RESTORE_EARNING, type GuardId } from "./table";
+import { canPutBack, type Hold } from "../take-down/standing";
+import type { GuardId } from "./table";
 
 /** The draft as the machine reads it: the view the rules take, plus the row facts only the machine consults. */
 export interface MachineDraft extends DraftView {
@@ -40,7 +40,7 @@ export interface GuardDeps {
   /** SPEC §3: the billing gate's one answer; a suite that names none is a paid site. */
   hasActiveAccess?(siteId: string): Promise<boolean>;
   /** The customer's hold a system move of this draft crosses; a suite that names none holds nothing. */
-  customersHold?(draftId: string, to: State): Promise<Hold | null>;
+  customersHold?(draftId: string): Promise<Hold | null>;
   rule: PublishableRule;
 }
 
@@ -65,8 +65,8 @@ export const DEFAULT_GUARD_DEPS: GuardDeps = Object.freeze({
     const { hasActiveAccess } = await import("@/lib/account/billing");
     return hasActiveAccess(siteId);
   },
-  async customersHold(draftId: string, to: State): Promise<Hold | null> {
-    return (await import("../take-down/standing")).holdFor(draftId, to);
+  async customersHold(draftId: string): Promise<Hold | null> {
+    return (await import("../take-down/standing")).holdFor(draftId);
   },
   // By file, not the `publishable/` barrel, which re-exports `veto.ts` and would close a cycle (ADR-092).
   rule: PUBLISHABLE_RULE,
@@ -77,19 +77,6 @@ export interface GuardContext {
   by: Actor;
   at: Date;
   deps: GuardDeps;
-  /** The address's facts a restore is judged on, read by its caller from Search Console and the address's rows. */
-  earning?: EarningAddress;
-  reason?: string;
-}
-
-/** Which of the customer's holds refuses which system move, the one place this matrix lives (SPEC §6, §7): every new
- *  version, a fact correction too, and every 301; a rollback where it is ReachKit's; a withdraw for harm unless edited. */
-const REFUSED_BY: Readonly<Record<string, readonly Hold[]>> = { update: ["edited", "taken_down", "stopped"], moved: ["edited", "taken_down", "stopped"], rollback: ["edited", "taken_down"], withdraw: ["edited"] };
-
-/** `impressions` is `null` where the address is not measured, which never counts as 0. */
-export interface EarningAddress {
-  impressions: number | null;
-  restoredBefore: boolean;
 }
 
 /** One function per `GuardId`, named for the id. Total over the union, so
@@ -110,19 +97,6 @@ export const GUARD_FNS: Readonly<Record<GuardId, (c: GuardContext) => Promise<bo
 
     async put_back_window(c: GuardContext): Promise<boolean> {
       return canPutBack(c.draft.transitions, c.at);
-    },
-
-    async unpublished_by_move(c: GuardContext): Promise<boolean> {
-      const last = c.draft.transitions[c.draft.transitions.length - 1];
-      return last?.to === "unpublished" && last.reason === "moved" && !takenDownByCustomer(c.draft.transitions);
-    },
-
-    async address_earning(c: GuardContext): Promise<boolean> {
-      return (c.earning?.impressions ?? 0) > 0;
-    },
-
-    async address_not_restored(c: GuardContext): Promise<boolean> {
-      return c.earning?.restoredBefore === false && !c.draft.transitions.some((record) => record.reason === RESTORE_EARNING);
     },
 
     async publishable_and_due(c: GuardContext): Promise<boolean> {
@@ -156,7 +130,6 @@ export const GUARD_FNS: Readonly<Record<GuardId, (c: GuardContext) => Promise<bo
     },
 
     async page_not_customers(c: GuardContext): Promise<boolean> {
-      const move = c.draft.state !== "published" ? "update" : c.reason === "moved" ? "moved" : c.reason === RESTORE_EARNING ? "rollback" : "withdraw";
-      return c.draft.hold == null || !REFUSED_BY[move]!.includes(c.draft.hold);
+      return c.draft.hold == null;
     },
   });

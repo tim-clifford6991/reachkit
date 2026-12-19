@@ -4,7 +4,7 @@
 //
 //   npm run search-history -- --site reachkit.app --env-file <path with SUPABASE_* and GOOGLE_SEARCH_CONSOLE_KEYS>
 //
-// This box's Node has no type stripping, so the repo's own Vite loads the TypeScript, as `scripts/retarget.mjs` does.
+// This box's Node has no type stripping, so the repo's own Vite loads the TypeScript, as `scripts/page.mjs` does.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";

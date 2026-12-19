@@ -49,7 +49,7 @@ const live = () => db.rows("publications").find((row) => row.destination === "wo
 
 describe("an outcome that could not be recorded is never reported as done", () => {
   it.each([
-    { name: "take-down", state: "published", published: true, run: () => unpublish({ draftId: "d1", by: BY, at: AT, adapterFor: () => adapter, deps }), done: "unpublished", recorded: { unpublished_at: AT.toISOString(), unpublish_outcome: "returned_to_draft" } },
+    { name: "take-down", state: "published", published: true, run: () => unpublish({ draftId: "d1", by: { kind: "customer", userId: "u1" }, at: AT, adapterFor: () => adapter, deps }), done: "unpublished", recorded: { unpublished_at: AT.toISOString(), unpublish_outcome: "returned_to_draft" } },
     { name: "publish", state: "approved", published: false, run: () => publish({ draftId: "d1", destination: "wordpress", by: BY, at: AT, adapterFor: () => adapter, deps }), done: "published", recorded: { delivery_state: "delivered", live_url: URL, remote_id: "42" } },
     { name: "take-down of two versions", state: "published", published: true, setup: () => (seedTwoVersions(), db.unwritable.add("pub-0")), run: () => takeDown({ draftId: "d1", userId: "u1", at: AT, deps: { adapterFor: () => armed, recheckHealth: async () => undefined } }), done: "unpublished", recorded: { unpublished_at: AT.toISOString() } },
   ])("$name: refused while the row cannot be written, finished by the next try", async ({ state, published, setup, run, done, recorded }) => {

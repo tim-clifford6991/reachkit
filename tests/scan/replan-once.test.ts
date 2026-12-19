@@ -86,11 +86,11 @@ it("keeps the commit's research verdict and write-as on every committed row it r
   expect(committed.filter((row) => row.plan_place != null).map((row) => [row.plan_reason?.research?.state, row.plan_write_as])).toEqual(committed.map(() => ["met", "listicle"]));
 });
 
-it("dry-runs a week where an open row becomes a live page's update, plans it as one, and writes nothing", async () => {
+it("dry-runs a week where a live page already answers an open row, leaves it out, and writes nothing", async () => {
   const row = state.rows.find((r) => r.plan_place == null)!;
   Object.assign(row, { ready: false, unready_reason: "not_assessed" });
   state.knownContent = [{ source: "site", ref: "live", url: "https://savvycal.com/blog/live", title: row.target_query!, headings: [], live: true, publishedAt: new Date(AT.getTime() - 400 * 86_400_000) } as never];
   const before = JSON.stringify(state.rows);
   const plan = await dryReplan(SITE_ID, { now: AT, from: "2026-10-20", clock: null, fingerprint: null });
-  expect([JSON.stringify(state.rows) === before, commits, plan!.after.some((r) => r.search === row.target_query && r.page === "update")]).toEqual([true, 0, true]);
+  expect([JSON.stringify(state.rows) === before, commits, plan!.after.some((r) => r.search === row.target_query)]).toEqual([true, 0, false]);
 });

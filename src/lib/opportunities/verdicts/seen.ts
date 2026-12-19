@@ -6,9 +6,6 @@
 // ReachKit read held it, which is never "not indexed". Where a stored row behind a Google redirect may be the page,
 // nothing is said. Pure, and nothing is bought.
 import { googleWrapper, hidesOwnPage } from "@/lib/market/rivals/domains";
-import { addressOf } from "@/lib/measure/page-reading";
-
-export type IndexState = "seen" | "not_verified";
 
 /** Every address in one stored report's SERPs and ranked rows, read off the
  *  stored JSON as it is (`report->serps`, `report->ownRankedRows`), and the
@@ -35,12 +32,4 @@ export function urlsIn(stored: { serps: unknown; ranked: unknown; pages?: unknow
     }
   }
   return urls;
-}
-
-/** Each page's index state, from every address it has answered at and every address a stored row held; `null` where
- *  a row whose address is hidden may be the page. The set is built once, as a site has thousands of stored rows. */
-export function indexStateIn(seenUrls: readonly string[]): (addresses: readonly string[]) => IndexState | null {
-  const seen = new Set(seenUrls.map(addressOf));
-  const unseen = seenUrls.some((url) => googleWrapper(url) !== null) ? null : "not_verified";
-  return (addresses) => (addresses.some((url) => seen.has(addressOf(url))) ? "seen" : unseen);
 }

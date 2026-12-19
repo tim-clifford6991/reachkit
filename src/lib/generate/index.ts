@@ -25,8 +25,7 @@
 //   * a short pack writes the planned page with what it holds; only a
 //     comparison with no first-hand evidence for a product it names, or an
 //     update with no live page, writes no row and rests its topic, and the day
-//     goes on without using up D26's one more (issue 1477); once no spare is
-//     left, the day's fallback updates a page (`refreshForDay`).
+//     goes on without using up D26's one more (issue 1477).
 //
 // `regenerateRestarted` is the customer's Regenerate carried out: the next draft tick rewrites the row for its date.
 import { EARNING, answeredQueries } from "@/lib/measure/page-reading";
@@ -40,7 +39,6 @@ import {
   type Opportunity,
 } from "@/lib/opportunities";
 import { isRetarget } from "@/lib/opportunities/types";
-import { faqIn, mergedLive } from "./merged";
 import type { StoredReport } from "@/lib/scan/report";
 import type { CostContext } from "@/lib/costs";
 import { DAY_TOPICS_MAX, PIPELINE } from "@/lib/config/constants";
@@ -52,7 +50,7 @@ import { readRecordedRules } from "./record";
 import { COLLECT, askDayResearch, dayTypes, researchFor } from "./research-queue";
 import { dayInputs, linkBackOf } from "./day-inputs";
 import { repairStructure } from "./rules/structure";
-import { addsOverLive, mendPage, refreshedInCode, rivalsAnswer } from "./day-refresh";
+import { addsOverLive, rivalsAnswer } from "./day-refresh";
 import { writtenFor } from "./fix-step";
 import { urlKey, type LinkTarget } from "./links/select";
 import { withMovedLink } from "./links/moved";
@@ -78,7 +76,6 @@ export { claimRecheckOutstanding, outstandingMatch } from "./claims/outstanding"
 export { sweepOutstandingRechecks, type SweepOutcome } from "./claims/sweep";
 export { type Recovery } from "./claims/recovery";
 
-export { refreshForDay } from "./day-refresh";
 export { type GenerateOutcome } from "./pipeline";
 export { type PipelineStep } from "./pipeline";
 export { type ContextPack } from "./pipeline/pack";
@@ -164,7 +161,6 @@ export async function generateDayPage(a: {
   now?: Date; since?: Date;
   /** The day's topic as `decideDayPage` chose it, where a step of its own did. */
   opportunityId?: string;
-  updatesTried?: boolean;
 }): Promise<DayPageOutcome> {
   const store = generateStore();
   const now = a.now ?? new Date();
@@ -174,7 +170,7 @@ export async function generateDayPage(a: {
   const { site, report } = ready;
 
   // The week's page for the date, after a 0¢ check that it still stands — never a re-ranking of the open pool (issue 1559).
-  const first = a.opportunityId === undefined ? await pageForDay(a.siteId, a.publishDate, now, a.updatesTried) : await opportunityById(a.opportunityId);
+  const first = a.opportunityId === undefined ? await pageForDay(a.siteId, a.publishDate, now) : await opportunityById(a.opportunityId);
   if (first === null) return { ok: false, because: "no_opportunity" };
 
   try {
@@ -195,12 +191,10 @@ export async function generateDayPage(a: {
           outcome =
             opportunity.type === "fix_page"
               ? await fixPage(page, own)
-              : (await refreshedInCode(a.siteId, opportunity))
-                ? await mendPage(page, own)
-                : // A topic this loop picked meets the select's 0¢ rival check before its research is bought.
-                  (topic > 1 || a.opportunityId === undefined) && !(await rivalsAnswer(page, opportunity))
-                  ? { ok: false, because: "step_failed", draftId: null, step: "pack:rival_evidence" }
-                  : await writePage({ ...page, attempts: MAX_AUTOMATIC_ATTEMPTS, startedAt: topic === 1 ? startedAt : Date.now(), fixStep: "owe" }, own);
+              : // A topic this loop picked meets the select's 0¢ rival check before its research is bought.
+                (topic > 1 || a.opportunityId === undefined) && !(await rivalsAnswer(page, opportunity))
+                ? { ok: false, because: "step_failed", draftId: null, step: "pack:rival_evidence" }
+                : await writePage({ ...page, attempts: MAX_AUTOMATIC_ATTEMPTS, startedAt: topic === 1 ? startedAt : Date.now(), fixStep: "owe" }, own);
         } catch (error) {
           // The customer stopped this page while it was written: nothing was saved, and the day takes its next topic.
           if (!(error instanceof PageStopped)) throw error;
@@ -247,9 +241,9 @@ function stoppedRow(outcome: DayPageOutcome): string | null {
   return outcome.because === "rules" || outcome.because === "step_failed" ? outcome.draftId : null;
 }
 
-/** No page written: the customer stopped it, the pack lacked rival evidence or a live page, or a mend had nothing it may check. */
+/** No page written: the customer stopped it, or the pack lacked rival evidence or a live page. */
 function unwritten(outcome: DayPageOutcome): boolean {
-  return !outcome.ok && (outcome.because === "no_opportunity" || (outcome.because === "step_failed" && (outcome.step.startsWith("pack") || (outcome.step === "mend" && outcome.draftId === null))));
+  return !outcome.ok && (outcome.because === "no_opportunity" || (outcome.because === "step_failed" && outcome.step.startsWith("pack")));
 }
 
 /** The day's cost context as one page sees it: the same ceiling, and a spend counted from here. */
@@ -305,8 +299,7 @@ export async function regenerateRestarted(a: { siteId: string; draftId: string; 
   return outcome;
 }
 
-/** A page the day's fallback writes in its one cost context (SPEC §7): an update from the day's research, or a row's
- *  owed fix. Its one fix call is the pipeline's own. `now` is the run's due hour. */
+/** A row's owed fix, written in the date's one cost context. Its one fix call is the pipeline's own. `now` is the run's due hour. */
 export async function writeFallback(page: PageInput, now: Date, day?: CostContext, since = now): Promise<DayPageOutcome> {
   const write = (cost: CostContext) => writePage({ ...page, attempts: 1 }, cost);
   const outcome = day === undefined ? await openDayCost({ scanId: page.report.scanId, siteId: page.siteId, since }, write) : await write(day);
@@ -437,6 +430,9 @@ async function fixPage(a: PageInput, cost: CostContext): Promise<DayPageOutcome>
   return { ok: false, because: "rules", draftId: fixed.draftId, attempts: fixed.attempt };
 }
 
+/** A version's buyer questions as stored, whole pairs only. */
+const faqIn = (meta: Record<string, unknown> | null): PackLivePage["faq"] => (Array.isArray(meta?.faq) ? (meta.faq as ({ question?: unknown; answer?: unknown } | null)[]) : []).flatMap((entry) => (typeof entry?.question === "string" && typeof entry.answer === "string" ? [{ question: entry.question, answer: entry.answer }] : []));
+
 /** The page an update refreshes, as the pack holds it: ReachKit's own page live at its address (a planned refresh's
  *  row has no title), by title only where we never published there, else the site's own page as the measurement read it. */
 async function livePageOf(
@@ -464,17 +460,16 @@ async function livePageOf(
   const search = evidence?.shortfall?.kind === "covered" ? readPack(versionMeta)?.target.searches[0] : undefined;
   // A link to a page that moved is pointed at its new address in code, by the name the row records.
   const moved = linkTo?.replaces === undefined ? markdown : withMovedLink(markdown, { from: (href) => href === linkTo.replaces, to: linkTo.url, text: linkTo.title }).markdown;
-  const joined = await mergedLive(a.siteId, (opportunity.evidence as { merges?: string[] } | undefined)?.merges ?? [], { markdown: moved, faq: faqIn(versionMeta) });
   return {
     url,
     title,
-    markdown: joined.markdown,
+    markdown: moved,
     why: typeof evidence?.shortfall?.kind === "string" ? evidence.shortfall.kind : null,
     // Issue 1521: why one of ours is refreshed, which says whether it may grow.
     ...(evidence?.shortfall?.kind === "due" && typeof evidence.shortfall.cause === "string" ? { cause: evidence.shortfall.cause } : {}),
     ...(evidence?.shortfall?.kind === "due" && typeof evidence.shortfall.place === "number" ? { place: evidence.shortfall.place } : {}),
     ...(datedAs === undefined ? {} : { datedAs }),
-    faq: joined.faq, ...(joined.merged === undefined ? {} : { merged: joined.merged }),
+    faq: faqIn(versionMeta),
     ...(queries.length === 0 ? {} : { queries }), ...(searched.length === 0 ? {} : { searched }), ...(search === undefined ? {} : { search }),
     ...(linkTo === null ? {} : { linkTo }),
     ...(ours?.reportPassages === undefined ? {} : { reportPassages: ours.reportPassages }),
@@ -529,8 +524,8 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
         previousResearch,
         now: new Date(),
         locale,
-        // An update is not held to what its own live text, or a page merged into it, says.
-        livePages: livePages.filter((page) => ![o.targetRef, ...(live?.merged ?? []).map((page) => page.url)].some((url) => urlKey(url) === urlKey(page.url))).map((page) => page.markdown),
+        // An update is not held to what its own live text says.
+        livePages: livePages.filter((page) => urlKey(o.targetRef) !== urlKey(page.url)).map((page) => page.markdown),
       });
     // 2. Research, for the types that read public pages (`researchFor`).
     const market = await researchFor(cost, { ...a, o, type, as, own, locale, writingFor });

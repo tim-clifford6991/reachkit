@@ -8,7 +8,7 @@
 // file, so a page at #7 on its own result is on the first page everywhere.
 //
 // Pure. Nothing is bought, and a field nothing measured is `null`, never 0.
-import { SNIPPET_LOW_CTR, VENDOR } from "@/lib/config/constants";
+import { VENDOR } from "@/lib/config/constants";
 import { googleStateOf, onGoogleSince } from "./ladder";
 import { measured, measuredZero, unmeasured, type Measured } from "./measured";
 
@@ -308,14 +308,10 @@ export interface PageReading {
   variants: { query: string; place: number }[];
   reached: Reached;
   google: GoogleReading | null;
-  /** The address this page was put back at because Google still showed it; an address is put back once. */
-  restored?: string;
   /** Weekly readings in a row whose coverage line kept the page out of the index; absent is none. */
   unindexedWeeks?: number;
   /** When the page, still not crawled a week after going live, was announced again; it is announced again once. */
   reannounced?: string;
-  /** The title Google showed in the reading before this one, as `prev` is that reading's place. */
-  shownBefore?: string;
 }
 
 const REACHED_KEYS = ["found", "showing", "onGoogle", "firstPage", "readByAi", "linkedByAi", "aiVisit"] as const;
@@ -352,13 +348,6 @@ export function answeredQueries(value: unknown, impressions = 0): string[] {
   return (googleRead(readingOf(value)?.google)?.queries ?? []).filter((q) => q.position <= EARNING.offered.max && q.impressions >= impressions).map((q) => q.query);
 }
 
-/** Its searches at places 1–10 were shown `SNIPPET_LOW_CTR.impressions` times or more, with under one click per `per`. */
-export function fewClicksOnPageOne(google: GoogleReading | null | undefined): boolean {
-  const top = (googleRead(google)?.queries ?? []).filter((q) => q.position > 0 && q.position <= SNIPPET_LOW_CTR.maxPlace);
-  const shown = top.reduce((sum, q) => sum + q.impressions, 0);
-  return shown >= SNIPPET_LOW_CTR.impressions && top.reduce((sum, q) => sum + q.clicks, 0) * SNIPPET_LOW_CTR.per < shown;
-}
-
 /** The stored JSON, read defensively; `null` for a page never read. */
 export function readingOf(value: unknown): PageReading | null {
   const r = value as Record<string, unknown> | null | undefined;
@@ -391,28 +380,9 @@ export function readingOf(value: unknown): PageReading | null {
       : [],
     reached,
     google: engineOf(r.google),
-    ...(isText(r.restored) ? { restored: r.restored } : {}),
     ...(isNumber(r.unindexedWeeks) && r.unindexedWeeks > 0 ? { unindexedWeeks: r.unindexedWeeks } : {}),
     ...(isText(r.reannounced) ? { reannounced: r.reannounced } : {}),
-    ...(isText(r.shownBefore) ? { shownBefore: r.shownBefore } : {}),
   };
-}
-
-const titleKey = (text: string): string => text.toLowerCase().replace(/\s+/g, " ").trim();
-/** Google shows the page under our title: the same words, ours with a " - Brand" or " | Brand" after it, or ours cut off. */
-function shownAsOurs(shown: string, title: string): boolean {
-  const ours = titleKey(title);
-  const whole = (text: string): boolean => text === ours || (text.startsWith(ours) && /^ [-|\u2013\u2014]/.test(text.slice(ours.length)));
-  const text = titleKey(shown);
-  const cut = text.replace(/\s*(\u2026|\.\.\.)$/, "").trim();
-  return whole(text) || (cut !== text && (ours.startsWith(cut) || whole(cut)));
-}
-
-/** Two readings in a row placed the page 1–10 on its own search under a title Google wrote, not ours. */
-export function retitledOnPageOne(reading: Partial<Pick<PageReading, "place" | "prev" | "shownBefore">> | null | undefined, title: string): boolean {
-  const { place, prev, shownBefore } = reading ?? {};
-  if (titleKey(title) === "" || place?.shownAs === undefined || shownBefore === undefined) return false;
-  return place.value <= FIRST_PAGE_PLACES && prev != null && prev <= FIRST_PAGE_PLACES && !shownAsOurs(place.shownAs, title) && !shownAsOurs(shownBefore, title);
 }
 
 /** The answer engines whose answer to the page's own question linked its
@@ -494,7 +464,6 @@ export function assembleReading(a: { before: PageReading | null; report: PlaceRe
   const sameWeek = before !== null && a.now.getTime() - Date.parse(before.at) < WEEK_MS;
   const sameSource = place !== null && before?.place?.source === place.source;
   const prev = !sameSource ? null : sameWeek ? before!.prev : before!.place!.value;
-  const shownBefore = !sameSource ? undefined : sameWeek ? before!.shownBefore : before!.place!.shownAs;
   const best = place !== null && (before?.best == null || place.value < before.best.place) ? { place: place.value, at: nowIso } : (before?.best ?? null);
   const linkedBy = report === null ? null : linkedByIn(report, page.id, page.liveUrl);
   const variants = report === null ? [] : variantsIn(report, page.search, [page.liveUrl]);
@@ -533,9 +502,7 @@ export function assembleReading(a: { before: PageReading | null; report: PlaceRe
     variants,
     reached,
     google: page.google,
-    ...(before?.restored === undefined ? {} : { restored: before.restored }),
     ...(unindexedWeeks > 0 ? { unindexedWeeks } : {}),
     ...(before?.reannounced === undefined ? {} : { reannounced: before.reannounced }),
-    ...(shownBefore === undefined ? {} : { shownBefore }),
   };
 }

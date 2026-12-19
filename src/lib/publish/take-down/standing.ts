@@ -47,19 +47,18 @@ export async function stoppedRefreshes(siteId: string): Promise<Set<string>> {
 export const holdsOf = async (siteId: string) => ((stopped: ReadonlySet<string>) => (version: Parameters<typeof holdOf>[0]) => holdOf(version, stopped))(await stoppedRefreshes(siteId));
 
 /** The hold a system move of this draft crosses: an update's is the newest live version at its address, unless the draft
- *  was saved after it copied the live meta (edit mark included); any other move's is its own. Unreadable reads as held. */
-export async function holdFor(draftId: string, to: State): Promise<Hold | null> {
+ *  was saved after it copied the live meta (edit mark included). Unreadable reads as held. */
+export async function holdFor(draftId: string): Promise<Hold | null> {
   try {
     const [{ publishDb }, { storedAddressesNow }] = await Promise.all([import("../db"), import("../destinations/hosted/store")]);
-    const draft = (await publishDb().from<{ site_id: string; meta: { first_edited_at?: unknown; correction?: { at?: unknown } } | null; transitions: unknown; opportunities: { family: string | null; target_ref: string | null } | null }>("drafts").select("site_id, meta, transitions, opportunities(family, target_ref)").eq("id", draftId).single()).data;
+    const draft = (await publishDb().from<{ site_id: string; meta: { first_edited_at?: unknown; correction?: { at?: unknown } } | null; opportunities: { family: string | null; target_ref: string | null } | null }>("drafts").select("site_id, meta, opportunities(family, target_ref)").eq("id", draftId).single()).data;
     if (draft === null) return "edited";
     const [now, stopped, live] = await Promise.all([
       storedAddressesNow(draft.site_id),
       stoppedRefreshes(draft.site_id),
-      publishDb().from<{ draft_id: string; live_url: string; drafts: { meta: unknown; transitions: unknown } | null }>("publications").select("draft_id, live_url, drafts(meta, transitions)").eq("site_id", draft.site_id).not("published_at", "is", null).not("live_url", "is", null).is("unpublished_at", null).order("published_at", { ascending: true }),
+      publishDb().from<{ live_url: string; drafts: { meta: unknown; transitions: unknown } | null }>("publications").select("live_url, drafts(meta, transitions)").eq("site_id", draft.site_id).not("published_at", "is", null).not("live_url", "is", null).is("unpublished_at", null).order("published_at", { ascending: true }),
     ]);
     if (live.error !== null) return "edited";
-    if (to !== "publishing") return holdOf({ ...draft, url: now(live.data?.find((row) => row.draft_id === draftId)?.live_url ?? "") }, stopped);
     const target = typeof draft.meta?.correction?.at === "string" ? draft.meta.correction.at : draft.opportunities?.family === "improve" ? draft.opportunities.target_ref : null;
     const newest = target == null ? undefined : live.data?.filter((row) => addressKey(now(row.live_url)) === addressKey(now(target))).at(-1);
     const saved = (meta: unknown) => (meta as { last_saved_at?: unknown } | null | undefined)?.last_saved_at;

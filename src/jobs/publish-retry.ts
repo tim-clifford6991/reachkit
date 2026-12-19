@@ -43,14 +43,9 @@
 // `publishApproved()`, inside the kill switch's scope. Which windows have
 // run out is `publish/attempt/window.ts`'s, not this file's.
 //
-// **After the hour's publishes it re-reads the live pages** (SPEC §7, issue
-// 1485): a page written before the rival rules that fails them has that
-// claim removed in a new version. 0¢, and a tick that corrects a page has run.
-//
-// **Then it finishes any retarget's move** (SPEC §7, issue 1487): a hosted
-// page whose new search names another address is moved there, and its old
-// address answers 301. 0¢, and a tick that moves a page has run.
-import { duePublishApprovals, duePublishRetries, publishApproved, recheckLivePages, repairMovedPages, runDueChecks } from "@/jobs/engine";
+// **Before the due pages are read it ends the updates of live pages that
+// are no longer made** (SPEC §7), so none of them publishes. 0¢.
+import { duePublishApprovals, duePublishRetries, publishApproved, retireUpdates, runDueChecks } from "@/jobs/engine";
 import { fanOut, settle } from "./fan-out";
 import type { JobDefinition, Outcome } from "./types";
 
@@ -68,26 +63,24 @@ export const publishRetry: JobDefinition = {
   trigger: { kind: "cron", cron: PUBLISH_RETRY_TICK_CRON },
   idempotencyKey: [],
   async run(input): Promise<Outcome> {
+    const { retired } = await retireUpdates(input.now);
     const retries = await duePublishRetries(input.now);
     const approvals = await duePublishApprovals(input.now);
     // One attempt per page per tick: a page is in `failed` or waiting on its
     // window, never both, but the tick does not rest on that.
     const seen = new Set(retries.map((page) => page.draftId));
     const due = [...retries, ...approvals.filter((page) => !seen.has(page.draftId))];
-    // Due pages go first so a slow re-check cannot run the hour out before they publish.
     const results = await fanOut(due, async (page) => {
       const result = await publishApproved(page);
       await reportHold(page.draftId, "degraded" in result && result.degraded.startsWith("held:") ? result.degraded.slice("held:".length) : null);
       return result;
     });
-    const { changed } = await recheckLivePages(input.now);
-    const { moved } = await repairMovedPages(input.now);
     // A live check whose run was lost is run here; its recorded outcome keeps it to one.
     await runDueChecks(input.now);
     // An hour with nothing due is the ordinary case and is recorded as
     // such — never as a run, which would make the observability line say
     // work happened on every hour of every day.
-    if (due.length === 0) return changed + moved > 0 ? { outcome: "ran", subjectId: null } : { outcome: "skipped", subjectId: null, reason: "not-due" };
+    if (due.length === 0) return retired > 0 ? { outcome: "ran", subjectId: null } : { outcome: "skipped", subjectId: null, reason: "not-due" };
     return settle(results, null);
   },
 };

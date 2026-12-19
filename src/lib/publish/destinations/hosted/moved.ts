@@ -1,6 +1,6 @@
 // SPEC §7 — a retargeted page moves to an address that says its new topic, and the old address answers 301 to it.
-// A move is an update published at another address than the one it updates (`target_ref`); `../../attempt/move.ts`
-// takes the old rows out of the live set, so every reader of live pages sees one page at the new address.
+// No page is moved or merged any more; an address that already was keeps answering 301. A move is an update published at
+// another address than the one it updates (`target_ref`).
 // Pure: the middleware reaches it through `store.ts`, so it imports nothing that reaches a database or a model.
 import { linkWords, sameWord } from "@/lib/generate/links/text";
 
