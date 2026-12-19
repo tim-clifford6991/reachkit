@@ -2,7 +2,7 @@
 // from `(tabs)/page.tsx`: Plan's modules reach the market's, and Overview's own
 // graph holds no vendor client.
 import type { DayKey } from "../calendar/dates";
-import { dayStateOf, nothingToWrite, pagesThisWeek, pagesToComeThisWeek, type WeekModel } from "../calendar/month";
+import { dayStateOf, nothingToWrite, pagesThisWeek, pagesToComeThisWeek, type DayCell, type WeekModel } from "../calendar/month";
 import { waitsToGoLive } from "../calendar/week-screen";
 import type { WeekDay, WeekList } from "./ThisWeek";
 
@@ -17,6 +17,9 @@ export interface WeekChecks {
 
 const UNREAD: WeekChecks = { chosen: null, checked: null, next: null };
 
+/** The address a live day leads to now, so two days merged into one page count it once; the day itself where none is stored. */
+const addressOf = ({ day, page }: DayCell): string => (page?.ended !== undefined && "into" in page.ended ? page.ended.into.url : (page?.liveUrl ?? day));
+
 export function weekListOf(week: WeekModel, time: string | null = null, checks: WeekChecks = UNREAD): WeekList | null {
   if (week.cells.length === 0) return null;
   const today = week.cells.find((cell) => cell.day === week.today);
@@ -26,7 +29,7 @@ export function weekListOf(week: WeekModel, time: string | null = null, checks: 
     skippedToday: today !== undefined && nothingToWrite(today),
     pages: pagesThisWeek(week),
     coming: pagesToComeThisWeek(week),
-    live: week.cells.filter((cell) => dayStateOf(cell) === "live").length,
+    live: new Set(week.cells.flatMap((cell) => (dayStateOf(cell) === "live" ? [addressOf(cell)] : []))).size,
     chosen: checks.chosen,
     checked: checks.checked,
     nextCheck: checks.next,

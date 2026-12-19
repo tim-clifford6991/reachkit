@@ -31,7 +31,7 @@ export interface WeekList {
   pages: number;
   /** Of those, the ones still to go live (`pagesToComeThisWeek`). */
   coming: number;
-  /** Of those, the ones live. */
+  /** The distinct pages live among them, by address. */
   live: number;
   /** The day the week's pages were picked, and the last and next Monday check; `null` where unread. */
   chosen: DayKey | null;
