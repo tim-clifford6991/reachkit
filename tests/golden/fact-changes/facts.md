@@ -98,3 +98,22 @@ $1,597 a month
 
 - body swap: Our call-out fee is £60, and prices were checked on 15 October 2026.
 - Lines changed (swaps only): 1 of 1
+
+# a cafe
+
+- Set: price / € / old ["14"] / now: Set lunch: €16.
+
+## lunch-in-galway
+
+- body swap: Our set lunch is €14.
+- Lines changed (swaps only): 1 of 7
+
+# a bakery that drops a loaf
+
+- Set: offering /  / old ["spelt loaf"] / now: We bake a rye loaf every Friday.
+
+## bread-for-the-weekend
+
+- body call: We bake a spelt loaf every Friday.
+- body call: The spelt loaf keeps for five days.
+- Lines changed (swaps only): 0 of 8

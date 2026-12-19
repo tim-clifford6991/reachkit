@@ -1,5 +1,6 @@
 // The stored sets: one row per site and changed fact, claimed before any page is corrected, with each page's outcome.
 import { dbAdmin } from "@/lib/db";
+import type { Span } from "./correct";
 import type { FactChange } from "./detect";
 
 /** One page that states a set's old figure: the version that corrects it, or why it was left, and how often it was tried. */
@@ -13,7 +14,12 @@ export interface SetPage {
   scan: string;
   /** The live version a page left for the customer stands as, so the mail can link it. */
   live?: string;
+  /** The first places corrected, for the mail and the stop page. */
+  spans?: readonly Span[];
 }
+
+/** The places one page's row keeps. */
+export const SPANS_KEPT = 3;
 
 /** Claims each set once; a set already stored is left as it is. */
 export async function claimSets(siteId: string, scanId: string, changes: readonly FactChange[]): Promise<void> {
@@ -29,8 +35,17 @@ export async function setPages(siteId: string, keys: readonly string[]): Promise
   return new Map((data ?? []).map((row) => [row.set_key, Array.isArray(row.pages) ? (row.pages as unknown as SetPage[]) : []]));
 }
 
-export async function storePages(siteId: string, key: string, pages: readonly SetPage[], appliedAt: Date | null): Promise<void> {
-  const { error } = await dbAdmin().from("fact_changes").update({ pages: JSON.parse(JSON.stringify(pages)), ...(appliedAt === null ? {} : { applied_at: appliedAt.toISOString() }) }).eq("site_id", siteId).eq("set_key", key);
+/** The business's own passages this site's live pages were written from. */
+export async function citedPassages(siteId: string): Promise<string[]> {
+  const { data, error } = await dbAdmin().from("publications").select("drafts(factsUsed:meta->factsUsed)").eq("site_id", siteId).not("published_at", "is", null).is("unpublished_at", null);
+  if (error) throw new Error(`fact-changes: could not read what the pages cite: ${error.message}`);
+  const facts = ((data ?? []) as unknown as { drafts: { factsUsed?: unknown } | null }[]).flatMap((row) => (Array.isArray(row.drafts?.factsUsed) ? (row.drafts.factsUsed as { passage?: unknown }[]) : []));
+  return [...new Set(facts.flatMap((fact) => (typeof fact?.passage === "string" ? [fact.passage] : [])))];
+}
+
+/** `scanId` moves a Settings set, stored between passes, to the pass that first tries it. */
+export async function storePages(siteId: string, key: string, pages: readonly SetPage[], appliedAt: Date | null, scanId?: string): Promise<void> {
+  const { error } = await dbAdmin().from("fact_changes").update({ pages: JSON.parse(JSON.stringify(pages)), ...(appliedAt === null ? {} : { applied_at: appliedAt.toISOString() }), ...(scanId === undefined ? {} : { scan_id: scanId }) }).eq("site_id", siteId).eq("set_key", key);
   if (error) throw new Error(`fact-changes: could not store a set's pages: ${error.message}`);
 }
 

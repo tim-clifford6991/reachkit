@@ -152,4 +152,13 @@ describe("a fact's correction call", () => {
     const made = await correct(0);
     expect([made.texts.size, createMock.mock.calls.length, made.cents <= PAGE_CALL_C]).toEqual([1, 1, true]);
   });
+
+  it("for an offering is held to the same 2¢, and a rewrite still naming the dropped item is not used", async () => {
+    const dropped = { ...change, kind: "offering" as const, unit: "product", old: ["spelt loaf"], was: "spelt loaf", now: "" };
+    const ask = (priorCents: number) => rewritten({ scanId: "scan-1", draftId: "d1", priorCents, spans: ["The spelt loaf and rolls are baked daily.", "Try the spelt loaf."], changes: [dropped], language: "en", locale: { country: "IE", language: "en" } });
+    createMock.mockResolvedValue(toolUseMessage({ spans: [{ id: 0, text: "Rolls are baked daily." }, { id: 1, text: "Try our spelt loaf." }] }, 200, 40, "generate_fact_correct"));
+    expect([(await ask(PAGE_CALL_C)).texts.size, createMock.mock.calls.length]).toEqual([0, 0]);
+    const made = await ask(0);
+    expect([[...made.texts.values()], made.cents <= PAGE_CALL_C]).toEqual([["Rolls are baked daily."], true]);
+  });
 });

@@ -4,7 +4,7 @@ import type React from "react";
 import { redirect } from "next/navigation";
 import { MessageCircleWarning } from "lucide-react";
 import { formatTime } from "@/app/(account)/app/_shell/format";
-import { stopFactChange, type FactStopRead } from "@/lib/fact-changes/stop";
+import { clip, stopFactChange, type FactStopRead } from "@/lib/fact-changes/stop";
 import { formatMailDayMonth } from "@/lib/mail/blocks/format";
 import { copy } from "@/lib/presentation/copy";
 import { vetoLinkPath } from "@/lib/publish/publishable";
@@ -12,7 +12,8 @@ import { localDay } from "@/lib/scan/weekly/week";
 import { CHIP, Told, refusal, split, type Read } from "./arms";
 import { StopButton } from "./StopButton";
 
-const ELLIPSIS = "…";
+/** The pages written out; the rest are counted. */
+const SHOWN = 3;
 // A changed fact never shows on This Week, so its arms sign in without promising it.
 const SIGN_IN = (): string => copy("chrome.nav.signin");
 
@@ -36,34 +37,52 @@ export function FactChange(p: { token: string; read: FactStopRead | null; presse
   const read = p.read, reason = asRead(read);
   if (read === null || !read.ok || reason !== null) {
     const { head, line, icon } = refusal(reason ?? "unknown");
-    if (read?.ok === false && read.reason === "used" && p.pressed) return <Told confirmed head={copy("publish.veto.done.head")} line={null} message={copy("publish.veto.fact.done", { old: read.set.old })} page={null} signIn={SIGN_IN()} />;
+    if (read?.ok === false && read.reason === "used" && p.pressed) return <Told confirmed head={copy("publish.veto.done.head")} line={null} message={copy("publish.veto.fact.done")} page={null} signIn={SIGN_IN()} />;
     const message = read?.ok === false && read.reason === "used" ? copy("publish.veto.fact.used") : read?.ok === false && read.reason === "closed" && read.at !== null ? copy("publish.veto.fact.closed", { date: day(read.at, read.zone) }) : line;
     return <Told head={head} message={message} icon={icon} page={null} signIn={SIGN_IN()} />;
   }
 
   // A paused site's time will not hold, so the read gives none and none is said.
-  const { set, n } = read, words = set.now.split(/\s+/), path = new URL(set.source).pathname;
+  const { set, n } = read, path = set.settings ? null : new URL(set.source).pathname;
   const when = set.at === null ? null : `${day(set.at, set.zone)}, ${formatTime(set.at, set.zone)}`;
   const form = (
     <form action={stop} className="flex flex-col gap-2">
       <StopButton label={copy("publish.veto.fact.action")} block ghost />
-      {p.pressed ? null : <p className="text-base-content/70 text-sm">{copy(n === 1 ? "publish.veto.fact.consequence.one" : "publish.veto.fact.consequence", { n, old: set.old })}</p>}
+      {p.pressed ? null : <p className="text-base-content/70 text-sm">{copy(n === 1 ? "publish.veto.fact.consequence.one" : "publish.veto.fact.consequence", { n })}</p>}
     </form>
   );
   return split(
     <>
       <h1>{when === null ? copy("publish.veto.fact.action") : copy(n === 1 ? "publish.veto.fact.head.one" : "publish.veto.fact.head", { n, when })}</h1>
       <dl className="grid grid-cols-1 gap-2 text-sm">
-        <dt className="text-base-content/70">{copy("publish.veto.fact.row.new")}</dt>
+        <dt className="text-base-content/70">{copy(set.settings ? "publish.veto.fact.row.new.settings" : set.now === "" ? "publish.veto.fact.row.new.gone" : "publish.veto.fact.row.new")}</dt>
         <dd className="min-w-0 break-words">
-          <q className="me-1">{words.length > 25 ? `${words.slice(0, 25).join(" ")}${ELLIPSIS}` : set.now}</q>
-          <a href={set.source} className="link link-primary break-all">
-            {path === "/" ? copy("mail.weekly.fact.home") : path}
-          </a>
+          <q className="me-1">{clip(set.settings || set.now === "" ? set.old : set.now)}</q>
+          {path === null ? null : (
+            <a href={set.source} className="link link-primary break-all">
+              {path === "/" ? copy("mail.weekly.fact.home") : path}
+            </a>
+          )}
         </dd>
-        <dt className="text-base-content/70">{copy("publish.veto.fact.row.old")}</dt>
-        <dd>{set.old}</dd>
       </dl>
+      {set.changed.slice(0, SHOWN).map((page) => (
+        <section key={page.draftId} className="border-base-300 flex min-w-0 flex-col gap-2 border-t pt-3 text-sm">
+          <h2 className="text-base break-words">{page.title}</h2>
+          {page.before === "" ? null : (
+            <dl className="grid grid-cols-1 gap-2">
+              <dt className="text-base-content/70">{copy("publish.veto.fact.row.before")}</dt>
+              <dd className="min-w-0 break-words">
+                <q>{page.before}</q>
+              </dd>
+              <dt className="text-base-content/70">{copy("publish.veto.fact.row.after")}</dt>
+              <dd className="min-w-0 break-words">
+                <q>{page.after}</q>
+              </dd>
+            </dl>
+          )}
+        </section>
+      ))}
+      {set.changed.length > SHOWN ? <p className="text-base-content/70 text-sm">{copy("publish.veto.fact.more", { m: set.changed.length - SHOWN })}</p> : null}
       {p.pressed ? (
         <div role="alert" className="rounded-box border-base-300 flex flex-col gap-3 border p-4">
           <span className={`${CHIP} border-warning text-warning border`}>

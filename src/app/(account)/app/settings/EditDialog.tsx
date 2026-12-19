@@ -9,7 +9,7 @@ import { say } from "@/app/_toast/say";
 import { fill } from "@/lib/presentation/copy/fill";
 import { useWritable } from "../_shell/writable";
 import { DIALOG_BOX, TARGET } from "./frame";
-import type { SettingAnswer } from "./panel-state";
+import { SAVED_COPY_KEY, type SettingAnswer } from "./panel-state";
 import type { DialogWords } from "./words";
 
 /** What a dialog's save answered: saved, with the panel's own line where its save started work, or why not. */
@@ -253,7 +253,7 @@ export function listChange(form: FormData, name: string, stored: readonly string
 /** A setting write's answer, as a dialog states it. */
 export function fromSetting(answer: SettingAnswer, words: DialogWords): DialogAnswer {
   if (answer.answer !== "saved") return { ok: false, line: words["settings.answer.refused"] };
-  return { ok: true, said: words[answer.effect === "now" ? "settings.answer.saved" : "settings.answer.saved-next-page"] };
+  return { ok: true, said: words[SAVED_COPY_KEY[answer.effect]] };
 }
 
 /** One text field, held as typed so a refused save keeps the words. */

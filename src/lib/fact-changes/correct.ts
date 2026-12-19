@@ -11,10 +11,18 @@ import { generateStore, type DraftRow } from "@/lib/generate/store";
 import type { Language, Locale } from "@/lib/locale/locales";
 import { figuresIn } from "@/lib/market/prompts/misstated";
 import type { FactChange } from "./detect";
-import { TABLE_ROW, type LiveWords, type Mention } from "./match";
+import { TABLE_ROW, namesOld, type LiveWords, type Mention } from "./match";
 
 /** The most one page's correction call may spend, in cents, inside the site's day (owner, 2026-12-04). */
 export const PAGE_CALL_C = 2;
+
+/** One corrected place, in Markdown as it stood and as it stands. */
+export interface Span {
+  set: string;
+  place: Mention["place"];
+  from: string;
+  to: string;
+}
 
 const swapAll = (text: string, from: string, to: string): string => text.split(from).join(to);
 
@@ -22,17 +30,17 @@ const mapped = (words: LiveWords, f: (text: string) => string): LiveWords => ({ 
 
 /** The live words with each mention fixed: swapped or rewritten; what neither fixed is left as it stands. Each fixed
  *  place is marked first, so `whole` holds only where putting each original span back gives the live words byte for byte. */
-export function corrected(words: LiveWords, mentions: readonly Mention[], rewritten: ReadonlyMap<string, string>): { words: LiveWords; left: Mention[]; whole: boolean; spans: { place: Mention["place"]; from: string; to: string }[] } {
+export function corrected(words: LiveWords, mentions: readonly Mention[], rewritten: ReadonlyMap<string, string>): { words: LiveWords; left: Mention[]; whole: boolean; spans: Span[] } {
   let { title, heading, description, body } = words;
   let faq = words.faq.map((pair) => ({ ...pair }));
-  const left: Mention[] = [], spans: { place: Mention["place"]; from: string; to: string }[] = [];
+  const left: Mention[] = [], spans: Span[] = [];
   for (const mention of mentions) {
     const to = typeof mention.fix === "object" ? mention.fix.swap : rewritten.get(mention.text);
     if (to === undefined) {
       left.push(mention);
       continue;
     }
-    const mark = `\u0000${spans.push({ place: mention.place, from: mention.text, to }) - 1}\u0000`;
+    const mark = `\u0000${spans.push({ set: mention.set, place: mention.place, from: mention.text, to }) - 1}\u0000`;
     if (mention.place === "title") title = mark;
     else if (mention.place === "heading") heading = mark;
     else if (mention.place === "description") description = mark;
@@ -44,21 +52,33 @@ export function corrected(words: LiveWords, mentions: readonly Mention[], rewrit
   return { words: put("to"), left, spans, whole: JSON.stringify(put("from")) === JSON.stringify(mapped(words, (text) => text)) };
 }
 
-/** A recorded source that states an old figure, read again as the new sentence and the page it was read on. */
+/** A page's structure: its headings, list items, table rows with their cells, and FAQ pairs. A removed false claim may take
+ *  the list item it filled. */
+const structureOf = (words: LiveWords, items: boolean): string =>
+  JSON.stringify([words.faq.length, ...words.body.split("\n").flatMap((line) => {
+    const mark = /^\s*(#{1,6}(?=\s)|\||[-*+](?=\s)|\d+[.)](?=\s))/.exec(line)?.[1];
+    return mark === undefined ? [] : mark.startsWith("#") ? [mark] : mark === "|" ? [line.split("|").length] : items ? ["-"] : [];
+  })]);
+
+/** A recorded source that states an old figure or item, read again as the new sentence and the page it was read on. */
 function resourced<T>(value: T, changes: readonly FactChange[], language: Language): T {
   const passage = (value as { passage?: unknown } | null)?.passage;
   if (typeof passage !== "string") return value;
+  const named = changes.find((each) => each.kind === "offering" && each.now !== "" && namesOld(passage, each));
+  // Settings is no page a reader can open, so the passage keeps its own.
+  if (named !== undefined) return { ...value, passage: named.now, ...(named.url.startsWith("/") ? {} : { url: named.url }), readAt: named.readAt };
   const change = changes.find((each) => figuresIn(passage, language, true).some((figure) => figure.kind === each.kind && figure.key === each.unit && figure.values.some((v) => each.old.includes(v))));
   return change === undefined ? value : { ...value, passage: change.now, url: change.url, readAt: change.readAt };
 }
 
 /** The places no swap fixed, rewritten to the new sentences by one `nano` call inside the page's `PAGE_CALL_C`; a
- *  rewrite stating a figure of the changed kind that no new sentence states is not used. */
+ *  rewrite stating a figure of the changed kind that no new sentence states, or still naming a changed item, is not used. */
 export async function rewritten(a: { scanId: string; draftId: string; priorCents: number; spans: readonly string[]; changes: readonly FactChange[]; language: Language; locale: Locale }): Promise<{ texts: Map<string, string>; cents: number }> {
   if (a.spans.length === 0 || a.priorCents >= PAGE_CALL_C) return { texts: new Map(), cents: 0 };
   const allowed = new Set(a.changes.flatMap((change) => figuresIn(change.now, a.language, true).flatMap((figure) => figure.values.map((value) => `${figure.kind}|${figure.key}|${value}`))));
   const changed = new Set(a.changes.map((change) => `${change.kind}|${change.unit}`));
-  const fits = (text: string): boolean => text.trim() !== "" && figuresIn(text, a.language, true).every((figure) => !changed.has(`${figure.kind}|${figure.key}`) || figure.values.some((value) => allowed.has(`${figure.kind}|${figure.key}|${value}`)));
+  const offerings = a.changes.filter((change) => change.kind === "offering");
+  const fits = (text: string): boolean => text.trim() !== "" && !offerings.some((change) => namesOld(text, change)) && figuresIn(text, a.language, true).every((figure) => !changed.has(`${figure.kind}|${figure.key}`) || figure.values.some((value) => allowed.has(`${figure.kind}|${figure.key}|${value}`)));
   return withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", draftId: a.draftId, priorCents: a.priorCents, holdBackCents: CAPS.DRAFT_C - PAGE_CALL_C }, async (cost) => {
     const { llm } = await import("@/lib/llm");
     const written = await llm(cost, {
@@ -68,8 +88,10 @@ export async function rewritten(a: { scanId: string; draftId: string; priorCents
       instructions: ["task"],
       locale: a.locale,
       input: {
-        task: "Each span is from a live page of this business and states a figure the business has since changed on its own site. Rewrite each span so it states what `now` says instead: change only the figures and the words that qualify them, keep every other word, the Markdown and the links as they are, and state no figure `now` does not state. Where a span compares with or computes from the figure, state the comparison with the new figure, or state the new figure without the computed words. Return every span by its id.",
-        now: a.changes.map((change) => ({ sentence: change.now, page: change.url })),
+        task: "Each span is from a live page of this business and states a figure the business has since changed on its own site. Rewrite each span so it states what `now` says instead: change only the figures and the words that qualify them, keep every other word, the Markdown and the links as they are, and state no figure `now` does not state. Where a span compares with or computes from the figure, state the comparison with the new figure, or state the new figure without the computed words. Return every span by its id." +
+          (offerings.length === 0 ? "" : " `dropped` lists what the business no longer offers or says: rewrite a span naming one so it no longer does, with what `now` says in its place or with nothing invented, and return an empty text where nothing true is left to say."),
+        now: a.changes.filter((change) => change.now !== "").map((change) => ({ sentence: change.now, page: change.url })),
+        ...(offerings.length === 0 ? {} : { dropped: offerings.flatMap((change) => change.old) }),
         spans: a.spans.map((text, id) => ({ id, text })),
       },
     });
@@ -86,6 +108,8 @@ export interface PageOutcome {
   draftId: string | null;
   outcome: string;
   cents: number;
+  /** What changed, on a page corrected. */
+  spans?: readonly Span[];
 }
 
 /** The page corrected and entered for review, or set aside with why where something is left or the battery stops it. */
@@ -130,7 +154,9 @@ export async function correctPage(a: {
     cents = call.cents;
     const done = corrected(a.words, a.mentions, call.texts);
     if (done.left.length > 0 || !done.whole) return aside(done.whole ? [...new Set(done.left.map((mention) => mention.place))].join(",") : "spans");
-    const words = { ...versionMeta, heading: done.words.heading, description: done.words.description, faq: done.words.faq };
+    if (structureOf(done.words, a.windowless !== true) !== structureOf(a.words, a.windowless !== true)) return aside("structure");
+    const correction = { ...marker, spans: done.spans };
+    const words = { ...versionMeta, heading: done.words.heading, description: done.words.description, faq: done.words.faq, correction };
     const version: DraftRow = { ...a.live.draft, id: draftId, title: done.words.title, grounded_fact: grounded, rule_failures: null, hard_rule_attempts: 0, meta: words };
     const world = { ...a.world, now: a.now };
     const checked = await checkStoredAt0(version, done.words.body, world);
@@ -143,7 +169,7 @@ export async function correctPage(a: {
     const own = stoppedBy(checked);
     const liveRun = own.length === 0 ? null : await checkStoredAt0({ ...a.live.draft, rule_failures: null, hard_rule_attempts: 0 }, a.words.body, world);
     const inherited = liveRun?.kind === "checked" ? own.filter((rule) => stoppedBy(liveRun).includes(rule)) : [];
-    const meta = { ...words, checks: (checked.patch.meta as { checks?: unknown }).checks, ...(inherited.length === 0 ? {} : { correction: { ...marker, inherited } }) };
+    const meta = { ...words, checks: (checked.patch.meta as { checks?: unknown }).checks, ...(inherited.length === 0 ? {} : { correction: { ...correction, inherited } }) };
     await store.patchDraft(draftId, { body_md: done.words.body, meta, claim_check: checked.patch.claim_check, rule_failures: checked.patch.rule_failures, hard_rules_passed: own.length === inherited.length, title: done.words.title, cost_cents: call.cents });
     if (own.length > inherited.length) return aside(`rules:${own.filter((rule) => !inherited.includes(rule)).join(",")}`);
     const { enterReview, publishDueAt } = await import("@/lib/publish/attempt/window");
@@ -154,6 +180,6 @@ export async function correctPage(a: {
     const due = await publishDueAt(draftId);
     if (due !== null) await store.patchDraft(draftId, { meta: { ...meta, correctedAt: due.at.toISOString() } });
     console.log(JSON.stringify({ event: "fact_corrected", siteId: a.siteId, url: a.url, draftId, sets: marker.sets, cents: call.cents }));
-    return { draftId, outcome: "corrected", cents: call.cents };
+    return { draftId, outcome: "corrected", cents: call.cents, spans: done.spans };
   }
 }

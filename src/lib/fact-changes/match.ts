@@ -1,12 +1,12 @@
-// Where a live page states a changed figure as the business's own, and how each place is corrected: a swap where the
-// place gives that one figure and the new sentence one of the same kind and unit, and otherwise the words the one small
-// call rewrites; nothing is ever removed. A place that names a rival and not the
+// Where a live page states a changed figure or names a changed offering as the business's own, and how each place is
+// corrected: a swap where the place gives that one figure and the new sentence one of the same kind and unit, or is the old
+// passage word for word, and otherwise the words the one small call rewrites; nothing is ever removed. A place that names a rival and not the
 // business states the rival's figure and is never touched. Pure: no I/O, no clock, no model call.
 import type { Language } from "@/lib/locale/locales";
 import { figuresIn } from "@/lib/market/prompts/misstated";
 import { namesSite, says } from "@/lib/measure/drivers";
-import { sentencesOf } from "@/lib/generate/rules/text";
-import type { FactChange } from "./detect";
+import { renderOf, sentencesOf, splitSentences } from "@/lib/generate/rules/text";
+import { fold, squash, type FactChange } from "./detect";
 
 /** A live version's words, each place a figure may stand. */
 export interface LiveWords {
@@ -35,14 +35,30 @@ export interface Whose {
 
 export const TABLE_ROW = /^[ \t]*\|.*\|[ \t]*$/;
 const TABLE_RULE = /^[ \t|:-]+$/;
+/** A list item's mark stays the page's, never part of what is rewritten. */
+const ITEM_MARK = /^\s*(?:[-*+]|\d+[.)])\s+/;
 
 /** Whether a place is the business's: it names no rival, or names the business beside one. */
 function rivalOnly(text: string, whose: Whose): boolean {
   return whose.rivals.some((rival) => says(text, rival)) && !namesSite(text, whose.name, whose.domain);
 }
 
-/** How one place stating `change`'s old figure is corrected, or `null` where it is not a mention. */
+/** Whether a text names an offering's old words: an old passage of several sentences by any one its new words drop. */
+export function namesOld(text: string, change: FactChange): boolean {
+  const plain = (change.keeps ?? []).reduce((left, keep) => left.split(fold(keep)).join(" "), fold(renderOf(text)));
+  return change.old.some((old) => {
+    const parts = splitSentences(squash(old));
+    return (parts.length < 2 ? [squash(old)] : parts.filter((part) => !fold(change.now).includes(fold(part)))).some((part) => says(plain, part));
+  });
+}
+
+/** How one place stating `change`'s old figure or item is corrected, or `null` where it is not a mention. */
 export function mentionIn(text: string, place: Place, change: FactChange, whose: Whose, language: Language): Mention | null {
+  if (change.kind === "offering") {
+    if (!namesOld(text, change) || rivalOnly(text, whose)) return null;
+    const whole = change.now !== "" && change.old.some((old) => squash(text) === squash(old));
+    return { place, text, set: change.key, fix: whole ? { swap: squash(change.now) } : "call" };
+  }
   const mine = (figure: { kind: string; key: string }) => figure.kind === change.kind && figure.key === change.unit;
   const stated = figuresIn(text, language, true).filter(mine);
   if (!stated.some((figure) => figure.values.some((value) => change.old.includes(value)))) return null;
@@ -62,7 +78,7 @@ export function mentionIn(text: string, place: Place, change: FactChange, whose:
 function bodyPlaces(markdown: string, whose: Whose): { place: Place; text: string }[] {
   const lines = markdown.split("\n");
   const prose = lines.map((line) => (TABLE_ROW.test(line) ? "" : line)).join("\n");
-  const out: { place: Place; text: string }[] = sentencesOf(prose).map((sentence) => ({ place: "body", text: sentence.raw }));
+  const out: { place: Place; text: string }[] = sentencesOf(prose).map((sentence) => ({ place: "body", text: sentence.raw.replace(ITEM_MARK, "") }));
   let header: string[] | null = null;
   lines.forEach((line, n) => {
     if (!TABLE_ROW.test(line)) return void (header = null);

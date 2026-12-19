@@ -74,6 +74,7 @@ async function write(change: (stored: BusinessEdits) => BusinessEdits): Promise<
   const resolved = await appAccountForWrite();
   if (!resolved.ok) redirect(SIGNIN_PATH);
   const account = resolved.account;
+  let recorded = false;
 
   try {
     const { readBusinessEdits, writeBusinessEdits } = await import(
@@ -84,11 +85,14 @@ async function write(change: (stored: BusinessEdits) => BusinessEdits): Promise<
 
     const facts = await readBusinessFacts(account);
     const stored = await readBusinessEdits(account.siteId);
+    const edits = change(stored);
     await writeBusinessEdits({
       siteId: account.siteId,
-      edits: change(stored),
+      edits,
       seen: seenNow({ profile: facts.profile, market: facts.market }),
     });
+    const { recordSettingsChanges } = await import("@/lib/fact-changes/settings");
+    recorded = await recordSettingsChanges(account.siteId, stored, edits);
   } catch {
     return REFUSED;
   }
@@ -97,7 +101,7 @@ async function write(change: (stored: BusinessEdits) => BusinessEdits): Promise<
   // `now`: the next page ReachKit writes is written from what is on this
   // screen, and the screen itself already shows the change. `next-page`
   // would be a promise about a later moment, which is not what happened.
-  return { answer: "saved", effect: "now" };
+  return { answer: "saved", effect: recorded ? "facts" : "now" };
 }
 
 /** Adds to one of the per-field lists, without duplicating. */
