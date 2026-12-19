@@ -116,7 +116,7 @@ const WEEK_DAYS = ["2026-10-19", "2026-10-20", "2026-10-21", "2026-10-22", "2026
 const WEEKLY_CALENDAR = { today: WEEK_DAYS[0]!, time: "4:00 PM", planHref: `${APP}/app/calendar` };
 const WEEKLY_NEXT = [
   ["emergency plumber austin", false, "calendar.reason.ai-gap"],
-  ["toilet repair austin", true, "calendar.reason.near-page-one"],
+  ["toilet repair austin", true, "calendar.reason.linked-by-ai"],
   ["slab leak repair cost austin", false, "calendar.reason.asked"],
   ["water heater installation austin", false, null],
   ["drain cleaning austin", true, null],

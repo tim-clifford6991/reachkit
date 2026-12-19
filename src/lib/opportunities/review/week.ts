@@ -2,7 +2,7 @@
 import type { PageReading } from "@/lib/measure/page-reading";
 import { contentTypeOf, type ContentType } from "../content-type";
 import { readOpportunity, type OpportunityRow, type PlanEntry } from "../store";
-import type { PlanReason, PointPart } from "../types";
+import type { PlanReason } from "../types";
 import type { Label } from "../verdicts/types";
 import { verdict } from "../verdicts/verdict";
 
@@ -29,7 +29,7 @@ export interface CommittedRow {
   volume: number | null;
   /** `null` where the commit kept no reason. */
   points: number | null;
-  parts: readonly { part: PointPart; n: number }[];
+  parts: Readonly<PlanReason["parts"]>;
   rule: string | null;
   writeAs: string | null;
 }

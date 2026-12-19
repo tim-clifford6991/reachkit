@@ -26,7 +26,7 @@ import { dismissedSearchesOf } from "../../src/lib/opportunities/store";
 import { topTensOf } from "../../src/lib/opportunities/cluster";
 import type { AskedBeside } from "../../src/lib/opportunities/derive/topics";
 import type { OwnLivePage } from "../../src/lib/opportunities/refresh";
-import type { NotWorkingVerdict } from "../../src/lib/opportunities/suppression";
+import type { JudgedVersion } from "../../src/lib/opportunities/rank/kinds";
 import type { StoredReport } from "../../src/lib/scan/report";
 import type { InventoryRow } from "../../src/lib/site-profile/types";
 
@@ -57,9 +57,8 @@ export interface MemoryState {
   hostedOwnPages: HostedOwnPages | null;
   now: Date;
   nextId: number;
-  /** `page_verdicts` rows judged `not_working`, already joined to their
-   *  opportunity. */
-  notWorking: NotWorkingVerdict[];
+  /** The site's live versions with their latest verdicts. */
+  judged: JudgedVersion[];
   /** The site's current stored report, where a suite gives one. */
   report: StoredReport | null;
   /** The pages the crawl read of the site's domain (#780). */
@@ -89,7 +88,7 @@ export function newMemoryState(over: Partial<MemoryState> = {}): MemoryState {
     hostedOwnPages: null,
     now: new Date("2026-09-06T09:00:00.000Z"),
     nextId: 1,
-    notWorking: [],
+    judged: [],
     report: null,
     inventory: [],
     knownContent: [],
@@ -319,8 +318,8 @@ export function memoryStore(state: MemoryState): OpportunityStore {
       row.unready_reason = reason;
     },
 
-    async notWorkingVerdicts() {
-      return state.notWorking;
+    async judgedVersions() {
+      return state.judged;
     },
 
     async markDone(opportunityId) {

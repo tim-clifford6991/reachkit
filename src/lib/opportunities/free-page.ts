@@ -64,7 +64,7 @@ export function rankedFreePages(report: Omit<StoredReport, "freePage">): Candida
       const unsized = candidate.evidence.family === "write" && candidate.evidence.target?.topTen !== undefined;
       const unread = !sized && candidate.type === "keyword_page" && unsized;
       const band: Winnability = sized || unread || (candidate.fitBand === OUTSIZED && !unsized) ? (candidate.fitBand ?? OUTSIZED) : demandBand({ volume: volumeOf(candidate), proven: proofOf(report) });
-      const { points } = pointsOf(candidate, { cited: new Set() });
+      const { points } = pointsOf(candidate);
       return { candidate, band, points, rival: rivalsOnly(candidate.targetQuery) };
     })
     .filter((entry) => entry.band !== "not-yet")

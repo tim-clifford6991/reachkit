@@ -6,6 +6,7 @@ import type { SiteCheck } from "@/lib/site-issues/types";
 import type { FitFact } from "@/lib/site-profile/knowledge/read";
 import type { TopicAngle } from "@/lib/market/questions/angle";
 import type { HotClaim, HotEvent, HotReason } from "@/lib/hot/detect";
+import type { ContentType } from "./content-type";
 import type { SearchTrend } from "@/lib/vendors/dataforseo/types";
 
 /** §7's table, read down the `Type` column, plus SPEC §0's Earn family: a source names a rival and not the customer,
@@ -393,21 +394,17 @@ export function addRejections(a: RejectionCount, b: RejectionCount): RejectionCo
 /** Which of the one list's rules placed a row, so a plan can say why. */
 export type PlaceRule =
   | "best"
-  | "fix ahead of its cluster"
-  | "fix, no page to precede"
-  // What a page's own results planned (issue 1611), named in place of the tier.
-  | "stalled near page one: gap refresh"
-  | "not moving: refreshed once"
+  // What a page's own results planned, named in place of the tier.
   | "linked by AI: one more in its cluster";
 
 /** One part of a row's points, as the plan stores it. */
-export type PointPart = "fit" | "demand" | "ai_gap" | "rising" | "timely" | "near_page_one" | "linked_by_ai" | "not_moving" | "shown_no_visits" | "new_site" | "outsized" | "no_demand" | "no_footprint" | "not_working" | "unindexed_first";
+export type PointPart = "fit" | "demand" | "ai_gap" | "rising" | "timely" | "linked_by_ai" | "new_site" | "outsized" | "no_demand" | "no_footprint" | "works_here" | "not_working_here";
 
 /** `opportunities.plan_reason`: the points a committed row ranked by, the parts they sum from, and the rule that placed it. */
 export interface PlanReason {
   points: number;
-  /** `shown` is the Google impressions a `shown_no_visits` part's sentence states. */
-  parts: { part: PointPart; n: number; shown?: number }[];
+  /** A `works_here` or `not_working_here` part stores its content type and the judged live pages it counted. */
+  parts: { part: PointPart; n: number; kind?: ContentType; working?: number; notMoving?: number }[];
   rule: PlaceRule | null;
   /** What the commit read of its research: `queued` where none is cached, `short` under its type's pass mark, by part. */
   research?: { state: "met" | "at_margin" | "queued" | "short"; R: number | null; Q: number | null; F: number | null; estWords: number | null; urls: string[]; short?: string[] };

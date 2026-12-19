@@ -33,7 +33,7 @@ import { isSourceHost } from "@/lib/market/rivals/domains";
 import { topTenRowsOf, topTensOf } from "./cluster";
 import type { TopTenRead } from "./derive/top-ten-kind";
 import type { AskedBeside } from "./derive/topics";
-import type { NotWorkingVerdict } from "./suppression";
+import type { JudgedVersion } from "./rank/kinds";
 
 /** The row as `opportunities` stores it. `jsonb` members arrive parsed and
  *  with their dates still ISO strings — `readOpportunity` revives them. */
@@ -187,7 +187,7 @@ export interface OpportunityStore {
   byId(opportunityId: string): Promise<OpportunityRow | null>;
   byIds(opportunityIds: readonly string[]): Promise<OpportunityRow[]>;
   /** Open `fix_page` rows for one site, ready or not, oldest first — the
-   *  rows readiness assesses, the ranking places and a week's scan retires. */
+   *  rows readiness assesses and a week's scan retires. */
   openFixPages(siteId: string): Promise<readonly OpportunityRow[]>;
   /** Records whether a row passes readiness, with its reason when it does
    *  not. The two are written together, as the schema's biconditional asks. */
@@ -218,11 +218,8 @@ export interface OpportunityStore {
     /** Where the business serves (`sites.market.area`, D67). Absent or `null` reads as nowhere named. */
     area?: MarketConclusion["serves"];
   }>;
-  /** SPEC §6: every `not_working` verdict for one site, each joined through
-   *  its publication to the opportunity the page was written for. One read
-   *  on `page_verdicts (site_id, week_start)`; the window is applied by
-   *  `suppressionOf`, because a retirement counts verdicts older than it. */
-  notWorkingVerdicts(siteId: string): Promise<readonly NotWorkingVerdict[]>;
+  /** SPEC §6: each live version of the site's pages, oldest first, with its row and its own latest Monday verdict. */
+  judgedVersions(siteId: string): Promise<readonly JudgedVersion[]>;
   /** A row whose acceptance test passed: its status moves to `done`. */
   markDone(opportunityId: string): Promise<void>;
   /** A row a draft was written from: `open` moves to `queued`, and no other
@@ -366,15 +363,6 @@ export interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
   gte(column: string, value: string): MinimalQueryBuilder<T>;
   order(column: string, options: { ascending: boolean }): MinimalQueryBuilder<T>;
   limit(count: number): MinimalQueryBuilder<T>;
-}
-
-/** `page_verdicts` embedded through `publications → drafts → opportunities`,
- *  the three foreign keys the baseline declares. */
-interface NotWorkingRow {
-  week_start: string;
-  publications: {
-    drafts: { opportunities: { cluster_key: string | null; family: string; target_ref: string } | null } | null;
-  } | null;
 }
 
 export interface MinimalClient {
@@ -721,29 +709,23 @@ export function supabaseOpportunityStore(): OpportunityStore {
 
     setReadiness: (opportunityId, reason) => updateRow("setReadiness", opportunityId, { ready: reason === null, unready_reason: reason }),
 
-    async notWorkingVerdicts(siteId) {
-      const { data, error } = await untyped()
-        .from<NotWorkingRow>("page_verdicts")
-        .select("week_start, publications(drafts(opportunities(cluster_key, family, target_ref)))")
-        .eq("site_id", siteId)
-        .eq("verdict", "not_working")
-        .order("week_start", { ascending: false });
-      if (error) throw new Error(`opportunities.notWorkingVerdicts: ${error.message}`);
-      const judged = (data ?? []).map((row) => ({
-        week: row.week_start,
-        o: row.publications?.drafts?.opportunities ?? null,
-      }));
-      // A retired page is compared with a row's own target, and the rows
-      // are read at the current host — so this one is too.
-      const held = judged.flatMap(({ o }) => (o === null ? [] : [o]));
-      const now = await atCurrentHost(siteId, held);
-      const targetOf = new Map(held.map((o, index) => [o, now[index]?.target_ref ?? o.target_ref]));
-      return judged.map(({ week, o }) => ({
-        week,
-        clusterKey: o?.cluster_key ?? null,
-        family: (o?.family as Family | undefined) ?? null,
-        targetRef: o === null ? null : (targetOf.get(o) ?? null),
-      }));
+    async judgedVersions(siteId) {
+      const [live, judged] = await Promise.all([
+        untyped().from<{ id: string; live_url: string; drafts: { opportunities: Pick<OpportunityRow, "type" | "target_query" | "evidence"> | null } | null }>("publications")
+          .select("id, live_url, drafts(opportunities(type, target_query, evidence))")
+          .eq("site_id", siteId).not("published_at", "is", null).not("live_url", "is", null).is("unpublished_at", null).order("published_at", { ascending: true }),
+        untyped().from<{ publication_id: string; week_start: string; verdict: string }>("page_verdicts")
+          .select("publication_id, week_start, verdict").eq("site_id", siteId).order("week_start", { ascending: false }),
+      ]);
+      const error = live.error ?? judged.error;
+      if (error) throw new Error(`opportunities.judgedVersions: ${error.message}`);
+      // Newest week first, so the first row of each version is its latest.
+      const latest = new Map<string, JudgedVersion["latest"]>();
+      for (const row of judged.data ?? []) if (!latest.has(row.publication_id)) latest.set(row.publication_id, { week: row.week_start, verdict: row.verdict });
+      return (live.data ?? []).flatMap(({ id, live_url: url, drafts }) => {
+        const o = drafts?.opportunities;
+        return o == null ? [] : [{ url, row: { type: o.type as OpportunityType, targetQuery: o.target_query, evidence: o.evidence as Evidence | null }, latest: latest.get(id) ?? null }];
+      });
     },
 
     markDone: (opportunityId) => updateRow("markDone", opportunityId, { status: "done" }),

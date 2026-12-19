@@ -1,12 +1,11 @@
 // SPEC §9, issue #690 — a ReachKit-fixable technical issue becomes a Fix
-// opportunity for its page, outranks new writing for its cluster, is ready
+// opportunity for its page, is ready
 // only where the destination can update that page, and drops once a week's
 // scan shows it fixed.
 import "./env";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fixCandidates } from "../../src/lib/opportunities/derive/fix";
 import { assessFixPages, fixPageReadiness } from "../../src/lib/opportunities/fix-page";
-import { placeFixPages } from "../../src/lib/opportunities/rank/open";
 import { eligible, type ReadinessContext } from "../../src/lib/opportunities/readiness";
 import { readOpportunity, setOpportunityStore } from "../../src/lib/opportunities/store";
 import { persist } from "../../src/lib/opportunities/derive/persist";
@@ -83,38 +82,6 @@ describe("readiness — only where the destination can make the update", () => {
     const ctx = { now: new Date(AT), canUpdate: () => true, coveredBy: () => null } as unknown as ReadinessContext;
     const row = (businessFit: number | null) => ({ family: "write", businessFit, targetRef: PRICING, evidence: { family: "write", fitFact: "x" } }) as unknown as Opportunity;
     expect([eligible(row(null), ctx), eligible(row(1), ctx), eligible(row(0), ctx)]).toEqual([null, null, "low_fit"]);
-  });
-});
-
-function opportunity(id: string, family: Opportunity["family"], clusterKey: string | null, createdAt = AT): Opportunity {
-  return { id, family, clusterKey, createdAt, targetQuery: id, absorbedQueries: [] } as unknown as Opportunity;
-}
-
-describe("ranking — a ready fix outranks new writing for its cluster", () => {
-  it("goes ahead of the first Write row, and leaves a higher-scored Improve where it was", () => {
-    const scored = [
-      { opportunity: opportunity("improve", "improve", null), points: 9, parts: [] },
-      { opportunity: opportunity("write-a", "write", null), points: 8, parts: [] },
-      { opportunity: opportunity("write-b", "write", null), points: 5, parts: [] },
-    ];
-    const order = placeFixPages(scored, [opportunity("fix", "fix", null)]).map((r) => r.opportunityId);
-    expect(order).toEqual(["improve", "fix", "write-a", "write-b"]);
-  });
-
-  it("once clusters exist, only ahead of Write rows in its own cluster; with none to precede it goes last", () => {
-    const scored = [
-      { opportunity: opportunity("write-other", "write", "pricing"), points: 8, parts: [] },
-      { opportunity: opportunity("write-own", "write", "onboarding"), points: 5, parts: [] },
-    ];
-    expect(placeFixPages(scored, [opportunity("fix", "fix", "onboarding")]).map((r) => r.opportunityId)).toEqual([
-      "write-other",
-      "fix",
-      "write-own",
-    ]);
-    expect(placeFixPages(scored.slice(0, 1), [opportunity("fix", "fix", "onboarding")]).map((r) => r.opportunityId)).toEqual([
-      "write-other",
-      "fix",
-    ]);
   });
 });
 

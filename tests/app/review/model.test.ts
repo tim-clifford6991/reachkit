@@ -25,7 +25,7 @@ const stored = (domain: string) => { const rows = storedRows(domain); return rev
 /** The week the planner commits from `from`, `days` dated days long. */
 function committedFrom(domain: string, from: string, days?: number): ReviewWeek {
   const panel = panelSite(domain);
-  return reviewWeek(panel.rows, choose({ rows: panel.rows, fixRows: [], profile: panel.profile, cited: [], topTens: new Map(), at: new Date(`${from}T06:00:00.000Z`), from, ...(days === undefined ? {} : { days }) }));
+  return reviewWeek(panel.rows, choose({ rows: panel.rows, profile: panel.profile, topTens: new Map(), at: new Date(`${from}T06:00:00.000Z`), from, ...(days === undefined ? {} : { days }) }));
 }
 
 describe("every review figure counts the site's own committed week", () => {
