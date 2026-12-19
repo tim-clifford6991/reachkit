@@ -67,7 +67,7 @@ export async function enterReview(a: { draftId: string; at: Date; by?: Actor; re
 
   // The owner's own sites take 0 h from `OWNER_EMAILS`, never from a setting, so no customer can choose it.
   const hours = (await isOwnerSite(draft.siteId)) ? 0 : draft.governing.vetoHours > 0 ? draft.governing.vetoHours : VETO.defaultHours;
-  // A fact's correction or rewrite is no day's page and takes no date; a correction alone takes no draft-ready mail, and at 0 h or windowless goes at the next publish time.
+  // A fact's correction is no day's page: it takes no date and no draft-ready mail, and at 0 h or windowless goes at the next publish time.
   const correction = draft.outside === "correction";
   const deadline = correction && (hours === 0 || a.windowless === true) ? a.at : reviewDeadline(a.at, hours, draft.scheduledFor ?? null, settingsOf(draft.governing));
   const stamped = await publishDb()
