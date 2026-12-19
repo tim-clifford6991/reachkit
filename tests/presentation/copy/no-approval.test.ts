@@ -24,6 +24,7 @@ const ALLOWED: Readonly<Record<string, string>> = {
   "overview.blog.engine.copilot": "Microsoft Copilot is an AI engine's name",
   // The buyer's own question on the landing; its answer begins "No."
   "landing.faq.approve.q": "a buyer's question whose answer is no",
+  "landing.todo.2": "stands beside the figure 0",
   "job.know.more.3": "says nothing waits for the customer",
   "job.ai.more.1": "Microsoft Copilot is an AI app's name",
 };

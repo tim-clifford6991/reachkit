@@ -1,5 +1,5 @@
-// The landing (docs/DESIGN.md *Landing order*, board PubLanding): the hero's scan and Start, the work in eight jobs and
-// four chapters, and the asks between them. Every Start goes to the offer card's `#offer`, which opens the checkout.
+// The landing (docs/DESIGN.md *Landing order*, board PubLanding): the hero's scan and Start, one week of the work,
+// the eight jobs and four chapters, the three bills, the to-do list, and the asks between them. Every Start goes to the offer card's `#offer`, which opens the checkout.
 //
 // A Server Component, served static (owner R-B, 2026-11-07): it reads no session, no cookie and no query. A refusal's
 // `?problem=&value=` is read in the browser; `/scan/refused` serves the same page per request without JavaScript.
@@ -17,8 +17,11 @@ import { demoOrigins } from "@/app/_root/csp";
 import { HeroProof, ProofBand } from "./_landing/HeroProof";
 import { HeroTitle } from "./_landing/HeroTitle";
 import { WALKTHROUGH_SRC, Walkthrough } from "./_landing/Walkthrough";
+import { Receipts } from "./_landing/Receipts";
+import { WorkLog } from "./_landing/WorkLog";
 import { FIELD_SECTION_ID, HOW_SECTION_ID, PRICE_SECTION_ID, SECTION_HEADING } from "./_landing/sections";
 import { CHAPTERS, Job, JOB_NAMES, jobLines, JOBS, Numbers, Points, type JobName } from "./_how/jobs";
+import { EXAMPLES } from "./_how/specimen";
 import { Road } from "./_how/visuals";
 import { PUBLIC_ROUTE_SEO } from "./_seo/routes";
 import { staticMetadata } from "./_seo/metadata";
@@ -35,6 +38,8 @@ const offer = (): readonly string[] => [copy("landing.hero.offer.free"), copy("l
 /** Bound to names: the copy sweep reads a bare JSX attribute string as voice. */
 const PAGE_NAME = "landing";
 const JOBS_HEADING_ID = "jobs-h";
+const WORK_ID = "work";
+const WORK_HEADING_ID = "work-h";
 const SCORE_ID = "score";
 /** Every Start here goes to the price panel on this page. */
 const OFFER = "#offer";
@@ -51,15 +56,33 @@ const Ask = (p: { children: React.ReactNode }): React.JSX.Element => (
   </div>
 );
 
-/** The way to a job's own section on How it works; `py-3` on a 20px line makes it a 44px target. */
-function See(p: { name: JobName }): React.JSX.Element {
+/** The way to How it works, or to one job's own section there; `py-3` on a 20px line makes it a 44px target. */
+function See(p: { name?: JobName }): React.JSX.Element {
   return (
-    <Link href={`/how-it-works#${JOBS[p.name].id}`} prefetch={false} className="link link-hover link-primary inline-flex items-center gap-1 py-3 text-sm font-semibold">
-      {copy(`job.${p.name}.link`)}
+    <Link href={p.name === undefined ? "/how-it-works" : `/how-it-works#${JOBS[p.name].id}`} prefetch={false} className="link link-hover link-primary inline-flex items-center gap-1 py-3 text-sm font-semibold">
+      {copy(p.name === undefined ? "landing.work.link" : `job.${p.name}.link`)}
       <ArrowRight size={14} strokeWidth={1.75} aria-hidden />
     </Link>
   );
 }
+
+/** The customer's whole part: what is asked, and how many. */
+const TODO = [
+  ["landing.todo.1", 1],
+  ["landing.todo.2", 0],
+  ["landing.todo.3", 0],
+] as const;
+
+/** A section's head, centred. */
+const Head = (p: { id?: string; eyebrow: string; heading: string; lead: string }): React.JSX.Element => (
+  <div className="flex flex-col items-center gap-3 text-center">
+    <p className={LABEL}>{p.eyebrow}</p>
+    <h2 id={p.id} className={SECTION_HEADING}>
+      {p.heading}
+    </h2>
+    <p className={`${BODY} text-lg`}>{p.lead}</p>
+  </div>
+);
 
 /** Radios, so the browser alone changes the tab: by keyboard, and without scripts. */
 function JobTabs(): React.JSX.Element {
@@ -130,7 +153,7 @@ export default function LandingPage(props: {
       arms={{
         compact: {
           kind: "declared",
-          note: "full-width bands: the hero, the eight jobs, the four chapters, the road and the offer card, with an ask between them; each capped at max-w-6xl",
+          note: "full-width bands: the hero, the week of work, the eight jobs, the four chapters, the road, the receipts, the to-do list and the offer card, with an ask between them; each capped at max-w-6xl",
         },
         medium: { kind: "same-as-below" },
         wide: { kind: "same-as-below" },
@@ -141,7 +164,7 @@ export default function LandingPage(props: {
         <JsonLd blocks={homeSchemas()} />
         {/* ══ HERO ══ */}
         {/* First paint waits until the section after the hero is parsed: painted half-parsed, the centred columns jump as the demo's box fills in. */}
-        <link rel="expect" href={`#${SCORE_ID}`} blocking={BLOCKS_PAINT} />
+        <link rel="expect" href={`#${WORK_ID}`} blocking={BLOCKS_PAINT} />
         <section id={FIELD_SECTION_ID} className="scroll-mt-20 pt-6 pb-12 lg:pt-10 lg:pb-22">
           {/* Wider than the other bands, so the 1024-wide demo is never drawn below a 0.70 scale. */}
           <div className="mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-8 px-4 lg:gap-12 xl:grid-cols-[minmax(0,3fr)_minmax(0,5fr)] 2xl:max-w-[90rem]">
@@ -198,19 +221,28 @@ export default function LandingPage(props: {
 
         <Walkthrough src={WALKTHROUGH_SRC} />
 
+        <section id={WORK_ID} aria-labelledby={WORK_HEADING_ID} className={`${SECTION} bg-base-100`}>
+          <div className={`${INNER} grid grid-cols-1 items-start gap-10 lg:grid-cols-2`}>
+            <div className="flex min-w-0 flex-col items-start gap-4">
+              <p className={LABEL}>{copy("landing.work.eyebrow")}</p>
+              <h2 id={WORK_HEADING_ID} className={SECTION_HEADING}>
+                {copy("landing.work.heading")}
+              </h2>
+              <p className={`${BODY} text-lg`}>{copy("landing.work.lead", { business: EXAMPLES.plumber.business })}</p>
+              <Points lines={[copy("landing.work.point.1"), copy("landing.work.point.2"), copy("landing.work.point.3")]} className="text-lg" />
+              <See />
+            </div>
+            <WorkLog />
+          </div>
+        </section>
+
         <Ask>
           <ScoreTeaser id={SCORE_ID} offer={OFFER} />
         </Ask>
 
         <section id={HOW_SECTION_ID} className={SECTION}>
           <div className={`${INNER} flex flex-col gap-10`}>
-            <div className="flex flex-col items-center gap-3 text-center">
-              <p className={LABEL}>{copy("landing.jobs.eyebrow")}</p>
-              <h2 id={JOBS_HEADING_ID} className={SECTION_HEADING}>
-                {copy("landing.jobs.heading")}
-              </h2>
-              <p className={`${BODY} text-lg`}>{copy("landing.jobs.lead")}</p>
-            </div>
+            <Head id={JOBS_HEADING_ID} eyebrow={copy("landing.jobs.eyebrow")} heading={copy("landing.jobs.heading")} lead={copy("landing.jobs.lead")} />
             <JobTabs />
             <Numbers />
             <div className="text-center">
@@ -238,9 +270,37 @@ export default function LandingPage(props: {
           </div>
         </section>
 
+        <section className={SECTION}>
+          <div className={`${INNER} flex flex-col gap-10`}>
+            <Head eyebrow={copy("landing.cost.eyebrow")} heading={copy("landing.cost.heading")} lead={copy("landing.cost.lead")} />
+            <Receipts />
+            <div className="flex flex-col items-center gap-2 text-center">
+              <Start offer={OFFER} />
+              <a href={`#${START_ID}`} className="link link-primary inline-flex min-h-6 items-center text-sm">
+                {copy("pricing.scan.first")}
+              </a>
+            </div>
+          </div>
+        </section>
+
         <Ask>
           <OfferStrip offer={OFFER} />
         </Ask>
+
+        <section className={`${SECTION} bg-base-100`}>
+          <div className={`${INNER} flex flex-col gap-10`}>
+            <h2 className={`text-center ${SECTION_HEADING}`}>{copy("landing.todo.heading")}</h2>
+            <ul className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+              {TODO.map(([task, count]) => (
+                <li key={task} className="card card-border min-w-0 items-center gap-1 p-5 text-center">
+                  <span className="text-primary text-5xl font-extrabold tracking-tight">{count}</span>
+                  <span className="text-lg font-bold">{copy(task)}</span>
+                  <span className={BODY}>{copy(`${task}.line`)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
 
         <Ask>
           <TwoDoors offer={OFFER} />
