@@ -19,7 +19,7 @@ export const PRODUCT = Object.freeze({
   engines: "ChatGPT and Google AI Mode",
   /** Competitors tracked: "5". */
   competitors: String(HOW_FACTS.rivals),
-  /** Pages in a week at most, new or updated: "7". */
+  /** New pages in a week at most: "7". */
   weekPages: String(HOW_FACTS.weekPages),
   /** Checks a page passes before it goes live: "20". */
   checks: String(HOW_FACTS.checks),

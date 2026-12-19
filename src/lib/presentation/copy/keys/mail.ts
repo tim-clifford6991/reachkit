@@ -83,7 +83,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.nurture.subject.1": "Your other missing pages",
   "mail.nurture.subject.2": "Who AI mentions instead of you",
   "mail.nurture.subject.3": "Last note: pages done for you",
-  "mail.nurture.body.1": "We write up to {weekPages} pages a week for {domain} and put them live.",
+  "mail.nurture.body.1": "We write up to {weekPages} new pages a week for {domain} and put them live.",
   "mail.nurture.body.2": "Each page we write for {domain} answers a search a competitor wins today.",
   "mail.nurture.body.3": "Your report stays yours. We write the rest and put it live.",
 

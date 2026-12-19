@@ -13,7 +13,7 @@ export const SUITES: readonly Comparison[] = [
     group: "suite",
     title: "ReachKit vs Ahrefs",
     description:
-      `Ahrefs is a deep SEO data platform for professionals. ReachKit scans your site for free, then puts up to ${P.weekPages} pages a week live for you.`,
+      `Ahrefs is a deep SEO data platform for professionals. ReachKit scans your site for free, then puts up to ${P.weekPages} new pages a week live for you.`,
     summary: "Ahrefs gives search experts the data. ReachKit does the work for you.",
     intro:
       "Ahrefs is one of the largest SEO data platforms there is, and it is built for people whose job is search. ReachKit is built for a business owner with no time to learn SEO. If you want to research keywords and backlinks yourself, pick Ahrefs. If you want to see where buyers go instead of you and have pages put live to change it, pick ReachKit.",

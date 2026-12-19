@@ -34,7 +34,7 @@ export const MAIL_STATUS_COPY = Object.freeze({
   "mail.paymentFailed.row.price.pill": "Still yours",
   "mail.winback.heading": "Pick Up Where You Stopped",
   "mail.winback.badge": "Offline",
-  "mail.winback.line.priced": "Your account, site and settings are saved. Start Again and we publish up to {weekPages} pages a week, new or updated.",
+  "mail.winback.line.priced": "Your account, site and settings are saved. Start Again and we publish up to {weekPages} new pages a week.",
   "mail.founder.byline": "{name} · Founder, ReachKit",
   "mail.founder.sender": "Tim at ReachKit",
   "mail.founder.nurture3": "I read every reply myself. Ask me anything about your report.",

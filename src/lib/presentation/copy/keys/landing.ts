@@ -100,7 +100,7 @@ export const LANDING_COPY = Object.freeze({
   "landing.cost.iftime": "if there’s time",
   "landing.cost.extra": "extra",
   "landing.cost.ours.research": "Research, every Monday",
-  "landing.cost.ours.write": "Up to {weekPages} pages a week",
+  "landing.cost.ours.write": "Up to {weekPages} new pages a week",
   "landing.cost.ours.publish": "Put live on your own address",
   "landing.cost.ours.answers": "Up to {answers} AI answers checked weekly",
   "landing.cost.ours.mail": "The Monday email",

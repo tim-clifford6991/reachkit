@@ -16,7 +16,7 @@ export const OTHERS: readonly Comparison[] = [
       "SparkToro shows where your audience spends time. ReachKit shows whether they find you on Google and in AI answers, then puts pages live to change it.",
     summary: "SparkToro learns where buyers spend time. ReachKit checks whether they find you, then puts pages live.",
     intro:
-      `SparkToro answers one question very well: where does my audience spend time online? ReachKit answers a different one: when that audience searches Google or asks AI, do they find you or your competitors? Then it writes up to ${P.weekPages} pages a week, new or updated, to change the answer. The two fit together. If buyers already search and find your competitors instead of you, start with ReachKit.`,
+      `SparkToro answers one question very well: where does my audience spend time online? ReachKit answers a different one: when that audience searches Google or asks AI, do they find you or your competitors? Then it writes up to ${P.weekPages} new pages a week to change the answer. The two fit together. If buyers already search and find your competitors instead of you, start with ReachKit.`,
     theirs: {
       heading: "What SparkToro does well",
       paragraphs: [
@@ -60,7 +60,7 @@ export const OTHERS: readonly Comparison[] = [
       "GummySearch, a Reddit research tool, closed on 30 November 2025. ReachKit checks whether buyers find your site on Google and in AI answers.",
     summary: "GummySearch closed in November 2025. ReachKit checks and grows how buyers find your site.",
     intro:
-      `GummySearch has closed. Its own site says it shut down on 30 November 2025, to comply with Reddit's API policies, which forbid commercial applications. It was a research tool for Reddit. If you came here looking for a GummySearch replacement for Reddit research, its site keeps a list of alternatives. When buyers search Google or ask AI, ReachKit checks whether they find you. Then it writes up to ${P.weekPages} pages a week, new or updated.`,
+      `GummySearch has closed. Its own site says it shut down on 30 November 2025, to comply with Reddit's API policies, which forbid commercial applications. It was a research tool for Reddit. If you came here looking for a GummySearch replacement for Reddit research, its site keeps a list of alternatives. When buyers search Google or ask AI, ReachKit checks whether they find you. Then it writes up to ${P.weekPages} new pages a week.`,
     theirs: {
       heading: "What GummySearch did well",
       paragraphs: [
@@ -84,7 +84,7 @@ export const OTHERS: readonly Comparison[] = [
     pickUs: [
       "You know buyers want what you sell, but they find competitors.",
       "You want your site checked on Google and in AI answers.",
-      `You want up to ${P.weekPages} pages a week, new or updated.`,
+      `You want up to ${P.weekPages} new pages a week.`,
     ],
     checked: CHECKED,
     sources: [
@@ -102,7 +102,7 @@ export const OTHERS: readonly Comparison[] = [
       "Similarweb estimates traffic and market share across the web. ReachKit checks your own site on Google and in AI answers, then puts pages live.",
     summary: "Similarweb maps whole markets. ReachKit checks your own site and puts pages live to grow it.",
     intro:
-      `Similarweb is a digital data platform: traffic, channels and market share for millions of websites and apps. ReachKit starts from your own site. It checks whether buyers find it on Google and in AI answers. Then it writes up to ${P.weekPages} pages a week, new or updated. If you need to size a market or benchmark large competitors, pick Similarweb. If you own a small company site and buyers are not finding it, pick ReachKit.`,
+      `Similarweb is a digital data platform: traffic, channels and market share for millions of websites and apps. ReachKit starts from your own site. It checks whether buyers find it on Google and in AI answers. Then it writes up to ${P.weekPages} new pages a week. If you need to size a market or benchmark large competitors, pick Similarweb. If you own a small company site and buyers are not finding it, pick ReachKit.`,
     theirs: {
       heading: "What Similarweb does well",
       paragraphs: [
@@ -189,7 +189,7 @@ export const OTHERS: readonly Comparison[] = [
       "Surfer helps you write and score articles for Google and AI search. ReachKit picks the topics and writes the pages, and they go live every week.",
     summary: "Surfer helps you write each page. ReachKit chooses and writes your pages, and they go live every week.",
     intro:
-      `Surfer is a writing tool: you bring a topic and a draft, and it guides the draft with search data. ReachKit is for the business owner who wants the writing done. It checks where buyers find your competitors instead of you, then writes up to ${P.weekPages} pages a week, new or updated, from your own site. If you or a writer produce content and want each piece to compete, Surfer fits. If nobody on your team writes, ReachKit does it.`,
+      `Surfer is a writing tool: you bring a topic and a draft, and it guides the draft with search data. ReachKit is for the business owner who wants the writing done. It checks where buyers find your competitors instead of you, then writes up to ${P.weekPages} new pages a week from your own site. If you or a writer produce content and want each piece to compete, Surfer fits. If nobody on your team writes, ReachKit does it.`,
     theirs: {
       heading: "What Surfer does well",
       paragraphs: [
@@ -231,7 +231,7 @@ export const OTHERS: readonly Comparison[] = [
       "Search Console is Google's free view of your site in Search. ReachKit adds competitors and AI answers, then puts pages live to grow your reach.",
     summary: "Search Console shows Google’s view. ReachKit adds competitors, AI answers and pages every week.",
     intro:
-      `You should have Google Search Console. It is free, it comes from Google, and nothing else shows how Google sees your site. ReachKit works beside it, with nothing to connect. ReachKit adds what Search Console does not show: which competitors are on the first page instead of you, whether AI answers mention you, and up to ${P.weekPages} pages a week, new or updated, to change that.`,
+      `You should have Google Search Console. It is free, it comes from Google, and nothing else shows how Google sees your site. ReachKit works beside it, with nothing to connect. ReachKit adds what Search Console does not show: which competitors are on the first page instead of you, whether AI answers mention you, and up to ${P.weekPages} new pages a week to change that.`,
     theirs: {
       heading: "What Search Console does well",
       paragraphs: [
@@ -274,7 +274,7 @@ export const OTHERS: readonly Comparison[] = [
       "Appfigures tracks apps in the App Store and Google Play. ReachKit checks and grows how buyers find your website on Google and in AI answers.",
     summary: "Appfigures tracks apps in the stores. ReachKit checks and grows how buyers find your site.",
     intro:
-      `Appfigures is app store data: keyword ranks, download and revenue estimates, and competing apps in the App Store and Google Play. ReachKit works on your website. Every Monday it checks whether buyers find you on Google and in AI answers. Then it puts up to ${P.weekPages} new or updated pages a week live. Use Appfigures for the stores, and ReachKit to be found on the web.`,
+      `Appfigures is app store data: keyword ranks, download and revenue estimates, and competing apps in the App Store and Google Play. ReachKit works on your website. Every Monday it checks whether buyers find you on Google and in AI answers. Then it puts up to ${P.weekPages} new pages a week live. Use Appfigures for the stores, and ReachKit to be found on the web.`,
     theirs: {
       heading: "What Appfigures does well",
       paragraphs: [
