@@ -1,5 +1,5 @@
 // Issue 1458 — the frame every library page shares: the about page's
-// reading column, the closing block, and the sources line. daisyUI
+// reading column, the compare rows, and the sources line. daisyUI
 // classes in place, no wrapper of a daisyUI part.
 import type React from "react";
 import Link from "next/link";
@@ -11,24 +11,16 @@ import {
   Database,
   List,
   PenLine,
-  RefreshCw,
   Sparkles,
   User,
   Users,
-  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { SITE_PROFILE, WORDPRESS_CONNECT } from "@/lib/config/constants";
-import { priceAt } from "@/lib/account/offer/launch";
-import { now } from "@/lib/config/now";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { parseDomain } from "@/lib/scan/domain";
-import { ScanForm } from "../_landing/ScanForm";
-import { scanFormWords } from "../_landing/scan-form-words";
 import { HOW_FACTS } from "../_how/facts";
-import { EXAMPLES } from "../_how/specimen";
-import { ICON_TILE, ReportGlance } from "../_how/visuals";
 import { Head } from "./head";
 import { type ComparisonGroup } from ".";
 
@@ -90,9 +82,11 @@ export function Pick(p: { title: React.ReactNode; items: readonly string[]; Icon
     </div>
   );
 }
-const HOW_HREF = "/how-it-works";
 /** The section holding a page's scan field. */
 export const START_ID = "start";
+
+/** The reading column: an article's own text, narrower than the asks between its parts. */
+export const READ = "mx-auto flex w-full min-w-0 max-w-(--w-read) flex-col gap-4";
 
 /** The page: the one head, then the column under it. */
 export function LibraryPage(p: {
@@ -103,8 +97,6 @@ export function LibraryPage(p: {
   mark?: string;
   lead?: React.ReactNode;
   aside?: React.ReactNode;
-  /** Wide pages (an index) use the about page's outer measure. */
-  wide?: boolean;
   children: React.ReactNode;
 }): React.JSX.Element {
   return (
@@ -117,7 +109,7 @@ export function LibraryPage(p: {
     >
       <main className={`text-base-content/80 ${HEADINGS} mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-12 px-4 py-12 leading-relaxed`} data-testid={p.testId}>
         <Head top={p.trail} title={p.title} mark={p.mark} lead={p.lead} aside={p.aside} />
-        <article className={`mx-auto flex w-full min-w-0 flex-col gap-4 ${p.wide === true ? "" : "max-w-(--w-read)"}`}>{p.children}</article>
+        <article className="mx-auto flex w-full min-w-0 flex-col gap-4">{p.children}</article>
       </main>
     </Surface>
   );
@@ -143,83 +135,12 @@ type Row = readonly [CopyKey, CopyKey];
 
 /** The two-column section above the loop: what this page gives, beside what ReachKit gives your site. */
 interface Weekly {
-  readonly eyebrow?: CopyKey;
   readonly title: CopyKey;
   readonly lead?: CopyKey;
   readonly them: CopyKey;
   readonly us: CopyKey;
   readonly rows: readonly Row[];
 }
-
-/** The icons a board draws on its close: one per loop step, and one per compare side. */
-interface Icons {
-  readonly steps?: readonly [LucideIcon, LucideIcon, LucideIcon, LucideIcon];
-  readonly them: LucideIcon;
-  readonly us: LucideIcon;
-}
-
-interface Close {
-  readonly weekly?: Weekly;
-  /** Drawn where the board draws them. */
-  readonly icons?: Icons;
-  readonly heading?: CopyKey;
-  /** The line under the field's heading; the short close has none. */
-  readonly lead?: CopyKey;
-  /** About ends on the field and a link to How it works, without the report card. */
-  readonly glance: boolean;
-  /** The close as canvas v36 draws it: no 4-step figure, only your part and the price, and the field alone in a tinted band. */
-  readonly short?: true;
-}
-
-const TEARDOWN_ROW_1: Row = ["library.close.teardown.1.them", "library.close.teardown.1.us"];
-const TEARDOWN_ROW_3: Row = ["library.close.teardown.3.them", "library.close.teardown.3.us"];
-const CLOSE = {
-  compare: { glance: false, short: true },
-  "compare-tool": { glance: false, short: true },
-  answer: { glance: false, short: true },
-  teardowns: {
-    weekly: {
-      title: "library.close.teardowns.title",
-      them: "library.close.teardown.them",
-      us: "library.close.teardown.us",
-      rows: [TEARDOWN_ROW_1, ["library.close.teardowns.2.them", "library.close.teardown.2.us"], TEARDOWN_ROW_3],
-    },
-    lead: "library.close.teardowns.cta.lead",
-    glance: false,
-    short: true,
-    icons: { them: User, us: Sparkles },
-  },
-  teardown: {
-    weekly: {
-      title: "library.close.teardown.title",
-      them: "library.close.teardown.them",
-      us: "library.close.teardown.us",
-      rows: [TEARDOWN_ROW_1, ["library.close.teardown.2.them", "library.close.teardown.2.us"], TEARDOWN_ROW_3],
-    },
-    heading: "library.close.teardown.cta",
-    glance: false,
-    short: true,
-    icons: { them: User, us: Sparkles },
-  },
-  scans: {
-    weekly: {
-      title: "library.close.scans.title",
-      lead: "library.close.scans.lead",
-      them: "library.close.scans.them",
-      us: "library.close.weekly",
-      rows: [
-        ["library.close.scans.1.them", "library.close.scans.1.us"],
-        ["library.close.scans.2.them", "library.close.scans.2.us"],
-        ["library.close.scans.3.them", "library.close.scans.3.us"],
-      ],
-    },
-    glance: false,
-    short: true,
-    icons: { them: User, us: Sparkles },
-  },
-} as const satisfies Record<string, Close>;
-
-export type LearnCloseVariant = keyof typeof CLOSE;
 
 /** Compare's head card: what a tool leaves you beside what ReachKit does. */
 export function CompareCard(): React.JSX.Element {
@@ -229,7 +150,7 @@ export function CompareCard(): React.JSX.Element {
     us: "library.close.compare.us",
     rows: ([1, 2, 3, 4, 5] as const).map((n): Row => [`library.close.compare.${n}.them`, `library.close.compare.${n}.us`]),
   });
-  return <WeeklyCard w={w} icons={{ them: User, us: Sparkles }} titled />;
+  return <WeeklyCard w={w} titled />;
 }
 
 /** Every figure a closing sentence states, read from the constants that run the product. */
@@ -240,71 +161,6 @@ export const FIGURES = {
   searches: HOW_FACTS.searches,
   pages: SITE_PROFILE.MAX_PAGES,
 };
-const LOOP = [1, 2, 3, 4] as const;
-/** Monday to Sunday, as the letters a calendar heads its columns with. */
-const WEEK = [0, 1, 2, 3, 4, 5, 6] as const;
-const MONDAY = Date.UTC(2026, 0, 5);
-const DAY_MS = 86_400_000;
-const WEEKDAY = new Intl.DateTimeFormat("en-US", { weekday: "narrow", timeZone: "UTC" });
-const SMALL = "text-base-content/70 text-sm";
-
-/** What each step of the loop looks like for the example business. */
-function LoopSample(p: { step: (typeof LOOP)[number] }): React.JSX.Element {
-  const e = EXAMPLES.plumber;
-  if (p.step === 1) {
-    return (
-      <span className="rounded-box bg-base-200 flex min-w-0 flex-col gap-1 p-2 text-xs">
-        <span className="num break-words">{e.search}</span>
-        <span className="break-words">{e.question}</span>
-      </span>
-    );
-  }
-  if (p.step === 2) {
-    return (
-      <span className="num text-base-content/70 flex gap-2 text-xs" aria-hidden>
-        {WEEK.map((i) => (
-          <span key={i}>{WEEKDAY.format(MONDAY + i * DAY_MS)}</span>
-        ))}
-      </span>
-    );
-  }
-  if (p.step === 3) {
-    return (
-      <span className="rounded-box bg-base-200 flex min-w-0 flex-col gap-1 p-2 text-xs">
-        <span className="flex min-w-0 flex-wrap items-center gap-1">
-          <span className="num text-base-content/70 min-w-0 truncate">{e.blog}</span>
-          <span className="badge badge-success badge-sm">{copy("calendar.stage.live")}</span>
-        </span>
-        <span className="break-words">{e.page.title}</span>
-      </span>
-    );
-  }
-  return (
-    <span className="text-xs font-semibold">
-      {copy("library.close.loop.4.sample", { live: e.mail.live })}
-    </span>
-  );
-}
-
-/** A loop step's number, and its icon tile where the close has one. */
-function StepMark(p: { step: number; Icon?: LucideIcon }): React.JSX.Element {
-  // The last step is the result, so it takes the success tone.
-  const badge = (
-    <span className={`badge badge-sm font-bold ${p.step === LOOP.length ? "badge-success" : "badge-primary"}`} aria-hidden>
-      {p.step}
-    </span>
-  );
-  if (p.Icon === undefined) return badge;
-  return (
-    <span className="flex items-center gap-2">
-      {badge}
-      <span aria-hidden className={`${ICON_TILE} text-primary`}>
-        <p.Icon size={16} strokeWidth={1.75} />
-      </span>
-    </span>
-  );
-}
-
 /** The call under a page's opening: down to the scan field at the foot. */
 export function ScanJump(): React.JSX.Element {
   return (
@@ -318,68 +174,8 @@ export function ScanJump(): React.JSX.Element {
   );
 }
 
-/** The weekly loop ReachKit runs, and your part in it. */
-function LearnLoop(p: { steps?: Icons["steps"] } = {}): React.JSX.Element {
-  return (
-    <div className="flex min-w-0 flex-col gap-4" data-testid="learn-loop">
-      <figure className="flex min-w-0 flex-col gap-3">
-        <ol className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-          {LOOP.map((step) => (
-            <li key={step} className={`${CARD} min-w-0`}>
-              <div className="card-body gap-2 p-4">
-                <StepMark step={step} Icon={p.steps?.[step - 1]} />
-                <h3 className="text-base font-semibold">{copy(`library.close.loop.${step}.title` as CopyKey)}</h3>
-                <div className="flex min-w-0 flex-col items-start gap-2">
-                  <span className="badge badge-ghost badge-sm">{copy(`library.close.loop.${step}.when` as CopyKey, FIGURES)}</span>
-                  <span className={SMALL}>{copy(`library.close.loop.${step}.line` as CopyKey)}</span>
-                  <LoopSample step={step} />
-                </div>
-              </div>
-            </li>
-          ))}
-        </ol>
-        <p className="badge badge-soft badge-primary gap-1 self-center">
-          <RefreshCw size={12} strokeWidth={1.75} aria-hidden />
-          {copy("how.steps.loop")}
-        </p>
-        <figcaption className={SMALL}>{copy("library.close.example", { business: EXAMPLES.plumber.business })}</figcaption>
-      </figure>
-      <div className="rounded-box bg-base-200 flex min-w-0 flex-col gap-1 p-4 text-sm">
-        <p className="flex flex-wrap items-center gap-x-1">
-          <span>{copy("landing.price.terms", { price: priceAt(now()) })}</span>
-          <Link href={HOW_HREF} className="link link-primary inline-flex items-center gap-1">
-            {copy("landing.hero.how")}
-            <ArrowRight size={14} strokeWidth={1.75} aria-hidden />
-          </Link>
-        </p>
-      </div>
-    </div>
-  );
-}
-
-/** The price, without the loop's figure. */
-export function PlanLine(): React.JSX.Element {
-  const line = "flex min-w-0 flex-[1_1_17rem] items-start gap-2.5";
-  const icon = "text-primary mt-0.5 flex-none";
-  return (
-    <div className="rounded-box bg-base-200 flex min-w-0 flex-wrap gap-x-10 gap-y-3 px-5 py-4">
-      <p className={line}>
-        <Wallet size={20} strokeWidth={1.75} aria-hidden className={icon} />
-        <span>
-          <strong>{copy("library.close.price.lead", { price: priceAt(now()) })}</strong> {copy("library.close.price.rest")}
-          <Link href={HOW_HREF} className="link link-primary ms-1 inline-flex min-h-11 items-center gap-1 font-semibold no-underline">
-            {copy("landing.hero.how")}
-            <ArrowRight size={14} strokeWidth={1.75} aria-hidden />
-          </Link>
-        </span>
-      </p>
-    </div>
-  );
-}
-
 /** The weekly section's words, resolved. */
 export interface WeeklyWords {
-  readonly eyebrow?: string;
   readonly title: string;
   readonly lead?: string;
   readonly them: string;
@@ -387,9 +183,8 @@ export interface WeeklyWords {
   readonly rows: readonly (readonly [string, string])[];
 }
 
-/** A compare row's side, opening with its icon where the close has one. */
-function Side(p: { text: string; className: string; Icon?: LucideIcon }): React.JSX.Element {
-  if (p.Icon === undefined) return <span className={p.className}>{p.text}</span>;
+/** A compare row's side, opening with its icon. */
+function Side(p: { text: string; className: string; Icon: LucideIcon }): React.JSX.Element {
   return (
     <span className={`${p.className} flex min-w-0 items-start gap-2`}>
       <p.Icon size={16} strokeWidth={1.75} aria-hidden className="mt-1 flex-none" />
@@ -399,7 +194,7 @@ function Side(p: { text: string; className: string; Icon?: LucideIcon }): React.
 }
 
 /** The them-and-us rows in one card; titled where it stands alone as a head's card. */
-export function WeeklyCard(p: { w: WeeklyWords; icons?: Icons; titled?: true }): React.JSX.Element {
+function WeeklyCard(p: { w: WeeklyWords; titled?: true }): React.JSX.Element {
   const w = p.w;
   return (
     <div className={CARD}>
@@ -413,9 +208,9 @@ export function WeeklyCard(p: { w: WeeklyWords; icons?: Icons; titled?: true }):
         <ul className="divide-base-300 flex min-w-0 flex-col divide-y">
           {w.rows.map(([them, us]) => (
             <li key={them} className="grid min-w-0 grid-cols-1 gap-1 py-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-3">
-              <Side text={them} className="text-base-content/70" Icon={p.icons?.them} />
+              <Side text={them} className="text-base-content/70" Icon={User} />
               <ArrowRight size={16} strokeWidth={1.75} aria-hidden className="text-primary hidden sm:block" />
-              <Side text={us} className="font-semibold" Icon={p.icons?.us} />
+              <Side text={us} className="font-semibold" Icon={Sparkles} />
             </li>
           ))}
         </ul>
@@ -424,28 +219,23 @@ export function WeeklyCard(p: { w: WeeklyWords; icons?: Icons; titled?: true }):
   );
 }
 
-/** What this page gives beside what ReachKit gives, anything the page sets under it, then the weekly loop or only your part. */
-export function WeeklyLoop(p: { w: WeeklyWords; icons?: Icons; short?: true; band?: true; children?: React.ReactNode }): React.JSX.Element {
+/** What this page gives beside what ReachKit gives, and anything the page sets under it, on a white band. */
+export function WeeklyLoop(p: { w: WeeklyWords; children?: React.ReactNode }): React.JSX.Element {
   const w = p.w;
   return (
-    <section className={`flex min-w-0 flex-col gap-4 ${p.band ? BAND : ""}`}>
+    <section className={`flex min-w-0 flex-col gap-4 ${BAND}`}>
       <div className="flex min-w-0 flex-col gap-2">
-        {w.eyebrow === undefined ? null : (
-          <span className="text-base-content/70 text-xs font-semibold tracking-wide uppercase">{w.eyebrow}</span>
-        )}
         <h2 className="break-words">{w.title}</h2>
         {w.lead === undefined ? null : <p>{w.lead}</p>}
       </div>
-      <WeeklyCard w={w} icons={p.icons} />
+      <WeeklyCard w={w} />
       {p.children}
-      {p.short ? <PlanLine /> : <LearnLoop steps={p.icons?.steps} />}
     </section>
   );
 }
 
 function wordsOf(w: Weekly): WeeklyWords {
   return {
-    ...(w.eyebrow === undefined ? {} : { eyebrow: copy(w.eyebrow) }),
     title: copy(w.title),
     ...(w.lead === undefined ? {} : { lead: copy(w.lead, FIGURES) }),
     them: copy(w.them),
@@ -460,85 +250,64 @@ export function checkedDomain(value: string): string | undefined {
   return parsed.ok ? parsed.domain : undefined;
 }
 
-/** Each tool page's rows: what the tool leaves you beside what ReachKit does. */
-const TOOL_ROWS = {
-  tools: [
-    ["library.close.tools.1.them", "library.close.tools.1.us"],
-    ["library.close.tools.2.them", "library.close.tools.2.us"],
-    ["library.close.tools.3.them", "library.close.tools.3.us"],
-  ],
-  meta: [
-    ["library.close.tool.1.them", "library.close.meta.1.us"],
-    ["library.close.meta.2.them", WORDPRESS_CONNECT ? "library.close.tool.wordpress" : "library.close.tools.2.us"],
-    ["library.close.meta.3.them", "library.close.meta.3.us"],
-  ],
-  onpage: [
-    ["library.close.tool.1.them", "library.close.onpage.1.us"],
-    ["library.close.onpage.2.them", WORDPRESS_CONNECT ? "library.close.tool.wordpress" : "library.close.tools.2.us"],
-    ["library.close.onpage.3.them", "library.close.onpage.3.us"],
-  ],
-} as const satisfies Record<string, readonly Row[]>;
+const TEARDOWN_ROW_1: Row = ["library.close.teardown.1.them", "library.close.teardown.1.us"];
+const TEARDOWN_ROW_3: Row = ["library.close.teardown.3.them", "library.close.teardown.3.us"];
+const TOOL = { title: "library.close.tools.title", them: "library.close.tool.them", us: "library.close.weekly" } as const;
+const TEARDOWN = { them: "library.close.teardown.them", us: "library.close.teardown.us" } as const;
 
-/** The tool pages' compare rows under their heading, on a white band. */
-export function ToolCompare(p: { variant: keyof typeof TOOL_ROWS }): React.JSX.Element {
-  const w = wordsOf({
-    title: "library.close.tools.title",
-    them: p.variant === "tools" ? "library.close.tools.them" : "library.close.tool.them",
+/** Each page's rows: what it leaves you beside what ReachKit does. */
+const COMPARES = {
+  tools: {
+    ...TOOL,
+    them: "library.close.tools.them",
+    rows: [
+      ["library.close.tools.1.them", "library.close.tools.1.us"],
+      ["library.close.tools.2.them", "library.close.tools.2.us"],
+      ["library.close.tools.3.them", "library.close.tools.3.us"],
+    ],
+  },
+  meta: {
+    ...TOOL,
+    rows: [
+      ["library.close.tool.1.them", "library.close.meta.1.us"],
+      ["library.close.meta.2.them", WORDPRESS_CONNECT ? "library.close.tool.wordpress" : "library.close.tools.2.us"],
+      ["library.close.meta.3.them", "library.close.meta.3.us"],
+    ],
+  },
+  onpage: {
+    ...TOOL,
+    rows: [
+      ["library.close.tool.1.them", "library.close.onpage.1.us"],
+      ["library.close.onpage.2.them", WORDPRESS_CONNECT ? "library.close.tool.wordpress" : "library.close.tools.2.us"],
+      ["library.close.onpage.3.them", "library.close.onpage.3.us"],
+    ],
+  },
+  scans: {
+    title: "library.close.scans.title",
+    lead: "library.close.scans.lead",
+    them: "library.close.scans.them",
     us: "library.close.weekly",
-    rows: TOOL_ROWS[p.variant],
-  });
-  return (
-    <section className={`flex min-w-0 flex-col gap-4 ${BAND}`}>
-      <h2 className="break-words">{w.title}</h2>
-      <WeeklyCard w={w} icons={{ them: User, us: Sparkles }} />
-    </section>
-  );
-}
+    rows: [
+      ["library.close.scans.1.them", "library.close.scans.1.us"],
+      ["library.close.scans.2.them", "library.close.scans.2.us"],
+      ["library.close.scans.3.them", "library.close.scans.3.us"],
+    ],
+  },
+  teardowns: {
+    ...TEARDOWN,
+    title: "library.close.teardowns.title",
+    rows: [TEARDOWN_ROW_1, ["library.close.teardowns.2.them", "library.close.teardown.2.us"], TEARDOWN_ROW_3],
+  },
+  teardown: {
+    ...TEARDOWN,
+    title: "library.close.teardown.title",
+    rows: [TEARDOWN_ROW_1, ["library.close.teardown.2.them", "library.close.teardown.2.us"], TEARDOWN_ROW_3],
+  },
+} as const satisfies Record<string, Weekly>;
 
-/** The close every other Learn page shares: what ReachKit does for your site, the
- *  weekly loop, your part, and the scan field with the free report's three figures. */
-export function LearnClose(p: { variant: LearnCloseVariant }): React.JSX.Element {
-  const close: Close = CLOSE[p.variant];
-  const words = scanFormWords(copy("landing.start.cta"));
-  return (
-    <div className="mt-6 flex min-w-0 flex-col gap-6" data-testid="learn-close" data-variant={p.variant}>
-      {close.weekly === undefined ? null : (
-        <WeeklyLoop w={wordsOf(close.weekly)} icons={close.icons} short={close.short} />
-      )}
-      {close.short ? (
-        <section id={START_ID} aria-labelledby="start-h" className="rounded-box border-primary/20 bg-primary/10 flex scroll-mt-20 flex-col items-center gap-3.5 border px-5 py-8 text-center sm:px-10 sm:py-12">
-          <h2 id="start-h">{copy(close.heading ?? "landing.close.heading")}</h2>
-          {close.lead === undefined ? null : <p className="max-w-xl">{copy(close.lead, FIGURES)}</p>}
-          <div className="w-full max-w-xl text-start">
-            <ScanForm words={words} />
-          </div>
-          <p className={SMALL}>{copy("landing.hero.assurance")}</p>
-        </section>
-      ) : (
-        <section id={START_ID} className={`${CARD} bg-base-200 scroll-mt-20`}>
-          <div className={BODY}>
-            <h2>{copy(close.heading ?? "landing.close.heading")}</h2>
-            {close.lead === undefined ? null : <p>{copy(close.lead, FIGURES)}</p>}
-            <ScanForm words={words} />
-            <p className={`${SMALL} flex flex-wrap gap-x-3`}>
-              <span>{copy("landing.hero.assurance")}</span>
-              {close.glance ? null : (
-                <Link href={HOW_HREF} className="link link-primary">
-                  {copy("about.how")}
-                </Link>
-              )}
-            </p>
-            {close.glance
-              ? ReportGlance(
-                  EXAMPLES.plumber,
-                  copy("library.close.glance", { business: EXAMPLES.plumber.business, software: EXAMPLES.software.business })
-                )
-              : null}
-          </div>
-        </section>
-      )}
-    </div>
-  );
+/** A page's compare rows under their heading, on a white band. */
+export function Compare(p: { variant: keyof typeof COMPARES }): React.JSX.Element {
+  return <WeeklyLoop w={wordsOf(COMPARES[p.variant])} />;
 }
 
 /** Every page that names another company's product says whose name it is. */

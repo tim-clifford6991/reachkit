@@ -7,20 +7,14 @@
 // a public address is the same chrome every other public page carries, and
 // this file adds none of its own.
 //
-// **The control is the landing's own form, under S8's word.** The set draws
-// a field and a solid "Scan it", and that is `ScanForm` with a different
-// label: the same POST to `/api/scan`, the same no-JavaScript fallback, the
-// same five refusal lines. REQ-001 c1's "exactly one text input and one
-// submit control" is a promise about the landing and is kept here too —
-// this screen has one of each.
+// The ask is the Score Teaser: its own scan field, and Start beside it.
 //
 // A Server Component: it reads no session, no cookie and no store.
 import type React from "react";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { AddressLine } from "@/app/_fallback/AddressLine";
 import { NotFoundScreen } from "@/app/_fallback/Fallback";
-import { ScanForm } from "./_landing/ScanForm";
-import { scanFormWords } from "./_landing/scan-form-words";
+import { ScoreTeaser } from "./_offer/asks";
 
 /** S8's own line, and the shape of a report address it names. */
 const LINE: CopyKey = "chrome.notfound.line";
@@ -51,7 +45,8 @@ export default function PublicNotFound(): React.JSX.Element {
             <AddressLine copyKey={LINE} address={copy(ADDRESS)} />
           </>
         }
-        action={<ScanForm words={scanFormWords(copy("chrome.notfound.cta"))} />}
+        wide
+        action={<ScoreTeaser />}
         testId={TEST_ID}
       />
     </>

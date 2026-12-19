@@ -65,7 +65,6 @@ export const CHROME_COPY = Object.freeze({
   "pricing.compare.eyebrow": "How it compares",
   "pricing.compare.title": "{price} Against the Other Ways",
   "pricing.faq.title": "Questions Before You Pay",
-  "pricing.close.title": "See Your Free Report First",
   /* ── The two pages every route falls back to (UI-SPEC S8) ────────────
      Not found and error. They are the *shell's* own pages rather than any
      screen's — no route serves them, both route groups mount them, and the
@@ -96,10 +95,8 @@ export const CHROME_COPY = Object.freeze({
   /** The 404's own first line, from the 2026-09-20 board: what probably happened, before where reports live. */
   "chrome.notfound.line.why": "The address may be mistyped, or the page may have moved.",
   /** The shape of a report address, as the set writes it. A specimen, not
-   *  a link: it names the form, and the field below it is how a reader
-   *  spends it. */
+   *  a link: it names the form. */
   "chrome.notfound.address": "reachkit.app/scan/yourdomain.com",
-  "chrome.notfound.cta": "Scan It",
   /** The same 404 inside the app, where the set's line does not belong: a
    *  customer who is signed in is not being sent to a report address they
    *  already have. S8 draws no account arm, so the line is the owner's
@@ -182,7 +179,6 @@ export const CHROME_COPY = Object.freeze({
   "how.headline": "You Run Your Business, ReachKit Gets You Found",
   "how.lead": "Eight jobs in four chapters. See how we do each one for {business}, our example business.",
   "how.steps.jump": "The Four Chapters",
-  "how.steps.loop": "Repeats every week, without you",
   "how.numbers.upto": "Up to",
   "how.numbers.pages": "pages of your site read",
   "how.numbers.searches": "buyer searches checked a week",
@@ -335,7 +331,6 @@ export const CHROME_COPY = Object.freeze({
   "about.proof.open": "Open the report",
   "about.close.heading": "Let Us Write Your Pages",
   "about.contact.address": "hello@reachkit.app",
-  "about.how": "How ReachKit works, step by step",
 
   // Issue 1458: the pages Google still ranks from earlier versions. The articles' own words are data in `src/app/(public)/_library/`; these are the screens' words around them.
   "chrome.footer.learn": "Learn",
@@ -348,7 +343,7 @@ export const CHROME_COPY = Object.freeze({
   "library.checked": "Facts checked on {date}.",
   "library.source": "{label} ({host})",
   "library.trademarks": "Product names are trademarks of their owners. ReachKit is not affiliated with or endorsed by them.",
-  // The closing block every Learn page shares: what ReachKit does for the reader's own site, the weekly loop, and the scan field.
+  // The closing block every Learn page shares: what the page gives beside what ReachKit does for the reader's own site.
   "library.close.compare.title": "Tools Help. ReachKit Does the Work.",
   "library.close.compare.them": "With a tool, you",
   "library.close.compare.us": "With ReachKit, we",
@@ -371,10 +366,8 @@ export const CHROME_COPY = Object.freeze({
   "library.close.teardown.2.us": "The questions your buyers ask that no page of yours answers",
   "library.close.teardown.3.them": "Takeaways for you to act on",
   "library.close.teardown.3.us": "Pages written and live on your website, up to {weekPages} a week",
-  "library.close.teardown.cta": "Get your site read, free",
   "library.close.teardowns.title": "Your site and competitors, read weekly",
   "library.close.teardowns.2.them": "An opinion on pages it could add",
-  "library.close.teardowns.cta.lead": "The free scan shows where your buyers go instead, and suggests your first page.",
   "library.close.tools.title": "One page here, every page weekly",
   "library.close.tools.them": "A free tool",
   "library.close.weekly": "ReachKit, every week",
@@ -404,21 +397,6 @@ export const CHROME_COPY = Object.freeze({
   "library.close.scans.2.us": "Up to {weekPages} pages a week, written and live on your website",
   "library.close.scans.3.them": "A score you check yourself",
   "library.close.scans.3.us": "The Monday email shows how your pages are doing",
-  "library.close.loop.1.title": "We check your market",
-  "library.close.loop.1.when": "every Monday",
-  "library.close.loop.1.line": "What buyers search and ask AI, and who they find instead of you.",
-  "library.close.loop.2.title": "We pick the week’s pages",
-  "library.close.loop.2.when": "up to {weekPages} a week",
-  "library.close.loop.2.line": "New pages, or updates to ones you have, for what buyers ask.",
-  "library.close.loop.3.title": "Your pages go live",
-  "library.close.loop.3.when": "on your website",
-  "library.close.loop.3.line": "Written from facts on your own site. Edit or stop any page first.",
-  "library.close.loop.4.title": "You see how pages are doing",
-  "library.close.loop.4.when": "from week 1",
-  "library.close.loop.4.line": "The Monday email shows what went live and how your pages are doing.",
-  "library.close.loop.4.sample": "{live} pages published so far",
-  "library.close.example": "{business} is an example business.",
-  "library.close.glance": "{business}’s report. For software, {software}’s report shows the same three numbers.",
   "library.close.scan.domain": "Scan {domain} for free",
   "compare.eyebrow": "Compare",
   "compare.title": "ReachKit vs {count} SEO and AI Tools",

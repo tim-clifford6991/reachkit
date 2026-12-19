@@ -2,8 +2,8 @@
 // src/app/_fallback/Fallback.tsx
 //
 // S8, whole: "Eyebrow 404 · 'There is no page at this address.' · 'Reports
-// live at reachkit.app/scan/yourdomain.com' · scan field + solid 'Scan it'
-// · footer. The error page is the same shape with one written line."
+// live at reachkit.app/scan/yourdomain.com' · the Score Teaser · footer. The
+// error page is the same shape with one written line" and no ask.
 //
 // **One shape, five mounts, one file.** `(public)` and `(account)` each
 // carry a `not-found.tsx` and an `error.tsx`, and `src/app/global-error.tsx`
@@ -50,9 +50,11 @@ interface FallbackProps {
    *  the set draws it in the mono face, so the line is composed by its
    *  caller rather than handed over as a string. */
   line: React.ReactNode;
-  /** The screen's one control — the scan field on a public address, the
-   *  quiet way back inside the app. */
-  action: React.ReactNode;
+  /** What the screen offers: the score ask on a public address, the quiet
+   *  way back inside the app, nothing on the public error page. */
+  action?: React.ReactNode;
+  /** The public 404's ask takes the reading width. */
+  wide?: true;
   testId: string;
 }
 
@@ -87,7 +89,7 @@ const ARMS = {
  *  page it is by calling `NotFoundScreen` or `ErrorScreen`, so no route
  *  file spells the kind as a string. */
 /** One centred column: eyebrow, heading, line, one control. */
-const MAIN = "mx-auto flex w-full min-w-0 max-w-2xl flex-col items-center gap-3 px-4 py-12 text-center";
+const MAIN = "mx-auto flex w-full min-w-0 flex-col items-center gap-3 py-12 text-center";
 const EYEBROW = "text-xs font-semibold uppercase tracking-wide text-base-content/70";
 
 function Fallback(p: FallbackProps & { kind: FallbackKind }): React.JSX.Element {
@@ -95,7 +97,7 @@ function Fallback(p: FallbackProps & { kind: FallbackKind }): React.JSX.Element 
   const Glyph = head.icon;
   return (
     <Surface arms={ARMS}>
-      <main className={MAIN} data-testid={p.testId}>
+      <main className={`${MAIN} ${p.wide ? "max-w-(--w-read)" : "max-w-2xl px-4"}`} data-testid={p.testId}>
         {/* The icon tile every quiet page carries (#936, the 2026-09-20
             `R6-6` board). `plain` and never a tone: a mistyped address is
             not an alarm, and the error page's own eyebrow already says
@@ -113,7 +115,9 @@ function Fallback(p: FallbackProps & { kind: FallbackKind }): React.JSX.Element 
           <h1>{copy(head.heading)}</h1>
         </div>
         {p.line}
-        <div className="mt-3 flex w-full max-w-xl justify-center">{p.action}</div>
+        {p.action === undefined ? null : (
+          <div className={p.wide ? "mt-6 w-full text-start" : "mt-3 flex w-full max-w-xl justify-center"}>{p.action}</div>
+        )}
       </main>
     </Surface>
   );

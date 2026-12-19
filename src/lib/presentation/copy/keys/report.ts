@@ -419,13 +419,9 @@ export const REPORT_COPY = Object.freeze({
   "landing.field.placeholder": "yourdomain.com",
   /** The line under the field. Approved (11a). */
   "landing.hero.assurance": "free · no account · under a minute",
-  "landing.hero.how": "See how it works",
 
-  /** A scan close's heading. */
-  "landing.close.heading": "See Who Gets Your Buyers Today",
   "landing.price.heading": "What’s Included for {price}/month?",
   "landing.price.month": "a month",
-  "landing.price.terms": "{price} a month. One plan. Cancel any time.",
   /** The questions owners ask, each a question and its answer. */
   "landing.faq.heading": "Questions Owners Ask",
   "landing.faq.approve.q": "Do I have to approve each page?",
@@ -444,7 +440,6 @@ export const REPORT_COPY = Object.freeze({
   /** Pricing's short answer on stopping, and the one answer on German. */
   "landing.faq.stop.short": "Cancel any time in Settings; you’re not charged again. Your export of every page stays available.",
   "landing.faq.german.short": "Yes, sites in {germanCountries} are checked and written in German. Everywhere else gets English.",
-  "landing.close.assurance": "free · no account · under a minute",
 
   /* ── The quiet pages (#936) ───────────────────────────────────────────
      A refusal, a scan that stopped, a removed report: the screens a
@@ -468,7 +463,6 @@ export const REPORT_COPY = Object.freeze({
   "gallery.eyebrow": "Scan Library",
   "gallery.heading": "Every Free Scan, in the Open",
   "gallery.subline": "{count} free reports, each at a lasting public link. See how businesses like yours show up on Google and AI.",
-  "gallery.next.assurance": "free · no account · under a minute",
   "gallery.list.heading": "Free reports",
   "gallery.search.label": "Search by company or domain",
   "gallery.filter.label": "Kind of business",

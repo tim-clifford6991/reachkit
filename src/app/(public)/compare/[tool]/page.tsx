@@ -1,7 +1,7 @@
 // One comparison, at the address v1 and v2 published: who does each of the
 // five jobs, what the other tool does well, what ReachKit does instead, the
-// two side by side, when to pick which, where the facts were read, and the one
-// call to scan.
+// two side by side, when to pick which, where the facts were read, and the
+// asks.
 import type React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -18,15 +18,15 @@ import {
   CARD,
   FIGURES,
   GROUP_ICON,
-  LearnClose,
   LibraryPage,
   Pick,
+  READ,
   ScanJump,
   Tile,
   Trademarks,
   Trail,
-  PlanLine,
 } from "../../_library/parts";
+import { OfferStrip, TwoDoors } from "../../_offer/asks";
 import { CheckedLine } from "../../_library/sources";
 
 /** Every comparison is known at build; any other address is a 404. */
@@ -235,72 +235,76 @@ export default async function ComparisonPage({ params }: Params): Promise<React.
           trail: [homeCrumb(), { name: copy("chrome.nav.compare"), path: INDEX }],
         })}
       />
-      <WhoDoesEachJob c={c} yours={yours} />
-      <div className={BAND}>
-        <DoesWell c={c} />
-      </div>
-      <section className="flex min-w-0 flex-col gap-4" aria-labelledby="comparison-instead">
-        <div className="flex min-w-0 flex-col gap-2">
+      <div className={READ}>
+        <WhoDoesEachJob c={c} yours={yours} />
+        <div className={BAND}>
+          <DoesWell c={c} />
+        </div>
+        <section className="flex min-w-0 flex-col gap-2" aria-labelledby="comparison-instead">
           <h2 id="comparison-instead">{copy("compare.item.instead")}</h2>
           <p>{copy("compare.item.instead.lead", FIGURES)}</p>
-        </div>
-        <PlanLine />
-      </section>
+        </section>
 
-      <section className={`flex min-w-0 flex-col gap-3 ${BAND}`} aria-labelledby="comparison-side">
-        <h2 id="comparison-side">{copy("compare.item.table")}</h2>
-        <div className={`${CARD} overflow-hidden`}>
-          <table className="table w-full table-fixed">
-            <thead>
-              <tr className={EYEBROW_TEXT}>
-                <th scope="col" className="text-base-content/70 w-[36%] whitespace-normal break-words">
-                  {copy("compare.item.feature")}
-                </th>
-                <th scope="col" className="bg-primary/10 text-primary whitespace-normal break-words">
-                  {wordmark}
-                </th>
-                <th scope="col" className="text-base-content whitespace-normal break-words">
-                  {c.name}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {c.rows.map((row) => (
-                <tr key={row.label}>
-                  <th scope="row" className="text-base-content font-semibold break-words">
-                    {row.label}
+        <section className={`flex min-w-0 flex-col gap-3 ${BAND}`} aria-labelledby="comparison-side">
+          <h2 id="comparison-side">{copy("compare.item.table")}</h2>
+          <div className={`${CARD} overflow-hidden`}>
+            <table className="table w-full table-fixed">
+              <thead>
+                <tr className={EYEBROW_TEXT}>
+                  <th scope="col" className="text-base-content/70 w-[36%] whitespace-normal break-words">
+                    {copy("compare.item.feature")}
                   </th>
-                  <td className="bg-primary/5 break-words">
-                    <CellText cell={row.reachkit} />
-                  </td>
-                  <td className="break-words">
-                    <CellText cell={row.them} />
-                  </td>
+                  <th scope="col" className="bg-primary/10 text-primary whitespace-normal break-words">
+                    {wordmark}
+                  </th>
+                  <th scope="col" className="text-base-content whitespace-normal break-words">
+                    {c.name}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className={`${SMALL} flex flex-wrap gap-x-4`}>
-          <span className="inline-flex items-center gap-1">
-            <CircleCheck {...ICON} size={14} />
-            {copy("compare.item.yes")}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Contrast {...ICON} size={14} className="text-warning" />
-            {copy("compare.item.partly")}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <CircleX {...ICON} size={14} />
-            {copy("compare.item.no")}
-          </span>
-        </p>
-      </section>
+              </thead>
+              <tbody>
+                {c.rows.map((row) => (
+                  <tr key={row.label}>
+                    <th scope="row" className="text-base-content font-semibold break-words">
+                      {row.label}
+                    </th>
+                    <td className="bg-primary/5 break-words">
+                      <CellText cell={row.reachkit} />
+                    </td>
+                    <td className="break-words">
+                      <CellText cell={row.them} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className={`${SMALL} flex flex-wrap gap-x-4`}>
+            <span className="inline-flex items-center gap-1">
+              <CircleCheck {...ICON} size={14} />
+              {copy("compare.item.yes")}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Contrast {...ICON} size={14} className="text-warning" />
+              {copy("compare.item.partly")}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <CircleX {...ICON} size={14} />
+              {copy("compare.item.no")}
+            </span>
+          </p>
+        </section>
 
-      <CheckedLine checked={c.checked} sources={c.sources} />
-      <LearnClose variant="compare-tool" />
-      <Trademarks />
-      <BackLink href={INDEX} label={MORE} />
+        <CheckedLine checked={c.checked} sources={c.sources} />
+      </div>
+      <div className="flex min-w-0 flex-col gap-10 pt-6">
+        <OfferStrip />
+        <TwoDoors />
+      </div>
+      <div className={READ}>
+        <Trademarks />
+        <BackLink href={INDEX} label={MORE} />
+      </div>
     </LibraryPage>
   );
 }

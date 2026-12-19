@@ -1,10 +1,9 @@
 // SPEC §2 Gallery lists every report — the free-scans
-// gallery, in board `PubScans`'s order: the heading with the count and a scan
-// field → the reports, filtered by kind of business, searched and sorted →
-// the close.
+// gallery: the heading with the count → the Score Teaser → the reports,
+// filtered by kind of business, searched and sorted → the closing asks.
 //
 // **On a phone the first card is on screen on load** (SPEC §2 Gallery board):
-// the sticky toolbar is two rows and the scan field waits for the laptop width.
+// the sticky toolbar is two rows and the Score Teaser follows the reports below `lg`.
 //
 // **Server-rendered and paged, with no client state.** Every control is a
 // link or a GET form over this page's own address — `q`, `kind`, `sort`,
@@ -42,10 +41,9 @@ import {
   type GalleryEntry,
   type GallerySort,
 } from "@/lib/scan/gallery";
-import { ScanForm } from "../_landing/ScanForm";
-import { scanFormWords } from "../_landing/scan-form-words";
 import { Head } from "../_library/head";
-import { LearnClose, ScanJump } from "../_library/parts";
+import { Compare } from "../_library/parts";
+import { OfferStrip, PurpleBand, ScoreTeaser } from "../_offer/asks";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
 import { SiteMark } from "@/ui/SiteMark";
@@ -253,18 +251,13 @@ export default async function ScansPage(props: {
             title={copy("gallery.heading")}
             mark={copy("gallery.heading.mark")}
             lead={<p className="text-base-content/70 max-w-2xl text-lg">{copy("gallery.subline", { count: String(sites) })}</p>}
-            aside={
-              // From `lg` only: below it a phone opens on the reports (SPEC §2 *Gallery board*).
-              <div className="card bg-base-100 hidden shadow-(--shadow-card) lg:flex">
-                <div className="card-body gap-3 p-8">
-                  <h2 className="card-title">{copy("landing.close.heading")}</h2>
-                  <ScanForm hero soft words={scanFormWords()} />
-                  <p className="text-base-content/70 font-mono text-xs">{copy("gallery.next.assurance")}</p>
-                </div>
-              </div>
-            }
           />
         </section>
+
+        {/* Below `lg` it follows the reports, so a phone opens on them (SPEC §2 *Gallery board*). */}
+        <div className="mx-auto w-full max-w-6xl px-4 pb-8 max-lg:order-1 max-lg:pt-8">
+          <ScoreTeaser />
+        </div>
 
         <section aria-labelledby="list" className="flex flex-col">
           <h2 id="list" className="mx-auto w-full max-w-6xl px-4 pb-3 text-2xl">
@@ -380,22 +373,14 @@ export default async function ScansPage(props: {
                   {copy("gallery.more")}
                 </Link>
               ) : null}
-              {/* Below `lg` the heading's field is here, as one button down to
-                  the field at the foot — soft, so the screen keeps one solid. */}
-              <div className="card bg-base-100 shadow-(--shadow-card) lg:hidden">
-                <div className="card-body items-center gap-3 p-5 text-center">
-                  <h2 className="text-base font-semibold">
-                    {copy("landing.close.heading")}
-                  </h2>
-                  <ScanJump />
-                </div>
-              </div>
             </div>
           </div>
         </section>
 
-        <div className="mx-auto w-full max-w-5xl px-4 pb-12">
-          <LearnClose variant="scans" />
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 pb-12 max-lg:order-1">
+          <Compare variant="scans" />
+          <OfferStrip />
+          <PurpleBand variant="scans" />
         </div>
       </main>
     </Surface>
