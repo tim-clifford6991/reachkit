@@ -8,7 +8,6 @@ import path from "node:path";
 import { INFERENCE_MAX_OUTPUT_TOKENS } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { costCentsFor } from "@/lib/llm/tiers";
-import { canonicalUrl } from "@/lib/measure/page-reading";
 import { ASK_BATCH, judgeSameQuestion, oneProduct, SAME_QUESTION_CALL_SITE, sameQuestionInput, type Entry } from "@/lib/opportunities/derive/same-question";
 import { productsNamed } from "@/lib/opportunities/derive/topics";
 import type { MarketConclusion } from "@/lib/market/infer/types";
@@ -29,31 +28,21 @@ export interface Items { pages: Entry[]; topics: Entry[]; ask: Set<string>; buye
 
 const fileOf = (domain: string) => path.join(DIR, `${domain}.json`);
 export const keptOf = (domain: string): Kept => (existsSync(fileOf(domain)) ? (JSON.parse(readFileSync(fileOf(domain), "utf8")) as Kept) : { answers: {} });
-const pathOf = (url: string) => decodeURIComponent(new URL(url).pathname);
 
-/** A site's live pages and the searches one call asks about: its stored topics, then every search with a stored results
+/** The pages ReachKit has live for a site, none on the panel's, and the searches one call asks about: its stored topics, then every search with a stored results
  *  page, then its measured ones by volume, up to one production batch. */
 export function itemsFor(domain: string): Items {
   const { site } = keptOf(domain);
   if (site !== undefined) return { ...site, ask: new Set(site.topics.map((topic) => topic.id)) };
   const panel = panelSite(domain), serps = storedPayloads(domain, "every"), rows = storedEvidence(domain);
-  const own = new Map<string, Entry>();
-  const page = (url: string, title: string | null) => {
-    const at = pathOf(url);
-    if (new URL(url).hostname.replace(/^www\./, "") !== domain || at.endsWith(".pdf") || at === "/") return;
-    const key = canonicalUrl(url), held = own.get(key);
-    if (held === undefined || held.title === null) own.set(key, { id: key, search: null, title, path: at });
-  };
-  for (const { serp } of serps.values()) for (const row of serp.organic) if (row.url !== undefined) page(row.url, row.title ?? null);
   const volumes = new Map<string, number>();
   for (const row of rows) {
-    if (row.source.endsWith("/ranked_keywords") && row.cache_key.startsWith(`${domain}|`)) for (const each of (row.payload as unknown as { rows: { url: string }[] }).rows) page(each.url, null);
     if (row.source.endsWith("/keyword_overview") || row.source.endsWith("/keyword_suggestions")) for (const each of (row.payload ?? []) as { keyword: string; searchVolume: number }[]) volumes.set(each.keyword.toLowerCase(), each.searchVolume);
   }
   const measured = [...volumes].sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1)).map(([search]) => search);
   const searches = [...new Set([...panel.rows.map((row) => row.target_query!.toLowerCase()), ...serps.keys(), ...measured])].slice(0, ASK_BATCH);
   const topics = searches.map((search) => ({ id: search, search, title: null }));
-  return { pages: [...own.values()], topics, ask: new Set(searches), buyer: panel.market.buyer, market: panel.market };
+  return { pages: [], topics, ask: new Set(searches), buyer: panel.market.buyer, market: panel.market };
 }
 
 export const hashOf = (items: Items): string => createHash("sha256").update(JSON.stringify(sameQuestionInput(items))).digest("hex");

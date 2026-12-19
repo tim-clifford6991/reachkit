@@ -1,5 +1,5 @@
 // SPEC §6 *One URL per question*: the one check that a topic is a duplicate (§0). Once a pass, one small-tier judgement
-// reads every live page of the site and every planned topic, and names what already answers each topic it is asked about.
+// reads every live page ReachKit wrote for the site and every planned topic, and names what already answers each topic it is asked about.
 // It cannot add, drop or re-target a search, and no answer is no judgement.
 import { z } from "zod";
 import type { CostContext } from "@/lib/costs";
@@ -15,10 +15,10 @@ const SAME_QUESTION_SCHEMA = z.strictObject({
 });
 
 const TASK = [
-  "`pages` are the pages this site already has. `topics` are the pages it may write next. Find each question that more than one of them asks, so that no page is written twice. For each, write the `question` in a few words, naming its place, product or business where it has one; then `page`, the `id` of the one page that already answers exactly that question, or null; then `topics`, the `id` of every topic that asks exactly that question. Give only groups with a page and a topic marked `ask`, or with two topics of which one is marked `ask`. Most topics are in no group.",
+  "`pages` are the pages we already wrote for this site. `topics` are the pages it may write next. Find each question that more than one of them asks, so that no page is written twice. For each, write the `question` in a few words, naming its place, product or business where it has one; then `page`, the `id` of the one page that already answers exactly that question, or null; then `topics`, the `id` of every topic that asks exactly that question. Give only groups with a page and a topic marked `ask`, or with two topics of which one is marked `ask`. Most topics are in no group.",
   "An entry is the question its `search` asks, as its `title` words it for the buyer: an entry with both answers both. Judge by what a reader would find on the page, not by the words two entries share or their subject, and read each entry in its own language. One page must fully answer every entry of a group.",
   "One question may be worded many ways: 'acme pricing', 'acme cost' and 'how much is acme' are one. Two comparisons of the same things are one, in any order and any wording: 'x vs y', 'y or x' and 'what is the difference between x and y'. A list of tools, a page of software and a 'best' page for one category are one.",
-  "These are different questions: a business or product by name, the alternatives to it, and a comparison of it with another; two businesses, products, places or services; an urgent or specialist service and the general one; a narrower subject and the wider one it belongs to; a thing's price and the thing itself; what a thing is, how to do it, and whether it works. A page about the business, its services in general or its history answers no topic about one service, one place or another business. An audience that is the market's own buyer (`buyer`, where given) changes nothing; any other audience is a different question.",
+  "These are different questions: a business or product by name, the alternatives to it, and a comparison of it with another; two businesses, products, places or services; an urgent or specialist service and the general one; a narrower subject and the wider one it belongs to; a thing's price and the thing itself; what a thing is, how to do it, and whether it works. An audience that is the market's own buyer (`buyer`, where given) changes nothing; any other audience is a different question.",
 ].join(" ");
 
 /** A page or a topic as the judgement reads it; `id` is the caller's own. */
@@ -26,8 +26,6 @@ export interface Entry {
   id: string;
   search: string | null;
   title: string | null;
-  /** The address path of a page that has no search of its own. */
-  path?: string;
 }
 
 export interface SameQuestion {
@@ -43,7 +41,6 @@ export function sameQuestionInput(a: { ask: ReadonlySet<string>; topics: readonl
     id,
     ...(entry.search === null ? {} : { search: entry.search }),
     ...((entry.title ?? "").trim() === "" ? {} : { title: entry.title }),
-    ...(entry.path === undefined ? {} : { path: entry.path }),
   });
   return {
     task: TASK,

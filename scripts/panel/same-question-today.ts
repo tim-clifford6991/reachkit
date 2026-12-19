@@ -31,7 +31,7 @@ export function main(out: string) {
     }
     for (const topic of t) for (const p of items.pages) {
       const by: string[] = [];
-      const title = p.title ?? (p.path ?? "").split("/").filter(Boolean).at(-1)?.replace(/-/g, " ") ?? "";
+      const title = p.title ?? "";
       const known = { source: rk ? "reachkit" : "site", ref: p.id, url: rk ? p.id : `https://${p.id}`, title, headings: [], live: true, publishedAt: null } as never;
       if (alreadyCovered({ query: topic.search, title: topic.title, names }, [known], market) !== null) by.push("alreadyCovered");
       if (rk && twin({ row: row(p.search, p.id, null), url: p.id, publishedAt: new Date(0), title, markdown: "" } as never, row(topic.search, "x", topic.title))) by.push("liveQuestion");
