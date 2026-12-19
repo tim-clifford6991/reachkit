@@ -6,8 +6,8 @@ import type { Opportunity } from "@/lib/opportunities";
 import { contentTypeOf } from "@/lib/opportunities/content-type";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
 import { stillAsked, type FitVerdict } from "../claims/fit";
-import { lengthRangeFor, sectionWords, typeLength } from "../length";
-import { sourcesNeed, TEMPLATES } from "../templates";
+import { lengthRangeFor } from "../length";
+import { sourcesNeed } from "../templates";
 import { runHardRules, type BatteryOutcome } from "../rules";
 import { namedRivals } from "../rules/rivals";
 import { headingsOf, renderOf } from "../rules/text";
@@ -61,20 +61,17 @@ export function batteryBasis(a: {
   // D47: the listicle's table, laid out from the pack before a word is
   // written. The writer is handed the same one (`./write.ts`).
   const table = pack.type === "listicle" && whole.blocks.table !== undefined ? comparisonTable(pack, whole.blocks.table.rivals) : null;
-  const liveWords = pack.live === null ? null : sectionWords(pack.live.markdown);
-  // A new page's length follows the options or gaps it covers; an update's gaps grow it to its grown share.
-  const covered = pack.type === "update" ? 0 : table !== null ? table.options.length + (table.baseline === null ? 0 : 1) : (pack.gaps?.length ?? 0);
-  // A short answer keeps its own row; an update is held to the type its search reads as.
-  const liveType = pack.type === "update" ? typeLength(TEMPLATES[contentTypeOf({ type: "keyword_page", targetQuery: a.opportunity.targetQuery }) ?? "qa"], kept) : undefined;
+  // A page's length follows the options or gaps it covers.
+  const covered = table !== null ? table.options.length + (table.baseline === null ? 0 : 1) : (pack.gaps?.length ?? 0);
   // A kept page's own range ignores what it covers, but the room its pack fills counts its options (it has no gap sections).
-  const rangeOf = (fitted: boolean) => lengthRangeFor(whole, { questions: pack.questions.length, covered: kept && (!fitted || table === null) ? 0 : covered, voice: voiceLength(pack.voice), liveWords, grown: pack.gaps !== undefined, kept, fitted, ...(liveType === undefined ? {} : { typeOf: liveType }) });
+  const rangeOf = (fitted: boolean) => lengthRangeFor(whole, { questions: pack.questions.length, covered: kept && (!fitted || table === null) ? 0 : covered, voice: voiceLength(pack.voice), kept, fitted });
   const held = rangeOf(false);
   const fitted = rangeOf(true);
   // No room: the sections the pack fills leave a ceiling under the type's floor, or none above it, and the page is then never told that floor.
-  const noRoomFor = held !== null && fitted !== null && (fitted.ceiling < held.floor || held.ceiling <= held.floor) ? held.floor : null;
+  const noRoomFor = (fitted.ceiling < held.floor || held.ceiling <= held.floor) ? held.floor : null;
   const short = noRoomFor !== null;
   // The words the pack has room for against the floor the page is held to; a page written short is held to none.
-  const room = held === null || fitted === null || short ? null : { have: fitted.ceiling, need: held.floor, short: noRoomFor !== null };
+  const room = short ? null : { have: fitted.ceiling, need: held.floor, short: noRoomFor !== null };
   // A page written short carries its sourced questions as its sections, no more: each a question the pack holds a fact for.
   const sourced = { min: pack.questions.length, max: pack.questions.length };
   const template = short ? { ...whole, sections: whole.sections.map((slot) => (slot.key === "question" ? { ...slot, repeat: sourced } : slot)) } : whole;
@@ -92,14 +89,11 @@ export function batteryBasis(a: {
     queries: searches,
     marketFacts: pack.claims.map((claim) => ({ url: claim.url, passage: claim.passage, ...scopeOf(claim) })),
     // Issue 1490: the report's own sentences, withheld from every page that
-    // is not research — a refresh's live page among them.
+    // is not research.
     ...(reportFactsAllowed(pack.type)
       ? {}
       : {
-          reportPassages: [
-            ...a.facts.filter((sourced) => sourced.report === true).map((sourced) => sourced.fact.passage),
-            ...(pack.live?.reportPassages ?? []),
-          ],
+          reportPassages: a.facts.filter((sourced) => sourced.report === true).map((sourced) => sourced.fact.passage),
         }),
   };
   /** What `cites_market` holds the page to, as the writer is told it. */
@@ -135,8 +129,6 @@ export function blockInputs(b: BatteryBasis, page: CheckedPage) {
     ...(b.table?.baseline == null ? {} : { baseline: b.table.baseline }),
     // Issue 1486: a step that names the business is its own.
     businessName: site.businessName,
-    // Issue 1521: what a growing refresh may add, and on what.
-    ...(pack.type === "update" && pack.live !== null && pack.gaps !== undefined ? { growth: { live: pack.live.markdown, gaps: pack.gaps } } : {}),
   };
 }
 

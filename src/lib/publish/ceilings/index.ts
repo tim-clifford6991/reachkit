@@ -39,9 +39,9 @@ export async function ceilingRoom(siteId: string, at: Date): Promise<CeilingRoom
   return { room: true };
 }
 
-/** A version that is no day's page (SPEC §7): undated, and correcting a changed fact. */
-export const outsideOf = (row: { scheduled_for?: string | null; correction?: unknown }): "correction" | undefined =>
-  row.scheduled_for == null && row.correction != null ? "correction" : undefined;
+/** A version that is no day's page (SPEC §7): undated, and correcting a changed fact or adding a link to a newer page. */
+export const outsideOf = (row: { scheduled_for?: string | null; correction?: unknown }): "correction" | "link" | undefined =>
+  row.scheduled_for != null || row.correction == null ? undefined : (row.correction as { link?: unknown }).link === undefined ? "correction" : "link";
 
 const UNREADABLE = Symbol("unreadable");
 

@@ -10,7 +10,7 @@ import { titleFaults } from "../../../src/lib/generate/rules/title";
 import { pack } from "../fixtures";
 import type { PageParts } from "../../../src/lib/generate/pipeline/write";
 import { TEMPLATES } from "../../../src/lib/generate/templates";
-import type { ContentType } from "../../../src/lib/opportunities/content-type";
+import type { WrittenType } from "../../../src/lib/opportunities/content-type";
 
 const SEARCH = "best dentist portland";
 
@@ -26,12 +26,12 @@ const PARTS: PageParts = {
   updated: "",
 };
 
-function offeringPack(type: ContentType, stated: string[] = []) {
+function offeringPack(type: WrittenType, stated: string[] = []) {
   const base = pack();
   return pack({ type, target: { question: `Who is the ${SEARCH}?`, searches: [SEARCH] }, facts: [...base.facts, ...stated.map((passage) => ({ ...base.facts[0]!, passage }))], pages: [] });
 }
 
-function laidFor(type: ContentType, stated: string[] = []) {
+function laidFor(type: WrittenType, stated: string[] = []) {
   return layoutPage(PARTS, TEMPLATES[type], { facts: stated, promises: [], queries: [SEARCH], names: ["Portland"], unclaimed: unclaimedSuperlatives(offeringPack(type, stated)) }).body;
 }
 

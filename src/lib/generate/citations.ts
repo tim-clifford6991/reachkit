@@ -3,7 +3,7 @@
 // A sentence is a run of a paragraph, a quote or a list item; headings, table cells, the answer box and the
 // key takeaways hold none, and neither does the Sources list code appends. A sentence's source is its first link
 // whose address the pack holds: a site fact (`facts`) or a public page's claim (`claims`), else an earlier
-// version's pack where an update kept the link. Any other link is a plain link.
+// version's pack where a later version kept the link. Any other link is a plain link.
 //
 // Pure: no read, no fetch, no model call.
 import { LANGUAGES, type Language } from "@/lib/locale/locales";

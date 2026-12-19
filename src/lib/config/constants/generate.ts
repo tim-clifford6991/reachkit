@@ -80,7 +80,7 @@ export const PROFILE_PROMPT_CAPS = Object.freeze({
  *  into an index of the old ones.
  *
  *  `BACK_PAGES_MAX` — links in both directions: when a page goes live, at
- *  most this many of the site's older live pages are planned an update
+ *  most this many of the site's older live pages each gain a sentence
  *  that links to it (`opportunities/refresh.ts`).
  *
  *  The live check at publish: each address is asked once, `HEAD` then
@@ -301,19 +301,13 @@ export const RESEARCH = Object.freeze({
 
 /** SPEC §7 — a refresh closes the gap to the pages above it. The research
  *  step records the H2 and H3 headings of the top results it reads; a
- *  subtopic `coveredBy` of them head and the live page does not is a gap. A
- *  `close`, `unmet` or `lost_position` refresh may add up to `sectionsMax`
- *  sections from the gaps, each on a claim of the pack, and grow up to
- *  `growShare` of the live page, where its own place is `nearPageOne` (the
- *  write and fix it grows cost up to 3.7¢ more). The owner's are 2, 3, 40%
- *  and 11–20; `headingsPerPage` is a drafted bound on what one page's markup
+ *  subtopic `coveredBy` of them head and the page does not is a gap, at most
+ *  `sectionsMax` of them. The owner's are 2 and 3; `headingsPerPage` is a drafted bound on what one page's markup
  *  yields. */
 export const HEADING_GAPS = Object.freeze({
   coveredBy: 2,
   sectionsMax: 3,
-  growShare: 0.4,
   headingsPerPage: 40,
-  nearPageOne: Object.freeze({ min: 11, max: 20 } as const),
 } as const);
 
 /** SPEC §7 (D12) — *a new page adds what the web does not say*.

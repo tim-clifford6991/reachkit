@@ -9,15 +9,13 @@
 // planned page of the site, the business facts read off the site's own
 // pages, the research claims with their addresses and read dates, and — by
 // type — the questions buyers were recorded asking, what the latest pass
-// measured, the web results of the last 30 days, or the live page an update
-// refreshes.
+// measured, or the web results of the last 30 days.
 //
 // **Code then holds the pack against the template's *pack must hold* line** (`missingFrom`, `../standard.ts`). A pack short of it writes
 // nothing: the page stops, naming what is missing by its handle. And **what a new page adds** (D12, issue 1143) is
 // counted here, over the pack, before the write call: the facts whose words are on none of the top results read.
 //
-// **What the pages above a page cover** (`../rules/gaps.ts`): on a new how-to or Q&A, on every update of one, and on a
-// refresh near page one, the pack carries `gaps` — the subtopics two or more of the top results head a section with
+// **What the pages above a page cover** (`../rules/gaps.ts`): on a new how-to or Q&A, the pack carries `gaps` — the subtopics two or more of the top results head a section with
 // that the page heads none with, each with the claims of the pack it may be written from. A gap no claim speaks to is
 // not carried.
 //
@@ -29,13 +27,13 @@ import { misstatedFacts, siteFactsOf } from "@/lib/market/prompts/misstated";
 import { GENERIC_TOKENS, brandOf } from "@/lib/market/questions/select";
 import { templateQuestion } from "@/lib/market/questions/template";
 import { hotFacts } from "@/lib/hot/facts";
-import type { ContentType } from "@/lib/opportunities/content-type";
+import type { WrittenType } from "@/lib/opportunities/content-type";
 import type { SitePage } from "@/lib/opportunities/site-pages";
 import type { Opportunity, PageType } from "@/lib/opportunities/types";
 import type { StoredReport } from "@/lib/scan/report";
 import { derivePurpose } from "@/lib/site-profile/purpose";
 import type { LinkTarget } from "../links/select";
-import { COVERING, grows, headingGaps, headingLines, topicWords } from "../rules/gaps";
+import { COVERING, headingGaps, topicWords } from "../rules/gaps";
 import { alikeHeadings } from "../rules/headings";
 import { statedPrices } from "../rules/rivals";
 import { renderOf } from "../rules/text";
@@ -75,35 +73,7 @@ export interface PackMeasurements {
   questions: { search: string; answered: boolean; namesBusiness: boolean; citedSites: number }[];
 }
 
-/** The live page an update refreshes. */
-export interface PackLivePage {
-  url: string;
-  title: string;
-  markdown: string;
-  /** Why it is refreshed (issue 1139), as the row records it. */
-  why: string | null;
-  /** The newer live page a refresh planned for it links in one sentence; `replaces` is a moved page's old address, already pointed at `url`. */
-  linkTo?: { url: string; title: string; replaces?: string };
-  /** The report sentences its own pack held off a research page, whose measurements the refresh may not state; absent is none. */
-  reportPassages?: string[];
-  /** The refresh cause its row records (`RefreshCause`) on one of ours; absent on any other update. */
-  cause?: string;
-  /** The page's own place for its search when its refresh was planned; absent where none was read. */
-  place?: number;
-  /** Its buyer questions as live, each of which an update keeps. */ faq?: { question: string; answer: string }[];
-  /** The date the live version is dated as, which a refresh that changes nothing it says keeps; absent where unknown. */
-  datedAs?: string;
-  /** The searches Google shows the page for within `EARNING.offered.max` places, most impressions first, whose sections it keeps; absent where none. */
-  queries?: string[];
-  /** Those with `EARNING.section` impressions no other row targets, on which it may add a section; absent where none. */
-  searched?: string[];
-  /** The search a page of ours was written to, kept as the question of a duplicate folded into it as its update. */
-  search?: string;
-  /** The type the live page of ours was written as, where it is known. */ type?: string;
-  /** SPEC §6: the live addresses merged into it, whose sections it holds and which answer 301 once it publishes while still serving that version. */ merged?: { url: string; draftId: string }[];
-}
-
-/** One subtopic the pages above an update cover and it does not (issue
+/** One subtopic the pages above a page cover and it does not (issue
  *  1521): a heading as the highest-placed of them words it, how many of the
  *  top results head a section with it, and the addresses of the pack's
  *  claims a section on it may be written from. */
@@ -122,14 +92,15 @@ export interface AddedClaim {
 /** What the row keeps (`drafts.meta.adds`), and the review screen lists. */
 export interface AddsRecord {
   claims: AddedClaim[];
-  /** A new page short of the bar. Always `false` on an update. */
+  /** A new page short of the bar. */
   short: boolean;
 }
 
 export interface ContextPack {
   version: 1;
-  type: ContentType;
-  /** The query's own type, where the ladder fell from it to `type`: the needs the page keeps of it (`packNeeds`). */ own?: ContentType;
+  type: WrittenType;
+  /** A live page an earlier rule refreshed: its title was its live one, so it is not judged as a new page's. */ refreshed?: true;
+  /** The query's own type, where the ladder fell from it to `type`: the needs the page keeps of it (`packNeeds`). */ own?: WrittenType;
   builtAt: string;
   /** The site's country and language (SPEC §6, owner D66, issue 1311),
    *  where they are not the United States and English: the page is written
@@ -176,15 +147,13 @@ export interface ContextPack {
   /** What buyers were seen to ask about the target, each with a fact in
    *  this pack that answers it (issue 1263; D61). A Q&A's sections are
    *  these; every other new page heads a section with one where it is what
-   *  the section answers (issue 1390). Empty on an update, which keeps its
-   *  live headings. */
+   *  the section answers (issue 1390). */
   questions: string[];
   /** The voice the page is written in (issue 1390). Absent on a pack built
    *  before it, which was written as the house rules alone said. */
   voice?: PageVoice;
   measurements: PackMeasurements | null;
-  live: PackLivePage | null;
-  /** Issue 1521: on a refresh that may grow, the subtopics it may add a
+  /** Issue 1521: the subtopics the page may add a
    *  section on. Absent on every other pack, and where there are none. */
   gaps?: PackGap[];
   adds: AddsRecord;
@@ -206,8 +175,8 @@ export interface PackCorrection {
 }
 
 /** Every statement the pack carries, beside its passages, that a page may
- *  repeat a figure or a phrase from: the knowledge base's own words, what
- *  the pass measured on a research page, and the live page of an update. */
+ *  repeat a figure or a phrase from: the knowledge base's own words, and what
+ *  the pass measured on a research page. */
 export function packStatements(pack: ContextPack): string[] {
   const knowledge = pack.profile?.knowledge;
   const measured = pack.measurements;
@@ -230,7 +199,6 @@ export function packStatements(pack: ContextPack): string[] {
             `${measured.questions.filter((q) => q.namesBusiness).length} ${measured.engines.length} ` +
             measured.questions.map((q) => `${q.search} ${q.citedSites}`).join(" "),
         ]),
-    ...(pack.live === null ? [] : [pack.live.markdown]),
     ...(pack.ownData === undefined ? [] : [pack.ownData.passage]),
   ].filter((text) => text !== "");
 }
@@ -563,8 +531,8 @@ export function correctionsFor(a: {
 }
 
 export interface PackInputs {
-  type: ContentType;
-  /** The query's own type, where the ladder fell from it to `type`. */ own?: ContentType;
+  type: WrittenType;
+  /** The query's own type, where the ladder fell from it to `type`. */ own?: WrittenType;
   opportunity: Pick<Opportunity, "family" | "targetQuery" | "targetRef" | "absorbedQueries" | "title"> & { evidence?: Opportunity["evidence"] };
   site: { businessName: string | null; domain: string; doNotClaim: readonly string[]; rivals: readonly string[] };
   category: string;
@@ -581,7 +549,6 @@ export interface PackInputs {
   report: StoredReport;
   sitePages: readonly SitePage[];
   links: readonly LinkTarget[];
-  live?: PackLivePage | null;
   /** A product page keeps its type's former sections: it takes no gaps. */
   pageType?: PageType | null;
   /** The measurements the site's last research page was written from. */
@@ -593,8 +560,7 @@ export interface PackInputs {
   /** The voice the customer fixed in Settings (`sites.writing_voice`);
    *  `null` or absent, it is chosen for the page (issue 1390). */
   writingVoice?: WritingVoice | null;
-  /** Issue 1509: the Markdown of the site's other live pages — never the
-   *  one an update refreshes. Absent reads as none. */
+  /** Issue 1509: the Markdown of the site's other live pages. Absent reads as none. */
   livePages?: readonly string[];
 }
 
@@ -621,7 +587,7 @@ export function freshFirst<T extends { fact: { passage: string } }>(facts: reado
 }
 
 export function buildPack(a: PackInputs): ContextPack {
-  const searches = [...new Set([...(a.type === "update" && a.live?.search !== undefined ? [a.live.search] : []), ...(a.opportunity.targetQuery === null ? [] : [a.opportunity.targetQuery]), ...a.opportunity.absorbedQueries])];
+  const searches = [...new Set([...(a.opportunity.targetQuery === null ? [] : [a.opportunity.targetQuery]), ...a.opportunity.absorbedQueries])];
   const angle = a.opportunity.evidence !== undefined && "angle" in a.opportunity.evidence ? a.opportunity.evidence.angle : null, question = (angle == null ? null : a.opportunity.title) ?? searches[0] ?? a.opportunity.title ?? a.opportunity.targetRef; // a kept angle is the page's question
   // Issue 1490: the site's own measurements only on a research page.
   const allowed = freshFirst(
@@ -663,10 +629,8 @@ export function buildPack(a: PackInputs): ContextPack {
   // A new page's planned sections are what it covers already; the business's own section is no subtopic.
   const planned = TEMPLATES[a.type].sections.filter((slot) => slot.repeat === undefined && slot.key !== "business").map((slot) => slot.key.replace(/_/g, " "));
   const covered =
-    a.type === "update"
-      ? a.live != null && grows(a.live, question) ? headingLines(a.live.markdown) : null
-      : COVERING.has(a.type) && a.pageType !== "product" ? [...planned, ...questions] : null;
-  const gaps = covered === null ? [] : headingGaps({ topResults: a.research.topResults ?? [], covered, target: question, claims, searched: a.live?.searched ?? [] });
+    COVERING.has(a.type) && a.pageType !== "product" ? [...planned, ...questions] : null;
+  const gaps = covered === null ? [] : headingGaps({ topResults: a.research.topResults ?? [], covered, target: question, claims });
   const pack: Omit<ContextPack, "missing"> = {
     version: 1,
     type: a.type, ...(a.own === undefined ? {} : { own: a.own }),
@@ -695,9 +659,8 @@ export function buildPack(a: PackInputs): ContextPack {
       language: a.locale?.language ?? "en",
     }),
     measurements: a.type === "research" ? measurementsOf(a.report) : null,
-    live: a.live ?? null,
     ...(gaps.length === 0 ? {} : { gaps }),
-    adds: packAdds({ facts, claims, topResults: a.research.topResults ?? [], newPage: newPage && a.type !== "update", reportCounts: !builtFromOutside(a.type, a.own) }),
+    adds: packAdds({ facts, claims, topResults: a.research.topResults ?? [], newPage, reportCounts: !builtFromOutside(a.type, a.own) }),
   };
   const missing = missingFrom(pack, a.previousResearch ?? null);
   const corrections = correctionsFor({ report: a.report, knowledge: a.profile?.knowledge, target: [question, ...searches], language: a.locale?.language ?? "en" });
@@ -716,5 +679,8 @@ export function readPack(meta: unknown): ContextPack | null {
   const pack = (meta as { pack?: unknown } | null)?.pack as Partial<ContextPack> | undefined;
   if (pack === undefined || pack === null || typeof pack !== "object") return null;
   if (pack.version !== 1 || typeof pack.type !== "string" || !Array.isArray(pack.facts) || !Array.isArray(pack.claims)) return null;
-  return pack as ContextPack;
+  if (Object.hasOwn(TEMPLATES, pack.type)) return pack as ContextPack;
+  // A version an earlier rule wrote as an update reads as the type its page was first written as.
+  const first = (pack as { live?: { type?: string } | null }).live?.type ?? "";
+  return { ...(pack as ContextPack), type: Object.hasOwn(TEMPLATES, first) ? (first as WrittenType) : "documentation", refreshed: true };
 }

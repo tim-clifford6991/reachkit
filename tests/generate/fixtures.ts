@@ -21,7 +21,6 @@ import type {
   DraftRow,
   GenerateStore,
   SiteFacts,
-  StoredPage,
 } from "../../src/lib/generate/store";
 import type { ClusterPage } from "../../src/lib/generate/links/select";
 import type { SourcedFact } from "../../src/lib/generate/pipeline/grounding";
@@ -143,7 +142,6 @@ export interface MemoryStore extends GenerateStore {
   patches: Array<{ draftId: string; patch: DraftPatch }>;
   site: SiteFacts | null;
   storedReport: StoredReport | null;
-  published: StoredPage[];
   inventory: InventoryRow[];
   /** #928: the pages this site already has, as `known_content` holds them. */
   known: KnownPage[];
@@ -167,7 +165,6 @@ export function memoryStore(over: Partial<MemoryStore> = {}): MemoryStore {
       rivals: [],
     },
     storedReport: report(),
-    published: [],
     inventory: [],
     known: [],
     cluster: new Map(),
@@ -226,9 +223,6 @@ export function memoryStore(over: Partial<MemoryStore> = {}): MemoryStore {
     },
     async draftById(draftId) {
       return rows.get(draftId) ?? null;
-    },
-    async publishedPages() {
-      return store.published;
     },
     async draftsShortOfHandOff(_siteId, limit) {
       return [...rows.values()].slice(0, limit);
@@ -318,7 +312,6 @@ export function pack(over: Partial<ContextPack> = {}): ContextPack {
     // Six, as `pageParts` answers: a pack with fewer has no room for a Q&A's floor.
     questions: [1, 2, 3, 4, 5, 6].map((nth) => `What does plan ${nth} cost a small team?`),
     measurements: null,
-    live: null,
     adds: { claims: [{ claim: GROUNDED.passage, business: true }], short: false },
     missing: [],
     ...over,
@@ -331,8 +324,8 @@ export const packAnswer: { missing: PackNeed[]; short: boolean; missingFor?: (ta
 
 /**
  * The `pipeline/pack` module for the suites whose subject is what happens
- * around the pack: the pack is built from what the run read, as a Q&A page's
- * (an update stays one), and is short of exactly what `packAnswer` says.
+ * around the pack: the pack is built from what the run read, as a Q&A page's,
+ * and is short of exactly what `packAnswer` says.
  * What a pack must hold is `pipeline/pack.test.ts`.
  */
 export function packStandIn<T extends object>(actual: T): T {
@@ -340,9 +333,8 @@ export function packStandIn<T extends object>(actual: T): T {
   return {
     ...actual,
     buildPack: (a: PackInputs): ContextPack => {
-      const built = real.buildPack({ ...a, type: a.type === "update" ? "update" : "qa" });
-      // As the real pack counts it: an update is held to no bar of its own.
-      const short = packAnswer.short && built.type !== "update";
+      const built = real.buildPack({ ...a, type: "qa" });
+      const { short } = packAnswer;
       const missing = packAnswer.missingFor?.(a.opportunity.targetQuery) ?? packAnswer.missing;
       // A pack said to lack nothing holds the questions a whole Q&A answers.
       const questions = built.questions.length < 6 ? pack().questions : built.questions;

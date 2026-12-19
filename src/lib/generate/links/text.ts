@@ -163,11 +163,6 @@ const BEFORE_RE = /((?:[\p{L}\p{N}][\p{L}\p{N}'’-]*[ \t]+){1,3})$/u;
  *  "B[2](u)B" is part of the word "B2B", and no word fragment is a link. */
 const GLUED_LINK_RE = /(`[^`]+`)|(?<=[\p{L}\p{N}])\[([^\]\n]*)\]\([^)\s]+\)|\[([^\]\n]*)\]\([^)\s]+\)(?=[\p{L}\p{N}])/gu;
 
-/** Whether a line links a fragment of a word. */
-export function hasGluedLink(line: string): boolean {
-  return [...line.matchAll(GLUED_LINK_RE)].some((match) => match[1] === undefined);
-}
-
 /** The line with every link inside a word unwrapped: "B[2](u)B" is "B2B"
  *  again. The words are the line's own; only the link goes. */
 export function unglueLinks(line: string): string {

@@ -278,6 +278,8 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   /** The places a changed fact stands on one live page, each rewritten to the new sentence: up to ~12 titles, cells or
    *  sentences of ~60 tokens on reachkit.app's pages; 1,024 out is 0.5¢, inside the page's 2¢. */
   "generate.fact_correct": 1024,
+  /** `{ heading, sentence }`: a heading of the page and one sentence with its link, ~120 needed. */
+  "generate.link_back": 300,
   /** `{ changes }` for a site's changed pages, at most 12,000 characters read: a few figures with a sentence each,
    *  ~300 needed; two attempts reserve ~1.3¢ at the nano price. */
   "generate.fact_change": 600,

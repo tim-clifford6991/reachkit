@@ -441,3 +441,10 @@ export function isRetarget(o: { evidence?: Evidence | null }): boolean {
   const evidence = o.evidence as { family?: unknown; shortfall?: { kind?: unknown } } | null | undefined;
   return evidence?.family === "improve" && evidence.shortfall?.kind === "retarget";
 }
+
+/** The newer live page a planned `link` refresh adds a sentence for, as its row records it; `null` on every other row. */
+export function linkBackOf(o: { evidence?: unknown }): { url: string; title: string } | null {
+  const shortfall = (o.evidence as { shortfall?: { cause?: unknown; link?: { url?: unknown; title?: unknown; replaces?: unknown } | null } } | null | undefined)?.shortfall;
+  const link = shortfall?.cause === "link" ? shortfall.link : undefined;
+  return typeof link?.url === "string" && typeof link.title === "string" && link.replaces == null ? { url: link.url, title: link.title } : null;
+}

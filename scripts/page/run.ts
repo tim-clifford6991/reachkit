@@ -17,8 +17,7 @@
 // # What it does
 //
 //   1. **Decide**: `--type` names the type; `--topic` names the question,
-//      else the snapshot's first live page for an update and the type's own
-//      default topic otherwise.
+//      else the type's own default topic.
 //   2. **Context pack**: the research step runs live (its reads, its one
 //      search, at most two model calls, and for current insights the one
 //      that judges its news) and the pack is built by the
@@ -50,7 +49,7 @@ import { writingMarket } from "@/lib/generate/voice/market";
 import { promptProfile } from "@/lib/generate/voice/profile-block";
 import { parseStoredMarket } from "@/lib/market/infer/stored";
 import { measured } from "@/lib/measure/measured";
-import { CONTENT_TYPES, type ContentType } from "@/lib/opportunities/content-type";
+import { CONTENT_TYPES, type WrittenType } from "@/lib/opportunities/content-type";
 import type { Opportunity, OpportunityType } from "@/lib/opportunities/types";
 import { readStoredReport } from "@/lib/scan/report";
 import { confirmedProfile } from "@/lib/site-profile/business/confirm";
@@ -94,21 +93,19 @@ const cents = (n: number): string => `${n.toFixed(2)}¢`;
 const slugOf = (text: string): string => slugify(text).slice(0, 60);
 
 /** Each type's topic where `--topic` names none, in the site's language. */
-const DEFAULT_TOPIC: Readonly<Record<Language, (category: string) => Record<ContentType, string>>> = {
-  en: (category) => ({ listicle: `best ${category} tools`, how_to: `how to choose ${category}`, documentation: `what is ${category}`, research: `${category} statistics`, qa: `${category} questions`, insights: `${category} news`, update: "", offering: `${category} prices` }),
-  de: (category) => ({ listicle: `beste ${category}`, how_to: `wie finde ich ${category}`, documentation: `was ist ${category}`, research: `${category} statistik`, qa: `${category} fragen`, insights: `${category} neuigkeiten`, update: "", offering: `${category} preise` }),
+const DEFAULT_TOPIC: Readonly<Record<Language, (category: string) => Record<WrittenType, string>>> = {
+  en: (category) => ({ listicle: `best ${category} tools`, how_to: `how to choose ${category}`, documentation: `what is ${category}`, research: `${category} statistics`, qa: `${category} questions`, insights: `${category} news`, offering: `${category} prices` }),
+  de: (category) => ({ listicle: `beste ${category}`, how_to: `wie finde ich ${category}`, documentation: `was ist ${category}`, research: `${category} statistik`, qa: `${category} fragen`, insights: `${category} neuigkeiten`, offering: `${category} preise` }),
 };
 
-/** The opportunity type a tested page is written as: an update refreshes a
- *  live page, every other type is a new page for its question. */
-const OPPORTUNITY_TYPE: Readonly<Record<ContentType, OpportunityType>> = {
+/** The opportunity type a tested page is written as: a new page for its question. */
+const OPPORTUNITY_TYPE: Readonly<Record<WrittenType, OpportunityType>> = {
   listicle: "listed_page",
   how_to: "keyword_page",
   documentation: "keyword_page",
   research: "keyword_page",
   qa: "answer_page",
   insights: "keyword_page",
-  update: "refresh_page",
   offering: "keyword_page",
 };
 
@@ -151,9 +148,6 @@ export function memoryStore(snapshot: PageSnapshot, report: ReturnType<typeof re
     },
     async draftById(draftId: string) {
       return rows.get(draftId) ?? null;
-    },
-    async publishedPages() {
-      return (snapshot.written ?? []).map((page) => ({ ref: page.url, title: page.title, markdown: page.markdown }));
     },
     async draftsShortOfHandOff() {
       return [];
@@ -234,10 +228,8 @@ export async function main(opts: Options): Promise<number> {
   const locale = localeOf(snapshot.site?.country, snapshot.site?.language) ?? DEFAULT_LOCALE;
 
   // 1. Decide.
-  const live = type === "update" ? ((snapshot.written ?? []).find((page) => opts.topic === null || page.question === opts.topic) ?? null) : null;
   const topic =
     opts.topic ??
-    live?.question ??
     DEFAULT_TOPIC[locale.language](category)[type];
   const at = report.verdict.measuredAt;
   const opportunityType = OPPORTUNITY_TYPE[type];
@@ -247,12 +239,12 @@ export async function main(opts: Options): Promise<number> {
     siteId: SITE_ID,
     scanId: report.scanId,
     type: opportunityType,
-    family: type === "update" ? "improve" : type === "listicle" ? "earn" : "write",
+    family: type === "listicle" ? "earn" : "write",
     targetQuery: topic,
-    targetRef: live?.url ?? slugOf(topic),
-    title: live?.title ?? topic,
+    targetRef: slugOf(topic),
+    title: topic,
     volume,
-    evidence: { family: type === "update" ? "improve" : "write", query: topic, volume, ...(type === "offering" ? { shape: "offering" } : {}) },
+    evidence: { family: "write", query: topic, volume, ...(type === "offering" ? { shape: "offering" } : {}) },
     acceptance: { form: "top20", query: topic },
     fitBand: "winnable",
     effort: (EFFORT_BY_TYPE as Record<string, number>)[opportunityType] ?? 0.5,
@@ -279,7 +271,7 @@ export async function main(opts: Options): Promise<number> {
   try {
     const facts = allowedFacts(await readAllFacts({ siteId: SITE_ID, target: topic }), []);
     const links = [
-      ...siteLinkTargets({ domain: opts.site, inventory, query: topic, selfUrl: live?.url ?? null }),
+      ...siteLinkTargets({ domain: opts.site, inventory, query: topic, selfUrl: null }),
       ...clusterLinkTargets([]),
     ];
 
@@ -318,10 +310,8 @@ export async function main(opts: Options): Promise<number> {
         research,
         report,
         sitePages: (snapshot.written ?? [])
-          .filter((page) => page.url !== live?.url)
           .map((page) => ({ title: page.title, question: page.question, url: page.url, kind: null, status: "published" as const })),
         links,
-        live: live === null ? null : { url: live.url, title: live.title, markdown: live.markdown, why: "age" },
         now: new Date(),
         locale,
       });
@@ -424,7 +414,7 @@ export async function main(opts: Options): Promise<number> {
       }
       console.log(`descr.  ${meta.description ?? ""} (${[...(meta.description ?? "")].length} characters)`);
     }
-    if (row?.body_md != null) console.log(`words   ${bodyWords(row.body_md)} (template: ${"floor" in template.length ? `${template.length.floor}–${template.length.ceiling}` : "within 20% of the live page"})`);
+    if (row?.body_md != null) console.log(`words   ${bodyWords(row.body_md)} (template: ${template.length.floor}–${template.length.ceiling})`);
     console.log("\nchecks");
     for (const rule of HARD_RULES) {
       const state =

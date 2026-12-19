@@ -10,7 +10,7 @@ import { readRecordedFact } from "./fact";
 import { batteryBasis, checkPage, siteRulesOf, type BatteryBasis, type CheckedPage } from "./pipeline/battery";
 import { fitDescription } from "./pipeline/compose";
 import { allowedFacts, readAllFacts, readDemoPhrases, recordedRead, type SourcedFact } from "./pipeline/grounding";
-import type { ContextPack } from "./pipeline/pack";
+import { readPack, type ContextPack } from "./pipeline/pack";
 import { withoutBrokenPairs, withoutClaimed, withoutUnfit, withoutWriterNotes } from "./pipeline/repair";
 import { languagePack } from "@/lib/locale/language";
 import { promiseFigures, titleRuleFor } from "./pipeline/title";
@@ -54,12 +54,11 @@ export interface RecheckFixes {
 
 type Meta = Record<string, unknown>;
 const metaOf = (row: DraftRow): Meta => (typeof row.meta === "object" && row.meta !== null ? (row.meta as Meta) : {});
-const packOf = (row: DraftRow): ContextPack | null => (metaOf(row).pack as ContextPack | undefined) ?? null;
 
 /** A stored page's words as `body` under today's whole battery, every model call refused: what code mends of them,
  *  what still fails, and what to record. A row with no body, pack or grounded fact was never a page to check. */
 export async function checkStoredAt0(row: DraftRow, body: string, world: RecheckWorld): Promise<RecheckOutcome> {
-  const pack = packOf(row);
+  const pack = readPack(row.meta);
   const recorded = readRecordedFact(row.grounded_fact);
   if (body === "" || pack === null || recorded === null) return { kind: "skipped", reason: "no_page" };
   const meta = metaOf(row);

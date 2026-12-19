@@ -74,13 +74,6 @@ export function sameTopic(a: TopicOf, b: TopicOf, topTens: ReadonlyMap<string, r
   return ta !== undefined && tb !== undefined && shareATopTen(ta, tb);
 }
 
-/** The searches a refresh of `own`'s page answers, less any another open, queued or live topic of the site holds. */
-export async function answeredHere(siteId: string, own: Pick<Opportunity, "id" | "targetQuery">, queries: readonly string[]): Promise<string[]> {
-  const rows = queries.length === 0 ? [] : await import("./store").then(({ opportunityStore }) => opportunityStore().clusterable(siteId)).catch(() => []);
-  const ownKey = queryKey(own.targetQuery ?? ""), held = new Set(rows.flatMap((row) => (row.id === own.id || queryKey(row.target_query ?? "") === ownKey ? [] : [row.target_query ?? "", ...row.absorbed_queries])).map(queryKey));
-  return queries.filter((query) => !held.has(queryKey(query)));
-}
-
 type JoinOf = { topTens: ReadonlyMap<string, readonly string[]>; shown?: ReadonlyMap<string, ReadonlySet<string>>; market: (MarketWords & { rivals?: readonly { domain: string; name?: string }[] }) | null; brandTokens: readonly string[] };
 
 /** B1's one-question join: `sameTopic`, or one market-aware cluster key; given no market, only `sameTopic`. */

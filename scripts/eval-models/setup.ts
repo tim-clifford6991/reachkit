@@ -28,7 +28,7 @@ import { agreement } from "./pass-site";
 import type { Run } from "./transport";
 
 export const SETUP_SITES = ["profile", "site-profile", "site-knowledge", "market-inference", "market-terms", "question-phrasing", "generate.fit_check", "generate.page_fix", "generate.research"] as const;
-const PIPELINE_PAGES = ["documentation", "how_to", "research", "qa", "update", "listicle", "insights"];
+const PIPELINE_PAGES = ["documentation", "how_to", "research", "qa", "listicle", "insights"];
 /** Pages per site whose title and description the page fix rewrites. */
 const FIX_PAGES = 2;
 const SNAPSHOTS = ["scripts/page/snapshot/reachkit.app.json", ...["linear.app", "plausible.io", "pipedrive.com", "crisp.chat", "todoist.com"].map((d) => `scripts/eval-content/snapshot/${d}.json`)];

@@ -5,9 +5,9 @@
 // Closing (`dueApprovals`) is the hourly tick's: a publishable, due page is approved by the system and handed on;
 // the claim re-asks every guard, so a held page is offered again next hour, as a due retry is (`./due.ts`).
 // `publishDueAt` names the moment for one `publish/execute`, which re-enters through `dueApproval`; the tick is the backstop.
-// The mail is best-effort: autopilot asks for nothing, so an unsent one is logged and retried by the tick, never a hold.
 import { VETO } from "@/lib/config/constants";
 import { isOwnerSite } from "@/lib/account/owner";
+import { outsideOf } from "../ceilings";
 import { publishDb, type PublishQuery } from "../db";
 import { keepsDate, publishDateAtOrAfter, reviewDeadline } from "../settings/clock";
 import { settingsOf } from "../settings/pair";
@@ -169,7 +169,7 @@ async function approveIfDue(row: WaitingRow, now: Date): Promise<DueApproval | n
 
   // Window still open: the one moment a missed mail is worth retrying; a fact's change is told in the Monday mail.
   if (row.state === "in_review" && (row.veto_deadline === null || new Date(row.veto_deadline) > now)) {
-    if (row.correction == null) await tell(row.id, destination.kind, now);
+    if (outsideOf(row) !== "correction") await tell(row.id, destination.kind, now);
     return null;
   }
 

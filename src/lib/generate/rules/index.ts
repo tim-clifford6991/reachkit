@@ -72,7 +72,6 @@ export function rulesAsked(a: RuleSwitches, verdicts: { fit: FitVerdict; fitAske
     distinct_headings: a.distinctHeadings === true,
     fit_claim: verdicts.fitAsked && verdicts.fit.state !== "unrun",
     do_not_claim: a.site.doNotClaim.length > 0 || (a.demoPhrases ?? []).length > 0,
-    // An update is asked its description's figures alone (issue 1507).
     title: a.titleRule != null,
     plain_prose: a.prose != null,
     cites_market: a.cites != null,

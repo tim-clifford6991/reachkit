@@ -12,6 +12,7 @@
 // does.
 import "./env";
 import type { KnownPage } from "@/lib/known-content/types";
+import { linkBackOf } from "@/lib/opportunities/types";
 import type {
   DraftedPage,
   InsertOutcome,
@@ -167,7 +168,7 @@ export function memoryStore(state: MemoryState): OpportunityStore {
 
     async openRankable(siteId) {
       return state.rows.filter(
-        (row) => row.site_id === siteId && row.status === "open" && row.family !== "fix"
+        (row) => row.site_id === siteId && row.status === "open" && row.family !== "fix" && linkBackOf(row) === null
       );
     },
 

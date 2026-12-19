@@ -2,9 +2,8 @@
 // stages. Stage 1 (decide) and stage 2 (the context pack) are the caller's
 // (`../index.ts`): this function is handed the pack and runs the rest.
 //
-//   2b. only two things stop a page before it is written: a comparison with no
-//       first-hand evidence for a product it names, and an update whose live
-//       page is missing. Anything else the pack is short of, or adds too
+//   2b. one thing stops a page before it is written: a comparison with no
+//       first-hand evidence for a product it names. Anything else the pack is short of, or adds too
 //       little, is written with what it holds and logged as `pack_short`;
 //   3.  **write** — one call, the type's template filled from the pack only
 //       (`./write.ts`), laid out in code (`./compose.ts`);
@@ -76,15 +75,15 @@ import { carriedMark } from "../interrupted";
 
 /** The stages a page can stop at without a rule failing. */
 export type PipelineStep =
-  /** A comparison with no first-hand evidence for a product it names, or an update whose live page is missing. */
+  /** A comparison with no first-hand evidence for a product it names. */
   | "pack"
   | "write"
   | "fix"
   | "page_read"
   | "page_fix";
 
-/** The two needs that stop a page before it is written; every other need is written short. */
-const STOPS_BEFORE: ReadonlySet<PackNeed> = new Set<PackNeed>(["rival_evidence", "live_page"]);
+/** The need that stops a page before it is written; every other need is written short. */
+const STOPS_BEFORE: ReadonlySet<PackNeed> = new Set<PackNeed>(["rival_evidence"]);
 
 /** The state a row this function writes is left in. The edge into
  *  `in_review` — with the veto clock it starts — is the publishing engine's. */
@@ -254,7 +253,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     return id;
   };
 
-  // 2b. Only an unsupported comparison or a missing live page stops before writing: on a new day with no
+  // 2b. Only an unsupported comparison stops before writing: on a new day with no
   //     row, and the caller rests the topic; a rewrite keeps its row, and the row its pack. Any other shortfall is written.
   const basis = batteryBasis({ pack, opportunity: a.opportunity, site: a.site, facts: a.facts, grounding, ...(a.demoPhrases === undefined ? {} : { demoPhrases: a.demoPhrases }) });
   const { template, length, pageType, table, searches, names, passages, withList, brief: briefRead } = basis;
@@ -273,8 +272,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     template,
     pack,
     pageType,
-    // An update with no live page to measure against never reaches here: its pack is short. The fallback keeps the type total.
-    length: length ?? { floor: 0, target: 0, ceiling: Number.MAX_SAFE_INTEGER },
+    length,
     ...(a.tier === undefined ? {} : { tier: a.tier }), ...(a.shorter === true ? { shorter: true as const } : {}),
     ...(a.demoPhrases === undefined ? {} : { demoPhrases: a.demoPhrases }),
     ...(competitorOf(a.opportunity) === null ? {} : { competitor: competitorOf(a.opportunity)! }),
@@ -293,10 +291,6 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     queries: searches,
     names: [...names, ...pack.products.map((product) => product.domain.split(".")[0] ?? "")],
     unclaimed: unclaimedSuperlatives(pack),
-    // D51: an update keeps its live title, unless it breaks the title rule; a retarget takes its new search's but keeps every live section.
-    ...(pack.live === null ? {} : pack.type === "update"
-      ? { live: { title: pack.live.title, markdown: pack.live.markdown, year: new Date(pack.builtAt).getUTCFullYear(), faq: pack.live.faq ?? [] } }
-      : { kept: pack.live.markdown }),
   };
   const live = pack.pages.flatMap((page) => (page.status === "published" && page.url != null && page.title !== null ? [{ url: page.url, label: page.title }] : []));
   const linking = { domain: a.site.domain, targets: a.links, live, groundedUrl: grounding?.fact.url, factUrls: [...pack.facts.map((fact) => fact.url), ...(pack.fitFact?.url == null ? [] : [pack.fitFact.url])], dated: { dated: basis.dated, language: pack.locale?.language ?? "en" } };
@@ -306,7 +300,6 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
    *  built, under its at-a-glance section's opening paragraph (D47), the pages the body did not reach are listed, the
    *  closing is the link to its action, and the sources list of the market pages the body cites is written here and
    *  never by the model (issue 1135). */
-  const rows = (markdown: string): number => markdown.split("\n").filter((line) => /^[ \t]*\|/.test(line)).length;
   const finish = (asWritten: PageParts): Finished => {
     // Owner P2b and P3: the row's fit fact stands in the short answer and the business section, added in code at 0¢.
     const parts = grounding === undefined ? asWritten : withFitFact(asWritten, { pack, template, businessName: a.site.businessName });
@@ -337,8 +330,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       // The closing is laid as its link only while a repair left it as written.
       const closed = closing !== "" && words.trimEnd().endsWith(closing);
       const body = closed ? words.trimEnd().slice(0, -closing.length) : words;
-      // An update never lists fewer rows than its live page: code's table replaces the live one only where it holds as many.
-      const tabled = table === null || rows(table.markdown) < rows(pack.live?.markdown ?? "") ? body : withTable(body, glance, [table.markdown, table.currencies, table.checked].filter((line) => line !== null).join("\n\n"));
+      const tabled = table === null ? body : withTable(body, glance, [table.markdown, table.currencies, table.checked].filter((line) => line !== null).join("\n\n"));
       return withList(withClosing(applyLinks(tabled, { ...linking, appendUnder: own, appendLead: copyIn(pack.locale?.language ?? "en", "body.related.lead") }), closed ? closing : "", a.links[0]?.url ?? `https://${a.site.domain}/`));
     };
     return { laid, writer, markdown: lay(writer), lay, titles, notes: notes.dropped };
@@ -358,10 +350,6 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       faq: page.laid.faq,
       // Which of the template's sections each heading fills.
       sections: page.laid.sections,
-      ...(page.laid.updated === "" ? {} : { updateNote: page.laid.updated }),
-      // Issue 1521 (as 1507): a refresh that says nothing new keeps the
-      // live version's dates.
-      ...(page.laid.kept && pack.live?.datedAs !== undefined ? { datedAs: pack.live.datedAs } : {}),
       // The business facts the page states or links, each with the page it
       // was read from (#931) — the grounded one always among them.
       factsUsed: [...(grounding === undefined ? [] : [grounding.fact]), ...used.filter((fact) => fact.passage !== grounding?.fact.passage)].map((fact) => ({
@@ -381,7 +369,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       // Issue 1391: the pages code chose for this page to link, each with
       // why — what the draft screen's *Links on this page* reads.
       links: a.links.map((link) => ({ url: link.url, label: link.label, source: link.source, why: link.why ?? null })),
-      length: { words: bodyWords(page.markdown), floor: length?.floor ?? null, target: length?.target ?? null, ceiling: length?.ceiling ?? null, ...(basis.short ? { typeFloor: basis.noRoomFor } : {}) },
+      length: { words: bodyWords(page.markdown), floor: length.floor, target: length.target, ceiling: length.ceiling, ...(basis.short ? { typeFloor: basis.noRoomFor } : {}) },
       ...(repairs.length === 0 ? {} : { repairs: [...priorRepairs, ...repairs] }),
       // Issue 1394: the rules this run asked of the page and the ones it
       // failed first and then cleared, for the draft screen's Checks list.

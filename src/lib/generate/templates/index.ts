@@ -1,6 +1,6 @@
 // SPEC §7 (D42) — the templates, by type. Total over the type, so a
 // new type is a compile error here.
-import type { ContentType } from "@/lib/opportunities/content-type";
+import type { WrittenType } from "@/lib/opportunities/content-type";
 import type { Language } from "@/lib/locale/locales";
 import { DE_TEMPLATES } from "./de";
 import { documentation } from "./documentation";
@@ -11,18 +11,16 @@ import { offering } from "./offering";
 import { qa } from "./qa";
 import { research } from "./research";
 import type { Template, TemplateWords } from "./types";
-import { update } from "./update";
 
 export type { PackNeed, PackRequirement, SectionFacts, Template, TemplateSection, TemplateWords } from "./types";
 
-export const TEMPLATES: Readonly<Record<ContentType, Template>> = Object.freeze({
+export const TEMPLATES: Readonly<Record<WrittenType, Template>> = Object.freeze({
   listicle,
   how_to: howTo,
   documentation,
   research,
   qa,
   insights,
-  update,
   offering,
 });
 
@@ -33,7 +31,7 @@ const TEMPLATE_WORDS: Readonly<Partial<Record<Language, TemplateWords>>> = Objec
 
 /** A type's title formulas in `language`, or `null` where the template's
  *  own (English) stand. */
-export function titleFormulas(type: ContentType, language: Language): { titles: readonly string[]; titleNever?: string } | null {
+export function titleFormulas(type: WrittenType, language: Language): { titles: readonly string[]; titleNever?: string } | null {
   return TEMPLATE_WORDS[language]?.titles[type] ?? null;
 }
 
@@ -51,4 +49,4 @@ export function sectionBounds(template: Template): { min: number; max: number } 
 }
 
 /** The one "enough sources" number of a type's page: its own, or its query's own type's where the ladder fell from one that asks more. */
-export const sourcesNeed = (type: ContentType, own?: ContentType): number => Math.max(TEMPLATES[type].sources, own === undefined ? 0 : TEMPLATES[own].sources);
+export const sourcesNeed = (type: WrittenType, own?: WrittenType): number => Math.max(TEMPLATES[type].sources, own === undefined ? 0 : TEMPLATES[own].sources);

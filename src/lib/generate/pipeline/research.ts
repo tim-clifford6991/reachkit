@@ -515,10 +515,10 @@ export const newsReads = (a: { siteId: string; locale: Locale; recent: { searche
 
 type SerpRead = Parameters<typeof serpOrganic>[1];
 
-/** The target's SERP and the searches the title call wrote for the page's sources (an update's one SERP is its target's): on the normal queue, whose links are not `goto` redirects. A draft's earlier job step posts the same reads. */
-export function researchSerps(a: { siteId: string; locale: Locale; target: string; look?: readonly string[]; recent?: unknown; study?: boolean }, waitMs: number): SerpRead[] {
+/** The target's SERP and the searches the title call wrote for the page's sources: on the normal queue, whose links are not `goto` redirects. A draft's earlier job step posts the same reads. */
+export function researchSerps(a: { siteId: string; locale: Locale; target: string; look?: readonly string[]; recent?: unknown }, waitMs: number): SerpRead[] {
   const base = { locale: a.locale, mode: "std", untilMs: Date.now() + waitMs, loadAsyncAiOverview: false, scope: { site: a.siteId }, freshnessDays: CACHE_WINDOWS_D.serp } as const;
-  return [{ ...base, query: a.target }, ...(a.recent === undefined && a.study !== false ? (a.look ?? []).slice(0, RESEARCH.looks).map((query) => ({ ...base, query })) : [])];
+  return [{ ...base, query: a.target }, ...(a.recent === undefined ? (a.look ?? []).slice(0, RESEARCH.looks).map((query) => ({ ...base, query })) : [])];
 }
 
 /** One SERP, read for its organic results, its "People also ask" and its
@@ -571,7 +571,7 @@ export async function researchMarket(
     /** A Q&A, or a comparison that may be written as one (D47): what buyers ask about the target is read too (D61). */
     questions?: boolean;
     /** The searches the title call wrote for the page's sources; none, no search for them. */
-    look?: readonly string[]; study?: boolean; page?: string; sources: number;
+    look?: readonly string[]; page?: string; sources: number;
     /** The commit's readable results, in order (SPEC §7): read before the stored top ten, the fourth the spare. */
     urls?: readonly string[];
   }
@@ -599,10 +599,10 @@ export async function researchMarket(
   // 1. The network, in parallel: the top results, each rival's two pages, then on a page that compares options the products
   //    its top results name. The target's SERP, bought once first, gives today's results and what buyers ask.
   const stored = a.urls?.length ? [...a.urls] : storedTopTen(a.report, a.searches);
-  // A stored list short of the page's sources is topped up from today's results, and even an update runs its own searches.
+  // A stored list short of the page's sources is topped up from today's results.
   const short = stored.length < a.sources;
   let pending = false;
-  const [targetRead, ...lookReads] = researchSerps({ ...a, target, study: a.study !== false || short }, RESEARCH.queueWaitS * 1000).map((read) => ({ ...read, onFailure: (failed: { taskId?: string }) => void (pending ||= failed.taskId !== undefined) }));
+  const [targetRead, ...lookReads] = researchSerps({ ...a, target }, RESEARCH.queueWaitS * 1000).map((read) => ({ ...read, onFailure: (failed: { taskId?: string }) => void (pending ||= failed.taskId !== undefined) }));
   const beside = a.questions === true || short ? await askedBeside(c, targetRead!) : null;
   const topTen = [...new Set([...stored, ...(short ? (beside?.organic ?? []) : [])])].filter(notOurs);
   // The own pages read, only of the rivals the page is about: eight products on a listicle (owner), four on any other page.

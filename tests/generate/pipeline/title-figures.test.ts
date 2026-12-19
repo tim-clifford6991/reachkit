@@ -9,11 +9,11 @@ import { pickTitle, titleFaults } from "../../../src/lib/generate/rules/title";
 import { TEMPLATES } from "../../../src/lib/generate/templates";
 import { pack, pageParts } from "../fixtures";
 import stored from "../fixtures/dogfood-promise-titles-2026-10.json";
-import type { ContentType } from "../../../src/lib/opportunities/content-type";
+import type { WrittenType } from "../../../src/lib/opportunities/content-type";
 
 const PROMISE = /7 pages a week/;
 const draft = (type: string) => stored.drafts.find((row) => row.pack.type === type)!;
-const ruleOf = (row: (typeof stored.drafts)[number], type?: ContentType) =>
+const ruleOf = (row: (typeof stored.drafts)[number], type?: WrittenType) =>
   titleRuleFor({ ...(row.pack as unknown as ContextPack), ...(type === undefined ? {} : { type }) }, row);
 
 describe("the stored dogfood drafts that chose a promise title", () => {
@@ -50,7 +50,7 @@ describe("the stored dogfood drafts that chose a promise title", () => {
 
 // A local business: its promise is a figure the brief lists, so the brief itself is held to it.
 const PROMISE_24 = "Our plumbers answer 24/7 and reach you in 2 hours.";
-const plumber = (type: ContentType) =>
+const plumber = (type: WrittenType) =>
   pack({ type, facts: [{ ...pack().facts[0]!, passage: PROMISE_24 }], profile: { job: null, products: [], audience: [], promises: [PROMISE_24], vocabulary: [] } });
 
 describe("a plumber's title brief", () => {

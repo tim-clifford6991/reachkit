@@ -21,7 +21,6 @@ import { readSiteProfile } from "@/lib/site-profile/store";
 import type { InventoryRow } from "@/lib/site-profile/types";
 import type { ClusterPage } from "./links/select";
 import { waitingForRun } from "./interrupted";
-import { withheldReportPassages } from "./pipeline/report-scope";
 import { withCitations } from "./citations";
 import { inTest } from "./test-draft";
 
@@ -110,17 +109,6 @@ export interface SiteFacts {
   timeZone?: string | null;
 }
 
-/** A page of the customer's own, as its row holds it. */
-export interface StoredPage {
-  ref: string;
-  title: string;
-  markdown: string;
-  /** Issue 1490: the report sentences its pack held where it is not a
-   *  research page — what a refresh of it may no longer state. Absent reads
-   *  as none. */
-  reportPassages?: string[];
-}
-
 export interface GenerateStore {
   siteFacts(siteId: string): Promise<SiteFacts | null>;
   /** `sites.writing_voice` (issue 1390): the voice the customer fixed in Settings, or `null` where they left it to be chosen. */
@@ -132,8 +120,6 @@ export interface GenerateStore {
   insertDraft(row: DraftInsert): Promise<string>;
   patchDraft(draftId: string, patch: DraftPatch): Promise<void>;
   draftById(draftId: string): Promise<DraftRow | null>;
-  /** This site's published pages. */
-  publishedPages(siteId: string): Promise<StoredPage[]>;
   /** SPEC §7 (issue 1507): the version live at an address — its row, and
    *  when it went live, and its stored search reading — or `null` where none is. */
   liveVersionAt(siteId: string, url: string): Promise<{ draft: DraftRow; publishedAt: Date; reading?: unknown } | null>;
@@ -264,11 +250,6 @@ function pathOf(address: string): string | null {
   }
 }
 
-export function pageOf(row: DraftRow): StoredPage {
-  const reportPassages = withheldReportPassages(row.meta);
-  return { ref: row.id, title: row.title ?? "", markdown: row.body_md ?? "", ...(reportPassages.length === 0 ? {} : { reportPassages }) };
-}
-
 export function supabaseGenerateStore(): GenerateStore {
   return {
     // Read apart from `siteFacts`, and a failed read is "not chosen": a
@@ -370,16 +351,6 @@ export function supabaseGenerateStore(): GenerateStore {
         .limit(1);
       if (result.error) throw new Error(`generate/store: read from drafts failed: ${result.error.message}`);
       return (result.data ?? [])[0] ?? null;
-    },
-
-    async publishedPages(siteId) {
-      const result = await untyped()
-        .from<DraftRow>("drafts")
-        .select(DRAFT_COLUMNS)
-        .eq("site_id", siteId)
-        .in("state", ["published", "unpublished"]);
-      if (result.error) throw new Error(`generate/store: read from drafts failed: ${result.error.message}`);
-      return (result.data ?? []).map(pageOf);
     },
 
     async liveVersionAt(siteId, url) {

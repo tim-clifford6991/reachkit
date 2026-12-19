@@ -66,10 +66,9 @@ describe("a rival-only 'vs' needs first-hand evidence about each rival", () => {
         expect(pack(site, search, [ownSite(a.domain), study(b.domain)]).missing).not.toContain("rival_evidence");
       });
 
-      it("a 'vs' the business is a side of, and an update of a live page, are not held to it", () => {
+      it("a 'vs' the business is a side of is not held to it", () => {
         const own = `${site.name.toLowerCase()} vs ${a.name.toLowerCase()}`;
         expect(pack(site, own, [topResult(a.domain)]).missing).not.toContain("rival_evidence");
-        expect(pack(site, search, [topResult(a.domain), topResult(b.domain)], "update").missing).not.toContain("rival_evidence");
       });
     });
   }

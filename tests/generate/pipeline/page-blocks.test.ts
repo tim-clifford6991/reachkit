@@ -220,41 +220,6 @@ describe("required_blocks — the first block a generated page lacks", () => {
 });
 
 describe("the title, the H1 and the description are laid out in code (D51)", () => {
-  it("an update keeps its live title, and its year moves only where a section changed", () => {
-    const live = { title: "7 best seat planners for small teams (2025)", markdown: "", year: 2026 };
-    const parts = pageParts(CLEAN_MARKDOWN, { titles: ["A new title the writer preferred"] });
-    const changed = layoutPage(parts, TEMPLATES.qa, { ...TIDY, live });
-    expect(changed.body.title).toBe("7 best seat planners for small teams (2026)");
-    expect(changed.body.heading).toBe(changed.body.title);
-    const same = layoutPage(parts, TEMPLATES.qa, { ...TIDY, live: { ...live, markdown: changed.body.bodyMarkdown } });
-    expect(same.body.title).toBe(live.title);
-  });
-
-  it("an update keeps every live section, list item, table row and FAQ answer, with no Search Console reading (16 Dec)", () => {
-    const rivals = ["Profound", "Peec AI", "Otterly", "Analyze AI"], heads = ["How do these tools compare at a glance?", ...["ReachKit", ...rivals].map((name) => `What does ${name} offer?`), "Which should you choose?"];
-    const table = ["| Option | What its own page says |", "| --- | --- |", ...["ReachKit", ...rivals].map((name) => `| ${name} | Pricing: $29 a month |`)].join("\n");
-    const markdown = heads.map((heading, at) => `## ${heading}\n\n${prose("tools", at, 30)}${at === 0 ? `\n\n${table}` : at === 6 ? "\n\n- Pick one.\n- Try it." : ""}`).join("\n\n");
-    const drafted = heads.filter((heading) => !rivals.some((name) => heading.includes(name))).map((heading, at) => ({ key: "live", heading, body: prose("tools", at + 9, 30) }));
-    const faq = [{ question: "Does Profound have a free plan?", answer: "Profound offers a free trial." }];
-    const laid = layoutPage(pageParts(CLEAN_MARKDOWN, { sections: drafted }), TEMPLATES.update, { ...TIDY, live: { title: "Best AI search visibility tools", markdown, year: 2026, faq } });
-    expect(laid.sections.map((section) => section.heading)).toEqual(heads);
-    expect(laid.body.bodyMarkdown).toContain(table);
-    expect(laid.body.bodyMarkdown).toContain("- Pick one.\n- Try it.");
-    expect(laid.faq).toContainEqual(faq[0]);
-  });
-
-  it("an update puts back a live section the rewrite dropped, and a brand table (AEO services, 27 Nov)", () => {
-    const table = "| Brand | Warranty |\n| --- | --- |\n| Worcester Bosch | 10 years |\n| Vaillant | 10 years |";
-    const markdown = `## Which boiler brands are best?\n\n${prose("boilers", 1, 30)}\n\n${table}\n\n## Which combi boiler is most reliable?\n\n${prose("boilers", 2, 30)}`;
-    const parts = pageParts(CLEAN_MARKDOWN, { sections: [{ key: "live", heading: "Which boiler brands are best?", body: prose("boilers", 3, 30) }] });
-    const laid = layoutPage(parts, TEMPLATES.update, { ...TIDY, live: { title: "Best boiler brands", markdown, year: 2026 } });
-    expect(laid.sections.map((section) => section.heading)).toEqual(["Which boiler brands are best?", "Which combi boiler is most reliable?"]);
-    expect(laid.body.bodyMarkdown).toContain(table);
-    const reworded = { key: "live", heading: "What is the most reliable combi boiler?", body: prose("boilers", 4, 30) };
-    const kept = layoutPage({ ...parts, sections: [...parts.sections, reworded] }, TEMPLATES.update, { ...TIDY, live: { title: "Best boiler brands", markdown, year: 2026 } });
-    expect(kept.sections.map((section) => section.heading)).toEqual(["Which boiler brands are best?", "What is the most reliable combi boiler?"]);
-  });
-
   it("a word the page writes only in capitals keeps them in the title (ai-search-visibility-pricing)", () => {
     const answer = "AI search visibility pricing ranges from $29 a month for prompt-based tracking to €189 for daily reports.";
     const parts = pageParts(CLEAN_MARKDOWN, { titles: ["ai visibility tracking pricing: Peec AI starts at 50 prompts"], answer });
