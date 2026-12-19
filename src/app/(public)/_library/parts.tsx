@@ -91,7 +91,8 @@ export function Pick(p: { title: React.ReactNode; items: readonly string[]; Icon
   );
 }
 const HOW_HREF = "/how-it-works";
-const START_ID = "start";
+/** The section holding a page's scan field. */
+export const START_ID = "start";
 
 /** The page: the one head, then the column under it. */
 export function LibraryPage(p: {
@@ -172,10 +173,6 @@ interface Close {
 
 const TEARDOWN_ROW_1: Row = ["library.close.teardown.1.them", "library.close.teardown.1.us"];
 const TEARDOWN_ROW_3: Row = ["library.close.teardown.3.them", "library.close.teardown.3.us"];
-/** The three tool closes as canvas v36 draws them: the weekly compare without its eyebrow or lead, then your part. */
-const TOOL_CLOSE = { glance: false, short: true, icons: { them: User, us: Sparkles } } as const;
-const TOOL_WEEKLY = { title: "library.close.tools.title", them: "library.close.tool.them", us: "library.close.weekly" } as const;
-
 const CLOSE = {
   about: { glance: false, short: true },
   compare: { glance: false, short: true },
@@ -204,40 +201,6 @@ const CLOSE = {
     glance: false,
     short: true,
     icons: { them: User, us: Sparkles },
-  },
-  tools: {
-    weekly: {
-      ...TOOL_WEEKLY,
-      them: "library.close.tools.them",
-      rows: [
-        ["library.close.tools.1.them", "library.close.tools.1.us"],
-        ["library.close.tools.2.them", "library.close.tools.2.us"],
-        ["library.close.tools.3.them", "library.close.tools.3.us"],
-      ],
-    },
-    ...TOOL_CLOSE,
-  },
-  "tool-meta": {
-    weekly: {
-      ...TOOL_WEEKLY,
-      rows: [
-        ["library.close.tool.1.them", "library.close.meta.1.us"],
-        ["library.close.meta.2.them", WORDPRESS_CONNECT ? "library.close.tool.wordpress" : "library.close.tools.2.us"],
-        ["library.close.meta.3.them", "library.close.meta.3.us"],
-      ],
-    },
-    ...TOOL_CLOSE,
-  },
-  "tool-on-page": {
-    weekly: {
-      ...TOOL_WEEKLY,
-      rows: [
-        ["library.close.tool.1.them", "library.close.onpage.1.us"],
-        ["library.close.onpage.2.them", WORDPRESS_CONNECT ? "library.close.tool.wordpress" : "library.close.tools.2.us"],
-        ["library.close.onpage.3.them", "library.close.onpage.3.us"],
-      ],
-    },
-    ...TOOL_CLOSE,
   },
   scans: {
     weekly: {
@@ -498,13 +461,46 @@ export function checkedDomain(value: string): string | undefined {
   return parsed.ok ? parsed.domain : undefined;
 }
 
-/** The close every Learn page shares: what ReachKit does for your site, the
- *  weekly loop, your part, and the scan field with the free report's three
- *  figures. `domain` prefills the field where a tool has just read a page. */
-export function LearnClose(p: { variant: LearnCloseVariant; domain?: string }): React.JSX.Element {
+/** Each tool page's rows: what the tool leaves you beside what ReachKit does. */
+const TOOL_ROWS = {
+  tools: [
+    ["library.close.tools.1.them", "library.close.tools.1.us"],
+    ["library.close.tools.2.them", "library.close.tools.2.us"],
+    ["library.close.tools.3.them", "library.close.tools.3.us"],
+  ],
+  meta: [
+    ["library.close.tool.1.them", "library.close.meta.1.us"],
+    ["library.close.meta.2.them", WORDPRESS_CONNECT ? "library.close.tool.wordpress" : "library.close.tools.2.us"],
+    ["library.close.meta.3.them", "library.close.meta.3.us"],
+  ],
+  onpage: [
+    ["library.close.tool.1.them", "library.close.onpage.1.us"],
+    ["library.close.onpage.2.them", WORDPRESS_CONNECT ? "library.close.tool.wordpress" : "library.close.tools.2.us"],
+    ["library.close.onpage.3.them", "library.close.onpage.3.us"],
+  ],
+} as const satisfies Record<string, readonly Row[]>;
+
+/** The tool pages' compare rows under their heading, on a white band. */
+export function ToolCompare(p: { variant: keyof typeof TOOL_ROWS }): React.JSX.Element {
+  const w = wordsOf({
+    title: "library.close.tools.title",
+    them: p.variant === "tools" ? "library.close.tools.them" : "library.close.tool.them",
+    us: "library.close.weekly",
+    rows: TOOL_ROWS[p.variant],
+  });
+  return (
+    <section className={`flex min-w-0 flex-col gap-4 ${BAND}`}>
+      <h2 className="break-words">{w.title}</h2>
+      <WeeklyCard w={w} icons={{ them: User, us: Sparkles }} />
+    </section>
+  );
+}
+
+/** The close every other Learn page shares: what ReachKit does for your site, the
+ *  weekly loop, your part, and the scan field with the free report's three figures. */
+export function LearnClose(p: { variant: LearnCloseVariant }): React.JSX.Element {
   const close: Close = CLOSE[p.variant];
-  const submit =
-    p.domain === undefined ? copy("landing.start.cta") : copy("library.close.scan.domain", { domain: p.domain });
+  const words = scanFormWords(copy("landing.start.cta"));
   return (
     <div className="mt-6 flex min-w-0 flex-col gap-6" data-testid="learn-close" data-variant={p.variant}>
       {close.weekly === undefined ? null : (
@@ -515,7 +511,7 @@ export function LearnClose(p: { variant: LearnCloseVariant; domain?: string }): 
           <h2 id="start-h">{copy(close.heading ?? "landing.close.heading")}</h2>
           {close.lead === undefined ? null : <p className="max-w-xl">{copy(close.lead, FIGURES)}</p>}
           <div className="w-full max-w-xl text-start">
-            <ScanForm words={scanFormWords(submit)} initial={p.domain === undefined ? undefined : { value: p.domain }} />
+            <ScanForm words={words} />
           </div>
           <p className={SMALL}>{copy("landing.hero.assurance")}</p>
         </section>
@@ -524,7 +520,7 @@ export function LearnClose(p: { variant: LearnCloseVariant; domain?: string }): 
           <div className={BODY}>
             <h2>{copy(close.heading ?? "landing.close.heading")}</h2>
             {close.lead === undefined ? null : <p>{copy(close.lead, FIGURES)}</p>}
-            <ScanForm words={scanFormWords(submit)} initial={p.domain === undefined ? undefined : { value: p.domain }} />
+            <ScanForm words={words} />
             <p className={`${SMALL} flex flex-wrap gap-x-3`}>
               <span>{copy("landing.hero.assurance")}</span>
               {close.glance ? null : (

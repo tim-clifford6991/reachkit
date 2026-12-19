@@ -31,7 +31,7 @@ export function ToolForm(p: { value: string }): React.JSX.Element {
         className="input w-full min-w-0 font-mono"
         required
       />
-      <button type="submit" className="btn btn-soft btn-primary self-start active:scale-[.98]">
+      <button type="submit" className="btn btn-primary self-start active:scale-[.98]">
         {copy("tools.submit")}
         <ArrowRight size={20} strokeWidth={1.75} aria-hidden />
       </button>

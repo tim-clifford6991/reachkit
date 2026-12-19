@@ -12,7 +12,8 @@ import { staticMetadata } from "../_seo/metadata";
 import { ScanForm } from "../_landing/ScanForm";
 import { scanFormWords } from "../_landing/scan-form-words";
 import { EXAMPLES } from "../_how/specimen";
-import { BAND, LearnClose, LibraryPage, Tile } from "../_library/parts";
+import { BAND, LibraryPage, Tile, ToolCompare } from "../_library/parts";
+import { OfferStrip, PurpleBand, ScoreTeaser } from "../_offer/asks";
 import { onPageChecks } from "./_check/checks";
 import { EXAMPLE_META, EXAMPLE_ON_PAGE } from "./_check/example";
 import { GoogleResult, Status } from "./_check/parts";
@@ -156,7 +157,12 @@ export default function ToolsPage(): React.JSX.Element {
           ))}
         </ul>
       </section>
-      <LearnClose variant="tools" />
+      <div className="flex min-w-0 flex-col gap-10 pt-6">
+        <ScoreTeaser />
+        <ToolCompare variant="tools" />
+        <OfferStrip />
+        <PurpleBand variant="tools" />
+      </div>
     </LibraryPage>
   );
 }

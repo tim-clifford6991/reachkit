@@ -34,7 +34,7 @@ const ARMS = [
   ...SALES.map((sale) => ({ phase: sale.phase as Phase, ends: sale.ends as number | null, name: sale.name as CopyKey })),
   { phase: "standing" as Phase, ends: null, name: null },
 ];
-const slotsOf = (arm: (typeof ARMS)[number]) => {
+export const slotsOf = (arm: (typeof ARMS)[number]) => {
   const s = offerSlots(new Date((arm.ends ?? Date.parse(FOUNDING_ENDS_AT)) - 1));
   return { ...s, price: arm.ends === null ? s.standardPrice : s.price, avatar: "", days: s.guaranteeDays };
 };
@@ -43,7 +43,7 @@ const units = (): ClockUnits => [copy("offer.clock.days"), copy("offer.clock.hou
 const NAME: Record<Phase, CopyKey> = { launch: "offer.band.launch", standing: "offer.band.standing" };
 
 /** Each arm of `draw`, by phase, picked by the browser's clock. */
-const phased = (draw: (arm: (typeof ARMS)[number]) => React.ReactNode): React.JSX.Element => (
+export const phased = (draw: (arm: (typeof ARMS)[number]) => React.ReactNode): React.JSX.Element => (
   <ByPhase builtAt={now().getTime()} arms={Object.fromEntries(ARMS.map((arm) => [arm.phase, draw(arm)]))} />
 );
 
@@ -122,7 +122,7 @@ function Bonuses(p: { taken?: number | null }): React.JSX.Element {
 }
 
 /** The solid purple price block of a sale: the struck standard price, the tag, the sale's price; read aloud as one line. */
-function SalePrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Element {
+export function SalePrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Element {
   return (
     <div className="rounded-box flex flex-col gap-2 bg-(--brand) p-5 text-white">
       <div className="flex items-center justify-between gap-2">
@@ -170,7 +170,7 @@ function linked(text: string, link: string): React.ReactNode {
 }
 
 /** The plain standing price. */
-function PlainPrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Element {
+export function PlainPrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Element {
   return (
     <p className="flex flex-wrap items-baseline gap-2">
       <span className="text-6xl leading-none font-bold">{p.s.price}</span>
@@ -180,12 +180,12 @@ function PlainPrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Element {
 }
 
 /** A sale's clock under its line; the last hours say so. */
-function SaleClock(p: { ends: number; s: ReturnType<typeof slotsOf>; line: string; timer?: string; chip?: string }): React.JSX.Element {
+export function SaleClock(p: { ends: number; s: ReturnType<typeof slotsOf>; line: string; timer?: string; chip?: string }): React.JSX.Element {
   return <Deadline builtAt={now().getTime()} ends={p.ends} chip={p.chip} words={{ ends: p.line, last: copy("offer.ends.last"), timer: p.timer ?? copy("offer.banner.timer", p.s), units: units() }} />;
 }
 
 /** The launch places left; its height, two lines on a phone, is held from first paint, so what follows never moves when the count arrives. */
-function Places(p: { s: ReturnType<typeof slotsOf>; taken?: number | null; badge?: string }): React.JSX.Element {
+export function Places(p: { s: ReturnType<typeof slotsOf>; taken?: number | null; badge?: string }): React.JSX.Element {
   return (
     <div className={`flex items-center justify-center ${p.badge === undefined ? "min-h-9 max-sm:min-h-15" : "min-h-8"}`}>
       <ByPlaces
