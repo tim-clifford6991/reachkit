@@ -7,7 +7,7 @@
 // A Server Component.
 import type React from "react";
 import type { Metadata } from "next";
-import { Building2, Calendar, Check, FileText, MessageSquare, RefreshCw, Search, ShieldCheck, Sparkles, Users, type LucideIcon } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { CARD_LIFT } from "@/ui/lift";
 import { offerSlots } from "@/lib/account/offer/launch";
@@ -17,9 +17,10 @@ import { measuredCountryLists } from "@/lib/locale/locales";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
 import { startCheckout } from "../pricing/actions";
-import { HOW_FACTS as F, OWN_PAGES_URL } from "../_how/facts";
+import { OWN_PAGES_URL } from "../_how/facts";
+import { CHAPTERS, Job, jobLines, JOBS, Numbers, Points, SLOTS, type JobName } from "../_how/jobs";
 import { EXAMPLES } from "../_how/specimen";
-import { AskedToAi, BeforeLive, CARD, FactFile, MondayLabels, PageWithSources, ReportGlance, Road, SearchList, WeekPlan, WhatToExpect, WhoGetsThem, YourPart } from "../_how/visuals";
+import { CARD, ReportGlance, Road, WhatToExpect, YourPart } from "../_how/visuals";
 import { FieldCta } from "../_landing/FieldCta";
 import { SECTION_HEADING } from "../_landing/sections";
 import { Head } from "../_library/head";
@@ -41,7 +42,6 @@ const SCORE_ID = "score";
 const INNER = "mx-auto w-full max-w-6xl px-4";
 const LABEL = "text-xs font-semibold uppercase tracking-wide text-primary";
 const BODY = "text-base-content/70";
-const SLOTS = { ...F, hours: F.windowHours };
 const FIRST_WEEK = { week: 1 };
 
 const bandClass = (band: boolean | undefined, pad = "py-12 lg:py-20"): string =>
@@ -86,21 +86,14 @@ const Ask = (p: { band?: boolean; children: React.ReactNode }): React.JSX.Elemen
 const ScanCta = (): React.JSX.Element => <FieldCta section={START_ID} label={copy("landing.submit.label")} className="btn btn-lg btn-soft btn-primary" />;
 
 /** The four chapters, each card a link to its first job. */
-const CHAPTERS = [
-  { n: 1, href: "#research" },
-  { n: 2, href: "#competitors" },
-  { n: 3, href: "#plan" },
-  { n: 4, href: "#current" },
-] as const;
-
 function Chapters(): React.JSX.Element {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <h2 className="text-lg">{copy("how.steps.jump")}</h2>
       <ol className="grid grid-cols-1 gap-3">
-        {CHAPTERS.map(({ n, href }) => (
+        {CHAPTERS.map(({ n, jobs }) => (
           <li key={n} className="min-w-0">
-            <a href={href} className={`${CARD} ${CARD_LIFT} flex-row items-center gap-4 p-5`}>
+            <a href={`#${JOBS[jobs[0]].id}`} className={`${CARD} ${CARD_LIFT} flex-row items-center gap-4 p-5`}>
               <span className="text-primary text-5xl font-extrabold tracking-tight">{n}</span>
               <span className="flex min-w-0 flex-col">
                 <span className="text-lg font-bold">{copy(`chapter.${n}.name`)}</span>
@@ -140,99 +133,28 @@ function Top(): React.JSX.Element {
   );
 }
 
-const NUMBERS = [
-  ["how.numbers.pages", F.pages],
-  ["how.numbers.searches", F.searches],
-  ["how.numbers.answers", F.answers],
-  ["how.numbers.checks", F.checks],
-  ["how.numbers.week", F.weekPages],
-] as const satisfies readonly (readonly [CopyKey, number])[];
-
-function Numbers(): React.JSX.Element {
+/** One job's band: its chapter's head where it opens one, the job, and its detail with any `note` under it. */
+function job(name: JobName, p: { band?: boolean; note?: React.ReactNode } = {}): React.JSX.Element {
+  const { id, more } = JOBS[name];
+  const heading = `${id}-h`;
+  const chapter = CHAPTERS.find(({ jobs }) => jobs[0] === name)?.n;
   return (
-    <div className={bandClass(false, "py-12")}>
-      <ul className={`${INNER} grid grid-cols-2 gap-3 lg:grid-cols-5`}>
-        {NUMBERS.map(([key, figure], i) => (
-          <li key={key} className={`${CARD} items-center gap-1 p-5 text-center ${i === NUMBERS.length - 1 ? "col-span-2 lg:col-span-1" : ""}`}>
-            <span className={`${BODY} text-sm`}>{copy("how.numbers.upto")}</span>
-            <span className="text-primary text-5xl font-extrabold tracking-tight">{figure}</span>
-            <span className={`${BODY} text-sm`}>{copy(key)}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-const Points = (p: { lines: readonly string[]; className?: string }): React.JSX.Element => (
-  <ul className="flex flex-col gap-2.5">
-    {p.lines.map((line) => (
-      <li key={line} className={`flex items-start gap-2.5 ${p.className ?? ""}`}>
-        <Check size={18} strokeWidth={1.75} aria-hidden className="text-success mt-1 shrink-0" />
-        <span className="min-w-0">{line}</span>
-      </li>
-    ))}
-  </ul>
-);
-
-interface JobShape {
-  readonly id: string;
-  readonly icon: LucideIcon;
-  /** How many lines its detail holds. */
-  readonly more: number;
-  /** The chapter this job opens. */
-  readonly chapter?: (typeof CHAPTERS)[number]["n"];
-  readonly band?: true;
-}
-
-/** The eight jobs in page order, each with the anchor links reach it by. */
-const JOBS = {
-  know: { id: "research", icon: Building2, more: 4, chapter: 1, band: true },
-  competitors: { id: "competitors", icon: Users, more: 2, chapter: 2 },
-  searches: { id: "questions", icon: Search, more: 2, band: true },
-  ai: { id: "ai", icon: MessageSquare, more: 2 },
-  plan: { id: "plan", icon: Calendar, more: 3, chapter: 3, band: true },
-  true: { id: "true", icon: ShieldCheck, more: 4 },
-  live: { id: "pages", icon: FileText, more: 4, band: true },
-  current: { id: "current", icon: RefreshCw, more: 3, chapter: 4 },
-} as const satisfies Record<string, JobShape>;
-
-/** One job: the buyer's question, what we do, the detail with any `note` under it, and its picture. */
-function job(name: keyof typeof JOBS, picture: React.ReactNode, note?: React.ReactNode): React.JSX.Element {
-  const p: JobShape = JOBS[name];
-  const heading = `${p.id}-h`;
-  const say = (part: string): string => copy(`job.${name}.${part}` as CopyKey, SLOTS);
-  const lines = (prefix: string, count: number): string[] => Array.from({ length: count }, (_, i) => say(`${prefix}${i + 1}`));
-  return (
-    <section id={p.id} aria-labelledby={heading} className={bandClass(p.band)}>
+    <section id={id} aria-labelledby={heading} className={bandClass(p.band)}>
       <div className={`${INNER} flex flex-col gap-10`}>
-        {p.chapter === undefined ? null : (
+        {chapter === undefined ? null : (
           <div className="flex flex-col gap-3">
-            <p className={LABEL}>{copy("chapter.eyebrow", { n: p.chapter, name: copy(`chapter.${p.chapter}.name`) })}</p>
-            <h2 className={SECTION_HEADING}>{copy(`chapter.${p.chapter}.heading`)}</h2>
-            <p className={`${BODY} text-lg`}>{copy(`chapter.${p.chapter}.line`)}</p>
+            <p className={LABEL}>{copy("chapter.eyebrow", { n: chapter, name: copy(`chapter.${chapter}.name`) })}</p>
+            <h2 className={SECTION_HEADING}>{copy(`chapter.${chapter}.heading`)}</h2>
+            <p className={`${BODY} text-lg`}>{copy(`chapter.${chapter}.line`)}</p>
           </div>
         )}
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2">
-          <div className="flex min-w-0 flex-col items-start gap-4">
-            <p className="flex items-center gap-2.5">
-              <span className="bg-primary text-primary-content grid size-10 shrink-0 place-items-center rounded-full">
-                <p.icon size={20} strokeWidth={1.75} aria-hidden />
-              </span>
-              <span className={`${BODY} font-semibold italic`}>{say("q")}</span>
-            </p>
-            <h3 id={heading} className="text-2xl font-bold">
-              {say("title")}
-            </h3>
-            <Points lines={lines("", 3)} className="text-lg" />
-            <div className="rounded-box bg-base-200 flex w-full flex-col gap-3 p-4">
-              <p className="text-sm font-semibold">{copy("job.detail")}</p>
-              <Points lines={lines("more.", p.more)} />
-              {note}
-            </div>
+        <Job name={name} headingId={heading}>
+          <div className="rounded-box bg-base-200 flex w-full flex-col gap-3 p-4">
+            <p className="text-sm font-semibold">{copy("job.detail")}</p>
+            <Points lines={jobLines(name, "more.", more)} />
+            {p.note}
           </div>
-          <div className="min-w-0">{picture}</div>
-        </div>
+        </Job>
       </div>
     </section>
   );
@@ -275,34 +197,38 @@ export default function HowItWorksPage(): React.JSX.Element {
             <ScanCta />
           </div>
         </Section>
-        <Numbers />
+        <div className={bandClass(false, "py-12")}>
+          <div className={INNER}>
+            <Numbers />
+          </div>
+        </div>
 
-        {job("know", <FactFile />)}
+        {job("know", { band: true })}
 
-        {job("competitors", <WhoGetsThem />)}
-        {job("searches", <SearchList />)}
-        {job("ai", <AskedToAi />)}
+        {job("competitors")}
+        {job("searches", { band: true })}
+        {job("ai")}
 
         <Ask>
           <ScoreTeaser id={SCORE_ID} offer={OFFER} />
         </Ask>
 
-        {job("plan", <WeekPlan />)}
-        {job(
-          "true",
-          <PageWithSources />,
-          <p className="flex items-start gap-2.5" data-testid={DISCLOSURE_TEST_ID}>
-            <Sparkles size={18} strokeWidth={1.75} aria-hidden className="text-primary mt-1 shrink-0" />
-            {copy("how.disclosure")}
-          </p>
-        )}
-        {job("live", <BeforeLive />)}
+        {job("plan", { band: true })}
+        {job("true", {
+          note: (
+            <p className="flex items-start gap-2.5" data-testid={DISCLOSURE_TEST_ID}>
+              <Sparkles size={18} strokeWidth={1.75} aria-hidden className="text-primary mt-1 shrink-0" />
+              {copy("how.disclosure")}
+            </p>
+          ),
+        })}
+        {job("live", { band: true })}
 
         <Ask>
           <GuaranteeCard offer={OFFER} scanFirst={`#${START_ID}`} />
         </Ask>
 
-        {job("current", <MondayLabels />)}
+        {job("current")}
         <Section id="found" band title={copy("how.found.title", FIRST_WEEK)} body={copy("how.found.body")}>
           <WhatToExpect />
         </Section>

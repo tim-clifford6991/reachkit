@@ -399,10 +399,6 @@ export const REPORT_COPY = Object.freeze({
   // L7–L10 were the demo video block. Issue 1396 replaced the frame with
   // *What happens every day* (`landing.day.*` in `chrome.ts`).
   "landing.subline": "We write your pages. We put them live. Every week.",
-  "landing.why.heading": "Not in the Answer? Not Chosen",
-  "landing.why.sub": "If you’re not in the answer, that buyer never meets you.",
-  "landing.start.eyebrow": "How it works",
-  "landing.start.heading": "You Scan. We Write. You Watch",
   "landing.start.cta": "Scan My Site",
 
   // ── S1, the owner-approved screen set (2026-09-08) ────────────────────
@@ -424,61 +420,14 @@ export const REPORT_COPY = Object.freeze({
   /** The line under the field. Approved (11a). */
   "landing.hero.assurance": "free · no account · under a minute",
   "landing.hero.how": "See how it works",
-  /** The pace (owner, A1, 2026-10-19). The number is `WEEK_PLAN.days`. */
-  "landing.how.full": "How it works, in full",
 
-
-  /** Section 03's three Step cards. The eyebrow and the three titles are
-   *  approved (11a); the three bodies are bracketed in the set, and are the
-   *  owner's approved sentences (2026-09-10, #459). */
-  "landing.step.1.title": "Scan Your Site",
-  "landing.step.1.body": "Type your website. See who Google and its AI answers pick over you, and what to fix first.",
-  "landing.glance.rivals": "Who buyers pick instead",
-  "landing.glance.first": "Your first page, proposed free:",
-  "landing.step.2.title": "We Choose and Write Your Pages",
-  "landing.step.2.body": "Every Monday we plan up to {weekPages} pages. Each is written from facts on your site, then checked.",
-  // Step 3's title is the one approved-set string on this screen the owner
-  // has since replaced: the set promised a page a day, and the Autopilot
-  // brief (DECISIONS 2026-09-10) rules that out — a page goes live when one
-  // is ready, at most one a day. Approved 2026-09-11 (#516).
-  "landing.step.3.title": "You See Progress",
-  "landing.step.3.body": "Each page goes live on its own day. Every Monday an email shows what went live and how your pages are doing.",
-
-  /* ── The landing in its 2026-09-24 order (#1067) ─────────────────────
-     Boards `R12-1-Landing`, `R12-8-Phone-landing`, `R12-10-Dark-landing`
-     (SPEC §1, 2026-09-24). Where the board writes the sentence, it is the
-     board's; `drafted` marks a line the board draws and this issue wrote. */
-  /** Step 2's week: the preview's name. */
-  "landing.inside.title": "Inside ReachKit",
-  /** *Why you should care*: two cards, each a title, a line and a small
-   *  drawing whose words follow it. */
-  "landing.feature.ai.title": "Get Mentioned in AI Answers",
-  "landing.feature.ai.body": "Every Monday we ask Google’s AI and ChatGPT your buyers’ questions. You see if they name you, or a competitor.",
-  /** The AI card's drawing: one answer, who it mentions, and the business it leaves out. */
-  "landing.feature.ai.ask": "What’s the best booking app for a small team?",
-  "landing.feature.ai.mentions": "An AI answer mentions",
-  "landing.feature.ai.you": "{you}: not mentioned",
-  "landing.feature.google.title": "Get Found on Google",
-  "landing.feature.google.body": "We find searches where competitors show up and you don’t. Then we write pages for the ones you can win.",
-  /** The Google card's drawing: one search, a rival's page at its place, and the business nowhere near. */
-  "landing.feature.google.search": "“how to stop double bookings”",
-  "landing.feature.google.chain": "a booking app’s page",
-  "landing.feature.google.you": "You",
-  "landing.feature.google.absent": "not on Google’s first two pages",
-  "landing.feature.fix.free": "Free fix · 10 min",
-  /** *What to do next*: the time each step takes. */
-  "landing.step.1.tag": "free · under a minute",
-  "landing.step.2.tag": "every Monday",
-  "landing.step.3.tag": "from week 1",
-  /** The closing band: its heading, and the line under its button. */
+  /** A scan close's heading. */
   "landing.close.heading": "See Who Gets Your Buyers Today",
   "landing.price.heading": "What’s Included for {price}/month?",
   "landing.price.month": "a month",
   "landing.price.terms": "{price} a month. One plan. Cancel any time.",
   /** The questions owners ask, each a question and its answer. */
   "landing.faq.heading": "Questions Owners Ask",
-  "landing.faq.spam.q": "Is this AI spam?",
-  "landing.faq.spam.a": "No. Claude, an AI model, writes each page from your site and linked sources. A page that fails its checks twice never goes live.",
   "landing.faq.approve.q": "Do I have to approve each page?",
   "landing.faq.approve.a": "No, every page goes live by itself. You can edit or stop it first.",
   "landing.faq.results.q": "How long until I see results?",
@@ -490,15 +439,9 @@ export const REPORT_COPY = Object.freeze({
   "landing.faq.start.q": "What do I need to start?",
   "landing.faq.start.a": "A website. After you pay, check what we found and paste one line into your domain settings. That’s all.",
   "landing.faq.german.q": "Does it work in German?",
-  "landing.faq.trial.q": "Can I see the work before I pay?",
-  "landing.faq.trial.a": "Yes. Your scan and first page are free, with no account.",
-  /** The landing's short answers; How it works and Pricing keep the full ones above. */
-  "landing.faq.approve.short": "No. Each page goes live by itself {hours} hours after it is written. You can edit or stop it first.",
-  "landing.faq.results.short": "First pages go live in week 1, once your site is connected. Each Monday email shows what went live and how your pages are doing.",
+  /** Pricing's short answer on stopping, and the one answer on German. */
   "landing.faq.stop.short": "Cancel any time in Settings; you’re not charged again. Your export of every page stays available.",
   "landing.faq.german.short": "Yes, sites in {germanCountries} are checked and written in German. Everywhere else gets English.",
-  "landing.faq.trial.short": "Yes. Your scan and first page are free, with no account.",
-  "landing.faq.more": "See all questions",
   "landing.close.assurance": "free · no account · under a minute",
 
   /* ── The quiet pages (#936) ───────────────────────────────────────────

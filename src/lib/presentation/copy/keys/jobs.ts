@@ -1,4 +1,4 @@
-// The eight jobs in four chapters, as How it works tells them. A figure is always a slot (`_how/facts.ts`).
+// The eight jobs in four chapters, as How it works tells them in full and the landing in short. A figure is always a slot (`_how/facts.ts`).
 import type { CopyPartition } from "../registry.ts";
 
 export const JOBS_COPY = Object.freeze({
@@ -21,6 +21,8 @@ export const JOBS_COPY = Object.freeze({
   "chapter.4.short": "Every Monday we check how each page is doing. Change a price on your site, and our pages follow.",
   "job.detail": "In detail",
 
+  "job.know.tab": "Your Business",
+  "job.know.link": "See How We Learn Your Business",
   "job.know.q": "“How would you know my business?”",
   "job.know.title": "We Learn Your Business First",
   "job.know.1": "We read up to {pages} pages of your site.",
@@ -31,6 +33,8 @@ export const JOBS_COPY = Object.freeze({
   "job.know.more.3": "Five Things Only You Know is optional. Skip it and nothing waits for you.",
   "job.know.more.4": "Pages are written in English or German, to match your buyers.",
 
+  "job.competitors.tab": "Competitors",
+  "job.competitors.link": "See Who Buyers Choose Instead",
   "job.competitors.q": "“How do you know who my competitors are?”",
   "job.competitors.title": "We Find Who Buyers Choose Instead",
   "job.competitors.1": "We look at who shows up when your buyers search Google and ask AI.",
@@ -39,6 +43,8 @@ export const JOBS_COPY = Object.freeze({
   "job.competitors.more.1": "You never have to confirm the list.",
   "job.competitors.more.2": "We look again every Monday.",
 
+  "job.searches.tab": "Searches",
+  "job.searches.link": "See How We Pick",
   "job.searches.q": "“Which searches matter for me?”",
   "job.searches.title": "We Track the Searches That Count",
   "job.searches.1": "Up to {searches} buyer searches, checked on Google every week.",
@@ -47,6 +53,8 @@ export const JOBS_COPY = Object.freeze({
   "job.searches.more.1": "Fit to your business comes first. Size comes second.",
   "job.searches.more.2": "We never need your Google login.",
 
+  "job.ai.tab": "AI Answers",
+  "job.ai.link": "See What We Ask AI",
   "job.ai.q": "“How do I get into AI answers?”",
   "job.ai.title": "We Ask AI What Buyers Ask",
   "job.ai.1": "Up to {prompts} buyer questions, asked of Google’s AI and ChatGPT every week.",
@@ -55,6 +63,8 @@ export const JOBS_COPY = Object.freeze({
   "job.ai.more.1": "That includes ChatGPT, Claude, Gemini, Perplexity, Grok and Copilot.",
   "job.ai.more.2": "Pages are built to open with the short answer. Each section takes one buyer question.",
 
+  "job.plan.tab": "Your Week",
+  "job.plan.link": "See a Week’s Plan",
   "job.plan.q": "“What will you write about?”",
   "job.plan.title": "Every Monday We Plan Your Week",
   "job.plan.1": "We start from what your market searches, and the questions buyers ask beside it.",
@@ -64,6 +74,8 @@ export const JOBS_COPY = Object.freeze({
   "job.plan.more.2": "The best fit for your business goes first.",
   "job.plan.more.3": "Market news counts only when more than one publisher reported it.",
 
+  "job.true.tab": "True Facts",
+  "job.true.link": "See a Page and Its Sources",
   "job.true.q": "“Will it make things up?”",
   "job.true.title": "No Invented Prices or Reviews",
   "job.true.1": "Every number is traced to its source.",
@@ -74,6 +86,8 @@ export const JOBS_COPY = Object.freeze({
   "job.true.more.3": "Up to {checks} checks run before a page goes live.",
   "job.true.more.4": "Add words to your Never say list, and no new page uses them.",
 
+  "job.live.tab": "Your Say",
+  "job.live.link": "See How Pages Go Live",
   "job.live.q": "“Do I lose control of my site?”",
   "job.live.title": "You Keep Control of Every Page",
   "job.live.1": "Read every page in your account. Edit it or stop it before it goes live.",
@@ -84,6 +98,8 @@ export const JOBS_COPY = Object.freeze({
   "job.live.more.3": "Pages carry your name, not ours.",
   "job.live.more.4": "Stop a live page whenever you want.",
 
+  "job.current.tab": "Kept Current",
+  "job.current.link": "See How Pages Stay Current",
   "job.current.q": "“What if my prices change?”",
   "job.current.title": "We Keep Every Page Current",
   "job.current.1": "Change a price on your site, and we change our pages to match.",

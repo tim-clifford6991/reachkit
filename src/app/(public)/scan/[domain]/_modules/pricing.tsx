@@ -1,4 +1,4 @@
-// The one offer card (boards OfferCard, OfferCardStates), on the report, `/pricing` and How it works; only where Start goes differs.
+// The one offer card (boards OfferCard, OfferCardStates), on the landing, the report, `/pricing` and How it works; only where Start goes differs.
 //
 // The sale's name, what we do in four tiles, the founder bonuses while places are left, then the price panel, the one part
 // that changes by phase. Every phase is written on the server and the browser's clock picks one, so the card turns at a
@@ -218,24 +218,8 @@ const ScanFirst = (p: { href?: string }): React.ReactNode =>
     </a>
   );
 
-/** The landing's price heading turns with its band in the browser, so the static page never shows two prices. */
+/** The price heading turns with its card in the browser, so the static page never shows two prices. */
 export const PriceHeading = (): React.JSX.Element => phased((arm) => copy("landing.price.heading", slotsOf(arm)));
-
-/** The price band: in a sale its name, the price block, the lock and the clock, and the launch places; standing, the plain price. */
-export function PriceBand(): React.JSX.Element {
-  return phased((arm) => {
-    const s = slotsOf(arm);
-    if (arm.ends === null || arm.name === null) return <PlainPrice s={s} />;
-    return (
-      <div className="flex flex-col gap-4">
-        <span className="badge badge-soft badge-primary">{copy(arm.name, s)}</span>
-        <SalePrice s={s} />
-        <SaleClock ends={arm.ends} s={s} line={copy("offer.locked.never", s)} />
-        {arm.phase === "launch" ? <Places s={s} /> : null}
-      </div>
-    );
-  });
-}
 
 /** The scan wait's teaser, nothing to press: in a sale its price and clock, after it the standing price's line alone. */
 export function PriceTeaser(): React.JSX.Element {
