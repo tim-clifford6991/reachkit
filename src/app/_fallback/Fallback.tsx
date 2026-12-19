@@ -53,7 +53,7 @@ interface FallbackProps {
   /** What the screen offers: the score ask on a public address, the quiet
    *  way back inside the app, nothing on the public error page. */
   action?: React.ReactNode;
-  /** The public 404's ask takes the width of two columns. */
+  /** The public 404's ask takes the reading width. */
   wide?: true;
   testId: string;
 }
@@ -97,7 +97,7 @@ function Fallback(p: FallbackProps & { kind: FallbackKind }): React.JSX.Element 
   const Glyph = head.icon;
   return (
     <Surface arms={ARMS}>
-      <main className={`${MAIN} ${p.wide ? "max-w-5xl" : "max-w-2xl"}`} data-testid={p.testId}>
+      <main className={`${MAIN} ${p.wide ? "max-w-(--w-read)" : "max-w-2xl"}`} data-testid={p.testId}>
         {/* The icon tile every quiet page carries (#936, the 2026-09-20
             `R6-6` board). `plain` and never a tone: a mistyped address is
             not an alarm, and the error page's own eyebrow already says
