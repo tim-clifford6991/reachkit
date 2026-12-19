@@ -25,7 +25,7 @@ export function pageShownBy(cell: DayCell, filter: StageFilter): PageOnDay | nul
 export function KindChip(p: { update: boolean; label: string }): React.JSX.Element {
   const Icon = p.update ? RefreshCw : Plus;
   return (
-    <span className="badge badge-sm badge-soft badge-primary h-auto min-w-0 max-w-full gap-1 py-0.5 font-semibold" data-testid="day-kind">
+    <span className="badge badge-sm badge-soft badge-primary h-auto min-w-0 max-w-full gap-1 rounded-box py-0.5 font-semibold" data-testid="day-kind">
       <Icon aria-hidden className="size-3 shrink-0" />
       {p.label}
     </span>
