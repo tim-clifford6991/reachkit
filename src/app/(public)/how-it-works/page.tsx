@@ -151,9 +151,9 @@ const NUMBERS = [
 function Numbers(): React.JSX.Element {
   return (
     <div className={bandClass(false, "py-12")}>
-      <ul className={`${INNER} grid grid-cols-2 gap-3 md:grid-cols-5`}>
-        {NUMBERS.map(([key, figure]) => (
-          <li key={key} className={`${CARD} items-center gap-1 p-5 text-center max-md:last:col-span-2`}>
+      <ul className={`${INNER} grid grid-cols-2 gap-3 lg:grid-cols-5`}>
+        {NUMBERS.map(([key, figure], i) => (
+          <li key={key} className={`${CARD} items-center gap-1 p-5 text-center ${i === NUMBERS.length - 1 ? "col-span-2 lg:col-span-1" : ""}`}>
             <span className={`${BODY} text-sm`}>{copy("how.numbers.upto")}</span>
             <span className="text-primary text-5xl font-extrabold tracking-tight">{figure}</span>
             <span className={`${BODY} text-sm`}>{copy(key)}</span>
@@ -221,7 +221,7 @@ function job(name: keyof typeof JOBS, picture: React.ReactNode, note?: React.Rea
               </span>
               <span className={`${BODY} font-semibold italic`}>{say("q")}</span>
             </p>
-            <h3 id={heading} className="text-2xl font-bold lg:text-3xl">
+            <h3 id={heading} className="text-2xl font-bold">
               {say("title")}
             </h3>
             <Points lines={lines("", 3)} className="text-lg" />

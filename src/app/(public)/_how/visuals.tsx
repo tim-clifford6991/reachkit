@@ -10,7 +10,6 @@ import {
   Clock,
   Eye,
   FileText,
-  Globe,
   Link,
   Pencil,
   Plug,
@@ -275,23 +274,15 @@ export function MondayLabels(): React.JSX.Element {
   );
 }
 
-const ROAD = [
-  [1, FileText],
-  [2, ShieldCheck],
-  [3, Pencil],
-  [4, Globe],
-] as const;
+const ROAD = [1, 2, 3, 4] as const;
 
 /** The road every page takes; down a phone, across from `lg`. */
 export function Road(): React.JSX.Element {
   return (
     <div className="flex flex-col gap-8">
       <ol className="steps steps-vertical lg:steps-horizontal w-full">
-        {ROAD.map(([n, Icon]) => (
+        {ROAD.map((n) => (
           <li key={n} className="step step-primary">
-            <span className="step-icon">
-              <Icon {...ICON} />
-            </span>
             <span className="flex min-w-0 flex-col py-2 text-start lg:self-start lg:px-3 lg:text-center">
               <span className="font-semibold">{copy(`landing.road.${n}`)}</span>
               <span className="text-base-content/70 text-sm">{copy(`landing.road.${n}.line`, HOW_FACTS)}</span>
