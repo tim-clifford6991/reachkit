@@ -35,7 +35,7 @@ export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.pricing);
 
 const OFFER = "#offer";
 
-const INNER = "mx-auto w-full max-w-6xl px-4";
+const INNER = "rise mx-auto w-full max-w-6xl px-4";
 const LEAD = "text-base-content/70 max-w-2xl text-lg";
 
 const price = (): string => priceAt(now());

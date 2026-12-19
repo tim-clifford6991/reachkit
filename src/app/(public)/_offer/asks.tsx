@@ -179,7 +179,7 @@ export function ScoreTeaser(p: Offer & { id?: string }): React.JSX.Element {
     <section id={p.id ?? START_ID} className="card bg-base-200 scroll-mt-20">
       <div className="card-body grid grid-cols-1 items-center gap-8 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col items-start gap-3">
-          <span aria-hidden className="radial-progress text-primary text-4xl font-bold after:hidden" style={{ "--value": 100, "--size": "6rem", "--thickness": "8px" } as React.CSSProperties}>
+          <span aria-hidden data-score className="radial-progress text-primary text-4xl font-bold after:hidden" style={{ "--value": 100, "--size": "6rem", "--thickness": "8px" } as React.CSSProperties}>
             {UNKNOWN}
           </span>
           <p className={EYEBROW}>{copy("landing.glance.free")}</p>
