@@ -117,8 +117,8 @@ export function PurpleBand(p: Offer & { variant: keyof typeof BAND }): React.JSX
         <h2 className={`text-white! ${SECTION_HEADING}`}>{copy(heading)}</h2>
         <p className="text-lg">{copy(line, { weekPages: HOW_FACTS.weekPages })}</p>
         <div className="flex flex-wrap items-center justify-center gap-3">
-          <Start offer={p.offer} className="border-0 bg-white text-(--brand)" />
-          <FieldCta section={START_ID} label={copy("landing.submit.label")} className="btn btn-lg border-white/40 bg-transparent text-white" />
+          <Start offer={p.offer} className="border-0 bg-white text-(--brand) focus-visible:outline-white!" />
+          <FieldCta section={START_ID} label={copy("landing.submit.label")} className="btn btn-lg border-white/40 bg-transparent text-white focus-visible:outline-white!" />
         </div>
         <ShortGuarantee />
       </div>
