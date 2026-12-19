@@ -41,9 +41,9 @@ export const META_COPY = Object.freeze({
   /** Spent twice: the landing's `<meta name="description">` and the web
    *  manifest's `description`, which describe the same product to two
    *  readers. Read from one key rather than written twice (rule 2.4). */
-  "meta.landing.description": "Free scan: see who Google and its AI answers name instead of you. Then ReachKit publishes up to {weekPages} pages a week and tracks you in ChatGPT and Google.",
+  "meta.landing.description": "Free scan: see who Google and its AI answers name instead of you. ReachKit then publishes up to {weekPages} new pages a week, and tracks ChatGPT and Google.",
   "meta.pricing.title": "Pricing · {price} a month · ReachKit",
-  "meta.pricing.description": "One plan at {price} a month: up to {weekPages} pages a week for your site, new or updated, a weekly scan of your market, and time to stop any page before it goes live.",
+  "meta.pricing.description": "{price} a month: up to {weekPages} new pages a week, live on your site. We check your market every Monday, and you can stop any page first.",
 
   /* ── The three legal pages ────────────────────────────────────────────
      Their on-screen headings are `legal.*.title` and are approved as

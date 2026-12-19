@@ -14,7 +14,7 @@ export const JOBS_COPY = Object.freeze({
   "chapter.3.name": "We Write and Check",
   "chapter.3.heading": "Pages You’d Put Your Name To",
   "chapter.3.line": "Planned on Monday. Written, checked and put live for you.",
-  "chapter.3.short": "Up to {weekPages} pages a week, new or updated. Edit or stop any of them.",
+  "chapter.3.short": "Up to {weekPages} new pages a week. Edit or stop any of them.",
   "chapter.4.name": "We Keep It Current",
   "chapter.4.heading": "Your Pages Change When You Do",
   "chapter.4.line": "You run the business. We keep watch over every live page.",
@@ -70,7 +70,7 @@ export const JOBS_COPY = Object.freeze({
   "job.plan.1": "We start from what your market searches, and the questions buyers ask beside it.",
   "job.plan.2": "We add questions a competitor answers and you don’t, rising searches and market news.",
   "job.plan.3": "Each page comes with the reason we chose it.",
-  "job.plan.more.1": "Up to {weekPages} pages a week, new or updated. {spares} more wait in reserve.",
+  "job.plan.more.1": "Up to {weekPages} new pages a week. {spares} more wait in reserve.",
   "job.plan.more.2": "The best fit for your business goes first.",
   "job.plan.more.3": "Market news counts only when more than one publisher reported it.",
 

@@ -443,7 +443,7 @@ export const SETUP_COPY = Object.freeze({
   "setup.connect.connected": "Connected. Your first page goes live on its day, with nothing more to do.",
 
   // The week after setup, with the site's own publish time, as plate F7 draws it.
-  "setup.connect.week.1": "Every Monday we plan up to {weekPages} pages, new or updated.",
+  "setup.connect.week.1": "Every Monday we plan your week: up to {weekPages} new pages.",
   "setup.connect.week.2": "Each page goes live at {time} on its day, by itself.",
   "setup.wordpress.later": "You’ll connect it in Settings › Pages, with your site address, username and an app password.",
   "setup.connect.week.3": "You can edit or stop any page first. You never have to.",

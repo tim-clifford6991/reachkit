@@ -41,7 +41,7 @@ export const OFFER_COPY = Object.freeze({
   // in `settings.*` because it is the same public product fact the price
   // surfaces state, not a sentence about one customer's account —
   // REQ-097's own non-goal draws that line.
-  "plan.single": "Up to {weekPages} pages a week",
+  "plan.single": "Up to {weekPages} new pages a week",
 
   // 2026-09-13, issue #624: what the offer says when the vendor refuses to
   // open checkout. The approved set draws no refused state on S4.
@@ -104,8 +104,8 @@ export const OFFER_COPY = Object.freeze({
   "offer.work": "We Do the Work. Every Week.",
   "offer.tile.eyebrow": "With ReachKit",
   "offer.tile.write": "We Write",
-  "offer.tile.write.1": "Up to {weekPages} pages a week",
-  "offer.tile.write.2": "New pages and updates",
+  "offer.tile.write.1": "Up to {weekPages} new pages a week",
+  "offer.tile.write.2": "From facts on your own site",
   "offer.tile.write.3": "Linked to your other pages",
   "offer.tile.publish": "We Publish",
   "offer.tile.publish.1": "On your own site",
@@ -140,7 +140,7 @@ export const OFFER_COPY = Object.freeze({
   "offer.locked.never": "Locked while you stay. Never again after {endsOn}.",
   "offer.teaser": "{price} a Month, Locked. Offer Ends {endsOn}",
   "offer.teaser.standing": "{price} a Month, Locked While You Stay",
-  "offer.teaser.ends": "Up to {weekPages} Pages a Week. Ends in:",
+  "offer.teaser.ends": "Up to {weekPages} New Pages a Week. Ends in:",
   "offer.teaser.timer": "Offer ends {endsOn}, 23:59 UTC",
   "offer.save": "Save {yearSaving} a Year. Every Year.",
   "offer.ends": "Ends {endsOn}. Never again.",
@@ -164,13 +164,13 @@ export const OFFER_COPY = Object.freeze({
   "ask.doors.start.eyebrow": "{price} a month · ends {endsOn}",
   "ask.doors.start.eyebrow.standing": "{price} a month",
   "ask.doors.start.title": "Have Us Do the Work",
-  "ask.doors.start.pages": "Up to {weekPages} pages a week, live on your site",
+  "ask.doors.start.pages": "Up to {weekPages} new pages a week, live on your site",
   "ask.band.heading": "Get Found. We Do the Work",
   "ask.band.line": "You paste one line. We write your pages and put them live.",
   "tools.ask.heading": "Get Your Pages Done for You",
   "scans.ask.heading": "A Score Won’t Write Your Pages",
   "tools.ask.page.heading": "Now Let Us Write the Pages",
-  "tools.ask.page.line": "A tidy page still has to be found. We write up to {weekPages} more a week.",
+  "tools.ask.page.line": "A tidy page still has to be found. We write up to {weekPages} new pages a week.",
   "offer.free": "Free before you pay: your report and first page.",
   // The words of `offer.free` the report links to its first page.
   "offer.free.link": "first page",
@@ -183,13 +183,13 @@ export const OFFER_COPY = Object.freeze({
   "pricing.faq.places.a": "Four founder bonuses: a setup call, your report on video, two check-ins, his direct email.\nOnly {places}. He does each one himself.",
   // FAQ entry on Pricing: one website.
   "pricing.faq.sites.q": "Does one plan cover more than one website?",
-  "pricing.faq.sites.a": "Each plan covers one website and up to {weekPages} pages a week.",
+  "pricing.faq.sites.a": "Each plan covers one website and up to {weekPages} new pages a week.",
   "mail.offer.price": "{price} a month, not {listPrice}, if you start by {endsOn}",
   "mail.offer.plain": "{price} a month, everything included",
   // The launch's three deadline mails; `{endsAt}` is `mail.deadline.endsAt`, and the places lines are read at send.
   "mail.deadline.endsAt": "{endsOn}, 23:59 UTC",
   "mail.deadline.open.subject": "{price}, not {listPrice}, until {endsOn}",
-  "mail.deadline.open.body.1": "We write up to {weekPages} pages a week for {domain} and put them live.",
+  "mail.deadline.open.body.1": "We write up to {weekPages} new pages a week for {domain} and put them live.",
   "mail.deadline.open.body.3": "The first {places} to start get four founder bonuses.",
   "mail.deadline.three.subject": "3 days left for {price}",
   "mail.deadline.three.preheader": "Ends {endsAt}. After that, {price} never comes back.",
@@ -211,9 +211,9 @@ export const OFFER_COPY = Object.freeze({
   "mail.note.page.heading": "Your Page Is Written, Not Live",
   "mail.note.page.reason": "Buyers search “{search}” {volume} times a month. No page of yours answers it.",
   "mail.note.page.reason.unmeasured": "No page of yours answers “{search}”. This one does.",
-  "mail.note.page.after": "Start now and we put it live, plus up to {weekPages} pages a week.",
+  "mail.note.page.after": "Start now and we put it live, plus up to {weekPages} new pages a week.",
   "mail.note.rival.heading": "AI Links {competitor} More Than You",
-  "mail.note.rival.after": "We write pages for these searches, up to {weekPages} pages a week.",
+  "mail.note.rival.after": "We write for these searches: up to {weekPages} new pages a week.",
   "mail.note.missing.heading": "Your Site Is Missing {n} Pages",
   "mail.note.row.weWrite": "We write it",
   "mail.note.last": "This is our last note. You add one line; we do the rest.",

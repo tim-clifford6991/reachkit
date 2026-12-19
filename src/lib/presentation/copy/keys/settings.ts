@@ -419,7 +419,7 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.billing.active": "Active",
   "settings.billing.cancelled": "Cancelled",
   "settings.billing.ended": "Ended",
-  "settings.billing.ended.line": "Your account, site and settings are saved. Start Again and we publish up to {weekPages} pages a week, new or updated.",
+  "settings.billing.ended.line": "Your account, site and settings are saved. Start Again and we publish up to {weekPages} new pages a week.",
   "settings.billing.ended.pages": "Your pages go offline on {date}. Start Again before then and they stay live.",
   "settings.billing.ended.pages.past": "Your pages went offline on {date}. Start Again and they come back.",
   "settings.billing.start": "Start Again for {price}",
