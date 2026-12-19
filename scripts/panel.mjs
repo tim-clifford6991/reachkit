@@ -17,6 +17,7 @@
 //   npm run panel -- --score pages.json --list              # the numbered links the owner marks good or bad
 //   npm run panel -- --score pages.json --env-file ../../.env.local --marks marks.txt   # the scorecard, judge up to 40¢
 //   npm run panel -- --score pages.json --no-judge          # the four counted questions only: 0¢, no key
+//   npm run panel -- --same-question                        # the one same-question judgement over its kept answers: 0¢
 //
 // `--score` is `scripts/panel/score.ts`: no database, no row written.
 //
@@ -51,6 +52,7 @@ const flag = (name, fallback) => {
 
 async function main() {
   if (argv.includes("--select") || argv.includes("--score")) return scorecard();
+  if (argv.includes("--same-question")) return sameQuestion();
   const capCents = Number(flag("--cap-cents", "100"));
   if (!(capCents > 0)) throw new Error("--cap-cents takes a number of cents above 0.");
   const date = flag("--date", new Date().toISOString().slice(0, 10));
@@ -68,6 +70,19 @@ async function main() {
   } finally {
     await close();
     if (!options.recheck && !argv.includes("--keep")) substrateDown(ROOT);
+  }
+}
+
+async function sameQuestion() {
+  const live = argv.includes("--live");
+  bindings(null);
+  if (live) Object.assign(process.env, vendorKeys(path.resolve(ROOT, flag("--env-file", ".env.local"))));
+  const { module: replay, close } = await loadTs(ROOT, "/scripts/panel/same-question.ts");
+  try {
+    const sites = (flag("--sites", "") ?? "").split(",").filter(Boolean);
+    return await replay.main({ live, sites: sites.length > 0 ? sites : replay.SITES, capCents: Number(flag("--cap-cents", "5")), asks: Number(flag("--asks", "2")) });
+  } finally {
+    await close();
   }
 }
 
