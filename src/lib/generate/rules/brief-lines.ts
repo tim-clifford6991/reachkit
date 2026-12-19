@@ -70,7 +70,6 @@ export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => strin
   title: (a) => {
     const rule = a.titleRule;
     if (rule === undefined) return null;
-    const dated = (TITLE.yearTypes as readonly string[]).includes(a.pack.type);
     const words = languagePack(a.pack.locale?.language ?? "en").title;
     return [
       `${TITLE.chars.min} to ${TITLE.chars.max} characters, counted, spaces included: write ${TITLE.aim.min} to ${TITLE.aim.max}, which is eight to ten words. A title of ${TITLE.chars.max + 1} or more is thrown away, so make the first of the titles the shortest that holds these rules. It states what this page promises the reader, in the buyer's words. Never the search with a number or a price appended.`,
@@ -80,7 +79,7 @@ export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => strin
       "A figure beside a product's name is one that product's own pages state, or the business's own where the title names the business too; state no figure that belongs to another.",
       "`titles` are titles code has checked against every one of these rules: propose better ones that hold them all, or these as they are.",
       rule.asks ? "The search is a question, so it may be that question; a statement that answers it is as good." : "It is a statement that answers the search, never a question: the search is not one.",
-      dated ? "It may carry `year`, in brackets or before a colon, never as its last word, and no other year." : "It carries no year.",
+      "It carries no year.",
       `Never ${words.banned.map((phrase) => `"${phrase}"`).join(", ")}, a filler verb or stock phrase like ${words.tropeSamples.map((phrase) => `"${phrase}"`).join(", ")}, two things joined by "and" after "How to", a square bracket, a pipe, or the same word twice.`,
       "It does not read like the title of any page in `pack.pages`.",
       ...(rule.hot === true ? [`This page stays live for years: its title never says ${words.news.slice(0, -1).join(", ")} or ${words.news.at(-1)}.`] : []),

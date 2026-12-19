@@ -42,7 +42,7 @@ describe("German templates", () => {
   it("an English page keeps the templates' own formulas and gets no added rule", () => {
     expect(titleFormulas("listicle", "en")).toBeNull();
     expect(languageRules("en")).toEqual([]);
-    expect(TEMPLATES.listicle.titles[0]).toBe("{N} best {term} for {audience} ({year})");
+    expect(TEMPLATES.listicle.titles[0]).toBe("{N} best {term} for {audience}");
   });
 
   it("no template, in any language, asks the writer for a slug: the address is code's (issue 1545)", () => {
@@ -87,8 +87,8 @@ describe("German templates", () => {
 
 describe("the title check on a German page (D51, in German)", () => {
   it("passes German titles that follow the formulas", () => {
-    expect(titleFaults("Die 5 besten Bäckereien in Düsseldorf für Familien (2026)", rule({ terms: ["bäckereien düsseldorf"] }))).toEqual([]);
-    expect(titleFaults("Terbuyken vs. Kamps (2026): 5 Brote im Preisvergleich", rule({ terms: ["terbuyken vs kamps"] }))).toEqual([]);
+    expect(titleFaults("Die 5 besten Bäckereien in Düsseldorf für Familien", rule({ terms: ["bäckereien düsseldorf"] }))).toEqual([]);
+    expect(titleFaults("Terbuyken vs. Kamps: 5 Brote im Preisvergleich", rule({ terms: ["terbuyken vs kamps"] }))).toEqual([]);
     expect(titleFaults("Was kostet eine Hochzeitstorte in Düsseldorf?", rule({ type: "qa", terms: ["was kostet eine hochzeitstorte"], asks: true }))).toEqual([]);
   });
 

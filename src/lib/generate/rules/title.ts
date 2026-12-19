@@ -1,6 +1,6 @@
 // SPEC §7 — the stage-4 `title` check. A page's `<title>` is its search form and its H1 is the same words. Code holds
 // the title to its length (fitted, never a stop), the search's wording near its head, one specific the pack holds, a
-// question only where the search is one, the year's place, no banned pattern, not another page's title, the business on
+// question only where the search is one, no year, no banned pattern, not another page's title, the business on
 // a page that compares products, an H1 that is the title, and a meta description that is there at all.
 //
 // A planned title (a kept angle's, or an update's live page's) stands, held only to its figures: one beside a rival no
@@ -15,7 +15,7 @@
 //     issues or chapters, aside), a price, "free" where the pack says it, an engine's name, on a comparison a rival
 //     the pack names, the place served. A name the search carries, a question or an audience is none. It is tried
 //     for and never stops a page on its own.
-//   * **A question** opens as one ("How to", "What is") or carries a "?". **A bare tail** ends on the year unbracketed.
+//   * **A question** opens as one ("How to", "What is") or carries a "?".
 //   * **A word repeated** has three letters or more, filler aside. **A banned pattern** the search carries is the
 //     searcher's own word, no trope. **Token overlap** is the two titles' Jaccard share, as `./similarity.ts` reads a page.
 //   * **The count:** a bare whole number among the first three words ("Top 5 …") is the options the page counts, an
@@ -81,7 +81,7 @@ export interface TitleRuleInputs {
   holds: string;
   /** The row was planned with this title, which stands. */
   planned?: true;
-  /** The current year. */
+  /** The page's own year, which its description may state. */
   year: number;
   /** Every title the site has published or planned. */
   titles: readonly string[];
@@ -105,6 +105,14 @@ export interface TitleRuleInputs {
 
 const YEAR_RE = /\b(?:19|20)\d\d\b/g;
 const WORD_RE = /[\p{L}\p{N}]+/gu;
+/** A year that will read stale: never a price, a size ("2000 sq ft") or a date in history ("before 1978"). */
+const DATED = "(?<![$€£¥]\\s?)\\b20[1-4]\\d\\b";
+export const carriesYear = (title: string): boolean => new RegExp(DATED).test(title);
+/** A search or title without its one year, with the brackets or the "in" that held it; as it is where a year is its meaning ("2025 vs 2026", "since 2019"). */
+export function undated(text: string): string {
+  if ((text.match(new RegExp(DATED, "g")) ?? []).length !== 1 || new RegExp(`\\b(?:since|before|after|by|until|seit|vor|nach|bis)\\s+${DATED}`, "i").test(text)) return text;
+  return text.replace(new RegExp(`\\([^()]*${DATED}[^()]*\\)|(?:(?<!\\S)(?:in|for|of|im jahr|für)\\s+)?${DATED}`, "i"), " ").replace(/\s+(?=[\s:,?]|$)/g, "").trim();
+}
 
 const languageOf = (a: Pick<TitleRuleInputs, "language">): Language => a.language ?? "en";
 
@@ -143,7 +151,7 @@ const subjectOf = (text: string, language: Language = "en"): string[] => {
 
 /** A term's subject without the words that only rank it ("most", "leading"); all of it where that leaves nothing. */
 const askedOf = (term: string, language: Language): string[] =>
-  [subjectOf(term.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:${languagePack(language).title.ranking})(?![\\p{L}\\p{N}])`, "giu"), " "), language), subjectOf(term, language)].find((words) => words.length > 0) ?? [];
+  [subjectOf(undated(term).replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:${languagePack(language).title.ranking})(?![\\p{L}\\p{N}])`, "giu"), " "), language), subjectOf(undated(term), language)].find((words) => words.length > 0) ?? [];
 /** A question's opening words, which a title that answers it keeps: a yes/no search's verb and subject ("can chatgpt"), a definition's "what is". */
 const questionLead = (search: string, language: Language): string[] => {
   const text = search.trim().toLowerCase(), pack = languagePack(language), defined = new RegExp(`^(?:${pack.shapes.informationalStart})(?![\\p{L}\\p{N}])`, "u").exec(text)?.[0] ?? "";
@@ -237,13 +245,6 @@ export function asksQuestion(text: string, language: Language = "en"): boolean {
   return text.includes("?") || wordsPattern(languagePack(language).title.asksStart, true).test(text.trim());
 }
 
-function yearMisplaced(title: string, a: TitleRuleInputs): boolean {
-  const years = title.match(YEAR_RE) ?? [];
-  if (years.length === 0) return false;
-  if (!(TITLE.yearTypes as readonly ContentType[]).includes(a.type)) return true;
-  return years.some((year) => Number(year) !== a.year) || /(?:19|20)\d\d$/.test(title.trim());
-}
-
 function hasBanned(title: string, a: Pick<TitleRuleInputs, "terms" | "language" | "hot">): boolean {
   const language = languageOf(a);
   const pack = languagePack(language);
@@ -296,12 +297,13 @@ function sellsOffering(title: string, search: string, offering: Parameters<typeo
   return offering !== undefined && (narrowed || (offering.brand !== "" && added.includes(offering.brand)) || added.filter((word) => said.includes(word)).length >= 2 || (added.length > 0 && added.every((word) => said.includes(word))));
 }
 /** What a planned angle's title fails of the writer's own wording rules: the lead, the banned phrases, tropes and a word
- *  or name said twice, a price lead, a claim joined on with or without a break. The planner keeps only a title the
+ *  or name said twice, a year, a price lead, a claim joined on with or without a break. The planner keeps only a title the
  *  writer would keep. */
 export function plannedTitleFaults(title: string, search: string, language: Language = "en", offering?: { brand: string; says: readonly string[]; common: readonly string[]; audience?: readonly string[] }): TitleFault[] {
   const faults: (TitleFault | false)[] = [
     leadsWith(title, search, language) === false && "term",
     (hasBanned(title, { terms: [search], language }) || nameTwice(title, search)) && "banned",
+    carriesYear(title) && "year",
     priceLed(title, search) && "promise_figure",
     (appendsClaim(title, search) || runsOnClaim(title, search, language) || sellsOffering(title, search, offering, language)) && "claim",
   ];
@@ -352,7 +354,7 @@ function wordingFaults(title: string, a: TitleRuleInputs): TitleFault[] {
     led.length > 0 && !led.includes(true) && "term",
     !hasSpecific(title, a) && "specific",
     !a.asks && asksQuestion(title, language) && "question",
-    yearMisplaced(title, a) && "year",
+    carriesYear(title) && "year",
     hasBanned(title, a) && "banned",
     closestTitle(title, a.titles) !== null && "overlap",
     counted !== null && (a.options === undefined ? a.counts?.includes(counted) === false : counted !== a.options) && "count",
@@ -498,9 +500,7 @@ export function titleNotes(title: string, a: TitleRuleInputs, faults: readonly T
     term: `title: one of these searches must start within its first ${TITLE.headChars} characters, in the searcher's own words: ${a.terms.map((term) => `"${term}"`).join(", ")}`,
     specific: "title: it must carry one specific that `pack` holds — a number, a price or a measured result stated there, an AI engine's name, a rival's name, or the place the business serves, one the search does not already name; a question or an audience is not one",
     question: "title: the search is not a question, so the title is a statement that answers it — not \"How to\", \"What is\" or a question mark",
-    year: (TITLE.yearTypes as readonly ContentType[]).includes(a.type)
-      ? `title: the only year it may carry is ${a.year}, in brackets or before a colon, never as its last word`
-      : "title: a page of this type carries no year in its title",
+    year: "title: it carries no year",
     banned: `title: it must not use ${pack.title.banned.map((phrase) => `"${phrase}"`).join(", ")}, a filler verb or stock phrase like ${pack.title.tropeSamples.map((phrase) => `"${phrase}"`).join(", ")}, two things joined by "and" after "How to", a square bracket, a pipe, or the same word twice${twice === null ? "" : `; it says "${twice}" twice, so say it once`}`,
     overlap: `title: it reads almost the same as this site's page "${close ?? ""}"; lead with what this page has that one does not`,
     count:
