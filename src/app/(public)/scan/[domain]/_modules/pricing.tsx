@@ -1,4 +1,4 @@
-// The one offer card (boards OfferCard, OfferCardStates), on the report and on `/pricing`; only where Start goes differs.
+// The one offer card (boards OfferCard, OfferCardStates), on the report, `/pricing` and How it works; only where Start goes differs.
 //
 // The sale's name, what we do in four tiles, the founder bonuses while places are left, then the price panel, the one part
 // that changes by phase. Every phase is written on the server and the browser's clock picks one, so the card turns at a
@@ -9,7 +9,7 @@
 import type React from "react";
 import { Suspense } from "react";
 import { CircleCheck, Gift, ShieldCheck } from "lucide-react";
-import { FOUNDING_ENDS_AT, OFFER_CHECKIN_DAYS, OFFER_VIDEO_DAYS, PRICE_BOOK, TRACKED_PROMPTS } from "@/lib/config/constants";
+import { FOUNDING_ENDS_AT, OFFER_CHECKIN_DAYS, OFFER_VIDEO_DAYS, PRICE_BOOK } from "@/lib/config/constants";
 import { LEFT_SLOT, SALES, offerSlots, type Phase } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
@@ -58,7 +58,7 @@ const BONUSES = ["offer.bonus.call", "offer.bonus.video", "offer.bonus.checkins"
 
 const workSlots = () => ({
   weekPages: HOW_FACTS.weekPages,
-  answers: TRACKED_PROMPTS.PANEL * TRACKED_PROMPTS.ENGINES,
+  answers: HOW_FACTS.answers,
   searches: PRICE_BOOK.RANKED_PAID_ROWS,
   competitors: HOW_FACTS.rivals,
 });
@@ -221,34 +221,17 @@ const ScanFirst = (p: { href?: string }): React.ReactNode =>
 /** The landing's price heading turns with its band in the browser, so the static page never shows two prices. */
 export const PriceHeading = (): React.JSX.Element => phased((arm) => copy("landing.price.heading", slotsOf(arm)));
 
-/** The price band: in a sale its name, the price block, the lock and the clock, and the launch places; standing, the plain price.
- *  Given `startAction`, Start follows with the money back and `scanFirst`'s link under it. */
-export function PriceBand(p: { startAction?: () => Promise<void>; scanFirst?: string } = {}): React.JSX.Element {
+/** The price band: in a sale its name, the price block, the lock and the clock, and the launch places; standing, the plain price. */
+export function PriceBand(): React.JSX.Element {
   return phased((arm) => {
     const s = slotsOf(arm);
-    const start = p.startAction ? (
-      <>
-        <form action={p.startAction}>
-          <StartButton label={copy("offer.start.priced", s)} className="btn-lg h-auto min-h-12 py-3 text-balance" submit />
-        </form>
-        <Guarantee />
-        <ScanFirst href={p.scanFirst} />
-      </>
-    ) : null;
-    if (arm.ends === null || arm.name === null)
-      return (
-        <div className="flex flex-col gap-4">
-          <PlainPrice s={s} />
-          {start}
-        </div>
-      );
+    if (arm.ends === null || arm.name === null) return <PlainPrice s={s} />;
     return (
       <div className="flex flex-col gap-4">
         <span className="badge badge-soft badge-primary">{copy(arm.name, s)}</span>
         <SalePrice s={s} />
         <SaleClock ends={arm.ends} s={s} line={copy("offer.locked.never", s)} />
         {arm.phase === "launch" ? <Places s={s} /> : null}
-        {start}
       </div>
     );
   });

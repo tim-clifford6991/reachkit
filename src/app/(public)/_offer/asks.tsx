@@ -33,7 +33,7 @@ const BANDS = [
 type Offer = { offer?: string };
 
 /** Start, with the day's price; `data-ask` hides the offer bar while it is on screen. */
-function Start(p: Offer & { className?: string }): React.JSX.Element {
+export function Start(p: Offer & { className?: string }): React.JSX.Element {
   return (
     <Link href={p.offer ?? OFFER_HREF} prefetch={false} data-ask className={`btn btn-lg ${p.className ?? "btn-primary"}`}>
       {phased((arm) => copy("offer.start.priced", slotsOf(arm)))}
@@ -160,10 +160,11 @@ export function OfferStrip(p: Offer): React.JSX.Element {
   });
 }
 
-/** The visitor's own score as the question, its ring whole so it never reads as a score. */
-export function ScoreTeaser(p: Offer): React.JSX.Element {
+/** The visitor's own score as the question, its ring whole so it never reads as a score. A page that also draws
+ *  Two Doors gives this its own `id`, so `#start` names one field. */
+export function ScoreTeaser(p: Offer & { id?: string }): React.JSX.Element {
   return (
-    <section id={START_ID} className="card bg-base-200 scroll-mt-20">
+    <section id={p.id ?? START_ID} className="card bg-base-200 scroll-mt-20">
       <div className="card-body grid grid-cols-1 items-center gap-8 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col items-start gap-3">
           <span aria-hidden className="radial-progress text-primary text-4xl font-bold after:hidden" style={{ "--value": 100, "--size": "6rem", "--thickness": "8px" } as React.CSSProperties}>
