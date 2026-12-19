@@ -71,7 +71,7 @@ export function Clock(p: { ends: number; second: number | null; units: ClockUnit
         return (
           <span key={i} className={`rounded-md px-1.5 py-0.5 tabular-nums ${p.chip}`}>
             {/* Two figures wide in both states, so the figures arriving move nothing. */}
-            <span className="inline-block w-[2ch] text-end">{value === undefined ? "--" : String(value).padStart(2, "0")}</span>
+            <span data-seconds={i === 3 || undefined} className="inline-block w-[2ch] text-end">{value === undefined ? "--" : String(value).padStart(2, "0")}</span>
             {unit}
           </span>
         );

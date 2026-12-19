@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal, useFormStatus } from "react-dom";
 import { usePathname } from "next/navigation";
 import { Clock4 } from "lucide-react";
+import { move } from "@/ui/motion";
 import { LAST_HOURS_MS, phaseAt, type Phase } from "@/lib/account/offer/launch";
 import { ToField } from "../../../_chrome/HeaderArm";
 import { Clock, useSecond, type ClockUnits } from "../../../_chrome/launch-leaf";
@@ -76,6 +77,7 @@ export function OfferBar(p: {
   const [at, setAt] = useState<{ body: HTMLElement; refused: CheckoutRefusal | null } | null>(null);
   const [shown, setShown] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
+  const slid = useRef(false);
 
   useEffect(() => {
     // Read on each scroll rather than observed: a Start that hydration or a later step swaps in is counted too.
@@ -117,10 +119,15 @@ export function OfferBar(p: {
       if (el.offsetHeight > was) root.style.setProperty("--offer-bar-h", `${el.offsetHeight}px`);
     };
     grow();
+    // Once a visit, before the first paint that shows it; every later show is instant.
+    if (shown && p.pinned !== true && !slid.current) {
+      slid.current = true;
+      move(el, { translate: ["0 100%", "0 0"] }, { duration: 600 });
+    }
     const sized = new ResizeObserver(grow);
     sized.observe(el);
     return () => sized.disconnect();
-  }, [at, shown]);
+  }, [at, shown, p.pinned]);
 
   const arm = p.arms[phaseAt(new Date(second === null ? p.builtAt : second * 1000)).phase];
   const sale = arm.sale;

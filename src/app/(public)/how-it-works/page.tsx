@@ -39,7 +39,7 @@ const CHECKOUT_TEST_ID = "how-checkout";
 const OFFER = "#offer";
 const SCORE_ID = "score";
 
-const INNER = "mx-auto w-full max-w-6xl px-4";
+const INNER = "rise mx-auto w-full max-w-6xl px-4";
 const LABEL = "text-xs font-semibold uppercase tracking-wide text-primary";
 const BODY = "text-base-content/70";
 const FIRST_WEEK = { week: 1 };

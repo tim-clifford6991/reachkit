@@ -172,9 +172,10 @@ body {
  *   tab underline, chevron          250ms — below
  *   screen enter                    600ms — `animate-rise`, 60ms apart
  *   chart draw                      1.4s  — `SERIES_DRAW` in `src/ui/motion.ts`
- *   the report's score ring         1.4s  — `animate-ring`, the same draw
+ *   the Score Teaser's ring         1.4s  — `animate-ring`, the same draw
  *   *Live* / *Your review* dot      2.4s  — `animate-beacon`
  *   the landing's logo band         5s a site, linear — `animate-logos`
+ *   the public pages' asks, bar, clock and sections — `(public)/_chrome/Motion.tsx`
  *
  * Under `prefers-reduced-motion: reduce` nothing moves: the rule at the end
  * turns every animation and transition off, `animate-rise` holds nothing back once

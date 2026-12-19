@@ -377,7 +377,7 @@ export default async function ScansPage(props: {
           </div>
         </section>
 
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 pb-12 max-lg:order-1">
+        <div className="rise mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 pb-12 max-lg:order-1">
           <Compare variant="scans" />
           <OfferStrip />
           <PurpleBand variant="scans" />

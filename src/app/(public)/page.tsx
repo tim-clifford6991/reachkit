@@ -44,7 +44,7 @@ const SCORE_ID = "score";
 const OFFER = "#offer";
 
 const SECTION = "border-t border-base-300 py-16 lg:py-24 scroll-mt-16";
-const INNER = "mx-auto w-full max-w-6xl px-4";
+const INNER = "rise mx-auto w-full max-w-6xl px-4";
 const LABEL = "text-sm font-semibold uppercase tracking-wide text-primary";
 const BODY = "text-base-content/70";
 

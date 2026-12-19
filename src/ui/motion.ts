@@ -1,10 +1,17 @@
 /// <reference types="react/canary" />
-// The motion layer's two pieces that are not CSS (owner, 2026-09-24,
+// The motion layer's pieces that are not CSS (owner, 2026-09-24,
 // #1059 · #1065). `docs/DESIGN.md`, *The calm layer*, "Motion": one easing,
 // `cubic-bezier(.2,.7,.2,1)`, and under `prefers-reduced-motion` nothing
 // moves and the final state is drawn. The easing and the other timings are
-// Tailwind theme values in `tailwind.css`; these two are read by React.
+// Tailwind theme values in `tailwind.css`; these are read by React and scripts.
 import * as React from "react";
+
+/** Whether the reader asked for no motion; a script's animation is not reached by the rule in `tailwind.css`. */
+export const still = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Runs `frames` on the one easing, or nothing where the reader asked for no motion. */
+export const move = (el: Element, frames: PropertyIndexedKeyframes, timing: KeyframeAnimationOptions): Animation | null =>
+  still() ? null : el.animate(frames, { easing: getComputedStyle(el).getPropertyValue("--ease-calm"), ...timing });
 
 /**
  * How every Recharts series draws: once, in 1.4s, on the one easing — and
