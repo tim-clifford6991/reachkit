@@ -21,12 +21,14 @@
 // here, because the full stops a reader pauses on are copy.
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { SITE_CHECK_TITLE } from "@/lib/presentation/site-issues";
+import { pageTypeWord } from "@/lib/presentation/page-type";
+import type { ContentType } from "@/lib/opportunities/content-type";
 import type { PlanReason } from "@/lib/opportunities/types";
 import { whyOf } from "@/lib/opportunities/why";
 import { writtenLine } from "../_shell/written";
 import { cardDate, dayNumber, weekdayShort, type DayKey } from "./dates";
 import type { EmptyCause } from "./empty";
-import { dayStateOf, type DayCell } from "./month";
+import { dayStateOf, type DayCell, type PageOnDay } from "./month";
 import type { StageFilter } from "./stages";
 
 /**
@@ -125,16 +127,30 @@ export function cardLineFor(cell: DayCell, filter: StageFilter): string | null {
   return short ?? horizonShortFor(cell);
 }
 
-/** A day's state line: a page that became an update says so; a day with no page names the day the customer stopped,
- *  a past day what became of it, else the week's first skip. */
+/** The type a page's chip says; `new` where none is stored. */
+export const typeOf = (page: PageOnDay): ContentType | "new" => (page.update ? "update" : (page.type ?? "new"));
+/** The chip itself, on This Week and Overview alike. */
+export const chipOf = (page: PageOnDay): string => (typeOf(page) === "new" ? copy("calendar.chip.new") : pageTypeWord(typeOf(page) as ContentType)!);
+
+/** The two lines that name the page an address leads to now. */
+export const LED_TO = { merged: "calendar.day.merged.line", moved: "calendar.day.moved-address.line" } as const;
+
+/** "Mon 23", a day as a state line names it. */
+const named = (day: DayKey): string => `${weekdayShort(day)} ${dayNumber(day)}`;
+
+/** A day's state line: where a page moved, merged or rolled back lives now; that a page became an update; who took a
+ *  page off its day and when; what became of a past day; else the week's first skip. */
 export function stateLineOf(cell: DayCell, firstSkip: boolean): string | null {
+  const ended = cell.page?.ended ?? cell.ended;
+  if (ended !== undefined && "into" in ended && ended.kind !== "version")
+    return ended.kind === "restored" ? copy("calendar.day.restored.line", { day: named(ended.on) }) : copy(LED_TO[ended.kind], { title: ended.into.title });
   if (cell.page !== null) {
     const moved = cell.page.moved?.from as DayKey | undefined;
-    return cell.page.becameUpdate === true ? copy("calendar.day.became-update") : moved === undefined ? null : copy("calendar.day.moved", { day: `${weekdayShort(moved)} ${dayNumber(moved)}` });
+    return cell.page.becameUpdate === true ? copy("calendar.day.became-update") : moved === undefined ? null : copy("calendar.day.moved", { day: named(moved) });
   }
-  const past = cell.when === "past" ? dayStateOf(cell) : null;
-  if (past === "skipped") return copy("calendar.day.past.none.line");
-  // "by you" only where the customer's own move stopped it.
-  if (cell.empty?.cause === "page_cannot_go_live" || past === "stopped") return copy(cell.stoppedByYou === true ? "calendar.day.stopped.line" : "calendar.day.stopped.line.system", { day: `${weekdayShort(cell.day)} ${dayNumber(cell.day)}` });
+  const cause = cell.empty?.cause;
+  if (cause === "page_cannot_go_live" && ended !== undefined) return copy(ended.kind === "stopped" ? "calendar.day.stopped.line" : "calendar.day.withdrawn.line", { day: named(ended.on) });
+  if (cell.when === "past" && dayStateOf(cell) === "skipped") return copy(cause === "page_held" ? "calendar.day.held.line" : "calendar.day.past.none.line");
+  if (cause === "page_cannot_go_live") return copy("calendar.empty.page-cannot-go-live");
   return firstSkip ? copy("calendar.day.skipped.line") : null;
 }

@@ -25,6 +25,7 @@ export function PlanHead(p: { words: ScreenHead | null }): React.JSX.Element {
               {w.line}
             </p>
           )}
+          {w.mix === null ? null : <p className="min-w-0 text-sm text-base-content/70 wrap-anywhere" data-testid="plan-week-mix">{w.mix}</p>}
           {w.paused === null ? null : <p className="min-w-0 text-sm wrap-anywhere" data-testid="plan-head-paused">{w.paused}</p>}
         </>
       )}

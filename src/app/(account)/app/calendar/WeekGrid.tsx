@@ -39,7 +39,7 @@ function DayRow(p: { card: CardModel; selected: boolean; onSelect: (day: DayKey)
           <span className="num text-xs font-semibold whitespace-nowrap" data-testid="cell-date">
             {card.dayLabel}
           </span>
-          {card.kind === null ? null : <KindChip update={card.kind === "update"} {...(card.chip === null ? {} : { label: card.chip })} words={p.words} />}
+          {card.chip === null ? null : <KindChip update={card.kind === "update"} label={card.chip} />}
           <span className="ms-auto">
             <DayStateBadge cell={card.cell} filter={ALL} words={p.words} />
           </span>

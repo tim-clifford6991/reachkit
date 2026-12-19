@@ -11,7 +11,7 @@ export const SOURCES_KEYS = [
   "calendar.sources.filter.site", "calendar.sources.filter.public", "calendar.sources.close",
 ] as const;
 export type SourcesWords = Words<(typeof SOURCES_KEYS)[number]>;
-const DAY_KEYS = ["calendar.card.update", "calendar.chip.new", ...Object.values(DAY_STATE_COPY_KEY)] as const;
+const DAY_KEYS = Object.values(DAY_STATE_COPY_KEY);
 export const dayWords = () => wordsOf(DAY_KEYS);
 export type DayWords = ReturnType<typeof dayWords>;
 export const calendarWords = () =>

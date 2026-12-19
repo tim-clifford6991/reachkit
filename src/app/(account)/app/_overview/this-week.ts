@@ -2,7 +2,7 @@
 // from `(tabs)/page.tsx`: Plan's modules reach the market's, and Overview's own
 // graph holds no vendor client.
 import type { DayKey } from "../calendar/dates";
-import { dayStateOf, pagesThisWeek, pagesToComeThisWeek, type WeekModel } from "../calendar/month";
+import { dayStateOf, nothingToWrite, pagesThisWeek, pagesToComeThisWeek, type WeekModel } from "../calendar/month";
 import { waitsToGoLive } from "../calendar/week-screen";
 import type { WeekDay, WeekList } from "./ThisWeek";
 
@@ -23,7 +23,7 @@ export function weekListOf(week: WeekModel, time: string | null = null, checks: 
   return {
     timeZone: week.timeZone,
     today: week.today,
-    skippedToday: today !== undefined && dayStateOf(today) === "skipped",
+    skippedToday: today !== undefined && nothingToWrite(today),
     pages: pagesThisWeek(week),
     coming: pagesToComeThisWeek(week),
     live: week.cells.filter((cell) => dayStateOf(cell) === "live").length,

@@ -140,11 +140,14 @@ export interface DraftOnDay {
   plan?: { reason: PlanReason | null; evidence: Evidence };
   /** When work on the day began: the day job's stamp, else the draft's insert. */
   startedAt?: Date | null;
-  /** The customer took the page off its day, by a transition they made. */
-  stoppedByYou?: boolean;
+  /** How the page left its day, where it did. */
+  ended?: DayEnd;
   /** A planned page's `/veto` path, signed on the server for the signed-in site: the stop the Monday mail links. */
   stopHref?: string;
 }
+
+/** `publish/record`'s end, on the site-local day it happened; `into` is the page live in its place. */
+export type DayEnd = { on: DayKey } & ({ kind: "stopped" | "withdrawn" } | { kind: "merged" | "moved" | "restored" | "version"; into: { title: string; url: string } });
 
 export interface PageOnDay extends DraftOnDay {
   /** Never optional and never derived twice — `STAGE_OF` is the one table
@@ -180,8 +183,8 @@ export interface DayCell {
    *  after the horizon that holds no written page (issue 857). */
   page: PageOnDay | null;
   empty: EmptyAccount | null;
-  /** A stopped day whose stop the customer made. */
-  stoppedByYou?: boolean;
+  /** How the day's page left it, where nothing is live in its place. */
+  ended?: DayEnd;
 }
 
 export interface MonthModel {
@@ -331,13 +334,14 @@ export function assembleMonth(facts: CalendarFacts, month: MonthKey, planEnd?: D
       found !== undefined && ((when === "after" && found.draftId === null) || (when === "past" && found.state === "planned" && found.startedAt == null))
         ? undefined
         : found;
-    const stage = draft === undefined ? null : stageOf(draft, facts.now);
+    // A page moved, merged or rolled back is live: its address leads to the page in its place.
+    const stage = draft === undefined ? null : draft.ended !== undefined && "into" in draft.ended ? "live" : stageOf(draft, facts.now);
     if (draft !== undefined && stage !== null) {
       return { ...base, page: { ...draft, stage }, empty: null };
     }
     const dayFacts = emptyFactsFor(day, facts, draft);
     const empty = when === "past" ? pastAccount(dayFacts) : when === "plan" ? accountFor(dayFacts) : null;
-    return { ...base, page: null, empty, ...(draft?.stoppedByYou === true ? { stoppedByYou: true } : {}) };
+    return { ...base, page: null, empty, ...(draft?.ended === undefined ? {} : { ended: draft.ended }) };
   });
 
   // Each site-wide statement once (issue 857): supply at the calendar's top
@@ -459,9 +463,8 @@ export function cellFor(model: MonthModel, day: DayKey): DayCell | undefined {
 }
 
 /** A day's state, or `null` where its own line says more (a page held, a
- *  day waiting on the customer's fix, a day no commit covers yet). A page someone stopped, and a day ReachKit
- *  stopped, is `stopped`; a day supply had nothing worth writing for is `skipped`. A past day always has one: held
- *  is stopped, and nothing recorded is skipped. */
+ *  day waiting on the customer's fix, a day no commit covers yet). Only a page the customer stopped or took down is
+ *  `stopped`; a day ReachKit left empty is `skipped`, and so is every other past day. */
 export function dayStateOf(cell: DayCell): DayState | null {
   if (cell.page !== null) {
     // A day whose write has started reads as being written, with or without its draft row yet.
@@ -472,7 +475,10 @@ export function dayStateOf(cell: DayCell): DayState | null {
   const cause = cell.empty?.cause;
   if (cause === "page_set_aside") return "set_aside";
   const past = cell.when === "past" && cell.inMonth;
-  if (cause === "page_cannot_go_live" || cause === "reachkit_stopped" || (past && cause === "page_held")) return "stopped";
+  if (cause === "page_cannot_go_live") return cell.ended?.kind === "stopped" ? "stopped" : "skipped";
   if (cause === "supply_exhausted" || cause === "supply_unmeasured" || past) return "skipped";
   return null;
 }
+
+/** A skipped day supply left empty, never one whose page was taken down. */
+export const nothingToWrite = (cell: DayCell): boolean => dayStateOf(cell) === "skipped" && cell.empty?.cause !== "page_cannot_go_live";
