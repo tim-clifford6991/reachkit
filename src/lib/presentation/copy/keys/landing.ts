@@ -77,7 +77,7 @@ export const LANDING_COPY = Object.freeze({
   "landing.road.3.line": "Edit it, stop it, or do nothing.",
   "landing.road.4": "Live",
   "landing.road.4.line": "On your own web address. We tell Google.",
-  "landing.road.foot": "A page that fails on facts, honesty, spam or repeats never goes live.",
+  "landing.road.foot": "A page that fails on facts, honesty or spam never goes live.",
   "landing.faq.apps.q": "Which AI apps does it cover?",
   "landing.faq.apps.a": "Every AI app can read your pages. We track Google’s AI and ChatGPT every week.",
   "landing.faq.true.q": "Will it make things up about my business?",

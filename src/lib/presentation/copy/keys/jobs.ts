@@ -68,7 +68,7 @@ export const JOBS_COPY = Object.freeze({
   "job.true.title": "No Invented Prices or Reviews",
   "job.true.1": "Every number is traced to its source.",
   "job.true.2": "Pages use facts from your site, your answers and linked public sources.",
-  "job.true.3": "A page that fails on facts, honesty, spam or repeats never goes live.",
+  "job.true.3": "A page that fails on facts, honesty or spam never goes live.",
   "job.true.more.1": "Each page draws on up to {siteFacts} facts about your business.",
   "job.true.more.2": "It can add up to {marketFacts} facts from public sources.",
   "job.true.more.3": "Up to {checks} checks run before a page goes live.",
