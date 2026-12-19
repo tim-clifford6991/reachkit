@@ -60,7 +60,7 @@ import { pageRecordFor } from "@/lib/publish/record";
 import { standingAtRead } from "./stage";
 import { readingOf } from "@/lib/measure/page-reading";
 import { readVisits } from "@/lib/publish/reads/visits";
-import { plannedUpdateOf, rewriteWhy } from "./planned";
+import { plannedUpdateOf } from "./planned";
 import { verdict } from "@/lib/opportunities/verdicts/verdict";
 import { takeDownStanding } from "@/lib/publish/take-down/standing";
 import { askedAs, doneWhen } from "../../calendar/store";
@@ -573,7 +573,7 @@ export async function readDraftRow(a: {
     }),
     recordedChecks: recordedChecks(row.rule_failures, readRecordedRun(row.meta)),
     rulesFailed: rulesFailedOf(row.rule_failures),
-    target: rewriteWhy(target, row.meta),
+    target,
     knownCheck,
     timeZone: a.site.timeZone,
     ruleFacts,

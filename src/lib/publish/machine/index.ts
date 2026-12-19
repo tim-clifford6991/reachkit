@@ -227,7 +227,7 @@ export async function machineDraftFor(draftId: string): Promise<MachineDraft | n
   const { data, error } = await publishDb()
     .from<DraftRow>("drafts")
     .select(
-      "id, site_id, state, veto_deadline, approved_at, approved_by, told, transitions, hard_rules_passed, publishable_since, scheduled_for, correction:meta->correction, rewrite:meta->factRewrite, sites(mode, veto_hours, publish_time, timezone)"
+      "id, site_id, state, veto_deadline, approved_at, approved_by, told, transitions, hard_rules_passed, publishable_since, scheduled_for, correction:meta->correction, sites(mode, veto_hours, publish_time, timezone)"
     )
     .eq("id", draftId)
     .single();
