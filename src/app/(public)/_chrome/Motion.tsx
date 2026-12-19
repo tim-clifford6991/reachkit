@@ -38,7 +38,7 @@ export function Motion(): null {
       waiting.delete(el);
       // In the button's own colour, so it shows on the purple band too; added, so the button keeps its own edge.
       const from = getComputedStyle(el).backgroundColor;
-      const run = move(el, { boxShadow: [`0 0 0 0 color-mix(in oklab, ${from} 60%, transparent)`, "0 0 0 16px transparent"] }, { ...PULSE, composite: "add" });
+      const run = move(el, { boxShadow: [`0 0 0 0 ${from}`, "0 0 0 16px transparent"] }, { ...PULSE, composite: "add" });
       if (run === null) return;
       pulsing = { el, run };
       run.onfinish = run.oncancel = () => {
