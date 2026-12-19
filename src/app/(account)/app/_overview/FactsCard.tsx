@@ -48,7 +48,7 @@ function Row(p: { id: string; head: string; source: string | null; pages: number
 function Page(p: { page: Example; children: React.ReactNode }): React.JSX.Element {
   return (
     <section className="flex min-w-0 flex-col gap-2">
-      <h3 className="min-w-0 break-words">
+      <h3 className="min-w-0 text-sm font-semibold break-words">
         <a className="link link-primary" href={p.page.url}>{p.page.title}</a>
       </h3>
       {p.children}
