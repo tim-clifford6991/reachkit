@@ -480,7 +480,7 @@ export const REPORT_COPY = Object.freeze({
   "landing.faq.spam.q": "Is this AI spam?",
   "landing.faq.spam.a": "No. Claude, an AI model, writes each page from your site and linked sources. A page that fails its checks twice never goes live.",
   "landing.faq.approve.q": "Do I have to approve each page?",
-  "landing.faq.approve.a": "No. Each page goes live by itself {hours} hours after it is written. You can edit or stop it first, or do nothing.",
+  "landing.faq.approve.a": "No, every page goes live by itself. You can edit or stop it first.",
   "landing.faq.results.q": "How long until I see results?",
   "landing.faq.results.a": "First pages go live in week 1, once your site is connected. Each Monday email shows what went live and how your pages are doing.",
   "landing.faq.stop.q": "What if I want to stop?",

@@ -24,7 +24,6 @@ import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { PricingCard, REFUSED_IN_QUERY } from "../scan/[domain]/_modules/pricing";
 import { ScanForm } from "../_landing/ScanForm";
 import { scanFormWords } from "../_landing/scan-form-words";
-import { HOW_FACTS as F } from "../_how/facts";
 import { ThreeWays } from "../_how/compare";
 import { Head } from "../_library/head";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
@@ -91,7 +90,7 @@ function questions(): readonly Question[] {
   });
   return [
     landing("trial", Gift),
-    landing("approve", Pen, { hours: F.windowHours }),
+    landing("approve", Pen),
     landing("results", Clock4),
     { q: "landing.faq.stop.q", a: "landing.faq.stop.short", icon: CircleStop },
     landing("any", Store),

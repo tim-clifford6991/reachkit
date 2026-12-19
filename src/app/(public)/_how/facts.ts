@@ -4,18 +4,25 @@
 // `/how-it-works`, `/about` and the landing's *What happens every day* fill
 // their sentences' slots from here, so a figure is never typed into copy:
 // change a constant and the page says the new number.
-import { BATTERY, TRACKED_PROMPTS, VETO, WEEK_PLAN } from "@/lib/config/constants";
+import { BATTERY, PACK, PRICE_BOOK, RESEARCH, SITE_PROFILE, TOO_EARLY_WEEKS, TRACKED_PROMPTS, VETO, WEEK_PLAN } from "@/lib/config/constants";
 import { HARD_RULES } from "@/lib/generate/rules/types";
 
 export const HOW_FACTS = Object.freeze({
   searches: BATTERY.QUESTIONS,
+  shownSearches: PRICE_BOOK.RANKED_PAID_ROWS,
   prompts: TRACKED_PROMPTS.PANEL,
+  answers: TRACKED_PROMPTS.PANEL * TRACKED_PROMPTS.ENGINES,
+  pages: SITE_PROFILE.MAX_PAGES,
   rivals: BATTERY.COMPETITORS_MAX,
   weekPages: WEEK_PLAN.days,
+  spares: WEEK_PLAN.spares,
+  siteFacts: PACK.facts,
+  marketFacts: RESEARCH.briefFacts,
   checks: HARD_RULES.length,
   windowHours: VETO.defaultHours,
-  /** The results on Google's first page. */
-  googleFirstPage: 10,
+  minDays: VETO.minDays,
+  maxDays: VETO.maxDays,
+  stallWeeks: TOO_EARLY_WEEKS,
 });
 
 /** ReachKit's own content site: pages it wrote and published for itself. */

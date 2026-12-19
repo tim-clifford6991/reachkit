@@ -67,4 +67,19 @@ export const LANDING_COPY = Object.freeze({
   // The short Learn close (canvas v36): the price, its lead in bold.
   "library.close.price.lead": "{price} a month.",
   "library.close.price.rest": "One plan. Cancel any time.",
+  /** The road every page takes, and the answers How it works adds. */
+  "landing.road.heading": "Every Page Takes the Same Road",
+  "landing.road.1": "Written",
+  "landing.road.1.line": "From your site, your answers and linked sources.",
+  "landing.road.2": "Checked",
+  "landing.road.2.line": "Up to {checks} checks before it goes live.",
+  "landing.road.3": "Yours to Stop",
+  "landing.road.3.line": "Edit it, stop it, or do nothing.",
+  "landing.road.4": "Live",
+  "landing.road.4.line": "On your own web address. We tell Google.",
+  "landing.road.foot": "A page that fails on facts, honesty, spam or repeats never goes live.",
+  "landing.faq.apps.q": "Which AI apps does it cover?",
+  "landing.faq.apps.a": "Every AI app can read your pages. We track Google’s AI and ChatGPT every week.",
+  "landing.faq.true.q": "Will it make things up about my business?",
+  "landing.faq.true.short": "No. Facts about you come only from your site and from you.",
 }) satisfies CopyPartition;

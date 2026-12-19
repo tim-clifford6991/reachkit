@@ -54,7 +54,7 @@ export function MondayCard(): React.JSX.Element {
             {copy("landing.mail.row", { day: weekDays()[0]!.split(" ")[0]!, time: LIVE_AT })}
           </p>
           <p className="text-sm font-semibold xl:text-base">{page.title}</p>
-          <p className="text-sm">{copy("how.mail.why", { why: mail.why[0] })}</p>
+          <p className="text-sm">{copy("how.mail.why", { why: mail.why })}</p>
           <p className="flex gap-5 text-sm font-semibold">
             <span className="text-warning">{copy("overview.waiting.stop")}</span>
             <span className="text-primary">{copy("how.week.edit")}</span>

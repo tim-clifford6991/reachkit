@@ -11,7 +11,7 @@ export const SPECIMEN_HERO = Object.freeze({
   /** The hour a page goes live, as the day rows show it. */
   liveAt: LIVE_AT,
   /** The hour the Monday email arrives. */
-  mailAt: "8:00 AM",
+  mailAt: "08:00",
 });
 
 export const SPECIMEN_HERO_BUSINESS = EXAMPLE.business;

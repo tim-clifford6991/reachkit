@@ -1,23 +1,17 @@
-// How it works' pictures: each one draws a single example business from
-// `specimen.ts` in daisyUI parts. No sentence lives here; ReachKit's words are `how.*`.
+// How it works' pictures: each one draws Harbor Plumbing from `specimen.ts` in
+// daisyUI parts. No sentence lives here; ReachKit's words are in the copy registry.
 import type React from "react";
 import {
   ArrowDown,
-  ArrowRight,
   Ban,
   Calendar,
-  Check,
-  CircleCheck,
   CircleStop,
   CircleX,
   Clock,
   Eye,
   FileText,
   Globe,
-  Info,
   Link,
-  Lock,
-  MessageSquare,
   Pencil,
   Plug,
   RefreshCw,
@@ -25,17 +19,13 @@ import {
   ShieldCheck,
   Sparkles,
   TrendingUp,
-  X,
   type LucideIcon,
 } from "lucide-react";
 import { WORDPRESS_CONNECT } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
-import { HARD_RULES } from "@/lib/generate/rules/types";
-import { PageSketch } from "@/ui/PageSketch";
 import { Num } from "../scan/[domain]/_address/measured";
 import { HOW_FACTS } from "./facts";
-import { KIND_WORD } from "../scans/kinds";
-import { LIVE_AT, REASON_COPY, weekDays, weekSpan, type Example } from "./specimen";
+import { EXAMPLES, LIVE_AT, weekDays, type Example } from "./specimen";
 
 export const ICON = { size: 16, strokeWidth: 1.75, "aria-hidden": true } as const;
 export const CARD = "card card-border bg-base-100 min-w-0";
@@ -49,293 +39,271 @@ export const SCORE_RING = `${RING_TRACK} text-primary`;
 /** The icon tile a figure opens with. */
 export const ICON_TILE = "rounded-field grid size-9 flex-none place-items-center bg-base-200";
 
-function LiveBadge(p: { at?: string; className?: string }): React.JSX.Element {
+const E = EXAMPLES.plumber;
+/** The day a planned page goes live, the first on Tuesday. */
+const planDay = (i: number): string => weekDays()[i + 1]!;
+
+/** The card every example sits in: what it shows, then what it says under itself. */
+function Card(p: { title: React.ReactNode; foot?: string; children: React.ReactNode }): React.JSX.Element {
   return (
-    <span className={`badge badge-success badge-sm shrink-0 gap-1 ${p.className ?? ""}`}>
-      <CircleCheck size={12} strokeWidth={1.75} aria-hidden />
-      {copy("calendar.stage.live")}
-      {p.at === undefined ? null : <Num>{p.at}</Num>}
-    </span>
+    <figure className={CARD}>
+      <div className="card-body gap-3 p-5 lg:p-6">
+        <p className={LABEL}>{p.title}</p>
+        {p.children}
+        {p.foot === undefined ? null : <p className="text-base-content/70 text-sm">{p.foot}</p>}
+      </div>
+    </figure>
   );
 }
 
-/** `#research`: the business, as ReachKit read it. */
-export function AsWeRead(e: Example): React.JSX.Element {
-  const rows = [
-    ["how.read.name", e.business, copy("how.read.from", { source: e.site })],
-    ["gallery.filter.label", copy(KIND_WORD[e.read.kind]), copy("how.read.whole")],
-    ["how.read.sell", e.read.sell[0], copy("how.read.from", { source: `${e.site}${e.read.sell[1]}` })],
-    ["how.read.buyers", e.read.buyers[0], copy("how.read.from", { source: `${e.site}${e.read.buyers[1]}` })],
-    ["how.read.where", e.read.where[0], copy("how.read.from", { source: `${e.site}${e.read.where[1]}` })],
-    ["how.read.language", e.read.language, copy("how.read.whole")],
-  ] as const;
+const Rows = (p: { children: React.ReactNode }): React.JSX.Element => <ul className="divide-base-300 flex flex-col divide-y">{p.children}</ul>;
+
+/** One line of a card; its badge goes under it below `sm`, so a long search keeps its own line. */
+function Row(p: { name: React.ReactNode; line: React.ReactNode; end: React.ReactNode }): React.JSX.Element {
   return (
-    <figure className={CARD}>
-      <div className="card-body gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className={`${LABEL} flex items-center gap-2`}>
-            <span className="rounded-field bg-primary/10 text-primary grid size-9 flex-none place-items-center">
-              <Globe {...ICON} />
-            </span>
-            {copy("how.read.title")}
-          </p>
-          <span className="badge badge-ghost badge-sm">{copy("how.read.pages", { pages: e.pagesRead })}</span>
-        </div>
-        <div className="relative flex flex-col gap-2">
-          <dl className="divide-base-300 flex flex-col divide-y">
-            {rows.map(([label, value, from]) => (
-              <div key={label} className="grid min-w-0 grid-cols-1 gap-1 py-2 sm:grid-cols-[8rem_minmax(0,1fr)]">
-                <dt className={SMALL}>{copy(label)}</dt>
-                <dd className="flex min-w-0 flex-col">
-                  <span className="text-sm font-semibold">{value}</span>
-                  <span className="num text-base-content/70 flex items-center gap-1 text-xs">
-                    {/* The board turns ArrowRight so "from this source" keeps one icon. */}
-                    <ArrowRight {...SMALL_ICON} className="text-base-content/50 shrink-0 rotate-180" />
-                    {from}
-                  </span>
-                </dd>
-              </div>
-            ))}
-          </dl>
-          {/* Beside the first fact on a wide card, as the board draws it; below the list on a phone. */}
-          <span className="badge badge-outline badge-sm self-end sm:absolute sm:top-2 sm:right-0">
-            <Pencil {...SMALL_ICON} />
-            {copy("how.read.fix")}
-          </span>
-        </div>
-      </div>
-    </figure>
+    <li className="flex min-w-0 flex-col items-start gap-1.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="font-semibold">{p.name}</span>
+        <span className="text-base-content/70 text-sm">{p.line}</span>
+      </span>
+      {p.end}
+    </li>
+  );
+}
+
+const Tag = (p: { tone: string; children: React.ReactNode }): React.JSX.Element => (
+  <span className={`badge badge-soft h-auto shrink-0 py-0.5 ${p.tone}`}>{p.children}</span>
+);
+
+const From = (p: { path: string }): React.JSX.Element => (
+  <span className="text-primary flex min-w-0 items-start gap-1 font-mono text-xs break-all">
+    <Link {...SMALL_ICON} className="mt-0.5 shrink-0" />
+    {copy("how.read.from", { source: `${E.site}${p.path}` })}
+  </span>
+);
+
+const FACTS = ["sell", "work", "apart", "expect"] as const;
+
+/** `#research`: the fact file, each fact with the page it came from. */
+export function FactFile(): React.JSX.Element {
+  return (
+    <Card title={copy("how.read.title")}>
+      <dl className="divide-base-300 flex flex-col divide-y">
+        {FACTS.map((fact) => (
+          <div key={fact} className="flex min-w-0 flex-col gap-0.5 py-2.5">
+            <dt className={SMALL}>{copy(`how.read.${fact}`)}</dt>
+            <dd className="flex min-w-0 flex-col gap-0.5">
+              <span className="font-semibold">{E.read[fact].text}</span>
+              <From path={E.read[fact].path} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="rounded-box border-primary text-primary flex items-center gap-2 border border-dashed px-3 py-2 text-sm font-semibold">
+        <Pencil {...ICON} className="shrink-0" />
+        {copy("how.read.add")}
+      </p>
+    </Card>
   );
 }
 
 /** `#competitors`: who Google and AI send the buyers to today. */
-export function WhoGetsThem(e: Example): React.JSX.Element {
+export function WhoGetsThem(): React.JSX.Element {
   return (
-    <figure className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
-      <div className={CARD}>
-        <div className="card-body gap-3">
-          <p className={`${LABEL} flex items-center gap-1`}>
-            <Search {...ICON} />
-            {copy("how.rivals.google")}
-          </p>
-          <p className="rounded-box bg-base-200 flex min-w-0 items-center gap-2 px-3 py-2 text-sm">
-            <Search {...SMALL_ICON} className="shrink-0" />
-            <Num phrase>{e.search}</Num>
-          </p>
-          <p className={SMALL}>{copy("how.rivals.first")}</p>
-          <ol className="flex flex-col gap-2">
-            {e.results.map((r) => (
-              <li key={r.url} className="flex min-w-0 items-start gap-2">
-                <span className="badge badge-ghost badge-sm shrink-0">{r.name.charAt(0)}</span>
-                <span className="flex min-w-0 flex-col">
-                  <span className="text-sm font-semibold">{r.name}</span>
-                  <span className="num text-base-content/70 text-xs">{r.url}</span>
-                  <span className="text-primary text-sm">{r.title}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-          <p className={SMALL}>{copy("how.rivals.more", { n: HOW_FACTS.googleFirstPage - e.results.length })}</p>
-          <p className="text-error flex items-center gap-1 text-sm font-semibold">
-            <CircleX {...ICON} />
-            {copy("how.rivals.missing", { business: e.business })}
-          </p>
-        </div>
-      </div>
-      <div className={CARD}>
-        <div className="card-body gap-3">
-          <p className={`${LABEL} flex items-center gap-1`}>
-            <Sparkles {...ICON} />
-            {copy("how.rivals.ai")}
-          </p>
-          <p className="rounded-box bg-base-200 self-end px-3 py-2 text-sm">{e.question}</p>
-          <div className="rounded-box border-base-300 flex flex-col gap-2 border p-3">
-            <p className={`${SMALL} flex items-center gap-1`}>
-              <Sparkles {...SMALL_ICON} />
-              {copy("how.rivals.answer")}
-            </p>
-            <p className="text-sm">{e.answer}</p>
-            <p className="flex flex-wrap gap-1">
-              {e.mentioned.map((domain) => (
-                <span key={domain} className="badge badge-ghost badge-sm gap-1">
-                  <Link {...SMALL_ICON} />
-                  <Num>{domain}</Num>
-                </span>
-              ))}
-            </p>
-          </div>
-          <p className="text-error flex items-center gap-1 text-sm font-semibold">
-            <CircleX {...ICON} />
-            {copy("how.rivals.absent", { business: e.business })}
-          </p>
-          <p className={SMALL}>{copy("how.rivals.tally", { n: e.tally.n, total: e.tally.total })}</p>
-        </div>
-      </div>
-    </figure>
+    <Card title={copy("how.rivals.who", { buyers: E.buyers })} foot={copy("how.rivals.who.foot")}>
+      <Rows>
+        {E.rivals.map((rival) => (
+          <Row
+            key={rival.name}
+            name={rival.name}
+            line={rival.ai ? copy("how.rivals.who.ai", { search: E.question }) : copy("how.rivals.who.google", { search: E.search })}
+            end={rival.ai ? <Tag tone="badge-error">{copy("how.rivals.who.ahead")}</Tag> : <Tag tone="badge-warning">{copy("how.rivals.google")}</Tag>}
+          />
+        ))}
+      </Rows>
+    </Card>
   );
 }
 
-/** `#questions`: the questions kept and the one skipped. */
-export function QuestionList(e: Example): React.JSX.Element {
+const REASON_TONE = {
+  "how.reason.rival": "badge-error",
+  "how.reason.fits": "badge-success",
+  "how.reason.gap": "badge-primary",
+  "how.reason.off": "",
+} as const;
+
+/** `#questions`: the searches kept and the one dropped. */
+export function SearchList(): React.JSX.Element {
   return (
-    <figure className={CARD}>
-      <div className="card-body gap-3">
+    <Card title={copy("how.pick.list", { buyers: E.buyers })} foot={copy("job.searches.more.1")}>
+      <Rows>
+        {E.searches.map((q) => {
+          const search = <Num phrase>{q.search}</Num>;
+          return (
+            <Row
+              key={q.search}
+              name={q.reason === "how.reason.off" ? <s>{search}</s> : search}
+              line={copy("how.pick.volume", { n: q.volume.toLocaleString("en-US") })}
+              end={<Tag tone={REASON_TONE[q.reason]}>{copy(q.reason)}</Tag>}
+            />
+          );
+        })}
+      </Rows>
+    </Card>
+  );
+}
+
+/** `#ai`: one question asked to AI, and the answer that leaves the business out. */
+export function AskedToAi(): React.JSX.Element {
+  return (
+    <Card title={copy("how.rivals.one")}>
+      <p className="rounded-box bg-primary text-primary-content self-end px-4 py-2">{E.question}</p>
+      <div className="rounded-box bg-base-200 flex flex-col gap-1.5 p-4">
         <p className={`${LABEL} flex items-center gap-1`}>
-          <MessageSquare {...ICON} />
-          {copy("how.pick.list", { buyers: e.buyers })}
+          <Sparkles {...SMALL_ICON} />
+          {copy("how.rivals.answer")}
         </p>
-        <ul className="divide-base-300 flex flex-col divide-y">
-          {e.questions.map((q) => {
-            const picked = q.reason !== "off";
-            return (
-              <li key={q.search} className="flex min-w-0 items-start justify-between gap-2 py-2">
-                <span className={`flex min-w-0 flex-1 flex-col ${picked ? "" : "text-base-content/70"}`}>
-                  <Num phrase>{q.search}</Num>
-                  <span className={SMALL}>{copy("how.pick.volume", { n: q.volume.toLocaleString("en-US") })}</span>
-                  <span className="flex items-center gap-1 text-sm">
-                    {picked ? <Info {...SMALL_ICON} className="shrink-0" /> : <Ban {...SMALL_ICON} className="shrink-0" />}
-                    {copy(REASON_COPY[q.reason])}
-                  </span>
-                </span>
-                {picked ? (
-                  <span className="badge badge-soft badge-primary badge-sm shrink-0 gap-1">
-                    <Check size={12} strokeWidth={1.75} aria-hidden />
-                    {copy("how.pick.picked")}
-                  </span>
-                ) : (
-                  <span className="badge badge-ghost badge-sm shrink-0 gap-1">
-                    <X size={12} strokeWidth={1.75} aria-hidden />
-                    {copy("how.pick.skipped")}
-                  </span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        <p>{E.answer}</p>
       </div>
-    </figure>
+      <p className="rounded-box border-error text-error flex items-start gap-2 border border-dashed px-3 py-2 text-sm font-semibold">
+        <CircleX {...ICON} className="mt-0.5 shrink-0" />
+        <span className="flex flex-col">
+          <span>{copy("how.rivals.absent", { business: E.business })}</span>
+          <span>{copy("how.rivals.next")}</span>
+        </span>
+      </p>
+    </Card>
   );
 }
 
-/** `#pages`: one week of pages, each on its own day. */
-export function WeekOfPages(e: Example): React.JSX.Element {
-  return WeekCard(
-    e,
-    <>
-      <div className="mockup-browser border-base-300 min-w-0 border">
-        <div className="mockup-browser-toolbar min-w-0">
-          <div className="input w-full min-w-0">
-            <span className="truncate">{`${e.blog}${e.pagePath}`}</span>
-          </div>
-        </div>
-        <p className="border-base-300 border-t px-4 py-3 text-sm">{copy("how.week.address")}</p>
-      </div>
-    </>
-  );
-}
-
-/** One week of pages, the plan and its key, with what a page says under it. */
-export function WeekCard(e: Example, foot: React.ReactNode): React.JSX.Element {
-  const days = weekDays();
+/** `#plan`: the week's pages, each with why it was chosen. */
+export function WeekPlan(): React.JSX.Element {
   return (
-    <figure className={CARD}>
-      <div className="card-body gap-4">
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span className={LABEL}>{copy("how.week.name", { business: e.business })}</span>
-          <span className={`num ${SMALL}`}>{weekSpan().range}</span>
-          <span className="badge badge-soft badge-success badge-sm">{copy("how.week.auto")}</span>
-        </p>
-        <ol className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          {e.plan.map((day, i) => (
-            <li
-              key={days[i]}
-              className={`rounded-box flex min-w-0 flex-col gap-2 border p-3 ${day.state === "waiting" ? "border-primary bg-primary/5" : "border-base-300"}`}
-            >
-              <span className="num text-base-content/70 text-xs">{days[i]}</span>
-              <PageSketch primary={day.state === "waiting"} />
-              <span className="badge badge-ghost badge-sm gap-1 self-start">
-                {day.kind === "update" ? <RefreshCw size={12} strokeWidth={1.75} aria-hidden /> : null}
-                {copy(day.kind === "new" ? "how.week.new" : "how.week.update")}
-              </span>
-              <span className="text-sm font-semibold">{day.title}</span>
-              <span className="mt-auto flex flex-wrap items-center gap-1">
-                {day.state === "live" ? <LiveBadge at={LIVE_AT} /> : null}
-                {day.state === "planned" ? (
-                  <span className="badge badge-ghost badge-sm gap-1">
-                    <Calendar size={12} strokeWidth={1.75} aria-hidden />
-                    {copy("how.week.planned")}
-                  </span>
-                ) : null}
-                {day.state === "waiting" ? (
-                  <>
-                    <span className="flex items-center gap-1 text-xs">
-                      <Clock size={12} strokeWidth={1.75} aria-hidden />
-                      {copy("how.week.waiting", { time: LIVE_AT })}
-                    </span>
-                    <span className="badge badge-ghost badge-sm gap-1">
-                      <Pencil size={12} strokeWidth={1.75} aria-hidden />
-                      {copy("how.week.edit")}
-                    </span>
-                    <span className="badge badge-ghost badge-sm text-warning gap-1">
-                      <CircleStop size={12} strokeWidth={1.75} aria-hidden />
-                      {copy("how.week.stop")}
-                    </span>
-                  </>
-                ) : null}
-              </span>
-            </li>
-          ))}
-        </ol>
-        {foot}
-      </div>
-    </figure>
+    <Card title={copy("how.week.name", { business: E.business })} foot={copy("job.plan.more.1", HOW_FACTS)}>
+      <Rows>
+        {E.plan.map((page, i) => (
+          <Row
+            key={page.title}
+            name={page.title}
+            line={copy("how.mail.why", { why: page.why })}
+            end={<span className="num text-base-content/70 shrink-0 text-xs">{planDay(i).split(" ")[0]}</span>}
+          />
+        ))}
+      </Rows>
+    </Card>
   );
 }
 
 /** `#true`: a page with where each fact came from. */
-export function PageWithSources(e: Example): React.JSX.Element {
-  const checks = String(HARD_RULES.length);
+export function PageWithSources(): React.JSX.Element {
   return (
-    <figure className="mockup-browser border-base-300 bg-base-100 min-w-0 border">
-      <div className="mockup-browser-toolbar min-w-0">
-        <div className="input w-full min-w-0">
-          <Lock {...SMALL_ICON} className="shrink-0" />
-          <span className="truncate">{`${e.blog}${e.pagePath}`}</span>
-        </div>
-      </div>
-      <div className="border-base-300 flex flex-col gap-3 border-t p-5">
-        <p className={SMALL}>{copy("how.true.eyebrow", { business: e.business, place: e.place })}</p>
-        <h3 className="text-lg font-semibold">{e.page.title}</h3>
-        {e.page.paragraphs.map((parts) => (
-          <p key={parts[0]?.text} className="flex flex-col gap-2 text-sm">
-            {parts.map((part) =>
-              part.source === null ? (
-                <span key={part.text}>{part.text}</span>
-              ) : (
-                <span key={part.text} className="flex flex-col gap-1">
-                  <span className="bg-primary/10 rounded px-1">{part.text}</span>
-                  <span className="num text-primary flex items-center gap-1 text-xs">
-                    <Link {...SMALL_ICON} className="shrink-0" />
-                    {copy("how.read.from", { source: `${e.site}${part.source}` })}
-                  </span>
-                </span>
-              )
-            )}
-          </p>
-        ))}
-        <p className="flex flex-col gap-1 text-sm">
-          <s className="text-base-content/70">{e.page.never}</s>
-          <span className="text-error flex items-center gap-1 text-xs font-semibold">
-            <Ban {...SMALL_ICON} className="shrink-0" />
-            {copy("how.true.never")}
-          </span>
+    <Card title={<span className="font-mono break-all">{E.blog}</span>}>
+      <p className="text-xl font-bold">{E.page.title}</p>
+      {E.page.facts.map((fact) => (
+        <p key={fact.text} className="flex min-w-0 flex-col gap-1">
+          <span className="bg-primary/10 rounded px-1">{fact.text}</span>
+          <From path={fact.path} />
         </p>
-        <span className="badge badge-success gap-1 self-start">
-          <ShieldCheck size={14} strokeWidth={1.75} aria-hidden />
-          {copy("how.true.passed", { checks })}
+      ))}
+      <p className="flex flex-col gap-1 text-sm">
+        <s className="text-base-content/70">{E.page.never}</s>
+        <span className="text-error flex items-center gap-1 text-xs font-semibold">
+          <Ban {...SMALL_ICON} className="shrink-0" />
+          {copy("how.true.never")}
         </span>
+      </p>
+      <span className="badge badge-success gap-1 self-start">
+        <ShieldCheck size={14} strokeWidth={1.75} aria-hidden />
+        {copy("how.true.passed")}
+      </span>
+    </Card>
+  );
+}
+
+const EditOrStop = (): React.JSX.Element => (
+  <>
+    <span className="badge badge-ghost badge-sm gap-1">
+      <Pencil {...SMALL_ICON} />
+      {copy("how.week.edit")}
+    </span>
+    <span className="badge badge-ghost badge-sm gap-1">
+      <CircleStop {...SMALL_ICON} />
+      {copy("how.week.stop")}
+    </span>
+  </>
+);
+
+/** `#pages`: a written page waiting in the account. */
+export function BeforeLive(): React.JSX.Element {
+  return (
+    <Card title={copy("how.live.title")} foot={copy("job.live.3")}>
+      <p className="text-lg font-semibold">{E.page.title}</p>
+      <p className="flex items-center gap-2 text-sm">
+        <Clock {...ICON} className="shrink-0" />
+        {copy("how.week.waiting", { time: LIVE_AT })}
+      </p>
+      <p className="text-base-content/70 font-mono text-sm break-all">{E.blog}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <EditOrStop />
+        <span className="text-sm font-semibold">{copy("how.live.nothing")}</span>
       </div>
-    </figure>
+    </Card>
+  );
+}
+
+const LABELS = [
+  ["working", "badge-success"],
+  ["climbing", "badge-primary"],
+  ["too_early", ""],
+  ["not_moving", "badge-warning"],
+] as const;
+
+/** `#current`: live pages, each with its Monday label. */
+export function MondayLabels(): React.JSX.Element {
+  return (
+    <Card title={copy("how.current.title")}>
+      <Rows>
+        {LABELS.map(([label, tone]) => (
+          <Row key={label} name={E.live[label]} line={copy(`how.current.${label}`, HOW_FACTS)} end={<Tag tone={tone}>{copy(`pages.label.${label}`)}</Tag>} />
+        ))}
+      </Rows>
+      <p className="rounded-box bg-success/10 text-success flex items-center gap-2 px-3 py-2 text-sm font-semibold">
+        <RefreshCw {...ICON} className="shrink-0" />
+        {copy("how.current.foot")}
+      </p>
+    </Card>
+  );
+}
+
+const ROAD = [
+  [1, FileText],
+  [2, ShieldCheck],
+  [3, Pencil],
+  [4, Globe],
+] as const;
+
+/** The road every page takes; down a phone, across from `lg`. */
+export function Road(): React.JSX.Element {
+  return (
+    <div className="flex flex-col gap-8">
+      <ol className="steps steps-vertical lg:steps-horizontal w-full">
+        {ROAD.map(([n, Icon]) => (
+          <li key={n} className={`step ${n === ROAD.length ? "step-success" : "step-primary"}`}>
+            <span className="step-icon">
+              <Icon {...ICON} />
+            </span>
+            <span className="flex min-w-0 flex-col py-2 text-start lg:px-3 lg:text-center">
+              <span className="font-semibold">{copy(`landing.road.${n}`)}</span>
+              <span className="text-base-content/70 text-sm">{copy(`landing.road.${n}.line`, HOW_FACTS)}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p className="rounded-box border-error text-error mx-auto flex max-w-xl items-center gap-2 border border-dashed px-5 py-3 font-semibold">
+        <CircleX {...ICON} className="shrink-0" />
+        {copy("landing.road.foot")}
+      </p>
+    </div>
   );
 }
 
@@ -388,8 +356,8 @@ export function WhatToExpect(): React.JSX.Element {
 }
 
 /** `#you-do`: three steps once, then nothing every week. */
-export function YourPart(e: Example): React.JSX.Element {
-  const waiting = e.plan.find((day) => day.state === "waiting");
+export function YourPart(): React.JSX.Element {
+  const last = E.plan.length - 1;
   return (
     <figure className={CARD}>
       <div className="card-body gap-4">
@@ -427,26 +395,17 @@ export function YourPart(e: Example): React.JSX.Element {
           <ArrowDown {...ICON} />
           {copy("how.part.after")}
         </p>
-        {waiting === undefined ? null : (
-          <div className={WELL}>
-            <span className="flex flex-wrap items-center gap-2">
-              <span className="num text-base-content/70 text-xs">{`${weekDays()[e.plan.indexOf(waiting)]} · ${LIVE_AT}`}</span>
-              <span className="badge badge-soft badge-success badge-sm">{copy("how.part.page")}</span>
-            </span>
-            <span className="text-sm font-semibold">{e.partPage}</span>
-            <span className="flex flex-wrap gap-1">
-              <span className="badge badge-ghost badge-sm gap-1">
-                <Pencil size={12} strokeWidth={1.75} aria-hidden />
-                {copy("how.week.edit")}
-              </span>
-              <span className="badge badge-ghost badge-sm gap-1">
-                <CircleStop size={12} strokeWidth={1.75} aria-hidden />
-                {copy("how.week.stop")}
-              </span>
-            </span>
-            <span className={SMALL}>{copy("how.part.window", { hours: HOW_FACTS.windowHours })}</span>
-          </div>
-        )}
+        <div className={WELL}>
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="num text-base-content/70 text-xs">{`${planDay(last)} · ${LIVE_AT}`}</span>
+            <span className="badge badge-soft badge-success badge-sm">{copy("how.part.page")}</span>
+          </span>
+          <span className="text-sm font-semibold">{E.plan[last]!.title}</span>
+          <span className="flex flex-wrap gap-1">
+            <EditOrStop />
+          </span>
+          <span className={SMALL}>{copy("how.part.window")}</span>
+        </div>
       </div>
     </figure>
   );

@@ -56,7 +56,7 @@ function days(): readonly Day[] {
     },
     {
       weekday: wed!,
-      title: plan[2]!.title,
+      title: plan[1]!.title,
       kind: newPage,
       tile: "bg-base-200 text-base-content/70",
       icon: <FileText {...ICON} />,
