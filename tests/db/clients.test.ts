@@ -24,6 +24,7 @@ import {
   DB_USER,
   REST_URL,
   psql,
+  psqlRows,
 } from "./substrate";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
@@ -170,6 +171,20 @@ describe('BP-002 public interface — "export type { Database } from \'./types.g
   it("matches a fresh generation against the applied schema", () => {
     const fresh = generateTypes();
     expect(normalize(fresh)).toEqual(normalize(checkedInBody()));
+  });
+
+  it("the drop removes only what no code reads: the mention tables, four lead and draft columns and the reminder index", () => {
+    const gone = psqlRows(
+      "select table_name || '.' || column_name from information_schema.columns where table_schema = 'public' and " +
+        "(table_name in ('llm_mentions', 'llm_mention_reads') or (table_name, column_name) in (('drafts', 'veto_reminded_at'), ('leads', 'draft_sent_at'), ('leads', 'first_page_title'), ('leads', 'first_page_markdown')));"
+    );
+    expect(gone).toEqual([]);
+    expect(psqlRows("select 1 from pg_indexes where schemaname = 'public' and indexname = 'idx_drafts_veto_reminder_due';")).toEqual([]);
+    const kept = psqlRows(
+      "select table_name || '.' || column_name from information_schema.columns where table_schema = 'public' and " +
+        "(table_name, column_name) in (('drafts', 'opened_at'), ('drafts', 'veto_deadline'), ('leads', 'first_page_state'), ('leads', 'scan_id')) order by 1;"
+    );
+    expect(kept.map((row) => row[0])).toEqual(["drafts.opened_at", "drafts.veto_deadline", "leads.first_page_state", "leads.scan_id"]);
   });
 
   it("watch it fail first: a column added without regenerating types is caught", () => {

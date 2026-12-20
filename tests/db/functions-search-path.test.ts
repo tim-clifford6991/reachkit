@@ -210,8 +210,6 @@ describe('advisor `rls_enabled_no_policy` — the tables that are policy-less by
       "job_days",
       "job_error_mails",
       "job_runs",
-      "llm_mention_reads",
-      "llm_mentions",
       "offer_spots",
       "ops_events",
       "rate_limits",

@@ -109,11 +109,8 @@ async function paid(siteId: string, domain: string): Promise<FirstPageState> {
   return { kind: "yours", domain, search, day: day !== null && day >= new Date().toISOString().slice(0, 10) ? day : null };
 }
 
-function stateOf(lead: LeadRow, report: StoredReport | null): FirstPageState {
-  const page = lead.first_page_title !== null && lead.first_page_markdown !== null;
-  if ((lead.first_page_state === "written" || lead.first_page_state === "sent") && page && report !== null) {
-    return written(report, lead.first_page_title!, lead.first_page_markdown!);
-  }
+function stateOf(lead: LeadRow, report: StoredReport | null, page: { title: string; markdown: string } | null): FirstPageState {
+  if (page !== null && report !== null) return written(report, page.title, page.markdown);
   if (lead.first_page_state === "pending") return { kind: "writing", domain: lead.domain, scanId: lead.scan_id };
   // A bounced page is `abandoned` too: nobody holds its link, so it is told as the cause the row stored.
   return { kind: "failed", domain: lead.domain, scanId: lead.scan_id, cause: CAUSE[asFailure(lead.first_page_failure)] };
@@ -132,5 +129,9 @@ export async function resolveFirstPage(leadId: string): Promise<FirstPageState |
   const site = await siteBoughtFrom(lead.scan_id);
   if (site !== null) return paid(site, lead.domain);
   const report = lead.first_page_state === "pending" ? null : await readScanReport(lead.scan_id);
-  return stateOf(lead, report);
+  // The page is the scan's, shown only to a lead whose own state reached it.
+  const given = lead.first_page_state === "written" || lead.first_page_state === "sent";
+  const stored = given ? await leadStore().scanFirstPage(lead.scan_id) : null;
+  if (stored !== null && !stored.ok) throw new Error("first page: page read failed");
+  return stateOf(lead, report, stored?.page?.state === "written" ? stored.page : null);
 }

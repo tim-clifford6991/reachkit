@@ -178,11 +178,6 @@ describe("REQ-010 c8 — the retry window is measured from a stored fact", () =>
     expect(columnOf("leads", "first_page_first_attempt_at")).toEqual(["timestamp with time zone", "YES", ""]);
     expect(columnOf("leads", "first_page_attempts")).toEqual(["integer", "NO", "0"]);
   });
-
-  it("the written page is stored against the lead, so a retry re-sends it and never re-writes it", () => {
-    expect(columnOf("leads", "first_page_title")).toEqual(["text", "YES", ""]);
-    expect(columnOf("leads", "first_page_markdown")).toEqual(["text", "YES", ""]);
-  });
 });
 
 describe("BP-029 decision 1 — the sequence's natural key needs a domain column on leads", () => {

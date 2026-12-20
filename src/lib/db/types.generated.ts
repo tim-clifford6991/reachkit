@@ -234,7 +234,6 @@ export type Database = {
           told: Json | null
           transitions: NonNullable<Json>
           veto_deadline: string | null
-          veto_reminded_at: string | null
           veto_token_expires_at: string | null
           veto_token_hash: string | null
           veto_token_used_at: string | null
@@ -264,7 +263,6 @@ export type Database = {
           told?: Json | null
           transitions?: NonNullable<Json>
           veto_deadline?: string | null
-          veto_reminded_at?: string | null
           veto_token_expires_at?: string | null
           veto_token_hash?: string | null
           veto_token_used_at?: string | null
@@ -294,7 +292,6 @@ export type Database = {
           told?: Json | null
           transitions?: NonNullable<Json>
           veto_deadline?: string | null
-          veto_reminded_at?: string | null
           veto_token_expires_at?: string | null
           veto_token_hash?: string | null
           veto_token_used_at?: string | null
@@ -689,15 +686,12 @@ export type Database = {
           converted_at: string | null
           deadline_mails: NonNullable<Json>
           domain: string
-          draft_sent_at: string | null
           dropped_at: string | null
           email: string
           first_page_attempts: number
           first_page_failure: string | null
           first_page_first_attempt_at: string | null
-          first_page_markdown: string | null
           first_page_state: string
-          first_page_title: string | null
           id: string
           next_touch_at: string | null
           page_delivered_at: string | null
@@ -711,15 +705,12 @@ export type Database = {
           converted_at?: string | null
           deadline_mails?: NonNullable<Json>
           domain: string
-          draft_sent_at?: string | null
           dropped_at?: string | null
           email: string
           first_page_attempts?: number
           first_page_failure?: string | null
           first_page_first_attempt_at?: string | null
-          first_page_markdown?: string | null
           first_page_state?: string
-          first_page_title?: string | null
           id?: string
           next_touch_at?: string | null
           page_delivered_at?: string | null
@@ -733,15 +724,12 @@ export type Database = {
           converted_at?: string | null
           deadline_mails?: NonNullable<Json>
           domain?: string
-          draft_sent_at?: string | null
           dropped_at?: string | null
           email?: string
           first_page_attempts?: number
           first_page_failure?: string | null
           first_page_first_attempt_at?: string | null
-          first_page_markdown?: string | null
           first_page_state?: string
-          first_page_title?: string | null
           id?: string
           next_touch_at?: string | null
           page_delivered_at?: string | null
@@ -756,111 +744,6 @@ export type Database = {
             columns: ["scan_id"]
             isOneToOne: false
             referencedRelation: "scans"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      llm_mention_reads: {
-        Row: {
-          cost_cents: number
-          read_at: string
-          rows_stored: number
-          scan_id: string | null
-          site_id: string
-          status: string
-          total_count: number | null
-          week_start: string
-        }
-        Insert: {
-          cost_cents?: number
-          read_at?: string
-          rows_stored?: number
-          scan_id?: string | null
-          site_id: string
-          status: string
-          total_count?: number | null
-          week_start: string
-        }
-        Update: {
-          cost_cents?: number
-          read_at?: string
-          rows_stored?: number
-          scan_id?: string | null
-          site_id?: string
-          status?: string
-          total_count?: number | null
-          week_start?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "llm_mention_reads_scan_id_fkey"
-            columns: ["scan_id"]
-            isOneToOne: false
-            referencedRelation: "scans"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "llm_mention_reads_site_id_fkey"
-            columns: ["site_id"]
-            isOneToOne: false
-            referencedRelation: "sites"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      llm_mentions: {
-        Row: {
-          ai_search_volume: number | null
-          cited_url: string | null
-          engine: string | null
-          first_seen_at: string | null
-          id: number
-          last_seen_at: string | null
-          model: string | null
-          monthly_searches: number | null
-          question: string
-          site_id: string
-          week_start: string
-        }
-        Insert: {
-          ai_search_volume?: number | null
-          cited_url?: string | null
-          engine?: string | null
-          first_seen_at?: string | null
-          id?: never
-          last_seen_at?: string | null
-          model?: string | null
-          monthly_searches?: number | null
-          question: string
-          site_id: string
-          week_start: string
-        }
-        Update: {
-          ai_search_volume?: number | null
-          cited_url?: string | null
-          engine?: string | null
-          first_seen_at?: string | null
-          id?: never
-          last_seen_at?: string | null
-          model?: string | null
-          monthly_searches?: number | null
-          question?: string
-          site_id?: string
-          week_start?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "llm_mentions_read_fk"
-            columns: ["site_id", "week_start"]
-            isOneToOne: false
-            referencedRelation: "llm_mention_reads"
-            referencedColumns: ["site_id", "week_start"]
-          },
-          {
-            foreignKeyName: "llm_mentions_site_id_fkey"
-            columns: ["site_id"]
-            isOneToOne: false
-            referencedRelation: "sites"
             referencedColumns: ["id"]
           },
         ]
