@@ -371,8 +371,7 @@ export async function ledgered<T>(
     parse: (result: unknown) => T[] | undefined;
     onFailure?: OnVendorFailure;
     onReused?: OnReusedAnswer;
-    unusable?: (payload: unknown) => boolean;
-    orKey?: string;
+    unusable?: (payload: unknown) => boolean; orKey?: string;
     /** A queued endpoint's free read of a task an earlier ask posted, until the caller's `untilMs`. */
     adopt?: { read: (taskId: string, untilMs: number) => Promise<VendorOutcome>; untilMs?: number };
   }
@@ -407,8 +406,7 @@ export async function ledgered<T>(
     costCents: call.costCents,
     ...(settle ? { settleCents: (p: T[] | VendorFailure) => settle(isVendorFailure(p) ? null : p) } : {}),
     billedCents: () => vendorCents,
-    ...(call.unusable ? { unusable: call.unusable } : {}),
-    ...(call.orKey === undefined ? {} : { orKey: call.orKey }),
+    ...(call.unusable ? { unusable: call.unusable } : {}), ...(call.orKey === undefined ? {} : { orKey: call.orKey }),
     run: async () => {
       const out = await call.fetch();
       vendorCents = out.vendorCents;
