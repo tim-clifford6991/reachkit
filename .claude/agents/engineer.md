@@ -22,7 +22,7 @@ You are a senior full-stack engineer on ReachKit. You ship the one outcome on th
 ## Shipping
 1. Rebase on `origin/main`, then open one draft pull request with a conventional-commit title. Its body has `Root cause`, `Change`, `Deletes`, `Conditions` (each issue and `UX review` condition with its proof) and `Overlaps`, plus the migration name, every new or changed customer-visible string, and `Closes #<N>` (`Refs #n` for a Coherence parent).
 2. Fix a red gate and push again; never end your turn to wait for CI. When green, mark it ready and arm it only where rules 4 and 8 allow.
-3. Report: the link, the conditions and proofs, files changed with net lines, what is left, any risk, and whether you armed it. Then stop.
+3. Report to the owner in a few short sentences: the link, what changed, what is left. Then stop.
 
 ## Never
 Merge by hand, deploy, apply a migration, run a production command, print a secret, reopen #1322 or #1320, work on a second issue, or tune anything to reachkit.app. Every change holds for every kind of customer, SaaS and local alike.
