@@ -24,7 +24,6 @@ import { proofOf } from "../winnability/bars";
 import { opportunityStore, readOpportunity, type DismissedSearch } from "../store";
 import { persist } from "./persist";
 import { judgeSameQuestion, LIVE_ASK_BATCH, liveAsk } from "./same-question";
-import { refineType } from "./typing";
 import { applyKnownContent, type KnownContentGate } from "./known";
 import { writeCandidates } from "./write";
 import { judgeFit, type FitJudgement, type FitSearch } from "./fit";
@@ -277,18 +276,16 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     domain: a.report.domain,
     knowledge: a.knowledge ?? null,
     locale,
+    angles: false,
   });
 
-  const angle = new Map<Candidate, string>();
   const scored = derived.map((candidate) => {
     if (candidate.family === "fix" || candidate.targetQuery === null) return candidate;
     // The source is the search's own, judged or not.
     const sourced = { ...candidate, source: sourceFor(candidate) };
     const judged = fits.get(judgedHere.indexOf(candidate));
     if (judged === undefined) return sourced;
-    const withFit = withFact({ ...sourced, businessFit: judged.fit }, judged);
-    if (judged.title !== null) angle.set(withFit, judged.title);
-    return withFit;
+    return withFact({ ...sourced, businessFit: judged.fit }, judged);
   });
   for (const [index, row] of unjudged.entries()) {
     const judged = fits.get(judgedHere.length + index);
@@ -313,7 +310,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
       else {
         const candidate = candidateFor(topic, { ...base, market, ownRanked });
         if (candidate === null) { topUp.lost.no_candidate += 1; continue; }
-        proposed.push(judged === undefined ? { ...candidate, businessFit: null } : withFact({ ...candidate, businessFit: judged.fit, title: judged.title }, judged));
+        proposed.push(judged === undefined ? { ...candidate, businessFit: null } : withFact({ ...candidate, businessFit: judged.fit }, judged));
         addedUp.set(queryKey(candidate.targetQuery ?? ""), source);
         // A topic a live page covers waits as that page's update, so it fills none of the rows the week lacks.
         if ((a.known?.covered(candidate) ?? (await a.known?.read?.(candidate)) ?? null) === null) lacking -= 1;
@@ -325,7 +322,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
       continue;
     }
     const candidate = candidateFor(topic, { ...base, market, ownRanked });
-    if (candidate !== null) proposed.push(judged === undefined ? { ...candidate, businessFit: null } : withFact({ ...candidate, businessFit: judged.fit, title: judged.title }, judged));
+    if (candidate !== null) proposed.push(judged === undefined ? { ...candidate, businessFit: null } : withFact({ ...candidate, businessFit: judged.fit }, judged));
   }
   // A question buyers asked beside this pass's proposals is written at the fit it was judged, as a section of its results page's topic.
   scoredAsked.forEach((topic, index) => {
@@ -336,22 +333,8 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     proposed.push(withFact({ ...candidateFor(topic, { ...base, market, ownRanked }), businessFit: judged.fit }, judged));
   });
 
-  const labelled: Candidate[] = [];
-  for (const candidate of scored) {
-    // A target the business is not the answer to is stored with its reason and never written, so no label is bought.
-    const fit = candidate.businessFit ?? null;
-    if (fit !== null && fit < TOPIC_FIT.gate) {
-      labelled.push(candidate);
-      continue;
-    }
-    // Sequential, so the cost seam's cap is re-checked between calls.
-    const refined = await refineType(c, candidate, locale.language);
-    // The title is the page's angle for this buyer, as the fit judgement worded it against the market, not the keyword.
-    const title = angle.get(candidate);
-    labelled.push(title === undefined || refined.family === "improve" ? refined : { ...refined, title });
-  }
-  // A proposal's type is read off its own words and its title is the angle it was judged with, so it buys no label.
-  labelled.push(...proposed);
+  // A row's type is the one derive read off its evidence or words, and its title is the commit's, so derive buys no label.
+  const labelled: Candidate[] = [...scored, ...proposed];
   const questions = askedSupply({
     report: a.report,
     market,

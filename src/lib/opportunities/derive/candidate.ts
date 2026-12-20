@@ -64,7 +64,7 @@ export function slugify(query: string, language: Language = "en"): string {
  * an open topic was given before its language's letters were known
  * (issue 1514) — `backerei-dusseldorf` — is `baeckerei-duesseldorf`.
  *
- * The slug may be the model's (`refineType`), not the search's, so it is not
+ * A stored slug may be a model's, not the search's, so it is not
  * derived again: each word the search wrote in English letters is swapped
  * for the same word in the language's, and every other word stays. The two
  * spellings of a search differ only inside its words, so they split into

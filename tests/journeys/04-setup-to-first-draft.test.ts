@@ -849,14 +849,10 @@ describe("three decisions → deep pass → the first page already on the calend
       }
 
       // Issue 798: the derivation is a step of its own, after the pass's,
-      // and the typing it paid for is in the row's cost — every ledgered
+      // and what it paid for is in the row's cost — every ledgered
       // call, not only the stages'.
       expect(steps.filter((name) => !name.startsWith("first-week-"))).toEqual(["deep-pass", "knowledge-base", "opportunities", "voice", "first-draft", "onboarding-mail", "re-measure"]);
       const spent = ledger().reduce((total, row) => total + row.costCents, 0);
-      const typingCents = ledger()
-        .filter((row) => row.source === "opportunity-typing")
-        .reduce((total, row) => total + row.costCents, 0);
-      expect(typingCents).toBeGreaterThan(0);
       expect(Number(scanRows[0]!.cost_cents)).toBeCloseTo(spent, 6);
     },
     JOURNEY_TIMEOUT_MS

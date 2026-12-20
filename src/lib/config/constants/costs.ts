@@ -192,7 +192,6 @@ export const INFERENCE_MAX_RETRIES = 0 as const;
  *    offerings, kind and reach: ~120 more.
  *  - `question-phrasing` — at most `BATTERY.QUESTIONS` `{ id, text }`
  *    pairs of one question each: ~30 a pair, ~360 needed.
- *  - `opportunity-typing` — `{ type, slug, title }`: ~60 needed.
  *  - `generate.write`, `generate.fix` — a whole page in parts (SPEC §7, D41).
  *  - `generate.fit_check` — `{ unsupported: { index, claims }[] }`, a few
  *    words a sentence, and few sentences on a page that fails: ~20 each. */
@@ -211,7 +210,6 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
    *  beside the seven fields: ~120 more. */
   profile: 900,
   "question-phrasing": 800,
-  "opportunity-typing": 256,
   /** `{ pairs: { search, sameAs }[] }` over at most the pass's candidates:
    *  ~25 a pair. Sized to a whole batch pairing: 2,397 tokens in is about 70 topics, ~1,750 out, cut off at 512.
    *  About 1¢ reserved at the Haiku price, under the fit call's peak in `TYPING_RESERVE_C`. */
