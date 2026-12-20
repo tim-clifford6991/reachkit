@@ -1,7 +1,7 @@
--- supabase/migrations/20261220220100_scans_tile_reads_window_backfill.sql
+-- supabase/migrations/20261221090100_scans_tile_reads_window_backfill.sql
 --
 -- Refills scans.tile_reads with the window's keys for the weekly passes stored before
--- `20261220220000_scans_tile_reads_window.sql`, at 0¢: SQL over stored rows, no vendor or model call. Applied after
+-- `20261221090000_scans_tile_reads_window.sql`, at 0¢: SQL over stored rows, no vendor or model call. Applied after
 -- that file, by hand, outside Sun 20:00 – Mon 09:00 and 07:30 – 08:30 UTC.
 --
 -- Run it again and again until it reports `UPDATE 0`, before the deploy whose readWindow reads tile_reads. Each run

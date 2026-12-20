@@ -1,4 +1,4 @@
--- supabase/migrations/20261220220000_scans_tile_reads_window.sql
+-- supabase/migrations/20261221090000_scans_tile_reads_window.sql
 --
 -- Widens scans.tile_reads to every report key Overview's window of weeks reads, so that read takes one small stored
 -- value instead of decompressing each weekly report once per path (it timed out at 14 paths × 12 weeks).
