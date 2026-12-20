@@ -3,7 +3,7 @@
 // through the machine (ADR-080) as the customer, and each page is kept as `left:stopped`, so no later pass offers it.
 // The customer's own edit of a live page stops that page's version the same way, as `left:edited`.
 import { isOwnerSite } from "@/lib/account/owner";
-import { macFor, macMatches } from "@/lib/crypto/keys";
+import { readToken, signToken } from "@/lib/crypto/keys";
 import { dbAdmin } from "@/lib/db";
 import { renderOf } from "@/lib/generate/rules/text";
 import { siteLocale } from "@/lib/locale/site";
@@ -23,18 +23,14 @@ const WAITING = ["in_review", "approved", "publishing"];
 /** The pages left because they are the customer's, as `holdOf` names them: each listed as still stating the old fact. */
 const LEFT_THEIRS = ["left:edited", "left:stopped", "left:taken_down"];
 
-export const factStopPath = (a: { siteId: string; setKey: string }): string => {
-  const payload = `${a.siteId}:${a.setKey}`;
-  return vetoLinkPath(`${Buffer.from(payload).toString("base64url")}${SEPARATOR}${macFor(HKDF_INFO, payload).toString("base64url")}`);
-};
+export const factStopPath = (a: { siteId: string; setKey: string }): string =>
+  vetoLinkPath(signToken(HKDF_INFO, `${a.siteId}:${a.setKey}`, { separator: SEPARATOR }));
 
 export const isFactStopToken = (token: string): boolean => token.includes(SEPARATOR);
 
-function readToken(token: string): { siteId: string; setKey: string } | null {
-  const [encoded, mac, ...rest] = token.split(SEPARATOR);
-  if (encoded === undefined || mac === undefined || rest.length > 0) return null;
-  const payload = Buffer.from(encoded, "base64url").toString("utf8");
-  if (!macMatches(HKDF_INFO, payload, Buffer.from(mac, "base64url"))) return null;
+function readFactStop(token: string): { siteId: string; setKey: string } | null {
+  const payload = readToken(HKDF_INFO, token, { separator: SEPARATOR });
+  if (payload === null) return null;
   const [siteId, setKey, ...more] = payload.split(":");
   return siteId && setKey && more.length === 0 ? { siteId, setKey } : null;
 }
@@ -131,7 +127,7 @@ export type FactStopRead =
 
 /** What the link would stop: the versions still in review, or why there is none. Reads only. */
 export async function previewFactStop(token: string): Promise<FactStopRead> {
-  const read = readToken(token);
+  const read = readFactStop(token);
   return read === null ? { ok: false, reason: "unknown" } : previewSet(read.siteId, read.setKey);
 }
 
@@ -153,7 +149,7 @@ async function previewSet(siteId: string, setKey: string): Promise<FactStopRead>
 
 /** The mail's stop: the set its token names. */
 export async function stopFactChange(token: string): Promise<FactStopRead> {
-  const read = readToken(token);
+  const read = readFactStop(token);
   return read === null ? { ok: false, reason: "unknown" } : stopFactSet(read.siteId, read.setKey);
 }
 
