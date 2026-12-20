@@ -7,6 +7,7 @@ import { dbAdmin } from "@/lib/db";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { tellingFor } from "@/lib/publish/verify";
 import { firstLines } from "../draft-ready";
+import { tellOwner } from "../ops/incident";
 import { sendEmail } from "../send";
 import { buildPublished, type PublishedPage } from "../templates/published";
 
@@ -85,7 +86,10 @@ export async function sendPublishedMail(publicationId: string): Promise<Publishe
     reason: mail.reason,
   });
 
-  return result.sent ? { sent: true, id: result.id } : { sent: false, reason: "mail" };
+  if (result.sent) return { sent: true, id: result.id };
+  // A page is verified once, so a lost first-page mail is told; the customer's own switch or suppression is not a loss.
+  if (result.reason !== "preference-off" && result.reason !== "suppressed") await tellOwner("mail-unsent", [`published:${result.reason} ${telling.liveUrl.replace(/^https?:\/\//, "")}`]);
+  return { sent: false, reason: "mail" };
 }
 
 /** Whether no other publication of the site went live before this one. A

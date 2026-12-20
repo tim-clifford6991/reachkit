@@ -1,6 +1,5 @@
 // BUILD §12, §11 — the occasion of the Monday digest, once per `(site_id, week_start)`, stamped as `scans.digest_sent_at` on the week's row.
-// Stamped only where the seam accepted the mail: a refusal (unwritten line, switch off, vendor) leaves the week for the next tick,
-// so the mail goes the moment a missing line is written.
+// Stamped only where the seam accepted the mail. A measured week is never offered again, so a refusal the customer did not choose is told to the owner.
 // An unmeasured week still sends, saying so, with the next due date (SPEC §8). No row means no key, so nothing is sent, nor for `not_owed`
 // (access ended). A partial week names the sections it missed (REQ-064 c4).
 // Composed from stored figures, never re-measured, so the mail reports the week it announces.
@@ -31,6 +30,7 @@ import { localDay } from "@/lib/scan/weekly/week";
 import { formatMailClock, formatMailDayMonth } from "../blocks/format";
 import { unsubscribeTokenFor } from "../notifications/unsubscribe";
 import type { MeasurementState } from "../shell/compose";
+import { tellOwner } from "../ops/incident";
 import { sendEmail } from "../send";
 import {
   buildWeekly,
@@ -158,7 +158,8 @@ export async function sendWeeklyDigest(a: {
   });
 
   if (!result.sent) {
-    // `not-composable` is reported as itself; nothing is stamped, so the next tick offers the week again.
+    // The week is not offered again, so a lost mail is told; the customer's own switch or suppression is not a loss.
+    if (result.reason !== "preference-off" && result.reason !== "suppressed") await tellOwner("mail-unsent", [`weekly:${result.reason} ${recipient.domain}`]);
     return { sent: false, reason: result.reason === "not-composable" ? "not-composable" : "mail" };
   }
 
