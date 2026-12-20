@@ -121,11 +121,13 @@ async function draftSite(input: JobInput): Promise<Outcome> {
     await step("titles", async () => (await import("@/lib/scan/weekly/titles")).titleWeek(siteId));
     // Every delivery of a date, a rewrite's too, spends what is left of the date's one cap, counted from its due hour.
     const result = await generateDraft({ siteId, publishDate, now: hour, clock: input.now, ...(input.step === undefined ? {} : { step: input.step }) });
-    // Issue 1455: the day keeps its reason after the next tick has run.
-    await recordDraftDay(
-      "degraded" in result
-        ? { siteId, publishDate, outcome: "no_page", reason: result.degraded, at }
-        : { siteId, publishDate, outcome: "drafted", reason: result.instead ?? null, at }
+    // Its own step, so a failed write is retried without running the paid steps again.
+    await step("day", () =>
+      recordDraftDay(
+        "degraded" in result
+          ? { siteId, publishDate, outcome: "no_page", reason: result.degraded, at }
+          : { siteId, publishDate, outcome: "drafted", reason: result.instead ?? null, at }
+      )
     );
     await step("links", () => addLinks({ siteId, now: input.now }));
     // Last, so a page the review let through is seen and nothing it covered is mailed.
@@ -133,7 +135,8 @@ async function draftSite(input: JobInput): Promise<Outcome> {
     return "degraded" in result ? { outcome: "degraded", subjectId: siteId, step: result.degraded } : { outcome: "ran", subjectId: siteId };
   } catch (error) {
     const reason = error instanceof Error ? error.name : "unknown";
-    await recordDraftDay({ siteId, publishDate, outcome: "failed", reason, at });
+    // The run's own error is the one rethrown; a failed record still fails the run, so it is not silent.
+    await step("day-failed", () => recordDraftDay({ siteId, publishDate, outcome: "failed", reason, at })).catch(() => undefined);
     throw error;
   }
 }
@@ -166,28 +169,26 @@ export const draftGenerate: JobDefinition = {
     const dueNow = selection.sites
       .filter((site) => isDraftDue(hour, site))
       .map((site) => ({ site, siteId: site.siteId, publishDate: nextPublishDate(hour, site), hour }));
+    // An unreadable store finds no owed day, but the due-now sends still go out and the next tick asks again.
     const missed = await missedDays(
       selection.sites.flatMap((site) => openDraftDays(hour, site).map((day) => ({ site, siteId: site.siteId, ...day })))
-    );
-    const sending = new Set([...dueNow, ...missed].map((day) => day.siteId));
+    ).catch(() => null);
+    const sending = new Set([...dueNow, ...(missed ?? [])].map((day) => day.siteId));
     const { firstDays } = await import("@/lib/publish/daily");
     const first = await firstDays(
       selection.sites.filter((site) => !sending.has(site.siteId)).map((site) => ({ site, siteId: site.siteId, publishDate: nextPublishDate(hour, site), hour, first: true as const })),
       input.now
-    );
-    const due = [...dueNow, ...missed, ...first];
-    if (due.length === 0) {
-      return restarted.length === 0
-        ? { outcome: "skipped", subjectId: null, reason: "not-due" }
-        : settle(regenerated, null);
+    ).catch(() => null);
+    const unreadable = missed === null || first === null;
+    const due = [...dueNow, ...(missed ?? []), ...(first ?? [])];
+    // A quiet hour and one that could not read its days must not look alike in the run record.
+    if (due.length === 0 && restarted.length === 0) {
+      return unreadable ? { outcome: "degraded", subjectId: null, step: "days-unreadable" } : { outcome: "skipped", subjectId: null, reason: "not-due" };
     }
 
-    const sent = await sendSubjects(
-      input,
-      due.map((day) => dayEvent(day.site, day)),
-      draftSite
-    );
-    return settle([...regenerated, ...sent], null);
+    const sent = due.length === 0 ? [] : await sendSubjects(input, due.map((day) => dayEvent(day.site, day)), draftSite);
+    const settled = settle([...regenerated, ...sent], null);
+    return unreadable && settled.outcome === "ran" ? { outcome: "degraded", subjectId: null, step: "days-unreadable" } : settled;
   },
 };
 

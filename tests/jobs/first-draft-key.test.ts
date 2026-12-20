@@ -32,5 +32,5 @@ it("asks the week's titles before the day's page is written", async () => {
   const steps: string[] = [];
   const step = (async (name: string) => { steps.push(name); if (name === "hold") throw new Error("stop"); return null; }) as never;
   await expect(draftGenerate.perSubject!({ data: { siteId: "site-1", publishDate: "2026-11-29", hour: "2026-11-28T08:00:00Z" }, now: new Date("2026-11-28T08:03:00Z"), step })).rejects.toThrow("stop");
-  expect(steps).toEqual(["notice", "titles", "hold"]);
+  expect(steps).toEqual(["notice", "titles", "hold", "day-failed"]);
 });

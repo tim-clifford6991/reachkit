@@ -230,12 +230,11 @@ export async function regenerateRestarted(a: { siteId: string; draftId: string; 
   const now = a.now ?? new Date(), owed = owedToRow(row, now);
   if (owed === null) return { ok: false, because: "no_draft" };
   if (owed !== "rewrite") {
+    // An interrupted run's day is re-opened first while still ahead, so a failed re-open leaves the row dated for the next tick to offer again.
+    if (owed === "interrupted" && row.scheduled_for !== null && row.scheduled_for >= localDay(now, site.timeZone)) await (await import("@/lib/publish/daily")).reopenDraftDay(a.siteId, row.scheduled_for);
     const rested = await rest(row.id, row.opportunity_id, "step_failed:interrupted", now, site.timeZone);
-    // An interrupted run's date is freed, and its day re-opened while still ahead, so the next tick writes it with no one's step.
-    if (owed === "interrupted" && rested && row.scheduled_for !== null) {
-      await store.patchDraft(row.id, { scheduled_for: null });
-      if (row.scheduled_for >= localDay(now, site.timeZone)) await (await import("@/lib/publish/daily")).reopenDraftDay(a.siteId, row.scheduled_for);
-    }
+    // Its date is freed, so the next tick writes the day with no one's step.
+    if (owed === "interrupted" && rested && row.scheduled_for !== null) await store.patchDraft(row.id, { scheduled_for: null });
     return { ok: false, because: "step_failed", draftId: row.id, step: "interrupted" };
   }
   const report = await store.latestReport(a.siteId);
