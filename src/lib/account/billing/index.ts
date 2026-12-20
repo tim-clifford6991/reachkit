@@ -23,6 +23,7 @@ export { accessCause, hasActiveAccess, sitesWithActiveAccess, type AccessCause }
 export { hostedServingState, servingStateOf, type HostedServingState } from "./hosted-serving";
 export {
   billingSummary,
+  pagesOfflineOn,
   type BillingSummary,
   type BillingSummaryResult,
   type PlanState,

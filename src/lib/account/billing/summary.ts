@@ -60,7 +60,7 @@ export interface BillingSummary {
   /** REQ-076 c3's "the exact date their access ends", as an instant. */
   readonly paidThrough: Date;
   readonly cancelledAt: Date | null;
-  /** The day the hosted pages go offline, the day the access-ended mail names; `null` unless ended with hosted pages. */
+  /** The day the hosted pages go offline, the day the access-ended mail names; `null` unless cancelled or ended with hosted pages. */
   readonly pagesOfflineOn: Date | null;
   /** What Stripe last said about the subscription. Displayed here; the
    *  gate reads its `past_due` through the store. */
@@ -86,8 +86,7 @@ export async function billingSummary(userId: string): Promise<BillingSummaryResu
 
   const account = read.account;
   const ended = hasEnded(account, new Date());
-  const sites = ended ? await billingStore().hostingForAccount(userId) : null;
-  const hosted = sites?.ok === true ? sites.sites.find((site) => site.hasHostedPages) : undefined;
+  const offline = ended || account.cancelled_at !== null ? await pagesOfflineOn(userId) : null;
   return {
     ok: true,
     summary: {
@@ -96,10 +95,18 @@ export async function billingSummary(userId: string): Promise<BillingSummaryResu
       priceKeys: PRICE_COPY_KEYS,
       paidThrough: new Date(account.paid_through),
       cancelledAt: account.cancelled_at === null ? null : new Date(account.cancelled_at),
-      pagesOfflineOn: hosted === undefined ? null : hostedServingEndsAt(hosted),
+      pagesOfflineOn: offline ?? null,
       planStatus: account.plan_status,
       subscriptionId: account.stripe_subscription_id,
       invoicesVia: "portal",
     },
   };
+}
+
+/** The day the account's hosted pages go offline: `null` with none hosted, `undefined` where hosting could not be read. */
+export async function pagesOfflineOn(userId: string): Promise<Date | null | undefined> {
+  const sites = await billingStore().hostingForAccount(userId);
+  if (!sites.ok) return undefined;
+  const hosted = sites.sites.find((site) => site.hasHostedPages);
+  return hosted === undefined ? null : hostedServingEndsAt(hosted);
 }

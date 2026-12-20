@@ -41,7 +41,7 @@ export type AccountWords = ReturnType<typeof accountWords>;
 export const billingWords = () =>
   wordsOf([
     ...ACTION,
-    "settings.billing.active", "settings.billing.cancelled", "settings.billing.ended", "settings.billing.ended.pages", "settings.billing.ended.pages.past",
+    "settings.billing.active", "settings.billing.cancelled", "settings.billing.cancelled.pages", "settings.billing.ended", "settings.billing.ended.pages", "settings.billing.ended.pages.past",
     "settings.billing.access-until", "settings.billing.next-invoice", "chrome.footer.contact.address", "offer.billing.checkin", "offer.billing.ends",
     "offer.billing.lock", "offer.billing.place", "offer.billing.since", "offer.billing.spot", "offer.founder", "offer.setup.late", "plan.single",
     "price.interval", "settings.billing.billed", "settings.billing.ended.line", "settings.billing.manage", "settings.billing.manage.note",

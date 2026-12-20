@@ -11,6 +11,7 @@ import type React from "react";
 import Link from "next/link";
 import { Check, ExternalLink, Pencil, RefreshCw, Sparkles, type LucideIcon } from "lucide-react";
 import { fill } from "@/lib/presentation/copy/fill";
+import { TAKE_DOWN } from "@/lib/config/constants";
 import { FIRST_PAGE_PLACES } from "@/lib/measure/page-reading";
 import type { Label } from "@/lib/opportunities/verdicts/types";
 import type { AnswerEngine } from "@/lib/opportunities/types";
@@ -301,7 +302,7 @@ export function LiveRail(p: { view: DraftView; live: LiveFacts; onEdit: () => vo
                 </div>
               ) : null}
               <p id={STOP_NOTE_ID} className="text-xs text-base-content/70 max-md:order-first" data-testid="live-stop-note">
-                {p.words["draft.live.stop-note"]} {p.words["draft.live.pause-lead"]}
+                {live.wordpress ? p.words["draft.live.stop-note"] : fill(p.words["draft.live.stop-note.hosted"], { putBackDays: String(TAKE_DOWN.PUT_BACK_DAYS) })} {p.words["draft.live.pause-lead"]}
                 {/* Underlined because it sits in a sentence: colour alone does not mark a link (WCAG 1.4.1, axe link-in-text-block). */}
                 <Link href={PAUSE_HREF} className="link link-primary ms-1 decoration-1 underline-offset-2">
                   {p.words["draft.live.pause-link"]}

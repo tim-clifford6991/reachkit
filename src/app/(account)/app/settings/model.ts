@@ -112,7 +112,7 @@ export type BillingFacts =
        *  day the next invoice falls, which is why S18's "next invoice" row
        *  needs no second date and no second read (#374). */
       paidThrough: Date;
-      /** The day hosted pages go offline once access has ended at once, else `null`. */
+      /** The day hosted pages go offline once cancelled or ended, else `null`. */
       pagesOfflineOn: Date | null;
       /** `users.plan_status` read as a failed payment, or `null` where it says nothing we know. */
       paymentFailed: boolean | null;

@@ -50,7 +50,7 @@ export const draftWords = () =>
     "draft.links.removed.source", "draft.links.site", "draft.links.sources", "draft.links.unchecked", "draft.links.why.topic", "draft.live.band",
     "draft.live.chart", "draft.live.clicks", "draft.live.down", "draft.live.first-page", "draft.live.furthest", "draft.live.pause-lead",
     "draft.live.pause-link", "draft.live.place", "draft.live.places", "draft.live.places.one", "draft.live.same", "draft.live.since",
-    "draft.live.stop-note", "draft.live.up", "draft.live.up.near", "draft.live.visits.record", "draft.live.visits.record.since",
+    "draft.live.stop-note", "draft.live.stop-note.hosted", "draft.live.up", "draft.live.up.near", "draft.live.visits.record", "draft.live.visits.record.since",
     "draft.live.visits.unread", "draft.live.week", "draft.next.climbing", "draft.next.not_moving",
     "draft.next.title", "draft.next.too_early", "draft.next.unmeasured", "draft.next.working", "draft.preview.caption", "draft.put-back.until",
     "draft.rail.day", "draft.rail.today", "draft.rewriting", "draft.search-result.caption", "draft.search.query", "draft.search.rival",
