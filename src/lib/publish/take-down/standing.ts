@@ -60,7 +60,7 @@ export async function holdFor(draftId: string): Promise<Hold | null> {
     if (live.error !== null) return "edited";
     const target = typeof draft.meta?.correction?.at === "string" ? draft.meta.correction.at : draft.opportunities?.family === "improve" ? draft.opportunities.target_ref : null;
     const newest = target == null ? undefined : live.data?.filter((row) => addressKey(now(row.live_url)) === addressKey(now(target))).at(-1);
-    if ((draft.meta?.correction?.link ?? draft.meta?.correction?.unlinked) !== undefined && newest?.draft_id !== draft.meta.correction.from) return "edited"; // Its words were since replaced.
+    if ((draft.meta?.correction?.link ?? draft.meta?.correction?.unlinked) !== undefined && newest?.draft_id !== draft.meta?.correction?.from) return "edited"; // Its words were since replaced.
     const saved = (meta: unknown) => (meta as { last_saved_at?: unknown } | null | undefined)?.last_saved_at;
     if (newest === undefined || (typeof draft.meta?.first_edited_at === "string" && saved(draft.meta) !== saved(newest.drafts?.meta))) return null;
     return holdOf({ ...newest.drafts, url: now(newest.live_url) }, stopped);
