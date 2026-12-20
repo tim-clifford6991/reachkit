@@ -21,11 +21,10 @@
 // lift condition for them.
 //
 // **It fetches nothing.** No page's address is visited here, this week or
-// any week (REQ-063's non-goal). `page_not_found` is read from what the
-// one check at 24 hours recorded and is derived nowhere; a
-// `could_not_confirm` is not retried, not folded into a failed
-// `reachable`, and not routed to `not_judgeable` — it leaves the page
-// fully judged with a note beside its verdict (ADR-085).
+// any week (REQ-063's non-goal). `page_not_found` is read from the
+// recorded check and is derived nowhere; a `could_not_confirm` is not
+// folded into a failed `reachable` and not routed to `not_judgeable` — it
+// leaves the page fully judged with a note beside its verdict (ADR-085).
 //
 // **Why this does not call `accountForWeek`.** #41's account
 // (`src/lib/scan/weekly/account.ts`) states a week's status in the terms a

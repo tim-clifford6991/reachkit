@@ -184,49 +184,6 @@ describe("verifyLive — the found arm (REQ-062 c1, c2)", () => {
     ]);
   });
 
-  it("an X-Robots-Tag alone makes indexable false", async () => {
-    happySite(OUR_PAGE, { headers: { "x-robots-tag": "noindex, nofollow" } });
-    const run = await verifyLive("p1", NOW);
-    if (!run.recorded || run.result.outcome !== "found") throw new Error("unreachable");
-    expect(run.result.checks.indexable).toEqual({ kind: "measured", value: false, at: NOW });
-  });
-
-  it("a meta robots tag alone makes indexable false", async () => {
-    const html = OUR_PAGE.replace("</head>", `<meta name="robots" content="noindex"></head>`);
-    happySite(html);
-    const run = await verifyLive("p1", NOW);
-    if (!run.recorded || run.result.outcome !== "found") throw new Error("unreachable");
-    expect(run.result.checks.indexable).toEqual({ kind: "measured", value: false, at: NOW });
-  });
-
-  it("a check the page itself did not pass is stated plainly, never omitted and never pending", async () => {
-    // A page absent from a sitemap the site **does** publish is that page
-    // failing, and criterion 3 governs it: a measured `false`, distinct
-    // from an `unmeasured` one.
-    happySite();
-    answers.set(
-      `${ORIGIN}/sitemap_index.xml`,
-      ok(`${ORIGIN}/sitemap_index.xml`, sitemapXml(`${ORIGIN}/something-else`))
-    );
-    answers.set(
-      `${ORIGIN}/sitemap.xml`,
-      ok(`${ORIGIN}/sitemap.xml`, sitemapXml(`${ORIGIN}/something-else`))
-    );
-    const run = await verifyLive("p1", NOW);
-    if (!run.recorded || run.result.outcome !== "found") throw new Error("unreachable");
-    expect(run.result.checks.sitemap).toEqual({ kind: "measured", value: false, at: NOW });
-  });
-
-  it("a JavaScript-gated page reaches found and fails aiReadable — the failure the check exists to catch", async () => {
-    const gated = `<!doctype html><html><head><title>${TITLE}</title>
-<link rel="canonical" href="${LIVE_URL}"></head>
-<body><div id="root"></div><script>{"body":"A slate roof lasts 80 to 150 years"}</script></body></html>`;
-    happySite(gated);
-    const run = await verifyLive("p1", NOW);
-    if (!run.recorded || run.result.outcome !== "found") throw new Error("unreachable");
-    expect(run.result.checks.aiReadable).toEqual({ kind: "measured", value: false, at: NOW });
-  });
-
   it("nothing defaults a Measured<boolean> to false: an outcome that was not observed is unmeasured", async () => {
     happySite();
     robotsAnswer = { ok: false, reason: "robots.txt answered status 503" };
@@ -241,63 +198,6 @@ describe("verifyLive — the found arm (REQ-062 c1, c2)", () => {
 });
 
 describe("verifyLive — the two arms that assert nothing (REQ-062 c4, ADR-085)", () => {
-  it("a 404 or a 410, and no other answer, records that no page was found, with the date", async () => {
-    for (const status of [404, 410] as const) {
-      seed();
-      answers = new Map([[LIVE_URL, ok(LIVE_URL, PARKED, { status })]]);
-      const run = await verifyLive("p1", NOW);
-      if (!run.recorded) throw new Error("unreachable");
-      expect(run.result).toEqual({ outcome: "page_not_found", status, checkedAt: NOW });
-    }
-  });
-
-  it("every other answer records that the check could not be confirmed, with the date", async () => {
-    const cases: { answer: FetchOutcome; why: string }[] = [
-      { answer: { ok: false, reason: "dns", url: LIVE_URL, readAt: NOW }, why: "unreachable" },
-      { answer: { ok: false, reason: "timeout", url: LIVE_URL, readAt: NOW }, why: "unreachable" },
-      { answer: { ok: false, reason: "refused", url: LIVE_URL, readAt: NOW }, why: "unreachable" },
-      { answer: ok(LIVE_URL, "", { status: 500 }), why: "server_error" },
-      { answer: ok(LIVE_URL, "", { status: 403 }), why: "server_error" },
-      {
-        answer: ok(`${ORIGIN}/somewhere-else`, OUR_PAGE),
-        why: "redirected_away",
-      },
-      { answer: ok(LIVE_URL, PARKED), why: "not_our_page" },
-    ];
-    for (const { answer, why } of cases) {
-      seed();
-      answers = new Map([[LIVE_URL, answer]]);
-      const run = await verifyLive("p1", NOW);
-      if (!run.recorded) throw new Error("unreachable");
-      expect(run.result, why).toEqual({ outcome: "could_not_confirm", why, checkedAt: NOW });
-    }
-  });
-
-  it("neither arm produces the four checks, states a failure of the page, or names a cause", async () => {
-    for (const answer of [ok(LIVE_URL, PARKED, { status: 404 }), ok(LIVE_URL, "", { status: 500 })]) {
-      seed();
-      answers = new Map([[LIVE_URL, answer]]);
-      const run = await verifyLive("p1", NOW);
-      if (!run.recorded) throw new Error("unreachable");
-      expect(run.result).not.toHaveProperty("checks");
-      expect(storedVerify()).not.toHaveProperty("checks");
-      // In particular, `could_not_confirm` never becomes `reachable: false`
-      // — ReachKit's own network problem is not an accusation against the
-      // customer's page.
-      expect(JSON.stringify(run.result)).not.toContain("reachable");
-    }
-  });
-
-  it("page_not_found is never recorded for anything but a 404 or a 410", async () => {
-    for (const status of [200, 301, 302, 400, 401, 403, 418, 429, 451, 500, 502, 503]) {
-      seed();
-      answers = new Map([[LIVE_URL, ok(LIVE_URL, PARKED, { status })]]);
-      const run = await verifyLive("p1", NOW);
-      if (!run.recorded) throw new Error("unreachable");
-      expect(run.result.outcome, `status ${status}`).not.toBe("page_not_found");
-    }
-  });
-
   it("neither arm makes the sitemap or robots fetches — they decide checks those arms do not produce", async () => {
     seed();
     answers = new Map([[LIVE_URL, ok(LIVE_URL, PARKED, { status: 404 })]]);

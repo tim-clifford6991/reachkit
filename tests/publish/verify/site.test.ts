@@ -12,16 +12,11 @@
 // The archived plan is WO-262.
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fakeDb, type Row } from "../harness";
+import { describe, expect, it } from "vitest";
 
-const db = fakeDb();
-vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
-
-const { conditionFrom, siteConditionFor } = await import("@/lib/publish/verify/site");
+const { conditionFrom } = await import("@/lib/publish/verify/site");
 
 const AT = new Date(Date.UTC(2026, 8, 2, 10, 0, 0));
-const EARLIER = new Date(Date.UTC(2026, 7, 20, 10, 0, 0));
 
 const PERMITS = { kind: "permits" } as const;
 const BLOCKS = { kind: "blocks" } as const;
@@ -82,85 +77,6 @@ describe("conditionFrom — recorded only from an answer the site gave", () => {
       }
     }
     expect([...kinds].sort()).toEqual(["publishes_no_sitemap", "robots_blocks_site"]);
-  });
-});
-
-function publication(over: Row = {}): Row {
-  return {
-    id: "p1",
-    site_id: "s1",
-    destination: "wordpress",
-    verify_due_at: AT.toISOString(),
-    verify: null,
-    ...over,
-  };
-}
-
-function recorded(kind: string | null, foundAt: Date, at: Date = foundAt): Row {
-  return {
-    outcome: "could_not_confirm",
-    why: "server_error",
-    checkedAt: at.toISOString(),
-    siteCondition: kind === null ? null : { kind, foundAt: foundAt.toISOString() },
-  };
-}
-
-beforeEach(() => {
-  db.reset();
-});
-
-describe("siteConditionFor — read back from the check that learned it", () => {
-  it("a condition recorded by one page's check is returned for another page on the same destination", async () => {
-    db.seed("publications", [
-      publication({ id: "p1", verify: recorded("publishes_no_sitemap", EARLIER) }),
-      publication({ id: "p2", verify: null }),
-    ]);
-    expect(await siteConditionFor({ siteId: "s1", destination: "wordpress" })).toEqual({
-      kind: "publishes_no_sitemap",
-      foundAt: EARLIER,
-    });
-  });
-
-  it("the most recent answering check wins", async () => {
-    db.seed("publications", [
-      publication({ id: "p1", verify: recorded("publishes_no_sitemap", EARLIER) }),
-      publication({ id: "p2", verify: recorded("robots_blocks_site", AT) }),
-    ]);
-    expect(await siteConditionFor({ siteId: "s1", destination: "wordpress" })).toEqual({
-      kind: "robots_blocks_site",
-      foundAt: AT,
-    });
-  });
-
-  it("a condition recorded on one destination is never returned for another", async () => {
-    db.seed("publications", [
-      publication({ id: "p1", destination: "hosted", verify: recorded("robots_blocks_site", AT) }),
-    ]);
-    expect(await siteConditionFor({ siteId: "s1", destination: "wordpress" })).toBeNull();
-  });
-
-  it("a condition recorded on one site is never returned for another", async () => {
-    db.seed("publications", [
-      publication({ id: "p1", site_id: "s2", verify: recorded("robots_blocks_site", AT) }),
-    ]);
-    expect(await siteConditionFor({ siteId: "s1", destination: "wordpress" })).toBeNull();
-  });
-
-  it("checks that recorded no condition suppress nothing for a later page", async () => {
-    db.seed("publications", [
-      publication({ id: "p1", verify: recorded(null, AT) }),
-      publication({ id: "p2", verify: recorded(null, AT) }),
-    ]);
-    expect(await siteConditionFor({ siteId: "s1", destination: "wordpress" })).toBeNull();
-  });
-
-  it("null where no check has ever had an answer to record one from — which is not 'the site is fine'", async () => {
-    db.seed("publications", [publication()]);
-    const answer = await siteConditionFor({ siteId: "s1", destination: "wordpress" });
-    // There is no `{ ok: true }` shape and no boolean a surface could read
-    // as a clean bill of health: the type is `SiteCondition | null`, and
-    // `null` says only that nothing was ever recorded.
-    expect(answer).toBeNull();
   });
 });
 

@@ -2,7 +2,6 @@
 // Pure: `verify.ts` makes the one `safeFetch`, so ADR-085's whitelist lives in one file.
 // A whitelist of two statuses, never a blacklist (ADR-085): only 404 and 410 are `page_not_found`, which retires a page
 // for ever; everything else falls to `could_not_confirm`, which asserts nothing. `answer.test.ts`'s status sweep holds it.
-// `could_not_confirm` is final and never retried: `dueNow` selects only rows with no recorded outcome.
 // Identity is not readability: it comes from the document's own canonical, `og:url` or `<title>`, so a JavaScript-gated
 // page stays `found` and fails the readability check. This module never imports `bodyCoverage`.
 // A CMS with none of the three reads as `not_our_page`: the safe direction, asserting nothing.

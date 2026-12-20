@@ -1,14 +1,15 @@
 // BUILD §9 — "**Verification:** publish +24h → fetch the live URL, confirm
 // reachable/indexable/in-sitemap/AI-readable".
 //
-// One fetch of the page's own address, once ever, recording exactly one of REQ-062 c4's three outcomes.
+// One fetch of the page's own address, recording exactly one of REQ-062 c4's three outcomes; a miss on the first try is
+// not recorded but tried once more a delay later (SPEC §7, "a miss is a warning with a retry"), and that answer is final.
 // The four checks come from the `found` arm only: the other two state no failure, name no cause and make no further fetch.
 // `could_not_confirm` is never folded into `reachable: false` (ADR-085): our network problem is not an accusation against
 // the customer's page; `tests/publish/verify/verify.test.ts`'s arm-separation rows hold it.
 // `reachable` is always `true` under `found` and kept: REQ-062 c1–3 promise four outcomes with dates, so deleting it is a
 // surface change, not a cleanup.
-// The user agent is our own token, never one of the pinned AI readers we would be impersonating. Nothing here retries.
-import { AI_READER_AGENTS, VERIFY } from "@/lib/config/constants";
+// The user agent is our own token, never one of the pinned AI readers we would be impersonating.
+import { AI_READER_AGENTS, PUBLISH_VERIFY_DELAY_H, VERIFY } from "@/lib/config/constants";
 import { readRobots, safeFetch } from "@/lib/egress";
 import type { RobotsPolicy } from "@/lib/egress/types";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
@@ -21,12 +22,6 @@ import { bodyCoverage } from "./coverage";
 import { dispositionOf, DISPOSITION_COLUMNS, PublicationNotFound, type DispositionRow } from "./due";
 import { conditionFrom, type RobotsReading, type SitemapReading } from "./site";
 import { toStoredCheck } from "./stored";
-
-/** Declared in `types.ts`, since declaring them here would close `record/ → verify/ → types.ts` into a cycle (ADR-092). */
-export type { NotConfirmed, VerifyChecks, VerifyDisposition, VerifyOutcome } from "../types";
-
-/** Declared in the database-free `checks.ts` for the mail template, re-exported beside the code that produces them. */
-export { CHECK_IDS, type CheckId } from "./checks";
 
 /** What one run did; recording nothing, it names the disposition that held, never a fabricated outcome. */
 export type VerifyRun =
@@ -179,8 +174,8 @@ function robotsReading(policy: RobotsPolicy | null): RobotsReading {
 
 // ── The one run ─────────────────────────────────────────────────────────
 
-/** Runs one 24-hour check and records it. Nothing is written when not due or on a part-way failure, so `dueNow` offers
- *  the row again and the job is idempotent. */
+/** Runs one 24-hour check and records it, or re-arms a first-try miss. Nothing is written when not due or on a part-way
+ *  failure, so `dueNow` offers the row again and the job is idempotent. */
 export async function verifyLive(
   publicationId: string,
   now: Date = new Date()
@@ -228,8 +223,7 @@ export async function verifyLive(
       classified.outcome === "page_not_found"
         ? { outcome: "page_not_found", status: classified.status, checkedAt }
         : { outcome: "could_not_confirm", why: classified.why, checkedAt };
-    await record(row.id, { result, siteCondition: null });
-    return { recorded: true, result, siteCondition: null };
+    return settle(row, { result, siteCondition: null });
   }
 
   // The `found` arm, and the only place the four checks are produced.
@@ -262,8 +256,25 @@ export async function verifyLive(
   };
 
   const result: VerifyOutcome = { outcome: "found", checks, checkedAt };
-  await record(row.id, { result, siteCondition });
-  return { recorded: true, result, siteCondition };
+  return settle(row, { result, siteCondition });
+}
+
+/** A miss is anything short of a clean `found` (an `unmeasured` check found nothing wrong). The first try is the one still
+ *  due at `published_at + delay`, so the moved due moment is the only retry marker; the guard keeps racers to one move. */
+async function settle(row: VerifyRow, recorded: Parameters<typeof record>[1]): Promise<VerifyRun> {
+  const { result } = recorded;
+  const miss = result.outcome !== "found" || Object.values(result.checks).some((c) => c.kind !== "unmeasured" && !c.value);
+  const delayMs = PUBLISH_VERIFY_DELAY_H * 3600_000;
+  if (!miss || row.published_at === null || Date.parse(row.verify_due_at!) !== Date.parse(row.published_at) + delayMs) {
+    await record(row.id, recorded);
+    return { recorded: true, ...recorded };
+  }
+  const { error } = await publishDb()
+    .from<{ id: string }>("publications")
+    .update({ verify_due_at: new Date(result.checkedAt.getTime() + delayMs).toISOString() })
+    .eq("id", row.id).is("verify", null).eq("verify_due_at", row.verify_due_at!);
+  if (error !== null) throw new Error(`verifyLive(${row.id}): could not re-arm: ${error.message}`);
+  return { recorded: false, because: "not_yet" };
 }
 
 /** Absent from a sitemap the site publishes is `false`; no sitemap, or no answer, is `unmeasured`, never `false`. */
