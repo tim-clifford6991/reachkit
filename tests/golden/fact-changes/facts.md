@@ -117,3 +117,16 @@ $1,597 a month
 - body call: We bake a spelt loaf every Friday.
 - body call: The spelt loaf keeps for five days.
 - Lines changed (swaps only): 0 of 8
+
+# a price whose deadline moved
+
+- Set: price / € / old ["49","79"] / now: Start by 31 Dec 2026: €49 a month while you stay. €79 for new customers after.
+
+## launch-price
+
+- body call: For new customers after 16 Jan 2027 it rises to €79.
+- Lines changed (swaps only): 0 of 1
+
+## one-plan
+
+- Lines changed (swaps only): 0 of 1
