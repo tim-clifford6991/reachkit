@@ -4,7 +4,7 @@
 //   * The publish time, checked at the end of the site's run: a date with no delivered page is mailed to the owner once,
 //     with the recorded reason, whatever is going out later. A day the customer acted on is not mailed, nor a site's first day.
 // The runs are sent for `sitesForDailyTick`'s sites, so a stopped or lapsed site is never checked.
-// Nothing here throws into the tick: a failed record or alert logs one line and must not cost the site its page.
+// The day's record and the reads that find owed days throw, so the job retries them; an alert still never throws.
 import { AUTOPILOT_STALL } from "@/lib/config/constants";
 import { localDay } from "@/lib/scan/weekly/week";
 import { nextPublishTimeAtOrAfter, publishDateAtOrAfter } from "../settings/clock";
@@ -107,7 +107,7 @@ function settingsOf(site: DailySite) {
   return { mode: "autopilot" as const, vetoHours: site.vetoHours, publishTime: site.publishTime, timezone: site.timeZone };
 }
 
-/** Keeps how one site's due hour ended. Never throws. */
+/** Keeps how one site's due hour ended. Throws when the write fails. */
 export async function recordDraftDay(a: {
   siteId: string;
   publishDate: string;
@@ -115,21 +115,13 @@ export async function recordDraftDay(a: {
   reason: string | null;
   at: Date;
 }): Promise<void> {
-  try {
-    await draftDays().record(a);
-  } catch {
-    warn("record-failed");
-  }
+  await draftDays().record(a);
 }
 
-/** Clears the day's recorded ending, so the next tick offers it again as a day no due hour recorded. Never throws. */
+/** Clears the day's recorded ending, so the next tick offers it again as a day no due hour recorded. Throws when the write fails. */
 export async function reopenDraftDay(siteId: string, publishDate: string): Promise<void> {
-  try {
-    const { error } = await publishDb().from("draft_days").update({ outcome: null, reason: null, decided_at: null }).eq("site_id", siteId).eq("publish_date", publishDate);
-    if (error !== null) throw new Error(error.message);
-  } catch {
-    warn("reopen-failed");
-  }
+  const { error } = await publishDb().from("draft_days").update({ outcome: null, reason: null, decided_at: null }).eq("site_id", siteId).eq("publish_date", publishDate);
+  if (error !== null) throw new Error(error.message);
 }
 
 /** Why the day's page is held, or `null`: until the address is connected only the first page is written. A day not held
@@ -165,51 +157,40 @@ export async function startedBetween(siteId: string, from: string, to: string): 
 /** The owed days no due hour recorded (a missed tick, or a run killed first) or one left with research still queued;
  *  a first day was not owed. And, `again`, a day the generator left with no page, a harm stop's too, before a newer
  *  commit (a weekly pass's or a re-plan's that changed the week), decided once more against that week, or whose waiting page a newer
- *  standard set aside, under that standard's own key, or else re-sent once under `retry`. An unreadable store gives none, and the next tick asks again. Never throws. */
+ *  standard set aside, under that standard's own key, or else re-sent once under `retry`. Throws when unreadable. */
 export async function missedDays<T extends DraftDay & { readonly hour?: Date }>(days: readonly T[]): Promise<readonly (T & { again?: true; rewrite?: string })[]> {
   if (days.length === 0) return [];
-  try {
-    const store = draftDays();
-    const decided = new Map((await store.decidedOn(days)).map((day) => [`${day.siteId}/${day.publishDate}`, day]));
-    const missed: (T & { again?: true; rewrite?: string })[] = [];
-    for (const day of days) {
-      const kept = decided.get(`${day.siteId}/${day.publishDate}`);
-      if (kept === undefined) {
-        if (await store.draftedBefore(day.siteId, day.publishDate)) missed.push(day);
-      } else if (kept.ended?.startsWith(`no_page:${STANDARD_REWRITE}:`) === true) {
-        missed.push({ ...day, again: true, rewrite: kept.ended.slice("no_page:".length) });
-      } else if (kept.ended?.startsWith("no_page:generate:research_pending") === true) {
-        // Research still on the queue measured nothing, so the open day is asked again and the next ask reads it at 0¢.
-        missed.push(day);
-      } else if (kept.ended?.startsWith("no_page:generate:") && kept.decidedAt !== undefined) {
-        const committed = (await store.committedAt?.(day.siteId)) ?? null;
-        // Once, while the publish time is ahead: a newer commit, else the due hour's own run; a harm stop rests its topic, never the day.
-        if (committed !== null && Date.parse(committed) > Date.parse(kept.decidedAt)) missed.push({ ...day, again: true });
-        else if (Date.parse(kept.decidedAt) === day.hour?.getTime()) missed.push({ ...day, again: true, rewrite: "retry" });
-      }
+  const store = draftDays();
+  const decided = new Map((await store.decidedOn(days)).map((day) => [`${day.siteId}/${day.publishDate}`, day]));
+  const missed: (T & { again?: true; rewrite?: string })[] = [];
+  for (const day of days) {
+    const kept = decided.get(`${day.siteId}/${day.publishDate}`);
+    if (kept === undefined) {
+      if (await store.draftedBefore(day.siteId, day.publishDate)) missed.push(day);
+    } else if (kept.ended?.startsWith(`no_page:${STANDARD_REWRITE}:`) === true) {
+      missed.push({ ...day, again: true, rewrite: kept.ended.slice("no_page:".length) });
+    } else if (kept.ended?.startsWith("no_page:generate:research_pending") === true) {
+      // Research still on the queue measured nothing, so the open day is asked again and the next ask reads it at 0¢.
+      missed.push(day);
+    } else if (kept.ended?.startsWith("no_page:generate:") && kept.decidedAt !== undefined) {
+      const committed = (await store.committedAt?.(day.siteId)) ?? null;
+      // Once, while the publish time is ahead: a newer commit, else the due hour's own run; a harm stop rests its topic, never the day.
+      if (committed !== null && Date.parse(committed) > Date.parse(kept.decidedAt)) missed.push({ ...day, again: true });
+      else if (Date.parse(kept.decidedAt) === day.hour?.getTime()) missed.push({ ...day, again: true, rewrite: "retry" });
     }
-    return missed;
-  } catch {
-    warn("missed-read-failed");
-    return [];
   }
+  return missed;
 }
 
 /** Of these days, those whose site finished setup in its first week and holds no dated page yet: a first page is owed
- *  from the first tick that selects the site, not from its next due hour. An unreadable store gives none, and the next
- *  tick asks again. Never throws. */
+ *  from the first tick that selects the site, not from its next due hour. Throws when unreadable. */
 export async function firstDays<T extends DraftDay>(days: readonly T[], now: Date): Promise<readonly T[]> {
   if (days.length === 0) return [];
-  try {
-    const store = draftDays();
-    const recent = new Set((await store.setUpSince?.(days.map((day) => day.siteId), new Date(now.getTime() - 7 * MS_PER_DAY))) ?? []);
-    const fresh = days.filter((day) => recent.has(day.siteId));
-    const owed = await Promise.all(fresh.map(async (day) => !(await store.draftedBefore(day.siteId, "9999-12-31"))));
-    return fresh.filter((_, index) => owed[index]);
-  } catch {
-    warn("first-read-failed");
-    return [];
-  }
+  const store = draftDays();
+  const recent = new Set((await store.setUpSince?.(days.map((day) => day.siteId), new Date(now.getTime() - 7 * MS_PER_DAY))) ?? []);
+  const fresh = days.filter((day) => recent.has(day.siteId));
+  const owed = await Promise.all(fresh.map(async (day) => !(await store.draftedBefore(day.siteId, "9999-12-31"))));
+  return fresh.filter((_, index) => owed[index]);
 }
 
 /** The states of a date's page that is going out or out. */

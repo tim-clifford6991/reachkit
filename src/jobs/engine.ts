@@ -68,8 +68,8 @@ export async function activeSites(): Promise<DailySelection> {
   return sitesForDailyTick();
 }
 
-/** Keeps how one site's due hour ended, under the date its page was for
- *  (issue 1455). Never throws. */
+/** Keeps how one site's due hour ended, under the date its page was for.
+ *  Throws when the write fails, so the job's step retries it. */
 export async function recordDraftDay(a: {
   readonly siteId: string;
   readonly publishDate: string;
