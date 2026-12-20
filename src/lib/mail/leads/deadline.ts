@@ -1,11 +1,12 @@
 // The launch's three deadline mails: one of each per address, inside its lead's three notes, never two selling mails a day,
-// and only inside each mail's window while the launch runs. The mark on the lead makes a re-run send nothing twice.
+// and only inside each mail's window while the launch runs. The mark on the lead is claimed before the send, so a re-run sends nothing twice.
 import { accountStore } from "@/lib/account/store";
 import { LAST_HOURS_MS, SALES } from "@/lib/account/offer/launch";
 import { placesTaken } from "@/lib/account/offer/places";
 import { NURTURE_H, NURTURE_MAX_TOUCHES, OPENING_MAIL_UNTIL } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { buildDeadline, type DeadlineMail } from "../templates/nurture/deadline";
+import { sendOnce } from "../once";
 import { sendEmail } from "../send";
 import { hoursAfter } from "./clock";
 import { notePageOf } from "./report";
@@ -99,8 +100,20 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
     const row = due === "last" ? null : await store.readLead(lead.id);
     const page = row?.ok === true && row.lead !== null ? await notePageOf(row.lead) : null;
     const letter = buildDeadline({ email: lead.email, domain: lead.domain, mail: due, at: now, left: places?.left ?? null, page });
-    // The event names the address and the mail, so the vendor's key turns a second run's send into the same mail.
-    const result = await sendEmail({ kind: "nurture", to: lead.email, event: `deadline/${due}`, ...letter });
+    const mark = now.toISOString();
+    const result = await sendOnce({
+      kind: "nurture",
+      subjectId: lead.id,
+      claim: async () => {
+        const claim = await store.claimDeadlineMail(lead, due, mark);
+        return claim.ok && claim.claimed;
+      },
+      // The event names the address and the mail, so the vendor's key turns a second run's send into the same mail.
+      send: () => sendEmail({ kind: "nurture", to: lead.email, event: `deadline/${due}`, ...letter }),
+      release: async () => {
+        if (!(await store.releaseDeadlineMail(lead, due, mark)).ok) throw new Error("the lead store refused the release");
+      },
+    });
     if (!result.sent) {
       log({ leadId: lead.id, mail: due, outcome: "not-sent", reason: result.reason });
       continue;
@@ -111,15 +124,14 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
     const next = running && count < NURTURE_MAX_TOUCHES
       ? Math.max(hoursAfter(new Date(lead.sequence_started_at as string), NURTURE_H[count] as number).getTime(), at + DAY_MS)
       : null;
-    const marked = await store.patchLead(lead.id, {
-      deadline_mails: { ...lead.deadline_mails, [due]: now.toISOString() },
+    const counted = await store.patchLead(lead.id, {
       touch_count: count,
       // This mail is one of the three notes: a running sequence moves its next touch a day on, or finishes.
       ...(running ? { sequence_state: next === null ? "finished" : "running", next_touch_at: next === null ? null : new Date(next).toISOString() } : {}),
     });
     sent += 1;
-    // Sent but unmarked: only the vendor's 24-hour key stops a resend, so it is said.
-    log({ leadId: lead.id, mail: due, outcome: marked.ok ? "sent" : "sent-unmarked", touch: count });
+    // Sent and marked, but not counted as one of the three notes, so it is said.
+    log({ leadId: lead.id, mail: due, outcome: counted.ok ? "sent" : "sent-uncounted", touch: count });
   }
   return sent;
 }

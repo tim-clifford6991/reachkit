@@ -93,6 +93,12 @@ export interface LeadStore {
 
   leadsForAddress(email: string): Promise<{ ok: true; leads: readonly LeadRow[] } | { ok: false }>;
 
+  /** Marks `mail` on the lead at `at` where it is unmarked; a conditional update, so two runs cannot both take it. */
+  claimDeadlineMail(lead: Pick<LeadRow, "id" | "deadline_mails">, mail: string, at: string): Promise<{ ok: true; claimed: boolean } | { ok: false }>;
+
+  /** Puts the lead's marks back while `mail` still holds this run's `at`. */
+  releaseDeadlineMail(lead: Pick<LeadRow, "id" | "deadline_mails">, mail: string, at: string): Promise<{ ok: boolean }>;
+
   /** Every lead whose report finished, and the domains of test sites, which get no deadline mail. */
   deadlineAudience(): Promise<{ ok: true; leads: readonly DeadlineLead[]; testDomains: readonly string[] } | { ok: false }>;
 
@@ -232,6 +238,21 @@ export function supabaseLeadStore(): LeadStore {
       const { error } = await untyped().from<LeadRow>("leads").update(patch).eq("id", id);
       if (!error) return { ok: true };
       return { ok: false, conflict: error.code === UNIQUE_VIOLATION };
+    },
+
+    async claimDeadlineMail(lead, mail, at) {
+      const { data, error } = await untyped()
+        .from<{ id: string }>("leads")
+        .update({ deadline_mails: { ...lead.deadline_mails, [mail]: at } })
+        .eq("id", lead.id)
+        .is(`deadline_mails->>${mail}`, null)
+        .select("id");
+      return error ? { ok: false } : { ok: true, claimed: (data?.length ?? 0) > 0 };
+    },
+
+    async releaseDeadlineMail(lead, mail, at) {
+      const { error } = await untyped().from<LeadRow>("leads").update({ deadline_mails: lead.deadline_mails }).eq("id", lead.id).eq(`deadline_mails->>${mail}`, at);
+      return { ok: !error };
     },
 
     async leadsInSequenceState(states) {

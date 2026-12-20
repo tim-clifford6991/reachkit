@@ -1,15 +1,16 @@
 // SPEC §8, Retention — the sequence the maintenance tick runs: three triggers, each touch stopped when its condition resolves.
 // Due at send time, never queued: each send re-reads the row and re-asks `rules.ts`, so a payment or resume leaves nothing to cancel.
-// Stamped only after the mail left; a touch that did not send keeps its stamp unset and logs why. The hosting-end notice is `account/billing`'s.
+// Each stamp is claimed directly before the send and given back when the mail did not leave. The hosting-end notice is `account/billing`'s.
 import { pagesOfflineOn, planOfUser } from "@/lib/account/billing";
 import { euros } from "@/lib/account/offer/launch";
 import { formatMailDate } from "../blocks/format";
+import { sendOnce } from "../once";
 import { sendEmail, type SendResult } from "../send";
 import { buildCancellation } from "../templates/cancellation";
 import { buildPaymentFailed } from "../templates/payment-failed";
 import { buildWinback } from "../templates/win-back";
 import { cancellationDue, paymentFailedDue, winbackDue } from "./rules";
-import { retentionStore } from "./store";
+import { retentionStore, type AccountStamp } from "./store";
 
 export type RetentionKind = "payment-failed" | "cancellation" | "win-back";
 
@@ -31,9 +32,25 @@ function withheld(kind: RetentionKind, subjectId: string, result: Extract<SendRe
   return { sent: false, kind, reason: result.reason };
 }
 
-function sentTouch(kind: RetentionKind, subjectId: string): RetentionOutcome {
-  logTouch({ kind, subjectId, outcome: "sent" });
-  return { sent: true, kind };
+/** Claims the touch's stamp, then sends; a run that lost the claim was not due. */
+async function sendTouch(
+  a: { kind: RetentionKind; userId: string; column: AccountStamp; now: Date; before?: Date },
+  mail: Parameters<typeof sendEmail>[0]
+): Promise<RetentionOutcome> {
+  const { kind, userId, column, now } = a;
+  const store = retentionStore();
+  const result = await sendOnce({
+    kind,
+    subjectId: userId,
+    claim: () => store.claimAccount(userId, column, now, a.before),
+    send: () => sendEmail(mail),
+    release: () => store.releaseAccount(userId, column, now),
+  });
+  if (result.sent) {
+    logTouch({ kind, subjectId: userId, outcome: "sent" });
+    return { sent: true, kind };
+  }
+  return result.reason === "taken" ? notDue(kind, userId) : withheld(kind, userId, result);
 }
 
 // ── Due queries: one per trigger, each returning subject ids ─────────────
@@ -52,7 +69,7 @@ export async function accountsDueWinback(now: Date = new Date()): Promise<readon
     .map((account) => account.id);
 }
 
-// ── Senders: re-read, re-decide, send, then stamp ───────────────────────
+// ── Senders: re-read, re-decide, claim, send ───────────────────────
 
 export async function sendPaymentFailed(userId: string, now: Date = new Date()): Promise<RetentionOutcome> {
   const kind = "payment-failed";
@@ -67,10 +84,7 @@ export async function sendPaymentFailed(userId: string, now: Date = new Date()):
     return { sent: false, kind, reason: "price-unread" };
   }
   const mail = buildPaymentFailed({ price: euros(plan.cents), launch: plan.launch, at: now });
-  const result = await sendEmail({ kind, to: account.email, event: `${userId}/${account.paidThrough.toISOString()}`, ...mail });
-  if (!result.sent) return withheld(kind, userId, result);
-  await store.stampAccount(userId, "payment_failed_mailed_at", now);
-  return sentTouch(kind, userId);
+  return sendTouch({ kind, userId, column: "payment_failed_mailed_at", now }, { kind, to: account.email, event: `${userId}/${account.paidThrough.toISOString()}`, ...mail });
 }
 
 export async function sendCancellation(userId: string, now: Date = new Date()): Promise<RetentionOutcome> {
@@ -97,10 +111,9 @@ export async function sendCancellation(userId: string, now: Date = new Date()): 
     launchPrice: plan.launch ? euros(plan.cents) : null,
     at: now,
   });
-  const result = await sendEmail({ kind, to: account.email, event: `${userId}/${account.cancelledAt.toISOString()}`, ...mail });
-  if (!result.sent) return withheld(kind, userId, result);
-  await store.stampAccount(userId, "cancellation_mailed_at", now);
-  return sentTouch(kind, userId);
+  // Due again after a later cancellation, so the claim takes a stamp older than this one too.
+  const at = account.cancelledAt;
+  return sendTouch({ kind, userId, column: "cancellation_mailed_at", now, before: at }, { kind, to: account.email, event: `${userId}/${at.toISOString()}`, ...mail });
 }
 
 export async function sendWinback(userId: string, now: Date = new Date()): Promise<RetentionOutcome> {
@@ -113,10 +126,7 @@ export async function sendWinback(userId: string, now: Date = new Date()): Promi
   // A page that cannot be read costs the frame, never the mail.
   const page = await store.lastPage(userId, now).catch(() => null);
   const mail = buildWinback({ email: account.email, at: now, page });
-  const result = await sendEmail({ kind, to: account.email, event: userId, ...mail });
-  if (!result.sent) return withheld(kind, userId, result);
-  await store.stampAccount(userId, "winback_sent_at", now);
-  return sentTouch(kind, userId);
+  return sendTouch({ kind, userId, column: "winback_sent_at", now }, { kind, to: account.email, event: userId, ...mail });
 }
 
 export { setRetentionStore, retentionStore, type RetentionStore } from "./store";

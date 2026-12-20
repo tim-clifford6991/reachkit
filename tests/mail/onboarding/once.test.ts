@@ -1,5 +1,5 @@
-// tests/mail/onboarding/once.test.ts — the onboarding mails' duplicate-run case: a second delivery of the pass's end, or
-// two at once, sends each mail once. The transport counts every request, so the claim is proven, not Resend's key.
+// tests/mail/onboarding/once.test.ts — the once-only mails' duplicate-run cases: a second delivery of the pass's end, or
+// two at once, sends each mail once, and so do two maintenance runs at once. The transport counts every request, so the claim is proven, not Resend's key.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../env-fixture";
 import { fakeDb, type FakeDb } from "../../scan/deep/fake-db";
@@ -10,6 +10,7 @@ let db: FakeDb = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 const { sendOnboardingMails } = await import("@/lib/mail/onboarding");
+const { sendWinback } = await import("@/lib/mail/retention");
 const { __setVendorTransportForTesting } = await import("@/lib/mail/vendor/resend");
 
 let delivered: string[] = [];
@@ -43,5 +44,14 @@ describe("onboarding mails: once per site", () => {
   it("two deliveries at once send each mail once", async () => {
     await Promise.all([sendOnboardingMails("site-1"), sendOnboardingMails("site-1")]);
     expect(delivered).toHaveLength(2);
+  });
+
+  it("two maintenance runs at once send one win-back, and the other run is not due", async () => {
+    (db.tables.users as Record<string, unknown>[]).push({ id: "user-2", email: "gone@example.com", plan_status: "canceled",
+      paid_through: "2026-09-01T00:00:00Z", cancelled_at: "2026-08-20T00:00:00Z", deleted_at: null,
+      payment_failed_mailed_at: null, cancellation_mailed_at: "2026-08-20T01:00:00Z", winback_sent_at: null });
+    const runs = await Promise.all([sendWinback("user-2"), sendWinback("user-2")]);
+    expect(delivered).toHaveLength(1);
+    expect(runs.map((run) => run.sent ? "sent" : run.reason).sort()).toEqual(["not-due", "sent"]);
   });
 });
