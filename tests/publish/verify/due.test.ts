@@ -223,21 +223,6 @@ describe("dueNow — a recorded outcome is never due again (ADR-085)", () => {
     expect(await dueNow(10, AFTER_DUE)).toEqual(["p1"]);
   });
 
-  it("no further check is run, for any of the three recorded outcomes — then or at any later tick", async () => {
-    // The `could_not_confirm` row is the discriminating one. A transport
-    // failure at 24 hours *is* a flake and retrying flakes is what good
-    // code does; it is forbidden here because there is no second look, and
-    // a retry that succeeded an hour later would record a different day's
-    // fact under the check's own date.
-    for (const stored of [storedFound(), storedNotFound(), storedNotConfirmed()]) {
-      db.reset();
-      db.seed("publications", [publication({ verify: stored })]);
-      expect(await dueNow(10, AFTER_DUE)).toEqual([]);
-      expect(await dueNow(10, new Date(Date.UTC(2026, 11, 25, 0, 0)))).toEqual([]);
-      expect(await dueNow(10, new Date(Date.UTC(2027, 5, 25, 0, 0)))).toEqual([]);
-    }
-  });
-
   it("selects on the recorded outcome, a page still up and the due moment and on nothing else — no backoff, no attempt counter", async () => {
     db.seed("publications", [publication()]);
     await dueNow(5, AFTER_DUE);

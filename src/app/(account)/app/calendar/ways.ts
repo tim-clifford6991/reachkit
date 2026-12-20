@@ -12,7 +12,7 @@
 //
 // **The offered arm is deliberately wide, and that is the load-bearing
 // part.** Only two of the record's facts refuse a way: ReachKit unpublished
-// the page itself, and the one check found no page at the public address.
+// the page itself, and the recorded check found no page at the public address.
 // **`could_not_confirm` is not a refusal ground and there is no fourth.**
 // That outcome's whole content is *ReachKit does not know*; refusing on it
 // takes a page the record says nothing against and tells the customer the
@@ -39,7 +39,7 @@ export type RefusalGround = "unpublished_by_us" | "page_not_found" | "no_admin_a
 export type WayThrough =
   | { offered: true; href: string }
   /** The record already says this way leads nowhere: ReachKit unpublished
-   *  the page itself, its one check found no page at the public address, or
+   *  the page itself, the recorded check found no page at the public address, or
    *  no address inside that WordPress can be formed for that post. The
    *  detail says so **in place of** the way, never offering it. */
   | { offered: false; because: RefusalGround; copy: CopyKey };
@@ -62,7 +62,7 @@ function refuse(because: RefusalGround): WayThrough {
  * address.
  *
  * The precedence is the criterion's own order — ReachKit's own act first,
- * then what the one check recorded, then offered — so a page that is both
+ * then what the check recorded, then offered — so a page that is both
  * unpublished and recorded as not found is refused on ReachKit's own act,
  * which is the thing the customer can actually account for.
  *

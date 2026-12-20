@@ -994,7 +994,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       if (!published.ok) throw new Error("the page did not go out");
 
       // The live page, as the check finds it a day later.
-      livePage.html = `<html><head><title>${PAGE_BODY.title}</title></head><body>${CLEAN_MARKDOWN}</body></html>`;
+      livePage.html = `<html><head><title>${PAGE_BODY.title}</title></head><body>${String(db.rows("drafts").find((d) => d.id === draftId)?.body_md)}</body></html>`;
 
       // The day's run was lost in an outage and the check is 30 minutes overdue: the hourly sweep runs it, sending no event.
       await engine.runDueChecks(new Date(Date.parse(String(db.rows("publications")[0]?.verify_due_at)) + 1_800_000));
