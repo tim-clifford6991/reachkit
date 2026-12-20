@@ -140,12 +140,7 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
   // 3. The site. Its domain is the report's, or null where there was no
   //    report — never anything derived from how the buyer paid.
   const domain = await domainOfPurchase(facts.origin);
-  const site = await store.insertSite({
-    userId,
-    domain,
-    provisionedFromScanId: facts.origin.kind === "report" ? facts.origin.scanId : null,
-  });
-  const siteId = site.ok ? site.id : null;
+  const site = await insertSiteOf(userId, facts, domain);
 
   // 4. The lead converted, so the nurture sequence stops at its next touch.
   await convertLead(facts.email, new Date());
@@ -162,7 +157,7 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
   // Only the account's first opening tells the owner, so a redelivery or a retried provisioning mails nothing.
   await reportPaid({ place, subscriptionId: facts.subscriptionId, domain });
 
-  return { userId, siteId, created: true, signIn, openedAt: facts.openedAt, retry: !opened };
+  return { userId, siteId: site.siteId, created: true, signIn, openedAt: facts.openedAt, retry: !opened || site.retry };
 }
 
 /** This payment, again. Nothing was bought twice: no mail and no link; the
@@ -175,16 +170,28 @@ async function replayOf(
   // A delivery that stopped before the place was written, or failed to write it, finishes it here.
   if (account !== null) await holdPlace(sessionId, account.id, facts);
   const opened = account === null || facts.subscriptionId === null || (await openIfMissing(account.id, facts.subscriptionId));
-  const site = account === null ? null : await accountStore().siteForAccount(account.id);
+  const read = account === null ? null : await accountStore().siteForAccount(account.id);
+  // A delivery that stopped or failed before the site was written writes it here.
+  const site = account !== null && read?.ok === true && read.siteId === null ? await insertSiteOf(account.id, facts, await domainOfPurchase(facts.origin)) : { siteId: read?.ok === true ? read.siteId : null, retry: false };
   logProvision({ sessionId, outcome: "replay" });
   return {
     userId: account?.id ?? null,
-    siteId: site?.ok === true ? site.siteId : null,
+    siteId: site.siteId,
     created: false,
     duplicate: "replay",
     openedAt: facts.openedAt,
-    retry: !opened,
+    retry: !opened || site.retry,
   };
+}
+
+/** The account's one site, on the report's domain; a conflict is a racing delivery's site, so only another failure asks for a redelivery. */
+async function insertSiteOf(userId: string, facts: CheckoutFacts, domain: string | null): Promise<{ siteId: string | null; retry: boolean }> {
+  const store = accountStore();
+  const site = await store.insertSite({ userId, domain, provisionedFromScanId: facts.origin.kind === "report" ? facts.origin.scanId : null });
+  if (site.ok) return { siteId: site.id, retry: false };
+  if (site.conflict !== true) return { siteId: null, retry: true };
+  const read = await store.siteForAccount(userId);
+  return { siteId: read.ok ? read.siteId : null, retry: false };
 }
 
 /** An ended account starting again: the subscription goes onto it, with no new account, place, link or owner mail.

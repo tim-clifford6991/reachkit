@@ -108,6 +108,15 @@ describe("replay — the same session delivered twice", () => {
     expect(second.userId).toBe(first.userId);
     expect(second.siteId).toBe(first.siteId);
   });
+
+  it("a failed site insert asks for redelivery, which writes it on the report's domain; a racing delivery's site is not retried", async () => {
+    const store = memoryAccountStore(accounts);
+    setAccountStore({ ...store, insertSite: async () => ({ ok: false }) });
+    const first = await provisionFromPayment("cs_one");
+    setAccountStore({ ...store, insertSite: async (a) => (await store.insertSite(a), { ok: false, conflict: true }) });
+    const second = await provisionFromPayment("cs_one");
+    expect({ first: [first.siteId, first.retry], second: [second.siteId, second.retry], sites: accounts.sites }).toEqual({ first: [null, true], second: [accounts.sites[0]?.id, false], sites: [{ id: expect.any(String), user_id: first.userId, domain: "acme.example", provisioned_from_scan_id: "scan-done" }] });
+  });
 });
 
 describe("second purchase — a different session from an address that already has an account", () => {
