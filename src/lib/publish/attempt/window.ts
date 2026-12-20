@@ -67,7 +67,7 @@ export async function enterReview(a: { draftId: string; at: Date; by?: Actor; wi
 
   // The owner's own sites take 0 h from `OWNER_EMAILS`, never from a setting, so no customer can choose it.
   const hours = (await isOwnerSite(draft.siteId)) ? 0 : draft.governing.vetoHours > 0 ? draft.governing.vetoHours : VETO.defaultHours;
-  // A fact's correction is no day's page: it takes no date and no draft-ready mail, and at 0 h or windowless goes at the next publish time.
+  // A fact's correction is no day's page: it takes no date, and at 0 h or windowless goes at the next publish time.
   const correction = draft.outside === "correction";
   const deadline = correction && (hours === 0 || a.windowless === true) ? a.at : reviewDeadline(a.at, hours, draft.scheduledFor ?? null, settingsOf(draft.governing));
   const stamped = await publishDb()
@@ -87,7 +87,7 @@ export async function enterReview(a: { draftId: string; at: Date; by?: Actor; wi
   const moved = await transition(a.draftId, "in_review", by, { at: a.at });
   if (!moved.ok) return { kind: "not_entered", reason: "moved" };
 
-  return { kind: "entered", told: correction || (await tell(a.draftId, destination.kind, a.at)) };
+  return { kind: "entered", told: draft.outside !== undefined || (await tell(a.draftId, destination.kind, a.at)) };
 }
 
 /** The draft-ready mail, once per pair; a failure is logged for ops and returns `false`, never a throw. */
@@ -167,9 +167,9 @@ async function approveIfDue(row: WaitingRow, now: Date): Promise<DueApproval | n
   // Disconnected since it entered review: it returns once the customer reconnects.
   if (destination === null) return null;
 
-  // Window still open: the one moment a missed mail is worth retrying; a fact's change is told in the Monday mail.
+  // Window still open: the one moment a missed mail is worth retrying; a version outside the day's pages is never mailed.
   if (row.state === "in_review" && (row.veto_deadline === null || new Date(row.veto_deadline) > now)) {
-    if (outsideOf(row) !== "correction") await tell(row.id, destination.kind, now);
+    if (outsideOf(row) === undefined) await tell(row.id, destination.kind, now);
     return null;
   }
 
