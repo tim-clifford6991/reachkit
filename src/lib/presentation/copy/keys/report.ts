@@ -318,12 +318,12 @@ export const REPORT_COPY = Object.freeze({
   "check.identity.none": "No label says who runs the site.",
   // Issue 1550 (drafted): the one thing to do about each check the customer
   // fixes, on the account's Site Fixes view.
-  "check.noindex-pages.fix": "Turn off noindex on these pages in your site builder or plugin. Then Google can list them.",
+  "check.noindex-pages.fix": "In your site builder or plugin, turn off noindex on pages buyers should find. Take the rest out of your sitemap.",
   "check.sitemap.fix": "Turn on your sitemap in your site builder or plugin. Add its address to robots.txt.",
   "check.slow-pages.fix": "Turn on page caching with your host. Shrink the biggest images on these pages.",
   "check.broken-links.fix": "These links lead to error pages. Fix or remove them.",
   "check.phone-usability.fix": "Add a viewport tag to these pages’ template. Then they fit a phone screen.",
-  "check.ai-readers.fix": "Let AI in through your robots.txt. Remove any nosnippet setting from your pages.",
+  "check.ai-readers.fix": "If robots.txt keeps AI out, let it in. If pages are listed, remove the nosnippet or max-snippet:0 that hides their main text.",
 
   // ── Module 4, the DIY sections (REQ-009 c6) ───────────────────────────
   // Instructional text is allowed here and nowhere else on this screen.
@@ -333,7 +333,7 @@ export const REPORT_COPY = Object.freeze({
   "method.blocked-readers.title": "Let AI In",
   "method.blocked-readers.body": "Open your site’s robots.txt file. Your host usually has a setting for it.",
   "method.blocked-readers.step.1": "Add the lines shown, so AI tools are let in.",
-  "method.blocked-readers.step.2": "Remove nosnippet or max-snippet:0 from any page that has it.",
+  "method.blocked-readers.step.2": "If pages are listed below, remove nosnippet or max-snippet:0 from their main text.",
   "method.blocked-readers.step.3": "If your home page says noindex, remove that too.",
   "method.blocked-readers.snippet-pages": "AI answers can’t quote these pages:",
   "method.blocked-readers.training-choice": "Your robots.txt keeps {crawlers} out. That only stops AI training, so we don’t count it.",
