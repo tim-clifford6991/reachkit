@@ -959,12 +959,9 @@ async function addressWaiting(siteId: string): Promise<AddressWaiting | null> {
     const { hostedHostFor } = await import("@/lib/publish/destinations/hosted/hostname");
     const host = await hostedHostFor(siteId);
     if (host === null || (host.state === "live" && host.ok)) return null;
-    const [{ edgeForSite, recordForHost }, { env }, { lineFor }] = await Promise.all([import("@/lib/publish/setup/cards"), import("@/lib/config/env"), import("@/lib/publish/destinations/view")]);
+    const [{ edgeForSite, recordForHost }, { env }] = await Promise.all([import("@/lib/publish/setup/cards"), import("@/lib/config/env")]);
     const record = recordForHost({ hostname: host.hostname, siteEdge: edgeForSite({ edge: env.HOSTED_EDGE_CNAME_TARGET, siteId, since: host.since }) });
-    const broken = host.state === "live";
-    const held = host.reason === "destination_rejected" || host.reason === "dns_elsewhere" || host.reason === "unreachable";
-    const line = broken ? null : host.reason !== null && held ? lineFor({ kind: "hosted", hostnameState: host.state }, host.reason) : "settings.destination.check.wait";
-    return record === null ? null : { hostname: host.hostname, record, checkedAt: host.checkedAt, since: host.since, broken, line };
+    return record === null ? null : { hostname: host.hostname, record, checkedAt: host.checkedAt, since: host.since, broken: host.state === "live", reason: host.reason };
   } catch (error) {
     return spare(null)(error);
   }

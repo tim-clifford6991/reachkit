@@ -27,6 +27,7 @@ import { weekStartFor } from "@/lib/scan/weekly/week";
 import type { Measured } from "@/lib/measure/measured";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { DnsRecord } from "@/lib/publish/setup/cards";
+import type { HealthReason } from "@/lib/publish/types";
 import type { ShownFactor } from "@/lib/presentation/bands";
 import { OVERVIEW_TRAILING_WEEKS } from "@/lib/config/constants";
 import type { GoalKey } from "./goals";
@@ -195,8 +196,8 @@ export interface AddressWaiting {
   since: Date | null;
   /** Live once, and its last check found it broken: the one sentence, not the first-time steps. */
   broken: boolean;
-  /** What is said beside the last check until a press answers; `null` once broken, as the head says it. */
-  line: CopyKey | null;
+  /** Why the last check left it waiting or broken, as stored. */
+  reason: HealthReason | null;
 }
 
 /** The page that went live last: the customer's own title for it, and the

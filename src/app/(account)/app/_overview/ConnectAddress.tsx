@@ -10,6 +10,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { WORDPRESS_CONNECT } from "@/lib/config/constants";
 import { copy } from "@/lib/presentation/copy";
 import { nameInZone } from "@/lib/publish/destinations/hosted/dns-guide";
+import { lineFor } from "@/lib/publish/destinations/view";
 import { CnameRecord, CopyValue } from "../../_destination/CnameRecord";
 import { copyValueWords } from "../../_destination/words";
 import { dayKeyOf } from "../calendar/dates";
@@ -50,6 +51,14 @@ function Step(p: { marker: React.ReactNode; tone: string; title: string; line: s
       </span>
     </li>
   );
+}
+
+/** What the last check stored, said until a press answers: the line Settings says for it, or the one wait line where no
+ *  setting was seen; `null` once broken, as the head says it. */
+function standingLine({ broken, reason }: AddressWaiting): string | null {
+  if (broken) return null;
+  const held = reason === "destination_rejected" || reason === "dns_elsewhere" || reason === "unreachable";
+  return copy(held ? lineFor({ kind: "hosted", hostnameState: "pending_dns" }, reason) : "settings.destination.check.wait");
 }
 
 export function ConnectAddress(p: {
@@ -124,7 +133,7 @@ export function ConnectAddress(p: {
             ))}
           </dl>
 
-          <CheckNow checkedAt={p.connect.checkedAt?.toISOString() ?? null} standing={p.connect.line === null ? null : copy(p.connect.line)} timeZone={p.timeZone} words={words} />
+          <CheckNow checkedAt={p.connect.checkedAt?.toISOString() ?? null} standing={standingLine(p.connect)} timeZone={p.timeZone} words={words} />
 
           <details className="collapse group min-w-0 rounded-none" data-testid="connect-other">
             <summary className="collapse-title link link-primary link-hover inline-flex min-h-11 items-center gap-2 p-0 text-sm font-semibold no-underline">
