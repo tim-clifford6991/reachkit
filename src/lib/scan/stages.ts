@@ -225,9 +225,10 @@ function asStageEvent(value: unknown): StageEvent | null {
 
 /** The `Ending` a row states about itself, for a log that carries none: a pass frozen before recording it (since swept by `stuck.ts`),
  *  one older than the log, or §6.4's free re-scan that ran no stage. The visitor is still owed the report replacing the progress view.
- *  Only a present non-`running` `status` is an ending; one with no `stopped_reason` ended without a report, so `failed`. */
+ *  Only a present non-`running` `status` is an ending; a `failed` row, or one with no `stopped_reason`, ended without a report. */
 function endingOf(row: ScanProgressRow): Ending | null {
   if (typeof row.status !== "string" || row.status === "running") return null;
+  if (row.status === "failed") return { kind: "no_report", stoppedReason: "failed" };
   switch (row.stopped_reason) {
     case "complete":
       return { kind: "report", complete: true, stoppedReason: "complete" };

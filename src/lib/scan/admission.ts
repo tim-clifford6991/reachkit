@@ -198,6 +198,8 @@ async function checkCooldown(client: Client, domain: CanonicalDomain): Promise<A
     .select("created_at")
     .eq("domain", domain)
     .eq("status", "failed")
+    // A pass cut off by our own request budget ends `time_ceiling` and does not lock the domain.
+    .eq("stopped_reason", "failed")
     .order("created_at", { ascending: false })
     .limit(1);
   if (error) throw new Error(error.message);

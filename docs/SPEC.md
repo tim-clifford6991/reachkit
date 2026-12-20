@@ -63,7 +63,7 @@ Pinned numbers live in `src/lib/config/constants.ts`. Each section states the ou
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
 | Cost and time | warn | A free pass costs at most 12¢, runs at most 50 s and outlives the HTTP response; its site profile reads up to 20 pages, 100 on a paid pass. | SPEC, 2026-09-12; owner, 2026-12-07 |
-| Repeat and cool-down | warn | The same domain inside 7 days gets its stored report and spends nothing. A failed scan has a 24 h cool-down. The market may be corrected once within 7 days, reusing the cached answers. `/scans` is rebuilt when a report changes. | SPEC; owner R1, 2026-12-09, #2513 |
+| Repeat and cool-down | warn | A domain rescanned in 7 days gets its stored report free. A failed scan has a 24 h cool-down unless our time limit cut it off. The market may be corrected once in 7 days from cached answers. `/scans` rebuilds when a report changes. | SPEC; owner R1, 2026-12-09, #2513 |
 | Free scan bounds | warn | Per IP: 5 an hour, 20 in 24 h, 1 in flight. Per domain: 3 in 24 h. 200 a day. Each refuses in writing with the wait, at the press. `domain_blocks` is the takedown list, not a rate limit: a listed report shows its removal line at once, 410 after deploy. | 2026-09-18, #885; 2026-09-05, #28; owner, 2026-12-09, #2513 |
 | Fail closed | warn | A free-scan bound or the day's spend that cannot be read refuses the scan and logs the step. | owner, 2026-09-16, #792 |
 | A thin market is reported as it is | warn | A scan widens its search for buyer searches inside its cap, and a market that yields fewer than four is reported with what it yielded. | owner, 2026-09-17, #835 |
