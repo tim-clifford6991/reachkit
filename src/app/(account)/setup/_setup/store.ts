@@ -472,8 +472,10 @@ async function shownRivals(siteId: string): Promise<readonly string[] | null> {
  * current. For rivals that is D55 (issue 1281): only adding or removing one
  * is a choice, measured against the rivals the step showed (`shown`), and
  * where those could not be read the mark is left as it is. With nothing
- * concluded there is nothing to override. Fails soft: a missed flag leaves
- * the conclusion in charge, which is the default.
+ * concluded there is nothing to override, except a market the founder
+ * corrected on the free report, which is theirs whatever was concluded.
+ * Fails soft: a missed flag leaves the conclusion in charge, which is the
+ * default.
  */
 async function markSetupOverride(
   siteId: string,
@@ -482,14 +484,17 @@ async function markSetupOverride(
   try {
     const { readSiteMarket, writeSiteMarket } = await import("@/lib/market/infer/stored");
     const site = await readSiteMarket(siteId);
-    const current = site?.stored.current ?? null;
-    if (site === null || current === null) return;
+    if (site === null) return;
+    const current = site.stored.current;
+    const { readReportFor } = await import("./provider");
+    const corrected = answer.category !== undefined && (await readReportFor(site.domain))?.corrected !== undefined;
+    if (current === null && !corrected) return;
     let stored = site.stored;
     if (answer.category !== undefined) {
-      const same = answer.category.trim().toLowerCase() === current.category.trim().toLowerCase();
-      stored = { ...stored, categoryOverridden: !same };
+      const same = current !== null && answer.category.trim().toLowerCase() === current.category.trim().toLowerCase();
+      stored = { ...stored, categoryOverridden: corrected || !same };
     }
-    if (answer.competitors !== undefined && answer.shown != null) {
+    if (current !== null && answer.competitors !== undefined && answer.shown != null) {
       const { setupRivalsOverridden } = await import("@/lib/market/infer/stability");
       stored = {
         ...stored,

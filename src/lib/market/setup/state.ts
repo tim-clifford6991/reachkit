@@ -58,6 +58,9 @@ export interface ReportFacts {
   /** The rivals the site's own pages name, as the report's profile read
    *  them — free candidates for the card (issue 838). */
   namedRivals: readonly string[];
+  /** The market the founder corrected this report to, which is theirs from
+   *  then on (SPEC §0 *Market*); absent on a report never corrected. */
+  corrected?: string;
 }
 
 /** REQ-021 c6 versus c7 — the one thing on this screen that is identity
@@ -101,6 +104,8 @@ export interface SetupState {
  *  inferred market; a null report, or a report with no category, is the
  *  empty card. There is no fallback to a previous domain's category. */
 export function marketCardFor(a: { siteDomain: string; report: ReportFacts | null }): MarketCard {
+  const corrected = a.report?.corrected;
+  if (corrected !== undefined) return { state: "stated", category: corrected };
   if (a.report !== null && a.report.category !== null) {
     return { state: "inferred", category: a.report.category, fromScanId: a.report.scanId };
   }

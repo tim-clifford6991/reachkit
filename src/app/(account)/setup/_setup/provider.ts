@@ -350,6 +350,8 @@ export async function readReportFor(domain: string): Promise<ReportFacts | null>
     category: categoryOf(report.market),
     rivals: (report.presence?.rivals ?? []).map((rival) => rival.domain),
     namedRivals: report.market.kind === "unmeasured" ? [] : report.market.value.profile.namedRivals,
+    // A correction's pass measures under the founder's words and stores them here; the profile's own reading may differ.
+    ...(report.correctionState === "used" && report.measuredCategory !== null ? { corrected: report.measuredCategory } : {}),
   };
 }
 
