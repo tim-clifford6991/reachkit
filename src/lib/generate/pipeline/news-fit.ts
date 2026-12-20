@@ -1,5 +1,5 @@
-// SPEC §7 (issue 1262): the call that holds news results to events in the site's market, for the weekly pass's market
-// changes, and names what each reports. An explainer or a story naming nothing new is still a change, ranked lower.
+// SPEC §7: the one call that holds news results to the site's market, for the weekly pass's market changes and the
+// day's insights research, and names what each reports. An explainer or a story naming nothing new is still a change, ranked lower.
 import { z } from "zod";
 import { RESEARCH } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";

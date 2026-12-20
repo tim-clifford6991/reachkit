@@ -61,11 +61,9 @@
 //
 // **Research never stops a page.** A site whose market yields no readable
 // page is written from its business facts alone, as before this step.
-import { z } from "zod";
 import { CACHE_WINDOWS_D, RESEARCH } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { hostOf } from "@/lib/host";
-import { llm } from "@/lib/llm";
 import { visibleText } from "@/lib/measure/parse";
 import type { StoredReport } from "@/lib/scan/report";
 import type { WritingMarket } from "../voice/market";
@@ -86,6 +84,7 @@ import { anchorsOf, fetchBody, readPage, type ReadPage } from "./read-page";
 import type { ClaimDates } from "./dated";
 import { keywordOverview, serpOrganic } from "@/lib/vendors/dataforseo";
 import { cachedNews } from "@/lib/vendors/dataforseo/news";
+import { newsFit } from "./news-fit";
 import { addDays } from "@/lib/scan/weekly/week";
 import { DRAFT_POLICY_VERSION } from "../cost";
 
@@ -181,10 +180,6 @@ export interface Wanted {
   product?: string;
   publishedAt?: string;
   source?: string;
-}
-
-function words(text: string, limit: number): string {
-  return text.split(/\s+/).filter(Boolean).slice(0, limit).join(" ");
 }
 
 type RivalPageKind = "rival_pricing" | "rival_features";
@@ -311,10 +306,6 @@ export function storedTopTen(report: StoredReport, searches: readonly string[]):
   return serp === undefined || serp.kind === "unmeasured" ? [] : serp.value.organic.map((row) => row.url).filter((url) => googleWrapper(url) === null);
 }
 
-const NEWS_FIT_SCHEMA = z.strictObject({
-  results: z.array(z.strictObject({ result: z.number().int(), about: z.boolean() })),
-});
-
 interface RecentRead extends ReadPage {
   kind: "recent";
   publishedAt: string;
@@ -326,8 +317,8 @@ interface RecentRead extends ReadPage {
  *  no term is the whole page, and read until `RESEARCH.recentJudged` are
  *  held. A page that states its own date is held to it.
  *
- *  The search matches words, so one small call then judges each read result
- *  against the market (issue 1262), and the first `RESEARCH.recentPages` it
+ *  The search matches words, so `newsFit` then judges each read result
+ *  against the market, and the first `RESEARCH.recentPages` it
  *  calls about the market are kept. A result it does not answer for is not
  *  kept, and where the call cannot be made or does not answer, none is. */
 async function recentPages(
@@ -361,41 +352,12 @@ async function recentPages(
   const read = pages.slice(0, RESEARCH.recentJudged);
   if (read.length === 0 || c.capHit()) return { pages: [], news: [], held: results.length };
 
-  const market = a.recent.market;
-  const job = market.market?.job ?? null;
-  const answer = await llm(c, {
-    site: "generate.news_fit",
-    tier: "haiku",
-    locale: a.locale,
-    schema: NEWS_FIT_SCHEMA, instructions: ["task", "locale"],
-    input: {
-      task:
-        "Each of `results` is a news story a search returned for `market.category`. Say for each whether it " +
-        "is about that market: the one named `market.category`, also called `market.synonyms`" +
-        (job === null ? "" : ", where a product is hired for `market.job`") +
-        ". A story is about the market when it reports something in it — a change, a product, a finding, a " +
-        "figure — that someone buying or selling in this market would read as news of their own market. A " +
-        "story that only shares words with the category, or is about one of `market.notOurMarket` or another " +
-        "neighbouring market, is not. Answer for every result by its number; where you cannot tell, answer false.",
-      market: {
-        category: market.category.trim() === "" ? (newsReads(a)[0]?.query ?? "") : market.category,
-        synonyms: market.synonyms,
-        ...(job === null ? {} : { job }),
-        notOurMarket: market.market?.notOurMarket ?? [],
-      },
-      results: read.map((page, index) => ({
-        result: index + 1,
-        title: page.title,
-        source: page.source,
-        text: words(page.text, RESEARCH.judgedWords),
-      })),
-    },
-  });
-  if (answer.kind === "unmeasured") return { pages: [], news: [], held: results.length };
-  const about = new Set(answer.value.results.filter((row) => row.about).map((row) => row.result));
+  const verdicts = await newsFit(c, { locale: a.locale, market: a.recent.market, fallback: newsReads(a)[0]?.query ?? "", results: read });
+  if (verdicts === null) return { pages: [], news: [], held: results.length };
+  const about = (index: number): boolean => { const verdict = verdicts.get(index); return verdict !== undefined && !("not" in verdict); };
   return {
-    pages: read.filter((_, index) => about.has(index + 1)).slice(0, RESEARCH.recentPages),
-    news: read.map((page, index) => ({ url: page.url, title: page.title, publishedAt: page.publishedAt, source: page.source, onMarket: about.has(index + 1) })),
+    pages: read.filter((_, index) => about(index)).slice(0, RESEARCH.recentPages),
+    news: read.map((page, index) => ({ url: page.url, title: page.title, publishedAt: page.publishedAt, source: page.source, onMarket: about(index) })),
     held: results.length,
   };
 }
