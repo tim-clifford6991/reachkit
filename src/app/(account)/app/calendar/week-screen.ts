@@ -19,7 +19,7 @@ import { cardLabel, cardLineFor, chipOf, LED_TO, stateLineOf, typeOf } from "./c
 import { CHANGE_COPY_KEY } from "./change-line";
 import { addDays, cardDate, dayNumber, fullDate, weekdayShort, type DayKey } from "./dates";
 import { EMPTY_ACCOUNT_COPY_KEY, HELD_BY_SETTING_COPY_KEY, isLawCause, isSupplyCause, stopForEmptyDay, type OneLineCause } from "./empty";
-import { dayStateOf, nothingToWrite, pagesThisWeek, type DayCell, type DayEnd, type PageOnDay, type WeekModel } from "./month";
+import { dayStateOf, pagesThisWeek, type DayCell, type DayEnd, type PageOnDay, type WeekModel } from "./month";
 import type { PlanHeadFacts } from "./provider";
 import { DAY_STATE_COPY_KEY, type DayState } from "./stages";
 import { weekGoesLive } from "./WeekCard";
@@ -328,7 +328,6 @@ function cardOf(
     next: string;
     /** The next weekly check's day. */
     check: DayKey;
-    firstSkip: boolean;
     published: ReadonlyMap<string, PublishedPage>;
     bodies: ReadonlySet<string> | null;
     sources: ReadonlyMap<string, PageCitations>;
@@ -342,7 +341,7 @@ function cardOf(
   const goesOn = `${weekdayShort(cell.day)} ${dayNumber(cell.day)}`;
   const dayLabel = cell.today ? copy("calendar.card.day.today", { day: goesOn }) : goesOn;
   const spoken = cell.today ? dayLabel : cardDate(cell.day);
-  const stateLine = stateLineOf(cell, a.firstSkip);
+  const stateLine = stateLineOf(cell);
   // A stopped or skipped day's own sentence says it; its two words would repeat the badge.
   const emptyLine = stateLine !== null && (state === "stopped" || state === "skipped") ? null : cardLineFor(cell, "all");
   const chip = page === null ? null : chipOf(page);
@@ -371,8 +370,8 @@ function cardOf(
     const lines =
       state === "stopped" && stateLine !== null
         ? [stateLine, ...(cell.day < week.today ? [] : [copy("calendar.pane.stopped.next", { weekday: weekdayLong(cell.day) })])]
-        : state === "skipped"
-          ? [stateLine ?? copy("calendar.day.skipped.line")]
+        : state === "skipped" && stateLine !== null
+          ? [stateLine]
           : emptyAccount(cell, week);
     return { ...base, kind: null, title: null, lines: [], pane: { kind: "lines", date, lines } };
   }
@@ -528,10 +527,9 @@ export function weekScreen(a: {
   const time = weekGoesLive(week, a.head.publishTime);
   const check = checkDays(a.head, week.today).next;
   const next = shortDay(check);
-  const firstSkip = week.cells.find((cell) => cell.day >= week.today && nothingToWrite(cell))?.day ?? null;
   const published = new Map((a.published?.pages ?? []).flatMap((page) => (page.draftId === undefined ? [] : [[page.draftId, page] as const])));
   const bodies = a.bodies === undefined ? new Set(writtenDrafts(week)) : a.bodies;
-  const card = (cell: DayCell): CardModel => cardOf(cell, { week, time, next, check, firstSkip: cell.day === firstSkip, published, bodies, sources: a.sources ?? new Map(), adds: a.adds ?? new Map() });
+  const card = (cell: DayCell): CardModel => cardOf(cell, { week, time, next, check, published, bodies, sources: a.sources ?? new Map(), adds: a.adds ?? new Map() });
   const cards = [...week.cells].sort((x, y) => x.day.localeCompare(y.day)).map(card);
   const today = cards.find((card) => card.day === week.today);
   const written = cards.find((card) => card.day >= week.today && card.pane.kind === "page");

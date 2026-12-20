@@ -26,16 +26,13 @@
 // blank.
 import { writtenLine } from "../_shell/written";
 import { formatDate } from "../_shell/format";
-import type { SupplyNotice } from "@/lib/opportunities";
+import type { weekSupply } from "@/lib/opportunities";
 import type { StalledCount } from "@/lib/publish/record/stalled";
 
 /** §7's notice, with its zero told apart (issue 765, issue 784): `unmeasured` is an
  *  exhausted count over a market that was never measured — there was
  *  nothing to use up, and "nothing worth publishing is left" is false. */
-export type CalendarSupplyNotice =
-  | SupplyNotice
-  | { kind: "unmeasured" }
-  | { kind: "measuring" };
+export type CalendarSupplyNotice = NonNullable<Awaited<ReturnType<typeof weekSupply>>>;
 
 export function supplyLine(notice: CalendarSupplyNotice | null, timeZone: string): string | null {
   if (notice === null) return null;

@@ -126,20 +126,22 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
           : copy("overview.head.lead.chosen-on", { n, weekday: weekdayOf(week.chosen), date: shortDay(week.checked) });
   const firstLive = week?.checked === null ? ((await tilesRead)?.firstLive ?? null) : null;
 
+  // The week's supply line: under an empty week, or as today's line when supply left today empty.
+  const supplyLine = overview.supply === undefined ? null : writtenLine(overview.supply.key, overview.supply.vars);
   // In place of the today card: paused, or one quiet line about today.
   const paused = publishing.next === null && publishing.because === "publishing_paused";
   const liveToday =
     overview.lastLive !== null && dayKeyOf(overview.lastLive.at, timeZone) === dayKeyOf(overview.today, timeZone);
   const quiet = liveToday
     ? copy("overview.today.live", { time: formatTime(overview.lastLive!.at, timeZone) })
-    : week?.skippedToday === true
-      ? copy("how.week.skip")
+    : week?.skippedToday === true && weekPages > 0
+      ? supplyLine
       : null;
 
   // The customer's own site: every check worth fixing, counted past the alert cap.
   const fixes =
     overview.alerts.filter((alert) => alert.kind === "site_issue").length + (overview.issuesOverflow?.remaining ?? 0);
-  const supply = weekPages === 0 && overview.supply !== undefined ? writtenLine(overview.supply.key, overview.supply.vars) : null;
+  const supply = weekPages === 0 ? supplyLine : null;
 
   return (
     <div className={OVERVIEW} data-testid="overview">

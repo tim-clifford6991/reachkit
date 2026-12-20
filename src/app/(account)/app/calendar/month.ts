@@ -23,6 +23,7 @@ import type { Evidence, PlanReason } from "@/lib/opportunities/types";
 import type { TargetFacts } from "./target";
 import type { DestinationKind, UnpublishOutcome, VerifyDisposition } from "@/lib/publish/types";
 import type { NeedsYouCause } from "@/lib/publish/record/needs-you";
+import type { DayEnding } from "@/lib/publish/daily/day-reason";
 import { accountFor, isLawCause, isSupplyCause, type EmptyAccount, type EmptyFacts, type HeldBySetting } from "./empty";
 import type { PageStanding } from "./day-number";
 import type { WorkStop } from "@/lib/presentation/stopped";
@@ -181,6 +182,8 @@ export interface DayCell {
   empty: EmptyAccount | null;
   /** How the day's page left it, where nothing is live in its place. */
   ended?: DayEnd;
+  /** A past day with no page: how its due hour ended, as the day states it. */
+  ending?: DayEnding;
 }
 
 export interface MonthModel {
@@ -237,6 +240,8 @@ export interface CalendarFacts {
    * inherit "there was nothing worth publishing" (REQ-043 c3).
    */
   heldDays: readonly DayKey[];
+  /** How each date a due hour left with no page ended (SPEC §7); absent where unread, so no past day claims one. */
+  endings?: ReadonlyMap<DayKey, DayEnding>;
   customerChangeHoldsPages: HeldBySetting | null;
   /** REQ-071 c11: the market answer being replaced and the date pages
    *  resume, or `null`. `generationHold()`'s own `held: true` arm — the
@@ -332,7 +337,8 @@ export function assembleMonth(facts: CalendarFacts, month: MonthKey, planEnd?: D
     }
     const dayFacts = emptyFactsFor(day, facts, draft);
     const empty = when === "past" ? pastAccount(dayFacts) : when === "plan" ? accountFor(dayFacts) : null;
-    return { ...base, page: null, empty, ...(draft?.ended === undefined ? {} : { ended: draft.ended }) };
+    const ending = when === "past" ? facts.endings?.get(day) : undefined;
+    return { ...base, page: null, empty, ...(draft?.ended === undefined ? {} : { ended: draft.ended }), ...(ending === undefined ? {} : { ending }) };
   });
 
   // Each site-wide statement once (issue 857): supply at the calendar's top

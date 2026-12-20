@@ -14,7 +14,7 @@ import { pageTitle } from "@/lib/presentation/page-title";
 import { readStoredLocale } from "@/lib/locale/site";
 import { resultsOf, type TilePass } from "@/lib/measure/results";
 import { readTileRows } from "@/lib/measure/results-store";
-import { committedWeek, opportunityById } from "@/lib/opportunities";
+import { committedWeek, opportunityById, weekSupply } from "@/lib/opportunities";
 import { placedByDay, plannedByDay, serviceWeek } from "@/lib/opportunities/days";
 import { plannedStopPath } from "@/lib/opportunities/stop";
 import { whyOf } from "@/lib/opportunities/why";
@@ -229,7 +229,7 @@ async function measuredWeek(a: {
   scanId: string;
   zone: string;
   now: Date;
-}): Promise<{ did: WeeklyDid; results?: WeeklyResults; next: Measured<readonly WeeklyNext[]> }> {
+}): Promise<{ did: WeeklyDid; results?: WeeklyResults; next: Measured<readonly WeeklyNext[]>; supply?: Awaited<ReturnType<typeof weekSupply>> }> {
   const { siteId, weekStart, zone, now } = a;
   // Overview's own reads over the same rows, read at the send; a failed read draws no results, never zeros.
   const week = weekStartFor({ at: now, zone });
@@ -256,12 +256,16 @@ async function measuredWeek(a: {
     ...rival,
   };
   const firstDay = next.kind === "unmeasured" ? undefined : next.value[0]?.day;
-  if (rows === null || published === null) return { did, next };
+  // Only an empty week reads its supply, by the same read This week's supply line makes; unread, it states no line.
+  const empty = next.kind === "measured" && next.value.length === 0;
+  const supply = empty ? await weekSupply(siteId).catch(() => null) : undefined;
+  if (empty && (supply == null || supply.kind === "arrival_shortfall")) console.warn(JSON.stringify({ event: "weekly_empty_week_unexplained", siteId, supply: supply?.kind ?? null }));
+  if (rows === null || published === null) return { did, next, supply };
   // Visits as the tile reads them: no hosted page is WordPress, and an unread hosted read is its unread line, never 0.
   const firstLive = published.length === 0 ? null : new Date(Math.min(...published.map((page) => page.publishedAt.getTime())));
   const visits = rows.hosted ? await readVisits({ siteId, now, firstLive }).catch(() => null) : "wordpress";
   const results = resultsOf({ published: { pages: published, now }, passes: rows.passes, rows: rows.pages, visits, gsc: rows.gsc, week, domain: a.domain, coming: 0, goLive: firstDay !== undefined });
-  if (results === null) return { did, next };
+  if (results === null) return { did, next, supply };
   // Told once: readings are written by the weekly pass, so the site's first page-1 date falls inside this week's pass only once.
   const reached = published.flatMap((page) => (page.reading?.reached.firstPage === undefined ? [] : [Date.parse(page.reading.reached.firstPage)]));
   const first = reached.length === 0 ? null : Math.min(...reached);
@@ -272,6 +276,7 @@ async function measuredWeek(a: {
   return {
     did,
     next,
+    supply,
     results: { tiles: results.model.tiles, at: now, due: plusDays(weekStart, 7), goLive: firstDay ?? null, zone, firstPage, firstVisit: firsts?.visit === true, firstClick },
   };
 }

@@ -156,14 +156,8 @@ export const readSupplyNotice = cache(async function readSupplyNotice(): Promise
     const unused = FIXTURE_CALENDAR_FACTS.unusedSupply;
     return unused === 0 ? { kind: "exhausted", days: 0, since: null } : null;
   }
-  const [{ supplyNotice, supplyState }, { siteDepth }] = await Promise.all([import("@/lib/opportunities"), import("./store")]);
-  const notice = await supplyNotice({ siteId: site.siteId, depth: await siteDepth(site.siteId) });
-  if (notice?.kind !== "exhausted") return notice;
-  const state = await supplyState(site.siteId).catch(spare(null));
-  if (state === null) return null;
-  // Issue 855: a pass stopped on a ceiling is still being measured.
-  if (state === "measuring") return { kind: "measuring" };
-  return state === "measured" ? notice : { kind: "unmeasured" };
+  const [{ weekSupply }, { siteDepth }] = await Promise.all([import("@/lib/opportunities"), import("./store")]);
+  return weekSupply(site.siteId, await siteDepth(site.siteId), spare(null));
 });
 
 /**

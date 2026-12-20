@@ -574,6 +574,7 @@ export async function readCalendarFacts(a: {
     stoppedDays: [],
     // §9's, read (#175).
     heldDays: publishing.heldDays,
+    ...(publishing.endings === undefined ? {} : { endings: publishing.endings }),
     // §9's, read (issue 880): what the site publishes to and whether it
     // works, which decides the control a page waiting on it earns.
     destination: publishing.destination,

@@ -11,7 +11,7 @@ export { rankOpen } from "./rank/open";
 export { planLinkBacks } from "./refresh";
 export { eligible } from "./readiness";
 export { clusterKey } from "./cluster";
-export { committedWeek, weekChosenOn, pageForDay, planFirstWeek, planWeek, supplyDepth, supplyMeasured, supplyNotice, supplyState, type SupplyNotice } from "./plan";
+export { committedWeek, weekChosenOn, pageForDay, planFirstWeek, planWeek, supplyDepth, supplyMeasured, supplyNotice, supplyState, weekSupply, type SupplyNotice } from "./plan";
 export { contentTypeOf, type ContentType } from "./content-type";
 export { pageTypeOf } from "./page-type";
 export { sitePagesFor, type SitePage } from "./site-pages";

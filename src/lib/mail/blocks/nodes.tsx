@@ -379,7 +379,7 @@ function arm(block: MailBlock): ReactNode {
     case "list": {
       const label = block.label === undefined ? null : copy(block.label);
       return isMeasuredEmpty(block) ? (
-        <RuledRows label={label} rows={[]} emptyLine={copy(block.emptyLine)} />
+        <RuledRows label={label} rows={[]} emptyLine={copy(block.emptyLine, block.emptyVars)} />
       ) : (
         <RuledRows label={label} rows={rowsOf(block)} emptyLine={null} />
       );

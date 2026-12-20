@@ -484,7 +484,6 @@ const DIGEST_KEYS = [
   "mail.weekly.standing",
   "mail.weekly.did.checked",
   "mail.weekly.next",
-  "mail.weekly.next.none",
   "mail.weekly.next.item",
 ] as const;
 
@@ -777,7 +776,7 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
     expect(vendorSends).toBe(1);
     const delivered = JSON.parse(payloads[0] ?? "{}") as { subject?: string; text?: string; html?: string };
     expect(delivered.subject).toBe(copy("mail.weekly.week.subject", { week: "1", business: "acme.example" }));
-    for (const key of ["mail.weekly.standing", "mail.weekly.next", "mail.weekly.next.none"] as const) {
+    for (const key of ["mail.weekly.standing", "mail.weekly.next"] as const) {
       expect(delivered.text, key).toContain(COPY[key]);
       expect(delivered.html, key).toContain(escapeHtml(COPY[key]));
     }
