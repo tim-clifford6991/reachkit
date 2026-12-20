@@ -48,19 +48,25 @@ export async function unlinkGonePages(a: { siteId: string; domain: string; since
   }
 }
 
-/** The `urlKey`s of the customer's own pages that are gone; none where the home page did not answer 2xx. */
+/** The `urlKey`s, as the pages spell them, of the customer's own pages that are gone; none where the home page did not
+ *  answer 2xx, and none on the hosted host unless its own root did. Both sides are read at the address they serve at now. */
 async function goneAddresses(a: { siteId: string; domain: string; now: Date; urls: string[]; listed: ReadonlySet<string | null>; ask?: AskAddress }): Promise<Set<string>> {
-  const home = `https://${a.domain}/`, answers = await checkLinks([home, ...a.urls], a.ask);
-  const answered = answers.find((link) => urlKey(link.url) === urlKey(home))?.http ?? 0;
-  if (answered < 200 || answered >= 300) return new Set();
-  const { publishDb } = await import("@/lib/publish/db");
+  const [{ publishDb }, { hostedHostOfSite, storedAddressesNow }] = await Promise.all([import("@/lib/publish/db"), import("@/lib/publish/destinations/hosted/store")]);
+  const [host, addressNow] = await Promise.all([hostedHostOfSite(a.siteId), storedAddressesNow(a.siteId)]);
+  const roots = [`https://${a.domain}/`, ...(host === null ? [] : [`https://${host}/`])], answers = await checkLinks([...roots, ...a.urls], a.ask);
+  const up = roots.map((root) => answers.find((link) => urlKey(link.url) === urlKey(root))?.http ?? 0).map((http) => http >= 200 && http < 300);
+  if (!up[0]) return new Set();
   const { data, error } = await publishDb().from<{ live_url: string | null; unpublished_at: string | null }>("publications").select("live_url, unpublished_at").eq("site_id", a.siteId);
   if (error !== null) throw new Error(`unlink-gone: reading publications: ${error.message}`);
-  const settled = a.now.getTime() - TAKE_DOWN.PUT_BACK_DAYS * DAY_MS;
-  const keys = answers.flatMap((link) => (link.status === "gone" && urlKey(link.url) !== null ? [urlKey(link.url)!] : []));
-  return new Set(keys.filter((key) => {
-    const ours = (data ?? []).filter((row) => row.live_url !== null && urlKey(row.live_url) === key);
-    return ours.length === 0 ? !a.listed.has(key) : ours.every((row) => row.unpublished_at !== null && Date.parse(row.unpublished_at) < settled);
+  const settled = a.now.getTime() - TAKE_DOWN.PUT_BACK_DAYS * DAY_MS, served = (url: string) => urlKey(addressNow(url));
+  const hosted = (key: string) => host !== null && key.split(/[/?]/)[0] === host.replace(/^www\./, "");
+  return new Set(answers.flatMap((link) => {
+    const key = served(link.url);
+    if (link.status !== "gone" || key === null || (hosted(key) && !up[1])) return [];
+    const ours = (data ?? []).filter((row) => row.live_url !== null && served(row.live_url) === key);
+    // The crawl reads the customer's own host only, so a hosted address with no publication is never gone by it.
+    const agrees = ours.length === 0 ? !hosted(key) && !a.listed.has(key) : ours.every((row) => row.unpublished_at !== null && Date.parse(row.unpublished_at) < settled);
+    return agrees ? [urlKey(link.url)!] : [];
   }));
 }
 
