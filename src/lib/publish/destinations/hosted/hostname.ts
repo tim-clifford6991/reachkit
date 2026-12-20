@@ -13,7 +13,7 @@ import { env } from "@/lib/config/env";
 import { publishDb } from "../../db";
 import { invalidateHosted } from "./cache";
 import { addProjectDomain } from "@/lib/vendors/vercel/domains";
-import { edgeForSite, keepsSharedEdge } from "../../setup/cards";
+import { edgeForSite } from "../../setup/cards";
 import { checkPublicDns } from "./dns-check";
 
 const HOUR_MS = 3_600_000;
@@ -102,15 +102,13 @@ export async function syncHostname(a: {
 /** "Nothing was asked" kept apart from "waiting for DNS": a scheduled pass folds it, a founder's press reports it. */
 type VendorAnswer = { asked: true; state: HostnameState } | { asked: false };
 
-/** Attaches the host (idempotent, per `addProjectDomain`) and judges the answer, in one place for every caller. The
- *  vendor verifies any record that reaches our edge, so a host is this site's only once its record names this site's own
- *  edge; a host connected before the cutover keeps the vendor's word alone, as it was live on. */
+/** Attaches the host (idempotent, per `addProjectDomain`) and judges every host one way: attached and verified, then
+ *  public DNS names `edgeForSite(...)`. The vendor's `verified` is ownership only, so the record is what proves the host. */
 async function askVendor(hostname: string, proof: { siteId: string; since: Date | null }): Promise<VendorAnswer> {
   const vendor = await addProjectDomain(hostname);
   // "Could not ask" is no answer; `elsewhere` is one: another project holds the host.
   if (!vendor.ok && vendor.because !== "elsewhere") return { asked: false };
   if (!(vendor.ok && vendor.verified)) return { asked: true, state: "pending_dns" };
-  if (keepsSharedEdge(proof.since)) return { asked: true, state: "live" };
   const dns = await checkPublicDns({ hostname, edge: edgeForSite({ edge: env.HOSTED_EDGE_CNAME_TARGET, ...proof }) });
   if (dns.state === "unknown") return { asked: false };
   return { asked: true, state: dns.state === "points_here" ? "live" : "pending_dns" };
