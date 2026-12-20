@@ -108,8 +108,10 @@ export type ClaimKind = (typeof CLAIM_KINDS)[number];
 const DUPLICATE_KEY = "23505";
 
 /** Writes a `kind` row for the site where none is held with `code` as its key, awaited because the row gates its
- *  caller; `false` where one already was, decided by the unique index so two concurrent claims hold once. */
+ *  caller; `false` where one already was. The unique index decides a race the read cannot see; the read stays so a
+ *  claim is still checked while the index is not yet applied. */
 export async function claimOpsEvent(kind: ClaimKind, siteId: string, code: string, read: string): Promise<boolean> {
+  if (await opsEventHeld(kind, siteId, code)) return false;
   const { error } = await (await events())().insert({ kind, read, site_id: siteId, code });
   if (error?.code === DUPLICATE_KEY) return false;
   if (error !== null) throw new Error(`ops_events claim: ${error.message}`);

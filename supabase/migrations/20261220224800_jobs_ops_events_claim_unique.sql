@@ -1,4 +1,4 @@
--- supabase/migrations/20261220220100_jobs_ops_events_claim_unique.sql
+-- supabase/migrations/20261220224800_jobs_ops_events_claim_unique.sql
 --
 -- A once-only claim is held by one run: a second `(kind, site_id, code)` row of a claim kind is
 -- unrepresentable, so `claimOpsEvent`'s insert answers "already held" on the duplicate key.
