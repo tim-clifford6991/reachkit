@@ -27,17 +27,16 @@ export function statisticYear(quote: string, stated: number | null): number | nu
 
 const RIVAL_KIND = { price: "rival_pricing", product: "rival_features" } as const;
 
-/** The claims the model returned that are on their page word for word and
- *  not too old to use, at most `RESEARCH.claimsPerPage` a page. A claim off
- *  a rival's own page is kept as what it states — its price, or what the
- *  product does — and is not kept where it states neither (D56). */
+/** The claims the model returned that are on their page word for word, at
+ *  most `RESEARCH.claimsPerPage` a page. A claim off a rival's own page is
+ *  kept as what it states — its price, or what the product does — and is not
+ *  kept where it states neither (D56). */
 export function admittedClaims(
   claims: readonly (Omit<z.infer<typeof CLAIMS_SCHEMA>["claims"][number], "ownFinding"> & { ownFinding?: boolean })[],
   pages: readonly (ReadPage & Wanted)[],
   today: Date,
   rivals: readonly string[] = [], judged: z.infer<typeof CLAIMS_SCHEMA>["pages"] = []
 ): MarketFact[] {
-  const floor = today.getUTCFullYear() - RESEARCH.statisticMaxAgeYears;
   const out: MarketFact[] = [];
   const perPage = new Map<string, number>();
   for (const claim of claims) {
@@ -45,8 +44,6 @@ export function admittedClaims(
     const passage = squash(claim.quote);
     if (page === undefined || passage.length < 20 || passage.length > 400) continue;
     if (!squash(page.text).includes(passage)) continue;
-    const year = statisticYear(passage, claim.year);
-    if (year !== null && year < floor) continue;
     if (out.some((fact) => fact.passage === passage)) continue;
     const kind = page.product === undefined ? page.kind : claim.about === "other" ? undefined : RIVAL_KIND[claim.about];
     if (kind === undefined) continue;
@@ -127,8 +124,11 @@ export function ageDays(ageAt: string | undefined, now: Date, oldest = false): n
   return Number.isNaN(at) ? null : Math.max(0, Math.floor((now.getTime() - at) / 86_400_000));
 }
 
+/** SPEC §7: a time-sensitive source older than this many days states its month and year. */
+export const DATED_AFTER_DAYS = 365;
+
 /** Freshness bands, newest first: three, six and twelve months, then older; undated after them all. */
-const BANDS = [92, 183, 365, Infinity] as const;
+const BANDS = [92, 183, DATED_AFTER_DAYS, Infinity] as const;
 const bandOf = (days: number | null): number => (days === null ? BANDS.length : BANDS.findIndex((most) => days <= most));
 
 type Ranked = ClaimDates & { passage: string; url: string; tier?: SourceTier };
