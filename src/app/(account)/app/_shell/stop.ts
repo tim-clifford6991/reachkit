@@ -60,10 +60,10 @@ async function ceilingReachedNow(): Promise<boolean> {
  * same stop.
  */
 export async function readStop(): Promise<WorkStop | null> {
-  const { reachKitStopped } = await import("@/lib/publish/switch");
+  const { killSwitchEngaged } = await import("@/jobs/kill-switch");
   const foundAt = clock();
   // The demo's copy renders once per revalidate, so it reads the sum itself; a 60 s cache would shorten the copy's own.
-  const [killSwitch, capHit] = await Promise.all([reachKitStopped(), inDemo() ? dayCeilingReached(foundAt) : ceilingReachedNow()]);
+  const [killSwitch, capHit] = await Promise.all([killSwitchEngaged(), inDemo() ? dayCeilingReached(foundAt) : ceilingReachedNow()]);
   const cause = stopCause({ capHit, killSwitch });
   if (cause === null) return null;
   return {

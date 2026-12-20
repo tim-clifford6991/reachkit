@@ -3,7 +3,7 @@
 // PostgREST cannot hold a serialisable transaction, so two concurrent claims are settled by the partial unique index of one `running` scan per network; the loser is an `in_flight` refusal.
 // The removal table and `scans.network_hash`/`from_incomplete_rescan` are missing from the generated `Database` type, so those calls go through `untyped` below.
 import { isIP } from "node:net";
-import { env } from "@/lib/config/env";
+import { killSwitchEngaged } from "@/jobs/kill-switch";
 import { rootMac } from "@/lib/crypto/keys";
 import {
   DAILY_WINDOW_H,
@@ -414,7 +414,7 @@ async function evaluateAdmission(
   asksCurrent = false
 ): Promise<{ result: Admission; step: FreeStep; fills: FreeScanBound | null }> {
   // With the switch on nothing after it runs: the spend read can mail the owner, and `switched_off` outranks every later answer.
-  const open = !env.KILL_SWITCH;
+  const open = !killSwitchEngaged();
   const networkDaily = open ? checkNetworkDaily(client, network) : null;
   const domainDaily = open ? checkDomainDaily(client, domain) : null;
   const order: readonly (readonly [FreeStep, Admission | null | Promise<Admission | null>])[] = [

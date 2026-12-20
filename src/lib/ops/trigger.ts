@@ -1,7 +1,7 @@
 // The box's one way to add or forget a test site, start a named test site's re-run or test write, or clear reports after a hand edit: its own secret, the owner's daily caps, and a payload no caller composes.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { env } from "@/lib/config/env";
+import { killSwitchEngaged } from "@/jobs/kill-switch";
 import { dbAdmin } from "@/lib/db";
 import { tellOwner } from "@/lib/mail/ops/incident";
 import { parseDomain } from "@/lib/scan/domain";
@@ -64,7 +64,7 @@ export async function boxTrigger(a: { authorization: string | null; secret: stri
 async function accepted(body: z.infer<typeof Body>, now: Date, send: Send): Promise<Answer> {
   // Before the switch and the window: it spends and sends nothing, and a takedown must not wait an hour.
   if (body.kind === "revalidate") return revalidate(body.domains, now);
-  if (env.KILL_SWITCH) return { status: 423, body: { error: "kill_switch" } };
+  if (killSwitchEngaged()) return { status: 423, body: { error: "kill_switch" } };
   // The 08:03 draft tick runs inside this window.
   const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
   if (minute >= 450 && minute < 510) return { status: 409, body: { error: "quiet_window" } };

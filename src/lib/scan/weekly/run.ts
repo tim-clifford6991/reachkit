@@ -8,7 +8,7 @@
 // What the week found becomes supply inside this pass's cost context and cap, through `spendOnStoredReport` after the store; access is passed on, not re-asked.
 // The kill switch (`scan+generate+publish`) is asked here before any spend, since this starts a scan outside the `scan/run` job's door;
 // the week then reads `not_measured` with its next due date.
-import { env } from "@/lib/config/env";
+import { killSwitchEngaged } from "@/jobs/kill-switch";
 import { cachedRivalRows, deriveForPass } from "@/lib/opportunities";
 import { topUpSpend } from "@/lib/market/questions/top-up-buy";
 import { FREE_SCAN_POLICY_VERSION } from "../ceilings";
@@ -69,7 +69,7 @@ export async function claimWeekly(a: WeeklyPass): Promise<WeeklyClaim | Refused>
   const zone = a.zone ?? (await readSiteZone(a.siteId));
   if (zone === null || zone === undefined) return refuse(a.siteId, "week_not_begun");
 
-  if (env.KILL_SWITCH) return refuse(a.siteId, "kill_switch");
+  if (killSwitchEngaged()) return refuse(a.siteId, "kill_switch");
 
   const thisWeek = weekStartFor({ at: a.now, zone });
   const weekStart = a.early === true ? new Date(Date.parse(`${thisWeek}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10) : thisWeek;

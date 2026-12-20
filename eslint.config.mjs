@@ -592,6 +592,12 @@ const RAW_SITE_NAME = {
   message: "Issue 1479: read site_profiles.site_name through storedSiteName (src/lib/site-profile/site-name.ts), never raw.",
 };
 
+// One reader, so a new paid path cannot forget the halt or read it another way.
+const KILL_SWITCH_READ = {
+  selector: "MemberExpression[object.name='env'][property.name='KILL_SWITCH'], ObjectPattern > Property[key.name='KILL_SWITCH']",
+  message: "Read the kill switch through killSwitchEngaged() (src/jobs/kill-switch.ts), never env.KILL_SWITCH.",
+};
+
 // One place derives every key, so rotating the root secret has one place to change.
 const ROOT_SECRET_READERS = ["src/lib/crypto/**", "src/lib/config/env.ts"];
 const ROOT_SECRET = {
@@ -795,10 +801,11 @@ export default tseslint.config(
     // action was shown and counted as naming the business.
     files: ["src/**/*.{ts,tsx}"],
     ignores: ["src/lib/site-profile/**", ...ROOT_SECRET_READERS],
-    rules: { "no-restricted-syntax": ["error", RAW_SITE_NAME, ROOT_SECRET] },
+    rules: { "no-restricted-syntax": ["error", RAW_SITE_NAME, ROOT_SECRET, KILL_SWITCH_READ] },
   },
-  { files: ["src/lib/site-profile/**/*.{ts,tsx}"], rules: { "no-restricted-syntax": ["error", ROOT_SECRET] } },
-  { files: ROOT_SECRET_READERS, rules: { "no-restricted-syntax": ["error", RAW_SITE_NAME] } },
+  { files: ["src/jobs/kill-switch.ts"], rules: { "no-restricted-syntax": ["error", RAW_SITE_NAME, ROOT_SECRET] } },
+  { files: ["src/lib/site-profile/**/*.{ts,tsx}"], rules: { "no-restricted-syntax": ["error", ROOT_SECRET, KILL_SWITCH_READ] } },
+  { files: ROOT_SECRET_READERS, rules: { "no-restricted-syntax": ["error", RAW_SITE_NAME, KILL_SWITCH_READ] } },
   {
     // (i) Plan shows the week the weekly pass committed and never ranks
     // again, so a view cannot disagree with the job that writes the days.
