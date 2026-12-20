@@ -163,11 +163,6 @@ export function anthropicForScan(a: { profile: object; calls: string[] }) {
       create: async (request: { messages: { content: string }[] }) => {
         const input = request.messages[0]?.content ?? "";
         a.calls.push(input);
-        if (input.includes("Label an already-derived")) {
-          const asked = JSON.parse(input) as { derivedType: string; derivedSlug: string; targetQuery: string };
-          const typing = { type: asked.derivedType, slug: asked.derivedSlug, title: `The best ${asked.targetQuery}` };
-          return { content: [{ type: "text", text: JSON.stringify(typing) }], usage: { input_tokens: 900, output_tokens: 220 } };
-        }
         if (input.includes('"home"')) {
           return { content: [{ type: "text", text: JSON.stringify(a.profile) }], usage: { input_tokens: 900, output_tokens: 220 } };
         }
@@ -234,10 +229,6 @@ export function anthropicFor(a: {
           );
         }
         if (task.startsWith("Describe the business")) return text(a.profile);
-        if (task.startsWith("Label an already-derived")) {
-          const typing = asked as unknown as { derivedType: string; derivedSlug: string; targetQuery: string };
-          return text({ type: typing.derivedType, slug: typing.derivedSlug, title: `The best ${typing.targetQuery}` });
-        }
         if (task.startsWith("Read the pages of one business")) {
           return text({
             siteName: a.site.siteName,

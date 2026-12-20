@@ -4,7 +4,7 @@
 // This module reaches no database and no vendor of its own: every body below is one call into a module that owns the rule, or a named refusal.
 import { runFirstPass } from "@/lib/scan/weekly/first";
 import { sendSetupReminder, sitesDueSetupReminder as sitesDueSetupReminderRows } from "@/lib/mail/setup/reminders";
-import { TIMING, WEEK_RESEARCH } from "@/lib/config/constants";
+import { TIMING } from "@/lib/config/constants";
 import { claimWeekly, dueSites, finishWeekly, measureWeekly, refreshWeeklyKnowledge, watchedSteps, type DueSite, type WeeklyOutcome } from "@/lib/scan/weekly";
 import type { StepRunner } from "./types";
 
@@ -153,15 +153,9 @@ export async function startWeeklyScan(
 
   // SPEC §7: the week judged, its best rows' own SERPs bought and their research checked, then committed before it is told.
   if (outcome.ran && outcome.status !== "failed") {
-    const [{ askWeekResearch, checkWeekResearch, COLLECT }, { commitWeek, judgeWeekRows }] = await Promise.all([import("@/lib/generate/research-queue"), import("@/lib/scan/weekly/commit")]);
-    const week = { siteId: a.siteId, scanId: outcome.scanId, weekStart: a.weekStart, now: a.now };
-    const rows = await step(`judge-${a.siteId}`, () => judgeWeekRows(week)), at = (n: number) => rows.slice(n * WEEK_RESEARCH.batch, (n + 1) * WEEK_RESEARCH.batch);
-    let left = await step(`research-post-${a.siteId}`, () => askWeekResearch({ ...week, rows, waitMs: COLLECT.askMs }));
-    for (let n = 1; left > 0 && n <= TIMING.weeklyCollectRounds; n++) left = await step(`research-collect-${a.siteId}-${n}`, () => askWeekResearch({ ...week, rows, waitMs: COLLECT.stepMs }));
-    const checks: Awaited<ReturnType<typeof checkWeekResearch>> = [];
-    for (let n = 0; at(n).length > 0; n++) checks.push(...(await step(`research-check-${a.siteId}-${n}`, () => checkWeekResearch({ ...week, rows: at(n) }))));
-    await step(`commit-${a.siteId}`, () => commitWeek({ ...week, rows, checks, again: a.rerun !== undefined }));
-    for (let n = 1, left = 1; left > 0 && n <= TIMING.weeklyCollectRounds; n++) left = (await step(`facts-${a.siteId}-${n}`, async () => (await import("@/lib/fact-changes")).correctChangedFacts({ siteId: a.siteId, domain: a.domain, scanId: week.scanId, now: a.now, untilMs: Date.now() + TIMING.paidPassCeilingS * 1000 }))).left;
+    const { scanId } = outcome;
+    await (await import("@/lib/scan/weekly/commit")).weekSteps({ siteId: a.siteId, scanId, weekStart: a.weekStart, now: a.now, step, again: a.rerun !== undefined });
+    for (let n = 1, left = 1; left > 0 && n <= TIMING.weeklyCollectRounds; n++) left = (await step(`facts-${a.siteId}-${n}`, async () => (await import("@/lib/fact-changes")).correctChangedFacts({ siteId: a.siteId, domain: a.domain, scanId, now: a.now, untilMs: Date.now() + TIMING.paidPassCeilingS * 1000 }))).left;
     await step(`links-${a.siteId}`, async () => (await import("@/lib/generate/unlink-gone")).unlinkGonePages({ siteId: a.siteId, domain: a.domain, since: a.now }));
   }
   const told = await step(`tell-${a.siteId}`, async () => { const hot = await import("@/lib/hot/offer"), unstored = outcome.ran && (await hot.topicUnstored(siteId, outcome.scanId)), told = await tellWeek(a, outcome); return unstored && "done" in told ? { degraded: hot.HOT_FAILED } : told; });
@@ -198,6 +192,7 @@ export async function startFirstPass(a: {
   const { siteId } = a;
   const pass = await runFirstPass({
     ...a,
+    firstDate: async () => { const day = await firstDraftDay({ siteId, now: new Date() }); return "date" in day ? day.date : undefined; },
     // SPEC §5: setup reaches `/app` with a first draft, started before the release; its outcome is logged, since a site not yet draftable is no degraded pass.
     beforeRelease: async () => {
       const first = await kickOffFirstDraft({ siteId, now: new Date() });
@@ -205,6 +200,15 @@ export async function startFirstPass(a: {
     },
   });
   return pass.status === "degraded" ? { degraded: "deep-pass" } : { done: true };
+}
+
+/** The date a new site's first draft is written for, or why it has none. */
+async function firstDraftDay(a: { readonly siteId: string; readonly now: Date }): Promise<{ date: string } | { degraded: string }> {
+  const selection = await activeSites();
+  if (selection.held !== null) return { degraded: `first-draft:held:${selection.held}` };
+  const site = selection.sites.find((row) => row.siteId === a.siteId);
+  if (site === undefined) return { degraded: "first-draft:not-selected" };
+  return { date: (await import("./site-clock")).nextPublishDate(a.now, site) };
 }
 
 /**
@@ -223,16 +227,9 @@ export async function startFirstPass(a: {
  */
 export async function kickOffFirstDraft(a: { readonly siteId: string; readonly now: Date }): Promise<EngineResult> {
   try {
-    const selection = await activeSites();
-    if (selection.held !== null) return { degraded: `first-draft:held:${selection.held}` };
-    const site = selection.sites.find((row) => row.siteId === a.siteId);
-    if (site === undefined) return { degraded: "first-draft:not-selected" };
-    const { nextPublishDate } = await import("./site-clock");
-    const outcome = await generateDraft({
-      siteId: a.siteId,
-      publishDate: nextPublishDate(a.now, site),
-      now: a.now,
-    });
+    const day = await firstDraftDay(a);
+    if ("degraded" in day) return day;
+    const outcome = await generateDraft({ siteId: a.siteId, publishDate: day.date, now: a.now });
     return "degraded" in outcome ? { degraded: `first-draft:${outcome.degraded}` } : outcome;
   } catch (error) {
     console.log(JSON.stringify({ event: "first_draft_not_started", siteId: a.siteId, detail: String(error) }));

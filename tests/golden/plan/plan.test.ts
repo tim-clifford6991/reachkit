@@ -13,7 +13,7 @@ import { contentTypeOf } from "@/lib/opportunities/content-type";
 import { LEDGER_SOURCES, supplyLedger, writable } from "@/lib/opportunities/derive/ledger";
 import { keptAfterCollapse, topUpRecord, topUpTopics, type TopUpSource } from "@/lib/opportunities/derive/top-up";
 import { candidateFor, sourceOf } from "@/lib/opportunities/derive/topics";
-import { pageForDay, planFirstWeek, planWeek } from "@/lib/opportunities/plan";
+import { pageForDay, planWeek } from "@/lib/opportunities/plan";
 import { assessReadiness } from "@/lib/opportunities/readiness";
 import { readOpportunity, setOpportunityStore, type OpportunityRow } from "@/lib/opportunities/store";
 import type { OwnLivePage } from "@/lib/opportunities/refresh";
@@ -196,43 +196,41 @@ describe("the bakery and the electrician commit pages once readiness runs over t
     const state = newMemoryState({ profile: site.profile, market: site.market, now: AT, rows });
     const serps = storedSerps(domain);
     setOpportunityStore({ ...memoryStore(state), topTenRows: async () => serps });
-    const days = (await planFirstWeek(SITE_ID, AT)).filter((entry) => entry.plannedFor !== null);
+    const days = (await planWeek(SITE_ID, { now: AT })).filter((entry) => entry.plannedFor !== null);
     const held = state.rows.filter((row) => !row.ready).map((row) => `${row.target_query}: ${row.unready_reason}`);
     expect(days.length, held.join("; ")).toBeGreaterThanOrEqual(1);
   });
 });
 
-describe("a week whose rows all go unready mid-week is committed again from the date", () => {
+describe("a day whose week has nothing left writes the next ranked row, and writes no plan", () => {
   afterEach(() => setOpportunityStore(null));
 
-  it("every panel site's Wednesday takes a row the week left out, where one is ready, and its week runs from that date", async () => {
+  it("every panel site's Wednesday takes a row the week left out, where one is ready", async () => {
     const midweek = new Date(AT.getTime() + 2 * 86_400_000).toISOString().slice(0, 10);
-    const lines = ["| Site | Ready left out | Wednesday's page | Week from Wednesday |", "|---|---|---|---|"];
+    const lines = ["| Site | Ready left out | Wednesday's page |", "|---|---|---|"];
     for (const domain of panelDomains()) {
       const site = panelSite(domain);
       const state = newMemoryState({ profile: site.profile, market: site.market, now: AT, rows: site.rows.map((row) => ({ ...row })) });
       // The stored readiness stands, as in the goldens above; only the week's own rows go unready.
       setOpportunityStore({ ...memoryStore(state), topTenRows: async () => storedSerps(domain), setReadiness: async () => {} });
-      const week = new Set((await planWeek(SITE_ID, { now: AT, from: FROM })).map((entry) => entry.opportunityId));
+      const week = new Set((await planWeek(SITE_ID, { now: AT, from: FROM })).map((entry) => entry.opportunityId)), plan = () => state.rows.map((row) => [row.id, row.plan_place, row.planned_for]), before = plan();
       for (const row of state.rows) if (week.has(row.id)) Object.assign(row, { ready: false, unready_reason: "resting" });
       const left = state.rows.filter((row) => row.ready && row.status === "open").length;
       const page = await pageForDay(SITE_ID, midweek, AT);
-      const days = state.rows.filter((row) => row.planned_for != null && row.planned_for >= midweek).sort((a, b) => a.plan_place! - b.plan_place!);
-      expect([page === null, (state.recommits ?? []).length]).toEqual([left === 0, left === 0 ? 0 : 1]);
-      if (page !== null) expect([week.has(page.id), days[0]?.id, days[0]?.planned_for]).toEqual([false, page.id, midweek]);
-      lines.push(`| ${domain} | ${left} | ${page?.targetQuery ?? "none"} | ${page === null ? "unchanged" : days.map((row) => row.target_query).join("; ")} |`);
+      expect([page === null, page !== null && week.has(page.id), plan()]).toEqual([left === 0, false, before]);
+      lines.push(`| ${domain} | ${left} | ${page?.targetQuery ?? "none"} |`);
     }
-    await expect(lines.join("\n") + "\n").toMatchFileSnapshot("./results/recommit.md");
+    await expect(lines.join("\n") + "\n").toMatchFileSnapshot("./results/day-past-the-week.md");
   });
 
-  it("a recommit for a resting day keeps the later days where Monday put them, once per date, and no two rows share a place", async () => {
+  it("a day past its row and spares writes another topic, never a later date's or a live page's, and moves no date", async () => {
     const site = panelSite("austinplumbery.com");
     const monday = async () => {
       const state = newMemoryState({ profile: site.profile, market: site.market, now: AT, rows: site.rows.map((row) => ({ ...row })) });
       setOpportunityStore({ ...memoryStore(state), topTenRows: async () => storedSerps(site.domain), setReadiness: async () => {} });
       return { state, days: (await planWeek(SITE_ID, { now: AT, from: FROM })).flatMap((e) => (e.plannedFor === null ? [] : [e.plannedFor])) };
     };
-    // The date's row and the spares rest, so its run recommits.
+    // The date's row and the spares rest, so its run takes the next ranked row.
     const short = (state: MemoryState, date: string) => {
       for (const row of state.rows) if (row.plan_place != null && (row.planned_for == null || row.planned_for === date)) Object.assign(row, { ready: false, unready_reason: "resting" });
       return pageForDay(SITE_ID, date, AT);
@@ -242,8 +240,6 @@ describe("a week whose rows all go unready mid-week is committed again from the 
     const before = later();
     expect([before.length, await short(state, days[3]!) === null]).toEqual([3, false]);
     expect(later()).toEqual(before);
-    expect([await short(state, days[3]!), await short(state, days[4]!)].map((page) => page === null)).toEqual([true, false]);
-    expect((state.recommits ?? []).map((r) => r.date)).toEqual([days[3], days[4]]);
     // Production, 26 Nov: a live page published nine days ago answers a dated row's question, so its day writes another topic.
     const twin = state.rows.find((row) => row.planned_for === days[5])!, page = { url: `https://${site.domain}/live`, publishedAt: new Date(AT.getTime() - 9 * 86_400_000), row: readOpportunity({ ...twin, id: "live" }) };
     state.livePages = [page as unknown as OwnLivePage];
@@ -256,10 +252,6 @@ describe("a week whose rows all go unready mid-week is committed again from the 
     const rival = site.market.rivals[0]!.name, alts = Object.assign(repeat, { type: "comparison_page", target_query: `plumbers like ${rival} in austin`, title: `Alternatives to ${rival} in Austin` });
     state.livePages = [{ ...page, url: `https://${site.domain}/alts`, title: `6 ${rival} Alternatives`, row: readOpportunity({ ...alts, id: "alts", target_query: `${rival} alternatives`, title: null }) } as unknown as OwnLivePage];
     expect((await pageForDay(SITE_ID, days[6]!, AT))?.id).not.toBe(alts.id);
-    const second = await monday();
-    await short(second.state, second.days[1]!);
-    const places = second.state.rows.flatMap((row) => (row.plan_place == null ? [] : [row.plan_place]));
-    expect(new Set(places).size).toBe(places.length);
   });
 });
 

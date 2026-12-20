@@ -403,7 +403,7 @@ const { isReleased, deadlineFrom } = await import("../../src/lib/scan/deep/relea
 const { destinationFor, APP_PATH } = await import(
   "../../src/app/(account)/setup/waiting/release"
 );
-const { committedWeek, opportunityById, planFirstWeek, supplyDepth } = await import("../../src/lib/opportunities");
+const { committedWeek, opportunityById, supplyDepth } = await import("../../src/lib/opportunities");
 const [{ SetupForm }, { setupWords }] = await Promise.all([import("../../src/app/(account)/setup/SetupForm"), import("../../src/app/(account)/setup/words")]);
 const { assembleSetup } = await import("../../src/app/(account)/setup/_setup/facts");
 const { FIXTURE_SETUP_FACTS } = await import(
@@ -826,7 +826,7 @@ describe("three decisions → deep pass → the first page already on the calend
   );
 
   it(
-    "step 8 — the pass's own measurements become supply, and Haiku only labelled them",
+    "step 8 — the pass's own measurements become supply, and no model labels them",
     async () => {
       await untilTheFounderIsReleased();
 
@@ -836,16 +836,6 @@ describe("three decisions → deep pass → the first page already on the calend
         expect(row.status).toBe("open");
         // Every target came out of a search this pass measured.
         expect(row.target_query === null || typeof row.target_query === "string").toBe(true);
-      }
-
-      // §7's first sentence: no model decides what an opportunity is. Every
-      // typing call was shown the type the evidence already derived and
-      // answered with that same type.
-      const typing = modelCalls.filter((call) => call.includes("Label an already-derived"));
-      expect(typing.length).toBeGreaterThan(0);
-      for (const call of typing) {
-        const asked = JSON.parse(call) as { derivedType: string; allowedTypes: string[] };
-        expect(asked.allowedTypes).toContain(asked.derivedType);
       }
 
       // Issue 798: the derivation is a step of its own, after the pass's,
@@ -935,11 +925,6 @@ describe("three decisions → deep pass → the first page already on the calend
       expect(week.days).toHaveLength(Math.min((8 - new Date(`${firstDate}T00:00:00Z`).getUTCDay()) % 7 || WEEK_PLAN.days, depth.unused));
       const head = await opportunityById(week.days[0]!.opportunity.id);
       expect(head).not.toBeNull();
-
-      // Never twice: the setup commit is not replaced by a second one.
-      const committed = opportunities.rows.map((row) => [row.id, row.plan_place, row.planned_for]);
-      expect(await planFirstWeek(SITE_ID)).toEqual([]);
-      expect(opportunities.rows.map((row) => [row.id, row.plan_place, row.planned_for])).toEqual(committed);
 
       const { month, facts, model } = await readTheCalendar(new Date(`${firstDate}T16:00:00.000Z`));
       expect(facts.drafts.length).toBeGreaterThan(0);

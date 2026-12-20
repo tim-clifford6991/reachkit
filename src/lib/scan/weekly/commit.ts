@@ -1,15 +1,19 @@
 // SPEC §7 *The week is committed on Monday*: the Monday job's judge and commit steps, either side of the research steps
 // (`src/lib/generate/research-queue.ts`), and the record of what the week was short of. A new site's first week is
 // researched and recorded the same way (SPEC §5).
-import { WEEK_PLAN } from "@/lib/config/constants";
+import { TIMING, WEEK_PLAN, WEEK_RESEARCH } from "@/lib/config/constants";
 import type { Checks, WeekRow } from "@/lib/generate/research-queue";
 import { judgeWeek, planWeek } from "@/lib/opportunities";
 import { weekCandidates } from "@/lib/opportunities/plan";
+import { firstOpenDay } from "@/lib/opportunities/rank/open";
 import { opportunityStore, type OpportunityRow } from "@/lib/opportunities/store";
 import type { PlanReason } from "@/lib/opportunities/types";
 import { claimOpsEvent, opsEventRead, replaceOpsEvent } from "@/lib/ops/events";
 import type { TopUpRecord } from "@/lib/opportunities/derive/top-up";
+import type { PassStep } from "./first";
 import { titleWeek } from "./titles";
+
+interface Week { siteId: string; scanId: string; weekStart: string; now: Date }
 
 const weekRows = (rows: readonly OpportunityRow[]): WeekRow[] => rows.map((row) => ({ id: row.id, target_query: row.target_query }));
 
@@ -23,38 +27,42 @@ async function topUpOf(siteId: string, scanId: string | undefined): Promise<{ of
 }
 
 /** The week's events as topics, and its verdicts, then the `WEEK_RESEARCH.rowsMax` best-ranked writable rows the commit checks. */
-export async function judgeWeekRows(a: { siteId: string; scanId?: string; weekStart: string; now: Date }): Promise<WeekRow[]> {
-  if (a.scanId !== undefined) await (await import("@/lib/hot/offer")).offerHotTopics({ siteId: a.siteId, scanId: a.scanId, now: a.now });
+async function judgeWeekRows(a: Week): Promise<WeekRow[]> {
+  await (await import("@/lib/hot/offer")).offerHotTopics({ siteId: a.siteId, scanId: a.scanId, now: a.now });
   await judgeWeek({ siteId: a.siteId, week: a.weekStart });
   return weekRows(await weekCandidates(a.siteId, a.now));
 }
 
-/** A new site's best rows, their own target SERPs posted on the normal queue right after derive; none once a week is committed. */
-export async function postFirstWeek(a: { siteId: string; scanId: string; now: Date }): Promise<WeekRow[]> {
-  if ((await opportunityStore().plannedRows(a.siteId)).length > 0) return [];
-  const rows = weekRows(await weekCandidates(a.siteId, a.now));
-  const { askWeekResearch, COLLECT } = await import("@/lib/generate/research-queue");
-  await askWeekResearch({ ...a, rows, waitMs: COLLECT.askMs });
-  return rows;
+/** The week's one sequence, a Monday's and, with `first`, a new site's: its rows ranked, their own SERPs bought and
+ *  their research checked, then the week committed, titled and recorded. A new site's `meanwhile` hides the queue's
+ *  minutes and its research never holds the release: a step that fails is logged, and a row still queued is committed so. */
+export async function weekSteps(a: Week & { again?: boolean; step: PassStep; first?: { from: () => Promise<string | undefined>; meanwhile: () => Promise<unknown> } }): Promise<void> {
+  const { askWeekResearch, checkWeekResearch, COLLECT } = await import("@/lib/generate/research-queue");
+  const { step, first, again, ...week } = a, named = (what: string) => (first === undefined ? `${what}-${a.siteId}` : `first-week-${what}`);
+  const held = <T>(or: T, body: () => Promise<T>) => (first === undefined ? body() : body().catch((error: unknown) => (console.warn(JSON.stringify({ event: "first_week_failed", siteId: a.siteId, detail: String(error) })), or)));
+  const rows = await step(named("judge"), () => held([], () => (first === undefined ? judgeWeekRows(week) : firstWeekRows(week)))), at = (n: number) => rows.slice(n * WEEK_RESEARCH.batch, (n + 1) * WEEK_RESEARCH.batch);
+  let left = await step(named("research-post"), () => held(0, () => askWeekResearch({ ...week, rows, waitMs: COLLECT.askMs })));
+  await first?.meanwhile();
+  for (let n = 1; first === undefined && left > 0 && n <= TIMING.weeklyCollectRounds; n++) left = await step(`${named("research-collect")}-${n}`, () => askWeekResearch({ ...week, rows, waitMs: COLLECT.stepMs }));
+  const checks: [...Checks] = [];
+  for (let n = 0; at(n).length > 0; n++) checks.push(...(await step(`${named("research-check")}-${n}`, () => held([], () => checkWeekResearch({ ...week, rows: at(n) })))));
+  await step(named("commit"), () => held(null, async () => (await commitWeek({ ...week, rows, checks, again: again === true, ...(first === undefined ? {} : { first: { from: await first.from() } }) }), null)));
 }
 
-/** Commits the week from the checks, then records once per site and week what it was short of (SPEC §7); a re-run's commit holds the week, so its record replaces the one held. */
-export async function commitWeek(a: { siteId: string; scanId?: string; weekStart: string; now: Date; rows: readonly WeekRow[]; checks: Checks; again?: boolean }): Promise<void> {
-  // The pass plans a full week from its first unwritten date, and records the span it planned.
-  const week = await planWeek(a.siteId, { now: a.now, record: true, days: WEEK_PLAN.days, research: new Map(a.checks) });
+/** A new site's best rows; none once a week is committed. */
+const firstWeekRows = async (a: Week): Promise<WeekRow[]> => ((await opportunityStore().plannedRows(a.siteId)).length > 0 ? [] : weekRows(await weekCandidates(a.siteId, a.now)));
+
+/** Commits the week from the checks, then records once per site and week what it was short of (SPEC §7); a re-run's commit holds the week, so its record replaces the one held.
+ *  A `first` week starts on the date its first draft is written for and runs to the first Monday; one already committed stands. */
+async function commitWeek(a: Week & { rows: readonly WeekRow[]; checks: Checks; again: boolean; first?: { from: string | undefined } }): Promise<void> {
+  const store = opportunityStore();
+  if (a.first === undefined || (await store.plannedRows(a.siteId)).length === 0) {
+    const from = a.first?.from === undefined ? undefined : new Date(firstOpenDay(await store.draftedPages(a.siteId, 1), new Date(`${a.first.from}T00:00:00Z`)) * 86_400_000).toISOString().slice(0, 10);
+    // The pass plans a full week from its first unwritten date, and records the span it planned.
+    const week = await planWeek(a.siteId, { now: a.now, research: new Map(a.checks), ...(a.first === undefined ? { record: true, days: WEEK_PLAN.days } : from === undefined ? {} : { from }) });
+    if (a.first === undefined || a.rows.length > 0) await recordWeek(a, week, { from: week.from, days: week.days });
+  }
   await titleWeek(a.siteId, a.scanId);
-  await recordWeek(a, week, { from: week.from, days: week.days });
-}
-
-/** The first week's record, from the rows committed, whichever commit made it: the first draft's from its own date, or
- *  `planFirstWeek`. */
-export async function recordFirstWeek(a: { siteId: string; now: Date; rows: readonly WeekRow[]; checks: Checks }): Promise<void> {
-  if (a.rows.length === 0) return;
-  const held = await opportunityStore().plannedRows(a.siteId);
-  const week = held.map((row) => ({ opportunityId: row.id, plannedFor: row.planned_for ?? null, reason: row.plan_reason ?? {} }));
-  // The first week runs to the first Monday from its first date: a Wednesday 5 days, a Monday 7.
-  const first = week.flatMap((entry) => entry.plannedFor ?? []).sort()[0], days = first === undefined ? WEEK_PLAN.days : (8 - new Date(`${first}T00:00:00Z`).getUTCDay()) % 7 || WEEK_PLAN.days;
-  await recordWeek({ ...a, weekStart: a.now.toISOString().slice(0, 10) }, week, { from: first ?? a.now.toISOString().slice(0, 10), days });
 }
 
 async function recordWeek(a: { siteId: string; scanId?: string; weekStart: string; again?: boolean; rows: readonly WeekRow[]; checks: Checks }, week: readonly { opportunityId: string; plannedFor: string | null; reason: Pick<PlanReason, "research"> }[], span: { from: string; days: number }): Promise<void> {

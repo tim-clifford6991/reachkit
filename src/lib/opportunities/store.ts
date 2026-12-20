@@ -159,14 +159,12 @@ export interface OpportunityStore {
   /** The searches of this site's dismissed non-Fix rows, each with the volume it was dismissed at (`null` where none was
    *  measured), and whether the customer stopped it — a stopped row's absorbed searches with it. */
   dismissedSearches(siteId: string): Promise<readonly DismissedSearch[]>;
-  /** Replaces the site's committed week with `entries`, keeping the rows dated after `keepAfter` where it is given. */
-  commitPlan(siteId: string, entries: readonly PlanEntry[], keepAfter?: string): Promise<void>;
+  /** Replaces the site's committed week with `entries`. */
+  commitPlan(siteId: string, entries: readonly PlanEntry[]): Promise<void>;
   /** The site's committed week, in place order, whatever each row's status is now. */
   plannedRows(siteId: string): Promise<readonly OpportunityRow[]>;
   /** The `week_start` of the site's last measured weekly pass, which names the commit it made; `null` before the first. */
   weeklyCommit(siteId: string): Promise<string | null>;
-  /** Records the one recommit `date` allows; `false` where it is held. */
-  claimRecommit(siteId: string, date: string): Promise<boolean>;
   /** Whether the site's market footprint was recorded open (SPEC §7 `no_footprint`; absent: never), and its one record. */
   footprintOpened?(siteId: string): Promise<boolean>;
   openFootprint?(siteId: string, row: string): Promise<void>;
@@ -671,13 +669,12 @@ export function supabaseOpportunityStore(): OpportunityStore {
       return { market, competitors: site?.competitors ?? [], prompts, knowledge, area: site?.stored.area?.place ?? null };
     },
 
-    async commitPlan(siteId, entries, keepAfter) {
-      const placed = untyped()
+    async commitPlan(siteId, entries) {
+      const cleared = await untyped()
         .from<OpportunityRow>("opportunities")
         .update({ plan_place: null, planned_for: null, plan_write_as: null, plan_reason: null })
         .eq("site_id", siteId)
         .not("plan_place", "is", null);
-      const cleared = await (keepAfter === undefined ? placed : placed.or(`planned_for.is.null,planned_for.lte.${keepAfter}`));
       if (cleared.error) throw new Error(`opportunities.commitPlan: ${cleared.error.message}`);
       for (const entry of entries) {
         const { error } = await untyped()
@@ -701,7 +698,6 @@ export function supabaseOpportunityStore(): OpportunityStore {
       if (error) throw new Error(`opportunities.weeklyCommit: ${error.message}`);
       return data?.[0]?.week_start ?? null;
     },
-    claimRecommit: async (siteId, date) => (await import("@/lib/ops/events")).claimOpsEvent("week_recommitted", siteId, date, date),
     footprintOpened: async (siteId) => (await import("@/lib/ops/events")).opsEventHeld("market_footprint", siteId, "open"),
     researchHeld: async (siteId, rows, now) => (await import("@/lib/generate/research-queue")).researchHeld(siteId, rows, now),
     freePageSearch: async (siteId) => (await import("@/lib/mail/leads/store")).freePageSearch(siteId),

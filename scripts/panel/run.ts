@@ -46,7 +46,7 @@ import { parseHealth } from "@/lib/scan/health";
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
 import { askedOfReport } from "@/lib/opportunities/derive/topics";
 import { storedKnowledgeOf } from "@/lib/site-profile/knowledge/store";
-import { planFirstWeek } from "@/lib/opportunities";
+import { planWeek } from "@/lib/opportunities";
 import { commitOf, insertRows, psql, rebuild, waitForSchema } from "../local-run.mjs";
 import { appendSpend } from "../spend-log.mjs";
 import { checkSite, countPageQuestions, defectsByKind, panelTopicOf, saidOf, type CheckResult, type PanelSite, type SiteResult, type VendorLocale } from "./checks";
@@ -189,11 +189,10 @@ function watchNetwork(o: Options, spent: () => number): Watch {
 /** The pass's own steps, less the first draft: its week is still committed,
  *  so readiness is written as production writes it, and no page is. */
 export const panelStep =
-  (siteId: string, plan: typeof planFirstWeek = planFirstWeek): PassStep =>
+  (siteId: string, plan: (siteId: string, a: { now: Date }) => Promise<unknown> = planWeek): PassStep =>
   async (name, body) => {
-    if (name !== "first-draft") return body();
-    await plan(siteId, new Date());
-    return "completed" as never;
+    if (name === "first-draft") return "completed" as never;
+    return name === "first-week-commit" ? ((await plan(siteId, { now: new Date() })) as never) : body();
   };
 
 interface Stored {

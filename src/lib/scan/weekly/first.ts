@@ -3,10 +3,9 @@
 // A failed stage write is swallowed: the paid pass matters more than a briefly stale step.
 // The pass's measurements become supply here (`deriveForPass`), not in the tier-blind pipeline, under the same `DEEP` cap and row cost. Zero proposals is legal, never faked.
 import { FIRST_DRAFT_STAGE, type OnboardingStage } from "../deep/progress";
-import { WEEK_RESEARCH } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { sendOnboardingMails } from "@/lib/mail/onboarding";
-import { cachedRivalRows, deriveForPass, planFirstWeek } from "@/lib/opportunities";
+import { cachedRivalRows, deriveForPass } from "@/lib/opportunities";
 import { claimOnboardingPass, reportSupplyFailed, runScan, spendOnStoredReport } from "../run";
 import { passRunning } from "../pass/row";
 import type { ScanStatus } from "../store";
@@ -74,6 +73,8 @@ export async function runFirstPass(a: {
   domain: string;
   /** Onboarding work after the scan and before the release (the first draft): the release clears the side panel, so it waits for the first page. A throw never holds the release. */
   beforeRelease?: () => Promise<void>;
+  /** The date the first draft is written for, which the first week starts on; absent, the first date with no page. */
+  firstDate?: () => Promise<string | undefined>;
   step?: PassStep;
   /** A pass measured again now: its row is already running, so the onboarding row is not claimed again and the request's stage stands until the pipeline's first. */
   remeasure?: boolean;
@@ -111,26 +112,24 @@ export async function runFirstPass(a: {
     return null;
   });
 
-  // The first week is researched like Monday's. Its best rows' own SERPs are posted now, so the voice step
-  // and the first draft hide the queue's minutes; a row still queued at the commit is committed queued, never short.
-  // Research never holds the release: a step that fails is logged and the week is committed from what is held.
-  const week = { siteId: a.siteId, scanId: result.scanId }, held = <T>(body: () => Promise<T[]>) => body().catch((error: unknown) => (console.warn(JSON.stringify({ event: "first_week_research_failed", siteId: a.siteId, detail: String(error) })), []));
-  const rows = await step("first-week-research", () => held(async () => (await import("./commit")).postFirstWeek({ ...week, now: new Date() })));
-
-  await step("voice", async () => {
-    // Seed the customer's voice from the pass's paid voice so the first draft is written in it; never over the founder's own edit, and a failure costs a voice, never the release.
-    try {
-      const { adoptVoiceText } = await import("@/lib/site-profile");
-      await adoptVoiceText({ siteId: a.siteId, domain: a.domain });
-    } catch {
-      // Settings and the next weekly refresh read it again.
-    }
-    return null;
+  // The voice is seeded while the week's research is queued, and the week is committed before the first draft reads its date.
+  const now = new Date();
+  await (await import("./commit")).weekSteps({
+    siteId: a.siteId, scanId: result.scanId, weekStart: now.toISOString().slice(0, 10), now, step,
+    first: {
+      from: async () => a.firstDate?.(),
+      meanwhile: () => step("voice", async () => {
+        // Seed the customer's voice from the pass's paid voice so the first draft is written in it; never over the founder's own edit, and a failure costs a voice, never the release.
+        try {
+          const { adoptVoiceText } = await import("@/lib/site-profile");
+          await adoptVoiceText({ siteId: a.siteId, domain: a.domain });
+        } catch {
+          // Settings and the next weekly refresh read it again.
+        }
+        return null;
+      }),
+    },
   });
-
-  const { checkWeekResearch } = await import("@/lib/generate/research-queue");
-  const checks: Awaited<ReturnType<typeof checkWeekResearch>> = [];
-  for (let n = 0; n * WEEK_RESEARCH.batch < rows.length; n++) checks.push(...(await step(`first-week-check-${n}`, () => held(() => checkWeekResearch({ ...week, rows: rows.slice(n * WEEK_RESEARCH.batch, (n + 1) * WEEK_RESEARCH.batch), now: new Date() })))));
 
   const reason = await step("first-draft", async () => {
     if (a.beforeRelease !== undefined) {
@@ -141,16 +140,6 @@ export async function runFirstPass(a: {
         console.warn(JSON.stringify({ event: "before_release_failed", siteId: a.siteId, detail: String(error) }));
       }
     }
-    // After the first draft, which commits from its own date where it ran, reading the same checks from the cache,
-    // so Plan has a week before the first evening either way. Never holds the release.
-    try {
-      await planFirstWeek(a.siteId, new Date(), new Map(checks));
-      await (await import("./titles")).titleWeek(a.siteId, result.scanId);
-      await (await import("./commit")).recordFirstWeek({ siteId: a.siteId, now: new Date(), rows, checks });
-    } catch (error) {
-      console.warn(JSON.stringify({ event: "first_week_not_planned", siteId: a.siteId, detail: String(error) }));
-    }
-
     const released = reasonFor(result.status);
     await releaseToApp({ siteId: a.siteId, reason: released });
     // The pass is over, so no step is under way. Cleared rather than left

@@ -1,5 +1,5 @@
 // A stranger's first week at 0¢: each panel site's stored topics and market (`../plan/panel.ts`) are committed by
-// `planFirstWeek`, and each of days 1 to 7 takes the day's pick and builds its `ContextPack` up to the write, as
+// `planWeek`, and each of days 1 to 7 takes the day's pick and builds its `ContextPack` up to the write, as
 // `writePage` does. Research, the model and every vendor throw, so a type that researches is built from no research,
 // as the day's own catch leaves it. The site's own passages are the ones its stored prose-gate pack holds; a site with
 // none has no knowledge base stored. The supply itself is not replayed: the pass that made it needs the model, so
@@ -21,7 +21,7 @@ import { queueForDraft, restTopic, type Opportunity } from "@/lib/opportunities"
 import { contentTypeOf } from "@/lib/opportunities/content-type";
 import { askedOfReport, askedOnMarket, askedTopics, type AskedBeside } from "@/lib/opportunities/derive/topics";
 import { queryKey } from "@/lib/opportunities/cluster";
-import { pageForDay, planFirstWeek } from "@/lib/opportunities/plan";
+import { pageForDay, planWeek } from "@/lib/opportunities/plan";
 import { setOpportunityStore, type OpportunityRow } from "@/lib/opportunities/store";
 import { SHAPES } from "@/lib/locale/language";
 import { brandOf } from "@/lib/market/questions/select";
@@ -120,9 +120,9 @@ const OUTCOMES = ["writable", "research runs live", "no site facts stored"] as c
 const blocked = (cell: string) => !OUTCOMES.some((outcome) => cell.startsWith(outcome));
 
 async function day(w: World, date: string): Promise<string> {
-  const tried: string[] = [];
+  const tried: string[] = [], ids: string[] = [];
   let first: Opportunity | null = null;
-  for (let o = await pageForDay(SITE_ID, date, AT); o !== null; o = await pageForDay(SITE_ID, date, AT)) {
+  for (let o = await pageForDay(SITE_ID, date, AT); o !== null; o = await pageForDay(SITE_ID, date, AT, ids)) {
     if (tried.length > 0 && (o.id === first?.id || tried.length > 20)) break;
     first ??= o;
     const cell = packed(w, o);
@@ -131,6 +131,7 @@ async function day(w: World, date: string): Promise<string> {
       return tried.length === 0 ? cell : `${cell} (after ${tried.length} short)`;
     }
     tried.push(cell);
+    ids.push(o.id);
     await restTopic(o.id, AT, { zone: null });
   }
   if (first === null) return "no_opportunity";
@@ -166,7 +167,7 @@ it("each panel site's first week ends each day in a writable pack or a named rea
     const [extra, gate] = [askedRows(site, asked), footprint.footprintRows({ report: { ...w.report, market: measured({ profile: site.profile, suggestions: [], totalVolume: 0 }, AT) }, market: site.market, readings: [] }).some(footprint.opensGate)];
     const state = newMemoryState({ profile: site.profile, market: site.market, now: AT, asked, rows: [...site.rows, ...extra].map((row) => ({ ...row, business_fit: row.business_fit ?? TOPIC_FIT.gate })) });
     setOpportunityStore({ ...memoryStore(state), topTenRows: async () => storedSerps(domain), footprintOpened: async () => gate });
-    await planFirstWeek(SITE_ID, AT);
+    await planWeek(SITE_ID, { now: AT });
     const unready = new Map<string, number>();
     for (const row of state.rows) if (!row.ready) unready.set(row.unready_reason ?? "unready", (unready.get(row.unready_reason ?? "unready") ?? 0) + 1);
     const readiness = `gate ${gate ? "open" : "closed"}; ${state.rows.length - [...unready.values()].reduce((a, b) => a + b, 0)} of ${state.rows.length} (asked ${extra.length})${[...unready].map(([reason, count]) => `, ${reason} ${count}`).join("")}`;

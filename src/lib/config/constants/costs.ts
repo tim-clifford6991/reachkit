@@ -312,7 +312,7 @@ export const INFERENCE_TEMPERATURE: Readonly<Partial<Record<keyof typeof INFEREN
  *  nothing: what it missed is asked again next pass. */
 export const INFERENCE_ATTEMPTS: Readonly<Partial<Record<keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, 1>>> = Object.freeze({
   "topic-fit": 1,
-  // Missed titles are asked again at the site's next daily run.
+  // A missed title falls back to its search in Title Case.
   "topic-title": 1,
   // A missed pick reads the results in their order.
   "generate.source_pick": 1,

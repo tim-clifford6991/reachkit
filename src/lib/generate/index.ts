@@ -132,7 +132,7 @@ async function dayReady(siteId: string, publishDate: string): Promise<NoPage | {
 export async function decideDayPage(a: { siteId: string; publishDate: string; now: Date; tried?: readonly string[] }): Promise<NoPage | { ok: true; opportunityId: string }> {
   const ready = await dayReady(a.siteId, a.publishDate);
   if (!ready.ok) return ready;
-  const first = inTest() ? (await plannedTopic(a.siteId, a.publishDate, a.now)).topic : await pageForDay(a.siteId, a.publishDate, a.now, a.tried);
+  const first = inTest() ? await plannedTopic(a.siteId, a.publishDate, a.now) : await pageForDay(a.siteId, a.publishDate, a.now, a.tried);
   return first === null ? { ok: false, because: "no_opportunity" } : { ok: true, opportunityId: first.id };
 }
 
