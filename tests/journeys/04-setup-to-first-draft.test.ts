@@ -826,7 +826,7 @@ describe("three decisions → deep pass → the first page already on the calend
   );
 
   it(
-    "step 8 — the pass's own measurements become supply, and no model labels them",
+    "step 8 — the pass's own measurements become supply, and Haiku only labelled them",
     async () => {
       await untilTheFounderIsReleased();
 
@@ -838,11 +838,25 @@ describe("three decisions → deep pass → the first page already on the calend
         expect(row.target_query === null || typeof row.target_query === "string").toBe(true);
       }
 
+      // §7's first sentence: no model decides what an opportunity is. Every
+      // typing call was shown the type the evidence already derived and
+      // answered with that same type.
+      const typing = modelCalls.filter((call) => call.includes("Label an already-derived"));
+      expect(typing.length).toBeGreaterThan(0);
+      for (const call of typing) {
+        const asked = JSON.parse(call) as { derivedType: string; allowedTypes: string[] };
+        expect(asked.allowedTypes).toContain(asked.derivedType);
+      }
+
       // Issue 798: the derivation is a step of its own, after the pass's,
-      // and what it paid for is in the row's cost — every ledgered
+      // and the typing it paid for is in the row's cost — every ledgered
       // call, not only the stages'.
       expect(steps.filter((name) => !name.startsWith("first-week-"))).toEqual(["deep-pass", "knowledge-base", "opportunities", "voice", "first-draft", "onboarding-mail", "re-measure"]);
       const spent = ledger().reduce((total, row) => total + row.costCents, 0);
+      const typingCents = ledger()
+        .filter((row) => row.source === "opportunity-typing")
+        .reduce((total, row) => total + row.costCents, 0);
+      expect(typingCents).toBeGreaterThan(0);
       expect(Number(scanRows[0]!.cost_cents)).toBeCloseTo(spent, 6);
     },
     JOURNEY_TIMEOUT_MS

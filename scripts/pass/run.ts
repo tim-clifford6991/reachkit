@@ -476,7 +476,7 @@ export async function main(o: Options): Promise<number> {
 
   // The cost: the stored pass, less its calls this run did not make again,
   // plus the calls it never made.
-  const replayed = new Set([RANKED, KEYWORDS, SUGGESTIONS, "market-searches", "rival-inference", "topic-buyer-searches", "topic-typed", "topic-fit", "topic-same-question"]);
+  const replayed = new Set([RANKED, KEYWORDS, SUGGESTIONS, "market-searches", "rival-inference", "opportunity-typing", "topic-buyer-searches", "topic-typed", "topic-fit", "topic-same-question"]);
   const again = (row: FetchRow): boolean =>
     lookups.some((lookup) => lookup.source === row.source && (lookup.key === row.cache_key || lookup.served === "stored answer, same evidence"));
   const notAgain = snapshot.fetches.filter((f) => f.scan_id === scan.id && replayed.has(f.source) && !f.cache_key.startsWith(`${o.site}|`) && !again(f));

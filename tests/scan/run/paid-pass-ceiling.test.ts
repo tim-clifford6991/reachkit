@@ -501,7 +501,7 @@ describe("a weekly pass whose measurement would spend its whole cap", () => {
     anthropicCreate.mockImplementation(async (request: { tools?: { name: string }[]; messages: { content: string }[] }) => {
       const name = request.tools?.[0]?.name ?? "";
       const sent = request.messages[0]!.content;
-      const input = JSON.parse(sent) as { searches?: { i: number; search: string }[] };
+      const input = JSON.parse(sent) as { searches?: { i: number; search: string }[]; derivedType?: string; derivedSlug?: string; targetQuery?: string };
       const searches = input.searches ?? [];
       if (name === "topic-fit") fitSent.push(searches.length);
       const answers: Record<string, [unknown, number]> = {
@@ -511,6 +511,7 @@ describe("a weekly pass whose measurement would spend its whole cap", () => {
           { scores: searches.map((entry) => ({ i: entry.i, fit: fitOf.get(entry.search) ?? 2, fact: 0, angles: [] })), strongest: [] },
           21 * searches.length + 120 * Math.ceil(searches.length * TOPIC_FIT.topShare),
         ],
+        "opportunity-typing": [{ type: input.derivedType, slug: input.derivedSlug, title: input.targetQuery }, 60],
         "topic-same-question": [{ pairs: [] }, 20],
         "rival-inference": [
           { candidates: site.market.rivals.map((r) => ({ domain: r.domain, name: r.name, kind: "product", inMarket: true, basis: "ranks", closeness: "direct", reason: r.reason })) },
@@ -543,7 +544,7 @@ describe("a weekly pass whose measurement would spend its whole cap", () => {
   it("the derivation after the stored report, opened at the line, gets every call it makes and closes inside the cap", async () => {
     // The panel run whose fit judgement cost the most: the German bakery, its own market, searches and SERPs.
     const { asked, warned, closed } = await deriveAtTheLine({ site: panel("2026-10-10-1374")[0]!, heldJudged: false });
-    for (const site of ["topic-buyer-searches", "topic-typed", "topic-fit"]) {
+    for (const site of ["topic-buyer-searches", "topic-typed", "topic-fit", "opportunity-typing"]) {
       expect(asked.get(site)?.length ?? 0, site).toBeGreaterThan(0);
       expect(asked.get(site)!.every((outcome) => outcome === "success"), site).toBe(true);
     }

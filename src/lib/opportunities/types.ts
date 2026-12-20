@@ -336,7 +336,7 @@ export interface Opportunity {
   targetQuery: string | null;
   /** Proposed slug (write) · the page's own URL (improve) · the URL the barrier was found on (fix). */
   targetRef: string;
-  /** The proposed title, for a Write target that has one. Model-written by the commit's title call, and therefore never
+  /** The proposed title, for a Write target that has one. Model-labelled through `refineType`, and therefore never
    *  rendered raw — a surface reaches it through `GeneratedText`. */
   title: string | null;
   volume: Measured<number> | null;

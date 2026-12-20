@@ -7,6 +7,7 @@ import type { MarketConclusion } from "../../../src/lib/market/infer/types";
 import { BUYER_SEARCHES_CALL_SITE, TYPED_CALL_SITE } from "../../../src/lib/opportunities/derive/buyer-searches";
 import { FIT_CALL_SITE } from "../../../src/lib/opportunities/derive/fit";
 import { SAME_QUESTION_CALL_SITE } from "../../../src/lib/opportunities/derive/same-question";
+import { TYPING_CALL_SITE } from "../../../src/lib/opportunities/derive/typing";
 import { rawTextMessage, toolUseMessage } from "../../llm/fixtures";
 import { measured, unmeasured } from "../../../src/lib/measure/measured";
 import { marketSetOf } from "../../../src/lib/market/questions/market-set";
@@ -166,10 +167,10 @@ describe("a Fix instruction is stored beside the pages and is none of them", () 
 });
 
 describe("§7: the derivation buys nothing beyond what the pass already measured", () => {
-  it("no vendor call is made other than the fit call site", async () => {
+  it("no vendor call is made other than the fit and typing call sites", async () => {
     const { ctx, sources } = fakeCost();
     await deriveOpportunities(ctx, input());
-    expect(new Set(sources)).toEqual(new Set(["topic-fit"]));
+    expect(new Set(sources)).toEqual(new Set(["topic-fit", "opportunity-typing"]));
   });
 });
 
@@ -265,7 +266,7 @@ describe("the pass says how much new-page supply each source gave, at no added c
     const { ctx, sources } = fakeCost();
     const { supply, created } = await deriveOpportunities(ctx, { ...input(), market });
 
-    expect(sources).toEqual([BUYER_SEARCHES_CALL_SITE, TYPED_CALL_SITE, FIT_CALL_SITE, SAME_QUESTION_CALL_SITE]);
+    expect(sources).toEqual([BUYER_SEARCHES_CALL_SITE, TYPED_CALL_SITE, FIT_CALL_SITE, TYPING_CALL_SITE, SAME_QUESTION_CALL_SITE]);
     expect(createMock).toHaveBeenCalledTimes(sources.length);
     expect(supply.sources.best_x).toEqual({ offered: 1, searched: 1, fit: 1, candidates: 1, added: 1 });
     expect(supply.sources.written).toEqual({ offered: 2, searched: 1, fit: 1, candidates: 1, added: 1 });
@@ -294,7 +295,7 @@ describe("the pass says how much new-page supply each source gave, at no added c
     const { supply } = await deriveOpportunities(ctx, { ...input(), report: selling, market, area: { name: "Leeds" } });
     expect(state.rows.filter((one) => one.target_query?.includes("leeds"))).toEqual([]);
 
-    expect(sources).toEqual([BUYER_SEARCHES_CALL_SITE, TYPED_CALL_SITE, FIT_CALL_SITE, SAME_QUESTION_CALL_SITE]);
+    expect(sources).toEqual([BUYER_SEARCHES_CALL_SITE, TYPED_CALL_SITE, FIT_CALL_SITE, TYPING_CALL_SITE, SAME_QUESTION_CALL_SITE]);
     for (const site of [TYPED_CALL_SITE, FIT_CALL_SITE]) expect(judged[site]).toEqual(expect.arrayContaining(["product analytics for saas product teams", "product analytics pricing"]));
     const row = state.rows.find((one) => one.target_query === "product analytics for saas product teams");
     expect([row?.source, row?.business_fit, (row?.evidence as { composed?: true }).composed]).toEqual(["product", 3, true]);

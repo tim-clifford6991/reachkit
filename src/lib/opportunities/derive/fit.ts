@@ -24,10 +24,9 @@ const FIT_SCHEMA = z.strictObject({
       i: z.number().int(),
       fit: z.number().int().min(0).max(3),
       fact: z.number().int().nullable(),
-      // Only the hot lane asks for angles.
-      angles: z
-        .array(z.strictObject({ pattern: z.enum(ANGLE_PATTERNS), title: z.string(), promise: z.string(), fact: z.number().int().nullable() }))
-        .optional(),
+      angles: z.array(
+        z.strictObject({ pattern: z.enum(ANGLE_PATTERNS), title: z.string(), promise: z.string(), fact: z.number().int().nullable() })
+      ),
     })
   ),
   strongest: z.array(z.number().int()),
@@ -44,8 +43,9 @@ const TASK = [
   "Judge against `market` and `product` only. Volume, and how the search is worded, say nothing about fit.",
   "At most a quarter of the searches may be 3. List the indexes you scored 3 in `strongest`, strongest first.",
   "For each search scored 2 or 3, give `fact`: the `i` of the `product.knowledge` passage that shows this business can answer it from what it sells, does or knows. A search no passage answers is 1 at most. For 0 and 1, null.",
+  `For each search scored 3, give \`angles\`: ${ANGLE_ASK.pages}`,
+  `${ANGLE_ASK.title} For 0, 1 and 2, no angles.`,
 ].join(" ");
-const ANGLE_TASK = [`For each search scored 3, give \`angles\`: ${ANGLE_ASK.pages}`, `${ANGLE_ASK.title} For 0, 1 and 2, no angles.`].join(" ");
 
 export interface FitSearch {
   query: string;
@@ -115,8 +115,6 @@ export async function judgeFit(
     profile: Profile | null;
     domain: string;
     knowledge?: KnowledgeDigest | null;
-    /** The weekly commit titles every page it writes, so derive asks for no angle; the hot lane titles from this call. */
-    angles?: boolean;
   }
 ): Promise<ReadonlyMap<number, FitJudgement>> {
   const searches = a.searches.slice(0, TOPIC_FIT.maxCandidates);
@@ -138,7 +136,7 @@ export async function judgeFit(
   const ask = () => llm(c, {
     site: FIT_CALL_SITE,
     input: {
-      task: a.angles === false ? TASK : `${TASK} ${ANGLE_TASK}`,
+      task: TASK,
       product: {
         domain: a.domain,
         offering: a.profile?.offeringType ?? null,
@@ -155,6 +153,5 @@ export async function judgeFit(
   // Asked once more only where the answer came back unreadable, never cut off or refused; the cap still decides.
   const first = await ask(), answer = first.kind === "unmeasured" && first.because === "parse" ? await ask() : first;
   if (answer.kind === "unmeasured") return new Map();
-  const scores = a.angles === false ? answer.value.scores.map((score) => ({ ...score, angles: [] })) : answer.value.scores;
-  return boundTopFit(scores, answer.value.strongest, searches, a.knowledge ?? null, { own: [a.domain], rivals: a.market?.rivals.flatMap((rival) => [rival.name, rival.domain]) ?? [], ...(a.locale === undefined ? {} : { language: a.locale.language }) });
+  return boundTopFit(answer.value.scores, answer.value.strongest, searches, a.knowledge ?? null, { own: [a.domain], rivals: a.market?.rivals.flatMap((rival) => [rival.name, rival.domain]) ?? [], ...(a.locale === undefined ? {} : { language: a.locale.language }) });
 }
