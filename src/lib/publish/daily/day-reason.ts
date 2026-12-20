@@ -1,10 +1,8 @@
 // SPEC §7 *No day is silent*: a day a due hour left with no page states its stored reason in one fixed sentence.
-import type { CopyKey } from "@/lib/presentation/copy";
 import { publishDb } from "../db";
 
-/** §0's five stops, then the endings the day store records besides them. */
+/** §0's five stops, then the endings the day store records besides them; each is the key `calendar.day.reason.<ending>`. */
 export type DayEnding = "duplicate" | "not-for-you" | "unsupported" | "harm" | "cap" | "not-connected" | "none-left" | "fault" | "stopped" | "paused";
-export const dayReasonKey = (ending: DayEnding): CopyKey => `calendar.day.reason.${ending}`;
 
 /** A stored reason's first segment, to its first two `:` parts, as the day's writer composes it. */
 const BY_SEGMENT: Readonly<Record<string, DayEnding>> = { waiting_for_address: "not-connected", "review:no_destination": "not-connected", "generate:no_opportunity": "none-left", "generate:no_room": "cap", "generate:no_own_facts": "unsupported", "generate:customer_stop": "stopped" };
