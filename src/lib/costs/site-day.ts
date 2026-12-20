@@ -4,12 +4,13 @@
 // figure is a sum of `cost_site_day` rows (the ledger, grouped) or of
 // `vendor_days` rows, so each one equals the rows it was read from.
 // Money stays in US cents, the ledger's unit, until a figure is set against
-// a euro one: the test sites' day and a site's month against its net
-// price, converted at `USD_PER_EUR`.
+// a euro one: the test sites' day and a site's month against its own price
+// net of 21% tax, converted at `USD_PER_EUR`.
 //
 // A billed figure is never read as zero where it is missing: a cell carries
 // how many of its calls the vendor priced, and `null` where none.
-import { PLAN_NET_EUR_CENTS, TEST_DAY_EUR, USD_PER_EUR } from "@/lib/config/constants";
+import { priceCentsAt } from "@/lib/account/offer/launch";
+import { TEST_DAY_EUR, USD_PER_EUR } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { FIXED_VENDORS, previousMonth, utcDay } from "./vendor-days";
 
@@ -70,7 +71,10 @@ export interface WeekLine {
   /** A site's month at this week's pace with its share of the fixed costs
    *  that were reported, in euro cents; `null` for a segment. */
   monthEurCents: number | null;
-  /** That month as a share of the plan's net price; `null` for a segment. */
+  /** The site's monthly price and that price net of 21% tax, in euro cents; `null` for a segment. */
+  priceEurCents: number | null;
+  netEurCents: number | null;
+  /** That month as a share of the net price; `null` for a segment. */
   shareOfNet: number | null;
 }
 
@@ -176,6 +180,8 @@ export function costPage(a: {
   rows: readonly SiteDayRow[];
   vendorDays: readonly VendorDay[];
   domains: ReadonlyMap<string, string>;
+  /** When each paying site's checkout started; any other site is priced at `now`. */
+  started?: ReadonlyMap<string, Date>;
 }): CostPage {
   const days = costDays(a.now);
   const inWeek = new Set(days);
@@ -224,9 +230,11 @@ export function costPage(a: {
   const sites = [...byWho.values()].filter((line) => line.who.kind === "site");
   const week: WeekLine[] = [...byWho.values()]
     .map(({ who, cell }) => {
-      if (who.kind !== "site") return { who, cell, monthEurCents: null, shareOfNet: null };
+      if (who.kind !== "site") return { who, cell, monthEurCents: null, priceEurCents: null, netEurCents: null, shareOfNet: null };
       const month = Math.round(usdCentsToEur(cell.judgedCents) * 100 * WEEKS_A_MONTH + fixedEurCents / sites.length);
-      return { who, cell, monthEurCents: month, shareOfNet: month / PLAN_NET_EUR_CENTS };
+      const price = priceCentsAt(a.started?.get(who.siteId) ?? a.now);
+      const net = Math.round(price / 1.21);
+      return { who, cell, monthEurCents: month, priceEurCents: price, netEurCents: net, shareOfNet: month / net };
     })
     .sort((x, y) => y.cell.judgedCents - x.cell.judgedCents);
 
@@ -299,11 +307,18 @@ export async function readCostPage(now: Date = new Date()): Promise<CostPage> {
   ]);
   const rows = rowsOf(ledger, "the ledger");
   const siteIds = [...new Set(rows.flatMap((row) => (row.site_id === null ? [] : [row.site_id])))];
-  const sites = siteIds.length === 0 ? [] : rowsOf(await untyped().from<{ id: string; domain: string | null }>("sites").select("id, domain").in("id", siteIds), "the sites");
+  type SiteRow = { id: string; domain: string | null; is_test: boolean; user_id: string };
+  const sites = siteIds.length === 0 ? [] : rowsOf(await untyped().from<SiteRow>("sites").select("id, domain, is_test, user_id").in("id", siteIds), "the sites");
+  const userIds = [...new Set(sites.filter((site) => !site.is_test).map((site) => site.user_id))];
+  type UserRow = { id: string; created_at: string; stripe_subscription_id: string | null };
+  const users = userIds.length === 0 ? [] : rowsOf(await untyped().from<UserRow>("users").select("id, created_at, stripe_subscription_id").in("id", userIds), "the accounts");
+  // No stored column holds a site's price; the account's start stands in for its checkout's.
+  const paidSince = new Map(users.flatMap((user) => (user.stripe_subscription_id === null ? [] : [[user.id, new Date(user.created_at)] as const])));
   return costPage({
     now,
     rows,
     vendorDays: rowsOf(vendorDays, "what the vendors billed"),
     domains: new Map(sites.flatMap((site) => (site.domain === null ? [] : [[site.id, site.domain] as const]))),
+    started: new Map(sites.flatMap((site) => (site.is_test || !paidSince.has(site.user_id) ? [] : [[site.id, paidSince.get(site.user_id) as Date] as const]))),
   });
 }
