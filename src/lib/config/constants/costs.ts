@@ -114,11 +114,6 @@ export const USD_PER_EUR = Object.freeze({
 const TEST_DAY_CAP_EUR = CAPS.TEST_DAY_C / 100 / USD_PER_EUR.rate;
 export const TEST_DAY_EUR = Object.freeze({ cap: TEST_DAY_CAP_EUR, warn: TEST_DAY_CAP_EUR * 0.75 } as const);
 
-/** What one site's month brings in, in euro cents, net of sales tax:
- *  `PRICE_EUR_CENTS` with 21% tax taken out. The owner's cost page sets each
- *  site's monthly cost against it. */
-export const PLAN_NET_EUR_CENTS = 4050 as const;
-
 /** Per-token model prices, cents per million tokens. `costCents` for one call
  *  is `tokensIn/1e6 * inCentsPerM + tokensOut/1e6 * outCentsPerM`, computed at
  *  the call site (`src/lib/llm/tiers.ts`): this file holds the price, never
