@@ -14,6 +14,8 @@ vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit)
   const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
   // A stored week with one twice-reported release, already claimed by an earlier run.
   if (url.pathname.endsWith("/market_changes")) return json([{ site_id: "s", week_start: "2026-11-16", changes: [{ title: "Acme 5 ships", names: "Acme 5", words: ["acme", "5"], lastSeen: "2026-11-16", claims: ["a.com", "b.com"].map((host) => ({ url: `https://${host}/x`, publisher: host, publishedAt: "2026-11-18", quote: "Acme 5 ships today." })) }] }]);
+  // The held claim: its insert hits the unique index.
+  if (url.pathname.endsWith("/ops_events") && init?.method === "POST" && String(init.body).includes('"kind":"hot_topic"')) return calls.claims.push("insert.hot_topic"), json({ code: "23505", message: "duplicate key" }, 409);
   if (url.pathname.endsWith("/ops_events") && (init?.method ?? "GET") === "GET") return calls.claims.push(url.searchParams.get("kind") ?? ""), json([{ id: 1 }]);
   if (url.pathname.endsWith("/opportunities") && init?.method !== undefined && init.method !== "GET") calls.vendor.push(`write ${url.pathname}`);
   if (url.host === "api.dataforseo.com") {
@@ -100,7 +102,7 @@ describe("a site's week spends from one sum", () => {
   it("a second run of Monday's judge finds the week's event claimed: it judges nothing and adds no topic", async () => {
     const { offerHotTopics } = await import("@/lib/hot/offer");
     expect(await offerHotTopics({ siteId: "s", scanId: WEEK, now: new Date("2026-11-20T08:00:00Z") })).toBe(0);
-    expect(calls.claims).toEqual(["eq.hot_topic", "eq.hot_topic", "eq.market_changes_pass"]);
+    expect(calls.claims).toEqual(["eq.hot_topic", "insert.hot_topic", "eq.market_changes_pass"]);
     expect(calls.model).toBe(0);
     expect(calls.vendor).toEqual([]);
   });
