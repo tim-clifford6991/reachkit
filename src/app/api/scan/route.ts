@@ -206,9 +206,9 @@ function startPipeline(domain: string, scanId: string, requestStartedAt: number)
     // **The request's budget ends before the platform freezes it** (issue
     // 798). A pass still running then is about to be killed with its row
     // `running`, which refuses every visitor from that network until the
-    // sweep finishes it. So the row is marked `failed` first — the sweep's
-    // own guarded write, which a report stored in the last seconds still
-    // overwrites.
+    // sweep finishes it. So the row is marked `failed / time_ceiling` first
+    // — the sweep's own guarded write, which a report stored in the last
+    // seconds still overwrites; our own limit earns the domain no cool-down.
     let timer: ReturnType<typeof setTimeout> | undefined;
     const budgetMs = (TIMING.platformCeilingS - TIMING.requestBudgetMarginS) * 1000 - (Date.now() - requestStartedAt);
     const budgetEnded = new Promise<"budget_ended">((resolve) => {
@@ -223,7 +223,7 @@ function startPipeline(domain: string, scanId: string, requestStartedAt: number)
       const outcome = await Promise.race([pass, budgetEnded]);
       if (outcome === "budget_ended") {
         const { finishScanLeftRunning } = await import("@/lib/scan/stuck");
-        await finishScanLeftRunning(scanId);
+        await finishScanLeftRunning(scanId, "time_ceiling");
       } else if (outcome.failed) {
         throw outcome.error;
       }

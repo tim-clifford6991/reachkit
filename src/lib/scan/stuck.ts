@@ -2,7 +2,8 @@
 // outlives the platform's `maxDuration` is frozen with its row `running` for ever, refusing every later visitor from that network.
 // It holds no clock and no schedule: `now` comes from the caller and the cadence is the maintenance tick's.
 // The threshold is the platform's ceiling (`TIMING.platformCeilingS`) plus `TIMING.sweepMarginS`, never the design ceiling: a pass at the design
-// ceiling is storing its partial report, not stuck. `finishScanLeftRunning` writes only a row still `running`, so a racing store wins either way.
+// ceiling is storing its partial report, not stuck. `finishScanLeftRunning` writes only a row still `running`, so a racing store wins either way;
+// the sweep's ending is `failed / failed` (a crash), the request budget's `failed / time_ceiling` (our own limit, no cool-down).
 // Free rows only: paid passes run on the jobs queue, hold no network's slot, and are not this module's to guess about.
 import { FREE_BOUNDS, TIMING } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
@@ -53,14 +54,17 @@ export async function scansLeftRunning(now: Date): Promise<readonly string[]> {
   return (data ?? []).map((row) => row.id);
 }
 
-/** Finishes one such row as `failed` (the ceiling endings store a report, and none exists) with a `finished_at`.
- *  `eq("status", "running")` keeps it safe against a pass finishing underneath. The spend stays ledgered in `fetches`; `cost_cents` is the report's to write. */
-export async function finishScanLeftRunning(scanId: string): Promise<{ finished: boolean }> {
+/** Finishes one such row as `failed` (no report exists) with a `finished_at`; `reason` is `time_ceiling` only for the request's own budget cut-off,
+ *  which the cool-down does not count. `eq("status", "running")` keeps it safe against a pass finishing underneath. The spend stays ledgered in `fetches`. */
+export async function finishScanLeftRunning(
+  scanId: string,
+  reason: "failed" | "time_ceiling" = "failed"
+): Promise<{ finished: boolean }> {
   const { data, error } = await untyped(dbAdmin())
     .from<{ id: string }>("scans")
     .update({
       status: "failed",
-      stopped_reason: "failed",
+      stopped_reason: reason,
       finished_at: new Date().toISOString(),
     })
     .eq("id", scanId)
