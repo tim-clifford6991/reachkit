@@ -93,6 +93,15 @@ describe("/auth/confirm", () => {
     }
   });
 
+  it("spent link with a live session: a sign-in link opens its landing, an email-change link and a sessionless browser stay dead", async () => {
+    const hash = await liveLink("magiclink");
+    const session = { ...PERSON, cookie: `${FAKE_AUTH_COOKIE}=${(await open(hash, PERSON)).cookies.get(FAKE_AUTH_COOKIE)?.value}` };
+    const change = await liveLink("email_change", true);
+    await open(change, PERSON, { type: "email_change" });
+    const answers = [await open(hash, session, { next: "/setup" }), await open(hash, session), await open(hash, PERSON), await open(change, session, { type: "email_change" })];
+    expect(answers.map(landed)).toEqual([[303, "/setup"], [303, "/app"], [303, DEAD], [303, DEAD]]);
+  });
+
   it.each(["https://evil.example", "//evil.example", "/setup/connect"])("foreign next: %s lands only on an allowed landing", async (next) => {
     const response = await open(await liveLink("magiclink"), PERSON, { next });
     expect(landed(response)).toEqual([303, next === "/setup/connect" ? next : "/setup"]);

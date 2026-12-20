@@ -20,6 +20,7 @@ import {
   linkOpenPath,
 } from "@/lib/account/identity/addresses";
 import { logLink } from "@/lib/account/identity/outcomes";
+import { requestUser } from "@/lib/account/identity/request-session";
 import { PENDING_CLEARED, PENDING_COOKIE, openSignal } from "@/lib/account/signin-pending";
 
 const SEE_OTHER = 303;
@@ -66,13 +67,22 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   );
   // A dead link opened with `signal: pending` was asked for in this browser, so a scanner spent it first.
   logLink({ event: "auth_link_opened", userId: redeemed.ok ? redeemed.userId : undefined, purpose, outcome: redeemed.ok ? "signed_in" : "dead", signal });
-  if (!redeemed.ok) return seeOther(deadLinkPath(), request);
-
   const landing = linkLandingOf(query.get(LANDING_QUERY_KEY));
+  if (!redeemed.ok) return purpose === "sign_in" ? alreadyIn(request, landing) : seeOther(deadLinkPath(), request);
+
   const response = seeOther(landing ?? (redeemed.firstSignIn ? SETUP_PATH : APP_PATH), request);
   for (const cookie of written) {
     response.cookies.set(cookie.name, cookie.value, cookie.options);
   }
   response.cookies.set(PENDING_CLEARED.name, PENDING_CLEARED.value, PENDING_CLEARED.options);
+  return response;
+}
+
+/** The checkout return spends the paid mail's link, so a browser already signed in goes in rather than to the dead-link screen. */
+async function alreadyIn(request: NextRequest, landing: string | null): Promise<NextResponse> {
+  const { userId, refreshed } = await requestUser(request);
+  if (userId === null) return seeOther(deadLinkPath(), request);
+  const response = seeOther(landing ?? APP_PATH, request);
+  for (const cookie of refreshed) response.cookies.set(cookie.name, cookie.value, cookie.options);
   return response;
 }
