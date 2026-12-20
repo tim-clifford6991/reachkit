@@ -225,7 +225,6 @@ export const CHROME_COPY = Object.freeze({
   "how.week.waiting": "Goes live tomorrow, {time}.",
   "how.week.edit": "Edit",
   "how.week.stop": "Stop",
-  "how.week.skip": "Nothing worth writing today, so no page.",
 
   // true
   "how.true.never": "On the Never say list, so it’s not in the page",
