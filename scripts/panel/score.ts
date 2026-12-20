@@ -33,6 +33,8 @@ export interface ScoredRow {
   body_md: string;
   meta: unknown;
   scheduled_for: string;
+  /** A test write, never published (SPEC §0 *Test site*). */
+  test?: boolean;
   cost_cents: number;
   live_url: string | null;
   published_day: string | null;
@@ -47,9 +49,10 @@ export interface ScoredRow {
 export const PER_SITE = 4;
 
 /** The read-only export, run by the coordinator: the newest written drafts of the last `days` days of every site with
- *  one, test and paying alike, so a new customer joins with its first page and there is no list to keep. */
+ *  one, test and paying alike, so a new customer joins with its first page and there is no list to keep. A test draft is
+ *  stored undated, so it counts on the day it was written. */
 export const selectSql = (days: number): string =>
-  `select coalesce(json_agg(p order by p.scheduled_for, p.id), '[]') from (select d.id, s.id as site_id, s.domain, s.category, d.title, d.body_md, d.meta, d.scheduled_for, d.cost_cents, pu.live_url, case when sp.domain is null then null else json_build_object('domain', sp.domain, 'site_name', sp.site_name, 'home_title', sp.inventory->0->>'title', 'logo_type', sp.logo_type, 'claims', sp.claims) end as profile, sp.main_site, s.market, e.job, (pu.published_at at time zone coalesce(s.timezone, 'UTC'))::date as published_day, row_number() over (partition by s.id order by d.scheduled_for desc, d.id) as nth from drafts d join sites s on s.id = d.site_id left join site_profiles sp on sp.domain = s.domain left join site_profile_edits e on e.site_id = s.id left join lateral (select live_url, published_at from publications where draft_id = d.id and published_at is not null order by published_at limit 1) pu on true where d.body_md is not null and d.scheduled_for between current_date - ${Math.floor(days)} and current_date - 1) p where p.nth <= ${PER_SITE};`;
+  `select coalesce(json_agg(p order by p.scheduled_for, p.id), '[]') from (select d.id, s.id as site_id, s.domain, s.category, d.title, d.body_md, d.meta, dd.day as scheduled_for, coalesce(d.meta->>'test', 'false') = 'true' as test, d.cost_cents, pu.live_url, case when sp.domain is null then null else json_build_object('domain', sp.domain, 'site_name', sp.site_name, 'home_title', sp.inventory->0->>'title', 'logo_type', sp.logo_type, 'claims', sp.claims) end as profile, sp.main_site, s.market, e.job, (pu.published_at at time zone coalesce(s.timezone, 'UTC'))::date as published_day, row_number() over (partition by s.id order by dd.day desc, d.id) as nth from drafts d cross join lateral (select coalesce(d.scheduled_for, d.created_at::date) as day) dd join sites s on s.id = d.site_id left join site_profiles sp on sp.domain = s.domain left join site_profile_edits e on e.site_id = s.id left join lateral (select live_url, published_at from publications where draft_id = d.id and published_at is not null order by published_at limit 1) pu on true where d.body_md is not null and dd.day between current_date - ${Math.floor(days)} and current_date - 1) p where p.nth <= ${PER_SITE};`;
 
 export const QUESTIONS = ["targeted title", "about this business", "strong sources", "claims hold", "q&a pairs", "machine-readable", "day's best move"] as const;
 type Answer = boolean | null;
@@ -213,7 +216,7 @@ export async function score(o: { file: string; capCents: number; judge: boolean;
     }
     // Claims and pairs show the code's half, then the judge's.
     const cells = answers.map((answer, n) => (n === 3 ? `${mark(code.sourced)}/${mark(matches)}` : n === 4 ? `${mark(code.pairs)}/${mark(pairs)}` : mark(answer)));
-    say(`| ${at + 1} | ${siteOf(row)} ${row.scheduled_for} | ${cells.join(" | ")} | ${verdict === null ? "unknown" : verdict ? "good" : "bad"} | ${why} |`);
+    say(`| ${at + 1} | ${siteOf(row)} ${row.scheduled_for}${row.test ? " test" : ""} | ${cells.join(" | ")} | ${verdict === null ? "unknown" : verdict ? "good" : "bad"} | ${why} |`);
   }
   say(`\n| group | pages | good | ${tallied.join(" | ")} |\n|${" --- |".repeat(tallied.length + 3)}`);
   for (const [key, group] of groups) say(`| ${key} | ${group.pages} | ${group.good} | ${group.yes.join(" | ")} |`);
