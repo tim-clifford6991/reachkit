@@ -224,7 +224,7 @@ export interface WindowScan { readonly scanId: string; readonly status: string; 
 function weekReportOf(tileReads: unknown): WeekReport | null {
   const stored = (tileReads ?? {}) as Record<string, unknown>;
   if ((stored.version ?? null) === null) return null;
-  return readStoredReport(Object.fromEntries(WEEK_PATHS.map((path) => [path, stored[path] ?? null]).filter(([path, value]) => !(ABSENT_WHERE_NULL.has(path) && value === null))));
+  return readStoredReport(Object.fromEntries(WEEK_PATHS.map((path): [string, unknown] => [path, stored[path] ?? null]).filter(([path, value]) => !(ABSENT_WHERE_NULL.has(path) && value === null))));
 }
 
 // Cached per request on the window's spelling, so Overview's readers of one window share one read.
