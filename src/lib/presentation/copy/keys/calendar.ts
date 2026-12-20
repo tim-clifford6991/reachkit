@@ -350,7 +350,7 @@ export const CALENDAR_COPY = Object.freeze({
   // leads nowhere (ADR-085). The offered way claims only that this is
   // where the page was put, never that it is there now.
   "waythrough.unpublished-by-us": "This page was taken down through ReachKit, so its address isn’t offered.",
-  "waythrough.page-not-found": "Our one check found no page at its address, so there’s nothing to open there.",
+  "waythrough.page-not-found": "We found no page at its address when we checked, so there’s nothing to open.",
   "waythrough.no-admin-address": "No address inside your WordPress could be formed for this post.",
 
   // Board Plan: the head, the four numbers, the week card, how the week was

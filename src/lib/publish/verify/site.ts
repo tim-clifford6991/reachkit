@@ -1,13 +1,10 @@
-// BUILD §9 — the condition of the site a published page sits in: named, dated, recorded on the check that learned it,
-// and read back for later pages.
+// BUILD §9 — the condition of the site a published page sits in: named, dated and recorded on the check that learned it.
 // Recorded only from an answer the site gave (ADR-085 decision 6, REQ-062 c6): a timed-out sitemap fetch is not "no
 // sitemap", which would tell the customer something never observed and silence the sitemap check for every later page.
 // A non-answer costs one page only: that check is `unmeasured` with its reason, never `false`, and no condition is written.
-// `null` is not a clean bill of health, only "no answer yet". This module makes no outbound request of any kind.
+// `null` is not a clean bill of health, only "no answer". This module makes no outbound request of any kind.
 // Stored inside `publications.verify`, not on `destinations`, whose row the health check owns.
-import { publishDb } from "../db";
-import type { DestinationKind, SiteCondition } from "../types";
-import { readStoredCheck } from "./stored";
+import type { SiteCondition } from "../types";
 
 /** Declared in `types.ts`, as the page record and the published mail both name it. */
 export type { SiteCondition, SiteConditionKind } from "../types";
@@ -53,36 +50,4 @@ export function conditionFrom(readings: SiteReadings): SiteCondition | null {
     return { kind: "publishes_no_sitemap", foundAt: readings.at };
   }
   return null;
-}
-
-interface ConditionRow {
-  verify: unknown;
-  verify_due_at: string | null;
-}
-
-/** The site's condition as of the last check that got an answer, read from what each check recorded, never a fresh
- *  probe (REQ-062's non-goal). §9's ceilings bound the rows, so this is a small range scan. `null` is not "fine". */
-export async function siteConditionFor(a: {
-  siteId: string;
-  destination: DestinationKind;
-}): Promise<SiteCondition | null> {
-  const { data, error } = await publishDb()
-    .from<ConditionRow>("publications")
-    .select("verify, verify_due_at")
-    .eq("site_id", a.siteId)
-    .eq("destination", a.destination)
-    .not("verify", "is", null)
-    .order("verify_due_at", { ascending: false });
-  if (error !== null) throw new Error(`siteConditionFor(${a.siteId}): ${error.message}`);
-
-  let newest: SiteCondition | null = null;
-  for (const row of data ?? []) {
-    const recorded = readStoredCheck(row.verify);
-    const condition = recorded?.siteCondition ?? null;
-    if (condition === null) continue;
-    if (newest === null || condition.foundAt.getTime() > newest.foundAt.getTime()) {
-      newest = condition;
-    }
-  }
-  return newest;
 }

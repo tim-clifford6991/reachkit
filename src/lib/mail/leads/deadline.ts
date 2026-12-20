@@ -98,7 +98,7 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
     places ??= await placesTaken();
     // The page frame reads the lead's own row; a failed read draws no frame.
     const row = due === "last" ? null : await store.readLead(lead.id);
-    const page = row?.ok === true && row.lead !== null ? notePageOf(row.lead) : null;
+    const page = row?.ok === true && row.lead !== null ? await notePageOf(row.lead) : null;
     const letter = buildDeadline({ email: lead.email, domain: lead.domain, mail: due, at: now, left: places?.left ?? null, page });
     const mark = now.toISOString();
     const result = await sendOnce({

@@ -41,8 +41,6 @@ export interface LeadRow {
   readonly first_page_first_attempt_at: string | null;
   readonly first_page_attempts: number;
   readonly first_page_failure: string | null;
-  readonly first_page_title: string | null;
-  readonly first_page_markdown: string | null;
   /** Each deadline mail sent to this lead, with when: `{ open: "<iso>" }`. */
   readonly deadline_mails: Readonly<Record<string, string>>;
 }
@@ -65,8 +63,6 @@ export interface LeadPatch {
   readonly first_page_first_attempt_at?: string | null;
   readonly first_page_attempts?: number;
   readonly first_page_failure?: string | null;
-  readonly first_page_title?: string | null;
-  readonly first_page_markdown?: string | null;
   readonly deadline_mails?: Readonly<Record<string, string>>;
 }
 
@@ -179,8 +175,7 @@ export async function siteBoughtFrom(scanId: string): Promise<string | null> {
 const LEAD_COLUMNS =
   "id, scan_id, email, domain, converted_at, sequence_state, sequence_started_at, " +
   "next_touch_at, touch_count, dropped_at, page_delivered_at, first_page_state, " +
-  "first_page_first_attempt_at, first_page_attempts, first_page_failure, " +
-  "first_page_title, first_page_markdown, deadline_mails";
+  "first_page_first_attempt_at, first_page_attempts, first_page_failure, deadline_mails";
 
 /** A report exists to buy from (`src/lib/account/checkout/origin.ts`). */
 const FINISHED_SCANS = ["done", "degraded"] as const;

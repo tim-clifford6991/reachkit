@@ -1,8 +1,8 @@
-// BUILD §9 — when a published page's one check is due, and the two ways it never will be.
+// BUILD §9 — when a published page's check is due, and the two ways it never will be.
 // Decided from the publication row, never the destination kind: `no_live_address` is `live_url is null`, so an
 // `if (kind === 'wordpress')` would silently drop every WordPress page from REQ-062 c1's check.
-// A recorded outcome is never due again, `could_not_confirm` included (ADR-085): the check "is not retried, rescheduled
-// or repeated; 'not confirmed' is a final outcome". `dueNow` selects on `verify is null` alone, with no backoff.
+// A first-try miss is not recorded: `verifyLive` moves `verify_due_at` instead, so the row falls due once more. A recorded
+// outcome is never due again; `dueNow` selects on `verify is null` alone.
 import { publishDb } from "../db";
 import type { VerifyDisposition } from "../types";
 import { readStoredCheck } from "./stored";

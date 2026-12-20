@@ -2,8 +2,8 @@
 //
 // The host a customer's pages are served at: whether it is free, whether it
 // is on the project, which of §5's two words the customer reads, and how
-// often the vendor is asked. Only the domain list's own verification reads
-// "live" — a record can resolve at a host Vercel was never told about.
+// often the vendor is asked. Only the domain list's verification and a record
+// naming the site's edge read "live"; `verified` alone is ownership.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -37,11 +37,14 @@ function answers(answer: Answer): void {
 const { hostnameTaken, syncHostname } = await import(
   "@/lib/publish/destinations/hosted/hostname"
 );
+const { env } = await import("@/lib/config/env");
 
 beforeEach(() => {
   db.reset();
   vendor.asked.length = 0;
   answers({ ok: true, attached: true, verified: false });
+  // The seeded host predates the cutover, so its record names the shared edge.
+  cname.target = env.HOSTED_EDGE_CNAME_TARGET;
 });
 
 const NOW = new Date("2026-09-12T12:00:00.000Z");
@@ -137,7 +140,6 @@ describe("§5 — the hostname is attached, and the customer reads one of two wo
   });
 
   it("a host claimed after the cutover is live only once its record names this site, never on a departed customer's record", async () => {
-    const { env } = await import("@/lib/config/env");
     seedDestination({ created_at: "2027-01-01T00:00:00.000Z" });
     answers({ ok: true, attached: true, verified: true });
     cname.target = env.HOSTED_EDGE_CNAME_TARGET;

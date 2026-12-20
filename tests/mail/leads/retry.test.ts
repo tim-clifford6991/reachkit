@@ -146,8 +146,6 @@ describe('REQ-010 c8 — "Delivery to that address is retried for 24 hours from 
     state.leads = [
       pendingLead({
         first_page_state: "written",
-        first_page_title: "The page",
-        first_page_markdown: "# The page\n",
         first_page_first_attempt_at: START.toISOString(),
         first_page_attempts: 6,
         first_page_failure: "delivery-failed",

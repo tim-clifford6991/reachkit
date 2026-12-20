@@ -58,9 +58,12 @@ export async function mailReport(a: { scanId: string; email: string; event: stri
   return result.sent;
 }
 
-/** The free page this lead was mailed, or `null` where none was written. */
-export function notePageOf(lead: Pick<LeadRow, "id" | "first_page_title" | "first_page_markdown">): NotePage | null {
-  return lead.first_page_title === null || lead.first_page_markdown === null ? null : { leadId: lead.id, title: lead.first_page_title, markdown: lead.first_page_markdown };
+/** The free page this lead was mailed, or `null` where none was written or it could not be read. */
+export async function notePageOf(lead: Pick<LeadRow, "id" | "scan_id" | "first_page_state">): Promise<NotePage | null> {
+  // The page lives on the scan; only a lead whose own state reached it was given it.
+  if (lead.first_page_state !== "written" && lead.first_page_state !== "sent") return null;
+  const read = await leadStore().scanFirstPage(lead.scan_id);
+  return read.ok && read.page?.state === "written" ? { leadId: lead.id, title: read.page.title, markdown: read.page.markdown } : null;
 }
 
 // A sequence's last note comes 168 hours after its start; a day more covers a checkout opened just before it began.
@@ -99,13 +102,13 @@ export async function openedCheckouts(now: Date): Promise<ReadonlyMap<string, re
 }
 
 /** What a selling note may say, read from the lead's stored report at send; a failed read says nothing, and the note falls back. */
-export async function noteFacts(lead: Pick<LeadRow, "id" | "scan_id" | "first_page_title" | "first_page_markdown">, checkout: readonly NurtureTouch[] = []): Promise<NoteFacts> {
+export async function noteFacts(lead: Pick<LeadRow, "id" | "scan_id" | "first_page_state">, checkout: readonly NurtureTouch[] = []): Promise<NoteFacts> {
   const read = await leadStore().scanReport(lead.scan_id);
   if (!read.ok || read.report === null) return { ...NO_FACTS, checkout };
   // One try over the read and everything derived from it: a bad stored report falls back and never throws out of the touch.
   try {
     const report = readStoredReport(read.report);
-    const mailed = notePageOf(lead);
+    const mailed = await notePageOf(lead);
     const target = report.freePage?.target ?? null;
     const page = mailed === null || target === null ? null : { ...mailed, search: target.keyword, volume: target.volume };
     const ai = report.aiAnswers !== null && report.aiAnswers.answeredSearches > 0 ? report.aiAnswers : null;

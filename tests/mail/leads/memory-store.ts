@@ -72,8 +72,6 @@ export function blankLead(
     first_page_first_attempt_at: null,
     first_page_attempts: 0,
     first_page_failure: null,
-    first_page_title: null,
-    first_page_markdown: null,
     deadline_mails: {},
     ...a,
   };

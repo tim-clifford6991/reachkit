@@ -30,9 +30,9 @@ const NOT_FOUND = 404;
 /**
  * What the project's domain list says about one hostname.
  *
- * `attached` is "this project serves this hostname"; `verified` is whether
- * Vercel has seen the customer's record resolve, which is also when the
- * certificate is issued — there is no manual step between the two.
+ * `attached` is "this project serves this hostname"; `verified` is ownership
+ * only (no TXT challenge is pending), never that the customer's record
+ * resolves, so the caller reads public DNS before calling a host live.
  *
  * The `ok: false` arm carries a token and never a payload. `not_configured`
  * is a deployment with no token bound; `elsewhere` is a hostname another
@@ -84,7 +84,7 @@ function parseJson(text: string): unknown {
 
 /**
  * Adds the hostname to this project's domain list, idempotently: a repeat is Vercel's 409, which the read turns into the
- * same `attached` answer. Vercel issues the certificate itself when `verified` turns true.
+ * same `attached` answer. Vercel issues the certificate itself once the customer's record resolves to it.
  */
 export async function addProjectDomain(hostname: string): Promise<DomainState> {
   const held = credentials();
