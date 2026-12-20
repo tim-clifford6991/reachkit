@@ -27,57 +27,47 @@
 // "this bought you nothing" while a second subscription quietly renews is
 // the one outcome worse than saying nothing.
 import { sendEmail } from "@/lib/mail/send";
+import { tellOwner } from "@/lib/mail/ops/incident";
 import { buildSecondPurchase } from "@/lib/mail/templates/account";
-import { stripe, type Stripe } from "../stripe/client";
+import { stripe } from "../stripe/client";
 
 export type DuplicateKind = "replay" | "second_purchase";
 
-export interface SecondPurchaseOutcome {
-  readonly cancelled: boolean;
-  readonly told: boolean;
-}
+/** Only "not cancelled" is worth a redelivery; the other two are final. */
+export type SecondCancel = "cancelled" | "not cancelled" | "no subscription";
 
-/** The subscription id a completed session created, where the session
- *  carries one expanded or by reference. */
-function subscriptionIdOf(session: Stripe.Checkout.Session): string | null {
-  const subscription = session.subscription;
-  if (subscription === null || subscription === undefined) return null;
-  return typeof subscription === "string" ? subscription : subscription.id;
+export interface SecondPurchaseOutcome {
+  readonly cancelled: SecondCancel;
+  readonly told: boolean;
 }
 
 /** Cancels the subscription the second payment created. Immediately, not at
  *  period end: a subscription that runs to period end is a second month of
- *  access nobody asked for and a second invoice to refund. */
-async function cancelSecondSubscription(sessionId: string): Promise<boolean> {
+ *  access nobody asked for and a second invoice to refund. One already ended,
+ *  by an earlier delivery or by hand, counts as cancelled so it stops retrying. */
+async function cancelSecondSubscription(sessionId: string): Promise<SecondCancel> {
   try {
-    const session = await stripe().checkout.sessions.retrieve(sessionId);
-    const subscriptionId = subscriptionIdOf(session);
-    if (subscriptionId === null) return false;
-    await stripe().subscriptions.cancel(subscriptionId);
-    return true;
+    const { subscription } = await stripe().checkout.sessions.retrieve(sessionId, { expand: ["subscription"] });
+    if (subscription === null || subscription === undefined) return "no subscription";
+    if (typeof subscription !== "string" && subscription.status === "canceled") return "cancelled";
+    await stripe().subscriptions.cancel(typeof subscription === "string" ? subscription : subscription.id);
+    return "cancelled";
   } catch {
-    return false;
+    return "not cancelled";
   }
 }
 
 export async function handleSecondPurchase(a: {
   sessionId: string;
   email: string;
+  customerId: string;
 }): Promise<SecondPurchaseOutcome> {
   const cancelled = await cancelSecondSubscription(a.sessionId);
 
   const mail = buildSecondPurchase();
   const sent = await sendEmail({ kind: "account", to: a.email, event: `second-purchase/${a.sessionId}`, subject: mail.subject, preheader: mail.preheader, blocks: mail.blocks });
 
-  console.log(
-    JSON.stringify({
-      event: "second_purchase",
-      cancelled,
-      told: sent.sent,
-      // Named because it is the alert: a second purchase that could not be
-      // cancelled is money this product is taking and should not be.
-      needsPerson: !cancelled,
-    })
-  );
+  // The owner refunds by hand, so each second payment reaches the digest with the id Stripe finds it by.
+  await tellOwner("second-purchase", [`${cancelled} ${a.customerId}`]);
   return { cancelled, told: sent.sent };
 }

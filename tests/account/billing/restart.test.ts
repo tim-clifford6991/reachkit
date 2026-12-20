@@ -8,6 +8,7 @@ import { sendCalls, sendMock } from "../send-mock";
 
 applyEnvFixture();
 vi.mock("@/lib/mail/send", () => sendMock());
+vi.mock("@/lib/db", async () => { const db = (await import("../../scan/run/harness")).fakeDb(); return { dbAdmin: () => db.client, db: () => db.client }; });
 
 const { applyPaidRestart, onRefundOrDispute, onSubscriptionEvent, setBillingStore, startAgain } = await import("@/lib/account/billing");
 const { provisionFromPayment } = await import("@/lib/account/provisioning/provision");

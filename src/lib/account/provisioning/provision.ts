@@ -97,7 +97,7 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
   if (!inserted.ok && inserted.conflict === "email") {
     // This person, again, on a different payment. `duplicates.ts` cancels
     // the second subscription and tells them.
-    await handleSecondPurchase({ sessionId, email: facts.email });
+    const second = await handleSecondPurchase({ sessionId, email: facts.email, customerId: facts.stripeCustomerId });
     const existing = await store.accountByEmail(facts.email);
     const account = existing.ok ? existing.account : null;
     const site = account === null ? null : await store.siteForAccount(account.id);
@@ -108,6 +108,8 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
       created: false,
       duplicate: "second_purchase",
       openedAt: facts.openedAt,
+      // A refused cancel bills again every month; a redelivery tries it again.
+      retry: second.cancelled === "not cancelled",
     };
   }
 
@@ -190,7 +192,7 @@ async function replayOf(
 async function restartOf(sessionId: string, facts: CheckoutFacts, origin: { userId: string; customerId: string }): Promise<ProvisionResult> {
   const { restartFromCheckout } = await import("@/lib/account/billing");
   const outcome = facts.subscriptionId === null ? "refused" : await restartFromCheckout({ userId: origin.userId, customerId: origin.customerId, subscriptionId: facts.subscriptionId });
-  if (outcome === "refused") await handleSecondPurchase({ sessionId, email: facts.email });
+  const second = outcome === "refused" ? await handleSecondPurchase({ sessionId, email: facts.email, customerId: facts.stripeCustomerId }) : null;
   logProvision({ sessionId, outcome: outcome === "refused" ? "second_purchase" : `restart_${outcome}` });
   return {
     userId: origin.userId,
@@ -198,7 +200,7 @@ async function restartOf(sessionId: string, facts: CheckoutFacts, origin: { user
     created: false,
     ...(outcome === "refused" ? { duplicate: "second_purchase" as const } : {}),
     openedAt: facts.openedAt,
-    retry: outcome === "retry",
+    retry: outcome === "retry" || second?.cancelled === "not cancelled",
   };
 }
 

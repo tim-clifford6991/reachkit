@@ -13,10 +13,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock, sendOutcome } from "../send-mock";
+import { fakeDb } from "../../scan/run/harness";
 
 applyEnvFixture();
 
 vi.mock("@/lib/mail/send", () => sendMock());
+const db = fakeDb();
+vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
+const ownerCodes = () => db.queries.filter((q) => q.table === "ops_events" && q.verb === "insert").flatMap((q) => [q.values].flat()).filter((row) => row?.read === "second-purchase").map((row) => row?.code);
 
 const { provisionFromPayment } = await import("@/lib/account/provisioning/provision");
 const { registerSignInLinkIssuer } = await import("@/lib/account/provisioning/sign-in-link");
@@ -50,6 +54,7 @@ function session(id: string, patch: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  db.reset();
   links = 0;
   accounts = newMemoryAccounts();
   accounts.scans.set("scan-done", { status: "done", domain: "acme.example" });
@@ -109,10 +114,17 @@ describe("second purchase — a different session from an address that already h
   it("leaves exactly one running subscription: the second is cancelled", async () => {
     await provisionFromPayment("cs_one");
     const second = await provisionFromPayment("cs_two");
-    expect(second).toMatchObject({ created: false, duplicate: "second_purchase" });
+    expect(second).toMatchObject({ created: false, duplicate: "second_purchase", retry: false });
     // The mutation this catches: deleting the cancel call leaves the
     // customer billed twice every month from here on.
     expect(vendor.cancelled).toEqual(["sub_cs_two"]);
+    expect(ownerCodes()).toEqual(["cancelled cus_cs_two"]);
+  });
+
+  it("a subscription already ended, or none at all, is told to the owner and not retried", async () => {
+    await provisionFromPayment("cs_one");
+    for (const [id, subscription] of [["cs_two", { id: "sub_cs_two", status: "canceled" }], ["cs_three", null]] as const) vendor.sessions.set(id, session(id, { subscription }));
+    expect({ retry: [(await provisionFromPayment("cs_two")).retry, (await provisionFromPayment("cs_three")).retry], cancelled: vendor.cancelled, owner: ownerCodes() }).toEqual({ retry: [false, false], cancelled: [], owner: ["cancelled cus_cs_two", "no subscription cus_cs_three"] });
   });
 
   it("leaves exactly one account and one site", async () => {
@@ -182,8 +194,9 @@ describe("second purchase — a different session from an address that already h
       },
     } as unknown as typeof inner);
     sendCalls.length = 0;
-    await provisionFromPayment("cs_two");
+    expect(await provisionFromPayment("cs_two")).toMatchObject({ retry: true });
     expect(sendCalls).toHaveLength(1);
+    expect(ownerCodes()).toEqual(["not cancelled cus_cs_two"]);
   });
 });
 
