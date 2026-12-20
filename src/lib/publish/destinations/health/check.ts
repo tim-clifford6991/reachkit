@@ -33,9 +33,9 @@ async function siteDomain(siteId: string): Promise<string | null> {
   return data.domain;
 }
 
-/** The hosted destination's state. Only a live host is `ok`: a waiting one serves nothing, so it stays off the healthy
- *  clock and is re-checked at the short one. Only a record that points somewhere else is "elsewhere"; one that points here
- *  and is still being verified, or none yet, is "not seen yet".
+/** The hosted destination's state. Only a live host whose record points here is `ok`; a live one whose record moved keeps
+ *  serving but holds new pages. A record pointing somewhere else is "elsewhere"; one still being verified, or none yet, is
+ *  "not seen yet". A resolver that did not answer leaves a live host's health as it stood.
  *  The name is the customer's chosen host off the row, else the default label, never an empty first label.
  *  The host is attached to the project again here, throttled by `syncHostname`, so a save made while the vendor was down
  *  is repaired. No domain yet is `never_connected`, nobody's DNS failure. */
@@ -47,9 +47,9 @@ async function hostedHealth(row: DestinationRecord): Promise<{ health: Destinati
   const host = row.hostname ?? hostFor({ label: null, domain });
   // Whether or not it resolves, as a certificate needs the host on the project first; throttled inside `syncHostname`.
   const state = await syncHostname({ destinationId: row.id, hostname: host });
-  // A host the domain list verified is `ok` whatever this resolver sees: the record points here and the certificate exists.
-  if (state === "live") return { health: "ok", reason: null };
   const dns = await checkPublicDns({ hostname: host, edge: await siteEdgeOf(row.site_id) });
+  if (state === "live" && dns.state === "points_here") return { health: "ok", reason: null };
+  if (dns.state === "unknown" && row.hostname_state === "live") return { health: row.health, reason: row.health_reason };
   return { health: "expired", reason: dns.state === "points_elsewhere" ? "dns_elsewhere" : "dns_unset" };
 }
 

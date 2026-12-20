@@ -280,46 +280,46 @@ function askedRecently(at: string | null, now: Date): boolean {
   return now.getTime() - last < DESTINATION_HOSTNAME_RECHECK_H * HOUR_MS;
 }
 
-/** Records the domain list's word and when; `state: null` stamps the date only, keeping the throttle and the word.
- *  `live` is also health `ok` in the same write, so `destination_working` stops reading an old `expired`, with
- *  `writeHealth`'s rules. An unverified host leaves health to `health/check.ts`. */
+/** Records the domain list's word and when; `state: null` stamps the date only. `live` is also health `ok` in the same
+ *  write, so `destination_working` stops reading an old `expired`. A host once proved stays `live` (SPEC §5): a later
+ *  miss, or an unreadable row, is health's to hold new pages by (`health/check.ts`), never a 404 on the live ones. */
 export async function writeHostnameState(a: {
   destinationId: string;
   state: HostnameState | null;
   at: Date;
 }): Promise<void> {
   const at = a.at.toISOString();
-  const checkedAt = { hostname_checked_at: at };
+  const recorded = a.state === null ? null : await readRecorded(a.destinationId);
+  const state = a.state === "pending_dns" && (recorded === null || recorded.hostname_state === "live") ? null : a.state;
   let values: Record<string, unknown> =
-    a.state === null ? checkedAt : { hostname_state: a.state, ...checkedAt };
-  if (a.state === "live") {
-    const health = await readHealth(a.destinationId);
+    state === null ? { hostname_checked_at: at } : { hostname_state: state, hostname_checked_at: at };
+  if (state === "live") {
     values = {
       ...values,
       health: "ok",
       health_reason: null,
       last_checked_at: at,
       broken_mail_sent_at: null,
-      ...(health === "ok" ? {} : { health_changed_at: at }),
+      ...(recorded?.health === "ok" ? {} : { health_changed_at: at }),
     };
   }
   const written = await publishDb().from<{ site_id: string; hostname: string | null }>("destinations").update(values).eq("id", a.destinationId).select("site_id, hostname");
   const siteId = written.data?.[0]?.site_id;
-  if (a.state !== null && siteId !== undefined) invalidateHosted({ siteId, host: written.data?.[0]?.hostname });
+  if (state !== null && siteId !== undefined) invalidateHosted({ siteId, host: written.data?.[0]?.hostname });
   // Live is the "connected" mail's trigger; imported here so no edge-reachable file reaches the mail seam.
-  if (a.state === "live" && siteId !== undefined) {
+  if (state === "live" && siteId !== undefined) {
     const { sendOnboardingMails } = await import("@/lib/mail/onboarding");
     await sendOnboardingMails(siteId);
   }
 }
 
-/** The recorded health, for changed-or-not; a failed read counts as changed, which no customer sees. */
-async function readHealth(destinationId: string): Promise<string | null> {
+/** The recorded health and word; a failed read is `null`, a changed health that no customer sees. */
+async function readRecorded(destinationId: string): Promise<{ health: string; hostname_state: HostnameState | null } | null> {
   const { data, error } = await publishDb()
-    .from<{ health: string }>("destinations")
-    .select("health")
+    .from<{ health: string; hostname_state: HostnameState | null }>("destinations")
+    .select("health, hostname_state")
     .eq("id", destinationId)
     .limit(1);
   if (error !== null || data === null) return null;
-  return data[0]?.health ?? null;
+  return data[0] ?? null;
 }
