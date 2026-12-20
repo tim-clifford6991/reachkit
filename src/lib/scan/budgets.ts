@@ -6,7 +6,7 @@
 import { ASYNC_AIO_SURCHARGE_MULTIPLIER, CAPS, PRICE_BOOK, SELECTION, TIMING } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import type { Bounds } from "./ceilings";
-import type { StageName } from "./stages";
+import { STAGES, type StageName } from "./stages";
 
 /** One stage's two columns. Seconds of wall clock and cents of spend — the
  *  same two ceilings the pass has, sized for one stage of it. */
@@ -24,6 +24,11 @@ export const STAGE_BUDGETS = Object.freeze({
   asking_the_twelve: Object.freeze({ seconds: 13, cents: 5.0 }),
   scoring: Object.freeze({ seconds: 1, cents: 0 }),
 }) satisfies Readonly<Record<StageName, StageBudget>>;
+
+/** Seconds from the pass start to the end of `stage`: every row up to and including it, so seconds a fast stage left over pass to the stages after it. */
+function secondsThrough(stage: StageName): number {
+  return STAGES.slice(0, STAGES.indexOf(stage) + 1).reduce((total, s) => total + STAGE_BUDGETS[s].seconds, 0);
+}
 
 /** The most one question's SERP reserves on the free path: the high-priority queue's price with the async-AI-Overview surcharge. */
 export const QUESTION_SERP_RESERVE_C = PRICE_BOOK.SERP_STD_HIGH_C * ASYNC_AIO_SURCHARGE_MULTIPLIER;
@@ -99,10 +104,10 @@ function stageBounds(a: {
   bounds: Bounds;
   cost: CostContext;
   budget: StageBudget;
-  startedAtMs: number;
+  deadlineMs: number;
   spentAtEntryCents: number;
 }): Bounds {
-  const deadlineMs = a.startedAtMs + a.budget.seconds * 1000;
+  const { deadlineMs } = a;
   const bounds: Bounds = {
     expired(): boolean {
       return a.bounds.expired() || Date.now() >= deadlineMs;
@@ -146,6 +151,7 @@ function logStageBudgetSpent(a: {
   stage: StageName;
   budget: StageBudget;
   elapsedMs: number;
+  sinceStartMs: number;
   stageCents: number;
 }): void {
   console.log(
@@ -155,6 +161,7 @@ function logStageBudgetSpent(a: {
       budgetSeconds: a.budget.seconds,
       budgetCents: a.budget.cents,
       elapsedMs: a.elapsedMs,
+      sinceStartMs: a.sinceStartMs,
       stageCents: a.stageCents,
     })
   );
@@ -169,6 +176,8 @@ export async function withStageBudget<T>(
     bounds: Bounds;
     cost: CostContext;
     applies: boolean;
+    /** The pass's start: a stage's deadline is counted from here, not from when the stage was entered. */
+    startedAt: Date;
     /** The cents this stage may spend where not its own row (the shared market purse); seconds are always the row's. */
     cents?: number;
   },
@@ -179,15 +188,16 @@ export async function withStageBudget<T>(
 
   const row = STAGE_BUDGETS[a.stage];
   const budget: StageBudget = a.cents === undefined ? row : { seconds: row.seconds, cents: a.cents };
-  const startedAtMs = Date.now();
+  const enteredAtMs = Date.now();
+  const deadlineMs = a.startedAt.getTime() + secondsThrough(a.stage) * 1000;
   const spentAtEntryCents = a.cost.spentCents();
-  const bounds = stageBounds({ bounds: a.bounds, cost: a.cost, budget, startedAtMs, spentAtEntryCents });
+  const bounds = stageBounds({ bounds: a.bounds, cost: a.cost, budget, deadlineMs, spentAtEntryCents });
 
   // Flipped only once the race has actually settled against the work, so a
   // stage that answered in time is never told it was abandoned by a timer
   // that fired afterwards.
   let abandoned = false;
-  const timer = cancellableDelay(budget.seconds * 1000);
+  const timer = cancellableDelay(Math.max(0, deadlineMs - enteredAtMs));
   const done: StageOutcome<T> = await Promise.race([
     // Abandoned by this stage's budget or by the pass's deadline firing inside it: either way nobody waits for the write.
     (async (): Promise<StageOutcome<T>> => ({
@@ -209,7 +219,8 @@ export async function withStageBudget<T>(
     logStageBudgetSpent({
       stage: a.stage,
       budget,
-      elapsedMs: Date.now() - startedAtMs,
+      elapsedMs: Date.now() - enteredAtMs,
+      sinceStartMs: Date.now() - a.startedAt.getTime(),
       stageCents: a.cost.spentCents() - spentAtEntryCents,
     });
   }

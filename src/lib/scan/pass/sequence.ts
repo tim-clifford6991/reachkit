@@ -76,7 +76,7 @@ async function stagesOf(a: StageArgs, crawl: SiteCrawl): Promise<void> {
     cents?: number
   ): Promise<StageOutcome<T>> =>
     withStageBudget(
-      { stage, bounds, cost, applies: a.parameters.stageBudgets, ...(cents === undefined ? {} : { cents }) },
+      { stage, bounds, cost, applies: a.parameters.stageBudgets, startedAt: a.startedAt, ...(cents === undefined ? {} : { cents }) },
       work
     );
 

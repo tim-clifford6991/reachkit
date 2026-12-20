@@ -122,6 +122,7 @@ describe("the market and the twelve share one purse (issue 835)", () => {
         bounds: passBounds(),
         cost: fakeCost(() => 0),
         applies: true,
+        startedAt: new Date(),
         cents: MARKET_PURSE_CENTS,
       },
       async (stageBounds) => {
@@ -139,10 +140,10 @@ describe("a stage driven to its time budget ends there, and the pass does not", 
     const budget = STAGE_BUDGETS.asking_the_twelve;
 
     const outcome = withStageBudget(
-      { stage: "asking_the_twelve", bounds, cost: fakeCost(() => 0), applies: true },
+      { stage: "asking_the_twelve", bounds, cost: fakeCost(() => 0), applies: true, startedAt: new Date() },
       () => new Promise<string>(() => undefined)
     );
-    await vi.advanceTimersByTimeAsync(budget.seconds * 1000);
+    await vi.advanceTimersByTimeAsync(TIMING.reportTargetS * 1000);
 
     expect(await outcome).toEqual({ spent: true, reason: "time_ceiling" });
     // The pass's own ceilings never fired: it is the *stage* that ended, so
@@ -153,7 +154,7 @@ describe("a stage driven to its time budget ends there, and the pass does not", 
 
   it("work that answers inside its budget returns what it answered", async () => {
     const outcome = await withStageBudget(
-      { stage: "reading_your_market", bounds: passBounds(), cost: fakeCost(() => 0), applies: true },
+      { stage: "reading_your_market", bounds: passBounds(), cost: fakeCost(() => 0), applies: true, startedAt: new Date() },
       async () => "measured"
     );
     expect(outcome).toEqual({ spent: false, value: "measured" });
@@ -165,7 +166,7 @@ describe("a stage driven to its time budget ends there, and the pass does not", 
     let insideStage: string | null = null;
 
     await withStageBudget(
-      { stage: "reading_your_market", bounds, cost: fakeCost(() => spent.cents), applies: true },
+      { stage: "reading_your_market", bounds, cost: fakeCost(() => spent.cents), applies: true, startedAt: new Date() },
       async (stageBounds) => {
         expect(stageBounds.stopNow()).toBeNull();
         spent.cents = STAGE_BUDGETS.reading_your_market.cents;
@@ -184,7 +185,7 @@ describe("a stage driven to its time budget ends there, and the pass does not", 
     // `Bounds` the work holds, the same door §479's refusal uses.
     const bounds = passBounds();
     await withStageBudget(
-      { stage: "reading_your_site", bounds, cost: fakeCost(() => 0), applies: true },
+      { stage: "reading_your_site", bounds, cost: fakeCost(() => 0), applies: true, startedAt: new Date() },
       async (stageBounds) => stageBounds.stageExhausted("spend_ceiling")
     );
     expect(bounds.exhausted()).toBe("spend_ceiling");
@@ -193,7 +194,7 @@ describe("a stage driven to its time budget ends there, and the pass does not", 
   it("a pass with no report deadline gets no per-stage bound at all", async () => {
     vi.useFakeTimers();
     const outcome = withStageBudget(
-      { stage: "asking_the_twelve", bounds: passBounds(), cost: fakeCost(() => 0), applies: false },
+      { stage: "asking_the_twelve", bounds: passBounds(), cost: fakeCost(() => 0), applies: false, startedAt: new Date() },
       async () => "paid pass"
     );
     await vi.advanceTimersByTimeAsync(STAGE_BUDGETS.asking_the_twelve.seconds * 2000);
@@ -202,7 +203,7 @@ describe("a stage driven to its time budget ends there, and the pass does not", 
 
   it("the pass's own ceiling still ends a stage, whatever the stage's budget has left", async () => {
     const outcome = await withStageBudget(
-      { stage: "asking_the_twelve", bounds: passBounds({ expired: true }), cost: fakeCost(() => 0), applies: true },
+      { stage: "asking_the_twelve", bounds: passBounds({ expired: true }), cost: fakeCost(() => 0), applies: true, startedAt: new Date() },
       async (stageBounds) => stageBounds.stopNow()
     );
     expect(outcome).toEqual({ spent: false, value: "time_ceiling" });
@@ -212,12 +213,11 @@ describe("a stage driven to its time budget ends there, and the pass does not", 
 describe("a stage that was abandoned says so to the work still running inside it", () => {
   it("work still in flight is told, so its late answer is not written back", async () => {
     vi.useFakeTimers();
-    const budget = STAGE_BUDGETS.asking_the_twelve;
     const written: string[] = [];
     let answer: () => void = () => undefined;
 
     const outcome = withStageBudget(
-      { stage: "asking_the_twelve", bounds: passBounds(), cost: fakeCost(() => 0), applies: true },
+      { stage: "asking_the_twelve", bounds: passBounds(), cost: fakeCost(() => 0), applies: true, startedAt: new Date() },
       async (_stageBounds, abandoned) => {
         expect(abandoned()).toBe(false);
         await new Promise<void>((resolve) => {
@@ -227,7 +227,7 @@ describe("a stage that was abandoned says so to the work still running inside it
       }
     );
 
-    await vi.advanceTimersByTimeAsync(budget.seconds * 1000);
+    await vi.advanceTimersByTimeAsync(TIMING.reportTargetS * 1000);
     expect(await outcome).toEqual({ spent: true, reason: "time_ceiling" });
 
     // The vendor answers after the stage ended. The worker asks before it
@@ -242,7 +242,7 @@ describe("a stage that was abandoned says so to the work still running inside it
     vi.useFakeTimers();
     let toldWhileRunning = true;
     const outcome = await withStageBudget(
-      { stage: "reading_your_market", bounds: passBounds(), cost: fakeCost(() => 0), applies: true },
+      { stage: "reading_your_market", bounds: passBounds(), cost: fakeCost(() => 0), applies: true, startedAt: new Date() },
       async (_stageBounds, abandoned) => {
         toldWhileRunning = abandoned();
         return "measured";
@@ -267,6 +267,7 @@ describe("issue 607 — a stage the pass's deadline abandoned is told, as one it
         bounds: passBounds({ abandoned: () => pass.abandoned }),
         cost: fakeCost(() => 0),
         applies: true,
+        startedAt: new Date(),
       },
       (stageBounds, abandoned) => {
         told = abandoned;
