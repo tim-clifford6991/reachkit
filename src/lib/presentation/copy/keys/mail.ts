@@ -116,15 +116,7 @@ export const MAIL_COPY = Object.freeze({
   // this list a *screen* reads through `copy()` (issue #261).
   "optout.unavailable": "That unsubscribe couldn’t go through just now, so nothing has changed. Try the link again in a few minutes, or reply to any ReachKit email with \"stop\" and we’ll stop by hand.",
 
-  // 2026-09-06, issue #33 (Stripe, provisioning and the two backstops,
-  // `BUILD.md` §13). Nine keys.
-  //
-  // Two of the nine (`mail.account.reach_a_person`,
-  // `mail.account.no_second_subscription`) carry obligations REQ-024
-  // states in words rather than in structure — "names one way to reach a
-  // person", "is told that it bought no second subscription" — and are
-  // separate keys rather than clauses inside another line so that a mail
-  // missing one fails to compose rather than shipping without it.
+  // `mail.account.reach_a_person` and `mail.account.no_second_subscription` are keys of their own, not clauses, so a mail missing one fails to compose.
 
   // The sign-in link a completed payment sends (§13, REQ-024 c1).
   "mail.magicLink.subject": "Your sign-in link",
@@ -215,7 +207,11 @@ export const MAIL_COPY = Object.freeze({
   "mail.weekly.connect.wordpress": "Your pages are written but can't go live on {host} yet. Connect your WordPress in Settings › Pages.",
   "mail.weekly.connect.action": "Connect Your Website",
   "mail.weekly.next": "This Week’s Pages",
-  "mail.weekly.next.none": "No new page this week: none met our bar. We look again next Monday.",
+  // An empty week says the week's supply, as This week's supply line does.
+  "mail.weekly.next.measuring": "We’re still checking your market, so no pages are planned yet. Nothing is needed from you.",
+  "mail.weekly.next.exhausted": "Nothing worth publishing is left in your market. Next Monday’s check looks for more.",
+  "mail.weekly.next.short": "Only {days} pages are left in your market. Next Monday’s check looks for more.",
+  "mail.weekly.next.unmeasured": "We haven’t found enough searches in your market yet. Name a broader one in Settings.",
   "mail.weekly.next.few": "{n} pages this week: the ones your business can answer well.",
   "mail.weekly.next.few.one": "One page this week: the one your business can answer well.",
   "mail.weekly.next.item": "{search}",

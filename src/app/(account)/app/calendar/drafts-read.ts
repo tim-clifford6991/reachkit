@@ -36,6 +36,7 @@ import { publishMoment } from "@/lib/publish/publishable/predicate";
 import { readPublishingSettings } from "@/lib/publish/settings";
 import { placedByDay } from "@/lib/opportunities/days";
 import { startedBetween } from "@/lib/publish/daily";
+import { dayEndingsBetween, type DayEnding } from "@/lib/publish/daily/day-reason";
 import { heldPages, isPublishingOn } from "@/lib/publish/switch";
 import type { DestinationKind, State } from "@/lib/publish/types";
 import { daysOfMonth, type DayKey, type MonthKey } from "./dates";
@@ -88,6 +89,8 @@ export interface PublishingFacts {
   customerChangeHoldsPages: HeldBySetting | null;
   /** When work on each date began: the day job's own stamp, else its page's insert at the write. */
   startedAt: ReadonlyMap<DayKey, Date>;
+  /** How each date a due hour left with no page ended; absent where unread, so no day claims a reason. */
+  endings?: ReadonlyMap<DayKey, DayEnding>;
 }
 
 /**
@@ -160,13 +163,14 @@ export async function readPublishingFacts(a: {
   }
 
   // The stamp is extra: unreadable, the month still reads, with each page's own insert time.
-  const stamped = await startedBetween(a.siteId, from, to).catch(spare(new Map<string, Date>()));
+  const [stamped, endings] = await Promise.all([startedBetween(a.siteId, from, to).catch(spare(new Map<string, Date>())), dayEndingsBetween(a.siteId, from, to).catch(spare(undefined))]);
   const startedAt = new Map<DayKey, Date>([...pagesByDay].flatMap(([day, page]) => (page.createdAt === null ? [] : [[day, page.createdAt] as const])));
   for (const [day, at] of stamped) startedAt.set(day as DayKey, at);
 
   return {
     readable: true,
     startedAt,
+    ...(endings === undefined ? {} : { endings: endings as ReadonlyMap<DayKey, DayEnding> }),
     pagesByDay,
     publishAt,
     heldDays,

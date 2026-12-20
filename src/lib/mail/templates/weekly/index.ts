@@ -8,6 +8,7 @@ import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import type { Tile } from "@/lib/measure/results";
 import { changeWords, ofWords, TILE_NAME, underWords, type TileFormat } from "@/lib/measure/results-words";
 import type { CopyKey } from "@/lib/presentation/copy";
+import type { weekSupply } from "@/lib/opportunities";
 import { localDay } from "@/lib/scan/weekly/week";
 import { formatMailDayMonth, formatMailWeekday } from "../../blocks/format";
 import type { CopyVars, ListRow, MailBlock, StatRow } from "../../blocks/types";
@@ -41,7 +42,9 @@ const SET_ASIDE = {
 const RESULTS = "mail.weekly.results" satisfies CopyKey;
 const STANDING = "mail.weekly.standing" satisfies CopyKey;
 const NEXT = "mail.weekly.next" satisfies CopyKey;
-const NEXT_NONE = "mail.weekly.next.none" satisfies CopyKey;
+// An empty week says the week's supply as This week's supply line does; a supply that cannot leave a week empty says nothing.
+type WeekSupply = NonNullable<Awaited<ReturnType<typeof weekSupply>>>;
+const NEXT_EMPTY = { measuring: "mail.weekly.next.measuring", exhausted: "mail.weekly.next.exhausted", short: "mail.weekly.next.short", unmeasured: "mail.weekly.next.unmeasured" } as const satisfies Record<string, CopyKey>;
 const NEXT_ITEM = "mail.weekly.next.item" satisfies CopyKey;
 const NEXT_WHY = "mail.weekly.next.why" satisfies CopyKey;
 const NEXT_STOP = "mail.weekly.next.stop" satisfies CopyKey;
@@ -208,6 +211,8 @@ export function buildWeekly(a: {
   results?: WeeklyResults;
   /** In date order. `unmeasured` omits the section; measured-empty states the supply's empty line, never padded. */
   next: Measured<readonly WeeklyNext[]>;
+  /** The week's supply, read only where its pages are measured and none; absent, an empty week states no line. */
+  supply?: WeekSupply | null;
   /** The week's dates and publish time; absent, no calm line. */
   calendar?: WeeklyCalendar;
 }): WeeklyMail {
@@ -246,7 +251,7 @@ export function buildWeekly(a: {
       ...(a.did === undefined ? [] : didBlocks(a.did, a.calendar)),
       ...(a.results === undefined ? [] : resultBlocks(a.results)),
       ...(measuredWeek ? [{ block: "paragraph", text: STANDING, tone: "quiet" } as const] : []),
-      ...weekBlocks(a.next, a.calendar),
+      ...weekBlocks(a.next, a.calendar, a.supply),
       ...(measuredWeek && g.week <= PACE_WEEKS ? [{ block: "paragraph", text: PACE, tone: "quiet" } as const] : []),
       // S20's one solid button unless the week needs the customer, absolute: an inbox resolves no relative path.
       { block: "action", label: ACTION, href: new URL("/app", env.NEXT_PUBLIC_APP_URL).toString(), variant: solid === "overview" ? "primary" : "secondary" },
@@ -334,12 +339,13 @@ function resultBlocks(r: WeeklyResults): readonly MailBlock[] {
 }
 
 /** "This week's pages": title, the first pages with why and two links, a link to Plan, and a short week said as such. */
-function weekBlocks(next: Measured<readonly WeeklyNext[]>, calendar: WeeklyCalendar | undefined): readonly MailBlock[] {
+function weekBlocks(next: Measured<readonly WeeklyNext[]>, calendar: WeeklyCalendar | undefined, supply: WeekSupply | null | undefined): readonly MailBlock[] {
   if (next.kind === "unmeasured") return [];
   const n = next.value.length;
+  const empty = supply != null && supply.kind in NEXT_EMPTY ? NEXT_EMPTY[supply.kind as keyof typeof NEXT_EMPTY] : null;
   return [
     { block: "heading", level: 2, text: NEXT },
-    { block: "list", items: { ...next, value: nextRows(next.value, calendar) }, emptyLine: NEXT_NONE },
+    ...(n === 0 && empty === null ? [] : [{ block: "list", items: { ...next, value: nextRows(next.value, calendar) }, emptyLine: empty ?? NEXT /* never drawn: the list has rows */, ...(supply?.kind === "short" ? { emptyVars: { days: String(supply.days) } } : {}) } as const]),
     ...(n === 0 || n >= FULL_WEEK ? [] : [{ block: "paragraph", text: n === 1 ? NEXT_FEW.one : NEXT_FEW.many, vars: { n: String(n) } } as const]),
   ];
 }

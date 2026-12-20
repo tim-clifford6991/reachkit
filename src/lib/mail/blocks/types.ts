@@ -88,6 +88,7 @@ export type MailBlock =
       readonly items: Measured<readonly ListRow[]>;
       /** A measured-empty list states this line; an unmeasured one is omitted. */
       readonly emptyLine: CopyKey;
+      readonly emptyVars?: CopyVars;
     }
   | {
       /** The shell's label/value `dl`; empty drops the block. Not `Measured`: a fact is what the mail is about, and a

@@ -68,7 +68,7 @@ export function renderBlocksText(blocks: readonly MailBlock[]): {
       case "list":
         parts.push(
           isMeasuredEmpty(block)
-            ? rowLines(block.label === undefined ? null : copy(block.label), [], copy(block.emptyLine))
+            ? rowLines(block.label === undefined ? null : copy(block.label), [], copy(block.emptyLine, block.emptyVars))
             : rowLines(block.label === undefined ? null : copy(block.label), rowsOf(block), null)
         );
         break;

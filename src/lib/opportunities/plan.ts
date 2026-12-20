@@ -184,3 +184,10 @@ export async function supplyNotice(a: {
   if (a.firstArrivalAfter !== undefined && unused < PLAN_DEPTH) return { kind: "arrival_shortfall", days: unused };
   return null;
 }
+
+/** The week's one statement of supply, on This week and in the Monday mail: an exhausted count over a market still being measured, or never measured, says so (issues 765, 855). */
+export async function weekSupply(siteId: string, depth?: Depth, unread: (error: unknown) => null = () => null): Promise<SupplyNotice | { kind: "measuring" | "unmeasured" } | null> {
+  const notice = await supplyNotice({ siteId, ...(depth === undefined ? {} : { depth }) });
+  const state = notice?.kind === "exhausted" ? await supplyState(siteId).catch(unread) : "measured";
+  return state === null ? null : state === "measured" ? notice : { kind: state };
+}
