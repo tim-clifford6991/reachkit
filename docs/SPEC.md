@@ -267,4 +267,4 @@ What the MVP does not build or use.
 
 What waits on the owner, and how the product stands until then.
 
-- **Recovery.** Production is on Supabase Pro with 7 daily backups (owner ruling 108, 2026-11-24; `docs/RUNBOOK.md` §9), and dev shares that one database. Migrations are expand-only, a data fix is reversible and reviewed by release QA before it runs, no publication row is deleted, and recovery is roll-forward only. No restore drill or point-in-time recovery for now (owner, 2026-12-06). (owner, 2026-09-18, #887; owner R18, 2026-10-22, #334)
+- **Recovery.** Production is on Supabase Pro with 7 daily backups (owner ruling 108, 2026-11-24). Migrations add, or drop only what a read proves unused (owner, 2026-12-20, #4153), a data fix is reversible and reviewed by release QA before it runs, no publication row is deleted, and recovery is roll-forward only. No restore drill or point-in-time recovery for now (owner, 2026-12-06). (owner, 2026-09-18, #887; owner R18, 2026-10-22, #334)

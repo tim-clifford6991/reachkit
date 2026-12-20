@@ -115,8 +115,8 @@ export async function deliverFirstPage(leadId: string, now = new Date()): Promis
   }
   const offer = offerRead.offer;
 
-  let title = lead.first_page_title;
-  let markdown = lead.first_page_markdown;
+  let title: string | null = null;
+  let markdown: string | null = null;
   let section = offer.section ?? null;
 
   if (lead.first_page_state === "pending") {
@@ -129,12 +129,16 @@ export async function deliverFirstPage(leadId: string, now = new Date()): Promis
     title = page.title;
     markdown = page.markdown;
     section = page.section ?? section;
-    await store.patchLead(lead.id, {
-      first_page_state: "written",
-      first_page_title: title,
-      first_page_markdown: markdown,
-    });
+    await store.patchLead(lead.id, { first_page_state: "written" });
     log({ leadId: lead.id, outcome: page.wrote ? "written" : "reused", attempts });
+  } else {
+    // A written lead re-sends the scan's stored page; an unreadable store is retried, never told as a failed write.
+    const stored = await store.scanFirstPage(lead.scan_id);
+    if (!stored.ok) {
+      log({ leadId: lead.id, outcome: "deferred", cause: "stored-page-unreadable", attempts });
+      return { delivered: "none", cause: "delivery-failed" };
+    }
+    if (stored.page?.state === "written") ({ title, markdown } = stored.page);
   }
 
   if (title === null || markdown === null) {
