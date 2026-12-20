@@ -283,13 +283,6 @@ function pastAccount(facts: EmptyFacts): EmptyAccount | null {
   return account.cause === "unattributed" ? null : account;
 }
 
-/** A past day's recorded ending; with none recorded and no page, a paused site was never ticked and any other owed day was missed. */
-function endingOf(day: DayKey, facts: CalendarFacts, pageless: boolean): DayEnding | undefined {
-  const held = facts.customerChangeHoldsPages, kept = facts.endings?.get(day);
-  if (facts.endings === undefined || kept !== undefined || !pageless) return kept;
-  return held === "publishing_off" ? "paused" : held === null ? "fault" : undefined;
-}
-
 function emptyFactsFor(day: DayKey, facts: CalendarFacts, draft: DraftOnDay | undefined): EmptyFacts {
   const cannotGoLive: State | null = draft?.state ?? null;
   const instruction = facts.instructions[day];
@@ -344,7 +337,7 @@ export function assembleMonth(facts: CalendarFacts, month: MonthKey, planEnd?: D
     }
     const dayFacts = emptyFactsFor(day, facts, draft);
     const empty = when === "past" ? pastAccount(dayFacts) : when === "plan" ? accountFor(dayFacts) : null;
-    const ending = when === "past" ? endingOf(day, facts, draft === undefined) : undefined;
+    const ending = when === "past" ? facts.endings?.get(day) : undefined;
     return { ...base, page: null, empty, ...(draft?.ended === undefined ? {} : { ended: draft.ended }), ...(ending === undefined ? {} : { ending }) };
   });
 
