@@ -4,6 +4,8 @@ Read `README.md` (nine features, what delivered means), then `docs/PROCESS.md` â
 
 Ship the one outcome on the issue: the cause, what it deletes, the rows the pull request replaces (`docs/PROCESS.md` rule 2). Do not file a second issue.
 
+Anything written for the owner is a few short sentences: the result, the decision needed, and the evidence (owner, 2026-12-20).
+
 ## Don't
 
 - Never add a custom component, CSS sheet, token set, or SVG chart where daisyUI or Recharts covers it. Do not wrap daisyUI in a new `Btn`/`Card`.
