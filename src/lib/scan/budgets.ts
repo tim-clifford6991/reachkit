@@ -6,7 +6,7 @@
 import { ASYNC_AIO_SURCHARGE_MULTIPLIER, CAPS, PRICE_BOOK, SELECTION, TIMING } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import type { Bounds } from "./ceilings";
-import { STAGES, type StageName } from "./stages";
+import type { StageName } from "./stages";
 
 /** One stage's two columns. Seconds of wall clock and cents of spend — the
  *  same two ceilings the pass has, sized for one stage of it. */
@@ -15,7 +15,7 @@ export interface StageBudget {
   readonly cents: number;
 }
 
-/** Frozen and keyed by `StageName` through `satisfies`, so a new stage cannot be added without a budget. */
+/** Frozen and keyed by `StageName` through `satisfies`, so a new stage cannot be added without a budget. Rows run in `STAGES` order: deadlines sum them in this order. */
 export const STAGE_BUDGETS = Object.freeze({
   reading_your_site: Object.freeze({ seconds: 10, cents: 2.0 }),
   reading_access_rules: Object.freeze({ seconds: 1, cents: 0 }),
@@ -26,8 +26,10 @@ export const STAGE_BUDGETS = Object.freeze({
 }) satisfies Readonly<Record<StageName, StageBudget>>;
 
 /** Seconds from the pass start to the end of `stage`: every row up to and including it, so seconds a fast stage left over pass to the stages after it. */
+// Summed over this table's own order, since importing `STAGES` would load the database client into a constants module.
 function secondsThrough(stage: StageName): number {
-  return STAGES.slice(0, STAGES.indexOf(stage) + 1).reduce((total, s) => total + STAGE_BUDGETS[s].seconds, 0);
+  const order = Object.keys(STAGE_BUDGETS) as StageName[];
+  return order.slice(0, order.indexOf(stage) + 1).reduce((total, s) => total + STAGE_BUDGETS[s].seconds, 0);
 }
 
 /** The most one question's SERP reserves on the free path: the high-priority queue's price with the async-AI-Overview surcharge. */
