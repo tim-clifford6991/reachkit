@@ -317,8 +317,8 @@ if [ -n "$FREE" ]; then
   ok "$step" "200"
 
   # ── free 3. report ───────────────────────────────────────────────────
-  # The newest report the gallery lists, whichever site it is, so the check
-  # holds for every deployment and needs no domain of its own.
+  # The newest report the gallery lists answers, whichever site it is; its content
+  # is a visitor's scan from an earlier deploy, so only the full walk judges content.
   step=report
   listing="$WORK/listing.html"
   code=$(curl -sS -o "$listing" -w '%{http_code}' --max-time 30 "$BASE_URL/scans" 2>"$WORK/listing.err") \
@@ -330,8 +330,7 @@ if [ -n "$FREE" ]; then
   code=$(curl -sS -o "$page" -w '%{http_code}' --max-time 30 "$BASE_URL/scan/$newest" 2>"$WORK/report.err") \
     || fail "$step" "GET /scan/$newest did not answer ($(tr -d '\n' < "$WORK/report.err"))"
   [ "$code" = 200 ] || fail "$step" "GET /scan/$newest answered $code"
-  notices_clear "$page"
-  ok "$step" "200 · /scan/$newest, the newest listed · no incomplete, unreadable or empty report"
+  ok "$step" "200 · /scan/$newest, the newest listed"
 
   [ -z "$missed" ] || { echo "smoke: RED at $missed · $BASE_URL walked cold → landing → health → report, GETs only"; exit 1; }
   echo "smoke: PASS · $BASE_URL walked cold → landing → health → report, GETs only"
