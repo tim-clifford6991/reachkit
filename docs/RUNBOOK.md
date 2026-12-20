@@ -21,8 +21,7 @@ scripts/box.mjs` (`npm run box`) reports worktrees and leftovers by hand; `--cle
 worktree.
 
 **Deploys.** `rk-deployer` (`/root/ops/reachkit/bin/deployer.sh`) takes main's head to production
-once per UTC day when `main` moved since the last production deploy, or sooner when the last production
-check was red. There is no standing dev build and no dev check in front of production (owner 2026-11-25).
+once per UTC day when `main` moved since the last production deploy. There is no standing dev build and no dev check in front of production (owner 2026-11-25).
 Once production is Ready it `PUT`s `https://reachkit.app/api/jobs` to sync Inngest and runs
 `scripts/smoke.sh --free` against production (`state/prod-check.last`). A red check files or comments on one
 `[deploy] production check red` issue. The box's changes to these scripts are the patches in
