@@ -1,7 +1,7 @@
 // SPEC §5 — a host counts as live only once its page answers over HTTPS. Any HTTP answer, whatever its status, proves
 // the handshake; `robots.txt` is a route every hosted host serves. 0¢, no vendor, and the egress rules apply unchanged.
 import { CROSS_LINKS } from "@/lib/config/constants";
-import { safeFetch } from "@/lib/egress";
+import { safeFetch } from "./safe-fetch";
 
 /** `unknown` is no address, or one the egress rules refuse: nothing learned about the page, so nothing is written. */
 export type HttpsRead = "pass" | "miss" | "unknown";

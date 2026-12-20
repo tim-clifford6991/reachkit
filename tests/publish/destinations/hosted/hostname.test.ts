@@ -24,7 +24,7 @@ const vendor = vi.hoisted(() => ({
 const cname = vi.hoisted(() => ({ target: "" }));
 vi.mock("node:dns", () => ({ default: { promises: { resolveCname: async () => [cname.target] } } }));
 // The secure page answers; what a miss does is `hostedHealth`'s, proven in the pull request.
-vi.mock("@/lib/publish/destinations/hosted/https-read", () => ({ httpsRead: async () => "pass" }));
+vi.mock("@/lib/egress", async (actual) => ({ ...(await actual<Record<string, unknown>>()), httpsRead: async () => "pass" }));
 vi.mock("@/lib/vendors/vercel/domains", () => ({
   addProjectDomain: async (hostname: string) => {
     vendor.asked.push(hostname);

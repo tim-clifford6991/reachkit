@@ -112,13 +112,13 @@ export async function checkConnection(a: {
   if (session === null) redirect(SIGNIN_PATH);
 
   const { siteAddressFor } = await import("../setup/_setup/store");
-  const { checkHostnameNow, hostedDestinationOf, hostnameTakenStrict } = await import(
+  const { checkHostnameNow, hostedHostFor, hostnameTakenStrict } = await import(
     "@/lib/publish/destinations/hosted/hostname"
   );
   const { domainsConfigured } = await import("@/lib/vendors/vercel/domains");
   const site = await siteAddressFor(session.userId);
   if (site === null) return { outcome: "refused", because: "no_host" };
-  const destination = await hostedDestinationOf(site.siteId);
+  const destination = await hostedHostFor(site.siteId);
 
   if (a.draft === null) {
     if (destination === null) return { outcome: "refused", because: "no_host" };

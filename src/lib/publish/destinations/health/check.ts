@@ -5,7 +5,7 @@
 import { hostFor } from "../hosted/label";
 import { siteEdgeOf, syncHostname } from "../hosted/hostname";
 import { checkPublicDns } from "../hosted/dns-check";
-import { httpsRead } from "../hosted/https-read";
+import { httpsRead } from "@/lib/egress";
 import { publishDb } from "../../db";
 import type { DestinationHealth, HealthReason } from "../../types";
 import { NoConfigError, withConfig } from "../config";
@@ -34,11 +34,9 @@ async function siteDomain(siteId: string): Promise<string | null> {
   return data.domain;
 }
 
-/** The hosted destination's state. A live host keeps serving (SPEC §5) and is `ok` while its page answers over HTTPS; a
- *  record gone or pointing elsewhere, or two missed reads, hold new pages. A host never live waits on its record, on the
- *  vendor's refusal (`destination_rejected`), or on a secure page not answering yet (`unreachable`). What could not be
- *  asked leaves the health as it stood. No domain yet is `never_connected`, nobody's DNS failure. The host is attached
- *  again here, throttled by `syncHostname`, so a save made while the vendor was down is repaired. */
+/** A once-live host keeps serving (SPEC §5) and is `ok` while HTTPS answers; a record gone or elsewhere, or two missed
+ *  reads, hold new pages. A host never live waits on its record, a refusal or HTTPS. What could not be asked stands. The
+ *  host is attached again here, throttled by `syncHostname`, so a save made while the vendor was down is repaired. */
 async function hostedHealth(row: DestinationRecord): Promise<{ health: DestinationHealth; reason: HealthReason | null }> {
   const domain = await siteDomain(row.site_id);
   if (domain === null || domain.trim() === "") {
@@ -46,20 +44,20 @@ async function hostedHealth(row: DestinationRecord): Promise<{ health: Destinati
   }
   const host = row.hostname ?? hostFor({ label: null, domain });
   const stood = { health: row.health, reason: row.health_reason };
+  const reason = (r: HealthReason) => ({ health: "expired" as const, reason: r });
   const synced = await syncHostname({ destinationId: row.id, hostname: host });
   const dns = await checkPublicDns({ hostname: host, edge: await siteEdgeOf(row.site_id) });
-  // Once live stays live (SPEC §5): a fresh "waiting" for a proxied record is DNS and HTTPS's to judge here, not a break.
+  // Once live is judged by DNS and HTTPS only, so a proxied record that a fresh vendor ask calls waiting is no break.
   if (synced.state === "live" || row.hostname_state === "live") {
-    if (dns.state === "not_yet" || dns.state === "points_elsewhere") {
-      return { health: "expired", reason: dns.state === "not_yet" ? "dns_unset" : "dns_elsewhere" };
-    }
-    const https = synced.https ?? (await httpsRead(host));
-    return https === "unknown" ? stood : https === "pass" ? { health: "ok", reason: null } : { health: "expired", reason: "unreachable" };
+    if (dns.state === "not_yet" || dns.state === "points_elsewhere") return reason(dns.state === "not_yet" ? "dns_unset" : "dns_elsewhere");
+    // A fresh vendor ask has just read HTTPS: live passed, `securing` missed.
+    const https = synced.asked && synced.state === "live" ? "pass" : synced.hold?.why === "securing" ? "miss" : await httpsRead(host);
+    return https === "unknown" ? stood : https === "pass" ? { health: "ok", reason: null } : reason("unreachable");
   }
-  if (synced.hold !== undefined) return { health: "expired", reason: synced.hold.why === "securing" ? "unreachable" : "destination_rejected" };
-  // An hour's throttle is not a fresh refusal or a fresh miss: the last answer stands until the vendor is asked again.
+  if (synced.hold !== undefined) return reason(synced.hold.why === "securing" ? "unreachable" : "destination_rejected");
+  // An hour's throttle is not a fresh answer: the last stands until the vendor is asked again.
   if (!synced.asked && dns.state === "points_here") return stood;
-  return { health: "expired", reason: dns.state === "points_elsewhere" || dns.state === "proxied" ? "dns_elsewhere" : "dns_unset" };
+  return reason(dns.state === "points_elsewhere" || dns.state === "proxied" ? "dns_elsewhere" : "dns_unset");
 }
 
 /** A credential-bearing destination's state. No credential is `never_connected`, `expired` not `error`, since the

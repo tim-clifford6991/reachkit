@@ -15,24 +15,15 @@ import { invalidateHosted } from "./cache";
 import { addProjectDomain, type TxtChallenge } from "@/lib/vendors/vercel/domains";
 import { edgeForSite } from "../../setup/cards";
 import { checkPublicDns } from "./dns-check";
-import { httpsRead, type HttpsRead } from "./https-read";
+import { httpsRead } from "@/lib/egress";
 
 const HOUR_MS = 3_600_000;
 
 /** The domain list's word for a host: SPEC §5's two, "waiting for DNS" then "live". */
 export type HostnameState = "pending_dns" | "live";
 
-/** Why a host the vendor answered still waits: another project holds it, the vendor wants its TXT proof, or the record
- *  points here and the secure page does not answer yet. */
-export type HostHold = { why: "in_use"; host: string } | { why: "challenge"; record: TxtChallenge } | { why: "securing" };
-
-/** One pass: the word, whether the vendor was asked, why a host it answered waits, and the HTTPS read if one was made. */
-export interface HostnameSync {
-  state: HostnameState;
-  asked: boolean;
-  hold?: HostHold;
-  https?: HttpsRead;
-}
+/** Why an answered host waits: another project holds it, the vendor wants its TXT proof, or HTTPS does not answer yet. */
+type HostHold = { why: "in_use"; host: string } | { why: "challenge"; record: TxtChallenge } | { why: "securing" };
 
 /** The rows read here; one select list per question, none naming `config`. */
 interface HostnameRow {
@@ -91,7 +82,7 @@ export async function syncHostname(a: {
   hostname: string;
   /** The clock, passed in so the throttle is decidable without waiting. */
   now?: Date;
-}): Promise<HostnameSync> {
+}): Promise<{ state: HostnameState; asked: boolean; hold?: HostHold }> {
   const now = a.now ?? new Date();
   const row = await readHostnameCheck(a.destinationId);
   const recorded: HostnameState = row?.hostname_state ?? "pending_dns";
@@ -113,7 +104,7 @@ export async function syncHostname(a: {
 }
 
 /** "Nothing was asked" kept apart from "waiting for DNS": a scheduled pass folds it, a founder's press reports it. */
-type VendorAnswer = { asked: true; state: HostnameState; hold?: HostHold; https?: HttpsRead } | { asked: false };
+type VendorAnswer = { asked: true; state: HostnameState; hold?: HostHold } | { asked: false };
 
 /** Attaches the host (idempotent, per `addProjectDomain`) and judges every host one way: attached and verified, public
  *  DNS names `edgeForSite(...)`, then its page answers over HTTPS. `verified` is ownership only, never the record. */
@@ -127,7 +118,7 @@ async function askVendor(hostname: string, proof: { siteId: string; since: Date 
   if (dns.state !== "points_here") return { asked: true, state: "pending_dns" };
   const https = await httpsRead(hostname);
   if (https === "unknown") return { asked: false };
-  return https === "pass" ? { asked: true, state: "live", https } : { asked: true, state: "pending_dns", hold: { why: "securing" }, https };
+  return https === "pass" ? { asked: true, state: "live" } : { asked: true, state: "pending_dns", hold: { why: "securing" } };
 }
 
 /** The record value this site is shown and judged by, from its hosted row's age; no row is a new connection. */
@@ -220,31 +211,14 @@ export async function checkHostnameNow(a: {
   } else if (answer.asked && answer.state === "live") {
     verifiedAtSetup.set(`${a.siteId} ${a.hostname}`, now.getTime());
   }
-  if (!answer.asked) return { outcome: "could_not_ask" };
-  return { outcome: "asked", state: answer.state, ...(answer.hold === undefined ? {} : { hold: answer.hold }) };
+  return answer.asked ? { outcome: "asked", state: answer.state, ...(answer.hold === undefined ? {} : { hold: answer.hold }) } : { outcome: "could_not_ask" };
 }
 
-/** The site's live hosted destination and its host, or `null` (WordPress, or setup not submitted). */
-export async function hostedDestinationOf(
-  siteId: string
-): Promise<{ id: string; hostname: string } | null> {
-  const { data, error } = await publishDb()
-    .from<HostnameRow & { kind: string }>("destinations")
-    .select("id, site_id, hostname, kind")
-    .eq("site_id", siteId)
-    .eq("kind", "hosted")
-    .is("deleted_at", null)
-    .limit(1);
-  if (error !== null || data === null) return null;
-  const row = data[0];
-  return row === undefined || row.hostname === null ? null : { id: row.id, hostname: row.hostname };
-}
-
-/** The hosted host and the domain list's last word, in one select with no vendor call, for screens that only draw "which
- *  host, and is it live yet". `null` with no hosted host; never checked reads `pending_dns`. */
+/** The hosted destination, its host and the domain list's last word, in one select with no vendor call. `null` with no
+ *  hosted host; never checked reads `pending_dns`. */
 export async function hostedHostFor(
   siteId: string
-): Promise<{ hostname: string; state: HostnameState; ok: boolean; checkedAt: Date | null; since: Date | null } | null> {
+): Promise<{ id: string; hostname: string; state: HostnameState; ok: boolean; checkedAt: Date | null; since: Date | null } | null> {
   const { data, error } = await publishDb()
     .from<
       HostnameRow & {
@@ -264,6 +238,7 @@ export async function hostedHostFor(
   const row = data[0];
   if (row === undefined || row.hostname === null) return null;
   return {
+    id: row.id,
     hostname: row.hostname,
     state: row.hostname_state ?? "pending_dns",
     ok: row.health === "ok",
