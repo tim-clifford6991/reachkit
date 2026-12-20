@@ -675,8 +675,8 @@ describe("three decisions → deep pass → the first page already on the calend
   // ── Issue #783: the zone rides the submit ───────────────────────────
   //
   // `kickOffFirstDraft` selects the site through the evening tick's own
-  // list, which skips a site with no zone. `BrowserZone` only reports one
-  // after an account screen renders, so a founder who submitted before it
+  // list, which skips a site with no zone. The fallback is only stored once
+  // an account screen renders, so a founder who submitted before it
   // answered got no first page. The submit carries the browser's zone now.
   it("step 3 — a site with no zone takes the browser's on submit, before the pass is queued, and the first-draft selection picks it", async () => {
     site.timezone = null;

@@ -128,13 +128,15 @@ export function explainPair(s: Pick<PublishingSettings, "mode" | "vetoHours">): 
     : "settings.publishing.pair.autopilotWindow";
 }
 
-export type AdoptResult =
+/** `zone` is the site's zone after the call, so a caller can draw in it without a second read. */
+export type AdoptResult = { zone: string } & (
   | { adopted: true }
-  | { adopted: false; reason: "already_set" | "invalid" };
+  | { adopted: false; reason: "already_set" | "invalid" }
+);
 
-/** REQ-073 c1's first-sign-in write, only while `sites.timezone` is null, so signing in from an airport never moves a
- *  publish hour. The browser's zone if it passes a patch's IANA check, else the site's country's, else UTC, so no site is
- *  left without one. Read and write are two statements; a racing write writes the same zone. */
+/** REQ-073 c1's write, only while `sites.timezone` is null, so signing in from an airport never moves a publish hour.
+ *  The browser's zone if it passes a patch's IANA check, else the site's country's, else UTC, so no site is left
+ *  without one. Read and write are two statements; a racing write writes the same zone. */
 export async function adoptBrowserTimezone(
   siteId: string,
   reported: string | null
@@ -144,15 +146,13 @@ export async function adoptBrowserTimezone(
     .select("timezone, country")
     .eq("id", siteId)
     .single();
-  if (error !== null || data === null) return { adopted: false, reason: "invalid" };
-  if (data.timezone !== null) return { adopted: false, reason: "already_set" };
+  if (error !== null || data === null) return { zone: zoneOfCountry(null), adopted: false, reason: "invalid" };
+  if (data.timezone !== null) return { zone: data.timezone, adopted: false, reason: "already_set" };
 
-  const written = await publishDb()
-    .from<never>("sites")
-    .update({ timezone: isResolvableZone(reported) ? reported : zoneOfCountry(data.country) })
-    .eq("id", siteId);
-  if (written.error !== null) return { adopted: false, reason: "invalid" };
-  return { adopted: true };
+  const zone = isResolvableZone(reported) ? reported : zoneOfCountry(data.country);
+  const written = await publishDb().from<never>("sites").update({ timezone: zone }).eq("id", siteId);
+  if (written.error !== null) return { zone, adopted: false, reason: "invalid" };
+  return { zone, adopted: true };
 }
 
 /** The country's zone where all of its zones keep one clock today, else UTC rather than a zone guessed across a border. */

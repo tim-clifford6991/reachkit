@@ -105,13 +105,13 @@ describe('REQ-073 c1 — "they can set the publishing mode … the veto window t
 
   it("adoptBrowserTimezone writes a null zone once", async () => {
     seedSite({ timezone: null });
-    expect(await adoptBrowserTimezone("s1", "America/Denver")).toEqual({ adopted: true });
+    expect(await adoptBrowserTimezone("s1", "America/Denver")).toEqual({ zone: "America/Denver", adopted: true });
     expect(db.rows("sites")[0]?.timezone).toBe("America/Denver");
   });
 
   it("adoptBrowserTimezone takes the site's country's zone for a non-IANA value, else UTC", async () => {
     seedSite({ timezone: null, country: "DE" });
-    expect(await adoptBrowserTimezone("s1", "Mars/Olympus")).toEqual({ adopted: true });
+    expect(await adoptBrowserTimezone("s1", "Mars/Olympus")).toEqual({ zone: "Europe/Berlin", adopted: true });
     expect(db.rows("sites")[0]?.timezone).toBe("Europe/Berlin");
     seedSite({ timezone: null, country: "US" });
     await adoptBrowserTimezone("s1", null);
@@ -121,7 +121,7 @@ describe('REQ-073 c1 — "they can set the publishing mode … the veto window t
   it("adoptBrowserTimezone leaves a set zone untouched — removing the null guard fails this case", async () => {
     seedSite({ timezone: "Europe/Lisbon" });
     expect(await adoptBrowserTimezone("s1", "America/Denver")).toEqual({
-      adopted: false,
+      zone: "Europe/Lisbon", adopted: false,
       reason: "already_set",
     });
     expect(db.rows("sites")[0]?.timezone).toBe("Europe/Lisbon");

@@ -41,7 +41,7 @@
 import { cache } from "react";
 import { now as clock } from "@/lib/config/now";
 import type { CalendarSupplyNotice } from "./supply";
-import { isReservedFixtureAccount, redirectForMissingZone, requireAppAccount } from "../_session/account";
+import { isReservedFixtureAccount, requireAppAccount, storedZoneOf } from "../_session/account";
 import { assembleMonth, weekOf, type MonthModel, type WeekModel } from "./month";
 import { addDays, commitEnd, dayKeyOf, monthOf, serviceWeek, type DayKey, type MonthKey } from "./dates";
 import type { StalledCount } from "@/lib/publish/record/stalled";
@@ -69,9 +69,7 @@ export type CalendarSiteReader = () => Promise<CalendarSite | null>;
 const fromSession: CalendarSiteReader = async () => {
   const account = await requireAppAccount();
   if (isReservedFixtureAccount(account)) return null;
-  // REQ-073 c1: a site with no stated zone is never drawn in the server's.
-  if (account.timeZone === null) return redirectForMissingZone();
-  return { siteId: account.siteId, timeZone: account.timeZone, createdAt: account.createdAt };
+  return { siteId: account.siteId, timeZone: await storedZoneOf(account), createdAt: account.createdAt };
 };
 
 let siteReader: CalendarSiteReader = fromSession;

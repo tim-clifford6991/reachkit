@@ -184,13 +184,13 @@ async function writeBusinessLists(a: {
 /** Issue #783: the browser's zone, else the country's, else UTC, stored only
  *  while `sites.timezone` is null. `adoptBrowserTimezone` decides everything —
  *  the IANA check, the fallback and the write. Swallowed for `writeVoice`'s
- *  reason; `BrowserZone` is the fallback (#753). */
+ *  reason; the first signed-in screen stores the fallback. */
 async function writeTimezone(siteId: string, timezone: string | null): Promise<void> {
   try {
     const { adoptBrowserTimezone } = await import("@/lib/publish/settings");
     await adoptBrowserTimezone(siteId, timezone);
   } catch {
-    // `BrowserZone` is the fallback (#753).
+    // The first signed-in screen stores the fallback.
   }
 }
 

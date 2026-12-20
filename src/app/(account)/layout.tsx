@@ -51,10 +51,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { copy } from "@/lib/presentation/copy";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
-import { pageAccount } from "@/lib/account/identity";
 import { GATE_PATH_HEADER, setupRedirectFor } from "./setup/gate";
 import { readSetupGateState } from "./setup/gate-state";
-import { BrowserZone } from "./_zone/BrowserZone";
 import ReachKitDocument from "../_root/document";
 
 export const metadata: Metadata = { title: copy("chrome.wordmark") };
@@ -82,14 +80,11 @@ export default async function AccountLayout({
     // destination equal to the path being served would redirect a screen
     // to itself forever, and no arm of `setupRedirectFor` returns one
     // today. It cannot see a loop through a second gate — `/setup` ⇄ `/app`
-    // was one (#753) — so that is kept out by `zoneRedirectFor` sending no
-    // finished founder to `/setup`; `tests/app/setup/gate.test.ts` proves
+    // was one — so a site with no zone is given one where it is read rather
+    // than sent anywhere; `tests/app/setup/gate.test.ts` proves
     // the setup redirect matrix.
     if (destination !== null && destination !== path) redirect(destination);
   }
-
-  // REQ-073 c1's caller reports only while no zone is stored; the session read is cached, so this adds none.
-  const zoneStored = (await pageAccount().catch(() => null))?.site?.timezone != null;
 
   // **`NuqsAdapter` is mounted here and not on the document** (#988). Every
   // `useQueryState` in this product is under this group — the calendar's
@@ -102,7 +97,6 @@ export default async function AccountLayout({
   return (
     <ReachKitDocument>
       <NuqsAdapter>
-        <BrowserZone zoneStored={zoneStored} />
         {children}
       </NuqsAdapter>
     </ReachKitDocument>
