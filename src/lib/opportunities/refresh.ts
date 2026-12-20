@@ -1,4 +1,4 @@
-// SPEC §7 *A live page changes three ways only*: ReachKit's own live pages, and the one refresh planned of them. A page
+// SPEC §7 *A live page changes four ways only*: ReachKit's own live pages, and the one refresh planned of them. A page
 // is ReachKit's own where a publication's row planned a new page; its refresh is a `refresh_page` at the same address
 // for the same search, carrying that row's volume, band, fit and acceptance test. Causes:
 //   link    a newer live page is near and not linked: the one or two nearest older pages add one sentence linking it;

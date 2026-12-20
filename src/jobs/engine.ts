@@ -162,6 +162,7 @@ export async function startWeeklyScan(
     for (let n = 0; at(n).length > 0; n++) checks.push(...(await step(`research-check-${a.siteId}-${n}`, () => checkWeekResearch({ ...week, rows: at(n) }))));
     await step(`commit-${a.siteId}`, () => commitWeek({ ...week, rows, checks, again: a.rerun !== undefined }));
     for (let n = 1, left = 1; left > 0 && n <= TIMING.weeklyCollectRounds; n++) left = (await step(`facts-${a.siteId}-${n}`, async () => (await import("@/lib/fact-changes")).correctChangedFacts({ siteId: a.siteId, domain: a.domain, scanId: week.scanId, now: a.now, untilMs: Date.now() + TIMING.paidPassCeilingS * 1000 }))).left;
+    await step(`links-${a.siteId}`, async () => (await import("@/lib/generate/unlink-gone")).unlinkGonePages({ siteId: a.siteId, domain: a.domain, since: a.now }));
   }
   const told = await step(`tell-${a.siteId}`, async () => { const hot = await import("@/lib/hot/offer"), unstored = outcome.ran && (await hot.topicUnstored(siteId, outcome.scanId)), told = await tellWeek(a, outcome); return unstored && "done" in told ? { degraded: hot.HOT_FAILED } : told; });
   if (a.rerun !== undefined) await recorded(a.rerun);
@@ -254,10 +255,6 @@ export async function kickOffFirstDraft(a: { readonly siteId: string; readonly n
 // pass finishing underneath it. This seam holds no predicate over a
 // timestamp; `now` is read here for the same reason the other due-work
 // queries read it here — the tick's own signature supplies none.
-//
-// Imported at the call, like every other wrapper below that reaches
-// `@/lib/db`: a static import would put a database client in every module
-// graph this seam appears in.
 
 /** Every free scan left `running` past the ceiling a free pass bounds
  *  itself by. */
