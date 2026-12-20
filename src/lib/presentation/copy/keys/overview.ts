@@ -353,7 +353,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.costs.col.judged": "Judged",
   "overview.costs.col.cap": "Against the cap",
   "overview.costs.week.title": "Each site this week",
-  "overview.costs.week.note": "A month is this week × {weeks} plus a share of fixed costs, against the site's price net of 21% tax. A free scan counts to the site it became.",
+  "overview.costs.week.note": "A month is this week × {weeks} plus shared fixed costs, against price less 21% tax. A free scan counts to the site it became.",
   "overview.costs.week.month": "Month vs €{price}",
   "overview.costs.week.sub": "{estimated} est. · {billed} billed",
   "overview.costs.week.sub.unbilled": "{estimated} est. · not billed",
