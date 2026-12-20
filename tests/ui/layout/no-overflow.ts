@@ -585,8 +585,8 @@ export function knownDefectFor(route: string, offender: Offender): KnownDefect |
  *
  * Two things this adds to it:
  *
- *   * **`/setup` and `/setup/zone` take the unfinished founder's session.**
- *     Those two addresses answer with a screen *only* for an account that
+ *   * **`/setup` and `/setup/connect` take the unfinished founder's session.**
+ *     Those addresses answer with a screen *only* for an account that
  *     has paid and not finished setup; for the reserved account `/setup` is
  *     a redirect to `/app` (`browser.ts`'s `getSetupAccountCookie`). A sweep
  *     that sent the reserved cookie everywhere therefore measured `/app`

@@ -76,9 +76,9 @@ export interface SetupSubmission {
    * it — that selection, the evening tick and the weekly pass all skip a
    * site with no zone. `null` where the browser reported none.
    *
-   * Stored only while `sites.timezone` is null, through the same check
-   * `adoptBrowserTimezone` gives `BrowserZone` (#753), which stays the
-   * fallback for a submit that carried none.
+   * Stored only while `sites.timezone` is null, by `adoptBrowserTimezone`;
+   * a submit that carried none gets the fallback on the first signed-in
+   * screen.
    */
   timezone: string | null;
 }

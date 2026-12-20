@@ -230,19 +230,6 @@ export const SETUP_COPY = Object.freeze({
   "setup.waiting.stage.writing-your-first-page": "Writing your first page",
   "setup.waiting.stage.checking-it": "Checking it against your facts",
 
-  // ── No stated time zone yet (issue 753) ─────────────────────────────
-  //
-  // Where a founder who finished setup lands while their site has no zone:
-  // the app draws every date in the site's own zone and never in the
-  // server's (REQ-073 c1), so it cannot open yet. The browser reports its
-  // zone from this screen and the founder is taken on to the app. Drafted
-  // and shipped under the owner ruling of 2026-09-16 (#759); the owner
-  // corrects the wording.
-  "setup.zone.head": "Setting Your Time Zone",
-  "setup.zone.line": "So every date shows in your time. A few seconds, once, with nothing to press.",
-  /** Shown once the browser has said nothing for ten seconds; the support address follows it as a link. */
-  "setup.zone.slow": "We don’t have your time zone yet. Reload this page, or write to",
-
   // ── Your voice (SPEC.md §5, 2026-09-12; renamed 2026-09-17, issue 839) ─
   //
   // §5's "The site profile is confirmed here": the page inventory, the site

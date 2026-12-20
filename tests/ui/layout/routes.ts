@@ -191,16 +191,6 @@ export const ROUTE_REFERENCE: Readonly<Record<string, `S${number}`>> = {
   /** REFERENCE: S10 — Setup (§S10; REQ-025…028, REQ-021 c7) */
   "/setup": "S10",
   /**
-   * REFERENCE: S11 — Waiting (§S11), the nearest approved screen (#753).
-   *
-   * `/setup/zone` is newer than the approved set, so no screen was drawn
-   * for it. It is paired with S11 because it is the same kind of screen:
-   * outside the shell, holding a founder until one fact arrives and then
-   * releasing them into `/app`. Not S8 — it is not an error — and not S10,
-   * which asks three questions this screen never asks.
-   */
-  "/setup/zone": "S11",
-  /**
    * REFERENCE: S10 — Setup, the nearest approved screen (#924).
    *
    * The DNS record was drawn on S10 as the publishing step's lower half;
@@ -218,9 +208,8 @@ export const ROUTE_REFERENCE: Readonly<Record<string, `S${number}`>> = {
    * #908), the nearest approved screen.
    *
    * The four tabs are newer than the approved set, so no screen was drawn
-   * for any of the three below. They are paired with S12 on the same
-   * footing `/setup/zone` is paired with S11 (#753): they are the same
-   * screen family — the signed-in Overview, inside the same shell, under
+   * for any of the three below. They are paired with S12 because they are
+   * the same screen family — the signed-in Overview, inside the same shell, under
    * the same tab bar — and their own screens land with #916, #918 and #917.
    */
   "/app/search": "S12",

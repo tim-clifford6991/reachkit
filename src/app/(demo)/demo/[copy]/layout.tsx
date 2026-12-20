@@ -37,7 +37,6 @@ export default async function DemoLayout({ children }: { children: React.ReactNo
   const { timeZone } = await requireSetUpAccount();
   const asOf = formatShortDay(now(), timeZone);
 
-  // No `BrowserZone`: it writes the visitor's zone onto the account.
   return (
     <ReachKitDocument>
       <script dangerouslySetInnerHTML={{ __html: FRAMED }} />

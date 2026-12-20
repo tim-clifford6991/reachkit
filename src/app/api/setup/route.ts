@@ -165,7 +165,7 @@ function parseSubmission(body: unknown): SetupSubmission | null {
   // had no profile to confirm: the empty string, never a `null` the store
   // would have to arm for.
   if (b.voiceText !== undefined && typeof b.voiceText !== "string") return null;
-  // Issue #783: the browser's zone. Absent is `null` — `BrowserZone` is the
+  // Issue #783: the browser's zone. Absent is `null` — the server stores the
   // fallback — and a value that is not a zone is the store's to ignore,
   // never a refusal of the founder's three answers.
   if (b.timezone !== undefined && b.timezone !== null && typeof b.timezone !== "string") return null;
