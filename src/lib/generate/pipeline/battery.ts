@@ -19,7 +19,7 @@ import { PAGE_LOCALE } from "@/lib/publish/render/byline";
 import { voiceLength } from "../voice/register";
 import type { LaidSection } from "./compose";
 import type { SourcedFact } from "./grounding";
-import { ageDays } from "./claims";
+import { ageDays, DATED_AFTER_DAYS } from "./claims";
 import { sourcingUrls } from "./original";
 import { packStatements, type ContextPack, type PackClaim } from "./pack";
 import { fittedTemplate } from "../standard";
@@ -98,7 +98,7 @@ export function batteryBasis(a: {
   };
   /** What `cites_market` holds the page to, as the writer is told it. */
   const citesMin = sourcesNeed(pack.type, pack.own);
-  return { ...a, template, length, noRoomFor, short, room, pageType, table, searches, names, passages, withList, withStoredList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > 183 ? [{ url: claim.url, ageAt: claim.ageAt }] : [])), rivalsNamed: namedRivals(site.rivals, pack.business.market) };
+  return { ...a, template, length, noRoomFor, short, room, pageType, table, searches, names, passages, withList, withStoredList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > DATED_AFTER_DAYS ? [{ url: claim.url, ageAt: claim.ageAt }] : [])), rivalsNamed: namedRivals(site.rivals, pack.business.market) };
 }
 
 export type BatteryBasis = ReturnType<typeof batteryBasis>;

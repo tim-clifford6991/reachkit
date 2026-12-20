@@ -42,7 +42,7 @@ export type ProseTell =
   | "list_scaffold"
   | "even_sentences"
   | "tell_phrases"
-  /** A time-sensitive source over six months old cited in a sentence that does not say when (SPEC §7, owner 2026-11-22). */
+  /** A time-sensitive source over twelve months old cited in a sentence that does not say when (SPEC §7, owner 2026-11-22). */
   | "dated_claim";
 
 /** One habit the page has too much of: how often, and its own words. */

@@ -261,8 +261,6 @@ export const RESEARCH = Object.freeze({
   sitemapUrls: 2000,
   /** The searches the title call writes for a page's sources, and the results of them the picking call reads. */
   looks: 3,
-  /** Ruled: a statistic older than this many years is not used. */
-  statisticMaxAgeYears: 3,
   /** A page is read for claims up to this many words. */
   readWords: 1500,
   /** A page with fewer readable words than this states nothing to cite. */

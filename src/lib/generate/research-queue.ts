@@ -147,7 +147,6 @@ export async function researchHeld(siteId: string, rows: readonly WeekRow[], now
   const others = new Set((site?.rivals ?? []).flatMap((rival) => registrableDomain(rival) ?? []));
   const foreign = (url: string) => (site === null || !isOwnDomain(url, site.domain)) && !others.has(registrableDomain(url) ?? "") && !isListingAddress(url) && !isMarketplaceHost(url) && !isPlatformDomain(url);
   const words = (text: string) => topicStems(text, locale.language), holds = (topic: Set<string>, text: string) => holdsIn(topic, text, locale.language);
-  const oldest = now.getUTCFullYear() - RESEARCH.statisticMaxAgeYears;
   const cached = async (url: string) => ((await readCache({ source: RESEARCH_READ_SOURCE, cacheKey: url, policyVersion: DRAFT_POLICY_VERSION, freshnessDays: RESEARCH.freshnessDays }))?.payload as ReadPage | undefined) ?? (cost === undefined ? undefined : readFresh(cost, url));
   // A rival's own pages that read, found as research finds it (D56): its home page's links, then its sitemap.
   const ownPagesRead = async (domain: string): Promise<ReadPage[]> => {
@@ -183,10 +182,7 @@ export async function researchHeld(siteId: string, rows: readonly WeekRow[], now
       if (!questions.some((held) => stemKey(held, locale.language) === stemKey(asked, locale.language) || alikeHeadings(held, asked))) questions.push(asked);
     }
     const answered = (question: string) => pages.some((page) => [...(page.headings ?? []), page.text].some((text) => holds(words(question), text)));
-    const figured = (sentence: string) => {
-      const years = [...sentence.matchAll(YEAR_RE)].map((match) => Number(match[0]));
-      return /\d/.test(sentence.replace(YEAR_RE, "")) && years.every((year) => year >= oldest) && [...words(sentence)].some((word) => topic.has(word));
-    };
+    const figured = (sentence: string) => /\d/.test(sentence.replace(YEAR_RE, "")) && [...words(sentence)].some((word) => topic.has(word));
     return {
       R: pages.length,
       Q: questions.filter(answered).length,

@@ -10,7 +10,7 @@
 - no_invented_test: Never say the page's claims were tested, trialled or benchmarked.
 - no_invented_provenance: Never invent a case study.
 - traceable_numerals: Write no number of 10 or more that `pack` or the target search do not contain; a year is not a number for this rule.
-- first_block_answers: `answer` is the page's short answer: one paragraph of 40 to 60 words that answers the target plainly — write 45 to 55, in two or three sentences, and count them: outside 40 to 60 the page is stopped.
+- first_block_answers: `answer` is the page's short answer: one paragraph of 40 to 60 words that answers the target plainly — write 45 to 55, in two or three sentences, and count them.
 - required_blocks: `takeaways`: 3 to 5 key takeaways, one sentence each. `closing`: one line that points the reader to the one action this page's reader should take, linking the page in `pack.links` where they take it.
 - no_placeholder_cell: A table cell is never a blank, "not stated", "not linked", "n/a", "unknown" or any other words that say a value is missing: where a fact is missing for one product, leave that row out for every product, or leave that product out.
 - title: in `titleRules`
