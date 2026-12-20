@@ -3,44 +3,20 @@
 // No expiry, so a mail found a year later can still be switched off.
 // Applied on arrival, not by a button: a prefetch that over-stops follow-up costs nothing (`first-page` is unstoppable), a button can cost the only way out.
 // The key is `keyFor` a label no other token uses.
-import { macFor, macMatches } from "@/lib/crypto/keys";
+import { readToken, signToken } from "@/lib/crypto/keys";
 import { normaliseAddress, suppressAddress } from "./suppress";
 
 const HKDF_INFO = "reachkit/opt-out-token/v1";
-const SEPARATOR = ".";
-
-function base64url(value: Buffer | string): string {
-  return Buffer.from(value).toString("base64url");
-}
-
-function macOf(payload: string): Buffer {
-  return macFor(HKDF_INFO, payload);
-}
 
 /** Signed on the normalised address, so a mixed-case address is the same person. */
 export function optOutTokenFor(email: string): string {
-  const payload = normaliseAddress(email);
-  return `${base64url(payload)}${SEPARATOR}${base64url(macOf(payload))}`;
+  return signToken(HKDF_INFO, normaliseAddress(email));
 }
 
 /** Pure: verifies the signature and returns the address, so the format is assertable without a database. */
 export function readOptOutToken(token: string): { email: string } | { error: "invalid" } {
-  const parts = token.split(SEPARATOR);
-  if (parts.length !== 2) return { error: "invalid" };
-  const [encodedPayload, encodedMac] = parts as [string, string];
-
-  let payload: string;
-  let mac: Buffer;
-  try {
-    payload = Buffer.from(encodedPayload, "base64url").toString("utf8");
-    mac = Buffer.from(encodedMac, "base64url");
-  } catch {
-    return { error: "invalid" };
-  }
-
-  if (!macMatches(HKDF_INFO, payload, mac)) return { error: "invalid" };
-  if (payload === "") return { error: "invalid" };
-  return { email: payload };
+  const email = readToken(HKDF_INFO, token);
+  return email === null ? { error: "invalid" } : { email };
 }
 
 /** The only writer, idempotent on the suppression's primary key. `'unavailable'` is not "invalid link": our store being down is not the reader's fault. */

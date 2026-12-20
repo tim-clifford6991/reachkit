@@ -3,28 +3,18 @@
 // No expiry, so a link never stops working. Reading is pure, so a scanner's prefetch switches nothing off; `applyUnsubscribeToken`,
 // reached by the page's button and RFC 8058's POST, is the only writer and is idempotent.
 // The key is `keyFor` a label no other token uses.
-import { macFor, macMatches } from "@/lib/crypto/keys";
+import { readToken, signToken } from "@/lib/crypto/keys";
 import { TOGGLABLE_KINDS, setNotifyPref, type NotifyKind } from "./index";
 
 const HKDF_INFO = "reachkit/unsubscribe-token/v1";
-const SEPARATOR = ".";
-
-function base64url(value: Buffer | string): string {
-  return Buffer.from(value).toString("base64url");
-}
 
 function payloadOf(a: { userId: string; kind: NotifyKind }): string {
   // A uuid and a fixed word cannot contain the separator, so no escaping is needed.
   return `${a.userId}:${a.kind}`;
 }
 
-function macOf(payload: string): Buffer {
-  return macFor(HKDF_INFO, payload);
-}
-
 export function unsubscribeTokenFor(a: { userId: string; kind: NotifyKind }): string {
-  const payload = payloadOf(a);
-  return `${base64url(payload)}${SEPARATOR}${base64url(macOf(payload))}`;
+  return signToken(HKDF_INFO, payloadOf(a));
 }
 
 function isNotifyKind(value: string): value is NotifyKind {
@@ -35,20 +25,8 @@ function isNotifyKind(value: string): value is NotifyKind {
 export function readUnsubscribeToken(
   token: string
 ): { userId: string; kind: NotifyKind } | { error: "invalid" } {
-  const parts = token.split(SEPARATOR);
-  if (parts.length !== 2) return { error: "invalid" };
-  const [encodedPayload, encodedMac] = parts as [string, string];
-
-  let payload: string;
-  let mac: Buffer;
-  try {
-    payload = Buffer.from(encodedPayload, "base64url").toString("utf8");
-    mac = Buffer.from(encodedMac, "base64url");
-  } catch {
-    return { error: "invalid" };
-  }
-
-  if (!macMatches(HKDF_INFO, payload, mac)) return { error: "invalid" };
+  const payload = readToken(HKDF_INFO, token);
+  if (payload === null) return { error: "invalid" };
 
   const separator = payload.lastIndexOf(":");
   if (separator <= 0) return { error: "invalid" };
