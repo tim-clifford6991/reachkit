@@ -69,7 +69,7 @@
 // their screen; a fabricated zero would be worse still, because a zero is a
 // claim (`measuredZero`) and this product does not make claims it has not
 // measured.
-import { OVERVIEW_TRAILING_WEEKS, RATIO_UNLOCK, SUPPLY_SHORT_BELOW } from "@/lib/config/constants";
+import { RATIO_UNLOCK, SUPPLY_SHORT_BELOW } from "@/lib/config/constants";
 import { now as clock } from "@/lib/config/now";
 import { dbAdmin } from "@/lib/db";
 // Imported by file rather than through `@/lib/market/changes`: the barrel
@@ -85,9 +85,9 @@ import { shownReading, shownScore } from "@/lib/scan/shown-score";
 import { shownLimitingOf } from "@/lib/measure/verdict";
 import {
   nextDueOn,
-  previousWeekStart,
   readWeekScans,
   weekStartFor,
+  windowWeeks,
   type WeekReport,
   type WindowScan,
 } from "@/lib/scan/weekly";
@@ -520,18 +520,6 @@ async function waitingItems(siteId: string): Promise<readonly WaitingItem[]> {
   }));
 }
 
-/** The trailing window's Mondays, oldest first, in the site's own zone.
- *  `OVERVIEW_TRAILING_WEEKS` of them — the same window the chart draws and
- *  the AI tile counts over, so the screen's two readings can never mean
- *  different weeks. */
-function windowWeeks(now: Date, timeZone: string): string[] {
-  const weeks: string[] = [weekStartFor({ at: now, zone: timeZone })];
-  for (let back = 1; back < OVERVIEW_TRAILING_WEEKS; back += 1) {
-    weeks.unshift(previousWeekStart(weeks[0] as string));
-  }
-  return weeks;
-}
-
 /** A `week_start` as the instant a surface states it at. Midday UTC, so a
  *  Monday rendered in a zone either side of it is still that Monday. */
 function mondayOf(weekStart: string): Date {
@@ -861,7 +849,7 @@ async function rivalFacts(a: {
  */
 export async function readOverviewFacts(site: OverviewSite): Promise<OverviewFacts> {
   // This surface's one clock read, through the seam every surface reads
-  // (issue #305). `windowWeeks` below ends the trailing window at this
+  // (issue #305). `windowWeeks` ends the trailing window at this
   // instant, so freezing it is what lets the sweep photograph this screen:
   // the seed writes its measured weeks against the same value, and the two
   // halves cannot drift apart on a Monday.
