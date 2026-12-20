@@ -1,4 +1,4 @@
-// SPEC §7 *A live page changes three ways only*: an older live page gains one sentence linking a newer page. Code copies
+// SPEC §7 *A live page changes four ways only*: an older live page gains one sentence linking a newer page. Code copies
 // the live version, one small call writes the sentence, code puts it at the end of the section it names, and the version
 // enters review undated, as a fact's correction does. A reply that is not that sentence writes no version.
 import { z } from "zod";
@@ -16,7 +16,7 @@ import type { Actor } from "@/lib/publish/types";
 import { DRAFT_POLICY_VERSION } from "./cost";
 import { waitingVersion } from "./edit-live";
 import { linkTextProblem } from "./links/text";
-import { checkStoredAt0, siteSets, stoppedBy, type RecheckWorld } from "./recheck";
+import { siteSets, versionAt0, type RecheckWorld } from "./recheck";
 import { hasLink, linksOf, renderOf, splitSentences } from "./rules/text";
 import { generateStore } from "./store";
 
@@ -136,14 +136,12 @@ async function addLink(a: { siteId: string; now: Date; row: Opportunity; scanId:
     if (reply === null) return (log(a.siteId, a.row, "no_answer"), null);
     const refused = refusedReply(reply, body, link.url);
     if (refused !== null) return ended(refused);
-    const body_md = withSentence(body, reply), world = { ...a.sets, opportunity, now: a.now }, unjudged = { ...live.draft, rule_failures: null, hard_rule_attempts: 0 };
-    const checked = await checkStoredAt0(unjudged, body_md, world);
-    if (checked.kind !== "checked") return ended(checked.reason);
+    const body_md = withSentence(body, reply), judged = await versionAt0(live.draft, body, body_md, { ...a.sets, opportunity, now: a.now });
+    if ("reason" in judged) return ended(judged.reason);
+    const { checked } = judged;
     // The verdict is on the battery's mended copy, so a sentence the mending cut was never judged.
     if (!(checked.patch.body_md ?? "").includes(reply.sentence.trim())) return ended("repair");
-    const stops = stoppedBy(checked), before = stops.length === 0 ? null : await checkStoredAt0(unjudged, body, world);
-    const added = stops.filter((rule) => before?.kind !== "checked" || !stoppedBy(before).includes(rule));
-    if (added.length > 0) return ended(`rules:${added.join(",")}`);
+    if (judged.added.length > 0) return ended(`rules:${judged.added.join(",")}`);
     const links = [...(Array.isArray(meta.links) ? meta.links : []), { url: link.url, label: link.title, source: "known", why: { kind: "newer" } }];
     const draftId = await store.insertDraft({
       site_id: a.siteId, opportunity_id: a.row.id, state: "generating", title: live.draft.title, body_md, grounded_fact: live.draft.grounded_fact, attribution: live.draft.attribution, scheduled_for: null, cost_cents: cost.spentCents(),

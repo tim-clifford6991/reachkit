@@ -150,11 +150,13 @@ export function withoutGoneLinks(
   }
 
   let out = markdown;
-  for (const edit of edits.sort((x, y) => y.from - x.from)) out = out.slice(0, edit.from) + edit.text + out.slice(edit.to);
+  // A block that goes takes its own line break, and a blank line only where it stood, so no other byte of the page moves.
+  for (const edit of edits.sort((x, y) => y.from - x.from)) {
+    const before = out.slice(0, edit.from), after = out.slice(edit.to);
+    out = before + edit.text + (edit.text !== "" ? after : after.replace(before.endsWith("\n\n") ? /^\n+/ : /^\n/, ""));
+  }
   // An emptied sources list at the end of the page takes its heading too.
-  out = out
-    .replace(/\n{3,}/g, "\n\n")
-    .replace(/(?:\n|^)[ \t]*#{1,6}[ \t]+[^\n]*\s*$/, (tail) => (edits.some((edit) => edit.text === "") ? "\n" : tail));
+  out = out.replace(/(?:\n|^)[ \t]*#{1,6}[ \t]+[^\n]*\s*$/, (tail) => (edits.some((edit) => edit.text === "") ? "\n" : tail));
   return { markdown: out, removed };
 }
 
