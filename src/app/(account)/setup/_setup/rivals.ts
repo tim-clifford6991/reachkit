@@ -75,6 +75,7 @@ export async function seekRivals(a: {
     const category = a.category?.trim() ?? "";
     const given = initialSetupState({ domain, report });
     const state = category === "" ? given : onMarketStated(given, category);
+    const stated = state.market.state === "stated" ? state.market.category : null;
 
     const scanId = await claimFor({ siteId: progress.siteId, domain });
     const spend: Spend =
@@ -109,7 +110,7 @@ export async function seekRivals(a: {
       const concluded = await concludeAtSetup({
         siteId: progress.siteId,
         domain,
-        stated: category === "" ? null : category,
+        stated,
         spend,
         at: a.at,
       }).catch((error: unknown) => {
@@ -121,7 +122,7 @@ export async function seekRivals(a: {
           candidates: concluded.rivals.map((rival) => rival.domain),
           reasons: Object.fromEntries(concluded.rivals.map((rival) => [rival.domain, rival.reason])),
           market:
-            category === "" ? { category: concluded.category, reason: concluded.categoryReason } : null,
+            stated === null ? { category: concluded.category, reason: concluded.categoryReason } : null,
         };
       }
     }
