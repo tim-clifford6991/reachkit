@@ -8,7 +8,7 @@
 // One tick asks the engine which sites are due — the site's own local
 // Monday at its own due hour, active access, a stated zone, and no
 // measurement stamped for the week it is in — and sends each on as an
-// event keyed `weekly:{site}:{week}` to a run of its own, one at a time per
+// event keyed `weekly:{site}:{week}:{hour}` to a run of its own, one at a time per
 // site and five in all, so a slow site never starves the rest of Monday and
 // no zone-hour is one invocation's step budget. The selection is the engine's and not this file's: three of its
 // four predicates are database questions, and a job body reaches no
@@ -29,6 +29,7 @@ import { withDbLane } from "@/lib/db/rest";
 import { parseDomain } from "@/lib/scan/domain";
 import { killSwitchEngaged } from "./kill-switch";
 import { sendSubjects, settle } from "./fan-out";
+import { tickHour } from "./site-clock";
 import type { JobDefinition, JobInput, Outcome } from "./types";
 
 /** The hourly tick ADR-060 requires — every hour, in every zone at once, at
@@ -92,6 +93,12 @@ export async function sendAgain(a: { scanId: string; siteId: string; domain: str
   await sendSubjectEvents("weekly/refresh", [{ key: `again:${a.siteId}:${a.scanId}`, data: { siteId: a.siteId, domain: a.domain, first: true, again: true }, ...(a.at === undefined ? {} : { at: a.at }) }]);
 }
 
+/** A due site's event: the tick's hour is in the key, so a week released by a failed pass is taken again on the next tick
+ *  rather than dropped as a seen id; the claim, not the key, keeps one measurement a week. */
+export function weekEvent(site: Awaited<ReturnType<typeof weeklyDueSites>>[number], now: Date) {
+  return { key: `weekly:${site.siteId}:${site.weekStart}:${tickHour(now).toISOString()}`, data: { ...site, at: now.toISOString() } };
+}
+
 export const weeklyRefresh: JobDefinition = {
   id: "weekly/refresh",
   trigger: { kind: "cron", cron: WEEKLY_TICK_CRON },
@@ -108,11 +115,7 @@ export const weeklyRefresh: JobDefinition = {
     const due = step === undefined || found.length === 0 ? found : await step("due", () => weeklyDueSites(input.now));
     if (due.length === 0) return { outcome: "skipped", subjectId: null, reason: "not-due" };
 
-    const results = await sendSubjects(
-      input,
-      due.map((site) => ({ key: `weekly:${site.siteId}:${site.weekStart}`, data: { ...site, at: input.now.toISOString() } })),
-      weeklySite
-    );
+    const results = await sendSubjects(input, due.map((site) => weekEvent(site, input.now)), weeklySite);
     return settle(results, null);
   },
 };
