@@ -24,7 +24,10 @@ export interface RetentionStore {
   siteOf(userId: string): Promise<RetentionSite | null>;
   /** The latest page that went live, offline once taken down or once hosted serving stopped at `now`; `null` where none. */
   lastPage(userId: string, now: Date): Promise<WinbackPage | null>;
-  stampAccount(userId: string, column: AccountStamp, at: Date): Promise<void>;
+  /** Sets `column` to `at` where it is unset, or older than `before`; true only for the run that set it. */
+  claimAccount(userId: string, column: AccountStamp, at: Date, before?: Date): Promise<boolean>;
+  /** Clears `column` while it still holds this run's `at`. */
+  releaseAccount(userId: string, column: AccountStamp, at: Date): Promise<void>;
   /** A sign-in or an /app visit. Writes only when the stored value is stale. */
   recordSeen(userId: string, at: Date): Promise<void>;
 }
@@ -40,6 +43,7 @@ interface Query<T> extends PromiseLike<Result<T>> {
   gte(column: string, value: unknown): Query<T>;
   is(column: string, value: null): Query<T>;
   not(column: string, operator: string, value: unknown): Query<T>;
+  or(filters: string): Query<T>;
   order(column: string, options: { ascending: boolean }): Query<T>;
   limit(n: number): Query<T>;
 }
@@ -153,8 +157,14 @@ export function supabaseRetentionStore(): RetentionStore {
       };
     },
 
-    async stampAccount(userId, column, at) {
-      await rows(users().update({ [column]: at.toISOString() }).eq("id", userId), `stamp ${column}`);
+    async claimAccount(userId, column, at, before) {
+      const claim = users().update({ [column]: at.toISOString() }).eq("id", userId);
+      const guarded = before === undefined ? claim.is(column, null) : claim.or(`${column}.is.null,${column}.lt."${before.toISOString()}"`);
+      return (await rows(guarded.select("id"), `claim ${column}`)).length > 0;
+    },
+
+    async releaseAccount(userId, column, at) {
+      await rows(users().update({ [column]: null }).eq("id", userId).eq(column, at.toISOString()), `release ${column}`);
     },
 
     async recordSeen(userId, at) {

@@ -124,6 +124,18 @@ export function memoryStore(state: MemoryState): LeadStore {
       return { ok: true };
     },
 
+    async claimDeadlineMail(lead, mail, at) {
+      const row = find(lead.id);
+      if (row === undefined || row.deadline_mails[mail] !== undefined) return { ok: true, claimed: false };
+      state.leads = state.leads.map((each) => (each.id === lead.id ? { ...each, deadline_mails: { ...lead.deadline_mails, [mail]: at } } : each));
+      return { ok: true, claimed: true };
+    },
+
+    async releaseDeadlineMail(lead, mail, at) {
+      state.leads = state.leads.map((each) => (each.id === lead.id && each.deadline_mails[mail] === at ? { ...each, deadline_mails: lead.deadline_mails } : each));
+      return { ok: true };
+    },
+
     async leadsInSequenceState(states: readonly (SequenceState | null)[]) {
       if (state.failLeadRead) return { ok: false };
       return { ok: true, leads: state.leads.filter((lead) => states.includes(lead.sequence_state)) };

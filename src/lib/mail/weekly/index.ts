@@ -1,5 +1,5 @@
 // BUILD §12, §11 — the occasion of the Monday digest, once per `(site_id, week_start)`, stamped as `scans.digest_sent_at` on the week's row.
-// Stamped only where the seam accepted the mail. A measured week is never offered again, so a refusal the customer did not choose is told to the owner.
+// Claimed directly before the send and given back on a refusal. A measured week is never offered again, so a refusal the customer did not choose is told to the owner.
 // An unmeasured week still sends, saying so, with the next due date (SPEC §8). No row means no key, so nothing is sent, nor for `not_owed`
 // (access ended). A partial week names the sections it missed (REQ-064 c4).
 // Composed from stored figures, never re-measured, so the mail reports the week it announces.
@@ -31,6 +31,7 @@ import { formatMailClock, formatMailDayMonth } from "../blocks/format";
 import { unsubscribeTokenFor } from "../notifications/unsubscribe";
 import type { MeasurementState } from "../shell/compose";
 import { tellOwner } from "../ops/incident";
+import { sendOnce } from "../once";
 import { sendEmail } from "../send";
 import {
   buildWeekly,
@@ -139,32 +140,36 @@ export async function sendWeeklyDigest(a: {
 
   // The footer's ways out: pause every page, the mail settings, and this mail's unsubscribe, which an inbox can press too.
   const unsubscribe = encodeURIComponent(unsubscribeTokenFor({ userId: recipient.userId, kind: "weekly" }));
-  const result = await sendEmail({
+  const at = now.toISOString();
+  const result = await sendOnce({
     kind: "weekly",
-    to: recipient.email,
-    event: `${a.siteId}/${a.weekStart}`,
-    userId: recipient.userId,
-    subject: mail.subject,
-    ...(mail.subjectVars === undefined ? {} : { subjectVars: mail.subjectVars }),
-    preheader: mail.preheader,
-    blocks: mail.blocks,
-    reason: mail.reason,
-    measurement,
-    footerLinks: [
-      { label: "mail.weekly.footer.pause", href: appHref(`/pause/${encodeURIComponent(pauseTokenFor(a.siteId))}`) },
-      { label: "mail.weekly.footer.settings", href: appHref("/app/settings/pages#mail") },
-    ],
-    optOut: { href: appHref(`/unsubscribe/${unsubscribe}`), oneClickHref: appHref(`/api/unsubscribe/${unsubscribe}`), mechanism: "unsubscribe" },
+    subjectId: week.id,
+    claim: async () => (await moveStamp(week.id, null, at)) > 0,
+    release: async () => void (await moveStamp(week.id, at, null)),
+    send: () => sendEmail({
+      kind: "weekly",
+      to: recipient.email,
+      event: `${a.siteId}/${a.weekStart}`,
+      userId: recipient.userId,
+      subject: mail.subject,
+      ...(mail.subjectVars === undefined ? {} : { subjectVars: mail.subjectVars }),
+      preheader: mail.preheader,
+      blocks: mail.blocks,
+      reason: mail.reason,
+      measurement,
+      footerLinks: [
+        { label: "mail.weekly.footer.pause", href: appHref(`/pause/${encodeURIComponent(pauseTokenFor(a.siteId))}`) },
+        { label: "mail.weekly.footer.settings", href: appHref("/app/settings/pages#mail") },
+      ],
+      optOut: { href: appHref(`/unsubscribe/${unsubscribe}`), oneClickHref: appHref(`/api/unsubscribe/${unsubscribe}`), mechanism: "unsubscribe" },
+    }),
   });
 
-  if (!result.sent) {
-    // The week is not offered again, so a lost mail is told; the customer's own switch or suppression is not a loss.
-    if (result.reason !== "preference-off" && result.reason !== "suppressed") await tellOwner("mail-unsent", [`weekly:${result.reason} ${recipient.domain}`]);
-    return { sent: false, reason: result.reason === "not-composable" ? "not-composable" : "mail" };
-  }
-
-  await stampSent(week.id, now);
-  return { sent: true, id: result.id };
+  if (result.sent) return { sent: true, id: result.id };
+  if (result.reason === "taken") return { sent: false, reason: "already-sent" };
+  // The week is not offered again, so a lost mail is told; the customer's own switch or suppression is not a loss.
+  if (result.reason !== "preference-off" && result.reason !== "suppressed") await tellOwner("mail-unsent", [`weekly:${result.reason} ${recipient.domain}`]);
+  return { sent: false, reason: result.reason === "not-composable" ? "not-composable" : "mail" };
 }
 
 type Connect = { host: string; href: string; text?: CopyKey };
@@ -483,15 +488,12 @@ async function readRecipient(
   };
 }
 
-/** The stamp, written after the seam accepted the mail and never before. */
-async function stampSent(scanId: string, at: Date): Promise<void> {
-  const { error } = await untyped()
-    .from<WeekRow>("scans")
-    .update({ digest_sent_at: at.toISOString() })
-    .eq("id", scanId);
-  if (error !== null) {
-    throw new Error(`sendWeeklyDigest: could not stamp the digest as sent: ${error.message}`);
-  }
+/** Sets the week's digest stamp to `to` while it holds `from`; how many rows changed. */
+async function moveStamp(scanId: string, from: string | null, to: string | null): Promise<number> {
+  const query = untyped().from<WeekRow>("scans").update({ digest_sent_at: to }).eq("id", scanId);
+  const { data, error } = await (from === null ? query.is("digest_sent_at", null) : query.eq("digest_sent_at", from)).select("id");
+  if (error !== null) throw new Error(`sendWeeklyDigest: the digest stamp: ${error.message}`);
+  return (data ?? []).length;
 }
 
 /** SPEC §8's one needs-you item: one `needs_attention` page whose cause is critical (owner O7), since listing all would be a
