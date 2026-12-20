@@ -158,11 +158,11 @@ export async function startedBetween(siteId: string, from: string, to: string): 
  *  a first day was not owed. And, `again`, a day the generator left with no page, a harm stop's too, before a newer
  *  commit (a weekly pass's or a re-plan's that changed the week), decided once more against that week, or whose waiting page a newer
  *  standard set aside, under that standard's own key, or else re-sent once under `retry`. Throws when unreadable. */
-export async function missedDays<T extends DraftDay & { readonly hour?: Date }>(days: readonly T[]): Promise<readonly (T & { again?: true; rewrite?: string })[]> {
+export async function missedDays<T extends DraftDay & { readonly hour?: Date }>(days: readonly T[]): Promise<readonly (T & { again?: true; rewrite?: string; pending?: true })[]> {
   if (days.length === 0) return [];
   const store = draftDays();
   const decided = new Map((await store.decidedOn(days)).map((day) => [`${day.siteId}/${day.publishDate}`, day]));
-  const missed: (T & { again?: true; rewrite?: string })[] = [];
+  const missed: (T & { again?: true; rewrite?: string; pending?: true })[] = [];
   for (const day of days) {
     const kept = decided.get(`${day.siteId}/${day.publishDate}`);
     if (kept === undefined) {
@@ -171,7 +171,7 @@ export async function missedDays<T extends DraftDay & { readonly hour?: Date }>(
       missed.push({ ...day, again: true, rewrite: kept.ended.slice("no_page:".length) });
     } else if (kept.ended?.startsWith("no_page:generate:research_pending") === true) {
       // Research still on the queue measured nothing, so the open day is asked again and the next ask reads it at 0¢.
-      missed.push(day);
+      missed.push({ ...day, pending: true });
     } else if (kept.ended?.startsWith("no_page:generate:") && kept.decidedAt !== undefined) {
       const committed = (await store.committedAt?.(day.siteId)) ?? null;
       // Once, while the publish time is ahead: a newer commit, else the due hour's own run; a harm stop rests its topic, never the day.

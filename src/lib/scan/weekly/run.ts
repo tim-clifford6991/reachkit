@@ -90,7 +90,8 @@ export async function claimWeekly(a: WeeklyPass): Promise<WeeklyClaim | Refused>
 }
 
 /** The one pipeline on the claimed row. What a weekly pass buys — the standard queue, the `WEEK` cap, which stages degrade — is
- *  `TIER_PARAMETERS.weekly`'s. A retry measures on the same row, so its cap opens on what the dead attempt spent and its stored reads are served back. */
+ *  `TIER_PARAMETERS.weekly`'s. A retake measures on the same row, so its cap opens on what the dead attempt spent; only reads
+ *  cached since the week's start are served back, and the market and prompts are bought again. */
 export async function measureWeekly(a: WeeklyPass, claim: WeeklyClaim): Promise<{ status: ScanStatus; fundsRefused?: true }> {
   try {
     const { status, fundsRefused } = await runScan({

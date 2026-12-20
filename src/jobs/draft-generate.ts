@@ -25,9 +25,8 @@
 // row a run saved and then stopped on is written again the same way, once.
 //
 // **What makes a second delivery of one tick harmless** (issue 886). The
-// key: a re-sent `draft:{site}:{date}` is dropped by the platform, and a
-// second delivery of one is refused by the per-site run's idempotency. And
-// behind it, two things in the engine:
+// key: a second delivery of one is refused by the per-site run's
+// idempotency. And behind it, two things in the engine:
 //
 //   * **The day's page.** `generateDayPage()` asks first whether the site
 //     already holds a draft for the date, before the cost context is opened
@@ -76,10 +75,12 @@ function siteDay(data: JobInput["data"]): { siteId: string; publishDate: string;
 }
 
 /** The event a due day is sent as: the site's clock rides along, so its run can check the publish time. */
-export function dayEvent(site: Site, day: { publishDate: string; hour: Date; again?: true; rewrite?: string; first?: true }) {
-  // A day decided again, or a first page sent again, is a delivery of its own: the earlier key is still held by the platform.
+export function dayEvent(site: Site, day: { publishDate: string; hour: Date; again?: true; rewrite?: string; first?: true; pending?: true }, tick: Date = day.hour) {
+  // A day decided again, a first page sent again, or a day asked again each tick while its research is queued, is a delivery
+  // of its own: the earlier key is still held by the platform.
+  const sent = day.again ? `:again${day.rewrite === undefined ? "" : `:${day.rewrite}`}` : day.first ? ":first" : day.pending ? `:pending:${tick.toISOString()}` : "";
   return {
-    key: `draft:${site.siteId}:${day.publishDate}${day.again ? `:again${day.rewrite === undefined ? "" : `:${day.rewrite}`}` : day.first ? ":first" : ""}`,
+    key: `draft:${site.siteId}:${day.publishDate}${sent}`,
     data: { siteId: site.siteId, publishDate: day.publishDate, hour: day.hour.toISOString(), timeZone: site.timeZone, publishTime: site.publishTime, vetoHours: site.vetoHours, ...(day.again ? { again: true } : {}) },
   };
 }
@@ -186,7 +187,7 @@ export const draftGenerate: JobDefinition = {
       return unreadable ? { outcome: "degraded", subjectId: null, step: "days-unreadable" } : { outcome: "skipped", subjectId: null, reason: "not-due" };
     }
 
-    const sent = due.length === 0 ? [] : await sendSubjects(input, due.map((day) => dayEvent(day.site, day)), draftSite);
+    const sent = due.length === 0 ? [] : await sendSubjects(input, due.map((day) => dayEvent(day.site, day, hour)), draftSite);
     const settled = settle([...regenerated, ...sent], null);
     return unreadable && settled.outcome === "ran" ? { outcome: "degraded", subjectId: null, step: "days-unreadable" } : settled;
   },
