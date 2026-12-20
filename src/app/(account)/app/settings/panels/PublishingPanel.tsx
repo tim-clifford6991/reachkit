@@ -124,7 +124,7 @@ function Where(p: { destination: SettingsDestination; words: PublishingWords }):
           )}
           {d.health === "ok" ? null : <span className={HEALTH_BADGE[d.health]}>{w[d.copy.state]}</span>}
           <EditDialog label={label} lead={w["settings.publishing.where.same"]} testId="setting-destinations" words={w}>
-            {d.copy.line === null ? null : <p className={NOTE}>{w[d.copy.line]}</p>}
+            {d.copy.line === null ? null : <p className={NOTE}>{fill(w[d.copy.line], { host: d.hostname ?? "" })}</p>}
             {needsCredential(d.action) ? <ConnectDestination action={d.action} words={w} /> : null}
             {d.dns === null ? null : (
               <>

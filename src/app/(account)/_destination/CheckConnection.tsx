@@ -7,27 +7,9 @@
 // Function, one mapping from what it answered to the line the founder reads.
 // daisyUI in place — `btn`, `loading`, `alert` — and no wrapper around them.
 //
-// **Three answers stay three.** "Live", "waiting for DNS" and "nothing could
-// be asked" each have their own line, and the third is never drawn as the
-// second. A press inside the floor asked the vendor nothing: it draws the
-// recorded answer and a fresh DNS line, beside a line saying when that
-// answer was asked and when the founder may ask again, so an old answer is
-// never passed off as a new one, and a press is never answered by a countdown alone.
-//
-// **The wait counts down, and the button waits with it** (issue 840). A
-// press inside the floor starts a countdown to the moment the founder may
-// ask again; the button is disabled until it reaches zero, then the line
-// goes and the button comes back. "Nothing could be asked" says why: a
-// deployment with no verification bound is told apart from a vendor that did
-// not answer, and only the second tells the founder to try again.
-//
-// **Two steps, in order** (issue 856). The press asks public DNS first, and
-// its line comes first: found and pointing here, found and pointing
-// elsewhere (and where), or not yet. The domain list's line is the second
-// step. Where the vendor says live, the DNS line is not drawn: the
-// connection works, and a proxy's addresses are not worth a warning. A
-// deployment with no verification bound says so only as the second step,
-// in words that follow what the DNS step confirmed.
+// **One map** (`pressLines`), which Overview draws too: live alone; a vendor refusal alone, with the record it asks
+// for; else what public DNS found, then the one wait line or why nothing could be asked. A press inside the floor
+// counts down, the button waits with it, and the recorded answer is shown as old (issue 840).
 "use client";
 
 import type React from "react";
@@ -35,8 +17,10 @@ import { useEffect, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { PublicDns } from "@/lib/publish/destinations/hosted/dns-check";
+import type { TxtChallenge } from "@/lib/vendors/vercel/domains";
 import { formatTime } from "../app/_shell/format";
 import { checkConnection, type ConnectionCheck } from "./check-actions";
+import { CopyValue } from "./CnameRecord";
 import type { DestinationWords } from "./words";
 
 type Key = keyof DestinationWords;
@@ -44,13 +28,12 @@ type Key = keyof DestinationWords;
 const GOOD = "alert alert-success alert-soft text-sm";
 const WAITING = "alert alert-warning alert-soft text-sm";
 const NOT_ASKED = "alert alert-error alert-soft text-sm";
+const QUIET = "text-sm text-base-content/70";
 
-/** The press and its two answers about the host, in the words of the screen that draws it. */
+/** The press and its live line, in the words of the screen that draws it. */
 export interface CheckKeys {
   button: Key;
   live: Key;
-  pending: Key;
-  pendingTitle?: Key;
   /** The press's mark, as the screen's board draws it; Settings' board draws none. */
   icon?: LucideIcon;
 }
@@ -58,62 +41,86 @@ export interface CheckKeys {
 const SETTINGS_KEYS: CheckKeys = {
   button: "settings.destination.check.button",
   live: "settings.destination.check.live",
-  pending: "settings.destination.check.pending-dns",
 };
 
-/** The line for an answer, or `null` where there is nothing to say here —
- *  `no_host` is an account whose Settings card is redrawn without this
- *  block. `id` names the outcome for the suites, never for the founder. */
-function answerLine(answer: ConnectionCheck, words: CheckKeys): { key: Key; title?: Key; tone: string; id: string } | null {
-  switch (answer.outcome) {
-    case "asked":
-    case "too_soon":
-      if (answer.state === null) return null;
-      if (answer.state === "live") return { key: words.live, tone: GOOD, id: "live" };
-      // One line per answer: a record to fix or a lookup that failed says only that, and a record found is not "not found".
-      if (answer.dns?.state === "points_elsewhere" || answer.dns?.state === "unknown") return null;
-      return {
-        key: words.pending,
-        ...(words.pendingTitle && answer.dns?.state !== "points_here" ? { title: words.pendingTitle } : {}),
-        tone: WAITING,
-        id: "pending_dns",
-      };
-    case "could_not_ask":
-      if (answer.because === "no_answer") {
-        return { key: "settings.destination.check.could-not-ask", tone: NOT_ASKED, id: "could_not_ask" };
-      }
-      // Not set up on our side: the founder's part may already be done.
-      return answer.dns?.state === "points_here"
-        ? { key: "settings.destination.check.not-configured", tone: GOOD, id: "not_configured" }
-        : { key: "settings.destination.check.not-configured.unconfirmed", tone: WAITING, id: "not_configured" };
-    case "refused":
-      if (answer.because === "no_host") return null;
-      return { key: REFUSAL_COPY_KEY[answer.because], tone: NOT_ASKED, id: "refused" };
-  }
+/** One line of an answer; `id` names it for the suites, never for the founder. */
+export interface PressLine {
+  text: string;
+  tone: string;
+  id: string;
+  record?: TxtChallenge | null;
 }
 
-/** The first step's line: what public DNS said about the record, or `null`
- *  where the press did not reach it, or the vendor has said live. */
-function dnsLine(answer: ConnectionCheck, w: DestinationWords): { text: string; tone: string; id: PublicDns["state"] } | null {
-  if (answer.outcome === "refused" || answer.dns === null) return null;
-  if ((answer.outcome === "asked" || answer.outcome === "too_soon") && answer.state === "live") return null;
-  const dns = answer.dns;
+/** What public DNS said about the record. */
+function dnsLine(dns: PublicDns, w: DestinationWords): PressLine {
   switch (dns.state) {
     case "points_here":
       return { text: w["settings.destination.check.dns.points-here"], tone: GOOD, id: dns.state };
     case "points_elsewhere":
-      return {
-        text: fill(w["settings.destination.check.dns.points-elsewhere"], { target: dns.target }),
-        tone: WAITING,
-        id: dns.state,
-      };
+      return { text: fill(w["settings.destination.check.dns.points-elsewhere"], { target: dns.target }), tone: WAITING, id: dns.state };
+    case "proxied":
+      return { text: w["settings.destination.check.dns.proxied"], tone: WAITING, id: dns.state };
     case "not_yet":
-      // The pending answer already says nothing is there yet.
-      if ((answer.outcome === "asked" || answer.outcome === "too_soon") && answer.state !== null) return null;
       return { text: w["settings.destination.check.dns.not-yet"], tone: WAITING, id: dns.state };
     case "unknown":
       return { text: w["settings.destination.check.dns.unknown"], tone: NOT_ASKED, id: dns.state };
   }
+}
+
+/** Every line a press answers, in order, for setup, Settings and Overview alike, so one state reads one way everywhere:
+ *  live alone; a vendor refusal alone; else what DNS said, then the second step's word or the one wait line. */
+export function pressLines(answer: ConnectionCheck, w: DestinationWords, live: Key): PressLine[] {
+  if (answer.outcome === "refused") {
+    return answer.because === "no_host" ? [] : [{ text: w[REFUSAL_COPY_KEY[answer.because]], tone: NOT_ASKED, id: "refused" }];
+  }
+  if (answer.outcome !== "could_not_ask" && answer.state === "live") return [{ text: w[live], tone: GOOD, id: "live" }];
+  const hold = answer.outcome === "asked" ? answer.hold : undefined;
+  if (hold?.why === "in_use") {
+    const support = w["chrome.footer.contact.address"];
+    return [{ text: fill(w["settings.destination.check.refused.in-use"], { host: hold.host, support }), tone: NOT_ASKED, id: "in_use" }];
+  }
+  if (hold?.why === "challenge") return [{ text: w["settings.destination.check.refused.challenge"], tone: WAITING, id: "challenge", record: hold.record }];
+  const lines = answer.dns === null ? [] : [dnsLine(answer.dns, w)];
+  if (answer.outcome !== "could_not_ask") return [...lines, { text: w["settings.destination.check.wait"], tone: QUIET, id: "pending_dns" }];
+  // Not set up on our side: the founder's part may already be done, and pressing again changes nothing (issue 840).
+  if (answer.because === "no_answer") return [...lines, { text: w["settings.destination.check.could-not-ask"], tone: NOT_ASKED, id: "could_not_ask" }];
+  return answer.dns?.state === "points_here"
+    ? [...lines, { text: w["settings.destination.check.not-configured"], tone: GOOD, id: "not_configured" }]
+    : [...lines, { text: w["settings.destination.check.not-configured.unconfirmed"], tone: WAITING, id: "not_configured" }];
+}
+
+/** The lines as drawn, with the vendor's record to copy under a challenge. */
+export function PressAnswer(p: { lines: readonly PressLine[]; words: DestinationWords }): React.JSX.Element | null {
+  const w = p.words;
+  if (p.lines.length === 0) return null;
+  return (
+    <div className="flex min-w-0 flex-col gap-2" data-testid="check-connection-answer">
+      {p.lines.map((line) => (
+        <div key={line.id} role="status" className={`min-w-0 ${line.tone}`} data-line={line.id}>
+          <span className="flex min-w-0 flex-col gap-2">
+            {line.text}
+            {line.record == null ? null : (
+              <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3" data-testid="check-connection-record">
+                {[
+                  ["setup.destination.guide.field.type", line.record.type],
+                  ["setup.destination.guide.field.name", line.record.name],
+                  ["setup.destination.guide.field.value", line.record.value],
+                ].map(([label, value]) => (
+                  <div key={label} className="contents">
+                    <dt>{w[label as Key]}</dt>
+                    <dd className="min-w-0 font-mono break-all">{value}</dd>
+                    <dd>
+                      <CopyValue text={value!} field={w[label as Key]} words={w} />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 /** A press refused before the vendor was asked. §5's two label refusals are
@@ -193,8 +200,7 @@ export function CheckConnection(p: {
     }
   }
 
-  const line = answer === null ? null : answerLine(answer, keys);
-  const dns = answer === null ? null : dnsLine(answer, w);
+  const lines = answer === null ? [] : pressLines(answer, w, keys.live);
 
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="check-connection">
@@ -214,23 +220,7 @@ export function CheckConnection(p: {
         )}
         {w[keys.button]}
       </button>
-      {dns === null ? null : (
-        <div role="status" className={dns.tone} data-testid="check-connection-dns" data-dns={dns.id}>
-          {dns.text}
-        </div>
-      )}
-      {line === null ? null : (
-        <div role="status" className={line.tone} data-testid="check-connection-answer" data-outcome={line.id}>
-          {line.title === undefined ? (
-            w[line.key]
-          ) : (
-            <span>
-              <strong className="block">{w[line.title]}</strong>
-              {w[line.key]}
-            </span>
-          )}
-        </div>
-      )}
+      <PressAnswer lines={lines} words={w} />
       {!waiting || answer?.outcome !== "too_soon" ? null : (
         <div role="status" className="alert alert-soft text-sm" data-testid="check-connection-too-soon">
           {fill(w["settings.destination.check.too-soon"], {

@@ -38,12 +38,10 @@ const WEEK_LINES = [
   "setup.connect.week.3",
 ] as const satisfies readonly (keyof ConnectWords)[];
 
-/** The press and its two answers, in board Setup's words. */
+/** The press and its live line, in board Setup's words. */
 export const CHECK_KEYS: CheckKeys = {
   button: "setup.connect.check",
   live: "setup.connect.connected",
-  pending: "setup.connect.notfound",
-  pendingTitle: "setup.connect.notfound.title",
   icon: RefreshCcw,
 };
 
@@ -90,13 +88,9 @@ export function DnsCard(p: { record: DnsRecord; state?: HostnameState; name?: Re
                 <li key={step}>{w[step]}</li>
               ))}
             </ol>
-            {/* The provider's own steps, looked up from the address's nameservers. */}
-            <details className="collapse min-w-0">
-              <summary className="collapse-title link link-primary min-h-0 px-0 py-1">{w["setup.connect.steps.guide"]}</summary>
-              <div className="collapse-content min-w-0 px-0">
-                <CnameRecord record={p.record} send={false} {...(p.state === undefined ? {} : { state: p.state })} words={w} />
-              </div>
-            </details>
+            {/* The provider's own steps, looked up from the address's nameservers, open with the steps above. */}
+            <h3 className="font-semibold">{w["setup.connect.steps.guide"]}</h3>
+            <CnameRecord record={p.record} send={false} {...(p.state === undefined ? {} : { state: p.state })} words={w} />
             <SendSteps host={p.record.name} words={w} />
           </div>
         </details>

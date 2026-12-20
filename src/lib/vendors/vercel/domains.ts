@@ -40,7 +40,7 @@ const NOT_FOUND = 404;
  * `no_answer` covers every way the call did not complete.
  */
 export type DomainState =
-  | { ok: true; attached: true; verified: boolean }
+  | { ok: true; attached: true; verified: boolean; challenge: TxtChallenge | null }
   | { ok: false; because: "not_configured" | "elsewhere" | "no_answer" };
 
 /** Read per call and never held. The team is optional: a personal account's project needs none. */
@@ -68,10 +68,21 @@ function authorization(token: string): string {
   return `Bearer ${token}`;
 }
 
-/** A body without the field is `false`, which holds the customer at "waiting for DNS" rather than claiming a live page. */
-function verifiedIn(body: unknown): boolean {
-  if (typeof body !== "object" || body === null) return false;
-  return (body as { verified?: unknown }).verified === true;
+/** The record Vercel asks for to prove the address is the customer's: data to copy, never a sentence. */
+export interface TxtChallenge {
+  type: string;
+  name: string;
+  value: string;
+}
+
+/** A body without `verified` is `false`, which holds the customer at "waiting for DNS" rather than claiming a live page;
+ *  the challenge is the first `verification` entry with a name and a value, read from the same body. */
+function stateIn(body: unknown): { ok: true; attached: true; verified: boolean; challenge: TxtChallenge | null } {
+  const b = typeof body === "object" && body !== null ? (body as { verified?: unknown; verification?: unknown }) : {};
+  const entries = Array.isArray(b.verification) ? (b.verification as { type?: unknown; domain?: unknown; value?: unknown }[]) : [];
+  const first = entries.find((e) => typeof e?.type === "string" && typeof e.domain === "string" && typeof e.value === "string");
+  const challenge = first === undefined ? null : { type: String(first.type), name: String(first.domain), value: String(first.value) };
+  return { ok: true, attached: true, verified: b.verified === true, challenge };
 }
 
 function parseJson(text: string): unknown {
@@ -104,7 +115,7 @@ export async function addProjectDomain(hostname: string): Promise<DomainState> {
   if (!outcome.ok) return { ok: false, because: "no_answer" };
 
   if (outcome.status >= 200 && outcome.status < 300) {
-    return { ok: true, attached: true, verified: verifiedIn(parseJson(outcome.html)) };
+    return stateIn(parseJson(outcome.html));
   }
 
   // A conflict is our own project or another one; only the read can tell.
@@ -125,7 +136,7 @@ export async function projectDomainState(hostname: string): Promise<DomainState>
 
   if (!outcome.ok) return { ok: false, because: "no_answer" };
   if (outcome.status >= 200 && outcome.status < 300) {
-    return { ok: true, attached: true, verified: verifiedIn(parseJson(outcome.html)) };
+    return stateIn(parseJson(outcome.html));
   }
   // Not ours. After a conflict that means another project holds it, the one refusal a customer can act on.
   return { ok: false, because: "elsewhere" };

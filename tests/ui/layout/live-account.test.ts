@@ -371,7 +371,8 @@ describe(`connect state — ${unconnectedRoutes.length} route(s) × ${sweepWidth
             },
             headersFor(route)
           );
-          expect(drawn).toEqual({ connect: 1, record: 1, tiles: 0, when: 0 });
+          // The card's own record, and the provider guide's under "Help with this step".
+          expect(drawn).toEqual({ connect: 1, record: 2, tiles: 0, when: 0 });
           expect(offenders).toEqual([]);
         },
         PER_ROUTE_BROWSER_MS

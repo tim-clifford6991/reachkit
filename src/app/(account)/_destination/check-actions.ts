@@ -75,7 +75,7 @@ const SETTINGS_PATH = "/app/settings";
  * No member can hold a sentence; the screen chooses the line.
  */
 export type ConnectionCheck =
-  | { outcome: "asked"; state: Extract<HostnameCheck, { outcome: "asked" }>["state"]; dns: PublicDns | null }
+  | (Extract<HostnameCheck, { outcome: "asked" }> & { dns: PublicDns | null })
   | (Extract<HostnameCheck, { outcome: "too_soon" }> & { dns: PublicDns })
   | { outcome: "could_not_ask"; because: "not_configured" | "no_answer"; dns: PublicDns | null }
   | { outcome: "refused"; because: LabelRefusal | "address_unsaved" | "no_host" };

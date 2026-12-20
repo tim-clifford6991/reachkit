@@ -30,17 +30,32 @@ export const LINE_KEY = {
   cannot_publish: "publish.destination.line.cannot-publish",
 } as const satisfies Record<HealthReason, CopyKey>;
 
+/** A hosted row's own lines: a once-live host that is not `ok` has one sentence, whatever the reason (SPEC §5); a host
+ *  never live that the vendor refused, or whose secure page does not answer yet, is told so, never in WordPress words. */
+export const HOSTED_LINE_KEY = {
+  broken: "publish.destination.line.broken",
+  destination_rejected: "publish.destination.line.hosted-refused",
+  unreachable: "publish.destination.line.hosted-securing",
+} as const satisfies Record<string, CopyKey>;
+
+function lineFor(facts: DestinationFacts, reason: HealthReason): DestinationView["copy"]["line"] {
+  if (facts.kind !== "hosted") return LINE_KEY[reason];
+  if (facts.hostnameState === "live") return HOSTED_LINE_KEY.broken;
+  return reason === "destination_rejected" || reason === "unreachable" ? HOSTED_LINE_KEY[reason] : LINE_KEY[reason];
+}
+
 /** The one action offered. `cannot_publish` takes `reconnect_other_account`, never `reconnect`, which would change
- *  nothing (ADR-086 decision 2); waiting on DNS takes `set_dns`, as there is no credential to re-enter. */
+ *  nothing (ADR-086 decision 2); hosted and waiting on DNS take `set_dns`, as there is no credential to re-enter. */
 function actionFor(kind: DestinationKind, reason: HealthReason | null): DestinationAction {
   if (reason === null) return "none";
+  if (kind === "hosted") return "set_dns";
   switch (reason) {
     case "dns_unset":
     case "dns_elsewhere":
       return "set_dns";
     case "never_connected":
-      // Hosted needs a record; WordPress needs its first credential, so `connect`, not `reconnect`.
-      return kind === "hosted" ? "set_dns" : "connect";
+      // WordPress needs its first credential, so `connect`, not `reconnect`.
+      return "connect";
     case "cannot_publish":
       return "reconnect_other_account";
     default:
@@ -80,7 +95,7 @@ export function destinationView(facts: DestinationFacts): DestinationView {
     hostnameState,
     copy: {
       state: STATE_KEY[facts.health],
-      line: facts.health === "ok" || facts.reason === null ? null : LINE_KEY[facts.reason],
+      line: facts.health === "ok" || facts.reason === null ? null : lineFor(facts, facts.reason),
     },
   };
 }

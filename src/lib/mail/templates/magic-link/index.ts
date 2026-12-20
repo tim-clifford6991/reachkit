@@ -5,7 +5,7 @@ import type { PlanPrice } from "@/lib/account/billing";
 import { euros } from "@/lib/account/offer/launch";
 import { OFFER_PLACES, WEEK_PLAN } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
-import type { FactRow, MailBlock } from "../../blocks/types";
+import type { CopyVars, FactRow, MailBlock } from "../../blocks/types";
 
 const SUBJECT = "mail.magicLink.subject" satisfies CopyKey;
 const HEADING = "mail.magicLink.heading" satisfies CopyKey;
@@ -24,6 +24,7 @@ const FOUNDER_PLACE = "mail.founder.paid.place" satisfies CopyKey;
 
 export interface AccountMail {
   readonly subject: CopyKey;
+  readonly subjectVars?: CopyVars;
   /** The inbox line after the subject; absent only where its sentence waits on review. */
   readonly preheader?: CopyKey;
   readonly blocks: readonly MailBlock[];

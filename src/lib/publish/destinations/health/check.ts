@@ -5,6 +5,7 @@
 import { hostFor } from "../hosted/label";
 import { siteEdgeOf, syncHostname } from "../hosted/hostname";
 import { checkPublicDns } from "../hosted/dns-check";
+import { httpsRead } from "../hosted/https-read";
 import { publishDb } from "../../db";
 import type { DestinationHealth, HealthReason } from "../../types";
 import { NoConfigError, withConfig } from "../config";
@@ -33,24 +34,32 @@ async function siteDomain(siteId: string): Promise<string | null> {
   return data.domain;
 }
 
-/** The hosted destination's state. Only a live host whose record points here is `ok`; a live one whose record moved keeps
- *  serving but holds new pages. A record pointing somewhere else is "elsewhere"; one still being verified, or none yet, is
- *  "not seen yet". A resolver that did not answer leaves a live host's health as it stood.
- *  The name is the customer's chosen host off the row, else the default label, never an empty first label.
- *  The host is attached to the project again here, throttled by `syncHostname`, so a save made while the vendor was down
- *  is repaired. No domain yet is `never_connected`, nobody's DNS failure. */
+/** The hosted destination's state. A live host keeps serving (SPEC §5) and is `ok` while its page answers over HTTPS; a
+ *  record gone or pointing elsewhere, or two missed reads, hold new pages. A host never live waits on its record, on the
+ *  vendor's refusal (`destination_rejected`), or on a secure page not answering yet (`unreachable`). What could not be
+ *  asked leaves the health as it stood. No domain yet is `never_connected`, nobody's DNS failure. The host is attached
+ *  again here, throttled by `syncHostname`, so a save made while the vendor was down is repaired. */
 async function hostedHealth(row: DestinationRecord): Promise<{ health: DestinationHealth; reason: HealthReason | null }> {
   const domain = await siteDomain(row.site_id);
   if (domain === null || domain.trim() === "") {
     return { health: "expired", reason: "never_connected" };
   }
   const host = row.hostname ?? hostFor({ label: null, domain });
-  // Whether or not it resolves, as a certificate needs the host on the project first; throttled inside `syncHostname`.
-  const state = await syncHostname({ destinationId: row.id, hostname: host });
+  const stood = { health: row.health, reason: row.health_reason };
+  const synced = await syncHostname({ destinationId: row.id, hostname: host });
   const dns = await checkPublicDns({ hostname: host, edge: await siteEdgeOf(row.site_id) });
-  if (state === "live" && dns.state === "points_here") return { health: "ok", reason: null };
-  if (dns.state === "unknown" && row.hostname_state === "live") return { health: row.health, reason: row.health_reason };
-  return { health: "expired", reason: dns.state === "points_elsewhere" ? "dns_elsewhere" : "dns_unset" };
+  // Once live stays live (SPEC §5): a fresh "waiting" for a proxied record is DNS and HTTPS's to judge here, not a break.
+  if (synced.state === "live" || row.hostname_state === "live") {
+    if (dns.state === "not_yet" || dns.state === "points_elsewhere") {
+      return { health: "expired", reason: dns.state === "not_yet" ? "dns_unset" : "dns_elsewhere" };
+    }
+    const https = synced.https ?? (await httpsRead(host));
+    return https === "unknown" ? stood : https === "pass" ? { health: "ok", reason: null } : { health: "expired", reason: "unreachable" };
+  }
+  if (synced.hold !== undefined) return { health: "expired", reason: synced.hold.why === "securing" ? "unreachable" : "destination_rejected" };
+  // An hour's throttle is not a fresh refusal or a fresh miss: the last answer stands until the vendor is asked again.
+  if (!synced.asked && dns.state === "points_here") return stood;
+  return { health: "expired", reason: dns.state === "points_elsewhere" || dns.state === "proxied" ? "dns_elsewhere" : "dns_unset" };
 }
 
 /** A credential-bearing destination's state. No credential is `never_connected`, `expired` not `error`, since the

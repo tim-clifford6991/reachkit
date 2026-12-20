@@ -12,14 +12,27 @@ import {
 import { env } from "@/lib/config/env";
 import { publishDb } from "../../db";
 import { invalidateHosted } from "./cache";
-import { addProjectDomain } from "@/lib/vendors/vercel/domains";
+import { addProjectDomain, type TxtChallenge } from "@/lib/vendors/vercel/domains";
 import { edgeForSite } from "../../setup/cards";
 import { checkPublicDns } from "./dns-check";
+import { httpsRead, type HttpsRead } from "./https-read";
 
 const HOUR_MS = 3_600_000;
 
 /** The domain list's word for a host: SPEC §5's two, "waiting for DNS" then "live". */
 export type HostnameState = "pending_dns" | "live";
+
+/** Why a host the vendor answered still waits: another project holds it, the vendor wants its TXT proof, or the record
+ *  points here and the secure page does not answer yet. */
+export type HostHold = { why: "in_use"; host: string } | { why: "challenge"; record: TxtChallenge } | { why: "securing" };
+
+/** One pass: the word, whether the vendor was asked, why a host it answered waits, and the HTTPS read if one was made. */
+export interface HostnameSync {
+  state: HostnameState;
+  asked: boolean;
+  hold?: HostHold;
+  https?: HttpsRead;
+}
 
 /** The rows read here; one select list per question, none naming `config`. */
 interface HostnameRow {
@@ -78,11 +91,11 @@ export async function syncHostname(a: {
   hostname: string;
   /** The clock, passed in so the throttle is decidable without waiting. */
   now?: Date;
-}): Promise<HostnameState> {
+}): Promise<HostnameSync> {
   const now = a.now ?? new Date();
   const row = await readHostnameCheck(a.destinationId);
   const recorded: HostnameState = row?.hostname_state ?? "pending_dns";
-  if (askedRecently(row?.hostname_checked_at ?? null, now)) return recorded;
+  if (askedRecently(row?.hostname_checked_at ?? null, now)) return { state: recorded, asked: false };
 
   // A `/setup` press that verified this host is already the vendor's answer, kept rather than lost to a second ask.
   const proof = { siteId: row?.site_id ?? "", since: dateOrNull(row?.created_at) };
@@ -96,22 +109,25 @@ export async function syncHostname(a: {
     state: answer.asked ? answer.state : null,
     at: now,
   });
-  return answer.asked ? answer.state : recorded;
+  return answer.asked ? { ...answer, asked: true } : { state: recorded, asked: false };
 }
 
 /** "Nothing was asked" kept apart from "waiting for DNS": a scheduled pass folds it, a founder's press reports it. */
-type VendorAnswer = { asked: true; state: HostnameState } | { asked: false };
+type VendorAnswer = { asked: true; state: HostnameState; hold?: HostHold; https?: HttpsRead } | { asked: false };
 
-/** Attaches the host (idempotent, per `addProjectDomain`) and judges every host one way: attached and verified, then
- *  public DNS names `edgeForSite(...)`. The vendor's `verified` is ownership only, so the record is what proves the host. */
+/** Attaches the host (idempotent, per `addProjectDomain`) and judges every host one way: attached and verified, public
+ *  DNS names `edgeForSite(...)`, then its page answers over HTTPS. `verified` is ownership only, never the record. */
 async function askVendor(hostname: string, proof: { siteId: string; since: Date | null }): Promise<VendorAnswer> {
   const vendor = await addProjectDomain(hostname);
-  // "Could not ask" is no answer; `elsewhere` is one: another project holds the host.
-  if (!vendor.ok && vendor.because !== "elsewhere") return { asked: false };
-  if (!(vendor.ok && vendor.verified)) return { asked: true, state: "pending_dns" };
+  if (!vendor.ok) return vendor.because === "elsewhere" ? { asked: true, state: "pending_dns", hold: { why: "in_use", host: hostname } } : { asked: false };
+  // Only a challenge the customer can answer is a refusal; with no record to show, the record decides as before.
+  if (!vendor.verified) return { asked: true, state: "pending_dns", ...(vendor.challenge === null ? {} : { hold: { why: "challenge", record: vendor.challenge } }) };
   const dns = await checkPublicDns({ hostname, edge: edgeForSite({ edge: env.HOSTED_EDGE_CNAME_TARGET, ...proof }) });
   if (dns.state === "unknown") return { asked: false };
-  return { asked: true, state: dns.state === "points_here" ? "live" : "pending_dns" };
+  if (dns.state !== "points_here") return { asked: true, state: "pending_dns" };
+  const https = await httpsRead(hostname);
+  if (https === "unknown") return { asked: false };
+  return https === "pass" ? { asked: true, state: "live", https } : { asked: true, state: "pending_dns", hold: { why: "securing" }, https };
 }
 
 /** The record value this site is shown and judged by, from its hosted row's age; no row is a new connection. */
@@ -133,7 +149,7 @@ export async function siteEdgeOf(siteId: string): Promise<string> {
  *     it was asked, so an old answer is shown as old rather than not at all.
  */
 export type HostnameCheck =
-  | { outcome: "asked"; state: HostnameState }
+  | { outcome: "asked"; state: HostnameState; hold?: HostHold }
   | { outcome: "could_not_ask" }
   | {
       outcome: "too_soon";
@@ -204,7 +220,8 @@ export async function checkHostnameNow(a: {
   } else if (answer.asked && answer.state === "live") {
     verifiedAtSetup.set(`${a.siteId} ${a.hostname}`, now.getTime());
   }
-  return answer.asked ? { outcome: "asked", state: answer.state } : { outcome: "could_not_ask" };
+  if (!answer.asked) return { outcome: "could_not_ask" };
+  return { outcome: "asked", state: answer.state, ...(answer.hold === undefined ? {} : { hold: answer.hold }) };
 }
 
 /** The site's live hosted destination and its host, or `null` (WordPress, or setup not submitted). */
@@ -227,7 +244,7 @@ export async function hostedDestinationOf(
  *  host, and is it live yet". `null` with no hosted host; never checked reads `pending_dns`. */
 export async function hostedHostFor(
   siteId: string
-): Promise<{ hostname: string; state: HostnameState; checkedAt: Date | null; since: Date | null } | null> {
+): Promise<{ hostname: string; state: HostnameState; ok: boolean; checkedAt: Date | null; since: Date | null } | null> {
   const { data, error } = await publishDb()
     .from<
       HostnameRow & {
@@ -235,9 +252,10 @@ export async function hostedHostFor(
         hostname_state: HostnameState | null;
         hostname_checked_at: string | null;
         created_at: string | null;
+        health: string;
       }
     >("destinations")
-    .select("id, site_id, hostname, kind, hostname_state, hostname_checked_at, created_at")
+    .select("id, site_id, hostname, kind, hostname_state, hostname_checked_at, created_at, health")
     .eq("site_id", siteId)
     .eq("kind", "hosted")
     .is("deleted_at", null)
@@ -248,6 +266,7 @@ export async function hostedHostFor(
   return {
     hostname: row.hostname,
     state: row.hostname_state ?? "pending_dns",
+    ok: row.health === "ok",
     checkedAt: dateOrNull(row.hostname_checked_at),
     since: dateOrNull(row.created_at),
   };

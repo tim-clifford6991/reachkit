@@ -30,6 +30,7 @@ export type BreakageMail =
 
 interface SiteOwner {
   user_id: string;
+  domain: string | null;
 }
 
 interface OwnerRow {
@@ -45,10 +46,10 @@ async function lastSignedIn(userId: string): Promise<Date | null> {
 
 /** The customer's last sign-in, from Supabase Auth, with `users.first_signed_in_at` as the floor if that cannot be
  *  read. The last, not the first, since the rule is "has not signed in since it broke". */
-async function ownerOf(siteId: string): Promise<{ userId: string; email: string; lastSignInAt: Date | null } | null> {
+async function ownerOf(siteId: string): Promise<{ userId: string; email: string; domain: string; lastSignInAt: Date | null } | null> {
   const site = await publishDb()
     .from<SiteOwner>("sites")
-    .select("user_id")
+    .select("user_id, domain")
     .eq("id", siteId)
     .single();
   if (site.error !== null || site.data === null) return null;
@@ -66,6 +67,7 @@ async function ownerOf(siteId: string): Promise<{ userId: string; email: string;
   return {
     userId: site.data.user_id,
     email: owner.data.email,
+    domain: site.data.domain ?? "",
     lastSignInAt:
       first === null || (latest !== null && latest.getTime() > first.getTime()) ? latest ?? first : first,
   };
@@ -90,7 +92,7 @@ async function neverConnected(row: DestinationRecord): Promise<boolean> {
   return row.hostname_state !== "live" && !(await hasPublication(row.site_id));
 }
 
-type Occasion = Extract<BreakageMail, { due: true }> & { userId: string; brokeAt: string };
+type Occasion = Extract<BreakageMail, { due: true }> & { userId: string; brokeAt: string; host: string };
 
 async function occasionFor(siteId: string, now: Date): Promise<Occasion | null> {
   const rows = await liveDestinations(siteId);
@@ -116,6 +118,8 @@ async function occasionFor(siteId: string, now: Date): Promise<Occasion | null> 
     copy: "mail.account.destinationBroken.subject",
     userId: owner.userId,
     brokeAt: broken.health_changed_at,
+    // The host visitors cannot open: the hosted one, else the site's own address.
+    host: broken.hostname ?? owner.domain,
   };
 }
 
@@ -154,7 +158,7 @@ export async function sendBreakageMail(siteId: string, now: Date): Promise<Break
     // No working link, no send: the guard stays clear, so the next daily run asks again.
     const href = await pagesLink({ userId: due.userId, to: due.to });
     if (href === null) return { sent: false, reason: "no-link" };
-    const mail = buildDestinationBroken({ held: due.held, href, at: now });
+    const mail = buildDestinationBroken({ held: due.held, href, at: now, host: due.host });
     const result = await sendEmail({ kind: "account", to: due.to, event: `breakage/${due.destinationId}/${due.brokeAt}`, ...mail });
     if (!result.sent) return { sent: false, reason: "mail" };
     await markBreakageMailSent(due.destinationId, now);

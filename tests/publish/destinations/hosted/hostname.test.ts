@@ -13,7 +13,7 @@ const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 type Answer =
-  | { ok: true; attached: true; verified: boolean }
+  | { ok: true; attached: true; verified: boolean; challenge?: null }
   | { ok: false; because: "not_configured" | "elsewhere" | "no_answer" };
 
 const vendor = vi.hoisted(() => ({
@@ -23,6 +23,8 @@ const vendor = vi.hoisted(() => ({
 // The one record public DNS answers for the host: where it points.
 const cname = vi.hoisted(() => ({ target: "" }));
 vi.mock("node:dns", () => ({ default: { promises: { resolveCname: async () => [cname.target] } } }));
+// The secure page answers; what a miss does is `hostedHealth`'s, proven in the pull request.
+vi.mock("@/lib/publish/destinations/hosted/https-read", () => ({ httpsRead: async () => "pass" }));
 vi.mock("@/lib/vendors/vercel/domains", () => ({
   addProjectDomain: async (hostname: string) => {
     vendor.asked.push(hostname);
@@ -50,8 +52,8 @@ beforeEach(() => {
 const NOW = new Date("2026-09-12T12:00:00.000Z");
 const AGES_AGO = "2026-09-10T00:00:00.000Z";
 
-function sync(now: Date = NOW): Promise<"pending_dns" | "live"> {
-  return syncHostname({ destinationId: "dest-1", hostname: "blog.example.com", now });
+async function sync(now: Date = NOW): Promise<"pending_dns" | "live"> {
+  return (await syncHostname({ destinationId: "dest-1", hostname: "blog.example.com", now })).state;
 }
 
 function seedDestination(over: Record<string, unknown> = {}): void {

@@ -175,7 +175,7 @@ export interface OverviewModel {
   /** REQ-095's one statement, never two. Absent where the product has
    *  nothing to say about supply. */
   supply?: SupplyStatement;
-  /** The address to connect, or `null` once it is live. */
+  /** The address to connect, or a live one visitors cannot open; `null` while it works. */
   connect: AddressWaiting | null;
   /** At most two (§4.5: "up to two alerts"). */
   alerts: readonly Alert[];
@@ -193,6 +193,8 @@ export interface AddressWaiting {
   checkedAt: Date | null;
   /** When the hosted destination was made, the day the count starts. */
   since: Date | null;
+  /** Live once, and its last check found it broken: the one sentence, not the first-time steps. */
+  broken: boolean;
 }
 
 /** The page that went live last: the customer's own title for it, and the
