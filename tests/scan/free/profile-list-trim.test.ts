@@ -406,7 +406,7 @@ describe("a slow profile call is asked once more at half the stage, and the firs
   }, 30_000);
 
   it("slow twice: the stage clock still ends the market read, nothing is asked a third time, and the cap holds", async () => {
-    const { report, ledger, profiles } = await scanWithProfileDelays([15_000, 15_000]);
+    const { report, ledger, profiles } = await scanWithProfileDelays([30_000, 30_000]);
     expect(report.market.kind).toBe("unmeasured");
     expect(profileAt).toHaveLength(2);
     expect(profiles).toHaveLength(2);
