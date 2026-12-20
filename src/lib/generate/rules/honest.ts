@@ -9,22 +9,13 @@
 // anchored on the product it is the subject, and no rule here speaks.
 //
 // **What it says**, on a market comparison only. Favourable framing
-// is allowed: the business may lead the table and the verdict. Two things
-// are not —
-//
-//   1. *a comparison the business is not in*, a `required_blocks` warning
-//      (`business_row`). A table that names one of the
-//      site's rivals compares the market, and the business has a row (or a
-//      column) in it, beside the others, on the same criteria. A table that
-//      names no rival — the business's own plans, a list of steps — is not
-//      that comparison and is not read;
-//   2. *a self-ranked "#1 best"*, a `nothing_invented` stop. The page never ranks the business first
-//      by its own word: not "the best X" or "#1" in the title or a heading
-//      that names it, and not in a sentence or a table row that does.
-//
-// "Best fit for small teams" is a recommendation for a case and passes;
-// whether that case is one the knowledge base supports is the fit check's
-// question (`../claims/fit.ts`), not this rule's.
+// is allowed: the business may lead the table and the verdict. A comparison
+// the business is not in is a `required_blocks` warning (`business_row`). A
+// table that names one of the site's rivals compares the market, and the
+// business has a row (or a column) in it, beside the others, on the same
+// criteria. A table that names no rival — the business's own plans, a list
+// of steps — is not that comparison and is not read. A rank the page gives
+// the business by its own word is the fit check's (`../claims/fit.ts`).
 //
 // It decides nothing on any other type of page, and nothing where no brand
 // is recorded. Deterministic, no I/O. `HONESTY_INSTRUCTION` is the
@@ -32,7 +23,6 @@
 // beside the rule that enforces it. It is not a customer-visible string.
 import type { PageType } from "@/lib/opportunities/types";
 import { brandTokens, namesBrand } from "./brand";
-import { renderOf, sentencesOf } from "./text";
 import type { RuleFailure } from "./types";
 
 /** What the drafting prompts tell the model, per type. Model-facing only. */
@@ -55,8 +45,6 @@ export const HONESTY_INSTRUCTION: Readonly<Record<PageType, string>> = Object.fr
 });
 
 export interface HonestRowInputs {
-  /** The title as written — the first place a page ranks itself. */
-  title: string;
   markdown: string;
   businessName: string | null;
   domain: string;
@@ -66,31 +54,6 @@ export interface HonestRowInputs {
   /** The page's type. `null` where the page has none, and then nothing here
    *  decides. */
   pageType: PageType | null;
-}
-
-/** A rank the page gives by its own word, wherever it stands. */
-const RANK_RE = /#\s?1\b|\bno\.\s?1\b|\bnumber[- ]one\b|\b1st\b|\bbest overall\b|\btop[- ]ranked\b|\branked (?:first|top|highest)\b/i;
-/** "… is the best X" — but not "the best fit for …", which recommends the
- *  business for a case rather than ranking it. */
-const BEST_OF_RE = /\b(?:is|are|as|remains) the best\b(?! (?:fit|choice|option|pick|match|suited)\b)/i;
-/** A title or a heading is a claim about the whole page, so the bare word
- *  is enough there: "Best local SEO software: Acme". */
-const HEADLINE_RANK_RE = /\b(?:best|top|winner|leading)\b|^\s*#?1[.):]\s/i;
-
-const HEADING_LINE_RE = /^[ \t]*#{1,6}[ \t]+(.+)$/;
-
-/** Every heading's words, with a leading "1." kept — the rules' own
- *  renderer reads it as a list marker and drops it, and here it is the
- *  rank. */
-function rankedHeadingsOf(markdown: string): string[] {
-  return markdown
-    .split("\n")
-    .map((line) => HEADING_LINE_RE.exec(line)?.[1])
-    .filter((heading): heading is string => heading !== undefined)
-    .map((heading) => {
-      const rank = /^\s*#?1[.):]\s/.exec(heading)?.[0] ?? "";
-      return `${rank}${renderOf(heading.slice(rank.length)).trim()}`;
-    });
 }
 
 const TABLE_ROW_RE = /^[ \t]*\|(.+)\|[ \t]*$/;
@@ -105,31 +68,6 @@ function tableRowsOf(markdown: string): string[] {
     .map((line) => line.replace(/\[([^\]\n]*)\]\([^)\s]+\)/g, "$1"));
 }
 
-function ranksItself(text: string, tokens: readonly string[], headline: boolean): boolean {
-  if (!namesBrand(text, tokens)) return false;
-  return RANK_RE.test(text) || BEST_OF_RE.test(text) || (headline && HEADLINE_RANK_RE.test(text));
-}
-
-/** The sentences, headings and rows in which the page ranks the business
- *  first by its own word. Exported for the next attempt's fix note. */
-export function selfRankedIn(a: Omit<HonestRowInputs, "rivals">): string[] {
-  const tokens = brandTokens(a);
-  if (tokens.length === 0) return [];
-  const out: string[] = [];
-  const add = (text: string): void => {
-    if (!out.includes(text)) out.push(text);
-  };
-  if (ranksItself(a.title, tokens, true)) add(a.title);
-  for (const heading of rankedHeadingsOf(a.markdown)) if (ranksItself(heading, tokens, true)) add(heading);
-  for (const sentence of sentencesOf(a.markdown)) {
-    if (ranksItself(sentence.text, tokens, false)) add(sentence.text);
-  }
-  for (const row of tableRowsOf(a.markdown)) {
-    if (namesBrand(row, tokens) && RANK_RE.test(row)) add(row);
-  }
-  return out;
-}
-
 export function checkHonestRow(a: HonestRowInputs): RuleFailure | null {
   if (a.pageType !== "market_comparison") return null;
   const tokens = brandTokens(a);
@@ -139,9 +77,4 @@ export function checkHonestRow(a: HonestRowInputs): RuleFailure | null {
     rival.includes(".") ? brandTokens({ businessName: null, domain: rival }) : [rival]
   );
   return rows.some((row) => namesBrand(row, rivals)) && !rows.some((row) => namesBrand(row, tokens)) ? { rule: "required_blocks", detail: { rule: "required_blocks", block: "business_row" } } : null;
-}
-
-/** A market comparison that ranks the business first by its own word is `nothing_invented`'s. */
-export function checkSelfRanked(a: Omit<HonestRowInputs, "rivals">): RuleFailure | null {
-  return a.pageType === "market_comparison" && selfRankedIn(a).length > 0 ? { rule: "nothing_invented", detail: { rule: "nothing_invented", kind: "ranked" } } : null;
 }

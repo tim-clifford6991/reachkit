@@ -4,7 +4,6 @@
 |---|---|---|
 | grounding | passed | — |
 | rival_claim | passed | — |
-| nothing_invented | passed | — |
 | unsafe_markup | passed | — |
 | traceable_numerals | passed | — |
 | first_block_answers | passed | — |

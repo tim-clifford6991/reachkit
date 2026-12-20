@@ -1,8 +1,8 @@
 // A stored page's words through the same battery a page as written goes through (`./pipeline/battery.ts`), at 0¢ with
 // every model call refused: the fit check's stored verdict stands for the sentences today's reading still asks about.
 // First code mends what it can from the row's own words: the planned title stands, held where it carries the business's
-// promise figure (OR4); the description is fitted; a FAQ pair or a do-not-claim sentence the rules fail is dropped, and so
-// is a sentence the stored fit verdict named (issue 2375). A title's want of a specific alone never fails it (ruling 2026-10-11).
+// promise figure (OR4); the description is fitted; a do-not-claim sentence the rules fail is dropped, and so is a
+// sentence the stored fit verdict named (issue 2375). A title's want of a specific alone never fails it (ruling 2026-10-11).
 import type { CostContext } from "@/lib/costs";
 import type { Opportunity } from "@/lib/opportunities";
 import { stillAsked, type FitVerdict } from "./claims/fit";
@@ -11,7 +11,7 @@ import { batteryBasis, checkPage, siteRulesOf, type BatteryBasis, type CheckedPa
 import { fitDescription } from "./pipeline/compose";
 import { allowedFacts, readAllFacts, readDemoPhrases, recordedRead, type SourcedFact } from "./pipeline/grounding";
 import { readPack, type ContextPack } from "./pipeline/pack";
-import { withoutBrokenPairs, withoutClaimed, withoutUnfit, withoutWriterNotes } from "./pipeline/repair";
+import { withoutClaimed, withoutUnfit, withoutWriterNotes } from "./pipeline/repair";
 import { languagePack } from "@/lib/locale/language";
 import { promiseFigures, titleRuleFor } from "./pipeline/title";
 import { readRecordedRules, readRecordedRun, recordedRulesValue, recordedRunValue, recordedVerdictValue, stops } from "./record";
@@ -48,7 +48,6 @@ export type RecheckOutcome =
 export interface RecheckFixes {
   descriptionBefore?: string;
   description?: string;
-  faqDropped?: string[];
   sentenceDropped?: string[];
 }
 
@@ -69,7 +68,7 @@ export async function checkStoredAt0(row: DraftRow, body: string, world: Recheck
   const { title } = page;
   const figures = promiseFigures(title, pack);
   if (figures.length > 0) return { kind: "held", reason: "title_promise_figure", figures };
-  const fit = storedFit(row, stopped, { title, markdown, site: world.site, titleOwed: (titleRuleFor(pack, page).business?.length ?? 0) > 0 });
+  const fit = storedFit(row, stopped, { title, markdown, site: world.site, titleOwed: (titleRuleFor(pack, page).business?.length ?? 0) > 0, type: pack.type });
   const broken = new Set<HardRule>();
   const at = { siteId: row.site_id, draftId: row.id, broken, ...(fit === undefined ? {} : { fit }) };
   const settled = row.hard_rule_attempts >= 2;
@@ -103,8 +102,8 @@ export async function checkStoredAt0(row: DraftRow, body: string, world: Recheck
 }
 
 /** The stored page with what code mends from its own words, no word added: its planned title, the description fitted
- *  (the short answer's where none was written), and the writer's notes, the FAQ pairs and the do-not-claim sentences the
- *  rules fail dropped. */
+ *  (the short answer's where none was written), and the writer's notes and the do-not-claim sentences the rules fail
+ *  dropped. */
 function mend(row: DraftRow, written: string, pack: ContextPack, basis: BatteryBasis, stopped: readonly RuleFailure[]): { page: CheckedPage; markdown: string; fixes: RecheckFixes } {
   const meta = metaOf(row);
   const noted = withoutWriterNotes(written, Array.isArray(meta.faq) ? meta.faq : [], languagePack(pack.locale?.language ?? "en").writerNotes);
@@ -114,8 +113,7 @@ function mend(row: DraftRow, written: string, pack: ContextPack, basis: BatteryB
   const before = typeof meta.description === "string" ? meta.description : "";
   const answer = answerBoxOf(body) ?? "";
   const description = fitDescription(before.trim() === "" ? answer : before, answer);
-  const faq = withoutBrokenPairs(noted.faq, { min: basis.template.blocks.faq?.min ?? 0, rivals: basis.rivalsNamed, facts: basis.brief.marketFacts });
-  const page: CheckedPage = { title, heading: typeof meta.heading === "string" ? meta.heading : title, description, sections, faq: faq.faq };
+  const page: CheckedPage = { title, heading: typeof meta.heading === "string" ? meta.heading : title, description, sections, faq: noted.faq };
   const claimed = withoutClaimed(body, basis.site.doNotClaim);
   // Issue 2375: the sentences the stored fit verdict named go as the write's repair drops them; only those today's
   // reading still asks about (a link's label is not one).
@@ -130,7 +128,6 @@ function mend(row: DraftRow, written: string, pack: ContextPack, basis: BatteryB
     markdown: unfit.markdown,
     fixes: {
       ...(description === before ? {} : { descriptionBefore: before, description }),
-      ...(faq.dropped.length === 0 ? {} : { faqDropped: faq.dropped }),
       ...(dropped.length === 0 ? {} : { sentenceDropped: dropped }),
     },
   };
@@ -148,11 +145,12 @@ export function stoppedBy(outcome: Extract<RecheckOutcome, { kind: "checked" }>)
   return rules.length > 0 || outcome.passed ? rules : [outcome.fit !== "passed" ? "fit_claim" : "do_not_claim"];
 }
 
-/** The fit check's stored verdict, kept only for the sentences today's reading still asks about. `undefined` where no
- *  fit check was recorded, which a refused call then leaves unrun. */
-function storedFit(row: DraftRow, stopped: readonly RuleFailure[], page: { title: string; markdown: string; site: SiteRuleInputs; titleOwed: boolean }): FitVerdict | undefined {
+/** The fit check's stored verdict, kept only for the sentences today's reading still asks about. `undefined` where a
+ *  list page recorded none, which a refused call then leaves unrun. */
+function storedFit(row: DraftRow, stopped: readonly RuleFailure[], page: { title: string; markdown: string; site: SiteRuleInputs; titleOwed: boolean; type: ContextPack["type"] }): FitVerdict | undefined {
   const failure = stopped.find((each) => each.rule === "fit_claim");
-  if (failure?.detail?.rule !== "fit_claim") return readRecordedRun(row.meta)?.asked.includes("fit_claim") === true ? { state: "passed" } : undefined;
+  // Before the check read every type it was asked of a list page alone, so another page with no verdict passed it.
+  if (failure?.detail?.rule !== "fit_claim") return readRecordedRun(row.meta)?.asked.includes("fit_claim") === true || page.type !== "listicle" ? { state: "passed" } : undefined;
   return stillAsked({ state: "failed", sentences: failure.detail.sentences }, { title: page.title, markdown: page.markdown, businessName: page.site.businessName, domain: page.site.domain, titleOwed: page.titleOwed });
 }
 

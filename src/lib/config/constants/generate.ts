@@ -101,10 +101,9 @@ export const GENERATION = Object.freeze({
   regenerations: 1,
 } as const);
 
-/** SPEC §7 *honesty by page type*: the most sentences naming the business one
- *  fit check reads. A page of 2,500 words that names it in every paragraph
- *  stays inside the check's one small call. */
-export const FIT_CHECK_MAX_SENTENCES = 40;
+/** SPEC §0 *Stop: unsupported*: the most sentences one fit check reads. A list page at its 3,750-word ceiling,
+ *  at ~15 words a sentence, with its FAQ, stays inside the check's one small call, so no sentence goes unjudged. */
+export const FIT_CHECK_MAX_SENTENCES = 300;
 
 // Generation
 export const SHINGLE_SIZE = 5 as const;

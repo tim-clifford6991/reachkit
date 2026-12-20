@@ -150,13 +150,6 @@ export function splitSentences(blockMarkdown: string): string[] {
     .map((piece) => piece.replace(/\u0000(\d+)\u0000/g, (_, index: string) => links[Number(index)] ?? ""));
 }
 
-/** The reader's words of a fragment that are the page's own: a link's label
- *  is the cited page's words, or its name, and is left out. */
-export function ownWordsOf(markdownFragment: string): string {
-  MD_LINK_RE.lastIndex = 0;
-  return renderOf(markdownFragment.replace(MD_LINK_RE, " ")).replace(/\s+/g, " ").trim();
-}
-
 /**
  * One block of the draft as it stands **in the source**, with the offsets
  * it occupies there.
@@ -181,9 +174,8 @@ export interface SourceBlock {
  * Every block of the draft, in document order, in the source's own
  * coordinates.
  *
- * The scope of the block-scoped rules — `checkInventedPeople`,
- * `checkUnsourcedTestimonial` and the two beside them all iterate what
- * this returns, through `blocksOf`.
+ * The scope of the block-scoped rules — `checkUnsourcedTestimonial` and
+ * the ones beside it all iterate what this returns, through `blocksOf`.
  */
 export function sourceBlocksOf(markdown: string): SourceBlock[] {
   const out: SourceBlock[] = [];
