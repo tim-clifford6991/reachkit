@@ -186,7 +186,7 @@ export async function supplyNotice(a: {
 }
 
 /** The week's one statement of supply, on This week and in the Monday mail: an exhausted count over a market still being measured, or never measured, says so. */
-export async function weekSupply(siteId: string, depth?: Depth, unread: (error: unknown) => null = () => null): Promise<SupplyNotice | { kind: "measuring" | "unmeasured" } | null> {
+export async function weekSupply(siteId: string, depth?: Depth, unread: (error: unknown) => null = () => null): Promise<SupplyNotice | { kind: "measuring" } | { kind: "unmeasured" } | null> {
   const notice = await supplyNotice({ siteId, ...(depth === undefined ? {} : { depth }) }), state = notice?.kind === "exhausted" ? await supplyState(siteId).catch(unread) : "measured";
   return state === null ? null : state === "measured" ? notice : { kind: state };
 }

@@ -32,7 +32,7 @@ const BLOCKS: readonly MailBlock[] = [
       ],
       AT
     ),
-    emptyLine: "mail.weekly.next.none",
+    emptyLine: "mail.weekly.next.exhausted",
   },
   {
     block: "pageBody",
