@@ -8,6 +8,7 @@
 // Cache (§6.4): keyed on query, locale, the flag and `CacheScope`, so a flagged call never gets an unflagged SERP whose
 // missing overview may mean "not fetched". Mode is not in the key: live, standard and both priorities return one SERP,
 // so a stored SERP with a result behind a Google redirect is a miss for every caller and is bought again.
+// An unflagged read with no row of its own is served the same search's flagged row, a superset bought at no less.
 // The window is the caller's (`CACHE_WINDOWS_D.serp` or `.serpWeeklyRecheck`), since this module knows nothing of tiers.
 import { berlinDay } from "@/lib/config/now";
 import type { CostContext } from "@/lib/costs";
@@ -200,7 +201,8 @@ function serpCacheKey(a: { query: string; locale: Locale; loadAsyncAiOverview: b
 
 /** The SERP `serpOrganic` would serve from the ledger for the same read, at 0¢ and with no vendor call; `null` where none is held. */
 export async function cachedSerp(a: Parameters<typeof serpOrganic>[1], policyVersion: number): Promise<SerpResult | null> {
-  const hit = await readCache({ source: SOURCE, cacheKey: serpCacheKey(a), policyVersion, freshnessDays: a.freshnessDays, unusable: wrappedRead });
+  const read = (cacheKey: string) => readCache({ source: SOURCE, cacheKey, policyVersion, freshnessDays: a.freshnessDays, unusable: wrappedRead });
+  const hit = (await read(serpCacheKey(a))) ?? (a.loadAsyncAiOverview ? null : await read(serpCacheKey({ ...a, loadAsyncAiOverview: true })));
   return hit === null || !Array.isArray(hit.payload) ? null : ((hit.payload[0] as SerpResult | undefined) ?? EMPTY_SERP);
 }
 
@@ -258,11 +260,14 @@ export async function serpOrganic(
   const pages = Math.ceil(depth / 10);
   /** Set only where the seam served this answer from `fetches`, to when that row was bought. */
   let reusedFrom: Date | null = null;
+  /** Set where the stored row was a flagged read's, so its overview is marked as that read's. */
+  let servedFlagged = flagged;
   const cacheKey = serpCacheKey(a);
   const rows = await ledgered<SerpResult>(c, {
     source: SOURCE,
     cacheKey,
     unusable: wrappedRead,
+    ...(flagged ? {} : { orKey: serpCacheKey({ ...a, loadAsyncAiOverview: true }) }),
     freshnessDays: a.freshnessDays,
     costCents: flagged ? surchargedCents(base, pages) : base * pages,
     ...(flagged ? { settleCents: (r: readonly SerpResult[] | null) => settledCents(base, pages, a.mode, r) } : {}),
@@ -287,8 +292,9 @@ export async function serpOrganic(
     // A later ask for a search still on the queue reads its task (free `task_get`) instead of posting again.
     ...(a.mode === "std" ? { adopt: { read: (taskId: string, untilMs: number) => collectTask(PATHS, taskId, untilMs), ...(a.untilMs === undefined ? {} : { untilMs: a.untilMs }) } } : {}),
     ...(a.onFailure ? { onFailure: a.onFailure } : {}),
-    onReused: (storedAt) => {
+    onReused: (storedAt, servedByOrKey) => {
       reusedFrom = storedAt;
+      servedFlagged ||= servedByOrKey;
     },
   });
   if (rows.kind !== "unmeasured" && (reusedFrom as Date | null) === null) {
@@ -299,7 +305,7 @@ export async function serpOrganic(
     if (a.mode === "std" && !highPriority) await told;
   }
   return mapMeasured(rows, (r) => {
-    const serp = markUnread(r[0] ?? EMPTY_SERP, flagged);
+    const serp = markUnread(r[0] ?? EMPTY_SERP, servedFlagged);
     // On the stored result, so a report read later still knows which answers were reused; never set where this pass bought it.
     const at: Date | null = reusedFrom;
     return at === null ? serp : { ...serp, reusedFrom: at.toISOString() };

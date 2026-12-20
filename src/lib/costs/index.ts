@@ -90,13 +90,15 @@ export interface CostContext {
     billedCents?: () => number | undefined;
     /** A stored answer this caller must not be served: read past, so the call is bought again. */
     unusable?: (payload: unknown) => boolean;
+    /** A second key whose stored answer also serves this call, read only where `cacheKey` holds none; never written. */
+    orKey?: string;
     /** Served only from this context's scan, whatever the window: what a retried step already bought is not bought twice. */
     sameScan?: true;
     /** `more` adds `cents` to this call's reservation under the same three ceilings, or refuses and answers false.
      *  A stand-in context may pass none. */
     run: (more?: (cents: number) => Promise<boolean>) => Promise<P>;
   }): Promise<
-    { payload: P; fresh: boolean; costCents: number; storedAt: Date | null } | { skipped: "cap" }
+    { payload: P; fresh: boolean; costCents: number; storedAt: Date | null; servedByOrKey?: true } | { skipped: "cap" }
   >;
   // The returned `costCents` is the settled figure where one was
   // supplied, the reservation otherwise — one number, and it is the one
@@ -262,22 +264,29 @@ export async function withCostContext<T>(
       settleCents?: (payload: P) => number;
       billedCents?: () => number | undefined;
       unusable?: (payload: unknown) => boolean;
+      orKey?: string;
       sameScan?: true;
       run: (more?: (cents: number) => Promise<boolean>) => Promise<P>;
     }): Promise<
-      { payload: P; fresh: boolean; costCents: number; storedAt: Date | null } | { skipped: "cap" }
+      { payload: P; fresh: boolean; costCents: number; storedAt: Date | null; servedByOrKey?: true } | { skipped: "cap" }
     > {
       // A hit never reaches the vendor, so there is nothing for the cap to protect.
-      const cached = await readCache({
-        source: call.source,
-        cacheKey: call.cacheKey,
-        policyVersion: ctx.policyVersion,
-        freshnessDays: call.freshnessDays,
-        ...(call.unusable ? { unusable: call.unusable } : {}),
-        ...(call.sameScan === true ? { scanId: ctx.scanId } : {}),
-      });
+      const read = (cacheKey: string) =>
+        readCache({
+          source: call.source,
+          cacheKey,
+          policyVersion: ctx.policyVersion,
+          freshnessDays: call.freshnessDays,
+          ...(call.unusable ? { unusable: call.unusable } : {}),
+          ...(call.sameScan === true ? { scanId: ctx.scanId } : {}),
+        });
+      const cached = await read(call.cacheKey);
       if (cached) {
         return { payload: cached.payload as P, fresh: false, costCents: 0, storedAt: cached.storedAt };
+      }
+      const other = call.orKey === undefined ? null : await read(call.orKey);
+      if (other) {
+        return { payload: other.payload as P, fresh: false, costCents: 0, storedAt: other.storedAt, servedByOrKey: true };
       }
 
       // Held in flight until the settlement reaches the ledger, so the money is always in one of the two figures

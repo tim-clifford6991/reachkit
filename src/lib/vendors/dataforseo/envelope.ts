@@ -352,7 +352,7 @@ export type OnVendorFailure = (failure: VendorFailure) => void;
  *  (SPEC §2). Told only on a hit, and never for a failure or a
  *  cap-skip, neither of which the cache ever serves. A caller that says
  *  "reused from {date}" to a reader reads the date here. */
-export type OnReusedAnswer = (storedAt: Date) => void;
+export type OnReusedAnswer = (storedAt: Date, servedByOrKey: boolean) => void;
 
 /** The seam mapping described in the header. `parse` turns one vendor
  *  `result` into the product rows (an empty array for the vendor's own
@@ -372,6 +372,7 @@ export async function ledgered<T>(
     onFailure?: OnVendorFailure;
     onReused?: OnReusedAnswer;
     unusable?: (payload: unknown) => boolean;
+    orKey?: string;
     /** A queued endpoint's free read of a task an earlier ask posted, until the caller's `untilMs`. */
     adopt?: { read: (taskId: string, untilMs: number) => Promise<VendorOutcome>; untilMs?: number };
   }
@@ -407,6 +408,7 @@ export async function ledgered<T>(
     ...(settle ? { settleCents: (p: T[] | VendorFailure) => settle(isVendorFailure(p) ? null : p) } : {}),
     billedCents: () => vendorCents,
     ...(call.unusable ? { unusable: call.unusable } : {}),
+    ...(call.orKey === undefined ? {} : { orKey: call.orKey }),
     run: async () => {
       const out = await call.fetch();
       vendorCents = out.vendorCents;
@@ -434,7 +436,7 @@ export async function ledgered<T>(
   const payload = result.payload;
   const failed = isVendorFailure(payload) ? payload : undefined;
   // A cache hit is never a failure, so only a non-failure with a stored row was reused.
-  if (!failed && result.storedAt !== null) call.onReused?.(result.storedAt);
+  if (!failed && result.storedAt !== null) call.onReused?.(result.storedAt, result.servedByOrKey === true);
   logVendorCall({
     source: call.source,
     outcome: failed ? "failed" : "ok",
