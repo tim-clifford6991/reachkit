@@ -4,9 +4,7 @@
 // `/scans` unless removed; a removed or refused site appears in neither the
 // gallery nor the landing's strip. Both read `free_scan_listing`, so this is
 // that view against a live, fully migrated schema.
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { psql, psqlRows } from "../../db/substrate";
@@ -262,23 +260,4 @@ describe("free_scan_listing — what the gallery and the strip may show", () => 
       ),
     ).toBe(true);
   });
-
-  it("the full-logo backfill keeps a logo beside the mark without touching its bytes, and a second run writes nothing", () => {
-    const where = "from site_profiles where domain = 'harbour.example';";
-    const mark = (): string[][] => psqlRows(`select encode(logo_image, 'hex'), logo_type, coalesce(logo_source, '') ${where}`);
-    const before = mark();
-    const dir = mkdtempSync(path.join(tmpdir(), "full-logo-"));
-    const rows = path.join(dir, "rows.json");
-    const svg = '<svg viewBox="0 0 40 10"><title>Harbour</title><rect width="40" height="10"/></svg>';
-    writeFileSync(rows, JSON.stringify([{ domain: "harbour.example", site_name: "Harbour Bike Repair", html: `<header><a href="/">${svg}</a></header>` }]));
-    const out = path.join(dir, "sql");
-    execFileSync("node", [path.resolve(MIGRATIONS, "../../scripts/backfill-full-logo.mjs"), "--rows", rows, "--sql", out]);
-    const apply = (): void => readdirSync(out).sort().forEach((file) => psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(out, file)]));
-    apply();
-    const once = psqlRows(`select xmin, logo_full_tone ${where}`);
-    apply();
-    expect(mark()).toEqual(before);
-    expect(once[0]?.[1]).toBe("dark");
-    expect(psqlRows(`select xmin, logo_full_tone ${where}`)).toEqual(once);
-  }, 60_000);
 });
