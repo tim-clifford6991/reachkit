@@ -466,16 +466,15 @@ async function shownRivals(siteId: string): Promise<readonly string[] | null> {
 }
 
 /**
- * D28 (#1185): an answer setup saves is the founder's override only where it
- * differs from what ReachKit concluded — leaving a step as it was shown
- * accepts ReachKit's market or rivals, and the passes go on keeping them
- * current. For rivals that is D55 (issue 1281): only adding or removing one
- * is a choice, measured against the rivals the step showed (`shown`), and
- * where those could not be read the mark is left as it is. With nothing
- * concluded there is nothing to override, except a market the founder
- * corrected on the free report, which is theirs whatever was concluded.
- * Fails soft: a missed flag leaves the conclusion in charge, which is the
- * default.
+ * An answer setup saves is the founder's override only where it differs from
+ * what the step showed: ReachKit's stored conclusion, or before one exists
+ * the free report's market and the rivals it chose. Leaving a step as it was
+ * shown accepts it, and the passes go on keeping it current. For rivals that
+ * is D55: only adding or removing one is a choice, measured
+ * against the rivals the step showed (`shown`), and where those could not be
+ * read the mark is left as it is. A market the founder corrected on the free
+ * report is theirs whatever was concluded. Fails soft: a missed flag leaves
+ * the conclusion in charge, which is the default.
  */
 async function markSetupOverride(
   siteId: string,
@@ -487,21 +486,32 @@ async function markSetupOverride(
     if (site === null) return;
     const current = site.stored.current;
     const { readReportFor } = await import("./provider");
-    const corrected = answer.category !== undefined && (await readReportFor(site.domain))?.corrected !== undefined;
-    if (current === null && !corrected) return;
+    const report = await readReportFor(site.domain);
+    const corrected = answer.category !== undefined && report?.corrected !== undefined;
+    const { initialSetupState, onMarketStated } = await import("@/lib/market/setup/state");
+    const given = initialSetupState({ domain: site.domain, report });
+    const proposed = current?.category ?? (given.market.state === "inferred" ? given.market.category : null);
+    const same = (category: string): boolean => proposed !== null && category.trim().toLowerCase() === proposed.trim().toLowerCase();
     let stored = site.stored;
     if (answer.category !== undefined) {
-      const same = current !== null && answer.category.trim().toLowerCase() === current.category.trim().toLowerCase();
-      stored = { ...stored, categoryOverridden: corrected || !same };
+      stored = { ...stored, categoryOverridden: corrected || !same(answer.category) };
     }
-    if (current !== null && answer.competitors !== undefined && answer.shown != null) {
-      const { setupRivalsOverridden } = await import("@/lib/market/infer/stability");
+    if (answer.competitors !== undefined && answer.shown != null) {
+      const [{ setupRivalsOverridden }, { rivalsFor }] = await Promise.all([
+        import("@/lib/market/infer/stability"),
+        import("./rivals"),
+      ]);
+      const state = answer.category === undefined || same(answer.category) ? given : onMarketStated(given, answer.category);
+      const chosen = current === null ? await rivalsFor({ siteId, state, report, spend: null, at: new Date() }) : null;
       stored = {
         ...stored,
         rivalsOverridden: setupRivalsOverridden({
           marked: stored.rivalsOverridden,
           shown: answer.shown,
-          concluded: current.rivals.map((rival) => rival.domain),
+          concluded:
+            current !== null
+              ? current.rivals.map((rival) => rival.domain)
+              : chosen?.chosen === true ? (chosen.candidates ?? []) : [],
           answer: answer.competitors,
         }),
       };
