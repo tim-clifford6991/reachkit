@@ -19,7 +19,7 @@
 // tells the two apart, and it is deliberately far tighter than the
 // per-test timeout so a slow read fails as a slow read.
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import {
   getBaseURL,
@@ -45,6 +45,7 @@ import {
   LIVE_PUBLISHING,
   RESERVED_ACCOUNT,
   SETUP_ACCOUNT,
+  sql,
   UNCONNECTED_ACCOUNT,
   UNCONNECTED_HOST,
   WEEK_ZERO_ACCOUNT,
@@ -381,16 +382,44 @@ describe(`connect state — ${unconnectedRoutes.length} route(s) × ${sweepWidth
   }
 });
 
-/** The phone width the WordPress arm is proven at on every run, beside the sweep's own. */
-const WORDPRESS_WIDTHS = [...new Set([390, ...sweepWidths()])];
+/** The phone width the connect arms are proven at on every run, beside the sweep's own. */
+const CONNECT_WIDTHS = [...new Set([390, ...sweepWidths()])];
 
-describe(`WordPress connect state — ${wordpressRoutes.length} route(s) × ${WORDPRESS_WIDTHS.length} width(s)`, () => {
+describe("a host once live and broken now", () => {
+  // The sweeps above are done with this account's row.
+  beforeAll(() => sql(`update destinations set hostname_state = 'live', health_reason = 'unreachable' where site_id = '${UNCONNECTED_ACCOUNT.siteId}';`));
+
+  for (const width of CONNECT_WIDTHS) {
+    it(
+      `/app @ ${width}px draws the broken card with its help open, and reports no offender on checks 1-4`,
+      async () => {
+        const route = unconnectedRoutes[0]!;
+        const { drawn, offenders } = await withPage(
+          width,
+          async (page) => {
+            await page.goto(urlFor(route), { timeout: LIVE_NAVIGATION_MS });
+            await page.locator('[data-testid="connect-other"] > summary').click();
+            const count = (id: string) => page.locator(`[data-testid="${id}"]`).count();
+            const drawn = { connect: await count("overview-connect"), steps: await count("connect-steps"), word: await count("dns-state"), later: await count("overview-progress-later") };
+            return { drawn, offenders: (await checksOn(page)).flat() };
+          },
+          headersFor(route)
+        );
+        expect(drawn).toEqual({ connect: 1, steps: 0, word: 0, later: 0 });
+        expect(offenders).toEqual([]);
+      },
+      PER_ROUTE_BROWSER_MS
+    );
+  }
+});
+
+describe(`WordPress connect state — ${wordpressRoutes.length} route(s) × ${CONNECT_WIDTHS.length} width(s)`, () => {
   it("Overview is what is swept, and it is enumerated not listed", () => {
     expect(wordpressRoutes.map((route) => route.path)).toEqual(["/app"]);
   });
 
   for (const route of wordpressRoutes) {
-    for (const width of WORDPRESS_WIDTHS) {
+    for (const width of CONNECT_WIDTHS) {
       it(
         `${route.path} @ ${width}px asks for WordPress, its action in view, and reports no offender on checks 1-4`,
         async () => {
