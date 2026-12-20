@@ -8,20 +8,17 @@ import type React from "react";
 import { useState } from "react";
 import { Clock, RefreshCw } from "lucide-react";
 import { fill } from "@/lib/presentation/copy/fill";
-import { checkConnection, type ConnectionCheck } from "../../_destination/check-actions";
-import { PressAnswer, pressLines, type PressLine } from "../../_destination/CheckConnection";
+import { checkConnection } from "../../_destination/check-actions";
+import { NO_ANSWER, PressAnswer, pressLines, type PressLine } from "../../_destination/CheckConnection";
 import { formatTime } from "../_shell/format";
 import { useWritable } from "../_shell/writable";
 import type { CheckWords } from "./words";
 
-/** A press that threw is the vendor not answering, told the same way. */
-const NO_ANSWER: ConnectionCheck = { outcome: "could_not_ask", because: "no_answer", dns: null };
-
 export function CheckNow(p: {
   /** When the domain list was last asked, as the row stores it. */
   checkedAt: string | null;
-  /** A host once live: the head already says we check every hour, so the wait line is not repeated. */
-  broken: boolean;
+  /** What the last check stored, said until a press answers; `null` where the head already says it. */
+  standing: string | null;
   timeZone: string;
   words: CheckWords;
 }): React.JSX.Element {
@@ -47,7 +44,7 @@ export function CheckNow(p: {
         ? fill(w["settings.destination.check.too-soon"], { time: formatTime(new Date(answer.checkedAt), p.timeZone), seconds: answer.askAgainInS })
         : null
     );
-    setLines(pressLines(answer, w, "settings.destination.check.live"));
+    setLines((shown) => pressLines(answer, w, "settings.destination.check.live", shown ?? []));
     setRunning(false);
   }
 
@@ -75,7 +72,7 @@ export function CheckNow(p: {
           <strong className="me-1" data-testid="connect-checked">
             {checked}
           </strong>
-          {lines !== null || p.broken ? null : <span className="text-base-content/70">{w["settings.destination.check.wait"]}</span>}
+          {lines !== null || p.standing === null ? null : <span className="text-base-content/70">{p.standing}</span>}
         </span>
       </p>
       {lines === null ? null : <PressAnswer lines={lines} words={w} />}

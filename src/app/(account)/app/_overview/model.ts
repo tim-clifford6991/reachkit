@@ -195,6 +195,8 @@ export interface AddressWaiting {
   since: Date | null;
   /** Live once, and its last check found it broken: the one sentence, not the first-time steps. */
   broken: boolean;
+  /** What is said beside the last check until a press answers; `null` once broken, as the head says it. */
+  line: CopyKey | null;
 }
 
 /** The page that went live last: the customer's own title for it, and the

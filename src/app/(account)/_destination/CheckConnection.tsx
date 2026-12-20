@@ -9,7 +9,7 @@
 //
 // **One map** (`pressLines`), which Overview draws too: live alone; a vendor refusal alone, with the record it asks
 // for; else what public DNS found, then the one wait line or why nothing could be asked. A press inside the floor
-// counts down, the button waits with it, and the recorded answer is shown as old (issue 840).
+// learns nothing new: it keeps the lines on screen, counts down, and the button waits with it (issue 840).
 "use client";
 
 import type React from "react";
@@ -17,6 +17,7 @@ import { useEffect, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { PublicDns } from "@/lib/publish/destinations/hosted/dns-check";
+import { nameInZone } from "@/lib/publish/destinations/hosted/dns-guide";
 import type { TxtChallenge } from "@/lib/vendors/vercel/domains";
 import { formatTime } from "../app/_shell/format";
 import { checkConnection, type ConnectionCheck } from "./check-actions";
@@ -43,12 +44,16 @@ const SETTINGS_KEYS: CheckKeys = {
   live: "settings.destination.check.live",
 };
 
+/** A press that threw is the vendor not answering, told the same way. */
+export const NO_ANSWER: ConnectionCheck = { outcome: "could_not_ask", because: "no_answer", dns: null };
+
 /** One line of an answer; `id` names it for the suites, never for the founder. */
 export interface PressLine {
   text: string;
   tone: string;
   id: string;
-  record?: TxtChallenge | null;
+  /** The second record, and the zone its name is typed in. */
+  record?: TxtChallenge & { zone: string };
 }
 
 /** What public DNS said about the record. */
@@ -68,8 +73,10 @@ function dnsLine(dns: PublicDns, w: DestinationWords): PressLine {
 }
 
 /** Every line a press answers, in order, for setup, Settings and Overview alike, so one state reads one way everywhere:
- *  live alone; a vendor refusal alone; else what DNS said, then the second step's word or the one wait line. */
-export function pressLines(answer: ConnectionCheck, w: DestinationWords, live: Key): PressLine[] {
+ *  live alone; a vendor refusal alone; else what DNS said, then the second step's word or the one wait line. `shown` is
+ *  what is on screen: an unasked press keeps it, and with none says only what DNS did, never that all is done. */
+export function pressLines(answer: ConnectionCheck, w: DestinationWords, live: Key, shown: readonly PressLine[]): readonly PressLine[] {
+  if (answer.outcome === "too_soon" && shown.length > 0) return shown;
   if (answer.outcome === "refused") {
     return answer.because === "no_host" ? [] : [{ text: w[REFUSAL_COPY_KEY[answer.because]], tone: NOT_ASKED, id: "refused" }];
   }
@@ -79,8 +86,12 @@ export function pressLines(answer: ConnectionCheck, w: DestinationWords, live: K
     const support = w["chrome.footer.contact.address"];
     return [{ text: fill(w["settings.destination.check.refused.in-use"], { host: hold.host, support }), tone: NOT_ASKED, id: "in_use" }];
   }
-  if (hold?.why === "challenge") return [{ text: w["settings.destination.check.refused.challenge"], tone: WAITING, id: "challenge", record: hold.record }];
+  // The challenge line calls the first record right, so it waits until DNS says so.
+  if (hold?.why === "challenge" && answer.dns?.state === "points_here") {
+    return [{ text: w["settings.destination.check.refused.challenge"], tone: WAITING, id: "challenge", record: { ...hold.record, zone: hold.zone } }];
+  }
   const lines = answer.dns === null ? [] : [dnsLine(answer.dns, w)];
+  if (answer.outcome === "too_soon" || hold?.why === "challenge") return lines;
   if (answer.outcome !== "could_not_ask") return [...lines, { text: w["settings.destination.check.wait"], tone: QUIET, id: "pending_dns" }];
   // Not set up on our side: the founder's part may already be done, and pressing again changes nothing (issue 840).
   if (answer.because === "no_answer") return [...lines, { text: w["settings.destination.check.could-not-ask"], tone: NOT_ASKED, id: "could_not_ask" }];
@@ -99,11 +110,12 @@ export function PressAnswer(p: { lines: readonly PressLine[]; words: Destination
         <div key={line.id} role="status" className={`min-w-0 ${line.tone}`} data-line={line.id}>
           <span className="flex min-w-0 flex-col gap-2">
             {line.text}
-            {line.record == null ? null : (
+            {line.record === undefined ? null : (
+              <>
               <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3" data-testid="check-connection-record">
                 {[
                   ["setup.destination.guide.field.type", line.record.type],
-                  ["setup.destination.guide.field.name", line.record.name],
+                  ["setup.destination.guide.field.name", nameInZone(line.record.name, line.record.zone)],
                   ["setup.destination.guide.field.value", line.record.value],
                 ].map(([label, value]) => (
                   <div key={label} className="contents">
@@ -115,6 +127,8 @@ export function PressAnswer(p: { lines: readonly PressLine[]; words: Destination
                   </div>
                 ))}
               </dl>
+              <span className="wrap-anywhere">{fill(w["setup.destination.guide.full-name"], { host: line.record.name })}</span>
+              </>
             )}
           </span>
         </div>
@@ -156,6 +170,7 @@ export function CheckConnection(p: {
   const Mark = keys.icon;
   const [running, setRunning] = useState(false);
   const [answer, setAnswer] = useState<ConnectionCheck | null>(null);
+  const [lines, setLines] = useState<readonly PressLine[]>([]);
   /** When, by this browser's clock, the founder may ask again — `null`
    *  while nothing is being waited out. Counted from the server's
    *  `askAgainInS` rather than its `askAgainAt`, so a clock that disagrees
@@ -189,18 +204,18 @@ export function CheckConnection(p: {
         setAskAgainAt(null);
       }
       setAnswer(next);
+      setLines((shown) => pressLines(next, w, keys.live, shown));
       p.onAnswer?.(next);
     } catch {
       // The press did not complete: nothing was asked, and the founder is
       // told so rather than left with whatever was shown before.
       setAskAgainAt(null);
-      setAnswer({ outcome: "could_not_ask", because: "no_answer", dns: null });
+      setAnswer(NO_ANSWER);
+      setLines(pressLines(NO_ANSWER, w, keys.live, []));
     } finally {
       setRunning(false);
     }
   }
-
-  const lines = answer === null ? [] : pressLines(answer, w, keys.live);
 
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="check-connection">

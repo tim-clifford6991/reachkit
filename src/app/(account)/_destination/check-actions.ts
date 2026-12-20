@@ -82,14 +82,16 @@ export type ConnectionCheck =
 
 /** `checkHostnameNow`'s answer, with its "nothing was asked" named and the
  *  DNS answer beside it. The bindings were read before it ran, so here
- *  "nothing was asked" is a vendor that did not answer. */
-function named(checked: HostnameCheck, dns: PublicDns): ConnectionCheck {
+ *  "nothing was asked" is a vendor that did not answer. An unasked press on a host last found broken recalls no
+ *  "live": the row keeps that word while its pages do not open. */
+function named(checked: HostnameCheck, dns: PublicDns, ok: boolean): ConnectionCheck {
   switch (checked.outcome) {
     case "could_not_ask":
       return { outcome: "could_not_ask", because: "no_answer", dns };
     case "asked":
-    case "too_soon":
       return { ...checked, dns };
+    case "too_soon":
+      return { ...checked, state: checked.state === "live" && !ok ? null : checked.state, dns };
   }
 }
 
@@ -134,7 +136,7 @@ export async function checkConnection(a: {
     });
     // The press wrote the row's state: the card is redrawn from it.
     if (a.redraw === true && checked.outcome !== "too_soon") revalidatePath(SETTINGS_PATH);
-    return named(checked, dns);
+    return named(checked, dns, destination.ok);
   }
 
   const label = checkLabel(a.draft.label);
@@ -169,5 +171,5 @@ export async function checkConnection(a: {
     // has the answer recorded on it too.
     destinationId: destination?.hostname === hostname ? destination.id : null,
   });
-  return named(checked, dns);
+  return named(checked, dns, destination?.ok === true);
 }

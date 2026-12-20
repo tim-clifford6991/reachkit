@@ -124,7 +124,7 @@ export function ConnectAddress(p: {
             ))}
           </dl>
 
-          <CheckNow checkedAt={p.connect.checkedAt?.toISOString() ?? null} broken={broken} timeZone={p.timeZone} words={words} />
+          <CheckNow checkedAt={p.connect.checkedAt?.toISOString() ?? null} standing={p.connect.line === null ? null : copy(p.connect.line)} timeZone={p.timeZone} words={words} />
 
           <details className="collapse group min-w-0 rounded-none" data-testid="connect-other">
             <summary className="collapse-title link link-primary link-hover inline-flex min-h-11 items-center gap-2 p-0 text-sm font-semibold no-underline">
@@ -133,7 +133,7 @@ export function ConnectAddress(p: {
             </summary>
             <div className={`collapse-content flex flex-col gap-2 px-0 ${QUIET}`}>
               <h3 className="font-semibold text-base-content">{copy("setup.connect.steps.guide")}</h3>
-              <CnameRecord record={record} send={false} words={words} />
+              <CnameRecord record={record} send={false} {...(broken ? { state: null } : {})} words={words} />
               {WORDPRESS_CONNECT ? (
                 <p>
                   <span className="me-1">{copy("overview.connect.wordpress")}</span>
@@ -148,13 +148,13 @@ export function ConnectAddress(p: {
         </div>
       </section>
 
-      <ConnectWaiting page={p.page} />
+      <ConnectWaiting page={p.page} broken={broken} />
     </>
   );
 }
 
-/** The first page waiting to go live, and the line saying progress comes once one is; every connect arm ends with these. */
-export function ConnectWaiting(p: { page: WaitingPage | null }): React.JSX.Element {
+/** The first page waiting to go live, and the line saying progress comes once one is, which a site once live is past. */
+export function ConnectWaiting(p: { page: WaitingPage | null; broken?: boolean }): React.JSX.Element {
   return (
     <>
       {p.page === null ? null : (
@@ -187,9 +187,9 @@ export function ConnectWaiting(p: { page: WaitingPage | null }): React.JSX.Eleme
         </section>
       )}
 
-      <p className={QUIET} data-testid="overview-progress-later">
+      {p.broken === true ? null : <p className={QUIET} data-testid="overview-progress-later">
         {copy("overview.connect.progress")}
-      </p>
+      </p>}
     </>
   );
 }

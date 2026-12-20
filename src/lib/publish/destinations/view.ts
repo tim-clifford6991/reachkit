@@ -37,7 +37,7 @@ export const HOSTED_LINE_KEY = {
   unreachable: "publish.destination.line.hosted-securing",
 } as const satisfies Record<string, CopyKey>;
 
-function lineFor(f: DestinationFacts, reason: HealthReason): DestinationView["copy"]["line"] {
+export function lineFor(f: Pick<DestinationFacts, "kind" | "hostnameState">, reason: HealthReason): DestinationView["copy"]["line"] {
   if (f.kind === "hosted" && f.hostnameState === "live") return HOSTED_LINE_KEY.broken;
   return f.kind === "hosted" && (reason === "destination_rejected" || reason === "unreachable") ? HOSTED_LINE_KEY[reason] : LINE_KEY[reason];
 }

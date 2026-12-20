@@ -109,6 +109,8 @@ function Where(p: { destination: SettingsDestination; words: PublishingWords }):
   const w = p.words;
   const label = w["settings.publishing.destinations"];
   const live = d.hostnameState === "live";
+  // Once live and broken now is neither "Live" nor "Waiting": its health and its one sentence say it.
+  const broken = live && d.health !== "ok";
   return (
     <SettingLine
       label={label}
@@ -116,7 +118,7 @@ function Where(p: { destination: SettingsDestination; words: PublishingWords }):
       testId={`destination-${d.id}`}
       action={
         <span className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-          {d.kind !== "hosted" ? null : (
+          {d.kind !== "hosted" || broken ? null : (
             <span className={live ? "badge badge-success badge-soft badge-sm" : "badge badge-warning badge-soft badge-sm"}>
               {live ? <Check size={14} strokeWidth={1.75} aria-hidden /> : null}
               {w[live ? "settings.destination.hostname.live" : "settings.destination.hostname.waiting"]}
@@ -128,7 +130,7 @@ function Where(p: { destination: SettingsDestination; words: PublishingWords }):
             {needsCredential(d.action) ? <ConnectDestination action={d.action} words={w} /> : null}
             {d.dns === null ? null : (
               <>
-                <CnameRecord record={d.dns} {...(live ? { state: "live" as const } : {})} words={w} />
+                <CnameRecord record={d.dns} {...(live ? { state: broken ? null : ("live" as const) } : {})} words={w} />
                 {/* The destination names its own host: nothing is sent. */}
                 <CheckConnection draft={null} pressClass={CHECK_PRESS} words={w} />
               </>
