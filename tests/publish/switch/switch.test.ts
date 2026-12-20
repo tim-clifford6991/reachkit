@@ -13,8 +13,8 @@ import { fakeDb, installTransitionRpc, type Row } from "../harness";
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
-import { heldPages, isPublishingOn, reachKitStopped, resumeOrder, setPublishing } from "@/lib/publish/switch";
-import { DEFAULT_GUARD_DEPS, transition } from "@/lib/publish/machine";
+import { heldPages, isPublishingOn, resumeOrder, setPublishing } from "@/lib/publish/switch";
+import { transition } from "@/lib/publish/machine";
 import type { Actor } from "@/lib/publish/types";
 
 const CUSTOMER: Actor = { kind: "customer", userId: "u1" };
@@ -176,19 +176,13 @@ describe("REQ-092 c5 — a ReachKit stop is a second reason to hold, not a secon
     applyEnvFixture();
     process.env.KILL_SWITCH = engaged ? "true" : "false";
     vi.resetModules();
-    const { reachKitStopped: read } = await import("@/lib/publish/switch");
-    return read();
+    const { DEFAULT_GUARD_DEPS: deps } = await import("@/lib/publish/machine");
+    return deps.reachKitStopped("s1");
   }
 
   it("reads §11's halt, the one stop shape that reaches a delivery", async () => {
     expect(await stopped(true)).toBe(true);
     expect(await stopped(false)).toBe(false);
-  });
-
-  it("is the function the machine's default deps carry", () => {
-    // Statically imported on both sides: the dynamic import above hands
-    // back a fresh module instance, which is not the one the machine holds.
-    expect(DEFAULT_GUARD_DEPS.reachKitStopped).toBe(reachKitStopped);
   });
 
   it("the held set does not ask why a page is held, so a stop and a pause return the same pages", async () => {

@@ -2,7 +2,7 @@
 // ceilings, the veto leaf's rule), since a second copy of a rule drifts.
 // Evaluated lazily in `GUARDS` order, the first failure naming itself, so a move the switch refuses never counts a week first.
 import type { Actor, DraftView, TransitionRecord } from "../types";
-import { isPublishingOn, reachKitStopped } from "../switch";
+import { isPublishingOn } from "../switch";
 import { ceilingRoom } from "../ceilings";
 import { destinationWorking } from "../destinations";
 import { PUBLISHABLE_RULE } from "../publishable/rule";
@@ -54,7 +54,8 @@ export const DEFAULT_GUARD_DEPS: GuardDeps = Object.freeze({
     const { outstandingMatch } = await import("@/lib/generate");
     return outstandingMatch(draftId);
   },
-  reachKitStopped,
+  // At the call: `env` throws at load on a missing binding, and every machine suite imports this module.
+  reachKitStopped: async () => (await import("@/jobs/kill-switch")).killSwitchEngaged(),
   isPublishingOn,
   async hasCeilingRoom(siteId: string, at: Date): Promise<boolean> {
     return (await ceilingRoom(siteId, at)).room;

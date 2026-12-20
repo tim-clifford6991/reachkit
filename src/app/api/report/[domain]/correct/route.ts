@@ -32,7 +32,7 @@
 // re-measurement — answers `unavailable` rather than reaching a body.
 import { after } from "next/server";
 import { adapter } from "../../../_adapter";
-import { env } from "@/lib/config/env";
+import { killSwitchEngaged } from "@/jobs/kill-switch";
 import { correctionOffer } from "@/lib/market/coherence/offer";
 import { nextCorrectionState } from "@/lib/market/coherence/state";
 import { advanceCorrectionState, correctionRunner, readCorrectionFacts } from "@/lib/scan/correction";
@@ -144,7 +144,7 @@ async function handle(
   // that, and its answer — the current state, unchanged — is what is left
   // stored.
   const runner = correctionRunner();
-  if (env.KILL_SWITCH || runner === null) {
+  if (killSwitchEngaged() || runner === null) {
     nextCorrectionState({ current: report.correctionState, event: "refused_before_run" });
     return refuse("scanning_unavailable");
   }

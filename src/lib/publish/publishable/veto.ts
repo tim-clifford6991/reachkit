@@ -289,13 +289,14 @@ async function addressUnconnected(siteId: string): Promise<boolean> {
  *  not working. A read that fails is held, since no hour can be promised on it. */
 async function heldNow(siteId: string, at: Date): Promise<boolean> {
   try {
-    const [{ isPublishingOn, reachKitStopped }, { destinationWorking }, daily] = await Promise.all([
+    const [{ isPublishingOn }, { killSwitchEngaged }, { destinationWorking }, daily] = await Promise.all([
       import("../switch"),
+      import("@/jobs/kill-switch"),
       import("../destinations"),
       import("@/lib/costs/daily"),
     ]);
     const [stopped, on, working, spent, ceiling] = await Promise.all([
-      reachKitStopped(),
+      killSwitchEngaged(),
       isPublishingOn(siteId),
       destinationWorking(siteId),
       daily.readDaySpendCents(at),

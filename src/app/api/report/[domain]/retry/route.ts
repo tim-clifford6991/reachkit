@@ -26,7 +26,7 @@
 // re-measurement — answers `unavailable` rather than reaching a body.
 import { after } from "next/server";
 import { adapter } from "../../../_adapter";
-import { env } from "@/lib/config/env";
+import { killSwitchEngaged } from "@/jobs/kill-switch";
 import { parseDomain, type DomainProblem } from "@/lib/scan/domain";
 import {
   isRetryPart,
@@ -115,7 +115,7 @@ async function handle(
   // refused before it ran, so nothing was claimed and the control still
   // stands.
   const runner = retryRunner();
-  if (env.KILL_SWITCH || runner === null || facts === null) return refuse("scanning_unavailable");
+  if (killSwitchEngaged() || runner === null || facts === null) return refuse("scanning_unavailable");
 
   // The seam answers once the retry's row exists and the pass has started,
   // so the report can follow its stages at once; the pass itself is handed
