@@ -37,8 +37,9 @@ export function BillingPanel(p: { billing: BillingSummary; restarted?: boolean; 
   const cancelled = billing.readable && billing.state === "cancelled";
   const failed = billing.readable && !ended && billing.paymentFailed === true;
   const planLine = !billing.readable ? null : ended ? fill(w["settings.billing.ended.line"], { weekPages: WEEK_PLAN.days }) : w["settings.billing.billed"];
-  const gone = billing.readable && ended ? billing.pagesOffline : null;
-  const offline = gone === null ? null : fill(w[gone.past ? "settings.billing.ended.pages.past" : "settings.billing.ended.pages"], { date: gone.on });
+  const gone = billing.readable && (ended || cancelled) ? billing.pagesOffline : null;
+  // While cancelled the way back is Resume; once ended it is Start Again.
+  const offline = gone === null ? null : fill(w[cancelled ? "settings.billing.cancelled.pages" : gone.past ? "settings.billing.ended.pages.past" : "settings.billing.ended.pages"], { date: gone.on });
   // A price that could not be read is left out, never guessed.
   const amount = billing.readable ? billing.price : null;
   const price = [fill(w["plan.single"], { weekPages: String(WEEK_PLAN.days) }), ...(amount === null ? [] : [`${amount} ${w["price.interval"]}`])].join(" · ");

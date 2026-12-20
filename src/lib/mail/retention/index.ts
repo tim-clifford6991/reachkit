@@ -1,7 +1,7 @@
 // SPEC §8, Retention — the sequence the maintenance tick runs: three triggers, each touch stopped when its condition resolves.
 // Due at send time, never queued: each send re-reads the row and re-asks `rules.ts`, so a payment or resume leaves nothing to cancel.
 // Stamped only after the mail left; a touch that did not send keeps its stamp unset and logs why. The hosting-end notice is `account/billing`'s.
-import { planOfUser } from "@/lib/account/billing";
+import { pagesOfflineOn, planOfUser } from "@/lib/account/billing";
 import { euros } from "@/lib/account/offer/launch";
 import { formatMailDate } from "../blocks/format";
 import { sendEmail, type SendResult } from "../send";
@@ -15,7 +15,7 @@ export type RetentionKind = "payment-failed" | "cancellation" | "win-back";
 
 export type RetentionOutcome =
   | { sent: true; kind: RetentionKind }
-  | { sent: false; kind: RetentionKind; reason: "not-due" | "price-unread" | Extract<SendResult, { sent: false }>["reason"] };
+  | { sent: false; kind: RetentionKind; reason: "not-due" | "price-unread" | "hosting-unread" | Extract<SendResult, { sent: false }>["reason"] };
 
 function logTouch(a: { kind: RetentionKind; subjectId: string; outcome: string }): void {
   console.log(JSON.stringify({ event: "retention_touch", ...a }));
@@ -84,9 +84,16 @@ export async function sendCancellation(userId: string, now: Date = new Date()): 
     logTouch({ kind, subjectId: userId, outcome: "price-unread" });
     return { sent: false, kind, reason: "price-unread" };
   }
+  // Hosted pages are never mailed without their offline date: an unread one sends nothing, so the next run sends it.
+  const offline = await pagesOfflineOn(userId);
+  if (offline === undefined) {
+    logTouch({ kind, subjectId: userId, outcome: "hosting-unread" });
+    return { sent: false, kind, reason: "hosting-unread" };
+  }
   const site = await store.siteOf(userId);
   const mail = buildCancellation({
     accessEndsOn: formatMailDate(account.paidThrough, site?.timezone ?? null),
+    pagesOfflineOn: offline === null ? null : formatMailDate(offline, site?.timezone ?? null),
     launchPrice: plan.launch ? euros(plan.cents) : null,
     at: now,
   });

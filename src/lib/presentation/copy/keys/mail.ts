@@ -23,7 +23,6 @@ export const MAIL_COPY = Object.freeze({
   "optout.report": "The page you asked for stays yours, and your free report stays at its address. To take the report down, write to {address}.",
 
   // The shell's keys: the product's own name, transcribed, and the whole-mail lines.
-
   "mail.shell.wordmark": "ReachKit",
   "mail.nothing_to_report": "Nothing new to report this week.",
   "mail.week_unmeasured": "We couldn't check this week. The next check is on {nextDue}.",
@@ -604,6 +603,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.cancellation.preheader": "Nothing more is charged.",
   "mail.cancellation.resume": "Changed your mind? Press Resume My Subscription in Settings › Account before {accessEndsOn}.",
   "mail.cancellation.line": "You keep full access until {accessEndsOn}, and nothing more is charged.",
+  "mail.cancellation.pages": "Your pages stay live until {pagesOfflineOn}, then go offline. Come back before then to keep them.",
   "mail.winback.subject": "Pick up where you stopped",
   "mail.winback.preheader": "Same account, same site, same settings. Press Start Again and your weekly pages restart.",
   "mail.winback.action": "Start Again",
