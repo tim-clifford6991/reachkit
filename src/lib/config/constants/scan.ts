@@ -277,6 +277,8 @@ export const TIMING = Object.freeze({
    *  invocation and buys nothing; three rounds give a task about a quarter
    *  of an hour from its post. */
   weeklyCollectRounds: 3,
+  /** Longer than any weekly pass, its step retries included, takes to end: a row `running` past it is dead, and a finished one is planned. */
+  weeklyPassEndsWithinS: 3 * 3_600,
   /** How long before `reportCeilingS` a free scan stops waiting for a
    *  queued Google read (SPEC §6): the time it keeps to score, compose and
    *  store the report inside its ceiling. A read still queued then is that

@@ -4,7 +4,8 @@
 // The threshold is the platform's ceiling (`TIMING.platformCeilingS`) plus `TIMING.sweepMarginS`, never the design ceiling: a pass at the design
 // ceiling is storing its partial report, not stuck. `finishScanLeftRunning` writes only a row still `running`, so a racing store wins either way;
 // the sweep's ending is `failed / failed` (a crash), the request budget's `failed / time_ceiling` (our own limit, no cool-down).
-// Free rows only: paid passes run on the jobs queue, hold no network's slot, and are not this module's to guess about.
+// A weekly row is swept too, past `TIMING.weeklyPassEndsWithinS` from its claim or retake: a pass killed after its retries leaves it `running`,
+// and as `failed` its week is due again or told as not measured. Other paid rows run on the jobs queue and are not this module's to guess about.
 import { FREE_BOUNDS, TIMING } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 
@@ -37,15 +38,19 @@ function untyped(client: ReturnType<typeof dbAdmin>): MinimalClient {
  *  which the in-flight refusal's wait reads rather than restating. */
 export const RUNNING_ROW_BOUND_S = TIMING.platformCeilingS + TIMING.sweepMarginS;
 
-/** Every free scan still `running` longer than its invocation can exist (see above), oldest first so the longest-refused visitor is unblocked first.
- *  Bounded by `FREE_BOUNDS.scansPerDay`, the most rows one day could leave, so no tick walks an unbounded table. */
+/** Every free scan still `running` longer than its invocation can exist (see above), oldest first so the longest-refused visitor is unblocked first,
+ *  then every weekly one past its pass's bound. Each bounded by `FREE_BOUNDS.scansPerDay`, so no tick walks an unbounded table; the next takes the rest. */
 export async function scansLeftRunning(now: Date): Promise<readonly string[]> {
-  const staleAfterMs = RUNNING_ROW_BOUND_S * 1000;
-  const before = new Date(now.getTime() - staleAfterMs).toISOString();
+  const [free, weekly] = await Promise.all([leftRunning("free", RUNNING_ROW_BOUND_S, now), leftRunning("weekly", TIMING.weeklyPassEndsWithinS, now)]);
+  return [...free, ...weekly];
+}
+
+async function leftRunning(tier: "free" | "weekly", boundS: number, now: Date): Promise<readonly string[]> {
+  const before = new Date(now.getTime() - boundS * 1000).toISOString();
   const { data, error } = await untyped(dbAdmin())
     .from<{ id: string }>("scans")
     .select("id")
-    .eq("tier", "free")
+    .eq("tier", tier)
     .eq("status", "running")
     .lt("created_at", before)
     .order("created_at", { ascending: true })
