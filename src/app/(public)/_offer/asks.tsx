@@ -111,8 +111,9 @@ const BAND = {
 
 const BAND_SCAN = "btn btn-lg border-white/40 bg-transparent text-white focus-visible:outline-white!";
 
-/** Full width and loud, with a heading that answers the section above; its scan goes to the page's own field. */
-export function PurpleBand(p: Offer & { variant: keyof typeof BAND }): React.JSX.Element {
+/** Full width and loud, with a heading that answers the section above; its scan goes to the page's own field;
+ *  `otherField` is the second section of a page that draws its field once per width. */
+export function PurpleBand(p: Offer & { variant: keyof typeof BAND; otherField?: string }): React.JSX.Element {
   const [heading, line] = BAND[p.variant];
   return (
     <section className="card bg-(--brand) text-white">
@@ -122,7 +123,7 @@ export function PurpleBand(p: Offer & { variant: keyof typeof BAND }): React.JSX
         <p className="text-lg">{copy(line, { weekPages: HOW_FACTS.weekPages })}</p>
         <div className="flex flex-wrap items-center justify-center gap-3">
           <Start offer={p.offer} className="border-0 bg-white text-(--brand) focus-visible:outline-white!" />
-          <FieldCta section={START_ID} label={copy("landing.submit.label")} className={BAND_SCAN} />
+          <FieldCta section={START_ID} other={p.otherField} label={copy("landing.submit.label")} className={BAND_SCAN} />
         </div>
         <ShortGuarantee />
       </div>

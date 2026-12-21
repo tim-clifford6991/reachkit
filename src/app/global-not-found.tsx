@@ -20,7 +20,7 @@
 // public screen gets ruling 3a's header and footer from
 // `(public)/layout.tsx`; this file renders above all three groups, inside
 // ReachKit's document alone, so the shell is written here — the same
-// `data-public-shell` column, the same `Header` and the same `Footer`, so a
+// `data-public-shell` column, the same `OfferBanner`, `Header` and `Footer`, so a
 // stranger who mistypes an address lands somewhere that looks like the
 // product and carries the way out of it.
 //
@@ -50,6 +50,7 @@ import type React from "react";
 import { connection } from "next/server";
 import PublicNotFound from "@/app/(public)/not-found";
 import { Header } from "@/app/(public)/_chrome/Header";
+import { OfferBanner } from "@/app/(public)/_chrome/OfferBanner";
 import { Footer } from "@/app/(public)/_chrome/Footer";
 import { startCheckout } from "@/app/(public)/pricing/actions";
 import { REFUSED_IN_QUERY, StartBar } from "@/app/(public)/scan/[domain]/_modules/pricing";
@@ -62,6 +63,7 @@ const TEST_ID = "root-not-found";
 export function NotFoundScreen(): React.JSX.Element {
   return (
     <div data-public-shell className="flex min-h-svh flex-col" data-testid={TEST_ID}>
+      <OfferBanner />
       <Header />
       <PublicNotFound />
       <Footer />
