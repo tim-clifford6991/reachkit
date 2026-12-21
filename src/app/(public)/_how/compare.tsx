@@ -30,7 +30,7 @@ const ROWS = ["jobs", "time", "cost"] as const;
 /** The three ways side by side, with the agency fee's source under them. */
 export function ThreeWays(): React.JSX.Element {
   const price = priceAt(now());
-  const vars = { price, fee: AGENCY_BENCHMARK.fee, jobs: JOBS.length };
+  const vars = { price, fee: AGENCY_BENCHMARK.fee };
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-3">
