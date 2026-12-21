@@ -167,6 +167,9 @@ export async function resolveAddress(a: { rawSegment: string; now?: Date }): Pro
     };
   }
 
+  // A site's first paid scan is not stored yet: the claim would refuse, so nothing posts. A failed read falls to the press, which fails closed.
+  if (await siteHolds(domain).catch(() => false)) return { kind: "refused", domain, refusal: { reason: "first-scan" } };
+
   // 4. No report: the frame posts, and the press joins a running scan, refuses in writing or claims (REQ-001 c9).
   return { kind: "starting", domain };
 }

@@ -467,7 +467,7 @@ export function ReportView(p: {
           underTitle={
             <>
               <FinishingReadsLine report={report} />
-              <ReadsDifferentlyLine report={report} shown={p.state.readsDifferently === true} />
+              <ReadsDifferentlyLine report={report} shown={p.state.readsDifferently === true && p.state.site !== true} />
             </>
           }
         />
