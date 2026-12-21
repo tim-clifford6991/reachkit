@@ -144,7 +144,7 @@ export type SetupProgressState =
  *                      than imported so this function stays decidable
  *                      without a network stub
  *   readProgress     → `sites.setup_completed_at`
- *   commitSetup      → the three decisions plus `setup_completed_at`
+ *   commitSetup      → the destination plus `setup_completed_at`; the step saves wrote the rest
  *   enqueueDeepPass  → `weekly/refresh`'s first pass, keyed `first:{site}` (§5, §11)
  *   enqueueFirstDraft → `draft/generate`'s per-site event (§5)
  *

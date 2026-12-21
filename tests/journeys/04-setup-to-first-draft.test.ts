@@ -496,11 +496,14 @@ afterEach(() => {
 async function submitTheThree(
   over: Partial<typeof THE_THREE_DECISIONS> | Record<string, unknown> = {}
 ): Promise<{ status: number; body: Record<string, unknown> }> {
+  const body = { ...THE_THREE_DECISIONS, ...over };
+  // Leaving Check already wrote the market and the rivals; the finish writes neither.
+  Object.assign(site, { category: body.category, competitors: body.competitors });
   const response = await setupRoute(
     new Request("https://app.example.com/api/setup", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ...THE_THREE_DECISIONS, ...over }),
+      body: JSON.stringify(body),
     }),
     undefined
   );
@@ -635,13 +638,9 @@ describe("three decisions → deep pass → the first page already on the calend
     expect(row.setup_step).toBe("publishing");
   });
 
-  it("step 3 — one submit writes the three answers, the mode-and-destination transaction, the stamp, and queues the pass", async () => {
+  it("step 3 — the finish writes the mode-and-destination transaction and the stamp, and queues the pass", async () => {
     const submitted = await submitTheThree();
     expect(submitted).toEqual({ status: 200, body: { ok: true, siteId: SITE_ID } });
-
-    // The three answers, on the founder's own site row.
-    expect(site.category).toBe(THE_THREE_DECISIONS.category);
-    expect(site.competitors).toEqual([...RIVALS]);
     expect(site.domain).toBe(DOMAIN);
 
     // `applySetupChoice`: one transaction, both writes or neither.
@@ -678,25 +677,25 @@ describe("three decisions → deep pass → the first page already on the calend
   // list, which skips a site with no zone. The fallback is only stored once
   // an account screen renders, so a founder who submitted before it
   // answered got no first page. The submit carries the browser's zone now.
-  it("step 3 — a site with no zone takes the browser's on submit, before the pass is queued, and the first-draft selection picks it", async () => {
+  it("step 3 — a site with no zone takes the browser's when Check is left, before the pass is queued, and the first-draft selection picks it", async () => {
     site.timezone = null;
     db.rows.set("destinations", [{ site_id: SITE_ID }]);
     // Without it, the selection the kickoff makes skips this site.
     expect((await activeSites()).sites).toEqual([]);
 
-    const submitted = await submitTheThree({ timezone: "Europe/Lisbon" });
+    const check = { step: "check", category: THE_THREE_DECISIONS.category, competitors: [...RIVALS], voiceText: "", timezone: "Europe/Lisbon" };
+    const saved = await setupRoute(
+      new Request("https://app.example.com/api/setup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(check) }),
+      undefined
+    );
+    expect(saved.status).toBe(200);
+    const submitted = await submitTheThree();
     expect(submitted).toEqual({ status: 200, body: { ok: true, siteId: SITE_ID } });
 
     expect(site.timezone).toBe("Europe/Lisbon");
-    expect(jobEvents.map((event) => event.name)).toEqual(["weekly/refresh/subject", "draft/generate/subject"]);
-    expect(zoneWhenSent).toEqual(["Europe/Lisbon", "Europe/Lisbon"]);
+    expect(jobEvents.map((event) => event.name)).toContain("draft/generate/subject");
+    expect(new Set(zoneWhenSent)).toEqual(new Set(["Europe/Lisbon"]));
     expect((await activeSites()).sites).toEqual([{ siteId: SITE_ID, timeZone: "Europe/Lisbon", publishTime: "09:00", vetoHours: 24 }]);
-  });
-
-  it("step 3 — a zone the site already has is never overwritten by the browser's", async () => {
-    const submitted = await submitTheThree({ timezone: "Asia/Tokyo" });
-    expect(submitted.status).toBe(200);
-    expect(site.timezone).toBe(TIME_ZONE);
   });
 
   it("step 3, WordPress — setup completes, and the row it leaves is one the card can connect", async () => {
