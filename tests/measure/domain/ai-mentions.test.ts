@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import type { SerpResult } from "@/lib/vendors/dataforseo/types";
 import { aiPresenceOf, classifyReferences, isOrdinaryName } from "../../../src/lib/measure/drivers.ts";
 import { measured } from "../../../src/lib/measure/measured.ts";
+import { namesSite } from "../../../src/lib/measure/results.ts";
 import { parseSerp } from "../../../src/lib/vendors/dataforseo/serp.ts";
 
 const AT = new Date("2026-10-14T00:00:00.000Z");
@@ -48,6 +49,11 @@ describe("issue 1420 — what an AI answer names", () => {
       possiblyOther: false,
     });
   });
+});
+
+it("a stored name is another company's where the answer cites that company's domain and never the site's", () => {
+  const named = (...citedDomains: string[]) => namesSite({ kind: "answered", named: true, citedDomains }, "tattly.com", null);
+  expect([named("tattly.io"), named("tattly.io", "tattly.com"), named("g2.com")]).toEqual([false, true, true]);
 });
 
 describe("issue 1420 — the AI Overview's text is kept from the SERP already bought, and AI presence reads it", () => {

@@ -92,7 +92,7 @@ function cardOf(rivals: readonly string[], ownDomain: string, counts: ReadonlyMa
   };
 }
 
-/** Who the AI tile's panel answers mention: the customer, and each tracked competitor, on the tile's own N.
+/** Who the AI panel's answers mention: the customer, and each tracked competitor, on the panel's N.
  *  Read by the Competitors tab and by Settings › Market, so both state one figure. */
 export function namedOf(answers: AiAnswers | null, rivals: readonly string[]): PresenceCard {
   if (answers === null) return { rivals: [], you: { domain: "", count: 0 }, of: 0, noRival: false };

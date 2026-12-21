@@ -48,7 +48,7 @@ export interface PlaceReport {
   pageQuestions: {
     rows: readonly {
       publicationId: string;
-      question: { search: string };
+      question: { search: string; wording?: { text: string } };
       cell: LinkCell;
       engines: readonly { engine: string; cell: LinkCell }[];
       organic?: readonly PlacedUrl[] | null;

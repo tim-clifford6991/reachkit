@@ -13,16 +13,17 @@ import { formatShortDay } from "../_shell/format";
 import { AI_MARK, type AiMark } from "./ai-mark";
 import type { AiQuestionRow, AiQuestions } from "./ai-pages";
 import { rowClass } from "./frame";
-import { AI_WINDOW_WEEKS, type AiAnswers, type Tile } from "@/lib/measure/results";
+import { AI_WINDOW_WEEKS, type Tile } from "@/lib/measure/results";
 import { formatCount } from "./present";
 import { ShowAll } from "./ShowAll";
 
 const INK = "text-base-content/70";
 
-/** The head's lead: the tile's figure and the mentions beneath it, each only where it was counted; none where neither was. */
-export function aiLead(tile: Tile | undefined, answers: AiAnswers | null): string | null {
+/** The head's lead: the tile's figure where it was counted, and its mentions where there is one; none where there is neither. */
+export function aiLead(tile: Tile | undefined): string | null {
+  const said = tile?.mentioned;
   const read = tile?.n == null || tile.of.kind !== "count" ? null : copy("overview.ai.lead.read", { r: formatCount(tile.n), m: formatCount(tile.of.m) });
-  const mentioned = answers === null ? null : copy("overview.ai.lead.mentioned", { k: formatCount(answers.k), n: formatCount(answers.n), weeks: formatCount(AI_WINDOW_WEEKS) });
+  const mentioned = !said?.k ? null : copy("overview.ai.lead.mentioned", { k: formatCount(said.k), n: formatCount(said.n), weeks: formatCount(AI_WINDOW_WEEKS) });
   return [read, mentioned].filter((line) => line !== null).join(" ") || null;
 }
 
