@@ -28,18 +28,21 @@ import { cache } from "react";
 import { isReservedFixtureAccount, requireSetUpAccount } from "../_session/account";
 import { spare } from "../_session/demo";
 import { assembleOverview, type OverviewModel } from "./model";
-import { FIXTURE_OVERVIEW_FACTS } from "./fixture";
+import { fixtureOverviewFacts } from "./fixture";
+import { readInFlight } from "../_shell/provider";
 
 export const readOverview = cache(async function readOverview(): Promise<OverviewModel> {
   const account = await requireSetUpAccount();
-  if (isReservedFixtureAccount(account)) return assembleOverview(FIXTURE_OVERVIEW_FACTS);
+  // The shell's chosen page, so the side card and this one name the same page from one read.
+  const { review } = await readInFlight();
+  if (isReservedFixtureAccount(account)) return assembleOverview(fixtureOverviewFacts(review));
 
   // Imported at the call: `store.ts` resolves `@/lib/db`, which parses the
   // deployment's own bindings at module load, and the reserved account's
   // Overview reaches no database at all.
   const { readOverviewFacts } = await import("./store");
   return assembleOverview(
-    await readOverviewFacts({ siteId: account.siteId, timeZone: account.timeZone, domain: account.domain })
+    await readOverviewFacts({ siteId: account.siteId, timeZone: account.timeZone, domain: account.domain }, review)
   );
 });
 
