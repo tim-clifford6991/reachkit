@@ -83,6 +83,7 @@ export const LANDING_COPY = Object.freeze({
   /** The three receipts; an agency's fee and its source are `AGENCY_BENCHMARK`. */
   "landing.cost.eyebrow": "Itemised",
   "landing.cost.heading": "What Getting Found Costs",
+  "landing.cost.heading.mark": "Found",
   "landing.cost.lead": "The work is the same, whoever does it. Here are the three bills.",
   "landing.cost.research": "Research",
   "landing.cost.choose": "Choosing what to write",
@@ -113,6 +114,7 @@ export const LANDING_COPY = Object.freeze({
   "landing.cost.agency.source": "The most common fee. Ahrefs, {providers} providers, {year}.",
   "landing.cost.diy.total": "Hours",
   "landing.cost.diy.line": "Every week, after the actual job.",
+  "landing.cost.ours.refund": "{guaranteeDays}-day refund",
   "landing.cost.ours.line": "Locked while you stay. Offer ends {endsOn}.",
   /** The customer's whole part, beside its figures 1, 0 and 0. */
   "landing.todo.heading": "Your Whole To-Do List",

@@ -68,7 +68,7 @@ export type CtaWords = { scan: string; start: Partial<Record<Phase, string>>; bu
 const STARTS = ["/scan/", "/first-page/"];
 const CTA = "btn btn-primary btn-sm px-3 sm:btn-md sm:px-4";
 
-const SCAN = "btn btn-soft btn-primary max-md:hidden group-has-[[data-paid]]/shell:hidden";
+const SCAN = "btn btn-ghost btn-sm max-md:hidden group-has-[[data-paid]]/shell:hidden";
 /** On a page with its own price card or a paid first page the plain Start gives way; the price card is a `div`, so the scan section the landing names `#start` is not one. */
 const GIVES_WAY = "group-has-[div#start]/shell:hidden group-has-[[data-paid]]/shell:hidden";
 

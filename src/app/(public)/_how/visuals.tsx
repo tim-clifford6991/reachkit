@@ -1,8 +1,10 @@
 // How it works' pictures: each one draws Harbor Plumbing from `specimen.ts` in
 // daisyUI parts. No sentence lives here; ReachKit's words are in the copy registry.
 import type React from "react";
+import { Fragment } from "react";
 import {
   ArrowDown,
+  ArrowRight,
   Ban,
   Calendar,
   CircleStop,
@@ -10,8 +12,10 @@ import {
   Clock,
   Eye,
   FileText,
+  Globe,
   Link,
   Pencil,
+  PencilLine,
   Plug,
   RefreshCw,
   Search,
@@ -22,6 +26,7 @@ import {
 } from "lucide-react";
 import { WORDPRESS_CONNECT } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { FLOAT } from "@/ui/lift";
 import { Num } from "../scan/[domain]/_address/measured";
 import { HOW_FACTS } from "./facts";
 import { EXAMPLES, LIVE_AT, weekDays, type Example } from "./specimen";
@@ -45,7 +50,7 @@ const planDay = (i: number): string => weekDays()[i + 1]!;
 /** The card every example sits in: what it shows, then what it says under itself. */
 function Card(p: { title: React.ReactNode; foot?: string; children: React.ReactNode }): React.JSX.Element {
   return (
-    <figure className={CARD}>
+    <figure className={`${CARD} ${FLOAT}`}>
       <div className="card-body gap-3 p-5 lg:p-6">
         <p className={LABEL}>{p.title}</p>
         {p.children}
@@ -274,20 +279,33 @@ export function MondayLabels(): React.JSX.Element {
   );
 }
 
-const ROAD = [1, 2, 3, 4] as const;
+const ROAD = [
+  [1, PencilLine],
+  [2, ShieldCheck],
+  [3, Eye],
+  [4, Globe],
+] as const satisfies readonly (readonly [number, LucideIcon])[];
 
 /** The road every page takes; down a phone, across from `lg`. */
 export function Road(): React.JSX.Element {
   return (
     <div className="flex flex-col gap-8">
-      <ol className="steps steps-vertical lg:steps-horizontal w-full">
-        {ROAD.map((n) => (
-          <li key={n} className="step step-primary">
-            <span className="flex min-w-0 flex-col py-2 text-start lg:self-start lg:px-3 lg:text-center">
-              <span className="font-semibold">{copy(`landing.road.${n}`)}</span>
+      <ol className="flex flex-col gap-6 lg:flex-row lg:items-start">
+        {ROAD.map(([n, Icon]) => (
+          <Fragment key={n}>
+            {n > 1 ? (
+              <li aria-hidden className="text-base-content/30 hidden self-center lg:block">
+                <ArrowRight size={24} strokeWidth={1.75} />
+              </li>
+            ) : null}
+            <li className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center">
+              <span className={`grid size-14 place-items-center rounded-full ${n === ROAD.length ? "bg-success/10 text-success" : "bg-primary/10 text-primary"}`}>
+                <Icon size={24} strokeWidth={1.75} aria-hidden />
+              </span>
+              <span className="font-bold">{copy(`landing.road.${n}`)}</span>
               <span className="text-base-content/70 text-sm">{copy(`landing.road.${n}.line`, HOW_FACTS)}</span>
-            </span>
-          </li>
+            </li>
+          </Fragment>
         ))}
       </ol>
       <p className="rounded-box border-error text-error mx-auto flex max-w-xl items-center gap-2 border border-dashed px-5 py-3 font-semibold">
