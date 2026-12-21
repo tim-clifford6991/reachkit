@@ -1,5 +1,5 @@
 // The landing (docs/DESIGN.md *Landing order*, board PubLanding): the hero's scan and Start, one week of the work,
-// the eight jobs and four chapters, the three bills, the to-do list, and the asks between them. Every Start goes to the offer card's `#offer`, which opens the checkout.
+// the eight jobs, the road, the three bills, the to-do list and the offer card, with no two asks side by side. Every Start goes to the offer card's `#offer`, which opens the checkout.
 //
 // A Server Component, served static (owner R-B, 2026-11-07): it reads no session, no cookie and no query. A refusal's
 // `?problem=&value=` is read in the browser; `/scan/refused` serves the same page per request without JavaScript.
@@ -19,7 +19,7 @@ import { WALKTHROUGH_SRC, Walkthrough } from "./_landing/Walkthrough";
 import { Receipts } from "./_landing/Receipts";
 import { WorkLog } from "./_landing/WorkLog";
 import { FIELD_SECTION_ID, HOW_SECTION_ID, PRICE_SECTION_ID, SECTION_HEADING } from "./_landing/sections";
-import { CHAPTERS, Job, JOB_NAMES, jobLines, JOBS, Numbers, Points, See, type JobName } from "./_how/jobs";
+import { Job, JOB_NAMES, Numbers, Points, See } from "./_how/jobs";
 import { EXAMPLES } from "./_how/specimen";
 import { Road } from "./_how/visuals";
 import { PUBLIC_ROUTE_SEO } from "./_seo/routes";
@@ -27,7 +27,7 @@ import { staticMetadata } from "./_seo/metadata";
 import { JsonLd, homeSchemas } from "./_seo/structured";
 import { marked } from "./_library/head";
 import { START_ID } from "./_library/parts";
-import { GuaranteeCard, OfferStrip, PurpleBand, ScoreTeaser, ShortGuarantee, Start, TwoDoors } from "./_offer/asks";
+import { PurpleBand, ScoreTeaser, ShortGuarantee, Start } from "./_offer/asks";
 import { startCheckout } from "./pricing/actions";
 import { PriceHeading, PricingCard } from "./scan/[domain]/_modules/pricing";
 
@@ -39,7 +39,6 @@ const PAGE_NAME = "landing";
 const JOBS_HEADING_ID = "jobs-h";
 const WORK_ID = "work";
 const WORK_HEADING_ID = "work-h";
-const SCORE_ID = "score";
 /** Every Start here goes to the price panel on this page. */
 const OFFER = "#offer";
 
@@ -91,38 +90,6 @@ function JobTabs(): React.JSX.Element {
   );
 }
 
-/** One chapter: its jobs in short; from `lg` beside them its first two pictures, which the tabs already show. */
-function Chapter(p: (typeof CHAPTERS)[number]): React.JSX.Element {
-  const jobs: readonly JobName[] = p.jobs;
-  const heading = `chapter-${p.n}`;
-  return (
-    <section aria-labelledby={heading} className={`${SECTION} ${p.n % 2 === 1 ? "bg-base-100" : ""}`}>
-      <div className={`${INNER} grid grid-cols-1 items-center gap-10 lg:grid-cols-2`}>
-        <div className="flex min-w-0 flex-col items-start gap-4">
-          <p className={LABEL}>{copy("chapter.eyebrow", { n: p.n, name: copy(`chapter.${p.n}.name`) })}</p>
-          <h2 id={heading} className={SECTION_HEADING}>
-            {copy(`chapter.${p.n}.heading`)}
-          </h2>
-          <p className={`${BODY} text-lg`}>{copy(`chapter.${p.n}.line`)}</p>
-          {jobs.map((name) => (
-            <div key={name} className="flex min-w-0 flex-col items-start gap-2">
-              <h3 className={`${BODY} font-semibold italic`}>{copy(`job.${name}.q`)}</h3>
-              <Points lines={jobLines(name, "", 2)} className="text-lg" />
-              <See name={name} />
-            </div>
-          ))}
-        </div>
-        <div className="flex min-w-0 flex-col gap-5 max-lg:hidden">
-          {jobs.slice(0, 2).map((name) => {
-            const { Picture } = JOBS[name];
-            return <Picture key={name} />;
-          })}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 /** The one public route a stranger is meant to arrive at from a search
  *  result: indexable, in the sitemap, with its own share image. */
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.landing);
@@ -142,7 +109,7 @@ export default function LandingPage(props: {
       arms={{
         compact: {
           kind: "declared",
-          note: "full-width bands: the hero, the week of work, the eight jobs, the four chapters, the road, the receipts, the to-do list and the offer card, with an ask between them; each capped at max-w-6xl",
+          note: "full-width bands: the hero, the week of work, the eight jobs, the road, the receipts, the to-do list and the offer card, with two asks between them; each capped at max-w-6xl",
         },
         medium: { kind: "same-as-below" },
         wide: { kind: "same-as-below" },
@@ -226,7 +193,7 @@ export default function LandingPage(props: {
         </section>
 
         <Ask>
-          <ScoreTeaser id={SCORE_ID} offer={OFFER} />
+          <ScoreTeaser offer={OFFER} />
         </Ask>
 
         <section id={HOW_SECTION_ID} className={SECTION}>
@@ -234,22 +201,11 @@ export default function LandingPage(props: {
             <Head id={JOBS_HEADING_ID} eyebrow={copy("landing.jobs.eyebrow")} heading={copy("landing.jobs.heading")} lead={copy("landing.jobs.lead")} />
             <JobTabs />
             <Numbers />
-            <div className="text-center">
-              <Start offer={OFFER} />
-            </div>
           </div>
         </section>
 
         <Ask>
-          <PurpleBand variant="jobs" offer={OFFER} />
-        </Ask>
-
-        {CHAPTERS.map((chapter) => (
-          <Chapter key={chapter.n} {...chapter} />
-        ))}
-
-        <Ask>
-          <GuaranteeCard offer={OFFER} scanFirst={`#${START_ID}`} />
+          <PurpleBand variant="close" offer={OFFER} />
         </Ask>
 
         <section className={`${SECTION} bg-base-100`}>
@@ -272,10 +228,6 @@ export default function LandingPage(props: {
           </div>
         </section>
 
-        <Ask>
-          <OfferStrip offer={OFFER} />
-        </Ask>
-
         <section className={`${SECTION} bg-base-100`}>
           <div className={`${INNER} flex flex-col gap-10`}>
             <h2 className={`text-center ${SECTION_HEADING}`}>{copy("landing.todo.heading")}</h2>
@@ -291,10 +243,6 @@ export default function LandingPage(props: {
           </div>
         </section>
 
-        <Ask>
-          <TwoDoors offer={OFFER} />
-        </Ask>
-
         <section id={PRICE_SECTION_ID} className={SECTION}>
           <div className={`${INNER} flex flex-col gap-8`}>
             <h2 className={SECTION_HEADING}>
@@ -303,10 +251,6 @@ export default function LandingPage(props: {
             <PricingCard startAction={startCheckout.bind(null, "landing")} scanFirst={`#${START_ID}`} firstPage={false} />
           </div>
         </section>
-
-        <div className={`${INNER} pb-16 lg:pb-24`}>
-          <PurpleBand variant="close" offer={OFFER} />
-        </div>
       </main>
     </Surface>
   );

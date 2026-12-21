@@ -151,7 +151,6 @@ export const OFFER_COPY = Object.freeze({
   "offer.places.gone": "Founding places: all taken. {price} still open.",
   // The asks a public page sets between its sections (`(public)/_offer/`).
   "ask.guarantee.short": "{guaranteeDays}-day money back. Keep every page we wrote.",
-  "ask.guarantee.heading": "Worth It, or Your Money Back",
   "ask.score.heading": "What’s Your Visibility Score?",
   "ask.score.line": "One number, 0 to 100, for how easy you are to find.",
   "ask.score.start": "Ready now? Skip the scan and start.",

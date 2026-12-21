@@ -1,4 +1,4 @@
-// The eight jobs in four chapters, drawn by How it works in full and by the landing in short, so the two never differ.
+// The eight jobs in four chapters, drawn by How it works in full and by the landing as tabs, so the two never differ.
 import type React from "react";
 import Link from "next/link";
 import { ArrowRight, Building2, Calendar, Check, FileText, MessageSquare, RefreshCw, Search, ShieldCheck, Users, type LucideIcon } from "lucide-react";
