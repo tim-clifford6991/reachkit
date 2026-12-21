@@ -216,7 +216,7 @@ export function memoryBillingStore(state: MemoryBilling): BillingStore {
           .map(joined)
           .filter(
             (s) =>
-              s.hosted_serving_ends_at === null &&
+              s.hosting_end_notice_at === null &&
               new Date(s.owner_paid_through).getTime() <= now.getTime()
           ),
       };
