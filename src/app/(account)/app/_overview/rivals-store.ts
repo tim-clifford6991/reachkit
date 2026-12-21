@@ -41,7 +41,7 @@ export async function readRivalFacts(site: RivalsSite, at: Date): Promise<Rivals
   const [rivals, report, statuses] = await Promise.all([
     // A failed read throws to the app's error screen: an empty answer here would be a false "not checked" or "none".
     trackedRivals(site.siteId),
-    store.currentReport(site.siteId),
+    store.currentReport(site.siteId, ["questions", "serps", "ownRankedRows", "verdict"]),
     readStatuses(site.siteId),
   ]);
 
@@ -122,7 +122,7 @@ function placeIn(serp: SerpResult, organic: readonly { domain: string; position:
 
 /** One row per search of the twelve whose top ten was read; a search not read is left out, never shown as an absence. */
 export function rowsOf(
-  report: StoredReport | null,
+  report: Pick<StoredReport, "questions" | "serps" | "ownRankedRows"> | null,
   ownDomain: string,
   tracked: readonly string[],
   statuses: ReadonlyMap<string, RivalSearchStatus>

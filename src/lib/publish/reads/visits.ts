@@ -4,6 +4,7 @@
 import { AI_BLOG_ENGINES, ONWARD_CLICKS_COUNTED } from "@/lib/config/constants";
 import { publishDb, type PublishQuery } from "../db";
 import { windowStartDay } from "./model";
+import { readCells } from "./store";
 
 /** The window the figure is read over: its own constant, never the retention's, which also sets three other windows. */
 export const VISITS_WINDOW_D = 28;
@@ -92,7 +93,10 @@ export async function readVisits(a: { siteId: string; now: Date; firstLive: Date
   const from = start > window ? start : window;
   const own = <T,>(query: PublishQuery<T>): PublishQuery<T> => (a.publicationId === undefined ? query : query.eq("publication_id", a.publicationId));
   const [reads, weeks] = await Promise.all([
-    own(db.from<ReadRow>("publication_reads").select("publication_id, engine, kind, hits").eq("site_id", a.siteId)).gte("day", from),
+    // The site's cells are the screen's one read of them; one page's visits read that page's alone.
+    a.publicationId === undefined
+      ? readCells(a.siteId)
+      : db.from<ReadRow & { day: string }>("publication_reads").select("publication_id, day, engine, kind, hits").eq("site_id", a.siteId).eq("publication_id", a.publicationId),
     own(
       db
         .from<{ publication_id: string; week_start: string; counts: Record<string, number> }>("publication_weeks")
@@ -101,7 +105,7 @@ export async function readVisits(a: { siteId: string; now: Date; firstLive: Date
     ).gte("week_start", windowStartDay(a.now, WEEKS_READ_D)),
   ]);
   if (reads.error !== null || weeks.error !== null) return null;
-  return visitsOf({ reads: reads.data ?? [], weeks: weeks.data ?? [], now: a.now, start });
+  return visitsOf({ reads: (reads.data ?? []).filter((row) => row.day >= from), weeks: weeks.data ?? [], now: a.now, start });
 }
 
 /** Whether the site's first headline visit, and its first click through, ever counted fell on a day in `[from, to)`:

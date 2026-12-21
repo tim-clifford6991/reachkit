@@ -82,6 +82,7 @@ import type { RivalSize } from "@/lib/market/rivals/rival-size";
 import { trackedRivals } from "@/lib/market/rivals/tracked";
 import { readDeepReport } from "@/lib/scan/deep/report";
 import { shownReading, shownScore } from "@/lib/scan/shown-score";
+import { readPublications } from "@/lib/measure/publications";
 import { shownLimitingOf } from "@/lib/measure/verdict";
 import {
   nextDueOn,
@@ -149,11 +150,7 @@ async function pagesPublished(
   siteId: string,
   at: Date
 ): Promise<{ now: Measured<number>; previous?: Measured<number> }> {
-  const { data, error } = await client()
-    .from<{ id: string; published_at: string; unpublished_at: string | null }>("publications")
-    .select("id, published_at, unpublished_at")
-    .eq("site_id", siteId)
-    .not("published_at", "is", null);
+  const { data, error } = await readPublications(siteId);
   if (error !== null || data === null) {
     // A count we could not take is not a count of zero. `undeterminable`
     // renders the dash and its own line; a `0` would be a claim that this
@@ -337,25 +334,15 @@ async function weekDrafts(
  * one it did not read.
  */
 async function lastLiveOf(siteId: string): Promise<LastLive | null> {
-  const { data, error } = await client()
-    .from<{ draft_id: string; published_at: string | null; unpublished_at: string | null }>("publications")
-    .select("draft_id, published_at, unpublished_at")
-    .eq("site_id", siteId)
-    .not("published_at", "is", null);
-  if (error !== null || data === null) return null;
-  const newest = data
-    .filter((row) => row.unpublished_at === null && row.published_at !== null)
-    .sort((x, y) => String(y.published_at).localeCompare(String(x.published_at)))[0];
-  if (newest === undefined || newest.published_at === null) return null;
+  const { data } = await readPublications(siteId);
+  const newest = (data ?? [])
+    .filter((row) => row.unpublished_at === null)
+    .sort((x, y) => y.published_at.localeCompare(x.published_at))[0];
+  if (newest === undefined) return null;
   const at = new Date(newest.published_at);
   if (Number.isNaN(at.getTime())) return null;
-  const drafts = await client()
-    .from<{ id: string; title: string | null }>("drafts")
-    .select("id, title")
-    .eq("id", newest.draft_id)
-    .limit(1);
-  const title = drafts.data?.[0]?.title;
-  if (drafts.error !== null || title === null || title === undefined || title.trim() === "") return null;
+  const title = newest.drafts?.title;
+  if (title === null || title === undefined || title.trim() === "") return null;
   return { title, at };
 }
 

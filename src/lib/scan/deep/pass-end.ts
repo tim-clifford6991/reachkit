@@ -1,5 +1,6 @@
 // How the founder's newest deep pass ended (done, failed with its reason, or stopped with its cause), shown for `REMEASURE.endShownMin` rather than going blank.
 // Read from the pass's own `scans` row; a weekly pass is its own tier and never read here.
+import { cache } from "react";
 import { REMEASURE } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 
@@ -48,8 +49,8 @@ export function passEndOf(row: EndRow): PassEnd | null {
 /** The site's newest deep pass: still running, or how it ended. */
 export type LastPass = { kind: "running" } | { kind: "ended"; end: PassEnd };
 
-/** The newest deep pass of any age, or `null` where the site has none. */
-export async function lastPass(siteId: string): Promise<LastPass | null> {
+/** The newest deep pass of any age, read once per request, or `null` where the site has none. */
+export const lastPass = cache(async (siteId: string): Promise<LastPass | null> => {
   const { data, error } = await (dbAdmin() as unknown as MinimalClient)
     .from<EndRow>("scans")
     .select("status, stopped_reason, finished_at")
@@ -62,7 +63,7 @@ export async function lastPass(siteId: string): Promise<LastPass | null> {
   if (row === undefined) return null;
   const end = passEndOf(row);
   return end === null ? { kind: "running" } : { kind: "ended", end };
-}
+});
 
 /** The newest deep pass's end, where it ended inside
  *  `REMEASURE.endShownMin`; `null` where it is still running or ended

@@ -31,7 +31,7 @@
 // with no row and a week in which nobody was named are two different facts,
 // and an empty week would lower the four-week rate as though twelve
 // questions had been asked and every one of them ignored the site.
-import { dbAdmin } from "@/lib/db";
+import { readPublications } from "@/lib/measure/publications";
 import { ANSWER_RATE_WEEKS } from "@/lib/config/constants";
 import { classifyReferences } from "@/lib/measure/drivers";
 import type { AnswerCell } from "@/lib/scan/report";
@@ -205,44 +205,12 @@ function newest(
   return null;
 }
 
-interface MinimalResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
-  select(columns: string): MinimalQuery<T>;
-  eq(column: string, value: unknown): MinimalQuery<T>;
-  not(column: string, operator: string, value: unknown): MinimalQuery<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
-
-/** §9's live pages, joined through the draft to the opportunity each was
- *  written for — the same predicate the Overview's count and the Search
- *  tab's two position tiles read: delivered, and not taken down. */
-interface LivePageRow {
-  live_url: string | null;
-  /** Issue 896: only the destination ReachKit serves may have its address
-   *  re-composed for the host the site is on now. */
-  destination: string | null;
-  unpublished_at: string | null;
-  drafts: { title: string | null; opportunities: { target_query: string | null } | null } | null;
-}
-
 /** The customer's own page per question's search. Keyed by the search the
  *  opportunity targets, because that is the key a question carries
  *  (`StoredQuestion.search`); a search with two live pages keeps the first,
  *  so a row links to one page and never to a list. */
 async function readOwnPages(siteId: string): Promise<ReadonlyMap<string, AnswerPage>> {
-  const client = dbAdmin() as unknown as MinimalClient;
-  const { data, error } = await client
-    .from<LivePageRow>("publications")
-    .select("live_url, destination, unpublished_at, drafts(title, opportunities(target_query))")
-    .eq("site_id", siteId)
-    .not("published_at", "is", null);
+  const { data, error } = await readPublications(siteId);
   if (error !== null || data === null) throw new Error(`answers: live pages — ${error?.message ?? "no rows"}`);
 
   const pages = new Map<string, AnswerPage>();

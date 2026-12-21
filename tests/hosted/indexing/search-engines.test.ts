@@ -20,7 +20,6 @@ import { WEBSUB_HUB } from "@/lib/publish/destinations/hosted/announce";
 import { searchVerificationOfSite } from "@/lib/publish/destinations/hosted/store";
 import { ladderOf } from "@/lib/measure/ladder";
 import { readingOf } from "@/lib/measure/page-reading";
-import { verdictStore } from "@/lib/opportunities/verdicts/store";
 import { stored as asStored, weekWith } from "../../measure/reading-fixture";
 
 const NOW = new Date(Date.UTC(2026, 9, 19, 6, 0, 0));
@@ -197,12 +196,5 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
     db.seed("publication_weeks", ["2026-09-28", "2026-10-05", "2026-10-12"].map((week_start) => ({ publication_id: "pub-old", site_id: "s1", week_start, counts: {}, reading: null })));
     await readSearchEngines({ siteId: "s1", now: NOW, deps: { accounts: [], announce: async () => ok({}) } });
     expect(db.rows("publication_weeks").map((row) => `${row.publication_id} ${row.week_start}`).sort()).toEqual(["pub-new 2026-10-12", "pub-old 2026-09-28", "pub-old 2026-10-05"]);
-  });
-
-  it("issue 1538's seen state reads URL Inspection: a page Google calls indexed is seen", async () => {
-    await readSearchEngines({ siteId: "s1", now: NOW, deps: { accounts: [ACCOUNT], gscSend: google, announce: async () => ok({}) } });
-    const seen = await verdictStore().seenUrls?.("s1");
-    expect(seen).toContain(OLD);
-    expect(seen).not.toContain(NEW);
   });
 });

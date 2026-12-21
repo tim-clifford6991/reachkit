@@ -3,11 +3,13 @@
 // The write never raises or delays: it runs in `after()` once the page is sent, and a miscount is only low, which "at least" says.
 // Nothing of the request crosses: a site, a page, an instant and a `BlogRead`. The day is the UTC day, to avoid a second
 // round trip. `record_publication_read` increments and trims in one statement.
+import { cache } from "react";
 import { dbAdmin } from "@/lib/db";
 import { BLOG_READS_RETENTION_W } from "@/lib/config/constants";
 import type { BlogEngine, BlogRead, BlogReadKind } from "./classify";
 import { ladderOf, type Ladder } from "@/lib/measure/ladder";
 import { readingOf, type PageReading } from "@/lib/measure/page-reading";
+import { readPublications } from "@/lib/measure/publications";
 import { windowStartDay, type VisitWeek } from "./model";
 
 /** So the retention pin stays in weeks, as §6 states every window here. */
@@ -28,8 +30,8 @@ interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
   select(columns: string): MinimalQuery<T>;
   eq(column: string, value: unknown): MinimalQuery<T>;
   gte(column: string, value: unknown): MinimalQuery<T>;
-  not(column: string, operator: string, value: unknown): MinimalQuery<T>;
-  is(column: string, value: null): MinimalQuery<T>;
+  order(column: string, opts: { ascending: boolean }): MinimalQuery<T>;
+  range(from: number, to: number): MinimalQuery<T>;
 }
 interface MinimalClient {
   from<T>(table: string): MinimalQuery<T>;
@@ -89,7 +91,21 @@ interface ReadRow {
   hits: number;
 }
 
-const COLUMNS = "publication_id, day, engine, kind, hits";
+/** PostgREST answers at most this many rows a request, and a site's pages, days and engines can hold more. */
+const PAGE = 1000;
+
+/** Every cell a site holds, once per request: its visits, its pages' ladders and its AI reads are all counted from these. */
+export const readCells = cache(async (siteId: string): Promise<MinimalResult<ReadRow>> => {
+  const rows: ReadRow[] = [];
+  for (let from = 0; ; from += PAGE) {
+    let query = untyped().from<ReadRow>("publication_reads").select("publication_id, day, engine, kind, hits").eq("site_id", siteId);
+    for (const key of ["publication_id", "day", "engine", "kind"]) query = query.order(key, { ascending: true });
+    const { data, error } = await query.range(from, from + PAGE - 1);
+    if (error !== null) return { data: null, error };
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < PAGE) return { data: rows, error: null };
+  }
+});
 
 /** Every cell since `sinceDay` (inclusive), or `null` where unreadable, never an empty window. An `engine` or `kind` this
  *  build does not know is a newer deployment's, dropped rather than drawn without a heading. */
@@ -99,11 +115,7 @@ export async function readBlogReads(a: {
   knownEngines: readonly BlogEngine[];
   knownKinds: readonly BlogReadKind[];
 }): Promise<readonly BlogReadRow[] | null> {
-  const { data, error } = await untyped()
-    .from<ReadRow>("publication_reads")
-    .select(COLUMNS)
-    .eq("site_id", a.siteId)
-    .gte("day", a.sinceDay);
+  const { data, error } = await readCells(a.siteId);
   if (error) {
     console.warn(
       JSON.stringify({ event: "blog_reads_unreadable", siteId: a.siteId, reason: error.message })
@@ -114,7 +126,7 @@ export async function readBlogReads(a: {
   const kinds = new Set<string>(a.knownKinds);
   const rows: BlogReadRow[] = [];
   for (const row of data ?? []) {
-    if (!engines.has(row.engine) || !kinds.has(row.kind)) continue;
+    if (row.day < a.sinceDay || !engines.has(row.engine) || !kinds.has(row.kind)) continue;
     rows.push({
       publicationId: row.publication_id,
       day: row.day,
@@ -171,27 +183,16 @@ export interface PageLadder {
  * count, so its crawled step stands on the engines alone.
  */
 export async function readLadders(siteId: string): Promise<readonly PageLadder[] | null> {
-  const pages = await untyped()
-    .from<{ id: string; draft_id: string | null; destination: string | null; search_reading: unknown }>("publications")
-    .select("id, draft_id, destination, search_reading")
-    .eq("site_id", siteId)
-    .not("published_at", "is", null)
-    .is("unpublished_at", null);
+  const [pages, cells] = await Promise.all([readPublications(siteId), readCells(siteId)]);
   if (pages.error !== null) return null;
-  const crawls = await untyped()
-    .from<{ publication_id: string; hits: number }>("publication_reads")
-    .select("publication_id, hits")
-    .eq("site_id", siteId)
-    .eq("engine", "google")
-    .eq("kind", "crawl");
   const hits = new Map<string, number>();
-  for (const row of crawls.data ?? []) hits.set(row.publication_id, (hits.get(row.publication_id) ?? 0) + row.hits);
-  return (pages.data ?? []).map((row) => {
+  for (const row of cells.data ?? []) if (row.engine === "google" && row.kind === "crawl") hits.set(row.publication_id, (hits.get(row.publication_id) ?? 0) + row.hits);
+  return (pages.data ?? []).filter((row) => row.unpublished_at === null).map((row) => {
     const reading = readingOf(row.search_reading);
     return {
       publicationId: row.id,
       draftId: row.draft_id,
-      ladder: ladderOf(reading, row.destination === "hosted" && crawls.error === null ? (hits.get(row.id) ?? 0) : null),
+      ladder: ladderOf(reading, row.destination === "hosted" && cells.error === null ? (hits.get(row.id) ?? 0) : null),
       reading,
       wordpress: row.destination === "wordpress",
     };

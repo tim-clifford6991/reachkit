@@ -200,10 +200,6 @@ export function fakeStore(a: {
       return [];
     },
     async recordIntent() {},
-    // A store whose scans cannot be read states no page's index state.
-    async seenUrls() {
-      throw new Error("fake store: no stored scans");
-    },
   };
   setVerdictStore(store);
   return store;

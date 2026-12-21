@@ -2,7 +2,8 @@
 // `config`, which is how §9's "credentials … never logged" holds; only `config/` names the column.
 // Live is `deleted_at is null`: disconnect keeps the row because publications point at it (ADR-080), and a partial
 // unique index keeps a site to one live row.
-import { publishDb } from "../db";
+import { cache } from "react";
+import { publishDb, type QueryResult } from "../db";
 import type { DestinationHealth, DestinationKind, HealthReason } from "../types";
 
 /** The row as read here: no `config`, and nowhere for a vendor message to live. */
@@ -41,16 +42,27 @@ export async function readDestination(destinationId: string): Promise<Destinatio
   return data[0] ?? null;
 }
 
-/** A site's live destinations, oldest first: a list, as surfaces render one, kept to one by the index. */
-export async function liveDestinations(siteId: string): Promise<DestinationRecord[]> {
-  const { data, error } = await publishDb()
-    .from<DestinationRecord>("destinations")
-    .select(RECORD_COLUMNS)
+/** The live row with what only a screen asks of it: when its host was set up and checked, and its search engines' tokens. */
+interface LiveDestination extends DestinationRecord {
+  created_at: string | null;
+  hostname_checked_at: string | null;
+  search_verification: { google?: { token?: unknown; sitemapAt?: unknown } } | null;
+}
+
+/** A site's live destinations, oldest first, read once per request, since every part of a screen asks; a job or an action reads afresh each time. */
+export const readLiveDestinations = cache(async (siteId: string): Promise<QueryResult<LiveDestination>> =>
+  publishDb()
+    .from<LiveDestination>("destinations")
+    .select(`${RECORD_COLUMNS}, created_at, hostname_checked_at, search_verification`)
     .eq("site_id", siteId)
     .is("deleted_at", null)
-    .order("created_at", { ascending: true });
-  if (error !== null || data === null) return [];
-  return data;
+    .order("created_at", { ascending: true })
+);
+
+/** `readLiveDestinations` as a list, as surfaces render one, kept to one by the index. */
+export async function liveDestinations(siteId: string): Promise<DestinationRecord[]> {
+  const { data, error } = await readLiveDestinations(siteId);
+  return error !== null || data === null ? [] : data;
 }
 
 /** Records a check. `health_changed_at` moves only on a change, since the breakage mail's 24 hours count from it;
