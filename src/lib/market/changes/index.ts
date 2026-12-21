@@ -23,4 +23,3 @@ export {
 } from "./declared";
 export type { GenerationHold, PendingChange } from "./pending";
 export { effectiveOn, generationHold, pendingChanges } from "./pending";
-export type { ChangeMarker } from "./markers";

@@ -7,13 +7,6 @@
 // fixture answers for the reserved fixture account and nothing else, and no
 // module fetches for itself.
 //
-// **It is not the only read the route makes, and that is deliberate.** *How
-// far ahead they are* is `readOverview().rivals` — the module the Overview
-// tab's own tile is drawn from. One derivation of the gap means the tile
-// and this card cannot come to disagree about which rival is nearest or by
-// how much; a second would be a second answer to the same question, which
-// is the thing this directory keeps refusing to have.
-//
 // `rivals-store.ts` is imported **at the call**, never at the top: it
 // resolves `@/lib/db`, which parses the deployment's own bindings at module
 // load, and the reserved account's Rivals tab reaches no database at all.

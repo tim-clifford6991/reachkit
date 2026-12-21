@@ -46,7 +46,7 @@ import type { MonthGot } from "@/lib/account/billing";
 import { cache } from "react";
 import { accountCardOf, assembleSettings, billingSummaryOf, type AccountCardView, type SettingsModel } from "./model";
 import type { BillingSummary } from "./billing";
-import { FIXTURE_BILLING, FIXTURE_MONTH_GOT, FIXTURE_SETTINGS_FACTS } from "./fixture";
+import { FIXTURE_BILLING, FIXTURE_MARKET_WEEK, FIXTURE_MONTH_GOT, FIXTURE_SETTINGS_FACTS } from "./fixture";
 import { isDemoAccount, isReservedFixtureAccount, requireSetUpAccount } from "../_session/account";
 import { recorded } from "@/lib/ops/events";
 import { now as clock } from "@/lib/config/now";
@@ -93,12 +93,11 @@ export const readAccountCard = cache(async function readAccountCard(): Promise<{
   return { account: accountCardOf(card, account.timeZone), pages };
 });
 
-/** The Market card's rival leaders and the month's measured week; the reserved account reads them off its Overview fixture. */
+/** The Market card's rival leaders and the month's measured week; the reserved account reads its fixture's. */
 export const readMarketWeek = cache(async function readMarketWeek(): Promise<{ leaders: readonly string[]; monthWeek: string | null }> {
   const account = await requireSetUpAccount();
   if (isReservedFixtureAccount(account)) {
-    const overview = await import("../_overview/provider").then((m) => m.readOverview());
-    return { leaders: overview.rivals.leaders.domains, monthWeek: overview.months?.reading?.week ?? null };
+    return FIXTURE_MARKET_WEEK;
   }
   return import("./store").then((m) => m.readMarketWeek(account));
 });

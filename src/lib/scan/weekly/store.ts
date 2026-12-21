@@ -215,30 +215,52 @@ export async function readWeekScan(a: { siteId: string; weekStart: string }): Pr
   };
 }
 
-/** The report paths the window's readers use; a new one is added here and to `tile_reads_of` in a migration. `robots` is the one the upgrade from version 12 reads. */
-const WEEK_PATHS = ["version", "domain", "verdict", "robots", "ownRanked", "aiAnswers", "pageQuestions", "presence", "serps", "rivalSizes", "siteIssues", "measuredCategory", "locale", "prompts"] as const;
+/** The report keys `tile_reads_of` stores (its migration holds the same list): a new one is added to both. */
+export const TILE_READ_KEYS = ["version", "domain", "verdict", "robots", "questions", "serps", "pageQuestions", "ownRankedRows", "ownRanked", "presence", "aiAnswers", "rivalSizes", "siteIssues", "measuredCategory", "locale", "prompts"] as const;
 // A stored `null` and an absent key read alike; only these may be absent, and only they are left out where null.
 const ABSENT_WHERE_NULL: ReadonlySet<string> = new Set(["locale", "prompts"]);
-export type WeekReport = Pick<StoredReport, (typeof WEEK_PATHS)[number]>;
-export interface WindowScan { readonly scanId: string; readonly status: string; readonly report: WeekReport | null }
+export type WeekReport = Pick<StoredReport, (typeof TILE_READ_KEYS)[number]>;
+export interface WindowScan {
+  readonly scanId: string;
+  readonly status: string;
+  readonly report: WeekReport | null;
+  /** When the pass started, and its stored health, as the tiles count them. */
+  readonly createdAt: string;
+  readonly health: unknown;
+  /** The stored keys as written, for a reader that takes them unrevived. */
+  readonly tileReads: Readonly<Record<string, unknown>> | null;
+}
 
 function weekReportOf(tileReads: unknown): WeekReport | null {
   const stored = (tileReads ?? {}) as Record<string, unknown>;
   if ((stored.version ?? null) === null) return null;
-  return readStoredReport(Object.fromEntries(WEEK_PATHS.map((path): [string, unknown] => [path, stored[path] ?? null]).filter(([path, value]) => !(ABSENT_WHERE_NULL.has(path) && value === null))));
+  return readStoredReport(Object.fromEntries(TILE_READ_KEYS.map((path): [string, unknown] => [path, stored[path] ?? null]).filter(([path, value]) => !(ABSENT_WHERE_NULL.has(path) && value === null))));
 }
 
-// Cached per request on the window's spelling, so Overview's readers of one window share one read.
+// Cached per request on the window's spelling, so every reader of one window in a request shares one read.
 // `tile_reads` is the report's small stored projection: one `->` per path would decompress the whole report once each.
 const readWindow = cache(async (siteId: string, weekStarts: string): Promise<ReadonlyMap<string, WindowScan>> => {
   const { data, error } = await untyped()
-    .from<{ id: string; week_start: string; status: string; tile_reads: unknown }>("scans")
-    .select("id, week_start, status, tile_reads")
+    .from<{ id: string; week_start: string; status: string; created_at: string; health: unknown; tile_reads: Record<string, unknown> | null }>("scans")
+    .select("id, week_start, status, created_at, health, tile_reads")
     .eq("site_id", siteId)
     .eq("tier", "weekly")
     .in("week_start", weekStarts.split(","));
   if (error) throw new Error(`weekly: could not read the weeks: ${error.message}`);
-  return new Map((data ?? []).filter(isAWeek).map((row): [string, WindowScan] => [row.week_start, { scanId: row.id, status: row.status, report: weekReportOf(row.tile_reads) }]));
+  return new Map(
+    (data ?? []).filter(isAWeek).map((row): [string, WindowScan] => {
+      // Parsed on first read: the tiles take the stored keys as written and never need it.
+      let report: WeekReport | null | undefined;
+      return [row.week_start, {
+        scanId: row.id,
+        status: row.status,
+        get report() { return report === undefined ? (report = weekReportOf(row.tile_reads)) : report; },
+        createdAt: row.created_at,
+        health: row.health,
+        tileReads: row.tile_reads,
+      }];
+    })
+  );
 });
 
 /** Several of one site's weeks in one read, so Overview's series costs one round trip. Only weeks with a row come back: an absent week is a break

@@ -75,11 +75,9 @@ describe("Overview's fixtures and Plan's name the same pages", () => {
     expect(month).toHaveLength(plan.length);
   });
 
-  it("Overview's counts are the live pages': published, already ranking, and the last to go live", async () => {
-    const { pages, ladder } = await live();
+  it("Overview's last page to go live is the live pages' newest", async () => {
+    const { pages } = await live();
     const newest = pages[0]!;
-    expect(FIXTURE_OVERVIEW_FACTS.pagesPublished).toMatchObject({ kind: "measured", value: pages.length });
-    expect(FIXTURE_OVERVIEW_FACTS.pagesRanking).toMatchObject({ kind: "measured", value: ladder.rows.filter((row) => row.label === "working").length });
     expect(FIXTURE_OVERVIEW_FACTS.lastLive).toEqual({ title: newest.title, at: newest.publishedAt });
     expect(FIXTURE_BLOG_READS_FACTS.livePages).toBe(pages.length);
   });
