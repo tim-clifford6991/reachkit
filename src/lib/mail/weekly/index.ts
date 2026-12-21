@@ -272,7 +272,7 @@ async function measuredWeek(a: {
   // Visits as the tile reads them: no hosted page is WordPress, and an unread hosted read is its unread line, never 0.
   const firstLive = published.length === 0 ? null : new Date(Math.min(...published.map((page) => page.publishedAt.getTime())));
   const visits = rows.hosted ? await readVisits({ siteId, now, firstLive }).catch(() => null) : "wordpress";
-  const results = resultsOf({ published: { pages: published, now }, passes: rows.passes, rows: rows.pages, visits, gsc: rows.gsc, week, domain: a.domain, coming: 0, goLive: firstDay !== undefined });
+  const results = resultsOf({ published: { pages: published, now }, passes: rows.passes, rows: rows.pages, visits, gsc: rows.gsc, week, domain: a.domain });
   if (results === null) return { did, next, supply };
   // Told once: readings are written by the weekly pass, so the site's first page-1 date falls inside this week's pass only once.
   const reached = published.flatMap((page) => (page.reading?.reached.firstPage === undefined ? [] : [Date.parse(page.reading.reached.firstPage)]));
@@ -285,7 +285,7 @@ async function measuredWeek(a: {
     did,
     next,
     supply,
-    results: { tiles: results.model.tiles, at: now, due: plusDays(weekStart, 7), goLive: firstDay ?? null, zone, firstPage, firstVisit: firsts?.visit === true, firstClick },
+    results: { tiles: results.model.tiles, at: now, due: plusDays(weekStart, 7), goLive: firstDay ?? null, firstPage, firstVisit: firsts?.visit === true, firstClick },
   };
 }
 

@@ -13,7 +13,7 @@
 // **This file is pure.** Reading the pages is `published-store.ts`'s.
 import { CONTENT_RECENT_WEEKS } from "@/lib/config/constants";
 import { ladderTotals, type Ladder, type LadderTotals } from "@/lib/measure/ladder";
-import type { PageReading } from "@/lib/measure/page-reading";
+import { addressOf, type PageReading } from "@/lib/measure/page-reading";
 
 export interface PublishedPage {
   id: string;
@@ -39,6 +39,9 @@ export function standingAt(p: { publishedAt: Date | string; unpublishedAt: Date 
   return new Date(p.publishedAt).getTime() <= t && (p.unpublishedAt === null || new Date(p.unpublishedAt).getTime() > t);
 }
 
+/** What a page is counted by: its address, or its own id where the publish recorded none. An update leaves the older version standing beside it. */
+export const countedBy = (p: { id: string; url: string | null }): string => (p.url === null ? p.id : addressOf(p.url));
+
 /** The name a page is listed by: its stored title, else its address; "" is a page no list can name. */
 export const listedName = (title: string | null | undefined, url: string | null): string => title?.trim() || url || "";
 
@@ -51,7 +54,7 @@ export interface PublishedRead {
 }
 
 export interface ContentModel {
-  /** Every page published and not taken down, newest first. */
+  /** Every page published and not taken down, one per address, newest first. */
   pages: readonly PublishedPage[];
   /** Those published in the last `CONTENT_RECENT_WEEKS` weeks. */
   recent: readonly PublishedPage[];
@@ -64,7 +67,14 @@ const MS_PER_WEEK = 7 * 86_400_000;
 
 export function contentOf(read: PublishedRead): ContentModel | null {
   if (read.pages === null) return null;
-  const pages = [...read.pages].sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime() || a.id.localeCompare(b.id));
+  const byAddress = new Map<string, PublishedPage>();
+  for (const page of [...read.pages].sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime() || a.id.localeCompare(b.id))) {
+    const newer = byAddress.get(countedBy(page));
+    // A version published since the last pass has no reading yet: its address's last one stands.
+    if (newer === undefined) byAddress.set(countedBy(page), page);
+    else if (newer.reading == null && page.reading != null) byAddress.set(countedBy(page), { ...newer, ladder: page.ladder, reading: page.reading });
+  }
+  const pages = [...byAddress.values()];
   const since = read.now.getTime() - CONTENT_RECENT_WEEKS * MS_PER_WEEK;
   const ladders = pages.flatMap((page) => (page.ladder === undefined ? [] : [page.ladder]));
   return {

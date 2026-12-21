@@ -30,7 +30,11 @@ export interface Visits {
   since: string | null;
   /** Each closed week with a row, oldest first: its visits and the pages an AI app fetched; a week with no row is absent, never 0. */
   byWeek: readonly { week: string; visits: number; aiRead: readonly string[] }[];
+  /** Times Google showed each page in the 28 days before a pass, by the closed week that pass stored it on; a page or week not read is absent. */
+  shownByWeek: readonly { week: string; shown: number }[];
 }
+
+type StoredWeek = { publication_id: string; week_start: string; counts: Record<string, number>; impressions: number | null };
 
 interface ReadRow {
   publication_id: string;
@@ -42,7 +46,7 @@ interface ReadRow {
 const isVisit = (engine: string): boolean => engine === "google" || engine === "other" || AI.has(engine);
 
 /** The window's counts from the daily rows and the weekly rows; `start` is the first day this site could be counted. */
-export function visitsOf(a: { reads: readonly ReadRow[]; weeks: readonly { publication_id: string; week_start: string; counts: Record<string, number> }[]; now: Date; start: string }): Visits {
+export function visitsOf(a: { reads: readonly ReadRow[]; weeks: readonly StoredWeek[]; now: Date; start: string }): Visits {
   const bySource = { google: 0, ai: 0, other: 0 };
   let direct = 0;
   const pages: Record<string, number> = {};
@@ -79,6 +83,7 @@ export function visitsOf(a: { reads: readonly ReadRow[]; weeks: readonly { publi
     aiRead: [...aiRead],
     since: a.start > windowStartDay(a.now, VISITS_WINDOW_D) ? a.start : null,
     byWeek: [...byWeek.values()].map((week) => ({ ...week, aiRead: [...week.aiRead] })),
+    shownByWeek: a.weeks.flatMap((row) => (row.impressions === null ? [] : [{ week: row.week_start, shown: row.impressions }])),
   };
 }
 
@@ -93,12 +98,7 @@ export async function readVisits(a: { siteId: string; now: Date; firstLive: Date
   const own = <T,>(query: PublishQuery<T>): PublishQuery<T> => (a.publicationId === undefined ? query : query.eq("publication_id", a.publicationId));
   const [reads, weeks] = await Promise.all([
     own(db.from<ReadRow>("publication_reads").select("publication_id, engine, kind, hits").eq("site_id", a.siteId)).gte("day", from),
-    own(
-      db
-        .from<{ publication_id: string; week_start: string; counts: Record<string, number> }>("publication_weeks")
-        .select("publication_id, week_start, counts")
-        .eq("site_id", a.siteId)
-    ).gte("week_start", windowStartDay(a.now, WEEKS_READ_D)),
+    own(db.from<StoredWeek>("publication_weeks").select("publication_id, week_start, counts, impressions:reading->impressions").eq("site_id", a.siteId)).gte("week_start", windowStartDay(a.now, WEEKS_READ_D)),
   ]);
   if (reads.error !== null || weeks.error !== null) return null;
   return visitsOf({ reads: reads.data ?? [], weeks: weeks.data ?? [], now: a.now, start });

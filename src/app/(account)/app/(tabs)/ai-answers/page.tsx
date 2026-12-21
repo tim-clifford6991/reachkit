@@ -23,7 +23,7 @@ import { readTiles } from "../../_overview/tiles-provider";
 export const metadata: Metadata = { title: copy("meta.app.ai-answers.title") };
 
 export default async function AiAnswersTabPage(p: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<React.JSX.Element> {
-  const [timeZone, nextDueOn, tiles, { all }] = await Promise.all([readZone(), readNextDueOn(), readTiles(0, false), p.searchParams.then(loadShowAll)]);
+  const [timeZone, nextDueOn, tiles, { all }] = await Promise.all([readZone(), readNextDueOn(), readTiles(), p.searchParams.then(loadShowAll)]);
   // Unread rows are an error, never the first-check line.
   if (tiles === null) throw new Error("ai-answers: tiles unreadable");
   const model = tiles.questions;

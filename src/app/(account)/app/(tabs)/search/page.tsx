@@ -52,7 +52,7 @@ function RivalsCard(p: { card: PresenceCard }): React.JSX.Element | null {
 }
 
 export default async function SearchTabPage(): Promise<React.JSX.Element> {
-  const [timeZone, nextDueOn, publishing, tiles, rivals] = await Promise.all([readZone(), readNextDueOn(), readPublishNext(), readTiles(0, false), readRivals().catch(spare(null))]);
+  const [timeZone, nextDueOn, publishing, tiles, rivals] = await Promise.all([readZone(), readNextDueOn(), readPublishNext(), readTiles(), readRivals().catch(spare(null))]);
   // Unread rows are an error, never the no-pages line.
   if (tiles === null) throw new Error("search: tiles unreadable");
   const tile = tiles.tiles.find((t) => t.key === "google");
@@ -60,6 +60,11 @@ export default async function SearchTabPage(): Promise<React.JSX.Element> {
   const live = on.length + notYet.length;
   // Before the first pass no page is counted either way.
   const counted = tile?.of.kind === "count";
+  const of = tile?.of.kind === "count" ? tile.of : null;
+  const counts = [
+    of?.first === undefined ? null : copy("overview.google.first", { n: formatCount(of.first) }),
+    !of?.u ? null : copy("overview.google.unchecked", { u: formatCount(of.u) }),
+  ].filter((line) => line !== null).join(" ");
   const n = (k: number): string => (counted ? formatCount(k) : copy("unmeasured.dash"));
   const labels = {
     all: copy("overview.google.filter.all", { n: formatCount(live) }),
@@ -76,7 +81,7 @@ export default async function SearchTabPage(): Promise<React.JSX.Element> {
     <div className={OVERVIEW} data-testid="search-tab">
       <DetailTiles model={tiles} tab="google" />
       <div className="flex min-w-0 flex-wrap items-end justify-between gap-4">
-        <TabHead title={copy("overview.google.title")} testId="search" lead={copy("overview.google.lead")} measured={null} />
+        <TabHead title={copy("overview.google.title")} testId="search" lead={copy("overview.google.lead")} measured={counts === "" ? null : <p className={INK}>{counts}</p>} />
         {live === 0 ? null : (
           <Suspense fallback={null}>
             <GoogleFilter label={copy("overview.google.filter.label")} labels={labels} />
