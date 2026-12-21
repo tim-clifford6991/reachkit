@@ -403,7 +403,7 @@ const { isReleased, deadlineFrom } = await import("../../src/lib/scan/deep/relea
 const { destinationFor, APP_PATH } = await import(
   "../../src/app/(account)/setup/waiting/release"
 );
-const { committedWeek, opportunityById, supplyDepth } = await import("../../src/lib/opportunities");
+const { committedWeek, opportunityById, planFirstWeek, supplyDepth } = await import("../../src/lib/opportunities");
 const [{ SetupForm }, { setupWords }] = await Promise.all([import("../../src/app/(account)/setup/SetupForm"), import("../../src/app/(account)/setup/words")]);
 const { assembleSetup } = await import("../../src/app/(account)/setup/_setup/facts");
 const { FIXTURE_SETUP_FACTS } = await import(
@@ -939,6 +939,11 @@ describe("three decisions → deep pass → the first page already on the calend
       expect(week.days).toHaveLength(Math.min((8 - new Date(`${firstDate}T00:00:00Z`).getUTCDay()) % 7 || WEEK_PLAN.days, depth.unused));
       const head = await opportunityById(week.days[0]!.opportunity.id);
       expect(head).not.toBeNull();
+
+      // Never twice: the setup commit is not replaced by a second one.
+      const committed = opportunities.rows.map((row) => [row.id, row.plan_place, row.planned_for]);
+      expect(await planFirstWeek(SITE_ID)).toEqual([]);
+      expect(opportunities.rows.map((row) => [row.id, row.plan_place, row.planned_for])).toEqual(committed);
 
       const { month, facts, model } = await readTheCalendar(new Date(`${firstDate}T16:00:00.000Z`));
       expect(facts.drafts.length).toBeGreaterThan(0);

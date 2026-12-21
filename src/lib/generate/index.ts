@@ -44,6 +44,7 @@ import { openDayCost, withDraftCost } from "./cost";
 import { readRecordedRules, stops } from "./record";
 import { COLLECT, askDayResearch, dayTypes, researchFor } from "./research-queue";
 import { dayInputs } from "./day-inputs";
+import { rivalsAnswer } from "./day-refresh";
 import { writtenFor } from "./fix-step";
 import type { LinkTarget } from "./links/select";
 import { generateDraft, lostBeforeRewrite, type GenerateOutcome } from "./pipeline";
@@ -128,12 +129,20 @@ async function dayReady(siteId: string, publishDate: string): Promise<NoPage | {
   return { ok: true, site, report };
 }
 
-/** D41's decide stage alone, at 0¢: the topic the day's page is written on, or why the day has none. `tried` is what this attempt already ended. */
-export async function decideDayPage(a: { siteId: string; publishDate: string; now: Date; tried?: readonly string[] }): Promise<NoPage | { ok: true; opportunityId: string }> {
+/** D41's decide stage alone, at 0¢: the topic the day's page is written on, or why the day has none. A topic whose rival
+ *  check fails is rested and the next taken here, so the research asked next is the written topic's; `rested` names them. `tried` is what this attempt already ended. */
+export async function decideDayPage(a: { siteId: string; publishDate: string; now: Date; tried?: readonly string[] }): Promise<(NoPage | { ok: true; opportunityId: string }) & { rested?: string[] }> {
   const ready = await dayReady(a.siteId, a.publishDate);
   if (!ready.ok) return ready;
-  const first = inTest() ? await plannedTopic(a.siteId, a.publishDate, a.now) : await pageForDay(a.siteId, a.publishDate, a.now, a.tried);
-  return first === null ? { ok: false, because: "no_opportunity" } : { ok: true, opportunityId: first.id };
+  let first = inTest() ? (await plannedTopic(a.siteId, a.publishDate, a.now)).topic : await pageForDay(a.siteId, a.publishDate, a.now, a.tried);
+  if (inTest()) return first === null ? { ok: false, because: "no_opportunity" } : { ok: true, opportunityId: first.id };
+  const rested: string[] = [];
+  while (first !== null && !(await rivalsAnswer(ready, first))) {
+    await restTopic(first.id, a.now, { zone: ready.site.timeZone });
+    rested.push(first.id);
+    first = await pageForDay(a.siteId, a.publishDate, a.now, a.tried);
+  }
+  return { ...(first === null ? { ok: false, because: "no_opportunity" } : { ok: true, opportunityId: first.id }), rested };
 }
 
 /** #813: a write call that did not answer is tried once more. D41's one fix call is the pipeline's own, not one. */

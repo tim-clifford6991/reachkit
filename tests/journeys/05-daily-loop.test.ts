@@ -1197,15 +1197,15 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
   it.each([
     ["a software site", { category: "project management software", rivals: ["asana.com", "trello.com", "basecamp.com", "wrike.com"] }, "task tracking for agencies", ["asana vs trello", "asana vs basecamp", "asana vs wrike"], TARGET_SEARCH],
     ["a bakery", { category: "bakery", rivals: ["goldencrust.com", "breadhouse.com", "flourmill.com", "ovenfresh.com"] }, "birthday cake delivery", ["goldencrust vs breadhouse", "goldencrust vs flourmill", "goldencrust vs ovenfresh"], "sourdough bread for cafes"],
-  ] as const)("%s: a day whose topic is stopped takes its next spare once, though a rival's home page does not answer", async (_kind, site, stopped, versus, next) => {
+  ] as const)("%s: a day whose topic is stopped and whose spares are set aside takes the next ranked new topic, once", async (_kind, site, stopped, versus, next) => {
     const date = nextPublishDate(EVENING, SITE_CLOCK);
     Object.assign(generateStore.site!, site);
     livePage.down = site.rivals[0];
-    const { ids: [first, ...rest], row } = await committed(date, [stopped, ...versus, next], 3);
+    const { ids: [first, ...rest], row } = await committed(date, [stopped, ...versus, next], 3), last = rest.pop()!;
     asText.push(invented, invented);
     const ended = await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING }), drafts = db.rows("drafts"), gone = drafts.find((d) => d.opportunity_id === first)!;
     expect([ended, drafts.filter((d) => d.scheduled_for === date).map((d) => [d.opportunity_id, d.state]), drafts.length, [gone.state, gone.scheduled_for, String(gone.body_md).includes("We tested every plan"), (gone.transitions as { reason?: string }[]).at(-1)?.reason], row(first!).unready_reason])
-      .toEqual([{ done: true, instead: `next:tried:${first}=rules:nothing_invented;draft:${gone.id}` }, [[rest[0], "in_review"]], 2, ["skipped", null, true, "stopped:nothing_invented"], "resting"]);
+      .toEqual([{ done: true, instead: `next:tried:${first}=rules:nothing_invented;draft:${gone.id},${rest.map((id) => `${id}=step_failed:pack:rival_evidence`).join(",")}` }, [[last, "in_review"]], 2, ["skipped", null, true, "stopped:nothing_invented"], "resting"]);
   }, JOURNEY_TIMEOUT_MS);
   it("a day with nothing left to write says so with each topic it tried; one past its cap says no room, and its re-send writes one topic more", async () => {
     const date = nextPublishDate(EVENING, SITE_CLOCK), { DAY_PAGE_C } = await import("../../src/lib/generate/cost"), writes = () => ledger().filter((r) => r.source === "generate.write").length;

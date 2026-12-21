@@ -100,7 +100,7 @@ export async function deriveForPass(
   if (!c.capHit()) await assessReadiness(a.siteId, { at: a.report.verdict.measuredAt });
   // One derivation over fixed measurements; a pass with no money left spends none.
   const derived = c.capHit() ? null : await deriveOpportunities(c, input);
-  // A deep pass changed what the site holds, so the first pass that derived it commits the week again.
+  // A deep pass changed what the site holds, so its next evening commits the week again.
   if (a.tier === "deep") await store.commitPlan(a.siteId, []);
   const added = derived?.created.length ?? 0;
   // Supply is what can fill a day: readiness decides it before it is counted, so a row a live page covers is not supply.

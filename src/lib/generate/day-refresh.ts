@@ -1,4 +1,4 @@
-// SPEC §7: whether a site is new, and the rivals a `vs` topic names, each at 0¢.
+// SPEC §7: whether a site is new, and whether each rival a `vs` topic names answers, each at 0¢.
 import { pastRefreshFloor } from "@/lib/opportunities/derive/known";
 import type { Opportunity } from "@/lib/opportunities";
 import { opportunityStore } from "@/lib/opportunities/store";
@@ -6,6 +6,7 @@ import type { StoredReport } from "@/lib/scan/report";
 import { targetSearches } from "./pipeline";
 import { siteRulesOf } from "./pipeline/battery";
 import { rivalsOnlyVersus } from "./pipeline/pack";
+import { fetchBody } from "./pipeline/research";
 import { writingMarket } from "./voice/market";
 import type { SiteFacts } from "./store";
 
@@ -23,3 +24,7 @@ export function versusRivals(site: SiteFacts, report: StoredReport, o: Pick<Oppo
   return rivalsOnlyVersus({ target: { searches: targetSearches(o), question: o.title ?? "" }, business }).map((rival) => rival.domain);
 }
 
+/** The pack's `rival_evidence` stop at 0¢, before a topic's research is bought: each rival a `vs` topic names answers. */
+export async function rivalsAnswer(day: { site: SiteFacts; report: StoredReport }, topic: Opportunity): Promise<boolean> {
+  return !(await Promise.all(versusRivals(day.site, day.report, topic).map((domain) => fetchBody(`https://${domain}/`)))).includes(null);
+}
