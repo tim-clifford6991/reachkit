@@ -21,6 +21,7 @@ export const REFUSAL_KEY = {
   "scan-running": "notice.refused.scan-running",
   stopped: "notice.refused.stopped",
   unavailable: "notice.refused.unavailable",
+  "first-scan": "notice.refused.first-scan",
 } as const satisfies Record<AddressRefusal["reason"], CopyKey>;
 
 /** One heading per reason, the same shape and the same totality guarantee
@@ -33,6 +34,7 @@ const REFUSAL_HEAD = {
   "scan-running": "quiet.refused.head.scan-running",
   stopped: "quiet.refused.head.stopped",
   unavailable: "quiet.refused.head.unavailable",
+  "first-scan": "quiet.refused.head.first-scan",
 } as const satisfies Record<AddressRefusal["reason"], CopyKey>;
 
 const SECONDS_PER_MINUTE = 60;

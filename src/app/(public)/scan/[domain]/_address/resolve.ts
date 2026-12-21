@@ -28,7 +28,7 @@
 // a crawler, a prefetch or a refresh from spending money.
 import { BOT_PROTECTION } from "@/lib/measure/challenge";
 import { offersFreeScan } from "@/lib/scan/free-scan-offer";
-import { isDomainRemoved } from "@/lib/scan/removal";
+import { isDomainRemoved, siteHolds } from "@/lib/scan/removal";
 import { leadStore } from "@/lib/mail/leads/store";
 import { parseDomain, type CanonicalDomain } from "@/lib/scan/domain";
 import type { StoredReport } from "@/lib/scan/report";
@@ -144,25 +144,31 @@ export async function resolveAddress(a: { rawSegment: string; now?: Date }): Pro
   const report = shown.report;
   if (report !== null) {
     const correction = correctionStateOf(report);
-    const offer = correctionOfferOn(report, now);
-    const correctionRetryOffered = correction.retryOffered && offer.offered;
-    // A logo read that fails draws the letter tile, never an error.
-    const [differently, hasLogo, written] = await Promise.all([
+    // A logo read that fails draws the letter tile, never an error; a site read that fails offers nothing that would measure.
+    const [differently, hasLogo, written, site] = await Promise.all([
       readsDifferently(report.scanId),
       hasSiteLogo(domain).catch(() => false),
       writtenPageOf(report),
+      siteHolds(domain).catch(() => true),
     ]);
+    // A site's market is changed in Settings, and its report is the paid pass's, so nothing here measures it again.
+    const offer: CorrectionOffer = site ? { offered: false, because: "used" } : correctionOfferOn(report, now);
+    const correctionRetryOffered = correction.retryOffered && offer.offered;
     return {
       kind: "report",
       report,
       notice: noticeFor({ report, correctionFailed: correction.failed }),
-      control: controlFor({ report, correctionRetryOffered, now }),
+      control: site ? { kind: "none" } : controlFor({ report, correctionRetryOffered, now }),
       correction: offer,
+      site,
       readsDifferently: differently,
       hasLogo,
       ...written,
     };
   }
+
+  // A site's first paid scan is not stored yet: the claim would refuse, so nothing posts. A failed read falls to the press, which fails closed.
+  if (await siteHolds(domain).catch(() => false)) return { kind: "refused", domain, refusal: { reason: "first-scan" } };
 
   // 4. No report: the frame posts, and the press joins a running scan, refuses in writing or claims (REQ-001 c9).
   return { kind: "starting", domain };

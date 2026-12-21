@@ -63,18 +63,18 @@ Pinned numbers live in `src/lib/config/constants.ts`. Each section states the ou
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
 | Cost and time | warn | A free pass costs at most 12¢, runs at most 50 s and outlives the HTTP response; its site profile reads up to 20 pages, 100 on a paid pass. | SPEC, 2026-09-12; owner, 2026-12-07 |
-| Repeat and cool-down | warn | A domain rescanned in 7 days gets its stored report free. A failed scan has a 24 h cool-down unless our time limit cut it off. The market may be corrected once in 7 days from cached answers. `/scans` rebuilds when a report changes. | SPEC; owner R1, 2026-12-09, #2513 |
+| Repeat and cool-down | warn | A domain rescanned in 7 days gets its stored report. A failed scan cools down 24 h unless our time limit cut it off. The market may be corrected once in 7 days from cached answers. A site's domain gets no free scan, retry or correction. `/scans` rebuilds when a report changes. | owner R1, 2026-12-09, #2513; 2026-12-21, #4268 |
 | Free scan bounds | warn | Per IP: 5 an hour, 20 in 24 h, 1 in flight. Per domain: 3 in 24 h. 200 a day. Each refuses in writing with the wait, at the press. `domain_blocks` is the takedown list, not a rate limit: a listed report shows its removal line at once, 410 after deploy. | 2026-09-18, #885; 2026-09-05, #28; owner, 2026-12-09, #2513 |
 | Fail closed | warn | A free-scan bound or the day's spend that cannot be read refuses the scan and logs the step. | owner, 2026-09-16, #792 |
-| A thin market is reported as it is | warn | A scan widens its search for buyer searches inside its cap, and a market that yields fewer than four is reported with what it yielded. | owner, 2026-09-17, #835 |
-| Retry this part | warn | A card a ceiling cut off shows a dash with one line per unmeasured part, and offers "Scan This Part Again", which re-runs only that part inside the 12¢ cap and never leaves the report with less on it. | owner, 2026-09-22, #715 |
+| A thin market is reported as it is | warn | A scan widens its search for buyer searches inside its cap; a market yielding fewer than four is reported as it is. | owner, 2026-09-17, #835 |
+| Retry this part | warn | A card a ceiling cut off shows a dash, a line per unmeasured part and "Scan This Part Again", which re-runs only that part inside the 12¢ cap, never leaving less on the report. | owner, 2026-09-22, #715 |
 | Measurement line | warn | Every report that shows a figure says in one always-visible line where Google was searched; an answer reused from the ledger is marked with its own date. | owner, 2026-09-22, #715 |
 | A site that cannot be read | warn | An unreadable home page, an error page or a bot-protection page is never read as the site: no score, no competitors, no invented number, and one line saying why. Where protection or a slow home kept the reader off, the market is read from the site's Google listing and the report says so. A protection's name is never the site's name. | owner, 2026-10-10, #1379, #1383, #1387 |
 | A placeholder names nothing | warn | An empty, `unknown` or bracketed value is no category, name or profile field; a reading with nothing left says *Not read yet*. | owner, 2026-10-10, #1377 |
 | A score always says how sure | warn | Where the pages were read there is always a score with a 95% range, and the report says whether it is rough or close. Where AI answered none of at least 4 searches, Presence is Google's alone and the card says so. | owner, 2026-10-15, #1439 |
 | Google bar counts what Google card counts | warn | The Google half of Presence is the first-page share of the measured searches the card shows, a local-pack place counting as first page. | owner R10, 2026-10-23, #1798 |
 | One reading of the business | warn | One reading of what the business offers, its kind and its reach serves every surface: the customer's own words first, then the paid market, then the scan's profile. A business that serves one town is measured there only on the site's own evidence that it serves it. | owner, 2026-10-15, #1454, #1441 |
-| Re-score every stored scan | warn | After a deploy that changes scoring, competitors or markets, every stored scan is re-scored from its stored rows at 0¢, with no vendor or model call; the original is kept. A scan whose page html was pruned keeps the facts it had and is scored from those, never counted as unreadable (owner ruling 50, 2026-11-20). An automatic re-score holds where a score would move over 15 points or a scored scan would lose its number. | owner, 2026-10-14, #1426; owner, 2026-10-26, #2096 |
+| Re-score every stored scan | warn | After a deploy that changes scoring, competitors or markets, every stored scan is re-scored from its stored rows at 0¢, with no vendor or model call; the original is kept. A scan whose page html was pruned is scored from the facts it kept, never as unreadable (owner ruling 50, 2026-11-20). An automatic re-score holds where a score would move over 15 points or a scored scan would lose its number. | owner, 2026-10-14, #1426; owner, 2026-10-26, #2096 |
 | Channel tag | warn | A free scan started with an allow-listed `?ref=` stores the tag on the scan, and a payment counts under it. No cookie, no browser storage, never shown, never sent to PostHog. | owner D7, 2026-11-15, #2689 |
 | Who's first names a source | warn | Where the first result of a search is a directory or publication, the report names it and marks it as a source, not a competitor. The title claims only whom buyers see. | owner ruling 103.4, 2026-11-24; ruling 79, 2026-11-22, #3237 |
 
@@ -119,7 +119,7 @@ Pinned numbers live in `src/lib/config/constants.ts`. Each section states the ou
 
 ## §5 Onboarding
 
-**User gets** Three saved steps after payment, Site · Details · Connect: where the buyers are, the rivals and market category ReachKit identified, each with its reason, with the twelve questions read-only, and the one DNS record for the hosted address on a subdomain label they choose. Brand voice shown and editable. Then straight into the app, where the first weekly pass and the first page arrive in the background.
+**User gets** Three saved steps after payment, Site · Details · Connect: where the buyers are, the rivals and market category ReachKit identified, each with its reason, with the twelve questions read-only, and the one DNS record for the hosted address on a subdomain label they choose. Brand voice shown and editable. Then straight into the app; the first weekly pass and first page arrive in the background.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
@@ -138,7 +138,7 @@ Pinned numbers live in `src/lib/config/constants.ts`. Each section states the ou
 | What the knowledge base never holds | warn | A legal page, a gallery page, navigation, buttons, footers, and text the site marks as an example or a demo are never facts. A heading or a call to action is never a buyer question. | owner D65, 2026-10-07, #1303; 2026-10-03, #1163 |
 | Never a fact off our own page | warn | Facts come only from the customer's own pages and edits. A page ReachKit published for the site is never read as a fact about the business. Where which pages are ours cannot be read, the reader reads nothing and what was stored stands. | owner, 2026-10-15, #1456 |
 
-**Done when** Finishing setup reaches `/app` at once; the first draft follows in the background, or the founder is told the market was too small. The CNAME for the chosen label is shown, and the destination reads waiting, then live. A voice edit persists in Settings.
+**Done when** Finishing setup, or a retry after a failed finish, reaches `/app` at once; the first draft follows later, or the founder hears the market was too small. The chosen label's CNAME is shown; the destination reads waiting, then live. A voice edit persists in Settings.
 
 ## §6 Weekly scan
 
@@ -146,7 +146,7 @@ Pinned numbers live in `src/lib/config/constants.ts`. Each section states the ou
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
-| Local Monday | warn | A site is due at 06:00 on its own local Monday, never Monday UTC. A Monday the pass missed stays due at any later hour of its week, and no one runs anything by hand. | SPEC; owner, 2026-11-09, #2589, #2590 |
+| Local Monday | warn | A site is due at 06:00 on its own local Monday, never Monday UTC. A week missed or left running stays due; a measured week is bought once; nothing is run by hand. | SPEC; owner, 2026-11-09, #2589, #2590 |
 | Weekly cap | warn | A site's week spends at most 59¢ (`CAPS.WEEK_C`), one sum read off the ledger: the weekly pass, its top-up (only when the week is short), the Monday target SERPs, the market changes, the titles, the changed-fact call and the hot offer. The pass, its typing and its top-up leave 7¢ (`WEEK_AFTER_C`) for the titles, the target SERPs and the changed-fact call; otherwise the order of the steps is the reservation. Short of room a step degrades and states why. Every cent is ledgered. No rule in this section raises a cap. | owner, 2026-12-20, #4154; ruling 101, 2026-11-23 |
 | Per-site daily cap | warn | One site spends at most `CAPS.DAILY_SITE_C` (550¢) in a UTC day, checked before every paid call beside the product's day (§0 *Stop: cap*). A refusal skips the call and the pass ends `spend_ceiling`, without throwing. A day total that cannot be read holds the call. The owner is told once when either cap is reached, or a free bound fills, with the site or bound named, never the key or domain. | 2026-09-18, #885; 2026-11-22, #3271 |
 | A pass is bounded in time | warn | A paid pass stops at its own 240 s ceiling. A pass a ceiling stopped is never *market too small* and keeps the rivals it started with. A new bound on how long a vendor call waits is an owner ruling with the p50 and p95 in front of it. | owner D31, 2026-10-02, #1199; owner D63, 2026-10-07, #1298 |

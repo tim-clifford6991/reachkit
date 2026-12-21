@@ -46,7 +46,9 @@ export type AddressRefusal =
    *  cause that is also true, and is never dressed as one of them. */
   | { reason: "stopped" }
   /** The report or admission could not be read: no removal, no pause, and no wait anyone can name. */
-  | { reason: "unavailable" };
+  | { reason: "unavailable" }
+  /** A site holds the domain and its first paid scan is not stored yet: no free scan starts, and the report opens once it is. */
+  | { reason: "first-scan" };
 
 /** At most one line ever renders (REQ-001 c14/c16, REQ-003 c12). `null`
  *  is an arm of the switch, not a missing value. */
@@ -131,4 +133,6 @@ export type AddressState =
       writtenPage?: WrittenPage;
       /** Whether the scan kept the site's logo; absent draws the letter tile. */
       hasLogo?: boolean;
+      /** A customer's site holds the domain: no free scan, part retry or correction is offered. Absent is false. */
+      site?: boolean;
     };
