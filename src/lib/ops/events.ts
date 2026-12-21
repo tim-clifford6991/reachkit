@@ -100,11 +100,20 @@ export async function opsEventsOf(kind: string, siteId: string): Promise<{ code:
   return held.data as { code: string; read: string }[];
 }
 
+// Must equal the kind list of `ops_events_claim_idx`; a new kind needs a migration that rebuilds that index.
+export const CLAIM_KINDS = ["hot_topic", "hot_topic_failed", "week_recommitted", "market_footprint", "week_replanned", "week_research"] as const;
+export type ClaimKind = (typeof CLAIM_KINDS)[number];
+
+/** Postgres's unique-violation code: the index already holds the key. */
+const DUPLICATE_KEY = "23505";
+
 /** Writes a `kind` row for the site where none is held with `code` as its key, awaited because the row gates its
- *  caller; `false` where one already was. */
-export async function claimOpsEvent(kind: string, siteId: string, code: string, read: string): Promise<boolean> {
+ *  caller; `false` where one already was. The unique index decides a race the read cannot see; the read stays so a
+ *  claim is still checked while the index is not yet applied. */
+export async function claimOpsEvent(kind: ClaimKind, siteId: string, code: string, read: string): Promise<boolean> {
   if (await opsEventHeld(kind, siteId, code)) return false;
   const { error } = await (await events())().insert({ kind, read, site_id: siteId, code });
+  if (error?.code === DUPLICATE_KEY) return false;
   if (error !== null) throw new Error(`ops_events claim: ${error.message}`);
   return true;
 }
@@ -115,9 +124,23 @@ export async function releaseOpsEvent(kind: string, siteId: string, code: string
   if (error !== null) throw new Error(`ops_events release: ${error.message}`);
 }
 
-/** Writes the site's `kind` row keyed `code`, then drops the ones held before it, so the one read is this. */
+/** Writes the site's `kind` row keyed `code`, so the one read is this: a claim kind's held row is updated in place,
+ *  any other kind's new row replaces the ones held before it. */
 export async function replaceOpsEvent(kind: string, siteId: string, code: string, read: string): Promise<void> {
   const rows = await events();
+  if ((CLAIM_KINDS as readonly string[]).includes(kind)) {
+    // `at` defaults only on insert, and readers order by it; a duplicate key means another writer inserted first.
+    const update = async () => {
+      const { data, error } = await rows().update({ read, at: new Date().toISOString() }).eq("kind", kind).eq("site_id", siteId).eq("code", code).select("id");
+      if (error !== null) throw new Error(`ops_events replace: ${error.message}`);
+      return data.length > 0;
+    };
+    if (await update()) return;
+    const { error } = await rows().insert({ kind, read, site_id: siteId, code });
+    if (error?.code === DUPLICATE_KEY && (await update())) return;
+    if (error !== null) throw new Error(`ops_events replace: ${error.message}`);
+    return;
+  }
   const { data, error } = await rows().insert({ kind, read, site_id: siteId, code }).select("id").single();
   if (error !== null) throw new Error(`ops_events replace: ${error.message}`);
   const dropped = await rows().delete().eq("kind", kind).eq("site_id", siteId).eq("code", code).lt("id", (data as { id: number }).id);

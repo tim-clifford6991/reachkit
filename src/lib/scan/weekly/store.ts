@@ -214,28 +214,30 @@ export async function readWeekScan(a: { siteId: string; weekStart: string }): Pr
   };
 }
 
-/** The report paths the window's readers use; a reader that needs another adds it here. `robots` is the one the upgrade from version 12 reads. */
+/** The report paths the window's readers use; a new one is added here and to `tile_reads_of` in a migration. `robots` is the one the upgrade from version 12 reads. */
 const WEEK_PATHS = ["version", "domain", "verdict", "robots", "ownRanked", "aiAnswers", "pageQuestions", "presence", "serps", "rivalSizes", "siteIssues", "measuredCategory", "locale", "prompts"] as const;
-// A stored `null` and an absent key read alike through a path; only these may be absent, and only they are left out where null.
+// A stored `null` and an absent key read alike; only these may be absent, and only they are left out where null.
 const ABSENT_WHERE_NULL: ReadonlySet<string> = new Set(["locale", "prompts"]);
 export type WeekReport = Pick<StoredReport, (typeof WEEK_PATHS)[number]>;
 export interface WindowScan { readonly scanId: string; readonly status: string; readonly report: WeekReport | null }
 
-function weekReportOf(row: Record<string, unknown>): WeekReport | null {
-  if (row.version === null || row.version === undefined) return null;
-  return readStoredReport(Object.fromEntries(WEEK_PATHS.filter((path) => !(ABSENT_WHERE_NULL.has(path) && row[path] === null)).map((path) => [path, row[path]])));
+function weekReportOf(tileReads: unknown): WeekReport | null {
+  const stored = (tileReads ?? {}) as Record<string, unknown>;
+  if ((stored.version ?? null) === null) return null;
+  return readStoredReport(Object.fromEntries(WEEK_PATHS.map((path): [string, unknown] => [path, stored[path] ?? null]).filter(([path, value]) => !(ABSENT_WHERE_NULL.has(path) && value === null))));
 }
 
 // Cached per request on the window's spelling, so Overview's readers of one window share one read.
+// `tile_reads` is the report's small stored projection: one `->` per path would decompress the whole report once each.
 const readWindow = cache(async (siteId: string, weekStarts: string): Promise<ReadonlyMap<string, WindowScan>> => {
   const { data, error } = await untyped()
-    .from<Record<string, unknown> & { id: string; week_start: string; status: string }>("scans")
-    .select(`id, week_start, status, ${WEEK_PATHS.map((path) => `${path}:report->${path}`).join(", ")}`)
+    .from<{ id: string; week_start: string; status: string; tile_reads: unknown }>("scans")
+    .select("id, week_start, status, tile_reads")
     .eq("site_id", siteId)
     .eq("tier", "weekly")
     .in("week_start", weekStarts.split(","));
   if (error) throw new Error(`weekly: could not read the weeks: ${error.message}`);
-  return new Map((data ?? []).filter(isAWeek).map((row): [string, WindowScan] => [row.week_start, { scanId: row.id, status: row.status, report: weekReportOf(row) }]));
+  return new Map((data ?? []).filter(isAWeek).map((row): [string, WindowScan] => [row.week_start, { scanId: row.id, status: row.status, report: weekReportOf(row.tile_reads) }]));
 });
 
 /** Several of one site's weeks in one read, so Overview's series costs one round trip. Only weeks with a row come back: an absent week is a break

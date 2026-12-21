@@ -5,6 +5,7 @@
 import type { Language } from "@/lib/locale/locales";
 import { figuresIn } from "@/lib/market/prompts/misstated";
 import { namesSite, says } from "@/lib/measure/drivers";
+import { daysIn } from "@/lib/generate/pipeline/dated";
 import { renderOf, sentencesOf, splitSentences } from "@/lib/generate/rules/text";
 import { fold, squash, type FactChange } from "./detect";
 
@@ -61,6 +62,12 @@ export function mentionIn(text: string, place: Place, change: FactChange, whose:
   if (!stated.some((figure) => figure.values.some((value) => change.old.includes(value)))) return null;
   const fresh = figuresIn(change.now, language).filter(mine);
   const own = new Set(stated.flatMap((figure) => figure.values));
+  // A moved deadline: only a place stating the old bound (that day, or the day either side of it) is rewritten, never swapped.
+  const ended = daysIn(change.was).filter((day) => !daysIn(change.now).includes(day));
+  if (ended.length > 0 && change.old.every((value) => fresh.some((figure) => figure.values.includes(value)))) {
+    const near = ended.flatMap((day) => [-1, 0, 1].map((step) => new Date(Date.parse(day) + step * 86_400_000).toISOString().slice(0, 10)));
+    return daysIn(text).some((day) => near.includes(day)) && !rivalOnly(text, whose) ? { place, text, set: change.key, fix: "call" } : null;
+  }
   if (fresh.length > 0 && fresh.every((figure) => figure.values.some((value) => own.has(value)))) return null;
   if (rivalOnly(text, whose)) return null;
   // It computes or compares with the figure where it names a rival, gives a share, or states another price, or another

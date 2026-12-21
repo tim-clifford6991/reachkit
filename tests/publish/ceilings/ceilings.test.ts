@@ -304,12 +304,14 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
 });
 
 // The stale-facts step at 0¢ (`tests/golden/fact-changes/`): reachkit.app's 30 Nov and 5 Dec reads of /pricing and a
-// bakery's German price cut, each with the detection call's recorded answer and one answer code drops (a value no lost
+// bakery's German price cut, a launch price whose deadline moved, each with the detection call's recorded answer and one answer code drops (a value no lost
 // sentence states, a sentence the read does not), and each page corrected with no rewrite returned, as an unmeasured call leaves it.
 describe("stale facts from recorded answers", () => {
   const here = (file: string) => new URL(`../../golden/fact-changes/${file}`, import.meta.url).pathname;
   const read = (url: string, texts: string[]) => texts.map((text, n) => ({ url, text, at: new Date(Date.UTC(2026, 10, 23 + 6 * n)) }));
   const old = readFileSync(here("pricing-2026-11-30.txt"), "utf8"), was = "Roggenbrot 750 g: 4,20 €.", cut = "Roggenbrot 750 g: jetzt 3,50 €, statt 4,20 €.";
+  const deadline = "Start by 15 Jan: €49 a month while you stay. €79 for new customers after.\nNew customers pay €79 from 16 Jan 2027.\nStart by 23:59 UTC on 15 Jan 2027.\n€49 a month while you stay, €79 for new customers after.";
+  const moved = "Start by 31 Dec 2026: €49 a month while you stay. €79 for new customers after.\nNew customers pay €79 from 1 Jan 2027.\nStart by 23:59 UTC on 31 Dec 2026.\nWhile you stay it is €49 a month; new customers pay €79 after.";
   const sites = [
     { name: "reachkit.app", language: "en", reads: read("https://reachkit.app/pricing", [old, old, readFileSync(here("pricing-2026-12-05.txt"), "utf8")]), whose: { name: "ReachKit", domain: "reachkit.app", rivals: ["Analyze AI", "Peec AI", "Otterly", "Profound", "AEO Engine"] },
       answers: [{ page: 0, kind: "price", unit: "€", old: ["49"], now: "Start by 15 Jan: €49 a month while you stay. €79 for new customers after." }, { page: 0, kind: "count", unit: "customer", old: ["50"], now: "The first 20 customers who start by 15 Jan." }, { page: 0, kind: "price", unit: "€", old: ["79"], now: "€79 for new customers after." }, { page: 0, kind: "price", unit: "€", old: ["49"], now: "€59 a month." }, { page: 0, kind: "count", unit: "minute", old: ["15"], now: "The founder connects your site with you on a 15-minute call." }, { page: 0, kind: "count", unit: "customer", old: ["50"], now: "Up to 7 pages a week, live on your site." }],
@@ -322,6 +324,9 @@ describe("stale facts from recorded answers", () => {
       answers: [{ page: 0, kind: "price", unit: "€", old: ["14"], now: "Set lunch: €16." }], pages: [["lunch-in-galway", "## Set lunch\n\nOur set lunch is €14.\n\n- Soup is included.\n\nHarbour Cafe charges €14."]] },
     { name: "a bakery that drops a loaf", language: "en", cited: ["We bake a spelt loaf every Friday.", "Our ovens are lit at four."], reads: read("https://bakery-example.ie/", ["We bake a spelt loaf every Friday.\nOur ovens are lit at four.", "We bake a spelt loaf every Friday.\nOur ovens are lit at four.", "We bake a rye loaf every Friday.\nAt four our ovens are lit."]), whose: { name: "Bakery Example", domain: "bakery-example.ie", rivals: ["Mill Bakery"] },
       answers: [{ page: 0, kind: "offering", unit: "", old: ["spelt loaf"], now: "We bake a rye loaf every Friday." }, { page: 0, kind: "offering", unit: "", old: ["ovens"], now: "At four our ovens are lit." }, { page: 0, kind: "offering", unit: "", old: ["sourdough"], now: "" }], pages: [["bread-for-the-weekend", "## Our breads\n\nWe bake a spelt loaf every Friday.\n\n- The spelt loaf keeps for five days.\n- Rolls are baked daily.\n\nMill Bakery sells a spelt loaf too."]] },
+    { name: "a price whose deadline moved", language: "en", reads: read("https://reachkit.app/pricing", [deadline, deadline, moved]), whose: { name: "ReachKit", domain: "reachkit.app", rivals: [] },
+      answers: [{ page: 0, kind: "price", unit: "€", old: ["49", "79"], now: "Start by 31 Dec 2026: €49 a month while you stay. €79 for new customers after." }, { page: 0, kind: "price", unit: "€", old: ["49", "79"], now: "While you stay it is €49 a month; new customers pay €79 after." }],
+      pages: [["launch-price", "For new customers after 16 Jan 2027 it rises to €79."], ["one-plan", "ReachKit costs €49 a month."]] },
   ] as const;
 
   it("golden: the sets the answers make, every mention sent to the call, and no line changed but a swap without a rewrite", async () => {

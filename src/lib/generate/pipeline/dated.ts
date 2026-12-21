@@ -86,6 +86,9 @@ function textDay(text: string): string | undefined {
   return month === undefined || date === undefined || year === undefined ? undefined : iso(year, month, date);
 }
 
+/** Every day a text states with its year, as `YYYY-MM-DD`, in any supported language. */
+export const daysIn = (text: string): string[] => [...text.matchAll(new RegExp(DATE_TEXT, "giu"))].flatMap((found) => textDay(found[1]!) ?? []);
+
 /** A visible "Updated" or "Published" line in the first quarter of the page's text, in any supported language. */
 function visibleDates(html: string): PageDates {
   const text = visibleText(html);

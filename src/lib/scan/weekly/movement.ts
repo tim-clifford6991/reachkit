@@ -3,11 +3,13 @@
 // which the mail prints; a first digest has nothing to change from, which the mail omits.
 // Here, not in the mail, so the template never reaches the database and "what moved" has one definition.
 // The previous week is the calendar week before in the site's zone; a skipped week reads `unmeasured`, since movement across a gap is not a week's.
+import { OVERVIEW_TRAILING_WEEKS } from "@/lib/config/constants";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import { issueChanges, type IssueChange } from "@/lib/site-issues/changes";
 import type { StoredReport } from "../report";
 import { shownScore } from "../shown-score";
 import { readWeekScan } from "./store";
+import { weekStartFor } from "./week";
 
 /** §12's two opening figures. Both `Measured<number>`, so the mail's
  *  omission rule decides what is printed and this module decides nothing
@@ -36,6 +38,13 @@ export function previousWeekStart(weekStart: string): string {
   const [y, m, d] = weekStart.split("-").map(Number);
   const midday = Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1, 12, 0, 0);
   return new Date(midday - 7 * MS_PER_DAY).toISOString().slice(0, 10);
+}
+
+/** Overview's trailing window of Mondays, oldest first, in the site's zone: one spelling, so the chart, the AI tile and Settings mean the same weeks. */
+export function windowWeeks(at: Date, timeZone: string): string[] {
+  const weeks: string[] = [weekStartFor({ at, zone: timeZone })];
+  while (weeks.length < OVERVIEW_TRAILING_WEEKS) weeks.unshift(previousWeekStart(weeks[0] as string));
+  return weeks;
 }
 
 /** The customer's own citations in AI answers, the figure the digest calls "AI answers": `customerCitations`, not `answeredSearches`,
