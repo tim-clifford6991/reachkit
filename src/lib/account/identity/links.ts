@@ -61,12 +61,12 @@ interface MintedLink {
 }
 
 /** The stored sign-in link while it is younger than the reuse window; anything unreadable is no link. */
-async function liveSignInLink(userId: string, now: Date): Promise<(MintedLink & { issuedAt: Date }) | null> {
+async function liveSignInLink(userId: string, now: Date, reuseMin: number = SIGNIN_LINK_REUSE_MIN): Promise<(MintedLink & { issuedAt: Date }) | null> {
   const read = await identityStore().signInLink(userId);
   if (!read.ok || read.link === null) return null;
   const issuedAt = new Date(read.link.issuedAt);
   const age = now.getTime() - issuedAt.getTime();
-  if (!(age >= 0 && age < SIGNIN_LINK_REUSE_MIN * 60 * 1000)) return null;
+  if (!(age >= 0 && age < reuseMin * 60 * 1000)) return null;
   try {
     return { ...(signInSeal.unseal(read.link.sealed) as MintedLink), issuedAt };
   } catch {
@@ -92,6 +92,7 @@ export async function issueLink(a: {
   userId: string;
   to: string;
   purpose: LinkPurpose;
+  reuseMin?: number;
   now?: Date;
 }): Promise<IssuedLink> {
   const now = a.now ?? new Date();
@@ -100,7 +101,7 @@ export async function issueLink(a: {
 
   let generated: GeneratedLink;
   if (a.purpose === "sign_in") {
-    const live = await liveSignInLink(a.userId, now);
+    const live = await liveSignInLink(a.userId, now, a.reuseMin);
     if (live !== null) {
       logLink({ event: "auth_link_issued", userId: a.userId, purpose: a.purpose, outcome: "reused" });
       return linkOn(live, a.purpose, live.issuedAt);

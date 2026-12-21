@@ -23,9 +23,9 @@ import { landingOn } from "./addresses";
 import { issueLink } from "./links";
 
 /** A sign-in link that lands on `landsOn` where the redeem route allows it, or `null`, which is no send. */
-export async function signInLinkTo(a: { userId: string; to: string; landsOn: string }): Promise<string | null> {
+export async function signInLinkTo(a: { userId: string; to: string; landsOn: string; reuseMin?: number }): Promise<string | null> {
   wireSignInLinkIssuer();
-  const link = await issueSignInLink({ userId: a.userId, to: a.to });
+  const link = await issueSignInLink({ userId: a.userId, to: a.to, reuseMin: a.reuseMin });
   return link.issued ? landingOn(link.url, a.landsOn) : null;
 }
 
@@ -34,7 +34,7 @@ let wired = false;
 export function wireSignInLinkIssuer(): void {
   if (wired || signInLinkIssuerWired()) return;
   registerSignInLinkIssuer(async (a) => {
-    const issued = await issueLink({ userId: a.userId, to: a.to, purpose: a.purpose });
+    const issued = await issueLink(a);
     return issued.issued
       ? { issued: true, url: issued.url, expiresAt: issued.expiresAt }
       : { issued: false, reason: "vendor" };

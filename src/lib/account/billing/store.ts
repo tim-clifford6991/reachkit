@@ -123,9 +123,8 @@ export interface BillingStore {
    *  pages at all". */
   hostingForAccount(userId: string): Promise<{ ok: true; sites: readonly HostingRow[] } | { ok: false }>;
 
-  /** Sites whose owner's access has ended and whose retention window has
-   *  not been stamped yet — the moment REQ-076 c11's first notice falls
-   *  due, and the moment `hosted_serving_ends_at` is set. */
+  /** Sites whose owner's access has ended and whose first notice has not
+   *  gone (REQ-076 c11), whether or not a failed try opened the window. */
   sitesWithEndedAccess(now: Date): Promise<{ ok: true; sites: readonly HostingRow[] } | { ok: false }>;
 
   /** Sites whose serving stops on or before `before` — the reminder's
@@ -328,7 +327,7 @@ export function supabaseBillingStore(): BillingStore {
       const { data, error } = await untyped()
         .from<HostingJoinRow>("sites")
         .select(HOSTING_COLUMNS)
-        .is("hosted_serving_ends_at", null)
+        .is("hosting_end_notice_at", null)
         .lte("users.paid_through", now.toISOString());
       if (error) return { ok: false };
       return { ok: true, sites: (data ?? []).map(toHostingRow) };

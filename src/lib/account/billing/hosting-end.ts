@@ -70,10 +70,9 @@ export async function hostingEndNoticesDue(now: Date): Promise<readonly HostingN
   const store = billingStore();
   const due: HostingNoticeDue[] = [];
 
-  // Occasion one: access has ended and the window has not been opened yet.
-  // The query asks for exactly that — an unstamped window under an expired
-  // paid-through date — so the read is the handful of sites that crossed
-  // the line since the last tick, never the whole table.
+  // Occasion one: access has ended and its notice has not gone. The query
+  // asks for the notice's stamp and never the window's: the window opens
+  // before the send, so a failed notice would leave the queue with it.
   const ended = await store.sitesWithEndedAccess(now);
   if (ended.ok) {
     for (const site of ended.sites) {

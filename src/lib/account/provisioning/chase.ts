@@ -22,14 +22,16 @@
 // tick, and a mail stamped and not sent is a founder who is never written
 // to at all.
 import { founderPlaceOf } from "@/lib/account/offer/places";
+import { MAILED_LINK_REUSE_MIN } from "@/lib/config/constants";
 import { sendEmail } from "@/lib/mail/send";
 import { buildChaseWithLink, buildChaseWithoutLink } from "@/lib/mail/templates/account";
+import { mailStopped, noteUnsent } from "@/lib/mail/unsent";
 import { accountStore } from "../store";
 import { issueSignInLink } from "./sign-in-link";
 
 export type ChaseOutcome =
   | { chased: true; carriedLink: boolean }
-  | { chased: false; because: "no_account" | "already_chased" | "signed_in" | "mail" | "store" };
+  | { chased: false; because: "no_account" | "already_chased" | "signed_in" | "stopped" | "mail" | "store" };
 
 export async function chaseSignIn(sessionId: string, now: Date = new Date()): Promise<ChaseOutcome> {
   const store = accountStore();
@@ -48,19 +50,25 @@ export async function chaseSignIn(sessionId: string, now: Date = new Date()): Pr
   if (account.first_signed_in_at !== null) return { chased: false, because: "signed_in" };
   if (account.sign_in_chased_at !== null) return { chased: false, because: "already_chased" };
 
-  const link = await issueSignInLink({ userId: account.id, to: account.email });
+  const event = `chase/${account.id}`;
+  if (await mailStopped(event)) return { chased: false, because: "stopped" };
+
+  const link = await issueSignInLink({ userId: account.id, to: account.email, reuseMin: MAILED_LINK_REUSE_MIN });
   const place = (await founderPlaceOf(account.id, null))?.place?.place ?? null;
   const mail = link.issued ? buildChaseWithLink({ href: link.url, place }) : buildChaseWithoutLink({ place });
 
   const sent = await sendEmail({
     kind: "account",
     to: account.email,
-    event: `chase/${account.id}`,
+    event,
     subject: mail.subject,
     preheader: mail.preheader,
     blocks: mail.blocks,
   });
-  if (!sent.sent) return { chased: false, because: "mail" };
+  if (!sent.sent) {
+    await noteUnsent(event, sent.reason);
+    return { chased: false, because: "mail" };
+  }
 
   await store.stampSignInChased(account.id, now);
   return { chased: true, carriedLink: link.issued };

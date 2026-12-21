@@ -12,7 +12,7 @@
 //   3. stamp, **only** on `sent: true`.
 //
 // A send that failed leaves the stamp unset, so the next tick asks again
-// and the stop queue keeps excluding the site in the meantime. That is the
+// until its tries are used, and the stop queue keeps excluding the site in the meantime. That is the
 // failure direction BP-060 decision 3 chose: the site goes on serving until
 // somebody has actually been told.
 //
@@ -24,6 +24,7 @@
 // and `sendEmail` consults no suppression store for it.
 import { sendEmail } from "@/lib/mail/send";
 import { formatMailDate } from "@/lib/mail/blocks/format";
+import { mailStopped, noteUnsent } from "@/lib/mail/unsent";
 import { buildHostingEnd } from "@/lib/mail/templates/account";
 import { hostedServingEndsAt, hostingCanEnd } from "./hosting-end";
 import { billingStore, type HostingNotice } from "./store";
@@ -32,7 +33,7 @@ export type HostingNoticeOutcome =
   | { sent: true; which: HostingNotice }
   /** `not_due` is not a failure: a subject the tick handed over that has
    *  since been sent, deleted or resumed is a subject with nothing owed. */
-  | { sent: false; because: "not_due" | "store" | "mail" };
+  | { sent: false; because: "not_due" | "stopped" | "store" | "mail" };
 
 /** REQ-076 criterion 11 — one of the two notices, for one site.
  *
@@ -58,6 +59,9 @@ export async function sendHostingEndNotice(siteId: string): Promise<HostingNotic
   if (which === null) return { sent: false, because: "not_due" };
 
   const stopsOn = hostedServingEndsAt(site);
+  // The day in the key gives a later lapse its own tries. A stopped notice leaves its stamp unset, so the pages stay up.
+  const tried = `hosting-${which}/${siteId}/${stopsOn.toISOString().slice(0, 10)}`;
+  if (await mailStopped(tried)) return { sent: false, because: "stopped" };
 
   // The window is opened before the mail goes, never after: the day the
   // customer is about to read must be the day the column holds, and a
@@ -82,7 +86,10 @@ export async function sendHostingEndNotice(siteId: string): Promise<HostingNotic
     preheader: mail.preheader,
     blocks: mail.blocks,
   });
-  if (!result.sent) return { sent: false, because: "mail" };
+  if (!result.sent) {
+    await noteUnsent(tried, result.reason);
+    return { sent: false, because: "mail" };
+  }
 
   // Only now. A stamp written before the send would let a mail that never
   // left take a customer's pages down on schedule.

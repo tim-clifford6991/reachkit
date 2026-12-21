@@ -4,7 +4,8 @@
 // Read ADR-041 before adding a suppression check: a suppressed address still gets a new domain's page, via `stoppable: false`.
 import { takeLimits } from "@/lib/limits";
 import type { NetworkKey } from "@/lib/scan/admission";
-import { mailReport } from "./report";
+import { oweMail } from "../unsent";
+import { mailReport, scanKeyOf } from "./report";
 import { leadStore } from "./store";
 import { normaliseAddress } from "./suppress";
 
@@ -26,9 +27,7 @@ export async function captureLead(a: {
   if (!ADDRESS_FORM.test(email)) return { captured: false, reason: "invalid-address" };
 
   // Counted before the scan read, so an unknown scan id costs the same as a known one and a flood mails nobody.
-  // Postgres reads any case, braces and hyphens of a uuid as one scan, so the cap counts its hex digits alone.
-  const scanKey = a.scanId.toLowerCase().replace(/[^0-9a-f]/g, "");
-  if (!(await takeLimits("lead", { network: a.network, email, scanId: scanKey }))) {
+  if (!(await takeLimits("lead", { network: a.network, email, scanId: scanKeyOf(a.scanId) }))) {
     return { captured: false, reason: "limited" };
   }
 
@@ -64,8 +63,9 @@ export async function captureLead(a: {
     return { captured: false, reason: "unavailable" };
   }
 
-  // A report mail that does not go is logged by the seam and never refuses the lead.
-  if (earlier.ok) await mailReport({ scanId: a.scanId, email, event: scanKey });
+  // A report mail that does not go is stored for the maintenance tick and never refuses the lead.
+  const unsent = earlier.ok ? await mailReport({ scanId: a.scanId, email }) : "store";
+  if (unsent !== null) await oweMail({ mail: "report", id: inserted.id }, unsent);
 
   // Last statement in the function, and after the write: the row exists.
   return { captured: true, leadId: inserted.id, fresh: true };

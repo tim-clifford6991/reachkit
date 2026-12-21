@@ -346,6 +346,8 @@ export const EMAIL_CHANGE_TTL_H = 24 as const;
 export const SIGNIN_LINK_TTL_H = 24 as const;
 /** A sign-in link asked for again inside this many minutes is the same link (REQ-024 c4). */
 export const SIGNIN_LINK_REUSE_MIN = 15 as const;
+/** A chase or a reminder carries the unspent link of its last try, so a retry never cancels it, with half the link's life left. */
+export const MAILED_LINK_REUSE_MIN = SIGNIN_LINK_TTL_H * 30;
 export const ERASURE_DAYS = 30 as const;
 export const DANGER_TICKET_TTL_MINUTES = 30 as const;
 export const EXPORT_DEADLINE_MS = 120_000 as const;

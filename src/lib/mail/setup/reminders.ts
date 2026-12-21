@@ -1,13 +1,14 @@
 // BUILD §4.3 — three setup reminders at `SETUP_REMINDER_OFFSETS_H` (24, 72, 168 hours) to a founder who paid and is not live yet; no fourth.
 // Owner R15: a stamped setup does not stop them; the first live page or a destination with `health = 'ok'` does.
 // Checked at send time, never scheduled: the tick asks who is due now and each send re-reads the row, so going live at hour 71 stops hour 72.
-// No working link, no send (REQ-025 c6): the link is issued first and a failure leaves the founder due at the next offset.
-// `sites.setup_reminders_sent` is incremented after the send, and its check constraint refuses a fourth even on a double delivery.
+// No working link, no send (REQ-025 c6): the link is issued first, and a failure leaves the founder due at the next tick.
+// `sites.setup_reminders_sent` is incremented after the send, or once a reminder has used its tries so the next offset still comes, and its check constraint refuses a fourth even on a double delivery.
 import { CONNECT_LANDING_PATH, PAGES_LANDING_PATH, SETUP_LANDING_PATH } from "@/lib/account/identity/addresses";
-import { SETUP_REMINDER_OFFSETS_H } from "@/lib/config/constants";
+import { MAILED_LINK_REUSE_MIN, SETUP_REMINDER_OFFSETS_H } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { sendEmail } from "../send";
 import { buildSetupReminder } from "../templates/setup-reminder";
+import { noteUnsent } from "../unsent";
 
 /** Re-exported from the pins: `constants.ts` is the one home of a pinned number. */
 export const REMINDER_OFFSETS_H = SETUP_REMINDER_OFFSETS_H;
@@ -25,7 +26,7 @@ export type SignInLinkIssuer = (a: {
 const identityIssuer: SignInLinkIssuer = async (a) => {
   // Lazy: this module rides `src/jobs/engine.ts`'s static imports, and identity pulls Supabase Auth.
   const { signInLinkTo } = await import("@/lib/account/identity/wire");
-  return signInLinkTo({ userId: a.userId, to: a.email, landsOn: a.landsOn });
+  return signInLinkTo({ userId: a.userId, to: a.email, landsOn: a.landsOn, reuseMin: MAILED_LINK_REUSE_MIN });
 };
 
 let issueSignInLink: SignInLinkIssuer = identityIssuer;
@@ -182,7 +183,7 @@ async function addressFor(userId: string): Promise<string | "cancelled" | null> 
   return user?.email ?? null;
 }
 
-/** Sends one founder's next reminder: due-ness, link, mail, then counter, so a failure at any step consumes nothing. */
+/** Sends one founder's next reminder: due-ness, link, mail, then counter, so a failure at any step is one stored try. */
 export async function sendSetupReminder(
   siteId: string,
   now: Date = new Date()
@@ -201,16 +202,23 @@ export async function sendSetupReminder(
 
   const to = await addressFor(row.user_id);
   if (to === "cancelled") return { sent: false, reason: "cancelled" };
-  if (to === null) return { sent: false, reason: "no-link" };
+  const past = async () => {
+    await untyped().from<ReminderRow>("sites").update({ setup_reminders_sent: index + 1 }).eq("id", siteId);
+  };
+  const failed = async (reason: "no-link" | "mail", why: string): Promise<ReminderOutcome> => {
+    if (await noteUnsent(`setup-reminder/${siteId}/${index}`, why)) await past();
+    return { sent: false, reason };
+  };
+  if (to === null) return failed("no-link", "no-address");
 
   // REQ-025 c6: no reminder before there is an account; no account means no link, no send, and the founder due again.
-  let href: string | null;
+  let href: string | null = null;
   try {
     href = await issueSignInLink({ userId: row.user_id, email: to, landsOn: standing === null ? SETUP_LANDING_PATH : standing.wordpress ? PAGES_LANDING_PATH : CONNECT_LANDING_PATH });
   } catch {
-    return { sent: false, reason: "no-link" };
+    // No link, as below.
   }
-  if (href === null) return { sent: false, reason: "no-link" };
+  if (href === null) return failed("no-link", "no-link");
 
   const connect =
     standing === null
@@ -228,12 +236,8 @@ export async function sendSetupReminder(
     blocks: mail.blocks,
     reason: mail.reason,
   });
-  if (!result.sent) return { sent: false, reason: "mail" };
+  if (!result.sent) return failed("mail", result.reason);
 
-  await untyped()
-    .from<ReminderRow>("sites")
-    .update({ setup_reminders_sent: row.setup_reminders_sent + 1 })
-    .eq("id", siteId);
-
+  await past();
   return { sent: true, index };
 }

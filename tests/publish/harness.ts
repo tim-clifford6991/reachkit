@@ -299,7 +299,11 @@ export function fakeDb(): FakeDb {
         [skip, cap] = [from, to - from + 1];
         return self;
       },
-      insert(values: Row) {
+      insert(values: Row | Row[]) {
+        if (Array.isArray(values)) {
+          for (const one of values) self.insert(one);
+          return self;
+        }
         query.verb = "insert";
         query.values = values;
         const index = db.uniqueIndexes.find((i) => i.table === table);

@@ -152,7 +152,7 @@ describe('REQ-010 c11, last limb — "any sequence a future delivery would other
     expect(state.leads[0]?.sequence_state).toBeNull();
   });
 
-  it("an unreadable suppression store starts nothing either — the fail-closed direction", async () => {
+  it("an unreadable suppression store leaves the sequence waiting, and its release asks again", async () => {
     state.failSuppressionRead = true;
     state.leads = [
       blankLead({
@@ -165,6 +165,6 @@ describe('REQ-010 c11, last limb — "any sequence a future delivery would other
     ];
 
     await scheduleSequence({ email: "anna@example.com", domain: "acme.com", deliveredAt: DELIVERED });
-    expect(state.leads[0]?.sequence_state).toBeNull();
+    expect(state.leads[0]?.sequence_state).toBe("waiting");
   });
 });

@@ -162,6 +162,15 @@ describe("REQ-010 c10/c11 — converted, suppressed or opted-out advances nothin
     expect(state.leads[0]).toMatchObject({ sequence_state: "stopped", next_touch_at: null });
   });
 
+  it("an opt-out that could not be read leaves the touch owed, and the next tick sends it", async () => {
+    running();
+    state.failSuppressionRead = true;
+    expect((await advanceSequences(NOW)).sent).toBe(0);
+    expect(state.leads[0]).toMatchObject({ sequence_state: "running", touch_count: 0 });
+    state.failSuppressionRead = false;
+    expect((await advanceSequences(NOW)).sent).toBe(1);
+  });
+
   it("conversion outranks the position check — a converted lead is stopped even on a stale event", async () => {
     running({ converted_at: "2026-09-06T09:00:00.000Z", touch_count: 1 });
     const outcome = await advanceOneTouch({ leadId: "lead-1", touchIndex: 0, now: NOW });

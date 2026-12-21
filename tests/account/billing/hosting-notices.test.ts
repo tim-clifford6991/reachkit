@@ -6,10 +6,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock, sendOutcome } from "../send-mock";
+import { fakeDb } from "../../publish/harness";
 
 applyEnvFixture();
 
 vi.mock("@/lib/mail/send", () => sendMock());
+const db = fakeDb();
+vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client }));
 
 const { sendHostingEndNotice, sitesDueHostingStop, setBillingStore } = await import(
   "@/lib/account/billing"
@@ -31,6 +34,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const days = (n: number) => new Date(NOW.getTime() + n * DAY);
 
 beforeEach(() => {
+  db.reset();
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
   state = newMemoryBilling();
