@@ -278,8 +278,6 @@ describe("settings → cancel → export → erasure, and the pages stop being s
       PAID_THROUGH.getTime() + HOSTED_RETENTION_DAYS * MS_PER_DAY
     );
 
-    // The vendor was told to stop at the period end and nothing else — no
-    // cancel now, and no charge.
     expect(vendor.subscriptionUpdates).toEqual([
       { id: SUBSCRIPTION_ID, params: { cancel_at_period_end: true } },
     ]);
@@ -290,8 +288,7 @@ describe("settings → cancel → export → erasure, and the pages stop being s
     expect(await billingApi.hasActiveAccess(SITE_ID)).toBe(true);
     expect(billingDoubles.storedUser(billing).cancelled_at).not.toBeNull();
 
-    // A second cancel is not a second write: the plan already ends when it
-    // ends.
+    // A second cancel is not a second write.
     await expect(billingApi.cancelSubscription(USER_ID)).resolves.toEqual({
       ok: false,
       reason: "already_cancelled",
