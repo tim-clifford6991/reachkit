@@ -267,7 +267,7 @@ export interface VetoLink {
   expiresAt: Date | null;
 }
 
-/** `drafts.told`: what was last said. `pair` is compared; `kind` and `publishesAt` are what was said; the destination
+/** `drafts.told`: what was last said; without a `pair` it is only why no mail has left (`unsent`). `pair` is compared; `kind` and `publishesAt` are what was said; the destination
  *  clause is not compared (BP-046 decision 5). */
 export interface ToldRecord {
   pair: GoverningPair;

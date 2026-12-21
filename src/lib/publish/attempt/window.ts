@@ -90,7 +90,7 @@ export async function enterReview(a: { draftId: string; at: Date; by?: Actor; wi
   return { kind: "entered", told: draft.outside !== undefined || (await tell(a.draftId, destination.kind, a.at)) };
 }
 
-/** The draft-ready mail, once per pair; a failure is logged for ops and returns `false`, never a throw. */
+/** The draft-ready mail, once per pair; a failure keeps its reason and returns `false`, never a throw. */
 async function tell(draftId: string, destination: DestinationKind, at: Date): Promise<boolean> {
   const { sendDraftReadyMail } = await import("@/lib/mail/draft-ready");
   const outcome = await sendDraftReadyMail({ draftId, destination, at }).catch((error: unknown) => ({
@@ -98,8 +98,15 @@ async function tell(draftId: string, destination: DestinationKind, at: Date): Pr
     reason: String(error),
   }));
   if (outcome.sent || outcome.reason === "preference-off" || outcome.reason === "already-told") return true;
-  console.warn(JSON.stringify({ event: "draft_ready_unsent", draftId, reason: outcome.reason }));
+  await keepUnsent(draftId, outcome.reason, at);
   return false;
+}
+
+/** Why the mail has not left. It carries no `pair`, so the page still reads as untold; it never replaces a record of a mail that left. */
+async function keepUnsent(draftId: string, unsent: string, at: Date): Promise<void> {
+  const told = { mailed: false, unsent, at: at.toISOString() };
+  const { error } = await publishDb().from<never>("drafts").update({ told }).eq("id", draftId).is("told", null);
+  if (error !== null) console.warn(JSON.stringify({ event: "draft_ready_unsent", draftId, reason: unsent }));
 }
 
 const MS_PER_DAY = 24 * MS_PER_HOUR;
@@ -137,6 +144,7 @@ interface WaitingRow {
   site_id: string;
   state: string;
   veto_deadline: string | null;
+  told?: { unsent?: string } | null;
   correction?: unknown;
 }
 
@@ -144,7 +152,7 @@ interface WaitingRow {
 export async function dueApprovals(now: Date): Promise<readonly DueApproval[]> {
   const waiting = await publishDb()
     .from<WaitingRow>("drafts")
-    .select("id, site_id, state, veto_deadline, correction:meta->correction")
+    .select("id, site_id, state, veto_deadline, told, correction:meta->correction")
     .in("state", ["in_review", "approved"]);
   if (waiting.error !== null) {
     throw new Error(`publish/window: could not read the pages in review: ${waiting.error.message}`);
@@ -180,6 +188,12 @@ async function approveIfDue(row: WaitingRow, now: Date): Promise<DueApproval | n
   if (draft.state === "in_review") {
     const approved = await transition(row.id, "approved", CLOSED_BY, { at: now });
     if (!approved.ok) return null;
+    // After the approval, which one run wins, so the owner is told once.
+    if (draft.told === null && draft.outside === undefined) {
+      const reason = row.told?.unsent ?? "not-tried";
+      await keepUnsent(row.id, reason, now);
+      await (await import("@/lib/mail/ops/incident")).reportIncident({ occasion: "mail-unsent", draftId: row.id, reason });
+    }
   }
   return { draftId: row.id, destinationId: destination.id };
 }
@@ -188,7 +202,7 @@ async function approveIfDue(row: WaitingRow, now: Date): Promise<DueApproval | n
 export async function dueApproval(draftId: string, now: Date): Promise<DueApproval | null> {
   const { data, error } = await publishDb()
     .from<WaitingRow>("drafts")
-    .select("id, site_id, state, veto_deadline, correction:meta->correction")
+    .select("id, site_id, state, veto_deadline, told, correction:meta->correction")
     .eq("id", draftId)
     .in("state", ["in_review", "approved"])
     .limit(1);

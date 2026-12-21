@@ -44,6 +44,8 @@ export type OpsIncident =
   | { occasion: "vendor-low"; balanceCents: number; daysLeft: number | null; dashboard: string }
   // No error: a paying account's address bounced or complained, and its follow-up mail stopped, or it asked to sign in while stopped. Owner-only, so each paying site is named.
   | { occasion: "mail-stopped"; domains: readonly string[]; cause: "bounced" | "complained" | "sign-in-blocked" }
+  // No error: a page's window closed and its page-ready mail never left, and why.
+  | { occasion: "mail-unsent"; draftId: string; reason: string }
   // No error: a weekly step ran again after its attempt died, and what that attempt spent.
   | { occasion: "step-retried"; step: string; attempt: number; cents: number }
   // No error: a weekly pass ended without a week, so it was released; its week, why, and what retakes it.
