@@ -13,7 +13,7 @@ import {
   critical,
   needsYouCauseOf,
   needsYouOf,
-  restedReasonOf,
+  stopReasonOf,
   waitsOnDestination,
 } from "@/lib/publish/record/needs-you";
 import type { transition } from "@/lib/publish/machine";
@@ -28,7 +28,7 @@ function move(from: string, to: string, reason?: string): Record<string, unknown
 describe("the reason is the page's last move into needs_attention", () => {
   it("reads it off the transitions, newest first", () => {
     expect(
-      restedReasonOf([
+      stopReasonOf([
         move("generating", "needs_attention", "rules:brand_gap"),
         move("needs_attention", "generating"),
         move("generating", "needs_attention", "step_failed:answerability"),
@@ -37,10 +37,10 @@ describe("the reason is the page's last move into needs_attention", () => {
   });
 
   it("a page that never rested has no reason, and a malformed column is not a throw", () => {
-    expect(restedReasonOf([move("generating", "in_review")])).toBeNull();
-    expect(restedReasonOf(null)).toBeNull();
-    expect(restedReasonOf("not a list")).toBeNull();
-    expect(restedReasonOf([null, 7, { to: "needs_attention" }])).toBeNull();
+    expect(stopReasonOf([move("generating", "in_review")])).toBeNull();
+    expect(stopReasonOf(null)).toBeNull();
+    expect(stopReasonOf("not a list")).toBeNull();
+    expect(stopReasonOf([null, 7, { to: "needs_attention" }])).toBeNull();
   });
 });
 

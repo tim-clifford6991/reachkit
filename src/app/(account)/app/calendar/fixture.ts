@@ -172,15 +172,6 @@ const STANDINGS: Readonly<Record<DayKey, { position: number; previous: number | 
   "2026-09-07": { position: 31, previous: null },
 };
 
-/** The states a page can only be in by having passed through review. */
-const REVIEWED: readonly State[] = Object.freeze([
-  "in_review",
-  "approved",
-  "publishing",
-  "published",
-  "unpublished",
-] as const);
-
 /** The moment the one check ran on the fixture's published page — a fixed
  *  instant, because a fixture that drifted with the clock would make the
  *  layout sweep non-deterministic. */
@@ -249,12 +240,6 @@ const DRAFTS: readonly DraftOnDay[] = Object.entries(SCHEDULE).map(([day, state]
       state === "approved" || state === "publishing"
         ? new Date(Date.UTC(y ?? 2026, (m ?? 9) - 1, d ?? 1, 13, 0, 0))
         : null,
-    // Whether the draft ever reached review. A page that is in review, or
-    // past it, has by definition; one still on its way there has not. The
-    // fixture's `needs_attention` page is §8 rule 4's — generation failed
-    // twice and no one ever read it — which is the state the restart
-    // control is open on (#143).
-    enteredReview: REVIEWED.includes(state),
     // What became of the page (#217). Only a delivered page has a check to
     // report, and only an unpublished one has a finding: every other state
     // carries the `never` disposition, which is true of it.

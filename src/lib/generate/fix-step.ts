@@ -4,11 +4,10 @@ import { opportunityById, type Opportunity } from "@/lib/opportunities";
 import { PLAN_WRITE_AS } from "@/lib/opportunities/types";
 import { FIX_OWED } from "./pipeline/fix-call";
 import { generateStore, type DraftRow } from "./store";
-import { inTest } from "./test-draft";
 import type { DayPageOutcome } from ".";
 
 /** The opportunity a row was written for, as the type it was first written as, never decided again. */
-export async function writtenFor(row: Pick<DraftRow, "opportunity_id" | "meta">): Promise<Opportunity | null> {
+async function writtenFor(row: Pick<DraftRow, "opportunity_id" | "meta">): Promise<Opportunity | null> {
   const found = await opportunityById(row.opportunity_id);
   const writtenAs = PLAN_WRITE_AS.find((type) => type === (row.meta as { contentType?: unknown } | null)?.contentType);
   return found === null || writtenAs === undefined ? found : { ...found, writeAs: writtenAs };
@@ -20,11 +19,10 @@ export async function fixOwedPage(a: { draftId: string; now: Date; since?: Date 
   const row = await store.draftById(a.draftId);
   const publishDate = row?.scheduled_for ?? a.publishDate;
   if (row === null || publishDate === undefined) return { ok: false, because: "no_draft" };
-  // A replay after the fix was made, or cut off once it began: nothing is bought again, a page that passed goes to review, and one that did not rests.
+  // A replay after the fix was made, or cut off once it began: nothing is bought again, a page that passed goes to review, and one that did not is stopped.
   if (!(FIX_OWED in ((row.meta as object | null) ?? {}))) {
     if (row.state !== "generating") return { ok: false, because: "rules", draftId: row.id, attempts: row.hard_rule_attempts };
     if (row.hard_rules_passed === true) return { ok: true, draftId: row.id };
-    if (!inTest()) await (await import(".")).rest(row.id, row.opportunity_id, "step_failed:fix", a.now, (await store.siteFacts(row.site_id))?.timeZone);
     return { ok: false, because: "step_failed", draftId: row.id, step: "fix" };
   }
   const [site, report, opportunity] = await Promise.all([store.siteFacts(row.site_id), store.latestReport(row.site_id), writtenFor(row)]);

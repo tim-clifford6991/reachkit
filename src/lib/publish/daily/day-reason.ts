@@ -5,7 +5,7 @@ import { publishDb } from "../db";
 export type DayEnding = "duplicate" | "not-for-you" | "unsupported" | "harm" | "cap" | "not-connected" | "none-left" | "fault" | "stopped" | "paused";
 
 /** A stored reason's first segment, to its first two `:` parts, as the day's writer composes it. */
-const BY_SEGMENT: Readonly<Record<string, DayEnding>> = { waiting_for_address: "not-connected", "review:no_destination": "not-connected", "generate:no_opportunity": "none-left", "generate:no_room": "cap", "generate:no_own_facts": "unsupported", "generate:customer_stop": "stopped" };
+const BY_SEGMENT: Readonly<Record<string, DayEnding>> = { waiting_for_address: "not-connected", "review:no_destination": "not-connected", "generate:no_opportunity": "none-left", "generate:no_room": "cap", "generate:customer_stop": "stopped" };
 
 /** The ending a recorded day states; a fault, and any reason not named above, is the fault, never a blank. */
 export function dayEndingOf(outcome: string, reason: string | null): DayEnding {

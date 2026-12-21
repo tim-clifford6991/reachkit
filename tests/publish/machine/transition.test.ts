@@ -361,29 +361,6 @@ describe("the named guards refuse the edge, each in its turn", () => {
     expect(result).toMatchObject({ failedGuard: "draft_passed_hard_rules", state: "needs_attention" });
   });
 
-  it("needs_attention → generating is refused for a system actor", async () => {
-    seedDraft("needs_attention");
-    const result = await transition("d1", "generating", SYSTEM, { at: AT, deps: openDeps() });
-    expect(result).toMatchObject({ failedGuard: "customer_initiated" });
-  });
-
-  it("needs_attention → generating is refused for a draft that entered review", async () => {
-    seedDraft("needs_attention", {
-      transitions: [
-        { from: "generating", to: "in_review", actor: SYSTEM, at: AT.toISOString() },
-        { from: "in_review", to: "skipped", actor: CUSTOMER, at: AT.toISOString() },
-      ],
-    });
-    const result = await transition("d1", "generating", CUSTOMER, { at: AT, deps: openDeps() });
-    expect(result).toMatchObject({ failedGuard: "never_entered_review" });
-  });
-
-  it("needs_attention → generating is open to a customer whose draft never entered review", async () => {
-    seedDraft("needs_attention");
-    const result = await transition("d1", "generating", CUSTOMER, { at: AT, deps: openDeps() });
-    expect(result).toEqual({ ok: true, state: "generating" });
-  });
-
   it("the stop edges carry no guard, so a customer can always stop a page", async () => {
     for (const [from, to] of [
       ["planned", "skipped"],

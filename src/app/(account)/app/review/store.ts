@@ -5,6 +5,7 @@ import { siteLinkMap } from "@/lib/known-content/link-map";
 import { readingOf } from "@/lib/measure/page-reading";
 import { pageLabel, reviewWeek, storedChoice } from "@/lib/opportunities/review/week";
 import { COLUMNS, opportunityStore, readOpportunity, untyped, type OpportunityRow } from "@/lib/opportunities/store";
+import { isWritingStop } from "@/lib/publish/record/needs-you";
 import { weekStartFor } from "@/lib/scan/weekly/week";
 import type { TargetFacts } from "@/lib/opportunities/types";
 import { readMarks, reviewWeekOf } from "./marks";
@@ -27,7 +28,7 @@ function difficultyOf(row: OpportunityRow): number | null {
 /** When each move the hard rules made while the draft was written happened. */
 function rulesStops(transitions: unknown): string[] {
   const moves = Array.isArray(transitions) ? (transitions as { from?: string; to?: string; reason?: string; at?: string }[]) : [];
-  return moves.flatMap((m) => (m?.from === "generating" && m.to === "needs_attention" && (m.reason ?? "").startsWith("rules:") && typeof m.at === "string" ? [m.at] : []));
+  return moves.flatMap((m) => (isWritingStop(m) && (m.reason ?? "").startsWith("rules:") && typeof m.at === "string" ? [m.at] : []));
 }
 
 type Site = { id: string; domain: string; timezone: string | null };

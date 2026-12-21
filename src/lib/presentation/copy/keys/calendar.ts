@@ -148,27 +148,11 @@ export const CALENDAR_COPY = Object.freeze({
   // mechanism in this file." The key, the command, the column and the
   // route are all still `veto`; only what the customer reads changed.
   // The short form, and it is short because the canvas draws this control
-  // in the day panel's two-column secondary row beside *Skip* and *Write
-  // it again* — the full sentence belongs on the page itself, where the
+  // in the day panel's two-column secondary row beside *Skip* — the full sentence belongs on the page itself, where the
   // draft screen says it in full.
   "calendar.action.veto": "Stop This Page",
-  // 2026-09-07, issue #143. The customer's own restart — §9 opens
-  // `needs_attention → generating` for them and for no one else, and no
-  // surface offered it.
-  //
-  // **Not a spec word.** §4.6's control list for needs-you is *Reconnect*
-  // and nothing more, so unlike the five above this key is not transcribed
-  // from the spec — its word is the owner's.
-  //
-  // What it has to say is what happens: ReachKit writes the page again,
-  // from the same opportunity, and it returns to the queue as a fresh
-  // draft. What it must not say is that anything is being retried
-  // automatically — nothing is, which is the whole reason the control
-  // exists.
-  "calendar.action.regenerate": "Write It Again",
-
   // SPEC §7 (2026-09-20, #908, issue #913) — "every action answers". Each
-  // of the three writes the day panel offers says, in words, what became
+  // of the writes the day panel offers says, in words, what became
   // of the page; a write the machine refused says that nothing changed.
   // The sentences are drafts in the registry's voice under issue 759's
   // ruling, and the owner may correct them.
@@ -178,10 +162,7 @@ export const CALENDAR_COPY = Object.freeze({
   // there is no moment at which one of these is a guess.
   "calendar.answer.veto": "Stopped. We won’t write this one.",
   "calendar.answer.skip": "Stopped. We won’t write this one.",
-  // Issue 1196: "about two minutes" was not true — a page written again is
-  // rewritten by the hourly draft tick (`src/jobs/draft-generate.ts`).
-  "calendar.answer.regenerate": "We’re writing it again. It’s ready within the hour, and its page updates itself.",
-  // One refusal sentence for all three. What a refused write has in common
+  // One refusal sentence for every write. What a refused write has in common
   // is the only thing the customer needs: nothing moved. The machine's own
   // word for why (`not_a_transition`, a guard name) is a developer's
   // signal and is never shown.

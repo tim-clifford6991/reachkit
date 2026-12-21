@@ -811,7 +811,7 @@ export function opportunityStore(): OpportunityStore {
   return storeScope.getStore() ?? (store ??= supabaseOpportunityStore());
 }
 
-/** One opportunity by id: a restarted draft is written again for the one it was written for. */
+/** One opportunity by id. */
 export async function opportunityById(opportunityId: string): Promise<Opportunity | null> {
   const row = await opportunityStore().byId(opportunityId);
   return row === null ? null : readOpportunity(row);

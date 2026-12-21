@@ -182,9 +182,6 @@ export const DRAFT_COPY = Object.freeze({
   // The back link §4.6 asks for, the unsaved indicator c7 asks for, and the
   // one written line an unknown draft id resolves to.
   "draft.back": "Back to This Week",
-  /** Issue 1196: a page pressed *Write it again*, while the draft tick has
-   *  not written it yet. Drafted; the owner may correct it. */
-  "draft.rewriting": "We’re writing this page again. It’s ready within the hour, and this screen updates itself when it is.",
   "draft.unsaved": "Not saved. Your text is kept here; check your connection, then make any change to save it.",
   "draft.not-found": "This page isn’t here. It may have been stopped or replaced.",
 

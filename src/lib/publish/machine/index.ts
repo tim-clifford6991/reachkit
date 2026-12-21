@@ -135,7 +135,7 @@ export async function transition<To extends State>(
   }
 
   log({ draftId, from, to, actor: by.kind, outcome: "moved" });
-  // The day's loop moving on from its stop, a test draft's end and a stopped fact's change leave the topic as it was: the live page stays.
+  // The generator's own stop, a test draft's end and a stopped fact's change leave the topic as it was: the live page stays.
   const retired = to === "skipped" && (draft.outside === "correction" || (by.kind === "system" && (by.job === "draft/generate" || by.job === "draft/test")));
   if ((to === "skipped" && !retired) || (from === "needs_attention" && to === "in_review")) {
     await settleOpportunityOf(draftId, from, to, at);

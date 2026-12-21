@@ -43,7 +43,6 @@ function draft(day: string, state: DraftOnDay["state"]): DraftOnDay {
     liveUrl: state === "published" ? "https://content.example.com/p" : null,
     vetoDeadline: null,
     publishAt: null,
-    enteredReview: false,
     verification: { kind: "never", because: "no_live_address" } as const,
     unpublishOutcome: null,
     needsYou: null,

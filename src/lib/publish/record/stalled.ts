@@ -1,7 +1,7 @@
 // SPEC §7 — why pages stall, counted: a week's pages and how many stopped on the way to review, by cause.
-// The cause is `./needs-you`'s (the last move into `needs_attention`), so this count and the page's own sentence agree.
+// The cause is `./needs-you`'s (the last move that stopped the page), so this count and the page's own sentence agree.
 // A page stopped by rules counts once per rule, so causes may add up to more than the pages. Pure; the read is `./stalled-read`.
-import { needsYouCauseOf, restedReasonOf } from "./needs-you";
+import { needsYouCauseOf, stopReasonOf } from "./needs-you";
 
 export interface StalledCause {
   /** A writing rule's own handle (`brand_gap`), or the closed name of another
@@ -15,7 +15,7 @@ export interface StalledCause {
 export interface StalledCount {
   /** Pages the window holds, stopped or not. */
   written: number;
-  /** Pages that rested in `needs_attention` at least once. */
+  /** Pages stopped at least once on the way to review, or out of it. */
   stopped: number;
   /** Most frequent first; a tie is settled by name so the order is stable. */
   causes: readonly StalledCause[];
@@ -32,7 +32,7 @@ export function stalledCount(pages: readonly { state: unknown; transitions: unkn
   const counts = new Map<string, StalledCause>();
   let stopped = 0;
   for (const page of pages) {
-    const reason = restedReasonOf(page.transitions);
+    const reason = stopReasonOf(page.transitions);
     if (reason === null && page.state !== "needs_attention") continue;
     stopped += 1;
     for (const { cause, rule } of causesOf(reason)) {

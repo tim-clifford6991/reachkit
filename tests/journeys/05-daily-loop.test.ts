@@ -958,7 +958,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       }
 
       expect(theDraftRow().state).toBe("needs_attention");
-      // needs_attention leaves the opportunity queued: a page the customer can still restart is neither offered twice nor dismissed.
+      // needs_attention leaves the opportunity queued: a page waiting on its delivery is neither offered twice nor dismissed.
       const opportunityId = String(theDraftRow().opportunity_id);
       expect(opportunities.rows.find((row) => row.id === opportunityId)?.status).toBe("queued");
       // The reason it stopped is on the page's own history, written by the machine and not by the tick.
@@ -1137,6 +1137,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     const version = db.rows("drafts").find((d) => d.id !== liveId)!, [left, right] = String(version.body_md).split(sentence);
     expect([version.state, version.scheduled_for, left!.trimEnd() + right!]).toEqual(["in_review", null, live.body_md]);
   }, JOURNEY_TIMEOUT_MS);
+  const movesOf = (row: { transitions?: unknown }) => (row.transitions as { from: string; to: string; reason?: string }[]).map((move) => [move.from, move.to, move.reason]);
   it("an interrupted write is stopped and its date freed, and the next tick writes the day again: one page on the date", async () => {
     const [date, later, cut] = [nextPublishDate(EVENING, SITE_CLOCK), new Date(EVENING.getTime() + 3 * 3_600_000), await seedOneOpportunity("task tracking for agencies")];
     // The run was cut off with its row on the date in `generating`, and a tick in between recorded the day drafted.
@@ -1145,10 +1146,10 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     db.seed("drafts", [...db.rows("drafts"), { id: "draft-before", site_id: SITE_ID, state: "published", transitions: [], scheduled_for: "2026-08-31" }]);
     await engine.recordDraftDay({ siteId: SITE_ID, publishDate: date, outcome: "drafted", reason: null, at: EVENING });
     const missed = async () => (await engine.missedDays(openDraftDays(later, SITE_CLOCK).map((day) => ({ siteId: SITE_ID, ...day })))).map((day) => day.publishDate);
-    expect([await missed(), await engine.regenerateDraft({ siteId: SITE_ID, draftId: cutId, now: later }), await missed()]).toEqual([[], { degraded: "generate:step_failed:interrupted" }, [date]]);
+    expect([await missed(), await engine.stopLeftPage({ siteId: SITE_ID, draftId: cutId, scheduledFor: date, interrupted: true, why: "step_failed:interrupted" }, later), await missed()]).toEqual([[], { done: true }, [date]]);
     expect((await seedOneOpportunity(), await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: later }))).toEqual({ done: true });
     const row = db.rows("drafts").find((d) => d.id === cutId)!;
-    expect([row.state, (row.transitions as { reason?: string }[]).at(-1)?.reason, row.scheduled_for, db.rows("drafts").filter((d) => d.scheduled_for === date).length]).toEqual(["needs_attention", "step_failed:interrupted", null, 1]);
+    expect([movesOf(row), row.scheduled_for, db.rows("drafts").filter((d) => d.scheduled_for === date).length]).toEqual([[["generating", "skipped", "step_failed:interrupted"]], null, 1]);
   }, JOURNEY_TIMEOUT_MS);
   it("a list sent as text is read, and one still unread is logged without its text and bought once", async () => {
     const opportunityId = await seedOneOpportunity();
@@ -1168,21 +1169,16 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     asText.push({ titles: () => { throw new Error(String((clock.ahead += 78_000))); } }, { sections: (list) => ((clock.ahead += 92_000), list.map((s, i) => (i === 0 ? { ...(s as object), body: `${(s as { body: string }).body} We tested every plan with our own team for a month.` } : s))) });
     const owed = (await seedOneOpportunity(), await generateDayPage({ siteId: SITE_ID, publishDate: nextPublishDate(EVENING, SITE_CLOCK) }));
     const draftId = theDraftRow().id as string, step = async () => (await import("../../src/lib/generate/fix-step")).fixOwedPage({ draftId, now: EVENING });
-    // The next step makes it and re-checks the page; a replay buys nothing, and one cut off before the page passed rests it.
+    // The next step makes it and re-checks the page; a replay buys nothing, and one cut off before the page passed is the day's to stop.
     const fixes = [await step(), await step(), (Object.assign(generateStore.rows.get(draftId)!, { hard_rules_passed: false }), await step())];
     late.mockRestore();
-    expect([owed, fixes, ["generate.write", "generate.fix"].map((source) => ledger().filter((row) => row.source === source).length), theDraftRow().state]).toEqual([{ ok: false, because: "fix_owed", draftId }, [{ ok: true, draftId }, { ok: true, draftId }, { ok: false, because: "step_failed", draftId, step: "fix" }], [2, 1], "needs_attention"]);
+    expect([owed, fixes, ["generate.write", "generate.fix"].map((source) => ledger().filter((row) => row.source === source).length), theDraftRow().state]).toEqual([{ ok: false, because: "fix_owed", draftId }, [{ ok: true, draftId }, { ok: true, draftId }, { ok: false, because: "step_failed", draftId, step: "fix" }], [2, 1], "generating"]);
   }, JOURNEY_TIMEOUT_MS);
-  it("a customer's rewrite of a page that used both automatic attempts is checked and rested with its rule, its counter in bound; one whose write throws is rested", async () => {
-    const claim = { sections: (list: unknown[]) => list.map((s, i) => (i === 0 ? { ...(s as object), body: `${(s as { body: string }).body} We tested every plan with our own team for a month.` } : s)) }, row = () => generateStore.rows.get(theDraftRow().id as string)!;
-    // The customer's Write It Again: the machine's edge back to `generating`, which the generation store's view of the row also sees.
-    const again = async () => (await transition(row().id, "generating", { kind: "customer", userId: "user-1" }), Object.assign(row(), { state: "generating", transitions: theDraftRow().transitions, rule_failures: null }), engine.regenerateDraft({ siteId: SITE_ID, draftId: row().id, now: new Date() }));
-    asText.push(claim, claim, claim, claim);
-    const before = (await seedOneOpportunity(), await generateDayPage({ siteId: SITE_ID, publishDate: nextPublishDate(EVENING, SITE_CLOCK) }), row().hard_rule_attempts), rewrite = await again();
-    expect([before, rewrite, theDraftRow().state, row().hard_rule_attempts, (theDraftRow().transitions as { reason?: string }[]).at(-1)?.reason, row().rule_failures]).toEqual([2, { degraded: "generate:rules" }, "needs_attention", 2, "rules:nothing_invented", [expect.objectContaining({ rule: "nothing_invented" })]]);
-    generateStore.patchDraft = async () => { throw new Error("update of drafts failed"); };
-    await expect(again()).rejects.toThrow("update of drafts failed");
-    expect(theDraftRow().state).toBe("needs_attention");
+  it("a passing page review refuses is stopped in the same run, never left being written", async () => {
+    await seedOneOpportunity();
+    db.seed("destinations", []);
+    const ended = await engine.generateDraft({ siteId: SITE_ID, publishDate: nextPublishDate(EVENING, SITE_CLOCK), now: EVENING });
+    expect([ended, theDraftRow().state, movesOf(theDraftRow())]).toEqual([{ degraded: "review:no_destination" }, "skipped", [["generating", "skipped", "review:no_destination"]]]);
   }, JOURNEY_TIMEOUT_MS);
   // A section the page claims a test nobody ran in, which its fix call leaves standing.
   const invented = { sections: (list: unknown[]) => list.map((s, i) => ({ ...(s as object), heading: `Agency step ${i}`, body: `Agencies log client hours weekly and bill monthly, step ${i}. We tested every plan with our own team for a month.` })) };
@@ -1204,8 +1200,11 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     const { ids: [first, ...rest], row } = await committed(date, [stopped, ...versus, next], 3), last = rest.pop()!;
     asText.push(invented, invented);
     const ended = await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING }), drafts = db.rows("drafts"), gone = drafts.find((d) => d.opportunity_id === first)!;
-    expect([ended, drafts.filter((d) => d.scheduled_for === date).map((d) => [d.opportunity_id, d.state]), drafts.length, [gone.state, gone.scheduled_for, String(gone.body_md).includes("We tested every plan"), (gone.transitions as { reason?: string }[]).at(-1)?.reason], row(first!).unready_reason])
-      .toEqual([{ done: true, instead: `next:tried:${first}=rules:nothing_invented;draft:${gone.id},${rest.map((id) => `${id}=step_failed:pack:rival_evidence`).join(",")}` }, [[last, "in_review"]], 2, ["skipped", null, true, "stopped:nothing_invented"], "resting"]);
+    expect([ended, drafts.filter((d) => d.scheduled_for === date).map((d) => [d.opportunity_id, d.state]), drafts.length, [gone.state, gone.scheduled_for, String(gone.body_md).includes("We tested every plan"), movesOf(gone)], row(first!).unready_reason])
+      .toEqual([{ done: true, instead: `next:tried:${first}=rules:nothing_invented;draft:${gone.id},${rest.map((id) => `${id}=step_failed:pack:rival_evidence`).join(",")}` }, [[last, "in_review"]], 2, ["skipped", null, true, [["generating", "skipped", "rules:nothing_invented"]]], "resting"]);
+    // The day has its page, so nothing asks for it again.
+    await engine.recordDraftDay({ siteId: SITE_ID, publishDate: date, outcome: "drafted", reason: null, at: EVENING });
+    expect(await engine.missedDays([{ siteId: SITE_ID, publishDate: date, hour: EVENING }])).toEqual([]);
   }, JOURNEY_TIMEOUT_MS);
   it("a day with nothing left to write says so with each topic it tried; one past its cap says no room, and its re-send writes one topic more", async () => {
     const date = nextPublishDate(EVENING, SITE_CLOCK), { DAY_PAGE_C } = await import("../../src/lib/generate/cost"), writes = () => ledger().filter((r) => r.source === "generate.write").length;
@@ -1221,7 +1220,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
   it.each([["the date", CAPS.DRAFT_C - 1], ["the site's day", CAPS.DAILY_SITE_C]] as const)("a date re-sent once %s spent its cap writes inside one page's room a context, and only the site's ceiling ends it", async (_spent, cents) => {
     const [date, { draftGenerate, dayEvent }, { DAY_PAGE_C }] = [nextPublishDate(EVENING, SITE_CLOCK), await import("../../src/jobs/draft-generate"), await import("../../src/lib/generate/cost"), await seedOneOpportunity()];
     db.seed("fetches", [...db.rows("fetches"), ...[["failed", 150], ["rewrite", cents - 150]].map(([id, cost]) => ({ id, scan_id: SCAN_ID, site_id: SITE_ID, activity: "draft", source: "generate.write", cost_cents: cost, ...(cents === CAPS.DAILY_SITE_C ? {} : { created_at: new Date(EVENING.getTime() + 300_000).toISOString() }) }))]);
-    await draftGenerate.perSubject!({ data: dayEvent({ siteId: SITE_ID, ...SITE_CLOCK }, { publishDate: date, hour: EVENING, again: true, rewrite: "standard_changed:v2" }).data, now: new Date(EVENING.getTime() + 540_000), step: (_name: string, body: () => Promise<unknown>) => body() } as never);
+    await draftGenerate.perSubject!({ data: dayEvent({ siteId: SITE_ID, ...SITE_CLOCK }, { publishDate: date, hour: EVENING, again: true, rewrite: "retry" }).data, now: new Date(EVENING.getTime() + 540_000), step: (_name: string, body: () => Promise<unknown>) => body() } as never);
     const spent = ledger().reduce((sum, row) => sum + row.costCents, 0) - cents, ended = String(db.rows("draft_days").find((d) => d.publish_date === date)?.reason); expect(cents === CAPS.DAILY_SITE_C ? [modelCalls.length === 0, ended.endsWith(";ceiling:site")] : [db.rows("drafts").some((d) => d.scheduled_for === date && d.state === "in_review"), spent > 0 && spent <= 4 * DAY_PAGE_C]).toEqual([true, true]); // a delivery opens at most four contexts
   }, JOURNEY_TIMEOUT_MS);
   it("a day a harm stop left with no page is decided again by a newer weekly commit", async () => {

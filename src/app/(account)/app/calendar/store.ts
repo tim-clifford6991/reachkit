@@ -227,7 +227,6 @@ function pageOn(a: {
     title: written?.text ?? pageTitle(search, a.language),
     ...(written === null ? {} : { titleLabel: written.label }),
     state: a.page.state,
-    enteredReview: a.page.enteredReview,
     scheduledFor: a.page.scheduledFor as DayKey,
     why: whyOf(a.choice, at),
     measuredAt: at,
@@ -273,10 +272,6 @@ function plannedOn(day: DayKey, row: Opportunity, language: Language, now: Date)
     title: pageTitle(search, language),
     ...(proposed === null ? {} : { proposed: { title: proposed.text, label: generatedLabel({ pageTitle: search, written: false }).label } }),
     state: "planned",
-    // A planned page has no draft at all yet, so it has certainly never
-    // been in review (#143). Honest rather than defaulted: every §9 field
-    // on this shape is its own empty for the same reason.
-    enteredReview: false,
     scheduledFor: day,
     why: whyOf(choice, at),
     measuredAt: at,

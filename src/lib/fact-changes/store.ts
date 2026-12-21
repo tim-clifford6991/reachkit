@@ -1,5 +1,6 @@
 // The stored sets: one row per site and changed fact, claimed before any page is corrected, with each page's outcome.
 import { dbAdmin } from "@/lib/db";
+import { isWritingStop } from "@/lib/publish/record/needs-you";
 import type { Span } from "./correct";
 import type { FactChange } from "./detect";
 
@@ -51,16 +52,16 @@ export async function storePages(siteId: string, key: string, pages: readonly Se
   if (error) throw new Error(`fact-changes: could not store a set's pages: ${error.message}`);
 }
 
-/** The sets a version at this page's topic already holds, in any state but set aside (a stopped one is the customer's no),
+/** The sets a version at this page's topic already holds, in any state but set aside by the system (a stopped one is the customer's no),
  *  and whether such a version is still on its way out: a set raised again under a new key never makes a second one. */
 export async function setsHeld(siteId: string, opportunityId: string): Promise<{ keys: Set<string>; open: boolean }> {
-  const { data, error } = await dbAdmin().from("drafts").select("state, correction:meta->correction").eq("site_id", siteId).eq("opportunity_id", opportunityId);
+  const { data, error } = await dbAdmin().from("drafts").select("state, transitions, correction:meta->correction").eq("site_id", siteId).eq("opportunity_id", opportunityId);
   if (error) throw new Error(`fact-changes: could not read the page's versions: ${error.message}`);
   const held = new Set<string>();
   let open = false;
-  for (const row of (data ?? []) as unknown as { state: string; correction: { sets?: unknown } | null }[]) {
+  for (const row of (data ?? []) as unknown as { state: string; transitions: unknown; correction: { sets?: unknown } | null }[]) {
     const sets: unknown = row.correction?.sets;
-    if (row.state === "needs_attention" || !Array.isArray(sets)) continue;
+    if (row.state === "needs_attention" || (Array.isArray(row.transitions) && isWritingStop(row.transitions.at(-1))) || !Array.isArray(sets)) continue;
     for (const key of sets) if (typeof key === "string") held.add(key);
     open ||= ["generating", "in_review", "approved", "publishing"].includes(row.state);
   }
