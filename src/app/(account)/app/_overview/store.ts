@@ -122,6 +122,7 @@ interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
   select(columns: string): MinimalQuery<T>;
   eq(column: string, value: unknown): MinimalQuery<T>;
   in(column: string, values: readonly unknown[]): MinimalQuery<T>;
+  gte(column: string, value: unknown): MinimalQuery<T>;
   is(column: string, value: null): MinimalQuery<T>;
   not(column: string, operator: string, value: unknown): MinimalQuery<T>;
   order(column: string, opts: { ascending: boolean }): MinimalQuery<T>;
@@ -228,10 +229,7 @@ async function pagesRanking(siteId: string, week: string, at: Date): Promise<Mea
  *  (`scheduled_for` is a date, not an instant), and they are the very days
  *  `readWeek` draws — so the strip, the line under it and the drafts read
  *  for both can never mean two different weeks. */
-async function weekFor(
-  site: OverviewSite,
-  now: Date
-): Promise<WeekDrafts> {
+async function weekFor(site: OverviewSite, now: Date): Promise<WeekDrafts> {
   const { readWeek } = await import("./week");
   const { dayKeyOf } = await import("../calendar/dates");
   // The strip's days are calendar-day markers at UTC midnight, so they are
@@ -284,7 +282,9 @@ async function weekDrafts(
   const { data, error } = await client()
     .from<{ scheduled_for: string | null; opportunity_id: string | null; state: string; transitions: unknown; meta: unknown }>("drafts")
     .select("scheduled_for, opportunity_id, state, transitions, meta")
-    .eq("site_id", siteId);
+    .eq("site_id", siteId)
+    // No upper bound: `writingOn` may be a day after this week.
+    .gte("scheduled_for", week[0]);
   // A read that could not answer says nothing about either: every day then
   // carries the no-page word, which is what the strip can honestly say.
   if (error !== null || data === null) return { searches: [], pages: [], writingOn: null };
