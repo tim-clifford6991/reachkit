@@ -98,9 +98,8 @@ export const OFFER_COPY = Object.freeze({
   // The price a lead or former customer is offered at send time: the launch price before the end, the plain one after.
   // The offer card (boards OfferCard, OfferCardStates): the sale's name, what we do, the founder bonuses, then the price panel.
   // `{avatar}` is the one part a segment page sets, with its trailing space; `{days}` is the guarantee's month.
-  "offer.band.launch": "The Founding {places} {avatar}Get Found Launch",
   "offer.band.standing": "{avatar}Get Found Autopilot",
-  "offer.week": "First Pages in Week 1, Once Your Site Is Connected.",
+  "offer.week": "First pages go live in week 1, once your site is connected.",
   "offer.work": "We Do the Work. Every Week.",
   "offer.tile.eyebrow": "With ReachKit",
   "offer.tile.write": "We Write",

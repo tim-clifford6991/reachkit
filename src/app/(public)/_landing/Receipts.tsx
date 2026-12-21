@@ -68,7 +68,7 @@ export function Receipts(): React.JSX.Element {
   const { fee, providers, year, url } = AGENCY_BENCHMARK;
   return (
     <ul className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-      <Receipt name="how.value.agency" items={AGENCY} total={<span className="whitespace-nowrap">{fee}</span>}>
+      <Receipt name="how.value.agency" items={AGENCY} total={fee}>
         <a href={url} className="link" target="_blank" rel="noopener">
           {copy("landing.cost.agency.source", { providers, year })}
         </a>

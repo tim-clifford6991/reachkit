@@ -40,7 +40,7 @@ export const slotsOf = (arm: (typeof ARMS)[number]) => {
 };
 
 const units = (): ClockUnits => [copy("offer.clock.days"), copy("offer.clock.hours"), copy("offer.clock.minutes"), copy("offer.clock.seconds")];
-const NAME: Record<Phase, CopyKey> = { launch: "offer.band.launch", standing: "offer.band.standing" };
+const NAME: Record<Phase, CopyKey> = { launch: "offer.name.launch", standing: "offer.band.standing" };
 
 /** Each arm of `draw`, by phase, picked by the browser's clock. */
 export const phased = (draw: (arm: (typeof ARMS)[number]) => React.ReactNode): React.JSX.Element => (
@@ -384,8 +384,7 @@ export function PricingCard(
     const button = <StartButton label={label} className="btn-lg h-auto min-h-12 py-3 text-balance" submit={p.startAction !== undefined} />;
     return p.startAction ? <form action={p.startAction}>{button}</form> : button;
   };
-  // Word joiners round the dash, so the fee never breaks across lines.
-  const agency = { fee: AGENCY_BENCHMARK.fee.replace("–", "\u2060–\u2060"), providers: AGENCY_BENCHMARK.providers, year: AGENCY_BENCHMARK.year };
+  const agency = { fee: AGENCY_BENCHMARK.fee, providers: AGENCY_BENCHMARK.providers, year: AGENCY_BENCHMARK.year };
 
   return (
     <section className={`card card-border bg-base-100 overflow-hidden ${FLOAT}`}>
