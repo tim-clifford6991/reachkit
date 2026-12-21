@@ -37,6 +37,7 @@ import { readRecordedFact } from "./fact";
 import { allowedFacts, readAllFacts } from "./pipeline/grounding";
 import { siteRulesOf } from "./pipeline/battery";
 import { targetSearches } from "./pipeline";
+import { readPack } from "./pipeline/pack";
 import {
   readRecordedRules,
   readRecordedRun,
@@ -266,6 +267,7 @@ async function recheck(
     const siteInputs = siteRulesOf(site, report, await (await import("./day-refresh")).newSite(a.siteId, new Date()));
 
     const marketFacts = recordedMarketFacts(meta);
+    const planned = readPack(meta)?.target.question;
     const outcome = await runHardRules(cost, {
       ...words,
       // No knowledge base is handed over: a founder's own edit is the
@@ -280,7 +282,7 @@ async function recheck(
       sourceText: source?.sourceText ?? "",
       brief: {
         facts: facts.map((sourced) => sourced.fact.passage),
-        queries: opportunity === null ? [] : targetSearches(opportunity),
+        queries: [...(opportunity === null ? [] : targetSearches(opportunity)), ...(planned === undefined ? [] : [planned])],
         // Issue 1135: the market facts the page was handed, as its row
         // records them. A row written before the research step records
         // none, and its rules read as they did then.

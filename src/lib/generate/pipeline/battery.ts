@@ -86,7 +86,8 @@ export function batteryBasis(a: {
   const withStoredList = (markdown: string): string => withSources(markdown, cited, listAs, true);
   const brief = {
     facts: passages,
-    queries: searches,
+    // A planned title's number was read from the titles that rank, so it is handed to the page.
+    queries: [...searches, pack.target.question],
     marketFacts: pack.claims.map((claim) => ({ url: claim.url, passage: claim.passage, ...scopeOf(claim) })),
     // Issue 1490: the report's own sentences, withheld from every page that
     // is not research.
