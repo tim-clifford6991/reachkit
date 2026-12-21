@@ -2,7 +2,7 @@
 // guarantee are the offer card's own parts, so an ask turns with the card at a sale's end and no figure is typed here.
 import type React from "react";
 import Link from "next/link";
-import { Check } from "lucide-react";
+import { Check, ShieldCheck } from "lucide-react";
 import { offerSlots } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
@@ -10,7 +10,7 @@ import { HOW_FACTS } from "../_how/facts";
 import { FieldCta } from "../_landing/FieldCta";
 import { ScanForm } from "../_landing/ScanForm";
 import { scanFormWords } from "../_landing/scan-form-words";
-import { SECTION_HEADING } from "../_landing/sections";
+import { FIELD_SECTION_ID, SECTION_HEADING } from "../_landing/sections";
 import { START_ID } from "../_library/parts";
 import { Guarantee, phased, Places, PlainPrice, SaleClock, SalePrice, slotsOf } from "../scan/[domain]/_modules/pricing";
 
@@ -100,10 +100,11 @@ export function TwoDoors(p: Offer & { domain?: string }): React.JSX.Element {
   );
 }
 
-/** Each band's words: the closing band's, which also follows the landing's eight jobs, About's, the tools index's, the scan library's, and those under a tool's result. */
+/** Each band's words: the closing band's, About's, the one after the landing's eight jobs, the tools index's, the scan library's, and those under a tool's result. */
 const BAND = {
   close: ["ask.band.heading", "ask.band.line"],
   about: ["about.close.heading", "ask.band.line"],
+  jobs: ["landing.jobs.band", "offer.week"],
   tools: ["tools.ask.heading", "ask.band.line"],
   scans: ["scans.ask.heading", "ask.band.line"],
   result: ["tools.ask.page.heading", "tools.ask.page.line"],
@@ -111,19 +112,26 @@ const BAND = {
 
 const BAND_SCAN = "btn btn-lg border-white/40 bg-transparent text-white focus-visible:outline-white!";
 
-/** Full width and loud, with a heading that answers the section above; its scan goes to the page's own field;
- *  `otherField` is the second section of a page that draws its field once per width. */
-export function PurpleBand(p: Offer & { variant: keyof typeof BAND; otherField?: string }): React.JSX.Element {
+/** Full width and loud, with a heading that answers the section above; its scan goes to the page's own field.
+ *  `small` is for a page with no field: its scan goes to the landing's. `otherField` is the second section of a page
+ *  that draws its field once per width. */
+export function PurpleBand(p: Offer & { variant: keyof typeof BAND; small?: true; otherField?: string }): React.JSX.Element {
   const [heading, line] = BAND[p.variant];
   return (
     <section className="card bg-(--brand) text-white">
-      <div className="card-body items-center gap-3.5 px-5 py-10 text-center lg:py-16">
+      <div className={`card-body items-center gap-3.5 px-5 text-center ${p.small ? "py-8" : "py-10 lg:py-16"}`}>
         {/* Important, because a library page sets its headings' ink from above. */}
         <h2 className={`text-white! ${SECTION_HEADING}`}>{copy(heading)}</h2>
         <p className="text-lg">{copy(line, { weekPages: HOW_FACTS.weekPages })}</p>
         <div className="flex flex-wrap items-center justify-center gap-3">
           <Start offer={p.offer} className="border-0 bg-white text-(--brand) focus-visible:outline-white!" />
-          <FieldCta section={START_ID} other={p.otherField} label={copy("landing.submit.label")} className={BAND_SCAN} />
+          {p.small ? (
+            <Link href={`/#${FIELD_SECTION_ID}`} className={BAND_SCAN}>
+              {copy("landing.submit.label")}
+            </Link>
+          ) : (
+            <FieldCta section={START_ID} other={p.otherField} label={copy("landing.submit.label")} className={BAND_SCAN} />
+          )}
         </div>
         <ShortGuarantee />
       </div>
@@ -194,6 +202,28 @@ export function ScoreTeaser(p: Offer & { id?: string }): React.JSX.Element {
             <ShortGuarantee />
           </div>
         </div>
+      </div>
+    </section>
+  );
+}
+
+/** Leads with the refund. `scanFirst` is where the free report starts; left out where the page already links it. */
+export function GuaranteeCard(p: Offer & { scanFirst?: string }): React.JSX.Element {
+  const s = offerSlots(now());
+  return (
+    <section className="card card-border bg-base-100">
+      <div className="card-body items-center gap-4 text-center">
+        <ShieldCheck size={40} strokeWidth={1.75} aria-hidden className="text-success" />
+        <p className={EYEBROW}>{copy("offer.guarantee.title", s)}</p>
+        <h2 className={SECTION_HEADING}>{copy("ask.guarantee.heading")}</h2>
+        <p className="text-lg">{copy("offer.guarantee.how")}</p>
+        <Start offer={p.offer} />
+        {p.scanFirst === undefined ? null : (
+          <Link href={p.scanFirst} className="link link-primary inline-flex min-h-6 items-center text-sm">
+            {copy("pricing.scan.first")}
+          </Link>
+        )}
+        <p className={SMALL}>{copy("pricing.plan.cancel")}</p>
       </div>
     </section>
   );
