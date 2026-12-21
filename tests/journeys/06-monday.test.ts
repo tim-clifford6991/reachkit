@@ -594,15 +594,15 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
     JOURNEY_TIMEOUT_MS
   );
 
-  it("a pass whose supply throws reads degraded and is one failure line in the owner's digest, however often its step runs", async () => {
-    const claimed = new Set<unknown>(), told = () => db.queries.filter((q) => q.table === "ops_events" && q.verb === "insert" && JSON.stringify(q.values).includes("weekly-failed"));
-    db.answer = (q) => (q.table === "job_error_mails" ? (claimed.has(q.values?.error_name) ? [] : [claimed.add(q.values?.error_name)]) : ["domain_blocks", "fetches"].includes(q.table) ? [] : null);
+  it("a pass whose supply throws fails that step alone, neither releases its measured week nor tells a failure", async () => {
+    const told = () => db.queries.filter((q) => (q.table === "ops_events" && q.verb === "insert" && JSON.stringify(q.values).includes("weekly-failed")) || (q.table === "scans" && q.verb === "update" && q.values?.status === "failed"));
+    db.answer = (q) => (["domain_blocks", "fetches"].includes(q.table) ? [] : null);
     setOpportunityStore({ ...opportunityDoubles.memoryStore(opportunities), hostedHostFor: () => Promise.reject(new Error("supply")) });
     const { startWeeklyScan } = await import("../../src/jobs/engine"), report = () => db.rpcCalls.find((c) => c.fn === "store_current_report")?.args.p_report;
-    // The journey's scans row keeps no report, so the supply step reads the stored one; that step then runs twice, as a retry does.
-    const twice = async <T,>(name: string, body: () => Promise<T>) => (name.startsWith("supply-") ? ((scans.at(-1)!.report = report()), body().then(body)) : body());
-    await expect(startWeeklyScan({ siteId: SITE_ID, domain: DOMAIN, zone: ZONE, weekStart: "2026-08-31", now: MONDAY, step: twice })).resolves.toEqual({ degraded: "supply_failed" });
-    expect(told().map((q) => q.values)).toEqual([[{ kind: "owner-digest", read: "weekly-failed", code: "2026-08-31 supply_failed → next pass" }]]);
+    // The journey's scans row keeps no report, so the supply step reads the stored one.
+    const once = async <T,>(name: string, body: () => Promise<T>) => (name.startsWith("supply-") ? ((scans.at(-1)!.report = report()), body()) : body());
+    await expect(startWeeklyScan({ siteId: SITE_ID, domain: DOMAIN, zone: ZONE, weekStart: "2026-08-31", now: MONDAY, step: once })).rejects.toThrow("supply");
+    expect(told()).toEqual([]);
   }, JOURNEY_TIMEOUT_MS);
 
   it(

@@ -1,6 +1,7 @@
 // SPEC §8 *The Monday mail*: its one sender, on the weekly job's hourly tick, apart from the pass that measures, so a pass that
 // dies after its week was measured still ends in a mail. One `ops_events` row per weekly scan holds where its mail stands:
 // `owed` once its pass has ended (`asked` where the owner's re-run asked for the mail), then the reason it was not sent.
+import { TIMING } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { opsEventRead, replaceOpsEvent } from "@/lib/ops/events";
 import { sitesWithAZone } from "@/lib/scan/weekly/store";
@@ -12,9 +13,6 @@ const KIND = "monday_mail";
 /** Why a week's mail has not gone out. Only the first two end it; any other is tried again each hour of the week. */
 type Unsent = Exclude<Extract<WeeklyDigestOutcome, { sent: false }>["reason"], "already-sent">;
 const FINAL: ReadonlySet<string> = new Set<Unsent>(["switched-off", "no-account"]);
-
-/** Longer than any pass takes from its stored report to its end, so a week whose pass left no row is known to be dead. */
-const PASS_ENDS_WITHIN_MS = 3 * 3_600_000;
 
 /** One week whose mail is due, as plain data for a job's event. */
 export type OwedMail = { readonly siteId: string; readonly scanId: string; readonly weekStart: string; readonly zone: string };
@@ -49,7 +47,7 @@ export async function owedMails(now: Date): Promise<OwedMail[]> {
     const stand = stands.get(row.id);
     if (row.status === "failed") return stand !== "not-measured";
     // No row, or one from before a retake: the pass may still be planning the week the mail tells.
-    if (stand === undefined || stand === "not-measured") return now.getTime() - Date.parse(row.finished_at ?? "1970-01-01") >= PASS_ENDS_WITHIN_MS;
+    if (stand === undefined || stand === "not-measured") return now.getTime() - Date.parse(row.finished_at ?? "1970-01-01") >= TIMING.weeklyPassEndsWithinS * 1000;
     return !FINAL.has(stand);
   }).map(({ owed }) => owed);
 }
