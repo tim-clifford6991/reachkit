@@ -209,6 +209,9 @@ function SortMenu(p: { view: View }): React.JSX.Element {
   );
 }
 
+/** The Score Teaser's name below `lg`; the wide one holds `#start`. */
+const BELOW_LIST_ID = "start-below-list";
+
 export default async function ScansPage(props: {
   searchParams: Promise<Params>;
 }): Promise<React.JSX.Element> {
@@ -238,9 +241,9 @@ export default async function ScansPage(props: {
         wide: { kind: "same-as-below" },
       }}
     >
-      <main className="flex flex-col lg:[reading-flow:flex-visual]">
+      <main className="flex flex-col">
         {/* Tighter on a phone, so a whole card is on screen under the offer banner. */}
-        <section className="mx-auto w-full max-w-6xl px-4 pt-6 pb-6 sm:pt-10 sm:pb-8 lg:-order-2">
+        <section className="mx-auto w-full max-w-6xl px-4 pt-6 pb-6 sm:pt-10 sm:pb-8">
           <Head
             top={
               <p className="flex items-center gap-2">
@@ -253,6 +256,11 @@ export default async function ScansPage(props: {
             lead={<p className="text-base-content/70 max-w-2xl text-lg">{copy("gallery.subline", { count: String(sites) })}</p>}
           />
         </section>
+
+        {/* Drawn twice, one per width, so focus follows the screen in every browser. */}
+        <div className="mx-auto w-full max-w-6xl px-4 pb-8 max-lg:hidden">
+          <ScoreTeaser />
+        </div>
 
         <section aria-labelledby="list" className="flex flex-col">
           <h2 id="list" className="mx-auto w-full max-w-6xl px-4 pb-3 text-2xl">
@@ -372,15 +380,15 @@ export default async function ScansPage(props: {
           </div>
         </section>
 
-        {/* After the reports, so a phone opens and tabs on them first; from `lg` it is drawn, and by `reading-flow` tabbed, above them. */}
-        <div className="mx-auto w-full max-w-6xl px-4 pb-8 max-lg:pt-8 lg:-order-1">
-          <ScoreTeaser />
+        {/* Below `lg` it follows the reports, so a phone opens on them (SPEC §2 *Gallery board*). */}
+        <div className="mx-auto w-full max-w-6xl px-4 pt-8 pb-8 lg:hidden">
+          <ScoreTeaser id={BELOW_LIST_ID} />
         </div>
 
         <div className="rise mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 pb-12">
           <Compare variant="scans" />
           <OfferStrip />
-          <PurpleBand variant="scans" />
+          <PurpleBand variant="scans" otherField={BELOW_LIST_ID} />
         </div>
       </main>
     </Surface>
