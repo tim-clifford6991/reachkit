@@ -29,6 +29,7 @@
 // (an edit may not add a question heading the written page did not have),
 // and the searches the opportunity targets.
 import { isEditableDraft } from "@/lib/publish/machine/table";
+import { readFaq } from "@/lib/publish/render/faq";
 import type { State } from "@/lib/publish/types";
 import { withDraftCost } from "./cost";
 import { claimCheck, type ClaimVerdict } from "./claims/check";
@@ -48,7 +49,7 @@ import {
 } from "./record";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
 import { runHardRules } from "./rules";
-import { renderOf } from "./rules/text";
+import { pageText } from "./rules/text";
 import type { RuleFailure } from "./rules/types";
 import { generateStore, type DraftRow } from "./store";
 
@@ -231,12 +232,13 @@ async function recheck(
   // stays held until a save can run it.
   if (site === null || report === null) return null;
 
+  const words = { title: a.title, heading: stringAt(meta, "heading") ?? a.title, description: a.description, markdown: a.bodyMd, faq: readFaq(meta) };
   return withDraftCost({ scanId: report.scanId, draftId: a.draftId }, async (cost) => {
     if (isFix) {
       // A metadata-only fix has no body; the claim check over what it
       // changes is the one rule it has (`pipeline/page-fix.ts`).
       const claim = claimCheck({
-        text: [a.title, a.description].filter((value) => value !== "").join("\n"),
+        text: pageText(words),
         list: site.doNotClaim,
       });
       const failed: RuleFailure[] =
@@ -265,9 +267,7 @@ async function recheck(
 
     const marketFacts = recordedMarketFacts(meta);
     const outcome = await runHardRules(cost, {
-      markdown: a.bodyMd,
-      title: a.title,
-      rendered: renderOf(a.bodyMd),
+      ...words,
       // No knowledge base is handed over: a founder's own edit is the
       // founder's word about their business, so the fit check decides
       // nothing here and the self-ranked "#1" still reads the page.

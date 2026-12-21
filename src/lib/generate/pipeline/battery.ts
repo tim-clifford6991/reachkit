@@ -10,7 +10,7 @@ import { lengthRangeFor } from "../length";
 import { sourcesNeed } from "../templates";
 import { runHardRules, type BatteryOutcome } from "../rules";
 import { namedRivals } from "../rules/rivals";
-import { headingsOf, renderOf } from "../rules/text";
+import { headingsOf } from "../rules/text";
 import type { HardRule, SiteRuleInputs } from "../rules/types";
 import type { SiteFacts } from "../store";
 import type { StoredReport } from "@/lib/scan/report";
@@ -141,7 +141,8 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
     markdown,
     ...(laid === undefined ? {} : { laid }),
     title: page.title,
-    rendered: renderOf(laid ?? markdown),
+    description: page.description,
+    faq: page.faq,
     pageType: b.pageType,
     // D44: the one model check, on a listicle or comparison only.
     ...(pack.type === "listicle" && pack.profile?.knowledge !== undefined
