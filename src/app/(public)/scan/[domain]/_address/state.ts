@@ -131,4 +131,6 @@ export type AddressState =
       writtenPage?: WrittenPage;
       /** Whether the scan kept the site's logo; absent draws the letter tile. */
       hasLogo?: boolean;
+      /** A customer's site holds the domain: no free scan, part retry or correction is offered. Absent is false. */
+      site?: boolean;
     };
