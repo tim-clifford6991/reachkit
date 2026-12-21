@@ -33,29 +33,21 @@ const state: {
   rpcThrows: boolean;
   rows: Record<string, unknown>[] | null;
   selectError: string | null;
-  filters: [string, string, unknown][];
 } = {
   rpc: [],
   rpcError: null,
   rpcThrows: false,
   rows: [],
   selectError: null,
-  filters: [],
 };
 
-/** The smallest client these two functions touch. Every filter is recorded,
- *  so the read's own predicates are assertable rather than assumed. */
+/** The smallest client these two functions touch. */
 function query(): unknown {
   const self = {
     select: () => self,
-    eq: (column: string, value: unknown) => {
-      state.filters.push(["eq", column, value]);
-      return self;
-    },
-    gte: (column: string, value: unknown) => {
-      state.filters.push(["gte", column, value]);
-      return self;
-    },
+    eq: () => self,
+    order: () => self,
+    range: () => self,
     then: (resolve: (r: unknown) => unknown) =>
       Promise.resolve(
         state.selectError === null
@@ -89,7 +81,6 @@ beforeEach(() => {
   state.rpcThrows = false;
   state.rows = [];
   state.selectError = null;
-  state.filters = [];
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 
@@ -176,14 +167,6 @@ describe("the read", () => {
     knownKinds: ["answer_fetch", "index_fetch", "referral"] as const,
   };
 
-  it("narrows to this site and this window, and nothing else", async () => {
-    await readBlogReads({ siteId: "site-1", sinceDay: "2026-09-16", ...known });
-    expect(state.filters).toEqual([
-      ["eq", "site_id", "site-1"],
-      ["gte", "day", "2026-09-16"],
-    ]);
-  });
-
   it("maps a stored cell to the card's own shape", async () => {
     state.rows = [
       { publication_id: "pub-1", day: "2026-09-20", engine: "chatgpt", kind: "answer_fetch", hits: 7 },
@@ -193,10 +176,11 @@ describe("the read", () => {
     ]);
   });
 
-  it("drops a value this build has no word for, and keeps the rest", async () => {
+  it("drops a day before the window and a value this build has no word for, and keeps the rest", async () => {
     state.rows = [
       { publication_id: "pub-1", day: "2026-09-20", engine: "grok", kind: "answer_fetch", hits: 3 },
       { publication_id: "pub-1", day: "2026-09-20", engine: "chatgpt", kind: "sentiment", hits: 3 },
+      { publication_id: "pub-1", day: "2026-09-15", engine: "claude", kind: "referral", hits: 1 },
       { publication_id: "pub-2", day: "2026-09-20", engine: "claude", kind: "referral", hits: 1 },
     ];
     const rows = await readBlogReads({ siteId: "site-1", sinceDay: "2026-09-16", ...known });

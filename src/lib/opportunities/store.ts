@@ -11,7 +11,7 @@ import { canonicalUrl } from "@/lib/measure/page-reading";
 import type { KnownPage } from "@/lib/known-content/types";
 import type { Profile } from "@/lib/market/questions/profile";
 import type { HostedOwnPages } from "@/lib/publish/destinations/hosted/own-page";
-import { readStoredReport, type StoredReport } from "@/lib/scan/report";
+import { readStoredReport, REPORT_VERSION, type StoredReport } from "@/lib/scan/report";
 import type { InventoryRow } from "@/lib/site-profile/types";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import {
@@ -176,8 +176,8 @@ export interface OpportunityStore {
   freePageSearch?(siteId: string): Promise<string | null>;
   /** Writes a row's cluster and the searches it absorbed. */
   setCluster(opportunityId: string, clusterKey: string | null, absorbedQueries: readonly string[]): Promise<void>;
-  /** The site's current stored report, or `null` where it has no readable one. */
-  currentReport(siteId: string): Promise<StoredReport | null>;
+  /** The site's current stored report, or `null` where it has no readable one; a screen names the `only` parts it shows. */
+  currentReport<K extends keyof StoredReport = keyof StoredReport>(siteId: string, only?: readonly K[]): Promise<Pick<StoredReport, K> | null>;
   /** The moment the site's last non-`fix` opportunity left `open`, which is
    *  the moment supply hit zero. `null` where the site has never held one. */
   lastStatusChangeAt(siteId: string): Promise<Date | null>;
@@ -746,9 +746,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
       const { data, error } = await untyped()
         .from<{ hostname: string | null }>("destinations")
         .select("hostname")
-        .eq("site_id", siteId)
-        .eq("kind", "hosted")
-        .is("deleted_at", null)
+        .eq("site_id", siteId).eq("kind", "hosted").is("deleted_at", null)
         .limit(1);
       if (error) throw new Error(`opportunities.hostedHostFor: ${error.message}`);
       return data?.[0]?.hostname ?? null;
@@ -797,8 +795,10 @@ async function currentOf<T>(siteId: string, columns: string): Promise<T | undefi
   return data?.[0];
 }
 
-async function currentReportOf(siteId: string): Promise<StoredReport | null> {
-  const blob = (await currentOf<{ report: unknown }>(siteId, "report"))?.report;
+async function currentReportOf(siteId: string, only?: readonly (keyof StoredReport)[]): Promise<StoredReport | null> {
+  const parts = only && (await currentOf<{ version: unknown }>(siteId, ["version", ...only].map((key) => `${key}:report->${key}`).join(", ")));
+  // An older version's report is lifted whole, since its parts are not yet stored as this build reads them.
+  const blob = parts?.version === REPORT_VERSION ? parts : (await currentOf<{ report: unknown }>(siteId, "report"))?.report;
   return blob === undefined || blob === null ? null : readStoredReport(blob);
 }
 

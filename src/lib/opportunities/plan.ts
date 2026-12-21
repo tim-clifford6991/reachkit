@@ -128,11 +128,11 @@ export interface Depth {
   exhaustedSince: Date | null;
 }
 
-/** Held per site, as nav prefetch renders several screens at once; `false` holds it until a write clears the tag. */
-export async function supplyDepth(siteId: string, revalidate: number | false = 300): Promise<Depth> {
+/** Held per site, as nav prefetch renders several screens at once; not `held` in the demo, whose daily copy the tag would clear on every write. */
+export async function supplyDepth(siteId: string, held = true): Promise<Depth> {
   // Outside Next (a suite, a script) there is no cache to hold it.
-  if (process.env.NEXT_RUNTIME === undefined) return readDepth(siteId);
-  const depth = await unstable_cache(readDepth, ["supply-depth"], { tags: [supplyTag(siteId)], revalidate })(siteId);
+  if (!held || process.env.NEXT_RUNTIME === undefined) return readDepth(siteId);
+  const depth = await unstable_cache(readDepth, ["supply-depth"], { tags: [supplyTag(siteId)], revalidate: 300 })(siteId);
   // The cache hands back JSON, so the date is a string again.
   return { ...depth, exhaustedSince: depth.exhaustedSince === null ? null : new Date(depth.exhaustedSince) };
 }
@@ -147,7 +147,7 @@ async function readDepth(siteId: string): Promise<Depth> {
 /** Whether a site with no supply ever had a market to use up (#765): its report asked questions and it held a non-Fix row. */
 export async function supplyMeasured(siteId: string): Promise<boolean> {
   const store = opportunityStore();
-  const [report, lastChange] = await Promise.all([store.currentReport(siteId), store.lastStatusChangeAt(siteId)]);
+  const [report, lastChange] = await Promise.all([store.currentReport(siteId, ["questions"]), store.lastStatusChangeAt(siteId)]);
   const questions = report?.questions;
   return questions !== undefined && questions.kind !== "unmeasured" && questions.value.length > 0 && lastChange !== null;
 }
@@ -157,7 +157,7 @@ export async function supplyMeasured(siteId: string): Promise<boolean> {
 export type SupplyState = "measured" | "unmeasured" | "measuring";
 
 export async function supplyState(siteId: string): Promise<SupplyState> {
-  const report = await opportunityStore().currentReport(siteId);
+  const report = await opportunityStore().currentReport(siteId, ["stoppedReason"]);
   if (report !== null && stoppedOnCeiling(report.stoppedReason)) return "measuring";
   return (await supplyMeasured(siteId)) ? "measured" : "unmeasured";
 }

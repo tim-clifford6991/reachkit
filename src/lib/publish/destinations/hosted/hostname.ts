@@ -12,6 +12,7 @@ import {
 import { env } from "@/lib/config/env";
 import { publishDb } from "../../db";
 import type { HealthReason } from "../../types";
+import { readLiveDestinations } from "../store";
 import { invalidateHosted } from "./cache";
 import { addProjectDomain, type TxtChallenge } from "@/lib/vendors/vercel/domains";
 import { edgeForSite } from "../../setup/cards";
@@ -222,24 +223,8 @@ export async function checkHostnameNow(a: {
 export async function hostedHostFor(
   siteId: string
 ): Promise<{ id: string; hostname: string; state: HostnameState; ok: boolean; reason: HealthReason | null; checkedAt: Date | null; since: Date | null } | null> {
-  const { data, error } = await publishDb()
-    .from<
-      HostnameRow & {
-        kind: string;
-        hostname_state: HostnameState | null;
-        hostname_checked_at: string | null;
-        created_at: string | null;
-        health: string;
-        health_reason: HealthReason | null;
-      }
-    >("destinations")
-    .select("id, site_id, hostname, kind, hostname_state, hostname_checked_at, created_at, health, health_reason")
-    .eq("site_id", siteId)
-    .eq("kind", "hosted")
-    .is("deleted_at", null)
-    .limit(1);
-  if (error !== null || data === null) return null;
-  const row = data[0];
+  const { data } = await readLiveDestinations(siteId);
+  const row = data?.find((one) => one.kind === "hosted");
   if (row === undefined || row.hostname === null) return null;
   return {
     id: row.id,

@@ -6,7 +6,9 @@ import { resolvedRows } from "@/lib/market/rivals/domains";
 import { classifyReferences } from "@/lib/measure/drivers";
 import { onGoogleSince } from "@/lib/measure/ladder";
 import { FIRST_PAGE_PLACES, pageSearchOf, readingOf, type PlaceReport } from "@/lib/measure/page-reading";
+import { readPublications } from "@/lib/measure/publications";
 import { listedName } from "@/lib/measure/published";
+import { readLiveDestinations } from "@/lib/publish/destinations/store";
 import type { SerpResult } from "@/lib/vendors/dataforseo/types";
 import type { PromptsSection } from "@/lib/scan/report";
 import { AI_WINDOW_WEEKS, TILE_WEEKS, type GoogleConsole, type TilePage, type TilePass } from "./results";
@@ -17,7 +19,6 @@ interface Query<T> extends PromiseLike<{ data: T[] | null; error: { message: str
   neq(column: string, value: string): Query<T>;
   gte(column: string, value: string): Query<T>;
   not(column: string, operator: string, value: null): Query<T>;
-  is(column: string, value: null): Query<T>;
   in(column: string, values: readonly string[]): Query<T>;
 }
 
@@ -48,16 +49,6 @@ type PassRow = Omit<ScanRow, "tile_reads"> & TileReads;
 let warned = false;
 
 const TILE_KEYS = ["questions", "serps", "pageQuestions", "ownRankedRows", "ownRanked", "prompts", "aiAnswers"] as const;
-
-interface PageRow {
-  id: string;
-  live_url: string | null;
-  published_at: string;
-  unpublished_at: string | null;
-  search_reading: unknown;
-  acceptance: unknown;
-  drafts: { title: string | null; opportunities: { acceptance: unknown; target_query: string | null; volume: number | null } | null } | null;
-}
 
 const NOT_READ = { kind: "unmeasured", reason: "not_attempted" } as const;
 
@@ -108,21 +99,15 @@ function firstPageOf(questions: PassRow["questions"], serps: PassRow["serps"], d
 
 export async function readTileRows(a: { siteId: string; domain: string; week: string }): Promise<{ passes: TilePass[]; pages: TilePage[]; gsc: GoogleConsole | null; hosted: boolean }> {
   const since = new Date(Date.parse(`${a.week}T12:00:00Z`) - (TILE_WEEKS + AI_WINDOW_WEEKS) * 7 * 86_400_000).toISOString().slice(0, 10);
-  const [passes, pages, hosted] = await Promise.all([
+  const [passes, pages, live] = await Promise.all([
     readPasses(a.siteId, since),
-    from<PageRow>("publications")
-      .select("id, live_url, published_at, unpublished_at, search_reading, acceptance, drafts(title, opportunities(acceptance, target_query, volume))")
-      .eq("site_id", a.siteId)
-      .not("published_at", "is", null),
-    from<{ search_verification: { google?: { sitemapAt?: unknown } } | null }>("destinations")
-      .select("search_verification")
-      .eq("site_id", a.siteId)
-      .eq("kind", "hosted")
-      .is("deleted_at", null),
+    readPublications(a.siteId),
+    readLiveDestinations(a.siteId),
   ]);
   if (pages.error !== null || pages.data === null) throw new Error(`tiles: could not read the pages: ${pages.error?.message}`);
-  if (hosted.error !== null || hosted.data === null) throw new Error(`tiles: could not read the destination: ${hosted.error?.message}`);
-  const google = hosted.data[0]?.search_verification?.google;
+  if (live.error !== null || live.data === null) throw new Error(`tiles: could not read the destination: ${live.error?.message}`);
+  const hosted = live.data.find((row) => row.kind === "hosted");
+  const google = hosted?.search_verification?.google;
   const sitemapAt = google?.sitemapAt;
   return {
     passes: passes.map((row) => ({
@@ -153,6 +138,6 @@ export async function readTileRows(a: { siteId: string; domain: string; week: st
     })),
     gsc: google === undefined ? null : { sitemapAt: typeof sitemapAt === "string" ? sitemapAt : null },
     // No hosted destination: the pages are on WordPress, whose visits no request of ours sees.
-    hosted: hosted.data.length > 0,
+    hosted: hosted !== undefined,
   };
 }
