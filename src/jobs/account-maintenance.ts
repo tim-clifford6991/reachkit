@@ -103,7 +103,7 @@ const DUE_WORK: readonly {
   // at every tick and re-decided at send time.
   { due: accountsDueCancellation, handOff: noticeCancellation },
   { due: accountsDueWinback, handOff: winBack },
-  // The free report and the Goodbye, where the request that owed them could not send.
+  // A mail whose own moment passed before it could be sent: the report, the Goodbye, the onboarding and broken-destination mails.
   { due: () => import("@/lib/mail/unsent").then((m) => m.owedMails()), handOff: async (read) => (await import("@/lib/mail/unsent")).sendOwedMail(read) },
   // A destination's health, refreshed once its window has passed: no screen re-checks it.
   { due: destinationsDueHealth, handOff: refreshDestinationHealth },

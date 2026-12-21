@@ -27,7 +27,8 @@ vi.mock("@/lib/mail/send", () => ({
   },
 }));
 
-import { DESTINATION_BREAKAGE_MAIL_DELAY_H } from "@/lib/config/constants";
+import { DESTINATION_BREAKAGE_MAIL_DELAY_H, MAIL_MAX_TRIES } from "@/lib/config/constants";
+import { owedMails, sendOwedMail } from "@/lib/mail/unsent";
 import { setIdentityAuth } from "@/lib/account/identity/auth";
 import { unwireSignInLinkIssuer } from "@/lib/account/identity/wire";
 import { registerSignInLinkIssuer, type IssuedLink } from "@/lib/account/provisioning/sign-in-link";
@@ -275,12 +276,26 @@ describe("the send stamps the guard, and only after the mail has gone", () => {
   it("a send that did not go leaves the guard clear, so the next tick asks again", async () => {
     seed();
     mail.result = { sent: false, id: "" };
-    expect(await sendBreakageMail("site-1", NOW)).toEqual({ sent: false, reason: "mail" });
+    expect(await sendBreakageMail("site-1", NOW)).toMatchObject({ sent: false, reason: "vendor" });
     expect(db.rows("destinations")[0]!.broken_mail_sent_at).toBeNull();
     // And it is still due, which is the point of not stamping; the retry carries the same vendor key.
     expect((await breakageMailDue("site-1", NOW)).due).toBe(true);
     await sendBreakageMail("site-1", NOW);
     expect((mail.sent[1] as { event?: string }).event).toBe((mail.sent[0] as { event?: string }).event);
+  });
+
+  it("one that always fails stops at the bound, with its reason stored and one line for the owner", async () => {
+    seed();
+    mail.result = { sent: false, id: "" };
+    await sendBreakageMail("site-1", NOW);
+    for (let tick = 0; tick < MAIL_MAX_TRIES + 5; tick += 1) for (const read of await owedMails()) await sendOwedMail(read);
+    expect(await sendBreakageMail("site-1", NOW)).toEqual({ sent: false, reason: "stopped" });
+    expect(mail.sent).toHaveLength(MAIL_MAX_TRIES);
+    const rows = db.rows("ops_events");
+    const read = `broken-destination/site-1/${BROKE_AT.toISOString()}`;
+    expect(rows.filter((row) => row.kind === "mail_try" && row.read === read && row.code === "vendor")).toHaveLength(MAIL_MAX_TRIES);
+    expect(rows.filter((row) => row.read === "mail-unsent").map((row) => row.code)).toEqual(["site-1 broken-destination:vendor"]);
+    expect(await owedMails()).toEqual([]);
   });
 
   it("it never throws: the daily loop it rides must not lose tomorrow's page to a mail that failed", async () => {
@@ -355,7 +370,7 @@ describe("the mail's action signs in and lands on Settings › Pages", () => {
   it("no link issued, no mail: the guard stays clear so the next daily run asks again", async () => {
     seed();
     issuing({ issued: false, reason: "vendor" });
-    expect(await sendBreakageMail("site-1", NOW)).toEqual({ sent: false, reason: "no-link" });
+    expect(await sendBreakageMail("site-1", NOW)).toMatchObject({ sent: false, reason: "no-link" });
     expect(mail.sent).toHaveLength(0);
     expect(db.rows("destinations")[0]!.broken_mail_sent_at).toBeNull();
     expect((await breakageMailDue("site-1", NOW)).due).toBe(true);

@@ -128,7 +128,7 @@ export function fakeDb(tables: Record<string, Row[]> = {}): FakeDb {
                 const error = { message: "duplicate key value violates unique constraint", code: "23505" };
                 return Promise.resolve({ data: [], error }).then(resolve);
               }
-              rows().push({ ...row });
+              rows().push(...[row].flat().map((one) => ({ ...one })));
               return Promise.resolve({ data: [{ ...row }], error: null }).then(resolve);
             }
             const hit = matched();

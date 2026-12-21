@@ -195,14 +195,7 @@ let mails: number;
 const MAIL_KEYS = ["mail.account.deleted.subject"] as const;
 
 /** The marked kind: a *screen's*. Renderable, so an unfinished sentence is
- *  visible on a preview rather than absent from it.
- *
- *  The two consequence lines joined this list in #259: they had been empty
- *  and rendered as nothing, which the screen rule has no exception for
- *  (#242, #255) — and they are the sentence REQ-079 c1 puts between a press
- *  and a destroyed page, so a customer reading nothing there was the worst
- *  case the exception had left. The five below them are the handshake's
- *  own, minted by the same issue. */
+ *  visible on a preview rather than absent from it. */
 const MARKED_KEYS = [
   "export.failed",
   "danger.export-failed",
@@ -349,11 +342,7 @@ describe("settings → cancel → export → erasure, and the pages stop being s
   });
 
   it("and the screen's own three controls reach that seam rather than answering `not-yet` (#259)", async () => {
-    // The journey below drives the engine directly. This step closes the
-    // loop the gap audit found open: until #259 the customer's export and
-    // danger-zone controls answered `{ done: "not-yet" }` while every
-    // engine under them was built, so the screen offered three actions that
-    // did nothing.
+    // The journey below drives the engine directly; this step proves the screen reaches it.
     const { SETTINGS_ACTIONS } = await import("@/app/(account)/app/settings/actions");
 
     expect(await SETTINGS_ACTIONS.export()).toEqual({ done: "elsewhere", href: "/api/export" });
@@ -368,11 +357,7 @@ describe("settings → cancel → export → erasure, and the pages stop being s
       href: "/api/danger/delete_account",
     });
 
-    // The other four are not called here: `sign_out` deletes a cookie and
-    // the three billing controls mint a Stripe session, none of which this
-    // journey has a request for. That no action anywhere answers the
-    // retired arm is `tests/app/settings/actions.test.ts`'s, over the whole
-    // map with those modules doubled.
+    // The other four need a request, which this journey has none of.
   });
 
   it("the danger zone hands the archive over before it will take a confirmation", async () => {
@@ -449,6 +434,18 @@ describe("settings → cancel → export → erasure, and the pages stop being s
       expect(deleted.result.leftInWordPress).toEqual({});
     }
   );
+
+  it("a Goodbye the vendor refused is stored with its reason, and the maintenance tick sends it", async () => {
+    __setVendorTransportForTesting(async () => ({ status: 500, headers: {}, body: "" }));
+    const deleted = await deleteAccount({ siteId: SITE_ID, now: new Date() });
+    expect(deleted.ok && deleted.result.mailSent).toBe(false);
+    expect(db.rows("ops_events").find((row) => row.kind === "mail_try")).toMatchObject({ read: `goodbye/${USER_ID}`, code: "vendor" });
+    __setVendorTransportForTesting(async () => ((mails += 1), { status: 200, headers: {}, body: JSON.stringify({ id: "late" }) }));
+    const { owedMails, sendOwedMail } = await import("../../src/lib/mail/unsent");
+    for (const read of await owedMails()) await expect(sendOwedMail(read)).resolves.toEqual({ done: true });
+    expect(mails).toBe(1);
+    expect(await owedMails()).toEqual([]);
+  });
 
   it("the destination's four arms, each said as what it is", async () => {
     const publication: Publication = {
