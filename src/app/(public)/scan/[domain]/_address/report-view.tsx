@@ -391,6 +391,7 @@ export function ReportView(p: {
     readsDifferently?: boolean;
     writtenPage?: WrittenPage;
     hasLogo?: boolean;
+    site?: boolean;
   };
   offer?: Pick<NonNullable<Parameters<typeof PricingCard>[0]>, "refused" | "taken">;
 }): React.JSX.Element {
@@ -399,14 +400,15 @@ export function ReportView(p: {
   const stands = marketStands(report);
   const rescored = rescoredOf(report);
   const cards = cardsOf(report, unblockLines(report.blockedAgents));
-  const cutOff = cutByCeiling(report);
+  const cutOff = cutByCeiling(report) && p.state.site !== true;
   const aiAnswers = stands ? report.aiAnswers : null;
   const presence = stands ? report.presence : null;
   const missingPages = missingPagesOf(report);
   const unread = nothingMeasured({ aiAnswers, presence }, missingPages);
   // A page we write is a row of the first screen's list, so it is not a fix here.
   const fixes = fixesOf(cards.filter((card) => card.fix.kind !== "we_write"), reportChecksOf(report));
-  const opensOn = writePageDate(nextFreeScanAt(report), null);
+  // No free scan opens for a site's domain, so no date is promised.
+  const opensOn = p.state.site === true ? null : writePageDate(nextFreeScanAt(report), null);
   const profile = profileOfReport(report);
   const understanding =
     profile === null ? null : understandBusiness({ domain: report.domain, profile, locale: measuredLocale(report) });
@@ -437,7 +439,7 @@ export function ReportView(p: {
             <>
               <NoticeLine notice={notice} />
               <ControlButton domain={report.domain} control={control} />
-              {notice?.kind === "incomplete" && control.kind === "none" ? (
+              {notice?.kind === "incomplete" && control.kind === "none" && opensOn !== null ? (
                 <p className="text-base-content/70 text-sm">{copy("report.unread.after.closed", { date: opensOn })}</p>
               ) : null}
             </>
@@ -465,7 +467,7 @@ export function ReportView(p: {
           underTitle={
             <>
               <FinishingReadsLine report={report} />
-              <ReadsDifferentlyLine report={report} shown={p.state.readsDifferently === true} />
+              <ReadsDifferentlyLine report={report} shown={p.state.readsDifferently === true && p.state.site !== true} />
             </>
           }
         />

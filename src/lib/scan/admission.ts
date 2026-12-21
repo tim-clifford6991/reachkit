@@ -24,7 +24,7 @@ import {
   type FreeScanBound,
 } from "@/lib/costs/daily";
 import { dbAdmin } from "@/lib/db";
-import { isRemovedWith } from "./removal";
+import { isRemovedWith, siteHolds } from "./removal";
 import { offersFreeScan } from "./free-scan-offer";
 import { readCurrentReport } from "./report";
 import type { CanonicalDomain } from "./domain";
@@ -112,7 +112,7 @@ export type Admission =
   | { refuse: "switched_off" }
   | { refuse: "cooldown"; retryAfterSeconds: number }
   | { refuse: "removed" }
-  /** The domain's current report earns no new free scan (`offersFreeScan`): the press opens that report. */
+  /** The domain's current report earns no new free scan (`offersFreeScan`), or a site holds the domain: the press opens that report. */
   | { refuse: "current" }
   /** A bound could not be read: no scan starts on a count nobody has, and the visitor did not cause it. */
   | { refuse: "unreadable" };
@@ -187,9 +187,10 @@ export function isDomainRemoved(domain: CanonicalDomain): Promise<boolean> {
   return isRemovedWith(dbAdmin(), domain);
 }
 
-/** Read through `readCurrentReport`, so the claim judges the report every other reader sees. */
+/** Read through `readCurrentReport`, so the claim judges the report every other reader sees; a site's domain answers as already scanned. */
 async function checkCurrent(domain: CanonicalDomain): Promise<Admission | null> {
-  return offersFreeScan(await readCurrentReport(domain), now()).offers ? null : { refuse: "current" };
+  const [report, held] = await Promise.all([readCurrentReport(domain), siteHolds(domain)]);
+  return !held && offersFreeScan(report, now()).offers ? null : { refuse: "current" };
 }
 
 async function checkCooldown(client: Client, domain: CanonicalDomain): Promise<Admission | null> {
