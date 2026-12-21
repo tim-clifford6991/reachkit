@@ -26,15 +26,19 @@ export function reportFacts(report: StoredReport): ReportFacts {
   };
 }
 
-/** Never throws; `false` where there is no stored report or the send did not go. `event` is the scan, so a double submit shares one vendor key. */
-export async function mailReport(a: { scanId: string; email: string; event: string }): Promise<boolean> {
+/** Postgres reads any case, braces and hyphens of a uuid as one scan, so a scan's key is its hex digits alone. */
+export const scanKeyOf = (scanId: string): string => scanId.toLowerCase().replace(/[^0-9a-f]/g, "");
+
+/** `null` once sent, else why not; never throws. The event is the scan, so a double submit shares one vendor key. */
+export async function mailReport(a: { scanId: string; email: string }): Promise<string | null> {
   const read = await leadStore().scanReport(a.scanId);
-  if (!read.ok || read.report === null) return false;
+  if (!read.ok) return "store";
+  if (read.report === null) return "no-report";
   let report: StoredReport;
   try {
     report = readStoredReport(read.report);
   } catch {
-    return false;
+    return "report-unreadable";
   }
 
   const mail = buildReport({
@@ -53,9 +57,16 @@ export async function mailReport(a: { scanId: string; email: string; event: stri
     blocks: mail.blocks,
     reason: mail.reason,
     reasonVars: mail.reasonVars,
-    event: a.event,
+    event: scanKeyOf(a.scanId),
   });
-  return result.sent;
+  return result.sent ? null : result.reason;
+}
+
+/** The same mail for a stored lead, for the tick that tries it again; `null` too where the lead is gone. */
+export async function mailLeadReport(leadId: string): Promise<string | null> {
+  const read = await leadStore().readLead(leadId);
+  if (!read.ok) return "store";
+  return read.lead === null ? null : mailReport({ scanId: read.lead.scan_id, email: read.lead.email });
 }
 
 /** The free page this lead was mailed, or `null` where none was written or it could not be read. */

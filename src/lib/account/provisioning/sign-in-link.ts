@@ -32,6 +32,8 @@ export type SignInLinkIssuer = (a: {
   userId: string;
   to: string;
   purpose: LinkPurpose;
+  /** How old an unspent link may be and still be the one issued; the request's own window where absent. */
+  reuseMin?: number;
 }) => Promise<IssuedLink>;
 
 const notWiredYet: SignInLinkIssuer = async () => ({ issued: false, reason: "not_wired" });
@@ -59,6 +61,7 @@ export function signInLinkIssuerWired(): boolean {
 export async function issueSignInLink(a: {
   userId: string;
   to: string;
+  reuseMin?: number;
 }): Promise<IssuedLink> {
-  return issuer({ userId: a.userId, to: a.to, purpose: "sign_in" });
+  return issuer({ ...a, purpose: "sign_in" });
 }

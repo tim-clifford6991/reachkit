@@ -37,7 +37,7 @@ setEnvFixture();
 
 export interface DbQuery {
   table: string;
-  verb: "select" | "update" | "insert" | "upsert";
+  verb: "select" | "update" | "insert" | "upsert" | "delete";
   values?: Record<string, unknown>;
   filters: [string, unknown][];
 }
@@ -107,6 +107,10 @@ export function fakeDb(): FakeDb {
       upsert(values: Record<string, unknown>) {
         query.verb = "upsert";
         query.values = values;
+        return self;
+      },
+      delete() {
+        query.verb = "delete";
         return self;
       },
       eq(column: string, value: unknown) {

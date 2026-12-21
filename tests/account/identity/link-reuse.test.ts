@@ -12,6 +12,7 @@ const { issueLink, redeemLink, SIGNIN_LINK_LABEL } = await import("../../../src/
 const { setIdentityStore } = await import("../../../src/lib/account/identity/store");
 const { setIdentityAuth } = await import("../../../src/lib/account/identity/auth");
 const { completeEmailChange } = await import("../../../src/lib/account/identity/email-change-complete");
+const { MAILED_LINK_REUSE_MIN } = await import("../../../src/lib/config/constants");
 const { sealer } = await import("../../../src/lib/crypto/seal");
 const { unseal } = await import("../../../src/lib/publish/destinations/config/seal");
 const { addAccount, memoryIdentityStore, newMemoryIdentity } = await import("./memory-store");
@@ -79,6 +80,14 @@ describe("REQ-024 c4 (O2) — a sign-in link asked for again within 15 minutes i
     for (const t of auth.tokens) t.superseded = true;
     await redeemLink(cookieJarIO(new Map()), { tokenHash: new URL(first).searchParams.get("token_hash") ?? "", type: "magiclink", userId: user.id }, NOW);
     expect(await ask(user.id, minutes(1))).not.toBe(first);
+  });
+
+  it("a mail tried again hours later carries the link of its first try", async () => {
+    const user = account();
+    const mailed = (at: Date) => issueLink({ userId: user.id, to: user.email, purpose: "sign_in", now: at, reuseMin: MAILED_LINK_REUSE_MIN });
+    const first = await mailed(NOW);
+    expect(await mailed(minutes(6 * 60))).toEqual(first);
+    expect(auth.generated).toHaveLength(1);
   });
 
   it("reuse window is 15 min", async () => {

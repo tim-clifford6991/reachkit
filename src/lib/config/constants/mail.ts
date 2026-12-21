@@ -31,3 +31,7 @@ export const FIRST_PAGE_CLAIM_STALE_MINUTES = 30 as const;
  *  answer-first opening and the two blocks that say whether the page keeps
  *  its promise. */
 export const MAIL_PAGE_LINES = 3 as const;
+
+/** How many times one mail is tried on its own tick before it stops and the owner is told: six hours of quarter-hour
+ *  ticks, a day of hourly ones, so a mail outage of an afternoon loses nothing. */
+export const MAIL_MAX_TRIES = 24 as const;

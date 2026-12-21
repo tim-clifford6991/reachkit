@@ -443,6 +443,18 @@ describe('"Email me the full page" → lead → first page → a follow-up that 
     expect(SEQUENCE_START_DEADLINE_DAYS * 24 + lastTouchHours).toBeLessThanOrEqual(14 * 24);
   });
 
+  it("step 9 — a report mail the vendor refused is stored with its reason, and the maintenance tick sends it", async () => {
+    const deliver = async (payload: string) => (inbox.push(JSON.parse(payload) as SentMail), { status: 200, headers: {}, body: JSON.stringify({ id: "resend-late" }) });
+    __setVendorTransportForTesting(async () => ({ status: 500, headers: {}, body: "" }));
+    expect((await submitTheAddress({ scanId: SCAN_ID, email: ADDRESS })).status).toBe(202);
+    const [tried, owed] = db.queries.filter((query) => query.table === "ops_events" && query.verb === "insert").map((query) => query.values);
+    expect(tried).toMatchObject({ kind: "mail_try", read: `report/${theOneLead().id}`, code: "vendor" });
+    __setVendorTransportForTesting(deliver);
+    const { sendOwedMail } = await import("../../src/lib/mail/unsent");
+    await expect(sendOwedMail(String(owed?.read))).resolves.toEqual({ done: true });
+    expect(mailsOfKind(`mail.report.subject(${DOMAIN},`)).toHaveLength(1);
+  });
+
   it("step 10 — buying stops the follow-up, and the sequence behind it is released into stopped", async () => {
     await untilThePageIsDelivered();
     await advanceSequences(SUBMITTED_AT);

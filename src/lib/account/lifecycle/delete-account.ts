@@ -30,11 +30,11 @@
 // hidden, and `dbAdmin()` is the one client that still reaches them
 // (ADR-051 point 3).
 import { ERASURE_DAYS } from "@/lib/config/constants";
-import { sendEmail } from "@/lib/mail/send";
 import { formatMailDate } from "@/lib/mail/blocks/format";
-import { buildGoodbye } from "@/lib/mail/templates/account";
+import { oweMail } from "@/lib/mail/unsent";
 import { invalidateHosted } from "@/lib/publish/destinations/hosted/cache";
 import { endSubscriptionNow } from "../billing";
+import { sendGoodbye } from "./goodbye";
 import { leftInWordPress, type LeftInWordPress } from "./left-in-wordpress";
 import { lifecycleStore } from "./store";
 import { unpublishEverything, type UnpublishAllResult } from "./unpublish-all";
@@ -47,7 +47,7 @@ export interface DeleteAccountResult {
   readonly stillLive: UnpublishAllResult["stillLive"];
   readonly leftInWordPress: LeftInWordPress;
   readonly purgeDueAt: Date;
-  /** Whether the Goodbye went; `false`, with the reason logged by the mail seam, where it could not. */
+  /** Whether the Goodbye went now; where it could not, its reason is stored and the maintenance tick tries again. */
   readonly mailSent: boolean;
 }
 
@@ -106,23 +106,15 @@ export async function deleteAccount(a: {
   });
   if (!kept.ok) console.error(JSON.stringify({ event: "churned_contact_unwritten", userId }));
 
-  // 6 — one Goodbye, always; the user id as the event makes a retried deletion's second send a no-op.
+  // 6 — one Goodbye, always.
   const stillLive = takenDown.result.stillLive;
-  const stillLiveCount = stillLive.reduce((sum, row) => sum + row.liveUrls.length, 0);
-  const mail = buildGoodbye({
-    ...(stillLive.length === 0 ? {} : { stillLive: stillLiveCount }),
+  const facts = {
+    stillLive: stillLive.reduce((sum, row) => sum + row.liveUrls.length, 0),
     leftInWordPress: wordpress,
     erasedBy: formatMailDate(purgeDueAt, read.site.timezone ?? null),
-  });
-  const sent = await sendEmail({
-    kind: "account",
-    to: account.account.email,
-    subject: mail.subject,
-    blocks: mail.blocks,
-    userId,
-    event: `goodbye/${userId}`,
-  });
-  const mailSent = sent.sent;
+  };
+  const unsent = await sendGoodbye(userId, facts);
+  if (unsent !== null) await oweMail({ mail: "goodbye", id: userId, facts }, unsent, a.siteId);
 
   return {
     ok: true,
@@ -132,7 +124,7 @@ export async function deleteAccount(a: {
       stillLive,
       leftInWordPress: wordpress,
       purgeDueAt,
-      mailSent,
+      mailSent: unsent === null,
     },
   };
 }

@@ -10,14 +10,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock, sendOutcome } from "../send-mock";
+import { fakeDb } from "../../publish/harness";
 
 applyEnvFixture();
 
 vi.mock("@/lib/mail/send", () => sendMock());
+const db = fakeDb();
+vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client }));
 
 const { chaseSignIn } = await import("@/lib/account/provisioning/chase");
 const { registerSignInLinkIssuer } = await import("@/lib/account/provisioning/sign-in-link");
 const { setAccountStore } = await import("@/lib/account/store");
+const { MAIL_MAX_TRIES } = await import("@/lib/config/constants");
 const { memoryAccountStore, newMemoryAccounts } = await import("../memory-store");
 
 const NOW = new Date("2026-09-06T12:15:00.000Z");
@@ -48,6 +52,7 @@ function withLink() {
 }
 
 beforeEach(() => {
+  db.reset();
   accounts = newMemoryAccounts();
   setAccountStore(memoryAccountStore(accounts));
   sendCalls.length = 0;
@@ -135,6 +140,18 @@ describe("running the tick twice sends one mail", () => {
     expect(outcome).toEqual({ chased: false, because: "mail" });
     // Not stamped: a mail stamped and not sent is a founder who is never
     // written to at all.
+    expect(accounts.users[0]?.sign_in_chased_at).toBeNull();
+  });
+
+  it("a chase that always fails stops at the bound, with its reason stored and one line for the owner", async () => {
+    account();
+    withLink();
+    sendOutcome.next = { sent: false, reason: "vendor" };
+    for (let tick = 0; tick < MAIL_MAX_TRIES + 5; tick += 1) await chaseSignIn("cs_one", NOW);
+    expect(sendCalls).toHaveLength(MAIL_MAX_TRIES);
+    const rows = db.rows("ops_events");
+    expect(rows.filter((row) => row.kind === "mail_try" && row.read === "chase/user-1" && row.code === "vendor")).toHaveLength(MAIL_MAX_TRIES);
+    expect(rows.filter((row) => row.read === "mail-unsent").map((row) => row.code)).toEqual(["user-1 chase:vendor"]);
     expect(accounts.users[0]?.sign_in_chased_at).toBeNull();
   });
 });

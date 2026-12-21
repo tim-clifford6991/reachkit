@@ -417,6 +417,8 @@ publish (`no-draft-at-publish`, `autopilot-stalled`, a `publish/*` job failing o
 sign-in path that is down (`boot-refused`, a job whose claim found the database down, a sign-in link
 not sent, once a day per cause), and a refused spend (`reached`, `site-reached`,
 `kill-switch-engaged`, `ledger-unreadable`). A row that cannot be written is mailed at once instead.
+`mail-unsent` names a mail that stopped: its tries are the `ops_events` rows of kind `mail_try` (`read` the mail, `code` the
+reason). Delete them to have it tried again; `mail_owed` holds a report or Goodbye still waiting for the tick.
 
 **The stale-job alert.** After recording its own run, each invocation reads the other rows. A
 scheduled job whose `last_run_at` is more than **twice its interval** ago is mailed at once when it

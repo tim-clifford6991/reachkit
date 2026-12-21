@@ -645,14 +645,15 @@ export async function paymentsAwaitingSignIn(): Promise<readonly string[]> {
   return due(new Date());
 }
 
+/** The answers that leave nothing owed; any other is a mail that failed and is tried again until its tries are used (SPEC §8). */
+const NOTHING_OWED: ReadonlySet<string> = new Set(["no_account", "already_chased", "signed_in", "not_due", "not-due", "live", "cancelled", "suppressed", "stopped"]);
+
+const mailResult = (mail: string, because: string): EngineResult => (NOTHING_OWED.has(because) ? { done: true } : { degraded: `${mail}:${because}` });
+
 export async function chaseSignIn(paymentId: string): Promise<EngineResult> {
   const { chaseSignIn: chase } = await import("@/lib/account/provisioning/chase");
-  // A chase that did not send is not a degraded run: every `chased: false`
-  // arm is a subject that turned out not to need one (signed in since,
-  // already chased) or a transient the next tick asks again about. The job
-  // reports what it handed off, never a second copy of this rule.
-  await chase(paymentId);
-  return { done: true };
+  const outcome = await chase(paymentId);
+  return outcome.chased ? { done: true } : mailResult("chase", outcome.because);
 }
 
 export async function paymentsWithoutAccounts(): Promise<readonly string[]> {
@@ -684,14 +685,9 @@ export async function sitesDueHostingEndNotice(): Promise<readonly string[]> {
 
 export async function noticeHostingEnd(siteId: string): Promise<EngineResult> {
   const { sendHostingEndNotice } = await import("@/lib/account/billing");
-  // A notice that did not send is not a degraded run: every `sent: false`
-  // arm is either a subject that turned out not to need one (already sent,
-  // deleted, resumed) or a transient the next tick asks again about — and
-  // the stop queue goes on excluding the site until a notice has actually
-  // gone (REQ-076 c11). The job reports what it handed off, never a second
-  // copy of that rule.
-  await sendHostingEndNotice(siteId);
-  return { done: true };
+  // The stop queue goes on excluding the site until a notice has actually gone (REQ-076 c11).
+  const outcome = await sendHostingEndNotice(siteId);
+  return outcome.sent ? { done: true } : mailResult("hosting-end", outcome.because);
 }
 
 export async function sitesDueHostingStop(): Promise<readonly string[]> {
@@ -721,13 +717,8 @@ export async function sitesDueSetupReminder(): Promise<readonly string[]> {
 }
 
 export async function remindSetup(siteId: string): Promise<EngineResult> {
-  // Not sending is a decided outcome, never a degradation: a founder who
-  // finished between the tick and the send is exactly what the send-time
-  // check exists to catch, and a link that cannot be issued yet is
-  // REQ-025 c6's own rule doing its job. The reason is the sender's to log
-  // and this tick's to carry on past.
-  await sendSetupReminder(siteId);
-  return { done: true };
+  const outcome = await sendSetupReminder(siteId);
+  return outcome.sent ? { done: true } : mailResult("setup-reminder", outcome.reason);
 }
 
 // ── Retention / win-back — SPEC §8 (issue #569), built and wired here
@@ -735,8 +726,7 @@ export async function remindSetup(siteId: string): Promise<EngineResult> {
 // Two obligations on `account/maintenance`'s tick, one per retention mail
 // the tick owns (the third kind, the hosting-end notice, is the pair above).
 // Every rule is `src/lib/mail/retention/`'s, imported at the call because it
-// reaches `@/lib/db`. Not sending is a decided, logged outcome, never a
-// degraded run.
+// reaches `@/lib/db`.
 
 export async function accountsDueCancellation(): Promise<readonly string[]> {
   const { accountsDueCancellation: due } = await import("@/lib/mail/retention");
@@ -745,8 +735,8 @@ export async function accountsDueCancellation(): Promise<readonly string[]> {
 
 export async function noticeCancellation(userId: string): Promise<EngineResult> {
   const { sendCancellation } = await import("@/lib/mail/retention");
-  await sendCancellation(userId);
-  return { done: true };
+  const outcome = await sendCancellation(userId);
+  return outcome.sent ? { done: true } : mailResult(outcome.kind, outcome.reason);
 }
 
 export async function accountsDueWinback(): Promise<readonly string[]> {
@@ -756,8 +746,8 @@ export async function accountsDueWinback(): Promise<readonly string[]> {
 
 export async function winBack(userId: string): Promise<EngineResult> {
   const { sendWinback } = await import("@/lib/mail/retention");
-  await sendWinback(userId);
-  return { done: true };
+  const outcome = await sendWinback(userId);
+  return outcome.sent ? { done: true } : mailResult(outcome.kind, outcome.reason);
 }
 
 // ── Destinations — BUILD §9 (issue #48), built and wired here

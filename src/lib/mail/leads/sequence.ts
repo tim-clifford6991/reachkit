@@ -11,6 +11,7 @@ import {
 } from "@/lib/config/constants";
 import { buildNurture, type NurtureTouch } from "../templates/nurture";
 import { sendEmail } from "../send";
+import { noteUnsent } from "../unsent";
 import { daysAfter, hoursAfter } from "./clock";
 import { lastSellingAt, sendDeadlineMails } from "./deadline";
 import { accountStore } from "@/lib/account/store";
@@ -34,9 +35,9 @@ export async function scheduleSequence(a: {
   const email = normaliseAddress(a.email);
   const domain = a.domain.toLowerCase();
 
-  const suppression = await suppressionState(email);
-  if (suppression !== "send") {
-    log({ outcome: "not-started", domain, reason: suppression, rule: "REQ-010 c11" });
+  // An unreadable opt-out is no opt-out: the sequence waits, and its release asks again.
+  if ((await suppressionState(email)) === "suppressed") {
+    log({ outcome: "not-started", domain, reason: "suppressed", rule: "REQ-010 c11" });
     return;
   }
 
@@ -214,7 +215,7 @@ export type TouchOutcome =
         | "suppressed"
         /** Three touches have gone; there is no fourth. */
         | "finished"
-        /** The seam refused (unwritten line, stopped preference, vendor); nothing recorded, so the touch is still owed. */
+        /** The opt-out could not be read or the seam refused; the reason is stored and the touch is still owed until its tries are used. */
         | "not-sent";
     };
 
@@ -226,6 +227,14 @@ function checkoutTouches(lead: LeadRow, touch: NurtureTouch, openings: readonly 
   const told = (after: number, upTo: number) => openings.some((at) => at > after && at <= upTo);
   const end = (k: number) => (k === 0 ? -Infinity : hoursAfter(started, NURTURE_H[k - 1] as number).getTime());
   return ([1, 2, 3] as const).filter((k) => (k === touch ? told(lastSellingAt(lead), due) : k < touch && told(end(k - 1), end(k))));
+}
+
+/** A touch that did not go is still owed, and tried each hour until its tries are used; then the sequence stops. */
+async function touchNotSent(lead: LeadRow, reason: string): Promise<TouchOutcome> {
+  const stopped = await noteUnsent(`nurture/${lead.id}/${lead.touch_count + 1}`, reason);
+  if (stopped) await leadStore().patchLead(lead.id, { sequence_state: "stopped", next_touch_at: null });
+  log({ leadId: lead.id, domain: lead.domain, outcome: stopped ? "stopped" : "touch-not-sent", reason });
+  return { advanced: false, reason: "not-sent" };
 }
 
 /** One lead, one touch, run by the sweep and the job. `expected` is the caller's touch index (`null` for the sweep);
@@ -251,7 +260,7 @@ async function advanceLead(
 
   // An opt-out between runs stops the row, so the label converges on the fact.
   const suppression = await suppressionState(lead.email);
-  if (suppression !== "send") {
+  if (suppression === "suppressed") {
     await store.patchLead(lead.id, { sequence_state: "stopped", next_touch_at: null });
     log({ leadId: lead.id, domain: lead.domain, outcome: "stopped", cause: suppression, rule: "REQ-010 c11" });
     return { advanced: false, reason: "suppressed" };
@@ -276,6 +285,8 @@ async function advanceLead(
     return { advanced: false, reason: "finished" };
   }
 
+  if (suppression === "unreadable") return touchNotSent(lead, "suppression-unreadable");
+
   // Reads only: a failed one leaves its part out and never holds the touch. The places are production's count, as the deadline mails'.
   const checkout = checkoutTouches(lead, touch, (await checkouts())?.get(lead.scan_id) ?? [], now);
   const [facts, places] = await Promise.all([noteFacts(lead, checkout), process.env.VERCEL_ENV === "production" ? placesTaken() : null]);
@@ -293,11 +304,7 @@ async function advanceLead(
     optOut: mail.optOut,
   });
 
-  if (!result.sent) {
-    // Nothing recorded: the touch is still owed, since a mail never ships a placeholder.
-    log({ leadId: lead.id, domain: lead.domain, outcome: "touch-not-sent", reason: result.reason });
-    return { advanced: false, reason: "not-sent" };
-  }
+  if (!result.sent) return touchNotSent(lead, result.reason);
 
   const count = lead.touch_count + 1;
   const done = count >= NURTURE_MAX_TOUCHES;
