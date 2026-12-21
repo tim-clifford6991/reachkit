@@ -69,7 +69,6 @@ import {
 import { legalHeadings, legalSections, type LegalHeading, type LegalSection } from "./sections";
 import { LEGAL_DOCUMENTS, type LegalDocument, type LegalFigure } from "./documents";
 import { Head } from "../_library/head";
-import { PurpleBand } from "../_offer/asks";
 
 /** Heading margins and weight only: the size is the element's ladder step. */
 const HEADING = "mt-6 mb-3 font-bold text-base-content first:mt-0";
@@ -344,9 +343,6 @@ export function LegalPage(p: { document: LegalDocument }): React.JSX.Element {
               </div>
             </div>
           </div>
-        </div>
-        <div className="pt-6">
-          <PurpleBand variant="close" small />
         </div>
       </main>
     </Surface>

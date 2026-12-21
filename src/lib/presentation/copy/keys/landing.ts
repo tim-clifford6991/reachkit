@@ -37,7 +37,6 @@ export const LANDING_COPY = Object.freeze({
   "landing.jobs.eyebrow": "How we work",
   "landing.jobs.heading": "Eight Jobs. We Do Every One",
   "landing.jobs.lead": "Pick a question to see how we handle it.",
-  "landing.jobs.band": "Eight Jobs. None of Them Yours",
   /** The road every page takes, and the answers How it works adds. */
   "landing.road.heading": "Every Page Takes the Same Road",
   "landing.road.1": "Written",
