@@ -10,7 +10,7 @@ import { publishDb } from "../db";
 import { adapterFor as defaultAdapterFor, withConfig } from "../destinations";
 import { NoConfigError } from "../destinations/config";
 import { hostedAddressesNow, storedAddressesNow } from "../destinations/hosted/store";
-import { REPLACED, slugOf } from "../destinations/hosted/moved";
+import { slugOf } from "../destinations/hosted/moved";
 import type { GuardDeps } from "../machine";
 import { transition } from "../machine";
 import type {
@@ -124,9 +124,11 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
   const liveUrl = result.liveUrl ?? null;
   // A metadata fix is not a version of the page's content, so it replaces none.
   const replaced = liveUrl === null || page.metadataOnly !== undefined ? [] : await versionsReplaced(claimed.publicationId, a.destination, liveUrl);
-  const recorded = await publishDb()
-    .from<{ id: string }>("publications")
-    .update({
+  // One write: this version delivered, and the versions it replaces stop being live at its moment (no row deleted).
+  const recorded = await publishDb().rpc<null>("publish_delivered", {
+    p_id: claimed.publicationId,
+    p_replaced: replaced.map((row) => row.id),
+    p_row: {
       delivery_state: "delivered",
       // The address's Google reading is the new version's until the next weekly pass reads it.
       ...(replaced[0]?.search_reading == null ? {} : { search_reading: replaced[0].search_reading }),
@@ -144,18 +146,10 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
         liveUrl === null
           ? null
           : new Date(publishedAt.getTime() + PUBLISH_VERIFY_DELAY_H * 3600_000).toISOString(),
-    })
-    .eq("id", claimed.publicationId);
+    },
+  });
   // Never published without its address and remote id: a retryable failure, and the retry's idempotency key reconciles.
   if (recorded.error !== null) return failWith(a, claimed.publicationId, claimed.attemptNo, "network", at);
-  // One live version per address: the ones this replaces stop being live the moment it is, and no row is deleted.
-  if (replaced.length > 0) {
-    const stamped = await publishDb()
-      .from<{ id: string }>("publications")
-      .update({ unpublished_at: publishedAt.toISOString(), unpublish_outcome: REPLACED })
-      .in("id", replaced.map((row) => row.id));
-    if (stamped.error !== null) console.log(JSON.stringify({ event: "publish_replace_unwritten", draftId: a.draftId, message: stamped.error.message }));
-  }
 
   await transition(a.draftId, "published", a.by, {
     at,

@@ -8,6 +8,7 @@ const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 import { putBack, takeDown } from "@/lib/publish/attempt/take-down";
+import { pageRecordFor } from "@/lib/publish/record";
 import type { DestinationAdapter, DestinationKind, RestoreResult, TransitionRecord, UnpublishResult } from "@/lib/publish/types";
 
 const AT = new Date("2026-10-18T12:00:00.000Z");
@@ -142,24 +143,25 @@ describe("take down: the live version at the address, through unpublish() as the
 });
 
 describe("put back: the same version at the same address, through the state machine, for 7 days", () => {
-  async function takenDownAt(at: Date, kind: DestinationKind = "hosted"): Promise<ReturnType<typeof adapter>> {
+  async function takenDownAt(at: Date, kind: DestinationKind = "hosted", from = "d-new"): Promise<ReturnType<typeof adapter>> {
     seed(kind);
     const destination = adapter(kind, kind === "hosted" ? { ok: true, outcome: "removed" } : { ok: true, outcome: "returned_to_draft" });
-    await takeDown({ draftId: "d-new", userId: "u1", at, deps: { adapterFor: destination.adapterFor, announce: async () => ({ ok: true, status: 200 }) as never } });
+    await takeDown({ draftId: from, userId: "u1", at, deps: { adapterFor: destination.adapterFor, announce: async () => ({ ok: true, status: 200 }) as never } });
     return destination;
   }
 
-  it("six days later: the version taken down is live again and its draft takes unpublished → published; the one it replaced stays down", async () => {
-    const hosted = await takenDownAt(new Date(AT.getTime() - 6 * DAY));
-    const result = await putBack({ draftId: "d-new", userId: "u1", at: AT, deps: { adapterFor: hosted.adapterFor, announce: async () => ({ ok: true, status: 200 }) as never } });
+  it("six days later, from the version it replaced: the one row taken down is live again and both drafts take unpublished → published", async () => {
+    const hosted = await takenDownAt(new Date(AT.getTime() - 6 * DAY), "hosted", "d-old");
+    expect((await pageRecordFor("d-old", AT))?.unpublishOutcome).toBe("removed");
+    const result = await putBack({ draftId: "d-old", userId: "u1", at: AT, deps: { adapterFor: hosted.adapterFor, announce: async () => ({ ok: true, status: 200 }) as never } });
 
     expect(result).toEqual({ ok: true });
-    expect(db.rows("publications").map((row) => row.id).sort()).toEqual(["p-new", "p-old", "p-other"]);
-    expect(pub("p-new")).toMatchObject({ unpublished_at: null, unpublish_outcome: null, live_url: URL_A });
-    expect(draftRow("d-new").state).toBe("published");
-    expect(moves("d-new").map((move) => move.reason)).toEqual(["take_down", "put_back"]);
+    expect(db.rows("publications").filter((row) => row.live_url === URL_A && row.unpublished_at === null).map((row) => row.id)).toEqual(["p-new"]);
     expect(pub("p-old")).toMatchObject({ unpublished_at: REPLACED_AT, unpublish_outcome: "replaced" });
-    expect(draftRow("d-old").state).toBe("unpublished");
+    for (const d of ["d-new", "d-old"]) {
+      expect(draftRow(d).state).toBe("published");
+      expect(moves(d).map((move) => move.reason)).toEqual(["take_down", "put_back"]);
+    }
     expect(opportunity("o-write")).toMatchObject({ status: "dismissed", stopped: true });
   });
 

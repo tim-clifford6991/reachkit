@@ -5,7 +5,8 @@
 // Its topic is dropped for good and an unsent refresh of the address is stopped: the system never puts the page back.
 // Put back is §9's `unpublished → published`: the customer only, after their own take-down, hosted only, since
 // re-publishing a WordPress post is a call ADR-084 decision 1 keeps out of that client. The destination is asked first,
-// then the row's `unpublished_at` is cleared and its draft takes the edge. No row is deleted and no text edited (ADR-080).
+// then the row's `unpublished_at` is cleared and every draft the take-down stopped takes the edge, from any of them.
+// No row is deleted and no text edited (ADR-080).
 import { after } from "next/server";
 import { publishDb } from "../db";
 import { adapterFor as defaultAdapterFor, destinationOf, withConfig } from "../destinations";
@@ -77,26 +78,21 @@ export async function putBack(a: { draftId: string; userId: string; at?: Date; d
   if (draft === undefined || draft.state !== "unpublished" || !canPutBack(draft.transitions, at)) {
     return { ok: false, refused: "not_open" };
   }
-  const row = (await publicationsOf("draft_id", a.draftId)).find(
-    (each) =>
-      each.live_url !== null &&
-      each.unpublished_at !== null &&
-      RESTORABLE.includes(each.unpublish_outcome as UnpublishOutcome)
-  );
-  if (row === undefined || row.live_url === null) return { ok: false, refused: "not_open" };
+  const restorable = (each: PublicationRow): boolean =>
+    each.live_url !== null && each.unpublished_at !== null && RESTORABLE.includes(each.unpublish_outcome as UnpublishOutcome);
+  const own = await publicationsOf("draft_id", a.draftId);
+  const mine = own.find(restorable) ?? own.find((each) => each.live_url !== null && each.unpublish_outcome === REPLACED);
+  if (mine === undefined || mine.live_url === null) return { ok: false, refused: "not_open" };
 
-  // The newest version the one take-down took down, at the same instant: one live version per address.
-  const atAddress = await publicationsAt(row.site_id, row.live_url);
+  const atAddress = await publicationsAt(mine.site_id, mine.live_url);
   if (atAddress.some(isLive)) return { ok: false, refused: "address_taken" };
-  const taken = atAddress
-    .filter((each) => each.unpublished_at !== null && Date.parse(each.unpublished_at) === Date.parse(row.unpublished_at!))
-    .slice(0, 1);
-  const open = new Set(
-    (await draftsOf(taken.map((each) => each.draft_id)))
-      .filter((each) => each.state === "unpublished" && canPutBack(each.transitions, at))
-      .map((each) => each.id)
-  );
-  const versions = taken.filter((each) => open.has(each.draft_id));
+  // The version the take-down took down: this draft's own, or, from a version it replaced, the newest one stopped there.
+  const row = restorable(mine) ? mine : atAddress.find(restorable);
+  if (row === undefined || row.live_url === null) return { ok: false, refused: "not_open" };
+  // Every draft that take-down stopped comes back, the replaced versions' too; only the one row goes live again.
+  const stopped = [row.draft_id, ...atAddress.filter((each) => each.unpublish_outcome === REPLACED).map((each) => each.draft_id)];
+  const open = (await draftsOf(stopped)).filter((each) => each.state === "unpublished" && canPutBack(each.transitions, at)).map((each) => each.id);
+  if (!open.includes(row.draft_id)) return { ok: false, refused: "not_open" };
 
   const destination = row.destination as DestinationKind;
   const adapter = (a.deps?.adapterFor ?? defaultAdapterFor)(destination);
@@ -106,13 +102,8 @@ export async function putBack(a: { draftId: string; userId: string; at?: Date; d
     return { ok: false, refused: "failed" };
   }
 
-  for (const version of versions) {
-    await publishDb()
-      .from<{ id: string }>("publications")
-      .update({ unpublished_at: null, unpublish_outcome: null })
-      .eq("id", version.id);
-    await transition(version.draft_id, "published", by, { at, reason: PUT_BACK_REASON });
-  }
+  await publishDb().from<{ id: string }>("publications").update({ unpublished_at: null, unpublish_outcome: null }).eq("id", row.id);
+  for (const id of open) await transition(id, "published", by, { at, reason: PUT_BACK_REASON });
 
   if (destination === "hosted") await announceAfterResponse(row.site_id, row.live_url, a.deps?.announce);
   return { ok: true };
