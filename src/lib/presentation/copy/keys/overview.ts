@@ -206,7 +206,7 @@ export const OVERVIEW_COPY = Object.freeze({
 
   // ── Linked by AI's detail (plate O3): each page's question, one mark per engine asked, and who else the answer named.
   "overview.ai.lead.read": "AI apps read {r} of your {m} live pages in the last 28 days.",
-  "overview.ai.lead.mentioned": "{k} of {n} AI answers mentioned or linked you in the last {weeks} weeks.",
+  "overview.ai.lead.mentioned": "{k} of {n} AI answers to your pages’ questions mentioned or linked you. Last {weeks} weeks, questions with your business name left out.",
   "overview.ai.caption": "Your pages’ questions in AI answers",
   "overview.ai.col.question": "Question",
   "overview.ai.col.page": "Your Page",
@@ -237,7 +237,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.rivals.caption.map": "Map means Google’s map listings at the top of the page.",
   "overview.rivals.caption": "We read Google’s first page for competitors, and your place down to 100. A dash means not on page 1.",
   // Questions with the business's own name are answered about it, so they are not counted.
-  "overview.rivals.ai": "AI answers that mentioned each, last {w} weeks: {list}, of {m}. Questions with your business name are left out.",
+  "overview.rivals.ai": "AI answers to your market’s questions that mentioned each, last {w} weeks: {list}, of {m}. Questions with your business name are left out.",
   // A pass no check passed yet: its count is the first, with no rate.
   "overview.tile.mention-rate.first": "First check. A rate shows after {weeks} weeks.",
   "overview.prompts.share.you": "You",

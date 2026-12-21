@@ -163,11 +163,13 @@ function onGoogleIn(pass: TilePass, pages: readonly TilePage[]): number | null {
   return addresses(standing(pages, at).filter((page) => page.onGoogle != null && Date.parse(page.onGoogle) <= at));
 }
 
-/** A stored answer cell names the site: the mention the AI detail's marks and count read. The name is another company's where
- *  the answer cites that company's domain and never the site's. */
+/** A stored answer cell names the site or links a page of it: the mention the AI detail's marks and count read. The name is
+ *  another company's where the answer cites that company's domain and never the site's. */
 export function namesSite(cell: unknown, domain: string, siteName: string | null): boolean {
-  const c = cell as { kind?: string; citedDomains?: readonly string[]; named?: boolean } | null;
-  if (c?.kind !== "answered" || c.named !== true) return false;
+  const c = cell as { kind?: string; citedDomains?: readonly string[]; named?: boolean; namesCustomer?: boolean; ownUrls?: readonly string[] } | null;
+  if (c?.kind !== "answered") return false;
+  if (c.namesCustomer === true || (c.ownUrls?.length ?? 0) > 0) return true;
+  if (c.named !== true) return false;
   const cited = c.citedDomains ?? [];
   return classifyReferences(cited, domain).cited || !anotherCarries(cited, domain, siteName);
 }
@@ -203,8 +205,7 @@ export function pageAnswersOf(passes: readonly TilePass[], week: string, domain:
     for (const cell of unbrandedOf(pass, domain).flatMap(cellsOf)) {
       if (cell.kind !== "answered") continue;
       n += 1;
-      const { namesCustomer = false, ownUrls = [] } = cell as { namesCustomer?: boolean; ownUrls?: readonly string[] };
-      if (namesOrLinks({ namesCustomer, ownUrls }) || namesSite(cell, domain, pass.prompts?.siteName ?? null)) k += 1;
+      if (namesSite(cell, domain, pass.prompts?.siteName ?? null)) k += 1;
     }
   }
   return n === 0 ? null : { k, n };
@@ -217,13 +218,12 @@ export function aiWindowOf(passes: readonly TilePass[], pages: readonly TilePage
   const named = new Set<string>();
   for (const pass of passes) {
     if (!inAiWindow(pass, week)) continue;
-    const unbranded = unbrandedOf(pass, domain);
     for (const [address, page] of liveAt(pages, Date.parse(pass.at))) {
       const by = linkedByIn(pass.report, page.id, page.liveUrl!);
       if (by === null) continue;
       asked.add(address);
       if (by.length > 0) linked.add(address);
-      if (unbranded.some((row) => row.publicationId === page.id && cellsOf(row).some((cell) => namesSite(cell, domain, pass.prompts?.siteName ?? null)))) named.add(address);
+      if ((pass.report.pageQuestions?.rows ?? []).some((row) => row.publicationId === page.id && cellsOf(row).some((cell) => namesSite(cell, domain, pass.prompts?.siteName ?? null)))) named.add(address);
     }
   }
   return { asked, linked, mentioned: new Set([...named].filter((address) => !linked.has(address))) };
