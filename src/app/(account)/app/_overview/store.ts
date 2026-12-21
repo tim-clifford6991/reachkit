@@ -860,7 +860,7 @@ export async function readOverviewFacts(site: OverviewSite): Promise<OverviewFac
   const [firstDueOn, published, depth, waiting, series, ranking, deepPass, waitingPage, connect, lastLive, week] = await Promise.all([
     nextDueOn({ siteId: site.siteId, now }),
     pagesPublished(site.siteId, now),
-    supplyDepth(site.siteId, inDemo() ? false : undefined),
+    supplyDepth(site.siteId, !inDemo()),
     waitingItems(site.siteId),
     weeklySeries(site, now, deepRead),
     // The week the standings are read for is the site's current one — the

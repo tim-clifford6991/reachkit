@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Renders the live demo's cached copy before a visitor asks for it, and fails when an address does not answer 200: GETs
-# `/app` on the demo host, then every `/app` address the screens link. GETs only, so it spends nothing.
+# `/app` on the demo host, then every `/app` address the screens link, one after another: an expired copy answers only
+# once rendered, so two never render together. GETs only, so it spends nothing.
 #   scripts/warm-demo.sh [demo-url]   default https://demo.reachkit.app
 set -u -o pipefail
 DEMO="${1:-https://demo.reachkit.app}"
