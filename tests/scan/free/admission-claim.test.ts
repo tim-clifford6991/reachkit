@@ -283,11 +283,7 @@ describe(
       insertOutcome = "conflict";
       // The re-read `checkInFlight` performs after the conflict.
       scenarios.scans = scansScenario({ in_flight: [{ id: "winner-scan-id", domain: DOMAIN }] });
-      const result = await claimFreeScanSlot({
-        domain: DOMAIN,
-        network: NETWORK,
-        fromIncompleteRescan: false,
-      });
+      const result = await claimFreeScanSlot({ domain: DOMAIN, network: NETWORK, fromIncompleteRescan: false });
       expect(result).toEqual({
         claimed: false,
         refusal: { refuse: "in_flight", sameDomain: true, runningScanId: "winner-scan-id" },
@@ -497,11 +493,7 @@ describe(
     it("admission/claim · a switched_off refusal writes no scans row", async () => {
       process.env.KILL_SWITCH = "true";
       const mod = await reloadAdmission();
-      const result = await mod.claimFreeScanSlot({
-        domain: DOMAIN,
-        network: NETWORK,
-        fromIncompleteRescan: false,
-      });
+      const result = await mod.claimFreeScanSlot({ domain: DOMAIN, network: NETWORK, fromIncompleteRescan: false });
       expect(result).toEqual({ claimed: false, refusal: { refuse: "switched_off" } });
       expect(scansInserts()).toEqual([]);
       process.env.KILL_SWITCH = "false";
@@ -667,5 +659,12 @@ describe("SPEC §2 — a press for a fresh report starts nothing; one for a doma
     const result = await claimFreeScanSlot({ domain: DOMAIN, network: NETWORK, fromIncompleteRescan: false });
     expect(result).toMatchObject({ claimed: false, refusal: { refuse: "in_flight", sameDomain: true, runningScanId: "other-network-scan" } });
     expect(scansInserts()).toEqual([]);
+  });
+
+  it("admission/claim · a site's domain is refused as already scanned, even with no current report, and nothing is written", async () => {
+    scenarios.sites = { rows: [{ id: "paying-site" }] };
+    const result = await claimFreeScanSlot({ domain: DOMAIN, network: NETWORK, fromIncompleteRescan: false });
+    expect(result).toEqual({ claimed: false, refusal: { refuse: "current" } });
+    expect(writeCalls).toEqual([]);
   });
 });

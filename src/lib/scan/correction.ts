@@ -6,6 +6,7 @@ import { dbAdmin } from "@/lib/db";
 import type { CorrectionState } from "@/lib/market/coherence/state";
 import type { ReportFacts } from "@/lib/market/coherence/offer";
 import { isDomainRemoved } from "./admission";
+import { siteHolds } from "./removal";
 import type { CanonicalDomain } from "./domain";
 import { invalidateReport } from "./report-cache";
 
@@ -114,9 +115,10 @@ async function removedOrUnanswerable(domain: CanonicalDomain): Promise<boolean> 
  * The facts the correction offer is decided from, for the domain's one
  * current report. `null` where that domain has no current report at all —
  * there is nothing to correct, and no report is invented to carry an
- * offer.
+ * offer — or where a site holds the domain, whose market is changed in Settings.
  */
 export async function readCorrectionFacts(domain: CanonicalDomain): Promise<ReportFacts | null> {
+  if (await siteHolds(domain)) return null;
   const { data, error } = await untyped(dbAdmin())
     .from<CurrentScanRow>("scans")
     .select("id, created_at, correction_state, report")

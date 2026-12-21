@@ -6,6 +6,7 @@
 // retakes it inside the same week, spending only what is left of its `WEEK` cap. A partial report is a measured week, never retried,
 // except one whose market a call never answered: with no market there are no searches, rankings or panel, so it is released once, and its retake stands.
 // What the week found becomes supply inside this pass's cost context and cap, through `spendOnStoredReport` after the store; access is passed on, not re-asked.
+// Supply that throws throws its step, so the platform retries that step alone on the stored report and the measured week is never bought twice.
 // The kill switch (`scan+generate+publish`) is asked here before any spend, since this starts a scan outside the `scan/run` job's door;
 // the week then reads `not_measured` with its next due date.
 import { killSwitchEngaged } from "@/jobs/kill-switch";
@@ -36,7 +37,7 @@ export type WeeklyOutcome =
    *  week is due again on the next tick — so this is not `ran: false`,
    *  which would say nothing was attempted, and not `degraded`, which
    *  would say a partial measurement is readable. */
-  | { readonly ran: true; readonly scanId: string; readonly status: "failed"; readonly because?: "vendor_funds" | "supply_failed" }
+  | { readonly ran: true; readonly scanId: string; readonly status: "failed"; readonly because?: "vendor_funds" }
   | { readonly ran: false; readonly because: WeeklyRefusal };
 
 /** One site's weekly measurement, as its job runs it: `claimWeekly`, `measureWeekly` and `finishWeekly`, each a step of its own. */
@@ -117,7 +118,6 @@ export async function measureWeekly(a: WeeklyPass, claim: WeeklyClaim): Promise<
 export async function finishWeekly(a: WeeklyPass, claim: WeeklyClaim, measured: { status: ScanStatus; fundsRefused?: true }): Promise<WeeklyOutcome> {
   const { weekStart, zone } = claim;
   let marketUnanswered = false;
-  let supplyFailed = false;
   try {
     await spendOnStoredReport({ scanId: claim.scanId, tier: "weekly" }, async ({ report, cost }) => {
       // Released only on a first claim, since an outage answers at 0¢ and would retake the week every hour; nothing more is spent on a released week.
@@ -154,8 +154,8 @@ export async function finishWeekly(a: WeeklyPass, claim: WeeklyClaim, measured: 
       }
     });
   } catch (error) {
-    supplyFailed = true;
     await reportSupplyFailed({ scanId: claim.scanId, siteId: a.siteId }, error);
+    throw error;
   }
 
   // A week the vendor refused for credit was stored `failed` by the pass itself, so it stays due until a pass after the top-up measures it.
@@ -164,12 +164,11 @@ export async function finishWeekly(a: WeeklyPass, claim: WeeklyClaim, measured: 
     return { ran: true, scanId: claim.scanId, status: "failed", because: "vendor_funds" };
   }
 
-  // A week whose supply step threw measured but left no topics for its days: released and retaken as a failed pass is.
-  if (measured.status === "failed" || marketUnanswered || supplyFailed) {
+  if (measured.status === "failed" || marketUnanswered) {
     await releaseWeek(claim.scanId);
-    logWeekly({ siteId: a.siteId, weekStart, outcome: supplyFailed ? "supply_failed" : "failed" });
-    await tellWeekFailed(a, claim, supplyFailed ? "supply_failed" : marketUnanswered ? "market_unanswered" : "failed");
-    return { ran: true, scanId: claim.scanId, status: "failed", ...(supplyFailed ? { because: "supply_failed" as const } : {}) };
+    logWeekly({ siteId: a.siteId, weekStart, outcome: "failed" });
+    await tellWeekFailed(a, claim, marketUnanswered ? "market_unanswered" : "failed");
+    return { ran: true, scanId: claim.scanId, status: "failed" };
   }
 
   if (a.rerun !== undefined) await supersedeWeek({ siteId: a.siteId, weekStart, zone, scanId: claim.scanId, mail: a.rerun.mail });
@@ -184,7 +183,7 @@ export async function finishWeekly(a: WeeklyPass, claim: WeeklyClaim, measured: 
 }
 
 /** One digest line per attempt: the claim on its scan row makes a retried or re-delivered step tell nothing more. Never throws. */
-async function tellWeekFailed(a: WeeklyPass, claim: WeeklyClaim, reason: "supply_failed" | "failed" | "market_unanswered"): Promise<void> {
+async function tellWeekFailed(a: WeeklyPass, claim: WeeklyClaim, reason: "failed" | "market_unanswered"): Promise<void> {
   const { claimOwnerMail, reportIncident } = await import("@/lib/mail/ops");
   // A claim that cannot be written still tells: a second line is better than none.
   if (!(await claimOwnerMail({ jobId: "weekly-failed", errorName: claim.scanId, day: claim.weekStart }, a.now).catch(() => true))) return;
