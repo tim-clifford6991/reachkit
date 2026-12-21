@@ -119,7 +119,7 @@ Pinned numbers live in `src/lib/config/constants.ts`. Each section states the ou
 
 ## §5 Onboarding
 
-**User gets** Three saved steps after payment, Site · Details · Connect: where the buyers are, the rivals and market category ReachKit identified, each with its reason, with the twelve questions read-only, and the one DNS record for the hosted address on a subdomain label they choose. Brand voice shown and editable. Then straight into the app, where the first weekly pass and the first page arrive in the background.
+**User gets** Three saved steps after payment, Site · Details · Connect: where the buyers are, the rivals and market category ReachKit identified, each with its reason, with the twelve questions read-only, and the one DNS record for the hosted address on a subdomain label they choose. Brand voice shown and editable. Then straight into the app; the first weekly pass and first page arrive in the background.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
@@ -138,7 +138,7 @@ Pinned numbers live in `src/lib/config/constants.ts`. Each section states the ou
 | What the knowledge base never holds | warn | A legal page, a gallery page, navigation, buttons, footers, and text the site marks as an example or a demo are never facts. A heading or a call to action is never a buyer question. | owner D65, 2026-10-07, #1303; 2026-10-03, #1163 |
 | Never a fact off our own page | warn | Facts come only from the customer's own pages and edits. A page ReachKit published for the site is never read as a fact about the business. Where which pages are ours cannot be read, the reader reads nothing and what was stored stands. | owner, 2026-10-15, #1456 |
 
-**Done when** Finishing setup reaches `/app` at once; the first draft follows in the background, or the founder is told the market was too small. The CNAME for the chosen label is shown, and the destination reads waiting, then live. A voice edit persists in Settings.
+**Done when** Finishing setup, or a retry after a failed finish, reaches `/app` at once; the first draft follows later, or the founder hears the market was too small. The chosen label's CNAME is shown; the destination reads waiting, then live. A voice edit persists in Settings.
 
 ## §6 Weekly scan
 
