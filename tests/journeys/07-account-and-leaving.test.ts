@@ -435,6 +435,19 @@ describe("settings → cancel → export → erasure, and the pages stop being s
     }
   );
 
+  it("a Stripe that cannot cancel leaves the pages up and publishing on, and the deletion says it failed", async () => {
+    vendor.cancelError = new Error("stripe is down");
+    const store = lifecycleDoubles.memoryLifecycleStore(lifecycleState);
+    let takeDowns = 0;
+    lifecycle.setLifecycleStore({ ...store, livePublications: (siteId) => ((takeDowns += 1), store.livePublications(siteId)) });
+    expect(await deleteAccount({ siteId: SITE_ID, now: new Date() })).toEqual({ ok: false, reason: "subscription" });
+    expect(takeDowns).toBe(0);
+    expect(await billingApi.hasActiveAccess(SITE_ID)).toBe(true);
+    vendor.cancelError = null;
+    expect((await deleteAccount({ siteId: SITE_ID, now: new Date() })).ok).toBe(true);
+    expect(takeDowns).toBe(1);
+  });
+
   it("a Goodbye the vendor refused is stored with its reason, and the maintenance tick sends it", async () => {
     __setVendorTransportForTesting(async () => ({ status: 500, headers: {}, body: "" }));
     const deleted = await deleteAccount({ siteId: SITE_ID, now: new Date() });

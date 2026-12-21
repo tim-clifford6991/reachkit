@@ -23,7 +23,7 @@ const refused = vi.hoisted(() => new Set<string>());
 vi.mock("resend", () => ({ Resend: class { suppressions = { get: async (a: string) => ({ data: refused.has(a) ? { email: a } : null }) }; } }));
 
 const { requestMagicLink } = await import("@/lib/account/provisioning/magic-link");
-const { registerSignInLinkIssuer } = await import("@/lib/account/provisioning/sign-in-link");
+const { issuingLinks, resetLinks } = await import("../identity/issuing");
 const { setStripe } = await import("@/lib/account/stripe/client");
 const { setAccountStore } = await import("@/lib/account/store");
 const { memoryAccountStore, newMemoryAccounts } = await import("../memory-store");
@@ -69,14 +69,11 @@ beforeEach(() => {
   sendOutcome.next = { sent: true, id: "vendor-1" };
   vendor = newStripeDouble();
   setStripe(stripeDouble(vendor));
-  registerSignInLinkIssuer(async () => {
-    links += 1;
-    return { issued: true, url: "https://reachkit.example/signin?t=tok", expiresAt: new Date() };
-  });
+  issuingLinks((email) => accounts.users.find((u) => u.email === email)?.id ?? null, () => (links += 1));
 });
 
 afterEach(() => {
-  registerSignInLinkIssuer(null);
+  resetLinks();
   vi.unstubAllGlobals();
 });
 

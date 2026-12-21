@@ -13,7 +13,7 @@ vi.mock("@/lib/mail/send", () => sendMock());
 
 const { sendLink } = await import("@/app/(public)/signin/actions");
 const { SIGN_IN_INITIAL, EMAIL_FIELD } = await import("@/app/(public)/signin/state");
-const { registerSignInLinkIssuer } = await import("@/lib/account/provisioning/sign-in-link");
+const { issuingLinks, resetLinks } = await import("../../account/identity/issuing");
 const { setAccountStore } = await import("@/lib/account/store");
 const { memoryAccountStore, newMemoryAccounts } = await import("../../account/memory-store");
 
@@ -78,11 +78,11 @@ beforeEach(() => {
       return store.accountByEmail(email);
     },
   });
-  registerSignInLinkIssuer(async () => ({ issued: true, url: "https://reachkit.example/signin?t=tok", expiresAt: new Date() }));
+  issuingLinks((email) => accounts.users.find((u) => u.email === email)?.id ?? null);
 });
 
 afterEach(() => {
-  registerSignInLinkIssuer(null);
+  resetLinks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
