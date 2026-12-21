@@ -66,7 +66,8 @@ const TODO = [
 const Head = (p: { id?: string; eyebrow: string; heading: React.ReactNode; lead: string }): React.JSX.Element => (
   <div className="mx-auto flex max-w-3xl flex-col items-center gap-3 text-center">
     <p className={LABEL}>{p.eyebrow}</p>
-    <h2 id={p.id} className={SECTION_HEADING}>
+    {/* A catch word's box is taller than its line; the padding holds it inside the heading. */}
+    <h2 id={p.id} className={`${SECTION_HEADING} py-1`}>
       {p.heading}
     </h2>
     <p className={`${BODY} max-w-2xl text-xl`}>{p.lead}</p>

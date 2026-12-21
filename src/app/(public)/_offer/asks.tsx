@@ -23,7 +23,7 @@ const SMALL = "text-base-content/70 text-sm";
 /** The solid edge of the block that holds the price. */
 const PRICED = `card bg-base-100 ring-primary ring-2 ${FLOAT}`;
 /** The quiet way beside a big Start; it wraps, because its label is wider than a phone. */
-export const BESIDE_START = "btn btn-lg btn-ghost h-auto min-h-12 py-2 whitespace-normal";
+export const BESIDE_START = "btn btn-lg btn-ghost h-auto min-h-12 max-w-full py-2 whitespace-normal";
 const UNKNOWN = "?";
 
 const BANDS = [
