@@ -2,10 +2,10 @@
 // results and its four details: full on `/app`, compact (and a strip on a
 // phone) above a detail. Each tile is one link to the rows it counts.
 import type React from "react";
-import Link from "next/link";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { GrowthLine, type GrowthWeek } from "@/ui/charts/GrowthLine";
 import { formatCount, formatShortDay } from "../_shell/format";
+import { IntentLink } from "../_shell/IntentLink";
 import { CARD_LIFT } from "@/ui/lift";
 import { Box, Waiting } from "../_shell/skeletons";
 import { REGION } from "./frame";
@@ -63,11 +63,11 @@ export function Tiles(p: { model: TilesModel; dates: TileDates }): React.JSX.Ele
       <ul className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4" data-frame={REGION.tiles}>
         {p.model.tiles.map((tile) => (
           <li key={tile.key} className="flex min-w-0">
-            <Link className={`${CARD} ${LIFT}`} href={TILE_HREF[tile.key]} prefetch={true} data-testid={`overview-tile-${tile.key}`}>
+            <IntentLink className={`${CARD} ${LIFT}`} href={TILE_HREF[tile.key]} data-testid={`overview-tile-${tile.key}`}>
               <TileBody tile={tile} dates={p.dates}>
                 <Trend tile={tile} dates={p.dates} />
               </TileBody>
-            </Link>
+            </IntentLink>
           </li>
         ))}
       </ul>
@@ -89,10 +89,9 @@ export function DetailTiles(p: { model: TilesModel | null; tab: TileKey }): Reac
               const Icon = ICON[tile.key];
               return (
                 <li key={tile.key} className="flex min-w-0">
-                  <Link
+                  <IntentLink
                     className={`${CARD} ${here ? "border-primary" : LIFT}`}
                     href={TILE_HREF[tile.key]}
-                    prefetch={true}
                     aria-current={here ? "page" : undefined}
                     data-testid={`overview-tile-${tile.key}`}
                   >
@@ -108,7 +107,7 @@ export function DetailTiles(p: { model: TilesModel | null; tab: TileKey }): Reac
                       <Figure tile={tile} className="text-xl leading-snug font-semibold tabular-nums" />
                       <span className={INK}>{ofLine(tile)}</span>
                     </span>
-                  </Link>
+                  </IntentLink>
                 </li>
               );
             })}
@@ -121,9 +120,9 @@ export function DetailTiles(p: { model: TilesModel | null; tab: TileKey }): Reac
 
 function BackToOverview(): React.JSX.Element {
   return (
-    <Link className="link link-hover inline-flex min-h-11 w-fit items-center text-sm" href="/app" prefetch={true}>
+    <IntentLink className="link link-hover inline-flex min-h-11 w-fit items-center text-sm" href="/app">
       {copy("chrome.back-to-overview")}
-    </Link>
+    </IntentLink>
   );
 }
 

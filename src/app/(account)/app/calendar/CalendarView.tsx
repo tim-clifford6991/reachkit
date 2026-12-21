@@ -12,7 +12,7 @@
 import type React from "react";
 import { useEffect, useSyncExternalStore } from "react";
 import { parseAsString, useQueryState } from "nuqs";
-import Link from "next/link";
+import { IntentLink } from "../_shell/IntentLink";
 import { DayPanelView } from "./DayPanelView";
 import { WeekGrid } from "./WeekGrid";
 import { WeekFoot } from "./WeekCard";
@@ -118,9 +118,9 @@ export function CalendarView(p: {
         <WeekFoot words={p.screen.head.foot} />
         {p.anyLive === true ? (
           <p className="min-w-0 text-sm">
-            <Link href="/app/pages" prefetch={true} className="link link-primary inline-flex min-h-11 items-center" data-testid="calendar-pages-link">
+            <IntentLink href="/app/pages" className="link link-primary inline-flex min-h-11 items-center" data-testid="calendar-pages-link">
               {p.words["calendar.pages.link"]}
-            </Link>
+            </IntentLink>
           </p>
         ) : null}
       </div>

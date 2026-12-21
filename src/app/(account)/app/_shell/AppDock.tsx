@@ -33,6 +33,7 @@ import {
   WAITING_ON,
   destinationOf,
 } from "./destinations";
+import { IntentLink } from "./IntentLink";
 import type { NavWords } from "./words";
 
 /** The count, once it is known — the dock's own copy of the panel's rule
@@ -69,11 +70,11 @@ export function AppDock(p: {
         const Icon = DESTINATION_ICON[destination];
         const here = destination === current;
         const carries = destination === WAITING_ON;
+        const Item = destination === "overview" ? IntentLink : Link;
         return (
-          <Link
+          <Item
             key={destination}
             href={DESTINATION_HREF[destination]}
-            prefetch={destination === "overview" ? true : "auto"}
             className={here ? "dock-active text-primary" : ""}
             aria-current={here ? "page" : undefined}
             data-testid={`shell-docklink-${destination}`}
@@ -94,7 +95,7 @@ export function AppDock(p: {
               )}
             </span>
             <span className="dock-label truncate text-(length:--t-eyebrow)">{p.words[DESTINATION_COPY_KEY[destination]]}</span>
-          </Link>
+          </Item>
         );
       })}
     </nav>

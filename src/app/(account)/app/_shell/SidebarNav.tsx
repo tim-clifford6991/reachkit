@@ -12,11 +12,10 @@
 // with a different contract (fixed to the foot of the viewport), reading
 // the same tuple.
 //
-// Links are `next/link`: Overview is prefetched in full and reused for 30 s;
-// Calendar and Settings prefetch only their loading screen, so they are read
-// fresh. The shell stays mounted. It
-// is a client component to read the pathname that marks the current
-// destination.
+// Every link prefetches its loading screen. Overview is prefetched in full on
+// hover or touch and reused for 30 s; Calendar and Settings are read fresh.
+// The shell stays mounted. It is a client component to read the pathname that
+// marks the current destination.
 //
 // SPEC §4 (2026-09-20) moves the waiting count from Plan to Overview
 // (`WAITING_ON`). The rule under it is REQ-040 c2's and is unchanged: when
@@ -35,6 +34,7 @@ import {
   WAITING_ON,
   destinationOf,
 } from "./destinations";
+import { IntentLink } from "./IntentLink";
 import type { NavWords } from "./words";
 
 /**
@@ -101,11 +101,11 @@ export function SidebarNav(p: {
           const here = destination === current;
           const word = p.words[DESTINATION_COPY_KEY[destination]];
           const carries = destination === WAITING_ON;
+          const Item = destination === "overview" ? IntentLink : Link;
           return (
             <li key={destination}>
-              <Link
+              <Item
                 href={DESTINATION_HREF[destination]}
-                prefetch={destination === "overview" ? true : "auto"}
                 // The rail's link is a 48px square — the same box for all
                 // three, so none of them reads as the odd one — with the
                 // word as its accessible name and its tooltip; the panel's
@@ -145,7 +145,7 @@ export function SidebarNav(p: {
                     />
                   </Suspense>
                 )}
-              </Link>
+              </Item>
             </li>
           );
         })}

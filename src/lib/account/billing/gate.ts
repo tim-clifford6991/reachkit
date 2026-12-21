@@ -16,6 +16,7 @@
 // publishing — all *spend money* on a `true`, and spending a departed
 // customer's money because a read failed is the worse of the two errors.
 // The failure is loud in its own way: the tick reports a degraded run.
+import { cache } from "react";
 import { billingStore } from "./store";
 
 /** THE access gate: paid through today with no outstanding invoice, or the owner's own.
@@ -37,8 +38,8 @@ async function paying(siteId: string): Promise<"active" | "inactive" | "unreadab
 export type AccessCause = "active" | "past_due" | "ended" | "unreadable";
 
 /** Only a site the gate refuses pays a second read for its cause, an outstanding invoice before a lapsed term;
- *  a store that cannot say is never taken for either. */
-export async function accessCause(siteId: string): Promise<AccessCause> {
+ *  a store that cannot say is never taken for either. Read once per request: the shell and the week both ask. */
+export const accessCause = cache(async (siteId: string): Promise<AccessCause> => {
   try {
     const gate = await paying(siteId);
     if (gate !== "inactive") return gate;
@@ -49,7 +50,7 @@ export async function accessCause(siteId: string): Promise<AccessCause> {
   } catch {
     return "unreadable";
   }
-}
+});
 
 /** Which of these sites' owners have active access right now, asked once
  *  per site through the gate above. */

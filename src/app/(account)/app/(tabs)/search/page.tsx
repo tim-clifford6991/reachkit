@@ -6,7 +6,6 @@
 // call happens on render.
 import type React from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
@@ -22,6 +21,7 @@ import { TabHead } from "../../_overview/TabHead";
 import { DetailTiles } from "../../_overview/Tiles";
 import { readTiles } from "../../_overview/tiles-provider";
 import { spare } from "../../_session/demo";
+import { IntentLink } from "../../_shell/IntentLink";
 
 /** /app/search's own `<title>` (#945). */
 export const metadata: Metadata = { title: copy("meta.app.search.title") };
@@ -36,7 +36,7 @@ function RivalsCard(p: { card: PresenceCard }): React.JSX.Element | null {
   const m = formatCount(card.of);
   const top = card.noRival ? undefined : [...card.rivals].sort((a, b) => b.count - a.count)[0];
   return (
-    <Link className={`card card-border min-w-0 bg-base-100 ${CARD_LIFT} hover:border-primary`} href="/app/rivals" prefetch={true} data-testid="google-rivals">
+    <IntentLink className={`card card-border min-w-0 bg-base-100 ${CARD_LIFT} hover:border-primary`} href="/app/rivals" data-testid="google-rivals">
       <span className="card-body min-w-0 gap-1.5 p-4 sm:p-5">
         <span className="card-title text-base">{copy("google.rivals.title")}</span>
         <span className="break-words">
@@ -47,7 +47,7 @@ function RivalsCard(p: { card: PresenceCard }): React.JSX.Element | null {
           <ArrowRight className={`size-4 ${ARROW_NUDGE}`} aria-hidden />
         </span>
       </span>
-    </Link>
+    </IntentLink>
   );
 }
 
