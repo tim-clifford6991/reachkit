@@ -4,7 +4,7 @@
 // commit's research already read for each search, at 0¢. A search
 // whose every angle fails is asked once more with its failed gates named, then keeps its angle with the fewest faults once
 // repaired, else its stored title, else its own words in Title Case: a title gate ranks and never leaves a row untitled.
-// A call that does not answer leaves each row its stored title, else its own words in Title Case.
+// A call that does not answer leaves its rows, named, to the site's next daily run.
 import { z } from "zod";
 import { withCostContext, type CostContext } from "@/lib/costs";
 import { RESEARCH } from "@/lib/config/constants";
@@ -125,8 +125,9 @@ async function angleTitles(c: CostContext, siteId: string, rows: readonly Opport
     return rejected;
   };
   const first = await ask(TASK, searches.map(shown));
+  if (first.kind === "unmeasured") return { titled: 0, unreached: searches.map((search) => search.query) };
   take(first);
-  const answered = first.kind !== "unmeasured", rejected = answered ? rejectedAfter("first") : [];
+  const rejected = rejectedAfter("first");
   if (rejected.length > 0) {
     const asked = new Map([...proposed].map(([i, angles]) => [i, angles.length]));
     take(await ask(RETRY, rejected));
@@ -136,7 +137,7 @@ async function angleTitles(c: CostContext, siteId: string, rows: readonly Opport
   for (const [i, search] of searches.entries()) {
     const read = readOpportunity(search.row).evidence;
     if (search.query.trim() === "" || (read.family !== "write" && read.family !== "earn")) continue;
-    const evidence = answered ? { ...read, lookFor: looks.get(i) ?? read.lookFor ?? [] } : read;
+    const evidence = { ...read, lookFor: looks.get(i) ?? read.lookFor ?? [] };
     const stored = (search.row.title ?? "").trim();
     // A stored claim is challenged by the best angle that neither claims nor restates its search, wherever the model ranked it.
     const unclaimed = storedFaults(stored, context(search)).includes("claim") ? repairedAngle((proposed.get(i) ?? []).filter((each) => claimsNothing(angleGates(each, context(search)))), context(search)) : null;

@@ -140,6 +140,9 @@ export async function runFirstPass(a: {
         console.warn(JSON.stringify({ event: "before_release_failed", siteId: a.siteId, detail: String(error) }));
       }
     }
+    // After the first draft, so its page keeps the title derive gave it. Never throws.
+    await (await import("./titles")).titleWeek(a.siteId, result.scanId);
+
     const released = reasonFor(result.status);
     await releaseToApp({ siteId: a.siteId, reason: released });
     // The pass is over, so no step is under way. Cleared rather than left

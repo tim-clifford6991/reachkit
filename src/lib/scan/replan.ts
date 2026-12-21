@@ -218,11 +218,9 @@ export async function dryReplan(
   return plan;
 }
 
-/** Commits and titles the week from `from`, its kept dates as the dry run kept them, unguarded: the tick calls it only for a week its dry run did not hold. */
+/** Commits the week from `from`, its kept dates as the dry run kept them, unguarded: the tick calls it only for a week its dry run did not hold. */
 export async function applyReplan(siteId: string, from: string, now: Date): Promise<number> {
-  const { length } = await planWeek(siteId, { now, from, keepDates: true });
-  await (await import("./weekly/titles")).titleWeek(siteId);
-  return length;
+  return (await planWeek(siteId, { now, from, keepDates: true })).length;
 }
 
 function weekRow(row: OpportunityRow, date: string | null, reason: PlanReason | null): WeekRow {

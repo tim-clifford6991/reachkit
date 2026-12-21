@@ -34,7 +34,7 @@ async function judgeWeekRows(a: Week): Promise<WeekRow[]> {
 }
 
 /** The week's one sequence, a Monday's and, with `first`, a new site's: its rows ranked, their own SERPs bought and
- *  their research checked, then the week committed, titled and recorded. A new site's `meanwhile` hides the queue's
+ *  their research checked, then the week committed and recorded, and a Monday's titled. A new site's `meanwhile` hides the queue's
  *  minutes and its research never holds the release: a step that fails is logged, and a row still queued is committed so. */
 export async function weekSteps(a: Week & { again?: boolean; step: PassStep; first?: { from: () => Promise<string | undefined>; meanwhile: () => Promise<unknown> } }): Promise<void> {
   const { askWeekResearch, checkWeekResearch, COLLECT } = await import("@/lib/generate/research-queue");
@@ -62,7 +62,8 @@ async function commitWeek(a: Week & { rows: readonly WeekRow[]; checks: Checks; 
     const week = await planWeek(a.siteId, { now: a.now, research: new Map(a.checks), ...(a.first === undefined ? { record: true, days: WEEK_PLAN.days } : from === undefined ? {} : { from }) });
     if (a.first === undefined || a.rows.length > 0) await recordWeek(a, week, { from: week.from, days: week.days });
   }
-  await titleWeek(a.siteId, a.scanId);
+  // A new site's week is titled after its first draft, which is written under derive's title.
+  if (a.first === undefined) await titleWeek(a.siteId, a.scanId);
 }
 
 async function recordWeek(a: { siteId: string; scanId?: string; weekStart: string; again?: boolean; rows: readonly WeekRow[]; checks: Checks }, week: readonly { opportunityId: string; plannedFor: string | null; reason: Pick<PlanReason, "research"> }[], span: { from: string; days: number }): Promise<void> {
