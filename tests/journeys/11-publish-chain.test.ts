@@ -373,6 +373,7 @@ const deliver = deliverer({ queued, jobs: { "publish/verify": publishVerify, "pu
 
 /** The hourly publish tick: a clock job, so it carries no event. */
 async function publishTick(now: Date): Promise<Outcome> {
+  vi.setSystemTime(now);
   const result = await runJob(publishRetry, { data: {}, now });
   runs.push({ job: publishRetry.id, outcome: result });
   return result;
@@ -419,21 +420,18 @@ describe("the publish chain, end to end (issue 888)", () => {
       __setVendorTransportForTesting(async () => ({ status: 422, headers: {}, body: "{}" }));
       expect(await enterReview({ draftId: DRAFT_ID, at: WRITTEN_AT })).toEqual({ kind: "entered", told: false });
       await captureMail(inbox);
-      expect(draft().state).toBe("in_review");
+      expect(draft()).toMatchObject({ state: "in_review", told: { mailed: false, unsent: "vendor" } });
       const deadline = new Date(String(draft().veto_deadline));
       expect(deadline.getTime()).toBe(WRITTEN_AT.getTime() + VETO_HOURS * HOUR);
 
       // Nothing goes out while the window is open, and the tick sends the missed mail.
-      expect(await publishTick(new Date(deadline.getTime() - HOUR))).toMatchObject({
-        outcome: "skipped",
-      });
+      expect(await publishTick(new Date(deadline.getTime() - HOUR))).toMatchObject({ outcome: "skipped" });
       expect(inbox.map((mail) => mail.to)).toEqual([[EMAIL]]);
       expect(db.rows("publications")).toEqual([]);
-      expect(draft().state).toBe("in_review");
+      expect(draft()).toMatchObject({ state: "in_review", told: { mailed: true } });
 
       // ── 2. The window runs out; the hourly tick approves and delivers.
       const publishedAt = new Date(deadline.getTime() + HOUR);
-      vi.setSystemTime(publishedAt);
       expect(await publishTick(publishedAt)).toMatchObject({ outcome: "ran" });
       expect(draft().state).toBe("published");
 
@@ -533,13 +531,20 @@ describe("the publish chain, end to end (issue 888)", () => {
     JOURNEY_TIMEOUT_MS
   );
 
+  it("a window that closes untold keeps the reason and gives the owner one line", async () => {
+    __setVendorTransportForTesting(async () => ({ status: 422, headers: {}, body: "{}" }));
+    await enterReview({ draftId: DRAFT_ID, at: WRITTEN_AT });
+    for (const hours of [1, VETO_HOURS + 1, VETO_HOURS + 2]) await publishTick(new Date(WRITTEN_AT.getTime() + hours * HOUR));
+    expect(draft()).toMatchObject({ state: "published", told: { unsent: "vendor" } });
+    expect(db.rows("ops_events").filter((row) => row.read === "mail-unsent").map((row) => row.code)).toEqual(["33333333 vendor"]);
+  });
+
   it(
     "the host moves under a live page: it is re-served and re-checked at the new address, and the old one is 404 — never 410, never broken",
     async () => {
       // A page, live at the host the site had when it published.
       await enterReview({ draftId: DRAFT_ID, at: WRITTEN_AT });
       const publishedAt = new Date(WRITTEN_AT.getTime() + (VETO_HOURS + 1) * HOUR);
-      vi.setSystemTime(publishedAt);
       await publishTick(publishedAt);
       expect(publication().live_url).toBe(`https://${FIRST_HOST}/${SLUG}`);
 

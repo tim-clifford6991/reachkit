@@ -28,7 +28,7 @@ import {
   vetoLinkPath,
 } from "@/lib/publish/publishable";
 import type { DestinationKind } from "@/lib/publish/types";
-import { sendEmail } from "../send";
+import { sendEmail, type SendResult } from "../send";
 import { pairKeyOf } from "@/lib/publish/settings/pair";
 import {
   buildDraftReady,
@@ -49,8 +49,7 @@ export type DraftReadyOutcome =
         | "already-told"
         | "not-yet-tellable"
         | "no-account"
-        | "preference-off"
-        | "mail";
+        | Extract<SendResult, { sent: false }>["reason"];
     };
 
 interface MinimalResult<T> {
@@ -167,7 +166,7 @@ export async function sendDraftReadyMail(a: {
     await recordTold(a.draftId, telling, draft.governing, at, false);
     return { sent: false, reason: "preference-off" };
   }
-  if (!result.sent) return { sent: false, reason: "mail" };
+  if (!result.sent) return { sent: false, reason: result.reason };
 
   // Recorded only after the send; see the module header.
   await recordTold(a.draftId, telling, draft.governing, at, true);
