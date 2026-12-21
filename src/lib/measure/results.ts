@@ -275,21 +275,22 @@ export function tilesOf(a: {
     const rows = v == null || v === "wordpress" ? [] : v.shownByWeek.filter((row) => row.week === closedBefore(checkAt(week)));
     return rows.length === 0 ? null : rows.reduce((sum, row) => sum + row.shown, 0);
   };
+  const unread = latest?.healthy === false;
   // Without Search Console nothing counts how often a page is shown, so the line is the figure's own.
   const googleSeries =
-    g.shown.kind === "shown" ? lineOf(g.shown.n, shownAt) : g.shown.kind === "no-console" ? seriesOf(passes, a.week, (pass) => (pass === latest ? g.on : onGoogleIn(pass, a.pages))) : null;
+    g.shown.kind === "shown" ? lineOf(unread ? null : g.shown.n, shownAt) : g.shown.kind === "no-console" ? seriesOf(passes, a.week, (pass) => (pass === latest ? g.on : onGoogleIn(pass, a.pages))) : null;
   const shownBefore = g.shown.kind === "shown" ? googleSeries?.at(-2) : null;
   const google: Tile =
     g.live === 0
       ? none("google")
       : g.unchecked === g.live
-        ? due("google")
+        ? { ...due("google"), shown: g.shown }
         : {
             key: "google",
             n: g.on,
             of: { kind: "count", m: g.live, u: g.unchecked, ...(first === null ? {} : { first }) },
             shown: g.shown,
-            change: latest?.healthy === false ? { kind: "unread" } : g.shown.kind === "shown" && shownBefore != null ? diff(g.shown.n, shownBefore) : null,
+            change: unread ? { kind: "unread" } : g.shown.kind === "shown" && shownBefore != null ? diff(g.shown.n, shownBefore) : null,
             series: googleSeries,
           };
 
