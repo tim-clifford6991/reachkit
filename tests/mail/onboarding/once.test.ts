@@ -11,6 +11,8 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 const { sendOnboardingMails } = await import("@/lib/mail/onboarding");
 const { sendWinback } = await import("@/lib/mail/retention");
+const { owedMails, sendOwedMail } = await import("@/lib/mail/unsent");
+const { MAIL_MAX_TRIES } = await import("@/lib/config/constants");
 const { __setVendorTransportForTesting } = await import("@/lib/mail/vendor/resend");
 
 let delivered: string[] = [];
@@ -36,14 +38,39 @@ beforeEach(() => {
 
 describe("onboarding mails: once per site", () => {
   it("two deliveries in turn send setup-done and connected once each", async () => {
-    expect((await sendOnboardingMails("site-1")).sent).toEqual(["setup_done_mail_sent_at", "connected_mail_sent_at"]);
-    expect((await sendOnboardingMails("site-1")).sent).toEqual([]);
+    await sendOnboardingMails("site-1");
+    await sendOnboardingMails("site-1");
     expect(delivered).toHaveLength(2);
   });
 
   it("two deliveries at once send each mail once", async () => {
     await Promise.all([sendOnboardingMails("site-1"), sendOnboardingMails("site-1")]);
     expect(delivered).toHaveLength(2);
+  });
+
+  it("each that always fails is tried to the bound by the tick, then stops with its reason and one owner line", async () => {
+    __setVendorTransportForTesting(async (payload) => (delivered.push(payload), { status: 500, headers: {}, body: "" }));
+    await sendOnboardingMails("site-1");
+    await sendOnboardingMails("site-1"); // a second trigger keeps no second try a tick
+    expect(await owedMails()).toHaveLength(1);
+    for (let tick = 0; tick < 2 * MAIL_MAX_TRIES + 5; tick += 1) for (const read of await owedMails()) await sendOwedMail(read);
+    await sendOnboardingMails("site-1");
+    const rows = db.tables.ops_events ?? [];
+    for (const mail of ["setup-done", "connected"]) {
+      expect(rows.filter((row) => row.kind === "mail_try" && row.read === `${mail}/site-1` && row.code === "vendor")).toHaveLength(MAIL_MAX_TRIES);
+    }
+    expect(rows.filter((row) => row.read === "mail-unsent").map((row) => row.code)).toEqual(["site-1 setup-done:vendor", "site-1 connected:vendor"]);
+    expect(await owedMails()).toEqual([]);
+    expect(delivered).toHaveLength(2 * MAIL_MAX_TRIES);
+  });
+
+  it("a setup-done mail that goes on a later tick brings the connected mail with it", async () => {
+    __setVendorTransportForTesting(async () => ({ status: 500, headers: {}, body: "" }));
+    await sendOnboardingMails("site-1");
+    __setVendorTransportForTesting(async (payload) => (delivered.push(payload), { status: 200, headers: {}, body: JSON.stringify({ id: "late" }) }));
+    for (const read of await owedMails()) await sendOwedMail(read);
+    expect(delivered).toHaveLength(2);
+    expect(await owedMails()).toEqual([]);
   });
 
   it("two maintenance runs at once send one win-back, and the other run is not due", async () => {

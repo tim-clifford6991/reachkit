@@ -8,7 +8,7 @@ import type { DestinationRecord } from "../store";
 
 export { checkHealth } from "./check";
 export type { HealthCheck } from "./check";
-export { breakageMailDue, sendBreakageMail } from "./breakage-mail";
+export { breakageMailDue, retryBreakageMail, sendBreakageMail } from "./breakage-mail";
 export { destinationsDueHealth } from "./due";
 export type { BreakageMail } from "./breakage-mail";
 
