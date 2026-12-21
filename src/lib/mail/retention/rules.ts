@@ -1,7 +1,6 @@
 // SPEC §8, Retention — when each touch is due, as pure functions over the rows; senders re-ask these at send time.
 //
 //   trigger          kind            due                                   stops
-//   payment failed   payment-failed  plan past_due, not mailed this spell  payment succeeds
 //   cancelled        cancellation    cancelled, not mailed since           resume
 //   (access ended)   hosting-end     `account/billing/hosting-notices.ts`  resume
 //   access +30 d     win-back        cancelled, access ended ≥ 30 d ago,   resume; never repeats
@@ -14,22 +13,15 @@ const MS_PER_DAY = 86_400_000;
 export interface RetentionAccount {
   readonly id: string;
   readonly email: string;
-  readonly planStatus: string;
   readonly paidThrough: Date;
   readonly cancelledAt: Date | null;
   readonly deletedAt: Date | null;
-  readonly paymentFailedMailedAt: Date | null;
   readonly cancellationMailedAt: Date | null;
   readonly winbackSentAt: Date | null;
 }
 
 function before(a: Date | null, b: Date): boolean {
   return a === null || a.getTime() < b.getTime();
-}
-
-export function paymentFailedDue(account: RetentionAccount): boolean {
-  if (account.deletedAt !== null) return false;
-  return account.planStatus === "past_due" && account.paymentFailedMailedAt === null;
 }
 
 export function cancellationDue(account: RetentionAccount): boolean {

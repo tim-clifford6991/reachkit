@@ -261,8 +261,8 @@ describe("the owner's own account never lapses", () => {
         expect(state.sites[0]?.hosted_serving_ends_at).toBeNull();
       }
       const account = {
-        id: "u1", email: owner_email, planStatus: "canceled", paidThrough: ended, cancelledAt: ended, deletedAt: null,
-        paymentFailedMailedAt: null, cancellationMailedAt: ended, winbackSentAt: null,
+        id: "u1", email: owner_email, paidThrough: ended, cancelledAt: ended, deletedAt: null,
+        cancellationMailedAt: ended, winbackSentAt: null,
       };
       expect(winbackDue({ account, now: NOW }), owner_email).toBe(due);
     }

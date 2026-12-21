@@ -377,7 +377,6 @@ export async function composeWaitingForAddress(): Promise<PreviewMail> {
 /** SPEC §8's retention mails (issue 641). Their lines are owner-owed, so a
  *  preview shows each `TODO(copy)` marker where a sentence will go. */
 export const RETENTION_PREVIEW_KINDS = [
-  "payment-failed",
   "cancellation",
   "win-back",
 ] as const;
@@ -389,8 +388,6 @@ export async function composeRetentionPreview(
   const email = "you@example.com";
   const mail = await (async () => {
     switch (kind) {
-      case "payment-failed":
-        return (await import("../../../src/lib/mail/templates/payment-failed")).buildPaymentFailed({ price: "€49", launch: true, at: new Date() });
       case "cancellation":
         return (await import("../../../src/lib/mail/templates/cancellation")).buildCancellation({
           accessEndsOn: "Oct 8, 2026",

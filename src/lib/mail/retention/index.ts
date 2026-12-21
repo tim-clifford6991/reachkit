@@ -1,5 +1,5 @@
-// SPEC §8, Retention — the sequence the maintenance tick runs: three triggers, each touch stopped when its condition resolves.
-// Due at send time, never queued: each send re-reads the row and re-asks `rules.ts`, so a payment or resume leaves nothing to cancel.
+// SPEC §8, Retention — the sequence the maintenance tick runs: two triggers, each touch stopped when its condition resolves.
+// Due at send time, never queued: each send re-reads the row and re-asks `rules.ts`, so a resume leaves nothing to cancel.
 // Each stamp is claimed directly before the send and given back when the mail did not leave. The hosting-end notice is `account/billing`'s.
 import { pagesOfflineOn, planOfUser } from "@/lib/account/billing";
 import { euros } from "@/lib/account/offer/launch";
@@ -7,12 +7,11 @@ import { formatMailDate } from "../blocks/format";
 import { sendOnce } from "../once";
 import { sendEmail, type SendResult } from "../send";
 import { buildCancellation } from "../templates/cancellation";
-import { buildPaymentFailed } from "../templates/payment-failed";
 import { buildWinback } from "../templates/win-back";
-import { cancellationDue, paymentFailedDue, winbackDue } from "./rules";
+import { cancellationDue, winbackDue } from "./rules";
 import { retentionStore, type AccountStamp } from "./store";
 
-export type RetentionKind = "payment-failed" | "cancellation" | "win-back";
+export type RetentionKind = "cancellation" | "win-back";
 
 export type RetentionOutcome =
   | { sent: true; kind: RetentionKind }
@@ -55,10 +54,6 @@ async function sendTouch(
 
 // ── Due queries: one per trigger, each returning subject ids ─────────────
 
-export async function accountsDuePaymentFailed(): Promise<readonly string[]> {
-  return (await retentionStore().pastDueAccounts()).filter(paymentFailedDue).map((a) => a.id);
-}
-
 export async function accountsDueCancellation(): Promise<readonly string[]> {
   return (await retentionStore().cancelledAccounts()).filter(cancellationDue).map((a) => a.id);
 }
@@ -70,22 +65,6 @@ export async function accountsDueWinback(now: Date = new Date()): Promise<readon
 }
 
 // ── Senders: re-read, re-decide, claim, send ───────────────────────
-
-export async function sendPaymentFailed(userId: string, now: Date = new Date()): Promise<RetentionOutcome> {
-  const kind = "payment-failed";
-  const store = retentionStore();
-  const account = await store.account(userId);
-  if (account === null || !paymentFailedDue(account)) return notDue(kind, userId);
-
-  // A price that could not be read is never guessed: no stamp, so the next run sends it.
-  const plan = await planOfUser(userId);
-  if (plan === null) {
-    logTouch({ kind, subjectId: userId, outcome: "price-unread" });
-    return { sent: false, kind, reason: "price-unread" };
-  }
-  const mail = buildPaymentFailed({ price: euros(plan.cents), launch: plan.launch, at: now });
-  return sendTouch({ kind, userId, column: "payment_failed_mailed_at", now }, { kind, to: account.email, event: `${userId}/${account.paidThrough.toISOString()}`, ...mail });
-}
 
 export async function sendCancellation(userId: string, now: Date = new Date()): Promise<RetentionOutcome> {
   const kind = "cancellation";

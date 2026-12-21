@@ -39,8 +39,7 @@ const NO_REASON_YET = [
   "setup-reminder",
   "account",
   "ops",
-  // SPEC §8's two retention account notices (issue #569), like `account`.
-  "payment-failed",
+  // SPEC §8's retention account notice (issue #569), like `account`.
   "cancellation",
 ] as const;
 
@@ -59,7 +58,7 @@ describe("issue #376 — S20's footer, in both bodies", () => {
     const retentionWithReason = ["win-back"];
     drawn.push(...retentionWithReason);
     const registered = Object.keys(MAIL_KINDS);
-    expect(registered).toHaveLength(15);
+    expect(registered).toHaveLength(14);
     expect([...NO_REASON_YET].sort()).toEqual(registered.filter((k) => !drawn.includes(k)).sort());
   });
 

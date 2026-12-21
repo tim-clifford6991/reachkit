@@ -4,7 +4,7 @@ import { applyEnvFixture } from "../env-fixture";
 
 applyEnvFixture();
 
-const { PRICE_EUR_CENTS, RETENTION_MAIL } = await import("../../../src/lib/config/constants");
+const { RETENTION_MAIL } = await import("../../../src/lib/config/constants");
 const { composeRetentionPreview } = await import("../preview/kinds");
 const { buildCancellation } = await import("../../../src/lib/mail/templates/cancellation");
 const { buildDraftReady } = await import("../../../src/lib/mail/templates/draft-ready");
@@ -13,8 +13,7 @@ const { renderBlocksText } = await import("../../../src/lib/mail/blocks/text");
 const { COPY } = await import("../../../src/lib/presentation/copy");
 
 describe("each changed slot is filled by its template", () => {
-  it("payment failed states the price, and win-back counts its days from the end of access", async () => {
-    expect((await composeRetentionPreview("payment-failed")).text).toContain(`Your latest €${PRICE_EUR_CENTS / 100} payment`);
+  it("win-back counts its days from the end of access", async () => {
     expect((await composeRetentionPreview("win-back")).text).toContain(
       `Sent once, ${RETENTION_MAIL.winbackAfterAccessDays} days after your access ended.`
     );
