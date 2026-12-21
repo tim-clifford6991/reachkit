@@ -175,18 +175,18 @@ export const MAIL_COPY = Object.freeze({
   "mail.account.address_moved": "Your ReachKit account now signs in with a different email address. This address can't sign in, and our mail goes to the new one.",
 
   // The `weekly` mail (owner ruling 78, 2026-11-22): what we did, Overview's tiles in their own words, this week's pages.
-  // A page is named by its search, never by a model-written title (§8, REQ-093). The subject is the first that applies of
-  // blocked, a first-ever event, pages went live, else the week; each is at most six words.
-  "mail.weekly.blocked.subject": "Your pages are waiting on you",
-  "mail.weekly.pages.subject": "{n} new pages went live",
-  "mail.weekly.pages.one.subject": "Your new page went live",
-  "mail.weekly.first-page.subject": "Your page reached Google's first page",
-  "mail.weekly.first-page.preheader": "What we did, how your pages are doing, and this week's pages.",
-  "mail.weekly.first-visit.subject": "Your pages got their first visit",
+  // A page is named by its search, never by a model-written title (§8, REQ-093). The subject is the fixed phrase and the first of
+  // blocked, a first-ever event, pages went live, else the week; at most six words, so the event takes three.
+  "mail.weekly.blocked.subject": "Your Monday check: pages need you",
+  "mail.weekly.pages.subject": "Your Monday check: {n} pages published",
+  "mail.weekly.pages.one.subject": "Your Monday check: one page published",
+  "mail.weekly.first-page.subject": "Your Monday check: Google's first page",
+  "mail.weekly.first-page.preheader": "Your page reached Google's first page. Here is your week.",
+  "mail.weekly.first-visit.subject": "Your Monday check: your first visit",
   "mail.weekly.first-visit.preheader": "Your pages had their first visit. Here is your week.",
-  "mail.weekly.first-click.subject": "First click through to your business",
+  "mail.weekly.first-click.subject": "Your Monday check: first click through",
   "mail.weekly.first-click.preheader": "A visit went on to your business. Here is your week.",
-  "mail.weekly.week.subject": "Week {week} for {business}",
+  "mail.weekly.week.subject": "Your Monday check: week {week}, {business}",
   "mail.weekly.preheader": "What we did, how your pages are doing, and this week's pages.",
   "mail.weekly.preheader.blocked": "One thing needs you before your pages can go live.",
   "mail.weekly.needsYou": "One page needs you: {page}.",
