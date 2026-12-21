@@ -20,6 +20,8 @@ export const OPS_COPY = Object.freeze({
   "ops.promise.not-measured": "not measured",
   "ops.promise.missed": "Missed {date}: {reason}",
   "ops.promise.unresearched": "Committed days with research still queued: {queued} · short: {short}",
+  "ops.unmailed.week": "These sites were measured in the week of {week}, and their Monday mail did not go out. Each shows the site and the recorded reason.",
+  "ops.unmailed.line": "{domain} · {reason}",
   "ops.visits.week": "Visits to each paying hosted site's pages for the week of {week}, counted on the pages ReachKit serves, and the clicks Search Console reports for its live pages. Robots reading a page are not visits. Anything else counted on those pages is listed under the site by its source.",
   "ops.visits.line": "{domain} · Google search visits: {google} · visits from AI apps: {ai} · Search Console clicks, last {days} days: {clicks}",
   "ops.visits.source": "Also counted, {source}: {n}",

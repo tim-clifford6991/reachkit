@@ -16,19 +16,21 @@
 // enforced behind that call; this file never writes one.
 //
 // The due list is a step of its own (#1160), and each site's pass, its
-// late answers and its telling are steps of that site's run.
+// late answers and its plan are steps of that site's run. The same tick sends each
+// measured week's Monday mail to a run of its own, once that pass has ended.
 //
 // Not in the kill switch's scope directly; the scan each due site starts
 // is stopped at its own door, inside `runWeekly`, before any spend.
 //
 // A site's first pass is a subject event too, sent once by setup with `first: true` under `first:{site}`: it measures as onboarding needs,
 // plans the first week and releases the founder, and sends no Monday mail. *Measure again* sends it once more with `again: true`.
-import { startFirstPass, startWeeklyScan, weeklyDueSites } from "@/jobs/engine";
+import { sendWeeklyMail, startFirstPass, startWeeklyScan, weeklyDueSites, weeklyMailsOwed } from "@/jobs/engine";
 import { JOB_SUBJECT_CONCURRENCY, LLM_RUN_THROTTLE } from "@/lib/config/constants";
 import { withDbLane } from "@/lib/db/rest";
 import { parseDomain } from "@/lib/scan/domain";
 import { killSwitchEngaged } from "./kill-switch";
 import { sendSubjects, settle } from "./fan-out";
+import { requiredString } from "./payload";
 import { tickHour } from "./site-clock";
 import type { JobDefinition, JobInput, Outcome } from "./types";
 
@@ -47,10 +49,11 @@ function weeklySite(input: JobInput): Promise<Outcome> {
   return withDbLane(PASS_DB_LANES, () => sitePass(laned));
 }
 
-/** One site's week, measured and told, in its own steps. */
+/** One site's week, measured and planned in its own steps, or its mail sent. */
 async function sitePass(input: JobInput): Promise<Outcome> {
   const { siteId, domain, zone, weekStart, at } = input.data;
   if (input.data.first === true) return firstPass(input);
+  if (input.data.tell === true) return tellWeek(input);
   if ([siteId, domain, zone, weekStart, at].some((field) => typeof field !== "string")) {
     throw new TypeError("weekly/refresh: a site run needs siteId, domain, zone, weekStart and at");
   }
@@ -68,6 +71,14 @@ async function sitePass(input: JobInput): Promise<Outcome> {
     ...(input.attempt === undefined ? {} : { attempt: input.attempt }),
   });
   return "degraded" in result ? { outcome: "degraded", subjectId: siteId as string, step: result.degraded } : { outcome: "ran", subjectId: siteId as string };
+}
+
+/** A measured week's Monday mail, in one step. */
+async function tellWeek(input: JobInput): Promise<Outcome> {
+  const [siteId, scanId, weekStart, zone, at] = ["siteId", "scanId", "weekStart", "zone", "at"].map((field) => requiredString(input, field)) as [string, string, string, string, string];
+  const tell = () => sendWeeklyMail({ siteId, scanId, weekStart, zone, now: new Date(at) });
+  const result = await (input.step === undefined ? tell() : input.step(`tell-${siteId}`, tell));
+  return "degraded" in result ? { outcome: "degraded", subjectId: siteId, step: result.degraded } : { outcome: "ran", subjectId: siteId };
 }
 
 /** A site's first pass. This run is outside the kill switch's scope, so the switch is read here before any spend. */
@@ -99,6 +110,11 @@ export function weekEvent(site: Awaited<ReturnType<typeof weeklyDueSites>>[numbe
   return { key: `weekly:${site.siteId}:${site.weekStart}:${tickHour(now).toISOString()}`, data: { ...site, at: now.toISOString() } };
 }
 
+/** An owed mail's event, keyed on the hour too, so one that did not go is tried again on the next tick; the row's stamp keeps it to one. */
+function mailEvent(mail: Awaited<ReturnType<typeof weeklyMailsOwed>>[number], now: Date) {
+  return { key: `monday-mail:${mail.scanId}:${tickHour(now).toISOString()}`, data: { ...mail, at: now.toISOString(), tell: true } };
+}
+
 export const weeklyRefresh: JobDefinition = {
   id: "weekly/refresh",
   trigger: { kind: "cron", cron: WEEKLY_TICK_CRON },
@@ -110,12 +126,13 @@ export const weeklyRefresh: JobDefinition = {
   ahead: "first",
   async run(input): Promise<Outcome> {
     const step = input.step;
-    // Read once outside any step, so an hour with no site due costs one invocation.
-    const found = await weeklyDueSites(input.now);
+    // Read once outside any step, so an hour with nothing due costs one invocation.
+    const [found, unmailed] = await Promise.all([weeklyDueSites(input.now), weeklyMailsOwed(input.now)]);
     const due = step === undefined || found.length === 0 ? found : await step("due", () => weeklyDueSites(input.now));
-    if (due.length === 0) return { outcome: "skipped", subjectId: null, reason: "not-due" };
+    const owed = step === undefined || unmailed.length === 0 ? unmailed : await step("mails-owed", () => weeklyMailsOwed(input.now));
+    if (due.length === 0 && owed.length === 0) return { outcome: "skipped", subjectId: null, reason: "not-due" };
 
-    const results = await sendSubjects(input, due.map((site) => weekEvent(site, input.now)), weeklySite);
+    const results = await sendSubjects(input, [...due.map((site) => weekEvent(site, input.now)), ...owed.map((mail) => mailEvent(mail, input.now))], weeklySite);
     return settle(results, null);
   },
 };

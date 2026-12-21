@@ -203,10 +203,8 @@ export function buildWeekly(a: {
   needsYou?: WeeklyNeedsYou;
   /** Named once, in the first mail after a reading found it; absent every other week. */
   blogLink?: WeeklyBlogLink;
-  /** Absent on a week that measured nothing, or only its facts there: the whole-mail line says so once, and no number is stated. */
+  /** Absent on a week that measured nothing: the whole-mail line says so once, and no number is stated. */
   did?: WeeklyDid;
-  /** The week measured nothing, whatever `did` holds: a changed fact is still told, and no measured line moves. */
-  unmeasured?: boolean;
   /** Absent where the week measured nothing or the tiles' rows could not be read. */
   results?: WeeklyResults;
   /** In date order. `unmeasured` omits the section; measured-empty states the supply's empty line, never padded. */
@@ -220,7 +218,7 @@ export function buildWeekly(a: {
   const blocked = a.needsYou !== undefined || a.connect !== undefined;
   const first = FIRSTS.find((event) => a.results?.[event] === true);
   const subject = subjectOf(blocked, first, a.did, g);
-  const measuredWeek = a.did !== undefined && a.unmeasured !== true;
+  const measuredWeek = a.did !== undefined;
   // A week that needs the customer makes their action the one solid button: Connect first, else the needs-you action.
   const solid = a.connect !== undefined ? "connect" : a.needsYou !== undefined ? "needsYou" : "overview";
   return {

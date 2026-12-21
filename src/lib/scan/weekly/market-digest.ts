@@ -4,7 +4,7 @@
 // Once: `scans.market_digest_at` is stamped on every weekly row read, only when the digest was accepted; a refusal stamps nothing and the
 // next digest retries. `running` and `failed` rows are not read; one that later finishes too small is told in a later digest.
 // The same section carries, each left out where its read fails and never holding the digest back: each paying site's daily-promise line
-// (`./promise-week`), its visits and clicks (`./visits-week`) and its untold empty days; the week's cost (`./cost-week`); the passes a health check failed on;
+// (`./promise-week`), each measured week whose Monday mail did not go out, its visits and clicks (`./visits-week`) and its untold empty days; the week's cost (`./cost-week`); the passes a health check failed on;
 // live hosted pages Google has not crawled `UNCRAWLED_AFTER_D` days after going live; and each site's market changes and how many pages used.
 import { tz } from "@date-fns/tz";
 import { addDays, format } from "date-fns";
@@ -45,6 +45,8 @@ function untyped(): MinimalClient {
 interface DigestRow {
   id: string;
   report: unknown;
+  site_id: string | null;
+  digest_sent_at: string | null;
 }
 
 interface SiteRow {
@@ -165,6 +167,20 @@ async function unhealthyBefore(weekStart: string): Promise<UnhealthyPass[] | nul
   }
 }
 
+type UnmailedWeek = NonNullable<MarketWeek["unmailed"]>;
+
+/** The week's measured passes whose Monday mail has not gone out, or `null` where there are none or they could not be read. */
+async function unmailedOf(weekStart: string, rows: readonly DigestRow[]): Promise<UnmailedWeek | null> {
+  try {
+    const { unmailedWeeks } = await import("@/lib/mail/weekly/owed");
+    const sites = await unmailedWeeks(weekStart, rows);
+    return sites.length === 0 ? null : sites;
+  } catch (error) {
+    console.warn(JSON.stringify({ event: "market_digest_unmailed_unread", error: error instanceof Error ? error.name : "unknown" }));
+    return null;
+  }
+}
+
 type UncrawledWeek = NonNullable<MarketWeek["uncrawled"]>;
 
 /** The live hosted pages Google had not crawled `UNCRAWLED_AFTER_D` days after going live, or `null` where there are
@@ -230,7 +246,7 @@ const ROWS_PER_DIGEST = 500;
  */
 export async function marketWeekSection(now: Date): Promise<WeekSection> {
   const weekStart = lastEndedMonday(now);
-  const { data, error } = await unread("id, report", weekStart).limit(ROWS_PER_DIGEST);
+  const { data, error } = await unread("id, report, site_id, digest_sent_at", weekStart).limit(ROWS_PER_DIGEST);
   if (error) throw new Error(`marketWeekSection: could not read the week's passes: ${error.message}`);
   const rows = data ?? [];
   if (rows.length === 0) return null;
@@ -249,17 +265,19 @@ export async function marketWeekSection(now: Date): Promise<WeekSection> {
   }
 
   const promise = await promiseOf(weekStart);
+  const unmailed = await unmailedOf(weekStart, rows);
   const visits = await visitsOf(weekStart);
   const untold = await untoldBefore(weekStart);
   const costs = await costBefore(weekStart);
   const unhealthy = await unhealthyBefore(weekStart);
   const uncrawled = await uncrawledAt(now);
   const changes = await changesBefore(weekStart);
-  const told = tooSmall.length > 0 || promise !== null || visits !== null || untold !== null || costs !== null || unhealthy !== null || uncrawled !== null || changes !== null;
+  const told = tooSmall.length > 0 || promise !== null || unmailed !== null || visits !== null || untold !== null || costs !== null || unhealthy !== null || uncrawled !== null || changes !== null;
   const week: MarketWeek = {
     weekStart,
     scanIds: tooSmall,
     ...(promise === null ? {} : { promise }),
+    ...(unmailed === null ? {} : { unmailed }),
     ...(visits === null ? {} : { visits }),
     ...(untold === null ? {} : { untold }),
     ...(costs === null ? {} : { costs }),
@@ -277,7 +295,7 @@ export async function marketWeekSection(now: Date): Promise<WeekSection> {
         .in("id", ids)
         .is("market_digest_at", null);
       if (stamped.error) throw new Error(`marketWeekSection: could not stamp the week: ${stamped.error.message}`);
-      console.log(JSON.stringify({ event: "market_digest", weekStart, read: ids.length, tooSmall: tooSmall.length, promiseSites: promise?.sites.length ?? 0, visitsSites: visits?.sites.length ?? 0, untold: untold?.length ?? 0, costs: costs !== null, drifting: costs?.drift?.sources.length ?? 0, unhealthy: unhealthy?.length ?? 0, uncrawled: uncrawled?.length ?? 0, changesSites: changes?.sites.length ?? 0 }));
+      console.log(JSON.stringify({ event: "market_digest", weekStart, read: ids.length, tooSmall: tooSmall.length, promiseSites: promise?.sites.length ?? 0, unmailed: unmailed?.length ?? 0, visitsSites: visits?.sites.length ?? 0, untold: untold?.length ?? 0, costs: costs !== null, drifting: costs?.drift?.sources.length ?? 0, unhealthy: unhealthy?.length ?? 0, uncrawled: uncrawled?.length ?? 0, changesSites: changes?.sites.length ?? 0 }));
     },
   };
 }

@@ -172,7 +172,7 @@ export async function finishWeekly(a: WeeklyPass, claim: WeeklyClaim, measured: 
     return { ran: true, scanId: claim.scanId, status: "failed", ...(supplyFailed ? { because: "supply_failed" as const } : {}) };
   }
 
-  if (a.rerun !== undefined) await supersedeWeek({ siteId: a.siteId, weekStart, scanId: claim.scanId, mail: a.rerun.mail });
+  if (a.rerun !== undefined) await supersedeWeek({ siteId: a.siteId, weekStart, zone, scanId: claim.scanId, mail: a.rerun.mail });
 
   // What came back, read through the one account of the week, so the parts a degraded run did not reach are named in exactly one place.
   const account = await accountForWeek({ siteId: a.siteId, weekStart, now: a.now });

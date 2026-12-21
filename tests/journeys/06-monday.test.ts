@@ -734,7 +734,7 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
 
     // The digest's lines are written, so the mail composes: the vendor is handed it once, and the week is stamped so the next tick does not tell it again.
     for (const key of DIGEST_KEYS) expect(COPY[key].trim(), key).not.toBe("");
-    const told = await sendWeeklyDigest({ siteId: SITE_ID, weekStart: "2026-08-31", now: MONDAY });
+    const told = await sendWeeklyDigest({ siteId: SITE_ID, scanId: "scan-told", weekStart: "2026-08-31", zone: ZONE, now: MONDAY });
     expect(told).toEqual({ sent: true, id: "resend-1" });
     expect(vendorSends).toBe(1);
     expect(scans.find((scan) => scan.id === "scan-told")?.digest_sent_at ?? null).not.toBeNull();

@@ -216,7 +216,7 @@ not in it is unreachable over HTTP. `src/jobs/client.ts` is the only file that n
 | `publish/execute` | event `publish/execute` | state machine → destination | ● |
 | `publish/verify` | event `publish/verify`, +24h | liveness checks on a published page | |
 | `publish/retry` | cron `0 * * * *` | claims failed pages whose retry moment has come round | ● |
-| `weekly/refresh` | cron `41 * * * *` | weekly scan per active site, gated on that site's local Monday. The tick's step is `due`; each due site is sent as `weekly/refresh/subject`, keyed `weekly:{site}:{week}:{hour}` (the tick's UTC hour, so a released week is taken again on the next tick), to its own run; an hour with no site due enters no step, (`weekly-refresh-subject`, bounded as the draft one), whose steps are `measure-…`, up to three `late-answers-…` (free reads of queued answers, #1160), `search-…` and `tell-…` | (stopped inside the run, not by the runner) |
+| `weekly/refresh` | cron `41 * * * *` | weekly scan per active site, gated on that site's local Monday. The tick's step is `due`; each due site is sent as `weekly/refresh/subject`, keyed `weekly:{site}:{week}:{hour}` (the tick's UTC hour, so a released week is taken again on the next tick), to its own run; an hour with no site due enters no step, (`weekly-refresh-subject`, bounded as the draft one), whose steps include up to three `late-answers-…` (free reads of queued answers, #1160), `search-…` and, last, `mail-owed-…`. The same tick sends each measured week with no Monday mail as its own run, keyed `monday-mail:{scan}:{hour}`, step `tell-…`; an `ops_events` row of kind `monday_mail`, code the scan id, reads `owed`, `asked` or why it was not sent | (stopped inside the run, not by the runner) |
 | `lead/nurture` | cron `26 * * * *` | retries the free first pages still owed, then advances sequences over `next_touch_at` | |
 | `account/maintenance` | cron `*/15 * * * *` | five due-work queries: a payment awaiting sign-in, a payment with no account, a hosting-end notice, a hosting stop, an account due for purge; and the page-html prune (§8) | |
 | `scan/rescore` | cron `7 * * * *` (hourly) | answers the oldest `rescore_runs` request: every stored scan and rival set scored again, dry or applied (issue 1433, "Re-scoring every stored scan" below). Steps: `claim`, then `answer-<id>`; `skipped` / `no-subject`, with no step entered, when a read-only check finds nothing asked or due | |
@@ -327,7 +327,7 @@ Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reach
   Inngest dashboard with `{siteId, domain, zone, weekStart: <the site's next local Monday,
   YYYY-MM-DD>, at: <now, ISO>, early: true, key: "weekly:<siteId>:<weekStart>:early"}`. It is that
   Monday's pass, run now: it claims next week's row, commits the days from the site's first
-  unwritten date, and sends the Monday mail. It costs that week's own budget, at most `WEEK_C`
+  unwritten date, and its mail goes on that Monday. It costs that week's own budget, at most `WEEK_C`
   59¢, and that Monday then runs nothing for the site. Send it
   at the latest about an hour before the first date's draft tick. Any other `weekStart` is refused
   `not_next_week` before spend; a second send for the same week is `already_measured` at 0¢. Never
@@ -338,7 +338,7 @@ Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reach
   skips the access check, and every other path (the Monday pass, the 08:03 write, publishing) keeps it. The owner sends
   `weekly/refresh/subject` with `{siteId, domain, zone, weekStart: <the site's current local
   Monday>, at: <now, ISO>, rerun: true, key: "weekly:<siteId>:<weekStart>:rerun:<n>"}`, a new `<n>`
-  each time (the same key twice is one run), and `mail: true` only to send the Monday mail again.
+  each time (the same key twice is one run), and `mail: true` only to send the Monday mail again, on the next hourly tick.
   It measures on a row of its own under a fresh `WEEK_C` 59¢; the week's row is replaced only when it finishes, so a failed re-run leaves
   the week as it was. The plan recommits from the first unwritten date, and `market_changes` and
   `publication_weeks` are written again. **All test sites share one day**: their
