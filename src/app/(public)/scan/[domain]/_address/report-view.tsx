@@ -391,6 +391,7 @@ export function ReportView(p: {
     readsDifferently?: boolean;
     writtenPage?: WrittenPage;
     hasLogo?: boolean;
+    site?: boolean;
   };
   offer?: Pick<NonNullable<Parameters<typeof PricingCard>[0]>, "refused" | "taken">;
 }): React.JSX.Element {
