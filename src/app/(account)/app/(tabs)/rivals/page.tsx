@@ -2,7 +2,7 @@
 // current, the head, then the twelve main searches with the site beside each competitor and who AI answers mention.
 //
 // **Every read is a stored one**: the first-page counts are `readRivals().firstPage`, the one reader the Google detail's card
-// and Settings › Market also read; the mentions are `namedOf` over the AI tile's own panel answers. No measurement, vendor
+// and Settings › Market also read; the mentions are `namedOf` over the AI panel's answers. No measurement, vendor
 // call or model call happens on render. It declares no `Surface`: the shell's layout owns the screen root.
 import type React from "react";
 import type { Metadata } from "next";
@@ -23,7 +23,7 @@ import { readTiles } from "../../_overview/tiles-provider";
 /** /app/rivals's own `<title>` (#945). */
 export const metadata: Metadata = { title: copy("meta.app.rivals.title") };
 
-/** "AI answers that mentioned each, last 4 weeks: …", over the tracked competitors and the site, most first, on the AI tile's N. */
+/** "AI answers that mentioned each, last 4 weeks: …", over the tracked competitors and the site, most first, on the panel's N. */
 function aiLine(model: RivalsModel, answers: AiAnswers | null): string | null {
   const named = namedOf(answers, model.rivals);
   if (named.of === 0) return null;

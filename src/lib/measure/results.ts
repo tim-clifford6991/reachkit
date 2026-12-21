@@ -5,7 +5,7 @@ import { PROPERTY_NEW_D } from "@/lib/config/constants";
 import { googleStateOf } from "@/lib/measure/ladder";
 import { addressOf, FIRST_PAGE_PLACES, googleRead, linkedByIn, ownPlaceIn, searchRowsFor, type PlaceReport } from "@/lib/measure/page-reading";
 import { contentOf, countedBy, standingAt, type ContentModel, type PublishedPage, type PublishedRead } from "@/lib/measure/published";
-import { classifyReferences, namesOrLinks, namesSite as textNamesSite } from "@/lib/measure/drivers";
+import { anotherCarries, classifyReferences, namesOrLinks, namesSite as textNamesSite } from "@/lib/measure/drivers";
 import { newestSet } from "@/lib/market/prompts/rate";
 import type { PromptsSection } from "@/lib/scan/report";
 import type { Visits } from "@/lib/publish/reads/visits";
@@ -99,7 +99,7 @@ export interface Tile {
   fromGoogle?: number;
   /** Visits' clicks through, which its detail states; `null` while clicks are off. */
   clicks?: number | null;
-  /** The panel answers that mentioned or linked the site; absent before the first healthy pass read one. */
+  /** `pageAnswersOf`; absent before the first healthy pass read an answer. */
   mentioned?: { k: number; n: number };
   change: TileChange | null;
   /** Oldest first; `null` is a week with no healthy pass, or on Visits and AI four weeks with no row. */
@@ -163,13 +163,18 @@ function onGoogleIn(pass: TilePass, pages: readonly TilePage[]): number | null {
   return addresses(standing(pages, at).filter((page) => page.onGoogle != null && Date.parse(page.onGoogle) <= at));
 }
 
-/** A stored answer cell names the site: the mention the AI detail's marks count (`answers-store.ts`). */
-export function namesSite(cell: unknown, domain: string): boolean {
-  const c = cell as { kind?: string; citedDomains?: readonly string[]; named?: boolean } | null;
-  return c?.kind === "answered" && (c.named === true || classifyReferences(c.citedDomains ?? [], domain).mentioned);
+/** A stored answer cell names the site or links a page of it: the mention the AI detail's marks and count read. The name is
+ *  another company's where the answer cites that company's domain and never the site's. */
+export function namesSite(cell: unknown, domain: string, siteName: string | null): boolean {
+  const c = cell as { kind?: string; citedDomains?: readonly string[]; named?: boolean; namesCustomer?: boolean; ownUrls?: readonly string[] } | null;
+  if (c?.kind !== "answered") return false;
+  if (c.namesCustomer === true || (c.ownUrls?.length ?? 0) > 0) return true;
+  if (c.named !== true) return false;
+  const cited = c.citedDomains ?? [];
+  return classifyReferences(cited, domain).cited || !anotherCarries(cited, domain, siteName);
 }
 
-/** The AI tile's line beneath: the window's answered, unbranded panel answers on AI Overview, AI Mode and ChatGPT, and those that mentioned or
+/** The Competitors view's count: the window's answered, unbranded panel answers on AI Overview, AI Mode and ChatGPT, and those that mentioned or
  *  linked the site; `named` is the sites each of those answers named or cited, which the competitors' counts read over the same N. */
 export interface AiAnswers {
   k: number;
@@ -180,8 +185,34 @@ export interface AiAnswers {
 /** A healthy pass in the AI window ending at `week`: the only weeks that count toward "asked". */
 export const inAiWindow = (pass: TilePass, week: string): boolean => pass.healthy && pass.weekStart >= weeksBefore(week, AI_WINDOW_WEEKS - 1) && pass.weekStart <= week;
 
+type QuestionRow = NonNullable<PlaceReport["pageQuestions"]>["rows"][number];
+
+/** A pass's page questions that do not name the site: one that does proves nothing. */
+function unbrandedOf(pass: TilePass, domain: string): QuestionRow[] {
+  const siteName = pass.prompts?.siteName ?? null;
+  return (pass.report.pageQuestions?.rows ?? []).filter(({ question }) => ![question.search, question.wording?.text ?? ""].some((text) => textNamesSite(text, siteName, domain)));
+}
+
+// A row stored before per-engine cells carries the AI Overview's cell alone.
+const cellsOf = (row: QuestionRow): QuestionRow["cell"][] => (row.engines.length === 0 ? [row.cell] : row.engines.map((e) => e.cell));
+
+/** The customer's AI count: the window's answers to the pages' own unbranded questions, and those that name or link the site;
+ *  `null` where no healthy pass in it read one. */
+export function pageAnswersOf(passes: readonly TilePass[], week: string, domain: string): { k: number; n: number } | null {
+  let k = 0;
+  let n = 0;
+  for (const pass of passes.filter((p) => inAiWindow(p, week))) {
+    for (const cell of unbrandedOf(pass, domain).flatMap(cellsOf)) {
+      if (cell.kind !== "answered") continue;
+      n += 1;
+      if (namesSite(cell, domain, pass.prompts?.siteName ?? null)) k += 1;
+    }
+  }
+  return n === 0 ? null : { k, n };
+}
+
 /** The pages asked over the weeks ending at `week`, those an answer linked, and those only named. */
-export function aiWindowOf(passes: readonly TilePass[], pages: readonly TilePage[], week: string, domain = ""): { asked: Set<string>; linked: Set<string>; mentioned: Set<string> } {
+export function aiWindowOf(passes: readonly TilePass[], pages: readonly TilePage[], week: string, domain: string): { asked: Set<string>; linked: Set<string>; mentioned: Set<string> } {
   const asked = new Set<string>();
   const linked = new Set<string>();
   const named = new Set<string>();
@@ -192,15 +223,14 @@ export function aiWindowOf(passes: readonly TilePass[], pages: readonly TilePage
       if (by === null) continue;
       asked.add(address);
       if (by.length > 0) linked.add(address);
-      const rows = (pass.report.pageQuestions?.rows ?? []).filter((row) => row.publicationId === page.id);
-      if (domain !== "" && rows.some((row) => [row.cell, ...row.engines.map((e) => e.cell)].some((cell) => namesSite(cell, domain)))) named.add(address);
+      if ((pass.report.pageQuestions?.rows ?? []).some((row) => row.publicationId === page.id && cellsOf(row).some((cell) => namesSite(cell, domain, pass.prompts?.siteName ?? null)))) named.add(address);
     }
   }
   return { asked, linked, mentioned: new Set([...named].filter((address) => !linked.has(address))) };
 }
 
 /** The window ending at `week`'s panel answers, over the weeks that asked its newest set; `null` where no healthy pass in it read one.
- *  A question that names the site proves nothing, so it is left out; a page's own question is that page's evidence, never the panel's. */
+ *  A question that names the site proves nothing, so it is left out; a page's own question is the customer's count (`pageAnswersOf`), never the panel's. */
 export function aiAnswersOf(passes: readonly TilePass[], week: string, domain: string): AiAnswers | null {
   let k = 0;
   const named: (readonly string[])[] = [];
@@ -225,7 +255,7 @@ export function aiAnswersOf(passes: readonly TilePass[], week: string, domain: s
   return named.length === 0 ? null : { k, n: named.length, named };
 }
 
-/** How many of the panel's answers named or cited each domain: the competitors' AI counts, on the tile's own N. */
+/** How many of the panel's answers named or cited each domain: the competitors' AI counts, on the panel's N. */
 export function namedCount(answers: AiAnswers, domain: string): number {
   return answers.named.filter((hosts) => classifyReferences(hosts, domain).cited).length;
 }
@@ -325,7 +355,7 @@ export function tilesOf(a: {
     return rows.length === 0 ? null : addresses(standing(a.pages, checkAt(week)).filter((page) => read.has(page.id)));
   };
   const aiN = v == null || v === "wordpress" ? null : addresses(standing(a.pages, t).filter((page) => v.aiRead.includes(page.id)));
-  const answers = latest === undefined ? null : aiAnswersOf(passes, latest.weekStart, a.domain);
+  const answers = latest === undefined ? null : pageAnswersOf(passes, latest.weekStart, a.domain);
   const ai: Tile =
     live === 0
       ? none("ai")
@@ -333,7 +363,7 @@ export function tilesOf(a: {
           key: "ai",
           n: aiN,
           of: v === "wordpress" ? { kind: "wordpress" } : v == null ? { kind: "unread" } : { kind: "count", m: live },
-          ...(answers === null ? {} : { mentioned: { k: answers.k, n: answers.n } }),
+          ...(answers === null ? {} : { mentioned: answers }),
           change: null,
           series: aiN === null ? null : lineOf(aiN, aiAt),
           ...(rowsBefore(a.week).length === 0 ? { later: true as const } : {}),

@@ -13,7 +13,7 @@ export interface TilesView extends TilesModel {
   pages: ContentModel;
   google: GooglePages;
   ai: AiPages | null;
-  /** The mentions beneath the AI tile, which its detail's lead states; `null` where none was read. */
+  /** The panel's answers, which the Competitors view counts; `null` where none was read. */
   answers: AiAnswers | null;
   /** The first live page's go-live, as the Pages tile counts it. */
   firstLive: Date | null;

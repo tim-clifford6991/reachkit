@@ -1,6 +1,6 @@
 // SPEC §4 (plate O3) — each live page an AI app read in 28 days (the tile's figure) or whose own question was asked: the
 // question, what the answers did with it over the window, and one mark per engine. Pure; the mentions beneath the tile
-// are `aiAnswersOf` over the panel; these rows are each page's own evidence, never in its N.
+// are `pageAnswersOf` over these questions, one that names the site left out.
 import { pageLadderOf } from "@/lib/measure/page-ladder";
 import { addressOf, type PlaceReport } from "@/lib/measure/page-reading";
 import type { PublishedPage } from "@/lib/measure/published";
@@ -91,10 +91,10 @@ const SORT: Readonly<Record<AiMark, number>> = { links: 0, mentions: 1, none: 2,
 // A row stored before per-engine cells carries the AI Overview's cell alone.
 const cellsOf = (row: Row): readonly Asked[] => (row.engines.length === 0 ? [{ engine: "ai_overview", cell: row.cell }] : (row.engines as readonly Asked[]));
 
-function markOf(cell: Cell, address: string, domain: string): AiMark {
+function markOf(cell: Cell, address: string, domain: string, siteName: string | null): AiMark {
   if (cell.kind === "unmeasured") return "unchecked";
   if (cell.kind === "answered" && (cell.ownUrls ?? []).some((url) => addressOf(url) === address)) return "links";
-  return namesSite(cell, domain) ? "mentions" : "none";
+  return namesSite(cell, domain, siteName) ? "mentions" : "none";
 }
 
 /** The AI tile's detail: one row per page the tile counts, with each engine's best mark over the window's healthy passes. */
@@ -112,7 +112,7 @@ export function aiQuestionsOf(pages: AiPages | null, passes: readonly TilePass[]
     for (const pass of inWindow) {
       for (const row of (pass.report.pageQuestions?.rows ?? []).filter((r) => r.publicationId === page.id)) {
         latest = { at: new Date(pass.at), row };
-        for (const { engine, cell } of cellsOf(row)) weeks.set(engine, [...(weeks.get(engine) ?? []), markOf(cell, page.address, domain)]);
+        for (const { engine, cell } of cellsOf(row)) weeks.set(engine, [...(weeks.get(engine) ?? []), markOf(cell, page.address, domain, pass.prompts?.siteName ?? null)]);
       }
     }
     if (latest === null) return page.mark === "unchecked" ? [{ page, wording: null, search: page.question?.search ?? page.title, lastAsked: null, marks: {}, best: "unchecked", rivals: null }] : [];

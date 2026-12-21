@@ -442,18 +442,20 @@ export interface AnswerSaid {
 
 const compact = (phrase: string): string => asciiLowerCase(phrase).replace(/[^\p{L}\p{N}]+/gu, "");
 
+/** A host that is not the site's carries its name: the domain's first label, or the site's name. */
+export function anotherCarries(hosts: readonly string[], ownDomain: string, siteName: string | null): boolean {
+  const own = hostOf(ownDomain);
+  const names = [own.split(".")[0] ?? "", siteName ?? ""].map(compact).filter((name) => name.length >= 4);
+  return hosts.map(hostOf).some((host) => host !== own && !host.endsWith(`.${own}`) && names.some((name) => compact(host).includes(name)));
+}
+
 /** A local business's name, said without its town, while another cited site carries that name: possibly another business, so not counted. */
 export function possiblyAnother(a: { text?: string; hosts: readonly string[]; ownDomain: string; siteName: string | null; town?: string }): boolean {
   // The town counts said apart from the name: "Austin Plumbery" alone does not name Austin.
   const name = a.siteName?.trim() ?? "";
   const rest = name === "" ? a.text : a.text?.replace(new RegExp(escapeForRegExp(name), "giu"), " ");
   if (a.town === undefined || a.town.trim() === "" || (rest !== undefined && says(rest, a.town))) return false;
-  const own = hostOf(a.ownDomain);
-  const names = [own.split(".")[0] ?? "", a.siteName ?? ""].map(compact).filter((name) => name.length >= 4);
-  return a.hosts.some((reference) => {
-    const host = hostOf(reference);
-    return host !== own && !host.endsWith(`.${own}`) && names.some((name) => compact(host).includes(name));
-  });
+  return anotherCarries(a.hosts, a.ownDomain, a.siteName);
 }
 
 /** BUILD §6.3. A *citation* is a reference or cited address on the site's
@@ -462,10 +464,7 @@ export function possiblyAnother(a: { text?: string; hosts: readonly string[]; ow
  *  (`g2.com/products/rippling`), or its text naming it (`namesSite`). A
  *  host merely containing the brand token is neither. A mention without a
  *  citation that `possiblyAnother` reads as another business's is not one.
- *
- *  **Exported for the AI answers tab** (SPEC §6, 2026-09-20), which draws
- *  *named* and *linked* as two marks: one implementation, so a cell on that
- *  screen and the rate inside `aiPresenceOf` never disagree. Pure, no clock. */
+ *  The AI answers tab's marks read it too. Pure, no clock. */
 export function classifyReferences(
   references: readonly string[],
   ownDomain: string,

@@ -3,7 +3,7 @@
 // 28 days or whose question was asked in the last four weeks.
 //
 // **Every read is a stored one, and the tile's own**: the lead states the
-// tile's figure and the mentions beneath it (`aiAnswersOf`). No measurement,
+// tile's figure and the mentions beneath it (`pageAnswersOf`). No measurement,
 // vendor call or model call happens on render.
 //
 // **It declares no `Surface`**: the shell's own layout owns this route's
@@ -35,7 +35,7 @@ export default async function AiAnswersTabPage(p: { searchParams: Promise<Record
       <TabHead
         title={copy("overview.tile.ai-answers.label")}
         testId="ai-answers"
-        lead={aiLead(tiles.tiles.find((tile) => tile.key === "ai"), tiles.answers)}
+        lead={aiLead(tiles.tiles.find((tile) => tile.key === "ai"))}
         measured={
           shown?.checkedAt == null ? null : (
             <p className="text-base-content/70" data-testid="ai-answers-measured">
