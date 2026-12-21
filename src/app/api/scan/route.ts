@@ -286,7 +286,11 @@ export async function POST(request: Request): Promise<Response> {
   // (`GET /api/scan/{scanId}/progress`), which replays the stages this
   // pass publishes as it runs. Its own two ceilings bound the pass and
   // `maxDuration` bounds the invocation it runs in; nothing here does.
-  if (claim.claimed) startPipeline(parsed.domain, claim.scanId, requestStartedAt);
+  if (claim.claimed) {
+    startPipeline(parsed.domain, claim.scanId, requestStartedAt);
+    // The scanning screen may have asked for the logo before the claim, and that 404 is cached.
+    invalidateReportOnly(parsed.domain);
+  }
 
   // The press says why it refused, so no page has to ask admission before the press.
   const refused = claim.claimed ? null : pressRefusalOf(claim.refusal, new Date());
