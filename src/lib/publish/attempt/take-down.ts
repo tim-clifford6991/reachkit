@@ -1,11 +1,11 @@
 // SPEC §7 — the customer takes one live page down, and puts it back within `TAKE_DOWN.PUT_BACK_DAYS`.
-// Take down is `unpublish()` with the customer as actor and reason `take_down`, for every live version at the address,
-// since a refresh leaves older ones live beside it. Setting `unpublished_at` is what makes the hosted row answer 410
+// Take down is `unpublish()` with the customer as actor and reason `take_down`, for the one live version at the address
+// (a newer version replaces the one before it as it goes live). Setting `unpublished_at` is what makes the hosted row answer 410
 // and drops it from the sitemap, feed and links; a WordPress post returns to draft, and a failed write re-checks health.
 // Its topic is dropped for good and an unsent refresh of the address is stopped: the system never puts the page back.
 // Put back is §9's `unpublished → published`: the customer only, after their own take-down, hosted only, since
 // re-publishing a WordPress post is a call ADR-084 decision 1 keeps out of that client. The destination is asked first,
-// then each row's `unpublished_at` is cleared and each draft takes the edge. No row is deleted and no text edited (ADR-080).
+// then the row's `unpublished_at` is cleared and its draft takes the edge. No row is deleted and no text edited (ADR-080).
 import { after } from "next/server";
 import { publishDb } from "../db";
 import { adapterFor as defaultAdapterFor, destinationOf, withConfig } from "../destinations";
@@ -21,8 +21,8 @@ import type {
   RestoreResult,
   State,
   UnpublishOutcome,
-  UnpublishResult,
 } from "../types";
+import { REPLACED } from "../destinations/hosted/moved";
 import { PUBLICATION_COLUMNS, unpublish, type PublicationRow } from "./unpublish";
 
 export interface TakeDownDeps {
@@ -46,30 +46,28 @@ export async function takeDown(a: { draftId: string; userId: string; at?: Date; 
   const row = drafted.find(isLive) ?? drafted.find((each) => each.published_at !== null && each.live_url !== null);
   if (row === undefined || row.live_url === null) return { ok: false, refused: "not_live" };
 
-  const versions = (await publicationsAt(row.site_id, row.live_url)).filter(isLive);
-  if (versions.length === 0) return { ok: false, refused: "not_live" };
-  const results: UnpublishResult[] = [];
-  for (const version of versions) {
-    const own = { draftId: version.draft_id, publicationId: version.id, by, at, reason: TAKE_DOWN_REASON, announceAddress: false };
-    results.push(await unpublish({ ...own, ...(a.deps?.adapterFor === undefined ? {} : { adapterFor: a.deps.adapterFor }) }));
-  }
-  if (results.some((result) => !result.ok || result.outcome === "unreachable")) {
-    await recheckHealthOf(row.site_id, row.destination, a.deps);
-  }
-  const down = versions.filter((_, index) => results[index]?.ok === true).map((version) => version.draft_id);
-  if (down.length === 0) return { ok: false, refused: "failed" };
+  const atAddress = await publicationsAt(row.site_id, row.live_url);
+  const live = atAddress.find(isLive);
+  if (live === undefined) return { ok: false, refused: "not_live" };
+  const own = { draftId: live.draft_id, publicationId: live.id, by, at, reason: TAKE_DOWN_REASON, announceAddress: false };
+  const result = await unpublish({ ...own, ...(a.deps?.adapterFor === undefined ? {} : { adapterFor: a.deps.adapterFor }) });
+  if (!result.ok || result.outcome === "unreachable") await recheckHealthOf(row.site_id, row.destination, a.deps);
+  if (!result.ok) return { ok: false, refused: "failed" };
   if (row.destination === "hosted") await announceAfterResponse(row.site_id, row.live_url, a.deps?.announce);
 
   // After the move, never undoing it: the page is down whether or not these rows are written.
   try {
-    const own = await opportunitiesOf(down);
-    await stopRefreshesOf(row.site_id, row.live_url, own, by, at);
-    await dropTopics(own);
+    // The versions it replaced are the same page: their drafts stop with it, and every version's topic is dropped.
+    const replaced = atAddress.filter((each) => each.unpublish_outcome === REPLACED).map((each) => each.draft_id);
+    const stillPublished = (await draftsOf(replaced)).filter((each) => each.state === "published");
+    for (const each of stillPublished) await transition(each.id, "unpublished", by, { at, reason: TAKE_DOWN_REASON });
+    const topics = await opportunitiesOf([live.draft_id, ...replaced]);
+    await stopRefreshesOf(row.site_id, row.live_url, topics, by, at);
+    await dropTopics(topics);
   } catch (error) {
     console.log(JSON.stringify({ event: "take_down_settle_failed", draftId: a.draftId, because: String(error) }));
   }
-  // Down only when every version is: one still live still answers at the address.
-  return down.length === versions.length ? { ok: true } : { ok: false, refused: "failed" };
+  return { ok: true };
 }
 
 export async function putBack(a: { draftId: string; userId: string; at?: Date; deps?: TakeDownDeps }): Promise<PutBackResult> {
@@ -87,12 +85,12 @@ export async function putBack(a: { draftId: string; userId: string; at?: Date; d
   );
   if (row === undefined || row.live_url === null) return { ok: false, refused: "not_open" };
 
-  // The versions the one take-down took down, at the same instant.
+  // The newest version the one take-down took down, at the same instant: one live version per address.
   const atAddress = await publicationsAt(row.site_id, row.live_url);
   if (atAddress.some(isLive)) return { ok: false, refused: "address_taken" };
-  const taken = atAddress.filter(
-    (each) => each.unpublished_at !== null && Date.parse(each.unpublished_at) === Date.parse(row.unpublished_at!)
-  );
+  const taken = atAddress
+    .filter((each) => each.unpublished_at !== null && Date.parse(each.unpublished_at) === Date.parse(row.unpublished_at!))
+    .slice(0, 1);
   const open = new Set(
     (await draftsOf(taken.map((each) => each.draft_id)))
       .filter((each) => each.state === "unpublished" && canPutBack(each.transitions, at))

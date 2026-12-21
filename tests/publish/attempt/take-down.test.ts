@@ -13,6 +13,7 @@ import type { DestinationAdapter, DestinationKind, RestoreResult, TransitionReco
 const AT = new Date("2026-10-18T12:00:00.000Z");
 const DAY = 86_400_000;
 const URL_A = "https://blog.c.example/a";
+const REPLACED_AT = "2026-10-01T09:00:00.000Z";
 
 function adapter(kind: DestinationKind, unpublished: UnpublishResult, restored: RestoreResult = { ok: true }) {
   const calls = { unpublish: [] as string[], restore: [] as string[] };
@@ -67,7 +68,7 @@ function seed(kind: DestinationKind = "hosted"): void {
   db.seed("destinations", [
     { id: "dest-1", site_id: "s1", kind, health: "ok", config: null, hostname: "blog.c.example", hostname_state: "live", deleted_at: null },
   ]);
-  // The page and an older version a refresh replaced, both live at A; a
+  // The page at A and the older version it replaced as it went live; a
   // second page at B; and a refresh of A written and not yet out.
   db.seed("drafts", [
     draft("d-new", { opportunity_id: "o-refresh-done" }),
@@ -77,7 +78,7 @@ function seed(kind: DestinationKind = "hosted"): void {
   ]);
   db.seed("publications", [
     publication("p-new", "d-new", { destination: kind, published_at: "2026-10-01T09:00:00.000Z", remote_id: "77" }),
-    publication("p-old", "d-old", { destination: kind, remote_id: "77" }),
+    publication("p-old", "d-old", { destination: kind, remote_id: "77", unpublished_at: REPLACED_AT, unpublish_outcome: "replaced" }),
     publication("p-other", "d-other", { destination: kind, live_url: "https://blog.c.example/b" }),
   ]);
   db.seed("opportunities", [
@@ -94,8 +95,8 @@ const moves = (id: string) => draftRow(id).transitions as TransitionRecord[];
 
 beforeEach(() => seed());
 
-describe("take down: every live version at the address, through unpublish() as the customer", () => {
-  it("hosted: both versions leave the live set, no row is deleted, the address is announced once", async () => {
+describe("take down: the live version at the address, through unpublish() as the customer", () => {
+  it("hosted: the live version leaves the live set and the one it replaced stops with it, no row is deleted, the address is announced once", async () => {
     const hosted = adapter("hosted", { ok: true, outcome: "removed" });
     const sent: string[] = [];
     const result = await takeDown({
@@ -108,7 +109,7 @@ describe("take down: every live version at the address, through unpublish() as t
     expect(result).toEqual({ ok: true });
     expect(db.rows("publications")).toHaveLength(3);
     expect(pub("p-new").unpublished_at).toBe(AT.toISOString());
-    expect(pub("p-old").unpublished_at).toBe(AT.toISOString());
+    expect(pub("p-old")).toMatchObject({ unpublished_at: REPLACED_AT, unpublish_outcome: "replaced" });
     expect(pub("p-other").unpublished_at).toBeNull();
     for (const id of ["d-new", "d-old"]) {
       expect(draftRow(id).state).toBe("unpublished");
@@ -130,17 +131,17 @@ describe("take down: every live version at the address, through unpublish() as t
     const checked: string[] = [];
     const wp = adapter("wordpress", { ok: true, outcome: "unreachable", retryOffered: true });
     await takeDown({ draftId: "d-new", userId: "u1", at: AT, deps: { adapterFor: wp.adapterFor, recheckHealth: async (id) => void checked.push(id) } });
-    expect(wp.calls.unpublish).toEqual(["p-new", "p-old"]);
+    expect(wp.calls.unpublish).toEqual(["p-new"]);
     expect(checked).toEqual(["dest-1"]);
   });
 
   it("a page that is not live is refused and nothing is written", async () => {
     expect(await takeDown({ draftId: "d-pending", userId: "u1", at: AT })).toEqual({ ok: false, refused: "not_live" });
-    expect(db.rows("publications").every((row) => row.unpublished_at === null)).toBe(true);
+    expect(db.rows("publications").filter((row) => row.unpublished_at !== null).map((row) => row.id)).toEqual(["p-old"]);
   });
 });
 
-describe("put back: the same versions at the same address, through the state machine, for 7 days", () => {
+describe("put back: the same version at the same address, through the state machine, for 7 days", () => {
   async function takenDownAt(at: Date, kind: DestinationKind = "hosted"): Promise<ReturnType<typeof adapter>> {
     seed(kind);
     const destination = adapter(kind, kind === "hosted" ? { ok: true, outcome: "removed" } : { ok: true, outcome: "returned_to_draft" });
@@ -148,17 +149,17 @@ describe("put back: the same versions at the same address, through the state mac
     return destination;
   }
 
-  it("six days later: both rows are live again and both drafts take unpublished → published", async () => {
+  it("six days later: the version taken down is live again and its draft takes unpublished → published; the one it replaced stays down", async () => {
     const hosted = await takenDownAt(new Date(AT.getTime() - 6 * DAY));
     const result = await putBack({ draftId: "d-new", userId: "u1", at: AT, deps: { adapterFor: hosted.adapterFor, announce: async () => ({ ok: true, status: 200 }) as never } });
 
     expect(result).toEqual({ ok: true });
     expect(db.rows("publications").map((row) => row.id).sort()).toEqual(["p-new", "p-old", "p-other"]);
-    for (const [p, d] of [["p-new", "d-new"], ["p-old", "d-old"]] as const) {
-      expect(pub(p)).toMatchObject({ unpublished_at: null, unpublish_outcome: null, live_url: URL_A });
-      expect(draftRow(d).state).toBe("published");
-      expect(moves(d).map((move) => move.reason)).toEqual(["take_down", "put_back"]);
-    }
+    expect(pub("p-new")).toMatchObject({ unpublished_at: null, unpublish_outcome: null, live_url: URL_A });
+    expect(draftRow("d-new").state).toBe("published");
+    expect(moves("d-new").map((move) => move.reason)).toEqual(["take_down", "put_back"]);
+    expect(pub("p-old")).toMatchObject({ unpublished_at: REPLACED_AT, unpublish_outcome: "replaced" });
+    expect(draftRow("d-old").state).toBe("unpublished");
     expect(opportunity("o-write")).toMatchObject({ status: "dismissed", stopped: true });
   });
 

@@ -10,6 +10,7 @@ import { publishDb } from "../db";
 import { adapterFor as defaultAdapterFor, withConfig } from "../destinations";
 import { NoConfigError } from "../destinations/config";
 import { hostedAddressesNow, storedAddressesNow } from "../destinations/hosted/store";
+import { REPLACED, slugOf } from "../destinations/hosted/moved";
 import type { GuardDeps } from "../machine";
 import { transition } from "../machine";
 import type {
@@ -121,10 +122,14 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
 
   const publishedAt = at;
   const liveUrl = result.liveUrl ?? null;
+  // A metadata fix is not a version of the page's content, so it replaces none.
+  const replaced = liveUrl === null || page.metadataOnly !== undefined ? [] : await versionsReplaced(claimed.publicationId, a.destination, liveUrl);
   const recorded = await publishDb()
     .from<{ id: string }>("publications")
     .update({
       delivery_state: "delivered",
+      // The address's Google reading is the new version's until the next weekly pass reads it.
+      ...(replaced[0]?.search_reading == null ? {} : { search_reading: replaced[0].search_reading }),
       published_at: publishedAt.toISOString(),
       live_url: liveUrl,
       remote_id: result.remoteId ?? null,
@@ -143,6 +148,14 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
     .eq("id", claimed.publicationId);
   // Never published without its address and remote id: a retryable failure, and the retry's idempotency key reconciles.
   if (recorded.error !== null) return failWith(a, claimed.publicationId, claimed.attemptNo, "network", at);
+  // One live version per address: the ones this replaces stop being live the moment it is, and no row is deleted.
+  if (replaced.length > 0) {
+    const stamped = await publishDb()
+      .from<{ id: string }>("publications")
+      .update({ unpublished_at: publishedAt.toISOString(), unpublish_outcome: REPLACED })
+      .in("id", replaced.map((row) => row.id));
+    if (stamped.error !== null) console.log(JSON.stringify({ event: "publish_replace_unwritten", draftId: a.draftId, message: stamped.error.message }));
+  }
 
   await transition(a.draftId, "published", a.by, {
     at,
@@ -224,6 +237,22 @@ async function failWith(
   });
 
   return { ok: false, reason, retryable: isRetryable(reason), attemptNo };
+}
+
+/** The other live versions of this site and destination at `liveUrl`'s slug, newest first: the edge serves by slug. */
+async function versionsReplaced(publicationId: string, destination: DestinationKind, liveUrl: string): Promise<{ id: string; search_reading: unknown }[]> {
+  const own = await readOutcome(publicationId);
+  if (own === null) return [];
+  const { data } = await publishDb()
+    .from<{ id: string; live_url: string | null; search_reading: unknown }>("publications")
+    .select("id, live_url, search_reading")
+    .eq("site_id", own.site_id)
+    .eq("destination", destination)
+    .neq("id", publicationId)
+    .not("published_at", "is", null)
+    .is("unpublished_at", null)
+    .order("published_at", { ascending: false });
+  return (data ?? []).filter((row) => row.live_url !== null && slugOf(row.live_url) === slugOf(liveUrl));
 }
 
 interface OutcomeRow {

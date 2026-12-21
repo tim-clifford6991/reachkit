@@ -17,6 +17,9 @@ export interface AddressRow {
   merged_into?: string | null;
 }
 
+/** `publications.unpublish_outcome` of a version a newer one at its address replaced as it went live; never a stop. */
+export const REPLACED = "replaced";
+
 /** What one address on a site's host is: serving a page now, moved to
  *  another address, retired from serving one, or neither. */
 export type HostedAddressState = "live" | "moved" | "retired" | "none";
