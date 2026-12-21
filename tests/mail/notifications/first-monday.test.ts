@@ -1,6 +1,6 @@
 // D3 (docs/SPEC.md §8 Page-ready until the first Monday mail): the page-ready mail is on until the
 // customer's first Monday mail is sent, then off — unless they chose.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../env-fixture";
 import { fakeDb, type Row } from "../../publish/harness";
 import * as f from "../fixtures";
@@ -12,6 +12,15 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 const { sendEmail } = await import("../../../src/lib/mail/send");
 const { readNotifyPrefs } = await import("../../../src/lib/mail/notifications");
+const { startWeeklyScan } = await import("../../../src/jobs/engine");
+const { weeklyRefresh } = await import("../../../src/jobs/weekly-refresh");
+const { mailOwed } = await import("../../../src/lib/mail/weekly/owed");
+const { marketWeekSection } = await import("../../../src/lib/scan/weekly/market-digest");
+const { supersedeWeek } = await import("../../../src/lib/scan/weekly/store");
+const { setBillingStore, supabaseBillingStore } = await import("../../../src/lib/account/billing");
+const { payingStore } = await import("../../account/billing/memory-store");
+const { setOpportunityStore } = await import("../../../src/lib/opportunities");
+const { memoryStore, newMemoryState } = await import("../../opportunities/memory-store");
 const { __setVendorTransportForTesting } = await import("../../../src/lib/mail/vendor/resend");
 
 const USER = "1b1f5c2e-0000-4000-8000-000000000001";
@@ -72,5 +81,99 @@ describe("D3 — the page-ready mail by default", () => {
     await expect(
       sendEmail({ event: "e", kind: "published", to: "dana@example.com", userId: USER, subject: f.HEADING_KEY, blocks: [f.HEADING] })
     ).resolves.toEqual({ sent: true, id: "vendor-1" });
+  });
+});
+
+// The Monday mail's sweep (docs/SPEC.md §8): a measured week is mailed once by the hourly tick, or stores why not.
+describe("the Monday mail's sweep", () => {
+  const [siteId, zone, weekStart] = ["s1", "Pacific/Auckland", "2026-12-21"];
+  /** Monday 08:41 in Auckland, which is still Sunday in UTC; `hours` ticks later. */
+  const tickAt = (hours = 0) => new Date(Date.parse("2026-12-20T19:41:00Z") + hours * 3_600_000);
+  const MEASURED = "2026-12-20T18:50:00.000Z";
+  const row = (more: Row = {}): Row => ({ id: "w1", site_id: siteId, tier: "weekly", week_start: weekStart, status: "done", finished_at: MEASURED, digest_sent_at: null, market_digest_at: null, report: null, ...more });
+  const tick = (hours = 0) => weeklyRefresh.run({ data: {}, now: tickAt(hours) });
+  const stands = (scanId = "w1") => db.rows("ops_events").filter((e) => e.kind === "monday_mail" && e.code === scanId).map((e) => e.read);
+  let sent = 0;
+
+  beforeEach(() => {
+    db.reset();
+    // The double's ids sort as text, so they start at one width.
+    while (db.rows("spent").length < 100) (db.client as { from(t: string): { insert(v: Row): unknown } }).from("spent").insert({});
+    db.seed("users", [{ id: "u1", email: "dana@example.com", name: "Dana", notify: {} }]);
+    db.seed("sites", [{ id: siteId, user_id: "u1", domain: "bakery.example", timezone: zone, created_at: "2026-11-01T00:00:00Z" }]);
+    db.seed("scans", [row()]);
+    setBillingStore(payingStore());
+    setOpportunityStore(memoryStore(newMemoryState({ now: tickAt() })));
+    sent = 0;
+    __setVendorTransportForTesting(async () => ({ status: 200, headers: {}, body: JSON.stringify({ id: `m${++sent}` }) }));
+  });
+  afterAll(() => {
+    setOpportunityStore(null);
+    setBillingStore(null);
+  });
+
+  it("a week whose pass dies after it was measured is mailed by the next tick, once", async () => {
+    const measured: Record<string, unknown> = { claim: { scanId: "w1", weekStart, zone }, scan: { status: "done" }, supply: { ran: true, scanId: "w1", status: "done" } };
+    const step = async <T,>(name: string, body: () => Promise<T>): Promise<T> => {
+      if (name.startsWith("mail-owed")) return body();
+      const answer = measured[name.split("-")[0]!];
+      if (answer === undefined) throw new Error("out of retries");
+      return answer as T;
+    };
+    await tick();
+    expect(sent, "the pass is still planning the week").toBe(0);
+    await expect(startWeeklyScan({ siteId, domain: "bakery.example", zone, weekStart, now: tickAt(), step })).rejects.toThrow("out of retries");
+    await tick(1);
+    await tick(2);
+    expect(sent).toBe(1);
+    // A pass that vanished without a word is mailed too, once it cannot still be running.
+    db.seed("scans", [row({ id: "w2" })]);
+    await tick(1);
+    expect(sent).toBe(1);
+    await tick(3);
+    expect(sent).toBe(2);
+  });
+
+  it("a failed first try sends nothing, and the retake's mail is the measured one", async () => {
+    const { owedMails, sendOwedMail } = await import("../../../src/lib/mail/weekly/owed");
+    const sweep = async (hours: number) => { for (const mail of await owedMails(tickAt(hours))) await sendOwedMail({ ...mail, now: tickAt(hours) }); };
+    db.seed("scans", [row({ status: "failed" })]);
+    await sweep(0);
+    expect([sent, stands(), await owedMails(tickAt(1))]).toEqual([0, ["not-measured"], []]);
+    Object.assign(db.rows("scans")[0]!, { status: "done", finished_at: tickAt(1).toISOString() });
+    await sweep(1);
+    expect(sent, "the retake is still planning the week").toBe(0);
+    await mailOwed({ siteId, scanId: "w1", asked: false });
+    await sweep(2);
+    expect([sent, db.rows("scans")[0]!.digest_sent_at]).toEqual([1, tickAt(2).toISOString()]);
+  });
+
+  it("a re-run with mail off leaves an unmailed week to the tick, and never a second mail", async () => {
+    for (const [stamp, mails] of [["2026-12-18T09:00:00.000Z", 1], ["2026-12-20T19:00:00.000Z", 0]] as const) {
+      sent = 0;
+      db.seed("scans", [row({ digest_sent_at: stamp }), row({ id: "r1", week_start: null })]);
+      await supersedeWeek({ siteId, weekStart, zone, scanId: "r1", mail: false });
+      expect(db.rows("scans")[1]!.digest_sent_at).toBe(mails === 1 ? null : stamp);
+      await mailOwed({ siteId, scanId: "r1", asked: false });
+      await tick(1);
+      await tick(2);
+      expect(sent).toBe(mails);
+    }
+  });
+
+  it("each skip stores its reason, and the owner's digest names the site", async () => {
+    const skips: [string, () => void][] = [
+      ["switched-off", () => Object.assign(db.rows("users")[0]!, { notify: { weekly: false } })],
+      ["no-account", () => db.seed("users", [])],
+      ["access-ended", () => setBillingStore(payingStore(() => false, supabaseBillingStore()))],
+    ];
+    for (const [reason, skip] of skips) {
+      db.seed("users", [{ id: "u1", email: "dana@example.com", name: "Dana", notify: {} }]);
+      await mailOwed({ siteId, scanId: "w1", asked: false });
+      skip();
+      await tick(1).catch((error: unknown) => { throw new Error(`${reason}: ${String(error)}`); });
+      expect([sent, stands()]).toEqual([0, [reason]]);
+      expect((await marketWeekSection(new Date("2026-12-23T07:00:00Z")))?.week?.unmailed).toEqual([{ domain: "bakery.example", reason }]);
+    }
   });
 });

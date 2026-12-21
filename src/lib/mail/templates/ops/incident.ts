@@ -76,6 +76,8 @@ export interface MarketWeek {
       low: boolean;
     }[];
   };
+  // The week's measured sites whose Monday mail did not go out, each with its stored reason.
+  unmailed?: readonly { domain: string; reason: string }[];
   // Each paying hosted site's visits by source over the week (`null`: not measured) and its live pages' Search Console clicks.
   visits?: { weekStart: string; sites: readonly { domain: string; visits: readonly { source: string; visits: number }[] | null; clicks: number | null }[] };
   // Each site's market changes its week's pass recorded, and how many of them that week's drafts use.
@@ -121,6 +123,7 @@ const HEALTH_WEEK = "mail.ops.incident.health-week" satisfies CopyKey;
 const UNTOLD_WEEK = "mail.ops.incident.untold-days-week" satisfies CopyKey;
 const DRIFT_WEEK = "ops.cost-drift.week" satisfies CopyKey;
 const UNCRAWLED_WEEK = "ops.uncrawled.week" satisfies CopyKey;
+const UNMAILED_WEEK = "ops.unmailed.week" satisfies CopyKey;
 const VISITS_WEEK = "ops.visits.week" satisfies CopyKey;
 const VISITS_SOURCE = "ops.visits.source" satisfies CopyKey;
 const CHANGES_WEEK = "ops.changes.week" satisfies CopyKey;
@@ -332,6 +335,10 @@ function weekBlocks(incident: MarketWeek): MailBlock[] {
     for (const [label, group] of [["ops.promise.low", sites.filter((site) => site.low)], ["ops.promise.held", sites.filter((site) => !site.low)]] as const) {
       if (group.length > 0) blocks.push({ block: "list", label, items: measured(group.map(promiseRow), new Date(`${closedDate(weekStart)}T00:00:00Z`)), emptyLine: "ops.promise.not-measured" });
     }
+  }
+  if (incident.unmailed !== undefined) {
+    const rows = incident.unmailed.map((site): ListRow => ({ label: "ops.unmailed.line", vars: { domain: closedDomain(site.domain), reason: closedReason(site.reason) } }));
+    blocks.push({ block: "paragraph", text: UNMAILED_WEEK, vars: { week: closedDate(incident.weekStart) } }, { block: "list", items: measured(rows, new Date(`${closedDate(incident.weekStart)}T00:00:00Z`)), emptyLine: "ops.promise.not-measured" });
   }
   if (incident.visits !== undefined) {
     blocks.push({ block: "paragraph", text: VISITS_WEEK, vars: { week: closedDate(incident.visits.weekStart) } }, { block: "list", items: measured(incident.visits.sites.map(visitsRow), new Date(`${closedDate(incident.visits.weekStart)}T00:00:00Z`)), emptyLine: "ops.promise.not-measured" });

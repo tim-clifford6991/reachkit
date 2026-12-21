@@ -115,6 +115,11 @@ export function weekStartInstant(a: { weekStart: string; zone: string }): Date {
   return new Date(+new TZDate(year, month - 1, day, a.zone));
 }
 
+/** Whether `stamp` is the week's own Monday mail: one from before the week began told an earlier week. */
+export function mailedInWeek(stamp: string | null, week: { weekStart: string; zone: string }): boolean {
+  return stamp !== null && Date.parse(stamp) >= +weekStartInstant(week);
+}
+
 /**
  * The next moment a weekly measurement is due for this zone: the site's
  * own Monday at `WEEKLY_DUE_HOUR_LOCAL`, this week if that hour has not

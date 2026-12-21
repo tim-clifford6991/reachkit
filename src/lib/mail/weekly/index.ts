@@ -1,14 +1,14 @@
 // BUILD §12, §11 — the occasion of the Monday digest, once per `(site_id, week_start)`, stamped as `scans.digest_sent_at` on the week's row.
-// Claimed directly before the send and given back on a refusal. A measured week is never offered again, so a refusal the customer did not choose is told to the owner.
-// An unmeasured week still sends, saying so, with the next due date (SPEC §8). No row means no key, so nothing is sent, nor for `not_owed`
-// (access ended). A partial week names the sections it missed (REQ-064 c4).
+// Claimed directly before the send and given back on a refusal, which `./owed` stores and offers again. Only a measured week is mailed;
+// a partial one names the sections it missed (REQ-064 c4).
 // Composed from stored figures, never re-measured, so the mail reports the week it announces.
 import { dbAdmin } from "@/lib/db";
 import { env } from "@/lib/config/env";
 import type { Example } from "@/lib/fact-changes/stop";
+import { accessCause } from "@/lib/account/billing";
 import { PAGES_LANDING_PATH } from "@/lib/account/identity/addresses";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
-import { unmeasured, measured, type Measured } from "@/lib/measure/measured";
+import { measured, type Measured } from "@/lib/measure/measured";
 import { readPublishedPages } from "@/lib/measure/published-store";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { readStoredLocale } from "@/lib/locale/site";
@@ -26,11 +26,10 @@ import { heldPages, isPublishingOn } from "@/lib/publish/switch";
 import { pauseTokenFor } from "@/lib/publish/switch/pause-link";
 import { readPublishingSettings } from "@/lib/publish/settings/settings";
 import { accountForWeek, weekStartFor, type UnmeasuredPart } from "@/lib/scan/weekly";
-import { localDay } from "@/lib/scan/weekly/week";
+import { localDay, mailedInWeek } from "@/lib/scan/weekly/week";
 import { formatMailClock, formatMailDayMonth } from "../blocks/format";
 import { unsubscribeTokenFor } from "../notifications/unsubscribe";
 import type { MeasurementState } from "../shell/compose";
-import { tellOwner } from "../ops/incident";
 import { sendOnce } from "../once";
 import { sendEmail } from "../send";
 import {
@@ -51,7 +50,7 @@ export type WeeklyDigestOutcome =
   | { sent: true; id: string }
   | {
       sent: false;
-      reason: "already-sent" | "not-measured" | "no-account" | "not-composable" | "mail";
+      reason: "already-sent" | "not-measured" | "no-account" | "access-ended" | "switched-off" | "not-composable" | "mail-failed";
     };
 
 /** The six parts a partial week can miss, by product name; a `Record`, so each needs a name the customer can identify (REQ-064 c4). */
@@ -89,34 +88,43 @@ function untyped(): MinimalClient {
 
 interface WeekRow {
   id: string;
+  status: string;
   digest_sent_at: string | null;
 }
 
-/** Sends one site's digest for one week, from the weekly tick after the measurement, never inside it. */
+/** Sends one site's digest for the week `scanId` measured, once. */
 export async function sendWeeklyDigest(a: {
   siteId: string;
+  scanId: string;
   weekStart: string;
+  /** The site's own, which decides whether a stamp is this week's. */
+  zone: string;
+  /** The owner's re-run asked for it, so a test site no one pays for has it too. */
+  asked?: boolean;
   now?: Date;
 }): Promise<WeeklyDigestOutcome> {
   const now = a.now ?? new Date();
 
   // The week's row and its stamp, read first so a re-run reaches neither the digest nor the seam.
   const week = await readWeekRow(a);
-  if (week === null) return { sent: false, reason: "not-measured" };
-  if (week.digest_sent_at !== null) return { sent: false, reason: "already-sent" };
+  if (week === null || (week.status !== "done" && week.status !== "degraded")) return { sent: false, reason: "not-measured" };
+  if (mailedInWeek(week.digest_sent_at, a)) return { sent: false, reason: "already-sent" };
 
-  // Access has ended: no week is owed and none is announced.
   const account = await accountForWeek({ siteId: a.siteId, weekStart: a.weekStart, now });
-  if (account.kind === "not_owed") return { sent: false, reason: "not-measured" };
+  if (account.kind === "not_owed" || account.kind === "not_measured") return { sent: false, reason: "not-measured" };
 
   const recipient = await readRecipient(a.siteId);
   if (recipient === null) return { sent: false, reason: "no-account" };
+  const access = a.asked === true ? "active" : await accessCause(a.siteId);
+  // Thrown, so the job's step retries it: an unread account is no reason to store.
+  if (access === "unreadable") throw new Error(`sendWeeklyDigest(${a.siteId}): could not read the site's access`);
+  if (access !== "active") return { sent: false, reason: "access-ended" };
 
   const connect = await addressToConnect(a.siteId, recipient);
   const needsYou = await oneNeedsYou(a.siteId, now);
   const blogLink = await blogLinkToName(a.siteId, recipient.domain);
   const settings = await readPublishingSettings(a.siteId).catch(() => null);
-  const zone = settings?.timezone ?? "UTC";
+  const { zone } = a;
   // `created_at` is not null in the schema; a row read without one counts this as its first week.
   const since = recipient.createdAt === null ? a.weekStart : localDay(recipient.createdAt, zone);
   const greeting = { name: recipient.name, week: serviceWeek(since, a.weekStart), business: recipient.domain };
@@ -129,14 +137,7 @@ export async function sendWeeklyDigest(a: {
           planHref: appHref("/app/calendar"),
         };
   const head = { greeting, ...(connect === undefined ? {} : { connect }), ...(needsYou === undefined ? {} : { needsYou }), ...(blogLink === undefined ? {} : { blogLink }) };
-  const { mail, measurement } =
-    account.kind === "not_measured"
-      ? // No numbers: the whole-mail line already says the week was not measured; a changed fact is still told.
-        { mail: buildWeekly({ ...head, ...(await unmeasuredFacts(a.siteId, week.id, now)), unmeasured: true, next: unmeasured("undeterminable", now) }), measurement: { state: "none", nextDueOn: account.nextDueOn } as const }
-      : {
-          mail: buildWeekly({ ...head, ...(calendar === undefined ? {} : { calendar }), ...(await measuredWeek({ siteId: a.siteId, domain: recipient.domain, weekStart: a.weekStart, scanId: week.id, zone, now })) }),
-          measurement: measurementStateOf(account),
-        };
+  const mail = buildWeekly({ ...head, ...(calendar === undefined ? {} : { calendar }), ...(await measuredWeek({ siteId: a.siteId, domain: recipient.domain, weekStart: a.weekStart, scanId: week.id, zone, now })) });
 
   // The footer's ways out: pause every page, the mail settings, and this mail's unsubscribe, which an inbox can press too.
   const unsubscribe = encodeURIComponent(unsubscribeTokenFor({ userId: recipient.userId, kind: "weekly" }));
@@ -144,8 +145,8 @@ export async function sendWeeklyDigest(a: {
   const result = await sendOnce({
     kind: "weekly",
     subjectId: week.id,
-    claim: async () => (await moveStamp(week.id, null, at)) > 0,
-    release: async () => void (await moveStamp(week.id, at, null)),
+    claim: async () => (await moveStamp(week.id, week.digest_sent_at, at)) > 0,
+    release: async () => void (await moveStamp(week.id, at, week.digest_sent_at)),
     send: () => sendEmail({
       kind: "weekly",
       to: recipient.email,
@@ -156,7 +157,7 @@ export async function sendWeeklyDigest(a: {
       preheader: mail.preheader,
       blocks: mail.blocks,
       reason: mail.reason,
-      measurement,
+      measurement: measurementStateOf(account),
       footerLinks: [
         { label: "mail.weekly.footer.pause", href: appHref(`/pause/${encodeURIComponent(pauseTokenFor(a.siteId))}`) },
         { label: "mail.weekly.footer.settings", href: appHref("/app/settings/pages#mail") },
@@ -167,9 +168,8 @@ export async function sendWeeklyDigest(a: {
 
   if (result.sent) return { sent: true, id: result.id };
   if (result.reason === "taken") return { sent: false, reason: "already-sent" };
-  // The week is not offered again, so a lost mail is told; the customer's own switch or suppression is not a loss.
-  if (result.reason !== "preference-off" && result.reason !== "suppressed") await tellOwner("mail-unsent", [`weekly:${result.reason} ${recipient.domain}`]);
-  return { sent: false, reason: result.reason === "not-composable" ? "not-composable" : "mail" };
+  if (result.reason === "preference-off") return { sent: false, reason: "switched-off" };
+  return { sent: false, reason: result.reason === "not-composable" ? "not-composable" : "mail-failed" };
 }
 
 type Connect = { host: string; href: string; text?: CopyKey; action?: CopyKey };
@@ -337,12 +337,6 @@ async function rivalOf(siteId: string, scanId: string): Promise<Pick<WeeklyDid, 
   return told === null ? {} : { rival: { n: told.n, ...(example === undefined ? {} : { example: exampleVars(example, clip) }) } };
 }
 
-/** An unmeasured week's one part of what we did: this pass's changed facts, which are counts of our own pages, not readings. */
-async function unmeasuredFacts(siteId: string, scanId: string, now: Date): Promise<{ did?: WeeklyDid }> {
-  const [facts, rival] = await Promise.all([factsOf(siteId, scanId).catch((): WeeklyFact[] => []), rivalOf(siteId, scanId)]);
-  return facts.length === 0 && rival.rival === undefined ? {} : { did: { at: now, pages: [], facts, ...rival } };
-}
-
 /** This week's changed facts, each at its first go-live in the site's own day and clock. Fails soft: no line, not no mail. */
 async function factsOf(siteId: string, scanId: string): Promise<WeeklyFact[]> {
   const { clip, weekNotices } = await import("@/lib/fact-changes/stop");
@@ -452,12 +446,11 @@ function measurementStateOf(account: {
   };
 }
 
-async function readWeekRow(a: { siteId: string; weekStart: string }): Promise<WeekRow | null> {
+async function readWeekRow(a: { siteId: string; scanId: string; weekStart: string }): Promise<WeekRow | null> {
   const { data, error } = await untyped()
     .from<WeekRow>("scans")
-    .select("id, digest_sent_at")
-    .eq("site_id", a.siteId)
-    .eq("tier", "weekly")
+    .select("id, status, digest_sent_at")
+    .eq("id", a.scanId)
     .eq("week_start", a.weekStart)
     .limit(1);
   if (error !== null) {

@@ -7,6 +7,7 @@
 import { cache } from "react";
 import { dbAdmin } from "@/lib/db";
 import { readStoredReport, type StoredReport } from "../report";
+import { mailedInWeek } from "./week";
 
 /** One site, as the weekly tick needs it: who it is, what it measures and
  *  which clock decides its Monday. */
@@ -155,8 +156,8 @@ export async function claimRerun(a: { siteId: string; domain: string }): Promise
 }
 
 /** A finished re-run takes the week: the standing row leaves it, kept for its ledger, and the re-run's row is stamped with it. The owner's
- *  market digest stays sent, and so does the Monday mail unless the re-run sends it again. */
-export async function supersedeWeek(a: { siteId: string; weekStart: string; scanId: string; mail: boolean }): Promise<void> {
+ *  market digest stays sent, and so does this week's own Monday mail unless the re-run sends it again. */
+export async function supersedeWeek(a: { siteId: string; weekStart: string; zone: string; scanId: string; mail: boolean }): Promise<void> {
   const left = await untyped()
     .from<{ market_digest_at: string | null; digest_sent_at: string | null }>("scans")
     .update({ week_start: null })
@@ -166,7 +167,7 @@ export async function supersedeWeek(a: { siteId: string; weekStart: string; scan
     .select("market_digest_at, digest_sent_at");
   if (left.error) throw new Error(`weekly: could not supersede the week: ${left.error.message}`);
   const standing = left.data?.[0];
-  const told = standing === undefined ? {} : { market_digest_at: standing.market_digest_at, ...(a.mail ? {} : { digest_sent_at: standing.digest_sent_at }) };
+  const told = standing === undefined ? {} : { market_digest_at: standing.market_digest_at, ...(!a.mail && mailedInWeek(standing.digest_sent_at, a) ? { digest_sent_at: standing.digest_sent_at } : {}) };
   const took = await untyped().from<WeekRow>("scans").update({ week_start: a.weekStart, ...told }).eq("id", a.scanId);
   if (took.error) throw new Error(`weekly: could not supersede the week: ${took.error.message}`);
 }
