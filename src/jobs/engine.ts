@@ -168,7 +168,7 @@ export async function startWeeklyScan(
   const hot = await import("@/lib/hot/offer"), scanId = outcome.ran ? outcome.scanId : null, unstored = await step(`hot-${siteId}`, () => hot.topicUnstored(siteId, scanId));
   if (a.rerun !== undefined) await recorded(a.rerun);
   if (outcome.ran && outcome.status === "degraded") return { degraded: outcome.unmeasured.join(",") };
-  // A week the vendor refused for credit, or whose supply step threw, is still due.
+  // A week the vendor refused for credit is still due.
   if (outcome.ran && outcome.status === "failed" && outcome.because !== undefined) return { degraded: outcome.because };
   if (unstored) return { degraded: hot.HOT_FAILED };
   return watch.died() ? { degraded: "step-retried" } : { done: true };
@@ -256,8 +256,8 @@ export async function kickOffFirstDraft(a: { readonly siteId: string; readonly n
 // timestamp; `now` is read here for the same reason the other due-work
 // queries read it here — the tick's own signature supplies none.
 
-/** Every free scan left `running` past the ceiling a free pass bounds
- *  itself by. */
+/** Every free or weekly scan left `running` past the bound its pass ends
+ *  within. */
 export async function scansLeftRunning(): Promise<readonly string[]> {
   const { scansLeftRunning: due } = await import("@/lib/scan/stuck");
   return due(new Date());

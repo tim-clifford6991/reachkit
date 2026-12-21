@@ -103,9 +103,10 @@ beforeEach(() => {
 const STALE_AFTER_MS = (TIMING.platformCeilingS + TIMING.sweepMarginS) * 1000;
 
 describe("scansLeftRunning — which free passes are not coming back", () => {
-  it("asks for free rows still running older than the invocation a free pass runs in can be", async () => {
+  it("asks for free rows still running older than their invocation, and weekly rows older than the bound a weekly pass ends within", async () => {
     answer = { data: [{ id: GHOST }], error: null };
-    expect(await scansLeftRunning(NOW)).toEqual([GHOST]);
+    expect(await scansLeftRunning(NOW)).toEqual([GHOST, GHOST]);
+    expect(calls[1]!.filters).toEqual([["tier", "eq", "weekly"], ["status", "eq", "running"], ["created_at", "lt", new Date(NOW.getTime() - TIMING.weeklyPassEndsWithinS * 1000).toISOString()]]);
 
     const call = calls[0]!;
     expect(call.table).toBe("scans");
@@ -192,11 +193,11 @@ describe("the engine seam holds no rule of its own", () => {
     const engine = await import("@/jobs/engine");
 
     answer = { data: [{ id: GHOST }], error: null };
-    expect(await engine.scansLeftRunning()).toEqual([GHOST]);
+    expect(await engine.scansLeftRunning()).toEqual([GHOST, GHOST]);
     expect(calls[0]!.filters).toContainEqual(["status", "eq", "running"]);
 
     expect(await engine.finishScanLeftRunning(GHOST)).toEqual({ done: true });
-    expect(calls[1]!.verb).toBe("update");
+    expect(calls[2]!.verb).toBe("update");
   });
 
   it("a row that had already finished itself is not a degraded tick", async () => {
