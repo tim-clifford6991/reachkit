@@ -358,7 +358,7 @@ export async function withCostContext<T>(
 
     capHit(): boolean {
       // A step stops on the first refusal, and the pass ends `spend_ceiling` (`src/lib/scan/ceilings.ts`).
-      return spentCents() >= capValue || day.ceilingReached() || (site?.capReached() ?? false);
+      return killSwitchEngaged() || spentCents() >= capValue || day.ceilingReached() || (site?.capReached() ?? false);
     },
 
     spentCents,

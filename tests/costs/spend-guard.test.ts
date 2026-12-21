@@ -349,12 +349,15 @@ describe("the kill switch refuses every paid call at the seam", () => {
     const killed = (await import("../../src/lib/costs/index")).withCostContext;
     const ran: string[] = [];
     let refused: unknown;
+    let hit = false;
     await killed({ ...CTX, cap }, async (cost) => {
       refused = await call(cost, 1, ran);
+      hit = cost.capHit();
     });
     vi.unstubAllEnvs();
     vi.resetModules();
     expect(refused).toEqual({ skipped: "cap" });
+    expect(hit).toBe(true);
     expect(ran).toEqual([]);
     expect(writeFetchRowMock).not.toHaveBeenCalled();
   });
