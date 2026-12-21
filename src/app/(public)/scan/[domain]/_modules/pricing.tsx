@@ -40,7 +40,7 @@ export const slotsOf = (arm: (typeof ARMS)[number]) => {
 };
 
 const units = (): ClockUnits => [copy("offer.clock.days"), copy("offer.clock.hours"), copy("offer.clock.minutes"), copy("offer.clock.seconds")];
-const NAME: Record<Phase, CopyKey> = { launch: "offer.name.launch", standing: "offer.band.standing" };
+const NAME: Record<Phase, CopyKey> = { launch: "offer.band.launch", standing: "offer.band.standing" };
 
 /** Each arm of `draw`, by phase, picked by the browser's clock. */
 export const phased = (draw: (arm: (typeof ARMS)[number]) => React.ReactNode): React.JSX.Element => (
