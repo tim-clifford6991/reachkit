@@ -126,12 +126,16 @@ export const PUBLISH_COPY = Object.freeze({
   "publish.needs-you.unknown": "This page stopped before going live. Read it to see why, or write it again.",
   "publish.destination.line.never-connected": "Not connected yet. Your pages wait here, and you can read them.",
   "publish.destination.line.dns-unset": "We can’t see your setting yet. Your pages wait, and nothing is lost.",
-  "publish.destination.line.dns-elsewhere": "Your setting points somewhere else, so pages are waiting. Fix it and they go live.",
+  "publish.destination.line.dns-elsewhere": "Your pages wait: your setting points elsewhere, or Cloudflare’s proxy is on. Press Check Connection Now to see which.",
   "publish.destination.line.credentials-expired": "The connection expired. Reconnect and your waiting pages go live.",
   "publish.destination.line.credentials-invalid": "Your site refused our password, so pages are waiting. Reconnect with a new application password.",
   "publish.destination.line.unreachable": "We couldn’t reach your site, so pages are waiting. They go live once it’s back.",
   "publish.destination.line.destination-rejected": "Your site refused the page, so pages are waiting. Reconnect to try again.",
   "publish.destination.line.cannot-publish": "Connected, but this WordPress account can’t publish. Use an account that can.",
+  // A hosted row's own: a once-live host not answering (SPEC §5), and a host never live the vendor refused or not yet secure.
+  "publish.destination.line.broken": "Visitors can’t open your pages at {host}. Check your setting is still there and unchanged; we check again every hour.",
+  "publish.destination.line.hosted-refused": "Your pages wait: your address needs one more step. Press Check Connection Now to see it.",
+  "publish.destination.line.hosted-securing": "Your setting is right. Pages wait until your address opens securely; we check every hour.",
 
   // 2026-09-06, issue #144 (§9, §12's `draft-ready` "one veto link"). The
   // four lines `GET /veto/{token}` can speak — one per arm of the closed

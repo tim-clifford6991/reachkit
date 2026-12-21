@@ -197,8 +197,8 @@ export interface WeeklyResults {
 export function buildWeekly(a: {
   /** Who the mail greets and which week of service it is. */
   greeting: { readonly name: string | null; readonly week: number; readonly business: string };
-  /** The address waiting to be connected, and its line where it is not the hosted one; absent once live. */
-  connect?: { readonly host: string; readonly href: string; readonly text?: CopyKey };
+  /** The address waiting to be connected, or a live one visitors cannot open, with its own line and action; absent once working. */
+  connect?: { readonly host: string; readonly href: string; readonly text?: CopyKey; readonly action?: CopyKey };
   /** The one critical thing waiting on the customer, where there is one. */
   needsYou?: WeeklyNeedsYou;
   /** Named once, in the first mail after a reading found it; absent every other week. */
@@ -237,7 +237,7 @@ export function buildWeekly(a: {
         ? []
         : ([
             { block: "notice", text: a.connect.text ?? CONNECT, vars: { host: a.connect.host } },
-            { block: "action", label: CONNECT_ACTION, href: a.connect.href, variant: solid === "connect" ? "primary" : "secondary" },
+            { block: "action", label: a.connect.action ?? CONNECT_ACTION, href: a.connect.href, variant: solid === "connect" ? "primary" : "secondary" },
           ] as const)),
       ...(a.needsYou === undefined
         ? []

@@ -3,7 +3,7 @@
 // draws it.
 //
 // The real `/app` page, driven from rows: the head, the one setting in three
-// steps with its values and the check, other ways to connect, and the first
+// steps with its values and the check, help with this step, and the first
 // page waiting to go live; no ladder and no go-live time (Q11). The same page
 // over a live host, or a WordPress site, is the ordinary Overview.
 import { applyEnvFixture } from "../../mail/env-fixture";
@@ -91,10 +91,10 @@ function boardOrder(customer: { label: string; domain: string }): string[] {
     "Value",
     EDGE,
     copy("overview.connect.check"),
-    copy("overview.connect.guide"),
     copy("overview.connect.checked", { time: "9:00 AM" }),
-    copy("overview.connect.hourly"),
+    copy("settings.destination.check.wait"),
     copy("overview.connect.other"),
+    copy("setup.connect.steps.guide"),
     copy("overview.connect.later"),
     copy("overview.connect.page.eyebrow"),
     TITLE,

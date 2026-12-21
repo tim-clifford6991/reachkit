@@ -49,8 +49,9 @@ export function CnameRecord(p: {
   record: DnsRecord;
   /** The domain list's word for the host, where a "check connection" press
    *  on `/setup` has just asked it (#757). Absent is "waiting for DNS" — the
-   *  word a record nobody has checked is shown under. */
-  state?: HostnameState;
+   *  word a record nobody has checked is shown under; `null` draws no word,
+   *  for a host once live that is broken now. */
+  state?: HostnameState | null;
   /** `false` where the screen draws the send control itself, outside this block. */
   send?: false;
   words: DestinationWords;
@@ -86,12 +87,12 @@ export function CnameRecord(p: {
         <span className={`${QUIET} min-w-0`} data-testid="dns-where" data-where={found?.where.kind ?? "unknown"}>
           {fill(w[view.where.key], view.where.vars)}
         </span>
-        <span
+        {p.state === null ? null : <span
           className={live ? "badge badge-success badge-soft" : "badge badge-warning badge-soft"}
           data-testid="dns-state"
         >
           {w[live ? "settings.destination.hostname.live" : "settings.destination.hostname.waiting"]}
-        </span>
+        </span>}
       </div>
 
       <ol className="steps steps-vertical text-sm" data-testid="dns-steps">

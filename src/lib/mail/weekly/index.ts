@@ -172,7 +172,7 @@ export async function sendWeeklyDigest(a: {
   return { sent: false, reason: result.reason === "not-composable" ? "not-composable" : "mail" };
 }
 
-type Connect = { host: string; href: string; text?: CopyKey };
+type Connect = { host: string; href: string; text?: CopyKey; action?: CopyKey };
 
 function appHref(path: string): string {
   return new URL(path, env.NEXT_PUBLIC_APP_URL).toString();
@@ -189,15 +189,18 @@ function weekDates(weekStart: string): string[] {
 }
 
 const CONNECT_WORDPRESS = "mail.weekly.connect.wordpress" satisfies CopyKey;
+const BROKEN_LINE = "publish.destination.line.broken" satisfies CopyKey;
+const BROKEN_ACTION = "mail.account.destinationBroken.action" satisfies CopyKey;
 
-/** The address waiting to be connected, with the step that connects it; `undefined` once live, with none, on a failed
- *  read, or with no address to name. */
+/** The address waiting to be connected, with the step that connects it, or a live one visitors cannot open, with the
+ *  breakage's one sentence; `undefined` once working, with none, on a failed read, or with no address to name. */
 async function addressToConnect(siteId: string, recipient: { userId: string; email: string; domain: string }): Promise<Connect | undefined> {
   try {
     const { hostedHostFor } = await import("@/lib/publish/destinations/hosted/hostname");
     const host = await hostedHostFor(siteId);
     if (host !== null) {
-      if (host.state === "live" || host.hostname === "") return undefined;
+      if ((host.state === "live" && host.ok) || host.hostname === "") return undefined;
+      if (host.state === "live") return { host: host.hostname, href: appHref(PAGES_LANDING_PATH), text: BROKEN_LINE, action: BROKEN_ACTION };
       return { host: host.hostname, href: new URL("/setup/connect", env.NEXT_PUBLIC_APP_URL).toString() };
     }
     const { destinationWaitingOnWordPress } = await import("@/lib/publish/destinations");

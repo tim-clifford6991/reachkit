@@ -423,10 +423,8 @@ export const SETUP_COPY = Object.freeze({
   "setup.connect.send.invalid": "Enter their email address.",
   "setup.connect.send.failed": "We couldn’t send it just now. Try again in a minute.",
 
-  // The press and its two answers on this screen.
+  // The press and its answer on this screen.
   "setup.connect.check": "Check Connection Now",
-  "setup.connect.notfound.title": "Not Found Yet",
-  "setup.connect.notfound": "It can take a few minutes to show. We keep checking every hour, so you can leave this page.",
   "setup.connect.connected": "Connected. Your first page goes live on its day, with nothing more to do.",
 
   // The week after setup, with the site's own publish time, as plate F7 draws it.

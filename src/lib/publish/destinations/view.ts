@@ -30,17 +30,27 @@ export const LINE_KEY = {
   cannot_publish: "publish.destination.line.cannot-publish",
 } as const satisfies Record<HealthReason, CopyKey>;
 
+/** A hosted row's own lines: once live, one sentence whatever the reason (SPEC §5); never live, a refusal or HTTPS. */
+export const HOSTED_LINE_KEY = {
+  broken: "publish.destination.line.broken",
+  destination_rejected: "publish.destination.line.hosted-refused",
+  unreachable: "publish.destination.line.hosted-securing",
+} as const satisfies Record<string, CopyKey>;
+
+export function lineFor(f: Pick<DestinationFacts, "kind" | "hostnameState">, reason: HealthReason): NonNullable<DestinationView["copy"]["line"]> {
+  if (f.kind === "hosted" && f.hostnameState === "live") return HOSTED_LINE_KEY.broken;
+  return f.kind === "hosted" && (reason === "destination_rejected" || reason === "unreachable") ? HOSTED_LINE_KEY[reason] : LINE_KEY[reason];
+}
+
 /** The one action offered. `cannot_publish` takes `reconnect_other_account`, never `reconnect`, which would change
- *  nothing (ADR-086 decision 2); waiting on DNS takes `set_dns`, as there is no credential to re-enter. */
+ *  nothing (ADR-086 decision 2); hosted takes `set_dns`, as there is no credential to re-enter. */
 function actionFor(kind: DestinationKind, reason: HealthReason | null): DestinationAction {
   if (reason === null) return "none";
+  if (kind === "hosted") return "set_dns";
   switch (reason) {
-    case "dns_unset":
-    case "dns_elsewhere":
-      return "set_dns";
     case "never_connected":
-      // Hosted needs a record; WordPress needs its first credential, so `connect`, not `reconnect`.
-      return kind === "hosted" ? "set_dns" : "connect";
+      // WordPress needs its first credential, so `connect`, not `reconnect`.
+      return "connect";
     case "cannot_publish":
       return "reconnect_other_account";
     default:
@@ -80,7 +90,7 @@ export function destinationView(facts: DestinationFacts): DestinationView {
     hostnameState,
     copy: {
       state: STATE_KEY[facts.health],
-      line: facts.health === "ok" || facts.reason === null ? null : LINE_KEY[facts.reason],
+      line: facts.health === "ok" || facts.reason === null ? null : lineFor(facts, facts.reason),
     },
   };
 }

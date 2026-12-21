@@ -82,7 +82,7 @@ describe("every arm of a kind names its preheader", () => {
         account.buildAddressMoved(),
         account.buildHostingEnd({ occasion: "access_ended", stopsOn: "2026-10-31", daysLeft: 30 }),
         account.buildHostingEnd({ occasion: "seven_days", stopsOn: "2026-10-31", daysLeft: 7 }),
-        account.buildDestinationBroken({ held: 2, href: "https://x/app", at }),
+        account.buildDestinationBroken({ held: 2, href: "https://x/app", at, host: "blog.example.com" }),
         account.buildAccountDeleted({ stillLive: 1, leftInWordPress: {} }),
       ].map((mail) => mail.preheader ?? null)
     ).toEqual([

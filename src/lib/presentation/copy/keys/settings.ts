@@ -369,7 +369,6 @@ export const SETTINGS_COPY = Object.freeze({
   // may. Drafted and shipped under the owner ruling of 2026-09-16 (#759).
   "settings.destination.check.button": "Check Connection Now",
   "settings.destination.check.live": "Connected. Your pages will publish to this address.",
-  "settings.destination.check.pending-dns": "Not connected yet. New settings can take a few hours, and we check every hour.",
   "settings.destination.check.could-not-ask": "We couldn’t check just now. Try again in a moment.",
   // A deployment with no verification bound: pressing again changes nothing,
   // so this line never says to try again, and it is ReachKit's to fix, not
@@ -382,10 +381,14 @@ export const SETTINGS_COPY = Object.freeze({
   // The press's first step (issue 856): what public DNS says about the
   // record, before any vendor is asked. `{target}` is where the record
   // points instead — a host name, or an address where a proxy answers.
-  "settings.destination.check.dns.points-here": "Record found, pointing at the right place.",
+  "settings.destination.check.dns.points-here": "Setting found, pointing to the right place.",
+  "settings.destination.check.dns.proxied": "Cloudflare’s proxy hides your setting from us. Set Proxy status to DNS only, the grey cloud.",
   "settings.destination.check.dns.points-elsewhere": "Your setting points to {target}. Change it to the value shown above.",
-  "settings.destination.check.dns.not-yet": "No setting found yet. It can take a few hours.",
+  "settings.destination.check.dns.not-yet": "No setting found yet.",
   "settings.destination.check.dns.unknown": "We couldn’t look up your setting just now. Try again in a minute.",
+  "settings.destination.check.refused.challenge": "Your setting is right. Add this second record too; it proves the address is yours.",
+  "settings.destination.check.refused.in-use": "Another site already uses {host}, so we can’t connect it. Write to {support} and we’ll help.",
+  "settings.destination.check.wait": "Once it’s saved, you’re done. We check for it every hour.",
   /** `seconds` is how long until the press may ask again, as a whole
    *  number, counting down on screen. The registry does not pluralise, so
    *  the number stands after a colon (issue 840). */
