@@ -133,10 +133,10 @@ export async function claimWeek(a: {
   if (error === null) return { claimed: true, scanId };
   if (error.code !== UNIQUE_VIOLATION) throw new Error(`weekly: could not claim the week: ${error.message}`);
 
-  // The week's row exists; a released one is taken back, and the status filter lets only one tick win it.
+  // The week's row exists; a released one is taken back, and the status filter lets only one tick win it. Asked for again now, so the sweep's bound starts here.
   const retaken = await untyped()
     .from<WeekRow>("scans")
-    .update({ status: "running" })
+    .update({ status: "running", created_at: new Date().toISOString() })
     .eq("site_id", a.siteId)
     .eq("tier", "weekly")
     .eq("week_start", a.weekStart)
