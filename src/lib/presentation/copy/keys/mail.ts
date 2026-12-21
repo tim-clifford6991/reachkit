@@ -178,10 +178,10 @@ export const MAIL_COPY = Object.freeze({
   // A page is named by its search, never by a model-written title (§8, REQ-093). The subject is the fixed phrase and the first of
   // blocked, a first-ever event, pages went live, else the week; at most six words, so the event takes three.
   "mail.weekly.blocked.subject": "Your Monday check: pages need you",
-  "mail.weekly.pages.subject": "Your Monday check: {n} new pages",
-  "mail.weekly.pages.one.subject": "Your Monday check: one new page",
+  "mail.weekly.pages.subject": "Your Monday check: {n} pages published",
+  "mail.weekly.pages.one.subject": "Your Monday check: one page published",
   "mail.weekly.first-page.subject": "Your Monday check: Google's first page",
-  "mail.weekly.first-page.preheader": "What we did, how your pages are doing, and this week's pages.",
+  "mail.weekly.first-page.preheader": "Your page reached Google's first page. Here is your week.",
   "mail.weekly.first-visit.subject": "Your Monday check: your first visit",
   "mail.weekly.first-visit.preheader": "Your pages had their first visit. Here is your week.",
   "mail.weekly.first-click.subject": "Your Monday check: first click through",
