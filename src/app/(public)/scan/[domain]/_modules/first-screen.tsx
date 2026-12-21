@@ -63,7 +63,7 @@ function Title(p: { report: StoredReport; shown: Pick<StoredReport, "aiAnswers" 
 }
 
 /** Nothing about the market was read: three dashes that say so, then the button where a scan is offered, else the date one opens. */
-function NothingMeasured(p: { domain: CanonicalDomain; control: AddressControl; opensOn: string }): React.JSX.Element {
+function NothingMeasured(p: { domain: CanonicalDomain; control: AddressControl; opensOn: string | null }): React.JSX.Element {
   const labels = [copy("report.unread.ai"), copy("report.unread.google"), copy("report.unread.rivals")];
   return (
     <section aria-labelledby="unread-h" className="col-span-full flex max-w-xl flex-col gap-4" data-testid="report-unread">
@@ -90,7 +90,7 @@ function NothingMeasured(p: { domain: CanonicalDomain; control: AddressControl; 
           <RescanControl domain={p.domain} label={copy("report.unread.scan")} incomplete={p.control.because === "incomplete"} variant="solid" testId="report-unread-scan" words={rescanWords()} />
           <p className="text-base-content/70 text-sm">{copy("report.unread.after")}</p>
         </>
-      ) : (
+      ) : p.opensOn === null ? null : (
         <p className="text-base-content/70 text-sm">{copy("report.unread.after.closed", { date: p.opensOn })}</p>
       )}
     </section>
@@ -116,8 +116,8 @@ export function FirstScreen(p: {
   written?: WrittenPage;
   cutOff: boolean;
   control: AddressControl;
-  /** The date this report's next free scan opens, drawn where none is offered. */
-  opensOn: string;
+  /** The date this report's next free scan opens, drawn where none is offered; `null` where none ever opens. */
+  opensOn: string | null;
   startAction: () => Promise<void>;
   offer?: Offer;
   /** An old report's quiet Scan Again, drawn in the header row. */

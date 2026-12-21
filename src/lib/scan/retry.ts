@@ -9,6 +9,7 @@
 import { dbAdmin } from "@/lib/db";
 import { CAPS } from "@/lib/config/constants";
 import { isDomainRemoved } from "./admission";
+import { siteHolds } from "./removal";
 import type { CanonicalDomain } from "./domain";
 import { readStoredReport, type StoredReport } from "./report";
 import { cutByCeiling } from "./sections";
@@ -183,8 +184,9 @@ export async function carrySpentCents(scanId: string, cents: number): Promise<vo
   if (error !== null && !error.message.includes("carried_cents")) throw new Error(error.message);
 }
 
-/** The domain's current report and what its row spent, or `null`. A blob this build cannot lift throws, as at every reader. */
+/** The domain's current report and what its row spent, or `null`, as for a site's domain, which no free pass measures. A blob this build cannot lift throws, as at every reader. */
 export async function readRetryFacts(domain: CanonicalDomain): Promise<RetryFacts | null> {
+  if (await siteHolds(domain)) return null;
   const { data, error } = await untyped(dbAdmin())
     .from<CurrentScanRow>("scans")
     .select("id, cost_cents, report")

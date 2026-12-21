@@ -1,4 +1,5 @@
 // BUILD §4.1: the one read of the removal table, so admission, the correction offer and a removed address's status cannot disagree.
+// It also answers whether a site holds a domain, which the claim, the retry, the correction and the report address ask alike.
 // Apart from `admission.ts` because the middleware runs on the Edge runtime, which lacks the `node:crypto` admission imports; this imports only the database client.
 // It never writes. It throws on an unanswerable read, and each caller decides what that means (admission and the rewrite fail open).
 import { dbAdmin } from "@/lib/db";
@@ -47,6 +48,13 @@ export async function isRemovedWith(client: { from: unknown }, domain: string): 
 /** The same read, for a caller with no client of its own. */
 export function isDomainRemoved(domain: string): Promise<boolean> {
   return isRemovedWith(dbAdmin(), domain);
+}
+
+/** Whether a customer's site holds this domain: its report and profile are the paid pass's, so no free pass, retry or correction measures it. */
+export async function siteHolds(domain: string): Promise<boolean> {
+  const { data, error } = await dbAdmin().from("sites").select("id").eq("domain", domain).limit(1);
+  if (error) throw new Error(`siteHolds: ${error.message}`);
+  return (data?.length ?? 0) > 0;
 }
 
 /** Whether a current scan holds the domain's report or a scan of it is running, the takedown list aside: the logo route
