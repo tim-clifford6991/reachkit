@@ -194,6 +194,8 @@ describe("REQ-028 c5 — nothing is published to any other destination", () => {
 
 describe("a finish that failed after the destination was made is completed by pressing Finish again", () => {
   beforeAll(() => {
+    // The cases above leave several rows on one site, which the one-live-row index refuses.
+    psql(["-v", "ON_ERROR_STOP=1", "-c", "delete from destinations;"]);
     for (const file of [
       "20260906140000_destinations_core.sql",
       "20260912120000_destinations_hostname.sql",
