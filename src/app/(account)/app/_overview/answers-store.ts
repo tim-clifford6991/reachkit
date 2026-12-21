@@ -32,10 +32,10 @@
 // and an empty week would lower the four-week rate as though twelve
 // questions had been asked and every one of them ignored the site.
 import { dbAdmin } from "@/lib/db";
-import { ANSWER_RATE_WEEKS, OVERVIEW_TRAILING_WEEKS } from "@/lib/config/constants";
+import { ANSWER_RATE_WEEKS } from "@/lib/config/constants";
 import { classifyReferences } from "@/lib/measure/drivers";
 import type { AnswerCell } from "@/lib/scan/report";
-import { previousWeekStart, readWeekScans, weekStartFor, type WeekReport } from "@/lib/scan/weekly";
+import { readWeekScans, windowWeeks, type WeekReport } from "@/lib/scan/weekly";
 import type { AnswerEngine } from "@/lib/opportunities/types";
 import {
   ANSWER_ENGINES,
@@ -118,16 +118,6 @@ export async function readAnswerFacts(site: AnswersSite, at: Date): Promise<Answ
     // verdict's own `measuredAt`, from the newest pass this window read.
     measuredAt: newest(scans, weekStarts),
   };
-}
-
-/** Overview's window of Mondays, oldest first, in the site's own zone — the same
- *  `week_start` strings the weekly pass stamps its rows with. */
-function windowWeeks(at: Date, timeZone: string): string[] {
-  const weeks: string[] = [weekStartFor({ at, zone: timeZone })];
-  for (let back = 1; back < OVERVIEW_TRAILING_WEEKS; back += 1) {
-    weeks.unshift(previousWeekStart(weeks[0] as string));
-  }
-  return weeks;
 }
 
 /** A `week_start` as the instant a surface states it at. Midday UTC, so a

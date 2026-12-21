@@ -31,7 +31,6 @@ import { ACCOUNT_NOTE_KEYS } from "@/lib/account/identity/notes";
 import { recorded } from "@/lib/ops/events";
 import type { AccountFacts, BillingFacts, SettingsFacts, SettingsRead } from "./model";
 import { paymentFailedOf } from "./billing";
-import { OVERVIEW_TRAILING_WEEKS } from "@/lib/config/constants";
 import { swapOffer } from "@/lib/market/rivals/offer";
 import { monthWeekOf } from "@/lib/measure/figures";
 import { spare } from "../_session/demo";
@@ -307,9 +306,8 @@ async function concludedFor(siteId: string): Promise<SettingsFacts["concluded"]>
 
 /** The Market card's two facts by Overview's window and rules, without the rest of Overview's reads: the tracked rivals far in the standing report, and the month's measured week. */
 export async function readMarketWeek(site: { siteId: string; timeZone: string }): Promise<{ leaders: readonly string[]; monthWeek: string | null }> {
-  const [{ previousWeekStart, readWeekScans, weekStartFor }, { trackedRivals }] = await Promise.all([import("@/lib/scan/weekly"), import("@/lib/market/rivals/tracked")]);
-  const weeks = [weekStartFor({ at: clock(), zone: site.timeZone })];
-  while (weeks.length < OVERVIEW_TRAILING_WEEKS) weeks.unshift(previousWeekStart(weeks[0] as string));
+  const [{ readWeekScans, weekStartFor, windowWeeks }, { trackedRivals }] = await Promise.all([import("@/lib/scan/weekly"), import("@/lib/market/rivals/tracked")]);
+  const weeks = windowWeeks(clock(), site.timeZone);
   const [scans, tracked] = await Promise.all([readWeekScans({ siteId: site.siteId, weekStarts: weeks }), trackedRivals(site.siteId)]);
   const measured = weeks.filter((week) => scans.get(week)?.report != null);
   // The deep pass stands only before any weekly report, and only where it precedes the first weekly row.
