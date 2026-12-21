@@ -77,7 +77,7 @@ export function Job(p: { name: JobName; headingId?: string; children: React.Reac
           </span>
           <span className={`${BODY} font-semibold italic`}>{copy(`job.${p.name}.q`)}</span>
         </p>
-        <h3 id={p.headingId} className="text-2xl font-bold">
+        <h3 id={p.headingId} className="text-2xl font-bold lg:text-3xl">
           {copy(`job.${p.name}.title`)}
         </h3>
         <Points lines={jobLines(p.name, "", 3)} className="text-lg" />
@@ -100,9 +100,9 @@ const NUMBERS = [
 
 export function Numbers(): React.JSX.Element {
   return (
-    <ul className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+    <ul className="grid grid-cols-2 gap-3 md:grid-cols-5">
       {NUMBERS.map(([key, figure], i) => (
-        <li key={key} className={`${CARD} items-center gap-1 p-5 text-center ${i === NUMBERS.length - 1 ? "col-span-2 lg:col-span-1" : ""}`}>
+        <li key={key} className={`${CARD} items-center gap-1 p-5 text-center ${i === NUMBERS.length - 1 ? "col-span-2 md:col-span-1" : ""}`}>
           <span className={`${BODY} text-sm`}>{copy("how.numbers.upto")}</span>
           <span className="text-primary text-5xl font-extrabold tracking-tight">{figure}</span>
           <span className={`${BODY} text-sm`}>{copy(key)}</span>

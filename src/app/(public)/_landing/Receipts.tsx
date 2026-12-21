@@ -1,6 +1,9 @@
 // What the same work costs from an agency, by yourself and with ReachKit, as three receipts.
 import type React from "react";
+import { offerSlots } from "@/lib/account/offer/launch";
+import { now } from "@/lib/config/now";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { FLOAT } from "@/ui/lift";
 import { HOW_FACTS } from "../_how/facts";
 import { AGENCY_BENCHMARK } from "../_how/specimen";
 import { phased, slotsOf } from "../scan/[domain]/_modules/pricing";
@@ -35,31 +38,33 @@ const OURS: readonly Item[] = [
   ["landing.cost.ours.contract", "landing.cost.ours.contract.value"],
 ];
 
+const Rule = (): React.JSX.Element => <hr aria-hidden className="border-base-content border-dashed" />;
+
 function Receipt(p: { name: CopyKey; items: readonly Item[]; total: React.ReactNode; ours?: boolean; children: React.ReactNode }): React.JSX.Element {
   return (
-    <li className={`card bg-base-100 min-w-0 ${p.ours ? "border-primary border-2" : "card-border"}`}>
-      <div className="card-body gap-3 p-5">
-        <h3 className="text-center text-lg font-bold">{copy(p.name)}</h3>
-        <table className="table table-sm">
-          <tbody>
-            {p.items.map(([job, value]) => (
-              <tr key={job}>
-                <th scope="row" className="px-0 font-normal">
-                  {copy(job, HOW_FACTS)}
-                </th>
-                <td className={`px-0 text-end font-semibold ${p.ours ? "text-success" : ""}`}>{copy(value)}</td>
-              </tr>
-            ))}
-            <tr>
-              <th scope="row" className="px-0 text-base font-bold">
-                {copy("landing.cost.total")}
-              </th>
-              <td className="px-0 text-end text-2xl font-bold">{p.total}</td>
-            </tr>
-          </tbody>
-        </table>
-        <p className="text-base-content/70 text-sm">{p.children}</p>
-      </div>
+    <li className={`card bg-base-100 relative min-w-0 flex-1 gap-4 rounded-none p-7 font-mono text-sm ${FLOAT} ${p.ours ? "ring-primary ring-2" : "lg:mt-8 lg:-rotate-1"}`}>
+      <h3 className="text-center text-xs font-normal tracking-[0.3em] uppercase">{copy(p.name)}</h3>
+      <Rule />
+      <ul className="flex flex-col gap-2.5">
+        {p.items.map(([job, value]) => (
+          <li key={job} className="flex items-baseline gap-2">
+            <span className="min-w-0">{copy(job, HOW_FACTS)}</span>
+            <span aria-hidden className="border-base-300 min-w-4 flex-1 border-b border-dotted" />
+            <span className={`shrink-0 font-semibold ${p.ours ? "text-success" : ""}`}>{copy(value)}</span>
+          </li>
+        ))}
+      </ul>
+      <Rule />
+      <p className="flex items-baseline justify-between gap-2 text-base font-bold">
+        <span className="min-w-0">{copy("landing.cost.total")}</span>
+        <span className="text-end text-2xl">{p.total}</span>
+      </p>
+      <p className="text-base-content/70 text-xs">{p.children}</p>
+      {p.ours ? (
+        <p className="badge badge-outline badge-success badge-lg bg-base-100 absolute -top-4 -right-3 rotate-6 border-4 font-mono font-bold tracking-widest uppercase">
+          {copy("landing.cost.ours.refund", offerSlots(now()))}
+        </p>
+      ) : null}
     </li>
   );
 }
@@ -67,7 +72,8 @@ function Receipt(p: { name: CopyKey; items: readonly Item[]; total: React.ReactN
 export function Receipts(): React.JSX.Element {
   const { fee, providers, year, url } = AGENCY_BENCHMARK;
   return (
-    <ul className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
+    // The side padding holds the tilted bills' corners inside the list.
+    <ul className="mt-6 flex w-full flex-col items-stretch gap-8 lg:flex-row lg:items-start lg:px-2">
       <Receipt name="how.value.agency" items={AGENCY} total={<span className="whitespace-nowrap">{fee}</span>}>
         <a href={url} className="link" target="_blank" rel="noopener">
           {copy("landing.cost.agency.source", { providers, year })}
