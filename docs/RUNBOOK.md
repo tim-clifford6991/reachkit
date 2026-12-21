@@ -946,9 +946,10 @@ to `.review/walk/free/<date>.json` and `<date>.md`. A second run on a date adds 
 
 ## 5. The kill switch
 
-`KILL_SWITCH=true` stops the paid work; the scope is `KILL_SWITCH_SCOPE` in
-`src/jobs/kill-switch.ts`. It is not a maintenance mode: sign-in, billing, hosted pages and the
-webhook keep working.
+`KILL_SWITCH=true` stops the paid work: the cost seam (`src/lib/costs/index.ts`) refuses every
+paid call, logged `cap_hit` with `"reason":"kill_switch"`, and `KILL_SWITCH_SCOPE` in
+`src/jobs/kill-switch.ts` also stops those jobs before they write. It is not a maintenance mode:
+sign-in, billing, hosted pages and the webhook keep working.
 
 1. Set `KILL_SWITCH` to `true` on **all** Vercel targets.
 2. **Redeploy.** `process.env` is parsed once at module load, so a running instance keeps the old

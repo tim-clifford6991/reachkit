@@ -9,6 +9,7 @@ import { dbAdmin } from "@/lib/db";
 // A cost context lives exactly as long as a scan, so it scopes the robots memo; `src/lib/egress/` decides what is in it.
 import { withRobotsMemo } from "@/lib/egress/robots-memo";
 import { CAPS } from "@/lib/config/constants";
+import { killSwitchEngaged } from "@/jobs/kill-switch";
 import { now } from "@/lib/config/now";
 import { pendingTask, readCache } from "./cache";
 import { openDayLedger, openSiteDayLedger, type SiteDayLedger } from "./daily";
@@ -43,9 +44,9 @@ interface Tally {
  *  pass) spends from the same sum. */
 const openWeeks = new Map<string, Tally>();
 
-/** Why a call was refused. All three refuse alike (`{ skipped: "cap" }`,
+/** Why a call was refused. All four refuse alike (`{ skipped: "cap" }`,
  *  degrade, never throw), so the reason is logged rather than returned. */
-type CapReason = "scan_cap" | "daily_ceiling" | "site_cap";
+type CapReason = "kill_switch" | "scan_cap" | "daily_ceiling" | "site_cap";
 
 /** One line the first time a context refuses, naming the ceiling; a line per
  *  skipped call would bury it. */
@@ -234,6 +235,8 @@ export async function withCostContext<T>(
   /** Reserves `cents` under all three ceilings, or refuses. The last check and the reservation share one tick, so
    *  calls in flight together never all pass the check before any of them has reserved. */
   async function reserve(source: string, cents: number): Promise<boolean> {
+    // The one place spend is stopped, so a paid path nobody guarded is still held.
+    if (killSwitchEngaged()) return refuse("kill_switch", source, 0);
     // The product's day outranks this pass's headroom. Re-read so a pass beside this one is counted, with this
     // pass's in-flight calls added; this call may still carry the day over, and that crossing is the alert.
     await day.refresh(now());
