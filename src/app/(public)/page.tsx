@@ -63,12 +63,12 @@ const TODO = [
 ] as const;
 
 /** A section's head, centred. */
-const Head = (p: { id?: string; eyebrow: string; heading: React.ReactNode; lead: string }): React.JSX.Element => (
+const Head = (p: { id?: string; eyebrow: string; heading: string; mark?: string; lead: string }): React.JSX.Element => (
   <div className="mx-auto flex max-w-3xl flex-col items-center gap-3 text-center">
     <p className={LABEL}>{p.eyebrow}</p>
     {/* A catch word's box is taller than its line; the padding holds it inside the heading. */}
-    <h2 id={p.id} className={`${SECTION_HEADING} py-1`}>
-      {p.heading}
+    <h2 id={p.id} className={`${SECTION_HEADING} ${p.mark === undefined ? "" : "py-1.5"}`}>
+      {marked(p.heading, p.mark)}
     </h2>
     <p className={`${BODY} max-w-2xl text-xl`}>{p.lead}</p>
   </div>
@@ -274,7 +274,8 @@ export default function LandingPage(props: {
           <div className={`${INNER} flex flex-col gap-6`}>
             <Head
               eyebrow={copy("landing.cost.eyebrow")}
-              heading={marked(copy("landing.cost.heading"), copy("landing.cost.heading.mark"))}
+              heading={copy("landing.cost.heading")}
+              mark={copy("landing.cost.heading.mark")}
               lead={copy("landing.cost.lead")}
             />
             <Receipts />

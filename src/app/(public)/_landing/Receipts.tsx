@@ -43,7 +43,7 @@ const Rule = (): React.JSX.Element => <hr aria-hidden className="border-base-con
 function Receipt(p: { name: CopyKey; items: readonly Item[]; total: React.ReactNode; ours?: boolean; children: React.ReactNode }): React.JSX.Element {
   return (
     <li className={`card bg-base-100 relative min-w-0 flex-1 gap-4 rounded-none p-7 font-mono text-sm ${FLOAT} ${p.ours ? "ring-primary ring-2" : "lg:mt-8 lg:-rotate-1"}`}>
-      <h3 className="text-center text-xs font-normal tracking-[0.3em] uppercase">{copy(p.name)}</h3>
+      <h3 className="text-center font-mono text-xs font-normal tracking-[0.3em] uppercase">{copy(p.name)}</h3>
       <Rule />
       <ul className="flex flex-col gap-2.5">
         {p.items.map(([job, value]) => (
@@ -61,7 +61,7 @@ function Receipt(p: { name: CopyKey; items: readonly Item[]; total: React.ReactN
       </p>
       <p className="text-base-content/70 text-xs">{p.children}</p>
       {p.ours ? (
-        <p className="badge badge-outline badge-success badge-lg bg-base-100 absolute -top-4 -right-3 rotate-6 border-4 font-mono font-bold tracking-widest uppercase">
+        <p className="badge badge-outline badge-success badge-lg bg-base-100 absolute -top-4 -right-3 h-auto rotate-6 rounded-md border-4 px-3 py-1 font-mono text-sm font-bold tracking-widest uppercase">
           {copy("landing.cost.ours.refund", offerSlots(now()))}
         </p>
       ) : null}

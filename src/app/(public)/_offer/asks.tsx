@@ -181,14 +181,14 @@ export function OfferStrip(p: Offer): React.JSX.Element {
 export function ScoreTeaser(p: Offer & { id?: string }): React.JSX.Element {
   return (
     <section id={p.id ?? START_ID} className="card bg-base-200 scroll-mt-20">
-      <div className="card-body grid grid-cols-1 items-center gap-8 lg:grid-cols-2">
+      <div className="card-body grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:p-10">
         <div className="flex min-w-0 flex-col items-start gap-3">
           <span aria-hidden data-score className="radial-progress text-primary text-4xl font-bold after:hidden" style={{ "--value": 100, "--size": "6rem", "--thickness": "8px" } as React.CSSProperties}>
             {UNKNOWN}
           </span>
           <p className={EYEBROW}>{copy("landing.glance.free")}</p>
           <h2 className={SECTION_HEADING}>{copy("ask.score.heading")}</h2>
-          <p className="text-lg">{copy("ask.score.line")}</p>
+          <p className="text-base-content/70 text-xl">{copy("ask.score.line")}</p>
           <ul className="flex flex-wrap gap-2">
             {BANDS.map(([band, tone]) => (
               <li key={band} className={`badge badge-soft badge-lg font-semibold ${tone}`}>
@@ -215,7 +215,7 @@ export function GuaranteeCard(p: Offer & { scanFirst?: string }): React.JSX.Elem
   const s = offerSlots(now());
   return (
     <section className="card card-border bg-base-100">
-      <div className="card-body items-center gap-4 text-center">
+      <div className="card-body items-center gap-4 text-center lg:p-10">
         <span className="bg-success/10 text-success grid size-14 place-items-center rounded-full">
           <ShieldCheck size={28} strokeWidth={1.75} aria-hidden />
         </span>
