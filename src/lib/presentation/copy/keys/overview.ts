@@ -7,34 +7,19 @@ export const OVERVIEW_COPY = Object.freeze({
   "place.overview.weekly-presence.partial-week": "Part of this week wasn’t checked. What was checked shows its date.",
   // ── The tiles.
   "overview.tile.ai-answers.label": "AI",
-  // The set's own two lines on the pages tile, both unbracketed and so
-  // approved (11a): the badge beside the count, and the dim line under it.
-  // Both numbers are slots — the ranking count is measured and the three
-  // weeks are `TOO_EARLY_WEEKS`, which is a pin and is never re-written.
-  "overview.tile.pages.ranking": "{count} already showing on Google",
-
-  // §4.5's "goal: 6", with the number left to `GOAL_VALUES`.
   "overview.delta.up": "▲",
   "overview.delta.down": "▼",
 
-  // ── How far ahead each rival is.
-  "overview.rivals.line.shrinking": "A line going down means the gap is closing.",
+  // ── The competitors.
   // §6.6's own "render the rivals' absolute numbers with `you: 0`" — the
   // word that names whose number the cold-start arm shows beside the rivals'.
   "overview.rivals.you": "you",
-  // The cold-start arm's line, and the one key on this screen whose value is
-  // constrained by what it must **not** say: nothing is shrinking yet, so it
-  // can never be `overview.rivals.line.shrinking` (REQ-041 c9).
-  "overview.rivals.line.absolute": "Each line is a competitor’s own count beside yours.",
 
   // ── This week.
   "overview.week.title": "This Week",
   // SPEC §4 (2026-09-20, #914): *Plan* is the calendar's on-screen name;
   // the key still says where the link goes.
   "overview.week.calendar-link": "See Why Each Page →",
-  "overview.week.day.done": "done",
-  "overview.week.day.today": "today",
-  "overview.week.day.to-come": "next",
 
   // ── The alerts, and the one remainder line.
   // A page in review is the next page of the daily autopilot, not something
@@ -139,16 +124,6 @@ export const OVERVIEW_COPY = Object.freeze({
   // A page in review with no window running: nothing publishes it on a
   // clock, so the line states no time.
   "overview.waiting.waits": "Its go-live time isn’t set yet.",
-  // The four arms of the reason, one per shape of evidence the opportunity
-  // carries. Never composed at a call site: the screen picks the arm and the
-  // registry says the sentence.
-  "overview.waiting.why.answered-by": "{volume} people a month search “{search}”. {rival} shows up, and you don’t.",
-  "overview.waiting.why.not-high-enough": "{volume} people a month search “{search}”. Your page for it isn’t high enough yet.",
-  // The search was chosen but its demand was never read back: the screen
-  // states what the page is for and claims no number (REQ-004).
-  "overview.waiting.why.search": "This page is written to win “{search}”.",
-  // A Fix page has no market target at all (SPEC §9).
-  "overview.waiting.why.fix": "This page fixes something on your own site that is holding your pages back.",
   // The screen's second control. "Stop this page" is the product's word on
   // every screen and in every mail (SPEC §4 · §7, 2026-09-20); "veto" stays
   // internal.
@@ -157,10 +132,6 @@ export const OVERVIEW_COPY = Object.freeze({
   // says back, on the screen, in place of silence.
   "overview.waiting.stopped": "Stopped. We won’t write this one.",
   "overview.waiting.stop-refused": "Not stopped: this page may already be going live. You can still stop it in This Week.",
-
-  // ── This week: the word a day carries when nothing is scheduled on it.
-  // The five stage words are the calendar's own (`calendar.stage.*`).
-  "overview.week.day.no-page": "No page",
 
   // ── The search words Competitors and On Google share: the head's date, the columns, and what is done this week.
   "overview.search.measured": "Checked {on}.",

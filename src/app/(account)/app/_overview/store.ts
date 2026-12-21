@@ -6,105 +6,24 @@
 // projection of rows another block already wrote, or the honest statement
 // that no such row exists yet.
 //
-// **What is read, and whose rows it is:**
-//
-//   firstDueOn        §11's weekly clock — `nextDueOn`
-//   pagesPublished    §9's live `publications`
-//   supply            §7's own count — `supplyDepth`
-//   waiting           §9's `in_review` and `needs_attention` drafts, and
-//                     SPEC §9's technical issues the customer fixes, from
-//                     the newest stored report (#572)
-//
-//   points / aiPresence   §11's stored weekly scans — `readWeekScans`
-//   changes               §4.7's change markers — `changeMarkers`
-//
-// **The weekly series is read, not stubbed** (issue #213). This file used
-// to answer `points: []` and `aiPresence: []` unconditionally, on the
-// grounds that "the reader that turns a `StoredReport` into a screen's
-// series is #41's and #27's" (historical). Both landed long ago, so every
-// real account
-// was drawing the unmeasured arm of two tiles and an empty chart whatever
-// had been measured for it — a stub that had outlived its reason and read
-// as a measurement. The readers are §11's own (`readWeekScans` in
-// `src/lib/scan/weekly/`), and this file projects what they return.
-//
-// **Three rules the projection keeps, each of which is REQ-004:**
-//
-//  1. **A week with no row is not a point with a zero.** It is
-//     `unmeasured`, which is what makes the chart break at it rather than
-//     draw a line through a week nobody measured.
-//  2. **The window does not start before the customer did.** Weeks before
-//     the first measured one are omitted, not carried as unmeasured
-//     leading points: the AI window pads its own front (`aiWindow`), and
-//     those are weeks that were never owed rather than weeks that were
-//     missed.
-//  3. **`unmeasured` is still the whole answer where nothing has been
-//     measured.** A customer who signed in today has no measured week, and
-//     the arm they see is the one the screen was designed to open on — now
-//     because it is true of them, rather than because the reader was
-//     missing.
-//
-// **The rival rows are read too** (issue #223). §6.6's sizing rides the
-// same stored weekly report the series comes from — `rivalSizes`, one entry
-// per tracked rival — so the rows are a projection of it and of the
-// customer's own current set, and nothing on this screen sizes anything.
-// Four rules, each of them REQ-096:
-//
-//  · **The rows are the rivals the customer tracks now, in their order.** A
-//    rival they removed since Monday's pass is not drawn from a stored
-//    entry that outlived it, and one they added since has a row with
-//    nothing measured in it rather than no row at all (c5, c7).
-//  · **A week that did not size a rival contributes no point and no
-//    number.** `unmeasured` on the row and a shorter series — never a zero,
-//    which would say the rival ranks for nothing.
-//  · **The series carries the units of the arm the module will take** —
-//    the ratio where the customer's own count has passed the unlock, the
-//    rival's own count where it has not — because that is what
-//    `RivalFact.series` is declared to be.
-//  · **A rival banded `far` carries the offer, on either arm.** The band is
-//    on the stored entry and the condition is `swapOffer`'s; this file
-//    hands the entry over whole and decides nothing about it.
-//
-// A fixture in any of these places would put another account's numbers on
-// their screen; a fabricated zero would be worse still, because a zero is a
-// claim (`measuredZero`) and this product does not make claims it has not
-// measured.
-import { RATIO_UNLOCK, SUPPLY_SHORT_BELOW } from "@/lib/config/constants";
+//   waitingPage   the page the shell's *Waiting for you* card names
+//   lastLive      §9's live `publications`
+//   supply        §7's own count — `supplyDepth`
+//   connect       the hosted destination's host, while it waits or is broken
+//   waiting       §9's `in_review` and `needs_attention` drafts, and SPEC §9's
+//                 technical issues the customer fixes, from the standing report
+import { SUPPLY_SHORT_BELOW } from "@/lib/config/constants";
 import { now as clock } from "@/lib/config/now";
 import { dbAdmin } from "@/lib/db";
-// Imported by file rather than through `@/lib/market/changes`: the barrel
-// also re-exports the declared answers and the pending-change computation,
-// and this screen needs the markers alone.
-import { changeMarkers, type ChangeMarker } from "@/lib/market/changes/markers";
-import type { BandHandle } from "@/lib/measure/bands";
-import { unmeasured, measured, type Measured } from "@/lib/measure/measured";
-import type { RivalSize } from "@/lib/market/rivals/rival-size";
-import { trackedRivals } from "@/lib/market/rivals/tracked";
 import { readDeepReport } from "@/lib/scan/deep/report";
-import { shownReading, shownScore } from "@/lib/scan/shown-score";
 import { readPublications } from "@/lib/measure/publications";
-import { shownLimitingOf } from "@/lib/measure/verdict";
-import {
-  nextDueOn,
-  readWeekScans,
-  weekStartFor,
-  windowWeeks,
-  type WeekReport,
-  type WindowScan,
-} from "@/lib/scan/weekly";
-import type { AddressWaiting, AnswerEngine, LastLive, OverviewFacts } from "./model";
-import { CALENDAR_DAY_ZONE } from "./week";
-import { monthFiguresOf, monthWeekOf, nextFirstMonday, type MonthsFacts } from "@/lib/measure/figures";
-import type { WeeklyPoint } from "./growth";
-import type { RivalFact, RivalFacts } from "./rivals";
+import { readWeekScans, windowWeeks, type WeekReport } from "@/lib/scan/weekly";
+import type { AddressWaiting, LastLive, OverviewFacts } from "./model";
 import { needsYouOf } from "@/lib/publish/record/needs-you";
 import type { State } from "@/lib/publish/types";
 import { issuesReading, waitingIssues, type IssuesReading, type WaitingItem } from "./alerts";
-import type { WaitingPageFacts, WaitingTarget } from "./waiting";
-import { enginesAsked } from "./ai-mark";
-import type { CopyKey } from "@/lib/presentation/copy";
-import { pageTitle } from "@/lib/presentation/page-title";
-import { STAGE_FILTER_COPY_KEY, stageOf } from "../calendar/stages";
+import type { WaitingPageFacts } from "./waiting";
+import type { WaitingPage as ShellWaitingPage } from "../_shell/model";
 import { inDemo, spare } from "../_session/demo";
 
 export interface OverviewSite {
@@ -123,9 +42,7 @@ interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
   select(columns: string): MinimalQuery<T>;
   eq(column: string, value: unknown): MinimalQuery<T>;
   in(column: string, values: readonly unknown[]): MinimalQuery<T>;
-  gte(column: string, value: unknown): MinimalQuery<T>;
   is(column: string, value: null): MinimalQuery<T>;
-  not(column: string, operator: string, value: unknown): MinimalQuery<T>;
   order(column: string, opts: { ascending: boolean }): MinimalQuery<T>;
   limit(count: number): MinimalQuery<T>;
 }
@@ -138,200 +55,10 @@ function client(): MinimalClient {
   return dbAdmin() as unknown as MinimalClient;
 }
 
-/** §9's live pages: delivered, not taken down. The same predicate the
- *  hosted edge's sitemap reads, so the count on this screen and the pages
- *  actually being served cannot disagree.
- *
- *  One read answers two instants (issue 794): the count now, and the count
- *  as it stood a week ago — a page live then was published by then and not
- *  yet taken down — which is what the tile's week-over-week delta is taken
- *  against. `previous` is absent wherever `now` could not be taken. */
-async function pagesPublished(
-  siteId: string,
-  at: Date
-): Promise<{ now: Measured<number>; previous?: Measured<number> }> {
-  const { data, error } = await readPublications(siteId);
-  if (error !== null || data === null) {
-    // A count we could not take is not a count of zero. `undeterminable`
-    // renders the dash and its own line; a `0` would be a claim that this
-    // customer has published nothing (REQ-004).
-    return { now: unmeasured<number>("undeterminable", at) };
-  }
-  const weekAgo = new Date(at.getTime() - MS_PER_WEEK);
-  const liveAt = (instant: Date): number =>
-    data.filter(
-      (row) =>
-        new Date(row.published_at) <= instant &&
-        (row.unpublished_at === null || new Date(row.unpublished_at) > instant)
-    ).length;
-  return {
-    now: measured(data.filter((row) => row.unpublished_at === null).length, at),
-    previous: measured(liveAt(weekAgo), weekAgo),
-  };
-}
-
-const MS_PER_WEEK = 7 * 86_400_000;
-
-/**
- * The deep pass's own report — week 0 (#793).
- *
- * Read from the site's `deep` scan, which `readWeekScans` deliberately does
- * not return: that query is `tier = 'weekly'`, and the growth series and
- * its week count stay the weekly passes' own. The deep reading reaches the
- * chart's week-0 arm and, as the starting measurement, the score, the AI
- * answers and the rival lines until the first Monday — and it is what the
- * first Monday's deltas are taken against (`weeklySeries`).
- *
- * The newest deep scan, not the first: a customer whose market was
- * re-measured by a second deep pass is shown the reading that stands.
- */
-type DeepPass = { value: Measured<number>; on: Date; report: WeekReport };
-
-async function deepPassReading(siteId: string): Promise<DeepPass | undefined> {
-  const deep = await readDeepReport(siteId);
-  return deep === undefined ? undefined : { value: deep.report.ownRanked, ...deep };
-}
-
-/**
- * How many published pages are already ranking — the set's "6 already
- * ranking" badge.
- *
- * REQ-063's own stored standing, never a second judgement: a page is
- * ranking where its verdict for the week is `working`, which is the word
- * the calendar and the Monday mail speak it as. The rest of the count is
- * what the tile's dim line is about — `too_early` is REQ-063 c2's
- * `TOO_EARLY_WEEKS`, the very three weeks the set prints.
- *
- * A week nobody judged is not a week with nothing ranking: with no
- * standings at all the reading is `unmeasured`, and the badge does not
- * render.
- */
-async function pagesRanking(siteId: string, week: string, at: Date): Promise<Measured<number>> {
-  // Lazily, the way this file already reaches `supplyDepth`: a static
-  // import of a `@/lib/db`-reaching module from here hangs the job tests.
-  const { readWeek } = await import("@/lib/opportunities");
-  const standings = await readWeek({ siteId, week });
-  if (standings.length === 0) return unmeasured<number>("not_attempted", at);
-  const working = standings.filter(
-    (page) => page.standing.kind === "verdict" && page.standing.verdict === "working"
-  ).length;
-  return working === 0 ? { kind: "zero", value: 0, at } : measured(working, at);
-}
-
-/** What this week's seven days hold: the searches the pages on them are
- *  aimed at (issue 867), and the stage word each day carries (SPEC §4,
- *  2026-09-20).
- *
- *  The seven site-local dates are `drafts`'s own spelling of them
- *  (`scheduled_for` is a date, not an instant), and they are the very days
- *  `readWeek` draws — so the strip, the line under it and the drafts read
- *  for both can never mean two different weeks. */
-async function weekFor(site: OverviewSite, now: Date): Promise<WeekDrafts> {
-  const { readWeek } = await import("./week");
-  const { dayKeyOf } = await import("../calendar/dates");
-  // The strip's days are calendar-day markers at UTC midnight, so they are
-  // read back in `CALENDAR_DAY_ZONE` and never in the site's zone, which
-  // would shift them across midnight (`week.ts` states the rule).
-  const days = readWeek({ today: now, timeZone: site.timeZone }).days.map((day) =>
-    dayKeyOf(day.date, CALENDAR_DAY_ZONE)
-  );
-  return weekDrafts(site.siteId, days, now, dayKeyOf(now, site.timeZone));
-}
-
-interface WeekDrafts {
-  searches: readonly string[];
-  pages: readonly (CopyKey | null)[];
-  /** Issue 1362: the day the next page that is planned and not written yet
-   *  is planned for, from today on; `null` where none is. */
-  writingOn: string | null;
-}
-
-/**
- * Which of §6.2's three answer engines the latest pass asked (issue 867).
- *
- * Read off the stored report's own answer rows: an engine with a cell that
- * is not `unmeasured` on at least one question was asked, and one with none
- * was not. The line under the tile therefore never names an engine nobody
- * asked — the free pass buys the AI Overview alone, and that is what its
- * line says.
- */
-function enginesMeasured(report: WeekReport | null): readonly AnswerEngine[] {
-  return enginesAsked(report?.aiAnswers?.rows ?? []);
-}
-
-/**
- * The searches this week's pages are aimed at (issue 867) — the searches
- * themselves, never a count.
- *
- * One read of the site's own drafts and one of the opportunities behind
- * them. The week is the site's own (`scheduled_for` is a site-local date),
- * and a draft with no opportunity or no target query contributes nothing:
- * this line states the searches the product can name, and a page it cannot
- * name a search for is simply not in it.
- */
-async function weekDrafts(
-  siteId: string,
-  week: readonly string[],
-  now: Date,
-  today: string
-): Promise<WeekDrafts> {
-  const days = new Set(week);
-  const { data, error } = await client()
-    .from<{ scheduled_for: string | null; opportunity_id: string | null; state: string; transitions: unknown; meta: unknown }>("drafts")
-    .select("scheduled_for, opportunity_id, state, transitions, meta")
-    .eq("site_id", siteId)
-    // No upper bound: `writingOn` may be a day after this week.
-    .gte("scheduled_for", week[0]);
-  // A read that could not answer says nothing about either: every day then
-  // carries the no-page word, which is what the strip can honestly say.
-  if (error !== null || data === null) return { searches: [], pages: [], writingOn: null };
-  // `scheduled_for` is a site-local date in ISO order, so the earliest is
-  // the least string.
-  const writingOn =
-    data
-      .filter((row) => row.state === "planned" || row.state === "generating")
-      .map((row) => row.scheduled_for)
-      .filter((day): day is string => day !== null && day >= today)
-      .sort()[0] ?? null;
-  const rows = data
-    .filter((row) => row.scheduled_for !== null && days.has(row.scheduled_for))
-    .sort((x, y) => String(x.scheduled_for).localeCompare(String(y.scheduled_for)));
-
-  // The stage word per day, by the calendar's own `stageOf`; a state that occupies no date at all
-  // (`skipped`, `unpublished`) maps to `null`, and the day says it holds no page — which is true of it.
-  const stageOfDay = new Map<string, CopyKey>();
-  for (const row of rows) {
-    const stage = stageOf({ state: row.state as State, needsYou: needsYouOf({ state: row.state as State, transitions: row.transitions, meta: row.meta }) }, now);
-    if (stage === null || row.scheduled_for === null) continue;
-    stageOfDay.set(row.scheduled_for, STAGE_FILTER_COPY_KEY[stage]);
-  }
-  const pages = week.map((day) => stageOfDay.get(day) ?? null);
-
-  const ids = rows.map((row) => row.opportunity_id).filter((id): id is string => id !== null);
-  if (ids.length === 0) return { searches: [], pages, writingOn };
-
-  const targets = await client()
-    .from<{ id: string; target_query: string | null }>("opportunities")
-    .select("id, target_query")
-    .in("id", ids);
-  if (targets.error !== null || targets.data === null) return { searches: [], pages, writingOn };
-  const queryOf = new Map(targets.data.map((row) => [row.id, row.target_query]));
-  const searches: string[] = [];
-  for (const id of ids) {
-    const query = queryOf.get(id);
-    if (query === null || query === undefined || query.trim() === "") continue;
-    if (!searches.includes(query)) searches.push(query);
-  }
-  return { searches, pages, writingOn };
-}
-
 /**
  * The page that went live last, and when (issue 1362) — the newest
- * publication still standing, and its draft's own title.
- *
- * `null` where nothing has gone live, and where either read could not
- * answer: the head then says nothing about a last page rather than naming
- * one it did not read.
+ * publication still standing, and its draft's own title. `null` where nothing
+ * has gone live or the read could not answer.
  */
 async function lastLiveOf(siteId: string): Promise<LastLive | null> {
   const { data } = await readPublications(siteId);
@@ -346,119 +73,32 @@ async function lastLiveOf(siteId: string): Promise<LastLive | null> {
   return { title, at };
 }
 
-/**
- * SPEC §4 (2026-09-20) — the page the Overview leads with.
- *
- * The **oldest** draft in review, which is the one `readAlerts` ranks first
- * among the veto items too: the card and the needs-you list below it cannot
- * lead with two different pages.
- *
- * Nothing is measured. The reason is built from the evidence the pass stored
- * on the opportunity at creation, read through the same `explainChoice` the
- * calendar and the draft screen read it through — one projection of one row,
- * so three screens cannot word one fact three ways. A draft whose
- * opportunity has been purged still shows: it keeps its title, its window
- * and its lead, and states the search arm of the reason with no number.
- *
- * `null` is "nothing is in review", and a read that could not answer is the
- * same `null` — the Overview then draws no card rather than an empty one.
- */
-function goesLiveAtOf(row: {
-  veto_deadline: string | null;
-  told?: { publishesAt?: string | null } | null;
-}): Date | null {
-  const at = row.told?.publishesAt ?? row.veto_deadline;
-  if (at === null) return null;
-  const when = new Date(at);
-  return Number.isNaN(when.getTime()) ? null : when;
-}
-
-async function waitingPageFacts(
-  site: OverviewSite,
-  now: Date
-): Promise<WaitingPageFacts | null> {
-  const { data, error } = await client()
-    .from<{
-      id: string;
-      title: string;
-      body_md: string | null;
-      opportunity_id: string | null;
-      veto_deadline: string | null;
-      told?: { publishesAt?: string | null } | null;
-      created_at: string;
-      sites?: { language: string | null } | null;
-    }>("drafts")
-    .select("id, title, body_md, opportunity_id, veto_deadline, told, created_at, sites(language)")
-    .eq("site_id", site.siteId)
-    .eq("state", "in_review").is("meta->correction", null)
-    .order("created_at", { ascending: true })
-    .limit(1);
-  const row = data?.[0];
-  if (error !== null || row === undefined) return null;
-
-  const [{ target, update }, readerHost] = await Promise.all([
-    waitingTargetOf(row.opportunity_id, now),
-    readerHostOf(site.siteId),
+/** What the card shows of the shell's chosen page beyond its title and time: its opening, whether it updates a page
+ *  the site has (the opportunity's stored family), and where readers reach it. */
+async function waitingPageFacts(siteId: string, review: ShellWaitingPage): Promise<WaitingPageFacts> {
+  const [{ data }, readerHost] = await Promise.all([
+    client()
+      .from<{ body_md: string | null; opportunities?: { family: string | null } | null }>("drafts")
+      .select("body_md, opportunities(family)")
+      .eq("id", review.draftId)
+      .eq("site_id", siteId)
+      .limit(1),
+    readerHostOf(siteId),
   ]);
+  const row = data?.[0];
+  const family = row?.opportunities?.family;
   const { leadOf } = await import("./lead");
-
   return {
-    draftId: row.id,
-    // The customer's own words for their page, cased as the page reads, never a sentence composed here.
-    title: pageTitle(row.title, row.sites?.language),
-    stage: "your_review",
-    // The moment the customer was told (`told.publishesAt`, issue 1337), so the card and the mail name one time;
-    // else the window the publish sweep itself closes at, stamped from the site's own `veto_hours` (issue 794) —
-    // never a default counted here.
-    goesLiveAt: goesLiveAtOf(row),
-    target,
-    update,
-    lead: leadOf(row.body_md),
+    ...review,
+    update: family === "improve" || family === "fix",
+    lead: leadOf(row?.body_md),
     readerHost,
   };
 }
 
-/** What the pass measured about the search a page in review is written to
- *  win, `null` for a Fix page and for an opportunity that could not be read;
- *  and whether it updates a page the site has, by the draft screen's own test. */
-async function waitingTargetOf(
-  opportunityId: string | null,
-  now: Date
-): Promise<{ target: WaitingTarget | null; update: boolean }> {
-  if (opportunityId === null) return { target: null, update: false };
-  // Lazily, as this file reaches `supplyDepth`: a static `@/lib/db`-reaching import here hangs the job tests.
-  const { explainChoice } = await import("@/lib/opportunities/derive/explain");
-  const choice = await explainChoice(opportunityId).catch(spare(null));
-  if (choice === null) return { target: null, update: false };
-  const { pageTargetOf } = await import("../_shell/page-target");
-  const { askedAs, doneWhen } = await import("../calendar/store");
-  const evidence = choice.evidence;
-  const update = evidence.family === "improve" || evidence.family === "fix";
-  const search = evidence.family === "fix" ? "" : evidence.query;
-  const target = pageTargetOf({
-    choice,
-    askedAs: askedAs(choice, search),
-    doneWhen: doneWhen(choice),
-    at: now,
-  });
-  if (target === null) return { target: null, update };
-  return { update, target: {
-    search: target.search,
-    volume: target.volume,
-    winnability: target.winnability,
-    // §4.6's `answered-today-by`: who holds the answer today. A Write or
-    // Earn target records the rival it is written to overtake; an Improve
-    // target is the customer's own page, so nobody else holds it.
-    answeredTodayBy:
-      (evidence.family === "write" || evidence.family === "earn") && evidence.rival !== null ? [evidence.rival.domain] : [],
-  } };
-}
-
 /** The address readers reach a page at, where the site's destination has one
  *  of its own (SPEC §5's hosted subdomain). `null` for a destination with no
- *  host to state — a WordPress site publishes at its own address, which this
- *  product does not hold — and never an empty string, which would read as an
- *  address. */
+ *  host to state, and never an empty string, which would read as an address. */
 async function readerHostOf(siteId: string): Promise<string | null> {
   const { listDestinations } = await import("@/lib/publish/destinations");
   const destinations = await listDestinations(siteId).catch(spare([]));
@@ -492,112 +132,23 @@ async function waitingItems(siteId: string): Promise<readonly WaitingItem[]> {
   if (error !== null || data === null) return [];
   return data.map((row) => ({
     kind: row.state === "needs_attention" ? ("needs_you" as const) : ("pending_veto" as const),
-    // The customer's own words for their page, never a sentence this
-    // product composed.
     title: row.title,
     since: new Date(row.created_at),
-    // The window the publish sweep itself closes at, stamped from the
-    // site's own `veto_hours` (issue 794) — never a default counted here.
     vetoDeadline: row.veto_deadline === null ? null : new Date(row.veto_deadline),
-    // Issue 880: the page's own cause, so the alert states it and offers
-    // the act that matches — never "Reconnect" for a page the writing
-    // rules stopped.
+    // Issue 880: the page's own cause, so the alert states it and offers the act that matches.
     cause: needsYouOf({ state: row.state as State, transitions: row.transitions, meta: row.meta }),
     href: `/app/draft/${row.id}`,
   }));
 }
 
-/** A `week_start` as the instant a surface states it at. Midday UTC, so a
- *  Monday rendered in a zone either side of it is still that Monday. */
-function mondayOf(weekStart: string): Date {
-  return new Date(`${weekStart}T12:00:00.000Z`);
-}
-
-/** The customer's own ranked count for a week — §4.5's "searches you appear
- *  in", already `Measured` on the report and carried across as it is. A
- *  week whose pass did not reach it says so itself. */
-function ownRankedOf(report: WeekReport | null, at: Date): Measured<number> {
-  return report === null ? unmeasured<number>("not_attempted", at) : report.ownRanked;
-}
-
-/** Whether the customer was named in at least one tracked question's AI
- *  answer that week (DECISIONS 2026-09-03's one reading).
- *
- *  `null` is a week that was not measured, and `false` is a week that was:
- *  the two are different facts and the matrix draws them differently — a
- *  blank cell against an empty one — so a week whose pass never reached the
- *  AI answers must not read as a miss. */
-function presentInAnswers(report: WeekReport | null): boolean | null {
-  if (report === null || report.aiAnswers === null) return null;
-  // Issue 869: a section whose questions were all unmeasured is not a week
-  // that measured nobody. `customerCitations` is counted over the answers
-  // the pass could read, so with none read it is `0` — and `0` here used to
-  // become `false`, which this matrix draws as "measured, and AI did not
-  // name you". `measuredSearches` is that denominator, and at zero the
-  // honest cell is the blank one.
-  if (report.aiAnswers.measuredSearches === 0) return null;
-  return report.aiAnswers.customerCitations > 0;
-}
-
-/**
- * The weekly series, its AI-answer presence and the dates it breaks at.
- *
- * One read for the window (`readWeekScans`) and one for the markers, run
- * together. The series starts at the **first measured week** rather than at
- * the window's edge: the weeks before it were never owed, and carrying them
- * as unmeasured points would draw eleven gaps for a customer measured once.
- */
-interface WeeklyFacts {
-  points: WeeklyPoint[];
-  aiPresence: (boolean | null)[];
-  changes: readonly ChangeMarker[];
-  rivals: RivalFacts;
-  /** UI-SPEC S12's first tile, read from the same two reports every other
-   *  current figure on this screen comes from — so the tile, the chart and
-   *  the report screen cannot disagree about the week they mean. */
-  score: Measured<{ score: number; band: BandHandle }>;
-  scorePrevious?: Measured<{ score: number; band: BandHandle }>;
-  /** SPEC §4 (2026-09-20): one score per week of the window, oldest first,
-   *  for the header's trend. `null` is a week that was not measured — never
-   *  a zero, which the line would be drawn through as a reading. */
-  scorePoints: (number | null)[];
-  /** The newest measured week's report, whose technical issues are the ones
-   *  the customer is shown — Monday's re-check, never a stale week's. Week
-   *  0's before the first Monday. */
-  latest: WeekReport | null;
-  /** The deep pass's AI-answer reading, as the window's week-0 cell. */
-  aiWeekZero?: { weekStart: Date; present: boolean | null };
-  /** The deep pass's searches reading, where it is week 0 — what the first
-   *  Monday's searches delta is taken against (issue 794). */
-  searchesWeekZero?: Measured<number>;
-  months: MonthsFacts;
-}
-
-/** Which stored report stands as the latest in a window, and the deep pass
- *  as week 0 where it precedes every weekly week — one rule, so Overview's
- *  figures and its needs-you, and the Technical issues view behind them,
- *  read the same report. */
-function standingOf(
-  weeks: readonly string[],
-  scans: Awaited<ReturnType<typeof readWeekScans>>,
-  deep: DeepPass | undefined,
-  timeZone: string
-): {
-  measured: readonly string[];
-  first: number;
-  weekZero: { report: WeekReport; weekStart: string } | null;
-  latest: WeekReport | null;
-} {
-  const measured = weeks.filter((week) => scans.get(week)?.report != null);
-  const first = weeks.findIndex((week) => scans.has(week));
-  const firstScanned = weeks[first];
-  const deepWeek = deep === undefined ? null : weekStartFor({ at: deep.on, zone: timeZone });
-  const weekZero =
-    deep !== undefined && deepWeek !== null && (firstScanned === undefined || deepWeek < firstScanned)
-      ? { report: deep.report, weekStart: deepWeek }
-      : null;
-  const latest = scans.get(measured.at(-1) ?? "")?.report ?? weekZero?.report ?? null;
-  return { measured, first, weekZero, latest };
+/** The newest weekly report in the window, or the deep pass's where no weekly week has one — the report Overview's
+ *  needs-you and the Technical issues view both read. The deep report is read only in that second case. */
+async function standingReport(site: OverviewSite): Promise<WeekReport | null> {
+  const weeks = windowWeeks(clock(), site.timeZone);
+  const scans = await readWeekScans({ siteId: site.siteId, weekStarts: weeks });
+  const latest = weeks.filter((week) => scans.get(week)?.report != null).at(-1);
+  if (latest !== undefined) return scans.get(latest)?.report ?? null;
+  return (await readDeepReport(site.siteId))?.report ?? null;
 }
 
 /**
@@ -606,319 +157,41 @@ function standingOf(
  * opens hold the same issues. No figures where no report is stored yet.
  */
 export async function readWaitingIssues(site: OverviewSite): Promise<IssuesReading> {
-  const now = clock();
-  const weeks = windowWeeks(now, site.timeZone);
-  const [scans, deep] = await Promise.all([readWeekScans({ siteId: site.siteId, weekStarts: weeks }), deepPassReading(site.siteId)]);
-  const report = standingOf(weeks, scans, deep, site.timeZone).latest ?? deep?.report ?? null;
+  const report = await standingReport(site);
   if (report === null) return issuesReading(null, null);
   return issuesReading(report.siteIssues, report.verdict.measuredAt);
 }
 
-async function weeklySeries(
-  site: OverviewSite,
-  now: Date,
-  deepPass: Promise<DeepPass | undefined>
-): Promise<WeeklyFacts> {
-  const weeks = windowWeeks(now, site.timeZone);
-  const [scans, deep] = await Promise.all([
-    readWeekScans({ siteId: site.siteId, weekStarts: weeks }),
-    deepPass,
-  ]);
-
-  // The two weeks every current figure on this screen is read from. The
-  // *latest measured* week, not the current one: a customer reading on a
-  // Sunday is shown last Monday's numbers rather than a blank because this
-  // week's pass has not run. `previous` is the measured week before that —
-  // what a delta and a `was 276×` are taken against — and skipping an
-  // unmeasured week between them is right, because the comparison is
-  // between two measurements and not between two calendar weeks.
-  //
-  // **The deep pass is week 0** (#793). Before the first Monday it is the
-  // latest reading — the starting measurement — and on the first Monday it
-  // is the one that week's deltas compare against. It stands only where its
-  // week precedes every weekly week this window read: a deep pass re-run
-  // after the weeklies began is not where the customer started.
-  const { measured, first, weekZero, latest } = standingOf(weeks, scans, deep, site.timeZone);
-  const previousWeek =
-    measured.length >= 2
-      ? (scans.get(measured.at(-2) ?? "")?.report ?? null)
-      : measured.length === 1
-        ? (weekZero?.report ?? null)
-        : null;
-  const rivals = await rivalFacts({
-    siteId: site.siteId,
-    weeks,
-    scans,
-    latest,
-    previous: previousWeek,
-    lead: weekZero?.report ?? null,
-    now,
-  });
-  // The AI window's week-0 cell, while that week is still inside the window.
-  const aiWeekZero =
-    weekZero !== null && weekZero.weekStart >= (weeks[0] as string)
-      ? { weekStart: mondayOf(weekZero.weekStart), present: presentInAnswers(weekZero.report) }
-      : undefined;
-
-  const score = shownReading(latest, now);
-  const scorePrevious = previousWeek === null ? undefined : shownReading(previousWeek, now);
-  const monthWeek = monthWeekOf(measured);
-  const scan = monthFiguresOf(deep?.report ?? null);
-  const months: MonthsFacts = {
-    reading: monthWeek === null ? null : { week: monthWeek, ...monthFiguresOf(scans.get(monthWeek)?.report ?? null) },
-    scan: { score: scan.score, market: scan.market },
-    next: nextFirstMonday(weeks.at(-1) as string),
-  };
-  const searchesWeekZero = weekZero === null ? undefined : weekZero.report.ownRanked;
-
-  if (first === -1) {
-    return {
-      points: [],
-      aiPresence: [],
-      scorePoints: [],
-      changes: [],
-      rivals,
-      score,
-      latest,
-      months,
-      ...(scorePrevious === undefined ? {} : { scorePrevious }),
-      ...(aiWeekZero === undefined ? {} : { aiWeekZero }),
-      ...(searchesWeekZero === undefined ? {} : { searchesWeekZero }),
-    };
-  }
-
-  const measuredWeeks = weeks.slice(first);
-  const points = measuredWeeks.map((week): WeeklyPoint => {
-    const at = mondayOf(week);
-    return { weekStart: at, value: ownRankedOf(scans.get(week)?.report ?? null, at) };
-  });
-  const aiPresence = measuredWeeks.map((week) => presentInAnswers(scans.get(week)?.report ?? null));
-  // The header's trend: the score each of those weeks measured, read off the
-  // same stored verdict every other figure on this screen comes from. A week
-  // with no report contributes `null`, never a floor it never sat on.
-  const scorePoints = measuredWeeks.map((week) => shownScore(scans.get(week)?.report));
-
-  // Read off the reports this window already holds: a second read of every scan's report ran past the statement timeout.
-  const changes = changeMarkers([weekZero?.report, ...measured.map((week) => scans.get(week)?.report)].filter((r) => r != null));
-
-  return {
-    points,
-    aiPresence,
-    scorePoints,
-    changes,
-    rivals,
-    score,
-    latest,
-    months,
-    ...(scorePrevious === undefined ? {} : { scorePrevious }),
-    ...(aiWeekZero === undefined ? {} : { aiWeekZero }),
-    ...(searchesWeekZero === undefined ? {} : { searchesWeekZero }),
-  };
-}
-
-/** §6.6's sizing for one rival in one week, or nothing. The entries are
- *  keyed by domain and the array is short (at most five tracked rivals), so
- *  the lookup is a find rather than a map built per week. */
-function sizingFor(report: WeekReport | null, domain: string): RivalSize | undefined {
-  if (report === null || report.rivalSizes.kind === "unmeasured") return undefined;
-  return report.rivalSizes.value.find((size) => size.domain === domain);
-}
-
-/** The rival's own ranked count for a week, or nothing where that week did
- *  not size it. `unsized` is **not** a zero: it is a week with no number in
- *  it, and the caller leaves the point out rather than plotting a floor the
- *  rival never sat on. */
-function rivalCountOf(size: RivalSize | undefined): number | undefined {
-  return size !== undefined && size.state === "sized" ? size.rankedCount : undefined;
-}
-
-/** The customer's own count for a week, where the pass measured one. */
-function ownCountOf(report: WeekReport | null): number | undefined {
-  if (report === null || report.ownRanked.kind === "unmeasured") return undefined;
-  return report.ownRanked.value;
-}
-
-/**
- * How the gap to one rival has moved, in the units the module will draw it
- * in.
- *
- * `RivalFact.series` is declared as "the ratio over time on the warm arm,
- * the rival's own count over time on the cold one", and which arm is taken
- * is decided by the **latest** own count — so the whole series is in one
- * unit and a row cannot plot a ratio against a count.
- *
- * A week that measured one side and not the other contributes nothing. It
- * is left **out** rather than entered as `null`: a `null` in this series
- * means a break the row has to account for beside the plot (a domain
- * change), and using it for "we did not measure that week" would state a
- * discontinuity that did not happen.
- */
-function seriesFor(a: {
-  domain: string;
-  weeks: readonly string[];
-  scans: ReadonlyMap<string, WindowScan>;
-  warm: boolean;
-  /** Week 0's report, read before the window's weeks. */
-  lead: WeekReport | null;
-}): number[] {
-  const points: number[] = [];
-  const reports = [a.lead, ...a.weeks.map((week) => a.scans.get(week)?.report ?? null)];
-  for (const report of reports) {
-    const rival = rivalCountOf(sizingFor(report, a.domain));
-    if (rival === undefined) continue;
-    if (!a.warm) {
-      points.push(rival);
-      continue;
-    }
-    const own = ownCountOf(report);
-    if (own === undefined || own <= 0) continue;
-    points.push(Math.round(rival / own));
-  }
-  return points;
-}
-
-/**
- * The rival rows, from the customer's own set and the weeks that sized it.
- *
- * The rows are the **tracked set**, in the customer's own order, and every
- * one of them gets a row whatever the week found: REQ-096 c7 keeps a rival
- * in every comparison until the customer takes it out themselves, and c5
- * says an unsized rival states that for itself rather than being left out
- * or shown a zero.
- */
-async function rivalFacts(a: {
-  siteId: string;
-  weeks: readonly string[];
-  scans: ReadonlyMap<string, WindowScan>;
-  latest: WeekReport | null;
-  previous: WeekReport | null;
-  lead: WeekReport | null;
-  now: Date;
-}): Promise<RivalFacts> {
-  const own = a.latest === null ? unmeasured<number>("not_attempted", a.now) : a.latest.ownRanked;
-  const previousOwn = a.previous === null ? undefined : a.previous.ownRanked;
-  const tracked = await trackedRivals(a.siteId);
-  if (tracked === null || tracked.length === 0) {
-    return { own, ...(previousOwn === undefined ? {} : { previousOwn }), rivals: [] };
-  }
-
-  const ownCount = own.kind === "unmeasured" ? 0 : own.value;
-  const warm = ownCount >= RATIO_UNLOCK;
-
-  const rivals: RivalFact[] = tracked.map((domain) => {
-    const size = sizingFor(a.latest, domain);
-    const ranked = rivalCountOf(size);
-    const previousRanked = rivalCountOf(sizingFor(a.previous, domain));
-    return {
-      domain,
-      // Every row here is one the customer chose: the set is read from
-      // their own answer, so the flag `resolveRivals` filters on is true by
-      // construction rather than by a judgement this file makes.
-      confirmed: true,
-      ranked:
-        ranked === undefined || size === undefined || size.state !== "sized"
-          ? unmeasured<number>("not_attempted", a.now)
-          : measured(ranked, size.at),
-      ...(previousRanked === undefined ? {} : { previousRanked: measured(previousRanked, a.now) }),
-      series: seriesFor({ domain, weeks: a.weeks, scans: a.scans, warm, lead: a.lead }),
-      ...(size === undefined ? {} : { size }),
-    };
-  });
-
-  return { own, ...(previousOwn === undefined ? {} : { previousOwn }), rivals };
-}
-
-/**
- * Everything §4.5 states about one real account.
- *
- * The reads are independent, so they run together rather than four round
- * trips deep.
- */
-export async function readOverviewFacts(site: OverviewSite): Promise<OverviewFacts> {
-  // This surface's one clock read, through the seam every surface reads
-  // (issue #305). `windowWeeks` ends the trailing window at this
-  // instant, so freezing it is what lets the sweep photograph this screen:
-  // the seed writes its measured weeks against the same value, and the two
-  // halves cannot drift apart on a Monday.
+/** Everything §4.5 states about one real account, every read at once. */
+export async function readOverviewFacts(site: OverviewSite, review: ShellWaitingPage | null): Promise<OverviewFacts> {
   const now = clock();
   const { supplyDepth, supplyState } = await import("@/lib/opportunities");
-
-  const deepRead = deepPassReading(site.siteId);
-  const [firstDueOn, published, depth, waiting, series, ranking, deepPass, waitingPage, connect, lastLive, week] = await Promise.all([
-    nextDueOn({ siteId: site.siteId, now }),
-    pagesPublished(site.siteId, now),
+  const [depth, waiting, report, waitingPage, connect, lastLive] = await Promise.all([
     supplyDepth(site.siteId, !inDemo()),
     waitingItems(site.siteId),
-    weeklySeries(site, now, deepRead),
-    // The week the standings are read for is the site's current one — the
-    // same Monday `windowWeeks` ends on, so the badge counts the week the
-    // rest of the screen is about.
-    pagesRanking(site.siteId, weekStartFor({ at: now, zone: site.timeZone }), now),
-    deepRead,
-    // SPEC §4 (2026-09-20): the page the screen leads with.
-    waitingPageFacts(site, now),
-    // SPEC §5: the hosted address while it waits for its record, or once
-    // live and broken. One row read, no vendor call — a screen deciding what
-    // to draw may not spend one.
+    standingReport(site),
+    review === null ? null : waitingPageFacts(site.siteId, review),
+    // SPEC §5: the hosted address while it waits for its record, or once live and broken. No vendor call.
     addressWaiting(site.siteId),
     lastLiveOf(site.siteId),
-    // The site's own week as the seven `scheduled_for` dates a draft can carry (SPEC §4 2026-09-20's stage word per day).
-    weekFor(site, now),
   ]);
-  // issue 765/issue 784: a zero is either a market used up or one never measured, and
-  // only a read that answered may say which — an unreadable one says neither.
-  // Issue 855: or a market still being measured, which neither of those is.
+  // A zero is a market used up, one never measured, or one still being measured; only a read that answered may say which.
   const state = depth.unused === 0 ? await supplyState(site.siteId).catch(spare(null)) : null;
 
   return {
-    timeZone: site.timeZone,
-    waitingPage,
-    writingOn: week.writingOn,
-    lastLive,
-    // §11's stored weeks, projected (#213). Empty is still not a claim:
-    // where nothing has been measured `readGrowth` answers its `none` arm
-    // from `firstDueOn`, which is a real date.
-    points: series.points,
-    firstDueOn,
-    ...(deepPass === undefined ? {} : { deepPass: { value: deepPass.value, on: deepPass.on } }),
-    aiPresence: series.aiPresence,
-    ...(series.aiWeekZero === undefined ? {} : { aiWeekZero: series.aiWeekZero }),
-    ...(series.searchesWeekZero === undefined ? {} : { searchesWeekZero: series.searchesWeekZero }),
-    changes: series.changes,
-    pagesPublished: published.now,
-    ...(published.previous === undefined ? {} : { pagesPublishedPrevious: published.previous }),
-    pagesRanking: ranking,
-    score: series.score,
-    // Issue 1457: the score's range and the biggest gap, off the same
-    // stored verdict the score is read from.
-    ...(series.latest?.verdict?.estimate === undefined ? {} : { scoreEstimate: series.latest.verdict.estimate }),
-    biggestGap: series.latest?.verdict?.limiting == null ? null : shownLimitingOf(series.latest.verdict),
-    scorePoints: series.scorePoints,
-    months: series.months,
-    ...(series.scorePrevious === undefined ? {} : { scorePrevious: series.scorePrevious }),
-    rivals: series.rivals,
     today: now,
+    waitingPage,
+    lastLive,
     supply: {
       exhausted: depth.unused === 0 && state === "measured",
       unmeasured: depth.unused === 0 && state === "unmeasured",
       measuring: depth.unused === 0 && state === "measuring",
       short: depth.unused > 0 && depth.unused < SUPPLY_SHORT_BELOW,
-      // The first-arrival shortfall is a statement about the pass the
-      // customer arrived after, which only the arrival itself can know
-      // (`supplyNotice`'s `arrivedAfter`). An ordinary read of this screen
-      // is not that arrival.
+      // Only the arrival itself knows the pass it came after fell short; an ordinary read is not that arrival.
       firstArrivalShortfall: false,
     },
     connect,
-    waiting: [
-      ...waiting,
-      ...issuesWaiting(series.latest ?? deepPass?.report ?? null),
-    ],
-    // Issue 867: which engines this site's pages are measured on, and what
-    // this week's pages are aimed at.
-    aiEngines: enginesMeasured(series.latest ?? deepPass?.report ?? null),
-    weekSearches: week.searches,
-    weekPages: week.pages,
+    waiting: [...waiting, ...issuesWaiting(report)],
   };
 }
 
@@ -943,9 +216,8 @@ async function addressWaiting(siteId: string): Promise<AddressWaiting | null> {
 }
 
 /** SPEC §9 on the dashboard (#572): the customer's own open issues from the
- *  newest stored report — Monday's, or the deep pass before the first
- *  Monday. A fault fixed before Monday reads as a zero on that report and so
- *  is not here. Nothing is re-checked for the screen. */
+ *  standing report. A fault fixed before Monday reads as a zero on that report
+ *  and so is not here. Nothing is re-checked for the screen. */
 function issuesWaiting(report: WeekReport | null): readonly WaitingItem[] {
   if (report === null) return [];
   return waitingIssues(report.siteIssues, { measuredAt: report.verdict.measuredAt });
