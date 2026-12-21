@@ -19,7 +19,7 @@ export const MAIL_STATUS_COPY = Object.freeze({
   "mail.account.hosting_end.left.one": "1 day left",
   "mail.account.hosting_end.seven_days.heading": "Your Pages Go Offline Soon",
   "mail.account.hosting_end.access_ended.heading": "Your Access Has Ended",
-  "mail.account.destinationBroken.heading": "Your Pages Can’t Reach Your Website",
+  "mail.account.destinationBroken.heading": "Visitors Can’t Open Your Pages",
   "mail.account.address_moved.heading": "Your Sign-In Address Changed",
   "mail.draftReady.waiting.heading": "Your Page Waits for Your Website",
   "mail.published.heading": "Your First Page Is Live",

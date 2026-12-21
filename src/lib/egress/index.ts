@@ -11,5 +11,6 @@ export type { SafeFetchOpts } from "./safe-fetch";
 export { resolvesInDns } from "./dns";
 export { nameserversOf } from "./nameservers";
 export { publicRecordOf, type PublicRecord } from "./cname";
+export { httpsRead, type HttpsRead } from "./https-read";
 export { readRobots } from "./robots";
 export type { FetchOutcome, RobotsPolicy } from "./types";

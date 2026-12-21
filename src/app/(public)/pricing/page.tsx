@@ -1,7 +1,7 @@
 // src/app/(public)/pricing/page.tsx — BUILD §4.1 module 6, REQ-021 c4/c5 (issue #19)
 //
 // The one price surface away from any report (board Pricing): the head, the
-// plan card full width under it, the guarantee, the comparison
+// plan card full width under it, the comparison
 // with the other ways, the questions asked before paying, and the Score
 // Teaser for anyone not ready yet.
 //
@@ -23,7 +23,7 @@ import { PricingCard, REFUSED_IN_QUERY } from "../scan/[domain]/_modules/pricing
 import { ThreeWays } from "../_how/compare";
 import { Head } from "../_library/head";
 import { START_ID } from "../_library/parts";
-import { GuaranteeCard, ScoreTeaser } from "../_offer/asks";
+import { ScoreTeaser } from "../_offer/asks";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
 import { startCheckout } from "./actions";
@@ -103,7 +103,7 @@ export default function PricingPage(): React.JSX.Element {
       arms={{
         compact: {
           kind: "declared",
-          note: "full-width bands: the head, the price card and the guarantee under it, the comparison, the questions, the score ask; each capped at max-w-6xl",
+          note: "full-width bands: the head, the price card under it, the comparison, the questions, the score ask; each capped at max-w-6xl",
         },
         medium: { kind: "same-as-below" },
         wide: { kind: "same-as-below" },
@@ -121,9 +121,6 @@ export default function PricingPage(): React.JSX.Element {
           {/* Full width under the head, so Start sits near the top of the page at every width. */}
           <div className="mt-8 lg:mt-6">
             <PricingCard startAction={startCheckout.bind(null, "pricing")} refused={REFUSED_IN_QUERY} scanFirst={`#${START_ID}`} firstPage={false} />
-          </div>
-          <div className="mt-8">
-            <GuaranteeCard offer={OFFER} />
           </div>
         </section>
 

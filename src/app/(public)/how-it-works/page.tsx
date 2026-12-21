@@ -25,7 +25,7 @@ import { FieldCta } from "../_landing/FieldCta";
 import { SECTION_HEADING } from "../_landing/sections";
 import { Head } from "../_library/head";
 import { START_ID } from "../_library/parts";
-import { GuaranteeCard, OfferStrip, PurpleBand, ScoreTeaser, Start, TwoDoors } from "../_offer/asks";
+import { PurpleBand, ScoreTeaser, Start, TwoDoors } from "../_offer/asks";
 import { PriceHeading, PricingCard } from "../scan/[domain]/_modules/pricing";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.how);
@@ -224,18 +224,10 @@ export default function HowItWorksPage(): React.JSX.Element {
         })}
         {job("live", { band: true })}
 
-        <Ask>
-          <GuaranteeCard offer={OFFER} scanFirst={`#${START_ID}`} />
-        </Ask>
-
         {job("current")}
         <Section id="found" band title={copy("how.found.title", FIRST_WEEK)} body={copy("how.found.body")}>
           <WhatToExpect />
         </Section>
-
-        <Ask>
-          <OfferStrip offer={OFFER} />
-        </Ask>
 
         <Section id="you-do" title={copy("how.part.title")} body={copy("how.part.body")}>
           <YourPart />

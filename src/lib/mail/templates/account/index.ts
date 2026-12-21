@@ -155,7 +155,7 @@ const HOSTING_END_STOPS_ON = "mail.account.hosting_end.stops_on" satisfies CopyK
 const HOSTING_END_EXPORT_STAYS = "mail.account.hosting_end.export_stays" satisfies CopyKey;
 const BROKEN_SUBJECT = "mail.account.destinationBroken.subject" satisfies CopyKey;
 const BROKEN_PREHEADER = "mail.account.destinationBroken.preheader" satisfies CopyKey;
-const BROKEN_BODY = "mail.account.destinationBroken.body" satisfies CopyKey;
+const BROKEN_LINE = "publish.destination.line.broken" satisfies CopyKey;
 const BROKEN_HELD = "mail.account.destinationBroken.held" satisfies CopyKey;
 const BROKEN_ACTION = "mail.account.destinationBroken.action" satisfies CopyKey;
 
@@ -238,15 +238,16 @@ export function buildHostingEnd(a: {
 
 /** §9: a destination has needed reconnecting for 24 hours with no sign-in since. Pages are held, how many (one chip), and how to release them.
  *  `measured(held)`, not `measuredZero`: zero held is a real count, and the broken destination is the occasion. */
-export function buildDestinationBroken(a: { held: number; href: string; at: Date }): AccountMail {
+export function buildDestinationBroken(a: { held: number; href: string; at: Date; host: string }): AccountMail {
   return {
     subject: BROKEN_SUBJECT,
+    subjectVars: { host: a.host },
     preheader: BROKEN_PREHEADER,
     blocks: [
       { block: "pill", text: NEEDS_YOU },
       { block: "heading", text: BROKEN_HEADING },
       { block: "stats", shape: "tiles", items: [{ label: BROKEN_HELD, value: measured(a.held, a.at), format: "integer" }] },
-      { block: "paragraph", text: BROKEN_BODY },
+      { block: "paragraph", text: BROKEN_LINE, vars: { host: a.host } },
       { block: "action", label: BROKEN_ACTION, href: a.href },
       { block: "notice", text: REACH_A_PERSON },
     ],

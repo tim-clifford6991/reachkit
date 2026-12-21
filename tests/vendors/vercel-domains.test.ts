@@ -60,6 +60,7 @@ describe("§5 — the hostname is added to the project's domain list", () => {
       ok: true,
       attached: true,
       verified: true,
+      challenge: null,
     });
     expect(calls[0]?.method).toBe("POST");
     expect(calls[0]?.body).toBe(JSON.stringify({ name: "blog.example.com" }));
@@ -71,6 +72,7 @@ describe("§5 — the hostname is added to the project's domain list", () => {
       ok: true,
       attached: true,
       verified: false,
+      challenge: null,
     });
   });
 
@@ -83,6 +85,7 @@ describe("§5 — the hostname is added to the project's domain list", () => {
       ok: true,
       attached: true,
       verified: true,
+      challenge: null,
     });
     expect(calls).toHaveLength(2);
   });

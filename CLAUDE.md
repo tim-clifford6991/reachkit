@@ -1,8 +1,10 @@
 # reachkit
 
-Read `README.md` (nine features, what delivered means), then `docs/PROCESS.md` › Current, including Coherence. Then only the `docs/SPEC.md` section you are changing. UI: `docs/DESIGN.md`. Operating the box and the vendors: `docs/RUNBOOK.md`.
+Read `README.md` (nine features, what delivered means), then `docs/PROCESS.md` › Current, including Coherence. A session that is deciding also reads `docs/SPEC.md` §0 and the code for the behavior in question. A session that is building reads the SPEC section the issue names. UI: `docs/DESIGN.md`. Operating the box and the vendors: `docs/RUNBOOK.md`.
 
-Ship the paying path by the shortest change: root cause, smallest fix, what it deletes (`docs/PROCESS.md` rule 2).
+Ship the one outcome on the issue: the cause, what it deletes, the rows the pull request replaces (`docs/PROCESS.md` rule 2). Do not file a second issue.
+
+Anything written for the owner is a few short sentences: the result, the decision needed, and the evidence (owner, 2026-12-20).
 
 ## Don't
 
@@ -10,7 +12,7 @@ Ship the paying path by the shortest change: root cause, smallest fix, what it d
 - Never match pixels or copy markup from a board; it says what a screen holds, daisyUI classes say how it looks. Never add a UI dependency that is not on `docs/DESIGN.md`’s list.
 - The `seo-audit` skill does not open ReachKit issues. A finding it would file goes to the product manager first. Vendor skills (daisyUI, Stripe, Supabase, Resend, Vercel) do not add a product rule.
 - Never copy a rule into a memory file or into `/root/ops` that these pages do not already state.
-- Never use a general-purpose agent for work an agent in `.claude/agents/` or `~/.claude/agents/` covers (owner 2026-10-19). Another agent type is used only when none fits, and the brief says why.
+- A decision is the harness (`/root/ops/bin/trial-judge`). Do not start copywriter, seo-master, commercialization, customer-success, growth-marketing, architect, or strategist (owner, 2026-12-20). engineer, release-qa, the daily check, the product manager, and a blocking UX read stay.
 - Never keep something only because a test, gate, ruling or approved file protects it; where a library does the job, delete the custom version and its test (owner 2026-09-25, #1105).
 - Never add a check that can stop a topic or a page unless it enforces one of the five reasons in `docs/PROCESS.md` rule 1 (a duplicate, not for this business, unsupported, harm, a cap); everything else is a ranking weight (owner 2026-11-23).
 - Never enforce a reason twice: extend its one check, never a copy in derive, plan or write.

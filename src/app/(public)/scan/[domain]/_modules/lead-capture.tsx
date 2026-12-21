@@ -6,7 +6,7 @@
 // is not one, or a store that could not take it. The page itself is written and mailed by the
 // `lead/nurture` tick — nothing here waits for it.
 //
-// daisyUI in the route: `input`, `btn` (solid: with Start, the first screen's two asks), `alert`.
+// daisyUI in the route: `input`, `btn` (soft: the price card's Start is the first screen's solid one), `alert`.
 "use client";
 
 import { useState, type FormEvent } from "react";
@@ -68,7 +68,7 @@ export function LeadCapture(p: { scanId: string; heading: string; consent: strin
           placeholder={w.placeholder}
         />
       </label>
-      <button type="submit" className="btn btn-success" disabled={step.kind === "sending"}>
+      <button type="submit" className="btn btn-soft btn-primary" disabled={step.kind === "sending"}>
         <Mail size={16} strokeWidth={1.75} aria-hidden />
         {w.submit}
       </button>

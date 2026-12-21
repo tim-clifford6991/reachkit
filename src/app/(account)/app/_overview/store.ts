@@ -870,8 +870,8 @@ export async function readOverviewFacts(site: OverviewSite): Promise<OverviewFac
     deepRead,
     // SPEC §4 (2026-09-20): the page the screen leads with.
     waitingPageFacts(site, now),
-    // SPEC §5 (2026-09-20): the hosted address, while it is still waiting
-    // for its record. One row read, no vendor call — a screen deciding what
+    // SPEC §5: the hosted address while it waits for its record, or once
+    // live and broken. One row read, no vendor call — a screen deciding what
     // to draw may not spend one.
     addressWaiting(site.siteId),
     lastLiveOf(site.siteId),
@@ -936,20 +936,20 @@ export async function readOverviewFacts(site: OverviewSite): Promise<OverviewFac
 }
 
 /**
- * SPEC §5 (2026-09-20): the hosted address while it waits for its DNS record,
- * with the one record that connects it. `null` once the host is live, for a
- * site with no hosted destination, for a host the record would not name
- * exactly, and where the read fails: a state the screen cannot justify is
- * one it does not draw.
+ * SPEC §5: the hosted address while it waits for its DNS record, or once live
+ * and its last check found it broken, with the one record that connects it.
+ * `null` while it works, for a site with no hosted destination, for a host the
+ * record would not name exactly, and where the read fails: a state the screen
+ * cannot justify is one it does not draw.
  */
 async function addressWaiting(siteId: string): Promise<AddressWaiting | null> {
   try {
     const { hostedHostFor } = await import("@/lib/publish/destinations/hosted/hostname");
     const host = await hostedHostFor(siteId);
-    if (host === null || host.state === "live") return null;
+    if (host === null || (host.state === "live" && host.ok)) return null;
     const [{ edgeForSite, recordForHost }, { env }] = await Promise.all([import("@/lib/publish/setup/cards"), import("@/lib/config/env")]);
     const record = recordForHost({ hostname: host.hostname, siteEdge: edgeForSite({ edge: env.HOSTED_EDGE_CNAME_TARGET, siteId, since: host.since }) });
-    return record === null ? null : { hostname: host.hostname, record, checkedAt: host.checkedAt, since: host.since };
+    return record === null ? null : { hostname: host.hostname, record, checkedAt: host.checkedAt, since: host.since, broken: host.state === "live", reason: host.reason };
   } catch (error) {
     return spare(null)(error);
   }

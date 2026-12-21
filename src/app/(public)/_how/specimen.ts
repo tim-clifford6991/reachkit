@@ -94,7 +94,8 @@ export function weekDays(): readonly string[] {
 /** The published benchmark the value comparison quotes, shown with its
  *  source: Ahrefs, "SEO Pricing", 439 providers polled, updated 2024-08-15. */
 export const AGENCY_BENCHMARK = Object.freeze({
-  fee: "$501–$1,000",
+  /** Word joiners round the dash, so the figure never breaks across lines. */
+  fee: "US$501\u2060–\u20601,000",
   /** The same fee on the cost chart's scale, in dollars a month. */
   low: 501,
   high: 1000,

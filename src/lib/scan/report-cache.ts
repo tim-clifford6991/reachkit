@@ -5,7 +5,7 @@
 import { revalidateTag, unstable_cache } from "next/cache";
 
 export const tags = Object.freeze({
-  /** One domain's report page and its share image. */
+  /** One domain's report page, its share image and its logo. */
   // Kept exactly: a clear reaches every deployment of the environment, so older deployments are cleared only by this string.
   report: (domain: string): string => `report:${domain}`,
   /** The /scans listing, which any report's change may reorder or empty. */
@@ -27,6 +27,11 @@ export function ceilingHour(at: number = Date.now()): number {
  *  `null`: the rendered page is the cache. */
 export async function taggedForReport(domain: string): Promise<void> {
   await unstable_cache(async () => null, ["report-tag", domain], { tags: [tags.report(domain), tags.offer] })();
+}
+
+/** Puts the domain's report tag alone on the logo render that awaits this: an offer clear must not empty every logo. */
+export async function taggedForLogo(domain: string): Promise<void> {
+  await unstable_cache(async () => null, ["logo-tag", domain], { tags: [tags.report(domain)] })();
 }
 
 /** One offer fact, kept until a place is taken or the deadline passes, and at most the hour. A read that throws is not kept. */

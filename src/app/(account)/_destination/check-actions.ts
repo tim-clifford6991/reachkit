@@ -75,21 +75,23 @@ const SETTINGS_PATH = "/app/settings";
  * No member can hold a sentence; the screen chooses the line.
  */
 export type ConnectionCheck =
-  | { outcome: "asked"; state: Extract<HostnameCheck, { outcome: "asked" }>["state"]; dns: PublicDns | null }
+  | (Extract<HostnameCheck, { outcome: "asked" }> & { dns: PublicDns | null })
   | (Extract<HostnameCheck, { outcome: "too_soon" }> & { dns: PublicDns })
   | { outcome: "could_not_ask"; because: "not_configured" | "no_answer"; dns: PublicDns | null }
   | { outcome: "refused"; because: LabelRefusal | "address_unsaved" | "no_host" };
 
 /** `checkHostnameNow`'s answer, with its "nothing was asked" named and the
  *  DNS answer beside it. The bindings were read before it ran, so here
- *  "nothing was asked" is a vendor that did not answer. */
-function named(checked: HostnameCheck, dns: PublicDns): ConnectionCheck {
+ *  "nothing was asked" is a vendor that did not answer. An unasked press on a host last found broken recalls no
+ *  "live": the row keeps that word while its pages do not open. */
+function named(checked: HostnameCheck, dns: PublicDns, ok: boolean): ConnectionCheck {
   switch (checked.outcome) {
     case "could_not_ask":
       return { outcome: "could_not_ask", because: "no_answer", dns };
     case "asked":
-    case "too_soon":
       return { ...checked, dns };
+    case "too_soon":
+      return { ...checked, state: checked.state === "live" && !ok ? null : checked.state, dns };
   }
 }
 
@@ -112,13 +114,13 @@ export async function checkConnection(a: {
   if (session === null) redirect(SIGNIN_PATH);
 
   const { siteAddressFor } = await import("../setup/_setup/store");
-  const { checkHostnameNow, hostedDestinationOf, hostnameTakenStrict } = await import(
+  const { checkHostnameNow, hostedHostFor, hostnameTakenStrict } = await import(
     "@/lib/publish/destinations/hosted/hostname"
   );
   const { domainsConfigured } = await import("@/lib/vendors/vercel/domains");
   const site = await siteAddressFor(session.userId);
   if (site === null) return { outcome: "refused", because: "no_host" };
-  const destination = await hostedDestinationOf(site.siteId);
+  const destination = await hostedHostFor(site.siteId);
 
   if (a.draft === null) {
     if (destination === null) return { outcome: "refused", because: "no_host" };
@@ -134,7 +136,7 @@ export async function checkConnection(a: {
     });
     // The press wrote the row's state: the card is redrawn from it.
     if (a.redraw === true && checked.outcome !== "too_soon") revalidatePath(SETTINGS_PATH);
-    return named(checked, dns);
+    return named(checked, dns, destination.ok);
   }
 
   const label = checkLabel(a.draft.label);
@@ -169,5 +171,5 @@ export async function checkConnection(a: {
     // has the answer recorded on it too.
     destinationId: destination?.hostname === hostname ? destination.id : null,
   });
-  return named(checked, dns);
+  return named(checked, dns, destination?.ok === true);
 }

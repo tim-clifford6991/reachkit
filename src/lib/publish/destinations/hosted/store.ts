@@ -337,7 +337,8 @@ export async function livePagesForSite(siteId: string, host: string, a?: { withB
     if (newest === undefined) bySlug.set(page.slug, page);
     else if (page.publishedAt < newest.firstPublishedAt) newest.firstPublishedAt = page.publishedAt;
   }
-  return [...bySlug.values()];
+  // By the date a reader sees: a corrected page keeps its old one, so the row's own order is not newest first.
+  return [...bySlug.values()].sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
 }
 
 /** One live page whole, by slug, and the site's other pages as listed: the list, then the one body, by its publication.
