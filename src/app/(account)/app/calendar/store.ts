@@ -427,7 +427,7 @@ const siteFacts = cache((siteId: string) =>
 );
 
 /** Supply depth for the supply statement, read once per request: it ranks every open row, so the week does not ask. */
-export const siteDepth = cache((siteId: string) => supplyDepth(siteId, inDemo() ? false : undefined));
+export const siteDepth = cache((siteId: string) => supplyDepth(siteId, !inDemo()));
 
 /**
  * Everything the calendar reads, for one real site and one month.
