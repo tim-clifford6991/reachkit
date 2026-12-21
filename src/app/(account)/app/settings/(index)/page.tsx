@@ -124,7 +124,7 @@ async function Market(): Promise<React.JSX.Element> {
     recorded(readRivals(), "rivals"),
     weekRead,
     reputationRead,
-    soft(readTiles(0, false), "tiles"),
+    soft(readTiles(), "tiles"),
     soft(readUnderstanding(), "understanding"),
     requireSetUpAccount(),
   ]);

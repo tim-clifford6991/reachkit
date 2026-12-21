@@ -17,6 +17,8 @@ export const fixtureVisits = (week: string): Visits => ({
   aiRead: [],
   since: null,
   byWeek: [3, 4, 5, 6, 8, 9, 11, 10, 12].map((visits, i) => ({ week: weeksBefore(week, 9 - i), visits, aiRead: [] })),
+  // One week no reading reached, so the line has a gap.
+  shownByWeek: [[6, 18], [5, 41], [3, 90], [2, 124]].map(([k, shown]) => ({ week: weeksBefore(week, k!), shown: shown! })),
 });
 
 const WEEK_MS = 7 * 86_400_000;

@@ -1,4 +1,4 @@
-// SPEC §4 *Competitors tab* (plate O5) — Against Competitors: back to Overview, the tiles with Pages on Google
+// SPEC §4 *Competitors tab* (plate O5) — Against Competitors: back to Overview, the tiles with On Google
 // current, the head, then the twelve main searches with the site beside each competitor and who AI answers mention.
 //
 // **Every read is a stored one**: the first-page counts are `readRivals().firstPage`, the one reader the Google detail's card
@@ -33,7 +33,7 @@ function aiLine(model: RivalsModel, answers: AiAnswers | null): string | null {
 }
 
 export default async function RivalsTabPage(p: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<React.JSX.Element> {
-  const [timeZone, pass, model, planned, tiles, { all }] = await Promise.all([readZone(), readLastPass(), readRivals(), readPlanned(), readTiles(0, false), p.searchParams.then(loadShowAll)]);
+  const [timeZone, pass, model, planned, tiles, { all }] = await Promise.all([readZone(), readLastPass(), readRivals(), readPlanned(), readTiles(), p.searchParams.then(loadShowAll)]);
   const { firstPage, measuredAt } = model;
   const shown = model.rows.length > 0;
 

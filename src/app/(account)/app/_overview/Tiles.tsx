@@ -9,8 +9,8 @@ import { IntentLink, PressedWait } from "../_shell/IntentLink";
 import { CARD_LIFT } from "@/ui/lift";
 import { Box, Waiting } from "../_shell/skeletons";
 import { REGION } from "./frame";
-import { type Tile, type TileKey, type TilesModel } from "@/lib/measure/results";
-import { TILE_NAME, TILE_UNREAD } from "@/lib/measure/results-words";
+import { weeksBefore, type Tile, type TileKey, type TilesModel } from "@/lib/measure/results";
+import { TILE_NAME } from "@/lib/measure/results-words";
 import { Figure, ICON, INK, ofLine, TileBody, type TileDates } from "./TileBody";
 
 export const TILE_HREF: Readonly<Record<TileKey, string>> = {
@@ -28,25 +28,37 @@ const SHORT: Readonly<Record<TileKey, CopyKey>> = {
 };
 const WEEK_MS = 7 * 86_400_000;
 
-/** The same mark on every tile at every width, or the day its second reading lands; no date where none is known. */
-function Trend(p: { tile: Tile; dates: TileDates }): React.JSX.Element | null {
-  const series = p.tile.series ?? [];
+/** The box every tile's line is drawn in, a third of the card, so the four share one baseline. */
+const TREND = "h-24";
+
+/** The tile's stored weeks, its first and last named beneath, or the day its second reading lands; no date where none is known. */
+function Trend(p: { tile: Tile; week: string; dates: TileDates }): React.JSX.Element {
+  const { tile } = p;
+  const series = tile.series ?? [];
   const read = series.filter((v) => v !== null).length;
   if (read < 2) {
     // Pages draws all six points the day one goes live; any other line's second reading is a Monday's check.
-    const starts = p.tile.key === "pages" ? p.dates.goLive : new Date(p.dates.due.getTime() + (read === 0 || p.tile.later ? WEEK_MS : 0));
-    // A WordPress site is never read and a failed read has no date: the space holds, so the four links share one baseline.
-    if (starts === null || p.tile.of.kind === "wordpress" || p.tile.of.kind === "unread") return <span className="block h-9" />;
-    return <span className={`${INK} flex min-h-9 items-end`}>{copy("overview.tile.trend.soon", { date: formatShortDay(starts, p.dates.timeZone) })}</span>;
+    // On Google's needs two readings after its counts start, a day not always known.
+    const counts = tile.shown?.kind === "waiting" ? tile.shown : null;
+    const starts = tile.key === "pages" ? p.dates.goLive : counts !== null ? (counts.start === null ? null : new Date(Date.parse(`${counts.start}T12:00:00Z`) + WEEK_MS)) : new Date(p.dates.due.getTime() + (read === 0 || tile.later ? WEEK_MS : 0));
+    // A WordPress site is never read and a failed read has no date: the space holds.
+    const dated = starts !== null && tile.of.kind !== "wordpress" && tile.of.kind !== "unread";
+    return <p className={`${INK} ${TREND} flex items-end`}>{dated ? copy("overview.tile.trend.soon", { date: formatShortDay(starts, p.dates.timeZone) }) : null}</p>;
   }
-  const unread = copy("overview.tile.change.unread", { what: copy(TILE_UNREAD[p.tile.key]) });
-  const weeks = series.map((value, i): GrowthWeek => (value === null ? { name: String(i), value: null, account: unread, cuts: true } : { name: String(i), value }));
-  const values = series.map((v) => (v === null ? copy("overview.tile.trend.gap") : formatCount(v))).join(", ");
+  // The weeks are days, not instants: noon UTC names the same day in every zone.
+  const names = series.map((_, i) => formatShortDay(new Date(`${weeksBefore(p.week, series.length - 1 - i)}T12:00:00Z`), "UTC"));
+  const weeks = series.map((value, i): GrowthWeek => (value === null ? { name: names[i]!, value: null, account: copy("overview.tile.trend.gap"), cuts: true } : { name: names[i]!, value }));
+  const name = copy(tile.shown?.kind === "shown" ? "overview.tile.trend.shown" : TILE_NAME[tile.key]);
   return (
-    <span className="block h-9">
-      <span className="sr-only">{copy("overview.tile.trend.sr", { weeks: formatCount(series.length), values })}</span>
-      <GrowthLine weeks={weeks as [GrowthWeek, ...GrowthWeek[]]} compact />
-    </span>
+    <div className={`${TREND} flex min-w-0 flex-col`}>
+      <div className="min-h-0 flex-1">
+        <GrowthLine weeks={weeks as [GrowthWeek, ...GrowthWeek[]]} label={copy("overview.tile.trend.label", { name, weeks: formatCount(series.length) })} />
+      </div>
+      <div className="flex justify-between gap-2 text-xs text-base-content/70" aria-hidden>
+        <span>{names[0]}</span>
+        <span>{names.at(-1)}</span>
+      </div>
+    </div>
   );
 }
 
@@ -65,7 +77,7 @@ export function Tiles(p: { model: TilesModel; dates: TileDates }): React.JSX.Ele
           <li key={tile.key} className="flex min-w-0">
             <IntentLink className={`${CARD} ${LIFT}`} href={TILE_HREF[tile.key]} data-testid={`overview-tile-${tile.key}`}>
               <TileBody tile={tile} dates={p.dates}>
-                <Trend tile={tile} dates={p.dates} />
+                <Trend tile={tile} week={p.model.week} dates={p.dates} />
               </TileBody>
             </IntentLink>
           </li>
@@ -102,7 +114,7 @@ export function DetailTiles(p: { model: TilesModel | null; tab: TileKey }): Reac
                       </PressedWait>
                     </span>
                     <span className="card-body hidden min-w-0 gap-1 p-3 lg:flex">
-                      <span className="flex min-w-0 items-center gap-2 text-sm font-semibold lg:min-h-10">
+                      <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
                         <Icon className="size-4 shrink-0 text-primary" aria-hidden />
                         <span className="min-w-0">{copy(TILE_NAME[tile.key])}</span>
                       </span>

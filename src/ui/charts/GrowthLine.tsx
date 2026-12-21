@@ -25,6 +25,8 @@ const KEY = { name: "name", top: "top", target: "insideTopLeft" } as const;
  *  SVG user units is paint, not a sentence. */
 const TARGET_DASH = "4 4";
 
+const COUNT = new Intl.NumberFormat("en-US");
+
 /** A week that was measured. */
 export interface GrowthMeasuredWeek {
   readonly name: string;
@@ -87,22 +89,17 @@ function runsOf(weeks: readonly GrowthWeek[]): { runOf: number[]; sizes: number[
 
 export function GrowthLine(
   p: {
+    label: string;
     weeks: readonly [GrowthWeek, ...GrowthWeek[]];
     /** Drawn where present; nothing is drawn where it is absent. */
     target?: GrowthTarget;
-  } & (
-    | { label: string; compact?: false }
-    /** A mark beside a figure that already states its values in words: fixed
-     *  small, hidden from readers, so it takes no label, tooltip or list. */
-    | { label?: never; compact: true }
-  )
+  }
 ): React.JSX.Element {
-  const compact = p.compact === true;
   const { runOf, sizes } = runsOf(p.weeks);
   const rows: Row[] = p.weeks.map((week, i) => {
     const row: Row = {
       name: week.name,
-      tip: isMeasured(week) ? `${week.name} · ${week.value}` : `${week.name} · ${week.account}`,
+      tip: isMeasured(week) ? `${week.name} · ${COUNT.format(week.value)}` : `${week.name} · ${week.account}`,
     };
     sizes.forEach((_, run) => {
       row[`run${run}`] = isMeasured(week) && runOf[i] === run ? week.value : null;
@@ -113,35 +110,33 @@ export function GrowthLine(
 
   return (
     <figure
-      {...(compact ? { "aria-hidden": true, "data-points": p.weeks.length } : { "aria-label": p.label })}
-      className={compact ? "m-0 h-9 w-24 flex-none" : "m-0 w-full"}
+      aria-label={p.label}
+      className="m-0 h-full w-full"
     >
       <AreaChart
         responsive
-        // An aria-hidden mark must hold nothing focusable; the layer makes the svg a tab stop.
-        accessibilityLayer={!compact}
+        // The chart sits inside a link, which may hold no tab stop of its own; the list below is what a reader gets.
+        accessibilityLayer={false}
         data={rows}
-        margin={compact ? { top: 4, right: 4, bottom: 4, left: 4 } : { top: 20, right: 16, bottom: 4, left: 16 }}
-        style={compact ? { width: "100%", height: "100%" } : { width: "100%", aspectRatio: 300 / 80 }}
+        margin={{ top: 20, right: 24, bottom: 4, left: 4 }}
+        style={{ width: "100%", height: "100%" }}
       >
         <XAxis dataKey={KEY.name} hide />
         {/* The target is part of the frame, not an overlay: a reference
             line above the domain's top would be clipped away, and a goal
             the chart cannot draw is worse than no goal. */}
         <YAxis hide domain={[0, (max: number) => Math.max(max, p.target?.value ?? 0, 1)]} />
-        {compact ? null : (
-          <Tooltip
-            cursor={false}
-            filterNull={false}
-            isAnimationActive={false}
-            content={({ active, payload }) => {
-              const row = payload?.[0]?.payload as Row | undefined;
-              return active && row ? (
-                <p className="num rounded-field bg-base-content px-2 py-1 text-xs text-base-100">{row.tip}</p>
-              ) : null;
-            }}
-          />
-        )}
+        <Tooltip
+          cursor={false}
+          filterNull={false}
+          isAnimationActive={false}
+          content={({ active, payload }) => {
+            const row = payload?.[0]?.payload as Row | undefined;
+            return active && row ? (
+              <p className="num rounded-field bg-base-content px-2 py-1 text-xs text-base-100">{row.tip}</p>
+            ) : null;
+          }}
+        />
         {sizes.map((size, run) => (
           <Area
             key={`run${run}`}
@@ -151,7 +146,7 @@ export function GrowthLine(
             stroke={PAINT.you}
             strokeWidth={2.25}
             fill={PAINT.you}
-            fillOpacity={size > 1 && !compact ? 0.1 : 0}
+            fillOpacity={size > 1 ? 0.1 : 0}
             dot={size === 1 ? { r: 2.2, fill: PAINT.you, fillOpacity: 1, stroke: PAINT.surface, strokeWidth: 2 } : false}
             activeDot={false}
           />
@@ -175,17 +170,15 @@ export function GrowthLine(
             fill={PAINT.you}
             stroke={PAINT.surface}
             strokeWidth={2}
-            label={compact ? undefined : { value: last.value, position: KEY.top, fill: PAINT.you, className: "num", fontSize: 12 }}
+            label={{ value: COUNT.format(last.value), position: KEY.top, fill: PAINT.you, className: "num", fontSize: 12 }}
           />
         ) : null}
       </AreaChart>
-      {compact ? null : (
-        <ul className="sr-only">
-          {rows.map((row) => (
-            <li key={row.name}>{row.tip}</li>
-          ))}
-        </ul>
-      )}
+      <ul className="sr-only">
+        {rows.map((row) => (
+          <li key={row.name}>{row.tip}</li>
+        ))}
+      </ul>
     </figure>
   );
 }

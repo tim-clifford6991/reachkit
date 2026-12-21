@@ -57,10 +57,7 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
     .catch(spare(null));
   const noticeRead = readReleaseNotice();
   const factsRead = readFacts();
-  const tilesRead = readTiles(
-    Promise.all([onboardingRead, thisWeekRead]).then(([state, read]) => (state.kind === "running" ? 0 : (read?.week?.coming ?? 0))),
-    publishingRead.then((publishing) => publishing.next !== null)
-  );
+  const tilesRead = readTiles();
   for (const read of [noticeRead, factsRead, tilesRead]) read.catch(() => null);
   const [timeZone, weeks, nextDueOn, publishing, overview, onboarding, wordpressWaiting] = await Promise.all([readZone(), readWeeks(), readNextDueOn(), publishingRead, readOverview(), onboardingRead, readWordPressWaiting()]);
   // Until the address is connected no page can go live: the screen is the

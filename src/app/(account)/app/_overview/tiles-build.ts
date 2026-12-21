@@ -34,17 +34,15 @@ export function buildTiles(a: {
   /** The site's Search Console property; `null` where it has none. */
   gsc: GoogleConsole | null;
   week: string;
-  coming: number;
-  goLive: boolean;
 }): TilesView | null {
   const results = resultsOf(a);
   if (results === null) return null;
-  const { model, pages, start, firstLive } = results;
+  const { model, pages, visits, start, firstLive } = results;
   const now = a.published.now;
   const google = googlePagesOf(pages.pages, now, serpReadOf(a.passes, a.rows), a.gsc, start);
   const latest = [...a.passes].sort((x, y) => x.weekStart.localeCompare(y.weekStart)).at(-1);
   const window = latest === undefined ? null : aiWindowOf(a.passes, a.rows, latest.weekStart, a.domain);
-  const read = a.visits === null || a.visits === "wordpress" ? [] : a.visits.aiRead;
+  const read = visits === null || visits === "wordpress" ? [] : visits.aiRead;
   const ai = aiPagesFor(pages.pages, a.pageQuestions, now, { weeks: AI_WINDOW_WEEKS, asked: [...(window?.asked ?? [])], linked: [...(window?.linked ?? [])], mentioned: [...(window?.mentioned ?? [])] }, read);
-  return { ...model, pages, google, ai, answers: latest === undefined ? null : aiAnswersOf(a.passes, latest.weekStart, a.domain), firstLive, visits: a.visits, now };
+  return { ...model, pages, google, ai, answers: latest === undefined ? null : aiAnswersOf(a.passes, latest.weekStart, a.domain), firstLive, visits, now };
 }

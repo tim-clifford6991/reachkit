@@ -11,6 +11,7 @@ import { loadFrom, loadShowAll, OVERVIEW } from "../../_overview/frame";
 import { checkedOf, liveRowsOf, LivePages } from "../../_overview/LivePages";
 import { TabHead } from "../../_overview/TabHead";
 import { DetailTiles } from "../../_overview/Tiles";
+import { clicksWords, type Said } from "@/lib/measure/results-words";
 import { readTiles } from "../../_overview/tiles-provider";
 import type { Visits } from "@/lib/publish/reads/visits";
 
@@ -19,7 +20,7 @@ export const metadata: Metadata = { title: copy("meta.app.pages.title") };
 const INK = "min-w-0 text-sm text-base-content/70";
 
 export default async function PagesLivePage(p: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<React.JSX.Element> {
-  const [tz, nextDueOn, publishing, tiles, { all }, { from }] = await Promise.all([readZone(), readNextDueOn(), readPublishNext(), readTiles(0, false), p.searchParams.then(loadShowAll), p.searchParams.then(loadFrom)]);
+  const [tz, nextDueOn, publishing, tiles, { all }, { from }] = await Promise.all([readZone(), readNextDueOn(), readPublishNext(), readTiles(), p.searchParams.then(loadShowAll), p.searchParams.then(loadFrom)]);
   if (tiles === null) throw new Error("pages: tiles unreadable");
   const rows = liveRowsOf(tiles, nextDueOn, tz);
   const checked = checkedOf(tiles);
@@ -35,7 +36,7 @@ export default async function PagesLivePage(p: { searchParams: Promise<Record<st
         lead={copy("overview.pages.lead")}
         measured={checked === null ? null : <p className="text-base-content/70">{copy("overview.detail.checked", { date: formatShortDay(checked, tz) })}</p>}
       />
-      {from === "visits" ? <Sources visits={tiles.visits} /> : null}
+      {from === "visits" ? <Sources visits={tiles.visits} clicks={clicksWords(tiles.tiles.find((tile) => tile.key === "visits"), { count: formatCount })} /> : null}
       {paused ? (
         <Link className={`link w-fit ${INK}`} href="/app/settings/pages" data-testid="pages-paused">
           {copy("overview.pages.paused")}
@@ -53,7 +54,7 @@ export default async function PagesLivePage(p: { searchParams: Promise<Record<st
 }
 
 /** Where the 28 days' visits came from; opened directly stands apart, never added in. Unread draws nothing, never 0. */
-function Sources(p: { visits: Visits | "wordpress" | null }): React.JSX.Element | null {
+function Sources(p: { visits: Visits | "wordpress" | null; clicks: Said | null }): React.JSX.Element | null {
   const { visits } = p;
   if (visits === null) return null;
   if (visits === "wordpress") return <p className={INK} data-testid="pages-sources">{copy("overview.tile.visits.wordpress")}</p>;
@@ -65,6 +66,7 @@ function Sources(p: { visits: Visits | "wordpress" | null }): React.JSX.Element 
       </p>
       <p className="min-w-0 text-sm">{copy("pages.visits.direct", { d: formatCount(visits.direct) })}</p>
       <p className="min-w-0 text-xs text-base-content/70">{copy("pages.visits.direct.note")}</p>
+      {p.clicks === null ? null : <p className="min-w-0 text-sm">{copy(p.clicks.text, p.clicks.vars)}</p>}
     </div>
   );
 }
