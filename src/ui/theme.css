@@ -95,10 +95,10 @@
     --ink-2: #8e99aa;
     --ink-3: #7e879a;
 
-    --color-primary: #9bb4ff;
+    --color-primary: #b4a9ff;
     --color-primary-content: #0e1116;
-    --accent-bg: rgb(155 180 255/.12);
-    --accent-line: rgb(155 180 255/.28);
+    --accent-bg: rgb(180 169 255/.12);
+    --accent-line: rgb(180 169 255/.28);
 
     --color-success: #7bd8b0;
     --ok-bg: rgb(123 216 176/.12);
@@ -109,7 +109,7 @@
     --warn-rule: #e7a35c;
     --color-error: #f0907a;
 
-    --chart-you: #5f7ff2;
+    --chart-you: #8071f2;
     --chart-rival: #8b93a4;
     --chart-goal: #e6b45a;
 
@@ -128,10 +128,10 @@
   --ink-2: #8e99aa;
   --ink-3: #7e879a;
 
-  --color-primary: #9bb4ff;
+  --color-primary: #b4a9ff;
   --color-primary-content: #0e1116;
-  --accent-bg: rgb(155 180 255/.12);
-  --accent-line: rgb(155 180 255/.28);
+  --accent-bg: rgb(180 169 255/.12);
+  --accent-line: rgb(180 169 255/.28);
 
   --color-success: #7bd8b0;
   --ok-bg: rgb(123 216 176/.12);
@@ -142,7 +142,7 @@
   --warn-rule: #e7a35c;
   --color-error: #f0907a;
 
-  --chart-you: #5f7ff2;
+  --chart-you: #8071f2;
   --chart-rival: #8b93a4;
   --chart-goal: #e6b45a;
 
