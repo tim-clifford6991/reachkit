@@ -238,9 +238,9 @@ export default async function ScansPage(props: {
         wide: { kind: "same-as-below" },
       }}
     >
-      <main className="flex flex-col">
+      <main className="flex flex-col lg:[reading-flow:flex-visual]">
         {/* Tighter on a phone, so a whole card is on screen under the offer banner. */}
-        <section className="mx-auto w-full max-w-6xl px-4 pt-6 pb-6 sm:pt-10 sm:pb-8">
+        <section className="mx-auto w-full max-w-6xl px-4 pt-6 pb-6 sm:pt-10 sm:pb-8 lg:-order-2">
           <Head
             top={
               <p className="flex items-center gap-2">
@@ -253,11 +253,6 @@ export default async function ScansPage(props: {
             lead={<p className="text-base-content/70 max-w-2xl text-lg">{copy("gallery.subline", { count: String(sites) })}</p>}
           />
         </section>
-
-        {/* Below `lg` it follows the reports, so a phone opens on them (SPEC §2 *Gallery board*). */}
-        <div className="mx-auto w-full max-w-6xl px-4 pb-8 max-lg:order-1 max-lg:pt-8">
-          <ScoreTeaser />
-        </div>
 
         <section aria-labelledby="list" className="flex flex-col">
           <h2 id="list" className="mx-auto w-full max-w-6xl px-4 pb-3 text-2xl">
@@ -377,7 +372,12 @@ export default async function ScansPage(props: {
           </div>
         </section>
 
-        <div className="rise mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 pb-12 max-lg:order-1">
+        {/* After the reports, so a phone opens and tabs on them first; from `lg` it is drawn, and by `reading-flow` tabbed, above them. */}
+        <div className="mx-auto w-full max-w-6xl px-4 pb-8 max-lg:pt-8 lg:-order-1">
+          <ScoreTeaser />
+        </div>
+
+        <div className="rise mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 pb-12">
           <Compare variant="scans" />
           <OfferStrip />
           <PurpleBand variant="scans" />

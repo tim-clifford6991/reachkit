@@ -19,7 +19,6 @@ const JUMP_ID = "compare-jump";
 const TILE = "card bg-base-100 shadow-(--shadow-card)";
 const SMALL = "text-base-content/70 text-sm";
 const ICON = { size: 16, strokeWidth: 1.75, "aria-hidden": true } as const;
-const ROW = "flex min-w-0 items-start gap-2 text-sm";
 
 /** One comparison as one large card: a drawn sketch of the two tools side by side, never a logo or a screenshot. */
 function ComparisonCard(p: { c: Comparison }): React.JSX.Element {
@@ -27,17 +26,14 @@ function ComparisonCard(p: { c: Comparison }): React.JSX.Element {
   const lines = cardLines(c.summary);
   return (
     <Link href={`/compare/${c.slug}`} className={`${TILE} ${CARD_LIFT} w-full min-w-0 overflow-hidden`}>
-      <figure className="bg-base-200 block px-3 pt-3" aria-hidden>
+      <figure className="bg-base-200 block px-3 pt-3">
         <span className="mockup-browser border-base-300 bg-base-200 block min-w-0 rounded-b-none border border-b-0">
-          <span className="mockup-browser-toolbar">
+          <span className="mockup-browser-toolbar" aria-hidden>
             <span className="min-w-0 truncate text-sm font-semibold">{c.name}</span>
           </span>
-          <span className="bg-base-100 flex min-w-0 flex-col gap-2 p-3">
-            <span className={ROW}>
-              <span className="badge badge-ghost shrink-0">{c.name}</span>
-              <span className="min-w-0 break-words">{lines.them}</span>
-            </span>
-            <span className={ROW}>
+          <span className="bg-base-100 flex min-w-0 flex-col gap-2 p-3 text-sm">
+            <span className="min-w-0 break-words">{lines.them}</span>
+            <span className="flex min-w-0 items-start gap-2">
               <span className="badge badge-primary shrink-0">{copy("chrome.wordmark")}</span>
               <span className="min-w-0 break-words">{lines.us}</span>
             </span>
@@ -46,7 +42,6 @@ function ComparisonCard(p: { c: Comparison }): React.JSX.Element {
       </figure>
       <span className="card-body gap-3">
         <h3 className="card-title min-w-0 text-base break-words">{c.title}</h3>
-        <span className={SMALL}>{lines.them}</span>
         <span className="text-primary mt-auto inline-flex items-center gap-1 text-sm font-semibold">
           {copy("compare.card.read")}
           <ArrowRight {...ICON} className={ARROW_NUDGE} />
