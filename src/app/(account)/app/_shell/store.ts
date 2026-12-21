@@ -122,15 +122,6 @@ interface WaitingDraftRow extends DraftStateRow {
   meta?: unknown;
 }
 
-/** One hosted destination, as the *Visit your blog* shortcut needs it: the
- *  host, whether the domain list has seen it go live, and whether the row
- *  is still there at all. */
-interface BlogDestinationRow {
-  hostname: string | null;
-  hostname_state: string | null;
-  deleted_at: string | null;
-}
-
 /**
  * How many pages are waiting on this customer right now, and which one the
  * side panel sends them to. A true count, derived; never a sentence.
@@ -184,15 +175,14 @@ function waitingPage(row: WaitingDraftRow): WaitingPage {
  * address we do not keep here, so it is not one of ours to offer either.
  */
 async function blogAddress(siteId: string): Promise<string | null> {
-  const [{ data, error }, live] = await Promise.all([
-    client().from<BlogDestinationRow>("destinations").select("hostname, hostname_state, deleted_at").eq("site_id", siteId).eq("kind", "hosted").limit(2),
+  const { liveDestinations } = await import("@/lib/publish/destinations/store");
+  const [destinations, live] = await Promise.all([
+    liveDestinations(siteId),
     // An index with no page on it is not a destination.
     client().from<{ id: string }>("drafts").select("id").eq("site_id", siteId).eq("state", "published").limit(1),
   ]);
-  if (error !== null || data === null || (live.data ?? []).length === 0) return null;
-  const row = data.find(
-    (d) => d.deleted_at === null && d.hostname !== null && d.hostname_state === "live"
-  );
+  if ((live.data ?? []).length === 0) return null;
+  const row = destinations.find((d) => d.kind === "hosted" && d.hostname !== null && d.hostname_state === "live");
   return row === undefined || row.hostname === null ? null : `https://${row.hostname}`;
 }
 

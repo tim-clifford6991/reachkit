@@ -263,15 +263,17 @@ async function localeFor(siteId: string): Promise<Pick<SettingsFacts, "locale">>
       (dbAdmin() as unknown as { from(t: string): { select(c: string): LocaleQuery<R> } }).from(table).select(columns);
     const [site, newest] = await Promise.all([
       from<{ country: unknown; language: unknown }>("sites", "country, language").eq("id", siteId).limit(1),
-      // The one array, not the multi-MB report it sits in.
-      from<{ alsoServes: unknown }>("scans", "alsoServes:report->locale->alsoServes")
+      from<{ id: string }>("scans", "id")
         .eq("site_id", siteId)
         .not("report", "is", null)
         .order("created_at", { ascending: false })
         .limit(1),
     ]);
+    // The id first: a path sorted over a site's rows unpacks every stored report to answer from one.
+    const id = newest.data?.[0]?.id;
+    const read = id === undefined ? null : await from<{ alsoServes: unknown }>("scans", "alsoServes:report->locale->alsoServes").eq("id", id).limit(1);
     const row = site.data?.[0];
-    const tags = newest.data?.[0]?.alsoServes;
+    const tags = read?.data?.[0]?.alsoServes;
     return {
       locale: {
         current: localeOf(row?.country, row?.language) ?? DEFAULT_LOCALE,

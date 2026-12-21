@@ -9,6 +9,7 @@ import { madeCounts, type MadeCounts } from "../../render/made-counts";
 import { readFaq, type FaqEntry } from "../../render/faq";
 import { cache } from "react";
 import { publishDb } from "../../db";
+import { readLiveDestinations } from "../store";
 import { liveUrlOnHost } from "./address";
 import { hostFor } from "./label";
 import { addressOf, slugOf as addressSlug, type AddressRow, type HostedAddress } from "./moved";
@@ -534,27 +535,14 @@ function addressKey(url: string): string {
 
 /** The live hosted destination's host, or `null`; read here, not via `hostname.ts`, so the edge's graph avoids the vendor seam. */
 async function hostnameOfSite(siteId: string): Promise<string | null> {
-  const { data, error } = await publishDb()
-    .from<{ hostname: string | null }>("destinations")
-    .select("hostname")
-    .eq("site_id", siteId)
-    .eq("kind", "hosted")
-    .is("deleted_at", null)
-    .limit(1);
-  if (error !== null || data === null) return null;
-  const host = data[0]?.hostname ?? null;
+  const { data } = await readLiveDestinations(siteId);
+  const host = data?.find((row) => row.kind === "hosted")?.hostname ?? null;
   return host === null || host.trim() === "" ? null : host.trim().toLowerCase();
 }
 
 /** The index's `google-site-verification` token, public by design; `null` for one never issued. */
 export async function searchVerificationOfSite(siteId: string): Promise<string | null> {
-  const { data, error } = await publishDb()
-    .from<{ search_verification: { google?: { token?: unknown } } | null }>("destinations")
-    .select("search_verification")
-    .eq("site_id", siteId)
-    .eq("kind", "hosted")
-    .is("deleted_at", null)
-    .limit(1);
-  const token = error === null ? data?.[0]?.search_verification?.google?.token : null;
+  const { data } = await readLiveDestinations(siteId);
+  const token = data?.find((row) => row.kind === "hosted")?.search_verification?.google?.token;
   return typeof token === "string" && token !== "" ? token : null;
 }

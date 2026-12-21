@@ -147,7 +147,7 @@ async function readDepth(siteId: string): Promise<Depth> {
 /** Whether a site with no supply ever had a market to use up (#765): its report asked questions and it held a non-Fix row. */
 export async function supplyMeasured(siteId: string): Promise<boolean> {
   const store = opportunityStore();
-  const [report, lastChange] = await Promise.all([store.currentReport(siteId), store.lastStatusChangeAt(siteId)]);
+  const [report, lastChange] = await Promise.all([store.currentReport(siteId, ["questions"]), store.lastStatusChangeAt(siteId)]);
   const questions = report?.questions;
   return questions !== undefined && questions.kind !== "unmeasured" && questions.value.length > 0 && lastChange !== null;
 }
@@ -157,7 +157,7 @@ export async function supplyMeasured(siteId: string): Promise<boolean> {
 export type SupplyState = "measured" | "unmeasured" | "measuring";
 
 export async function supplyState(siteId: string): Promise<SupplyState> {
-  const report = await opportunityStore().currentReport(siteId);
+  const report = await opportunityStore().currentReport(siteId, ["stoppedReason"]);
   if (report !== null && stoppedOnCeiling(report.stoppedReason)) return "measuring";
   return (await supplyMeasured(siteId)) ? "measured" : "unmeasured";
 }
