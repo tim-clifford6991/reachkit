@@ -76,10 +76,12 @@ describe("ops_events — the daily check's count of failed Settings reads", () =
       for (const privilege of ["select", "insert", "update", "delete"]) {
         expect(value(`select has_table_privilege('${role}', 'ops_events', '${privilege}');`)).toBe("f");
       }
+      expect(value(`select has_any_column_privilege('${role}', 'ops_events', 'update');`)).toBe("f");
     }
+    for (const column of ["read", "at"]) expect(value(`select has_column_privilege('service_role', 'ops_events', '${column}', 'update');`)).toBe("t");
   });
 
-  it("a claim holds once per site and key, whatever date it is read for, through the service client", async () => {
+  it("a claim holds once per site and key, whatever date it is read for and however two runs race, through the service client", async () => {
     const [site, other] = [psqlRows("select gen_random_uuid();")[0]![0]!, psqlRows("select gen_random_uuid();")[0]![0]!];
     const claim = (siteId: string, key: string, read: string) => events.claimOpsEvent("week_recommitted", siteId, key, read);
     expect(await claim(site, "2026-11-02", "2026-11-09")).toBe(true);
@@ -89,6 +91,10 @@ describe("ops_events — the daily check's count of failed Settings reads", () =
     await events.releaseOpsEvent("week_recommitted", site, "2026-11-09");
     expect(await claim(site, "2026-11-09", "2026-11-10")).toBe(true);
     expect(value(`select count(*) from ops_events where kind = 'week_recommitted' and site_id = '${site}';`)).toBe("2");
+    const raced = psqlRows("select gen_random_uuid();")[0]![0]!, rows = () => value(`select count(*) from ops_events where site_id = '${raced}';`);
+    expect([(await Promise.all([claim(raced, "k", "a"), claim(raced, "k", "b")])).filter(Boolean).length, rows()]).toEqual([1, "1"]);
+    await events.replaceOpsEvent("week_recommitted", raced, "k", "new");
+    expect([rows(), value(`select read from ops_events where site_id = '${raced}';`)]).toEqual(["1", "new"]);
   });
 });
 
