@@ -8,6 +8,7 @@ import type { CostContext } from "@/lib/costs";
 import type { Language, Locale } from "@/lib/locale/locales";
 import { figuresIn, type Figure } from "@/lib/market/prompts/misstated";
 import { says } from "@/lib/measure/drivers";
+import { daysIn } from "@/lib/generate/pipeline/dated";
 
 /** One stored read of one page: its words, and when they were read. */
 export type PageRead = { url: string; text: string; at: Date };
@@ -70,7 +71,8 @@ export function changedPages(reads: readonly { before: PageRead; after: PageRead
 
 /** The sets the call's answers make: each kept where the newer read states its sentence, a lost sentence its values, and
  *  the change is one: `now` states a figure of its kind and unit, and each old value is stated nowhere in the newer read,
- *  or stated in `now` beside a value of its unit the older read never stated (a date's bound, a former price). An
+ *  or stated in `now` beside a value of its unit the older read never stated (a former price), or all stated in `now`
+ *  where a lost sentence states a day the newer read does not and `now` another (a moved deadline). An
  *  offering's old item is worded by a lost sentence and nowhere in the newer read; its `now` may be empty. */
 export function factChanges(siteId: string, pages: readonly ChangedPage[], answers: readonly Answer[], language: Language): FactChange[] {
   const sets = new Map<string, FactChange>();
@@ -89,9 +91,13 @@ export function factChanges(siteId: string, pages: readonly ChangedPage[], answe
     const fresh = figuresIn(answer.now, language).filter(mine).flatMap((figure) => figure.values), stated = new Set(page.now.flatMap((sentence) => figuresIn(sentence, language).filter(mine).flatMap((figure) => figure.values)));
     const replaced = fresh.some((value) => !page.said.includes(`${answer.kind}|${answer.unit}|${value}`));
     const old = [...new Set(answer.old)].filter((value) => was.some((sentence) => sentence.figures.some((figure) => mine(figure) && figure.values.includes(value))) && (!stated.has(value) || (fresh.includes(value) && replaced))).sort();
-    if (fresh.length === 0 || old.length === 0) continue;
-    const key = hash([siteId, page.after.url, answer.kind, answer.unit, old.join("/"), hash([page.after.text])]);
-    sets.set(key, { key, kind: answer.kind, unit: answer.unit, old, was: was.map((sentence) => sentence.text).join(" "), now: squash(answer.now), url: page.after.url, readAt: page.after.at.toISOString() });
+    // A moved deadline keeps every amount: the set is its lost dated sentences, where `now` bounds them by another day.
+    const after = daysIn(page.after.text), dated = old.length > 0 ? [] : was.filter((sentence) => daysIn(sentence.text).some((day) => !after.includes(day)));
+    const bound = dated.length > 0 && answer.old.every((value) => fresh.includes(value)) && daysIn(answer.now).some((day) => !dated.some((sentence) => daysIn(sentence.text).includes(day)));
+    const values = bound ? [...new Set(answer.old)].filter((value) => was.some((sentence) => sentence.figures.some((figure) => mine(figure) && figure.values.includes(value)))).sort() : old;
+    if (fresh.length === 0 || values.length === 0) continue;
+    const key = hash([siteId, page.after.url, answer.kind, answer.unit, values.join("/"), hash([page.after.text])]);
+    sets.set(key, { key, kind: answer.kind, unit: answer.unit, old: values, was: (bound ? dated : was).map((sentence) => sentence.text).join(" "), now: squash(answer.now), url: page.after.url, readAt: page.after.at.toISOString() });
   }
   return [...sets.values()];
 }
