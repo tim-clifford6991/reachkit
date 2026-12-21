@@ -5,7 +5,7 @@ import type React from "react";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { GrowthLine, type GrowthWeek } from "@/ui/charts/GrowthLine";
 import { formatCount, formatShortDay } from "../_shell/format";
-import { IntentLink } from "../_shell/IntentLink";
+import { IntentLink, PressedWait } from "../_shell/IntentLink";
 import { CARD_LIFT } from "@/ui/lift";
 import { Box, Waiting } from "../_shell/skeletons";
 import { REGION } from "./frame";
@@ -97,14 +97,18 @@ export function DetailTiles(p: { model: TilesModel | null; tab: TileKey }): Reac
                   >
                     <span className="card-body min-h-11 min-w-0 justify-center gap-0.5 p-2 text-center text-sm lg:hidden">
                       <span>{copy(SHORT[tile.key])}</span>
-                      <Figure tile={tile} className="font-semibold tabular-nums" />
+                      <PressedWait>
+                        <Figure tile={tile} className="font-semibold tabular-nums" />
+                      </PressedWait>
                     </span>
                     <span className="card-body hidden min-w-0 gap-1 p-3 lg:flex">
                       <span className="flex min-w-0 items-center gap-2 text-sm font-semibold lg:min-h-10">
                         <Icon className="size-4 shrink-0 text-primary" aria-hidden />
                         <span className="min-w-0">{copy(TILE_NAME[tile.key])}</span>
                       </span>
-                      <Figure tile={tile} className="text-xl leading-snug font-semibold tabular-nums" />
+                      <PressedWait>
+                        <Figure tile={tile} className="text-xl leading-snug font-semibold tabular-nums" />
+                      </PressedWait>
                       <span className={INK}>{ofLine(tile)}</span>
                     </span>
                   </IntentLink>
