@@ -13,9 +13,8 @@
 // The plan is month to month with no money-back guarantee
 // (`docs/SPEC.md §3 Nothing refunded by itself`). So
 // `invoice.payment_failed` records `plan_status = past_due` and returns:
-// no retry, no dunning, no downgrade, no revocation. The payment-failed
-// mail is not sent here; it is the retention rule's (`paymentFailedDue`,
-// `src/lib/mail/retention/rules.ts`), which reads the recorded status.
+// no retry, no dunning, no downgrade, no revocation, and no
+// mail from anywhere: Stripe's own retries and mails recover the payment.
 // `tests/account/billing/events.test.ts` fails if any behaviour is added
 // to that arm.
 //

@@ -504,7 +504,7 @@ describe('"Email me the full page" → lead → first page → a follow-up that 
     expect(leads.suppressions.get(NORMALISED)).toBe("opt_out");
     const mail = { to: ADDRESS, event: "e", subject: "mail.firstPage.subject", blocks: [{ block: "heading", text: "mail.firstPage.subject" }] } as const;
     await expect(sendEmail({ ...mail, kind: "nurture" })).resolves.toEqual({ sent: false, reason: "suppressed" });
-    for (const kind of ["magic-link", "payment-failed"] as const) await expect(sendEmail({ ...mail, kind })).resolves.toMatchObject({ sent: true });
+    for (const kind of ["magic-link", "cancellation"] as const) await expect(sendEmail({ ...mail, kind })).resolves.toMatchObject({ sent: true });
   });
 
   it("the whole path spends nothing: no vendor call, no model call, no ledger row", async () => {

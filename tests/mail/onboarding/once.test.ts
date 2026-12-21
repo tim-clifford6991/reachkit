@@ -49,7 +49,7 @@ describe("onboarding mails: once per site", () => {
   it("two maintenance runs at once send one win-back, and the other run is not due", async () => {
     (db.tables.users as Record<string, unknown>[]).push({ id: "user-2", email: "gone@example.com", plan_status: "canceled",
       paid_through: "2026-09-01T00:00:00Z", cancelled_at: "2026-08-20T00:00:00Z", deleted_at: null,
-      payment_failed_mailed_at: null, cancellation_mailed_at: "2026-08-20T01:00:00Z", winback_sent_at: null });
+      cancellation_mailed_at: "2026-08-20T01:00:00Z", winback_sent_at: null });
     const runs = await Promise.all([sendWinback("user-2"), sendWinback("user-2")]);
     expect(delivered).toHaveLength(1);
     expect(runs.map((run) => run.sent ? "sent" : run.reason).sort()).toEqual(["not-due", "sent"]);

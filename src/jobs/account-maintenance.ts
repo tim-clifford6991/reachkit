@@ -1,12 +1,12 @@
 // src/jobs/account-maintenance.ts — BUILD §11
 //
-// The seventh id. `BUILD.md` §11's table names six jobs; twelve obligations
+// The seventh id. `BUILD.md` §11's table names six jobs; eleven obligations
 // in the rest of the spec fall due on a clock and no read path can serve
 // them — a payment awaiting sign-in, a payment with no account, a
 // hosting-end notice, a hosting stop, an account due for purge, a founder
 // who paid and never finished setup (§4.3, issue #36), and a free scan
 // left `running` by an invocation the platform froze (§6.4, issue #438), and
-// SPEC §8's three retention mails (issue #569). This tick is their trigger
+// SPEC §8's two retention mails (issue #569). This tick is their trigger
 // and nothing more.
 //
 // **No domain logic here.** One tick is seven due-work queries and seven
@@ -37,10 +37,8 @@
 import {
   accountsDueCancellation,
   accountsDueForPurge,
-  accountsDuePaymentFailed,
   accountsDueWinback,
   noticeCancellation,
-  noticePaymentFailed,
   winBack,
   backstopProvision,
   chaseSignIn,
@@ -100,10 +98,9 @@ const DUE_WORK: readonly {
   // the way in: staleness is a fact about a clock, and the sweep is the
   // one place in the product allowed to decide a pass is not coming back.
   { due: scansLeftRunning, handOff: finishScanLeftRunning },
-  // SPEC §8's retention sequence (issue #569): a failed payment, a
-  // cancellation, and the win-back 30 days after access ended. Asked, like the setup reminders,
+  // SPEC §8's retention sequence (issue #569): a cancellation, and the
+  // win-back 30 days after access ended. Asked, like the setup reminders,
   // at every tick and re-decided at send time.
-  { due: accountsDuePaymentFailed, handOff: noticePaymentFailed },
   { due: accountsDueCancellation, handOff: noticeCancellation },
   { due: accountsDueWinback, handOff: winBack },
   // A destination's health, refreshed once its window has passed: no screen re-checks it.

@@ -26,7 +26,6 @@ const PREHEADER: Readonly<Record<MailKind, CopyKey | null>> = {
   "setup-reminder": "mail.setupReminder.preheader",
   account: "mail.account.chase.preheader",
   ops: null,
-  "payment-failed": "mail.paymentFailed.preheader",
   cancellation: "mail.cancellation.preheader",
   "win-back": "mail.winback.preheader",
   "web-person": "mail.webPerson.preheader",

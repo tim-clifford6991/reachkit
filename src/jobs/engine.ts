@@ -732,22 +732,11 @@ export async function remindSetup(siteId: string): Promise<EngineResult> {
 
 // ── Retention / win-back — SPEC §8 (issue #569), built and wired here
 //
-// Three obligations on `account/maintenance`'s tick, one per retention mail
-// the tick owns (the fourth kind, the hosting-end notice, is the pair above).
+// Two obligations on `account/maintenance`'s tick, one per retention mail
+// the tick owns (the third kind, the hosting-end notice, is the pair above).
 // Every rule is `src/lib/mail/retention/`'s, imported at the call because it
 // reaches `@/lib/db`. Not sending is a decided, logged outcome, never a
 // degraded run.
-
-export async function accountsDuePaymentFailed(): Promise<readonly string[]> {
-  const { accountsDuePaymentFailed: due } = await import("@/lib/mail/retention");
-  return due();
-}
-
-export async function noticePaymentFailed(userId: string): Promise<EngineResult> {
-  const { sendPaymentFailed } = await import("@/lib/mail/retention");
-  await sendPaymentFailed(userId);
-  return { done: true };
-}
 
 export async function accountsDueCancellation(): Promise<readonly string[]> {
   const { accountsDueCancellation: due } = await import("@/lib/mail/retention");
