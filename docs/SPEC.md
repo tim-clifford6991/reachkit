@@ -232,13 +232,13 @@ Pinned numbers live in `src/lib/config/constants.ts`. Each section states the ou
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
 | Unwritten keys send nothing | warn | A mail with an unwritten registry key is not sent. Every mail is from `hello@reachkit.app`; the six founder-block mails as "Tim at ReachKit". | SPEC, 2026-09-12 |
-| Sent, or stores why | warn | A sign-in chase, setup reminder, setup-done, connected, broken-destination, hosting-end, cancellation, win-back, nurture, report or Goodbye mail that fails stores why, is tried 24 times (`MAIL_MAX_TRIES`), then stops with one digest line. A retry reuses its link; no link, no mail. | 2026-12-21, #4250 |
+| Sent, or stores why | warn | A sign-in chase, setup reminder, setup-done, connected, broken-destination, hosting-end, cancellation, win-back, nurture, report or Goodbye mail that fails stores why, is tried 24 times, then stops with one digest line. A retry reuses its link; no link, no mail. A cancellation with its price unread goes without it. | 2026-12-21, #4250; #4398 |
 | One-click unsubscribe | warn | Only a mail with a stop control carries one-click unsubscribe headers, applied on one POST with no session. The opt-out and the three switches never reach each other. | 2026-09-18, #889; 2026-10-23, #1741 |
 | An opt-out stops marketing only | warn | The address-wide opt-out stops the lead follow-up and the win-back, no system mail (sign-in, billing, account, pages). Bounces are the provider's; a spam complaint is an opt-out. | owner rulings 102.2, 105, 2026-11-24 |
 | The Monday mail | warn | Sent once per measured week, on the hourly tick after its pass ends. One not sent stores why and retries hourly that week unless switched off. Shape: the greeting, *What We Did*, the results, *This Week's Pages*, the pace line to week 8, *Open Your Overview*. Results: Overview's four tiles; a fall is in words, an uncounted tile blank. The first three committed pages: planned title, why, *Stop This Page*, *Edit*; no spare. An empty week states its supply. | owner, 2026-10-20, 2026-11-16; ruling 78, 2026-11-22 |
 | What the Monday mail also says | warn | A market or competitor ReachKit itself changed that week is one line with its reason. Each changed fact is one paragraph: its source, its new words, one page's old and new sentence, the pages we change and when, and its *Stop This Change*; a rival claim removed is told once, without a stop. The subject is "Your Monday check: {event}", a first-ever event once (page-one place, visit, click through). | owner D28, 2026-10-02, #1185; rulings 1, 3, 2026-12-04, #3647; ruling 78, 2026-11-22, #3228; owner, 2026-12-21, #4247 |
 
-**Done when** Magic link and account mail still arrive with all switches off. One opt-out click stops further follow-up.
+**Done when** Magic link and account mail still arrive with all switches off.
 
 ## §9 Technical issues
 
