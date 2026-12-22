@@ -1089,18 +1089,23 @@ month for Vercel, Supabase, the job platform and Resend with no figure; a figure
 ### Migrations
 
 `supabase/migrations/` holds them, applied in filename order. **There is no migration tool.** A
-migration reaches the live project by hand, through the Supabase SQL editor or the connector:
+migration reaches the live project by hand, through the Supabase SQL editor or the connector's
+`execute_sql`; its `apply_migration` records a version of its own that matches no file:
 
 1. An expand-only migration is applied before the deploy whose code reads it; any other after the
    target deploy is READY. Dev shares this database, so an unapplied migration breaks
    `dev.reachkit.app` as soon as code reads it.
 2. Paste the file into the SQL editor on the `reachkit` project, one migration per run, oldest first.
-3. Re-read the **security and performance advisors**. A finding not in the table below is new and
+3. Once it has succeeded, record it in a run of its own (`concurrently` fails in a shared one):
+   `insert into supabase_migrations.schema_migrations (version, name, statements, created_by)
+   values ('<version>', '<name>', array['supabase/migrations/<version>_<name>.sql'], 'by hand');`
+4. Re-read the **security and performance advisors**. A finding not in the table below is new and
    gets a row in the same change that answers it.
-4. A migration pasted as SQL is not in the connector's migration list; its record is the
-   constraint read-back posted on its PR.
 
-`schema_migrations` is the connector's log, not the schema's record; the files are.
+**What is applied:** `select version, name from supabase_migrations.schema_migrations order by version
+desc`. A file with no row is not applied, with two exceptions: the September 2026 and baseline files
+are the five `v3_chunk` rows, and 12 older versions are shared by two or more files but hold one row.
+`version` is the key, so a new file takes a version no other file has.
 
 Verify a migration against a throwaway database first, never the shared scratch one:
 
