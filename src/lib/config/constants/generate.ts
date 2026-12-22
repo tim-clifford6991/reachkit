@@ -9,6 +9,10 @@ export const PIPELINE = Object.freeze({
   fixBeforeMs: 165_000,
 } as const);
 
+/** The automatic attempts at one page, the most `drafts.hard_rule_attempts` holds: a write call that did not answer is
+ *  tried once more, and a customer's rewrite adds none past it. */
+export const MAX_AUTOMATIC_ATTEMPTS = 2;
+
 /** What a context pack carries at most (SPEC §7, D41 stage 2): the business
  *  passages handed to the writer, the site's published and planned pages
  *  (D36: at most 100), and a Q&A page's questions (D42: 5–8). A business
