@@ -10,6 +10,7 @@ import { DAY_MS } from "@/lib/scan/weekly/week";
 import { buildDeadline, type DeadlineMail } from "../templates/nurture/deadline";
 import { sendOnce } from "../once";
 import { sendEmail } from "../send";
+import { isCheckoutMark } from "./checkout";
 import { hoursAfter } from "./clock";
 import { notePageOf } from "./report";
 import { leadStore, type DeadlineLead, type LeadRow } from "./store";
@@ -39,7 +40,8 @@ function openedAt(leads: readonly DeadlineLead[]): number | null {
 
 /** The newest selling mail this lead was sent, nurture or deadline, read from its stored clock. */
 export function lastSellingAt(lead: Pick<LeadRow, "deadline_mails" | "touch_count" | "sequence_started_at">): number {
-  const marks = Object.values(lead.deadline_mails).map(Date.parse);
+  // The checkout mail is no note: it is not in `touch_count` and holds no note back.
+  const marks = Object.entries(lead.deadline_mails).flatMap(([mail, at]) => (isCheckoutMark(mail) ? [] : [Date.parse(at)]));
   const nurtured = lead.touch_count - marks.length;
   const touch =
     lead.sequence_started_at !== null && nurtured > 0

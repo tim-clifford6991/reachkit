@@ -209,6 +209,30 @@ describe("a re-run sends nothing — the property that made the clock the safer 
     vi.unstubAllEnvs();
   });
 
+  it("an unpaid checkout is answered once, on the first tick an hour after it, and the next note keeps its time", async () => {
+    const [{ setAccountStore }, { memoryAccountStore, newMemoryAccounts }, { setStripe }] = await Promise.all([
+      import("@/lib/account/store"),
+      import("../account/memory-store"),
+      import("@/lib/account/stripe/client"),
+    ]);
+    setAccountStore(memoryAccountStore(newMemoryAccounts()));
+    const opened = { id: "cs-1", status: "open", created: at(22.5).getTime() / 1000, metadata: { scanId: "scan-1" } };
+    setStripe({ checkout: { sessions: { list: async () => ({ data: [opened], has_more: false }) } } } as never);
+    running();
+    const told: string[] = [];
+    for (let hour = 22; hour <= NURTURE_H[1]!; hour += 1) {
+      for (const run of [at(hour), at(hour)]) {
+        const before = sendCalls.length;
+        await tick(run);
+        told.push(...sendCalls.slice(before).map((call) => `${hour} ${call.subject}`));
+      }
+    }
+    expect(told).toEqual(["24 mail.nurture.subject.1", "24 mail.nurture.subject.checkout", "72 mail.nurture.subject.2"]);
+    expect(lead().touch_count).toBe(2);
+    setAccountStore(null);
+    setStripe(null);
+  });
+
   it("a send the seam refused leaves the touch owed, and the next tick tries it again", async () => {
     running();
     sendOutcome.next = { sent: false, reason: "vendor" };

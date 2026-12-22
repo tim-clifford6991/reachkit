@@ -263,6 +263,13 @@ export async function composeNurture(touch: 1 | 2 | 3, facts: NoteFacts = NOTE_F
   return composeMail({ kind: "nurture", ...buildNurture({ email: "you@example.com", domain: "example.com", touch, at, facts, left: 7 }) });
 }
 
+/** The mail an unpaid checkout gets, for a lead whose free page was written. */
+export async function composeCheckout(): Promise<PreviewMail> {
+  const composeMail = await composer();
+  const { buildCheckout } = await import("../../../src/lib/mail/templates/nurture/checkout");
+  return composeMail({ kind: "nurture", ...buildCheckout({ email: "you@example.com", domain: "example.com", at: SELLING_AT, search: NOTE_FACTS.page.search, left: 7 }) });
+}
+
 /** What last week did, by search, at its live address. */
 const DID_PAGES = ["water heater repair austin", "drain cleaning cost austin", "toilet repair austin", "slab leak repair austin"].map((search, i) => ({
   search,

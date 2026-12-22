@@ -41,7 +41,7 @@ export interface LeadRow {
   readonly first_page_first_attempt_at: string | null;
   readonly first_page_attempts: number;
   readonly first_page_failure: string | null;
-  /** Each deadline mail sent to this lead, with when: `{ open: "<iso>" }`. */
+  /** Each deadline mail sent to this lead, with when: `{ open: "<iso>" }`; and each checkout mail, as `checkout<opened ms>`. */
   readonly deadline_mails: Readonly<Record<string, string>>;
 }
 
@@ -90,6 +90,9 @@ export interface LeadStore {
   leadsInFirstPageState(
     states: readonly FirstPageState[]
   ): Promise<{ ok: true; leads: readonly LeadRow[] } | { ok: false }>;
+
+  /** The leads captured on any of these scans' reports, whatever their sequence. */
+  leadsOfScans(scanIds: readonly string[]): Promise<{ ok: true; leads: readonly LeadRow[] } | { ok: false }>;
 
   leadsForAddress(email: string): Promise<{ ok: true; leads: readonly LeadRow[] } | { ok: false }>;
 
@@ -273,6 +276,11 @@ export function supabaseLeadStore(): LeadStore {
         .in("first_page_state", states);
       if (error) return { ok: false };
       return { ok: true, leads: data ?? [] };
+    },
+
+    async leadsOfScans(scanIds) {
+      const { data, error } = await untyped().from<LeadRow>("leads").select(LEAD_COLUMNS).in("scan_id", scanIds);
+      return error ? { ok: false } : { ok: true, leads: data ?? [] };
     },
 
     async leadsForAddress(email) {

@@ -225,10 +225,7 @@ export const OFFER_COPY = Object.freeze({
   "mail.nurture.reason.checkout.page": "Your free page for “{search}” is written. Start, and we put it live, plus up to {weekPages} new pages a week.",
   "mail.nurture.reason.checkout.reply": "Something stopped you? Reply to this mail, and we read it ourselves.",
   "mail.nurture.subject.checkout": "{domain}: checkout not finished",
-  "mail.nurture.subject.checkout.last": "Last note: {domain} checkout not finished",
   "mail.nurture.preheader.checkout": "Nothing was charged. Reply with any question, and we answer it ourselves.",
-  // The last note goes from the founder, so it says "I".
-  "mail.nurture.preheader.checkout.last": "Nothing was charged. Reply with any question, and I answer it myself.",
   "mail.nurture.heading.1": "Your Other Missing Pages",
   "mail.nurture.heading.2": "Who AI Mentions Instead of You",
   "mail.nurture.heading.3": "Last Note: Pages Done for You",

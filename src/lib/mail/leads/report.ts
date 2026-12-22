@@ -6,7 +6,7 @@ import { SCORE_BANDS } from "@/lib/presentation/bands";
 import { freeFirst, linkedMost, missingPagesOf } from "@/lib/scan/buyers";
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
 import { sendEmail } from "../send";
-import { NO_FACTS, type NoteFacts, type NurtureTouch } from "../templates/nurture";
+import { NO_FACTS, type NoteFacts } from "../templates/nurture";
 import type { NotePage } from "../templates/nurture/selling";
 import { buildReport, type ReportFacts } from "../templates/report";
 import { leadStore, type LeadRow } from "./store";
@@ -82,7 +82,7 @@ export async function notePageOf(lead: Pick<LeadRow, "id" | "scan_id" | "first_p
   return read.ok && read.page?.state === "written" ? { leadId: lead.id, title: read.page.title, markdown: read.page.markdown } : null;
 }
 
-// A sequence's last note comes 168 hours after its start; a day more covers a checkout opened just before it began.
+// Longer than an unpaid checkout is answered in, so one paid earlier in the week under another address still counts as paid.
 const CHECKOUT_LOOKBACK_S = 8 * 86_400;
 const CHECKOUT_PAGES = 10;
 
@@ -118,9 +118,9 @@ export async function openedCheckouts(now: Date): Promise<ReadonlyMap<string, re
 }
 
 /** What a selling note may say, read from the lead's stored report at send; a failed read says nothing, and the note falls back. */
-export async function noteFacts(lead: Pick<LeadRow, "id" | "scan_id" | "first_page_state">, checkout: readonly NurtureTouch[] = []): Promise<NoteFacts> {
+export async function noteFacts(lead: Pick<LeadRow, "id" | "scan_id" | "first_page_state">): Promise<NoteFacts> {
   const read = await leadStore().scanReport(lead.scan_id);
-  if (!read.ok || read.report === null) return { ...NO_FACTS, checkout };
+  if (!read.ok || read.report === null) return NO_FACTS;
   // One try over the read and everything derived from it: a bad stored report falls back and never throws out of the touch.
   try {
     const report = readStoredReport(read.report);
@@ -131,12 +131,11 @@ export async function noteFacts(lead: Pick<LeadRow, "id" | "scan_id" | "first_pa
     const rival = ai === null ? null : linkedMost(ai);
     const { pages, free } = freeFirst(missingPagesOf(report) ?? [], target?.keyword ?? null);
     return {
-      checkout,
       page,
       rival: ai === null || rival === null ? null : { domain: rival.domain, links: rival.count, mentions: ai.customerCitations, of: ai.answeredSearches },
       missing: pages.map((row, at) => ({ search: row.search, volume: row.volume, written: page !== null && free && at === 0 })),
     };
   } catch {
-    return { ...NO_FACTS, checkout };
+    return NO_FACTS;
   }
 }

@@ -147,6 +147,10 @@ export function memoryStore(state: MemoryState): LeadStore {
       };
     },
 
+    async leadsOfScans(scanIds) {
+      return { ok: true, leads: state.leads.filter((lead) => scanIds.includes(lead.scan_id)) };
+    },
+
     async leadsForAddress(email) {
       if (state.failLeadRead) return { ok: false };
       const address = email.toLowerCase();
