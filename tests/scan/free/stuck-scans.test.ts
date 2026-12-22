@@ -18,7 +18,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 
-// `@/jobs/engine` parses the environment the moment it is imported (its
+// `@/jobs/account-maintenance` parses the environment the moment it is imported (its
 // own static half reaches the deep pass, which reaches the model tiers),
 // and the seam suite at the foot of this file imports it. Fixture values;
 // no vendor and no database is reached with them.
@@ -190,7 +190,7 @@ describe("finishScanLeftRunning — the row stops blocking the next visitor", ()
 
 describe("the engine seam holds no rule of its own", () => {
   it("both members are one call into the module that owns the rule", async () => {
-    const engine = await import("@/jobs/engine");
+    const engine = await import("@/jobs/account-maintenance");
 
     answer = { data: [{ id: GHOST }], error: null };
     expect(await engine.scansLeftRunning()).toEqual([GHOST, GHOST]);
@@ -201,7 +201,7 @@ describe("the engine seam holds no rule of its own", () => {
   });
 
   it("a row that had already finished itself is not a degraded tick", async () => {
-    const engine = await import("@/jobs/engine");
+    const engine = await import("@/jobs/account-maintenance");
     answer = { data: [], error: null };
     expect(await engine.finishScanLeftRunning(GHOST)).toEqual({ done: true });
   });

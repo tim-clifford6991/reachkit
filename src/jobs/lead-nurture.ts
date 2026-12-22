@@ -23,7 +23,7 @@
 //
 // **This file holds no sequence logic and no clock arithmetic.** Which rows
 // are dropped, which address is released next, and which touch has come
-// round are `src/lib/mail/leads/sequence.ts`'s, reached through one engine
+// round are `src/lib/mail/leads/sequence.ts`'s, reached through one
 // call. The bound on touches (`NURTURE_MAX_TOUCHES`) and the offsets
 // (`NURTURE_H`) are read there too — a tick that re-checked either would be
 // the second copy, and the two would disagree the day one was corrected.
@@ -36,9 +36,19 @@
 // makes a re-run exact, and it reads `touch_count` from the row.
 //
 // Not in the kill switch's scope: §11 stops scan, generate and publish.
-import { advanceDueSequences, deliverDueFirstPages } from "@/jobs/engine";
+import { killSwitchEngaged } from "./kill-switch";
 import { CRONS } from "./schedule";
 import type { JobDefinition, Outcome } from "./types";
+
+/** Each lead owed its free first page gets it once, and how many were attempted. Writing one spends on a model, so the
+ *  kill switch holds it while the touches still run; a held lead has made no attempt, so its retry window has not started. */
+async function deliverDueFirstPages(now: Date): Promise<number> {
+  if (killSwitchEngaged()) return 0;
+  const { dueFirstPageDeliveries, deliverFirstPage } = await import("@/lib/mail/leads");
+  const due = await dueFirstPageDeliveries(now);
+  for (const leadId of due) await deliverFirstPage(leadId, now);
+  return due.length;
+}
 
 export const leadNurture: JobDefinition = {
   id: "lead/nurture",
@@ -48,7 +58,8 @@ export const leadNurture: JobDefinition = {
     // The first page goes first: its delivery is what schedules a sequence
     // (issue 787), which the sweep then reads.
     const delivered = await deliverDueFirstPages(input.now);
-    const swept = await advanceDueSequences(input.now);
+    const { advanceSequences } = await import("@/lib/mail/leads/sequence");
+    const swept = await advanceSequences(input.now);
     const moved = delivered + swept.dropped + swept.released + swept.sent;
     // An hour with nothing due is the ordinary case and is recorded as
     // such — never as a run, which would make the observability line say

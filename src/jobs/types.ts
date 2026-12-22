@@ -146,9 +146,13 @@ export interface JobThrottle {
  *  invocations and handed back on the next. */
 export type StepRunner = <T>(name: string, body: () => Promise<T>) => Promise<T>;
 
+/** What one hand-off reports back. `degraded` names the step that ran out of budget, so a job can mark its
+ *  subject degraded rather than throw (§6.5 — the spend ceiling outranks the verdict). */
+export type EngineResult = { readonly done: true; readonly instead?: string } | { readonly degraded: string };
+
 /** A job definition: a trigger, an idempotency key and one call into the
- *  engine. It holds no engine logic — `run` reads its subject out of
- *  `input`, calls `@/jobs/engine`, and maps the result to an `Outcome`. */
+ *  module that owns the rule. `run` reads its subject out of `input`, makes
+ *  that call, and maps the result to an `Outcome`. */
 export interface JobDefinition {
   readonly id: JobId;
   readonly trigger: JobTrigger;
