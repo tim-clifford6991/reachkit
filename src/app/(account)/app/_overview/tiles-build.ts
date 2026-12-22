@@ -41,7 +41,7 @@ export function buildTiles(a: {
   const now = a.published.now;
   const google = googlePagesOf(pages.pages, now, serpReadOf(a.passes, a.rows), a.gsc, start);
   const latest = [...a.passes].sort((x, y) => x.weekStart.localeCompare(y.weekStart)).at(-1);
-  const window = latest === undefined ? null : aiWindowOf(a.passes, a.rows, latest.weekStart, a.domain);
+  const window = latest === undefined ? null : aiWindowOf(a.passes, a.rows, latest.weekStart);
   const read = visits === null || visits === "wordpress" ? [] : visits.aiRead;
   const ai = aiPagesFor(pages.pages, a.pageQuestions, now, { weeks: AI_WINDOW_WEEKS, asked: [...(window?.asked ?? [])], linked: [...(window?.linked ?? [])], mentioned: [...(window?.mentioned ?? [])] }, read);
   return { ...model, pages, google, ai, answers: latest === undefined ? null : aiAnswersOf(a.passes, latest.weekStart, a.domain), firstLive, visits, now };

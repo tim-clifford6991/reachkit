@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import type { SerpResult } from "@/lib/vendors/dataforseo/types";
 import { aiPresenceOf, classifyReferences, isOrdinaryName } from "../../../src/lib/measure/drivers.ts";
 import { measured } from "../../../src/lib/measure/measured.ts";
-import { namesSite } from "../../../src/lib/measure/results.ts";
+import { aiAnswersOf, aiWindowOf, pageAnswersOf, type TilePage, type TilePass } from "../../../src/lib/measure/results.ts";
 import { parseSerp } from "../../../src/lib/vendors/dataforseo/serp.ts";
 
 const AT = new Date("2026-10-14T00:00:00.000Z");
@@ -51,9 +51,15 @@ describe("issue 1420 — what an AI answer names", () => {
   });
 });
 
-it("a stored name is another company's where the answer cites that company's domain and never the site's", () => {
-  const named = (...citedDomains: string[]) => namesSite({ kind: "answered", named: true, citedDomains }, "tattly.com", null);
-  expect([named("tattly.io"), named("tattly.io", "tattly.com"), named("g2.com")]).toEqual([false, true, true]);
+it("a local business stored as named beside a cited host that carries its name counts alike on the AI tile, its marks and Competitors", () => {
+  const read = classifyReferences(["joesplumbing.net"], "joesplumbing.com", { text: "Joes Plumbing in Leeds is well reviewed.", siteName: "Joes Plumbing", town: "Leeds" });
+  const cell = { kind: "answered", citedDomains: ["joesplumbing.net"], namesCustomer: read.cited, ...(read.mentioned ? { named: true } : {}) } as const;
+  const report = { pageQuestions: { rows: [{ publicationId: "p", question: { search: "plumber leeds" }, engines: [], cell }] } };
+  const pass = { weekStart: "2026-12-21", at: AT.toISOString(), healthy: true, report, prompts: null, overview: [{ search: "plumber leeds", cell }] } as unknown as TilePass;
+  const page = { id: "p", liveUrl: "https://joesplumbing.com/a", publishedAt: "2026-01-01", unpublishedAt: null } as unknown as TilePage;
+  expect(pageAnswersOf([pass], "2026-12-21", "joesplumbing.com")).toEqual({ k: 1, n: 1 });
+  expect(aiWindowOf([pass], [page], "2026-12-21").mentioned.size).toBe(1);
+  expect(aiAnswersOf([pass], "2026-12-21", "joesplumbing.com")).toMatchObject({ k: 1, n: 1 });
 });
 
 describe("issue 1420 — the AI Overview's text is kept from the SERP already bought, and AI presence reads it", () => {

@@ -91,14 +91,14 @@ const SORT: Readonly<Record<AiMark, number>> = { links: 0, mentions: 1, none: 2,
 // A row stored before per-engine cells carries the AI Overview's cell alone.
 const cellsOf = (row: Row): readonly Asked[] => (row.engines.length === 0 ? [{ engine: "ai_overview", cell: row.cell }] : (row.engines as readonly Asked[]));
 
-function markOf(cell: Cell, address: string, domain: string, siteName: string | null): AiMark {
+function markOf(cell: Cell, address: string): AiMark {
   if (cell.kind === "unmeasured") return "unchecked";
   if (cell.kind === "answered" && (cell.ownUrls ?? []).some((url) => addressOf(url) === address)) return "links";
-  return namesSite(cell, domain, siteName) ? "mentions" : "none";
+  return namesSite(cell) ? "mentions" : "none";
 }
 
 /** The AI tile's detail: one row per page the tile counts, with each engine's best mark over the window's healthy passes. */
-export function aiQuestionsOf(pages: AiPages | null, passes: readonly TilePass[], domain: string): AiQuestions | null {
+export function aiQuestionsOf(pages: AiPages | null, passes: readonly TilePass[]): AiQuestions | null {
   const sorted = [...passes].sort((x, y) => x.weekStart.localeCompare(y.weekStart));
   const week = sorted.at(-1)?.weekStart;
   if (pages === null) return null;
@@ -112,7 +112,7 @@ export function aiQuestionsOf(pages: AiPages | null, passes: readonly TilePass[]
     for (const pass of inWindow) {
       for (const row of (pass.report.pageQuestions?.rows ?? []).filter((r) => r.publicationId === page.id)) {
         latest = { at: new Date(pass.at), row };
-        for (const { engine, cell } of cellsOf(row)) weeks.set(engine, [...(weeks.get(engine) ?? []), markOf(cell, page.address, domain, pass.prompts?.siteName ?? null)]);
+        for (const { engine, cell } of cellsOf(row)) weeks.set(engine, [...(weeks.get(engine) ?? []), markOf(cell, page.address)]);
       }
     }
     if (latest === null) return page.mark === "unchecked" ? [{ page, wording: null, search: page.question?.search ?? page.title, lastAsked: null, marks: {}, best: "unchecked", rivals: null }] : [];

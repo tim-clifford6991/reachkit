@@ -443,7 +443,7 @@ export interface AnswerSaid {
 const compact = (phrase: string): string => asciiLowerCase(phrase).replace(/[^\p{L}\p{N}]+/gu, "");
 
 /** A host that is not the site's carries its name: the domain's first label, or the site's name. */
-export function anotherCarries(hosts: readonly string[], ownDomain: string, siteName: string | null): boolean {
+function anotherCarries(hosts: readonly string[], ownDomain: string, siteName: string | null): boolean {
   const own = hostOf(ownDomain);
   const names = [own.split(".")[0] ?? "", siteName ?? ""].map(compact).filter((name) => name.length >= 4);
   return hosts.map(hostOf).some((host) => host !== own && !host.endsWith(`.${own}`) && names.some((name) => compact(host).includes(name)));
