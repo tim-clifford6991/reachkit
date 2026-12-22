@@ -12,7 +12,9 @@ import { claimOpsEvent, opsEvents, writeOpsEvents } from "@/lib/ops/events";
 import { publishDateAtOrAfter } from "@/lib/publish/settings/clock";
 import { planWeek } from "@/lib/opportunities/plan";
 import { firstOpenDay } from "@/lib/opportunities/rank/open";
-import { opportunityStore, storeScope, type OpportunityRow, type OpportunityStore } from "@/lib/opportunities/store";
+import type { OpportunityStore } from "@/lib/opportunities/port";
+import type { OpportunityRow } from "@/lib/opportunities/row";
+import { opportunityStore, storeScope } from "@/lib/opportunities/store";
 import type { Evidence, PlanReason, UnreadyReason, Winnability } from "@/lib/opportunities/types";
 import { fitFactsQuoted } from "@/lib/site-profile/knowledge/read";
 

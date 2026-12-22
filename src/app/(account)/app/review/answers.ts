@@ -1,7 +1,7 @@
 // The AI answers behind a site's marks on `/app/review`: the newest weekly pass's tracked-prompt answers, and the one
 // the owner opens read again from its `fetches` row, found by the key the pass bought it under. Reads only, 0¢.
 import { classifyReferences, namesOrLinks } from "@/lib/measure/drivers";
-import { untyped } from "@/lib/opportunities/store";
+import { untyped } from "@/lib/opportunities/client";
 import type { PromptAnswer, PromptEngine, PromptsSection } from "@/lib/scan/report";
 import { AI_ANSWER_SOURCES, type AiAnswer } from "@/lib/vendors/dataforseo/types";
 
