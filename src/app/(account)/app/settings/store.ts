@@ -138,7 +138,7 @@ export async function readLiveSettingsFacts(
       return undefined;
     });
 
-  const [answers, measured, publishing, publishingOn, site, notify, pages, destinations, card, concluded, locale, writingVoice, cnameTarget] =
+  const [answers, measured, publishing, publishingOn, site, notify, destinations, card, concluded, locale, writingVoice, cnameTarget] =
     await Promise.all([
       settle("answers", logged("answers", () => import("@/lib/market/changes"), (m) => m.declaredAnswers(siteId), siteId)),
       settle("measured", logged("measured", () => import("@/lib/market/changes"), (m) => m.measuredAnswers(siteId), siteId)),
@@ -146,7 +146,6 @@ export async function readLiveSettingsFacts(
       settle("publishingOn", logged("publishingOn", () => import("@/lib/publish/switch"), (m) => m.isPublishingOn(siteId), siteId)),
       settle("site", logged("site", () => import("@/lib/generate/store"), (m) => m.generateStore().siteFacts(siteId), siteId)),
       settle("notify", demo ? Promise.resolve({ "draft-ready": false }) : logged("notify", () => import("@/lib/mail/notifications"), (m) => m.readNotifyPrefs(userId), siteId)),
-      settle("pages", logged("pages", () => import("./pages"), (m) => m.livePageCount(siteId), siteId)),
       settle("destinations", logged("destinations", () => import("@/lib/publish/destinations"), (m) => m.listDestinations(siteId), siteId)),
       settle("card", demo ? Promise.resolve(undefined) : readAccountFacts(userId)),
       concludedFor(siteId),
@@ -227,7 +226,6 @@ export async function readLiveSettingsFacts(
     ...(card ?? { name: null, email: "", pendingEmail: null, noteKeys: ACCOUNT_NOTE_KEYS }),
     notifyPrefs: notify ?? {},
 
-    publishedPages: pages ?? 0,
     unread,
   };
 }

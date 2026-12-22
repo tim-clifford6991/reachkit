@@ -200,7 +200,7 @@ const EMAIL_OF: Readonly<Record<string, string>> = {
  * The publishing settings the live account has actually chosen (#228).
  *
  * Every one of these is a column `readSettings` used to spread off
- * `FIXTURE_SETTINGS_FACTS` for any account at all: until #228 the settings
+ * a fixture for any account at all: until #228 the settings
  * screen stated the fixture's mode, veto window, publish time, voice and
  * do-not-claim list to a real customer. They are stated here so the live
  * pass renders **chosen** values rather than the columns' own defaults —
