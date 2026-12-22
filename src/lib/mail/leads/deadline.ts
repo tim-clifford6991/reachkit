@@ -3,8 +3,8 @@
 import { accountStore } from "@/lib/account/store";
 import { LAST_HOURS_MS, SALES } from "@/lib/account/offer/launch";
 import { placesTaken } from "@/lib/account/offer/places";
+import { isOwnerEmail } from "@/lib/account/owner";
 import { NURTURE_H, NURTURE_MAX_TOUCHES, OPENING_MAIL_UNTIL } from "@/lib/config/constants";
-import { env } from "@/lib/config/env";
 import { buildDeadline, type DeadlineMail } from "../templates/nurture/deadline";
 import { sendOnce } from "../once";
 import { sendEmail } from "../send";
@@ -76,7 +76,6 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
   const opened = openedAt(read.leads);
   if (due === "open" && opened !== null && at >= opened + DAY_MS) return 0;
 
-  const owners = new Set(env.OWNER_EMAILS.map((address) => address.toLowerCase()));
   const testDomains = new Set(read.testDomains);
   const byAddress = new Map<string, DeadlineLead[]>();
   for (const lead of read.leads) {
@@ -87,7 +86,7 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
   let places: Awaited<ReturnType<typeof placesTaken>> | undefined;
   let sent = 0;
   for (const [address, leads] of byAddress) {
-    if (owners.has(address) || leads.some((lead) => lead.converted_at !== null || lead.deadline_mails[due] !== undefined)) continue;
+    if (isOwnerEmail(address) || leads.some((lead) => lead.converted_at !== null || lead.deadline_mails[due] !== undefined)) continue;
     const lead = target(leads, testDomains);
     if (lead === null) continue;
     // One selling mail a day: a lead mailed in the last 24 hours waits, inside the window, or misses this one.
