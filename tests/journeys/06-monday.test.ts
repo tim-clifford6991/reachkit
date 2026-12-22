@@ -7,7 +7,7 @@
 //
 // End to end, at the seams and no further in. Everything the product owns
 // is real: the site-local week and its four selection predicates, the
-// claim that makes a measurement once, `runWeekly` over `runScan` at
+// claim that makes a measurement once, the job's steps over `runScan` at
 // `tier: 'weekly'` with the real cost seam and its ledger, §7's weekly
 // top-up, the account of the week, §9's weekly verdicts, the digest read,
 // §12's block list and its omission rule, and the week strip the overview
@@ -469,12 +469,17 @@ function ledger(): { source: string; costCents: number }[] {
     .map((q) => ({ source: String(q.values?.source), costCents: Number(q.values?.cost_cents) }));
 }
 
+/** The claim, the measurement and the supply, in the order the job runs them. */
+async function passOf(a: import("../../src/lib/scan/weekly").WeeklyPass) {
+  const claim = await weekly.claimWeekly(a);
+  return "ran" in claim ? claim : weekly.finishWeekly(a, claim, await weekly.measureWeekly(a, claim));
+}
+
 /** The whole measurement, as the hourly tick starts it. */
 async function measureTheWeek(now = MONDAY) {
   const due = await weekly.dueSites(now);
   expect(due.map((site) => site.siteId)).toEqual([SITE_ID]);
-  const site = due[0]!;
-  return weekly.runWeekly({ siteId: site.siteId, domain: site.domain, zone: site.zone, now });
+  return passOf({ ...due[0]!, now });
 }
 
 /** §12's four weekly sections, and the lines that speak them; none is owed any more. */
@@ -546,20 +551,17 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
       // Once, and the claim is what makes it so: the row carries the week,
       // and a second tick inside the same week is refused before any spend.
       const stamped = scans.filter((scan) => scan.tier === "weekly");
-      expect(stamped).toHaveLength(1);
-      expect(stamped[0]?.week_start).toBe("2026-08-31");
+      expect(stamped.map((scan) => scan.week_start)).toEqual(["2026-08-31"]);
       const spentBefore = ledger().length;
-      await expect(
-        weekly.runWeekly({ siteId: SITE_ID, domain: DOMAIN, zone: ZONE, now: MONDAY })
-      ).resolves.toEqual({ ran: false, because: "already_measured" });
+      await expect(passOf({ siteId: SITE_ID, domain: DOMAIN, zone: ZONE, now: MONDAY })).resolves.toEqual({ ran: false, because: "already_measured" });
       expect(ledger()).toHaveLength(spentBefore);
 
       // An early pass is next week's, measured on the real clock: claimed once, and that Monday is then not due.
       const early = { siteId: SITE_ID, domain: DOMAIN, zone: ZONE, now: new Date("2026-09-02T15:00:00.000Z"), early: true };
-      await expect(weekly.runWeekly({ ...early, weekStart: "2026-09-14" })).resolves.toEqual({ ran: false, because: "not_next_week" });
-      await expect(weekly.runWeekly({ ...early, weekStart: "2026-09-07" })).resolves.toMatchObject({ ran: true });
+      await expect(passOf({ ...early, weekStart: "2026-09-14" })).resolves.toEqual({ ran: false, because: "not_next_week" });
+      await expect(passOf({ ...early, weekStart: "2026-09-07" })).resolves.toMatchObject({ ran: true });
       const spentEarly = ledger().length;
-      await expect(weekly.runWeekly({ ...early, weekStart: "2026-09-07" })).resolves.toEqual({ ran: false, because: "already_measured" });
+      await expect(passOf({ ...early, weekStart: "2026-09-07" })).resolves.toEqual({ ran: false, because: "already_measured" });
       expect(ledger()).toHaveLength(spentEarly);
       expect(scans.filter((scan) => scan.tier === "weekly").map((scan) => scan.week_start)).toEqual(["2026-08-31", "2026-09-07"]);
       await expect(weekly.dueSites(new Date("2026-09-07T10:00:00.000Z"))).resolves.toEqual([]);
@@ -633,17 +635,15 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
     // A site with no stated zone has no local Monday, so no week of its own has begun (REQ-073 c1 forbids a zone we chose).
     sites = [{ id: SITE_ID, domain: DOMAIN, timezone: null, user_id: USER_ID }];
     await expect(weekly.dueSites(MONDAY)).resolves.toEqual([]);
-    await expect(weekly.runWeekly({ siteId: SITE_ID, domain: DOMAIN, now: MONDAY })).resolves.toEqual({ ran: false, because: "week_not_begun" });
+    await expect(passOf({ siteId: SITE_ID, domain: DOMAIN, now: MONDAY })).resolves.toEqual({ ran: false, because: "week_not_begun" });
 
     // Access ended: no week is owed, and none is measured.
     sites = [{ id: SITE_ID, domain: DOMAIN, timezone: ZONE, user_id: USER_ID }];
     setBillingStore(payingStore(() => false, supabaseBillingStore()));
     await expect(weekly.dueSites(MONDAY)).resolves.toEqual([]);
-    await expect(
-      weekly.runWeekly({ siteId: SITE_ID, domain: DOMAIN, zone: ZONE, now: MONDAY })
-    ).resolves.toEqual({ ran: false, because: "no_active_access" });
+    await expect(passOf({ siteId: SITE_ID, domain: DOMAIN, zone: ZONE, now: MONDAY })).resolves.toEqual({ ran: false, because: "no_active_access" });
     // A re-run for a site not on the test list is refused before anything is read or spent.
-    await expect(weekly.runWeekly({ siteId: SITE_ID, domain: DOMAIN, zone: ZONE, now: MONDAY, rerun: { mail: false }, weekStart: "2000-01-03" })).resolves.toEqual({ ran: false, because: "not_a_test_site" });
+    await expect(passOf({ siteId: SITE_ID, domain: DOMAIN, zone: ZONE, now: MONDAY, rerun: { mail: false }, weekStart: "2000-01-03" })).resolves.toEqual({ ran: false, because: "not_a_test_site" });
 
     expect(ledger()).toEqual([]);
     expect(scans).toEqual([]);
@@ -912,7 +912,7 @@ describe("Monday when DataForSEO refuses for lack of credit", () => {
       const nextTick = new Date(MONDAY.getTime() + 3_600_000);
       const due = await weekly.dueSites(nextTick);
       expect(due.map((site) => site.siteId)).toEqual([SITE_ID]);
-      const again = await weekly.runWeekly({ siteId: SITE_ID, domain: DOMAIN, zone: ZONE, now: nextTick });
+      const again = await passOf({ siteId: SITE_ID, domain: DOMAIN, zone: ZONE, now: nextTick });
       expect(again).toMatchObject({ ran: true });
       if (!again.ran) throw new Error("unreachable");
       expect(again.status === "done" || again.status === "degraded").toBe(true);

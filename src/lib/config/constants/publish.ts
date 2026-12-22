@@ -190,8 +190,8 @@ export const DESTINATION_BREAKAGE_MAIL_DELAY_H = 24 as const;
 /** How long the project's domain list stands before one hostname is asked
  *  about again (SPEC §5: the hostname is added "on save … and the certificate
  *  is automatic once the CNAME resolves"). The health pass reaches every
- *  hosted destination, so without a window each pass is one vendor call per
- *  destination. An hour is the coarsest window that still heals a save made
+ *  waiting host, so without a window each pass is one vendor call per
+ *  host. An hour is the coarsest window that still heals a save made
  *  while the vendor was unreachable on the same day the founder made it. */
 export const DESTINATION_HOSTNAME_RECHECK_H = 1 as const;     // SPEC §5
 /** The shortest gap between two vendor calls a founder's own "check

@@ -51,8 +51,6 @@ export interface RunScanArgs {
   category?: string;
   /** The site's stored country and language from setup: every vendor read is made in it. Absent, the pass reads it from the address and home page. */
   locale?: Locale;
-  /** The deep and weekly passes re-check the site's market before seeding and measure the one that stands (needs `siteId`); a founder's category stands. */
-  concludesMarket?: boolean;
   /** The founder's *Measure again now* also asks the tracked buyer prompts, so no founder waits for Monday to see a mention rate. */
   asksTrackedPrompts?: boolean;
   /** "Missing values omit the row, never repeat last week": the start of this pass's period (a weekly pass's site-local Monday).
@@ -169,7 +167,6 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
           ...(a.onStage === undefined ? {} : { onStage: a.onStage }),
           ...(a.category === undefined ? {} : { category: a.category }),
           ...(storedLocale === null ? {} : { locale: storedLocale }),
-          ...(a.concludesMarket === true ? { concludesMarket: true } : {}),
           ...(a.asksTrackedPrompts === true ? { asksTrackedPrompts: true } : {}),
           ...(a.measuredSince === undefined
             ? {}

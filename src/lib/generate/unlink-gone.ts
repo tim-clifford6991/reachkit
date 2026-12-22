@@ -95,7 +95,7 @@ async function unlinkPage(a: { siteId: string; domain: string; url: string; now:
   const unlinked = removed.map((link) => link.url), { checked } = judged;
   const links = Array.isArray(meta.links) ? (meta.links as { url?: unknown }[]).filter((link) => !a.gone.has(urlKey(String(link.url)) ?? "")) : meta.links;
   const draftId = await store.insertDraft({
-    site_id: a.siteId, opportunity_id: live.draft.opportunity_id, state: "generating", title: live.draft.title, body_md, grounded_fact: live.draft.grounded_fact, attribution: live.draft.attribution, scheduled_for: null, cost_cents: 0,
+    site_id: a.siteId, opportunity_id: live.draft.opportunity_id, state: "generating", title: live.draft.title, body_md, grounded_fact: live.draft.grounded_fact, attribution: live.draft.attribution, scheduled_for: null,
     meta: { ...meta, links, datedAs: typeof meta.datedAs === "string" ? meta.datedAs : live.publishedAt.toISOString(), checks: (checked.patch.meta as { checks?: unknown }).checks, correction: { at: a.url, from: live.draft.id, unlinked } },
   });
   const { transition } = await import("@/lib/publish/machine");

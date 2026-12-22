@@ -210,11 +210,11 @@ async function writeDestination(a: {
 
   // **The hostname is added to the project here, on the save** (SPEC §5).
   // Swallowed: the attachment is idempotent and the health check makes it
-  // again on every pass, so a vendor unreachable for one second costs a
+  // again while the host waits, so a vendor unreachable for one second costs a
   // wait, not a founder who has to answer again.
   try {
-    const { syncHostname } = await import("@/lib/publish/destinations/hosted/hostname");
-    await syncHostname({ destinationId: applied.destinationId, hostname });
+    const { checkHealth } = await import("@/lib/publish/destinations/health/check");
+    await checkHealth(applied.destinationId);
   } catch {
     // The next health check attaches it.
   }

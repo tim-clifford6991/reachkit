@@ -26,8 +26,9 @@ async function siteDomain(siteId: string): Promise<string | null> {
 }
 
 /** A once-live host keeps serving (SPEC §5) and is `ok` while HTTPS answers; a record gone or elsewhere, or two missed
- *  reads, hold new pages. A host never live waits on its record, a refusal or HTTPS. What could not be asked stands. The
- *  host is attached again here, throttled by `syncHostname`, so a save made while the vendor was down is repaired. */
+ *  reads, hold new pages. A host never live waits on its record, a refusal or HTTPS. What could not be asked stands. A
+ *  waiting host is attached again here, throttled by `syncHostname`, so a save made while the vendor was down is
+ *  repaired; a live one is judged by one DNS and one HTTPS read, and the vendor is not asked. */
 async function hostedHealth(row: DestinationRecord): Promise<{ health: DestinationHealth; reason: HealthReason | null }> {
   const domain = await siteDomain(row.site_id);
   if (domain === null || domain.trim() === "") {
@@ -36,18 +37,18 @@ async function hostedHealth(row: DestinationRecord): Promise<{ health: Destinati
   const host = row.hostname ?? hostFor({ label: null, domain });
   const stood = { health: row.health, reason: row.health_reason };
   const reason = (r: HealthReason) => ({ health: "expired" as const, reason: r });
-  const synced = await syncHostname({ destinationId: row.id, hostname: host });
-  const dns = await checkPublicDns({ hostname: host, edge: await siteEdgeOf(row.site_id) });
-  // Once live is judged by DNS and HTTPS only, so a proxied record that a fresh vendor ask calls waiting is no break.
-  if (synced.state === "live" || row.hostname_state === "live") {
+  const synced = row.hostname_state === "live" ? null : await syncHostname({ destinationId: row.id, hostname: host });
+  // A fresh live answer has just read DNS and HTTPS.
+  if (synced?.asked === true && synced.state === "live") return { health: "ok", reason: null };
+  if (synced?.hold !== undefined) return reason(synced.hold.why === "securing" ? "unreachable" : "destination_rejected");
+  const dns = synced?.dns ?? (await checkPublicDns({ hostname: host, edge: await siteEdgeOf(row.site_id) }));
+  if (synced === null || synced.state === "live") {
     if (dns.state === "not_yet" || dns.state === "points_elsewhere") return reason(dns.state === "not_yet" ? "dns_unset" : "dns_elsewhere");
-    // A fresh vendor ask has just read HTTPS: live passed, `securing` missed.
-    const https = synced.asked && synced.state === "live" ? "pass" : synced.hold?.why === "securing" ? "miss" : await httpsRead(host);
+    const https = await httpsRead(host);
     return https === "unknown" ? stood : https === "pass" ? { health: "ok", reason: null } : reason("unreachable");
   }
-  if (synced.hold !== undefined) return reason(synced.hold.why === "securing" ? "unreachable" : "destination_rejected");
-  // An hour's throttle is not a fresh answer: the last stands until the vendor is asked again.
-  if (!synced.asked && dns.state === "points_here") return stood;
+  // An hour's throttle or a silent resolver is not a fresh answer: the last stands until one is had.
+  if (!synced.asked && (dns.state === "points_here" || dns.state === "unknown")) return stood;
   return reason(dns.state === "points_elsewhere" || dns.state === "proxied" ? "dns_elsewhere" : "dns_unset");
 }
 

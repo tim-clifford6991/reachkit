@@ -194,7 +194,6 @@ export async function saveDraftEdit(a: DraftEdit): Promise<DraftEditOutcome> {
     rule_failures: checked.failed,
     ...(checked.run === null ? {} : { meta: { ...nextMeta, checks: checked.run } }),
     hard_rules_passed: passed,
-    cost_cents: Number(row.cost_cents) + checked.spentCents,
   });
   logEdit({
     siteId: a.siteId,
@@ -225,7 +224,7 @@ async function recheck(
   a: DraftEdit,
   meta: Meta,
   isFix: boolean
-): Promise<{ claim: ClaimVerdict; failed: RuleFailure[]; run: RecordedRun | null; spentCents: number } | null> {
+): Promise<{ claim: ClaimVerdict; failed: RuleFailure[]; run: RecordedRun | null } | null> {
   const store = generateStore();
   const site = await store.siteFacts(a.siteId);
   const report = await store.latestReport(a.siteId);
@@ -244,7 +243,7 @@ async function recheck(
       });
       const failed: RuleFailure[] =
         claim.state === "failed" ? [{ rule: "do_not_claim", detail: { rule: "do_not_claim", matchedEntry: claim.matchedEntry } }] : [];
-      return { claim, failed, run: null, spentCents: cost.spentCents() };
+      return { claim, failed, run: null };
     }
 
     const { opportunityById } = await import("@/lib/opportunities");
@@ -290,6 +289,6 @@ async function recheck(
       },
       factPages: facts.map((sourced) => sourced.fact.url),
     });
-    return { claim: outcome.claim, failed: recordedRulesValue(outcome), run: recordedRunValue(outcome, [], siteInputs.young), spentCents: cost.spentCents() };
+    return { claim: outcome.claim, failed: recordedRulesValue(outcome), run: recordedRunValue(outcome, [], siteInputs.young) };
   });
 }

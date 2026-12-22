@@ -253,8 +253,6 @@ export interface StageArgs {
   category?: string;
   /** `RunScanArgs.locale`. Stages read `localeOfPass`, never this. */
   locale?: Locale;
-  /** `RunScanArgs.concludesMarket`. */
-  concludesMarket?: boolean;
   /** `RunScanArgs.asksTrackedPrompts`. */
   asksTrackedPrompts?: boolean;
   /** `RunScanArgs.measuredSince`, as days before the pass started: the oldest stored read this pass may be served. */

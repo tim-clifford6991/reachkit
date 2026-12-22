@@ -818,15 +818,12 @@ describe("three decisions → deep pass → the first page already on the calend
       }
 
       // Issue 798: the derivation is a step of its own, after the pass's,
-      // and the typing it paid for is in the row's cost — every ledgered
-      // call, not only the stages'.
+      // and the typing it paid for is ledgered against the pass's row, which
+      // is what the database sums into the row's cost.
       expect(steps.filter((name) => !name.startsWith("first-week-"))).toEqual(["deep-pass", "knowledge-base", "opportunities", "voice", "first-draft", "onboarding-mail", "re-measure"]);
-      const spent = ledger().reduce((total, row) => total + row.costCents, 0);
-      const typingCents = ledger()
-        .filter((row) => row.source === "opportunity-typing")
-        .reduce((total, row) => total + row.costCents, 0);
-      expect(typingCents).toBeGreaterThan(0);
-      expect(Number(scanRows[0]!.cost_cents)).toBeCloseTo(spent, 6);
+      const typed = db.queries.filter((q) => q.table === "fetches" && q.verb === "insert" && q.values?.source === "opportunity-typing");
+      expect(typed.reduce((total, q) => total + Number(q.values?.cost_cents), 0)).toBeGreaterThan(0);
+      expect(new Set(typed.map((q) => q.values?.scan_id))).toEqual(new Set([scanRows[0]!.id]));
     },
     JOURNEY_TIMEOUT_MS
   );
