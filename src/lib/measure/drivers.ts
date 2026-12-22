@@ -430,18 +430,18 @@ export interface AnswerSaid {
 const compact = (phrase: string): string => asciiLowerCase(phrase).replace(/[^\p{L}\p{N}]+/gu, "");
 
 /** A host that is not the site's carries its name: the domain's first label, or the site's name. */
-export function anotherCarries(hosts: readonly string[], ownDomain: string, siteName: string | null): boolean {
+function anotherCarries(hosts: readonly string[], ownDomain: string, siteName: string | null): boolean {
   const own = hostOf(ownDomain);
   const names = [own.split(".")[0] ?? "", siteName ?? ""].map(compact).filter((name) => name.length >= 4);
   return hosts.map(hostOf).some((host) => host !== own && !host.endsWith(`.${own}`) && names.some((name) => compact(host).includes(name)));
 }
 
-/** A local business's name, said without its town, while another cited site carries that name: possibly another business, so not counted. */
+/** The name, while another cited site carries it: possibly another business, so not counted. A local business named with its town is counted. */
 export function possiblyAnother(a: { text?: string; hosts: readonly string[]; ownDomain: string; siteName: string | null; town?: string }): boolean {
   // The town counts said apart from the name: "Austin Plumbery" alone does not name Austin.
   const name = a.siteName?.trim() ?? "";
   const rest = name === "" ? a.text : a.text?.replace(new RegExp(escapeRegExp(name), "giu"), " ");
-  if (a.town === undefined || a.town.trim() === "" || (rest !== undefined && says(rest, a.town))) return false;
+  if (a.town !== undefined && a.town.trim() !== "" && rest !== undefined && says(rest, a.town)) return false;
   return anotherCarries(a.hosts, a.ownDomain, a.siteName);
 }
 
@@ -472,8 +472,8 @@ export function classifyReferences(
 
 /** An AI answer counts for the site where it named it or linked it: the one
  *  reading the AI bar, the AI-answers card's x of N and its row marks share. */
-export function namesOrLinks(cell: { namesCustomer: boolean; ownUrls?: readonly string[]; named?: true }): boolean {
-  return cell.named === true || cell.namesCustomer || (cell.ownUrls?.length ?? 0) > 0;
+export function namesOrLinks(cell: { namesCustomer?: boolean; ownUrls?: readonly string[]; named?: true }): boolean {
+  return cell.named === true || cell.namesCustomer === true || (cell.ownUrls?.length ?? 0) > 0;
 }
 
 /** What AIPresence reads of one SERP: its AI Overview's references, and its
