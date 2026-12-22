@@ -49,7 +49,7 @@ async function openAccount(email: string) {
   await memoryAccountStore(accounts).insertAccount({
     email,
     checkoutSessionId: `cs_${email}`,
-    facts: { stripe_customer_id: "cus_x", billing_country: null, vat_number: null },
+    stripeCustomerId: "cus_x",
   });
 }
 

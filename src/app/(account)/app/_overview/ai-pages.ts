@@ -38,6 +38,7 @@ export function aiPagesFor(all: readonly PublishedPage[], pageQuestions: readonl
     if (address !== null && page.publishedAt <= now && (asked.has(address) || opened.has(page.id)) && !one.has(address)) one.set(address, page);
   }
   if (one.size === 0) return null;
+  const answered = new Set(window.answered);
   const linked = new Set(window.linked);
   const mentioned = new Set(window.mentioned);
   const ladder = pageLadderOf([...one.values()], now);
@@ -51,7 +52,7 @@ export function aiPagesFor(all: readonly PublishedPage[], pageQuestions: readonl
       href: row?.href ?? null,
       address,
       question: byAddress.get(address) ?? null,
-      mark: linked.has(address) ? "links" : mentioned.has(address) ? "mentions" : asked.has(address) ? "none" : "unchecked",
+      mark: linked.has(address) ? "links" : mentioned.has(address) ? "mentions" : answered.has(address) ? "none" : asked.has(address) ? "no_answer" : "unchecked",
     };
   });
   return { rows, weeks: window.weeks };
@@ -88,8 +89,8 @@ const ENGINE_ORDER: readonly AnswerEngine[] = ["chatgpt", "ai_overview", "ai_mod
 const cellsOf = (row: Row): readonly Asked[] => (row.engines.length === 0 ? [{ engine: "ai_overview", cell: row.cell }] : (row.engines as readonly Asked[]));
 
 function markOf(cell: Cell, address: string): AiMark {
-  if (cell.kind === "unmeasured") return "unchecked";
-  if (cell.kind === "answered" && (cell.ownUrls ?? []).some((url) => addressOf(url) === address)) return "links";
+  if (cell.kind !== "answered") return cell.kind === "no_answer" ? "no_answer" : "unchecked";
+  if ((cell.ownUrls ?? []).some((url) => addressOf(url) === address)) return "links";
   return namesSite(cell) ? "mentions" : "none";
 }
 

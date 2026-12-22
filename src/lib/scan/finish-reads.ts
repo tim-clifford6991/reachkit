@@ -264,7 +264,7 @@ interface FinishRecord {
   free_page_state: string | null;
 }
 
-/** The database, imported at the call: the engine seam reaches this module. */
+/** The database, imported at the call: a job reaches this module. */
 export function databaseFinish(): FinishStore {
   async function client(): Promise<MinimalClient> {
     const { dbAdmin } = await import("@/lib/db");

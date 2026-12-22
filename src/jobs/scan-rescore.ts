@@ -15,8 +15,9 @@
 //
 // The same run re-commits each paying site's week once per planner deploy (SPEC §7, `src/lib/scan/replan.ts`), after a
 // dry run it logs; a held week is `replan-held`, a week with no day `replan-empty`, each on the run that claims it.
-import { activeSites, answerRescore, claimRescore, rescoreDue } from "@/jobs/engine";
-import type { JobDefinition, JobInput, Outcome } from "./types";
+import type { RescoreRequest } from "@/lib/scan/rescore-run";
+import { activeSites } from "./engine";
+import type { EngineResult, JobDefinition, JobInput, Outcome } from "./types";
 
 export const scanRescore: JobDefinition = {
   id: "scan/rescore",
@@ -32,6 +33,32 @@ export const scanRescore: JobDefinition = {
     return rescored.outcome === "degraded" ? { ...rescored, step: `${rescored.step},${replanned.step}` } : replanned;
   },
 };
+
+const rescoreModules = () => Promise.all([import("@/lib/scan/rescore-run"), import("@/lib/scan/derivation")]);
+
+/** Read-only: whether a re-score waits. */
+async function rescoreDue(): Promise<boolean> {
+  const [{ databaseRescore }, { deployedDerivation, rescoreWaits }] = await rescoreModules();
+  return rescoreWaits(await databaseRescore().runs(), deployedDerivation());
+}
+
+/** The oldest re-score asked for, now marked started, or the tick's own; `held` where the guard stopped it. */
+async function claimRescore(now: Date): Promise<RescoreRequest | { held: string } | null> {
+  const [{ claimRequest }, { deployedDerivation }] = await rescoreModules();
+  return claimRequest(now, deployedDerivation());
+}
+
+/** Answers it with the deployed code: `rescoredBy` is the deployed commit,
+ *  and the run records the deployed derivation. */
+async function answerRescore(a: { readonly request: RescoreRequest; readonly now: Date }): Promise<EngineResult> {
+  const [{ answerRequest }, { deployedDerivation }] = await rescoreModules();
+  await answerRequest(a.request, {
+    version: (process.env.VERCEL_GIT_COMMIT_SHA ?? "unknown").slice(0, 7),
+    derivation: deployedDerivation(),
+    at: a.now,
+  });
+  return { done: true };
+}
 
 async function rescore(input: JobInput): Promise<Outcome> {
   const step = input.step;
