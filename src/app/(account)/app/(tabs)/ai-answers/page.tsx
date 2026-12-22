@@ -44,7 +44,7 @@ export default async function AiAnswersTabPage(p: { searchParams: Promise<Record
           )
         }
       />
-      {shown === null ? <AiNone due={nextDueOn} timeZone={timeZone} /> : <AiQuestionsCard model={shown} all={all} timeZone={timeZone} />}
+      {shown === null ? <AiNone due={nextDueOn} timeZone={timeZone} /> : <AiQuestionsCard model={shown} all={all} due={nextDueOn} timeZone={timeZone} />}
     </div>
   );
 }

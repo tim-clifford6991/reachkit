@@ -8,7 +8,7 @@ import type { AnswerEngine } from "@/lib/opportunities/types";
 import type { GeneratedText } from "@/lib/presentation/generated";
 import type { AnswerQuestion } from "./answers-model";
 import { bestMark, enginesAsked, MARK_RANK, type AiMark } from "./ai-mark";
-import { inAiWindow, namesSite, type AiWindow, type TilePass } from "@/lib/measure/results";
+import { inAiWindow, namesSite, newSince, type AiWindow, type TilePass } from "@/lib/measure/results";
 
 export interface AiPageRow {
   id: string;
@@ -16,6 +16,7 @@ export interface AiPageRow {
   titleLabel?: string;
   href: string | null;
   address: string;
+  publishedAt: Date;
   /** The page's own question as the pass asked it; `null` where the pass kept none for its address. */
   question: AnswerQuestion | null;
   /** What the answers did with it over the window; "unchecked" where an AI app read it but its question was not asked. */
@@ -51,6 +52,7 @@ export function aiPagesFor(all: readonly PublishedPage[], pageQuestions: readonl
       ...(page.titleLabel === undefined ? {} : { titleLabel: page.titleLabel }),
       href: row?.href ?? null,
       address,
+      publishedAt: page.publishedAt,
       question: byAddress.get(address) ?? null,
       mark: linked.has(address) ? "links" : mentioned.has(address) ? "mentions" : answered.has(address) ? "none" : asked.has(address) ? "no_answer" : "unchecked",
     };
@@ -66,6 +68,8 @@ export interface AiQuestionRow {
   search: string;
   /** `null` where the page was read but its question not asked. */
   lastAsked: Date | null;
+  /** Live since the newest pass, so the next one asks its question. */
+  isNew: boolean;
   marks: Readonly<Partial<Record<AnswerEngine, AiMark>>>;
   best: AiMark;
   /** The rivals the latest answers named; `null` where their text was not read, which is not "no one". */
@@ -104,16 +108,18 @@ export function aiQuestionsOf(pages: AiPages | null, passes: readonly TilePass[]
   const asked = inWindow.flatMap((pass) => (pass.report.pageQuestions?.rows ?? []).map((row) => ({ engines: cellsOf(row) })));
   const measured = enginesAsked(asked);
   const engines = ENGINE_ORDER.filter((engine) => measured.includes(engine));
+  const fresh = newSince(passes);
   const rows = pages.rows.flatMap((page): AiQuestionRow[] => {
+    const isNew = fresh(page.publishedAt);
     const weeks = new Map<string, AiMark[]>();
     let latest: { at: Date; row: Row } | null = null;
     for (const pass of inWindow) {
-      for (const row of (pass.report.pageQuestions?.rows ?? []).filter((r) => r.publicationId === page.id)) {
+      for (const row of (pass.report.pageQuestions?.rows ?? []).filter((r) => r.publicationId === page.id || (r.liveUrl !== undefined && addressOf(r.liveUrl) === page.address))) {
         latest = { at: new Date(pass.at), row };
         for (const { engine, cell } of cellsOf(row)) weeks.set(engine, [...(weeks.get(engine) ?? []), markOf(cell, page.address)]);
       }
     }
-    if (latest === null) return page.mark === "unchecked" ? [{ page, wording: null, search: page.question?.search ?? page.title, lastAsked: null, marks: {}, best: "unchecked", rivals: null }] : [];
+    if (latest === null) return page.mark === "unchecked" ? [{ page, wording: null, search: page.question?.search ?? page.title, lastAsked: null, isNew, marks: {}, best: "unchecked", rivals: null }] : [];
     const marks = Object.fromEntries(engines.map((engine) => [engine, bestMark(weeks.get(engine) ?? [])]));
     const read = cellsOf(latest.row).filter((cell) => cell.rivals !== undefined);
     const stored = (latest.row.question as { wording?: GeneratedText }).wording;
@@ -123,6 +129,7 @@ export function aiQuestionsOf(pages: AiPages | null, passes: readonly TilePass[]
         wording: page.question?.wording ?? stored ?? null,
         search: page.question?.search ?? latest.row.question.search,
         lastAsked: latest.at,
+        isNew,
         marks,
         best: bestMark(Object.values(marks)),
         rivals: read.length === 0 ? null : [...new Set(read.flatMap((cell) => cell.rivals!))],

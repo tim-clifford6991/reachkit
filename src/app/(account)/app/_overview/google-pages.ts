@@ -36,6 +36,10 @@ export interface GooglePageRow {
   reading: PageReading | null;
   /** Added, shown, on Google and checked: the one rule every count here is taken from. */
   state: GoogleState;
+  /** Live since the newest pass, so the next one reads it. */
+  isNew: boolean;
+  /** Search Console reads every page weekly; without it an older page is read only in its turn, so no date is promised. */
+  takesTurns: boolean;
 }
 
 export interface GooglePages extends GoogleCounts {
@@ -56,7 +60,7 @@ function lineOf(page: PublishedPage, now: Date): PlaceLine {
   return weeks >= 2 ? { kind: "flat", place: place.value, search: place.query, weeks } : { kind: "now", place: place.value, search: place.query };
 }
 
-export function googlePagesOf(all: readonly PublishedPage[], now: Date, serpRead: ReadonlySet<string>, gsc: GoogleConsole | null, start: string | null): GooglePages {
+export function googlePagesOf(all: readonly PublishedPage[], now: Date, serpRead: ReadonlySet<string>, gsc: GoogleConsole | null, start: string | null, isNew: (publishedAt: Date) => boolean): GooglePages {
   const pages = all.filter((page) => page.publishedAt <= now);
   const rows = pages.map((page): GooglePageRow => {
     const reading = page.reading ?? null;
@@ -71,6 +75,8 @@ export function googlePagesOf(all: readonly PublishedPage[], now: Date, serpRead
       place: reading?.place?.value ?? null,
       reading,
       state: googleStateOf(reading, serpRead.has(page.id)),
+      isNew: isNew(page.publishedAt),
+      takesTurns: gsc?.sitemapAt == null && !isNew(page.publishedAt),
     };
   });
   const rank = (row: GooglePageRow): number => (row.label === null ? 4 : LABEL_ORDER[row.label]);

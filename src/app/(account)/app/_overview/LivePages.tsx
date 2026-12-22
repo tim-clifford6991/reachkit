@@ -10,7 +10,8 @@ import { addressOf } from "@/lib/measure/page-reading";
 import type { PublishedPage } from "@/lib/measure/published";
 import { formatCount, formatDate, formatShortDay } from "../_shell/format";
 import type { AiMark } from "./ai-mark";
-import { Mark } from "./AiTab";
+import type { AiQuestionRow, AiQuestions } from "./ai-pages";
+import { Mark, Question, Unasked } from "./AiTab";
 import { rowClass } from "./frame";
 import { googleWords } from "./place-words";
 import { PhoneRow } from "./PhoneRow";
@@ -27,14 +28,22 @@ interface LiveRow {
   href: string | null;
   google: string;
   mark: AiMark;
+  /** Its question as last asked in the window; `null` where it was not. */
+  asked: AiQuestionRow | null;
+  /** Its question was asked in the window, whether or not an answer was read. */
+  tried: boolean;
+  /** An AI app fetched it in 28 days. */
+  read: boolean;
+  /** Live since the newest pass, so the next one asks its question. */
+  isNew: boolean;
   /** Its visits over 28 days; `null` where they were not read, never 0. */
   visits: number | null;
   /** `null` for a page with no reading: no badge is drawn. */
   label: Label | null;
 }
 
-/** The tile's own rows; a page no question was asked for in the window is "Not checked", never "none". Its Google line is the On Google list's. */
-export function liveRowsOf(view: TilesView, due: Date, timeZone: string): LiveRow[] {
+/** The tile's own rows; a page no question was asked for in the window says so, never "none". Its Google line is the On Google list's. */
+export function liveRowsOf(view: TilesView & { questions: AiQuestions | null }, due: Date, timeZone: string): LiveRow[] {
   const google = new Map(view.google.rows.map((row) => [row.id, row]));
   const unread = view.tiles.find((tile) => tile.key === "google")?.change?.kind === "unread";
   const byId = new Map(view.pages.pages.map((page) => [page.id, page]));
@@ -43,7 +52,10 @@ export function liveRowsOf(view: TilesView, due: Date, timeZone: string): LiveRo
     const url = byId.get(row.id)?.url ?? null;
     if (url !== null) marks.set(addressOf(url), row.mark);
   }
+  const asked = new Map((view.questions?.rows ?? []).filter((row) => row.lastAsked !== null).map((row) => [row.page.address, row]));
+  const read = new Set(view.visits?.aiRead ?? []);
   return view.pages.pages.map((page): LiveRow => {
+    const address = page.url === null ? null : addressOf(page.url);
     const reading = page.reading ?? null;
     const row = google.get(page.id);
     const found = reading?.reached.found;
@@ -53,16 +65,27 @@ export function liveRowsOf(view: TilesView, due: Date, timeZone: string): LiveRo
         ? copy("overview.google.line.unchecked", { date: formatShortDay(due, timeZone) })
         : row.state.checked && !row.state.on && found !== undefined
           ? copy("overview.pages.crawled", { date: formatShortDay(new Date(found), timeZone) })
-          : googleWords(reading, row.state, row.line.kind === "flat" ? row.line.weeks : 2, formatShortDay(due, timeZone));
+          : googleWords(reading, row.state, row.line.kind === "flat" ? row.line.weeks : 2, row.takesTurns ? null : formatShortDay(due, timeZone));
     return {
       page,
       href: page.draftId === undefined ? null : `/app/draft/${page.draftId}`,
       google: words,
-      mark: (page.url === null ? undefined : marks.get(addressOf(page.url))) ?? "unchecked",
+      mark: (address === null ? undefined : marks.get(address)) ?? "unchecked",
+      asked: (address === null ? undefined : asked.get(address)) ?? null,
+      tried: address !== null && view.tried.has(address),
+      read: read.has(page.id),
+      isNew: row?.isNew ?? true,
       visits: view.visits !== null ? (view.visits.pages[page.id] ?? 0) : null,
       label: reading === null ? null : verdict(reading, view.now),
     };
   });
+}
+
+/** How many of the live pages the newest pass asked about, and its day; `null` where it asked about none or all. */
+export function askedOf(view: { questions: AiQuestions | null }, live: number): { n: number; at: Date } | null {
+  const at = view.questions?.checkedAt ?? null;
+  const n = at === null ? 0 : view.questions!.rows.filter((row) => row.lastAsked?.getTime() === at.getTime()).length;
+  return at === null || n === 0 || n >= live ? null : { n, at };
 }
 
 /** The day the latest weekly reading reached a live page. */
@@ -83,8 +106,25 @@ function Title(p: { page: PublishedPage; label: Label | null }): React.JSX.Eleme
   );
 }
 
-export function LivePages(p: { rows: readonly LiveRow[]; all: boolean; timeZone: string }): React.JSX.Element {
+/** The page's own question in AI answers; one that did not name the site says which question it was and when. */
+function Answers(p: { row: LiveRow; due: string; timeZone: string }): React.JSX.Element {
+  const { mark, asked, tried, read, isNew } = p.row;
+  if (mark === "unchecked" && asked === null && !tried) return <Unasked read={read} isNew={isNew} due={p.due} />;
+  return (
+    <span className="flex min-w-0 flex-col gap-1">
+      <Mark mark={mark} />
+      {asked === null || mark === "links" || mark === "mentions" ? null : (
+        <span className="text-xs">
+          <Question row={asked} timeZone={p.timeZone} />
+        </span>
+      )}
+    </span>
+  );
+}
+
+export function LivePages(p: { rows: readonly LiveRow[]; all: boolean; due: Date; timeZone: string }): React.JSX.Element {
   const { rows, all, timeZone } = p;
+  const due = formatShortDay(p.due, timeZone);
   const scroll = all ? { tabIndex: 0, "aria-label": copy("overview.pages.all.label") } : {};
   return (
     <section className="card card-border min-w-0 bg-base-100" data-testid="live-pages">
@@ -96,7 +136,7 @@ export function LivePages(p: { rows: readonly LiveRow[]; all: boolean; timeZone:
               <th scope="col" className="w-[44%]">{copy("overview.pages.col.page")}</th>
               <th scope="col">{copy("overview.pages.col.live")}</th>
               <th scope="col">{copy("overview.pages.col.google")}</th>
-              <th scope="col">{copy("overview.pages.col.ai", { weeks: formatCount(ANSWER_RATE_WEEKS) })}</th>
+              <th scope="col" className="min-w-44 whitespace-normal">{copy("overview.pages.col.ai", { weeks: formatCount(ANSWER_RATE_WEEKS) })}</th>
               <th scope="col" className="text-end">{copy("pages.visits.col")}</th>
               <th scope="col">
                 <span className="sr-only">{copy("overview.pages.open")}</span>
@@ -114,7 +154,7 @@ export function LivePages(p: { rows: readonly LiveRow[]; all: boolean; timeZone:
                 <td className="font-mono whitespace-nowrap">{formatDate(row.page.publishedAt, timeZone)}</td>
                 <td>{row.google}</td>
                 <td>
-                  <Mark mark={row.mark} />
+                  <Answers row={row} due={due} timeZone={timeZone} />
                 </td>
                 <td className="num text-end">{row.visits === null ? "—" : formatCount(row.visits)}</td>
                 <td>
@@ -142,7 +182,7 @@ export function LivePages(p: { rows: readonly LiveRow[]; all: boolean; timeZone:
               {copy("overview.pages.live", { date: formatDate(row.page.publishedAt, timeZone), place: row.google })}
             </span>
             {row.visits === null ? null : <span className="text-sm">{row.visits === 1 ? copy("pages.visits.n.one") : copy("pages.visits.n", { n: formatCount(row.visits) })}</span>}
-            <Mark mark={row.mark} />
+            <Answers row={row} due={due} timeZone={timeZone} />
           </PhoneRow>
         ))}
       </ul>

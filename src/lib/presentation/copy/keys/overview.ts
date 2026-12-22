@@ -135,6 +135,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.google.empty.not-yet": "Every live page is on Google.",
   "overview.google.line.added": "Added by Google. Not shown in a search yet.",
   "overview.google.line.unchecked": "Not checked yet. Next check {date}.",
+  "overview.google.line.turns": "Not checked this week. Pages take turns.",
   "overview.google.first": "{n} on the first page for their own search.",
   "overview.google.unchecked": "{u} not checked yet.",
   "overview.google.unread": "We couldn’t check Google this week. These are the places from {date}.",
@@ -150,6 +151,9 @@ export const OVERVIEW_COPY = Object.freeze({
   // A phone's engine line: "ChatGPT:" before its mark.
   "overview.ai.engine": "{engine}:",
   "overview.ai.from": "from {search} · last asked {date}",
+  "overview.ai.unasked": "Not asked in the last {weeks} weeks",
+  "overview.ai.unasked.new": "We ask next on {date}",
+  "overview.ai.unasked.sr": "Not asked",
   "overview.ai.also.none": "no one else",
   // A report from before rivals were kept: not recorded is not "no one".
   "overview.ai.also.unrecorded.sr": "Not recorded that week",

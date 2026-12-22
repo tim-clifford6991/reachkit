@@ -65,7 +65,7 @@ export function GoogleTable(p: {
                   <Search row={row} />
                 </td>
                 <td className="whitespace-nowrap">{row.volume === null ? <Dash sr={copy("overview.google.unmeasured.sr")} /> : formatCount(row.volume)}</td>
-                <td>{googleWords(row.page.reading, row.page.state, row.page.line.kind === "flat" ? row.page.line.weeks : 0, p.next)}</td>
+                <td>{googleWords(row.page.reading, row.page.state, row.page.line.kind === "flat" ? row.page.line.weeks : 0, row.page.takesTurns ? null : p.next)}</td>
                 <td className="break-words">
                   {row.rival === null ? <Dash sr={copy("overview.google.unread.sr")} /> : copy("overview.google.rival", { name: row.rival.name, n: formatCount(row.rival.place) })}
                 </td>
@@ -75,7 +75,7 @@ export function GoogleTable(p: {
             card: (
               <>
                 <Search row={row} plain />
-                <span className="font-semibold">{googleWords(row.page.reading, row.page.state, row.page.line.kind === "flat" ? row.page.line.weeks : 0, p.next)}</span>
+                <span className="font-semibold">{googleWords(row.page.reading, row.page.state, row.page.line.kind === "flat" ? row.page.line.weeks : 0, row.page.takesTurns ? null : p.next)}</span>
                 <span className={`text-sm ${INK}`}>{doing(row)}</span>
               </>
             ),
