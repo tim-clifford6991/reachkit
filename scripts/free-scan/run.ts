@@ -37,6 +37,7 @@ import type { StoredAnswer } from "@/lib/scan/rescore";
 import { pageFactsOf } from "@/lib/scan/page-facts";
 import { storedSiteName } from "@/lib/site-profile/site-name";
 import { commitOf, psql, rebuild, waitForSchema } from "../local-run.mjs";
+import { cents } from "../lib/money.mjs";
 import { appendSpend } from "../spend-log.mjs";
 
 export interface Options {
@@ -100,7 +101,6 @@ export interface StoredRun {
 }
 
 const VENDOR_HOSTS = new Set(["api.dataforseo.com", "api.anthropic.com"]);
-const cents = (n: number): string => `${n.toFixed(2)}¢`;
 const json = <T>(sql: string): T => JSON.parse(psql(sql).trim() || "null") as T;
 const quote = (s: string): string => s.replace(/'/g, "''");
 

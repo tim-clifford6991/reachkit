@@ -20,6 +20,7 @@ import { citedIndependent } from "@/lib/generate/pipeline/source-tier";
 import { urlKey } from "@/lib/generate/links/select";
 import { costCentsFor, tierBinding } from "@/lib/llm/tiers";
 import { inlineText, parseMarkdown } from "@/lib/publish/render/markdown";
+import { cents } from "../lib/money.mjs";
 import { appendSpend } from "../spend-log.mjs";
 
 /** One exported row: a site's draft and its first live publication's day in the site's own time zone. */
@@ -220,7 +221,7 @@ export async function score(o: { file: string; capCents: number; judge: boolean;
   }
   say(`\n| group | pages | good | ${tallied.join(" | ")} |\n|${" --- |".repeat(tallied.length + 3)}`);
   for (const [key, group] of groups) say(`| ${key} | ${group.pages} | ${group.good} | ${group.yes.join(" | ")} |`);
-  say(`\n${verdicts.filter((v) => v === true).length} of ${rows.length} good. Judge spent ${ledger.spent.toFixed(2)}¢ of ${o.capCents}¢.`);
+  say(`\n${verdicts.filter((v) => v === true).length} of ${rows.length} good. Judge spent ${cents(ledger.spent)} of ${o.capCents}¢.`);
   const marks = o.marks !== null && existsSync(o.marks) ? readMarks(readFileSync(o.marks, "utf8")) : new Map<number, boolean>();
   if (marks.size === 0) {
     say("uncalibrated: no owner marks.");
