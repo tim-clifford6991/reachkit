@@ -317,7 +317,7 @@ function joinedGenerateStore(): ReturnType<typeof generateFixtures.memoryStore> 
     const row = db.rows("drafts").find((d) => d.id === draftId);
     if (row === undefined) return;
     // The columns §9 reads off the same row, copied as written.
-    for (const column of ["state", "title", "body_md", "hard_rules_passed", "scheduled_for"]) {
+    for (const column of ["state", "title", "body_md", "meta", "hard_rules_passed", "scheduled_for"]) {
       if (column in patch) row[column] = (patch as Record<string, unknown>)[column];
     }
   };
@@ -1043,12 +1043,12 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     },
     JOURNEY_TIMEOUT_MS
   );
-  it("a day whose first topic is stopped by the customer writes its spare through the one loop: one page on the date", async () => {
-    const date = nextPublishDate(EVENING, SITE_CLOCK), insert = generateStore.insertDraft;
+  it.each([["writes its spare through the one loop: one page on the date", 0], ["has no room for its spare where the stopped write took the last of it", 1]] as const)("a day whose first topic is stopped by the customer %s", async (_ends, full) => {
+    const { WRITE_AND_FIX_CENTS } = await import("../../src/lib/generate/cost"), date = nextPublishDate(EVENING, SITE_CLOCK), insert = generateStore.insertDraft;
     const { ids: [first, spare], row } = await committed(date, ["task tracking for agencies", TARGET_SEARCH], 1);
     generateStore.insertDraft = async (draft) => (draft.opportunity_id === first ? ((row(first!).status = "dismissed"), Promise.reject(new PageStopped(first!))) : insert(draft));
-    expect(await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING })).toEqual({ done: true, instead: expect.stringContaining(`next:tried:${first}=customer_stop`) });
-    expect([db.rows("drafts").filter((d) => d.scheduled_for === date).map((d) => d.opportunity_id), db.rows("drafts").length]).toEqual([[spare], 1]);
+    if (full) { db.seed("drafts", [{ id: "stopped", site_id: SITE_ID, state: "skipped", scheduled_for: null, meta: { gaveUpDate: date } }]); db.seed("fetches", [{ id: "earlier", scan_id: SCAN_ID, site_id: SITE_ID, draft_id: "stopped", activity: "draft", source: "earlier", cost_cents: CAPS.DRAFT_C - WRITE_AND_FIX_CENTS - 0.01, created_at: EVENING.toISOString() }]); }
+    expect(await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING })).toEqual(full ? { degraded: `generate:no_room;tried:${first}=customer_stop` } : { done: true, instead: expect.stringContaining(`next:tried:${first}=customer_stop`) }); expect(db.rows("drafts").filter((d) => d.id !== "stopped").map((d) => [d.opportunity_id, d.scheduled_for])).toEqual(full ? [] : [[spare, date]]);
   }, JOURNEY_TIMEOUT_MS);
   it("a newer page's link is one sentence on the older live page, asked for once; a bad reply writes no version", async () => {
     const { addLinkBacks } = await import("../../src/lib/generate/link-back"), liveId = await generateTonightsPage(), live = generateStore.rows.get(liveId)!, at = `https://${SITE_DOMAIN}/live`, url = `https://${SITE_DOMAIN}/newer`;
@@ -1125,13 +1125,13 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
   it.each([
     ["a software site", { category: "project management software", rivals: ["asana.com", "trello.com", "basecamp.com", "wrike.com"] }, "task tracking for agencies", ["asana vs trello", "asana vs basecamp", "asana vs wrike"], TARGET_SEARCH],
     ["a bakery", { category: "bakery", rivals: ["goldencrust.com", "breadhouse.com", "flourmill.com", "ovenfresh.com"] }, "birthday cake delivery", ["goldencrust vs breadhouse", "goldencrust vs flourmill", "goldencrust vs ovenfresh"], "sourdough bread for cafes"],
-  ] as const)("%s: a day whose topic is stopped and whose spares are set aside takes the next ranked new topic, once", async (_kind, site, stopped, versus, next) => {
+  ] as const)("%s: a day whose topic is stopped and whose spares are set aside takes the next ranked new topic, once, whatever another date's page, an edit and a test draft spent in its window", async (_kind, site, stopped, versus, next) => {
     const date = nextPublishDate(EVENING, SITE_CLOCK);
     Object.assign(generateStore.site!, site);
-    livePage.down = site.rivals[0];
-    const { ids: [first, ...rest], row } = await committed(date, [stopped, ...versus, next], 3), last = rest.pop()!;
+    livePage.down = site.rivals[0]; const { ids: [first, ...rest], row } = await committed(date, [stopped, ...versus, next], 3), last = rest.pop()!, others = [{ id: "yesterday", state: "published", scheduled_for: "2026-08-31", meta: {} }, { id: "edit", state: "in_review", scheduled_for: null, meta: {} }, { id: "tested", state: "skipped", scheduled_for: null, meta: { test: true } }];
+    for (const other of others) { db.rows("drafts").push({ ...other, site_id: SITE_ID, transitions: [] }); db.rows("fetches").push({ id: `spend-${other.id}`, scan_id: SCAN_ID, site_id: SITE_ID, draft_id: other.id, activity: "draft", source: "generate.write", cost_cents: CAPS.DRAFT_C, created_at: new Date(EVENING.getTime() + 60_000).toISOString() }); }
     asText.push(invented, invented);
-    const ended = await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING }), drafts = db.rows("drafts"), gone = drafts.find((d) => d.opportunity_id === first)!;
+    const ended = await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING }), drafts = db.rows("drafts").filter((d) => d.opportunity_id !== undefined), gone = drafts.find((d) => d.opportunity_id === first)!;
     expect([ended, drafts.filter((d) => d.scheduled_for === date).map((d) => [d.opportunity_id, d.state]), drafts.length, [gone.state, gone.scheduled_for, String(gone.body_md).includes("We tested every plan"), (gone.transitions as { reason?: string }[]).at(-1)?.reason], row(first!).unready_reason])
       .toEqual([{ done: true, instead: `next:tried:${first}=rules:nothing_invented;draft:${gone.id},${rest.map((id) => `${id}=step_failed:pack:rival_evidence`).join(",")}` }, [[last, "in_review"]], 2, ["skipped", null, true, "stopped:nothing_invented"], "resting"]);
   }, JOURNEY_TIMEOUT_MS);
@@ -1140,7 +1140,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     const run = async () => (asText.push(invented, invented), String(((await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING })) as { degraded?: string }).degraded)), tried = (id: string) => `tried:${id}=rules:nothing_invented;draft:${db.rows("drafts").find((d) => d.opportunity_id === id)?.id}`;
     const only = (await committed(date, ["task tracking for agencies"], 0)).ids[0]!;
     expect([await run(), writes()]).toEqual([`generate:no_opportunity;${tried(only)}`, 1]);
-    db.seed("fetches", [...db.rows("fetches"), { id: "earlier", scan_id: SCAN_ID, site_id: SITE_ID, activity: "draft", source: "earlier", cost_cents: CAPS.DRAFT_C - 1, created_at: EVENING.toISOString() }]);
+    db.seed("fetches", [...db.rows("fetches"), { id: "earlier", scan_id: SCAN_ID, site_id: SITE_ID, draft_id: db.rows("drafts").find((d) => d.opportunity_id === only)!.id, activity: "draft", source: "earlier", cost_cents: CAPS.DRAFT_C - 1, created_at: EVENING.toISOString() }]);
     const { ids } = await committed(date, ["client billing for studios", "shared calendars for crews", TARGET_SEARCH], 2);
     expect([await run(), writes()]).toEqual([`generate:no_room;${tried(ids[0]!)}`, 2]);
     expect([await run(), writes()]).toEqual([`generate:no_room;${tried(ids[1]!)}`, 3]);
@@ -1148,7 +1148,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
   }, JOURNEY_TIMEOUT_MS);
   it.each([["the date", CAPS.DRAFT_C - 1], ["the site's day", CAPS.DAILY_SITE_C]] as const)("a date re-sent once %s spent its cap writes inside one page's room a context, and only the site's ceiling ends it", async (_spent, cents) => {
     const [date, { draftGenerate, dayEvent }, { DAY_PAGE_C }] = [nextPublishDate(EVENING, SITE_CLOCK), await import("../../src/jobs/draft-generate"), await import("../../src/lib/generate/cost"), await seedOneOpportunity()];
-    db.seed("fetches", [...db.rows("fetches"), ...[["failed", 150], ["rewrite", cents - 150]].map(([id, cost]) => ({ id, scan_id: SCAN_ID, site_id: SITE_ID, activity: "draft", source: "generate.write", cost_cents: cost, ...(cents === CAPS.DAILY_SITE_C ? {} : { created_at: new Date(EVENING.getTime() + 300_000).toISOString() }) }))]);
+    db.seed("drafts", [{ id: "stopped", site_id: SITE_ID, state: "skipped", scheduled_for: null, meta: { gaveUpDate: date } }]); db.seed("fetches", [...db.rows("fetches"), ...[["failed", 150], ["rewrite", cents - 150]].map(([id, cost]) => ({ id, scan_id: SCAN_ID, site_id: SITE_ID, draft_id: "stopped", activity: "draft", source: "generate.write", cost_cents: cost, ...(cents === CAPS.DAILY_SITE_C ? {} : { created_at: new Date(EVENING.getTime() + 300_000).toISOString() }) }))]);
     await draftGenerate.perSubject!({ data: dayEvent({ siteId: SITE_ID, ...SITE_CLOCK }, { publishDate: date, hour: EVENING, again: true, rewrite: "standard_changed:v2" }).data, now: new Date(EVENING.getTime() + 540_000), step: (_name: string, body: () => Promise<unknown>) => body() } as never);
     const spent = ledger().reduce((sum, row) => sum + row.costCents, 0) - cents, ended = String(db.rows("draft_days").find((d) => d.publish_date === date)?.reason); expect(cents === CAPS.DAILY_SITE_C ? [modelCalls.length === 0, ended.endsWith(";ceiling:site")] : [db.rows("drafts").some((d) => d.scheduled_for === date && d.state === "in_review"), spent > 0 && spent <= 4 * DAY_PAGE_C]).toEqual([true, true]); // a delivery opens at most four contexts
   }, JOURNEY_TIMEOUT_MS);
