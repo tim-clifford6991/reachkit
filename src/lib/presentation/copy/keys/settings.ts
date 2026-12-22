@@ -205,7 +205,6 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.market.refused.unreachable": "We can’t reach that website, so it wasn’t saved. Check the spelling.",
   // D66 after setup (issue 1692). Drafted (#759).
   "settings.locale.note": "Changing it starts a new check. Older results stay, with their dates.",
-  "settings.locale.unchanged": "That’s your current country and language, so nothing changed.",
   "settings.locale.refused": "We don’t cover that country in that language, so it wasn’t saved.",
 
   // ── Competitors ────────────────────────────────────────────────────────

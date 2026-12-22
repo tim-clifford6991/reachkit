@@ -7,8 +7,6 @@ export const OVERVIEW_COPY = Object.freeze({
   "place.overview.weekly-presence.partial-week": "Part of this week wasn’t checked. What was checked shows its date.",
   // ── The tiles.
   "overview.tile.ai-answers.label": "AI",
-  "overview.delta.up": "▲",
-  "overview.delta.down": "▼",
 
   // ── The competitors.
   // §6.6's own "render the rivals' absolute numbers with `you: 0`" — the
@@ -93,26 +91,6 @@ export const OVERVIEW_COPY = Object.freeze({
   // Issue 1559: the depth is a week and its spares, not a month. Drafted.
   "overview.supply.first-arrival": "Your first check found less than a week of pages. We look for more every Monday.",
 
-  // 2026-09-07, issue #205 — the account a broken series puts on its own
-  // break. REQ-071 c12/c13 forbid drawing a difference across a date the
-  // site's answers changed, so every week-spanning form on this screen
-  // stops at one; these are the lines that say which answer changed. One
-  // key per `ChangeKind` and no default: a change this screen cannot name
-  // is a change it must not stand a nameless rule for.
-  //
-  // The marker they name is a value the customer chose (a domain, a
-  // category), and the value itself renders beside the line as a value
-  // rather than as voice — §2.3's rule, the same one the draft screen's
-  // matched-entry line follows.
-  "overview.change.domain": "Website changed. Figures start again from here.",
-  "overview.change.category": "Market changed. Your searches start again from here.",
-  "overview.change.rivals": "Competitors changed. Comparison starts again from here.",
-  "overview.change.locale": "Country or language changed. Figures start again from here.",
-  // REQ-071 c13's other half: a card that compares two readings has to say
-  // which span it compared over when a change falls inside it, rather than
-  // quietly comparing across one.
-  "overview.comparison.window": "Shown from {since}, when your settings changed. Older figures are kept apart.",
-
   // The detail screens' names.
   "overview.tab.rivals": "Competitors",
 
@@ -129,16 +107,8 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.waiting.stopped": "Stopped. We won’t write this one.",
   "overview.waiting.stop-refused": "Not stopped: this page may already be going live. You can still stop it in This Week.",
 
-  // ── The search words Competitors and On Google share: the head's date, the columns, and what is done this week.
-  "overview.search.measured": "Checked {on}.",
-  "overview.search.column.search": "Search",
-  "overview.search.column.volume": "Searches a month",
-  // The phone shape has no column heads, so a volume says what it counts.
-  "overview.search.a-month": "a month",
+  // ── The search words Competitors and On Google share: what is done this week.
   "overview.search.status.live": "Page is live",
-  "overview.search.show-all": "Show All {total} Searches",
-  "overview.tab.eyebrow": "Overview · week {n}",
-  "overview.means": "What this means",
   "overview.search.doing.today": "Goes live today",
   "overview.search.doing.page": "Page {day}",
   "overview.search.doing.climbing": "Climbing, so we wait",
@@ -205,9 +175,6 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.rivals.caption": "We read Google’s first page for competitors, and your place down to 100. A dash means not on page 1.",
   // Questions with the business's own name are answered about it, so they are not counted.
   "overview.rivals.ai": "AI answers to your market’s questions that mentioned each, last {w} weeks: {list}, of {m}. Questions with your business name are left out.",
-  // A pass no check passed yet: its count is the first, with no rate.
-  "overview.tile.mention-rate.first": "First check. A rate shows after {weeks} weeks.",
-  "overview.prompts.share.you": "You",
   // The hosted pages' readers, on a live page's screen.
   "overview.answers.visits.label": "Visits from AI",
   "overview.answers.who.title": "Which AI Read and Sent Visits",
@@ -374,8 +341,6 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.today.eyebrow.on": "Goes live {day} at {time}",
   "overview.today.stop-note": "Stop: it won’t go live, and we won’t write this topic again. Tomorrow’s page is not affected.",
   "overview.today.stop-note.update": "Stop: your live page stays as it is, and we won’t write this topic again. Tomorrow’s page is not affected.",
-  // A page published since the last reading is left out of each step's count.
-  "overview.ladder.unread": "{k} not checked yet",
   // ── The head, this week's pages, the site-fix line and the states without
   // a today card (board Main). Drafted (#759), the owner corrects them.
   "overview.head.eyebrow": "Week {n} · {day}",
