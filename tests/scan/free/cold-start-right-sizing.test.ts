@@ -279,7 +279,7 @@ describe("a cold-start site's free report asks right-sized questions (issue 858)
         ["keyword_info.search_volume", "<=", qualifyingDemand(0)],
         "and",
         [
-          ["keyword_properties.keyword_difficulty", "<=", difficultyCeiling(OWN_RANKED)],
+          ["keyword_properties.keyword_difficulty", "<=", 40],
           "or",
           ["keyword_properties.keyword_difficulty", "=", null],
         ],

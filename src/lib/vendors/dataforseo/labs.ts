@@ -4,9 +4,9 @@
 // Per-rival `ranked_keywords` on the free path is on the never-list (§6.4); that is the caller's tier logic.
 import type { CostContext } from "@/lib/costs";
 import { readCache } from "@/lib/costs/cache";
-import { CACHE_WINDOWS_D, PRICE_BOOK, VENDOR } from "@/lib/config/constants";
+import { CACHE_WINDOWS_D, PRICE_BOOK, VENDOR, WINNABILITY } from "@/lib/config/constants";
 import type { Locale } from "@/lib/locale/locales";
-import type { Measured } from "@/lib/measure/measured";
+import { measuredZero, type Measured } from "@/lib/measure/measured";
 import { asArray, asNumber, asString, callEndpoint, isRecord, ledgered, ledgeredWithTotal, type OnVendorFailure } from "./envelope";
 import { localeCacheKey } from "./transport";
 import type { CompetitorRow, KeywordVolumeRow, RankedResult, RankedRow, SearchTrend, SuggestionRow, VolumeWindow } from "./types";
@@ -207,29 +207,38 @@ export async function storedRivalRows(a: { domain: string; locale: Locale; polic
   return Array.isArray(rows) ? (rows as RankedRow[]) : null;
 }
 
+/** The window rounded up to fixed steps, so a ceiling that drifts from week to week still asks for what is already stored. */
+function bandOf(exact: VolumeWindow): VolumeWindow {
+  let max: number = WINNABILITY.demandFloor;
+  while (max < exact.max) max *= 2;
+  const step = VENDOR.suggestionsDifficultyStep;
+  return { min: exact.min, max, maxDifficulty: Math.min(WINNABILITY.difficultyMax, Math.ceil(exact.maxDifficulty / step) * step) };
+}
+
 export async function keywordSuggestions(
   c: CostContext,
   a: { seed: string; rows: typeof VENDOR.suggestionsRows; volume: VolumeWindow; locale: Locale }
 ): Promise<Measured<SuggestionRow[]>> {
-  return ledgered<SuggestionRow>(c, {
+  const band = bandOf(a.volume);
+  const bought = await ledgered<SuggestionRow>(c, {
     source: "dataforseo_labs/google/keyword_suggestions",
-    // The window is in the key, so rows bought for one ceiling never serve a pass with another.
-    cacheKey: `${a.seed}|${a.rows}|v${a.volume.min}-${a.volume.max}|d${a.volume.maxDifficulty}|${localeCacheKey(a.locale)}`,
+    // The band is in the key, so rows bought for one band never serve a pass in another.
+    cacheKey: `${a.seed}|${a.rows}|v${band.min}-${band.max}|d${band.maxDifficulty}|${localeCacheKey(a.locale)}`,
     freshnessDays: CACHE_WINDOWS_D.suggestions,
     costCents: PRICE_BOOK.SUGGESTIONS_COST_C,
     fetch: () =>
       callEndpoint({ live: `${LABS}/keyword_suggestions/live` }, "live", a.locale, {
         keyword: a.seed,
         limit: a.rows,
-        // Inside the window, largest first, so the limit keeps the best right-sized rows. A row with no difficulty is
+        // Inside the band, largest first, so the limit keeps the best right-sized rows. A row with no difficulty is
         // kept, since selection then reads it on volume alone.
         filters: [
-          ["keyword_info.search_volume", ">=", a.volume.min],
+          ["keyword_info.search_volume", ">=", band.min],
           "and",
-          ["keyword_info.search_volume", "<=", a.volume.max],
+          ["keyword_info.search_volume", "<=", band.max],
           "and",
           [
-            ["keyword_properties.keyword_difficulty", "<=", a.volume.maxDifficulty],
+            ["keyword_properties.keyword_difficulty", "<=", band.maxDifficulty],
             "or",
             ["keyword_properties.keyword_difficulty", "=", null],
           ],
@@ -238,6 +247,10 @@ export async function keywordSuggestions(
       }),
     parse: parseSuggestions,
   });
+  if (bought.kind !== "measured") return bought;
+  // The stored rows are the band's; a pass reads only those inside its own window.
+  const value = bought.value.filter((row) => row.searchVolume <= a.volume.max && (row.difficulty ?? 0) <= a.volume.maxDifficulty);
+  return value.length === 0 ? measuredZero<SuggestionRow[]>([], bought.at) : { ...bought, value };
 }
 
 function parseOverview(result: unknown): KeywordVolumeRow[] | undefined {
