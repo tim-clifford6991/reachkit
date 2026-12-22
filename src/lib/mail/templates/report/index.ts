@@ -13,7 +13,7 @@ const SUBJECT_UNMEASURED = "mail.report.subject.unmeasured" satisfies CopyKey;
 const PREHEADER = "mail.report.preheader" satisfies CopyKey;
 const PREHEADER_PAGE = "mail.report.preheader.page" satisfies CopyKey;
 const HEADING = "report.title" satisfies CopyKey;
-const HEADING_RIVAL = "mail.report.heading.rival" satisfies CopyKey;
+const HEADING_RIVAL = "mail.note.rival.heading" satisfies CopyKey;
 const INTRO = "mail.report.intro" satisfies CopyKey;
 const GOOGLE = "mail.report.google" satisfies CopyKey;
 const LINKS = "mail.report.links" satisfies CopyKey;
@@ -88,14 +88,14 @@ export function buildReport(a: {
       ...(rival === null
         ? []
         : [{ block: "paragraph", text: rival.ownLinks === 1 ? LINKS_ONCE : LINKS, vars: { competitor: rival.domain, links: rival.links, ownLinks: rival.ownLinks } } as const]),
+      // SPEC §9: the counted faults, titled as their cards, before the searches so the two ruled lists never run together.
+      ...(issues.length === 0 ? [] : [{ block: "facts", items: issues } as const]),
       ...(missing.length === 0
         ? []
         : [
             { block: "paragraph", text: missing.length === 1 ? MISSING_ONE : MISSING } as const,
             { block: "list", items: measured(missing, score.at), emptyLine: MISSING } as const,
           ]),
-      // SPEC §9: the counted faults, titled as their cards. No fault, no block.
-      ...(issues.length === 0 ? [] : [{ block: "facts", items: issues } as const]),
       ...(freeSearch === null ? [] : [{ block: "paragraph", text: PAGE, vars: { search: freeSearch } } as const]),
       { block: "action", label: ACTION, href: a.href },
     ],
