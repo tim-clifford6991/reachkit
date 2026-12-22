@@ -102,8 +102,8 @@ Each setting is the owner's, in live and in test mode separately unless it says 
 - **The four Stripe bindings move together.** `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`,
   `STRIPE_LIST_PRICE_ID` and `STRIPE_WEBHOOK_SECRET` are replaced as one, on both targets, then redeployed. A live key with a
   test price fails the build; a crossed webhook secret is silent until a payment's webhook answers
-  `400` with `{"event":"stripe_webhook","outcome":"signature"}`, and the account opens a day late
-  from the provisioning backstop.
+  `400` with `{"event":"stripe_webhook","outcome":"signature"}`, and the provisioning backstop
+  opens the account within the hour and mails the owner only if the buyer's return did not open it.
 - **Settings → Business → Branding:** icon `public/brand/mark-512.png`, logo
   `public/brand/logo@2x.png`, brand and accent colour `#5b4be0`. **Public details:** business name
   `ReachKit`, and Terms of service `https://reachkit.app/terms`. Checkout sends no terms tick
@@ -127,8 +127,9 @@ One payment on a real card, watching the production runtime log, in order:
    `paid_through` about a month out. One still on the column's default means the subscription could
    not be read: look for `{"event":"billing_open_subscription","outcome":"vendor"}`.
 4. The sign-in mail, in a real inbox.
-5. `{"event":"provisioning_backstop_fired"}` **must not appear**: it means the payment was rescued a
-   day late.
+5. No `payment-unprovisioned` owner mail: it means the webhook did not open the account and the backstop
+   had to. No mail does not prove the webhook works, since the buyer's return opens the account too; step 1's
+   log line does.
 
 ReachKit refunds nothing by itself (owner, 2026-11-06, #2448). A refund made by hand is three
 dashboard acts, in `docs/walk/refund.md`.
@@ -406,7 +407,7 @@ everywhere. A day with nothing stored sends nothing. Only these come at once: a 
 publish (`no-draft-at-publish`, `autopilot-stalled`, a `publish/*` job failing or stale, a stale
 `account/*` job, whose mails would never go), a payment or
 sign-in path that is down (`boot-refused`, a job whose claim found the database down, a sign-in link
-not sent, once a day per cause), and a refused spend (`reached`, `site-reached`,
+not sent, once a day per cause, a payment with no account 30 minutes on, `payment-unprovisioned`, once per checkout), and a refused spend (`reached`, `site-reached`,
 `kill-switch-engaged`, `ledger-unreadable`). A row that cannot be written is mailed at once instead.
 `mail-unsent` names a mail that stopped: its tries are its `mail_try` rows in `ops_events`. Delete them to have it tried again; `mail_owed` holds a mail with no tick of its own, still waiting for this one.
 

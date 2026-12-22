@@ -45,7 +45,6 @@ function publication(id: string, draftId: string, over: Row = {}): Row {
     published_at: "2026-09-01T09:00:00.000Z",
     unpublished_at: null,
     live_url: URL_A,
-    failure_reason: null,
     mode: "autopilot",
     unpublish_outcome: null,
     verify_due_at: null,

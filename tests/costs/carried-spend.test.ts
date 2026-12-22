@@ -19,9 +19,9 @@ vi.mock("@/lib/db", () => ({
     from: () => ({
       select: () => ({ eq: () => ({ limit: async () => ({ data: [{ cost_cents: rowCents.value }], error: null }) }) }),
       update: (values: Record<string, unknown>) => ({
-        eq: async (_column: string, id: unknown) => {
+        eq: (_column: string, id: unknown) => {
           updates.push({ values, id });
-          return { error: null };
+          return { eq: () => ({ select: async () => ({ data: [], error: null }) }) };
         },
       }),
     }),

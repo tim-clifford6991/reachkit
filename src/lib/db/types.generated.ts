@@ -1100,7 +1100,6 @@ export type Database = {
           delivery_state: string
           destination: string
           draft_id: string
-          failure_reason: string | null
           id: string
           live_url: string | null
           made_live_by_us: boolean
@@ -1124,7 +1123,6 @@ export type Database = {
           delivery_state?: string
           destination: string
           draft_id: string
-          failure_reason?: string | null
           id?: string
           live_url?: string | null
           made_live_by_us?: boolean
@@ -1148,7 +1146,6 @@ export type Database = {
           delivery_state?: string
           destination?: string
           draft_id?: string
-          failure_reason?: string | null
           id?: string
           live_url?: string | null
           made_live_by_us?: boolean
