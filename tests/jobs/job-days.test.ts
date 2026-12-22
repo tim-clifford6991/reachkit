@@ -24,13 +24,13 @@ const definition = {
   },
 } as JobDefinition;
 
-async function served(store: (add: JobDayAdd) => Promise<void>) {
+async function served(store: (add: JobDayAdd) => Promise<void>, job: JobDefinition = definition) {
   stubEnv(false);
   vi.stubEnv("INNGEST_DEV", "1");
   vi.doMock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
   const { serveJobs } = await import("@/jobs/client");
   (await import("@/jobs/job-days")).setJobDaysStore(store);
-  return serveJobs([definition]);
+  return serveJobs([job]);
 }
 
 /** Delivers a run until it finishes, handing back each step's answer as the platform does; every answer kept. */
@@ -50,7 +50,7 @@ async function run(handler: Awaited<ReturnType<typeof served>>, fnSlug: string, 
     // The SDK stamps each step with when it ran, which no two runs share.
     answers.push({ status: response.status, body: body.replace(/"timing":\{[^}]*\}/g, "") });
     if (response.status !== 206) break;
-    for (const op of JSON.parse(body) as { id: string; data?: unknown }[]) steps[op.id] = { type: "data", data: op.data ?? null };
+    for (const op of JSON.parse(body) as { id: string; op: string; data?: unknown }[]) if (op.op !== "StepError") steps[op.id] = { type: "data", data: op.data ?? null };
   }
   await new Promise((resolve) => setTimeout(resolve, 0)); // the writes started after each answer settle
   return answers;
@@ -101,4 +101,32 @@ describe("job_days — every invocation counted once, under its job, day and sit
     expect(failures).toHaveLength(4);
     expect(failures[0]).toMatchObject({ event: "job_days", outcome: "record-failed" });
   });
+});
+
+it("an obligation that throws is retried alone: the one before it is not asked again, and the one behind it still runs", async () => {
+  const handler = await served(async () => {}, {
+    id: "account/daily",
+    trigger: { kind: "cron", cron: "10 0 * * *" },
+    idempotencyKey: [],
+    run: async (input) => (await import("@/jobs/account-maintenance")).runObligations(obligations, input),
+  });
+  const asked: string[] = [];
+  const obligation = (name: string, failures = 0) => ({
+    name,
+    due: async () => [name],
+    handOff: async () => {
+      asked.push(name);
+      if (asked.filter((a) => a === name).length <= failures) throw new Error("down");
+      return { done: true as const };
+    },
+  });
+  const obligations = [obligation("first"), obligation("second", 1), obligation("third")];
+
+  const answers = await run(handler, "account-daily", TICK);
+
+  expect(asked).toEqual(["first", "second", "second", "third"]);
+  expect(answers.at(-1)).toMatchObject({ status: 200, body: expect.stringContaining('"outcome":"ran"') });
+  const { boundsOf } = await import("@/jobs/client");
+  const { jobs } = await import("@/jobs");
+  for (const job of jobs.filter((j) => j.id.startsWith("account/"))) expect(boundsOf(job)).toEqual({ concurrency: { limit: 1 } });
 });

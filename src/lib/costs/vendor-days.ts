@@ -3,10 +3,10 @@
 // The ledger's figures are the price book's estimate, and DataForSEO's own
 // charge where a response carried one. This is the vendors' side,
 // stored where the owner's cost page and `npm run costs` read it, and read by
-// `account/maintenance` with no owner step (`src/jobs/vendor-days.ts`):
+// `account/daily` with no owner step (`src/jobs/vendor-days.ts`):
 //
-//   * **DataForSEO, a day.** The balance and deposits are read at the first
-//     tick of each UTC day. A day's bill is its opening balance less the next
+//   * **DataForSEO, a day.** The balance and deposits are read just
+//     after each UTC day begins. A day's bill is its opening balance less the next
 //     day's, deposits added back — so it is written the day after.
 //   * **Anthropic, a day.** The organisation's cost report, where the
 //     deployment holds `ANTHROPIC_ADMIN_KEY`. Without it no row is written
@@ -20,7 +20,7 @@
 //     the owner once a Berlin day; a balance not read tells nobody.
 //
 // Every reading is free. A vendor that does not answer leaves its row
-// unwritten and the next tick asks again.
+// unwritten; the step is retried, then asked again the next day.
 import { VENDOR_LOW } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { berlinDay } from "@/lib/config/now";
