@@ -123,7 +123,7 @@ async function stagesOf(a: StageArgs, crawl: SiteCrawl): Promise<void> {
   }
 
   // A free pass's home page that states the town it serves is measured there; looked up beside the crawl and in force before the market is read.
-  const placing = a.parameters.measuresStatedPlace && a.concludesMarket !== true ? statedPlaceOfPass(measurement) : Promise.resolve(null);
+  const placing = a.parameters.measuresStatedPlace ? statedPlaceOfPass(measurement) : Promise.resolve(null);
 
   // The site profile: up to 100 pages (20 on a free pass) from the sitemap and links, one run per scan inside the existing caps, at every tier (the weekly pass refreshes it).
   // Every tier stores the inventory, page count and site name; the voice, products and claims are inference and derive at paid tiers only,
@@ -166,7 +166,7 @@ async function stagesOf(a: StageArgs, crawl: SiteCrawl): Promise<void> {
     }
   };
   if (bounds.stopNow() === null) crawl.reading = readTheSite();
-  if (a.concludesMarket === true) await crawl.reading;
+  if (!a.parameters.measuresStatedPlace) await crawl.reading;
 
   // Reports the access rules stage one already read: it buys nothing and
   // waits for nothing, so it has nothing to spend its budget on.

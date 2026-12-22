@@ -177,8 +177,8 @@ export async function prunePageHtml(now: Date = new Date()): Promise<boolean> {
   const started = Date.now();
   const client = dbAdmin() as unknown as PruneClient;
   try {
-    const recent = ok(await client.from<{ id: number }>("ops_events").select("id").eq("kind", "page_html_prune").gte("at", new Date(now.getTime() - PRUNE_BACKOFF_MS).toISOString()).limit(1));
-    if ((recent ?? []).length > 0) {
+    const recent = await (await import("@/lib/ops/events")).opsEvents("page_html_prune", { since: new Date(now.getTime() - PRUNE_BACKOFF_MS).toISOString() }, { limit: 1 });
+    if (recent.length > 0) {
       console.log(JSON.stringify({ event: "page_html_prune", outcome: "backoff" }));
       return false;
     }

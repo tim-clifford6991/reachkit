@@ -50,6 +50,10 @@ describe("JobDefinition's concurrency and throttle, mapped only in client.ts", (
     });
   });
 
+  it("scan/rescore runs on the deployer's event, one run at a time", async () => {
+    expect((await mapped(byId("scan/rescore"))).map((fn) => fn.options)).toMatchObject([{ triggers: [{ event: "scan/rescore" }], concurrency: { limit: 1 } }]);
+  });
+
   it("weekly/refresh is mapped the same way", async () => {
     expect((await mapped(byId("weekly/refresh"))).map((fn) => fn.options.id)).toEqual(["weekly-refresh", "weekly-refresh-subject"]);
   });

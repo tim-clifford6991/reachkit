@@ -21,7 +21,7 @@ export async function writeTestDraft(a: { siteId: string; publishDate: string; k
   const testing: Step = (name, body) => a.step(name, async () => { const own = { cents }; return { value: await scope.run(own, body), cents: own.cents }; }).then((done) => ((cents = done.cents), done.value));
   const ran = !(await isTestSite(a.siteId)) ? { outcome: "not_a_test_site", draftId: null } : (await a.step("ceiling", () => dayRefused(a.siteId, a.now, RUN_MAX_C.write))) ? { outcome: "spend_ceiling", draftId: null } : await write(a, testing);
   const { recordOpsEvent } = await import("@/lib/ops/events");
-  await a.step("record", () => recordOpsEvent("draft_test", JSON.stringify({ key: a.key, publishDate: a.publishDate, ...ran, cents }), a.publishDate, a.siteId).then(() => null));
+  await a.step("record", () => recordOpsEvent("draft_test", { key: a.key, publishDate: a.publishDate, ...ran, cents }, a.publishDate, a.siteId).then(() => null));
   return ran;
 }
 

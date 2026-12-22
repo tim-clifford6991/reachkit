@@ -1,4 +1,4 @@
-// BUILD §11: `runWeekly`, one measurement inside the week, stamped with the week it belongs to. The measurement is `runScan({ tier: 'weekly' })`,
+// BUILD §11: one measurement inside the week, stamped with the week it belongs to. The measurement is `runScan({ tier: 'weekly' })`,
 // so queue, cap and degradation are the pipeline's. This file holds the refusals before any spend, the claim and the account of what came back.
 // The claim, not the schedule, makes it once: `claimWeek` inserts the `running` row before any spend and the partial unique index
 // `(site_id, week_start) where tier = 'weekly'` rejects a second, so two ticks resolve to one measurement and one `already_measured`.
@@ -40,12 +40,7 @@ export type WeeklyOutcome =
   | { readonly ran: true; readonly scanId: string; readonly status: "failed"; readonly because?: "vendor_funds" }
   | { readonly ran: false; readonly because: WeeklyRefusal };
 
-/** One site's weekly measurement, as its job runs it: `claimWeekly`, `measureWeekly` and `finishWeekly`, each a step of its own. */
-export async function runWeekly(a: WeeklyPass): Promise<WeeklyOutcome> {
-  const claim = await claimWeekly(a);
-  return "ran" in claim ? claim : finishWeekly(a, claim, await measureWeekly(a, claim));
-}
-
+/** One site's weekly measurement, which its job runs as `claimWeekly`, `measureWeekly` and `finishWeekly`, each a step of its own. */
 export type WeeklyPass = {
   siteId: string;
   domain: string;
@@ -84,7 +79,7 @@ export async function claimWeekly(a: WeeklyPass): Promise<WeeklyClaim | Refused>
   const category = await readSiteCategory(a.siteId);
 
   // The site's day and the product's are the re-run's runaway guard, read before its row is claimed.
-  if (a.rerun !== undefined && (await dayRefused(a.siteId, a.now, RUN_MAX_C.scan))) return refuse(a.siteId, "spend_ceiling");
+  if (a.rerun !== undefined && (await dayRefused(a.siteId, a.now, RUN_MAX_C.week))) return refuse(a.siteId, "spend_ceiling");
   const claim = a.rerun !== undefined ? await claimRerun(a) : await claimWeek({ siteId: a.siteId, domain: a.domain, weekStart });
   if (!claim.claimed) return refuse(a.siteId, "already_measured");
   return { scanId: claim.scanId, weekStart, zone, ...(claim.retaken === true ? { retaken: true as const } : {}), ...(category === undefined ? {} : { category }) };
@@ -103,7 +98,6 @@ export async function measureWeekly(a: WeeklyPass, claim: WeeklyClaim): Promise<
       // Only values measured this week, each dated this week: a read from before the site's Monday, or before an early pass began, is last week's.
       measuredSince: new Date(Math.min(+weekStartInstant({ weekStart: claim.weekStart, zone: claim.zone }), +a.now)),
       ...(claim.category === undefined ? {} : { category: claim.category }),
-      concludesMarket: true,
       failsWhenFundsRefused: true,
     });
     return { status, ...(fundsRefused === true ? { fundsRefused } : {}) };

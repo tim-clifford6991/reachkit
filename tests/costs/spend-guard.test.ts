@@ -120,7 +120,7 @@ describe("a day that has reached its ceiling refuses new work, and holds the pas
     // It holds: `capHit()` is true, so a multi-call step stops asking, and
     // the pass ends `degraded` with its report rather than failing.
     expect(hitAfter).toBe(true);
-    expect(updates).toEqual([{ table: "scans", values: { cost_cents: 0, status: "degraded" } }]);
+    expect(updates).toEqual([{ table: "scans", values: { status: "degraded" } }]);
   });
 
   it("a cache hit is still served: it reaches no vendor, so there is nothing for a ceiling to protect", async () => {
@@ -146,7 +146,7 @@ describe("a day with headroom spends normally, until this pass takes the last of
     });
     expect(ran).toEqual(["vendor"]);
     expect(result).toEqual({ payload: {}, fresh: true, costCents: 2, storedAt: null });
-    expect(updates).toEqual([{ table: "scans", values: { cost_cents: 2, status: "done" } }]);
+    expect(updates).toEqual([{ table: "scans", values: { status: "done" } }]);
   });
 
   it.each(["FREE", "DEEP", "WEEK", "DRAFT"] as const)(
@@ -263,7 +263,7 @@ describe("issue #792 — a ledger nobody can read spends nothing", () => {
       expect(result).toEqual({ skipped: "cap" });
       expect(hitAfter).toBe(true);
       expect(writeFetchRowMock).not.toHaveBeenCalled();
-      expect(updates).toEqual([{ table: "scans", values: { cost_cents: 0, status: "degraded" } }]);
+      expect(updates).toEqual([{ table: "scans", values: { status: "degraded" } }]);
       const events = warned.mock.calls.map((c) => JSON.parse(String(c[0])).event);
       expect(events).toContain("daily_spend_unreadable");
     } finally {
