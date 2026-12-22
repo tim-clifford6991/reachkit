@@ -12,7 +12,6 @@ import { serveJobs } from "./client";
 import { installHeartbeat } from "./heartbeat";
 import { draftGenerate } from "./draft-generate";
 import { publishExecute } from "./publish-execute";
-import { publishVerify } from "./publish-verify";
 import { publishRetry } from "./publish-retry";
 import { weeklyRefresh } from "./weekly-refresh";
 import { leadNurture } from "./lead-nurture";
@@ -27,7 +26,6 @@ import type { JobDefinition } from "./types";
 export const jobs: readonly JobDefinition[] = Object.freeze([
   draftGenerate,
   publishExecute,
-  publishVerify,
   publishRetry,
   weeklyRefresh,
   leadNurture,

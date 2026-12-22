@@ -42,14 +42,11 @@ import type { State } from "@/lib/publish/types";
 export const ANSWER_COPY_KEY = Object.freeze({
   skip: "calendar.answer.skip",
   veto: "calendar.answer.veto",
-  regenerate: "calendar.answer.regenerate",
 } as const satisfies Record<DayCommand, string>);
 
-/** The writes the pane can ask for. All three are §9 edges and go to the state machine through the seam. */
+/** The writes the pane can ask for. Both are §9 edges and go to the state machine through the seam. */
 export function ask(command: DayCommand, draftId: string): ReturnType<typeof publishing.skip> {
-  if (command === "skip") return publishing.skip({ draftId });
-  if (command === "veto") return publishing.veto({ draftId });
-  return publishing.regenerate({ draftId });
+  return publishing[command]({ draftId });
 }
 
 /** The day's controls, from `actionsFor`: the one way in is primary, the live page opens in a new tab, a stop warns. */
@@ -101,12 +98,11 @@ function DayActions(p: {
             </Link>
           );
         }
-        const stop = action.command === "veto" || action.command === "skip";
         return (
           <button
             key={action.key}
             type="button"
-            className={`btn btn-ghost min-h-11 ${stop ? "btn-warning" : ""}`}
+            className="btn btn-ghost btn-warning min-h-11"
             data-testid={`day-action-${action.key}`}
             disabled={p.busy}
             onClick={() => p.onCommand(action.command, action.draftId)}

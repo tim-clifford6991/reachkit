@@ -43,11 +43,9 @@ export interface SiteDayRow {
 export interface VendorDay {
   vendor: string;
   day: string;
-  kind: "usage" | "fixed" | "box";
-  domain: string;
+  kind: "usage" | "fixed";
   billed_cents: number | string | null;
   currency: "usd" | "eur";
-  estimated_cents: number | string | null;
 }
 
 export interface Cell {
@@ -81,7 +79,7 @@ export interface WeekLine {
 export interface VendorLine {
   day: string;
   vendor: "dataforseo" | "anthropic";
-  /** The ledger's and the box's spend with this vendor, judged as D34 does. */
+  /** The ledger's spend with this vendor, judged as D34 does. */
   recordedCents: number;
   /** What the vendor's own account says it billed; `null` where not read. */
   vendorBilledCents: number | null;
@@ -154,13 +152,6 @@ function cellOf(row: SiteDayRow): Cell {
   };
 }
 
-/** A box line: one row of spend a script on the box logged for a domain. */
-function boxCell(row: VendorDay): Cell {
-  const estimated = num(row.estimated_cents) ?? 0;
-  const billed = num(row.billed_cents);
-  return { calls: 0, estimatedCents: estimated, billedCents: billed, billedCalls: 0, judgedCents: billed ?? estimated, failedCalls: 0, timeoutCalls: 0 };
-}
-
 function whoKey(who: Who): string {
   return who.kind === "site" ? `site:${who.siteId}` : `segment:${who.segment}`;
 }
@@ -187,7 +178,6 @@ export function costPage(a: {
   const inWeek = new Set(days);
   const fixedMonth = previousMonth(a.now);
   const rows = a.rows.filter((row) => inWeek.has(row.day));
-  const box = a.vendorDays.filter((row) => row.kind === "box" && inWeek.has(row.day));
 
   const whoOf = (row: SiteDayRow): Who =>
     row.site_id === null
@@ -211,14 +201,6 @@ export function costPage(a: {
     into(whoOf(row), row.day, cell);
     byActivity.set(row.activity, add(byActivity.get(row.activity) ?? EMPTY, cell));
     if (row.vendor !== "own") recorded.set(`${row.day}|${row.vendor}`, round((recorded.get(`${row.day}|${row.vendor}`) ?? 0) + cell.judgedCents));
-  }
-  for (const row of box) {
-    const cell = boxCell(row);
-    into({ kind: "segment", segment: "box" }, row.day, cell);
-    byActivity.set("box", add(byActivity.get("box") ?? EMPTY, cell));
-    if (row.vendor === "dataforseo" || row.vendor === "anthropic") {
-      recorded.set(`${row.day}|${row.vendor}`, round((recorded.get(`${row.day}|${row.vendor}`) ?? 0) + cell.judgedCents));
-    }
   }
 
   const fixed: FixedLine[] = FIXED_VENDORS.map((vendor) => {
@@ -302,7 +284,7 @@ export async function readCostPage(now: Date = new Date()): Promise<CostPage> {
       .gte("day", from),
     untyped()
       .from<VendorDay>("vendor_days")
-      .select("vendor, day, kind, domain, billed_cents, currency, estimated_cents")
+      .select("vendor, day, kind, billed_cents, currency")
       .or(`day.gte.${from},day.eq.${previousMonth(now)}`),
   ]);
   const rows = rowsOf(ledger, "the ledger");

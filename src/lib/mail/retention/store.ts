@@ -1,11 +1,12 @@
 // SPEC §8, Retention — the rows the sequence reads and the stamps it writes, as a port with a suites' door.
 // Due reads narrow by cheap indexed conditions; the rest of each rule is `rules.ts`'s, re-asked against a fresh read.
 import { servingStateOf, type AccessAccount } from "@/lib/account/billing";
+import { RETENTION_MAIL } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { firstLines } from "../draft-ready";
 import type { WinbackPage } from "../templates/win-back";
-import { seenIsStale, type RetentionAccount } from "./rules";
+import type { RetentionAccount } from "./rules";
 
 export type AccountStamp =
   | "cancellation_mailed_at"
@@ -151,13 +152,12 @@ export function supabaseRetentionStore(): RetentionStore {
     },
 
     async recordSeen(userId, at) {
-      const found = await rows(
-        untyped().from<{ last_seen_at: string | null }>("users").select("last_seen_at").eq("id", userId).limit(1),
-        "seen"
+      // One statement, so an /app visit is one write an hour and a sign-in never waits on a retried read.
+      const stale = new Date(at.getTime() - RETENTION_MAIL.seenRefreshMinutes * 60_000).toISOString();
+      await rows(
+        users().update({ last_seen_at: at.toISOString() }).eq("id", userId).or(`last_seen_at.is.null,last_seen_at.lte."${stale}"`).select("id"),
+        "record seen"
       );
-      if (found[0] === undefined) return;
-      if (!seenIsStale({ seenAt: date(found[0].last_seen_at), now: at })) return;
-      await rows(users().update({ last_seen_at: at.toISOString() }).eq("id", userId), "record seen");
     },
   };
 }

@@ -29,14 +29,9 @@ import {
   sitesDueSetupReminder,
   type EngineResult,
 } from "@/jobs/engine";
-import { MAINTENANCE_TICK_MINUTES } from "@/lib/config/constants";
 import { fanOut, settle } from "./fan-out";
+import { CRONS } from "./schedule";
 import type { JobDefinition, JobInput, Outcome } from "./types";
-
-/** Every `MAINTENANCE_TICK_MINUTES`, derived from the pin rather than
- *  written twice, so the mail lands inside the first tick after the promise
- *  falls due. */
-export const MAINTENANCE_CRON = `*/${MAINTENANCE_TICK_MINUTES} * * * *`;
 
 /** A query and the hand-off that owns its rule. */
 export interface Obligation {
@@ -148,7 +143,7 @@ async function dueNames(): Promise<readonly string[]> {
 
 export const accountMaintenance: JobDefinition = {
   id: "account/maintenance",
-  trigger: { kind: "cron", cron: MAINTENANCE_CRON },
+  trigger: { kind: "cron", cron: CRONS["account/maintenance"] },
   idempotencyKey: [],
   concurrency: [{ limit: 1 }],
   async run(input): Promise<Outcome> {

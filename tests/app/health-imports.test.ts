@@ -54,7 +54,7 @@ describe("/api/health loads no job definition", () => {
     expect(await fenced(atTop, HEARTBEAT)).toHaveLength(1);
   }, ESLINT_BOOT_MS);
 
-  it("allows only type imports in schedule.ts", async () => {
+  it("refuses a job file in schedule.ts", async () => {
     expect(await fenced('import type { JobDefinition } from "./types";\nexport type D = JobDefinition;\n', SCHEDULE)).toEqual([]);
     expect(await fenced('import { MAINTENANCE_CRON } from "./account-maintenance";\nexport const c = MAINTENANCE_CRON;\n', SCHEDULE)).toHaveLength(1);
   }, ESLINT_BOOT_MS);

@@ -5,11 +5,11 @@
 /** The fixed trailing window of weeks every reader of the stored weekly scans reads, so they mean the same weeks. */
 export const OVERVIEW_TRAILING_WEEKS = 12 as const;
 
-/** SPEC §6: the AI-answers tab's rolling four-week rate, answers that name or
- *  link the site over all answers asked. Four weeks because one week of
- *  twelve questions is too small a sample to read a direction from. A
- *  separate pin because the tile over it counts answers, where
- *  `OVERVIEW_TRAILING_WEEKS` counts weeks. */
+/** The weeks a tile's line draws. */
+export const TILE_WEEKS = 6 as const;
+
+/** SPEC §6: the weeks AI answers are pooled over, on every screen and in the Monday
+ *  mail: one week of twelve questions is too small a sample to read a direction from. */
 export const ANSWER_RATE_WEEKS = 4 as const;
 
 /** SPEC §4: Overview's Content tile states the pages published in this many

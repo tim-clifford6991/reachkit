@@ -33,9 +33,8 @@ const ROWS: SiteDayRow[] = [
 ];
 
 const VENDORS: VendorDay[] = [
-  { vendor: "dataforseo", day: "2026-10-16", kind: "usage", domain: "", billed_cents: "10.0000", currency: "usd", estimated_cents: null },
-  { vendor: "dataforseo", day: "2026-10-16", kind: "box", domain: "panel-site.com", billed_cents: null, currency: "usd", estimated_cents: "3.0000" },
-  { vendor: "stripe", day: "2026-09-01", kind: "fixed", domain: "", billed_cents: "99", currency: "eur", estimated_cents: null },
+  { vendor: "dataforseo", day: "2026-10-16", kind: "usage", billed_cents: "10.0000", currency: "usd" },
+  { vendor: "stripe", day: "2026-09-01", kind: "fixed", billed_cents: "99", currency: "eur" },
 ];
 
 const page = costPage({ now: NOW, rows: ROWS, vendorDays: VENDORS, domains: new Map([["site-a", "plumber-fixture.com"]]) });
@@ -43,8 +42,8 @@ const page = costPage({ now: NOW, rows: ROWS, vendorDays: VENDORS, domains: new 
 describe("the week", () => {
   it("is seven UTC days, and its total is the sum of their rows", () => {
     expect(page.days).toEqual(["2026-10-17", "2026-10-16", "2026-10-15", "2026-10-14", "2026-10-13", "2026-10-12", "2026-10-11"]);
-    expect(page.total.estimatedCents).toBe(54);
-    expect(page.total.judgedCents).toBe(51);
+    expect(page.total.estimatedCents).toBe(51);
+    expect(page.total.judgedCents).toBe(48);
     expect(page.total.billedCents).toBe(27);
     expect(page.total.billedCalls).toBe(10);
   });
@@ -65,16 +64,12 @@ describe("the week", () => {
     expect(site?.monthEurCents).toBe(expected);
     expect(site?.shareOfNet).toBeCloseTo(expected / 4050, 6);
   });
-
-  it("counts the box's spend as its own segment", () => {
-    expect(page.week.find((week) => week.who.kind === "segment" && week.who.segment === "box")?.cell.judgedCents).toBe(3);
-  });
 });
 
 describe("against the vendors", () => {
-  it("sets the vendor's own bill beside what the ledger and the box recorded, and says nothing where it was not read", () => {
+  it("sets the vendor's own bill beside what the ledger recorded, and says nothing where it was not read", () => {
     const day = page.vendors.find((v) => v.day === "2026-10-16" && v.vendor === "dataforseo");
-    expect(day).toEqual({ day: "2026-10-16", vendor: "dataforseo", recordedCents: 9, vendorBilledCents: 10, gapCents: 1 });
+    expect(day).toEqual({ day: "2026-10-16", vendor: "dataforseo", recordedCents: 6, vendorBilledCents: 10, gapCents: 4 });
     const today = page.vendors.find((v) => v.day === "2026-10-17" && v.vendor === "dataforseo");
     expect(today?.vendorBilledCents).toBeNull();
     expect(today?.gapCents).toBeNull();

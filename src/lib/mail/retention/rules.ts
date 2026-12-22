@@ -38,10 +38,3 @@ export function winbackDue(a: { account: RetentionAccount; now: Date }): boolean
   const ended = accessEndedAt(account.access, a.now);
   return ended !== null && a.now.getTime() - ended.getTime() >= RETENTION_MAIL.winbackAfterAccessDays * MS_PER_DAY;
 }
-
-/** Whether a stored "last seen" is stale enough for a visit to rewrite it —
- *  so an /app visit is one write an hour, not one per request. */
-export function seenIsStale(a: { seenAt: Date | null; now: Date }): boolean {
-  if (a.seenAt === null) return true;
-  return a.now.getTime() - a.seenAt.getTime() >= RETENTION_MAIL.seenRefreshMinutes * 60_000;
-}

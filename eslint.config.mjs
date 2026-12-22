@@ -654,7 +654,7 @@ export default tseslint.config(
   {
     files: ["src/jobs/schedule.ts"],
     plugins: { local: localImportRules },
-    rules: { "local/health-imports": ["error", { allow: [] }] },
+    rules: { "local/health-imports": ["error", { allow: ["@/lib/config/constants/costs"] }] },
   },
   {
     files: ["src/jobs/heartbeat.ts"],

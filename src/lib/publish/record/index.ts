@@ -208,8 +208,6 @@ export interface ScheduledPage {
   readonly vetoDeadline: Date | null;
   /** The moment the customer approved the page, where they did. */
   readonly approvedAt: Date | null;
-  /** Whether the page ever reached review, from the transitions, as `never_entered_review` reads it. */
-  readonly enteredReview: boolean;
   /** The address, where ReachKit made the page live and it still stands
    *  published. `null` in every other case, never an empty string. */
   readonly liveUrl: string | null;
@@ -256,14 +254,6 @@ function asDate(value: string | null): Date | null {
   if (value === null) return null;
   const at = new Date(value);
   return Number.isNaN(at.getTime()) ? null : at;
-}
-
-/** Whether the transitions record reaching review; absent or misshapen is `false`. */
-function enteredReviewFrom(transitions: unknown): boolean {
-  if (!Array.isArray(transitions)) return false;
-  return transitions.some(
-    (record) => typeof record === "object" && record !== null && (record as { to?: unknown }).to === "in_review"
-  );
 }
 
 /** Every page scheduled between two site-local dates, inclusive, in two indexed reads whatever the window; empty is legitimate. */
@@ -319,7 +309,6 @@ export async function scheduledPagesFor(a: {
       opportunityId: row.opportunity_id,
       vetoDeadline: asDate(row.veto_deadline),
       approvedAt: asDate(row.approved_at),
-      enteredReview: enteredReviewFrom(row.transitions),
       // From its own record, never its stage.
       needsYou: needsYouOf({ state, transitions: row.transitions, meta: row.meta }),
       edited: typeof (row.meta as { first_edited_at?: unknown } | null)?.first_edited_at === "string",
