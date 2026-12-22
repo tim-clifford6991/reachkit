@@ -1,7 +1,7 @@
 // SPEC §4 *Overview's four tiles* — each tile's figure, what its one line says
 // and its 6-week series where it has one, from stored rows. Overview's tiles and the Monday
 // mail's results both read it. Pure; a week no healthy pass read is a gap, never 0.
-import { PROPERTY_NEW_D } from "@/lib/config/constants";
+import { ANSWER_RATE_WEEKS, PROPERTY_NEW_D, TILE_WEEKS } from "@/lib/config/constants";
 import { googleStateOf } from "@/lib/measure/ladder";
 import { addressOf, FIRST_PAGE_PLACES, googleRead, linkedByIn, ownPlaceIn, searchRowsFor, type PlaceReport } from "@/lib/measure/page-reading";
 import { contentOf, countedBy, standingAt, type ContentModel, type PublishedPage, type PublishedRead } from "@/lib/measure/published";
@@ -13,10 +13,6 @@ import type { Visits } from "@/lib/publish/reads/visits";
 export const TILE_KEYS = ["pages", "google", "ai", "visits"] as const;
 export type TileKey = (typeof TILE_KEYS)[number];
 
-/** The weeks a tile's line draws. */
-export const TILE_WEEKS = 6;
-/** AI answers are pooled over four weeks, so the sample is large enough to read. */
-export const AI_WINDOW_WEEKS = 4;
 const WEEK_MS = 7 * 86_400_000;
 
 /** One weekly pass: its Monday, when it ran, whether its health checks passed, and its report. */
@@ -182,7 +178,7 @@ export interface AiAnswers {
 }
 
 /** A healthy pass in the AI window ending at `week`: the only weeks that count toward "asked". */
-export const inAiWindow = (pass: TilePass, week: string): boolean => pass.healthy && pass.weekStart >= weeksBefore(week, AI_WINDOW_WEEKS - 1) && pass.weekStart <= week;
+export const inAiWindow = (pass: TilePass, week: string): boolean => pass.healthy && pass.weekStart >= weeksBefore(week, ANSWER_RATE_WEEKS - 1) && pass.weekStart <= week;
 
 type QuestionRow = NonNullable<PlaceReport["pageQuestions"]>["rows"][number];
 

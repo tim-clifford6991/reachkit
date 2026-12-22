@@ -1,12 +1,13 @@
 // SPEC §4 *Overview's four tiles* — the one function behind each tile and its detail. It returns the
 // tiles with the list models their details render, so a tile, its detail's card and its list are
 // counted once, from the same rows. Pure: stored reads in, the whole model out.
+import { ANSWER_RATE_WEEKS } from "@/lib/config/constants";
 import type { ContentModel, PublishedRead } from "@/lib/measure/published";
 import type { AnswerQuestion } from "./answers-model";
 import { aiPagesFor, type AiPages } from "./ai-pages";
 import { googlePagesOf, type GooglePages } from "./google-pages";
 import type { Visits } from "@/lib/publish/reads/visits";
-import { AI_WINDOW_WEEKS, aiAnswersOf, aiWindowOf, resultsOf, serpReadOf, type AiAnswers, type GoogleConsole, type TilePage, type TilePass, type TilesModel } from "@/lib/measure/results";
+import { aiAnswersOf, aiWindowOf, resultsOf, serpReadOf, type AiAnswers, type GoogleConsole, type TilePage, type TilePass, type TilesModel } from "@/lib/measure/results";
 
 /** The tiles, and the models of the lists they open: Pages Live's (This Week's *Live pages*), On Google's and the AI tile's. */
 export interface TilesView extends TilesModel {
@@ -43,6 +44,6 @@ export function buildTiles(a: {
   const latest = [...a.passes].sort((x, y) => x.weekStart.localeCompare(y.weekStart)).at(-1);
   const window = latest === undefined ? null : aiWindowOf(a.passes, a.rows, latest.weekStart, a.domain);
   const read = visits === null ? [] : visits.aiRead;
-  const ai = aiPagesFor(pages.pages, a.pageQuestions, now, { weeks: AI_WINDOW_WEEKS, asked: [...(window?.asked ?? [])], linked: [...(window?.linked ?? [])], mentioned: [...(window?.mentioned ?? [])] }, read);
+  const ai = aiPagesFor(pages.pages, a.pageQuestions, now, { weeks: ANSWER_RATE_WEEKS, asked: [...(window?.asked ?? [])], linked: [...(window?.linked ?? [])], mentioned: [...(window?.mentioned ?? [])] }, read);
   return { ...model, pages, google, ai, answers: latest === undefined ? null : aiAnswersOf(a.passes, latest.weekStart, a.domain), firstLive, visits, now };
 }
