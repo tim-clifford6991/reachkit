@@ -74,6 +74,7 @@ import { afterFirstReport } from "@/lib/scan/weekly/first";
 import { judgeSearchesForPass } from "@/lib/scan/market-conclusion";
 import { HEALTH_CHECKS, parseHealth } from "@/lib/scan/health";
 import { readStoredReport } from "@/lib/scan/report";
+import { cents } from "../lib/money.mjs";
 import { insertRows, psql, rebuild, waitForSchema } from "../local-run.mjs";
 import { appendSpend } from "../spend-log.mjs";
 import { evalMiss } from "../eval-models/pass-site";
@@ -123,7 +124,6 @@ const SAME_QUESTION = new Set(["rival-inference", "market-inference", "market-te
 const SUGGESTIONS = "dataforseo_labs/google/keyword_suggestions";
 const OWNER = "00000000-0000-4000-8000-000000001301";
 
-const cents = (n: number): string => `${n.toFixed(2)}¢`;
 const without = (row: Row, ...columns: string[]): Row => Object.fromEntries(Object.entries(row).filter(([column]) => !columns.includes(column)));
 const short = (id: string): string => id.slice(0, 8);
 

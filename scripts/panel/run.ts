@@ -48,6 +48,7 @@ import { askedOfReport } from "@/lib/opportunities/derive/topics";
 import { storedKnowledgeOf } from "@/lib/site-profile/knowledge/store";
 import { planFirstWeek } from "@/lib/opportunities";
 import { commitOf, insertRows, psql, rebuild, waitForSchema } from "../local-run.mjs";
+import { cents } from "../lib/money.mjs";
 import { appendSpend } from "../spend-log.mjs";
 import { checkSite, countPageQuestions, defectsByKind, panelTopicOf, saidOf, type CheckResult, type PanelSite, type SiteResult, type VendorLocale } from "./checks";
 
@@ -97,7 +98,6 @@ const VENDOR_HOSTS = new Set(["api.dataforseo.com", "api.anthropic.com"]);
  *  the model is what a change is tested through. */
 const KEPT_SOURCE_RE = /^(dataforseo_labs|serp|ai_optimization)\//;
 
-const cents = (n: number): string => `${n.toFixed(2)}¢`;
 
 /** A UUID named by the domain, so a site's cache keys are the same in every
  *  run and its stored evidence is found. */

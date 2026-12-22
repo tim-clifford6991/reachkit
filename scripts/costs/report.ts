@@ -20,6 +20,7 @@
 // Pure: it reads no file and calls nothing. `scripts/costs.mjs` hands it the
 // rows.
 import { TEST_DAY_EUR, USD_PER_EUR } from "@/lib/config/constants";
+import { cents as money, dollars } from "../lib/money.mjs";
 import { ACTIVE_CPU_BUDGET_CPU_HOURS_PER_MONTH, monthDaysRead, TARGET } from "../vendor-snapshot.mjs";
 
 /** The test sites' day and where its warning starts, as the owner's cost page reads them. */
@@ -258,8 +259,7 @@ export function reconcile(a: { spend: readonly SpendRow[]; ledger: readonly Ledg
   };
 }
 
-const money = (cents: number): string => `${cents.toFixed(2)}¢`;
-const both = (cents: number): string => `$${(cents / 100).toFixed(2)} (€${(cents / 100 / USD_PER_EUR.rate).toFixed(2)})`;
+const both = (cents: number): string => `${dollars(cents)} (€${(cents / 100 / USD_PER_EUR.rate).toFixed(2)})`;
 const NAMES: Record<Vendor, string> = { dataforseo: "DataForSEO", ai: "AI" };
 
 function billedWords(line: VendorDay, zone: string | null): string {
