@@ -1863,11 +1863,7 @@ export type Database = {
         Returns: undefined
       }
       apply_setup_choice: {
-        Args: {
-          p_hostname?: string
-          p_kind: string
-          p_site_id: string
-        }
+        Args: { p_hostname?: string; p_kind: string; p_site_id: string }
         Returns: string
       }
       box_trigger_claim: {
