@@ -35,7 +35,7 @@ import {
 } from "@/lib/opportunities";
 import type { StoredReport } from "@/lib/scan/report";
 import type { CostContext } from "@/lib/costs";
-import { PIPELINE } from "@/lib/config/constants";
+import { MAX_AUTOMATIC_ATTEMPTS, PIPELINE } from "@/lib/config/constants";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
 import { intentFor } from "@/lib/opportunities/intent";
 import { GAVE_UP, openDayCost } from "./cost";
@@ -138,9 +138,6 @@ export async function decideDayPage(a: { siteId: string; publishDate: string; no
   }
   return { ...(first === null ? { ok: false, because: "no_opportunity" } : { ok: true, opportunityId: first.id }), rested };
 }
-
-/** #813: a write call that did not answer is tried once more. D41's one fix call is the pipeline's own, not one. */
-const MAX_AUTOMATIC_ATTEMPTS = 2;
 
 /** One topic's page for the date: the day's loop draws the next one where this ends without a page. */
 export async function generateDayPage(a: {
@@ -344,6 +341,7 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
     // 1. Decide (code only): which of the seven types.
     // The commit's stored type stands; a row with none takes the type its cached research fills, read at 0¢.
     const { type, own } = await dayTypes(a.siteId, o, new Date(), cost);
+    // A live page's edit whose version was never saved leaves its row open, and a day can be handed it.
     if (type === null) return null;
     const as = researchedAs(type, own);
     const links = linksFor(o).filter((link) => link.url !== o.targetRef);
