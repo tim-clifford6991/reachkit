@@ -7,7 +7,8 @@ import "../../generate/env";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { SerpResult } from "@/lib/vendors/dataforseo/types";
-import { aiQuestionsOf, type AiPages } from "../../../src/app/(account)/app/_overview/ai-pages.ts";
+import { aiPagesFor, aiQuestionsOf, type AiPages } from "../../../src/app/(account)/app/_overview/ai-pages.ts";
+import type { PublishedPage } from "../../../src/lib/measure/published.ts";
 import { aiPresenceOf, classifyReferences, isOrdinaryName } from "../../../src/lib/measure/drivers.ts";
 import { measured } from "../../../src/lib/measure/measured.ts";
 import { aiAnswersOf, aiWindowOf, pageAnswersOf, type TilePage, type TilePass } from "../../../src/lib/measure/results.ts";
@@ -73,6 +74,17 @@ it("a pass that failed a health check still counts the page questions it read, a
   expect(aiQuestionsOf(listed, [pass([read, cut])])!.rows.map((r) => [r.page.id, r.best])).toEqual([["a", "mentions"], ["b", "unchecked"]]);
   expect(aiWindowOf([pass([cut])], [page("b")], "2026-12-14").asked.size).toBe(0);
   expect(aiQuestionsOf(listed, [pass([cut])])!.checkedAt).toBeNull();
+});
+
+it("only an answer that left the site out reads as not mentioned; no answer shown and a failed read never do", () => {
+  const cells = { silent: { kind: "no_answer" }, failed: { kind: "unmeasured", reason: "not_attempted" }, other: { kind: "answered", namesCustomer: false } };
+  const rows = Object.entries(cells).map(([id, cell]) => ({ publicationId: id, question: { search: id }, engines: [{ engine: "chatgpt", cell }], cell }));
+  const pass = { weekStart: "2026-12-21", at: AT.toISOString(), healthy: true, report: { pageQuestions: { rows } } } as unknown as TilePass;
+  const pages = Object.keys(cells).map((id) => ({ id, title: id, url: `https://joesplumbing.com/${id}`, liveUrl: `https://joesplumbing.com/${id}`, publishedAt: new Date("2026-01-01"), unpublishedAt: null }));
+  const { asked, answered, linked, mentioned } = aiWindowOf([pass], pages as unknown as TilePage[], "2026-12-21");
+  const listed = aiPagesFor(pages as unknown as PublishedPage[], [], AT, { weeks: 4, asked: [...asked], answered: [...answered], linked: [...linked], mentioned: [...mentioned] }, []);
+  expect(listed!.rows.map((row) => [row.id, row.mark])).toEqual([["other", "none"], ["silent", "no_answer"]]);
+  expect(aiQuestionsOf(listed, [pass])!.rows.map((row) => row.marks.chatgpt)).toEqual(["none", "no_answer"]);
 });
 
 it("a name is another company's where the answer cites that company's domain and never the site's, town or none", () => {
