@@ -110,6 +110,8 @@ export interface Tile {
 export interface AiWindow {
   weeks: number;
   asked: readonly string[];
+  /** Asked, and an AI app gave an answer: the only pages that can read "none". */
+  answered: readonly string[];
   linked: readonly string[];
   /** Asked, never linked, and an answer named the site. */
   mentioned: readonly string[];
@@ -201,9 +203,10 @@ export function pageAnswersOf(passes: readonly TilePass[], week: string, domain:
   return n === 0 ? null : { k, n };
 }
 
-/** The pages asked over the weeks ending at `week`, those an answer linked, and those only named. */
-export function aiWindowOf(passes: readonly TilePass[], pages: readonly TilePage[], week: string): { asked: Set<string>; linked: Set<string>; mentioned: Set<string> } {
+/** The pages asked over the weeks ending at `week`, those answered, those an answer linked, and those only named. */
+export function aiWindowOf(passes: readonly TilePass[], pages: readonly TilePage[], week: string): { asked: Set<string>; answered: Set<string>; linked: Set<string>; mentioned: Set<string> } {
   const asked = new Set<string>();
+  const answered = new Set<string>();
   const linked = new Set<string>();
   const named = new Set<string>();
   for (const pass of passes) {
@@ -213,10 +216,11 @@ export function aiWindowOf(passes: readonly TilePass[], pages: readonly TilePage
       if (by === null) continue;
       asked.add(address);
       if (by.length > 0) linked.add(address);
+      if ((pass.report.pageQuestions?.rows ?? []).some((row) => row.publicationId === page.id && cellsOf(row).some((cell) => cell.kind === "answered"))) answered.add(address);
       if ((pass.report.pageQuestions?.rows ?? []).some((row) => row.publicationId === page.id && cellsOf(row).some((cell) => namesSite(cell)))) named.add(address);
     }
   }
-  return { asked, linked, mentioned: new Set([...named].filter((address) => !linked.has(address))) };
+  return { asked, answered, linked, mentioned: new Set([...named].filter((address) => !linked.has(address))) };
 }
 
 /** The window ending at `week`'s panel answers, over the weeks that asked its newest set; `null` where no healthy pass in it read one.

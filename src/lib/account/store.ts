@@ -34,16 +34,7 @@ export interface AccountRow {
   readonly first_signed_in_at: string | null;
   readonly sign_in_chased_at: string | null;
   readonly stripe_customer_id: string | null;
-  readonly billing_country: string | null;
-  readonly vat_number: string | null;
   readonly created_at: string;
-}
-
-/** What `recordCheckoutFacts` writes, and the whole of what it writes. */
-export interface BillingFacts {
-  readonly stripe_customer_id: string;
-  readonly billing_country: string | null;
-  readonly vat_number: string | null;
 }
 
 /** Which uniqueness refused an insert. Both are legal outcomes of a second
@@ -71,15 +62,8 @@ export interface AccountStore {
   insertAccount(a: {
     email: string;
     checkoutSessionId: string | null;
-    facts: BillingFacts | null;
+    stripeCustomerId: string | null;
   }): Promise<{ ok: true; id: string } | { ok: false; conflict?: AccountConflict }>;
-
-  /** The billing facts onto an existing account, keyed by its checkout
-   *  session. Writes these three columns and no other. */
-  writeBillingFacts(
-    sessionId: string,
-    facts: BillingFacts
-  ): Promise<{ ok: true } | { ok: false }>;
 
   /** One site for one account. `conflict` is `sites_one_per_user` refusing
    *  a second — §13's "one site", and a legal replay outcome. */
@@ -144,7 +128,7 @@ function untyped(): MinimalClient {
 
 const ACCOUNT_COLUMNS =
   "id, email, checkout_session_id, first_signed_in_at, sign_in_chased_at, " +
-  "stripe_customer_id, billing_country, vat_number, created_at";
+  "stripe_customer_id, created_at";
 
 /** Postgres' unique-violation class. */
 const UNIQUE_VIOLATION = "23505";
@@ -215,7 +199,7 @@ export function supabaseAccountStore(): AccountStore {
           email: a.email,
           plan_status: a.checkoutSessionId === null ? "canceled" : "active",
           checkout_session_id: a.checkoutSessionId,
-          ...a.facts,
+          stripe_customer_id: a.stripeCustomerId,
         })
         .select("id");
       if (error) {
@@ -232,18 +216,6 @@ export function supabaseAccountStore(): AccountStore {
       }
       const row = data?.[0];
       return row === undefined ? { ok: false } : { ok: true, id: row.id };
-    },
-
-    async writeBillingFacts(sessionId, facts) {
-      const { error } = await untyped()
-        .from<AccountRow>("users")
-        .update({
-          stripe_customer_id: facts.stripe_customer_id,
-          billing_country: facts.billing_country,
-          vat_number: facts.vat_number,
-        })
-        .eq("checkout_session_id", sessionId);
-      return error ? { ok: false } : { ok: true };
     },
 
     async insertSite(a) {
