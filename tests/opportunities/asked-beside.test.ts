@@ -50,7 +50,7 @@ function fetchRow(scanId: string, cacheKey: string, at = "now()", listed = true)
 
 let X = "";
 const DAYS = 28;
-let store: import("../../src/lib/opportunities/store").OpportunityStore;
+let store: import("../../src/lib/opportunities/port").OpportunityStore;
 
 beforeAll(async () => {
   process.env.SUPABASE_URL = REST_URL;
