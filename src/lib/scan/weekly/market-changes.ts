@@ -208,6 +208,6 @@ export async function storeWeek(a: { scanId: string; siteId: string; weekStart: 
   // A re-run adds to the week: each change it already holds inside the window stays, though the news no longer carries it.
   const kept = stored(a.weekStart).filter((held) => held.reportedOn >= since && !changes.some((change) => sameTopic(new Set(change.words), new Set(held.words))));
   await storeMarketChanges({ siteId: a.siteId, weekStart: a.weekStart, changes: [...changes, ...kept] });
-  await replaceOpsEvent(MARKET_PASS, a.siteId, a.scanId, JSON.stringify({ stories: found.stories }));
+  await replaceOpsEvent(MARKET_PASS, a.siteId, a.scanId, { stories: found.stories });
   return changes.length + kept.length;
 }
