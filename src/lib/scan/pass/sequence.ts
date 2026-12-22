@@ -123,11 +123,11 @@ async function stagesOf(a: StageArgs, crawl: SiteCrawl): Promise<void> {
   }
 
   // A free pass's home page that states the town it serves is measured there; looked up beside the crawl and in force before the market is read.
-  const placing = a.parameters.measuresStatedPlace && a.concludesMarket !== true ? statedPlaceOfPass(measurement) : Promise.resolve(null);
+  const placing = a.parameters.measuresStatedPlace ? statedPlaceOfPass(measurement) : Promise.resolve(null);
 
   // The site profile: up to 100 pages (20 on a free pass) from the sitemap and links, one run per scan inside the existing caps, at every tier (the weekly pass refreshes it).
   // Every tier stores the inventory, page count and site name; the voice, products and claims are inference and derive at paid tiers only,
-  // since the free pass's budget holds two nano calls.
+  // since the free pass's budget holds two Haiku calls.
   // Its failure is not this stage's verdict: the profile adds nothing to the report, so it must not report `stage_undeterminable`; its own event says what happened.
   // It runs beside the market where the market does not read it: a free pass reads its market from the home document alone,
   // and waiting for 100 pages cost its queued Google reads. A pass that concludes its market from the crawled pages still waits.
@@ -166,7 +166,7 @@ async function stagesOf(a: StageArgs, crawl: SiteCrawl): Promise<void> {
     }
   };
   if (bounds.stopNow() === null) crawl.reading = readTheSite();
-  if (a.concludesMarket === true) await crawl.reading;
+  if (!a.parameters.measuresStatedPlace) await crawl.reading;
 
   // Reports the access rules stage one already read: it buys nothing and
   // waits for nothing, so it has nothing to spend its budget on.
@@ -181,7 +181,7 @@ async function stagesOf(a: StageArgs, crawl: SiteCrawl): Promise<void> {
   if (bounds.stopNow() !== null) return;
   await enter("reading_your_market");
   // A retry reads the market it already has: the stage is entered and exited so the list reads through, and buys nothing.
-  // `resumeMarket` restores the profile, suggestions, twelve and wording; re-deriving them would cost two nano calls and could change the questions.
+  // `resumeMarket` restores the profile, suggestions, twelve and wording; re-deriving them would cost two Haiku calls and could change the questions.
   const marketFromCents = cost.spentCents();
   let market: StageOutcome<void> = SKIPPED_STAGE;
   if (retry === undefined) {

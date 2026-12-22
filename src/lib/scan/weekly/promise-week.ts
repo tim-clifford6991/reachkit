@@ -2,6 +2,7 @@
 // pages and `draft_days`, the coming week's supply from the Monday commit's `week_research` row. Stored rows only, 0¢.
 import { WEEK_PLAN } from "@/lib/config/constants";
 import type { MarketWeek } from "@/lib/mail/templates/ops/incident";
+import { opsEvents, type WeekResearch } from "@/lib/ops/events";
 import { publishDb } from "@/lib/publish/db";
 import { becameUpdate } from "@/lib/publish/record/needs-you";
 import { addDays } from "./week";
@@ -44,19 +45,14 @@ function stoppedByCustomer(draft: PromiseDraft): boolean {
   return draft.state === "skipped" && last?.actor?.kind === "customer";
 }
 
-function supplyOf(read: string | undefined): PromiseSite["supply"] {
-  if (read === undefined) return null;
-  try {
-    const r = JSON.parse(read) as { met?: number; at_margin?: number; queued?: number; short?: { rows?: number }; rested?: unknown[]; spares_met?: number; uncovered?: number };
-    const n = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? Math.max(0, value) : 0);
-    return { researched: n(r.met) + n(r.at_margin), spares: n(r.spares_met), uncovered: n(r.uncovered), queued: n(r.queued), short: Math.max(0, n(r.short?.rows) - (r.rested?.length ?? 0)) };
-  } catch {
-    return null;
-  }
+function supplyOf(r: Partial<WeekResearch> | null): PromiseSite["supply"] {
+  if (r === null) return null;
+  const n = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? Math.max(0, value) : 0);
+  return { researched: n(r.met) + n(r.at_margin), spares: n(r.spares_met), uncovered: n(r.uncovered), queued: n(r.queued), short: n(r.short?.rows) };
 }
 
 /** One site's line over `dates`. A date with no keeping page, no stop and no record is not recorded, never a miss. */
-export function promiseSite(a: { domain: string; dates: readonly string[]; drafts: readonly PromiseDraft[]; days: readonly PromiseDay[]; research?: string }): PromiseSite {
+export function promiseSite(a: { domain: string; dates: readonly string[]; drafts: readonly PromiseDraft[]; days: readonly PromiseDay[]; research: Partial<WeekResearch> | null }): PromiseSite {
   let kept = 0;
   let stopped = 0;
   let unrecorded = 0;
@@ -99,16 +95,16 @@ export async function readPromiseWeek(from: string, weekStart: string): Promise<
     db.from<{ id: string; domain: string }>("sites").select("id, domain").in("id", ids),
     db.from<PromiseDraft>("drafts").select(DRAFT_COLUMNS).in("site_id", ids).gte("scheduled_for", dates[0]!).lte("scheduled_for", dates.at(-1)!),
     db.from<PromiseDay>("draft_days").select("site_id, publish_date, outcome, reason").in("site_id", ids).gte("publish_date", dates[0]!).lte("publish_date", dates.at(-1)!).not("outcome", "is", null),
-    db.from<{ site_id: string; read: string }>("ops_events").select("site_id, read").eq("kind", "week_research").eq("code", weekStart).in("site_id", ids),
+    opsEvents("week_research", { code: weekStart, siteId: ids }),
   ]);
-  const [draftRows, dayRows, researchRows] = [rowsOf(drafts, "the week's pages"), rowsOf(days, "the week's days"), rowsOf(research, "the week's research")];
+  const [draftRows, dayRows] = [rowsOf(drafts, "the week's pages"), rowsOf(days, "the week's days")];
   const lines = rowsOf(sites, "the sites").map((site) =>
     promiseSite({
       domain: site.domain,
       dates,
       drafts: draftRows.filter((row) => row.site_id === site.id),
       days: dayRows.filter((row) => row.site_id === site.id),
-      research: researchRows.find((row) => row.site_id === site.id)?.read,
+      research: research.find((row) => row.siteId === site.id)?.read ?? null,
     })
   );
   return { weekStart: from, sites: lines.sort((x, y) => Number(y.low) - Number(x.low) || x.domain.localeCompare(y.domain)) };

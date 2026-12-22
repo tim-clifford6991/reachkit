@@ -53,7 +53,7 @@ const PLACEHOLDERS = {
   NEXT_PUBLIC_APP_URL: "https://eval.invalid",
   HOSTED_EDGE_CNAME_TARGET: "eval.invalid",
 };
-const STRIPPED = /^(SUPABASE_|STRIPE_|RESEND_|DATAFORSEO_|ANTHROPIC_|NANO_|INNGEST_|VERCEL_|POSTHOG_|GOOGLE_|DATABASE_URL$)/;
+const STRIPPED = /^(SUPABASE_|STRIPE_|RESEND_|DATAFORSEO_|ANTHROPIC_|INNGEST_|VERCEL_|POSTHOG_|GOOGLE_|DATABASE_URL$)/;
 
 /** The one key a live run needs, read from the env file without loading anything else in it. */
 function anthropicKey(file) {
@@ -89,7 +89,6 @@ async function main() {
   for (const name of Object.keys(process.env)) if (STRIPPED.test(name)) delete process.env[name];
   Object.assign(process.env, PLACEHOLDERS);
   if (mode === "live") process.env.ANTHROPIC_API_KEY = anthropicKey(path.resolve(ROOT, flag("--env-file", ".env.local")));
-  process.env.NANO_API_KEY = process.env.ANTHROPIC_API_KEY;
 
   const transport = path.join(ROOT, "scripts/eval-models/transport.ts");
   const server = await createServer({

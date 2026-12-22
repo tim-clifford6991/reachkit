@@ -287,7 +287,7 @@ export async function readKnowledge(
           page: { url: page.url, text: page.text },
         },
         schema: PAGE_READING_SCHEMA,
-        tier: "nano",
+        tier: "haiku",
         ...(a.locale === undefined ? {} : { locale: a.locale }),
       });
       reserved -= worst;

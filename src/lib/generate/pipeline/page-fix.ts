@@ -120,7 +120,7 @@ export async function generatePageFix(
   const written = await import("@/lib/llm").then(({ llm }) =>
     llm(c, {
       site: "generate.page_fix",
-      tier: "nano",
+      tier: "haiku",
       schema: FIX_SCHEMA,
       instructions: ["task", "rewrite", "locale"],
       // D66: the customer's own page is rewritten in its own language.
@@ -158,7 +158,6 @@ export async function generatePageFix(
   const fields = {
     title: record.title ?? before.title,
     body_md: "",
-    cost_cents: c.spentCents(),
     meta: { fix: record, ...(record.description === null ? {} : { description: record.description }) },
   };
   const draftId = await store.insertDraft({
@@ -181,7 +180,6 @@ export async function generatePageFix(
   await store.patchDraft(draftId, {
     claim_check: recordedVerdictValue(claim),
     rule_failures: [],
-    cost_cents: c.spentCents(),
     hard_rules_passed: passed,
   });
 

@@ -48,7 +48,7 @@ async function daySpent(siteId: string, publishDate: string | null): Promise<num
 
 /** The least a page's write and its one fix reserve, then the whole page with its research and fit check: their output budgets on their tiers. */
 export const WRITE_AND_FIX_CENTS = costCentsFor("writer", 0, INFERENCE_MAX_OUTPUT_TOKENS["generate.write"] + INFERENCE_MAX_OUTPUT_TOKENS["generate.fix"]);
-export const DAY_PAGE_C = RESEARCH.calls * costCentsFor("research", 0, INFERENCE_MAX_OUTPUT_TOKENS["generate.research"]) + WRITE_AND_FIX_CENTS + costCentsFor("nano", 0, INFERENCE_MAX_OUTPUT_TOKENS["generate.fit_check"]);
+export const DAY_PAGE_C = RESEARCH.calls * costCentsFor("research", 0, INFERENCE_MAX_OUTPUT_TOKENS["generate.research"]) + WRITE_AND_FIX_CENTS + costCentsFor("haiku", 0, INFERENCE_MAX_OUTPUT_TOKENS["generate.fit_check"]);
 
 /** Whether the date can still pay for a page and its fix, so a further topic is never written unrepairable; unread, it cannot. */
 export async function roomForTopic(siteId: string, publishDate: string, rowless: number): Promise<boolean> {
