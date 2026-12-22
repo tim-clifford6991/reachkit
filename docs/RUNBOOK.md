@@ -151,7 +151,7 @@ Sensitive rows are write-only. Agents never see a value.
 |---|---|
 | Vercel, both targets | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID`, `STRIPE_LIST_PRICE_ID`, `RESEND_API_KEY`, `MAIL_FROM`, `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD`, `ANTHROPIC_API_KEY`, `NANO_API_KEY`, `INNGEST_SIGNING_KEY`, `INNGEST_EVENT_KEY`, `IP_HASH_SALT`, `KILL_SWITCH`, `OWNER_EMAILS`, `NEXT_PUBLIC_APP_URL`, `HOSTED_EDGE_CNAME_TARGET`, `VERCEL_API_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_TEAM_ID`, `POSTHOG_API_KEY`, `POSTHOG_HOST`, `ANTHROPIC_ADMIN_KEY` (optional), `RESEND_WEBHOOK_SECRET` (optional; unset refuses every mail webhook), `BOX_TRIGGER_SECRET` (optional; unset refuses every `/api/ops/trigger` call; set it or leave it absent, never blank, which fails the boot) |
 | Vercel, dev and preview only | `HOSTED_TEST_HOST` (ignored on production) |
-| Vercel, production only | `DEMO_DOMAIN` (optional; ReachKit's own domain, the site the live demo draws; unset, it draws the reserved fixture; never blank, which fails the boot) |
+| Vercel, both targets | `DEMO_DOMAIN` (ReachKit's own domain, the site the live demo draws; unset or naming no site, every demo address answers an error page; never blank, which fails the boot) |
 | The owner's shell only, never Vercel | `DATABASE_URL` (Supabase → Project Settings → Database) |
 | Nowhere | `RK_FIXED_NOW`, a test fixture; a real deployment refuses to boot with it |
 | The box, `/root/projects/reachkit/.env.local` | the keys box scripts read (`scripts/vendor-snapshot.mjs`, `npm run costs`); its `SUPABASE_*` are placeholders |

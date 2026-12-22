@@ -146,11 +146,10 @@ describe("a render's session is the signed token, held to the same row", () => {
     expect(await currentSession()).toBeNull();
   });
 
-  it("the live demo reads the fixture with no database call, and a write under it has no session", async () => {
+  it("the live demo with no site to draw fails rather than inventing one, and a write under it has no session", async () => {
     const seam = await import("../../../src/app/(account)/app/_session/account");
-    delete process.env.DEMO_DOMAIN;
     seam.enterDemo();
-    expect(await seam.demoAccount()).toMatchObject({ ok: true, account: { domain: seam.RESERVED_FIXTURE_DOMAIN } });
+    await expect(seam.demoAccount()).rejects.toThrow("DEMO_DOMAIN is unset");
     expect(await seam.appAccountForWrite()).toEqual({ ok: false, because: "no_session" });
   });
 });
