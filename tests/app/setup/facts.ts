@@ -47,6 +47,5 @@ export const FIXTURE_SETUP_FACTS: SetupFacts = Object.freeze({
   locale: "US/en",
   place: "",
   passStage: "scoring",
-  passChannel: "setup:site-fixture",
   passStartedAt: "2026-09-05T09:31:00.000Z",
 });
