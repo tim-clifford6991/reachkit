@@ -22,21 +22,13 @@ export const FIRST_STEP: SetupStepId = SETUP_STEPS[0];
 /** The deep pass starts when the rivals are confirmed, and they are confirmed on Check. */
 export const PASS_STARTS_AFTER: SetupStepId = "check";
 
-/** Resume points a five-step build stored, read as the step that now holds them. */
-const STORED_BEFORE: Readonly<Record<string, SetupStepId>> = {
-  business: "check",
-  rivals: "check",
-  voice: "check",
-};
-
 export function isSetupStep(value: unknown): value is SetupStepId {
   return typeof value === "string" && (SETUP_STEPS as readonly string[]).includes(value);
 }
 
 /** The step a stored resume point names, or `null` where it names none. */
 export function storedStep(value: unknown): SetupStepId | null {
-  if (isSetupStep(value)) return value;
-  return typeof value === "string" ? (STORED_BEFORE[value] ?? null) : null;
+  return isSetupStep(value) ? value : null;
 }
 
 export function stepIndex(step: SetupStepId): number {
