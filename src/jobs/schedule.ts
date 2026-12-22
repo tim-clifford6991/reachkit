@@ -1,13 +1,21 @@
-// src/jobs/schedule.ts — the registry's cron jobs, without loading a job: what `/api/health` judges.
-// `tests/jobs/schedule.test.ts` holds it equal to the registry, so a cron changed in a job file turns it red.
-import type { JobDefinition } from "./types";
+// src/jobs/schedule.ts — every cron, written once: the job files run it and `/api/health` judges by it, without loading a job.
+import { MAINTENANCE_TICK_MINUTES } from "@/lib/config/constants/costs";
+import type { JobDefinition, JobId } from "./types";
 
-export const CRON_JOBS: readonly Pick<JobDefinition, "id" | "trigger">[] = [
-  { id: "draft/generate", trigger: { kind: "cron", cron: "3 * * * *" } },
-  { id: "publish/retry", trigger: { kind: "cron", cron: "0 * * * *" } },
-  { id: "weekly/refresh", trigger: { kind: "cron", cron: "41 * * * *" } },
-  { id: "lead/nurture", trigger: { kind: "cron", cron: "26 * * * *" } },
-  { id: "account/maintenance", trigger: { kind: "cron", cron: "*/15 * * * *" } },
-  { id: "account/daily", trigger: { kind: "cron", cron: "10 0 * * *" } },
-  { id: "scan/rescore", trigger: { kind: "cron", cron: "7 * * * *" } },
-];
+/** An hourly tick decides due-ness per row or per site, so its minute only keeps it off the other jobs' database reads. */
+export const CRONS = {
+  "draft/generate": "3 * * * *",
+  // On the hour, when veto windows end.
+  "publish/retry": "0 * * * *",
+  "weekly/refresh": "41 * * * *",
+  "lead/nurture": "26 * * * *",
+  "account/maintenance": `*/${MAINTENANCE_TICK_MINUTES} * * * *`,
+  // Just after the UTC day turns: a day's vendor bill is one opening balance less the next.
+  "account/daily": "10 0 * * *",
+  // A re-score after a deploy starts within the hour.
+  "scan/rescore": "7 * * * *",
+} as const satisfies Partial<Record<JobId, string>>;
+
+export const CRON_JOBS: readonly Pick<JobDefinition, "id" | "trigger">[] = (Object.keys(CRONS) as (keyof typeof CRONS)[]).map(
+  (id) => ({ id, trigger: { kind: "cron", cron: CRONS[id] } })
+);

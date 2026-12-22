@@ -16,9 +16,6 @@ const MS_PER_HOUR = 3_600_000;
 /** How a due hour ended for one site. */
 export type DayOutcome = "drafted" | "no_page" | "failed";
 
-/** The reason a day whose waiting page a newer standard set aside is kept under, with that standard's fingerprint. */
-const STANDARD_REWRITE = "standard_changed";
-
 /** A day held until the customer's address is connected: not a fault, so no missing-draft mail. */
 const WAITING_FOR_ADDRESS = "waiting_for_address";
 
@@ -156,8 +153,8 @@ export async function startedBetween(siteId: string, from: string, to: string): 
 
 /** The owed days no due hour recorded (a missed tick, or a run killed first) or one left with research still queued;
  *  a first day was not owed. And, `again`, a day the generator left with no page, a harm stop's too, before a newer
- *  commit (a weekly pass's or a re-plan's that changed the week), decided once more against that week, or whose waiting page a newer
- *  standard set aside, under that standard's own key, or else re-sent once under `retry`. Throws when unreadable. */
+ *  commit (a weekly pass's or a re-plan's that changed the week), decided once more against that week, or else
+ *  re-sent once under `retry`. Throws when unreadable. */
 export async function missedDays<T extends DraftDay & { readonly hour?: Date }>(days: readonly T[]): Promise<readonly (T & { again?: true; rewrite?: string; pending?: true })[]> {
   if (days.length === 0) return [];
   const store = draftDays();
@@ -167,8 +164,6 @@ export async function missedDays<T extends DraftDay & { readonly hour?: Date }>(
     const kept = decided.get(`${day.siteId}/${day.publishDate}`);
     if (kept === undefined) {
       if (await store.draftedBefore(day.siteId, day.publishDate)) missed.push(day);
-    } else if (kept.ended?.startsWith(`no_page:${STANDARD_REWRITE}:`) === true) {
-      missed.push({ ...day, again: true, rewrite: kept.ended.slice("no_page:".length) });
     } else if (kept.ended?.startsWith("no_page:generate:research_pending") === true) {
       // Research still on the queue measured nothing, so the open day is asked again and the next ask reads it at 0¢.
       missed.push({ ...day, pending: true });

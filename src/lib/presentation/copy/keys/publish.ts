@@ -112,7 +112,7 @@ export const PUBLISH_COPY = Object.freeze({
   "publish.needs-you.destination": "This page is written but couldn’t reach your site. It goes live once your site connects again.",
   "publish.needs-you.delivery": "We tried several times, but this page didn’t reach your site. Nothing is lost, so check your connection.",
   "publish.needs-you.live-edit": "Your change to this page breaks one of our checks. Open it to fix your words.",
-  "publish.needs-you.unknown": "This page stopped before going live. Read it to see why, or write it again.",
+  "publish.needs-you.unknown": "This page didn’t go live, and we have no reason on record. You can read it or stop it.",
   "publish.destination.line.never-connected": "Not connected yet. Your pages wait here, and you can read them.",
   "publish.destination.line.dns-unset": "We can’t see your setting yet. Your pages wait, and nothing is lost.",
   "publish.destination.line.dns-elsewhere": "Your pages wait: your setting points elsewhere, or Cloudflare’s proxy is on. Press Check Connection Now to see which.",
@@ -189,9 +189,6 @@ export const PUBLISH_COPY = Object.freeze({
   "publish.veto.planned.moved": "Moved from {day}.",
   "publish.veto.planned.waiting": "Waiting for the Monday check on {date}",
   "publish.veto.written": "This page is written now. Sign in to edit or stop it from This week.",
-  // A page set aside for a newer standard: its old link stops nothing, and what goes live has its own.
-  "publish.veto.set-aside.head": "This Version Was Set Aside",
-  "publish.veto.set-aside": "Our page checks changed, so this version won’t go live. Sign in to stop or edit what goes live on This week.",
 
   // 2026-09-09, issue #375 (UI-SPEC S19 · REQ-059). The three lines the
   // **hosted page** carries, and they live here rather than in a partition

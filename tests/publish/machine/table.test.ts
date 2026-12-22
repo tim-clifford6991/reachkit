@@ -31,6 +31,7 @@ const EDGES: [State, State][] = [
   ["planned", "generating"],
   ["planned", "skipped"],
   ["generating", "in_review"],
+  ["generating", "skipped"],
   ["generating", "needs_attention"],
   ["in_review", "approved"],
   ["in_review", "skipped"],
@@ -40,7 +41,6 @@ const EDGES: [State, State][] = [
   ["failed", "publishing"],
   ["failed", "needs_attention"],
   ["needs_attention", "publishing"],
-  ["needs_attention", "generating"],
   ["needs_attention", "skipped"],
   ["needs_attention", "in_review"],
   ["published", "unpublished"],
@@ -121,7 +121,7 @@ describe("skipped is the only state from which no change is possible", () => {
 
   it("needs_attention has a way out whichever route brought a page to it", () => {
     const exits = TRANSITIONS.filter(([from]) => from === "needs_attention").map(([, to]) => to);
-    expect([...exits].sort()).toEqual(["generating", "in_review", "publishing", "skipped"]);
+    expect([...exits].sort()).toEqual(["in_review", "publishing", "skipped"]);
   });
 });
 
@@ -194,13 +194,6 @@ describe("GUARDS names guards only on edges that exist", () => {
     for (const [from, to] of TRANSITIONS.filter(([, t]) => t === "publishing")) {
       expect(GUARDS[edgeKey(from, to)]?.[0], `${from}→${to}`).toBe("reachkit_not_stopped");
     }
-  });
-
-  it("needs_attention → generating is open only to a customer, and only before review", () => {
-    expect(GUARDS[edgeKey("needs_attention", "generating")]).toEqual([
-      "never_entered_review",
-      "customer_initiated",
-    ]);
   });
 
   it("needs_attention → in_review is open to the system's re-check, only before review and after the hard rules pass", () => {

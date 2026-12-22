@@ -64,8 +64,7 @@ export interface StaleJob {
  * How often a cron expression fires, in minutes — for the shapes the
  * registry uses: `*\/N * * * *`, an evenly spaced `M,M,… * * * *`,
  * `M * * * *`, `M H * * *`, `M H * * D`.
- * `null` for anything else; `tests/jobs/heartbeat.test.ts` asserts every
- * registered cron resolves, so a new shape cannot go unwatched quietly.
+ * `null` for anything else, and `scheduleOf` leaves that job unjudged.
  */
 export function cronIntervalMinutes(cron: string): number | null {
   const fields = cron.trim().split(/\s+/);

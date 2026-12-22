@@ -60,6 +60,45 @@ describe("a correction while the domain is being scanned is refused, and its one
   });
 });
 
+describe("Scan This Part Again counts against the visitor's free bounds, one at a time", () => {
+  async function press(held: { running?: true; networkFull?: true }): Promise<{ status: number; body: unknown; claims: DbQuery[]; network: string }> {
+    const { assembleReport } = await import("../../../src/lib/scan/store");
+    const { fullSections } = await import("../report/fixtures");
+    const report = assembleReport(fullSections({ stoppedReason: "time_ceiling", aiAnswers: null, freePage: null }));
+    const row = { id: "other-scan", domain: "example.com", created_at: new Date().toISOString() };
+    db.reset();
+    db.answer = (q: DbQuery) => {
+      const f = new Map(q.filters);
+      if (q.table !== "scans" || q.verb !== "select") return [];
+      if (f.get("is_current") === true) return [{ id: "report-scan", cost_cents: 4, report }];
+      if (f.has("network_hash") && f.has("created_at")) return held.networkFull ? Array.from({ length: 20 }, () => row) : [];
+      return held.running && f.get("domain") === "example.com" && f.get("status") === "running" ? [row] : [];
+    };
+    // Every claim loses, so an accepted press shows its row and starts no pass.
+    db.insertErrors.set("scans", { code: "23505", message: "duplicate key value" });
+    const { POST } = await import("../../../src/app/api/report/[domain]/retry/route");
+    const { networkKeyOf } = await import("../../../src/lib/scan/admission");
+    const request = new Request("https://app.example.com/api/report/example.com/retry", { method: "POST", body: JSON.stringify({ part: "ai_answers" }) });
+    const response = await POST(request, { params: Promise.resolve({ domain: "example.com" }) });
+    const claims = db.queries.filter((q) => q.verb === "insert" && q.table === "scans");
+    return { status: response.status, body: await response.json(), claims, network: networkKeyOf(request.headers) };
+  }
+
+  it("a second press while the domain is being measured claims nothing", async () => {
+    expect(await press({ running: true })).toMatchObject({ status: 409, body: { ok: false, refused: "scan_running" }, claims: [] });
+  });
+
+  it("a network at its bound claims nothing", async () => {
+    expect(await press({ networkFull: true })).toMatchObject({ status: 429, body: { ok: false, refused: "limited", limit: { reason: "network-limit" } }, claims: [] });
+  });
+
+  it("two presses at once: the row carries the network, and the one that loses the claim is refused", async () => {
+    const { status, body, claims, network } = await press({});
+    expect({ status, body }).toEqual({ status: 409, body: { ok: false, refused: "scan_running" } });
+    expect(claims.map((q) => q.values?.network_hash)).toEqual([network]);
+  });
+});
+
 describe("every free pass runs on the row it claimed and ends inside its request's budget", () => {
   afterEach(() => vi.useRealTimers());
 

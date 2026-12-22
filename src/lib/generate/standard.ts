@@ -24,13 +24,10 @@ export type Part = "sections" | "sources" | "words" | "figures" | "title" | "lin
 /** `have: null` is not measured, and its state is `pending`. */
 export interface PartMark { part: Part; have: number | null; need: number; state: "met" | "short" | "pending" }
 /** `unchecked`: a type with no pass marks, whose cached research is never read as met. */
-export interface Standard { parts: PartMark[]; met: boolean; pending: boolean; stops: Part[]; unchecked?: true }
+export interface Standard { parts: PartMark[]; met: boolean; pending: boolean; unchecked?: true }
 
 /** The deployed standard's fingerprint (`RK_STANDARD`), or `null` where the build carried none. */
 export const deployedStandard = (): string | null => process.env.RK_STANDARD || null;
-
-/** The parts a page short of the standard is short in. */
-const STOPPING: ReadonlySet<Part> = new Set<Part>(["sections", "sources", "words"]);
 
 /** The part each pack need sources: the page's sections, its outside sources, or its facts and figures. */
 const NEED_PART: Readonly<Record<PackNeed, Part>> = {
@@ -111,7 +108,7 @@ export function meetsStandard(a: ResearchHalf | PageHalf | ReadHalf): Standard {
     });
     if (a.words != null) parts.push(mark("words", a.words.have, a.words.need, a.words.short));
   }
-  return { parts, met: !unchecked && parts.every((part) => part.state === "met"), pending: parts.some((part) => part.state === "pending"), stops: parts.filter((part) => part.state === "short" && STOPPING.has(part.part)).map((part) => part.part), ...(unchecked ? { unchecked } : {}) };
+  return { parts, met: !unchecked && parts.every((part) => part.state === "met"), pending: parts.some((part) => part.state === "pending"), ...(unchecked ? { unchecked } : {}) };
 }
 
 /** A row's cached research against its type's pass marks, its words the room its questions leave for the type's floor;

@@ -24,21 +24,23 @@
 
 import { useState } from "react";
 import { CircleAlert } from "lucide-react";
+import { PressRefused } from "@/app/(public)/_landing/ScanForm";
 import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { RetryPart, RetryRefusal } from "@/lib/scan/retry";
 import type { RetryPartResponse } from "@/app/api/report/[domain]/retry/route";
 import { ScanProgress } from "./progress";
+import type { PressRefusal } from "./refusal";
 import type { RetryPartWords } from "./words";
 
 type Step =
-  | { kind: "idle"; refused: RetryRefusal | null }
+  | { kind: "idle"; refused: RetryRefusal | PressRefusal | null }
   | { kind: "sending" }
   | { kind: "running"; scanId: string };
 
 /** What a press came back with: the retry's own scan id, or the line to
  *  show. A network failure and a body that is not this route's shape both
  *  land on the same line — nothing was spent either way. */
-async function submit(domain: CanonicalDomain, part: RetryPart): Promise<{ scanId: string } | { refused: RetryRefusal }> {
+async function submit(domain: CanonicalDomain, part: RetryPart): Promise<{ scanId: string } | { refused: RetryRefusal | PressRefusal }> {
   try {
     const response = await fetch(`/api/report/${domain}/retry`, {
       method: "POST",
@@ -47,6 +49,7 @@ async function submit(domain: CanonicalDomain, part: RetryPart): Promise<{ scanI
     });
     const body = (await response.json()) as RetryPartResponse;
     if (body.ok) return { scanId: body.scanId };
+    if ("limit" in body) return { refused: body.limit };
     if ("refused" in body) return { refused: body.refused };
   } catch {
     // A network failure, or a body that is not the route's own shape.
@@ -90,12 +93,14 @@ export function RetryPartControl(p: {
           {p.words.label}
         </button>
       </div>
-      {step.kind === "idle" && step.refused !== null ? (
+      {step.kind !== "idle" || step.refused === null ? null : typeof step.refused === "object" ? (
+        <PressRefused words={p.words.press} refused={step.refused} testId={`retry-${p.part}-refused`} />
+      ) : (
         <div role="alert" className="alert alert-warning text-sm">
           <CircleAlert size={20} strokeWidth={1.75} aria-hidden />
           <span>{p.words.refused[step.refused]}</span>
         </div>
-      ) : null}
+      )}
     </div>
   );
 }

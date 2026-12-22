@@ -5,11 +5,9 @@
 import { accountsDueWinback, ownerDigestDue, sendOwnerDigest, winBack, type EngineResult } from "@/jobs/engine";
 import { runObligations, type Obligation } from "./account-maintenance";
 import { jobDaysPrune } from "./job-days";
+import { CRONS } from "./schedule";
 import type { JobDefinition, Outcome } from "./types";
 import { vendorDayReading } from "./vendor-days";
-
-/** Just after the UTC day turns: a day's vendor bill is one opening balance less the next. */
-export const DAILY_CRON = "10 0 * * *";
 
 /** As many batches of old page html as a day of 15-minute ticks emptied. */
 const HTML_BATCHES = 96;
@@ -43,7 +41,7 @@ const mails = (morning: Date): readonly Obligation[] => [
 
 export const accountDaily: JobDefinition = {
   id: "account/daily",
-  trigger: { kind: "cron", cron: DAILY_CRON },
+  trigger: { kind: "cron", cron: CRONS["account/daily"] },
   idempotencyKey: [],
   concurrency: [{ limit: 1 }],
   async run(input): Promise<Outcome> {

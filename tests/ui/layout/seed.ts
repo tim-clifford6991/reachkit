@@ -782,8 +782,8 @@ export function seedLongReadAs(): void {
  * The ledger the owner's cost page reads (issue 1478): a week of the
  * sweep account's own calls, a free scan's, and what the vendors billed,
  * so `/app/costs` is measured with every table holding rows — including a
- * box line for a domain longer than a phone is wide, and a week holding a day
- * over the cap and a day past the warning, so every badge the board draws is drawn.
+ * week holding a day over the cap and a day past the warning, so every badge
+ * the board draws is drawn.
  */
 export function seedLedger(): void {
   const [ownScan] = rows(`select id from scans where site_id = '${LIVE_ACCOUNT.siteId}' order by created_at limit 1;`);
@@ -814,7 +814,6 @@ export function seedLedger(): void {
   sql(
     `insert into vendor_days (vendor, day, kind, domain, billed_cents, currency, estimated_cents, source) values ` +
       `('dataforseo', '${yesterday}', 'usage', '', 21.4, 'usd', null, 'balance'), ` +
-      `('dataforseo', '${yesterday}', 'box', 'a-very-long-subdomain-for-the-sweep.example-business-name.co.uk', 3.1, 'usd', 3.4, 'spend_log'), ` +
       `('stripe', '2026-08-01', 'fixed', '', 99, 'eur', null, 'stripe_fees'), ` +
       `('vercel', '2026-08-01', 'fixed', '', null, 'usd', null, 'not_reported');`
   );

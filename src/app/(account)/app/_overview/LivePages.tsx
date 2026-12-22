@@ -4,6 +4,7 @@ import type React from "react";
 import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { ANSWER_RATE_WEEKS } from "@/lib/config/constants";
 import { copy, wordsOf } from "@/lib/presentation/copy";
 import { addressOf } from "@/lib/measure/page-reading";
 import type { PublishedPage } from "@/lib/measure/published";
@@ -15,7 +16,6 @@ import { googleWords } from "./place-words";
 import { PhoneRow } from "./PhoneRow";
 import { ShowAll } from "./ShowAll";
 import type { TilesView } from "./tiles-build";
-import { AI_WINDOW_WEEKS } from "@/lib/measure/results";
 import type { Label } from "@/lib/opportunities/verdicts/types";
 import { verdict } from "@/lib/opportunities/verdicts/verdict";
 import { LABEL_KEYS, LabelBadge } from "../_shell/verdict";
@@ -96,7 +96,7 @@ export function LivePages(p: { rows: readonly LiveRow[]; all: boolean; timeZone:
               <th scope="col" className="w-[44%]">{copy("overview.pages.col.page")}</th>
               <th scope="col">{copy("overview.pages.col.live")}</th>
               <th scope="col">{copy("overview.pages.col.google")}</th>
-              <th scope="col">{copy("overview.pages.col.ai", { weeks: formatCount(AI_WINDOW_WEEKS) })}</th>
+              <th scope="col">{copy("overview.pages.col.ai", { weeks: formatCount(ANSWER_RATE_WEEKS) })}</th>
               <th scope="col" className="text-end">{copy("pages.visits.col")}</th>
               <th scope="col">
                 <span className="sr-only">{copy("overview.pages.open")}</span>

@@ -85,9 +85,9 @@ export function memoryAccountStore(state: MemoryAccounts): AccountStore {
         checkout_session_id: a.checkoutSessionId,
         first_signed_in_at: null,
         sign_in_chased_at: null,
-        stripe_customer_id: a.facts.stripe_customer_id,
-        billing_country: a.facts.billing_country,
-        vat_number: a.facts.vat_number,
+        stripe_customer_id: a.facts?.stripe_customer_id ?? null,
+        billing_country: a.facts?.billing_country ?? null,
+        vat_number: a.facts?.vat_number ?? null,
         created_at: new Date().toISOString(),
       };
       state.users.push(row);

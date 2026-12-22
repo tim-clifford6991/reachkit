@@ -5,6 +5,7 @@ import { sendSetupReminder, sitesDueSetupReminder as sitesDueSetupReminderRows }
 import { TIMING, WEEK_RESEARCH } from "@/lib/config/constants";
 import { claimWeekly, dueSites, finishWeekly, measureWeekly, refreshWeeklyKnowledge, watchedSteps, type DueSite, type WeeklyOutcome } from "@/lib/scan/weekly";
 import type { OwedMail } from "@/lib/mail/weekly/owed";
+import { fanOut, type FanOutResult } from "./fan-out";
 import type { StepRunner } from "./types";
 
 /** A site and the zone its own clock runs in. Due-ness is computed from
@@ -18,7 +19,7 @@ export interface SiteClock {
  *  in a copy, and a **type** import, so it drags no database client onto this seam's graph. */
 import type { DailySelection } from "@/lib/publish/daily";
 import type { Actor } from "@/lib/publish/types";
-import type { DayPageOutcome } from "@/lib/generate";
+import type { DayPageOutcome, LeftPage } from "@/lib/generate";
 export type { DailySelection };
 
 /** What one call into the engine reports back. `degraded` names the step that ran out of budget, so a job can mark its
@@ -319,7 +320,7 @@ export async function finishReads(a: { readonly scanId: string; readonly now: Da
 // passing page enters review in the same call (`publish/attempt/window.ts`); a telling that could not leave holds it there.
 
 /** The endings every topic would meet the same, so they end the attempt; any other ends its topic alone. */
-const ENDS_ATTEMPT = /^generate:(?:no_site|no_scan|no_own_facts|vendor_funds|research_pending)\b/;
+const ENDS_ATTEMPT = /^generate:(?:no_site|no_scan|vendor_funds|research_pending)\b/;
 
 /** SPEC §7 *Every day has a new page*: the date's topic, then the next spare, then the next ranked new topic, each in its own steps. */
 export async function generateDraft(a: {
@@ -355,11 +356,13 @@ export async function generateDraft(a: {
     if (!outcome.ok && outcome.because === "already_drafted") return written();
     const reviewed = await step(named("review"), () => reviewWritten(outcome, { ...day, clock: a.clock }));
     if (!("degraded" in reviewed)) return written();
-    if (!reviewed.degraded.startsWith("generate:")) return reviewed;
+    const draftId = "draftId" in outcome ? outcome.draftId : null, stop = (why: string) => step(named("stop"), () => stopPage(draftId!, why, a.now));
+    // A passing page review refused is ended here, and the day with it: the next topic would meet the same.
+    if (!reviewed.degraded.startsWith("generate:")) return (draftId !== null && (await stop(reviewed.degraded)), reviewed);
     if (ENDS_ATTEMPT.test(reviewed.degraded)) return ended(reviewed.degraded, `;topic:${topic.opportunityId}`);
-    const why = reviewed.degraded.slice("generate:".length), draftId = !outcome.ok && "draftId" in outcome ? outcome.draftId : null;
+    const why = reviewed.degraded.slice("generate:".length);
     tried.push(topic.opportunityId); rowless += "cents" in outcome ? (outcome.cents ?? 0) : 0;
-    trail.push(`${topic.opportunityId}=${draftId === null ? why.replaceAll(",", "+") : `${await step(named("stop"), () => stopPage(draftId, why))};draft:${draftId}`}`);
+    trail.push(`${topic.opportunityId}=${draftId === null ? why.replaceAll(",", "+") : `${await stop(why)};draft:${draftId}`}`);
     if (!(await step(named("room"), async () => (await ceiling()) === "" && roomForTopic(a.siteId, a.publishDate, rowless)))) return ended("generate:no_room");
   }
 }
@@ -372,27 +375,22 @@ export async function missedDays<T extends { readonly siteId: string; readonly p
   return missed(days);
 }
 
-/** Drafts in `generating` on these sites that no run is still writing: the customer's restart, or an interrupted run's row — one a site. */
-export async function restartedDrafts(
-  siteIds: readonly string[],
-  now: Date
-): Promise<readonly { readonly draftId: string; readonly siteId: string }[]> {
-  const { restartedDrafts: restarted } = await import("@/lib/generate");
-  return restarted(siteIds, now);
+/** The rows on these sites no run will finish: a write cut off, or one an earlier build left stopped. */
+export async function leftPages(siteIds: readonly string[], now: Date): Promise<readonly LeftPage[]> {
+  return (await import("@/lib/generate")).leftPages(siteIds, now);
 }
 
-/** The customer's Regenerate, carried out by the draft tick (#788): the page is written again for its own date, and a
- *  passing one enters review exactly as the evening's does. */
-export async function regenerateDraft(a: { readonly siteId: string; readonly draftId: string; readonly now: Date }): Promise<EngineResult> {
-  const { regenerateRestarted } = await import("@/lib/generate");
-  return reviewWritten(await regenerateRestarted({ siteId: a.siteId, draftId: a.draftId, now: a.now }), { now: a.now });
+/** Ends one of them at 0¢. */
+export async function stopLeftPage(page: LeftPage, now: Date): Promise<EngineResult> {
+  await (await import("@/lib/generate")).stopLeftPage(page, now);
+  return { done: true };
 }
 
 async function reviewWritten(outcome: DayPageOutcome, a: { now: Date; clock?: Date | undefined; further?: number | undefined }): Promise<EngineResult> {
   // A page its write step had no room to fix takes its one fix call here, in this step's own time, before review.
   if (!outcome.ok && outcome.because === "fix_owed") return reviewWritten(await (await import("@/lib/generate/fix-step")).fixOwedPage({ draftId: outcome.draftId, now: a.now, further: a.further }), a);
   // Issue 1536: a step names itself, and a short pack what it lacked, so the day's kept reason says which stage left it without a page.
-  if (!outcome.ok) return { degraded: outcome.because === "step_failed" || outcome.because === "no_own_facts" ? `generate:${outcome.because}:${outcome.step}` : `generate:${(outcome.because === "rules" ? outcome.stop : undefined) ?? outcome.because}` };
+  if (!outcome.ok) return { degraded: outcome.because === "step_failed" ? `generate:${outcome.because}:${outcome.step}` : `generate:${(outcome.because === "rules" ? outcome.stop : undefined) ?? outcome.because}` };
   const { enterReview } = await import("@/lib/publish/attempt/window");
   const entry = await enterReview({ draftId: outcome.draftId, at: a.clock ?? a.now });
   if (entry.kind === "not_entered") return { degraded: `review:${entry.reason}` };
@@ -402,12 +400,8 @@ async function reviewWritten(outcome: DayPageOutcome, a: { now: Date; clock?: Da
 
 // ── Publishing — BP-015, built (issue #173)
 //
-// One call into `src/lib/publish/attempt/deliver.ts`, which owns the edge,
-// and one obligation the leaf cannot discharge itself, since `src/lib/**`
-// may not import `src/jobs/**`: asking for the +24h check. It is asked on
-// every delivery that has an address, the fact `verify_due_at` is written
-// from (BP-049). A lost send or run is caught by `runDueChecks` each hour,
-// and the recorded outcome keeps it to one check.
+// One call into `src/lib/publish/attempt/deliver.ts`, which owns the edge.
+// The delivery writes `verify_due_at`, which `runDueChecks` reads each hour.
 //
 // **Neither a hold nor a failure throws.** A held page is §9 working — the switch is off, a ceiling is reached, the
 // claim needs re-checking — and the page keeps its state and resumes in the order it was held. A failure has already
@@ -425,10 +419,6 @@ export async function publishApproved(a: { readonly draftId: string; readonly de
   if (outcome.kind === "taken") return { done: true, instead: "taken" };
   if (outcome.kind === "failed") return { degraded: `publish:${outcome.reason}` };
 
-  if (outcome.verifyDue) {
-    const { sendJobEvent } = await import("./client");
-    await sendJobEvent("publish/verify", { publicationId: outcome.publicationId });
-  }
   return { done: true };
 }
 
@@ -503,13 +493,10 @@ export async function retireUpdates(now: Date): Promise<{ readonly retired: numb
   }
 }
 
-/** Runs the three oldest checks 30 minutes past due, so an outage costs an hour, not another 24 h sleep; the margin
- *  leaves a run waking at its due moment unraced, and a failure here never stops the hour's publishing. */
-export async function runDueChecks(now: Date): Promise<void> {
+/** Runs every live check that is due; one that throws records nothing, so its row stays due for the next tick. */
+export async function runDueChecks(now: Date): Promise<readonly FanOutResult<EngineResult>[]> {
   const { dueNow } = await import("@/lib/publish/verify/due");
-  for (const publicationId of await dueNow(3, new Date(now.getTime() - 1_800_000)).catch(() => [])) {
-    await verifyLive({ publicationId }).catch((error: unknown) => console.log(JSON.stringify({ event: "verify_request_failed", error: error instanceof Error ? error.name : "unknown" })));
-  }
+  return fanOut(await dueNow(now), (publicationId) => verifyLive({ publicationId }));
 }
 
 export async function duePublishRetries(now: Date): Promise<readonly { readonly draftId: string; readonly destinationId: string }[]> {
