@@ -15,7 +15,7 @@ export const REMINDER_OFFSETS_H = SETUP_REMINDER_OFFSETS_H;
 
 export { SETUP_LANDING_PATH };
 
-/** One sign-in link through the port the sign-in mail uses (`src/lib/account/provisioning/sign-in-link.ts`), or `null`, which is no send.
+/** One sign-in link from the identity module, or `null`, which is no send.
  *  Every landing it asks for is one the redeem route allows. */
 export type SignInLinkIssuer = (a: {
   userId: string;
@@ -25,7 +25,7 @@ export type SignInLinkIssuer = (a: {
 
 const identityIssuer: SignInLinkIssuer = async (a) => {
   // Lazy: this module rides `src/jobs/engine.ts`'s static imports, and identity pulls Supabase Auth.
-  const { signInLinkTo } = await import("@/lib/account/identity/wire");
+  const { signInLinkTo } = await import("@/lib/account/identity/links");
   return signInLinkTo({ userId: a.userId, to: a.email, landsOn: a.landsOn, reuseMin: MAILED_LINK_REUSE_MIN });
 };
 

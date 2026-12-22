@@ -127,14 +127,10 @@ export const MAIL_COPY = Object.freeze({
   "mail.magicLink.paid.heading": "You’re In",
   "mail.magicLink.paid.line": "Two quick checks and one line to paste. Then we do the rest.",
 
-  // The 15-minute chase (REQ-024 c5): the payment succeeded, and either a
-  // working link or a written statement that the account is not open yet.
-  // Two bodies, not one with a conditional: "here is your way in" and "we
-  // are still opening it" are two different things to say.
+  // The 15-minute chase (REQ-024 c5): the payment succeeded, and here is a working link.
   "mail.account.chase.subject": "Payment received",
   "mail.account.chase.preheader": "Your payment went through.",
   "mail.account.chase.link_ready": "Your payment went through and your account is open. Sign in below.",
-  "mail.account.chase.not_open_yet": "Your payment went through, and we're opening your account now. A sign-in link follows soon, and nothing more is charged.",
 
   // The second-purchase mail (REQ-024 c3): what a founder whose second
   // purchase was charged is told.

@@ -54,6 +54,7 @@ describe("a subscription event with no handler registered still reaches billing"
     state.users.push(
       account({
         id: "u1",
+        plan_status: "past_due",
         paid_through: NOW.toISOString(),
         stripe_customer_id: "cus_u1",
         stripe_subscription_id: "sub_1",
@@ -64,16 +65,20 @@ describe("a subscription event with no handler registered still reaches billing"
 
     vendor.event = {
       id: "evt_live",
-      type: "customer.subscription.updated",
+      type: "invoice.paid",
       data: {
-        object: subscriptionDouble({ id: "sub_1", customer: "cus_u1", periodEnd }),
+        object: {
+          lines: { data: [{ period: { end: periodEnd.getTime() / 1000 } }] },
+          parent: { type: "subscription_details", subscription_details: { subscription: subscriptionDouble({ id: "sub_1", customer: "cus_u1", periodEnd }) } },
+        },
       },
     };
+    vendor.subscriptions.set("sub_1", subscriptionDouble({ id: "sub_1", customer: "cus_u1", periodEnd }));
 
     const result = await handleStripeWebhook(Buffer.from("{}"), "sig");
     expect(result).toEqual({
       handled: true,
-      event: "customer.subscription.updated",
+      event: "invoice.paid",
       route: "subscription",
     });
     expect(storedUser(state).paid_through).toBe(periodEnd.toISOString());

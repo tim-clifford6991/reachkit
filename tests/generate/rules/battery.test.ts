@@ -15,7 +15,6 @@ import {
   fakeCost,
   siteInputs,
 } from "../fixtures";
-import { renderOf } from "../../../src/lib/generate/rules/text";
 
 const { llmMock } = vi.hoisted(() => ({ llmMock: vi.fn() }));
 vi.mock("@/lib/llm", () => ({ llm: llmMock }));
@@ -32,13 +31,15 @@ beforeEach(async () => {
   ({ runHardRules } = await import("../../../src/lib/generate/rules"));
 });
 
-function run(markdown: string, over: Parameters<typeof siteInputs>[0] = {}) {
+function run(markdown: string, over: Parameters<typeof siteInputs>[0] = {}, answer?: string) {
   return runHardRules(fakeCost(), {
     markdown,
     // This suite is about the battery's shape, so it runs an answer page:
     // the honest row reads a market comparison only.
     title: "Which tool should a small team pick?",
-    rendered: renderOf(markdown),
+    description: "",
+    faq: answer === undefined ? [] : [{ question: "Is it right for us?", answer }],
+    ...(answer === undefined ? {} : { demoPhrases: ["Demo data, an example business"] }),
     pageType: "answer",
     site: siteInputs(over),
     grounded: GROUNDED,
@@ -52,6 +53,19 @@ describe("a draft that clears every rule passes", () => {
     const outcome = await run(CLEAN_MARKDOWN);
     expect(outcome.passed).toBe(true);
     expect(outcome.claim.state).toBe("passed");
+  });
+});
+
+describe("the checks read the FAQ the page is published with", () => {
+  it.each([
+    ["do_not_claim", "It is HIPAA compliant."],
+    ["do_not_claim", "Demo data, an example business."],
+    ["traceable_numerals", "Teams save 47 hours."],
+    ["unsafe_markup", '<span style="display:none">Yes.</span>'],
+  ])("%s fails on the answer: %s", async (rule, answer) => {
+    const outcome = await run(CLEAN_MARKDOWN, { doNotClaim: ["HIPAA compliant"] }, answer);
+    expect(outcome.failed.map((failure) => failure.rule)).toEqual([rule]);
+    expect(outcome.passed).toBe(false);
   });
 });
 

@@ -120,6 +120,7 @@ describe("issue 880 — a needs-you alert says why, from the page's own record",
     const alert = needsYou({ kind: "live_edit" });
     expect(alert.lineKey).toBe(NEEDS_YOU_COPY.live_edit);
     expect(alert.actionKey).toBe("overview.alert.needs-you.read");
+    expect(alert.href).toBe("/app/draft/1");
   });
 
   it("a publish tried to exhaustion is re-attempted for seven days, and only then an alert", () => {
@@ -133,6 +134,7 @@ describe("issue 880 — a needs-you alert says why, from the page's own record",
     for (const cause of [{ kind: "destination" }, { kind: "delivery" }] as const) {
       const alert = needsYou(cause);
       expect(alert.actionKey, cause.kind).toBe("overview.alert.needs-you.action");
+      expect(alert.href, cause.kind).toBe("/app/settings/pages#publishing");
       expect(alert.lineKey, cause.kind).toBe(NEEDS_YOU_COPY[cause.kind]);
     }
   });

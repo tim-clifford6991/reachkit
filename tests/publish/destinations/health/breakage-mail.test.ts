@@ -30,8 +30,7 @@ vi.mock("@/lib/mail/send", () => ({
 import { DESTINATION_BREAKAGE_MAIL_DELAY_H, MAIL_MAX_TRIES } from "@/lib/config/constants";
 import { owedMails, sendOwedMail } from "@/lib/mail/unsent";
 import { setIdentityAuth } from "@/lib/account/identity/auth";
-import { unwireSignInLinkIssuer } from "@/lib/account/identity/wire";
-import { registerSignInLinkIssuer, type IssuedLink } from "@/lib/account/provisioning/sign-in-link";
+import { issuingLinks, resetLinks } from "../../../account/identity/issuing";
 import { addAuthUser, fakeIdentityAuth, newFakeAuth, type FakeAuthState } from "../../../account/identity/fake-auth";
 import { breakageMailDue, sendBreakageMail } from "@/lib/publish/destinations/health";
 
@@ -339,36 +338,23 @@ describe("a destination that never worked raises no breakage, at any age", () =>
 });
 
 describe("the mail's action signs in and lands on Settings › Pages", () => {
-  const ISSUED = "https://app.example.test/auth/confirm?token_hash=abc&type=magiclink";
-  const asked: { userId: string; to: string }[] = [];
-
-  afterEach(() => {
-    unwireSignInLinkIssuer();
-    asked.length = 0;
-  });
-
-  function issuing(link: IssuedLink): void {
-    registerSignInLinkIssuer(async (a) => {
-      asked.push({ userId: a.userId, to: a.to });
-      return link;
-    });
-  }
+  afterEach(resetLinks);
 
   it("the href is the issuer's link for the owner, asking for /app/settings/pages", async () => {
     seed();
-    issuing({ issued: true, url: ISSUED, expiresAt: NOW });
+    const asked: string[] = [];
+    issuingLinks(() => "user-1", (email) => asked.push(email));
     expect((await sendBreakageMail("site-1", NOW)).sent).toBe(true);
-    expect(asked).toEqual([{ userId: "user-1", to: "dana@example.com" }]);
+    expect(asked).toEqual(["dana@example.com"]);
     const action = mail.sent[0]!.blocks.find((b) => (b as { block: string }).block === "action") as { href: string };
     const href = new URL(action.href);
     expect(href.searchParams.get("next")).toBe("/app/settings/pages");
-    href.searchParams.delete("next");
-    expect(href.toString()).toBe(ISSUED);
+    expect(href.searchParams.get("token_hash")).toBe("tok");
   });
 
   it("no link issued, no mail: the guard stays clear so the next daily run asks again", async () => {
     seed();
-    issuing({ issued: false, reason: "vendor" });
+    issuingLinks(() => null);
     expect(await sendBreakageMail("site-1", NOW)).toMatchObject({ sent: false, reason: "no-link" });
     expect(mail.sent).toHaveLength(0);
     expect(db.rows("destinations")[0]!.broken_mail_sent_at).toBeNull();

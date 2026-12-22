@@ -120,7 +120,7 @@ describe("a first renewal with no page live is never refunded by itself", () => 
     const event = {
       id: `evt_paid_${id}`,
       type: "invoice.paid",
-      data: { object: { ...invoice, parent: { type: "subscription_details", subscription_details: { subscription: `sub_${id}` } } } },
+      data: { object: { ...invoice, lines: { data: [{ period: { end: nextEnd.getTime() / 1000 } }] }, parent: { type: "subscription_details", subscription_details: { subscription: `sub_${id}` } } } },
     };
 
     expect(await deliver(event)).toBe(200);

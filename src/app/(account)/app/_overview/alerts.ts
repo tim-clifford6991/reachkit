@@ -257,13 +257,9 @@ export function readAlerts(
       item.kind === "pending_veto" && left === undefined
         ? PENDING_NO_WINDOW_KEY
         : (needsYouLine(cause) ?? copyKeys.lineKey);
-    // The control: reconnecting is for a page waiting on delivery. Every
-    // other cause is read and acted on where the page is — which is where
-    // the alert already points.
-    const actionKey =
-      item.kind === "needs_you" && !waitsOnDestination(cause)
-        ? NEEDS_YOU_READ_ACTION_KEY
-        : copyKeys.actionKey;
+    // A page waiting on delivery is fixed in Settings › Pages; every other cause is acted on where the page is.
+    const inSettings = item.kind === "needs_you" && waitsOnDestination(cause);
+    const actionKey = item.kind === "needs_you" && !inSettings ? NEEDS_YOU_READ_ACTION_KEY : copyKeys.actionKey;
     return {
       kind: item.kind,
       key: copyKeys.key,
@@ -271,7 +267,7 @@ export function readAlerts(
       lineKey,
       vars: { title: item.title },
       ...(left === undefined ? {} : { timeLeft: left }),
-      href: item.href,
+      href: inSettings ? "/app/settings/pages#publishing" : item.href,
     };
   });
 
