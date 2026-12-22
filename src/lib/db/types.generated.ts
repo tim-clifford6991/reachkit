@@ -1947,6 +1947,10 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      publish_delivered: {
+        Args: { p_id: string; p_replaced: string[]; p_row: Json }
+        Returns: undefined
+      }
       publish_transition: {
         Args: {
           p_draft_id: string

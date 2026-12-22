@@ -10,6 +10,7 @@ import { publishDb } from "../db";
 import { adapterFor as defaultAdapterFor, withConfig } from "../destinations";
 import { NoConfigError } from "../destinations/config";
 import { hostedAddressesNow, storedAddressesNow } from "../destinations/hosted/store";
+import { slugOf } from "../destinations/hosted/moved";
 import type { GuardDeps } from "../machine";
 import { transition } from "../machine";
 import type {
@@ -121,10 +122,16 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
 
   const publishedAt = at;
   const liveUrl = result.liveUrl ?? null;
-  const recorded = await publishDb()
-    .from<{ id: string }>("publications")
-    .update({
+  // A metadata fix is not a version of the page's content, so it replaces none.
+  const replaced = liveUrl === null || page.metadataOnly !== undefined ? [] : await versionsReplaced(claimed.publicationId, a.destination, liveUrl);
+  // One write: this version delivered, and the versions it replaces stop being live at its moment (no row deleted).
+  const recorded = await publishDb().rpc<null>("publish_delivered", {
+    p_id: claimed.publicationId,
+    p_replaced: replaced.map((row) => row.id),
+    p_row: {
       delivery_state: "delivered",
+      // The address's Google reading is the new version's until the next weekly pass reads it.
+      ...(replaced[0]?.search_reading == null ? {} : { search_reading: replaced[0].search_reading }),
       published_at: publishedAt.toISOString(),
       live_url: liveUrl,
       remote_id: result.remoteId ?? null,
@@ -139,8 +146,8 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
         liveUrl === null
           ? null
           : new Date(publishedAt.getTime() + PUBLISH_VERIFY_DELAY_H * 3600_000).toISOString(),
-    })
-    .eq("id", claimed.publicationId);
+    },
+  });
   // Never published without its address and remote id: a retryable failure, and the retry's idempotency key reconciles.
   if (recorded.error !== null) return failWith(a, claimed.publicationId, claimed.attemptNo, "network", at);
 
@@ -224,6 +231,22 @@ async function failWith(
   });
 
   return { ok: false, reason, retryable: isRetryable(reason), attemptNo };
+}
+
+/** The other live versions of this site and destination at `liveUrl`'s slug, newest first: the edge serves by slug. */
+async function versionsReplaced(publicationId: string, destination: DestinationKind, liveUrl: string): Promise<{ id: string; search_reading: unknown }[]> {
+  const own = await readOutcome(publicationId);
+  if (own === null) return [];
+  const { data } = await publishDb()
+    .from<{ id: string; live_url: string | null; search_reading: unknown }>("publications")
+    .select("id, live_url, search_reading")
+    .eq("site_id", own.site_id)
+    .eq("destination", destination)
+    .neq("id", publicationId)
+    .not("published_at", "is", null)
+    .is("unpublished_at", null)
+    .order("published_at", { ascending: false });
+  return (data ?? []).filter((row) => row.live_url !== null && slugOf(row.live_url) === slugOf(liveUrl));
 }
 
 interface OutcomeRow {
