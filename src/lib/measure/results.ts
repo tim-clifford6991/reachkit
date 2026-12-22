@@ -1,6 +1,6 @@
 // SPEC §4 *Overview's four tiles* — each tile's figure, what its one line says
-// and its 6-week series where it has one, from stored rows. Overview's tiles and the Monday
-// mail's results both read it. Pure; a week no healthy pass read is a gap, never 0.
+// and its 6-week series, from stored rows. Overview's tiles and the Monday
+// mail's results both read it. Pure; a week with no reading is drawn at 0 and marked unread.
 import { ANSWER_RATE_WEEKS, PROPERTY_NEW_D, TILE_WEEKS } from "@/lib/config/constants";
 import { googleStateOf } from "@/lib/measure/ladder";
 import { addressOf, FIRST_PAGE_PLACES, googleRead, linkedByIn, ownPlaceIn, searchRowsFor, type PlaceReport } from "@/lib/measure/page-reading";
@@ -72,6 +72,12 @@ export interface TileLists {
 /** On Google's times shown against last Monday's check, or a latest pass that could not be read. */
 export type TileChange = { kind: "up" | "down"; n: number } | { kind: "same" } | { kind: "unread" };
 
+/** One week of a tile's line; `read` tells a counted 0 from a week with no reading, which is drawn at 0. */
+export interface TileWeek {
+  value: number;
+  read: boolean;
+}
+
 export interface Tile {
   key: TileKey;
   /** `null` is not counted yet, drawn as a dash. */
@@ -96,10 +102,8 @@ export interface Tile {
   /** `pageAnswersOf`; absent before the first healthy pass read an answer. */
   mentioned?: { k: number; n: number };
   change: TileChange | null;
-  /** Oldest first; `null` is a week with no healthy pass, or on Visits and AI four weeks with no row. */
-  series: readonly (number | null)[] | null;
-  /** The line's second reading lands a week after the next check, since this Monday's 28 days hold no weekly row. */
-  later?: true;
+  /** `seriesOf`: every week of the window, oldest first. */
+  series: readonly TileWeek[];
 }
 
 /** The addresses Linked by AI counts over its weeks: `aiPagesFor` turns them into the rows every AI count is taken from. */
@@ -136,11 +140,11 @@ export function weeksBefore(week: string, k: number): string {
   return addDays(week, -7 * k);
 }
 
-/** A week's value over the window's weeks; a week no healthy pass read is a gap. */
-function seriesOf(passes: readonly TilePass[], week: string, value: (pass: TilePass) => number | null): (number | null)[] {
+/** Every tile's line: the window's Mondays before `week`, oldest first, then `now`; a week with no reading is an unread 0, so each line spans the whole window. */
+function seriesOf(week: string, now: number | null, at: (week: string) => number | null): TileWeek[] {
   return Array.from({ length: TILE_WEEKS }, (_, i) => {
-    const pass = passes.find((p) => p.weekStart === weeksBefore(week, TILE_WEEKS - 1 - i));
-    return pass?.healthy === true ? value(pass) : null;
+    const value = i === TILE_WEEKS - 1 ? now : at(weeksBefore(week, TILE_WEEKS - 1 - i));
+    return { value: value ?? 0, read: value !== null };
   });
 }
 
@@ -149,7 +153,7 @@ const standing = (pages: readonly TilePage[], at: number): TilePage[] => pages.f
 const keyOf = (page: TilePage): string => countedBy({ id: page.id, url: page.liveUrl });
 const addresses = (pages: readonly TilePage[]): number => new Set(pages.map(keyOf)).size;
 
-/** The pages standing at a pass that were on Google by then; `null` before any page's first count, so those weeks are gaps. */
+/** The pages standing at a pass that were on Google by then; `null` before any page's first count. */
 function onGoogleIn(pass: TilePass, pages: readonly TilePage[]): number | null {
   const at = Date.parse(pass.at);
   const since = pages.flatMap((page) => (page.onGoogle == null ? [] : [Date.parse(page.onGoogle)]));
@@ -271,22 +275,20 @@ export function tilesOf(a: {
   const live = a.lists.live;
   const latest = passes.at(-1);
 
-  // Every line is the tile's figure at each Monday's check, oldest first; the last point is the figure on the tile.
-  const mondays = Array.from({ length: TILE_WEEKS - 1 }, (_, i) => weeksBefore(a.week, TILE_WEEKS - 1 - i));
   const checkAt = (week: string): number => Date.parse(passes.find((pass) => pass.weekStart === week)?.at ?? `${week}T12:00:00Z`);
-  const lineOf = (n: number | null, at: (week: string) => number | null): (number | null)[] => [...mondays.map(at), n];
+  // A line ends on the tile's figure, or on `now` where it draws another count or outlives the figure.
+  const drawn = (tile: Omit<Tile, "series">, at: (week: string) => number | null, now = tile.n): Tile => ({ ...tile, series: seriesOf(a.week, now, at) });
 
   // An update is not a new page: an address is new once, on its first go-live.
   const born = new Map<string, number>();
   for (const page of a.pages) born.set(keyOf(page), Math.min(born.get(keyOf(page)) ?? Infinity, Date.parse(page.publishedAt)));
   const fresh = new Set(standing(a.pages, t).map(keyOf).filter((key) => born.get(key)! > t - WEEK_MS)).size;
-  const pages: Tile =
-    live === 0
-      ? { key: "pages", n: 0, of: { kind: "none" }, change: null, series: null }
-      : { key: "pages", n: live, of: { kind: "all" }, fresh, change: null, series: lineOf(live, (week) => addresses(standing(a.pages, checkAt(week)))) };
+  const pages = drawn(
+    live === 0 ? { key: "pages", n: 0, of: { kind: "none" }, change: null } : { key: "pages", n: live, of: { kind: "all" }, fresh, change: null },
+    (week) => addresses(standing(a.pages, checkAt(week))),
+  );
 
-  const none = (key: TileKey): Tile => ({ key, n: null, of: { kind: "none" }, change: null, series: null });
-  const due = (key: TileKey): Tile => ({ key, n: null, of: { kind: "due" }, change: null, series: null });
+  const none = (key: TileKey): Omit<Tile, "series"> => ({ key, n: null, of: { kind: "none" }, change: null });
 
   const v = a.visits;
   const g = a.lists.google;
@@ -301,34 +303,40 @@ export function tilesOf(a: {
   };
   const unread = latest?.healthy === false;
   // Without Search Console nothing counts how often a page is shown, so the line is the figure's own.
-  const googleSeries =
-    g.shown.kind === "shown" ? lineOf(unread ? null : g.shown.n, shownAt) : g.shown.kind === "no-console" ? seriesOf(passes, a.week, (pass) => (pass === latest ? g.on : onGoogleIn(pass, a.pages))) : null;
-  const shownBefore = g.shown.kind === "shown" ? googleSeries?.at(-2) : null;
-  const google: Tile =
+  const noConsole = g.shown.kind === "no-console";
+  const onGoogleAt = (week: string): number | null => {
+    const pass = passes.find((p) => p.weekStart === week && p.healthy);
+    return pass === undefined ? null : onGoogleIn(pass, a.pages);
+  };
+  // The stored week, never the drawn one: a week drawn at 0 for want of a reading is no fall or rise.
+  const shownBefore = shownAt(weeksBefore(a.week, 1));
+  const google = drawn(
     g.live === 0
-      ? none("google")
+      ? { ...none("google"), shown: g.shown }
       : g.unchecked === g.live
-        ? { ...due("google"), shown: g.shown }
+        ? { key: "google", n: null, of: { kind: "due" }, shown: g.shown, change: null }
         : {
             key: "google",
             n: g.on,
             of: { kind: "count", m: g.live, u: g.unchecked, ...(first === null ? {} : { first }) },
             shown: g.shown,
-            change: unread ? { kind: "unread" } : g.shown.kind === "shown" && shownBefore != null ? diff(g.shown.n, shownBefore) : null,
-            series: googleSeries,
-          };
+            change: unread ? { kind: "unread" } : g.shown.kind === "shown" && shownBefore !== null ? diff(g.shown.n, shownBefore) : null,
+          },
+    noConsole ? onGoogleAt : shownAt,
+    unread ? null : g.shown.kind === "shown" ? g.shown.n : noConsole && g.unchecked < g.live ? g.on : null,
+  );
 
-  // Visits and AI: a Monday's point is read from the weekly rows of the 28 days before it; four weeks with no row are a gap, never 0.
+  // Visits and AI: a Monday's point is read from the weekly rows of the 28 days before it; four weeks with no row are no reading.
   const rowsBefore = (week: string) => (v == null ? [] : v.byWeek.filter((row) => row.week >= weeksBefore(week, 4) && row.week < week));
   const visitsAt = (week: string): number | null => {
     const rows = rowsBefore(week);
     return rows.length === 0 ? null : rows.reduce((sum, row) => sum + row.visits, 0);
   };
-  const visits: Tile =
+  const visits = drawn(
     live === 0
       ? none("visits")
       : v == null
-        ? { key: "visits", n: null, of: { kind: "unread" }, change: null, series: null }
+        ? { key: "visits", n: null, of: { kind: "unread" }, change: null }
         : {
             key: "visits",
             n: v.n,
@@ -336,9 +344,11 @@ export function tilesOf(a: {
             fromGoogle: v.bySource.google,
             clicks: v.clicks,
             change: null,
-            series: lineOf(v.n, visitsAt),
-            ...(rowsBefore(a.week).length === 0 ? { later: true as const } : {}),
-          };
+          },
+    visitsAt,
+    // With no page live, visits already counted still stand; a 0 is not a count.
+    live === 0 ? v?.n || null : (v?.n ?? null),
+  );
 
   // Read by AI: the standing live pages an AI app fetched in 28 days.
   const aiAt = (week: string): number | null => {
@@ -348,7 +358,7 @@ export function tilesOf(a: {
   };
   const aiN = v == null ? null : addresses(standing(a.pages, t).filter((page) => v.aiRead.includes(page.id)));
   const answers = latest === undefined ? null : pageAnswersOf(passes, latest.weekStart, a.domain);
-  const ai: Tile =
+  const ai = drawn(
     live === 0
       ? none("ai")
       : {
@@ -357,9 +367,9 @@ export function tilesOf(a: {
           of: v == null ? { kind: "unread" } : { kind: "count", m: live },
           ...(answers === null ? {} : { mentioned: answers }),
           change: null,
-          series: aiN === null ? null : lineOf(aiN, aiAt),
-          ...(rowsBefore(a.week).length === 0 ? { later: true as const } : {}),
-        };
+        },
+    aiAt,
+  );
 
   return { week: a.week, tiles: [pages, google, ai, visits] };
 }

@@ -422,7 +422,6 @@ function arm(block: MailBlock): ReactNode {
           badge={block.badge === undefined ? null : copy(block.badge)}
           lang={block.lang ?? null}
           title={block.pageHref === undefined ? null : { text: block.pageTitle, href: safeHref(block.pageHref) }}
-          notes={(block.notes ?? []).map((note) => ({ heading: note.heading, lines: note.lines.map((line) => copy(line.text, line.vars)) }))}
         />
       );
     case "pill":

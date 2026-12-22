@@ -199,8 +199,7 @@ export async function composePreview(kind: PreviewKind): Promise<PreviewMail> {
         leadId: "00000000-0000-4000-8000-000000000000", email: "you@example.com", domain: "example.com",
         pageTitle: "How to choose onboarding software",
         markdown: "# How to choose onboarding software\n\nThe complete page, as written.\n\n## What to look for\n\nOne part.\n\n## Questions buyers ask\n\nAnother.",
-        section: { opportunityId: "preview", title: { source: "model", text: "How to choose onboarding software" }, slug: { source: "model", text: "onboarding-software" }, target: { keyword: "best onboarding tools", volume: 2400 }, beats: "rival.example", format: "comparison_page", totalPages: 14,
-          built: [{ heading: "What to look for", from: ["https://example.com/pricing", "https://example.com/features"] }, { heading: "Questions buyers ask", from: [] }], counts: { pagesRead: 23, searchesChecked: 12, factsUsed: 18 } },
+        section: { opportunityId: "preview", title: { source: "model", text: "How to choose onboarding software" }, slug: { source: "model", text: "onboarding-software" }, target: { keyword: "best onboarding tools", volume: 2400 }, beats: "rival.example", format: "comparison_page", totalPages: 14, counts: { pagesRead: 23 } },
         pagesFound: 14,
       });
       return composeMail({
@@ -271,8 +270,8 @@ const DID_PAGES = ["water heater repair austin", "drain cleaning cost austin", "
 }));
 const DUE = "2026-10-26";
 /** Visits over its 28-day window, as a hosted site's real send carries it beside the other three. */
-const visits = (n: number | null): Tile => (n === null ? { key: "visits", n, of: { kind: "unread" }, change: null, series: null } : { key: "visits", n, of: { kind: "window", since: null }, fromGoogle: Math.round(n / 2), clicks: 3, change: null, series: null });
-const tile = (key: Tile["key"], n: number | null, m: number | null, more: Partial<Tile> = {}): Tile => ({ key, n, of: m === null ? { kind: "due" } : key === "pages" ? { kind: "all" } : { kind: "count", m }, change: null, series: null, ...more });
+const visits = (n: number | null): Tile => (n === null ? { key: "visits", n, of: { kind: "unread" }, change: null, series: [] } : { key: "visits", n, of: { kind: "window", since: null }, fromGoogle: Math.round(n / 2), clicks: 3, change: null, series: [] });
+const tile = (key: Tile["key"], n: number | null, m: number | null, more: Partial<Tile> = {}): Tile => ({ key, n, of: m === null ? { kind: "due" } : key === "pages" ? { kind: "all" } : { kind: "count", m }, change: null, series: [], ...more });
 const shown = (n: number, change: Tile["change"]): Partial<Tile> => ({ shown: { kind: "shown", n }, change });
 
 /** The four weeks `mail:samples` renders (SPEC §8): every tile rose; only a page did; a hard week with a fall and a
