@@ -25,7 +25,7 @@ const HELP_MAILTO = "mailto:hello@reachkit.app";
 async function changeEmail(form: FormData, w: AccountWords): Promise<DialogAnswer> {
   const state = await beginEmailChangeAction(EMAIL_CHANGE_INITIAL, form);
   const refusal = refusalKeyOf(state);
-  return refusal === null ? { ok: true } : { ok: false, line: w[refusal] };
+  return refusal === null ? { ok: true, said: w["settings.account.email-sent"] } : { ok: false, line: w[refusal] };
 }
 
 export function AccountPanel(p: { account: SettingsModel["account"]; pages: number; blog: string | null; words: AccountWords }): React.JSX.Element | null {
@@ -35,7 +35,7 @@ export function AccountPanel(p: { account: SettingsModel["account"]; pages: numb
   if (!useWritable()) return null;
   const pending = p.account.pending;
   const name = p.account.name ?? "";
-  // The first note belongs under the address; the rest say where the change does not reach, so they sit in its dialog.
+  // The first note belongs under the address; the rest say what the change moves with it, so they sit in its dialog.
   const [signIn, ...elsewhere] = p.account.noteKeys.map((key) => w[key]);
   // Split around the moment so it alone is mono.
   const [beforeAt = "", afterAt = ""] = pending === null ? [] : fill(w["settings.account.email-pending-expires"], { at: "\u0000" }).split("\u0000");

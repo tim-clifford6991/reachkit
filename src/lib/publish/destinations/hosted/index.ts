@@ -1,7 +1,7 @@
 // BUILD §9 — the hosted destination adapter: `content.{customer-domain}` by CNAME to the edge route
 // `src/app/(hosted)/**`, which serves pages by Host header.
 // It writes no external system: the page is the `publications` row, whose unique index is the at-most-once guarantee
-// (ADR-080), and no byte leaves the process. `deliver` composes the address and clears the cache tags.
+// (ADR-080), and no byte leaves the process. `deliver` composes the address; `publish()` clears the cache.
 // `madeLive` follows the delivery's own success, never `servesPublicly` or `kind`.
 import type {
   DeliveryResult,
@@ -87,9 +87,6 @@ export const HOSTED_ADAPTER: DestinationAdapter = Object.freeze({
     if (page.metadataOnly !== undefined) {
       return { ok: false, madeLive: false, reason: "destination_rejected" };
     }
-
-    // Immediately, never on a TTL: the next request answers with this page.
-    invalidateHosted({ siteId: site.siteId });
 
     return {
       ok: true,
