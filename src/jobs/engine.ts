@@ -274,7 +274,7 @@ export async function sendOwnerDigest(day: string): Promise<EngineResult> {
 
 // ── The re-score — issues 1433 and 1481, built.
 //
-// A `rescore_runs` row asks for one, or production's tick asks itself at a new
+// A `rescore_runs` row asks for one, or production's run asks itself at a new
 // derivation; `src/lib/scan/rescore-run.ts` answers it. Imported at the call: it reaches `@/lib/db`.
 
 import type { RescoreRequest } from "@/lib/scan/rescore-run";

@@ -20,7 +20,7 @@
 // the kill switch, which a job that publishes may not be.
 //
 // `scan/rescore` is the ninth (issue 1433): the re-score of every stored
-// scan runs where the data is, asked for with a `rescore_runs` row.
+// scan runs where the data is, on the event the deployer sends.
 //
 // `scan/finish-reads` is the tenth (issue 1440): a free pass that stored a
 // report with searches it chose and did not read sends it, and it reads
@@ -41,7 +41,7 @@ export type JobId =
   | "lead/nurture" // hourly tick; the free first page, then each nurture mail when it is due
   | "account/maintenance" // every MAINTENANCE_TICK_MINUTES; the obligations due at any minute
   | "account/daily" // once a UTC day; the obligations due once a day
-  | "scan/rescore" // hourly tick; scores stored scans again after a deploy or on request
+  | "scan/rescore" // sent once a production deploy is live, or by hand; scores stored scans again
   | "scan/finish-reads" // sent by a free pass that left searches unread (issue 1440)
   | "lead/first-page"; // sent by a captured lead
 
@@ -65,7 +65,7 @@ export const JOB_IDS = Object.freeze([
  *  clock-triggered jobs have none. */
 export type JobEvent = Extract<
   JobId,
-  "publish/execute" | "lead/nurture" | "scan/finish-reads" | "lead/first-page"
+  "publish/execute" | "lead/nurture" | "scan/rescore" | "scan/finish-reads" | "lead/first-page"
 >;
 
 /** A trigger, stated without the platform's vocabulary. */

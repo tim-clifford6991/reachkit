@@ -39,6 +39,6 @@ export async function recordRerun(a: { siteId: string; weekStart: string; key: s
   }
   const read = !a.outcome.ran ? a.outcome.because : a.outcome.status === "failed" ? (a.outcome.because ?? "failed") : a.outcome.status;
   const hot = await import("@/lib/hot/offer"), outcome = read === "done" && (await hot.topicUnstored(a.siteId, scanId)) ? hot.HOT_FAILED : read;
-  await recordOpsEvent("weekly_rerun", JSON.stringify({ key: a.key, weekStart: a.weekStart, scanId, cents, outcome }), a.weekStart, a.siteId);
+  await recordOpsEvent("weekly_rerun", { key: a.key, weekStart: a.weekStart, scanId, cents, outcome }, a.weekStart, a.siteId);
   return null;
 }

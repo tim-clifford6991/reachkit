@@ -533,7 +533,7 @@ export async function llm<T>(
   }
 ): Promise<Measured<T>> {
   const at = new Date();
-  const binding = tierBinding(call.tier);
+  const binding = tierBinding(call.tier, call.site);
   const prompt = promptOf(call.input, call.locale, call.instructions);
   const inputText = call.instructions === undefined ? prompt.user : `${prompt.system}\n${prompt.user}`;
   const maxOutputTokens = INFERENCE_MAX_OUTPUT_TOKENS[call.site];
