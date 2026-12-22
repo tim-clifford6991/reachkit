@@ -222,7 +222,7 @@ export const VERIFY = Object.freeze({
    *  needs more is reported as unread for that one page. */
   sitemapMaxDocuments: 5,
 } as const);
-/** BUILD §11: `publish/verify` runs "+24h" after a publish. Its own number:
+/** A published page's live check falls due this long after the publish. Its own number:
  *  no other 24-hour window moves with it. */
 export const PUBLISH_VERIFY_DELAY_H = 24 as const;            // BUILD §11
 

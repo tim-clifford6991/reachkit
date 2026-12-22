@@ -57,7 +57,7 @@ export async function endSubscriptionNow(
   // An account with no subscription still has its gate closed: there is
   // nothing at the vendor to stop, and paid access is what criterion 6 ends.
   const written = await store.writeSubscriptionFacts(userId, {
-    stripe_subscription_id: account.stripe_subscription_id ?? "",
+    stripe_subscription_id: null,
     paid_through: at,
     plan_status: "canceled",
     eventId: null,

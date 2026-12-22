@@ -45,7 +45,7 @@ function untyped(): MinimalClient {
 /** The site's zone, else UTC: a missing setting must not withhold the mail. */
 const FALLBACK_ZONE = "UTC";
 
-/** Sends the `published` mail for one publication, from the `publish/verify` job right after the check, in every arm. */
+/** Sends the `published` mail for one publication, from the hourly publish tick right after the check, in every arm. */
 export async function sendPublishedMail(publicationId: string): Promise<PublishedTellingOutcome> {
   const telling = await tellingFor(publicationId);
   if (telling === null) return { sent: false, reason: "no-check-recorded" };

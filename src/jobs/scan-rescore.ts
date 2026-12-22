@@ -23,14 +23,12 @@
 // (SPEC §7, `src/lib/scan/replan.ts`), after a dry run it logs; a held week is `replan-held`, a week with no day `replan-empty`, each on the tick that claims it. After it, once per
 // standard deploy, it sets aside each waiting draft below the standard, so the draft tick writes its date again.
 import { activeSites, answerRescore, claimRescore, rescoreDue } from "@/jobs/engine";
+import { CRONS } from "./schedule";
 import type { JobDefinition, JobInput, Outcome } from "./types";
-
-// Hourly at :07, off :00–:02 and every other job's minute; a re-score after a deploy starts within the hour.
-export const RESCORE_TICK_CRON = "7 * * * *";
 
 export const scanRescore: JobDefinition = {
   id: "scan/rescore",
-  trigger: { kind: "cron", cron: RESCORE_TICK_CRON },
+  trigger: { kind: "cron", cron: CRONS["scan/rescore"] },
   idempotencyKey: [],
   // One tick at a time, so two cannot re-commit one site's week together.
   concurrency: [{ limit: 1 }],

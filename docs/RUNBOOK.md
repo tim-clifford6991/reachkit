@@ -196,15 +196,14 @@ Production and preview (dev) each have their own root. Rotate **one target at a 
 
 ## 4. The jobs
 
-Eleven, closed. The registry is `src/jobs/index.ts` and it is a frozen array — a definition that is
+Ten, closed. The registry is `src/jobs/index.ts` and it is a frozen array — a definition that is
 not in it is unreachable over HTTP. `src/jobs/client.ts` is the only file that names the platform.
 
 | Job | Trigger | Does | In the kill switch |
 |---|---|---|---|
 | `draft/generate` | cron `3 * * * *` | next opportunity → pipeline → `in_review`, veto clock starts, daily mail. The tick is hourly; a site's page for a date is written in the hour whose start plus its veto window is at, or less than an hour before, that date's publish time in the site's zone (#1337). The tick sends each due site as `draft/generate/subject`, keyed `draft:{site}:{date}` (a day asked again while its research is queued adds `:pending:{hour}`), to its own run (`draft-generate-subject`): one per site, five at once, ten starts a minute; steps `notice`, `select`, `write`, `review`. A day owed with nothing recorded in `draft_days` is sent on the next tick while its window is open | ● |
 | `publish/execute` | event `publish/execute` | state machine → destination | ● |
-| `publish/verify` | event `publish/verify`, +24h | liveness checks on a published page | |
-| `publish/retry` | cron `0 * * * *` | claims failed pages whose retry moment has come round | ● |
+| `publish/retry` | cron `0 * * * *` | claims failed pages whose retry moment has come round, then runs the live check of every page published at least 24 hours ago with none recorded; under the switch a due check waits for the first tick after the release | ● |
 | `weekly/refresh` | cron `41 * * * *` | weekly scan per active site, gated on that site's local Monday. The tick's step is `due`; each due site is sent as `weekly/refresh/subject`, keyed `weekly:{site}:{week}:{hour}` (the tick's UTC hour, so a released week is taken again on the next tick), to its own run; an hour with no site due enters no step, (`weekly-refresh-subject`, bounded as the draft one), whose steps include up to three `late-answers-…` (free reads of queued answers, #1160), `search-…` and, last, `mail-owed-…`. The same tick sends each measured week with no Monday mail as its own run, keyed `monday-mail:{scan}:{hour}`, step `tell-…`; an `ops_events` row of kind `monday_mail`, code the scan id, reads `owed`, `asked` or why it was not sent | (stopped inside the run, not by the runner) |
 | `lead/nurture` | cron `26 * * * *` | retries the free first pages still owed, then advances sequences over `next_touch_at` | |
 | `account/maintenance` | cron `*/15 * * * *` | what falls due at any minute: sign-in chase, payment with no account, hosting-end notice, purge, setup reminder, stuck free scan, cancellation mail, owed mails, destination health, and a cached report at its age or price boundary. Step `due` asks for all of them; each with something due then runs in its own step (`purge`, `owed-mails`, …), retried alone. One step of the job at a time, across ticks | |
@@ -213,9 +212,9 @@ not in it is unreachable over HTTP. `src/jobs/client.ts` is the only file that n
 | `scan/finish-reads` | event `scan/finish-reads` | sent by a free pass that stored a report with searches it chose and did not read (issue 1440): reads only those, once, inside the free cap the pass already spent from, and rewrites the report through `rescore_scan`. Step: `finish`; `degraded` where a search failed again, `skipped` / `no-subject` where the report has nothing left to finish. Log line `finish_reads` | ● |
 | `lead/first-page` | event `lead/first-page` | sent by `captureLead` after the insert: writes and mails that lead's free page in step `deliver`; `degraded` where nothing arrived yet, and the `lead/nurture` tick retries it. Five at once, ten starts a minute | ● |
 
-Five ids are sendable events (`src/jobs/types.ts`, `JobEvent`):
-`publish/execute`, `publish/verify`, `lead/nurture`, `scan/finish-reads`, `lead/first-page`. The other clock-triggered jobs have no event;
-two of them send `…/subject` events to their own per-site runs, so thirteen functions are synced.
+Four ids are sendable events (`src/jobs/types.ts`, `JobEvent`):
+`publish/execute`, `lead/nurture`, `scan/finish-reads`, `lead/first-page`. The other clock-triggered jobs have no event;
+two of them send `…/subject` events to their own per-site runs, so twelve functions are synced.
 Every mail carries `Idempotency-Key: {kind}:{digest of the mail}:{UTC day}`, so a retried send,
 or the same ops alert from a later tick that day, is one mail.
 
@@ -225,8 +224,7 @@ or the same ops alert from a later tick that day, is one mail.
 `GET`, `POST` and `PUT`, but a `POST` is signature-verified by the SDK against
 `INNGEST_SIGNING_KEY`, so it cannot be called by hand. The product itself sends these
 events: `weekly/refresh/subject` with `first: true` when a setup completes (`src/app/(account)/setup/_setup/store.ts`) and on each *Measure again* (`src/lib/scan/deep/remeasure.ts`),
-`publish/verify` after a publication (`src/jobs/engine.ts`), and `scan/finish-reads` after a free
-pass that left searches unread (`src/lib/scan/run.ts`), and `lead/first-page` for each new lead (`src/lib/mail/leads/capture.ts`).
+`scan/finish-reads` after a free pass that left searches unread (`src/lib/scan/run.ts`), and `lead/first-page` for each new lead (`src/lib/mail/leads/capture.ts`).
 
 #### The box's trigger: adding or forgetting a test site, its re-run and test write, and clearing a report
 
@@ -311,7 +309,7 @@ Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reach
   that is the job working, not failing.
 - **An event job**: send the event with its payload, or *Replay* a past run. The payload keys are
   the job's `idempotencyKey` in `src/jobs/*.ts` — `publish/execute`
-  takes `draftId` and `destinationId`, `publish/verify` takes `publicationId`, `scan/finish-reads`
+  takes `draftId` and `destinationId`, `scan/finish-reads`
   takes `scanId`. A delivery is deduplicated on those keys, so re-sending the same one is a no-op rather than a second run.
 - **Next week's pass for one site, run now.** The owner sends `weekly/refresh/subject` from the
   Inngest dashboard with `{siteId, domain, zone, weekStart: <the site's next local Monday,
@@ -348,8 +346,6 @@ Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reach
   `select title, body_md, meta, transitions from drafts where site_id = '<siteId>' and meta->>'test' = 'true' order by created_at desc`.
   Each run writes one `ops_events` row of kind `draft_test`, code the date, read
   `{key, publishDate, outcome, draftId, cents}`.
-- **`publish/verify` sleeps 24 hours** before its body, by design. Invoking it is not a way to
-  check a page now.
 
 ### Reading what a job did
 
@@ -425,7 +421,7 @@ again. A store that cannot answer still mails and logs
 reads the same rows on each request: `200 {"ok":true}` when every scheduled job with a row is within
 twice its interval, `503` with `stale` (the job ids, mailed or not) or `reason` (`no-runs`,
 `read-failed`) otherwise. It needs no session, is never cached, and writes nothing. It judges the
-cron list in `src/jobs/schedule.ts`, which `tests/jobs/schedule.test.ts` holds equal to the registry.
+crons in `src/jobs/schedule.ts`, which the job files run.
 
 **The outage alarm.** UptimeRobot, run by the owner outside the box and outside Vercel, probes
 `https://reachkit.app/api/health` and alerts the owner by email. Its HTTP monitor counts any

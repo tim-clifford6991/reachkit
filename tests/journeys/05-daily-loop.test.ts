@@ -99,9 +99,7 @@ const LIVE_PATH = "/best-project-management-software";
 /** The search tonight's page is for. */
 const TARGET_SEARCH = "project management software for small teams";
 
-/** The job platform, doubled at its one door. `publishApproved()` enqueues
- *  the +24h check from the engine — `src/lib/**` may not send job events
- *  (ARCHITECTURE rule 2) — so this is where that obligation shows up. */
+/** The job platform, doubled at its one door. */
 const jobEvents: { name: string; data: Record<string, unknown> }[] = [];
 
 vi.mock("@/jobs/client", async () => (await import("./harness")).jobsClient((name, data) => jobEvents.push({ name, data })));
@@ -860,10 +858,8 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       expect(theDraftRow().state).toBe("published");
       // One row, not two: the retry re-claimed the row it already had.
       expect(db.rows("publications")).toHaveLength(1);
-      // And the +24h check is queued from the engine, on the publication the delivery produced.
-      expect(jobEvents).toEqual([
-        { name: "publish/verify", data: { publicationId: publication.id } },
-      ]);
+      // The delivery sends no event: the hourly tick reads the check it owes off the row.
+      expect(jobEvents).toEqual([]);
 
       // Claimed and delivered, so the tick offers it no more.
       expect(await dueRetries(new Date((dueAt as Date).getTime() + 86_400_000))).toEqual([]);
@@ -927,8 +923,8 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       // The live page, as the check finds it a day later.
       livePage.html = `<html><head><title>${PAGE_BODY.title}</title></head><body>${String(db.rows("drafts").find((d) => d.id === draftId)?.body_md)}</body></html>`;
 
-      // The day's run was lost in an outage and the check is 30 minutes overdue: the hourly sweep runs it, sending no event.
-      await engine.runDueChecks(new Date(Date.parse(String(db.rows("publications")[0]?.verify_due_at)) + 1_800_000));
+      // The hourly tick runs the check the moment it is due, sending no event.
+      await engine.runDueChecks(new Date(Date.parse(String(db.rows("publications")[0]?.verify_due_at))));
 
       // One recorded check, in the column whose null is what makes the row due.
       const row = db.rows("publications")[0];
