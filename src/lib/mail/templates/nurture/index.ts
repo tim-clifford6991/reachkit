@@ -53,7 +53,7 @@ export interface NoteFacts {
   readonly rival: { readonly domain: string; readonly links: number; readonly mentions: number; readonly of: number } | null;
   /** The report's missing searches in its own order, the free page's first; fewer than two is none. */
   readonly missing: readonly { readonly search: string; readonly volume: number | null; readonly written: boolean }[];
-  /** The stored report could not be read, which is not a report with nothing to say. */
+  /** The stored report or its page could not be read, which is not a report with nothing to say. */
   readonly unread?: true;
 }
 

@@ -291,7 +291,7 @@ async function advanceLead(
 
   if (suppression === "unreadable") return touchNotSent(lead, "suppression-unreadable");
 
-  // Reads only: a failed one leaves its part out, and holds the touch only where the report itself was not read and nothing else leads. The places are production's count, as the deadline mails'.
+  // Reads only: a failed one leaves its part out, and holds the touch only where the report or its page was not read and nothing else leads. The places are production's count, as the deadline mails'.
   const checkout = checkoutTouches(lead, touch, (await checkouts())?.get(lead.scan_id) ?? [], now);
   const [facts, places] = await Promise.all([noteFacts(lead, checkout), isProduction() ? placesTaken() : null]);
   const mail = buildNurture({ email: lead.email, domain: lead.domain, touch, at: now, facts, left: places?.left ?? null });

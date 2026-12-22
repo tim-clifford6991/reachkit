@@ -40,11 +40,14 @@ function openedAt(leads: readonly DeadlineLead[]): number | null {
 /** The mark of a touch counted as done with no mail sent, so it is never read as a selling mail. */
 export const skipMark = (touch: number): string => `skip${touch}`;
 
+/** The touches of this lead that were skipped unsent, as their marks. */
+const skipsOf = (lead: Pick<LeadRow, "deadline_mails">): string[] => NURTURE_H.map((_, at) => skipMark(at + 1)).filter((mark) => lead.deadline_mails[mark] !== undefined);
+
 /** The newest selling mail this lead was sent, nurture or deadline, read from its stored clock. */
 export function lastSellingAt(lead: Pick<LeadRow, "deadline_mails" | "touch_count" | "sequence_started_at">): number {
-  const skips = NURTURE_H.map((_, at) => skipMark(at + 1));
+  const skips = skipsOf(lead);
   const marks = Object.entries(lead.deadline_mails).flatMap(([mail, at]) => (skips.includes(mail) ? [] : [Date.parse(at)]));
-  const sentAt = NURTURE_H.filter((_, at) => lead.deadline_mails[skips[at] as string] === undefined);
+  const sentAt = NURTURE_H.filter((_, at) => !skips.includes(skipMark(at + 1)));
   const nurtured = lead.touch_count - Object.keys(lead.deadline_mails).length;
   const touch =
     lead.sequence_started_at !== null && nurtured > 0
@@ -53,9 +56,9 @@ export function lastSellingAt(lead: Pick<LeadRow, "deadline_mails" | "touch_coun
   return Math.max(touch, ...marks);
 }
 
-/** The lead an address's mail is about: its newest finished report with a note left, never a test site's. */
+/** The lead an address's mail is about: its newest finished report with a note left, a skipped one being no note, never a test site's. */
 function target(leads: readonly DeadlineLead[], testDomains: ReadonlySet<string>): DeadlineLead | null {
-  const open = leads.filter((lead) => lead.touch_count < NURTURE_MAX_TOUCHES && !testDomains.has(lead.domain.toLowerCase()));
+  const open = leads.filter((lead) => lead.touch_count - skipsOf(lead).length < NURTURE_MAX_TOUCHES && !testDomains.has(lead.domain.toLowerCase()));
   return open.sort((left, right) => right.scanned_at.localeCompare(left.scanned_at))[0] ?? null;
 }
 
@@ -103,7 +106,8 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
     places ??= await placesTaken();
     // Only the opening day draws the page, from the lead's own row; a failed read draws no frame.
     const row = due === "open" ? await store.readLead(lead.id) : null;
-    const page = row?.ok === true && row.lead !== null ? await notePageOf(row.lead) : null;
+    const read = row?.ok === true && row.lead !== null ? await notePageOf(row.lead) : null;
+    const page = read === "unread" ? null : read;
     const letter = buildDeadline({ email: lead.email, domain: lead.domain, mail: due, at: now, left: places?.left ?? null, page });
     const mark = now.toISOString();
     const result = await sendOnce({
