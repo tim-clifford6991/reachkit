@@ -145,7 +145,7 @@ describe("the Monday mail's sweep", () => {
     expect(sent, "the retake is still planning the week").toBe(0);
     await mailOwed({ siteId, scanId: "w1", asked: false });
     await sweep(2);
-    expect([sent, db.rows("scans")[0]!.digest_sent_at]).toEqual([1, tickAt(2).toISOString()]);
+    expect([sent, Date.now() - Date.parse(String(db.rows("scans")[0]!.digest_sent_at)) < 60_000], "stamped when sent, not at the tick's own clock").toEqual([1, true]);
   });
 
   it("a re-run with mail off leaves an unmailed week to the tick, and never a second mail", async () => {
