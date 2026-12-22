@@ -1,5 +1,6 @@
 // BUILD §6.5 — the ledger write — every vendor call recorded before it is answered.
 // One row for every call that reached the vendor, a parse failure included; this module writes the two figures it is given.
+import { isProduction } from "@/lib/config/now";
 import { dbAdmin } from "@/lib/db";
 import type { TextClient } from "@/lib/measure/text-store";
 import { DAY_MS } from "@/lib/scan/weekly/week";
@@ -172,7 +173,7 @@ function ok<T>(result: { data: T | null; error: { message: string; code?: string
 export async function prunePageHtml(now: Date = new Date()): Promise<boolean> {
   const factsVersion = process.env.RK_FACTS_VERSION;
   const textVersion = process.env.RK_TEXT_VERSION;
-  if (process.env.VERCEL_ENV !== "production" || !factsVersion || !textVersion) return false;
+  if (!isProduction() || !factsVersion || !textVersion) return false;
   const started = Date.now();
   const client = dbAdmin() as unknown as PruneClient;
   try {

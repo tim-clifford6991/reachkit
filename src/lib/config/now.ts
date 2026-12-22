@@ -68,6 +68,12 @@ export function isRealDeployment(): boolean {
   }
 }
 
+/** Whether this is the production deployment, not a preview or a local run.
+ *  Here rather than in `env.ts`, whose import needs every binding set. */
+export function isProduction(): boolean {
+  return process.env.VERCEL_ENV === "production";
+}
+
 /**
  * The frozen instant in force, or `null` where the clock is the wall clock.
  *
