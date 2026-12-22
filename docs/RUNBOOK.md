@@ -967,6 +967,11 @@ select source, sum(cost_cents) as cents, count(*) as calls
  group by 1 order by 2 desc;
 ```
 
+`scans.cost_cents` and `drafts.cost_cents` are written only by the database's triggers: each is the
+row's `carried_cents` plus the sum of its `fetches` rows, a draft's calls counting on the draft and not
+the scan. `scans.carried_cents` is what the scan a retry started from had spent. `drafts.carried_cents`
+is history: spend from before 2026-10-17 that no ledger row names, and no code writes it.
+
 **Retention.** An own or rendered page read keeps its html 30 days (SPEC §0). Each `account/daily`
 batch in production lists at most 10 due reads (`fetches_html_due`), then reads one payload at a time
 to write the facts and text a read lacks, never overwriting a kept row. It stops at 20 s or 4 MB of stored
