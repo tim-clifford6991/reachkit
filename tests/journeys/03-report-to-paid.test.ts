@@ -101,7 +101,6 @@ const { hasActiveAccess, planOf } = await import("../../src/lib/account/billing"
 const { setIdentityStore } = await import("../../src/lib/account/identity/store");
 const { setIdentityAuth } = await import("../../src/lib/account/identity/auth");
 const { deadLinkPath, LANDING_QUERY_KEY } = await import("../../src/lib/account/identity/addresses");
-const { unwireSignInLinkIssuer } = await import("../../src/lib/account/identity/wire");
 const { setLeadStore } = await import("../../src/lib/mail/leads/store");
 const { advanceSequences, scheduleSequence } = await import("../../src/lib/mail/leads/sequence");
 const { __setVendorTransportForTesting } = await import("../../src/lib/mail/vendor/resend");
@@ -268,7 +267,6 @@ afterEach(() => {
   setBillingStore(null);
   setLeadStore(null);
   setStripe(null);
-  unwireSignInLinkIssuer();
   __setVendorTransportForTesting(null);
 });
 

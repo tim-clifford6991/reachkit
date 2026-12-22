@@ -34,7 +34,7 @@ const FIT_SCHEMA = z.strictObject({
 
 const TASK = [
   "Score each search's business fit for this product, 0 to 3: how much the product itself is the answer to the search.",
-  "3 — the searcher would buy this product instead of what the top results list. The product against a named rival, a rival's alternatives, the product's category for its own buyer, its price, or the exact problem the product exists to solve end to end.",
+  "3 — the searcher would buy this product instead of what the top results list. The product against a named rival, a rival's alternatives, the product's category for its own buyer, its price, a guide to a buying decision in the product's own category (its types, how they differ, what to look for, what it costs, mistakes to avoid, how to choose), or the exact problem the product exists to solve end to end.",
   "2 — the product plainly helps with what is asked, but the searcher is not yet choosing a product like it.",
   "1 — the product could only be mentioned in passing. A generic 'best' or 'free' list for a neighbouring or broader category is 1 at most.",
   // A site's own category, such as "best AI visibility tools for small businesses", was scored 1 as a generic list.

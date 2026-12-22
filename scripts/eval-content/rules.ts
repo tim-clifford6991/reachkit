@@ -29,7 +29,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fixNotes } from "@/lib/generate/pipeline/repair";
 import { runDeterministicRules } from "@/lib/generate/rules";
-import { renderOf, sourceBlocksOf } from "@/lib/generate/rules/text";
+import { sourceBlocksOf } from "@/lib/generate/rules/text";
 import { HARD_RULES, type HardRule, type ModelRule } from "@/lib/generate/rules/types";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
 import type { OpportunityType } from "@/lib/opportunities/types";
@@ -174,7 +174,8 @@ function firesOn(
   const outcome = runDeterministicRules({
     markdown: page.markdown,
     title: page.title,
-    rendered: renderOf(page.markdown),
+    description: "",
+    faq: [],
     pageType: pageTypeOf({ type: page.type, targetQuery: page.queries[0] ?? null }),
     site: {
       businessName: brandOf(a.report),
@@ -221,7 +222,8 @@ function ownPageFires(domain: string): { blocks: number; fires: Record<string, n
       const outcome = runDeterministicRules({
         markdown: block,
         title: "",
-        rendered: block,
+        description: "",
+        faq: [],
         pageType: null,
         site: { businessName: brandOf(report), domain, doNotClaim: [], rivals },
         grounded: { url: page.url, readAt: new Date(page.readAt), passage: block },

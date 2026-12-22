@@ -123,7 +123,7 @@ export async function breakageMailDue(siteId: string, now: Date): Promise<Breaka
 /** The mail's one action: a sign-in link onto Settings › Pages and its Reconnect control (§4.7). Imported at the call,
  *  as identity pulls Supabase Auth. */
 async function pagesLink(a: { userId: string; to: string }): Promise<string | null> {
-  const { signInLinkTo } = await import("@/lib/account/identity/wire");
+  const { signInLinkTo } = await import("@/lib/account/identity/links");
   return signInLinkTo({ ...a, landsOn: PAGES_LANDING_PATH, reuseMin: MAILED_LINK_REUSE_MIN });
 }
 

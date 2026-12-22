@@ -24,7 +24,7 @@ import {
   type FreeScanBound,
 } from "@/lib/costs/daily";
 import { dbAdmin } from "@/lib/db";
-import { isRemovedWith, siteHolds } from "./removal";
+import { isDomainRemoved, siteHolds } from "./removal";
 import { offersFreeScan } from "./free-scan-offer";
 import { readCurrentReport } from "./report";
 import type { CanonicalDomain } from "./domain";
@@ -181,11 +181,6 @@ interface InsertedScanRow {
 // ── The admission order ──────────────────────────────────────────────────
 
 type Client = ReturnType<typeof dbAdmin>;
-
-/** Whether the domain's report was taken down on a written request; the correction offer reads it here so the removal table has one reader. */
-export function isDomainRemoved(domain: CanonicalDomain): Promise<boolean> {
-  return isRemovedWith(dbAdmin(), domain);
-}
 
 /** Read through `readCurrentReport`, so the claim judges the report every other reader sees; a site's domain answers as already scanned. */
 async function checkCurrent(domain: CanonicalDomain): Promise<Admission | null> {
@@ -420,7 +415,7 @@ async function evaluateAdmission(
   const domainDaily = open ? checkDomainDaily(client, domain) : null;
   const order: readonly (readonly [FreeStep, Admission | null | Promise<Admission | null>])[] = [
     // A removal read that errors refuses as removed, because failing open would serve a removed report.
-    ["removed", removalClear ? null : isRemovedWith(client, domain).then((r) => (r ? { refuse: "removed" } : null), () => ({ refuse: "removed" }))],
+    ["removed", removalClear ? null : isDomainRemoved(domain).then((r) => (r ? { refuse: "removed" } : null), () => ({ refuse: "removed" }))],
     ["current", asksCurrent ? checkCurrent(domain) : null],
     ["cooldown", checkCooldown(client, domain)],
     ["switched_off", open ? null : { refuse: "switched_off" }],

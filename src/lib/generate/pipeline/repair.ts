@@ -21,7 +21,7 @@ import { brandTokens, namesBrand } from "../rules/brand";
 import { checkInventedPeople, checkUnsourcedTestimonial } from "../rules/people";
 import type { ProseRuleInputs } from "../rules/prose";
 import { checkRivalNegative, checkRivalScope, checkRivalSource, deniedRivals, factPageKeys, misplacedClaims, namedRivals, statedPrices, unsourcedRivalFigure, type NamedRival } from "../rules/rivals";
-import { blocksOf, hasLink, linksOf, renderOf, sentencesOf, sourceBlocksOf, splitSentences } from "../rules/text";
+import { blocksOf, hasLink, linksOf, pageText, renderOf, sentencesOf, sourceBlocksOf, splitSentences } from "../rules/text";
 import { selfRankedIn } from "../rules/honest";
 import { leaningSections } from "../rules/standalone";
 import type { Language } from "@/lib/locale/locales";
@@ -282,8 +282,7 @@ export function repairRecorded(markdown: string, rules: readonly HardRule[], inp
 }
 
 /** A stored FAQ without the pairs whose answer the rival-negative rule fails on its own: all of them go, or none where
- *  what is left would fall short of the template's least, and the battery then keeps the failure. Of the rules whose
- *  sentence a repair drops, only this one reads the FAQ. */
+ *  what is left would fall short of the template's least, and the battery then keeps the failure. */
 export function withoutBrokenPairs(
   faq: readonly { question: string; answer: string }[],
   a: { min: number; rivals: readonly NamedRival[]; facts: BriefRuleInputs["marketFacts"] }
@@ -395,9 +394,10 @@ function sentencesFor(
       ];
     }
     case "traceable_numerals": {
-      const traceable = pageTraceableNumerals(markdown, brief);
+      const read = pageText({ title: title ?? "", description: "", markdown, faq: page?.faq ?? [] });
+      const traceable = pageTraceableNumerals(read, brief);
       const withheld = withheldMeasurements(brief);
-      return sourceBlocksOf(markdown)
+      return sourceBlocksOf(read)
         .flatMap((block) => splitSentences(block.raw))
         .filter((piece) => untraceable(piece, traceable).length > 0 || ownMeasurementIn(wordsOf(piece), withheld) !== null)
         .map(wordsOf);

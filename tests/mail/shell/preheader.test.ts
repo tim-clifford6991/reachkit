@@ -76,7 +76,6 @@ describe("every arm of a kind names its preheader", () => {
     expect(
       [
         account.buildChaseWithLink({ href: "https://x/signin" }),
-        account.buildChaseWithoutLink(),
         account.buildSecondPurchase(),
         account.buildAddressMoved(),
         account.buildHostingEnd({ occasion: "access_ended", stopsOn: "2026-10-31", daysLeft: 30 }),
@@ -85,7 +84,6 @@ describe("every arm of a kind names its preheader", () => {
         account.buildAccountDeleted({ stillLive: 1, leftInWordPress: {} }),
       ].map((mail) => mail.preheader ?? null)
     ).toEqual([
-      "mail.account.chase.preheader",
       "mail.account.chase.preheader",
       "mail.account.second_purchase.preheader",
       "mail.account.address_moved.preheader",

@@ -39,7 +39,7 @@ import { checkHiddenText, checkMachineAddress } from "./hidden";
 import { checkInventedPeople, checkUnsourcedTestimonial } from "./people";
 import { checkProse, proseText, type ProseRuleInputs } from "./prose";
 import { checkRivalNegative, checkRivalScope, checkRivalSource, namedRivals, type NamedRival } from "./rivals";
-import { renderOf, withoutReferenceLists } from "./text";
+import { pageText, renderOf, withoutReferenceLists, type PageWords } from "./text";
 import { checkStandaloneLead } from "./standalone";
 import { checkTitle, titleFigures, type TitleRuleInputs } from "./title";
 import { stops } from "../record";
@@ -110,7 +110,7 @@ export type RuleSwitches = Pick<DeterministicInputs, "pageType" | "demoPhrases" 
 };
 
 /** Everything the deterministic rules read. */
-export interface DeterministicInputs {
+export interface DeterministicInputs extends PageWords {
   /** The writer's words, before code lays out its table, sources, closing and links: what every rule reads but the
    *  page-level ones. */
   markdown: string;
@@ -120,8 +120,6 @@ export interface DeterministicInputs {
   /** The title as written. The honest row and the fit check read it: a
    *  title is the first place a page says what the business is. */
   title: string;
-  /** What a reader of the published page meets: `laid` rendered. */
-  rendered: string;
   /** The page's type (SPEC §7, issue 1136): a market comparison's table is
    *  held to the business's own row, and its words to no self-ranked "#1".
    *  `null` where the page has none — an Improve page, or a caller that
@@ -151,9 +149,6 @@ export interface DeterministicInputs {
   /** What the `<title>` is held to (D51, issue 1266). Passed only for a
    *  page this product generated; absent, `title` asks nothing. */
   titleRule?: TitleRuleInputs;
-  /** The page's H1 where it is not its title. The honest row and the
-   *  never-claim list read it beside the title. */
-  heading?: string;
   /** The site's rivals with the names its market gives them (issue 1485):
    *  what the rival rules recognise beside the domains. Absent, each is
    *  named by its domain alone. */
@@ -185,6 +180,7 @@ export function runDeterministicRules(
   const a = withoutSources(given);
   // The H1 is a heading of the page: read as its first one.
   const headed = a.heading === undefined || a.heading === a.title ? a.markdown : `# ${a.heading}\n\n${a.markdown}`;
+  const drawn = drawnText(a);
   const honest = { title: a.title, markdown: headed, businessName: a.site.businessName, domain: a.site.domain, pageType: a.pageType };
   return {
     grounding: checkGrounding({ grounded: a.grounded, sourceText: a.sourceText }),
@@ -208,8 +204,8 @@ export function runDeterministicRules(
       }) ??
       checkInventedTest({ markdown: a.markdown, brief: a.brief }) ??
       checkInventedProvenance({ markdown: a.markdown, brief: a.brief }),
-    unsafe_markup: checkHiddenText({ markdown: a.laid ?? a.markdown }) ?? checkMachineAddress({ rendered: a.rendered }),
-    traceable_numerals: checkTraceableNumerals({ markdown: a.markdown, brief: a.brief }) ?? titleFigure(a),
+    unsafe_markup: checkHiddenText({ markdown: drawn }) ?? checkMachineAddress({ rendered: renderOf(drawn) }),
+    traceable_numerals: checkTraceableNumerals({ markdown: pageText(a), brief: a.brief }) ?? titleFigure(a),
     first_block_answers: checkFirstBlockAnswers({ markdown: a.markdown }),
     required_blocks:
       checkRequiredBlocks({ markdown: a.laid ?? a.markdown, title: a.title, blocks: a.blocks ?? null }) ??
@@ -229,6 +225,11 @@ function titleFigure(a: DeterministicInputs): RuleFailure | null {
   return figure === undefined ? null : { rule: "traceable_numerals", detail: { rule: "traceable_numerals", figure } };
 }
 
+/** The page as published, with what code laid out: its figures are sourced by construction, so numerals read the writer's words. */
+function drawnText(a: DeterministicInputs): string {
+  return pageText({ ...a, markdown: a.laid ?? a.markdown });
+}
+
 function rivals(a: DeterministicInputs): readonly NamedRival[] {
   return a.rivalsNamed ?? namedRivals(a.site.rivals, null);
 }
@@ -239,7 +240,7 @@ function withoutSources(given: DeterministicInputs): DeterministicInputs {
   const markdown = withoutReferenceLists(given.markdown);
   const laid = given.laid === undefined ? undefined : withoutReferenceLists(given.laid);
   if (markdown === given.markdown && laid === given.laid) return given;
-  return { ...given, markdown, ...(laid === undefined ? {} : { laid }), rendered: renderOf(laid ?? markdown) };
+  return { ...given, markdown, ...(laid === undefined ? {} : { laid }) };
 }
 
 export async function runHardRules(
@@ -286,10 +287,11 @@ export async function runHardRules(
   // A business sentence the check could not read is never kept as if it had passed.
   const unread = verdict.state === "unrun" ? brandSentences(asking) : [];
   const fit: FitVerdict = verdict.state !== "unrun" ? verdict : unread.length === 0 ? { state: "passed" } : { state: "failed", sentences: unread };
-  // D45: a literal match of the list's own words, in the title and the body.
-  const claim = claimCheck({ text: [a.title, ...(a.heading === undefined ? [] : [a.heading]), a.markdown].join("\n"), list: a.site.doNotClaim });
+  const drawn = drawnText(a);
+  // D45: a literal match of the list's own words, anywhere on the page.
+  const claim = claimCheck({ text: drawn, list: a.site.doNotClaim });
   // The site's demo text and the facts the customer switched off are the same no, by whole sentence.
-  const demo = checkDemoText({ markdown: a.markdown, phrases: a.demoPhrases });
+  const demo = checkDemoText({ markdown: drawn, phrases: a.demoPhrases });
 
   const failed: RuleFailure[] = [];
   for (const rule of HARD_RULES) {

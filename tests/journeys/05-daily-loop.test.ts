@@ -570,7 +570,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     expect((await engine.activeSites()).sites).toEqual([]);
     const subscription = subscriptionDouble({ id: `sub_${USER_ID}`, customer: `cus_${USER_ID}`, periodEnd: new Date(Date.now() + 30 * 86_400_000) });
     setStripe(stripeDouble({ ...newStripeDouble(), subscriptions: new Map([[`sub_${USER_ID}`, subscription]]) }));
-    const paid = { id: "evt_paid", type: "invoice.paid", data: { object: { parent: { type: "subscription_details", subscription_details: { subscription } } } } };
+    const paid = { id: "evt_paid", type: "invoice.paid", data: { object: { lines: { data: [{ period: { end: Date.now() / 1000 + 30 * 86_400 } }] }, parent: { type: "subscription_details", subscription_details: { subscription } } } } };
     expect(await onSubscriptionEvent(paid as never)).toEqual({ applied: true });
     expect((await engine.activeSites()).sites).toHaveLength(1);
 
@@ -872,7 +872,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       expect((await readCalendarFacts({ site: { siteId: SITE_ID, timeZone: TIME_ZONE }, month: monthOf(dayKeyOf(at, TIME_ZONE)), now: at })).customerChangeHoldsPages).toBe("unpaid");
       const subscription = subscriptionDouble({ id: `sub_${USER_ID}`, customer: `cus_${USER_ID}`, periodEnd: new Date(Date.now() + 30 * 86_400_000) });
       setStripe(stripeDouble({ ...newStripeDouble(), subscriptions: new Map([[`sub_${USER_ID}`, subscription]]) }));
-      const pay = async (id: string) => expect(await onSubscriptionEvent({ id, type: "invoice.paid", data: { object: { parent: { type: "subscription_details", subscription_details: { subscription } } } } } as never)).toEqual({ applied: true });
+      const pay = async (id: string) => expect(await onSubscriptionEvent({ id, type: "invoice.paid", data: { object: { lines: { data: [{ period: { end: Date.now() / 1000 + 30 * 86_400 } }] }, parent: { type: "subscription_details", subscription_details: { subscription } } } } } as never)).toEqual({ applied: true });
       await pay("evt_paid_1");
 
       // The customer's site answers 5xx to the create. §9: "Failed publish: back in the queue with a written reason."

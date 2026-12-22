@@ -15,8 +15,7 @@
 //
 // **Issuing does not mail.** `../provisioning/sign-in-mail.ts` owns the
 // order "link first, then the mail that carries it, and never the mail
-// without the link" for a sign-in; this module hands it a URL through the
-// seam that file declared (`../provisioning/sign-in-link.ts`). Supabase's
+// without the link" for a sign-in; this module hands it a URL. Supabase's
 // own mailer sends nothing: `generateLink` is the admin call that mails
 // nobody.
 //
@@ -38,7 +37,7 @@
 import { EMAIL_CHANGE_TTL_H, SIGNIN_LINK_REUSE_MIN, SIGNIN_LINK_TTL_H } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { sealer } from "@/lib/crypto/seal";
-import { confirmLinkPath, type ConfirmType } from "./addresses";
+import { confirmLinkPath, landingOn, type ConfirmType } from "./addresses";
 import { identityAuth, type CookieIO, type GeneratedLink } from "./auth";
 import { completeEmailChange } from "./email-change-complete";
 import { deadLink, logLink, type IssuedLink, type RedeemedLink } from "./outcomes";
@@ -137,6 +136,12 @@ export async function issueLink(a: {
   }
   logLink({ event: "auth_link_issued", userId: a.userId, purpose: a.purpose, outcome: "issued" });
   return linkOn(minted, a.purpose, now);
+}
+
+/** A sign-in link that lands on `landsOn` where the redeem route allows it, or `null`, which is no send. */
+export async function signInLinkTo(a: { userId: string; to: string; landsOn: string; reuseMin?: number }): Promise<string | null> {
+  const link = await issueLink({ userId: a.userId, to: a.to, purpose: "sign_in", reuseMin: a.reuseMin });
+  return link.issued ? landingOn(link.url, a.landsOn) : null;
 }
 
 function purposeOf(type: ConfirmType): LinkPurpose {
