@@ -40,7 +40,7 @@ export async function askTheMarketPrompts(a: StageArgs): Promise<void> {
       const cited = got.value.citedDomains.map((d) => d.toLowerCase().replace(/^www\./, ""));
       const text = got.value.text;
       // The score's own reading of linked and named.
-      const reading = classifyReferences(got.value.citedDomains, a.domain, { urls: got.value.citedUrls ?? [], text, siteName: sections.siteName });
+      const reading = classifyReferences(got.value.citedDomains, a.domain, { urls: got.value.citedUrls ?? [], text, siteName: sections.siteName, town: localeOfPass(a).place?.name });
       sections.marketPrompts.push({
         prompt,
         citedDomains: cited,
