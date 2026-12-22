@@ -36,8 +36,7 @@
 export type JobId =
   | "draft/generate" // hourly tick, due a veto window before the site's own publish time
   | "publish/execute" // sent on approval and on window open, delivered at the page's due moment
-  | "publish/verify" // +24h after a publish
-  | "publish/retry" // hourly tick; the retries and the veto windows whose moment has come round
+  | "publish/retry" // hourly tick; the retries, the veto windows and the live checks whose moment has come round
   | "weekly/refresh" // hourly tick, due per site-local Monday (ADR-060)
   | "lead/nurture" // hourly tick; the free first page, then each nurture mail when it is due
   | "account/maintenance" // every MAINTENANCE_TICK_MINUTES; the obligations due at any minute
@@ -52,7 +51,6 @@ export type JobId =
 export const JOB_IDS = Object.freeze([
   "draft/generate",
   "publish/execute",
-  "publish/verify",
   "publish/retry",
   "weekly/refresh",
   "lead/nurture",
@@ -67,16 +65,12 @@ export const JOB_IDS = Object.freeze([
  *  clock-triggered jobs have none. */
 export type JobEvent = Extract<
   JobId,
-  "publish/execute" | "publish/verify" | "lead/nurture" | "scan/finish-reads" | "lead/first-page"
+  "publish/execute" | "lead/nurture" | "scan/finish-reads" | "lead/first-page"
 >;
 
-/** A trigger, stated without the platform's vocabulary.
- *
- *  `afterHours` on an event trigger is the delay between the event and the
- *  run — `publish/verify`'s "+24h". The platform's own sleep implements
- *  it in `client.ts`; no job body sleeps. */
+/** A trigger, stated without the platform's vocabulary. */
 export type JobTrigger =
-  | { readonly kind: "event"; readonly event: JobEvent; readonly afterHours?: number }
+  | { readonly kind: "event"; readonly event: JobEvent }
   | { readonly kind: "cron"; readonly cron: string };
 
 /** The subject a run is about — a scan, a site, a draft, a lead. `null`
