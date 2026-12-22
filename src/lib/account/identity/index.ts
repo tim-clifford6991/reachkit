@@ -42,4 +42,4 @@ export {
   type AccountCard,
   type BeginEmailChange,
 } from "./email-change";
-export { identityStore, setIdentityStore, type IdentityStore, type LinkPurpose } from "./store";
+export { identityStore, type IdentityStore, type LinkPurpose } from "./store";

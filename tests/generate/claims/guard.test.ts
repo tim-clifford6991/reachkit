@@ -11,12 +11,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CLAIM_RECHECK_SWEEP_MAX } from "../../../src/lib/config/constants";
 import type { Measured } from "../../../src/lib/measure/measured";
 import { AT, memoryStore, type MemoryStore } from "../fixtures";
+import { setGenerateStore } from "../../stores";
 
 const { llmMock } = vi.hoisted(() => ({ llmMock: vi.fn() }));
 vi.mock("@/lib/llm", () => ({ llm: llmMock }));
 
 let store: MemoryStore;
-let setGenerateStore: typeof import("../../../src/lib/generate/store").setGenerateStore;
 let listHash: typeof import("../../../src/lib/generate/claims/hash").listHash;
 let claimRecheckOutstanding: typeof import("../../../src/lib/generate/claims/outstanding").claimRecheckOutstanding;
 let outstandingMatch: typeof import("../../../src/lib/generate/claims/outstanding").outstandingMatch;
@@ -30,7 +30,6 @@ function measuredAnswer(value: unknown): Measured<unknown> {
 
 beforeEach(async () => {
   llmMock.mockReset();
-  ({ setGenerateStore } = await import("../../../src/lib/generate/store"));
   ({ listHash } = await import("../../../src/lib/generate/claims/hash"));
   ({ claimRecheckOutstanding, outstandingMatch } = await import(
     "../../../src/lib/generate/claims/outstanding"

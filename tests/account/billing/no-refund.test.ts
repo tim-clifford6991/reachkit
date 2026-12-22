@@ -6,12 +6,13 @@
 // store in memory, for a local plumber and a SaaS scheduler.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setBillingStore } from "../../stores";
 
 applyEnvFixture();
 
 const { POST } = await import("@/app/api/stripe/webhook/route");
 const { registerSubscriptionHandler } = await import("@/lib/account/provisioning/webhook");
-const { hasActiveAccess, setBillingStore } = await import("@/lib/account/billing");
+const { hasActiveAccess } = await import("@/lib/account/billing");
 const { setStripe } = await import("@/lib/account/stripe/client");
 const { memoryBillingStore, newMemoryBilling, account, site, storedUser } = await import("./memory-store");
 const { newStripeDouble, paidInvoiceDouble, stripeDouble, subscriptionDouble } = await import("../stripe-double");

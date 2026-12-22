@@ -4,7 +4,7 @@
 // suites can supply a store instead of a database and so no file below
 // holds a query of its own. The shape is `src/lib/account/store.ts`'s and
 // `src/lib/mail/leads/store.ts`'s, deliberately: same three-answer
-// discipline, same `dbAdmin()` cast at one boundary, same swap door.
+// discipline, same `dbAdmin()` cast at one boundary.
 //
 // **Nothing here throws.** Every method says what it did or says it could
 // not. A store that cannot be read is a different fact from a store that
@@ -414,9 +414,4 @@ let store: BillingStore | null = null;
 export function billingStore(): BillingStore {
   if (store === null) store = supabaseBillingStore();
   return store;
-}
-
-/** Swaps the store. The suites' one door in; `null` restores the real one. */
-export function setBillingStore(next: BillingStore | null): void {
-  store = next;
 }

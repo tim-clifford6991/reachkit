@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyEnvFixture } from "../env-fixture";
 import { blankLead, memoryStore, newMemoryState, type MemoryState } from "./memory-store";
 import { codeOf } from "./source";
+import { setLeadStore } from "../../stores";
 
 applyEnvFixture();
 
@@ -12,7 +13,6 @@ const { applyOptOutToken, optOutTokenFor, readOptOutToken } = await import(
 const { unsubscribeTokenFor } = await import(
   "../../../src/lib/mail/notifications/unsubscribe"
 );
-const { setLeadStore } = await import("../../../src/lib/mail/leads/store");
 
 let state: MemoryState;
 

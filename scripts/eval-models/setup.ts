@@ -13,7 +13,7 @@ import { fitCheck } from "@/lib/generate/claims/fit";
 import { readClaims } from "@/lib/generate/pipeline/claims-read";
 import { RESEARCH } from "@/lib/config/constants";
 import { generatePageFix } from "@/lib/generate/pipeline/page-fix";
-import { setGenerateStore } from "@/lib/generate/store";
+import { storeScope } from "@/lib/generate/store";
 import { DEFAULT_LOCALE } from "@/lib/locale/locales";
 import { registerSiteLocaleStore } from "@/lib/locale/site";
 import { OWN_FETCH_SOURCE } from "@/lib/measure/own-fetch";
@@ -132,17 +132,12 @@ async function answersFor(root: string): Promise<Answer[]> {
       const others = pages.map((p) => p.title ?? "").filter(Boolean);
       for (const page of pages.filter((p) => p !== front).slice(0, FIX_PAGES)) {
         const store = memoryStore({ domain: snap.domain, pages: [], written: [] } as unknown as PageSnapshot, null as never);
-        setGenerateStore(store);
-        try {
-          const at = new Date();
-          const opportunity = { id: `eval:fix:${page.url}`, siteId: "eval", scanId: "eval", type: "fix_page", family: "fix", targetQuery: page.url, targetRef: page.url, title: page.title ?? page.url, volume: null, evidence: { family: "fix", issues: ["page_titles", "meta_descriptions"], pageUrl: page.url }, acceptance: null, fitBand: "winnable", effort: 0.2, status: "open", clusterKey: null, absorbedQueries: [], ready: true, unreadyReason: null, createdAt: at };
-          const outcome = await generatePageFix(servingPages(pages), { siteId: "eval", opportunity: opportunity as never, scheduledFor: null, domain: snap.domain, doNotClaim: [], voiceText: null, otherTitles: others.filter((t) => t !== page.title) });
-          const row = outcome.draftId === null ? null : await store.draftById(outcome.draftId);
-          const fix = (row?.meta as { fix?: { title: string | null; description: string | null } } | undefined)?.fix ?? null;
-          out.push({ site: snap.domain, call: `generate.page_fix ${page.url}`, value: fix === null ? null : { title: fix.title, description: fix.description, titleChars: fix.title?.length ?? 0, descriptionChars: fix.description?.length ?? 0, ok: outcome.ok } });
-        } finally {
-          setGenerateStore(null);
-        }
+        const at = new Date();
+        const opportunity = { id: `eval:fix:${page.url}`, siteId: "eval", scanId: "eval", type: "fix_page", family: "fix", targetQuery: page.url, targetRef: page.url, title: page.title ?? page.url, volume: null, evidence: { family: "fix", issues: ["page_titles", "meta_descriptions"], pageUrl: page.url }, acceptance: null, fitBand: "winnable", effort: 0.2, status: "open", clusterKey: null, absorbedQueries: [], ready: true, unreadyReason: null, createdAt: at };
+        const outcome = await storeScope.run(store, () => generatePageFix(servingPages(pages), { siteId: "eval", opportunity: opportunity as never, scheduledFor: null, domain: snap.domain, doNotClaim: [], voiceText: null, otherTitles: others.filter((t) => t !== page.title) }));
+        const row = outcome.draftId === null ? null : await store.draftById(outcome.draftId);
+        const fix = (row?.meta as { fix?: { title: string | null; description: string | null } } | undefined)?.fix ?? null;
+        out.push({ site: snap.domain, call: `generate.page_fix ${page.url}`, value: fix === null ? null : { title: fix.title, description: fix.description, titleChars: fix.title?.length ?? 0, descriptionChars: fix.description?.length ?? 0, ok: outcome.ok } });
       }
     }
   }

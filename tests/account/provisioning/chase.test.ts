@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock, sendOutcome } from "../send-mock";
 import { fakeDb } from "../../publish/harness";
+import { setAccountStore } from "../../stores";
 
 applyEnvFixture();
 
@@ -19,7 +20,6 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client }));
 
 const { chaseSignIn } = await import("@/lib/account/provisioning/chase");
 const { issuingLinks, resetLinks } = await import("../identity/issuing");
-const { setAccountStore } = await import("@/lib/account/store");
 const { MAIL_MAX_TRIES } = await import("@/lib/config/constants");
 const { memoryAccountStore, newMemoryAccounts } = await import("../memory-store");
 

@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock, sendOutcome } from "../send-mock";
 import { fakeDb } from "../../scan/run/harness";
+import { setAccountStore, setLeadStore, setOfferStore } from "../../stores";
 
 applyEnvFixture();
 
@@ -25,13 +26,10 @@ const ownerCodes = () => db.queries.filter((q) => q.table === "ops_events" && q.
 const { provisionFromPayment } = await import("@/lib/account/provisioning/provision");
 const { issuingLinks, resetLinks } = await import("../identity/issuing");
 const { setStripe } = await import("@/lib/account/stripe/client");
-const { setAccountStore } = await import("@/lib/account/store");
-const { setLeadStore } = await import("@/lib/mail/leads/store");
 const { memoryAccountStore, newMemoryAccounts } = await import("../memory-store");
 const { memoryStore, newMemoryState } = await import("../../mail/leads/memory-store");
 const { newStripeDouble, stripeDouble } = await import("../stripe-double");
-const { setOfferStore } = await import("@/lib/account/offer/places");
-type OfferStore = import("@/lib/account/offer/places").OfferStore;
+type OfferStore = import("@/lib/account/offer/store").OfferStore;
 
 let accounts = newMemoryAccounts();
 let vendor = newStripeDouble();

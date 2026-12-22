@@ -22,6 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubEnv } from "./env-fixture";
 import { blankLead, memoryStore, newMemoryState, type MemoryState } from "../mail/leads/memory-store";
 import { sendCalls, sendMock, sendOutcome } from "../mail/leads/send-mock";
+import { setAccountStore, setLeadStore, setOfferStore } from "../stores";
 
 stubEnv(false);
 
@@ -29,7 +30,6 @@ vi.mock("@/lib/mail/send", () => sendMock());
 
 const { jobs } = await import("@/jobs");
 type JobDefinition = (typeof jobs)[number];
-const { setLeadStore } = await import("@/lib/mail/leads/store");
 const { LAST_HOURS_MS, NURTURE_H, NURTURE_MAX_TOUCHES } = await import("@/lib/config/constants");
 
 const MS_PER_HOUR = 3_600_000;
@@ -186,10 +186,8 @@ describe("a re-run sends nothing — the property that made the clock the safer 
   });
 
   it("a deadline mail run twice in the same minute goes once, as one of the lead's three notes", async () => {
-    const [{ setAccountStore }, { memoryAccountStore, newMemoryAccounts }, { setOfferStore }, { SALES }] = await Promise.all([
-      import("@/lib/account/store"),
+    const [{ memoryAccountStore, newMemoryAccounts }, { SALES }] = await Promise.all([
       import("../account/memory-store"),
-      import("@/lib/account/offer/places"),
       import("@/lib/account/offer/launch"),
     ]);
     vi.stubEnv("VERCEL_ENV", "production");

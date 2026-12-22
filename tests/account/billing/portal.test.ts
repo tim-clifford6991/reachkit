@@ -10,10 +10,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setBillingStore } from "../../stores";
 
 applyEnvFixture();
 
-const { PORTAL_FEATURES, portalLink, setBillingStore } = await import("@/lib/account/billing");
+const { PORTAL_FEATURES, portalLink } = await import("@/lib/account/billing");
 const { setStripe } = await import("@/lib/account/stripe/client");
 const { env } = await import("@/lib/config/env");
 const { memoryBillingStore, newMemoryBilling, account, storedUser } = await import("./memory-store");
@@ -101,7 +102,6 @@ describe("REQ-076 c2 — the customer-owned changes are enabled on the portal", 
     await portalLink("u1", RETURN_TO);
     vi.resetModules();
     const cold = await import("@/lib/account/billing");
-    cold.setBillingStore(memoryBillingStore(state));
     (await import("@/lib/account/stripe/client")).setStripe(stripeDouble(vendor));
     await cold.portalLink("u1", RETURN_TO);
     expect(vendor.portalConfigurations).toHaveLength(1);
