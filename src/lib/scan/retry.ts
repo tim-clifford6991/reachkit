@@ -70,9 +70,7 @@ export type RetryRefusal =
   | "domain_removed"
   | "scanning_unavailable"
   /** A free scan or another re-run of the domain is measuring it now. */
-  | "scan_running"
-  /** The visitor's network is at one of its free bounds. */
-  | "limited";
+  | "scan_running";
 
 /** What the free cap still holds, never below zero, read from the row, whose `cost_cents` is the next pass's `priorCents`. */
 export function budgetLeftCents(spentCents: number): number {

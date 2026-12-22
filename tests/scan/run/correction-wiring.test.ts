@@ -89,7 +89,7 @@ describe("Scan This Part Again counts against the visitor's free bounds, one at 
   });
 
   it("a network at its bound claims nothing", async () => {
-    expect(await press({ networkFull: true })).toMatchObject({ status: 429, body: { ok: false, refused: "limited" }, claims: [] });
+    expect(await press({ networkFull: true })).toMatchObject({ status: 429, body: { ok: false, refused: "limited", limit: { reason: "network-limit" } }, claims: [] });
   });
 
   it("two presses at once: the row carries the network, and the one that loses the claim is refused", async () => {

@@ -13,7 +13,7 @@ import type { StageState } from "./progress";
 import type { FillingCardName } from "./scanning";
 import type { RetryRefusal } from "@/lib/scan/retry";
 import type { CorrectionRefusal } from "@/app/api/report/[domain]/correct/route";
-import { REFUSAL_KEY, type PressRefusal } from "./refusal";
+import { pressRefusalWords, REFUSAL_KEY, type PressRefusal } from "./refusal";
 import type { AddressRefusal } from "./state";
 
 /** The searches a free scan checks, from the battery's own count. */
@@ -73,7 +73,6 @@ const RETRY_REFUSAL = {
   domain_removed: "retry-part.refused.unavailable",
   scanning_unavailable: "retry-part.refused.unavailable",
   scan_running: "retry-part.refused.unavailable",
-  limited: "retry-part.refused.unavailable",
 } as const satisfies Record<RetryRefusal, CopyKey>;
 
 export type RetryPartWords = ReturnType<typeof retryPartWords>;
@@ -82,6 +81,7 @@ export function retryPartWords() {
     label: copy("control.retry-part"),
     running: copy("retry-part.running"),
     refused: written(RETRY_REFUSAL),
+    press: pressRefusalWords(),
     progress: progressWords(),
   };
 }

@@ -24,6 +24,8 @@
 // re-measurement — answers `unavailable` rather than reaching a body.
 import { adapter } from "../../../_adapter";
 import { startPipeline } from "../../../_start-pipeline";
+import type { PressRefusal } from "@/app/(public)/scan/[domain]/_address/refusal";
+import { refusalOf } from "@/app/(public)/scan/refused/no-report";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
 import { networkAdmits, networkKeyOf, runningFreeScanOf } from "@/lib/scan/admission";
 import { parseDomain, type DomainProblem } from "@/lib/scan/domain";
@@ -45,7 +47,9 @@ import "@/lib/scan/run";
 export type RetryPartResponse =
   | { ok: true; scanId: string }
   | { ok: false; problem: DomainProblem }
-  | { ok: false; refused: RetryRefusal };
+  | { ok: false; refused: RetryRefusal }
+  /** One of the visitor's free bounds holds: which one, and how long. */
+  | { ok: false; refused: "limited"; limit: PressRefusal };
 
 /** One status per refusal, so a caller that reads neither the body nor the
  *  registry still gets the right shape of answer. `not_cut_off` and
@@ -59,7 +63,6 @@ const REFUSAL_STATUS: Readonly<Record<RetryRefusal, number>> = {
   domain_removed: 410,
   scanning_unavailable: 503,
   scan_running: 409,
-  limited: 429,
 };
 
 function refuse(refused: RetryRefusal): Response {
@@ -120,7 +123,12 @@ async function handle(
   if (killSwitchEngaged() || runner === null || facts === null) return refuse("scanning_unavailable");
 
   const network = networkKeyOf(request.headers);
-  if (!(await networkAdmits(network))) return refuse("limited");
+  const admission = await networkAdmits(network);
+  if ("refuse" in admission) {
+    const limit = refusalOf(admission, new Date()) ?? { reason: "unavailable" };
+    log({ outcome: "refused", refused: "limited", limit: limit.reason });
+    return Response.json({ ok: false, refused: "limited", limit } satisfies RetryPartResponse, { status: 429 });
+  }
   if (await runningFreeScanOf(parsed.domain)) return refuse("scan_running");
 
   // The seam answers once the retry's row exists and the pass has started,
