@@ -39,8 +39,8 @@
 //
 // The other stages before the report (reading the site, asking the searches
 // and the prompts) are not run: the stored report is their result, and
-// their cost is carried as the pass recorded it. A weekly snapshot runs the
-// weekly derivation and its top-up instead (`weekly.ts`).
+// their cost is carried as the pass recorded it. A weekly snapshot runs
+// production's `finishWeekly` instead (`weekly.ts`).
 //
 // # How a call is answered
 //
@@ -74,6 +74,7 @@ import { afterFirstReport } from "@/lib/scan/weekly/first";
 import { judgeSearchesForPass } from "@/lib/scan/market-conclusion";
 import { HEALTH_CHECKS, parseHealth } from "@/lib/scan/health";
 import { readStoredReport } from "@/lib/scan/report";
+import type { ScanStatus } from "@/lib/scan/store";
 import { cents } from "../lib/money.mjs";
 import { insertRows, psql, rebuild, waitForSchema } from "../local-run.mjs";
 import { appendSpend } from "../spend-log.mjs";
@@ -184,7 +185,7 @@ function startingState(snapshot: Snapshot): { site: Row; opportunities: Row[]; n
   const report = readStoredReport(scan.report);
   const stored = parseStoredMarket(site.market);
   const market = stored.current;
-  const raw = (site.market ?? {}) as { current?: Row };
+  const raw = { ...(site.market as { current?: Row; rivalsCheckedAt?: string } | null) };
   let current: Row | undefined = raw.current;
   let competitors: string[] | null = null;
 
@@ -216,6 +217,11 @@ function startingState(snapshot: Snapshot): { site: Row; opportunities: Row[]; n
 
   // The topics: without this pass's own, and open again where it changed them.
   const startedAt = Date.parse(scan.created_at);
+  // A re-check dated in or after this pass is not one it started from.
+  if (Date.parse(raw.rivalsCheckedAt ?? "") >= startedAt) {
+    delete raw.rivalsCheckedAt;
+    notes.push("the rivals' monthly re-check starts as not yet made");
+  }
   const opportunities = snapshot.opportunities
     .filter((row) => Date.parse(row.created_at) < startedAt)
     .map((row) => (Date.parse(row.status_changed_at) >= startedAt ? { ...row, status: "open", status_changed_at: row.created_at } : row));
@@ -363,7 +369,7 @@ export async function main(o: Options): Promise<number> {
   if (process.env.RK_PASS_VERBOSE === undefined) console.log = () => undefined;
 
   const report = readStoredReport(scan.report);
-  if (scan.tier === "weekly") return replayWeekly({ live: o.live, root: o.root, site: o.site, siteId, scanId: scan.id, report, loadedAt, boughtFile, kept: bought, say });
+  if (scan.tier === "weekly") return replayWeekly({ live: o.live, root: o.root, site: o.site, siteId, scanId: scan.id, weekStart: String(scan.week_start), zone: String(snapshot.site.timezone), status: scan.status as ScanStatus, loadedAt, boughtFile, kept: bought, say });
   const marketBefore = parseStoredMarket(start.site.market).current;
   const ownRankedNow = report.ownRanked.kind === "unmeasured" ? 0 : report.ownRanked.value;
   const provenNow = proofOf(report);
