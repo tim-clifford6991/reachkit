@@ -40,14 +40,8 @@ import { marketsServed, readLocale, type Locale, type ResolvedLocale } from "@/l
 import { listingLocaleOf } from "@/lib/locale/listing";
 import { readPlaceSignals, type PlaceSignals } from "@/lib/locale/place";
 import { CACHE_WINDOWS_D, CHALLENGE_RENDER_MS, HOME_RETRY, PRICE_BOOK, SLOW_HOME } from "@/lib/config/constants";
-import {
-  isFetchRefusal,
-  refusalOf,
-  type CostContext,
-  type FetchRefusal,
-  type FetchRefusalReason,
-  type VendorFailure,
-} from "@/lib/costs";
+import { sleep } from "@/lib/config/sleep";
+import { isFetchRefusal, refusalOf, type CostContext, type FetchRefusal, type FetchRefusalReason, type VendorFailure } from "@/lib/costs";
 import { safeFetch, type SafeFetchOpts } from "@/lib/egress/safe-fetch";
 import { readRobots } from "@/lib/egress/robots";
 import type { FetchOutcome, RobotsPolicy } from "@/lib/egress/types";
@@ -237,7 +231,7 @@ async function readHomeAgain(c: CostContext, ports: MeasurePorts, first: Documen
   const waitMs = error.fresh ? (error.retryAfterMs ?? HOME_RETRY.WAIT_MS) : 0;
   let again: DocumentRead | null = null;
   if (waitMs <= HOME_RETRY.MAX_WAIT_MS) {
-    if (waitMs > 0) await new Promise<void>((resolve) => setTimeout(resolve, waitMs));
+    if (waitMs > 0) await sleep(waitMs);
     // A window of none: the answer just stored is not served back.
     again = await readDocument(c, ports, first.url, 0);
     if (again.error === null && !(again.facts.kind === "unmeasured" && again.facts.reason === "not_attempted")) return again;

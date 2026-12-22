@@ -13,6 +13,7 @@
 import type { CostContext, VendorFailure } from "@/lib/costs";
 import { isVendorFailure } from "@/lib/costs";
 import { VENDOR } from "@/lib/config/constants";
+import { sleep } from "@/lib/config/sleep";
 import { measured, measuredZero, unmeasured, type Measured } from "@/lib/measure/measured";
 import type { Locale } from "@/lib/locale/locales";
 import { resolvedHost } from "@/lib/market/rivals/domains";
@@ -192,10 +193,6 @@ function chargedCents(payload: unknown): number | undefined {
 function withCharge(out: VendorOutcome, payload: unknown): VendorOutcome {
   const vendorCents = chargedCents(payload);
   return vendorCents === undefined ? out : { ...out, vendorCents };
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /** One vendor endpoint, both surfaces: `live` is the vendor's

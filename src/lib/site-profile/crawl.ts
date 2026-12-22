@@ -67,10 +67,10 @@
 // dropped unread, so a gallery's forty filters cost one fetch, not forty.
 import { parse, type HTMLElement } from "node-html-parser";
 import { CACHE_WINDOWS_D, SITE_ISSUES, SITE_PROFILE } from "@/lib/config/constants";
+import { sleep } from "@/lib/config/sleep";
 import { refusalOf, type CostContext, type FetchRefusal } from "@/lib/costs";
 import { crawlDelayMs, readRobots, robotsAllows } from "@/lib/egress/robots";
-import type { SafeFetchOpts } from "@/lib/egress/safe-fetch";
-import { robotsTokensFor, safeFetch } from "@/lib/egress/safe-fetch";
+import { robotsTokensFor, safeFetch, type SafeFetchOpts } from "@/lib/egress/safe-fetch";
 import type { FetchOutcome, RobotsPolicy } from "@/lib/egress/types";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { outsideMarket } from "@/lib/locale/read";
@@ -540,7 +540,7 @@ class BoundedReader {
     if (this.delayMs <= 0 || this.lastReadAt === null) return;
     const wait = this.lastReadAt + this.delayMs - Date.now();
     if (wait <= 0) return;
-    await this.untilDeadline(new Promise<void>((resolve) => setTimeout(resolve, wait)));
+    await this.untilDeadline(sleep(wait));
   }
 
   private policyFor(url: string): Promise<RobotsPolicy | null> {

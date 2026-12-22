@@ -9,6 +9,7 @@ import { Linked } from "../Linked";
 import { CARD, CARD_BODY, CARD_LEAD, CARD_TITLE, DIALOG_BOX, TARGET } from "../frame";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ERASURE_DAYS, GUARANTEE_DAYS } from "@/lib/config/constants";
+import { sleep } from "@/lib/config/sleep";
 import { fill } from "@/lib/presentation/copy/fill";
 import { useAction } from "./useAction";
 import { useWritable } from "../../_shell/writable";
@@ -32,7 +33,7 @@ const HANDOVER_POLL_TRIES = 180;
 /** Re-reads the stamp until the download has finished, because the press only starts it. */
 async function waitForHandover(action: DangerActionKey): Promise<HandoverState> {
   for (let i = 0; i < HANDOVER_POLL_TRIES; i++) {
-    await new Promise((resolve) => setTimeout(resolve, HANDOVER_POLL_MS));
+    await sleep(HANDOVER_POLL_MS);
     const state = await handoverState(action).catch(() => ({ taken: false }));
     if (state.taken) return state;
   }

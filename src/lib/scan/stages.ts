@@ -5,6 +5,7 @@
 // One read of `scans` is the transport and also answers whether the `scanId` exists, so an unknown id yields nothing (a 404) instead of hanging.
 import { dbAdmin } from "@/lib/db";
 import { BATTERY, TIMING } from "@/lib/config/constants";
+import { sleep } from "@/lib/config/sleep";
 import { isBusinessKind, type BusinessKind } from "@/lib/market/kinds";
 import { isCountry, type Country } from "@/lib/locale/locales";
 import type { Ending } from "./ceilings";
@@ -199,10 +200,6 @@ export async function emitEnding(scanId: string, ending: Ending): Promise<void> 
 
 // ── progress(scanId) — the reader side ───────────────────────────────────
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 /** One `StageEvent` as it came back out of the `jsonb` log: a handle this engine no longer names, or an older shape, is dropped rather than sent
  *  as something the client has no arm for. */
 function asStageEvent(value: unknown): StageEvent | null {
@@ -318,7 +315,7 @@ export async function* progress(scanId: string): AsyncIterable<StageEvent> {
           new Promise<void>((resolve) => {
             wake = resolve;
           }),
-          delay(POLL_INTERVAL_MS),
+          sleep(POLL_INTERVAL_MS),
         ]);
       }
       wake = null;
