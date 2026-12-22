@@ -27,11 +27,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.alert.pending-veto": "{title} goes live on its own",
   "overview.alert.pending-veto.action": "Read or Edit",
   "overview.alert.needs-you": "{title} needs you before it can go out",
-  // "Reconnect" is unbracketed in the approved set (ruling 11a) — the word
-  // on the accent panel's outline pill. The alert's own title and the line
-  // saying what broke are bracketed there; their words below are the
-  // owner's (#460).
-  "overview.alert.needs-you.action": "Reconnect WordPress",
+  "overview.alert.needs-you.action": "Open Settings › Pages",
   // The cause: "[cause line — owner's]" in the set, written by the owner
   // (#460). One short line
   // under the title, never a paragraph (§2.5's dim line).
@@ -267,9 +263,6 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.connect.checked": "Last checked {time}.",
   "overview.connect.unchecked": "Not checked yet.",
   "overview.connect.other": "Help with this step",
-  "overview.connect.wordpress": "On WordPress? Connect with an app password instead.",
-  "overview.connect.wordpress.link": "Connect WordPress →",
-  "overview.connect.wordpress.action": "Connect WordPress",
   "overview.connect.later": "The setting is also in your mail, to add later from a computer.",
   "overview.connect.page.eyebrow": "Ready to go live",
   "overview.connect.page.read": "Read or Edit It →",
@@ -424,13 +417,11 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.tile.ai.window": "In the last 28 days",
   "overview.tile.ai.named": "Mentioned in {k} AI answers",
   "overview.tile.ai.named.one": "Mentioned in 1 AI answer",
-  "overview.tile.ai.wordpress": "We can’t see AI apps reading WordPress sites.",
   "overview.tile.visits.name": "Visits",
   "overview.tile.visits.of": "in 28 days",
   "overview.tile.visits.since": "since {date}",
   "overview.tile.visits.google": "{c} from Google",
   "overview.tile.visits.due": "Counting starts when your first page goes live.",
-  "overview.tile.visits.wordpress": "We can’t see visits on WordPress sites.",
   "overview.tile.visits.clicks": "{c} clicked through to you",
   "overview.tile.visits.clicks.one": "1 clicked through to you",
   "overview.tile.visits.clicks.none": "No clicks through to you yet",

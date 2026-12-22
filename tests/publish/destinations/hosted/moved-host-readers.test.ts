@@ -1,8 +1,7 @@
 // tests/publish/destinations/hosted/moved-host-readers.test.ts — issue 896.
 //
 // SPEC §7 (2026-09-18, issue 888): "a hosted page follows its site's
-// host … A WordPress page is on a host this product does not own: its
-// stored address is the only one there is and is never recomposed."
+// host".
 //
 // Issue 888 made that true of the five addresses it owned — the canonical,
 // the sitemap entry, §9's recorded address, the `published` mail's link and
@@ -49,9 +48,6 @@ const SLUG = "how-long-does-a-roof-last";
 
 const OLD_ADDRESS = `https://${OLD_HOST}/${SLUG}`;
 const NEW_ADDRESS = `https://${NEW_HOST}/${SLUG}`;
-/** On the customer's own WordPress. This product owns no part of that
- *  host and never recomposes this string. */
-const WORDPRESS_ADDRESS = "https://example.com/blog/what-a-new-roof-costs";
 
 const PUBLISHED_AT = new Date(Date.UTC(2026, 8, 15, 9, 0, 0)).toISOString();
 const NOW = new Date(Date.UTC(2026, 8, 18, 9, 0, 0));
@@ -75,9 +71,7 @@ function publication(a: { id: string; draftId: string; destination: string; live
     site_id: SITE,
     destination: a.destination,
     mode: "autopilot",
-    made_live_by_us: true,
     unpublish_outcome: null,
-    seo_written: null,
     acceptance: null,
     live_url: a.liveUrl,
     published_at: PUBLISHED_AT,
@@ -136,7 +130,6 @@ function seed(): void {
   ]);
   db.seed("publications", [
     publication({ id: "p1", draftId: "d1", destination: "hosted", liveUrl: OLD_ADDRESS }),
-    publication({ id: "p2", draftId: "d2", destination: "wordpress", liveUrl: WORDPRESS_ADDRESS }),
   ]);
 }
 
@@ -196,9 +189,7 @@ describe("a hosted page's host moves under it", () => {
     moveTheHost();
 
     const pages = await generateStore().clusterPages(SITE, CLUSTER);
-    expect(pages.map((page) => page.liveUrl).sort()).toEqual(
-      [NEW_ADDRESS, WORDPRESS_ADDRESS].sort()
-    );
+    expect(pages.map((page) => page.liveUrl)).toEqual([NEW_ADDRESS]);
   });
 
   it("the join the calendar makes between the two still lands on the page", async () => {
@@ -213,18 +204,7 @@ describe("a hosted page's host moves under it", () => {
     const found = [...(await verdictAddresses()).entries()].filter(
       ([, url]) => url !== null && wanted.has(url)
     );
-    expect(found.map(([publicationId]) => publicationId).sort()).toEqual(["p1", "p2"]);
-  });
-});
-
-describe("a WordPress page is on a host this product does not own", () => {
-  it("the same move leaves its address exactly as it was stored", async () => {
-    const before = [(await calendarAddresses()).get("d2"), (await verdictAddresses()).get("p2")];
-    moveTheHost();
-    const after = [(await calendarAddresses()).get("d2"), (await verdictAddresses()).get("p2")];
-
-    expect(before).toEqual([WORDPRESS_ADDRESS, WORDPRESS_ADDRESS]);
-    expect(after).toEqual([WORDPRESS_ADDRESS, WORDPRESS_ADDRESS]);
+    expect(found.map(([publicationId]) => publicationId).sort()).toEqual(["p1"]);
   });
 });
 

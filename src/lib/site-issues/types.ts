@@ -27,8 +27,8 @@ export type SiteCheck = (typeof SITE_CHECKS)[number];
  *  presentation's `SEVERITY` keys (`severity.low/mid/high`) index it. */
 export type IssueSeverity = "nothing_to_fix" | "worth_fixing" | "critical";
 
-/** §9: "Free fix · 10 min" / "ReachKit writes" / "ReachKit rewrites". */
-export type IssueDoer = "free_fix" | "reachkit_writes" | "reachkit_rewrites";
+/** §9: "Free fix · 10 min" / "ReachKit writes". */
+export type IssueDoer = "free_fix" | "reachkit_writes";
 
 /** What a count is a count of, so a card can name the set it was measured
  *  over: pages of the crawl, internal links the crawl checked, the site's own
@@ -108,8 +108,8 @@ export interface SiteIssuesSection {
  *  file's too, plus `ai_readers_blocked`, which the report draws as its
  *  existing blocked-readers card. */
 export const DOER_OF: Readonly<Record<SiteCheck, IssueDoer>> = Object.freeze({
-  page_titles: "reachkit_rewrites",
-  meta_descriptions: "reachkit_rewrites",
+  page_titles: "free_fix",
+  meta_descriptions: "free_fix",
   structured_data: "reachkit_writes",
   noindex_pages: "free_fix",
   sitemap: "free_fix",

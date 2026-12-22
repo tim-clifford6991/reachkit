@@ -104,8 +104,7 @@ describe("REQ-076 c7 — the day hosted pages stop being served", () => {
   });
 
   it("null where the customer has no hosted pages", async () => {
-    // A customer publishing only to their own WordPress has no such day,
-    // and stating one would be stating a fact about nothing.
+    // Stating a day would be stating a fact about nothing.
     paying({ hosted: false });
     const result = await cancelSubscription("u1");
     if (!result.ok) throw new Error("unreachable");

@@ -81,7 +81,7 @@ describe("every arm of a kind names its preheader", () => {
         account.buildHostingEnd({ occasion: "access_ended", stopsOn: "2026-10-31", daysLeft: 30 }),
         account.buildHostingEnd({ occasion: "seven_days", stopsOn: "2026-10-31", daysLeft: 7 }),
         account.buildDestinationBroken({ held: 2, href: "https://x/app", at, host: "blog.example.com" }),
-        account.buildAccountDeleted({ stillLive: 1, leftInWordPress: {} }),
+        account.buildGoodbye({ stillLive: 1, erasedBy: "2026-11-30" }),
       ].map((mail) => mail.preheader ?? null)
     ).toEqual([
       "mail.account.chase.preheader",

@@ -1,9 +1,7 @@
-// SPEC §7, *What every page carries* — the byline and the page's dates, one line both destinations print. The name is
+// SPEC §7, *What every page carries* — the byline and the page's dates, one line. The name is
 // `drafts.attribution`, the dates are what publishing did, and no model writes any of them.
-// Hosted draws it in its header; a WordPress post has no template of ours, so it is the escaped first paragraph.
 import type { Say } from "./markdown";
 import { copy } from "@/lib/presentation/copy";
-import { escapeHtml } from "./markdown";
 
 /** "MVP is US-English only". */
 export const PAGE_LOCALE = "en-US";
@@ -61,17 +59,4 @@ export function datedLine(a: Omit<Parameters<typeof bylineLine>[0], "byline">): 
   return updated === null
     ? say("hosted.dated", { date })
     : say("hosted.dated.updated", { date, updated });
-}
-
-/** The line as a post's first paragraph; `""` with no recorded name, never an invented one. */
-export function bylineHtml(a: {
-  byline: string | null;
-  published: Date;
-  updated: Date | null;
-  timeZone: string | null;
-  say?: Say;
-  tag?: string;
-}): string {
-  if (a.byline === null || a.byline.trim() === "") return "";
-  return `<p>${escapeHtml(bylineLine({ ...a, byline: a.byline }))}</p>\n`;
 }

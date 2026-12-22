@@ -101,11 +101,10 @@ describe("a first claim writes the row before anything leaves the process", () =
     expect(db.rpcCalls.map((c) => c.fn)).toEqual(["publish_transition"]);
   });
 
-  it("made_live_by_us is not named in the insert — nothing is yet known about what this call did", async () => {
+  it("live_url is not named in the insert — nothing is yet known about what this call did", async () => {
     await claim({ draftId: "d1", destination: "hosted", by: SYSTEM, at: AT, deps: openDeps() });
     const insert = db.queries.find((q) => q.verb === "insert" && q.table === "publications");
     expect(insert?.values).toBeDefined();
-    expect(Object.keys(insert?.values ?? {})).not.toContain("made_live_by_us");
     expect(Object.keys(insert?.values ?? {})).not.toContain("live_url");
   });
 
@@ -150,7 +149,6 @@ describe("ADR-080 case 1 — a retry of an attempt whose outcome was never confi
     await claim({ draftId: "d1", destination: "hosted", by: SYSTEM, at: AT, deps: openDeps() });
     const row = db.rows("publications")[0]!;
     row.delivery_state = "delivered";
-    row.made_live_by_us = true;
     row.live_url = "https://content.example.com/a";
     db.rows("drafts")[0]!.state = "failed";
 
@@ -159,31 +157,27 @@ describe("ADR-080 case 1 — a retry of an attempt whose outcome was never confi
     expect(db.rows("publications")).toHaveLength(1);
   });
 
-  it("a re-claim of a delivered row leaves made_live_by_us and live_url exactly as they were", async () => {
+  it("a re-claim of a delivered row leaves live_url exactly as it was", async () => {
     await claim({ draftId: "d1", destination: "hosted", by: SYSTEM, at: AT, deps: openDeps() });
     const row = db.rows("publications")[0]!;
     row.delivery_state = "delivered";
-    row.made_live_by_us = true;
     row.live_url = "https://content.example.com/a";
     db.rows("drafts")[0]!.state = "failed";
 
     await claim({ draftId: "d1", destination: "hosted", by: SYSTEM, at: AT, deps: openDeps() });
-    expect(db.rows("publications")[0]?.made_live_by_us).toBe(true);
     expect(db.rows("publications")[0]?.live_url).toBe("https://content.example.com/a");
   });
 
-  it("a re-claim of a failed row touches neither column — the update names them in no set list", async () => {
+  it("a re-claim of a failed row writes the claim's three columns and no other", async () => {
     await claim({ draftId: "d1", destination: "hosted", by: SYSTEM, at: AT, deps: openDeps() });
     const row = db.rows("publications")[0]!;
     row.delivery_state = "failed";
-    row.made_live_by_us = true;
     db.rows("drafts")[0]!.state = "failed";
     db.queries.length = 0;
 
     await claim({ draftId: "d1", destination: "hosted", by: SYSTEM, at: AT, deps: openDeps() });
     const update = db.queries.find((q) => q.verb === "update" && q.table === "publications");
     expect(Object.keys(update?.values ?? {})).toEqual(["delivery_state", "attempt_no", "claimed_at"]);
-    expect(db.rows("publications")[0]?.made_live_by_us).toBe(true);
   });
 
   it("the conflict clause is on the write, not only on the read — the update refuses a delivered row", async () => {

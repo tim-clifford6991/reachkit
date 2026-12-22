@@ -76,9 +76,7 @@ export interface PublishingFacts {
   /** REQ-092 c5's dates: the ones a held page did not go live on. */
   heldDays: readonly DayKey[];
   /** What the site publishes to, and whether it is working (issue 880).
-   *  The control a page waiting on delivery earns turns on this — a
-   *  reconnect belongs to a destination that carries a credential and is
-   *  actually broken — and never on the page's stage. `null` where the
+   *  `null` where the
    *  site has no live destination. */
   destination: { kind: DestinationKind; healthy: boolean } | null;
   /** REQ-043 c4's saved change, where one is holding pages back. An
@@ -126,10 +124,10 @@ export async function readPublishingFacts(a: {
   let held: { draftIds: string[] };
   let publishingOn: boolean;
   let destinationOk: boolean;
-  let waitingToConnect: Awaited<ReturnType<typeof destinationWaitingToConnect>>;
   let settings: Awaited<ReturnType<typeof readPublishingSettings>>;
-  let standing: Awaited<ReturnType<typeof destinationStanding>>;
   let access: Awaited<ReturnType<typeof import("@/lib/account/billing").accessCause>>;
+  let waitingToConnect: boolean;
+  let standing: Awaited<ReturnType<typeof destinationStanding>>;
   try {
     [pages, held, publishingOn, destinationOk, waitingToConnect, settings, standing, access] = await Promise.all([
       scheduledPagesFor({ siteId: a.siteId, from, to }),
@@ -138,8 +136,7 @@ export async function readPublishingFacts(a: {
       destinationWorking(a.siteId),
       destinationWaitingToConnect(a.siteId),
       readPublishingSettings(a.siteId),
-      // Issue 880: the stored row, not a re-check — this decides which
-      // control a page earns and may spend no vendor call.
+      // Issue 880: the stored row, not a re-check, so it spends no vendor call.
       destinationStanding(a.siteId),
       import("@/lib/account/billing").then((billing) => billing.accessCause(a.siteId)),
     ]);
@@ -180,11 +177,9 @@ export async function readPublishingFacts(a: {
       : !publishingOn
       ? "publishing_off"
       : !destinationOk
-        ? waitingToConnect === "dns"
+        ? waitingToConnect
           ? "destination_pending_dns"
-          : waitingToConnect === "wordpress"
-            ? "destination_pending_connect"
-            : "destination_disconnected"
+          : "destination_disconnected"
         : null,
   };
 }

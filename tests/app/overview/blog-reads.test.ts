@@ -132,7 +132,7 @@ describe("REQ-004 — a reading nobody took never becomes a zero", () => {
 });
 
 describe('§6(d) — "on hosted blogs only"', () => {
-  it("a site that publishes to WordPress is not drawn at all", () => {
+  it("a site with no hosted address is not drawn at all", () => {
     expect(model({ hosted: false }).show).toBe(false);
   });
 

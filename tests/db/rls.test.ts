@@ -327,7 +327,7 @@ describe("behavioural — a tombstoned account is invisible through the request-
     const client = asUser(userJwt(USER_ID));
     const { error, status } = await client
       .from("destinations")
-      .insert({ site_id: SITE_ID, kind: "wordpress" });
+      .insert({ site_id: SITE_ID, kind: "hosted" });
     expect(error).not.toBeNull();
     expect(status).toBe(403);
   });

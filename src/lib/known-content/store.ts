@@ -6,7 +6,7 @@
 //
 //   `writeKnownSource`  replaces one source's rows for one site, whole. A
 //                       refresh is the same fact re-read, not a second fact:
-//                       a post deleted on the customer's blog must leave the
+//                       a page deleted on the customer's site must leave the
 //                       index, so the rows the refresh did not see go.
 //   `readKnownContent`  the site's whole index, for the readers that do no
 //                       matching — the link candidates and the count.
@@ -90,7 +90,7 @@ function pageOf(row: KnownRow): KnownPage | null {
 }
 
 function isSource(value: string): value is KnownSource {
-  return value === "reachkit" || value === "wordpress" || value === "site";
+  return value === "reachkit" || value === "site";
 }
 
 function rowOf(siteId: string, page: KnownPage, seenAt: string): Record<string, unknown> {
@@ -117,8 +117,8 @@ function rowOf(siteId: string, page: KnownPage, seenAt: string): Record<string, 
  * covered". A removal that fails leaves extra rows until the next refresh,
  * never too few.
  *
- * One source at a time, so a WordPress read that fails leaves our own pages
- * and the crawl's exactly as they were.
+ * One source at a time, so a read that fails leaves the other's rows
+ * exactly as they were.
  */
 export async function writeKnownSource(a: {
   siteId: string;
@@ -149,8 +149,7 @@ export async function writeKnownSource(a: {
 }
 
 /** The site's whole index, newest first. Bounded by what the refresh writes
- *  (`KNOWN_CONTENT.WORDPRESS_POSTS_MAX` + `INVENTORY_MAX` + the site's own
- *  pages), so there is no page here to page through. */
+ *  (`KNOWN_CONTENT.INVENTORY_MAX` + the site's own pages), so there is no page here to page through. */
 export async function readKnownContent(siteId: string): Promise<KnownPage[]> {
   const { data, error } = await untyped()
     .from<KnownRow>("known_content")
@@ -169,8 +168,8 @@ export async function readKnownContent(siteId: string): Promise<KnownPage[]> {
  * hosted page follows its site's host: a host that moves after the copy was
  * written leaves the row naming the old one until the next refresh. A new
  * page links to these addresses and a refresh is derived against them, so
- * they are read through the current host. The customer's own pages and a
- * WordPress post are theirs and are handed back as stored.
+ * they are read through the current host. The customer's own pages are
+ * handed back as stored.
  */
 async function atCurrentHost(siteId: string, pages: KnownPage[]): Promise<KnownPage[]> {
   if (!pages.some((page) => page.source === "reachkit" && page.url !== null)) return pages;

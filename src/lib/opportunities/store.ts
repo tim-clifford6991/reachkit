@@ -260,14 +260,10 @@ export interface OpportunityStore {
    *  could not be read, which reads as "nothing is covered": an index that
    *  did not answer must never refuse a topic. */
   knownContentNear(a: { siteId: string; query: string }): Promise<readonly KnownPage[]>;
-  /** SPEC §7 (2026-09-20, #928): re-reads the three sources of known content
+  /** SPEC §7 (2026-09-20, #928): re-reads both sources of known content
    *  and writes what they say, before a pass derives. Never throws — a
    *  source that could not be read leaves its own rows as they were. */
-  refreshKnownContent(a: {
-    siteId: string;
-    domain: string;
-    inventory: readonly InventoryRow[];
-  }): Promise<void>;
+  refreshKnownContent(a: { siteId: string; inventory: readonly InventoryRow[] }): Promise<void>;
   /** The live pages ReachKit wrote for this site, each at its current version and marked with the customer's hold on it. */
   refreshPages(siteId: string): Promise<readonly OwnLivePage[]>;
   /** SPEC §6 (D60, issue 1288): the prompts the site tracks today, which a
@@ -771,7 +767,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
         await refreshKnownContentFor(a);
       } catch {
         // `refreshKnownContentFor` logs what it could not read; a pass does
-        // not fail because a customer's blog did not answer.
+        // not fail because of it.
       }
     },
 

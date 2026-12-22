@@ -23,13 +23,13 @@ export const readTiles = cache(async function readTiles(): Promise<(TilesView & 
       import("@/lib/measure/results-store").then((m) => m.readTileRows({ siteId: account.siteId, domain: account.domain, week })),
       import("@/lib/publish/reads/visits").then((m) => m.readVisits({ siteId: account.siteId, now: published.now, firstLive })),
     ]);
-    // The AI tile's read line stands on these rows: unreadable on a hosted site is the error screen, never no line or 0.
-    if (stored.hosted && visits === null) return null;
+    // The AI tile's read line stands on these rows: unreadable is the error screen, never no line or 0.
+    if (visits === null) return null;
     const view = buildTiles({
       published,
       passes: stored.passes,
       rows: stored.pages,
-      visits: stored.hosted ? visits : "wordpress",
+      visits,
       pageQuestions: answers?.pageQuestions ?? [],
       domain: account.domain,
       gsc: stored.gsc,

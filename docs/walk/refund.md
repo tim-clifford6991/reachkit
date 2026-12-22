@@ -46,7 +46,7 @@ the tester asks for deletion, do it after the findings are filed.
 ## The published page
 
 The refund does not take the tester's page down. If the tester wants it off their site, they do it
-themselves: their own WordPress, or removing the DNS record. The owner can also do it with
+themselves by removing the DNS record. The owner can also do it with
 Settings → Danger zone → *unpublish all*, signed in as the tester, before step 4. Record which one
 was done.
 

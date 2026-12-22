@@ -299,7 +299,7 @@ function aiReadableCheck(a: {
 }
 
 /** The address the publication answers at now (SPEC §7): a hosted host can move under its pages, and the pages move
- *  with it, so a moved host is never `page_not_found`. A WordPress page keeps its stored address; another would be a guess. */
+ *  with it, so a moved host is never `page_not_found`. */
 async function addressNow(row: VerifyRow): Promise<string> {
   const liveUrl = row.live_url!;
   if (row.destination !== "hosted") return liveUrl;

@@ -40,13 +40,7 @@ import type { CheckId, Movement, NotJudgeableCause, PageMeasured, Verdict, Verif
 /**
  * One published page, as the judgement needs it.
  *
- * **No destination kind.** ADR-084 made `servesPublicly` true at both
- * destinations, so the judged population is every publication that has
- * been published, and there is no `kind === 'hosted'` test anywhere in
- * this directory: a third adapter could not join the population by
- * defaulting into it, and could not be excluded from it by an omission
- * here either. `judge.test.ts` asserts a WordPress page is judged exactly
- * as a hosted one is.
+ * The judged population is every publication that has been published.
  */
 export interface PublishedPage {
   readonly publicationId: string;
@@ -66,10 +60,7 @@ export interface PublishedPage {
    *  decides and this node does not. */
   readonly verification: VerifyOutcome | null;
   /** The address the page is served at. It is what makes the page a
-   *  member of the judged population — ADR-084 made `servesPublicly` true
-   *  at both destinations, and it is the field that governs whether
-   *  `publications.live_url` is set — so the population is read off this
-   *  and there is no `kind === 'hosted'` test anywhere in this directory.
+   *  member of the judged population.
    *  It is also how a mail names the page: an address is measured fact,
    *  where a page's title is model-written text a mail may not speak in
    *  ReachKit's own voice (§8, REQ-093).
@@ -77,8 +68,7 @@ export interface PublishedPage {
    *  **It is the address the page answers at now, not the one it was
    *  published at** (issue 896). A hosted page follows its site's host
    *  (SPEC §7, 2026-09-18), and the Monday mail linking a host that moved
-   *  out from under a live page is a link that 404s. A WordPress page is
-   *  on a host this product does not own and keeps its stored address. */
+   *  out from under a live page is a link that 404s. */
   readonly liveUrl: string;
   /** The addresses this page answered at before (issue 1487, 1518): the one
    *  its row recorded where its host has moved since, and each address it
