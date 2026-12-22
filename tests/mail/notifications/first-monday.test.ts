@@ -13,8 +13,7 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 const { sendEmail } = await import("../../../src/lib/mail/send");
 const { readNotifyPrefs } = await import("../../../src/lib/mail/notifications");
-const { startWeeklyScan } = await import("../../../src/jobs/engine");
-const { weeklyRefresh } = await import("../../../src/jobs/weekly-refresh");
+const { startWeeklyScan, weeklyRefresh } = await import("../../../src/jobs/weekly-refresh");
 const { mailOwed } = await import("../../../src/lib/mail/weekly/owed");
 const { marketWeekSection } = await import("../../../src/lib/scan/weekly/market-digest");
 const { supersedeWeek } = await import("../../../src/lib/scan/weekly/store");
