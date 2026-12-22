@@ -40,13 +40,9 @@ export const PRICE_BOOK = Object.freeze({
  *  other customer's pass, draft and publish until midnight. It is read over
  *  the same ledger, for every paid call made against a scan row that carries
  *  a `site_id`; a free scan has no site and is bounded by `FREE_BOUNDS`.
- *  A drafted default the owner may correct, sized from two readings:
- *   - one deep pass (`DEEP_C` 150¢) plus a day's draft (`DRAFT_C` 250¢) is
- *     400¢; a date with no page may spend past 250¢ by one page an attempt, inside this ceiling;
- *   - the largest day SPEC §6 allows a site, 3 deep passes in 24 hours (450¢)
- *     and the day's one draft (250¢), is 700¢, 150¢ over this ceiling.
- *  550¢ covers the first, and is about half the product's smallest day (1000¢), so
- *  one runaway site never takes the whole of it.
+ *  30 days at it stay under the launch price a month (SPEC §6 *Per-site daily cap*). No recorded day lost a kept page
+ *  at it. It is under `DRAFT_C`, so in one UTC day it ends a site's writing first, and a deep pass that spends all
+ *  of `DEEP_C` leaves that day's page to the next. The call that reaches it may finish past it.
  *
  *  The UTC day and not the site's, because the two figures are read off one
  *  ledger in one call, and a site-local day would make "today" mean two
@@ -63,7 +59,7 @@ export const CAPS = Object.freeze({
    *  expensive failed attempts (~164¢ on one day) plus one more full write and its fix. It paces a day's
    *  pages and is never why a day has none: past it, each attempt of a date with no page opens with one page's room. */
   DRAFT_C: 250,
-  DAILY_SITE_C: 550,
+  DAILY_SITE_C: 150,
   /** The test sites' one shared day, summed across them, while the owner proves sources on them (owner, 2026-12-06). */
   TEST_DAY_C: 1000,
 } as const);
