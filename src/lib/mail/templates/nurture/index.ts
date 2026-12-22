@@ -132,8 +132,8 @@ const REASONS = {
 
 type Reason = keyof typeof REASONS;
 
-/** The reasons each touch tries in order. The second's subject names AI, so it shows that reason or its own fallback, never another of these. */
-const TRIED: Readonly<Record<NurtureTouch, readonly Reason[]>> = { 1: ["missing", "page"], 2: ["rival"], 3: ["page", "missing"] };
+/** The reasons each touch tries in order. The first two subjects name their reason, so each shows it or its own fallback, never another of these. */
+const TRIED: Readonly<Record<NurtureTouch, readonly Reason[]>> = { 1: ["missing"], 2: ["rival"], 3: ["page", "missing"] };
 const TOUCHES: readonly NurtureTouch[] = [1, 2, 3];
 
 /** The touch's reason whose data was read and that no earlier touch gave, or `null` for the fallback. */
