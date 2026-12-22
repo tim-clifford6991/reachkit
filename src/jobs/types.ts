@@ -42,7 +42,7 @@ export type JobId =
   | "lead/nurture" // hourly tick; the free first page, then each nurture mail when it is due
   | "account/maintenance" // every MAINTENANCE_TICK_MINUTES; the obligations due at any minute
   | "account/daily" // once a UTC day; the obligations due once a day
-  | "scan/rescore" // every 15 minutes; answers a re-score the master session asked for (issue 1433)
+  | "scan/rescore" // hourly tick; scores stored scans again after a deploy or on request
   | "scan/finish-reads" // sent by a free pass that left searches unread (issue 1440)
   | "lead/first-page"; // sent by a captured lead
 

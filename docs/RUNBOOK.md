@@ -425,7 +425,7 @@ again. A store that cannot answer still mails and logs
 reads the same rows on each request: `200 {"ok":true}` when every scheduled job with a row is within
 twice its interval, `503` with `stale` (the job ids, mailed or not) or `reason` (`no-runs`,
 `read-failed`) otherwise. It needs no session, is never cached, and writes nothing. It judges the
-cron list in `src/jobs/schedule.ts`, which `tests/jobs/schedule.test.ts` holds equal to the registry.
+crons in `src/jobs/schedule.ts`, which the job files run.
 
 **The outage alarm.** UptimeRobot, run by the owner outside the box and outside Vercel, probes
 `https://reachkit.app/api/health` and alerts the owner by email. Its HTTP monitor counts any
