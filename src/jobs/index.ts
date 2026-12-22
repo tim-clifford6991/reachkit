@@ -17,6 +17,7 @@ import { publishRetry } from "./publish-retry";
 import { weeklyRefresh } from "./weekly-refresh";
 import { leadNurture } from "./lead-nurture";
 import { accountMaintenance } from "./account-maintenance";
+import { accountDaily } from "./account-daily";
 import { scanRescore } from "./scan-rescore";
 import { scanFinishReads } from "./scan-finish-reads";
 import { leadFirstPage } from "./lead-first-page";
@@ -31,6 +32,7 @@ export const jobs: readonly JobDefinition[] = Object.freeze([
   weeklyRefresh,
   leadNurture,
   accountMaintenance,
+  accountDaily,
   scanRescore,
   scanFinishReads,
   leadFirstPage,
