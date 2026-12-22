@@ -29,6 +29,7 @@ import { accessEndedAt, type AccessAccount } from "./status";
 export interface BillingRow {
   readonly id: string;
   readonly email: string;
+  readonly checkout_session_id: string | null;
   readonly plan_status: string;
   readonly stripe_customer_id: string | null;
   readonly stripe_subscription_id: string | null;
@@ -194,7 +195,7 @@ function untyped(): MinimalClient {
 }
 
 const BILLING_COLUMNS =
-  "id, email, plan_status, stripe_customer_id, stripe_subscription_id, " +
+  "id, email, checkout_session_id, plan_status, stripe_customer_id, stripe_subscription_id, " +
   "paid_through, cancelled_at, last_subscription_event_id, deleted_at";
 
 /** The join `sites` needs to answer both hosting questions in one read.
