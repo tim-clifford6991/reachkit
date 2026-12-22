@@ -3,12 +3,7 @@
 //
 // The three discriminating rows:
 //
-//   1. a null live address is excluded **whatever the destination kind** —
-//      including a WordPress row and a kind nothing has invented yet — and
-//      a WordPress row that *has* an address is not excluded. That pair
-//      fails against any implementation that kept the destination-kind
-//      rule, which since ADR-084 would silently exclude every WordPress
-//      page from the check REQ-062 c1 promises it.
+//   1. a null live address is excluded **whatever the destination kind**.
 //   2. all three recorded outcomes are absent from `dueNow` and stay
 //      absent. `could_not_confirm` is the one that matters: ADR-085's
 //      warning block leads with the retry, which is the single most likely
@@ -127,10 +122,7 @@ describe("dispositionFor — the dispositions of one publication's check", () =>
   });
 
   it("a null live address is no_live_address whatever the destination kind", async () => {
-    // The seam that held. The rule is written against the **address**, not
-    // the kind: `if (kind === 'wordpress')` would now silently exclude
-    // every WordPress page from the check c1 promises it.
-    for (const destination of ["hosted", "wordpress", "some-third-kind"]) {
+    for (const destination of ["hosted", "some-other-kind"]) {
       db.reset();
       db.seed("publications", [
         publication({ destination, live_url: null, verify_due_at: null }),
@@ -140,13 +132,6 @@ describe("dispositionFor — the dispositions of one publication's check", () =>
         because: "no_live_address",
       });
     }
-  });
-
-  it("a WordPress row that has an address is not excluded — it is due like any other", async () => {
-    db.seed("publications", [
-      publication({ destination: "wordpress", live_url: "https://customer.example/post" }),
-    ]);
-    expect(await dispositionFor("p1", AFTER_DUE)).toEqual({ kind: "due" });
   });
 
   it("the disposition carries the whole recorded outcome, checkedAt included", async () => {

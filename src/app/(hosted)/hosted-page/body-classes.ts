@@ -12,7 +12,7 @@ import type { HtmlClasses } from "@/lib/publish/render/markdown";
 const BOX_LISTS = "[&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5";
 
 /** An ordered list is steps: each item a card, its number drawn by CSS and
- *  hidden from a screen reader, so the text is the WordPress post's own. */
+ *  hidden from a screen reader. */
 const STEPS =
   "not-prose my-6 grid gap-3 sm:grid-cols-2 [counter-reset:step] " +
   "*:relative *:rounded-box *:border *:border-base-300 *:bg-base-200 *:p-4 *:pl-14 *:[counter-increment:step] " +

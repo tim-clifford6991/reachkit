@@ -53,7 +53,7 @@ import {
   validateSetup,
   type SetupState,
 } from "@/lib/market/setup/state";
-import { preselected, type DestinationKind } from "@/lib/publish/setup/cards";
+import { DEFAULT_HOSTED_LABEL } from "@/lib/publish/destinations/hosted/label";
 import { businessFrom, jobFrom, type BusinessDraft } from "./_setup/business";
 import { CheckStep } from "./CheckStep";
 import { SiteCard } from "./MarketCard";
@@ -151,7 +151,6 @@ function statedCategory(state: SetupState): string | null {
 export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string | null; founderPlace?: number | null; late?: boolean; publishTime?: string | null }; words: SetupWords }): React.JSX.Element {
   const w = p.words;
   const router = useRouter();
-  const defaults = preselected(p.model.cards);
 
   const [step, setStep] = useQueryState(
     "step",
@@ -171,10 +170,9 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
   // once it holds something or the founder has touched it: an empty field
   // nobody touched is no answer.
   const [place, setPlace] = useState<{ value: string; answered: boolean }>({ value: p.model.place, answered: p.model.place !== "" });
-  const [destination, setDestination] = useState<DestinationKind>(defaults.destination);
   // SPEC §5 (2026-09-12): the subdomain label is the customer's, and the
   // card is drawn with the default until they change it.
-  const [label, setLabel] = useState(hostedLabel(p.model));
+  const [label, setLabel] = useState<string>(DEFAULT_HOSTED_LABEL);
   const [refusal, setRefusal] = useState<keyof typeof REFUSAL_COPY | null>(null);
   // Issue 1196: React's pending state, so the step's button is disabled and
   // spins from the press until the step answers or the screen moves on.
@@ -241,10 +239,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
         domain: state.siteDomain,
         category,
         competitors: state.rivals.map((rival) => rival.domain),
-        destination:
-          destination === "hosted"
-            ? { kind: "hosted", label }
-            : { kind: "wordpress", connectLater: true },
+        destination: { kind: "hosted", label },
         voiceText: voiceDraft,
         // Issue #783: the site has a zone before its first draft is selected.
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -317,7 +312,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
     return false;
   }
 
-  /** Saving the last step and going into the app: WordPress's Continue, and the hosted address's *Do this later*. */
+  /** Saving the last step and going into the app: *Do this later*. */
   async function finishAndLeave(): Promise<void> {
     if (await finish()) router.push(APP_PATH);
   }
@@ -464,11 +459,8 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
 
             {step === "publishing" ? (
               <PublishingCard
-                cards={p.model.cards}
                 siteDomain={state.siteDomain}
                 cnameTarget={p.model.cnameTarget}
-                destination={destination}
-                onDestination={setDestination}
                 label={label}
                 onLabel={setLabel}
                 head={head} words={w}
@@ -494,8 +486,8 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
           as a `<div>` it was content in no landmark at all. Edge to edge and
           pinned, so the step's action is always on screen (SPEC §5, 2026-09-20). */}
       <footer className={BAR}>
-        {/* On the hosted address the check is the one primary, and it saves the step first. */}
-        {connecting && destination === "hosted" ? (
+        {/* On the last step the check is the one primary, and it saves the step first. */}
+        {connecting ? (
           <ConnectBar back={backButton} live={connection === "live"} onLater={() => startSaving(finishAndLeave)} busy={saving} words={w}>
             <CheckConnection
               key={label} // An answer about another name is no answer about this one.
@@ -529,18 +521,6 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
       </footer>
     </div>
   );
-}
-
-/** The label the hosted card was composed with — the founder's own, or the
- *  default they have not changed. Read off the card rather than named again
- *  here, so "the value they were shown" and "the value the field opens on"
- *  are one fact (SPEC §5). */
-function hostedLabel(model: SetupScreenModel): string {
-  const hosted = model.cards.destination.find((option) => option.kind === "hosted");
-  if (hosted?.label === undefined) {
-    throw new Error("SetupForm: the hosted destination must always carry a subdomain label.");
-  }
-  return hosted.label;
 }
 
 /** The site step's offer line, keyed by the founder place, never the clock: a holder is offered the call, everyone else an email. */

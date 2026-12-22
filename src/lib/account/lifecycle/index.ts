@@ -27,12 +27,6 @@ export { accountsDueForPurge, purgeAccount, PurgeIncomplete, PURGE_ORDER } from 
 export type { UnpublishAllResult, StillLiveDestination } from "./unpublish-all";
 export type { DeleteAccountResult } from "./delete-account";
 export {
-  setStampCapability,
-  type LeftInWordPress,
-  type StampCapability,
-  type WordPressListPlace,
-} from "./left-in-wordpress";
-export {
   setLifecycleStore,
   type DangerTicketRow,
   type DestinationIdRow,

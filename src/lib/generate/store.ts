@@ -131,8 +131,8 @@ export interface GenerateStore {
   countShortOfHandOff(siteId: string): Promise<number>;
   /** The site profile's page inventory for the domain — every page the last crawl read, with its purpose. Empty where no pass has built one. */
   siteInventory(domain: string): Promise<readonly InventoryRow[]>;
-  /** SPEC §7 (2026-09-20, #928): every page this site already has — ours,
-   *  a connected WordPress's and the crawl's — for the links a new page may
+  /** SPEC §7 (2026-09-20, #928): every page this site already has — ours
+   *  and the crawl's — for the links a new page may
    *  carry. Empty where the index could not be read, which offers no link
    *  rather than a guessed one. */
   knownPages(siteId: string): Promise<readonly KnownPage[]>;
@@ -496,7 +496,7 @@ export function supabaseGenerateStore(): GenerateStore {
       // 2026-09-18), so a page written after a host move must link to the
       // new address — writing the stored one would put a 404 inside a page
       // this product publishes under the customer's own name. The host is
-      // read once for the site; a WordPress page keeps its own address.
+      // read once for the site.
       // Lazily imported to leave this engine leaf's static graph alone.
       const { hostedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
       const addressNow = await hostedAddressesNow(siteId);

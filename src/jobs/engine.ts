@@ -325,7 +325,7 @@ const ENDS_ATTEMPT = /^generate:(?:no_site|no_scan|vendor_funds|research_pending
 export async function generateDraft(a: {
   readonly siteId: string;
   readonly publishDate: string;
-  readonly now: Date; readonly clock?: Date; // spend is read since `now`, the date's due hour, on every delivery; review is entered at `clock`, the run's own time
+  readonly now: Date; readonly clock?: Date; // `now` is the date's due hour on every delivery; review is entered at `clock`, the run's own time
   /** The per-site run's durable steps, a topic's named by its turn. */
   readonly step?: StepRunner;
 }): Promise<EngineResult> {
@@ -339,9 +339,9 @@ export async function generateDraft(a: {
   const written = (): EngineResult => ({ done: true, ...(trail.length === 0 ? {} : { instead: `next:${told()[0]}` }) });
   // A day with no page ends with why, each topic tried, and whether a spend ceiling was reached.
   const ended = async (why: string, topic = ""): Promise<EngineResult> => ({ degraded: `${[why, ...told()].join(";")}${topic}${await step("ceiling", ceiling)}` });
-  for (let turn = 1; ; turn++) {
+  for (let turn = 1, rowless = 0; ; turn++) { // `rowless`: what this attempt's topics spent that left no row
     const named = (name: string) => (turn === 1 ? name : `${name}-${turn}`);
-    const day = { siteId: a.siteId, publishDate: a.publishDate, now: a.now, since: a.now, further: turn > 1 };
+    const day = { siteId: a.siteId, publishDate: a.publishDate, now: a.now, further: turn > 1 ? rowless : undefined };
     const decided = await step(named("select"), () => decideDayPage({ ...day, tried }));
     trail.push(...(decided.rested ?? []).map((id) => `${id}=step_failed:pack:rival_evidence`));
     if (!decided.ok) return decided.because === "already_drafted" ? written() : ended(`generate:${decided.because}`);
@@ -360,9 +360,9 @@ export async function generateDraft(a: {
     if (!reviewed.degraded.startsWith("generate:")) return (draftId !== null && (await stop(reviewed.degraded)), reviewed);
     if (ENDS_ATTEMPT.test(reviewed.degraded)) return ended(reviewed.degraded, `;topic:${topic.opportunityId}`);
     const why = reviewed.degraded.slice("generate:".length);
-    tried.push(topic.opportunityId);
+    tried.push(topic.opportunityId); rowless += "cents" in outcome ? (outcome.cents ?? 0) : 0;
     trail.push(`${topic.opportunityId}=${draftId === null ? why.replaceAll(",", "+") : `${await stop(why)};draft:${draftId}`}`);
-    if (!(await step(named("room"), async () => (await ceiling()) === "" && roomForTopic(a.siteId, a.now)))) return ended("generate:no_room");
+    if (!(await step(named("room"), async () => (await ceiling()) === "" && roomForTopic(a.siteId, a.publishDate, rowless)))) return ended("generate:no_room");
   }
 }
 
@@ -385,9 +385,9 @@ export async function stopLeftPage(page: LeftPage, now: Date): Promise<EngineRes
   return { done: true };
 }
 
-async function reviewWritten(outcome: DayPageOutcome, a: { now: Date; since?: Date; clock?: Date | undefined; further?: boolean }): Promise<EngineResult> {
+async function reviewWritten(outcome: DayPageOutcome, a: { now: Date; clock?: Date | undefined; further?: number | undefined }): Promise<EngineResult> {
   // A page its write step had no room to fix takes its one fix call here, in this step's own time, before review.
-  if (!outcome.ok && outcome.because === "fix_owed") return reviewWritten(await (await import("@/lib/generate/fix-step")).fixOwedPage({ draftId: outcome.draftId, now: a.now, since: a.since, further: a.further }), a);
+  if (!outcome.ok && outcome.because === "fix_owed") return reviewWritten(await (await import("@/lib/generate/fix-step")).fixOwedPage({ draftId: outcome.draftId, now: a.now, further: a.further }), a);
   // Issue 1536: a step names itself, and a short pack what it lacked, so the day's kept reason says which stage left it without a page.
   if (!outcome.ok) return { degraded: outcome.because === "step_failed" ? `generate:${outcome.because}:${outcome.step}` : `generate:${(outcome.because === "rules" ? outcome.stop : undefined) ?? outcome.because}` };
   const { enterReview } = await import("@/lib/publish/attempt/window");

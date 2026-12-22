@@ -54,10 +54,9 @@ export default async function PagesLivePage(p: { searchParams: Promise<Record<st
 }
 
 /** Where the 28 days' visits came from; opened directly stands apart, never added in. Unread draws nothing, never 0. */
-function Sources(p: { visits: Visits | "wordpress" | null; clicks: Said | null }): React.JSX.Element | null {
+function Sources(p: { visits: Visits | null; clicks: Said | null }): React.JSX.Element | null {
   const { visits } = p;
   if (visits === null) return null;
-  if (visits === "wordpress") return <p className={INK} data-testid="pages-sources">{copy("overview.tile.visits.wordpress")}</p>;
   const { google, ai, other } = visits.bySource;
   return (
     <div className="flex min-w-0 flex-col gap-1" data-testid="pages-sources">

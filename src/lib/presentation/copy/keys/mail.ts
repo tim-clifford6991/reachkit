@@ -199,7 +199,6 @@ export const MAIL_COPY = Object.freeze({
   "mail.weekly.standing": "Your Overview shows where each page stands this week.",
   // The first row while the hosted address waits for its record, every Monday until it is connected. Drafted (#759).
   "mail.weekly.connect": "Your pages are written but can't go live at {host} yet. Add one line at the company you bought your address from.",
-  "mail.weekly.connect.wordpress": "Your pages are written but can't go live on {host} yet. Connect your WordPress in Settings › Pages.",
   "mail.weekly.connect.action": "Connect Your Website",
   "mail.weekly.next": "This Week’s Pages",
   // An empty week says the week's supply, as This week's supply line does.
@@ -266,10 +265,6 @@ export const MAIL_COPY = Object.freeze({
   "mail.draftReady.autopilotWindow": "It goes live {publishesAt}. Until then, you can edit or stop it.",
   "mail.draftReady.autopilotZero": "It goes live {publishesAt}. You set no time to stop it.",
 
-  // REQ-057 c9's destination clause for a page bound for the customer's own site. `{site}` is where the page goes live,
-  // never a credential. The two `goesLive` keys differ only in *when*: after the interval, or at once with none.
-  "mail.draftReady.dest.goesLiveThen": "It goes live on {site} for anyone to read.",
-  "mail.draftReady.dest.goesLiveAtOnce": "It goes live on {site} at once, for anyone to read.",
   // A hosted address still waiting for its record: no page goes live there
   // until it is connected, so this mail names no moment. Drafted (#759).
   "mail.draftReady.dest.addressNotConnected": "This page can't go live at {site} until your website is connected. Add the line below at the company you bought your address from.",
@@ -279,10 +274,6 @@ export const MAIL_COPY = Object.freeze({
   "mail.draftReady.record.value": "Value",
   "mail.draftReady.waiting.subject": "Your page waits for your website",
   "mail.draftReady.waiting.preheader": "Connect your website and it goes live.",
-  // A WordPress set up without its login is named by the site's domain, since no address is stored. Drafted (#759).
-  "mail.draftReady.dest.wordpressNotConnected": "This page can't go live on {site} until your WordPress is connected. Connect it in Settings › Pages.",
-  // The site cannot be published to as things stand: it says what to change, and c9 keeps the date, interval and stop.
-  "mail.draftReady.dest.cannotPublish": "We can't publish to {site} right now. See what to change in Settings › Pages.",
 
   // 2026-09-07, issue #174. The two the mail itself owed, beside the seven
   // the telling already had: §12's `draft-ready` had a decision and no
@@ -401,15 +392,7 @@ export const MAIL_COPY = Object.freeze({
   //
   // REQ-079 criterion 6. Deletion leaves the customer no ReachKit surface to
   // read, so the naming criterion 4 puts on such a surface is carried by
-  // this mail instead — sent to the address being deleted, and only where
-  // something of either kind is left behind. Same `account` kind.
-  //
-  // Criterion 6 gives each of §9's four WordPress outcomes "one sentence of its own, carrying that outcome's own count
-  // and, where there is anywhere to look, its own place — and no sentence carries two outcomes or one count for both".
-  // Three come in two forms, one naming the place and one saying ReachKit cannot point to them there, "and it still
-  // carries its count"; `already_gone` has one form only, "naming no place, because there is nothing there to find".
-  //
-  // Every one carries a `count` slot and none of them lists a post, "whatever the number".
+  // this mail instead, sent to the address being deleted. Same `account` kind.
   "mail.account.deleted.subject": "Goodbye from ReachKit",
   "mail.account.deleted.goodbye": "Your ReachKit account is closed, and your plan has ended with no more charges.",
   "mail.account.deleted.taken_down": "Every page we hosted for you is taken down.",
@@ -417,19 +400,6 @@ export const MAIL_COPY = Object.freeze({
   "mail.account.deleted.kept_removed": "Your name and email are kept to invite you back. To have them removed, reply to this mail.",
   // Pages still live where ReachKit could not reach: the mail "names it and says what they must do about it".
   "mail.account.deleted.still_live": "Pages still live at a destination ReachKit could not reach: {count}. Taking them down there is now yours to do; ReachKit no longer can.",
-  // "The mail says of every post still in that site that it is theirs to
-  // keep or remove" — its own key, because a promise living inside another
-  // sentence is one edit away from being dropped without anything failing.
-  "mail.account.deleted.theirs_to_keep": "Every post still in your site is yours to keep or remove.",
-  "mail.account.deleted.wordpress.returned_to_draft": "Posts ReachKit made live in your WordPress and has now returned to draft: {count}. Nothing else about them changed. They come up together at {place}.",
-  "mail.account.deleted.wordpress.returned_to_draft.no_place": "Posts ReachKit made live in your WordPress and has now returned to draft: {count}. Nothing else about them changed. They are in your site; ReachKit cannot point to them there.",
-  "mail.account.deleted.wordpress.named_for_removal": "Posts ReachKit created in your WordPress and never made live: {count}. Nobody published them, they were never public, and nothing was written into them. They come up together at {place}.",
-  "mail.account.deleted.wordpress.named_for_removal.no_place": "Posts ReachKit created in your WordPress and never made live: {count}. Nobody published them, they were never public, and nothing was written into them. They are in your site; ReachKit cannot point to them there.",
-  // No place form: "this sentence naming no place, because there is nothing
-  // there to find."
-  "mail.account.deleted.wordpress.already_gone": "Posts no longer in your site when ReachKit went to return them: {count}. There was nothing there to change.",
-  "mail.account.deleted.wordpress.unreachable": "Posts in a site ReachKit could not reach: {count}. They may still be live there, and nothing was written into them. They come up together at {place}.",
-  "mail.account.deleted.wordpress.unreachable.no_place": "Posts in a site ReachKit could not reach: {count}. They may still be live there, and nothing was written into them. ReachKit cannot point to them in that site.",
 
   // One mail per breakage (BUILD §9, issue #48): a destination has needed
   // reconnecting for 24 hours and the customer has not signed in since it

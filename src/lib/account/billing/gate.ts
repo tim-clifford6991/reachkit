@@ -1,9 +1,8 @@
 // src/lib/account/billing/gate.ts — BUILD §13
 //
-// **THE access gate.** Paid means `users.paid_through > now()` and a
-// recorded `plan_status` other than `past_due`: paid through today, with no
-// outstanding invoice (`docs/SPEC.md §3 Paid means no outstanding invoice`). A
-// running plan whose renewal Stripe has neither collected nor failed yet stays
+// **THE access gate.** Paid means `accessEndedAt` (`status.ts`) answers
+// `null`: paid through today, with no outstanding invoice (`docs/SPEC.md §3
+// Paid means no outstanding invoice`). A running plan whose renewal Stripe has neither collected nor failed yet stays
 // paid for `RENEWAL_COLLECT_DAYS`: Stripe charges about an hour after the period ends. The
 // columns are read in the one row read, through `sites.user_id`. No vendor
 // call. The owner's own account (`OWNER_EMAILS`) is paid without a payment.

@@ -78,7 +78,7 @@ export interface DraftDayStore {
   untoldBetween(from: string, to: string): Promise<readonly (DraftDay & { reason: string })[]>;
   /** Every draft dated `from`…`to`. */
   pagesBetween(from: string, to: string): Promise<readonly (DraftDay & DayPage)[]>;
-  /** Whether the destination is not connected yet (hosted: Overview's connect state; WordPress: no credential). */
+  /** Whether the destination is not connected yet (Overview's connect state). */
   waitingForAddress?(siteId: string): Promise<boolean>;
   /** Of these sites, those whose setup completed at or after `since`; absent, none. */
   setUpSince?(siteIds: readonly string[], since: Date): Promise<readonly string[]>;
@@ -401,16 +401,14 @@ function databaseDraftDayStore(): DraftDayStore {
     },
     async waitingForAddress(siteId) {
       const { data, error } = await publishDb()
-        .from<{ kind: string; health_reason: string | null; hostname: string | null; hostname_state: string | null }>("destinations")
-        .select("kind, health_reason, hostname, hostname_state")
+        .from<{ hostname: string | null; hostname_state: string | null }>("destinations")
+        .select("hostname, hostname_state")
         .eq("site_id", siteId)
         .is("deleted_at", null)
         .limit(1);
       if (error !== null) throw new Error(error.message);
       const row = data?.[0];
-      if (row === undefined) return false;
-      if (row.kind === "hosted") return row.hostname !== null && row.hostname_state !== "live";
-      return row.health_reason === "never_connected";
+      return row !== undefined && row.hostname !== null && row.hostname_state !== "live";
     },
     async lastDeliveredAt(siteId) {
       const { data, error } = await publishDb()

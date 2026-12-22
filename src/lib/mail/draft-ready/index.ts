@@ -8,7 +8,6 @@
 import { dbAdmin } from "@/lib/db";
 import { sendOnboardingMails } from "../onboarding";
 import { env } from "@/lib/config/env";
-import { PAGES_LANDING_PATH } from "@/lib/account/identity/addresses";
 import { MAIL_PAGE_LINES } from "@/lib/config/constants";
 import { readRecordedFact } from "@/lib/generate/fact";
 import type { TargetEngine } from "@/lib/opportunities/types";
@@ -27,7 +26,6 @@ import {
   toldCurrentPair,
   vetoLinkPath,
 } from "@/lib/publish/publishable";
-import type { DestinationKind } from "@/lib/publish/types";
 import { sendEmail, type SendResult } from "../send";
 import { pairKeyOf } from "@/lib/publish/settings/pair";
 import {
@@ -77,20 +75,12 @@ function stopHref(token: string): string {
 
 /** The setting an unconnected hosted address needs, written as the Overview writes it, with this site's own value. */
 async function withRecord(telling: TellableTelling, siteId: string): Promise<{ record?: DraftReadyRecord }> {
-  if (telling.destination?.copy !== "mail.draftReady.dest.addressNotConnected") return {};
+  if (telling.destination === null) return {};
   const host = telling.destination.site;
   const { siteEdgeOf } = await import("@/lib/publish/destinations/hosted/hostname");
   const record = recordForHost({ hostname: host, siteEdge: await siteEdgeOf(siteId) });
   if (record === null) return {};
   return { record: { type: record.type, name: nameInZone(record.name, host.slice(host.indexOf(".") + 1)), value: record.value } };
-}
-
-/** A WordPress waiting for its login gets a signed link onto Settings › Pages; with no link issued, the same page unsigned. */
-async function withConnect(telling: TellableTelling, account: { userId: string; email: string }): Promise<{ connectHref?: string }> {
-  if (telling.destination?.copy !== "mail.draftReady.dest.wordpressNotConnected") return {};
-  const { signInLinkTo } = await import("@/lib/account/identity/links");
-  const signed = await signInLinkTo({ userId: account.userId, to: account.email, landsOn: PAGES_LANDING_PATH }).catch(() => null);
-  return { connectHref: signed ?? new URL(PAGES_LANDING_PATH, env.NEXT_PUBLIC_APP_URL).toString() };
 }
 
 /** The publish moment in the customer's zone, else UTC, the zone the page publishes in. */
@@ -109,7 +99,6 @@ function writePublishesAt(at: Date, timeZone: string): string {
 /** Tells the customer their page is in review, called right after the `generating → in_review` move, never before. */
 export async function sendDraftReadyMail(a: {
   draftId: string;
-  destination: DestinationKind;
   at?: Date;
 }): Promise<DraftReadyOutcome> {
   const at = a.at ?? new Date();
@@ -122,7 +111,7 @@ export async function sendDraftReadyMail(a: {
 
   // The link is minted before the telling that carries it; at a zero window it is empty and the telling offers no interval.
   const stopAction = await issueVetoLink(a.draftId, at);
-  const telling = await tellingFor({ draft, destination: a.destination, stopAction });
+  const telling = await tellingFor({ draft, stopAction });
   if (telling.kind === "not_yet_tellable") return { sent: false, reason: "not-yet-tellable" };
 
   const account = await recipient(draft.siteId, a.draftId);
@@ -142,7 +131,6 @@ export async function sendDraftReadyMail(a: {
       ? { stopHref: stopHref(telling.stopAction.token) }
       : {}),
     ...(await withRecord(telling as TellableTelling, draft.siteId)),
-    ...(await withConnect(telling as TellableTelling, account)),
   });
 
   // Setup done and connected, where due, go first, so the sequence reads in order.

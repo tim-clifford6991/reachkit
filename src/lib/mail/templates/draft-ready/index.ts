@@ -15,10 +15,7 @@ const SUBJECT = "mail.draftReady.subject" satisfies CopyKey;
 const WAITING_SUBJECT = "mail.draftReady.waiting.subject" satisfies CopyKey;
 const PREHEADER = "mail.draftReady.preheader" satisfies CopyKey;
 const WAITING_PREHEADER = "mail.draftReady.waiting.preheader" satisfies CopyKey;
-const ADDRESS_NOT_CONNECTED = "mail.draftReady.dest.addressNotConnected" satisfies CopyKey;
 const ADDRESS_NOT_CONNECTED_NO_RECORD = "mail.draftReady.dest.addressNotConnected.noRecord" satisfies CopyKey;
-const WORDPRESS_NOT_CONNECTED = "mail.draftReady.dest.wordpressNotConnected" satisfies CopyKey;
-const CONNECT_ACTION = "mail.weekly.connect.action" satisfies CopyKey;
 const RECORD_TYPE = "mail.draftReady.record.type" satisfies CopyKey;
 const RECORD_NAME = "mail.draftReady.record.name" satisfies CopyKey;
 const RECORD_VALUE = "mail.draftReady.record.value" satisfies CopyKey;
@@ -87,14 +84,10 @@ export function buildDraftReady(a: {
   readHref?: string;
   /** Only on the not-connected arm, and only where the host has a record. */
   record?: DraftReadyRecord;
-  /** Only on the WordPress not-connected arm: where its login is entered. */
-  connectHref?: string;
 }): DraftReadyMail {
   const blocks: MailBlock[] = [];
-  const waitsForHost = a.telling.destination?.copy === ADDRESS_NOT_CONNECTED;
-  const waitsForWordPress = a.telling.destination?.copy === WORDPRESS_NOT_CONNECTED;
   // No page goes live before the site is connected, so no moment is named.
-  const waitsForAddress = waitsForHost || waitsForWordPress;
+  const waitsForAddress = a.telling.destination !== null;
 
   // A page waiting on the site is the customer's turn; otherwise the headline says the page is ready.
   if (waitsForAddress) blocks.push({ block: "pill", text: NEEDS_YOU });
@@ -120,15 +113,12 @@ export function buildDraftReady(a: {
   // REQ-057 c9's destination clause, as a `notice` beside the telling: a condition of their own site, which changes nothing c9 keeps.
   if (a.telling.destination !== null) {
     // The sentence says the setting is below only when it is.
-    const record = waitsForHost ? a.record : undefined;
+    const { record } = a;
     blocks.push({
       block: "notice",
-      text: waitsForHost && record === undefined ? ADDRESS_NOT_CONNECTED_NO_RECORD : a.telling.destination.copy,
+      text: record === undefined ? ADDRESS_NOT_CONNECTED_NO_RECORD : a.telling.destination.copy,
       vars: { site: a.telling.destination.site },
     });
-    if (waitsForWordPress && a.connectHref !== undefined) {
-      blocks.push({ block: "action", label: CONNECT_ACTION, href: a.connectHref, variant: "secondary" });
-    }
     if (record !== undefined) {
       blocks.push({
         block: "facts",

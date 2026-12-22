@@ -1,6 +1,5 @@
 // BUILD §9 — when a published page's check is due, and the two ways it never will be.
-// Decided from the publication row, never the destination kind: `no_live_address` is `live_url is null`, so an
-// `if (kind === 'wordpress')` would silently drop every WordPress page from REQ-062 c1's check.
+// Decided from the publication row: `no_live_address` is `live_url is null`.
 // A first-try miss is not recorded: `verifyLive` moves `verify_due_at` instead, so the row falls due once more. A recorded
 // outcome is never due again; `dueNow` selects on `verify is null` alone.
 import { publishDb } from "../db";

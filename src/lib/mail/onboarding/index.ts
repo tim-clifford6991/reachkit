@@ -149,12 +149,10 @@ async function setupDoneMail(site: SiteRow, now: Date): Promise<AccountMail> {
   });
 }
 
-/** The address pages go live at: the hosted host once the domain list says live, else a healthy WordPress site's domain. */
+/** The address pages go live at, once the domain list says live. */
 async function connectedHost(site: SiteRow): Promise<string | null> {
   const destination = (await liveDestinations(site.id))[0];
-  if (destination === undefined) return null;
-  if (destination.kind === "hosted") return destination.hostname_state === "live" ? destination.hostname : null;
-  return destination.health === "ok" ? site.domain : null;
+  return destination?.hostname_state === "live" ? destination.hostname : null;
 }
 
 async function connectedMail(site: SiteRow, host: string, now: Date): Promise<AccountMail> {

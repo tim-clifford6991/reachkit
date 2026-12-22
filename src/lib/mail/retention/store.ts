@@ -1,6 +1,6 @@
 // SPEC §8, Retention — the rows the sequence reads and the stamps it writes, as a port with a suites' door.
 // Due reads narrow by cheap indexed conditions; the rest of each rule is `rules.ts`'s, re-asked against a fresh read.
-import { servingStateOf } from "@/lib/account/billing";
+import { servingStateOf, type AccessAccount } from "@/lib/account/billing";
 import { dbAdmin } from "@/lib/db";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { firstLines } from "../draft-ready";
@@ -53,18 +53,14 @@ function untyped(): Client {
   return dbAdmin() as unknown as Client;
 }
 
-interface UserRow {
+interface UserRow extends AccessAccount {
   id: string;
-  email: string;
-  paid_through: string;
-  cancelled_at: string | null;
-  deleted_at: string | null;
   cancellation_mailed_at: string | null;
   winback_sent_at: string | null;
 }
 
 const USER_COLUMNS =
-  "id, email, paid_through, cancelled_at, deleted_at, " +
+  "id, email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at, " +
   "cancellation_mailed_at, winback_sent_at";
 
 function date(value: string | null): Date | null {
@@ -75,6 +71,7 @@ function toAccount(row: UserRow): RetentionAccount {
   return {
     id: row.id,
     email: row.email,
+    access: row,
     paidThrough: new Date(row.paid_through),
     cancelledAt: date(row.cancelled_at),
     deletedAt: date(row.deleted_at),

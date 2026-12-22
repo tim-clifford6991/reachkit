@@ -153,15 +153,15 @@ describe("§4.3 — the mode and the destination are two writes in one transacti
   });
 });
 
-describe("REQ-028 c3 — a founder who uses WordPress can defer connecting it and setup still completes", () => {
+describe("REQ-028 c3 — a destination can wait to be connected and setup still completes", () => {
   it("the destination row is created deferred, with no credential collected", () => {
     const site = makeSite();
-    const [returned] = psqlRows(`select apply_setup_choice('${site}'::uuid, 'autopilot', 'wordpress');`);
+    const [returned] = psqlRows(`select apply_setup_choice('${site}'::uuid, 'autopilot', 'hosted');`);
     expect(
       psqlRows(
         `select kind, coalesce(config::text, 'null'), health from destinations where id = '${returned?.[0]}';`
       )
-    ).toEqual([["wordpress", "null", "expired"]]);
+    ).toEqual([["hosted", "null", "expired"]]);
   });
 
   it("a deferred connection is an ordinary broken destination, not a fourth state", () => {
@@ -177,18 +177,6 @@ describe("REQ-028 c3 — a founder who uses WordPress can defer connecting it an
         health
       ).toBe(false);
     }
-  });
-});
-
-describe("REQ-028 c5 — nothing is published to any other destination", () => {
-  it("the kind written is the kind chosen, for both kinds, and no third is admitted", () => {
-    for (const kind of ["hosted", "wordpress"]) {
-      const site = makeSite();
-      const [returned] = psqlRows(`select apply_setup_choice('${site}'::uuid, 'autopilot', '${kind}');`);
-      expect(psqlRows(`select kind from destinations where id = '${returned?.[0]}';`)).toEqual([[kind]]);
-    }
-    const site = makeSite();
-    expect(raises(`select apply_setup_choice('${site}'::uuid, 'autopilot', 'ghost');`)).toBe(true);
   });
 });
 

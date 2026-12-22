@@ -41,8 +41,8 @@ function Trend(p: { tile: Tile; week: string; dates: TileDates }): React.JSX.Ele
     // On Google's needs two readings after its counts start, a day not always known.
     const counts = tile.shown?.kind === "waiting" ? tile.shown : null;
     const starts = tile.key === "pages" ? p.dates.goLive : counts !== null ? (counts.start === null ? null : new Date(Date.parse(`${counts.start}T12:00:00Z`) + WEEK_MS)) : new Date(p.dates.due.getTime() + (read === 0 || tile.later ? WEEK_MS : 0));
-    // A WordPress site is never read and a failed read has no date: the space holds.
-    const dated = starts !== null && tile.of.kind !== "wordpress" && tile.of.kind !== "unread";
+    // A failed read has no date: the space holds.
+    const dated = starts !== null && tile.of.kind !== "unread";
     return <p className={`${INK} ${TREND} flex items-end`}>{dated ? copy("overview.tile.trend.soon", { date: formatShortDay(starts, p.dates.timeZone) }) : null}</p>;
   }
   // The weeks are days, not instants: noon UTC names the same day in every zone.

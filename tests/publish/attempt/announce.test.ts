@@ -1,8 +1,8 @@
 // tests/publish/attempt/announce.test.ts — issue 1511, SPEC §7 (2026-10-18).
 //
 // Google is told about a hosted page the moment it changes: one WebSub ping
-// per publish, update and unpublish, and none for a WordPress destination
-// or a host that is not live. Through the real `publish()` and
+// per publish, update and unpublish, and none for
+// a host that is not live. Through the real `publish()` and
 // `unpublish()`, the real hosted adapter and the real state machine; the
 // database is doubled, and the hub is answered by `send`, so no suite pings it.
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,7 +17,7 @@ import { publish } from "@/lib/publish/attempt";
 import { unpublish } from "@/lib/publish/attempt/unpublish";
 import { WEBSUB_HUB } from "@/lib/publish/destinations/hosted/announce";
 import type { GuardDeps } from "@/lib/publish/machine";
-import type { Actor, DestinationAdapter } from "@/lib/publish/types";
+import type { Actor } from "@/lib/publish/types";
 
 const SYSTEM: Actor = { kind: "system", job: "publish/execute" };
 const CUSTOMER = { kind: "customer", userId: "u1" } as const;
@@ -59,7 +59,7 @@ const send = async (url: string, opts: SafeFetchOpts): Promise<FetchOutcome> => 
 
 const hub = (): Sent[] => sent.filter((request) => request.url === WEBSUB_HUB);
 
-function seed(a: { kind?: "hosted" | "wordpress"; hostState?: "live" | "pending_dns" } = {}): void {
+function seed(a: { hostState?: "live" | "pending_dns" } = {}): void {
   sent = [];
   answer = () => ok(200);
   db.reset();
@@ -69,7 +69,7 @@ function seed(a: { kind?: "hosted" | "wordpress"; hostState?: "live" | "pending_
     {
       id: "dest-1",
       site_id: "s1",
-      kind: a.kind ?? "hosted",
+      kind: "hosted",
       hostname: HOST,
       hostname_state: a.hostState ?? "live",
       health: "ok",
@@ -99,7 +99,7 @@ function seed(a: { kind?: "hosted" | "wordpress"; hostState?: "live" | "pending_
     { ...DRAFT, id: "dR", opportunity_id: "oR", state: "approved", title: "How to onboard users", body_md: "# New" },
   ]);
   db.seed("publications", [
-    { id: "pO", draft_id: "dO", site_id: "s1", destination: a.kind ?? "hosted", delivery_state: "delivered", attempt_no: 1, live_url: OLD, published_at: "2026-10-07T07:00:00.000Z", unpublished_at: null, mode: "autopilot", made_live_by_us: true },
+    { id: "pO", draft_id: "dO", site_id: "s1", destination: "hosted", delivery_state: "delivered", attempt_no: 1, live_url: OLD, published_at: "2026-10-07T07:00:00.000Z", unpublished_at: null, mode: "autopilot" },
   ]);
 }
 
@@ -147,24 +147,6 @@ describe("nothing is sent off a live hosted host", () => {
   it("a host whose record is not live yet sends none", async () => {
     seed({ hostState: "pending_dns" });
     expect(await publish({ draftId: "dN", destination: "hosted", by: SYSTEM, at: AT, deps: openDeps(), announce: send })).toMatchObject({ ok: true });
-    expect(sent).toEqual([]);
-  });
-
-  it("a WordPress destination sends none", async () => {
-    seed({ kind: "wordpress" });
-    const wordpress: DestinationAdapter = {
-      kind: "wordpress",
-      servesPublicly: true,
-      hostedByUs: false,
-      deliver: async () => ({ ok: true, madeLive: true, liveUrl: "https://example.com/best-onboarding-tools/" }),
-      unpublish: async () => ({ ok: true, outcome: "returned_to_draft" }),
-      health: async () => ({ health: "ok", reason: null }),
-    } as unknown as DestinationAdapter;
-
-    expect(
-      await publish({ draftId: "dN", destination: "wordpress", by: SYSTEM, at: AT, deps: openDeps(), adapterFor: () => wordpress, announce: send })
-    ).toMatchObject({ ok: true });
-    expect(await unpublish({ draftId: "dO", by: CUSTOMER, at: AT, deps: openDeps(), adapterFor: () => wordpress, announce: send })).toMatchObject({ ok: true });
     expect(sent).toEqual([]);
   });
 });

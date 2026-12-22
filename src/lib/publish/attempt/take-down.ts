@@ -1,27 +1,22 @@
 // SPEC §7 — the customer takes one live page down, and puts it back within `TAKE_DOWN.PUT_BACK_DAYS`.
 // Take down is `unpublish()` with the customer as actor and reason `take_down`, for the one live version at the address
 // (a newer version replaces the one before it as it goes live). Setting `unpublished_at` is what makes the hosted row answer 410
-// and drops it from the sitemap, feed and links; a WordPress post returns to draft, and a failed write re-checks health.
+// and drops it from the sitemap, feed and links.
 // Its topic is dropped for good and an unsent refresh of the address is stopped: the system never puts the page back.
-// Put back is §9's `unpublished → published`: the customer only, after their own take-down, hosted only, since
-// re-publishing a WordPress post is a call ADR-084 decision 1 keeps out of that client. The destination is asked first,
+// Put back is §9's `unpublished → published`: the customer only, after their own take-down. The destination is asked first,
 // then the row's `unpublished_at` is cleared and every draft the take-down stopped takes the edge, from any of them.
 // No row is deleted and no text edited (ADR-080).
 import { after } from "next/server";
 import { publishDb } from "../db";
-import { adapterFor as defaultAdapterFor, destinationOf, withConfig } from "../destinations";
-import { NoConfigError } from "../destinations/config";
+import { adapterFor as defaultAdapterFor } from "../destinations";
 import type { AnnounceSend } from "../destinations/hosted/announce";
 import { transition } from "../machine";
-import { canPutBack, PUT_BACK_REASON, RESTORABLE, TAKE_DOWN_REASON } from "../take-down/standing";
+import { canPutBack, PUT_BACK_REASON, TAKE_DOWN_REASON } from "../take-down/standing";
 import type {
   Actor,
   DestinationAdapter,
   DestinationKind,
-  Publication,
-  RestoreResult,
   State,
-  UnpublishOutcome,
 } from "../types";
 import { REPLACED } from "../destinations/hosted/moved";
 import { PUBLICATION_COLUMNS, unpublish, type PublicationRow } from "./unpublish";
@@ -29,8 +24,6 @@ import { PUBLICATION_COLUMNS, unpublish, type PublicationRow } from "./unpublish
 export interface TakeDownDeps {
   adapterFor?: (destination: DestinationKind) => DestinationAdapter | null;
   announce?: AnnounceSend;
-  /** Re-checks a destination's health after a failed write; defaults to the usual health check. */
-  recheckHealth?: (destinationId: string) => Promise<void>;
 }
 
 export type TakeDownResult = { ok: true } | { ok: false; refused: "not_live" | "failed" };
@@ -52,7 +45,6 @@ export async function takeDown(a: { draftId: string; userId: string; at?: Date; 
   if (live === undefined) return { ok: false, refused: "not_live" };
   const own = { draftId: live.draft_id, publicationId: live.id, by, at, reason: TAKE_DOWN_REASON, announceAddress: false };
   const result = await unpublish({ ...own, ...(a.deps?.adapterFor === undefined ? {} : { adapterFor: a.deps.adapterFor }) });
-  if (!result.ok || result.outcome === "unreachable") await recheckHealthOf(row.site_id, row.destination, a.deps);
   if (!result.ok) return { ok: false, refused: "failed" };
   if (row.destination === "hosted") await announceAfterResponse(row.site_id, row.live_url, a.deps?.announce);
 
@@ -79,7 +71,7 @@ export async function putBack(a: { draftId: string; userId: string; at?: Date; d
     return { ok: false, refused: "not_open" };
   }
   const restorable = (each: PublicationRow): boolean =>
-    each.live_url !== null && each.unpublished_at !== null && RESTORABLE.includes(each.unpublish_outcome as UnpublishOutcome);
+    each.live_url !== null && each.unpublished_at !== null && each.unpublish_outcome === "removed";
   const own = await publicationsOf("draft_id", a.draftId);
   const mine = own.find(restorable) ?? own.find((each) => each.live_url !== null && each.unpublish_outcome === REPLACED);
   if (mine === undefined || mine.live_url === null) return { ok: false, refused: "not_open" };
@@ -96,11 +88,8 @@ export async function putBack(a: { draftId: string; userId: string; at?: Date; d
 
   const destination = row.destination as DestinationKind;
   const adapter = (a.deps?.adapterFor ?? defaultAdapterFor)(destination);
-  const restored = adapter?.restore === undefined ? null : await restoreAt(adapter, row);
-  if (restored === null || !restored.ok) {
-    await recheckHealthOf(row.site_id, row.destination, a.deps);
-    return { ok: false, refused: "failed" };
-  }
+  const restored = await adapter?.restore({ id: row.id, siteId: row.site_id });
+  if (restored?.ok !== true) return { ok: false, refused: "failed" };
 
   await publishDb().from<{ id: string }>("publications").update({ unpublished_at: null, unpublish_outcome: null }).eq("id", row.id);
   for (const id of open) await transition(id, "published", by, { at, reason: PUT_BACK_REASON });
@@ -195,53 +184,4 @@ async function stopRefreshesOf(siteId: string, liveUrl: string, own: readonly st
   const written = new Set((drafts ?? []).map((draft) => draft.opportunity_id));
   const { opportunityStore } = await import("@/lib/opportunities/store");
   await Promise.all(ids.filter((id) => !written.has(id)).map((id) => opportunityStore().markDismissed(id)));
-}
-
-/** The adapter's `restore`, with the credential plaintext for that one call, as in `unpublish()`. */
-async function restoreAt(adapter: DestinationAdapter, row: PublicationRow): Promise<RestoreResult> {
-  const restore = adapter.restore!;
-  const pub = toPublication(row);
-  const connection = await destinationOf(row.site_id, row.destination as DestinationKind);
-  if (connection === null) return restore(pub, {});
-  try {
-    return await withConfig(connection.id, (cfg: Record<string, unknown>) => restore(pub, cfg));
-  } catch (cause) {
-    if (cause instanceof NoConfigError) return restore(pub, {});
-    throw cause;
-  }
-}
-
-/** A failed write into the customer's WordPress shows as its health, as every fault there does. */
-async function recheckHealthOf(siteId: string, destination: string, deps: TakeDownDeps | undefined): Promise<void> {
-  if (destination !== "wordpress") return;
-  try {
-    const connection = await destinationOf(siteId, "wordpress");
-    if (connection === null) return;
-    if (deps?.recheckHealth !== undefined) return await deps.recheckHealth(connection.id);
-    const { checkHealth } = await import("../destinations/health/check");
-    await checkHealth(connection.id);
-  } catch (error) {
-    console.log(JSON.stringify({ event: "take_down_health_failed", siteId, because: String(error) }));
-  }
-}
-
-function toPublication(row: PublicationRow): Publication {
-  return {
-    id: row.id,
-    draftId: row.draft_id,
-    siteId: row.site_id,
-    destination: row.destination as Publication["destination"],
-    deliveryState: row.delivery_state as Publication["deliveryState"],
-    attemptNo: row.attempt_no,
-    claimedAt: new Date(row.claimed_at),
-    publishedAt: row.published_at === null ? null : new Date(row.published_at),
-    unpublishedAt: row.unpublished_at === null ? null : new Date(row.unpublished_at),
-    liveUrl: row.live_url,
-    remoteId: row.remote_id,
-    failureReason: row.failure_reason as Publication["failureReason"],
-    mode: row.mode as Publication["mode"],
-    unpublishOutcome: row.unpublish_outcome as Publication["unpublishOutcome"],
-    madeLiveByUs: row.made_live_by_us,
-    verifyDueAt: row.verify_due_at === null ? null : new Date(row.verify_due_at),
-  };
 }

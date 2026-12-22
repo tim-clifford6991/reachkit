@@ -51,16 +51,15 @@ function seed(destination: Row = {}, user: Row = {}, links: Row[] = []): void {
     {
       id: "dest-1",
       site_id: "site-1",
-      kind: "wordpress",
-      config: null,
+      kind: "hosted",
+      hostname_state: "live",
       health: "expired",
-      health_reason: "credentials_expired",
+      health_reason: "unreachable",
       health_changed_at: BROKE_AT.toISOString(),
       broken_mail_sent_at: null,
       last_checked_at: NOW.toISOString(),
       created_at: "2026-09-01T00:00:00.000Z",
       deleted_at: null,
-      publish_capable: null,
       ...destination,
     },
   ]);
@@ -310,10 +309,10 @@ describe("a destination that never worked raises no breakage, at any age", () =>
   /** A day and an hour past the change, from an owner who last signed in before the row was created. */
   const LATE = new Date(BROKE_AT.getTime() - HOUR_MS).toISOString();
   const SIGNED_IN_BEFORE = { first_signed_in_at: "2026-08-01T00:00:00.000Z" };
-  const HOSTED = { kind: "hosted", hostname: "blog.example.com", hostname_state: "pending_dns" };
+  const HOSTED = { hostname: "blog.example.com", hostname_state: "pending_dns" };
 
-  it("(a) a deferred WordPress row exactly as setup writes it, before any check has read the site", async () => {
-    seed({ config: null, health_reason: null, health_changed_at: LATE }, SIGNED_IN_BEFORE);
+  it("(a) a deferred row exactly as setup writes it, before any check has read the site", async () => {
+    seed({ hostname_state: "pending_dns", health_reason: null, health_changed_at: LATE }, SIGNED_IN_BEFORE);
     expect(await breakageMailDue("site-1", NOW)).toEqual({ due: false });
     expect(await sendBreakageMail("site-1", NOW)).toEqual({ sent: false, reason: "not-due" });
     expect(mail.sent).toHaveLength(0);

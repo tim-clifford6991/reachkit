@@ -26,7 +26,7 @@ none behind them. The demo video (#1030) is optional.
 | # | Must be true | Blocks the walk? | Whose |
 |---|---|---|---|
 | 1 | **The jobs fire on production.** On the day, every `job_runs` row is inside its interval (`docs/walk/watch.md`). | **Yes** | owner |
-| 2 | **The owner has picked the tester and the site** (#2916). A WordPress site with an application password, or a domain whose DNS the tester can change. | **Yes** | owner |
+| 2 | **The owner has picked the tester and the site** (#2916). A domain whose DNS the tester can change. | **Yes** | owner |
 
 ## How long the walk takes
 

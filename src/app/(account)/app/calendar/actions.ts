@@ -1,5 +1,5 @@
 // BUILD §4.6 — "stage-appropriate actions (review → *Read the full page* +
-// Move/Veto; live → *View live page*; needs-you → *Reconnect*; planned →
+// Move/Veto; live → *View live page*; needs-you → where to fix it; planned →
 // Move/Skip)".
 //
 // **Move is not among them any more** (SPEC §7, 2026-09-20, #908, issue
@@ -27,10 +27,9 @@
 //  - `needs_attention → skipped` is in §9 (its c3 promise that no page is
 //    left in a state it has no way out of) and was not in the copy. It is
 //    the one edge that **adds** a control: a page in `needs_attention` now
-//    offers Skip beside Reconnect.
+//    offers Skip.
 import { isTransition } from "@/lib/publish/machine/table";
 import { waitsOnDestination } from "@/lib/publish/record/needs-you";
-import type { DestinationKind } from "@/lib/publish/types";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { DayCell } from "./month";
 import type { StopCommand } from "./publishing";
@@ -66,8 +65,8 @@ export const STOP_COMMAND: Readonly<Record<State, StopCommand | null>> = Object.
 
 /** Every key an action can carry, so the screen's server parent reads exactly these. */
 export const ACTION_KEYS = [
-  "calendar.action.read-full-page", "calendar.action.read-page", "calendar.action.view-live-page", "overview.connect.wordpress.action",
-  "calendar.action.reconnect", "calendar.action.check-destination", "calendar.action.skip", "calendar.action.veto",
+  "calendar.action.read-full-page", "calendar.action.read-page", "calendar.action.view-live-page",
+  "calendar.action.check-destination", "calendar.action.skip", "calendar.action.veto",
 ] as const satisfies readonly CopyKey[];
 type ActionKey = (typeof ACTION_KEYS)[number];
 
@@ -97,43 +96,6 @@ export type DayAction =
   | { key: ActionKey; kind: "link"; href: string }
   | { key: ActionKey; kind: "command"; command: DayCommand; draftId: string };
 
-/** What the site publishes to, as the controls need it (issue 880). */
-export interface DestinationStanding {
-  kind: DestinationKind;
-  healthy: boolean;
-  /** Set up without its login: the act is a first connect, not a reconnect. */
-  neverConnected?: boolean;
-}
-
-/**
- * Whether a **reconnect** is the act this page is waiting for (issue 880).
- *
- * Three conditions, and the fault this replaces failed all three: the
- * control was offered for every page whose stage was `needs_you`.
- *
- *  - the page is waiting on **delivery** — a page the §8 rules stopped was
- *    never sent anywhere, so nothing about the destination is true of it;
- *  - the destination **carries a credential** — a hosted host has none, so
- *    there is nothing to reconnect and the WordPress sentence is not the
- *    founder's situation;
- *  - the destination is **actually broken** — a working destination is not
- *    reconnected, whatever a page that failed once is waiting on.
- *
- * A destination that carries no credential is not left silent: its own
- * control points at where the founder fixes it (`CHECK_DESTINATION`).
- */
-const CREDENTIAL_KINDS: readonly DestinationKind[] = Object.freeze(["wordpress"] as const);
-
-export function offersReconnect(a: {
-  cause: Parameters<typeof waitsOnDestination>[0];
-  destination: DestinationStanding | null;
-}): boolean {
-  if (!waitsOnDestination(a.cause)) return false;
-  const destination = a.destination;
-  if (destination === null) return false;
-  return CREDENTIAL_KINDS.includes(destination.kind) && !destination.healthy;
-}
-
 /** Issue #17's draft view — ARCHITECTURE's `/app/draft/{id}`. */
 export function draftHref(draftId: string): string {
   return `/app/draft/${draftId}`;
@@ -146,13 +108,7 @@ export function draftHref(draftId: string): string {
  * to read a state from, so there is no filter to forget (REQ-043 c11: an
  * empty day "offers no action that would publish or approve a page").
  */
-export function actionsFor(
-  cell: DayCell,
-  /** What the site publishes to (issue 880). Absent is a page whose
-   *  destination nobody read, which earns no destination control — never a
-   *  reconnect offered on a guess. */
-  destination: DestinationStanding | null = null
-): readonly DayAction[] {
+export function actionsFor(cell: DayCell): readonly DayAction[] {
   const page = cell.page;
   if (page === null) return [];
 
@@ -190,29 +146,11 @@ export function actionsFor(
     actions.push({ key: "calendar.action.view-live-page", kind: "link", href: page.liveUrl });
   }
 
-  // needs-you → the act that matches the cause (issue 880). §9's "expired
-  // credential is a **state** (reconnect prompt, queue holds)" is about a
-  // credential; it was read here as a property of the *stage*, so a page
-  // the §8 hard rules stopped, on a hosted host with nothing to reconnect,
-  // told the founder to reconnect WordPress.
-  //
-  // A page waiting on delivery points at the destination: reconnect where
-  // there is a credential to renew and it is broken, and otherwise the
-  // neutral control that opens where the destination is fixed. A page the
-  // rules or a step stopped points at neither: the panel states the cause.
+  // needs-you → the act that matches the cause (issue 880). A page waiting on
+  // delivery points at where the destination is fixed. A page the rules or a
+  // step stopped does not: the panel states the cause.
   if (waitsOnDestination(page.needsYou)) {
-    const firstConnect = destination?.kind === "wordpress" && destination.neverConnected === true;
-    actions.push(
-      firstConnect
-        ? { key: "overview.connect.wordpress.action", kind: "link", href: "/app/settings/pages" }
-        : {
-            key: offersReconnect({ cause: page.needsYou, destination })
-              ? "calendar.action.reconnect"
-              : "calendar.action.check-destination",
-            kind: "link",
-            href: "/app/settings/pages#publishing",
-          }
-    );
+    actions.push({ key: "calendar.action.check-destination", kind: "link", href: "/app/settings/pages#publishing" });
   }
 
   // The one `→ skipped` edge, under its own word. Offered exactly where

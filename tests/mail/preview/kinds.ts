@@ -365,7 +365,7 @@ export async function composeWaitingForAddress(): Promise<PreviewMail> {
   const mail = buildDraftReady({
     telling: {
       ...PREVIEW_TELLING,
-      destination: { says: "cannot_go_live_there", site: "help.harborplumbing.example", copy: "mail.draftReady.dest.addressNotConnected" },
+      destination: { site: "help.harborplumbing.example", copy: "mail.draftReady.dest.addressNotConnected" },
     } as TellableTelling,
     stopHref: `${APP}/veto/preview`,
     readHref: `${APP}/app/draft/preview`,

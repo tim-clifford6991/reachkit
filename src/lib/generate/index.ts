@@ -38,7 +38,7 @@ import type { CostContext } from "@/lib/costs";
 import { PIPELINE } from "@/lib/config/constants";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
 import { intentFor } from "@/lib/opportunities/intent";
-import { openDayCost } from "./cost";
+import { GAVE_UP, openDayCost } from "./cost";
 import { readRecordedRules, stops } from "./record";
 import { dayTypes, researchFor } from "./research-queue";
 import { dayInputs } from "./day-inputs";
@@ -84,7 +84,7 @@ export type DayPageOutcome =
   | { ok: false; because: "already_drafted" }
   /** §7: supply is the cap. Nothing was invented to fill the day. */
   | { ok: false; because: "no_opportunity" }
-  | { ok: false; because: "customer_stop" } // The customer stopped the page while it was written: nothing was saved.
+  | { ok: false; because: "customer_stop"; cents?: number } // The customer stopped the page while it was written: nothing was saved. `cents`: what a topic with no row spent, which no draft names.
   /** A page owed its fix whose row, site, report or topic is gone. */
   | { ok: false; because: "no_draft" }
   | {
@@ -98,7 +98,7 @@ export type DayPageOutcome =
       /** Why it had no fix call, where the budget or the clock is why. */
       stop?: Extract<GenerateOutcome, { reason: "rules" }>["stop"];
     }
-  | { ok: false; because: "step_failed"; draftId: string | null; step: string }
+  | { ok: false; because: "step_failed"; draftId: string | null; step: string; cents?: number }
   /** Its research is still on the vendor's queue: no row and no rest, and the next tick asks again. */
   | { ok: false; because: "research_pending" }
   /** A vendor refused the page's research or a model call for lack of credit. */
@@ -147,10 +147,10 @@ export async function generateDayPage(a: {
   siteId: string;
   /** The site-local calendar date the page is for. */
   publishDate: string;
-  /** The run's due hour: what a topic's rest is counted from, and what the day's spend so far is read since unless `since` says otherwise. */
-  now?: Date; since?: Date;
-  /** Not the attempt's first topic, so it has only what the date's cap has left. */
-  further?: boolean;
+  /** The run's due hour, which a topic's rest is counted from. */
+  now?: Date;
+  /** Set where it is not the attempt's first topic, so it has only what the date's cap has left (`openDayCost`). */
+  further?: number | undefined;
   /** The day's topic as `decideDayPage` chose it, where a step of its own did. */
   opportunityId?: string;
 }): Promise<DayPageOutcome> {
@@ -165,7 +165,7 @@ export async function generateDayPage(a: {
   if (opportunity === null) return { ok: false, because: "no_opportunity" };
 
   try {
-    return await openDayCost({ scanId: report.scanId, siteId: a.siteId, since: a.since ?? now, further: a.further }, async (cost): Promise<DayPageOutcome> => {
+    return await openDayCost({ scanId: report.scanId, siteId: a.siteId, publishDate: a.publishDate, further: a.further }, async (cost): Promise<DayPageOutcome> => {
       const page = { siteId: a.siteId, site, report, opportunity, publishDate: a.publishDate };
       const own = sinceNow(cost);
       let outcome: DayPageOutcome;
@@ -179,6 +179,7 @@ export async function generateDayPage(a: {
       }
       // Out of credit, every topic would be refused the same: the day ends as funds and no topic rests.
       if (!outcome.ok && own.fundsRefused?.() === true) outcome = { ok: false, because: "vendor_funds" };
+      if (!outcome.ok && (outcome.because === "customer_stop" || (outcome.because === "step_failed" && outcome.draftId === null))) outcome = { ...outcome, cents: own.spentCents() };
       // A test draft is one page that moves no topic: its row is ended by `writeTestDraft`.
       if (inTest()) return outcome;
       await settle(outcome, opportunity.id, site);
@@ -216,8 +217,8 @@ export async function stopLeftPage(page: LeftPage, now: Date): Promise<void> {
 }
 
 /** A row's owed fix, written in the date's one cost context. Its one fix call is the pipeline's own. `now` is the run's due hour. */
-export async function writeFallback(page: PageInput, now: Date, since = now, further?: boolean): Promise<DayPageOutcome> {
-  const outcome = await openDayCost({ scanId: page.report.scanId, siteId: page.siteId, since, further }, (cost) => writePage({ ...page, attempts: 1 }, cost));
+export async function writeFallback(page: PageInput, now: Date, further?: number): Promise<DayPageOutcome> {
+  const outcome = await openDayCost({ scanId: page.report.scanId, siteId: page.siteId, publishDate: page.publishDate, further }, (cost) => writePage({ ...page, attempts: 1 }, cost));
   await settle(outcome, page.opportunity.id, page.site);
   return outcome;
 }
@@ -299,7 +300,8 @@ export async function stopPage(draftId: string, why: string, now: Date): Promise
   if (row !== null && (row.state === "generating" || row.state === "needs_attention")) {
     // A row an earlier build left stopped has had its topic's rest.
     if (row.state === "generating") await restTopic(row.opportunity_id, now, { zone: (await store.siteFacts(row.site_id))?.timeZone });
-    await store.patchDraft(draftId, { scheduled_for: null });
+    // The row keeps which date it was, so its spend still counts there.
+    if (row.scheduled_for !== null) await store.patchDraft(draftId, { scheduled_for: null, meta: { ...(row.meta as object | null), [GAVE_UP]: row.scheduled_for } });
     const { transition } = await import("@/lib/publish/machine");
     await transition(draftId, "skipped", { kind: "system", job: "draft/generate" }, { reason });
   }

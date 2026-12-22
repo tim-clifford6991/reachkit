@@ -1,12 +1,10 @@
 // SPEC §7 — a live page's two parts on its screen (board `PageDetail`, plates F4b/F8): *How It's Doing* — this week
 // in Google, how far it has got on Google and in AI answers, what happens next — and the rail, with when it went
-// live, Edit and Stop. After a Stop (R9) the controls leave and one line stays, with Put it back while a hosted
-// page's window is open.
+// live, Edit and Stop. After a Stop (R9) the controls leave and one line stays, with Put it back while its
+// window is open.
 //
 // Every value is the weekly pass's stored reading (`search_reading`); a step
-// nothing has read says so and is never drawn as reached or as 0. On
-// WordPress there are no server logs, so the steps only they can see are
-// not drawn.
+// nothing has read says so and is never drawn as reached or as 0.
 import type React from "react";
 import Link from "next/link";
 import { Check, ExternalLink, Pencil, RefreshCw, Sparkles, type LucideIcon } from "lucide-react";
@@ -70,25 +68,26 @@ function googleSteps(live: LiveFacts, timeZone: string, w: DraftWords): Step[] {
   const { reading } = live;
   const reached = reading?.reached ?? {};
   const moved = reading?.first != null && reading.place !== null && reading.first.at !== reading.at;
-  const steps: Step[] = [{ key: "draft.ladder.live", at: formatDate(live.since, timeZone), detail: null }];
-  if (!live.wordpress) steps.push({ key: "draft.ladder.found", at: dateOf(reached.found, timeZone), detail: null });
-  steps.push({
-    key: "calendar.live.showing",
-    at: dateOf(reached.showing, timeZone),
-    detail: moved ? fill(w["draft.ladder.places"], { from: formatCount(reading.first!.place), to: formatCount(reading.place!.value) }) : null,
-  });
-  steps.push({ key: "draft.live.first-page", at: dateOf(reached.firstPage, timeZone), detail: null });
-  return steps;
+  return [
+    { key: "draft.ladder.live", at: formatDate(live.since, timeZone), detail: null },
+    { key: "draft.ladder.found", at: dateOf(reached.found, timeZone), detail: null },
+    {
+      key: "calendar.live.showing",
+      at: dateOf(reached.showing, timeZone),
+      detail: moved ? fill(w["draft.ladder.places"], { from: formatCount(reading.first!.place), to: formatCount(reading.place!.value) }) : null,
+    },
+    { key: "draft.live.first-page", at: dateOf(reached.firstPage, timeZone), detail: null },
+  ];
 }
 
 function aiSteps(live: LiveFacts, timeZone: string, w: DraftWords): Step[] {
   const reached = live.reading?.reached ?? {};
   const linked = dateOf(reached.linkedByAi, timeZone);
   const by = engines(live.reading?.linkedBy ?? null, w);
-  const steps: Step[] = [];
-  if (!live.wordpress) steps.push({ key: "draft.ladder.read", at: dateOf(reached.readByAi, timeZone), detail: null });
-  steps.push({ key: "draft.ladder.linked", at: linked === null || by === null ? linked : `${linked} · ${by}`, detail: null });
-  return steps;
+  return [
+    { key: "draft.ladder.read", at: dateOf(reached.readByAi, timeZone), detail: null },
+    { key: "draft.ladder.linked", at: linked === null || by === null ? linked : `${linked} · ${by}`, detail: null },
+  ];
 }
 
 function Ladder(p: { title: (typeof LADDER)[keyof typeof LADDER]["title"]; steps: readonly Step[]; measured: boolean; testId: string; icon: LucideIcon; reached: string; words: DraftWords }): React.JSX.Element {
@@ -133,7 +132,6 @@ function Ladder(p: { title: (typeof LADDER)[keyof typeof LADDER]["title"]; steps
 /** The page's 28-day visits by source, and its clicks through while the switch is on and it has visits; never a 0 for unread. */
 function visitsRows(live: LiveFacts, timeZone: string, w: DraftWords): string[] {
   const { visits } = live;
-  if (visits === "wordpress") return [w["overview.tile.visits.wordpress"]];
   if (visits === null) return [w["draft.live.visits.unread"]];
   const counts = { n: formatCount(visits.n), a: formatCount(visits.bySource.google), b: formatCount(visits.bySource.ai), c: formatCount(visits.bySource.other) };
   const record =
@@ -162,7 +160,7 @@ function ThisWeek(p: { live: LiveFacts; stopped: boolean; timeZone: string; word
         : place.value > FIRST_PAGE_PLACES
           ? fill(p.words["draft.live.up.near"], { places: placesWord(gain, p.words), date: since, gap: placesWord(place.value - FIRST_PAGE_PLACES, p.words) })
           : fill(p.words["draft.live.up"], { places: placesWord(gain, p.words), date: since });
-  const found = live.wordpress ? undefined : reading?.reached.found;
+  const found = reading?.reached.found;
   return (
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-5" data-testid="live-week-figure">
       <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1.5">
@@ -279,7 +277,6 @@ export function LiveRail(p: { view: DraftView; live: LiveFacts; onEdit: () => vo
         {standing?.kind === "stopped" ? (
           <div className="flex min-w-0 flex-col items-start gap-3 text-sm" data-testid="live-stopped-state">
             <p>{p.words["draft.stopped.line"]}</p>
-            {standing.wordpress ? <p data-testid="live-stopped-wordpress">{p.words["draft.stopped.wordpress"]}</p> : null}
             {standing.putBackUntil === null ? null : (
               <>
                 <p data-testid="live-put-back-until">
@@ -302,7 +299,7 @@ export function LiveRail(p: { view: DraftView; live: LiveFacts; onEdit: () => vo
                 </div>
               ) : null}
               <p id={STOP_NOTE_ID} className="text-xs text-base-content/70 max-md:order-first" data-testid="live-stop-note">
-                {live.wordpress ? p.words["draft.live.stop-note"] : fill(p.words["draft.live.stop-note.hosted"], { putBackDays: String(TAKE_DOWN.PUT_BACK_DAYS) })} {p.words["draft.live.pause-lead"]}
+                {fill(p.words["draft.live.stop-note.hosted"], { putBackDays: String(TAKE_DOWN.PUT_BACK_DAYS) })} {p.words["draft.live.pause-lead"]}
                 {/* Underlined because it sits in a sentence: colour alone does not mark a link (WCAG 1.4.1, axe link-in-text-block). */}
                 <Link href={PAUSE_HREF} className="link link-primary ms-1 decoration-1 underline-offset-2">
                   {p.words["draft.live.pause-link"]}
