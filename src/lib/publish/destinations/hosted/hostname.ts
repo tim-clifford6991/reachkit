@@ -78,8 +78,8 @@ export async function hostnameTakenStrict(a: {
 
 /** Attaches the host and records the domain list's word: attached and verified, and (`askVendor`) the record names this
  *  site, is "live", else "waiting for DNS".
- *  A host already live is not asked about. A pass that could not ask leaves the word standing. At most one call per host per `DESTINATION_HOSTNAME_RECHECK_H`,
- *  gated on `hostname_checked_at`. No vendor message reaches a screen. */
+ *  A host already live is not asked about. A pass that could not ask leaves the word standing. At most one call per
+ *  host per `DESTINATION_HOSTNAME_RECHECK_H`, gated on `hostname_checked_at`. No vendor message reaches a screen. */
 export async function syncHostname(a: {
   destinationId: string;
   hostname: string;

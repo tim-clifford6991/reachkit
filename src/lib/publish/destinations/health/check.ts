@@ -40,13 +40,13 @@ async function hostedHealth(row: DestinationRecord): Promise<{ health: Destinati
   const synced = row.hostname_state === "live" ? null : await syncHostname({ destinationId: row.id, hostname: host });
   // A fresh live answer has just read DNS and HTTPS.
   if (synced?.asked === true && synced.state === "live") return { health: "ok", reason: null };
+  if (synced?.hold !== undefined) return reason(synced.hold.why === "securing" ? "unreachable" : "destination_rejected");
   const dns = synced?.dns ?? (await checkPublicDns({ hostname: host, edge: await siteEdgeOf(row.site_id) }));
   if (synced === null || synced.state === "live") {
     if (dns.state === "not_yet" || dns.state === "points_elsewhere") return reason(dns.state === "not_yet" ? "dns_unset" : "dns_elsewhere");
     const https = await httpsRead(host);
     return https === "unknown" ? stood : https === "pass" ? { health: "ok", reason: null } : reason("unreachable");
   }
-  if (synced.hold !== undefined) return reason(synced.hold.why === "securing" ? "unreachable" : "destination_rejected");
   // An hour's throttle or a silent resolver is not a fresh answer: the last stands until one is had.
   if (!synced.asked && (dns.state === "points_here" || dns.state === "unknown")) return stood;
   return reason(dns.state === "points_elsewhere" || dns.state === "proxied" ? "dns_elsewhere" : "dns_unset");
