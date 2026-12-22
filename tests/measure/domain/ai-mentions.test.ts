@@ -7,6 +7,7 @@ import "../../generate/env";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { SerpResult } from "@/lib/vendors/dataforseo/types";
+import { aiQuestionsOf, type AiPages } from "../../../src/app/(account)/app/_overview/ai-pages.ts";
 import { aiPresenceOf, classifyReferences, isOrdinaryName } from "../../../src/lib/measure/drivers.ts";
 import { measured } from "../../../src/lib/measure/measured.ts";
 import { aiAnswersOf, aiWindowOf, pageAnswersOf, type TilePage, type TilePass } from "../../../src/lib/measure/results.ts";
@@ -60,6 +61,18 @@ it("a local business stored as named beside a cited host that carries its name c
   expect(pageAnswersOf([pass], "2026-12-21", "joesplumbing.com")).toEqual({ k: 1, n: 1 });
   expect(aiWindowOf([pass], [page], "2026-12-21").mentioned.size).toBe(1);
   expect(aiAnswersOf([pass], "2026-12-21", "joesplumbing.com")).toMatchObject({ k: 1, n: 1 });
+});
+
+it("a pass that failed a health check still counts the page questions it read, and never one it did not", () => {
+  const row = (publicationId: string, cell: object) => ({ publicationId, question: { search: `${publicationId} leeds` }, engines: [{ engine: "chatgpt", cell }] });
+  const pass = (rows: object[]) => ({ weekStart: "2026-12-14", at: AT.toISOString(), healthy: false, report: { pageQuestions: { rows } } }) as unknown as TilePass;
+  const page = (id: string) => ({ id, liveUrl: `https://joesplumbing.com/${id}`, publishedAt: "2026-01-01", unpublishedAt: null }) as unknown as TilePage;
+  const listed = { weeks: 4, rows: ["a", "b"].map((id) => ({ id, title: id, address: id, question: null, mark: "unchecked" })) } as unknown as AiPages;
+  const [read, cut] = [row("a", { kind: "answered", namesCustomer: true }), row("b", { kind: "unmeasured", reason: "not_attempted" })];
+  expect([...aiWindowOf([pass([read, cut])], [page("a"), page("b")], "2026-12-14").asked]).toHaveLength(1);
+  expect(aiQuestionsOf(listed, [pass([read, cut])])!.rows.map((r) => [r.page.id, r.best])).toEqual([["a", "mentions"], ["b", "unchecked"]]);
+  expect(aiWindowOf([pass([cut])], [page("b")], "2026-12-14").asked.size).toBe(0);
+  expect(aiQuestionsOf(listed, [pass([cut])])!.checkedAt).toBeNull();
 });
 
 it("a name is another company's where the answer cites that company's domain and never the site's, town or none", () => {
