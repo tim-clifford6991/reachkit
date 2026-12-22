@@ -2,7 +2,6 @@
 // and only inside each mail's window while the launch runs. The mark on the lead is claimed before the send, so a re-run sends nothing twice.
 import { accountStore } from "@/lib/account/store";
 import { SALES } from "@/lib/account/offer/launch";
-import { placesTaken } from "@/lib/account/offer/places";
 import { isOwnerEmail } from "@/lib/account/owner";
 import { LAST_HOURS_MS, NURTURE_H, NURTURE_MAX_TOUCHES, OPENING_MAIL_UNTIL } from "@/lib/config/constants";
 import { isProduction } from "@/lib/config/now";
@@ -84,7 +83,6 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
     byAddress.set(address, [...(byAddress.get(address) ?? []), lead]);
   }
 
-  let places: Awaited<ReturnType<typeof placesTaken>> | undefined;
   let sent = 0;
   for (const [address, leads] of byAddress) {
     if (isOwnerEmail(address) || leads.some((lead) => lead.converted_at !== null || lead.deadline_mails[due] !== undefined)) continue;
@@ -95,11 +93,10 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
     const account = await accountStore().accountByEmail(address);
     if (!account.ok || account.account !== null) continue;
 
-    places ??= await placesTaken();
     // Only the opening day draws the page, from the lead's own row; a failed read draws no frame.
     const row = due === "open" ? await store.readLead(lead.id) : null;
     const page = row?.ok === true && row.lead !== null ? await notePageOf(row.lead) : null;
-    const letter = buildDeadline({ email: lead.email, domain: lead.domain, mail: due, at: now, left: places?.left ?? null, page });
+    const letter = buildDeadline({ email: lead.email, domain: lead.domain, mail: due, at: now, page });
     const mark = now.toISOString();
     const result = await sendOnce({
       kind: "nurture",
