@@ -12,12 +12,14 @@ import { formatCount, formatDate, formatShortDay } from "../_shell/format";
 import type { AiMark } from "./ai-mark";
 import { Mark } from "./AiTab";
 import { rowClass } from "./frame";
+import { Dash } from "./GoogleTab";
 import { googleWords } from "./place-words";
 import { PhoneRow } from "./PhoneRow";
 import { ShowAll } from "./ShowAll";
 import type { TilesView } from "./tiles-build";
 import type { Label } from "@/lib/opportunities/verdicts/types";
 import { verdict } from "@/lib/opportunities/verdicts/verdict";
+import { addDays, localDay } from "@/lib/scan/weekly/week";
 import { LABEL_KEYS, LabelBadge } from "../_shell/verdict";
 
 const INK = "text-base-content/70";
@@ -27,7 +29,7 @@ interface LiveRow {
   href: string | null;
   google: string;
   mark: AiMark;
-  /** Its visits over 28 days; `null` where they were not read, never 0. */
+  /** Its visits over 28 days; `null` where none is counted and no full day has been, never 0. */
   visits: number | null;
   /** `null` for a page with no reading: no badge is drawn. */
   label: Label | null;
@@ -36,7 +38,6 @@ interface LiveRow {
 /** The tile's own rows; a page no question was asked for in the window is "Not checked", never "none". Its Google line is the On Google list's. */
 export function liveRowsOf(view: TilesView, due: Date, timeZone: string): LiveRow[] {
   const google = new Map(view.google.rows.map((row) => [row.id, row]));
-  const unread = view.tiles.find((tile) => tile.key === "google")?.change?.kind === "unread";
   const byId = new Map(view.pages.pages.map((page) => [page.id, page]));
   const marks = new Map<string, AiMark>();
   for (const row of view.ai?.rows ?? []) {
@@ -47,19 +48,19 @@ export function liveRowsOf(view: TilesView, due: Date, timeZone: string): LiveRo
     const reading = page.reading ?? null;
     const row = google.get(page.id);
     const found = reading?.reached.found;
-    const words = unread
-      ? copy("overview.tile.change.unread", { what: copy("overview.tile.short.google") })
-      : row === undefined
-        ? copy("overview.google.line.unchecked", { date: formatShortDay(due, timeZone) })
-        : row.state.checked && !row.state.on && found !== undefined
-          ? copy("overview.pages.crawled", { date: formatShortDay(new Date(found), timeZone) })
-          : googleWords(reading, row.state, row.line.kind === "flat" ? row.line.weeks : 2, formatShortDay(due, timeZone));
+    // Visits are counted by UTC day, so the first full one is the day after it went live.
+    const counted = addDays(localDay(page.publishedAt, "UTC"), 2) <= localDay(view.now, "UTC");
+    const words = row === undefined
+      ? copy("overview.google.line.unchecked", { date: formatShortDay(due, timeZone) })
+      : row.state.checked && !row.state.on && found !== undefined
+        ? copy("overview.pages.crawled", { date: formatShortDay(new Date(found), timeZone) })
+        : googleWords(reading, row.state, row.line.kind === "flat" ? row.line.weeks : 2, formatShortDay(due, timeZone));
     return {
       page,
       href: page.draftId === undefined ? null : `/app/draft/${page.draftId}`,
       google: words,
       mark: (page.url === null ? undefined : marks.get(addressOf(page.url))) ?? "unchecked",
-      visits: view.visits !== null ? (view.visits.pages[page.id] ?? 0) : null,
+      visits: view.visits?.pages[page.id] ?? (view.visits !== null && counted ? 0 : null),
       label: reading === null ? null : verdict(reading, view.now),
     };
   });
@@ -116,7 +117,7 @@ export function LivePages(p: { rows: readonly LiveRow[]; all: boolean; timeZone:
                 <td>
                   <Mark mark={row.mark} />
                 </td>
-                <td className="num text-end">{row.visits === null ? "—" : formatCount(row.visits)}</td>
+                <td className="num text-end">{row.visits === null ? <Dash sr={copy("pages.visits.early.sr")} /> : formatCount(row.visits)}</td>
                 <td>
                   {row.href === null ? null : (
                     <Link
@@ -141,7 +142,14 @@ export function LivePages(p: { rows: readonly LiveRow[]; all: boolean; timeZone:
             <span className="text-sm">
               {copy("overview.pages.live", { date: formatDate(row.page.publishedAt, timeZone), place: row.google })}
             </span>
-            {row.visits === null ? null : <span className="text-sm">{row.visits === 1 ? copy("pages.visits.n.one") : copy("pages.visits.n", { n: formatCount(row.visits) })}</span>}
+            <span className="text-sm">
+              {row.visits === null ? (
+                <>
+                  <span aria-hidden>{copy("pages.visits.n", { n: copy("unmeasured.dash") })}</span>
+                  <span className="sr-only">{copy("pages.visits.early.sr")}</span>
+                </>
+              ) : row.visits === 1 ? copy("pages.visits.n.one") : copy("pages.visits.n", { n: formatCount(row.visits) })}
+            </span>
             <Mark mark={row.mark} />
           </PhoneRow>
         ))}

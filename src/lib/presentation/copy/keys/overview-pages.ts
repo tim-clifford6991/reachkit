@@ -23,6 +23,7 @@ export const OVERVIEW_PAGES_COPY = Object.freeze({
   "pages.visits.col": "Visits, 28 Days",
   "pages.visits.n": "{n} visits",
   "pages.visits.n.one": "1 visit",
+  "pages.visits.early.sr": "No full day of visits yet",
   "pages.label.working": "Working",
   "pages.label.climbing": "Climbing",
   "pages.label.too_early": "Too early",

@@ -425,6 +425,27 @@ function visitsByListed(v: Visits, all: readonly PublishedPage[], listed: readon
   return { ...v, pages, aiRead: [...new Set(v.aiRead.map((id) => to.get(id) ?? id))] };
 }
 
+/** After a pass that failed its checks, each page keeps the place the last healthy pass read, and its change on the one before. */
+function withHeldPlaces(published: PublishedRead, passes: readonly TilePass[], rows: readonly TilePage[]): PublishedRead {
+  const sorted = [...passes].sort((x, y) => x.weekStart.localeCompare(y.weekStart));
+  if (published.pages === null || sorted.at(-1)?.healthy !== false) return published;
+  const [last, before] = sorted.filter((pass) => pass.healthy).reverse();
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const pages = published.pages.map((page): PublishedPage => {
+    const { search = null, liveUrl = null } = byId.get(page.id) ?? {};
+    if (page.reading == null || search === null || liveUrl === null) return page;
+    const placeIn = (pass: TilePass | undefined): ReturnType<typeof ownPlaceIn> => {
+      const read = pass === undefined ? null : searchRowsFor(pass.report, search, { tracked: false });
+      return read === null || read.kind === "unmeasured" ? null : ownPlaceIn(read.value, [liveUrl]);
+    };
+    const held = placeIn(last);
+    if (held === null) return page;
+    const prev = placeIn(before);
+    return { ...page, reading: { ...page.reading, place: { ...held, query: search }, prev: prev?.source === held.source ? prev.value : null } };
+  });
+  return { ...published, pages };
+}
+
 /** The tiles from the stored reads, with the live list they count and On Google's counts start; `null` where the pages were not read. */
 export function resultsOf(a: {
   published: PublishedRead;
@@ -435,7 +456,8 @@ export function resultsOf(a: {
   week: string;
   domain: string;
 }): { model: TilesModel; pages: ContentModel; visits: Visits | null; start: string | null; firstLive: Date | null } | null {
-  const pages = contentOf(a.published);
+  const published = withHeldPlaces(a.published, a.passes, a.rows);
+  const pages = contentOf(published);
   if (pages === null) return null;
   const now = a.published.now;
   // A start that has passed is no longer known: the line then gives no date.
