@@ -94,7 +94,7 @@ export interface GoogleSearch {
   on: readonly GoogleSearchRow[];
   /** The rest of the tile's live pages, newest live first. */
   notYet: readonly GoogleSearchRow[];
-  /** The healthy pass the competitors were read on. */
+  /** The latest pass that read Google, which the competitors were read on. */
   readAt: string | null;
 }
 
@@ -112,7 +112,7 @@ function rivalOn(report: PlaceReport, search: string, domain: string, own: strin
 /** On Google's detail rows: the tile's own pages, split as the tile counts them, so the pills and the tile state one number. */
 export function googleSearchOf(google: GooglePages, pages: readonly TilePage[], passes: readonly TilePass[], domain: string): GoogleSearch {
   const byId = new Map(pages.map((page) => [page.id, page]));
-  const healthy = [...passes].filter((pass) => pass.healthy).sort((x, y) => x.weekStart.localeCompare(y.weekStart)).at(-1);
+  const last = [...passes].filter((pass) => pass.googleRead).sort((x, y) => x.weekStart.localeCompare(y.weekStart)).at(-1);
   const rows = google.rows.map((page): GoogleSearchRow => {
     const stored = byId.get(page.id);
     const search = stored?.search ?? page.search;
@@ -121,7 +121,7 @@ export function googleSearchOf(google: GooglePages, pages: readonly TilePage[], 
       page,
       search,
       volume: stored?.volume ?? null,
-      rival: search === null || healthy === undefined ? null : rivalOn(healthy.report, search, domain, own),
+      rival: search === null || last === undefined ? null : rivalOn(last.report, search, domain, own),
       publishedAt: stored?.publishedAt ?? "",
     };
   });
@@ -129,7 +129,7 @@ export function googleSearchOf(google: GooglePages, pages: readonly TilePage[], 
   return {
     on: rows.filter(placed).sort((a, b) => (a.page.place ?? Infinity) - (b.page.place ?? Infinity)),
     notYet: rows.filter((row) => !placed(row)).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)),
-    readAt: healthy?.at ?? null,
+    readAt: last?.at ?? null,
   };
 }
 

@@ -19,6 +19,8 @@ export interface TilePass {
   weekStart: string;
   at: string;
   healthy: boolean;
+  /** Whether its Google results were read: false only where too many timed out, whatever else its checks failed. */
+  googleRead: boolean;
   report: PlaceReport;
   /** Each main search it asked: whether it put the site on Google's first page, `null` where its top ten was not read; `null` where it read none. */
   firstPage: ReadonlyMap<string, boolean | null> | null;
@@ -297,7 +299,7 @@ export function tilesOf(a: {
     const rows = v == null ? [] : v.shownByWeek.filter((row) => row.week === closedBefore(checkAt(week)));
     return rows.length === 0 ? null : rows.reduce((sum, row) => sum + row.shown, 0);
   };
-  const unread = latest?.healthy === false;
+  const unread = latest?.googleRead === false;
   // Without Search Console nothing counts how often a page is shown, so the line is the figure's own.
   const noConsole = g.shown.kind === "no-console";
   const onGoogleAt = (week: string): number | null => {
@@ -376,13 +378,13 @@ export function countsStartOf(gsc: GoogleConsole, newDays: number): string | nul
   return mondayOf(addDays(localDay(Date.parse(gsc.sitemapAt), "UTC"), newDays + 6));
 }
 
-/** The pages live at the latest healthy pass that it read their own search's result page for. */
+/** The pages live at the latest pass that read Google, where it read their own search's result page. */
 export function serpReadOf(passes: readonly TilePass[], pages: readonly TilePage[]): ReadonlySet<string> {
-  const healthy = [...passes].filter((pass) => pass.healthy).sort((x, y) => x.weekStart.localeCompare(y.weekStart)).at(-1);
-  if (healthy === undefined) return new Set();
+  const last = [...passes].filter((pass) => pass.googleRead).sort((x, y) => x.weekStart.localeCompare(y.weekStart)).at(-1);
+  if (last === undefined) return new Set();
   // A result read before the page went live says nothing of the page.
-  const at = new Date(healthy.at);
-  return new Set(pages.flatMap((page) => (standingAt(page, at) && page.search !== null && searchRowsFor(healthy.report, page.search, { tracked: false }).kind !== "unmeasured" ? [page.id] : [])));
+  const at = new Date(last.at);
+  return new Set(pages.flatMap((page) => (standingAt(page, at) && page.search !== null && searchRowsFor(last.report, page.search, { tracked: false }).kind !== "unmeasured" ? [page.id] : [])));
 }
 
 /** How many pages live at a pass its own results-page reads hold on Google's first page for their own search; `null` where it read none.
@@ -425,11 +427,11 @@ function visitsByListed(v: Visits, all: readonly PublishedPage[], listed: readon
   return { ...v, pages, aiRead: [...new Set(v.aiRead.map((id) => to.get(id) ?? id))] };
 }
 
-/** After a pass that failed its checks, each page keeps the place the last healthy pass read, and its change on the one before. */
+/** After a pass that could not read Google, each page keeps the place the last pass that did read, and its change on the one before. */
 function withHeldPlaces(published: PublishedRead, passes: readonly TilePass[], rows: readonly TilePage[]): PublishedRead {
   const sorted = [...passes].sort((x, y) => x.weekStart.localeCompare(y.weekStart));
-  if (published.pages === null || sorted.at(-1)?.healthy !== false) return published;
-  const [last, before] = sorted.filter((pass) => pass.healthy).reverse();
+  if (published.pages === null || sorted.at(-1)?.googleRead !== false) return published;
+  const [last, before] = sorted.filter((pass) => pass.googleRead).reverse();
   const byId = new Map(rows.map((row) => [row.id, row]));
   const pages = published.pages.map((page): PublishedPage => {
     const { search = null, liveUrl = null } = byId.get(page.id) ?? {};
