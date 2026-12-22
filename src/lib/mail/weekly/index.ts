@@ -206,7 +206,7 @@ async function addressToConnect(siteId: string, recipient: { userId: string; ema
     const { destinationWaitingOnWordPress } = await import("@/lib/publish/destinations");
     if (recipient.domain === "" || !(await destinationWaitingOnWordPress(siteId))) return undefined;
     // Signed so the press lands on Settings › Pages; with no link issued the notice still goes, unsigned.
-    const { signInLinkTo } = await import("@/lib/account/identity/wire");
+    const { signInLinkTo } = await import("@/lib/account/identity/links");
     const signed = await signInLinkTo({ userId: recipient.userId, to: recipient.email, landsOn: PAGES_LANDING_PATH }).catch(() => null);
     return { host: recipient.domain, href: signed ?? appHref(PAGES_LANDING_PATH), text: CONNECT_WORDPRESS };
   } catch {

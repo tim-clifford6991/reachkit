@@ -17,6 +17,8 @@
 // module must still answer about a deleted account is whether to keep
 // serving its pages — a question a policy that hid the row would answer
 // wrong by hiding it.
+import { subDays } from "date-fns";
+import { RENEWAL_COLLECT_DAYS } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { dbAdmin } from "@/lib/db";
 import { SITE_PASS_TIERS } from "@/lib/scan/report";
@@ -41,7 +43,8 @@ export interface BillingRow {
  *  reported; nothing here is derived from another member. */
 export interface SubscriptionFacts {
   readonly stripe_subscription_id: string;
-  readonly paid_through: Date;
+  /** `null` leaves the stored date alone. */
+  readonly paid_through: Date | null;
   readonly plan_status: string;
   /** The vendor event this write came from, or `null` where it came from
    *  something that is not an event (a resume the customer asked for). The
@@ -88,7 +91,7 @@ export interface PeriodPageRow {
 export type HostingNotice = "access_ended" | "seven_days";
 
 export interface BillingStore {
-  /** How many sites' accounts are paid through past `at` or are the owner's own, of `siteId` alone
+  /** How many sites' accounts are paid through past `at`, have a renewal Stripe is still collecting, or are the owner's own, of `siteId` alone
    *  where given: the access gate's one comparison, for one site or for the
    *  day's spend ceiling. */
   payingSiteCount(at: Date, siteId?: string): Promise<{ ok: true; count: number } | { ok: false }>;
@@ -124,7 +127,8 @@ export interface BillingStore {
   hostingForAccount(userId: string): Promise<{ ok: true; sites: readonly HostingRow[] } | { ok: false }>;
 
   /** Sites whose owner's access has ended and whose first notice has not
-   *  gone (REQ-076 c11), whether or not a failed try opened the window. */
+   *  gone (REQ-076 c11), whether or not a failed try opened the window. A
+   *  renewal Stripe is still collecting, or retrying (`past_due`), has not ended. */
   sitesWithEndedAccess(now: Date): Promise<{ ok: true; sites: readonly HostingRow[] } | { ok: false }>;
 
   /** Sites whose serving stops on or before `before` — the reminder's
@@ -247,6 +251,9 @@ const NOTICE_COLUMN: Readonly<Record<HostingNotice, string>> = Object.freeze({
   seven_days: "hosting_end_reminder_at",
 });
 
+/** A running plan paid to later than this is a renewal Stripe has not collected yet, not a lapse. */
+const collectingSince = (at: Date): string => subDays(at, RENEWAL_COLLECT_DAYS).toISOString();
+
 export function supabaseBillingStore(): BillingStore {
   async function oneAccount(
     column: string,
@@ -270,7 +277,9 @@ export function supabaseBillingStore(): BillingStore {
         .from("sites")
         .select("id, users!inner(paid_through, plan_status)", { count: "exact", head: true })
         .or(
-          `and(paid_through.gt.${at.toISOString()},plan_status.neq.past_due),and(deleted_at.is.null,or(${owners}))`,
+          `and(paid_through.gt.${at.toISOString()},plan_status.neq.past_due),` +
+            `and(paid_through.gt.${collectingSince(at)},plan_status.eq.active,cancelled_at.is.null,stripe_subscription_id.not.is.null),` +
+            `and(deleted_at.is.null,or(${owners}))`,
           { referencedTable: "users" }
         );
       const { count, error } = await (siteId === undefined ? paying : paying.eq("id", siteId));
@@ -287,7 +296,7 @@ export function supabaseBillingStore(): BillingStore {
         .from<BillingRow>("users")
         .update({
           stripe_subscription_id: facts.stripe_subscription_id,
-          paid_through: facts.paid_through.toISOString(),
+          ...(facts.paid_through === null ? {} : { paid_through: facts.paid_through.toISOString() }),
           plan_status: facts.plan_status,
           ...(facts.eventId === null ? {} : { last_subscription_event_id: facts.eventId }),
         })
@@ -328,7 +337,11 @@ export function supabaseBillingStore(): BillingStore {
         .from<HostingJoinRow>("sites")
         .select(HOSTING_COLUMNS)
         .is("hosting_end_notice_at", null)
-        .lte("users.paid_through", now.toISOString());
+        .or(
+          `and(plan_status.eq.canceled,paid_through.lte.${now.toISOString()}),` +
+            `and(plan_status.eq.active,paid_through.lte.${collectingSince(now)})`,
+          { referencedTable: "users" }
+        );
       if (error) return { ok: false };
       return { ok: true, sites: (data ?? []).map(toHostingRow) };
     },

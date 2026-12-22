@@ -19,7 +19,6 @@ import { inlineText, parseMarkdown } from "@/lib/publish/render/markdown";
 import { pickTitle } from "@/lib/generate/rules/title";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { runHardRules } from "@/lib/generate/rules";
-import { renderOf } from "@/lib/generate/rules/text";
 import { contentTypeOf, type WrittenType } from "@/lib/opportunities/content-type";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
 import { readDomainText, type MeasuredText } from "@/lib/measure/text";
@@ -150,7 +149,9 @@ export const writeLeadPage: DraftWriter = async (a) => {
       const outcome = await runHardRules(cost, {
         markdown,
         title: laid.body.title,
-        rendered: renderOf(markdown),
+        // The free page draws neither.
+        description: "",
+        faq: [],
         pageType,
         site,
         grounded: grounding.fact,

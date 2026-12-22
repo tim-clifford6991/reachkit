@@ -6,8 +6,8 @@
 // fit judgement — which is told wording says nothing about fit — kept them
 // at 3. Two small-tier calls a pass, both before that judgement:
 //
-//   `writeBuyerSearches`  the searches a buyer types for the job and its
-//                         problems, written from the market's buyer and job
+//   `writeBuyerSearches`  the searches a buyer types for the job's problems
+//                         and buying decisions, written from the market's buyer and job
 //                         and the site's tracked buyer prompts (D19).
 //   `judgeTyped`          "would a buyer search this?" — over every search
 //                         nothing measured, whoever worded it.
@@ -28,7 +28,7 @@ export const TYPED_CALL_SITE = "topic-typed";
 
 const WRITTEN_SCHEMA = z.strictObject({
   problems: z.array(z.string()),
-  solutions: z.array(z.string()),
+  decisions: z.array(z.string()),
 });
 
 const WRITE_TASK = [
@@ -36,7 +36,7 @@ const WRITE_TASK = [
   "`market` is the product's buyer, the job they hire it for and how the vendor names its category; `prompts` are questions those buyers put to answer engines.",
   "The category and its synonyms are the vendor's labels. Do not copy one into a search unless buyers really say it that way.",
   `Give at least ${BUYER_SEARCHES.minProblems} \`problems\`: a how-to or a why about the pain itself, as someone who has never heard of the category would type it, naming the everyday things they use.`,
-  "Give `solutions`: what they type to find a tool or a service for the job, for their own kind of business.",
+  "Give `decisions`, at least one on each: what they type to decide what to buy, before they pick a seller — the types there are, how those differ, what to look for, what it costs, the mistakes to avoid, how to choose — naming what they are buying in their everyday words.",
   `At most ${BUYER_SEARCHES.max} in all. Each is ${BUYER_SEARCHES.minWords + 1} to ${BUYER_SEARCHES.maxWords - 1} lowercase words, names neither the product nor a rival, and no two ask the same question.`,
 ].join(" ");
 
@@ -77,7 +77,7 @@ export async function writeBuyerSearches(
   if (answer.kind === "unmeasured") return [];
 
   const out: string[] = [];
-  for (const text of [...answer.value.problems, ...answer.value.solutions]) {
+  for (const text of [...answer.value.problems, ...answer.value.decisions]) {
     const search = shaped(text);
     if (search === null || out.includes(search) || out.length >= BUYER_SEARCHES.max) continue;
     const padded = ` ${search} `;
