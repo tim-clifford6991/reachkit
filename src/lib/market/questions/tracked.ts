@@ -28,6 +28,7 @@
 // the history".
 import { BATTERY, PAGE_QUESTION_READ, PAGE_QUESTION_RETIRE_WEEKS, TRACKED_QUESTIONS_MAX, VENDOR } from "@/lib/config/constants";
 import type { SerpDepth } from "@/lib/vendors/dataforseo/transport";
+import { WEEK_MS } from "@/lib/scan/weekly/week";
 
 /** One published page that could carry a tracked question. */
 export interface PageQuestionCandidate {
@@ -71,8 +72,6 @@ export interface TrackedQuestions {
    *  the page questions asked. Never above the cap, by construction. */
   tracked: number;
 }
-
-const WEEK_MS = 7 * 86_400_000;
 
 /** Whole weeks since the page went live, or `null` where that is unknown. */
 function weeksLive(candidate: PageQuestionCandidate, now: Date): number | null {

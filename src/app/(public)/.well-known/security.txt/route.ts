@@ -1,11 +1,12 @@
 // RFC 9116: where a security researcher reports a finding.
 import { PUBLIC_ORIGIN } from "../../_chrome/canonical";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 
 // Static, so Expires is stamped at build and every deploy renews it.
 export const dynamic = "force-static";
 
 // RFC 9116 §2.5.5 recommends an expiry less than a year away.
-const LIFETIME_MS = 364 * 24 * 60 * 60 * 1000;
+const LIFETIME_MS = 364 * DAY_MS;
 
 export function GET(request: Request): Response {
   const origin = PUBLIC_ORIGIN ?? new URL(request.url).origin;

@@ -8,6 +8,7 @@
 // since `src/lib/costs` sits below `src/lib/mail`; nothing registered means nothing is told, never a throw.
 import { CAPS, DAILY_PRODUCT_CEILING, SPEND_ALERT_AT } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { publishLedgerUnreadable, publishSpendAlert, type FreeScanBound, type LedgerUnreadable, type SpendCrossing } from "./sinks";
 
 export {
@@ -120,7 +121,7 @@ export function dayStartedAt(now: Date): Date {
 /** How long until the ceiling lifts, in elapsed seconds, never a clock time:
  *  the shape every refusal in `admission.ts` promises. */
 export function secondsUntilDayRollsOver(now: Date): number {
-  const next = dayStartedAt(now).getTime() + 24 * 60 * 60 * 1000;
+  const next = dayStartedAt(now).getTime() + DAY_MS;
   return Math.max(0, Math.ceil((next - now.getTime()) / 1000));
 }
 

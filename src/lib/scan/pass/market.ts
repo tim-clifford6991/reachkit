@@ -20,6 +20,7 @@ import { attempt, failed, localeOfPass, ownRankedValue, poolOf, type StageArgs, 
 import { holdsTown, inPlace, outOfPlace, townFromPage } from "./place";
 import { sizeTrackedRivals } from "./rivals";
 import { provenBeforeBuying } from "@/lib/market/footprint";
+import { DAY_MS } from "../weekly/week";
 
 /** What the profile call reads (§6.7 step 1): the site's own home and pricing text, or `null` where there is none.
  *  A site bot protection kept the reader off, whose home page did not answer in time or says nothing of what it sells has no text of its own;
@@ -324,7 +325,7 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
 /** The searches this site's passes measured in the `SELECTION.freshWeeks` weeks before `at`, from stored reports; none where unreadable. */
 async function recentSearches(siteId: string, at: Date): Promise<string[]> {
   try {
-    const since = new Date(at.getTime() - SELECTION.freshWeeks * 7 * 86_400_000).toISOString();
+    const since = new Date(at.getTime() - SELECTION.freshWeeks * 7 * DAY_MS).toISOString();
     const { data, error } = await untyped(dbAdmin())
       .from<{ questions: unknown }>("scans")
       .select("questions:report->questions")

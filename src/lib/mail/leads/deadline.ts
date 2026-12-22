@@ -5,6 +5,7 @@ import { LAST_HOURS_MS, SALES } from "@/lib/account/offer/launch";
 import { placesTaken } from "@/lib/account/offer/places";
 import { isOwnerEmail } from "@/lib/account/owner";
 import { NURTURE_H, NURTURE_MAX_TOUCHES, OPENING_MAIL_UNTIL } from "@/lib/config/constants";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { buildDeadline, type DeadlineMail } from "../templates/nurture/deadline";
 import { sendOnce } from "../once";
 import { sendEmail } from "../send";
@@ -13,7 +14,6 @@ import { notePageOf } from "./report";
 import { leadStore, type DeadlineLead, type LeadRow } from "./store";
 
 const HOUR_MS = 3_600_000;
-const DAY_MS = 24 * HOUR_MS;
 /** A mail that names the time left is sent at most an hour late, or never. */
 const DATED_LATE_MS = HOUR_MS;
 

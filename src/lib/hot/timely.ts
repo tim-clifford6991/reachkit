@@ -4,6 +4,7 @@ import { TEMPLATES } from "@/lib/generate/templates";
 import type { Scored } from "@/lib/opportunities/rank/open";
 import { hotFacts } from "./facts";
 import type { Opportunity, PlanReason } from "@/lib/opportunities/types";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 
 /** An event first reported within 7 days, then within 14 (the coordinator's defaults under ruling 97). */
 export const TIMELY = Object.freeze({ week: 4, fortnight: 2 });
@@ -12,7 +13,7 @@ export const TIMELY = Object.freeze({ week: 4, fortnight: 2 });
 export function timelyOf(o: Pick<Opportunity, "evidence">, at: Date): number {
   const hot = o.evidence?.family === "write" ? o.evidence.hot : undefined;
   if (typeof hot?.reason?.date !== "string" || hot.changes === false) return 0;
-  const days = (at.getTime() - Date.parse(`${hot.reason.date}T00:00:00Z`)) / 86_400_000;
+  const days = (at.getTime() - Date.parse(`${hot.reason.date}T00:00:00Z`)) / DAY_MS;
   const n = days <= 7 ? TIMELY.week : days <= 14 ? TIMELY.fortnight : 0;
   return hot.weak === undefined ? n : Math.min(n, TIMELY.fortnight);
 }

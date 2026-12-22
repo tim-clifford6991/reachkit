@@ -26,7 +26,7 @@ import type { Label } from "@/lib/opportunities/verdicts/types";
 import type { TakeDownStanding } from "@/lib/publish/take-down/standing";
 import type { PageTarget } from "../../_shell/page-target";
 import type { PageType, PlanReason } from "@/lib/opportunities/types";
-import { weekStartFor } from "@/lib/scan/weekly/week";
+import { WEEK_MS, weekStartFor } from "@/lib/scan/weekly/week";
 import type { RecordedChecks } from "@/lib/generate/rules/types";
 import type { PublishingMode } from "../../_shell/model";
 import { STAGE_OF, type State } from "../../calendar/stages";
@@ -478,8 +478,6 @@ export function wordCount(bodyMd: string): number {
   const trimmed = bodyMd.trim();
   return trimmed === "" ? 0 : trimmed.split(/\s+/).length;
 }
-
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** The weekly scan after a page goes live is the first to read it in Google
  *  and AI answers: the site's Monday of the following week, as a noon-UTC

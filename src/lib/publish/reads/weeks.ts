@@ -3,11 +3,9 @@
 // step retry or a catch-up writes what the first pass wrote. A week no pass saw has no row: a gap, never a 0.
 import { BLOG_WEEKS_KEPT_W } from "@/lib/config/constants";
 import { googleRead, type PageReading } from "@/lib/measure/page-reading";
+import { addDays, localDay, mondayOf, WEEK_MS } from "@/lib/scan/weekly/week";
 import { publishDb } from "../db";
 import { READS_KEPT_D } from "./model";
-
-const DAY_MS = 86_400_000;
-const WEEK_MS = 7 * DAY_MS;
 
 /** The week's own Google reading, compact; only the pass in the week after it takes one. */
 export interface WeekReading {
@@ -29,19 +27,15 @@ export interface WeekRow {
   reading: WeekReading | null;
 }
 
-const dayOf = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
-const midnightOf = (at: Date): number => Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
-const mondayOf = (at: Date): number => midnightOf(at) - ((at.getUTCDay() + 6) % 7) * DAY_MS;
-
 /** The closed weeks whose seven days are all still kept, newest first: four on a Monday, three on any other day. */
 export function closedWeeks(now: Date): string[] {
-  const weeks: string[] = [];
-  for (let start = mondayOf(now) - WEEK_MS; start >= midnightOf(now) - READS_KEPT_D * DAY_MS; start -= WEEK_MS) weeks.push(dayOf(start));
+  const today = localDay(now, null), oldest = addDays(today, -READS_KEPT_D), weeks: string[] = [];
+  for (let start = addDays(mondayOf(today), -7); start >= oldest; start = addDays(start, -7)) weeks.push(start);
   return weeks;
 }
 
 /** The oldest week kept; a row starting before it is trimmed. */
-export const weeksKeptFrom = (now: Date): string => dayOf(mondayOf(now) - BLOG_WEEKS_KEPT_W * WEEK_MS);
+export const weeksKeptFrom = (now: Date): string => addDays(mondayOf(localDay(now, null)), -7 * BLOG_WEEKS_KEPT_W);
 
 /** One live hosted page's closed weeks since it went live; the newest carries this pass's reading. */
 export function pageWeeks(a: {
@@ -67,7 +61,7 @@ export function pageWeeks(a: {
     .map((start) => {
       const counts: Record<string, number> = {};
       for (const row of a.reads) {
-        if (row.publication_id !== a.page.id || row.day < start || row.day >= dayOf(Date.parse(start) + WEEK_MS)) continue;
+        if (row.publication_id !== a.page.id || row.day < start || row.day >= addDays(start, 7)) continue;
         counts[`${row.kind}:${row.engine}`] = (counts[`${row.kind}:${row.engine}`] ?? 0) + row.hits;
       }
       return { publication_id: a.page.id, site_id: a.siteId, week_start: start, counts, reading: start === weeks[0] ? reading : null };

@@ -10,6 +10,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
 import { nameInZone } from "@/lib/publish/destinations/hosted/dns-guide";
 import { lineFor } from "@/lib/publish/destinations/view";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { CnameRecord, CopyValue } from "../../_destination/CnameRecord";
 import { copyValueWords } from "../../_destination/words";
 import { dayKeyOf } from "../calendar/dates";
@@ -18,7 +19,6 @@ import { checkWords } from "./words";
 import type { AddressWaiting } from "./model";
 import type { WaitingPage } from "./waiting";
 
-const DAY_MS = 86_400_000;
 const QUIET = "text-sm text-base-content/70";
 /** A step's number tile; the last step's is the success check. */
 const MARKER = "grid size-7 shrink-0 place-items-center rounded-field text-sm font-extrabold tabular-nums";

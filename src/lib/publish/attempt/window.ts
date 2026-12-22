@@ -7,6 +7,7 @@
 // `publishDueAt` names the moment for one `publish/execute`, which re-enters through `dueApproval`; the tick is the backstop.
 import { VETO } from "@/lib/config/constants";
 import { isOwnerSite } from "@/lib/account/owner";
+import { addDays } from "@/lib/scan/weekly/week";
 import { outsideOf } from "../ceilings";
 import { publishDb, type PublishQuery } from "../db";
 import { keepsDate, publishDateAtOrAfter, reviewDeadline } from "../settings/clock";
@@ -26,8 +27,6 @@ export type ReviewEntry =
   /** In review with its window open; `told` is whether the draft-ready mail left, which holds nothing. */
   | { readonly kind: "entered"; readonly told: boolean }
   | { readonly kind: "not_entered"; readonly reason: "no_draft" | "not_generating" | "hard_rules" | "no_destination" | "moved" };
-
-const MS_PER_HOUR = 3_600_000;
 
 const OPENED_BY: Actor = { kind: "system", job: "draft/generate" };
 const CLOSED_BY: Actor = { kind: "system", job: "publish/execute" };
@@ -108,22 +107,18 @@ async function keepUnsent(draftId: string, unsent: string, at: Date): Promise<vo
   if (error !== null) console.warn(JSON.stringify({ event: "draft_ready_unsent", draftId, reason: unsent }));
 }
 
-const MS_PER_DAY = 24 * MS_PER_HOUR;
 const UNIQUE_VIOLATION = "23505";
-
-const isoDate = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
 /** The row takes its publish day `from`, or the first later date no page of the site holds: an undated row (its date
  *  went to a replacement, SPEC §7 D26) or one whose date has gone by. A row at `from` or later keeps its date. */
 async function takeDate(draftId: string, from: string): Promise<void> {
-  const start = Date.parse(`${from}T00:00:00.000Z`);
-  const dayBefore = isoDate(start - MS_PER_DAY);
+  const dayBefore = addDays(from, -1);
   const undatedOrTooEarly = [
     (rows: PublishQuery<{ id: string }>) => rows.is("scheduled_for", null),
     (rows: PublishQuery<{ id: string }>) => rows.lte("scheduled_for", dayBefore),
   ];
   dates: for (let day = 0; day < 31; day++) {
-    const date = isoDate(start + day * MS_PER_DAY);
+    const date = addDays(from, day);
     for (const only of undatedOrTooEarly) {
       const taken = await only(
         publishDb().from<{ id: string }>("drafts").update({ scheduled_for: date }).eq("id", draftId)

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { now } from "@/lib/config/now";
 import { isOwner } from "@/lib/account/owner";
 import { dbAdmin } from "@/lib/db";
-import { weekStartFor } from "@/lib/scan/weekly/week";
+import { DAY_MS, weekStartFor } from "@/lib/scan/weekly/week";
 import { appAccountForWrite } from "../_session/account";
 import { markKey, type Mark, type MarkResult, type MarkValue, type Marks } from "./model";
 
@@ -43,7 +43,7 @@ export function latestMarks(rows: readonly { site_id: string | null; code: strin
 export async function readMarks(siteIds: readonly string[], week: string): Promise<Marks> {
   if (siteIds.length === 0) return new Map();
   // A week's marks are written from its Monday on; the day before covers any zone's Monday.
-  const from = new Date(Date.parse(`${week}T00:00:00.000Z`) - 86_400_000).toISOString();
+  const from = new Date(Date.parse(`${week}T00:00:00.000Z`) - DAY_MS).toISOString();
   const { data, error } = await dbAdmin().from("ops_events").select("site_id, code, read, at").eq("kind", KIND).in("site_id", [...siteIds]).gte("at", from);
   if (error !== null) throw new Error(`review.marks: ${error.message}`);
   return latestMarks(data ?? [], week);

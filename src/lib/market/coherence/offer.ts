@@ -17,6 +17,7 @@
 // moving a threshold re-renders correctly against every report already
 // stored.
 import { CORRECTION } from "@/lib/config/constants";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import type { CorrectionState } from "./state";
 
 /** What this node needs from a stored report, supplied by its caller.
@@ -45,8 +46,6 @@ export type CorrectionOffer =
       because: "used" | "exhausted" | "in_progress" | "report_too_old" | "domain_removed";
     };
 
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
 /**
  * The category the report measured, shown on the face of a report of
  * **any** age — only the *control* expires. Where the scan never reached
@@ -62,7 +61,7 @@ export function categoryOnReport(report: ReportFacts): CategoryOnReport {
 /** Whole days between two instants, floored — the unit the offer's age
  *  bound is stated in. */
 function wholeDaysBetween(from: Date, to: Date): number {
-  return Math.floor((to.getTime() - from.getTime()) / MS_PER_DAY);
+  return Math.floor((to.getTime() - from.getTime()) / DAY_MS);
 }
 
 /**

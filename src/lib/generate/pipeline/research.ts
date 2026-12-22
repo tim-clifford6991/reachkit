@@ -88,6 +88,7 @@ import { sourcedBlocks, toOriginals, type SourcedBlock } from "./original";
 import { datedOf, datesOf, type ClaimDates, type PageDates } from "./dated";
 import { keywordOverview, serpOrganic } from "@/lib/vendors/dataforseo";
 import { cachedNews } from "@/lib/vendors/dataforseo/news";
+import { addDays } from "@/lib/scan/weekly/week";
 import { DRAFT_POLICY_VERSION } from "../cost";
 
 /** The `fetches.source` of every public page this step reads. */
@@ -444,8 +445,7 @@ async function recentPages(
   notOurs: (url: string) => boolean,
   taken: ReadonlySet<string>
 ): Promise<{ pages: RecentRead[]; news: JudgedResult[]; held: number }> {
-  const today = a.today.toISOString().slice(0, 10);
-  const since = new Date(a.today.getTime() - a.recent.days * 86_400_000).toISOString().slice(0, 10);
+  const today = a.today.toISOString().slice(0, 10), since = addDays(today, -a.recent.days);
   const inWindow = (day: string): boolean => day >= since && day <= today;
   // Only what the asking step bought: a resolved read can outlast the time the write step has left, and an unresolved one links no page.
   const results = (await Promise.all(newsReads(a).map((read) => cachedNews(read, DRAFT_POLICY_VERSION)))).flatMap((news) => (news === null ? [] : [news.filter((row) => inWindow(row.publishedAt) && notOurs(row.url) && !taken.has(row.url))]));

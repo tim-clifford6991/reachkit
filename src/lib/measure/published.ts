@@ -14,6 +14,7 @@
 import { CONTENT_RECENT_WEEKS } from "@/lib/config/constants";
 import { ladderTotals, type Ladder, type LadderTotals } from "@/lib/measure/ladder";
 import { addressOf, type PageReading } from "@/lib/measure/page-reading";
+import { WEEK_MS } from "@/lib/scan/weekly/week";
 
 export interface PublishedPage {
   id: string;
@@ -62,15 +63,13 @@ export interface ContentModel {
   found: LadderTotals | null;
 }
 
-const MS_PER_WEEK = 7 * 86_400_000;
-
 export function contentOf(read: PublishedRead): ContentModel | null {
   if (read.pages === null) return null;
   const newest = [...read.pages].sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime() || a.id.localeCompare(b.id));
   // A metadata fix, or a replacement whose read failed, can leave a second live row at an address: the newest is the page.
   const seen = new Set<string>();
   const pages = newest.filter((page) => !seen.has(countedBy(page)) && seen.add(countedBy(page)));
-  const since = read.now.getTime() - CONTENT_RECENT_WEEKS * MS_PER_WEEK;
+  const since = read.now.getTime() - CONTENT_RECENT_WEEKS * WEEK_MS;
   const ladders = pages.flatMap((page) => (page.ladder === undefined ? [] : [page.ladder]));
   return {
     pages,

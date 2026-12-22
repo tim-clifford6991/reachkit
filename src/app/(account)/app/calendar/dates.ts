@@ -23,6 +23,7 @@ import { tz } from "@date-fns/tz";
 import { eachDayOfInterval, endOfISOWeek, endOfMonth, getISODay, startOfISOWeek, startOfMonth } from "date-fns";
 import { SHELL_LOCALE } from "../_shell/format";
 import { WEEK_PLAN } from "@/lib/config/constants";
+import { addDays } from "@/lib/scan/weekly/week";
 
 /** A site-local calendar day, `YYYY-MM-DD`. */
 export type DayKey = string;
@@ -30,7 +31,7 @@ export type DayKey = string;
 export type MonthKey = string;
 
 /** The site-local day an instant falls on. */
-export { localDay as dayKeyOf } from "@/lib/scan/weekly/week";
+export { addDays, localDay as dayKeyOf } from "@/lib/scan/weekly/week";
 
 export function monthOf(day: DayKey): MonthKey {
   return day.slice(0, 7);
@@ -56,12 +57,6 @@ function keyOfUtc(at: Date): DayKey {
  *  Sunday — the shift is here, once, rather than in the grid. */
 export function weekdayIndex(day: DayKey): number {
   return getISODay(utcOf(day), IN_UTC) - 1;
-}
-
-export function addDays(day: DayKey, delta: number): DayKey {
-  const at = utcOf(day);
-  at.setUTCDate(at.getUTCDate() + delta);
-  return keyOfUtc(at);
 }
 
 /**

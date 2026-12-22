@@ -9,6 +9,7 @@ import type { Language, Locale } from "@/lib/locale/locales";
 import { figuresIn, type Figure } from "@/lib/market/prompts/misstated";
 import { says } from "@/lib/measure/drivers";
 import { daysIn } from "@/lib/generate/pipeline/dated";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 
 /** One stored read of one page: its words, and when they were read. */
 export type PageRead = { url: string; text: string; at: Date };
@@ -138,4 +139,4 @@ export function lastTwoReads(reads: readonly (PageRead & { rendered?: true })[])
 
 /** Whether another page of the site, read in the same pass, still states an offering one page dropped. */
 export const stillOffered = (change: FactChange, reads: readonly PageRead[]): boolean =>
-  change.kind === "offering" && reads.some((read) => Math.abs(read.at.getTime() - Date.parse(change.readAt)) < 86_400_000 && change.old.some((item) => fold(read.text).includes(fold(item))));
+  change.kind === "offering" && reads.some((read) => Math.abs(read.at.getTime() - Date.parse(change.readAt)) < DAY_MS && change.old.some((item) => fold(read.text).includes(fold(item))));

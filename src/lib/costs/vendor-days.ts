@@ -25,6 +25,7 @@ import { VENDOR_LOW } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { berlinDay } from "@/lib/config/now";
 import { dbAdmin } from "@/lib/db";
+import { addDays } from "@/lib/scan/weekly/week";
 
 export const FIXED_VENDORS = ["vercel", "supabase", "jobs", "resend", "stripe"] as const;
 export type FixedVendor = (typeof FIXED_VENDORS)[number];
@@ -32,7 +33,6 @@ export type FixedVendor = (typeof FIXED_VENDORS)[number];
 /** Anthropic's report is asked for today and the seven days before it, so
  *  a late correction to a closed day is taken too. */
 const REPORT_DAYS = 8;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface VendorDayRow {
   vendor: string;
@@ -73,10 +73,6 @@ function untyped(): MinimalClient {
 
 export function utcDay(at: Date): string {
   return at.toISOString().slice(0, 10);
-}
-
-function dayBefore(day: string): string {
-  return utcDay(new Date(Date.parse(`${day}T00:00:00.000Z`) - DAY_MS));
 }
 
 /** The first day of the month before `at`'s. */
@@ -150,7 +146,7 @@ export function runwayOf(balanceCents: number, weekSpendCents: number | null): {
 /** The ledger's DataForSEO estimate over the seven UTC days before `day`, or
  *  `null` where it could not be read. */
 async function weekSpendCents(day: string): Promise<number | null> {
-  const from = utcDay(new Date(Date.parse(`${day}T00:00:00.000Z`) - SPEND_DAYS * DAY_MS));
+  const from = addDays(day, -SPEND_DAYS);
   const { data, error } = await untyped()
     .from<{ estimated_cents: number | string | null }>("cost_site_day")
     .select("estimated_cents")
@@ -168,7 +164,7 @@ async function readUsage(day: string, now: Date): Promise<{ done: true } | { deg
   // Not measured is never a balance of 0, so nothing is told.
   if (reading === null) console.warn(JSON.stringify({ event: "vendor_balance_unread", vendor: "dataforseo" }));
   if (reading !== null) {
-    const before = dayBefore(day);
+    const before = addDays(day, -1);
     const { data, error } = await untyped()
       .from<{ balance_cents: number | string | null; deposited_cents: number | string | null; read_at: string | null }>("vendor_days")
       .select("balance_cents, deposited_cents, read_at")

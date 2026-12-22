@@ -11,6 +11,7 @@ import {
   type PageClass,
 } from "@/lib/market/rivals/domains";
 import type { Place } from "@/lib/locale/locales";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 
 /** The business as this reads it: its kind, and the one place it serves
  *  (`MarketConclusion.serves`), `null` where it sells everywhere. */
@@ -36,7 +37,7 @@ export interface TopTenRead {
 /** A stored top ten still young enough to say anything at `now`, or `null`. */
 export function freshRead(read: TopTenRead | null | undefined, now: Date): TopTenRead | null {
   if (read == null) return null;
-  return now.getTime() - read.at.getTime() <= TOP_TEN_MAX_AGE_DAYS * 86_400_000 ? read : null;
+  return now.getTime() - read.at.getTime() <= TOP_TEN_MAX_AGE_DAYS * DAY_MS ? read : null;
 }
 
 export interface TopTenRow {

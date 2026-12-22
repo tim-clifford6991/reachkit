@@ -65,6 +65,7 @@ import { takeDownStanding } from "@/lib/publish/take-down/standing";
 import { askedAs, doneWhen } from "../../calendar/store";
 import type { Choice } from "@/lib/opportunities/derive/explain";
 import type { Opportunity } from "@/lib/opportunities/types";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { pageTargetOf } from "../../_shell/page-target";
 import {
   HELD_KEY,
@@ -144,7 +145,7 @@ const DRAFT_STATES: readonly string[] = [
  *  read. Nothing where the pack kept no date a calendar can read. */
 export function ageOf(readAt: unknown, at: Date): { ageDays?: number } {
   const read = typeof readAt === "string" ? Date.parse(readAt) : Number.NaN;
-  return Number.isNaN(read) ? {} : { ageDays: Math.max(0, Math.floor((at.getTime() - read) / 86_400_000)) };
+  return Number.isNaN(read) ? {} : { ageDays: Math.max(0, Math.floor((at.getTime() - read) / DAY_MS)) };
 }
 
 function packAt(meta: Record<string, unknown> | null, at: Date): { pack?: PackView } {
