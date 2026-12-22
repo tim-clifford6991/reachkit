@@ -78,10 +78,8 @@ export interface SetupFacts {
    *  owner D67, issue 1318): the site's stored answer or reading, else what
    *  its home page states, else empty. */
   place: string;
-  /** The pass's step as the server knows it, and the channel the browser
-   *  may watch for the next one (#923). */
+  /** The pass's step as the server knows it. */
   passStage: OnboardingStage | null;
-  passChannel: string | null;
   /** When the running pass began, as an ISO instant; `null` where none runs. */
   passStartedAt: string | null;
 }
@@ -136,10 +134,6 @@ export interface SetupScreenModel {
    *  *replaced* by something newer, so it never starts empty and never
    *  shows a spinner in front of a fact the server already had. */
   passStage: OnboardingStage | null;
-  /** The founder's own realtime channel name, composed on the server from
-   *  the session's site. `null` where there is no site row yet, and the
-   *  line then simply does not subscribe. */
-  passChannel: string | null;
   /** `SetupFacts.passStartedAt`: the instant Check's status line names. */
   passStartedAt: string | null;
 }
@@ -178,7 +172,6 @@ export function assembleSetup(facts: SetupFacts): SetupScreenModel {
     place: facts.place,
     openAt: openAtFor(facts.saved),
     passStage: facts.passStage,
-    passChannel: facts.passChannel,
     passStartedAt: facts.passStartedAt,
   };
 }

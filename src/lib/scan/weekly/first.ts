@@ -53,10 +53,6 @@ async function recordStage(
       JSON.stringify({ event: "setup_stage_not_recorded", siteId, stage, detail: String(error) })
     );
   }
-  // The row is the record and the push is a courtesy: pushed after the write and outside its `try`, so a failed push cannot fail the pass.
-  // Imported at the call, so the job platform's realtime half stays out of the engine's static graph.
-  const { publishSetupStage } = await import("@/jobs/realtime");
-  await publishSetupStage(siteId, stage);
 }
 
 /** Runs one named piece of the pass durably, where the caller has a way
