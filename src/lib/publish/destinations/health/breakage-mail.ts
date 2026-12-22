@@ -1,5 +1,5 @@
 // BUILD §9 — one `account` mail per breakage, only to a customer who has not come back on their own: pages are held, how
-// many, and reconnecting releases them. No further mail until it is reconnected and breaks again. Five conjuncts:
+// many, and connecting it again releases them. No further mail until it is reconnected and breaks again. Five conjuncts:
 //   health <> 'ok'                     it is actually broken
 //   it once worked                     never connected is the setup reminders' to chase, not a breakage
 //   now - health_changed_at >= 24 h    and has been, for long enough
@@ -73,12 +73,10 @@ async function hasPublication(siteId: string): Promise<boolean> {
   return error === null && (data?.length ?? 0) > 0;
 }
 
-/** Read from the health columns, never `config`. No column records a past success, so a hosted host that is not live
+/** No column records a past success, so a host that is not live
  *  counts as having worked only once a page went out. */
 async function neverConnected(row: DestinationRecord): Promise<boolean> {
   if (row.health_reason === "never_connected") return true;
-  // Setup's insert before its first check: nothing has been read from the site yet.
-  if (row.kind !== "hosted") return row.health_reason === null;
   return row.hostname_state !== "live" && !(await hasPublication(row.site_id));
 }
 
@@ -120,7 +118,7 @@ export async function breakageMailDue(siteId: string, now: Date): Promise<Breaka
   return { due: true, destinationId, held, to, copy };
 }
 
-/** The mail's one action: a sign-in link onto Settings › Pages and its Reconnect control (§4.7). Imported at the call,
+/** The mail's one action: a sign-in link onto Settings › Pages (§4.7). Imported at the call,
  *  as identity pulls Supabase Auth. */
 async function pagesLink(a: { userId: string; to: string }): Promise<string | null> {
   const { signInLinkTo } = await import("@/lib/account/identity/wire");

@@ -1,13 +1,13 @@
 // BUILD §4.3 — applySetupChoice(): the mode and the chosen destination commit together in `apply_setup_choice`, since
 // either alone is a state no screen describes and no later step repairs.
 // Zero network calls, a budget: a DNS lookup would put a third party's timeout between the founder's press and the pass.
-// The destination is created deferred (`config` null, `health = 'expired'`), an ordinary broken destination, so setup
-// completes with no credential or DNS record and the first page is held as a draft by §9's guard.
+// The destination is created deferred (`health = 'expired'`), an ordinary broken destination, so setup
+// completes with no DNS record and the first page is held as a draft by §9's guard.
 // No fallback destination, which would be the bug: pages never appear somewhere the founder did not choose, and
 // `connected` is `false` by type.
 import { dbAdmin } from "@/lib/db";
 import { HostnameTakenError } from "@/lib/publish/destinations/hosted/label";
-import type { DestinationKind, PublishingMode } from "./cards";
+import type { PublishingMode } from "./cards";
 
 /** The unique index a second claim on a host violates; Postgres names it in the message. */
 const HOSTNAME_INDEX = "destinations_one_live_hostname";
@@ -17,10 +17,8 @@ const SETUP_MODE: PublishingMode = "autopilot";
 
 export interface SetupChoice {
   siteId: string;
-  destinationKind: DestinationKind;
-  /** `<label>.<their domain>` (SPEC §5), or `null` for WordPress. It commits with the rest, or a founder points a
-   *  CNAME at a host nothing serves. */
-  hostname: string | null;
+  /** `<label>.<their domain>` (SPEC §5). It commits with the rest, or a founder points a CNAME at a host nothing serves. */
+  hostname: string;
 }
 
 /** `connected` is a literal: setup never connects a destination. */
@@ -44,13 +42,13 @@ export async function applySetupChoice(a: SetupChoice): Promise<SetupChoiceAppli
     {
       p_site_id: a.siteId,
       p_mode: SETUP_MODE,
-      p_kind: a.destinationKind,
+      p_kind: "hosted",
       p_hostname: a.hostname,
     }
   );
   if (error) {
     // The one refusal a founder can act on: another site holds this host, and nothing landed.
-    if (a.hostname !== null && error.message.includes(HOSTNAME_INDEX)) {
+    if (error.message.includes(HOSTNAME_INDEX)) {
       throw new HostnameTakenError(a.hostname);
     }
     throw new Error(`applySetupChoice: ${error.message}`);

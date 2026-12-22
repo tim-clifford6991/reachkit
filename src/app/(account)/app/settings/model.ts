@@ -50,17 +50,15 @@ import { notificationRows, type NotificationRow, type NotifyKind } from "./notif
  *  `DestinationView`, not a narrower copy of it** (#48).
  *
  *  This screen carried three fields of its own until the registry landed
- *  (an id, a kind and a health), and with them it could render neither the
- *  one written line a broken destination owes the customer nor the action
- *  that is not ordinary Reconnect. A screen-shaped copy of an engine's
+ *  (an id, a kind and a health), and with them it could not render the
+ *  one written line a broken destination owes the customer. A screen-shaped copy of an engine's
  *  read model is how a surface ends up unable to say what the engine
  *  knows, so there is one shape and the screen reads it.
  *
- *  `health` is a **state** and never an error (ADR-086): `expired` carries
- *  an action and the queue holds — it is not a failure the screen
+ *  `health` is a **state** and never an error (ADR-086): under `expired`
+ *  the queue holds — it is not a failure the screen
  *  apologises for. */
 export type {
-  DestinationAction,
   DestinationHealth,
   DestinationKind,
   DestinationView,
@@ -69,8 +67,7 @@ export type {
 
 /** A destination as this screen renders it: the registry's view, plus the
  *  record a hosted destination still waiting for DNS asks the customer to
- *  create (#754). `null` on every other destination — a live host, a
- *  WordPress site, or a row with no host of its own has no record to show. */
+ *  create (#754). `null` on a row with no host of its own. */
 export type SettingsDestination = DestinationView & { dns: DnsRecord | null };
 
 export interface PublishingSettings {
@@ -367,7 +364,7 @@ function savedChange(facts: SettingsFacts): MarketChange | null {
 
 /** The one CNAME a hosted address is reached by, live or still waiting: `recordForHost`'s, never composed twice. */
 function dnsFor(view: DestinationView, cnameTarget: string): DnsRecord | null {
-  if (view.kind !== "hosted" || view.hostname === null) return null;
+  if (view.hostname === null) return null;
   return recordForHost({ hostname: view.hostname, siteEdge: cnameTarget });
 }
 

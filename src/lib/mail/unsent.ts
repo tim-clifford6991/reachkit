@@ -2,7 +2,6 @@
 // `MAIL_MAX_TRIES` rows the mail stops and the owner's digest gets one line. Rows hold ids and reasons, never an address.
 import { MAIL_MAX_TRIES } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
-import type { LeftInWordPress } from "@/lib/account/lifecycle/left-in-wordpress";
 
 const TRY = "mail_try";
 const OWED = "mail_owed";
@@ -44,7 +43,6 @@ export async function noteUnsent(mail: string, reason: string): Promise<boolean>
 /** What the Goodbye says that cannot be read again after the deletion. */
 export interface GoodbyeFacts {
   readonly stillLive: number;
-  readonly leftInWordPress: LeftInWordPress;
   readonly erasedBy: string;
 }
 

@@ -129,7 +129,7 @@ describe("issue 880 — a needs-you alert says why, from the page's own record",
     expect(needsYou({ kind: "delivery", since: since(8) }).lineKey).toBe(NEEDS_YOU_COPY.delivery);
   });
 
-  it("a page waiting on the destination keeps the reconnect and the delivery line", () => {
+  it("a page waiting on the destination opens the settings and keeps the delivery line", () => {
     for (const cause of [{ kind: "destination" }, { kind: "delivery" }] as const) {
       const alert = needsYou(cause);
       expect(alert.actionKey, cause.kind).toBe("overview.alert.needs-you.action");
@@ -213,17 +213,18 @@ const section = (issues: SiteIssue[]): SiteIssuesSection => ({
 const MONDAY = { measuredAt: AT };
 
 describe("technical issues in Needs you", () => {
-  it("only the customer's own open issues wait: not a zero, not ReachKit's, not one that could not run", () => {
+  it("only the customer's own open issues wait: an older report's titles among them, not a zero, not ReachKit's, not one that could not run", () => {
     const waiting = waitingIssues(
       section([
         ran("slow_pages", 3),
         ran("broken_links", 0),
-        ran("page_titles", 5, { doer: "reachkit_rewrites" }),
+        ran("page_titles", 5, { doer: "reachkit_rewrites" as never }),
+        ran("structured_data", 5, { doer: "reachkit_writes" }),
         { check: "sitemap", ran: false, because: "sitemap_unreadable" },
       ]),
       MONDAY
     );
-    expect(waiting.map((w) => w.check)).toEqual(["slow_pages"]);
+    expect(waiting.map((w) => w.check)).toEqual(["slow_pages", "page_titles"]);
     expect(waiting[0]).toMatchObject({ count: 3, over: 40, href: "/app/issues?fix=slow_pages" });
   });
 

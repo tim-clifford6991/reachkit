@@ -27,7 +27,6 @@ import type { PageRecord } from "@/lib/publish/record";
 // The pure leaf, not the barrel: `record/index.ts` resolves `publishDb()`,
 // and this fixture is on the reserved account's path, which reaches no
 // database at all (`provider.ts` says why).
-import { SEO_COPY } from "@/lib/publish/record/lines";
 import { FIXTURE_SHELL_FACTS } from "../../_shell/fixture";
 import { HARD_RULES, type HardRule } from "@/lib/generate/rules/types";
 import type { DraftFacts, RuleFacts, WrittenFrom } from "./model";
@@ -59,9 +58,7 @@ export const FIXTURE_DRAFT_ID = "draft-2026-09-15";
 export const FIXTURE_EDITED_DRAFT_ID = "draft-2026-09-16";
 /** The third fixture draft: the same page after it went out (issue #217).
  *  It is the only one that can carry a *record* worth drawing — a page in
- *  review has never been delivered, so its record is honestly two rows —
- *  and it is what makes REQ-060 criterion 4's line visible on a preview at
- *  all. Its WordPress had no SEO plugin, which is the case c4 is about. */
+ *  review has never been delivered, so its record is honestly two rows. */
 export const FIXTURE_PUBLISHED_DRAFT_ID = "draft-2026-09-14";
 
 /** The verbatim passage the page is grounded in, and the one this fixture's
@@ -256,12 +253,10 @@ const NOT_DELIVERED: PageRecord = {
   },
   unpublishOutcome: null,
   verification: { kind: "never", because: "no_live_address" },
-  seoNote: null,
 };
 
 /** The record of the page that went out: readable at its address, found by
- *  the one check, and delivered into a WordPress with no SEO plugin to
- *  write the title and description into (REQ-060 c4). */
+ *  the one check. */
 const DELIVERED: PageRecord = {
   ...NOT_DELIVERED,
   draftId: FIXTURE_PUBLISHED_DRAFT_ID,
@@ -284,11 +279,6 @@ const DELIVERED: PageRecord = {
       checkedAt: CHECKED_AT,
     },
   },
-  // Read from the record module rather than spelled here: REQ-060 c4's
-  // key is named in exactly three files in `src/` and no surface is one of
-  // them (`tests/publish/record/seo-note.test.ts`). A fixture that repeated
-  // the literal would be a fourth.
-  seoNote: SEO_COPY.noSeoPlugin,
 };
 
 const UNEDITED: DraftFacts = {
@@ -395,7 +385,6 @@ const PUBLISHED: DraftFacts = {
   live: {
     since: new Date("2026-09-14T14:00:00.000Z"),
     url: "https://blog.example.com/how-to-choose-a-crm-for-a-small-team",
-    wordpress: false,
     visits: { n: 14, bySource: { google: 9, ai: 2, other: 3 }, pages: {}, direct: 4, clicks: 2, aiRead: [], since: null, byWeek: [], shownByWeek: [] },
     reading: {
       at: "2026-10-05T06:00:00.000Z",

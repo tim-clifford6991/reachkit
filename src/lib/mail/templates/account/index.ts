@@ -29,112 +29,21 @@ const NO_SECOND_SUBSCRIPTION = "mail.account.no_second_subscription" satisfies C
 const REACH_A_PERSON = "mail.account.reach_a_person" satisfies CopyKey;
 const DELETED_SUBJECT = "mail.account.deleted.subject" satisfies CopyKey;
 const DELETED_STILL_LIVE = "mail.account.deleted.still_live" satisfies CopyKey;
-const DELETED_THEIRS_TO_KEEP = "mail.account.deleted.theirs_to_keep" satisfies CopyKey;
 const DELETED_GOODBYE = "mail.account.deleted.goodbye" satisfies CopyKey;
 const DELETED_TAKEN_DOWN = "mail.account.deleted.taken_down" satisfies CopyKey;
 const DELETED_ERASED_BY = "mail.account.deleted.erased_by" satisfies CopyKey;
 const DELETED_KEPT_REMOVED = "mail.account.deleted.kept_removed" satisfies CopyKey;
 
-/** REQ-079 c6's four WordPress outcomes, each with a form that names where the posts are and one that cannot, both with the count.
- *  `already_gone` has one form: there is nothing there to find, so no place to write. */
-const WORDPRESS_LINES = Object.freeze({
-  returned_to_draft: Object.freeze({
-    withPlace: "mail.account.deleted.wordpress.returned_to_draft" satisfies CopyKey,
-    withoutPlace: "mail.account.deleted.wordpress.returned_to_draft.no_place" satisfies CopyKey,
-  }),
-  named_for_removal: Object.freeze({
-    withPlace: "mail.account.deleted.wordpress.named_for_removal" satisfies CopyKey,
-    withoutPlace: "mail.account.deleted.wordpress.named_for_removal.no_place" satisfies CopyKey,
-  }),
-  already_gone: Object.freeze({
-    withPlace: null,
-    withoutPlace: "mail.account.deleted.wordpress.already_gone" satisfies CopyKey,
-  }),
-  unreachable: Object.freeze({
-    withPlace: "mail.account.deleted.wordpress.unreachable" satisfies CopyKey,
-    withoutPlace: "mail.account.deleted.wordpress.unreachable.no_place" satisfies CopyKey,
-  }),
-});
-
-export type DeletedWordPressOutcome = keyof typeof WORDPRESS_LINES;
-
-/** The sentences' fixed order, so the mail reads the same whichever arms a run produced. */
-const WORDPRESS_ORDER: readonly DeletedWordPressOutcome[] = Object.freeze([
-  "returned_to_draft",
-  "named_for_removal",
-  "already_gone",
-  "unreachable",
-] as const);
-
-/** REQ-060 c6's list as the sentence names it; the address is structure, built here, not by the module that tallied the counts. */
-export interface DeletedPlace {
-  readonly siteBaseUrl: string;
-  readonly stampSlug: string;
-}
-
-function placeAddress(place: DeletedPlace): string | null {
-  try {
-    return new URL(place.stampSlug, place.siteBaseUrl).toString();
-  } catch {
-    // An unparseable base names no place; the sentence keeps its count.
-    return null;
-  }
-}
-
-export interface DeletedAccountMailInput {
-  /** Pages still live at an unreachable destination; absent, not zero, where there are none. */
-  readonly stillLive?: number;
-  /** One entry per outcome that holds posts, so no sentence can render a zero. */
-  readonly leftInWordPress: Partial<
-    Record<DeletedWordPressOutcome, { count: number; place: DeletedPlace | null }>
-  >;
-}
-
-/** REQ-079 c6's mail: one sentence per outcome with its own count, never a sum; no post listed; a place only where supplied.
- *  Whether to send is the caller's ("where nothing … is left behind, no such mail is sent"), so no empty mail is ever returned. */
-export function buildAccountDeleted(a: DeletedAccountMailInput): AccountMail {
-  const blocks: AccountMail["blocks"][number][] = [];
-
-  if (a.stillLive !== undefined) {
-    blocks.push({ block: "paragraph", text: DELETED_STILL_LIVE, vars: { count: String(a.stillLive) } });
-  }
-
-  for (const outcome of WORDPRESS_ORDER) {
-    const entry = a.leftInWordPress[outcome];
-    if (entry === undefined) continue;
-    const lines = WORDPRESS_LINES[outcome];
-    const place =
-      lines.withPlace === null || entry.place === null ? null : placeAddress(entry.place);
-    blocks.push(
-      place === null
-        ? { block: "paragraph", text: lines.withoutPlace, vars: { count: String(entry.count) } }
-        : {
-            block: "paragraph",
-            text: lines.withPlace as CopyKey,
-            vars: { count: String(entry.count), place },
-          }
-    );
-  }
-
-  if (Object.keys(a.leftInWordPress).length > 0) {
-    blocks.push({ block: "paragraph", text: DELETED_THEIRS_TO_KEEP });
-  }
-
+/** The Goodbye every deletion sends: what ended, then the pages fact second so a still-live page is never read as taken down, then the rest.
+ *  `stillLive` is the pages still live where ReachKit could not reach; absent, not zero, where there are none. */
+export function buildGoodbye(a: { stillLive?: number; erasedBy: string }): AccountMail {
   return {
     subject: DELETED_SUBJECT,
-    blocks: [...blocks, { block: "notice", text: REACH_A_PERSON }],
-  };
-}
-/** The Goodbye every deletion sends: what ended, then the pages fact second so a still-live page is never read as taken down, then the rest. */
-export function buildGoodbye(a: DeletedAccountMailInput & { erasedBy: string }): AccountMail {
-  const leftBehind = buildAccountDeleted(a);
-  const takenDown: AccountMail["blocks"] = a.stillLive === undefined ? [{ block: "paragraph", text: DELETED_TAKEN_DOWN }] : [];
-  return {
-    ...leftBehind,
     blocks: [
       { block: "paragraph", text: DELETED_GOODBYE },
-      ...takenDown,
-      ...leftBehind.blocks.slice(0, -1),
+      a.stillLive === undefined
+        ? { block: "paragraph", text: DELETED_TAKEN_DOWN }
+        : { block: "paragraph", text: DELETED_STILL_LIVE, vars: { count: String(a.stillLive) } },
       { block: "paragraph", text: DELETED_ERASED_BY, vars: { date: a.erasedBy } },
       { block: "paragraph", text: DELETED_KEPT_REMOVED },
       { block: "notice", text: REACH_A_PERSON },

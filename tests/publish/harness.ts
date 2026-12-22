@@ -9,9 +9,7 @@
 // not any of them held.
 import { applyEnvFixture } from "../mail/env-fixture";
 
-// The publishing subsystem seals destination credentials
-// (`src/lib/publish/destinations/config/seal.ts`), and `src/lib/config/env`
-// validates `process.env` once, at module load, throwing on a missing
+// `src/lib/config/env` validates `process.env` once, at module load, throwing on a missing
 // binding. Applying the fixture here — at the top of the module every
 // publishing suite imports before the module under test — is what makes
 // that load succeed. Reused rather than copied a third time: the bindings
@@ -426,6 +424,7 @@ export function installTransitionRpc(db: FakeDb): void {
   db.rpcs.set("publish_delivered", (args: Row) => {
     if (db.unwritable.has("publications")) throw new Error("stubbed write failure: publications");
     const values = args.p_row as Row;
+    if (values.made_live_by_us == null) throw new Error("null value in column made_live_by_us violates not-null constraint");
     const row = db.rows("publications").find((each) => each.id === args.p_id);
     if (row !== undefined) Object.assign(row, values, { search_reading: values.search_reading ?? row.search_reading ?? null });
     for (const old of db.rows("publications")) {

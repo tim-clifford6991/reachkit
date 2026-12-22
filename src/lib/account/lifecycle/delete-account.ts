@@ -13,8 +13,8 @@
 //  4. every session is ended, so "a sign-in request at that address finds no
 //     account";
 //  5. the name and address go on the churn list, which the purge never reads;
-//  6. one Goodbye `account` mail goes to the address being deleted, carrying
-//     whatever of either kind is left behind.
+//  6. one Goodbye `account` mail goes to the address being deleted, naming
+//     any page still live.
 //
 // **A step that fails stops the ones after it.** A tombstone stamped after a
 // take-down that never ran would leave the customer's pages live at their
@@ -35,7 +35,6 @@ import { oweMail } from "@/lib/mail/unsent";
 import { invalidateHosted } from "@/lib/publish/destinations/hosted/cache";
 import { endSubscriptionNow } from "../billing";
 import { sendGoodbye } from "./goodbye";
-import { leftInWordPress, type LeftInWordPress } from "./left-in-wordpress";
 import { lifecycleStore } from "./store";
 import { unpublishEverything, type UnpublishAllResult } from "./unpublish-all";
 
@@ -45,7 +44,6 @@ export interface DeleteAccountResult {
   readonly signedOut: true;
   readonly subscriptionEndedAt: Date;
   readonly stillLive: UnpublishAllResult["stillLive"];
-  readonly leftInWordPress: LeftInWordPress;
   readonly purgeDueAt: Date;
   /** Whether the Goodbye went now; where it could not, its reason is stored and the maintenance tick tries again. */
   readonly mailSent: boolean;
@@ -74,15 +72,6 @@ export async function deleteAccount(a: {
   const takenDown = await unpublishEverything({ siteId: a.siteId, userId, now });
   if (!takenDown.ok) return { ok: false, reason: "unpublish" };
 
-  const destinations = await store.destinations(a.siteId);
-  const wordpressId =
-    (destinations.ok ? destinations.destinations : []).find((row) => row.kind === "wordpress")?.id ??
-    null;
-  const wordpress = await leftInWordPress({
-    outcomes: takenDown.result.outcomes,
-    destinationId: wordpressId,
-  });
-
   // 2 — the subscription, at once. `hasActiveAccess` is false from here.
   const ended = await endSubscriptionNow(userId, now);
   if (!ended.ok) return { ok: false, reason: "subscription" };
@@ -110,7 +99,6 @@ export async function deleteAccount(a: {
   const stillLive = takenDown.result.stillLive;
   const facts = {
     stillLive: stillLive.reduce((sum, row) => sum + row.liveUrls.length, 0),
-    leftInWordPress: wordpress,
     erasedBy: formatMailDate(purgeDueAt, read.site.timezone ?? null),
   };
   const unsent = await sendGoodbye(userId, facts);
@@ -122,7 +110,6 @@ export async function deleteAccount(a: {
       signedOut: true,
       subscriptionEndedAt: ended.endedAt,
       stillLive,
-      leftInWordPress: wordpress,
       purgeDueAt,
       mailSent: unsent === null,
     },

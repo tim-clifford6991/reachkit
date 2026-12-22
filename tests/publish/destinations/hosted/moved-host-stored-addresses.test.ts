@@ -34,7 +34,6 @@ const SLUG = "how-long-does-a-roof-last";
 const OLD_ADDRESS = `https://${OLD_HOST}/${SLUG}`;
 const NEW_ADDRESS = `https://${NEW_HOST}/${SLUG}`;
 /** The customer's own pages. Never recomposed. */
-const WORDPRESS_ADDRESS = "https://example.com/blog/what-a-new-roof-costs";
 const THEIR_PAGE = "https://example.com/pricing";
 
 const PUBLISHED_AT = new Date(Date.UTC(2026, 8, 15, 9, 0, 0)).toISOString();
@@ -101,7 +100,6 @@ beforeEach(() => {
   ]);
   db.seed("publications", [
     publication({ id: "p1", draftId: "d1", destination: "hosted", liveUrl: OLD_ADDRESS }),
-    publication({ id: "p2", draftId: "d2", destination: "wordpress", liveUrl: WORDPRESS_ADDRESS }),
   ]);
 });
 
@@ -138,7 +136,7 @@ describe("a refresh derived before its page's host moved", () => {
 });
 
 describe("every other reader of a stored address", () => {
-  it("names the page at the new host, and a WordPress page where it was stored", async () => {
+  it("names the page at the new host", async () => {
     moveTheHost();
 
     const known = (await readOurPages(SITE)).map((page) => page.url);
@@ -148,7 +146,7 @@ describe("every other reader of a stored address", () => {
     const exported = await supabaseExportStore().publications(SITE);
     const stillLive = await supabaseLifecycleStore().livePublications(SITE);
 
-    const expected = [NEW_ADDRESS, WORDPRESS_ADDRESS].sort();
+    const expected = [NEW_ADDRESS];
     expect(known.sort()).toEqual(expected);
     expect(tracked.sort()).toEqual(expected);
     expect(exported.ok && exported.publications.map((row) => row.live_url).sort()).toEqual(expected);

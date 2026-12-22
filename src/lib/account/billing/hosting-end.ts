@@ -7,10 +7,8 @@
 //
 // REQ-076 criterion 11 fixes two occasions, and this file is written around
 // the fact that they are two and not one:
-// Only a site with a hosted destination is ever in either queue. A customer
-// who publishes to their own WordPress alone has no hosted page to lose, so
-// there is no day to tell them about and nothing for the stop to stop —
-// telling them one would be stating a fact about nothing.
+// Only a site with a hosted destination is ever in either queue: with no
+// hosted page to lose there is no day to tell anyone about.
 //
 //   · the instant access ends — **however it ends**. A customer who
 //     cancelled and a customer whose renewal simply lapsed reach it by the

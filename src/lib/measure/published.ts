@@ -30,7 +30,6 @@ export interface PublishedPage {
   ladder?: Ladder;
   /** The stored weekly reading, read with the ladder; `null` for a page never read. */
   reading?: PageReading | null;
-  wordpress?: boolean;
 }
 
 /** A publication standing at `at`: published by then, not taken down by then. The live list and Pages Live's earlier weeks both count with it. */

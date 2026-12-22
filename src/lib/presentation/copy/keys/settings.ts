@@ -288,12 +288,6 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.publishing.flow.window.note": "From the mail or This Week",
   "settings.publishing.flow.live": "Goes live",
   "settings.publishing.where.same": "Your website stays as it is.",
-  "settings.publishing.reconnect": "Reconnect WordPress",
-  // Issue #240 — the control on a destination that has never held a
-  // credential. **Its own key, not `reconnect` reused**: a founder who
-  // chose WordPress at setup has a destination row and has never connected
-  // it, and "Reconnect" tells them they did something they did not.
-  "settings.publishing.connect": "Connect WordPress",
   // 2026-09-06, issue #46 (REQ-073 c2). One written line per selected pair,
   // stating what that pair does to a draft the customer never acts on.
   // Three keys, one per pair, and a fourth pair is a type error. The
@@ -302,49 +296,12 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.publishing.pair.autopilotZero": "With no time to stop, a page goes live at your next publish time.",
 
 
-  // The two destination kinds and the three health states. §10's
-  // `destinations` row prints `kind(hosted/wordpress)` and
-  // `health(ok/expired/error)`; §9 prints the two kinds as customer-facing
-  // names ("Hosted CMS", "WordPress"). Health is a state, never an error
-  // (ADR-086), so all three read as states here and none as a failure.
+  // Three health states; health is a state, never an error (ADR-086), so
+  // none reads as a failure.
   "settings.destination.hosted": "Hosted",
-  "settings.destination.wordpress": "WordPress",
-
-  // ── Issue #240: the credential form, and the whole of what it says.
-  //
-  // A refused credential reads the state's own line on the redrawn card;
-  // the form's one line of its own is the https refusal, before any check.
-  "settings.destination.site-url": "Site URL",
-  "settings.destination.https-only": "The site URL must start with https://, so your password stays private. If your site has no https:// address, ask your web host to add one.",
-  // The WordPress user the application password was issued to (ruling,
-  // 2026-09-07). A WordPress application password authenticates as
-  // `username:app-password` — it is scoped to the account that created it —
-  // so without this field the REST index cannot be read and every real site
-  // would refuse. The mockup's "two fields and no third" is amended by that
-  // ruling: three, and no fourth.
-  "settings.destination.username": "Username",
-  // The word "application" is the point of this label: a WordPress
-  // application password is not the account password, and the label is
-  // where that distinction is made to a customer.
-  "settings.destination.app-password": "Application password",
-  "settings.destination.app-password.help": "Made in WordPress under Users → Profile → Application Passwords. It isn’t your login password, and you can revoke it there at any time.",
-  "settings.destination.submit": "Connect",
   "settings.destination.health.ok": "ok",
   "settings.destination.health.expired": "expired",
   "settings.destination.health.error": "error",
-
-  // The other two actions a destination can offer, beside `Reconnect`
-  // above. §4.7 names only Reconnect, so both are the owner's words.
-  //
-  // `reconnect-other-account` is a **control of its own** and not
-  // `Reconnect` relabelled (ADR-086 decision 2): where the stored
-  // credential is valid and simply cannot publish, re-entering it is the
-  // one action guaranteed to change nothing, and the remedy is an account
-  // that has the capability. `DestinationAction` makes that a union
-  // member, so a screen that offered ordinary Reconnect there fails to
-  // typecheck rather than failing a copy review — this key is the label
-  // for the control that member selects.
-  "settings.publishing.reconnect-other-account": "Connect a Different Account",
 
   // ── The customer's own subdomain (SPEC §5, ruling of 2026-09-12) ───────
   //

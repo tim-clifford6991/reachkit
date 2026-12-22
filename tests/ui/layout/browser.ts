@@ -46,7 +46,6 @@ import {
   SETUP_ACCOUNT,
   waitForSchemaCache,
 } from "./seed";
-import { seedWordPressUnconnectedAccount, WORDPRESS_UNCONNECTED_ACCOUNT } from "./seed-wordpress";
 import { seedThinMarketAccount, THIN_MARKET_ACCOUNT } from "./seed-thin-market";
 import { UNPAID_ACCOUNT, seedUnpaidAccount } from "./seed-unpaid";
 import { SWEEP_NOW } from "./seed-rows";
@@ -96,8 +95,6 @@ interface BrowserState {
   weekZeroAccountCookie: string;
   /** The same, for a customer whose hosted address waits for its record. */
   unconnectedAccountCookie: string;
-  /** The same, for a customer whose WordPress was never connected. */
-  wordpressUnconnectedAccountCookie: string;
   /** The same, for a first-week customer whose market was too small. */
   thinMarketAccountCookie: string;
   unpaidAccountCookie: string;
@@ -224,7 +221,6 @@ export default async function setup(): Promise<() => Promise<void>> {
   seedSetupAccount();
   seedWeekZeroAccount();
   seedUnconnectedAccount();
-  seedWordPressUnconnectedAccount();
   seedThinMarketAccount();
   seedUnpaidAccount();
   seedFreeScans();
@@ -240,7 +236,6 @@ export default async function setup(): Promise<() => Promise<void>> {
   const setupAccountCookie = seededSessionCookie(authStub, SETUP_ACCOUNT);
   const weekZeroAccountCookie = seededSessionCookie(authStub, WEEK_ZERO_ACCOUNT);
   const unconnectedAccountCookie = seededSessionCookie(authStub, UNCONNECTED_ACCOUNT);
-  const wordpressUnconnectedAccountCookie = seededSessionCookie(authStub, WORDPRESS_UNCONNECTED_ACCOUNT);
   const thinMarketAccountCookie = seededSessionCookie(authStub, THIN_MARKET_ACCOUNT);
   const unpaidAccountCookie = seededSessionCookie(authStub, UNPAID_ACCOUNT);
 
@@ -263,7 +258,6 @@ export default async function setup(): Promise<() => Promise<void>> {
     setupAccountCookie,
     weekZeroAccountCookie,
     unconnectedAccountCookie,
-    wordpressUnconnectedAccountCookie,
     thinMarketAccountCookie,
     unpaidAccountCookie,
   };
@@ -346,11 +340,6 @@ export function getWeekZeroAccountCookie(): string {
  *  `/app` is the connect state. */
 export function getUnconnectedAccountCookie(): string {
   return readState().unconnectedAccountCookie;
-}
-
-/** The seeded session for the customer whose WordPress was never connected. */
-export function getWordPressUnconnectedAccountCookie(): string {
-  return readState().wordpressUnconnectedAccountCookie;
 }
 
 /** The seeded session for the first-week customer whose market was too small. */

@@ -120,7 +120,7 @@ export async function sendWeeklyDigest(a: {
   if (access === "unreadable") throw new Error(`sendWeeklyDigest(${a.siteId}): could not read the site's access`);
   if (access !== "active") return { sent: false, reason: "access-ended" };
 
-  const connect = await addressToConnect(a.siteId, recipient);
+  const connect = await addressToConnect(a.siteId);
   const needsYou = await oneNeedsYou(a.siteId, now);
   const blogLink = await blogLinkToName(a.siteId, recipient.domain);
   const settings = await readPublishingSettings(a.siteId).catch(() => null);
@@ -188,27 +188,18 @@ function weekDates(weekStart: string): string[] {
   return Array.from({ length: 7 }, (_, i) => plusDays(weekStart, i));
 }
 
-const CONNECT_WORDPRESS = "mail.weekly.connect.wordpress" satisfies CopyKey;
 const BROKEN_LINE = "publish.destination.line.broken" satisfies CopyKey;
 const BROKEN_ACTION = "mail.account.destinationBroken.action" satisfies CopyKey;
 
 /** The address waiting to be connected, with the step that connects it, or a live one visitors cannot open, with the
  *  breakage's one sentence; `undefined` once working, with none, on a failed read, or with no address to name. */
-async function addressToConnect(siteId: string, recipient: { userId: string; email: string; domain: string }): Promise<Connect | undefined> {
+async function addressToConnect(siteId: string): Promise<Connect | undefined> {
   try {
     const { hostedHostFor } = await import("@/lib/publish/destinations/hosted/hostname");
     const host = await hostedHostFor(siteId);
-    if (host !== null) {
-      if ((host.state === "live" && host.ok) || host.hostname === "") return undefined;
-      if (host.state === "live") return { host: host.hostname, href: appHref(PAGES_LANDING_PATH), text: BROKEN_LINE, action: BROKEN_ACTION };
-      return { host: host.hostname, href: new URL("/setup/connect", env.NEXT_PUBLIC_APP_URL).toString() };
-    }
-    const { destinationWaitingOnWordPress } = await import("@/lib/publish/destinations");
-    if (recipient.domain === "" || !(await destinationWaitingOnWordPress(siteId))) return undefined;
-    // Signed so the press lands on Settings › Pages; with no link issued the notice still goes, unsigned.
-    const { signInLinkTo } = await import("@/lib/account/identity/wire");
-    const signed = await signInLinkTo({ userId: recipient.userId, to: recipient.email, landsOn: PAGES_LANDING_PATH }).catch(() => null);
-    return { host: recipient.domain, href: signed ?? appHref(PAGES_LANDING_PATH), text: CONNECT_WORDPRESS };
+    if (host === null || (host.state === "live" && host.ok) || host.hostname === "") return undefined;
+    if (host.state === "live") return { host: host.hostname, href: appHref(PAGES_LANDING_PATH), text: BROKEN_LINE, action: BROKEN_ACTION };
+    return { host: host.hostname, href: new URL("/setup/connect", env.NEXT_PUBLIC_APP_URL).toString() };
   } catch {
     return undefined;
   }
@@ -269,9 +260,9 @@ async function measuredWeek(a: {
   const supply = empty ? await weekSupply(siteId).catch(() => null) : undefined;
   if (empty && (supply == null || supply.kind === "arrival_shortfall")) console.warn(JSON.stringify({ event: "weekly_empty_week_unexplained", siteId, supply: supply?.kind ?? null }));
   if (rows === null || published === null) return { did, next, supply };
-  // Visits as the tile reads them: no hosted page is WordPress, and an unread hosted read is its unread line, never 0.
+  // Visits as the tile reads them: an unread read is its unread line, never 0.
   const firstLive = published.length === 0 ? null : new Date(Math.min(...published.map((page) => page.publishedAt.getTime())));
-  const visits = rows.hosted ? await readVisits({ siteId, now, firstLive }).catch(() => null) : "wordpress";
+  const visits = await readVisits({ siteId, now, firstLive }).catch(() => null);
   const results = resultsOf({ published: { pages: published, now }, passes: rows.passes, rows: rows.pages, visits, gsc: rows.gsc, week, domain: a.domain });
   if (results === null) return { did, next, supply };
   // Told once: readings are written by the weekly pass, so the site's first page-1 date falls inside this week's pass only once.

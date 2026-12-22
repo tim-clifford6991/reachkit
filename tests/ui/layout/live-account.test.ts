@@ -26,7 +26,6 @@ import {
   getLiveAccountCookie,
   getUnconnectedAccountCookie,
   getWeekZeroAccountCookie,
-  getWordPressUnconnectedAccountCookie,
   withPage,
 } from "./browser";
 import {
@@ -50,9 +49,7 @@ import {
   UNCONNECTED_HOST,
   WEEK_ZERO_ACCOUNT,
 } from "./seed";
-import { WORDPRESS_UNCONNECTED_ACCOUNT, WORDPRESS_UNCONNECTED_DRAFT_ID } from "./seed-wordpress";
 import { THIN_MARKET_ACCOUNT } from "./seed-thin-market";
-import { copy } from "@/lib/presentation/copy";
 import { FIXTURE_SETTINGS_FACTS } from "@/app/(account)/app/settings/fixture";
 import { widths } from "./widths";
 import { sweepWidths } from "./matrix";
@@ -90,12 +87,6 @@ const weekZeroRoutes = enumerateRoutes(APP_ROOT, {
 const unconnectedRoutes = enumerateRoutes(APP_ROOT, {
   segmentFixtures: LIVE_SEGMENTS,
   accountCookie: getUnconnectedAccountCookie(),
-}).filter((route) => route.path === "/app");
-
-/** `/app` for a customer whose WordPress was never connected: the head asks for it. */
-const wordpressRoutes = enumerateRoutes(APP_ROOT, {
-  segmentFixtures: LIVE_SEGMENTS,
-  accountCookie: getWordPressUnconnectedAccountCookie(),
 }).filter((route) => route.path === "/app");
 
 console.log(
@@ -314,7 +305,7 @@ describe(`week-0 sweep — S13, ${weekZeroRoutes.length} route(s) × ${sweepWidt
     // duplicate-key error from inside `seedSite` at global setup — a
     // failure that names Postgres rather than the mistake. Three sets of
     // four say which field collided, before any suite runs.
-    const accounts = [RESERVED_ACCOUNT, LIVE_ACCOUNT, SETUP_ACCOUNT, WEEK_ZERO_ACCOUNT, UNCONNECTED_ACCOUNT, WORDPRESS_UNCONNECTED_ACCOUNT, THIN_MARKET_ACCOUNT];
+    const accounts = [RESERVED_ACCOUNT, LIVE_ACCOUNT, SETUP_ACCOUNT, WEEK_ZERO_ACCOUNT, UNCONNECTED_ACCOUNT, THIN_MARKET_ACCOUNT];
     expect(new Set(accounts.map((a) => a.userId)).size).toBe(accounts.length);
     expect(new Set(accounts.map((a) => a.siteId)).size).toBe(accounts.length);
     expect(new Set(accounts.map((a) => a.domain)).size).toBe(accounts.length);
@@ -412,79 +403,3 @@ describe("a host once live and broken now", () => {
     );
   }
 });
-
-describe(`WordPress connect state — ${wordpressRoutes.length} route(s) × ${CONNECT_WIDTHS.length} width(s)`, () => {
-  it("Overview is what is swept, and it is enumerated not listed", () => {
-    expect(wordpressRoutes.map((route) => route.path)).toEqual(["/app"]);
-  });
-
-  for (const route of wordpressRoutes) {
-    for (const width of CONNECT_WIDTHS) {
-      it(
-        `${route.path} @ ${width}px asks for WordPress, its action in view, and reports no offender on checks 1-4`,
-        async () => {
-          const { drawn, offenders } = await withPage(
-            width,
-            async (page) => {
-              await page.goto(urlFor(route), { timeout: LIVE_NAVIGATION_MS });
-              const action = page.getByRole("link", { name: copy("overview.connect.wordpress.action"), exact: true });
-              const read = page.locator('[data-testid="overview-waiting-read"]');
-              const inView = async (link: typeof action) => {
-                const box = await link.boundingBox();
-                return box !== null && box.x >= 0 && box.x + box.width <= width;
-              };
-              const drawn = {
-                head: await page.locator('[data-testid="overview-head"] h1').textContent(),
-                href: await action.getAttribute("href"),
-                inView: await inView(action),
-                read: await read.getAttribute("href"),
-                readInView: await inView(read),
-                progress: await page.locator('[data-testid="overview-progress-later"]').count(),
-                record: await page.locator('[data-testid="dns-record"]').count(),
-                tiles: await page.locator('[data-testid="overview-tiles"]').count(),
-              };
-              const results = await checksOn(page);
-              return { drawn, offenders: results.flat() };
-            },
-            headersFor(route)
-          );
-          expect(drawn).toEqual({
-            head: copy("overview.connect.head.ready"),
-            href: "/app/settings/pages",
-            inView: true,
-            read: `/app/draft/${WORDPRESS_UNCONNECTED_DRAFT_ID}`,
-            readInView: true,
-            progress: 1,
-            record: 0,
-            tiles: 0,
-          });
-          expect(offenders).toEqual([]);
-        },
-        PER_ROUTE_BROWSER_MS
-      );
-    }
-  }
-});
-
-it.each(["light", "dark"] as const)(
-  "/app/calendar @ 390px in %s: an empty date's panel asks to connect WordPress, inside the viewport, with no offender on checks 1-4",
-  async (theme) => {
-    const { drawn, offenders } = await withPage(
-      390,
-      async (page) => {
-        await page.emulateMedia({ colorScheme: theme });
-        await page.goto(`${getBaseURL()}/app/calendar`, { timeout: LIVE_NAVIGATION_MS });
-        await page.locator('li[data-empty]:has([data-testid="cell-empty-line"]) button').first().click();
-        const line = page.locator('[data-testid="day-panel"] [data-testid="day-empty-line"]');
-        await line.waitFor();
-        const box = await line.boundingBox();
-        const drawn = { line: await line.textContent(), inView: box !== null && box.x >= 0 && box.x + box.width <= 390 };
-        return { drawn, offenders: (await checksOn(page)).flat() };
-      },
-      { extraHTTPHeaders: { Cookie: getWordPressUnconnectedAccountCookie() } }
-    );
-    expect(drawn).toEqual({ line: copy("calendar.empty.customer-change-holds-pages.destination-pending-connect"), inView: true });
-    expect(offenders).toEqual([]);
-  },
-  PER_ROUTE_BROWSER_MS
-);

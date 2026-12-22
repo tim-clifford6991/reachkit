@@ -198,7 +198,6 @@ const EMAIL_OF: Readonly<Record<string, string>> = {
   [WEEK_ZERO_ACCOUNT.userId]: "layout-sweep-week0@example.com",
   [PUBLISHER_ACCOUNT.userId]: "layout-sweep-publisher@example.com",
   [UNCONNECTED_ACCOUNT.userId]: "layout-sweep-unconnected@example.com",
-  "00000000-0000-0000-0000-0000000000a7": "layout-sweep-wordpress@example.com", // seed-wordpress.ts
   "00000000-0000-0000-0000-0000000000a8": "layout-sweep-thin-market@example.com", // seed-thin-market.ts
   "00000000-0000-0000-0000-0000000000aa": "layout-sweep-unpaid@example.com", // seed-unpaid.ts
 };
@@ -1176,7 +1175,7 @@ export function seedSite(
   // since #228 the settings card draws this row for every account but the
   // reserved one, so a live pass without it would measure an empty arm.
   sql(
-    `insert into destinations (site_id, kind, config, health) values ('${siteId}', 'hosted', null, 'ok');`
+    `insert into destinations (site_id, kind, health) values ('${siteId}', 'hosted', 'ok');`
   );
   const published = opts.drafts.find((draft) => draft.state === "published");
   if (published !== undefined) {
@@ -1184,8 +1183,8 @@ export function seedSite(
     const at = opts.published === undefined ? "now()" : `'${opts.published.at}'`;
     // Delivered by ReachKit, as every hosted page is, so its record offers the address.
     sql(
-      `insert into publications (draft_id, site_id, destination, mode, live_url, published_at, delivery_state, made_live_by_us) values ` +
-        `('${published.id}', '${siteId}', 'hosted', 'autopilot', 'https://content.${domain}/${address}', ${at}, 'delivered', true);`
+      `insert into publications (draft_id, site_id, destination, mode, live_url, published_at, delivery_state) values ` +
+        `('${published.id}', '${siteId}', 'hosted', 'autopilot', 'https://content.${domain}/${address}', ${at}, 'delivered');`
     );
   }
 }

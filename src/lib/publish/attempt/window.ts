@@ -61,9 +61,8 @@ export async function enterReview(a: { draftId: string; at: Date; by?: Actor; wi
   // The edge has no guard; the battery's record is the condition.
   if (!draft.hardRulesPassed) return { kind: "not_entered", reason: "hard_rules" };
 
-  // The telling names the destination; with none there is nothing true to tell.
-  const destination = await liveDestination(draft.siteId);
-  if (destination === null) return { kind: "not_entered", reason: "no_destination" };
+  // With no destination there is nothing true to tell.
+  if ((await liveDestination(draft.siteId)) === null) return { kind: "not_entered", reason: "no_destination" };
 
   // The owner's own sites take 0 h from `OWNER_EMAILS`, never from a setting, so no customer can choose it.
   const hours = (await isOwnerSite(draft.siteId)) ? 0 : draft.governing.vetoHours > 0 ? draft.governing.vetoHours : VETO.defaultHours;
@@ -87,13 +86,13 @@ export async function enterReview(a: { draftId: string; at: Date; by?: Actor; wi
   const moved = await transition(a.draftId, "in_review", by, { at: a.at });
   if (!moved.ok) return { kind: "not_entered", reason: "moved" };
 
-  return { kind: "entered", told: draft.outside !== undefined || (await tell(a.draftId, destination.kind, a.at)) };
+  return { kind: "entered", told: draft.outside !== undefined || (await tell(a.draftId, a.at)) };
 }
 
 /** The draft-ready mail, once per pair; a failure keeps its reason and returns `false`, never a throw. */
-async function tell(draftId: string, destination: DestinationKind, at: Date): Promise<boolean> {
+async function tell(draftId: string, at: Date): Promise<boolean> {
   const { sendDraftReadyMail } = await import("@/lib/mail/draft-ready");
-  const outcome = await sendDraftReadyMail({ draftId, destination, at }).catch((error: unknown) => ({
+  const outcome = await sendDraftReadyMail({ draftId, at }).catch((error: unknown) => ({
     sent: false as const,
     reason: String(error),
   }));
@@ -177,7 +176,7 @@ async function approveIfDue(row: WaitingRow, now: Date): Promise<DueApproval | n
 
   // Window still open: the one moment a missed mail is worth retrying; a version outside the day's pages is never mailed.
   if (row.state === "in_review" && (row.veto_deadline === null || new Date(row.veto_deadline) > now)) {
-    if (outsideOf(row) === undefined) await tell(row.id, destination.kind, now);
+    if (outsideOf(row) === undefined) await tell(row.id, now);
     return null;
   }
 

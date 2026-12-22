@@ -1,4 +1,4 @@
-// BUILD §9 — "failed → retry ×3 → needs_attention"; an expired credential is a state (reconnect, queue holds), not an
+// BUILD §9 — "failed → retry ×3 → needs_attention"; a broken destination is a state (the queue holds), not an
 // error loop. One pure decision over the reason, the attempts and the switch, with a thin scheduler over it.
 // No page rests in `failed` without a further attempt scheduled or the move to `needs_attention` made, except while
 // publishing is off: a due retry is withheld, since the customer paused on purpose and is not needed.

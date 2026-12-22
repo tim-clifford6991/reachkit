@@ -23,11 +23,10 @@ export type ConnectWords = Words<(typeof CONNECT)[number]>;
 export const setupWords = () =>
   wordsOf([
     ...CONNECT, ...Object.values(QUESTION_COPY), "setup.pass.started", ...Object.values(ROW_COPY_KEY),
-    "setup.destination.dnsPending", "setup.destination.hosted", "setup.destination.hosted.name", "setup.destination.wordpress",
-    "setup.destination.wordpress.name",
+    "setup.destination.dnsPending",
     "ai-answers.questions.title", "chrome.footer.contact.address", "draft.live.new-tab", "offer.setup.book", "offer.setup.help.all",
     "offer.setup.late", "offer.setup.lock", "offer.setup.lock.line", "offer.setup.place", "offer.setup.place.call", "offer.setup.place.line",
-    "offer.setup.place.reply", "settings.destination.app-password.help", "setup.address.assurance", "setup.address.change", "setup.address.label",
+    "offer.setup.place.reply", "setup.address.assurance", "setup.address.change", "setup.address.label",
     "setup.address.missing", "setup.address.placeholder", "setup.address.refused.not-a-domain", "setup.address.refused.unreachable", "setup.back",
     "setup.business.add", "setup.business.add.label", "setup.business.assurance", "setup.business.empty", "setup.business.full",
     "setup.business.group.audienceTerms", "setup.business.group.audienceTerms.note", "setup.business.group.claims",
@@ -40,11 +39,11 @@ export const setupWords = () =>
     "setup.competitors.concluded", "setup.competitors.limit", "setup.competitors.none-found", "setup.competitors.refused.already-present",
     "setup.competitors.refused.does-not-resolve", "setup.competitors.refused.not-a-domain", "setup.competitors.refused.own-domain",
     "setup.competitors.refused.set-full", "setup.competitors.remove", "setup.competitors.seeking", "setup.competitors.title",
-    "setup.connect.lead", "setup.continue", "setup.destination.label.label", "setup.destination.where", "setup.locale.label", "setup.locale.note",
+    "setup.connect.lead", "setup.continue", "setup.destination.label.label", "setup.locale.label", "setup.locale.note",
     "setup.locale.option", "setup.market.change", "setup.market.concluded", "setup.market.label", "setup.market.missing",
     "setup.market.placeholder", "setup.market.state-it", "setup.place.label", "setup.place.note", "setup.profile.voice.label",
     "setup.profile.voice.later", "setup.profile.voice.unread", "setup.refused.could-not-ask", "setup.refused.no-access", "setup.step.check.line",
     "setup.step.check.question", "setup.step.publishing.question", "setup.step.site.line", "setup.step.site.question", "setup.step.time",
-    "setup.voice.never", "setup.wordpress.later",
+    "setup.voice.never",
   ]);
 export type SetupWords = ReturnType<typeof setupWords>;

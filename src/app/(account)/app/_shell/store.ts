@@ -172,8 +172,7 @@ function waitingPage(row: WaitingDraftRow): WaitingPage {
  *
  * A host is an address only once the domain list has seen it go live: a
  * `pending_dns` host answers nothing, and a link to it is a link to a
- * browser error. A WordPress destination is somebody else's site whose
- * address we do not keep here, so it is not one of ours to offer either.
+ * browser error.
  */
 async function blogAddress(siteId: string): Promise<string | null> {
   const { liveDestinations } = await import("@/lib/publish/destinations/store");
@@ -243,10 +242,10 @@ function goesLiveAtOf(row: ScheduledDraftRow): Date | null {
   return Number.isNaN(moment.getTime()) ? null : moment;
 }
 
-/** Whether the site still has its destination to connect, hosted or WordPress. A read that fails is not waiting. */
+/** Whether the site still has its address to connect. A read that fails is not waiting. */
 async function destinationWaiting(siteId: string): Promise<boolean> {
   const { destinationWaitingToConnect } = await import("@/lib/publish/destinations");
-  return (await destinationWaitingToConnect(siteId).catch(spare(null))) !== null;
+  return destinationWaitingToConnect(siteId).catch(spare(false));
 }
 
 /** Whether the site's own logo is stored: the one column the free scan's

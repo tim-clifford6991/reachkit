@@ -44,7 +44,6 @@ const SURE_LINES = [
   "danger.delete-account.sure.hosted",
   "danger.delete-account.sure.plan",
   "danger.delete-account.sure.closed",
-  "danger.delete-account.sure.wordpress",
   "danger.delete-account.sure.kept",
   "danger.delete-account.sure.erased",
 ] as const satisfies readonly (keyof DangerWords)[];

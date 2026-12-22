@@ -2,7 +2,7 @@
 //
 // Everything on a page that can be counted is counted here, in code, over
 // the product's own Markdown model (`parseMarkdown`, the one serialiser the
-// screen, the hosted page and WordPress share): the required blocks, the
+// screen and the hosted page share): the required blocks, the
 // answer box's words, the length against the one target the writer reads,
 // leaked fact labels, repeated sentences, empty table cells, the site's own
 // navigation and demo text, the sources list, and every number traced to

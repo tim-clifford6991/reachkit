@@ -9,7 +9,7 @@ import { liveDestinations } from "@/lib/publish/destinations/store";
 import { readBlogReads } from "@/lib/publish/reads/store";
 import { windowStartDay, type BlogReadsFacts } from "./model";
 
-/** Does this site publish anywhere ReachKit serves? A WordPress site's visitors reach a server we cannot count on. */
+/** Whether the site has its hosted address. */
 async function hasHostedDestination(siteId: string): Promise<boolean> {
   return (await liveDestinations(siteId)).some((row) => row.kind === "hosted");
 }

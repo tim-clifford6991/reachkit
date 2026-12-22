@@ -13,8 +13,7 @@ import {
 } from "@/lib/market/setup/state";
 import type { RivalSet } from "@/lib/market/setup/rivals";
 import { FIRST_STEP, storedStep, type SetupStepId } from "../steps";
-import { setupCards, type SetupCards } from "@/lib/publish/setup/cards";
-import { BATTERY, WORDPRESS_CONNECT } from "@/lib/config/constants";
+import { BATTERY } from "@/lib/config/constants";
 import type { SiteProfile } from "@/lib/site-profile/types";
 import type { BusinessEdits, BusinessProfile } from "@/lib/site-profile/business/types";
 import type { FounderAnswers } from "@/lib/site-profile/knowledge/types";
@@ -99,7 +98,6 @@ export interface SavedAnswers {
 
 export interface SetupScreenModel {
   state: SetupState;
-  cards: SetupCards;
   /** §9's edge hostname, carried onto the model (SPEC §5, 2026-09-12).
    *
    *  The record is no longer a fact the server can settle alone: its name
@@ -147,11 +145,6 @@ export interface SetupScreenModel {
   passStartedAt: string | null;
 }
 
-/** The destinations Setup offers: WordPress only while its connect path is switched on. */
-function offered(cards: SetupCards): SetupCards {
-  return WORDPRESS_CONNECT ? cards : { destination: cards.destination.filter((option) => option.kind !== "wordpress") };
-}
-
 export function assembleSetup(facts: SetupFacts): SetupScreenModel {
   const opened = initialSetupState(facts.measured);
   const c = facts.concluded;
@@ -168,7 +161,6 @@ export function assembleSetup(facts: SetupFacts): SetupScreenModel {
 
   return {
     state,
-    cards: offered(setupCards({ siteDomain: state.siteDomain, cnameTarget: facts.cnameTarget })),
     cnameTarget: facts.cnameTarget,
     profile: facts.profile,
     // Pure, over the three readings the provider handed in: the same

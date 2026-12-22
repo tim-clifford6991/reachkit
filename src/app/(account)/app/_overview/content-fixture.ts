@@ -106,7 +106,6 @@ export const FIXTURE_PUBLISHED: readonly PublishedPage[] = Object.freeze(
       reading: readingAt(index, publishedAt, search),
       // The draft fixture's published page, so each title opens a page screen as a real row's does.
       draftId: "draft-2026-09-14",
-      wordpress: false,
     };
   })
 );

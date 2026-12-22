@@ -53,7 +53,7 @@ export type GoogleShown =
   | { kind: "waiting"; visited: number; start: string | null }
   | { kind: "no-console" };
 
-/** The site's Search Console property: `null` where it has none (WordPress, or never verified). */
+/** The site's Search Console property: `null` where it has none (never verified). */
 export interface GoogleConsole {
   sitemapAt: string | null;
 }
@@ -89,8 +89,7 @@ export interface Tile {
     | { kind: "due" }
     | { kind: "none" }
     | { kind: "window"; since: Date | null }
-    | { kind: "unread" }
-    | { kind: "wordpress" };
+    | { kind: "unread" };
   /** Pages Live's line: the addresses that first went live in the last seven days. */
   fresh?: number;
   /** On Google's line. */
@@ -263,8 +262,8 @@ export function namedCount(answers: AiAnswers, domain: string): number {
 export function tilesOf(a: {
   passes: readonly TilePass[];
   pages: readonly TilePage[];
-  /** The site's visits; `null` where unread, `"wordpress"` where no page is hosted, absent where not read at all. */
-  visits?: Visits | "wordpress" | null;
+  /** The site's visits; `null` where unread, absent where not read at all. */
+  visits?: Visits | null;
   lists: TileLists;
   now: Date;
   /** This site-local week's Monday. */
@@ -302,7 +301,7 @@ export function tilesOf(a: {
   // A pass stores its reading on the UTC week closed before it ran, which east of UTC is a week earlier than its own Monday's.
   const closedBefore = (at: number): string => new Date(at - (((new Date(at).getUTCDay() + 6) % 7) + 7) * 86_400_000).toISOString().slice(0, 10);
   const shownAt = (week: string): number | null => {
-    const rows = v == null || v === "wordpress" ? [] : v.shownByWeek.filter((row) => row.week === closedBefore(checkAt(week)));
+    const rows = v == null ? [] : v.shownByWeek.filter((row) => row.week === closedBefore(checkAt(week)));
     return rows.length === 0 ? null : rows.reduce((sum, row) => sum + row.shown, 0);
   };
   const unread = latest?.healthy === false;
@@ -325,7 +324,7 @@ export function tilesOf(a: {
           };
 
   // Visits and AI: a Monday's point is read from the weekly rows of the 28 days before it; four weeks with no row are a gap, never 0.
-  const rowsBefore = (week: string) => (v == null || v === "wordpress" ? [] : v.byWeek.filter((row) => row.week >= weeksBefore(week, 4) && row.week < week));
+  const rowsBefore = (week: string) => (v == null ? [] : v.byWeek.filter((row) => row.week >= weeksBefore(week, 4) && row.week < week));
   const visitsAt = (week: string): number | null => {
     const rows = rowsBefore(week);
     return rows.length === 0 ? null : rows.reduce((sum, row) => sum + row.visits, 0);
@@ -333,20 +332,18 @@ export function tilesOf(a: {
   const visits: Tile =
     live === 0
       ? none("visits")
-      : v === "wordpress"
-        ? { key: "visits", n: null, of: { kind: "wordpress" }, change: null, series: null }
-        : v == null
-          ? { key: "visits", n: null, of: { kind: "unread" }, change: null, series: null }
-          : {
-              key: "visits",
-              n: v.n,
-              of: { kind: "window", since: v.since === null ? null : new Date(`${v.since}T12:00:00Z`) },
-              fromGoogle: v.bySource.google,
-              clicks: v.clicks,
-              change: null,
-              series: lineOf(v.n, visitsAt),
-              ...(rowsBefore(a.week).length === 0 ? { later: true as const } : {}),
-            };
+      : v == null
+        ? { key: "visits", n: null, of: { kind: "unread" }, change: null, series: null }
+        : {
+            key: "visits",
+            n: v.n,
+            of: { kind: "window", since: v.since === null ? null : new Date(`${v.since}T12:00:00Z`) },
+            fromGoogle: v.bySource.google,
+            clicks: v.clicks,
+            change: null,
+            series: lineOf(v.n, visitsAt),
+            ...(rowsBefore(a.week).length === 0 ? { later: true as const } : {}),
+          };
 
   // Read by AI: the standing live pages an AI app fetched in 28 days.
   const aiAt = (week: string): number | null => {
@@ -354,7 +351,7 @@ export function tilesOf(a: {
     const read = new Set(rows.flatMap((row) => row.aiRead));
     return rows.length === 0 ? null : addresses(standing(a.pages, checkAt(week)).filter((page) => read.has(page.id)));
   };
-  const aiN = v == null || v === "wordpress" ? null : addresses(standing(a.pages, t).filter((page) => v.aiRead.includes(page.id)));
+  const aiN = v == null ? null : addresses(standing(a.pages, t).filter((page) => v.aiRead.includes(page.id)));
   const answers = latest === undefined ? null : pageAnswersOf(passes, latest.weekStart, a.domain);
   const ai: Tile =
     live === 0
@@ -362,7 +359,7 @@ export function tilesOf(a: {
       : {
           key: "ai",
           n: aiN,
-          of: v === "wordpress" ? { kind: "wordpress" } : v == null ? { kind: "unread" } : { kind: "count", m: live },
+          of: v == null ? { kind: "unread" } : { kind: "count", m: live },
           ...(answers === null ? {} : { mentioned: answers }),
           change: null,
           series: aiN === null ? null : lineOf(aiN, aiAt),
@@ -390,7 +387,7 @@ export function serpReadOf(passes: readonly TilePass[], pages: readonly TilePage
 }
 
 /** How many pages live at a pass its own results-page reads hold on Google's first page for their own search; `null` where it read none.
- *  The stored weekly read alone, no Search Console, so a hosted and a WordPress site count alike. */
+ *  The stored weekly read alone, no Search Console. */
 function pagesOnPageOne(pass: TilePass, pages: readonly TilePage[]): number | null {
   const at = new Date(pass.at);
   const on = new Set<string>();
@@ -434,11 +431,11 @@ export function resultsOf(a: {
   published: PublishedRead;
   passes: readonly TilePass[];
   rows: readonly TilePage[];
-  visits?: Visits | "wordpress" | null;
+  visits?: Visits | null;
   gsc: GoogleConsole | null;
   week: string;
   domain: string;
-}): { model: TilesModel; pages: ContentModel; visits: Visits | "wordpress" | null; start: string | null; firstLive: Date | null } | null {
+}): { model: TilesModel; pages: ContentModel; visits: Visits | null; start: string | null; firstLive: Date | null } | null {
   const pages = contentOf(a.published);
   if (pages === null) return null;
   const now = a.published.now;
@@ -448,7 +445,7 @@ export function resultsOf(a: {
   const live = pages.pages.filter((page) => page.publishedAt <= now);
   const google = googleCountsOf(live, serpReadOf(a.passes, a.rows), a.gsc, start);
   const all = a.published.pages ?? [];
-  const visits = a.visits == null || a.visits === "wordpress" ? (a.visits ?? null) : visitsByListed(a.visits, all, pages.pages);
+  const visits = a.visits == null ? null : visitsByListed(a.visits, all, pages.pages);
   const model = tilesOf({ ...a, visits, pages: a.rows, lists: { live: pages.pages.length, google }, now });
   return { model, pages, visits, start, firstLive: all.length === 0 ? null : new Date(Math.min(...all.map((page) => page.publishedAt.getTime()))) };
 }
