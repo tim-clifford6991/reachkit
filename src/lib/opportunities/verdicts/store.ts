@@ -63,16 +63,10 @@ export interface PublishedPage {
    *  member of the judged population.
    *  It is also how a mail names the page: an address is measured fact,
    *  where a page's title is model-written text a mail may not speak in
-   *  ReachKit's own voice (§8, REQ-093).
-   *
-   *  **It is the address the page answers at now, not the one it was
-   *  published at** (issue 896). A hosted page follows its site's host
-   *  (SPEC §7, 2026-09-18), and the Monday mail linking a host that moved
-   *  out from under a live page is a link that 404s. */
+   *  ReachKit's own voice (§8, REQ-093). */
   readonly liveUrl: string;
-  /** The addresses this page answered at before (issue 1487, 1518): the one
-   *  its row recorded where its host has moved since, and each address it
-   *  moved from by a retarget. A row at any of them is this page's place.
+  /** The addresses this page answered at before (issue 1487, 1518): each
+   *  one it moved from by a retarget. A row at any of them is this page's place.
    *  Absent reads as none. */
   readonly earlierUrls?: readonly string[];
   /** SPEC §6 (D60, issue 1288): what the page is for, as its draft
@@ -260,9 +254,6 @@ const UNIQUE_VIOLATION = "23505";
 interface PublicationRow {
   id: string;
   live_url: string | null;
-  /** Issue 896: which destination delivered the page. Only the one
-   *  ReachKit serves may have its address re-composed. */
-  destination: string | null;
   published_at: string | null;
   unpublished_at: string | null;
   verify: unknown;
@@ -299,22 +290,18 @@ const MOVES_FOLLOWED = 8;
  * site's publications already read. An Improve row's `target_ref` is the
  * address the page it updates had; where that is another address, the page
  * moved from it, and the publication that served it may itself have moved.
- * An address of the page's own row that differs from where it answers now
- * is its address before its host moved (issue 896).
  */
 export function earlierAddresses(
   row: Pick<PublicationRow, "id" | "live_url" | "drafts">,
-  rows: readonly Pick<PublicationRow, "id" | "live_url" | "drafts">[],
-  liveUrl: string
+  rows: readonly Pick<PublicationRow, "id" | "live_url" | "drafts">[]
 ): string[] {
-  const now = addressOf(liveUrl);
+  const now = addressOf(row.live_url ?? "");
   const found: string[] = [];
   const add = (url: string | null | undefined) => {
     if (url == null || url === "") return;
     const at = addressOf(url);
     if (at !== now && !found.some((held) => addressOf(held) === at)) found.push(url);
   };
-  add(row.live_url);
   const seen = new Set([row.id]);
   let at = row;
   for (let hop = 0; hop < MOVES_FOLLOWED; hop++) {
@@ -367,7 +354,7 @@ export function supabaseVerdictStore(): VerdictStore {
       const { data, error } = await untyped()
         .from<PublicationRow>("publications")
         .select(
-          "id, live_url, destination, published_at, unpublished_at, verify, acceptance, search_reading, draft_id, " +
+          "id, live_url, published_at, unpublished_at, verify, acceptance, search_reading, draft_id, " +
             "drafts(meta, opportunities(acceptance, target_query, volume, family, target_ref)), sites(domain)"
         )
         .eq("site_id", siteId)
@@ -376,14 +363,6 @@ export function supabaseVerdictStore(): VerdictStore {
       if (error) throw new Error(`page_verdicts.publishedPages: ${error.message}`);
       const rows = data ?? [];
       if (rows.length === 0) return [];
-      // Issue 896: the site's current host, read once for the whole
-      // population and not read at all for a site with nothing published.
-      // Lazily imported so this leaf's static graph is unchanged — the job
-      // suites load this module and the composer lives under
-      // `src/lib/publish`. It reaches no network: it is one indexed read
-      // of `destinations`, which is what `no-look.test.ts` is about.
-      const { hostedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
-      const addressNow = await hostedAddressesNow(siteId);
       const pages: PublishedPage[] = [];
       for (const row of rows) {
         const acceptance = acceptanceOf(row);
@@ -393,15 +372,14 @@ export function supabaseVerdictStore(): VerdictStore {
         // invented here.
         if (row.published_at === null || row.live_url === null) continue;
         if (acceptance == null || domain == null) continue;
-        const liveUrl = addressNow({ destination: row.destination, liveUrl: row.live_url });
         pages.push({
           publicationId: row.id,
           acceptance: reviveDates(acceptance) as Acceptance,
           publishedAt: new Date(row.published_at),
           unpublishedAt: row.unpublished_at === null ? null : new Date(row.unpublished_at),
           domain,
-          liveUrl,
-          earlierUrls: earlierAddresses(row, rows, liveUrl),
+          liveUrl: row.live_url,
+          earlierUrls: earlierAddresses(row, rows),
           verification: readVerification(row.verify),
           intent: readIntent(row.drafts?.meta?.intent),
           draftId: row.draft_id,

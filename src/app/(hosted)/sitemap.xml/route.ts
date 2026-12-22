@@ -76,10 +76,7 @@ export async function GET(request: Request): Promise<Response> {
   // A host we do not serve, or one that has stopped, lists nothing.
   if (disposition.kind !== "site") return new Response(null, { status: 404 });
 
-  // Addressed on the Host that resolved (SPEC §7, 2026-09-18, issue 888):
-  // the entry is the address the page answers at now, the same string its
-  // canonical link declares — never the one stored when it was published,
-  // which a site whose host moved would list as a document full of 404s.
+  // Addressed on the Host that resolved: the same string its canonical link declares.
   const pages = await livePagesForSite(disposition.siteId, disposition.host);
   const [newest] = pages;
   // The index first (SPEC §7, 2026-09-29, issue 1141), dated by the newest
