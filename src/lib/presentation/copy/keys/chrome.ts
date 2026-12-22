@@ -139,7 +139,7 @@ export const CHROME_COPY = Object.freeze({
   "legal.follow-ups.asked": "You ask for the free page",
   "legal.follow-ups.at": "{hours} h",
   "legal.follow-ups.step": "Follow-up {n}",
-  "legal.follow-ups.note": "At most three, plus a mail if a checkout isn’t finished. Each has a working opt-out link. They stop the moment you subscribe or opt out.",
+  "legal.follow-ups.note": "At most three, plus a mail if a checkout isn’t finished. They stop the moment you subscribe or opt out, by the link in each.",
   "legal.providers.caption": "Who they are, and the one job each does for us",
   "legal.privacy.rights": "- Access\n- Correction\n- Deletion\n- A copy\n- Objection\n- Restriction",
   "legal.privacy.summary": "- We collect as little as the product needs.\n- We do not sell personal data.\n- Cookies only to sign you in and keep your account safe. No tracking or advertising cookies.\n- Export your data, or delete your account, from Settings.",
