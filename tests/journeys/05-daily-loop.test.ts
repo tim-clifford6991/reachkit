@@ -19,6 +19,7 @@ import { captureMail } from "./harness";
 import { textRowOf } from "@/lib/measure/text-store";
 import { actionsFor } from "@/app/(account)/app/calendar/actions";
 import { fakeDb, installTransitionRpc, type FakeDb, type Row, installSiteSpendRpc } from "../publish/harness";
+import { setBillingStore, setGenerateStore, setOpportunityStore } from "../stores";
 
 const db: FakeDb = fakeDb();
 
@@ -209,8 +210,8 @@ const { CAPS, VETO, PUBLISH_VERIFY_DELAY_H, PUBLISH_RETRY_BACKOFF_MIN } =
   await import("../../src/lib/config/constants");
 const { isDraftDue, nextPublishDate, localClock, openDraftDays } = await import("../../src/jobs/site-clock");
 const engine = await import("../../src/jobs/engine");
-const { generateDayPage, setGenerateStore, PageStopped } = await import("../../src/lib/generate");
-const { pageForDay, setOpportunityStore } = await import("../../src/lib/opportunities");
+const { generateDayPage, PageStopped } = await import("../../src/lib/generate");
+const { pageForDay } = await import("../../src/lib/opportunities");
 const { transition, toMachineDraft } = await import("../../src/lib/publish/machine");
 const { publish } = await import("../../src/lib/publish/attempt");
 const {
@@ -229,7 +230,7 @@ const { monthOf, dayKeyOf } = await import("../../src/app/(account)/app/calendar
 const { CHECK_IDS } = await import("../../src/lib/publish/verify");
 const { dueRetries, retryDueAt } = await import("../../src/lib/publish/attempt/due");
 const { MAX_RETRIES } = await import("../../src/lib/publish/attempt/retry");
-const { onSubscriptionEvent, setBillingStore, supabaseBillingStore } = await import("../../src/lib/account/billing");
+const { onSubscriptionEvent, supabaseBillingStore } = await import("../../src/lib/account/billing");
 const billingDoubles = await import("../account/billing/memory-store");
 const { payingStore } = billingDoubles;
 const { newStripeDouble, stripeDouble, subscriptionDouble } = await import("../account/stripe-double");

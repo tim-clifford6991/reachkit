@@ -11,10 +11,11 @@
 // `tests/account/billing/single-gate.test.ts`'s sweep over `src/`.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setExportStore } from "../../stores";
 
 applyEnvFixture();
 
-const { exportEverything, setExportStore } = await import("@/lib/account/export");
+const { exportEverything } = await import("@/lib/account/export");
 const { memoryExportStore, newMemoryExport, page } = await import("./memory-store");
 const { drain, unzip } = await import("./unzip");
 

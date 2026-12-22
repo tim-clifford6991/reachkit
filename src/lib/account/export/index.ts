@@ -14,5 +14,5 @@ export {
 } from "./manifest";
 export { frontmatter, pageFile } from "./frontmatter";
 export { setAssetSource, type AssetSource } from "./assets";
-export { setExportStore, type ExportStore, type ExportPageRow, type ExportPublicationRow } from "./store";
+export { type ExportStore, type ExportPageRow, type ExportPublicationRow } from "./store";
 export type { PageState } from "./pages";

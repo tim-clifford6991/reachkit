@@ -2,10 +2,11 @@
 // outstanding invoice (docs/SPEC.md §3 Paid means no outstanding invoice).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setBillingStore } from "../../stores";
 
 applyEnvFixture();
 
-const { hasActiveAccess, setBillingStore, sitesWithActiveAccess } = await import("@/lib/account/billing");
+const { hasActiveAccess, sitesWithActiveAccess } = await import("@/lib/account/billing");
 const { payingSitesAt } = await import("@/lib/account/billing/gate");
 const { account, memoryBillingStore, newMemoryBilling, site } = await import("./memory-store");
 

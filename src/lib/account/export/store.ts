@@ -10,7 +10,7 @@
 // The shape is `src/lib/account/store.ts`'s, deliberately: same
 // three-answer discipline (`ok: false` for a store that could not be read,
 // an empty list for a store that holds nothing), same `dbAdmin()` cast at
-// one boundary, same swap door for the suites. Collapsing "unreadable" into
+// one boundary. Collapsing "unreadable" into
 // "empty" here is what would hand a customer an archive with none of their
 // pages in it and call it complete, which is exactly REQ-078 criterion 5's
 // failure.
@@ -117,9 +117,4 @@ let store: ExportStore | null = null;
 export function exportStore(): ExportStore {
   store ??= supabaseExportStore();
   return store;
-}
-
-/** The suites' door. `null` restores the Supabase store. */
-export function setExportStore(next: ExportStore | null): void {
-  store = next;
 }

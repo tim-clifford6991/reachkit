@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { applyEnvFixture } from "../env-fixture";
 import { fakeDb, type Row } from "../../publish/harness";
 import * as f from "../fixtures";
+import { setBillingStore, setOpportunityStore } from "../../stores";
 
 applyEnvFixture();
 
@@ -17,9 +18,8 @@ const { weeklyRefresh } = await import("../../../src/jobs/weekly-refresh");
 const { mailOwed } = await import("../../../src/lib/mail/weekly/owed");
 const { marketWeekSection } = await import("../../../src/lib/scan/weekly/market-digest");
 const { supersedeWeek } = await import("../../../src/lib/scan/weekly/store");
-const { setBillingStore, supabaseBillingStore } = await import("../../../src/lib/account/billing");
+const { supabaseBillingStore } = await import("../../../src/lib/account/billing");
 const { payingStore } = await import("../../account/billing/memory-store");
-const { setOpportunityStore } = await import("../../../src/lib/opportunities");
 const { memoryStore, newMemoryState } = await import("../../opportunities/memory-store");
 const { __setVendorTransportForTesting } = await import("../resend-stub");
 

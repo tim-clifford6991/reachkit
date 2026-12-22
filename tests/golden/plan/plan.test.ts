@@ -15,12 +15,13 @@ import { keptAfterCollapse, topUpRecord, topUpTopics, type TopUpSource } from "@
 import { candidateFor, sourceOf } from "@/lib/opportunities/derive/topics";
 import { pageForDay, planFirstWeek, planWeek } from "@/lib/opportunities/plan";
 import { assessReadiness } from "@/lib/opportunities/readiness";
-import { readOpportunity, setOpportunityStore, type OpportunityRow } from "@/lib/opportunities/store";
+import { readOpportunity, type OpportunityRow } from "@/lib/opportunities/store";
 import type { OwnLivePage } from "@/lib/opportunities/refresh";
 import { canonicalUrl } from "@/lib/measure/page-reading";
 import { memoryStore, newMemoryState, type MemoryState } from "../../opportunities/memory-store";
 import type { StoredReport } from "@/lib/scan/report";
 import { AT, panelDomains, panelSite, SITE_ID, storedEvidence, storedSerps, type PanelSite } from "./panel";
+import { setOpportunityStore } from "../../stores";
 
 /** A site whose stored rows commit no page, the gate that holds them, and
  *  where the finding is filed. A hold that clears fails its case. */

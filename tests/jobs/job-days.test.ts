@@ -1,11 +1,12 @@
 // Every invocation of a served job is counted into `job_days` once, and a failing store changes no answer. The real
-// client's functions are delivered as the platform does (SDK dev mode for the signature); the store is a double.
+// client's functions are delivered as the platform does (SDK dev mode for the signature); `job_days_add` is a double.
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubEnv } from "./env-fixture";
 import { fakeDb } from "../publish/harness";
 import type { JobDefinition } from "@/jobs/types";
-import type { JobDayAdd } from "@/jobs/job-days";
+
+type JobDayAdd = { jobId: string; day: string; siteId: string | null; cpuMs: number; wallMs: number };
 
 const db = fakeDb();
 const SITE = "3f2b6c1e-8a4d-4e7b-9c1a-2d5e6f7a8b9c";
@@ -27,9 +28,11 @@ const definition = {
 async function served(store: (add: JobDayAdd) => Promise<void>, job: JobDefinition = definition) {
   stubEnv(false);
   vi.stubEnv("INNGEST_DEV", "1");
-  vi.doMock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
+  const job_days_add = async (p: Record<string, unknown>) =>
+    store({ jobId: p.p_job_id, day: p.p_day, siteId: p.p_site_id, cpuMs: p.p_cpu_ms, wallMs: p.p_wall_ms } as JobDayAdd).then(() => ({ error: null }));
+  const client = { ...db.client, rpc: (_: string, args: Record<string, unknown>) => ({ abortSignal: () => job_days_add(args) }) };
+  vi.doMock("@/lib/db", () => ({ dbAdmin: () => client, db: () => client }));
   const { serveJobs } = await import("@/jobs/client");
-  (await import("@/jobs/job-days")).setJobDaysStore(store);
   return serveJobs([job]);
 }
 
