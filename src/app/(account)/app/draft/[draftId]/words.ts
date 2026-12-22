@@ -29,7 +29,7 @@ export const draftWords = () =>
     "draft.links.why.buy", "draft.links.why.main", "draft.links.why.cluster", "draft.links.why.known", "draft.links.why.newer",
     "draft.links.why.fact", "draft.links.why.source", "draft.links.why.written",
     "calendar.answer.skip", "calendar.card.new-page", "calendar.card.update", "calendar.live.showing",
-    "draft.adds.ask", "draft.adds.business", "draft.adds.lead", "draft.adds.none", "draft.answer.refused", "draft.answer.veto",
+    "draft.adds.business", "draft.adds.lead", "draft.adds.none", "draft.answer.refused", "draft.answer.veto",
     "draft.authorship.edited", "draft.back", "draft.checks.count.fixed", "draft.checks.decided", "draft.checks.more",
     "draft.checks.status.failed", "draft.checks.status.skipped", "draft.checks.status.warned", "draft.checks.title", "draft.claim.matched",
     "draft.copy.html", "draft.copy.markdown", "draft.copy.title", "draft.day.title", "draft.decide.goes-live", "draft.decide.stop-note",

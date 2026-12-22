@@ -123,7 +123,7 @@ export const PUBLISH_COPY = Object.freeze({
   "publish.needs-you.destination": "This page is written but couldn’t reach your site. It goes live once your site connects again.",
   "publish.needs-you.delivery": "We tried several times, but this page didn’t reach your site. Nothing is lost, so check your connection.",
   "publish.needs-you.live-edit": "Your change to this page breaks one of our checks. Open it to fix your words.",
-  "publish.needs-you.unknown": "This page stopped before going live. Read it to see why.",
+  "publish.needs-you.unknown": "This page didn’t go live, and we have no reason on record. You can read it or stop it.",
   "publish.destination.line.never-connected": "Not connected yet. Your pages wait here, and you can read them.",
   "publish.destination.line.dns-unset": "We can’t see your setting yet. Your pages wait, and nothing is lost.",
   "publish.destination.line.dns-elsewhere": "Your pages wait: your setting points elsewhere, or Cloudflare’s proxy is on. Press Check Connection Now to see which.",

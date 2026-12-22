@@ -223,9 +223,6 @@ export function knownNeeds(handles: readonly string[]): PackNeed[] {
  */
 export interface PageAdds {
   readonly claims: readonly { readonly claim: string; readonly business: boolean }[];
-  /** The page is held for adding too little, and waits on a fact only the
-   *  founder has. */
-  readonly ask: boolean;
 }
 
 /**

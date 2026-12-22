@@ -361,7 +361,6 @@ const UNEDITED: DraftFacts = {
       { claim: "Per-seat pricing changes the comparison from the second paid seat.", business: false },
       { claim: "A full export in an open format is the one thing to ask every vendor for.", business: false },
     ],
-    ask: false,
   },
   // What the editor's live rule pass reads (issue 932). The never-claim
   // list is the reserved account's own two entries, so the owner can walk

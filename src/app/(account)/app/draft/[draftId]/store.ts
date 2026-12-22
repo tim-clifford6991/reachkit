@@ -181,16 +181,15 @@ function packAt(meta: Record<string, unknown> | null, at: Date): { pack?: PackVi
 }
 
 /** What the page adds (`meta.adds`, issue 1143), read as defensively as
- *  every other key here. The ask stands only while the page is still held:
- *  one the founder has since edited into review is no longer waiting. */
-function addsAt(meta: Record<string, unknown> | null, state: string): { adds?: PageAdds } {
-  const value = meta?.adds as { claims?: unknown; short?: unknown } | null | undefined;
+ *  every other key here. */
+function addsAt(meta: Record<string, unknown> | null): { adds?: PageAdds } {
+  const value = meta?.adds as { claims?: unknown } | null | undefined;
   if (value === null || value === undefined || !Array.isArray(value.claims)) return {};
   const claims = (value.claims as unknown[]).flatMap((entry) => {
     const each = entry as { claim?: unknown; business?: unknown } | null;
     return typeof each?.claim === "string" ? [{ claim: each.claim, business: each.business === true }] : [];
   });
-  return { adds: { claims, ask: value.short === true && state === "needs_attention" } };
+  return { adds: { claims } };
 }
 
 /** Which pages code chose to link and what the check at publish found
@@ -499,7 +498,7 @@ export async function readDraftRow(a: {
         : {}),
       ...(pack === undefined ? {} : { pack }),
     },
-    ...addsAt(row.meta, row.state),
+    ...addsAt(row.meta),
     linkRecord: linkRecordAt(row.meta),
     domain: a.site.domain,
     state: row.state as State,
