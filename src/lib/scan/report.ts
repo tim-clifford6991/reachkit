@@ -168,7 +168,7 @@ export interface FreePageSection {
   format: string;
   totalPages: number; // how many pages the scan found in total: "page 1 of {N}"
   built?: readonly { heading: string; from: readonly string[] }[]; // each H2 of the written page and the urls it was written from
-  counts?: { pagesRead: number; searchesChecked: number; factsUsed: number }; // stored when written; a page written before has none
+  counts?: { pagesRead: number }; // stored when written; a page written before has none
 }
 
 /** What `GET /scan/{domain}` renders. One date governs the whole blob:
