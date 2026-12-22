@@ -51,6 +51,7 @@ import {
   BATTERY,
   CAPS,
   FREE_PASS_INFERENCE_CALLS,
+  INFERENCE_DEFAULT_ATTEMPTS,
   INFERENCE_MAX_OUTPUT_TOKENS,
   INFERENCE_PRICE_BOOK,
   OWN_DOCUMENT_MAX_BYTES,
@@ -69,10 +70,10 @@ const read = (rel: string) => readFileSync(path.join(ROOT, rel), "utf8");
 
 // ── The seam's own reservation rule, read from its source ────────────────
 //
-// `llm()` reserves `MAX_ATTEMPTS` × (estimated input + the site's output
-// pin), the input estimated at one token per `CHARS_PER_TOKEN` characters
-// of the serialised prompt. Neither figure is exported; both are read out
-// of `src/lib/llm/index.ts` so this sum moves when the seam does.
+// `llm()` reserves `INFERENCE_DEFAULT_ATTEMPTS` × (estimated input + the
+// site's output pin), the input estimated at one token per
+// `CHARS_PER_TOKEN` characters of the serialised prompt, read out of
+// `src/lib/llm/index.ts` so this sum moves when the seam does.
 const LLM_SOURCE = read("src/lib/llm/index.ts");
 
 function sourceNumber(re: RegExp, what: string): number {
@@ -81,7 +82,6 @@ function sourceNumber(re: RegExp, what: string): number {
   return Number(match[1]);
 }
 
-const MAX_ATTEMPTS = sourceNumber(/^const MAX_ATTEMPTS = (\d+);$/m, "`const MAX_ATTEMPTS = <n>;`");
 const CHARS_PER_TOKEN = sourceNumber(/Math\.ceil\(text\.length \/ (\d+)\)/, "`Math.ceil(text.length / <n>)`");
 
 type Price = { readonly inCentsPerM: number; readonly outCentsPerM: number };
@@ -90,8 +90,8 @@ type Price = { readonly inCentsPerM: number; readonly outCentsPerM: number };
  *  against — `llm()`'s own arithmetic, recomputed here rather than
  *  imported. */
 function reservationCents(price: Price, inputChars: number, outputTokens: number): number {
-  const tokensIn = Math.max(1, Math.ceil(inputChars / CHARS_PER_TOKEN)) * MAX_ATTEMPTS;
-  const tokensOut = outputTokens * MAX_ATTEMPTS;
+  const tokensIn = Math.max(1, Math.ceil(inputChars / CHARS_PER_TOKEN)) * INFERENCE_DEFAULT_ATTEMPTS;
+  const tokensOut = outputTokens * INFERENCE_DEFAULT_ATTEMPTS;
   return (tokensIn / 1_000_000) * price.inCentsPerM + (tokensOut / 1_000_000) * price.outCentsPerM;
 }
 
