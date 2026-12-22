@@ -82,13 +82,13 @@ Pinned numbers live in `src/lib/config/constants.ts`. Each section states the ou
 
 ## §3 Pay and sign-in
 
-**User gets** Stripe Checkout at the day's price, tax-inclusive, no account beforehand, asking only for card details and email. After payment the browser lands on setup, signed in. Card, invoices, cancel in Stripe’s portal from Settings; Start Again there once access ends.
+**User gets** Stripe Checkout at the day's price, tax-inclusive, no account beforehand. After payment the browser lands on setup. Card, invoices, cancel in Stripe’s portal from Settings; Start Again there once access ends.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
 | Two live Prices, one sold | warn | Two live Stripe Prices, monthly, tax-inclusive: €79 (`STRIPE_LIST_PRICE_ID`), the one sold, and €49 (`STRIPE_PRICE_ID`), kept for its subscribers. While `phaseAt` reads `launch`, checkout adds coupon `launch-offer` (€30 off forever, "Launch Offer, Locked While You Stay"). No promotion code; a subscription never changes Price. The production build fails on a Price that differs from its binding. | owner, 2026-12-11, #3981; owner, 2026-12-08, #3798; owner R-A, 2026-11-07, #2485 |
 | Checkout asks for card and email | warn | Checkout requires the card details and the email, and nothing else: no tax ID field, no terms or business tick, no phone and no custom field. | owner, 2026-11-07, #2462 |
-| Account from the payment | warn | The payment webhook creates the account, never a signup form, and the payer lands on `/setup` signed in. A second payment from the same address buys no second subscription and says so. | SPEC, 2026-09-14 |
+| Account from the payment | warn | The payment webhook creates the account, never a signup form, and the payer lands on `/setup` signed in. A second payment from the same address buys no second subscription and says so. The email changes only in Settings; Stripe follows. | SPEC, 2026-09-14 |
 | Businesses only, month to month | warn | ReachKit sells only to businesses. Cancel any time: access runs to the end of the paid month and payments made are not refunded, except the first-payment money back (§1) and what the law requires, both by hand. A launch subscription stays €49 a month while it runs, and Terms §10 cannot remove that; one that ends and restarts pays the price current then. There is no consumer withdrawal section. | owner R22, 2026-10-23, #1795; owner, 2026-11-06, #2448; owner, 2026-12-08, #3798 |
 | Magic link only | warn | No password or social sign-in. A link is single use, lasts 24 h, and asked for within 15 min is the same link. A valid link, or a dead sign-in link opened signed in, opens the app with no confirm page; sign-out ends every session. | SPEC; owner O2, 2026-10-31, #2098; owner C5, 2026-11-08, #2522; #4170 |
 | One answer for every address | warn | Sign-in copy is identical whatever the address and reveals nothing about who has an account. An address the mail vendor has stopped is sent nothing and told so at once, with the way to support. | SPEC; ruling 84.4, 2026-11-22, #3175 |

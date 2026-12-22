@@ -30,6 +30,7 @@ export interface IdentityAccountRow {
   readonly id: string;
   readonly email: string;
   readonly name: string | null;
+  readonly stripe_customer_id: string | null;
   readonly pending_email: string | null;
   /** Supabase's `hashed_token` for the pending change's link (#468) — the
    *  hash Supabase verifies, never a token of ours. Which link the change
@@ -154,7 +155,7 @@ function untyped(): MinimalClient {
 }
 
 const ACCOUNT_COLUMNS =
-  "id, email, name, pending_email, pending_email_token_hash, pending_email_sent_at, " +
+  "id, email, name, stripe_customer_id, pending_email, pending_email_token_hash, pending_email_sent_at, " +
   "first_signed_in_at, deleted_at";
 
 /** Postgres' unique-violation class. */
