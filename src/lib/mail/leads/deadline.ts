@@ -1,4 +1,4 @@
-// The launch's three deadline mails: one of each per address, inside its lead's three notes, never two selling mails a day,
+// The launch's three deadline mails: one of each per address, inside its lead's three notes (the last day's may be a fourth), never two selling mails a day,
 // and only inside each mail's window while the launch runs. The mark on the lead is claimed before the send, so a re-run sends nothing twice.
 import { accountStore } from "@/lib/account/store";
 import { SALES } from "@/lib/account/offer/launch";
@@ -48,9 +48,22 @@ export function lastSellingAt(lead: Pick<LeadRow, "deadline_mails" | "touch_coun
   return Math.max(touch, ...marks);
 }
 
-/** The lead an address's mail is about: its newest finished report with a note left, never a test site's. */
-function target(leads: readonly DeadlineLead[], testDomains: ReadonlySet<string>): DeadlineLead | null {
-  const open = leads.filter((lead) => lead.touch_count < NURTURE_MAX_TOUCHES && !testDomains.has(lead.domain.toLowerCase()));
+/** Follow-ups wait through the day before the last-day mail: one sent then would block it, and it is never sent late. */
+export function heldForLastDay(now: Date): boolean {
+  const last = SALES[0].ends - DAY_MS;
+  return isProduction() && now.getTime() >= last - DAY_MS && now.getTime() < last;
+}
+
+/** Whether the sequence's own days are still running, though its three notes may have gone. */
+function inSequence(lead: DeadlineLead, now: Date): boolean {
+  return lead.sequence_started_at !== null && hoursAfter(new Date(lead.sequence_started_at), Math.max(...NURTURE_H)) > now;
+}
+
+/** The lead an address's mail is about: its newest finished report with a note left, or for the last day one still in its sequence; never a test site's. */
+function target(leads: readonly DeadlineLead[], testDomains: ReadonlySet<string>, mail: DeadlineMail, now: Date): DeadlineLead | null {
+  const open = leads.filter(
+    (lead) => (lead.touch_count < NURTURE_MAX_TOUCHES || (mail === "last" && inSequence(lead, now))) && !testDomains.has(lead.domain.toLowerCase())
+  );
   return open.sort((left, right) => right.scanned_at.localeCompare(left.scanned_at))[0] ?? null;
 }
 
@@ -88,7 +101,7 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
   let sent = 0;
   for (const [address, leads] of byAddress) {
     if (isOwnerEmail(address) || leads.some((lead) => lead.converted_at !== null || lead.deadline_mails[due] !== undefined)) continue;
-    const lead = target(leads, testDomains);
+    const lead = target(leads, testDomains, due, now);
     if (lead === null) continue;
     // One selling mail a day: a lead mailed in the last 24 hours waits, inside the window, or misses this one.
     if (Math.max(...leads.map(lastSellingAt)) > at - DAY_MS) continue;
@@ -99,7 +112,7 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
     // Only the opening day draws the page, from the lead's own row; a failed read draws no frame.
     const row = due === "open" ? await store.readLead(lead.id) : null;
     const page = row?.ok === true && row.lead !== null ? await notePageOf(row.lead) : null;
-    const letter = buildDeadline({ email: lead.email, domain: lead.domain, mail: due, at: now, left: places?.left ?? null, page });
+    const letter = buildDeadline({ email: lead.email, domain: lead.domain, mail: due, at: now, left: places?.left ?? null, page, note: lead.touch_count + 1 });
     const mark = now.toISOString();
     const result = await sendOnce({
       kind: "nurture",

@@ -44,8 +44,9 @@ function bodyOf(mail: DeadlineMail, vars: CopyVars, page: NotePage | null): Mail
   }
 }
 
-/** `left` is the founding places open when sent, `null` where the count was not read; `page` is the lead's free page for the opening day, `null` where none. */
-export function buildDeadline(a: { email: string; domain: string; mail: DeadlineMail; at: Date; left: number | null; page: NotePage | null }): DeadlineLetter {
+/** `left` is the founding places open when sent, `null` where the count was not read; `page` is the lead's free page for the opening day, `null` where none.
+ *  `note` is which of the lead's notes this is, so the footer's count holds for a fourth. */
+export function buildDeadline(a: { email: string; domain: string; mail: DeadlineMail; at: Date; left: number | null; page: NotePage | null; note?: number }): DeadlineLetter {
   const vars = noteVars(a.domain, a.at, WEEK_PLAN.days);
   return {
     subject: `mail.deadline.${a.mail}.subject`,
@@ -62,7 +63,7 @@ export function buildDeadline(a: { email: string; domain: string; mail: Deadline
       ...(a.mail === "open" ? [{ block: "founder", text: a.left !== null && a.left > 0 ? FOUNDER : FOUNDER_FULL, vars } as const] : []),
     ],
     reason: "mail.reason.deadline",
-    reasonVars: { domain: a.domain, touches: NURTURE_MAX_TOUCHES },
+    reasonVars: { domain: a.domain, touches: Math.max(NURTURE_MAX_TOUCHES, a.note ?? 0) },
     optOut: optOutControlFor(a.email),
   };
 }

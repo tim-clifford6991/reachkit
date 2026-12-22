@@ -14,7 +14,7 @@ import { buildNurture, type NurtureTouch } from "../templates/nurture";
 import { sendEmail } from "../send";
 import { noteUnsent } from "../unsent";
 import { hoursAfter } from "./clock";
-import { lastSellingAt, sendDeadlineMails } from "./deadline";
+import { heldForLastDay, lastSellingAt, sendDeadlineMails } from "./deadline";
 import { accountStore } from "@/lib/account/store";
 import { placesTaken } from "@/lib/account/offer/places";
 import { DAY_MS } from "@/lib/scan/weekly/week";
@@ -178,6 +178,7 @@ async function release(now: Date): Promise<number> {
 /** Step 3: every `running` row whose touch is due, measured from `sequence_started_at` (criterion 9: 24, 72 and 168 hours).
  *  Through `advanceLead`, as the `lead/nurture` job is, so the two cannot disagree on what a touch does. */
 async function sendDueTouches(now: Date): Promise<number> {
+  if (heldForLastDay(now)) return 0;
   const store = leadStore();
   const read = await store.leadsInSequenceState(["running"]);
   if (!read.ok) return 0;
