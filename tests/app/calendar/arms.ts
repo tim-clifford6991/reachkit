@@ -1,5 +1,5 @@
 // The fixture week with every arm the screen can draw: ReachKit stopped, supply used up, and Sunday left empty by it.
-import { FIXTURE_CALENDAR_FACTS } from "@/app/(account)/app/calendar/fixture";
+import { FIXTURE_CALENDAR_FACTS } from "./facts";
 import type { CalendarFacts } from "@/app/(account)/app/calendar/month";
 
 export const STOP = Object.freeze({

@@ -5,9 +5,7 @@
 // stoppable subset of `MAIL_KINDS` rather than hand-written."
 //
 // `assembleSettings` is pure: facts in, model out. The reading of those facts
-// is `provider.ts`'s, and today it reads a fixture — issue #18 builds this
-// screen on fixture data behind the typed provider, exactly as issue #9 built
-// the shell. Keeping the assembly pure is what lets every criterion be
+// is `provider.ts`'s. Keeping the assembly pure is what lets every criterion be
 // decided by a test with no database at all.
 //
 // The model carries a value for each of the fourteen `SETTABLE` keys and
@@ -229,8 +227,7 @@ export interface AccountCardView {
   noteKeys: typeof ACCOUNT_NOTE_KEYS;
 }
 
-/** Everything Settings reads, before it is a model. One shape, so a fixture
- *  and the three queries that replace it answer the same question. */
+/** Everything Settings reads, before it is a model. */
 export interface SettingsFacts {
   /**
    * The instant this screen is being read at.
@@ -245,10 +242,6 @@ export interface SettingsFacts {
    * the model read it again for the second, so a render that straddled the
    * boundary between them would have stated two different weeks on one
    * card.
-   *
-   * The reserved fixture account passes a fixed instant, the same way
-   * `FIXTURE_BILLING.paidThrough` is fixed and for the same reason — a
-   * fixture that moves makes the layout sweep non-deterministic.
    */
   now: Date;
   /** `sites` (§10). */

@@ -7,8 +7,7 @@
 //
 // **Whose draft.** The session's account, and the draft id arrives from the
 // browser: `saveDraftEdit` refuses a row whose `site_id` is not this
-// account's site, the same way it refuses a draft that has left review. The
-// reserved fixture account has no row to write, so its save is refused too.
+// account's site, the same way it refuses a draft that has left review.
 //
 // **Imported at the call.** This module is imported statically by a client
 // component, and the engine reaches `@/lib/db`.
@@ -17,7 +16,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { DESTINATION_HREF } from "../../_shell/destinations";
-import { isReservedFixtureAccount, requireAppAccount } from "../../_session/account";
+import { requireAppAccount } from "../../_session/account";
 import type { LiveEditOutcome } from "@/lib/generate/edit-live";
 import type { SaveBody, SaveResult } from "./save";
 
@@ -32,7 +31,6 @@ const SaveBodySchema = z.object({
 export async function saveDraft(input: SaveBody): Promise<SaveResult> {
   const body = SaveBodySchema.parse(input);
   const account = await requireAppAccount("write");
-  if (isReservedFixtureAccount(account)) return { ok: false, refused: "not_editable" };
 
   const { saveDraftEdit } = await import("@/lib/generate/edit");
   const outcome = await saveDraftEdit({
@@ -81,7 +79,6 @@ export async function saveDraft(input: SaveBody): Promise<SaveResult> {
 export async function saveLiveEdit(input: SaveBody): Promise<LiveEditOutcome> {
   const body = SaveBodySchema.parse(input);
   const account = await requireAppAccount("write");
-  if (isReservedFixtureAccount(account)) return { ok: false, refused: "not_editable" };
 
   const { startLiveEdit } = await import("@/lib/generate/edit-live");
   const outcome = await startLiveEdit({

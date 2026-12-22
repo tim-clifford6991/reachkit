@@ -1,7 +1,6 @@
 // BUILD §4.5 — Overview's facts, for a real signed-in account.
 //
-// The other half of `provider.ts`: what `readOverview` assembles from when
-// the account is a customer's rather than the reserved fixture account. It
+// The other half of `provider.ts`: what `readOverview` assembles from. It
 // measures nothing, buys nothing and creates nothing — every value is a
 // projection of rows another block already wrote, or the honest statement
 // that no such row exists yet.
