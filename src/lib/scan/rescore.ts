@@ -30,7 +30,7 @@ import { readAsProtection, unreadByProtection } from "./challenged";
 import { clearedProfileOf, withdrawnMarketOf, withdrawnPresenceOf } from "./rescore-blank";
 import { marketEvidence, type EvidenceReport } from "./market-evidence";
 import { onPageOf, type PageFacts } from "./page-facts";
-import { pageRivalChanges } from "./page-rivals";
+import { anothers, cellGuarded, pageCellChanges, pageRivalChanges } from "./page-rivals";
 import { localeOfReport, type AnswerCell, type EngineCell, type PromptAnswer, type StoredReport } from "./report";
 import { rivalCellsOf } from "./sections";
 import { shownScore } from "./shown-score";
@@ -286,7 +286,7 @@ function engineCellAfter(
   const stored = scan.answers.find((answer) => answer.source === source && answer.text !== null && answer.key.split("|")[0] === search);
   if (stored === undefined || stored.text === null) {
     if (!kept.includes(KEPT_NO_ANSWER_TEXT)) kept.push(KEPT_NO_ANSWER_TEXT);
-    return cell;
+    return cellGuarded(cell, ownDomain, scan.siteName, town);
   }
   const { mentioned } = classifyReferences(cell.citedDomains, ownDomain, {
     urls: stored.citedUrls ?? [],
@@ -331,8 +331,9 @@ export function rescoreScan(scan: RescoreScan): Rescored {
 
   const searchPresence = cards.presence === null || cards.presence.measuredSearches === 0 ? null : searchPresenceOf({ card: cards.presence, serps: r.serps, at });
   if (searchPresence === null && none === undefined) kept.push("search presence: the report kept no measured search, so its stored value stands");
-  // The page questions' stored AI-Overview cells count beside the twelve's, as stored; older reports have none.
-  const pageCells = r.pageQuestions?.rows.map((row) => row.cell) ?? [];
+  // The page questions' stored AI-Overview cells count beside the twelve's; older reports have none.
+  const guarded = (cell: AnswerCell): AnswerCell => cellGuarded(cell, r.domain, scan.siteName, r.locale?.place?.name);
+  const pageCells = r.pageQuestions?.rows.map((row) => guarded(row.cell)) ?? [];
   const aiPresence = aiPresenceOf({ serps: r.serps, pageCells, ownDomain: r.domain, siteName: scan.siteName, town: r.locale?.place?.name, at });
   const textless = r.serps.some(
     (serp) => serp.kind !== "unmeasured" && serp.value.aiOverview.present && serp.value.aiOverview.unread !== true && serp.value.aiOverview.text === undefined
@@ -389,7 +390,7 @@ export function rescoreScan(scan: RescoreScan): Rescored {
   const before = membersOf(r);
   // The run hands over the whole stored report; its type names only what a score reads.
   const freePage = withdrawn ?? (scan.freePageState === "written" ? [] : freePageChanges({ ...read, ...after, scanId: scan.id } as unknown as StoredReport));
-  const changes = [...changesOf(before, after), ...(withdrawn === null ? profileChanges(r, profile, reading) : []), ...promptChanges(r, scan), ...pageRivalChanges(r, scan), ...servedChanges(r, scan), ...freePage];
+  const changes = [...changesOf(before, after), ...(withdrawn === null ? profileChanges(r, profile, reading) : []), ...promptChanges(r, scan), ...pageCellChanges(r, guarded), ...pageRivalChanges(r, scan), ...servedChanges(r, scan), ...freePage];
   // A new date is a change though `same` reads past dates: the whole
   // verdict is written again, every member of it carrying that date.
   if (at.getTime() !== new Date(r.verdict.measuredAt).getTime() && !changes.some((c) => c.path.length === 1 && c.path[0] === "verdict")) {
@@ -412,7 +413,7 @@ function servedChanges(r: RescoreReport, scan: Pick<RescoreScan, "home">): Repor
   return [{ path: ["locale"], value: alsoServes.length === 0 ? locale : { ...locale, alsoServes } }];
 }
 
-/** Each tracked-prompt answer re-read from its stored text (`readPromptAnswer`): what it counts for and its statements; one whose text is gone stands. */
+/** Each tracked-prompt answer re-read from its stored text (`readPromptAnswer`): what it counts for and its statements; one whose text is gone keeps only the same-name guard. */
 function promptChanges(r: RescoreReport, scan: Pick<RescoreScan, "siteName" | "answers" | "market" | "measured">): ReportChange[] {
   const section = r.prompts;
   // A stored blob is not checked by its type: a section that lost a list is
@@ -441,7 +442,7 @@ function promptChanges(r: RescoreReport, scan: Pick<RescoreScan, "siteName" | "a
       Object.assign(next, counted, possiblyOther ? { possiblyOther: true } : { possiblyOther: undefined });
       const rivals = scan.market?.rivals ?? answer.rivals.map((domain) => ({ name: brandOf(domain), domain }));
       next.states = next.named ? statementsOf({ text, siteName: section.siteName, ownDomain: r.domain, rivals, language }) : [];
-    }
+    } else if (next.named && !next.linked && anothers(next.cited ?? [], r.domain, section.siteName, r.locale?.place?.name)) Object.assign(next, { named: false, possiblyOther: true, states: [] });
     const fill = (x: PromptAnswer): Record<string, unknown> => ({ ...x, cited: x.cited ?? [], states: x.states ?? [], possiblyOther: x.possiblyOther ?? false }), was = fill(answer), now = fill(next);
     const moved = Object.keys(now).filter((key) => !same(was[key], now[key]));
     // A mark that no longer holds cannot be written at its own path, so the whole answer is.

@@ -72,7 +72,7 @@ export function offerLine(at: Date): { block: "paragraph"; text: CopyKey; vars: 
 }
 
 /** The guarantee under a Start, by the offer card's one name and one line. */
-export function guaranteeBlocks(at: Date): MailBlock[] {
+function guaranteeBlocks(at: Date): MailBlock[] {
   return [
     { block: "paragraph", text: GUARANTEE, vars: offerSlots(at) },
     { block: "paragraph", text: GUARANTEE_LINE },
