@@ -13,7 +13,7 @@ import { cache } from "react";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { DeepPassProgress, OnboardingStage } from "@/lib/scan/deep/progress";
 import type { PassEnd } from "@/lib/scan/deep/pass-end";
-import { isReservedFixtureAccount, requireSetUpAccount } from "../_session/account";
+import { requireSetUpAccount } from "../_session/account";
 import { readWeeks } from "./provider";
 
 export type OnboardingState =
@@ -92,7 +92,6 @@ export function overviewNotice(a: {
  *  and Overview read the same answer. */
 export const readReleaseNotice = cache(async function readReleaseNotice(): Promise<{ readonly key: CopyKey } | null> {
   const account = await requireSetUpAccount();
-  if (isReservedFixtureAccount(account)) return null;
   // Imported at the call: the report reader reaches `@/lib/db`.
   const { releaseNotice } = await import("@/lib/scan/deep/notice");
   return releaseNotice({ domain: account.domain });
@@ -100,7 +99,6 @@ export const readReleaseNotice = cache(async function readReleaseNotice(): Promi
 
 export const readOnboarding = cache(async function readOnboarding(): Promise<OnboardingState> {
   const account = await requireSetUpAccount();
-  if (isReservedFixtureAccount(account)) return { kind: "none" };
 
   // Imported at the call: both reach `@/lib/db` (`provider.ts`'s reason).
   const { passProgressFor } = await import("@/lib/scan/deep/progress");

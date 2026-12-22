@@ -32,7 +32,6 @@ import {
   applyMigrations,
   LIVE_ACCOUNT,
   WEEK_ZERO_ACCOUNT,
-  seedAccount,
   seededSessionCookie,
   seedHostedPublisher,
   seedLiveAccount,
@@ -77,12 +76,6 @@ interface BrowserState {
    *  by the worker processes, which enumerate the routes again for
    *  themselves and must not fall back to the fixture. */
   accountCookie: string;
-  /** The same, for the **live-branch** account (#206): a non-reserved
-   *  domain, so every `/app` provider takes its database read rather than
-   *  its fixture. The four account addresses are swept twice — once as
-   *  each — because the two draw different content through the same
-   *  boxes, and the layout law is about content fitting its box. */
-  liveAccountCookie: string;
   /** The same, for the founder who is **still in setup** (#272) — the one
    *  state `/setup` and `/setup/waiting` are the screens a signed-in
    *  request answers with at all. `seed.ts`'s `SETUP_ACCOUNT` says why it
@@ -213,13 +206,14 @@ export default async function setup(): Promise<() => Promise<void>> {
   }
   authStub = await startAuthStub(upstream);
   process.env.SUPABASE_URL = authStub.url;
+  // The live demo draws the same account's rows.
+  process.env.DEMO_DOMAIN = LIVE_ACCOUNT.domain;
 
   // The substrate, the account and the session, before anything is built:
   // `next build` collects page data, and an account route that redirected
   // during collection would bake the redirect in (#193).
   applyMigrations();
   await waitForSchemaCache();
-  seedAccount();
   seedLiveAccount();
   seedSetupAccount();
   seedWeekZeroAccount();
@@ -235,8 +229,7 @@ export default async function setup(): Promise<() => Promise<void>> {
   // stranger's domain with no session at all, so the only thing this
   // account needs to exist before the build is its published page.
   seedHostedPublisher();
-  const accountCookie = seededSessionCookie(authStub);
-  const liveAccountCookie = seededSessionCookie(authStub, LIVE_ACCOUNT);
+  const accountCookie = seededSessionCookie(authStub, LIVE_ACCOUNT);
   const setupAccountCookie = seededSessionCookie(authStub, SETUP_ACCOUNT);
   const weekZeroAccountCookie = seededSessionCookie(authStub, WEEK_ZERO_ACCOUNT);
   const unconnectedAccountCookie = seededSessionCookie(authStub, UNCONNECTED_ACCOUNT);
@@ -259,7 +252,6 @@ export default async function setup(): Promise<() => Promise<void>> {
   const state: BrowserState = {
     baseURL,
     accountCookie,
-    liveAccountCookie,
     setupAccountCookie,
     weekZeroAccountCookie,
     unconnectedAccountCookie,
@@ -316,13 +308,6 @@ export function getBaseURL(): string | null {
  *  disagree about which account the sweep is signed in as. */
 export function getAccountCookie(): string {
   return readState().accountCookie;
-}
-
-/** The seeded session for the live-branch account (#206) — the one whose
- *  domain no fixture answers for, so every `/app` provider reads the
- *  database to draw its screen. */
-export function getLiveAccountCookie(): string {
-  return readState().liveAccountCookie;
 }
 
 /** The seeded session for the founder who has paid and has not finished

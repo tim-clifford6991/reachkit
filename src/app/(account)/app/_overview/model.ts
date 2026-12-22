@@ -1,7 +1,7 @@
 // BUILD §4.5 — what Overview states, in one shape: the page in review, the
 // connect arm, what went live last, the supply line and the needs-you items.
-// `assembleOverview` is pure: facts in, model out; `store.ts` and `fixture.ts`
-// supply the facts.
+// `assembleOverview` is pure: facts in, model out; `store.ts`
+// supplies the facts.
 import type { DnsRecord } from "@/lib/publish/setup/cards";
 import type { HealthReason } from "@/lib/publish/types";
 import { readAlerts, type Alert, type Overflow, type WaitingItem } from "./alerts";

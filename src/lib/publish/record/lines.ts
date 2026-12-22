@@ -8,7 +8,7 @@ import type { CopyKey } from "@/lib/presentation/copy";
 import type { UnpublishOutcome, VerifyDisposition } from "../types";
 import type { CriticalKind, NeedsYouCause } from "./needs-you";
 
-/** REQ-060 c4's line, in the pure leaf so the fixture draft view reaches no database; `index.ts` re-exports it.
+/** REQ-060 c4's line, in the pure leaf which reaches no database; `index.ts` re-exports it.
  *  No surface names the key (`tests/publish/record/seo-note.test.ts`). */
 export const SEO_COPY = Object.freeze({
   noSeoPlugin: "publish.wordpress.noSeoPlugin",

@@ -1,7 +1,6 @@
 // BUILD §4.6, §7 — the calendar's facts, read from the opportunity engine.
 //
-// The other half of `provider.ts`: what `readMonth` assembles from when the
-// site is a real one rather than the reserved fixture account. Everything
+// The other half of `provider.ts`: what `readMonth` assembles from. Everything
 // here is a projection of rows §7 already wrote — this file measures
 // nothing, buys nothing, and **creates nothing**. "Supply is the cap: never
 // invent an opportunity to fill a day; the calendar is never padded"

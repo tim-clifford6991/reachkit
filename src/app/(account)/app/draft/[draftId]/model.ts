@@ -7,10 +7,7 @@
 // Approve/Edit/Veto, and the 'what happens if you do nothing' info box)."
 //
 // `assembleDraft` is pure — facts in, model out. Reading the facts is
-// `provider.ts`'s, and today that is a fixture (this issue builds the draft
-// view on fixture data behind the typed provider; §8's generation (#43),
-// §7's opportunities (#40) and §9's publishing (#45, #46) supply the real
-// ones later). Keeping the assembly pure is what lets every REQ-045
+// `provider.ts`'s. Keeping the assembly pure is what lets every REQ-045
 // criterion be decided by a test with no database at all.
 //
 // **This module writes nothing and truncates nothing.** `bodyMd` is
@@ -358,7 +355,7 @@ export interface LiveFacts {
   visits: Visits | "wordpress" | null;
   /** What *Edit this page* does (R19): opens the editor on this version, or
    *  opens the version of this address already waiting; `null` draws no
-   *  button (a version being written or going out, the reserved account). */
+   *  button (a version being written or going out). */
   edit: LiveEdit;
 }
 
@@ -389,8 +386,7 @@ export interface Publisher {
   readonly addressRecorded: boolean;
 }
 
-/** Everything the draft view reads, before it is a model. One shape, so the
- *  fixture and a future query answer the same question. */
+/** Everything the draft view reads, before it is a model. */
 export interface DraftFacts extends Standing {
   draftId: string;
   title: string;
