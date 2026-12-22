@@ -437,7 +437,7 @@ export const MAIL_COPY = Object.freeze({
   // (REQ-002 c1), and a second copy here is exactly what that rule is for.
   "mail.reason.magicLink": "If you didn't ask for this, ignore it. Nothing changes.",
   "mail.reason.report": "Own this site and want the report taken down? Write to {address}.",
-  "mail.reason.firstPage": "Sent once, because you asked for it on the report. Follow-up mail has an opt-out link.",
+  "mail.reason.firstPage": "Sent once, because you asked for it.",
   "mail.reason.draftReady": "Sent for new pages in your first week. Turn it off in Settings › Pages.",
   "mail.reason.published": "Sent once, when your first page goes live. Turn it off in Settings › Pages.",
   "mail.reason.weekly": "You get this one mail each Monday.",
