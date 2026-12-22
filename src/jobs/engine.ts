@@ -5,6 +5,7 @@ import { sendSetupReminder, sitesDueSetupReminder as sitesDueSetupReminderRows }
 import { TIMING, WEEK_RESEARCH } from "@/lib/config/constants";
 import { claimWeekly, dueSites, finishWeekly, measureWeekly, refreshWeeklyKnowledge, watchedSteps, type DueSite, type WeeklyOutcome } from "@/lib/scan/weekly";
 import type { OwedMail } from "@/lib/mail/weekly/owed";
+import { fanOut, type FanOutResult } from "./fan-out";
 import type { StepRunner } from "./types";
 
 /** A site and the zone its own clock runs in. Due-ness is computed from
@@ -402,12 +403,8 @@ async function reviewWritten(outcome: DayPageOutcome, a: { now: Date; clock?: Da
 
 // ── Publishing — BP-015, built (issue #173)
 //
-// One call into `src/lib/publish/attempt/deliver.ts`, which owns the edge,
-// and one obligation the leaf cannot discharge itself, since `src/lib/**`
-// may not import `src/jobs/**`: asking for the +24h check. It is asked on
-// every delivery that has an address, the fact `verify_due_at` is written
-// from (BP-049). A lost send or run is caught by `runDueChecks` each hour,
-// and the recorded outcome keeps it to one check.
+// One call into `src/lib/publish/attempt/deliver.ts`, which owns the edge.
+// The delivery writes `verify_due_at`, which `runDueChecks` reads each hour.
 //
 // **Neither a hold nor a failure throws.** A held page is §9 working — the switch is off, a ceiling is reached, the
 // claim needs re-checking — and the page keeps its state and resumes in the order it was held. A failure has already
@@ -425,10 +422,6 @@ export async function publishApproved(a: { readonly draftId: string; readonly de
   if (outcome.kind === "taken") return { done: true, instead: "taken" };
   if (outcome.kind === "failed") return { degraded: `publish:${outcome.reason}` };
 
-  if (outcome.verifyDue) {
-    const { sendJobEvent } = await import("./client");
-    await sendJobEvent("publish/verify", { publicationId: outcome.publicationId });
-  }
   return { done: true };
 }
 
@@ -503,13 +496,10 @@ export async function retireUpdates(now: Date): Promise<{ readonly retired: numb
   }
 }
 
-/** Runs the three oldest checks 30 minutes past due, so an outage costs an hour, not another 24 h sleep; the margin
- *  leaves a run waking at its due moment unraced, and a failure here never stops the hour's publishing. */
-export async function runDueChecks(now: Date): Promise<void> {
+/** Runs every live check that is due; one that throws records nothing, so its row stays due for the next tick. */
+export async function runDueChecks(now: Date): Promise<readonly FanOutResult<EngineResult>[]> {
   const { dueNow } = await import("@/lib/publish/verify/due");
-  for (const publicationId of await dueNow(3, new Date(now.getTime() - 1_800_000)).catch(() => [])) {
-    await verifyLive({ publicationId }).catch((error: unknown) => console.log(JSON.stringify({ event: "verify_request_failed", error: error instanceof Error ? error.name : "unknown" })));
-  }
+  return fanOut(await dueNow(now), (publicationId) => verifyLive({ publicationId }));
 }
 
 export async function duePublishRetries(now: Date): Promise<readonly { readonly draftId: string; readonly destinationId: string }[]> {

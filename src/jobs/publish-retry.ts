@@ -75,13 +75,13 @@ export const publishRetry: JobDefinition = {
       await reportHold(page.draftId, "degraded" in result && result.degraded.startsWith("held:") ? result.degraded.slice("held:".length) : null);
       return result;
     });
-    // A live check whose run was lost is run here; its recorded outcome keeps it to one.
-    await runDueChecks(input.now);
+    // After the publishing, so a failed check never holds a page; its recorded outcome keeps it to one.
+    const checks = await runDueChecks(input.now);
     // An hour with nothing due is the ordinary case and is recorded as
     // such — never as a run, which would make the observability line say
     // work happened on every hour of every day.
-    if (due.length === 0) return retired > 0 ? { outcome: "ran", subjectId: null } : { outcome: "skipped", subjectId: null, reason: "not-due" };
-    return settle(results, null);
+    if (due.length + checks.length === 0) return retired > 0 ? { outcome: "ran", subjectId: null } : { outcome: "skipped", subjectId: null, reason: "not-due" };
+    return settle([...results, ...checks], null);
   },
 };
 
