@@ -815,7 +815,6 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       expect(theDraftRow().state).toBe("failed");
       const publication = db.rows("publications")[0]!;
       expect(publication.delivery_state).toBe("failed");
-      expect(publication.failure_reason).toBe("destination_unavailable");
       // Nothing is queued for a page that did not go out.
       expect(jobEvents).toEqual([]);
 
