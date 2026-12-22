@@ -129,7 +129,7 @@ export async function noteFacts(lead: Pick<LeadRow, "id" | "scan_id" | "first_pa
       checkout,
       page,
       rival: ai === null || rival === null ? null : { domain: rival.domain, links: rival.count, mentions: ai.customerCitations, of: ai.answeredSearches },
-      missing: pages.length < 2 ? [] : pages.map((row, at) => ({ search: row.search, volume: row.volume, written: page !== null && free && at === 0 })),
+      missing: pages.map((row, at) => ({ search: row.search, volume: row.volume, written: page !== null && free && at === 0 })),
     };
   } catch {
     return { ...NO_FACTS, checkout };

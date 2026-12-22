@@ -49,7 +49,7 @@ export interface NoteFacts {
   readonly page: (NotePage & { readonly search: string; readonly volume: number | null }) | null;
   /** The competitor Google's AI answers link most, and the answers that mention the site, of those answered. */
   readonly rival: { readonly domain: string; readonly links: number; readonly mentions: number; readonly of: number } | null;
-  /** The report's missing searches in its own order, the free page's first; fewer than two is none. */
+  /** The report's missing searches in its own order, the free page's first. */
   readonly missing: readonly { readonly search: string; readonly volume: number | null; readonly written: boolean }[];
 }
 
