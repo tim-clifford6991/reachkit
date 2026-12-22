@@ -545,7 +545,7 @@ async function liveOfDraft(client: MinimalClient, siteId: string, draftId: strin
   const since = new Date(row.published_at!);
   const label = reading === null ? null : verdict(reading, at);
   const [visits, edit] = await Promise.all([
-    readVisits({ siteId, now: at, firstLive: since, publicationId: row.id }).catch(spare(null)),
+    readVisits({ siteId, now: at, publicationId: row.id }).catch(spare(null)),
     liveEditOf(siteId, draftId),
   ]);
   return { since, url, reading, label, visits, edit };
