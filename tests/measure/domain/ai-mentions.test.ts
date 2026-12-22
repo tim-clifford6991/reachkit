@@ -7,7 +7,7 @@ import "../../generate/env";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { SerpResult } from "@/lib/vendors/dataforseo/types";
-import { aiPagesFor, aiQuestionsOf } from "../../../src/app/(account)/app/_overview/ai-pages.ts";
+import { aiPagesFor, aiQuestionsOf, type AiPages } from "../../../src/app/(account)/app/_overview/ai-pages.ts";
 import type { PublishedPage } from "../../../src/lib/measure/published.ts";
 import { aiPresenceOf, classifyReferences, isOrdinaryName } from "../../../src/lib/measure/drivers.ts";
 import { measured } from "../../../src/lib/measure/measured.ts";
@@ -61,6 +61,8 @@ it("a local business stored as named beside a cited host that carries its name c
   const page = { id: "p", liveUrl: "https://joesplumbing.com/a", publishedAt: "2026-01-01", unpublishedAt: null } as unknown as TilePage;
   expect(pageAnswersOf([pass], "2026-12-21", "joesplumbing.com")).toEqual({ k: 1, n: 1 });
   expect(aiWindowOf([pass], [page], "2026-12-21").mentioned.size).toBe(1);
+  const republished = { weeks: 4, rows: [{ id: "p2", address: "joesplumbing.com/a", mark: "mentions", question: null }] } as unknown as AiPages;
+  expect(aiQuestionsOf(republished, [pass], [page])!.rows.map((row) => row.best)).toEqual(["mentions"]);
   expect(aiAnswersOf([pass], "2026-12-21", "joesplumbing.com")).toMatchObject({ k: 1, n: 1 });
 });
 
@@ -72,7 +74,7 @@ it("only an answer that left the site out reads as not mentioned; no answer show
   const { asked, answered, linked, mentioned } = aiWindowOf([pass], pages as unknown as TilePage[], "2026-12-21");
   const listed = aiPagesFor(pages as unknown as PublishedPage[], [], AT, { weeks: 4, asked: [...asked], answered: [...answered], linked: [...linked], mentioned: [...mentioned] }, []);
   expect(listed!.rows.map((row) => [row.id, row.mark])).toEqual([["other", "none"], ["silent", "no_answer"]]);
-  expect(aiQuestionsOf(listed, [pass])!.rows.map((row) => row.marks.chatgpt)).toEqual(["none", "no_answer"]);
+  expect(aiQuestionsOf(listed, [pass], pages as unknown as TilePage[])!.rows.map((row) => row.marks.chatgpt)).toEqual(["none", "no_answer"]);
 });
 
 it("a name is another company's where the answer cites that company's domain and never the site's, town or none", () => {
