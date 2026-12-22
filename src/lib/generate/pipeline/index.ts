@@ -36,6 +36,7 @@
 //
 // **The hard rules bind what ReachKit generates, never what the customer
 // writes.** An edit the customer saves does not come through here.
+import { MAX_AUTOMATIC_ATTEMPTS } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import type { Tier } from "@/lib/llm/tiers";
 import type { Opportunity } from "@/lib/opportunities";
@@ -87,7 +88,6 @@ const STOPS_BEFORE: ReadonlySet<PackNeed> = new Set<PackNeed>(["rival_evidence"]
 /** The state a row this function writes is left in. The edge into
  *  `in_review` — with the veto clock it starts — is the publishing engine's. */
 const GENERATING = "generating";
-/** ADR-070's two automatic attempts, the most `drafts.hard_rule_attempts` holds: a customer's rewrite is its own and adds none past it. */ const MOST_ATTEMPTS = 2;
 
 export type GenerateOutcome =
   /** `grounded` is `null` for a `fix_page` draft (#690): a metadata-only
@@ -403,7 +403,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       // here and nowhere else. An unrun fit check leaves it false: "we could
       // not check" is not "it passed".
       hard_rules_passed: batteryCleared(checked.outcome),
-      ...(attempts === null ? {} : { hard_rule_attempts: Math.min(attempts, MOST_ATTEMPTS) }),
+      ...(attempts === null ? {} : { hard_rule_attempts: Math.min(attempts, MAX_AUTOMATIC_ATTEMPTS) }),
     });
   };
 
@@ -488,7 +488,7 @@ function recordedRepairs(meta: unknown): RepairRecord[] {
 async function lostFact(siteId: string, row: DraftRow): Promise<Extract<GenerateOutcome, { reason: "rules" }>> {
   const failed: RuleFailure[] = [{ rule: "grounding" }];
   const attempt = row.hard_rule_attempts + 1;
-  await generateStore().patchDraft(row.id, { rule_failures: failed, hard_rule_attempts: Math.min(attempt, MOST_ATTEMPTS), hard_rules_passed: false });
+  await generateStore().patchDraft(row.id, { rule_failures: failed, hard_rule_attempts: Math.min(attempt, MAX_AUTOMATIC_ATTEMPTS), hard_rules_passed: false });
   logRun({ siteId, draftId: row.id, outcome: "rules", failed: "grounding", attempt });
   return { ok: false, reason: "rules", draftId: row.id, failed, attempt, recovery: "rest" };
 }

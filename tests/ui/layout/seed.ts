@@ -540,8 +540,6 @@ export function seedHostedPublisher(): void {
     published: { slug: PUBLISHER_PAGE.slug, at: PUBLISHER_PAGE.publishedAt },
     publishing: PUBLISHER_PUBLISHING,
   });
-  // The edge serves a host only by the one stored on the destination row.
-  sql(`update destinations set hostname = '${DEFAULT_HOSTED_LABEL}.${PUBLISHER_ACCOUNT.domain}', hostname_state = 'live' where site_id = '${PUBLISHER_ACCOUNT.siteId}';`);
 
   // The business as its blog draws it (issue 1140): a name, a kept logo and
   // the boards' one line, so the header, the about card and the index are measured with
@@ -1140,7 +1138,7 @@ export function seedSite(
   // the settings card draws this row, so a pass without it would measure an
   // empty arm.
   sql(
-    `insert into destinations (site_id, kind, health) values ('${siteId}', 'hosted', 'ok');`
+    `insert into destinations (site_id, kind, health, hostname, hostname_state) values ('${siteId}', 'hosted', 'ok', '${DEFAULT_HOSTED_LABEL}.${domain}', 'live');`
   );
   const published = opts.drafts.find((draft) => draft.state === "published");
   if (published !== undefined) {
