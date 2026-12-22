@@ -38,6 +38,7 @@ export type ClaimResult =
   | {
       ok: true;
       publicationId: string;
+      siteId: string;
       alreadyPublished: boolean;
       attemptNo: number;
       /** The row the credential is sealed on, never the credential; the delivery reads it through `withConfig`. */
@@ -124,6 +125,7 @@ export async function claim(a: ClaimArgs): Promise<ClaimResult> {
       return {
         ok: true,
         publicationId: inserted.id,
+        siteId: draft.site_id,
         alreadyPublished: false,
         attemptNo: 1,
         destinationId: destination?.id ?? "",
@@ -142,6 +144,7 @@ export async function claim(a: ClaimArgs): Promise<ClaimResult> {
     return {
       ok: true,
       publicationId: row.id,
+      siteId: draft.site_id,
       alreadyPublished: true,
       attemptNo: row.attempt_no,
       destinationId: destination?.id ?? "",
@@ -167,6 +170,7 @@ export async function claim(a: ClaimArgs): Promise<ClaimResult> {
   return {
     ok: true,
     publicationId: row.id,
+    siteId: draft.site_id,
     alreadyPublished: false,
     attemptNo,
     destinationId: destination?.id ?? "",
