@@ -3,7 +3,8 @@
 import type React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LAST_HOURS_MS, phaseAt, type Phase } from "@/lib/account/offer/launch";
+import { phaseAt, type Phase } from "@/lib/account/offer/launch";
+import { LAST_HOURS_MS } from "@/lib/config/constants";
 import { ToField } from "./HeaderArm";
 import { Clock, PlacesText, useSecond, type ClockUnits } from "./launch-leaf";
 

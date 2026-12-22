@@ -27,6 +27,7 @@
 // stopped early is not quoted, an unmeasured score yields no score
 // sentence, and a rival no answer cited yields no rival sentence. No figure
 // is estimated and no model is asked.
+import { MAX_RIVAL_FACTS } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { dbAdmin } from "@/lib/db";
 import type { MeasuredText } from "@/lib/measure/text";
@@ -34,9 +35,6 @@ import type { CopyKey } from "@/lib/presentation/copy";
 import { copyIn } from "@/lib/presentation/copy/translated";
 import { ENGINE_LABEL } from "@/lib/presentation/engine-label";
 import { localeOfReport, readStoredReport, type StoredReport } from "@/lib/scan/report";
-
-/** The most rivals named, one sentence each — the ones cited most. */
-const MAX_RIVAL_FACTS = 3;
 
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 

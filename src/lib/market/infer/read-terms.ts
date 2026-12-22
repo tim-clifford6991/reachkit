@@ -4,7 +4,7 @@
 // done with them is `terms.ts`.
 import type { Locale, Place } from "@/lib/locale/locales";
 import { z } from "zod";
-import { MARKET_TERMS } from "@/lib/config/constants";
+import { JUDGED_SEARCHES_MAX, MARKET_TERMS } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
@@ -79,9 +79,6 @@ export async function readMarketTerms(
 }
 
 // ── D65: the searches a pass is about to measure, judged ───────────────────
-
-/** How many searches one judgement reads: the twelve and their runners-up. */
-export const JUDGED_SEARCHES_MAX = 24;
 
 const VERDICTS = ["on_market", "other_meaning", "other_market", "company_name"] as const;
 

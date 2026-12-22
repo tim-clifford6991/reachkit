@@ -1,5 +1,5 @@
 // src/lib/scan/pass/market.ts — reading the market: the profile, the searches and the twelve chosen.
-import { BATTERY, PRICE_BOOK, SELECTION, TRACKED_PROMPTS } from "@/lib/config/constants";
+import { BATTERY, PRICE_BOOK, SELECTION, STAGE_BUDGETS, TRACKED_PROMPTS } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { deriveMarketSet, joinMarketSets, type SuggestionRow } from "@/lib/market/questions/market-set";
 import { phraseQuestions } from "@/lib/market/questions/phrase";
@@ -13,7 +13,7 @@ import { localSearch } from "@/lib/locale/place";
 import type { DomainMeasurement } from "@/lib/measure";
 import { unmeasured } from "@/lib/measure/measured";
 import { readSiteCategory } from "../site-category";
-import { STAGE_BUDGETS, affordsSeed, questionsAffordable } from "../budgets";
+import { affordsSeed, questionsAffordable } from "../budgets";
 import type { Bounds } from "../ceilings";
 import { searchFootprintOf, type ThinFootprint } from "../search-footprint";
 import { attempt, failed, localeOfPass, ownRankedValue, poolOf, type StageArgs, type StageFailure, untyped } from "./sections";

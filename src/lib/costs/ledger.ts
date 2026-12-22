@@ -1,5 +1,6 @@
 // BUILD §6.5 — the ledger write — every vendor call recorded before it is answered.
 // One row for every call that reached the vendor, a parse failure included; this module writes the two figures it is given.
+import { PAGE_HTML_KEPT_DAYS } from "@/lib/config/constants";
 import { isProduction } from "@/lib/config/now";
 import { dbAdmin } from "@/lib/db";
 import type { TextClient } from "@/lib/measure/text-store";
@@ -148,8 +149,6 @@ export async function nameDraftOnRows(rowIds: readonly string[], draftId: string
   }
 }
 
-/** How long an own or rendered page read keeps its html; past it the facts and text kept from it stand in. */
-export const PAGE_HTML_KEPT_DAYS = 30;
 // One batch's ceiling: reads listed, payload moved and time spent, so a batch stays small beside production traffic.
 const PRUNE_READS = 10;
 const PRUNE_BYTES = 4_000_000;

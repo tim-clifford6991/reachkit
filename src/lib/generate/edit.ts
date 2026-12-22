@@ -28,6 +28,7 @@
 // set the brief chose among), the headings of the page as ReachKit wrote it
 // (an edit may not add a question heading the written page did not have),
 // and the searches the opportunity targets.
+import { DRAFT_EDIT_MAX_CHARS } from "@/lib/config/constants";
 import { isEditableDraft } from "@/lib/publish/machine/table";
 import { readFaq } from "@/lib/publish/render/faq";
 import type { State } from "@/lib/publish/types";
@@ -53,10 +54,6 @@ import { runHardRules } from "./rules";
 import { pageText } from "./rules/text";
 import type { RuleFailure } from "./rules/types";
 import { generateStore, type DraftRow } from "./store";
-
-/** A body past this is refused rather than truncated — truncating is losing
- *  the founder's words. Far above any page the pipeline writes. */
-export const DRAFT_EDIT_MAX_CHARS = 200_000;
 
 export interface DraftEdit {
   siteId: string;

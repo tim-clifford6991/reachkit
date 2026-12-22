@@ -3,6 +3,7 @@
 // `account/maintenance`'s obligations that fall due once a day, each asked once a day in a step of its own. Like that
 // tick it holds no rule, and is outside the kill switch's scope: a stop may not keep a hashed address past its two days.
 import { accountsDueWinback, ownerDigestDue, sendOwnerDigest, winBack, type EngineResult } from "@/jobs/engine";
+import { DIGEST_HOUR_UTC } from "@/lib/config/constants";
 import { runObligations, type Obligation } from "./account-maintenance";
 import { jobDaysPrune } from "./job-days";
 import { CRONS } from "./schedule";
@@ -45,7 +46,6 @@ export const accountDaily: JobDefinition = {
   idempotencyKey: [],
   concurrency: [{ limit: 1 }],
   async run(input): Promise<Outcome> {
-    const { DIGEST_HOUR_UTC } = await import("@/lib/mail/ops/incident");
     // Ten past, so a wake a moment early is still inside the digest's hour.
     const morning = new Date(input.now);
     morning.setUTCHours(DIGEST_HOUR_UTC, 10, 0, 0);

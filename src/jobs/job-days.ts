@@ -11,10 +11,8 @@
 // Measuring never fails or slows a job: the write starts after the answer is
 // ready, is not awaited, stops at `WRITE_DEADLINE_MS`, and a failure is a log.
 import { after } from "next/server";
+import { JOB_DAYS_KEPT_DAYS } from "@/lib/config/constants";
 import { addDays, localDay } from "@/lib/scan/weekly/week";
-
-/** How long a row is kept: past it, `account/daily` deletes it. */
-export const JOB_DAYS_KEPT_DAYS = 35;
 
 const WRITE_DEADLINE_MS = 2_000;
 const SITE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

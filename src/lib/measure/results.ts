@@ -1,9 +1,9 @@
 // SPEC §4 *Overview's four tiles* — each tile's figure, what its one line says
 // and its 6-week series, from stored rows. Overview's tiles and the Monday
 // mail's results both read it. Pure; a week with no reading is drawn at 0 and marked unread.
-import { ANSWER_RATE_WEEKS, PROPERTY_NEW_D, TILE_WEEKS } from "@/lib/config/constants";
+import { ANSWER_RATE_WEEKS, FIRST_PAGE_PLACES, PROPERTY_NEW_D, TILE_WEEKS } from "@/lib/config/constants";
 import { googleStateOf } from "@/lib/measure/ladder";
-import { addressOf, FIRST_PAGE_PLACES, googleRead, linkedByIn, ownPlaceIn, searchRowsFor, type PlaceReport } from "@/lib/measure/page-reading";
+import { addressOf, googleRead, linkedByIn, ownPlaceIn, searchRowsFor, type PlaceReport } from "@/lib/measure/page-reading";
 import { contentOf, countedBy, standingAt, type ContentModel, type PublishedPage, type PublishedRead } from "@/lib/measure/published";
 import { anotherCarries, classifyReferences, namesOrLinks, namesSite as textNamesSite } from "@/lib/measure/drivers";
 import { newestSet } from "@/lib/market/prompts/rate";

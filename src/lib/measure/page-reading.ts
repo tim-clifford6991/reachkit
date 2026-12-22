@@ -8,7 +8,7 @@
 // file, so a page at #7 on its own result is on the first page everywhere.
 //
 // Pure. Nothing is bought, and a field nothing measured is `null`, never 0.
-import { VENDOR } from "@/lib/config/constants";
+import { EARNING, FIRST_PAGE_PLACES, TRACKED_DEPTH, VARIANTS_MAX, VENDOR } from "@/lib/config/constants";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { googleStateOf, onGoogleSince } from "./ladder";
 import { measured, measuredZero, unmeasured, type Measured } from "./measured";
@@ -58,12 +58,6 @@ export interface PlaceReport {
   } | null;
   verdict: { measuredAt: Date };
 }
-
-/** The deepest place the verdict counts and the first-page line. */
-export const TRACKED_DEPTH = 20;
-export const FIRST_PAGE_PLACES = 10;
-/** The searches a page earns on that its stored reading keeps, the impressions over the window a new section on one needs, and the places a live page is shown at that join a search to it. */
-export const EARNING = Object.freeze({ kept: 20, offered: { max: 30, impressions: 5 } } as const);
 
 /** One page's address as two readings of it compare: tracking parameters,
  *  the fragment, the scheme, `www.` and a trailing slash dropped, lower-cased. */
@@ -317,7 +311,6 @@ export interface PageReading {
 
 const REACHED_KEYS = ["found", "showing", "onGoogle", "firstPage", "readByAi", "linkedByAi", "aiVisit"] as const;
 const PLACE_SOURCES: readonly PlaceSource[] = ["serp", "labs", "gsc"];
-export const VARIANTS_MAX = 3;
 
 const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 const isText = (value: unknown): value is string => typeof value === "string";

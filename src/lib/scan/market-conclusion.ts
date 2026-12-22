@@ -2,6 +2,7 @@
 // 1. The market, before anything is bought for it: the freshly crawled pages, the last report as a check, and the stability rule.
 // 2. The rivals, once this pass's answers are in: who the AI answers name and who holds the top tens of the market just measured.
 // A founder's override stands. Every failure leaves what is stored alone: a pass never loses its market because a model call did not come back.
+import { RIVAL_CANDIDATES } from "@/lib/config/constants";
 import type { Locale, Place } from "@/lib/locale/locales";
 import type { PlaceSignals, ServingArea, ServingEvidence } from "@/lib/locale/place";
 import { siteLocale } from "@/lib/locale/site";
@@ -10,11 +11,6 @@ import { evidenceDomains, type EvidencePage } from "@/lib/market/infer/evidence"
 import type { BrandDemand, MarketConclusion, RivalConclusion } from "@/lib/market/infer/types";
 import { marketEvidence } from "./market-evidence";
 import type { StoredReport } from "./report";
-
-/** How many rivals the second call is asked for: more than the five kept,
- *  so a standing rival concluded again further down still counts as seen
- *  (`settleRivals`). */
-const RIVAL_CANDIDATES = 10;
 
 function log(event: string, fields: Record<string, unknown>): void {
   console.log(JSON.stringify({ event, ...fields }));

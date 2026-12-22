@@ -332,7 +332,8 @@ export async function composeWeekly(
 export async function composeDeadline(mail: "open" | "three" | "last"): Promise<PreviewMail> {
   const composeMail = await composer();
   const { buildDeadline } = await import("../../../src/lib/mail/templates/nurture/deadline");
-  const { LAST_HOURS_MS, SALES } = await import("../../../src/lib/account/offer/launch");
+  const { SALES } = await import("../../../src/lib/account/offer/launch");
+  const { LAST_HOURS_MS } = await import("../../../src/lib/config/constants");
   const at = { open: SELLING_AT, three: new Date(SALES[0].ends - LAST_HOURS_MS), last: new Date(SALES[0].ends - 86_400_000) }[mail];
   const letter = buildDeadline({ email: "you@example.com", domain: "example.com", mail, at, left: mail === "last" ? 0 : 7, page: NOTE_FACTS.page });
   return composeMail({ kind: "nurture", ...letter });

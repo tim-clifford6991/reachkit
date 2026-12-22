@@ -20,6 +20,7 @@
 // address", and the only look there has ever been is the one check at 24
 // hours, whose *record* is read below (`publications.verify`) and never
 // re-taken. `no-look.test.ts` asserts it at source level.
+import { MOVES_FOLLOWED } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 // The shapes the one check at 24 hours records, declared by the publishing
 // module that owns them (#45's `src/lib/publish/types.ts`) and read here,
@@ -281,9 +282,6 @@ function acceptanceOf(row: PublicationRow): unknown {
   const query = opportunity?.target_query?.trim() ?? "";
   return row.acceptance ?? opportunity?.acceptance ?? (query === "" ? null : { form: "top20", query });
 }
-
-/** A chain of moves is followed at most this far, as `moved.ts` follows it. */
-const MOVES_FOLLOWED = 8;
 
 /**
  * The addresses a page answered at before (issue 1487, 1518), from the

@@ -1,7 +1,6 @@
 // src/lib/scan/pass/tier.ts — the tier's parameters: one frozen table, so the pass never branches on tier.
-import { BATTERY, CACHE_WINDOWS_D, SELECTION, WEEKLY_RIVAL_RESIZES, TIMING, TYPING_RESERVE_C, VENDOR, WEEK_AFTER_C } from "@/lib/config/constants";
+import { BATTERY, CACHE_WINDOWS_D, PAID_SERP_FANOUT, SELECTION, TIMING, TYPING_RESERVE_C, VENDOR, WEEKLY_RIVAL_RESIZES, WEEK_AFTER_C } from "@/lib/config/constants";
 import type { CapName } from "@/lib/costs";
-import { PAID_SERP_FANOUT } from "../budgets";
 import type { Tier } from "../report";
 
 // ── Tier as a parameter ─────────────────────────────────────────────────

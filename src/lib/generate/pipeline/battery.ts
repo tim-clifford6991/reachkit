@@ -1,6 +1,7 @@
 // SPEC §7 (D41 stage 4) — what the hard rules read of a page, and the one pass over it: the checks and the repairs
 // code can make. Built here once so a page as written and a stored page re-checked (`../recheck.ts`) are read by the
 // same inputs.
+import { DATED_AFTER_DAYS } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import type { Opportunity } from "@/lib/opportunities";
 import { contentTypeOf } from "@/lib/opportunities/content-type";
@@ -20,7 +21,7 @@ import { PAGE_LOCALE } from "@/lib/publish/render/byline";
 import { voiceLength } from "../voice/register";
 import type { LaidSection } from "./compose";
 import type { SourcedFact } from "./grounding";
-import { ageDays, DATED_AFTER_DAYS } from "./claims";
+import { ageDays } from "./claims";
 import { sourcingUrls } from "./original";
 import { packStatements, type ContextPack, type PackClaim } from "./pack";
 import { fittedTemplate } from "../standard";
