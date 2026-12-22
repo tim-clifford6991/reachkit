@@ -10,7 +10,8 @@ let db: FakeDb = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 const { sendOnboardingMails } = await import("@/lib/mail/onboarding");
-const { sendWinback } = await import("@/lib/mail/retention");
+const { retentionStore, sendCancellation, sendWinback, setRetentionStore } = await import("@/lib/mail/retention");
+const { setStripe } = await import("@/lib/account/stripe/client");
 const { owedMails, sendOwedMail } = await import("@/lib/mail/unsent");
 const { MAIL_MAX_TRIES } = await import("@/lib/config/constants");
 const { __setVendorTransportForTesting } = await import("@/lib/mail/vendor/resend");
@@ -80,5 +81,27 @@ describe("onboarding mails: once per site", () => {
     const runs = await Promise.all([sendWinback("user-2"), sendWinback("user-2")]);
     expect(delivered).toHaveLength(1);
     expect(runs.map((run) => run.sent ? "sent" : run.reason).sort()).toEqual(["not-due", "sent"]);
+  });
+
+  it("a cancellation whose subscription is in Stripe's other mode is mailed once, without the price", async () => {
+    (db.tables.users as Record<string, unknown>[]).push({ id: "user-3", email: "leaving@example.com", plan_status: "canceled",
+      stripe_subscription_id: "sub_test", paid_through: "2027-01-17T00:00:00Z", cancelled_at: "2026-12-16T00:00:00Z",
+      deleted_at: null, cancellation_mailed_at: null, winback_sent_at: null });
+    const retrieve = vi.fn().mockRejectedValue(new Error("No such subscription"));
+    setStripe({ subscriptions: { retrieve } } as never);
+    // The fake holds no `.or`, which the second-cancellation claim asks with.
+    const store = retentionStore();
+    setRetentionStore({ ...store, claimAccount: (id, column, at) => store.claimAccount(id, column, at) });
+    try {
+      expect(await sendCancellation("user-3")).toEqual({ sent: true, kind: "cancellation" });
+      expect(await sendCancellation("user-3")).toMatchObject({ reason: "not-due" });
+    } finally {
+      setStripe(null);
+      setRetentionStore(null);
+    }
+    expect(retrieve).toHaveBeenCalledTimes(1);
+    expect(delivered).toHaveLength(1);
+    expect(delivered[0]).not.toContain("€");
+    expect(db.tables.ops_events ?? []).toEqual([]);
   });
 });

@@ -20,7 +20,7 @@ import {
   BUSINESS_MAX,
 } from "@/app/(account)/setup/_setup/business";
 import { assembleSetup } from "@/app/(account)/setup/_setup/facts";
-import { FIXTURE_SETUP_FACTS, FIXTURE_SITE_PROFILE } from "@/app/(account)/setup/_setup/fixture";
+import { FIXTURE_SETUP_FACTS, FIXTURE_SITE_PROFILE } from "./facts";
 
 const SITE = "site-1";
 const USER = "user-1";

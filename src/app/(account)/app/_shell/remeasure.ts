@@ -8,7 +8,7 @@
 // nothing is bought to make one.
 import { cache } from "react";
 import type { CopyKey } from "@/lib/presentation/copy";
-import { isReservedFixtureAccount, requireSetUpAccount } from "../_session/account";
+import { requireSetUpAccount } from "../_session/account";
 
 /** The release notice whose arm carries the choice. */
 export const MARKET_TOO_SMALL: CopyKey = "setup.release.market-too-small";
@@ -19,7 +19,6 @@ export interface CategoryChoiceModel {
 
 export const readCategoryChoice = cache(async function readCategoryChoice(): Promise<CategoryChoiceModel> {
   const account = await requireSetUpAccount();
-  if (isReservedFixtureAccount(account)) return { suggestions: [] };
 
   // Imported at the call: each reaches `@/lib/db`.
   const [{ readCurrentReport }, { readSiteCategory }, { broaderCategories }] = await Promise.all([

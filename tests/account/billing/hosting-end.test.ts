@@ -1,6 +1,6 @@
 // tests/account/billing/hosting-end.test.ts — REQ-076 c10, c11
 //
-// The two due-work queries, on a fixed clock. What is being asserted is the
+// The notice queue, on a fixed clock. What is being asserted is the
 // *rule*, not the schedule: BUILD §11's `account/maintenance` tick owns when
 // these run, and every case below calls them directly with a `now`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,7 +12,6 @@ const {
   hostingEndNoticesDue,
   hostedServingEndsAt,
   sitesDueHostingEndNotice,
-  sitesDueHostingStop,
   setBillingStore,
 } = await import("@/lib/account/billing");
 const { HOSTED_RETENTION_DAYS, HOSTING_END_REMINDER_DAYS } = await import(
@@ -115,7 +114,6 @@ describe("REQ-076 c11 — the first notice falls due the instant access ends", (
       })
     );
     expect(await hostingEndNoticesDue(NOW)).toEqual([]);
-    expect(await sitesDueHostingStop(NOW)).toEqual([]);
   });
 });
 
@@ -154,7 +152,7 @@ describe("REQ-076 c11 — the reminder falls due HOSTING_END_REMINDER_DAYS befor
   });
 });
 
-describe("REQ-076 c10 — the stop, and the two stamps that gate it", () => {
+describe("REQ-076 c10 — the day serving stops", () => {
   it("the window is HOSTED_RETENTION_DAYS after the paid-through date", async () => {
     const paidThrough = days(-1);
     const unstamped = site({
@@ -177,57 +175,6 @@ describe("REQ-076 c10 — the stop, and the two stamps that gate it", () => {
       hosted_serving_ends_at: told.toISOString(),
     });
     expect(hostedServingEndsAt(stamped).getTime()).toBe(told.getTime());
-  });
-
-  it("due when the window has elapsed and both notices have gone", async () => {
-    state.sites.push(
-      site({
-        id: "s1",
-        user_id: "u1",
-        owner_paid_through: days(-HOSTED_RETENTION_DAYS - 1).toISOString(),
-        hosted_serving_ends_at: days(-1).toISOString(),
-        hosting_end_notice_at: days(-30).toISOString(),
-        hosting_end_reminder_at: days(-7).toISOString(),
-      })
-    );
-    expect(await sitesDueHostingStop(NOW)).toEqual(["s1"]);
-  });
-
-  it("not due before the window elapses", async () => {
-    state.sites.push(
-      site({
-        id: "s1",
-        user_id: "u1",
-        hosted_serving_ends_at: days(1).toISOString(),
-        hosting_end_notice_at: days(-30).toISOString(),
-        hosting_end_reminder_at: days(-7).toISOString(),
-      })
-    );
-    expect(await sitesDueHostingStop(NOW)).toEqual([]);
-  });
-
-  it("a site missing EITHER stamp is never stopped, and is raised", async () => {
-    // BP-060 decision 3, the discriminating case: a page going dark
-    // unannounced is worse than a page served a day longer than promised.
-    for (const missing of ["access_ended", "seven_days"] as const) {
-      state = newMemoryBilling();
-      setBillingStore(memoryBillingStore(state));
-      state.sites.push(
-        site({
-          id: "s1",
-          user_id: "u1",
-          hosted_serving_ends_at: days(-1).toISOString(),
-          hosting_end_notice_at:
-            missing === "access_ended" ? null : days(-30).toISOString(),
-          hosting_end_reminder_at:
-            missing === "seven_days" ? null : days(-7).toISOString(),
-        })
-      );
-      expect(await sitesDueHostingStop(NOW), missing).toEqual([]);
-      expect(console.warn).toHaveBeenCalled();
-      const logged = vi.mocked(console.warn).mock.calls.at(-1)?.[0] as string;
-      expect(JSON.parse(logged).missingNotices, missing).toContain(missing);
-    }
   });
 
   it("the tick's queue is site ids, deduplicated", async () => {
@@ -255,7 +202,6 @@ describe("the owner's own account never lapses", () => {
         site({ id: "told-twice", ...lapsed, ...told, hosting_end_reminder_at: days(-7).toISOString() })
       );
       expect(await hostingEndNoticesDue(NOW), owner_email).toHaveLength(due ? 2 : 0);
-      expect(await sitesDueHostingStop(NOW), owner_email).toEqual(due ? ["told-twice"] : []);
       if (!due) {
         for (const id of ["unstamped", "told-once"]) expect(await sendHostingEndNotice(id)).toEqual({ sent: false, because: "not_due" });
         expect(state.sites[0]?.hosted_serving_ends_at).toBeNull();

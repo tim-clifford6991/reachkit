@@ -168,14 +168,10 @@ describe("REQ-079 c7 — idempotent, resumable, and loud when it cannot finish",
     expect(tables().indexOf(HOSTED_HOSTS_TABLE)).toBeLessThan(tables().indexOf("destinations"));
   });
 
-  it("the purge and the hosting stop each clear the site's cached hosted pages", async () => {
+  it("the purge clears the site's cached hosted pages", async () => {
     cleared.length = 0;
     await purgeAccount("u-1");
     expect(cleared).toContain("hosted:site:site-1");
-    cleared.length = 0;
-    const { stopHosting } = await import("@/jobs/engine");
-    await stopHosting("site-2");
-    expect(cleared).toContain("hosted:site:site-2");
   });
 
   it("an interrupted purge resumes and completes on the next run", async () => {

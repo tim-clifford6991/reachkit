@@ -20,25 +20,10 @@
 // finished setup — and it belongs at `/setup`, which is where
 // `src/middleware.ts`'s setup gate already sends it. Answering `/signin`
 // for that would sign a paying customer out of their own account.
-//
-// **The reserved fixture account is decided here and nowhere else.**
-// DECISIONS 2026-09-06: "`*.example.com` fixtures answer only for reserved
-// names." `example.com` is IANA-reserved and can never be a customer's
-// domain, so "the fixture answers only for the reserved account" is a fact
-// about the name rather than a flag somebody has to remember to unset. Each
-// surface asks `isReservedFixtureAccount()` and branches once; no surface
-// re-derives the rule.
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { FIXTURE_DOMAIN, FIXTURE_SHELL_FACTS } from "../_shell/fixture";
 import { inDemo } from "./demo";
-
-/** The reserved fixture account's domain. Imported from the shell's own
- *  fixture so that the name has one spelling in the product; this module
- *  is the only production-path reader of it, and it reads the *name*, never
- *  the facts hung on it. */
-export const RESERVED_FIXTURE_DOMAIN = FIXTURE_DOMAIN;
 
 /** Everything a `/app` surface may know about who is asking. Five members
  *  and no sixth: there is nowhere on this shape for a credential, an email
@@ -132,26 +117,12 @@ const fromSession: AppAccountReader = async (check) => {
  *  notification and owner read keyed on the demo's user finds nothing. */
 const DEMO_USER_ID = "00000000-0000-0000-0000-000000000000";
 
-const FIXTURE_DEMO: AppAccount = Object.freeze({
-  userId: DEMO_USER_ID,
-  siteId: DEMO_USER_ID,
-  domain: RESERVED_FIXTURE_DOMAIN,
-  createdAt: FIXTURE_SHELL_FACTS.firstDueOn,
-  timeZone: FIXTURE_SHELL_FACTS.timeZone,
-  mode: "autopilot",
-});
-
-/** ReachKit's own account, read-only: the `DEMO_DOMAIN` site, else the
- *  reserved fixture. No session, no visit stamp. */
+/** ReachKit's own account, read-only: the `DEMO_DOMAIN` site. No session, no visit stamp.
+ *  Without that site it throws: an error page is never cached, and a drawn one would be invented. */
 export async function demoAccount(): Promise<AppAccountResult> {
-  // Read raw first so an unbound build never parses every binding (see `fromSession`).
-  if (process.env.DEMO_DOMAIN === undefined) return { ok: true, account: FIXTURE_DEMO };
   const [{ env }, { demoSite }] = await Promise.all([import("@/lib/config/env"), import("./store")]);
   const row = env.DEMO_DOMAIN === undefined ? null : await demoSite(env.DEMO_DOMAIN);
-  if (row === null) {
-    console.warn(JSON.stringify({ event: "demo_site_unread", domain: env.DEMO_DOMAIN }));
-    return { ok: true, account: FIXTURE_DEMO };
-  }
+  if (row === null) throw new Error(`the live demo has no site to draw: DEMO_DOMAIN is ${env.DEMO_DOMAIN ?? "unset"}`);
   return {
     ok: true,
     account: {
@@ -233,14 +204,6 @@ export async function storedZoneOf(account: AppAccount): Promise<string> {
   const setup = await readSetupGateState();
   if (setup !== null && !setup.complete) redirect("/setup");
   return (await adoptBrowserTimezone(account.siteId, null)).zone;
-}
-
-/** Whether this account is the reserved fixture account — the one account
- *  whose surfaces are drawn from `fixture.ts`. A customer can never hold
- *  this name (IANA-reserved), so no real site can reach a fixture through
- *  it. */
-export function isReservedFixtureAccount(account: AppAccount): boolean {
-  return account.domain === RESERVED_FIXTURE_DOMAIN;
 }
 
 /** The live demo's account: no `users` row holds its user, so nothing keyed on it may be read. */

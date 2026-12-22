@@ -122,7 +122,7 @@ function DayActions(p: {
   );
 }
 
-/** What Tab can reach inside the pane. */
+/** What Tab can reach inside the pane, once hidden ones are dropped: a closed `modal` is laid out, only `visibility: hidden`. */
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"]), summary';
 
 function Panel(p: {
@@ -147,7 +147,7 @@ function Panel(p: {
   /** While the pane covers the screen, Tab wraps inside it rather than leaving for the document. */
   function wrap(event: React.KeyboardEvent<HTMLElement>): void {
     if (!takesFocus || event.key !== "Tab") return;
-    const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.offsetParent !== null);
+    const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.checkVisibility({ visibilityProperty: true }));
     const first = focusable[0];
     const last = focusable.at(-1);
     if (first === undefined || last === undefined) return;

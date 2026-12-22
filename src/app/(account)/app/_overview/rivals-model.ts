@@ -1,7 +1,7 @@
 // SPEC §4 *Competitors tab* (plate O5) — the twelve main searches, the site's
 // place beside each tracked competitor's, and who is on the first page, from
-// the stored weekly report. Pure: facts in, model out; `rivals-store.ts` and
-// `rivals-fixture.ts` read the facts.
+// the stored weekly report. Pure: facts in, model out; `rivals-store.ts`
+// reads the facts.
 import { namedCount, type AiAnswers } from "@/lib/measure/results";
 
 /** One site on the first-page count: a tracked competitor, or the customer. */

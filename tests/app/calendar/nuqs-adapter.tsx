@@ -15,7 +15,7 @@
 import React from "react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { weekOf, type MonthModel, type WeekModel } from "@/app/(account)/app/calendar/month";
-import { FIXTURE_PLAN_HEAD } from "@/app/(account)/app/calendar/fixture";
+import { FIXTURE_PLAN_HEAD } from "./facts";
 import { addDays, weekdayIndex } from "@/app/(account)/app/calendar/dates";
 import { weekScreen, type WeekScreen } from "@/app/(account)/app/calendar/week-screen";
 

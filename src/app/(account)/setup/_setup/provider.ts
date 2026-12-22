@@ -14,12 +14,6 @@
 // file asks for the account and nothing more, and answers §4.3's refusal
 // only for the one case that is really a refusal: no session at all.
 //
-// **No fixture branch here, deliberately.** The `/app` surfaces keep one
-// for the reserved `example.com` account; setup cannot key on a domain,
-// because the domain is the thing being set. #133 made the store live for
-// every founder and this follows it: the fixture stays for the suites that
-// drive `assembleSetup` and `completeSetup` directly.
-//
 // `React.cache` is what makes it one read per request even though the page
 // and the form each ask.
 import { cache } from "react";
@@ -254,10 +248,6 @@ export const readPassProgress = cache(async function readPassProgress(): Promise
  * exist and throw on the first submit, and a session behind a fixture
  * store would record a real founder's three answers nowhere. Nothing in
  * `submit.ts` changed for either.
- *
- * `fixtureSetupStore()` stays where it is — it is what `submit.test.ts`
- * and the route suite drive `completeSetup` with, and a store that never
- * ships is not a stand-in for one that does.
  */
 export function setupStore(): SetupStore {
   return liveSetupStore();

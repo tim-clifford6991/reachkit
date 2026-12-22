@@ -1,7 +1,7 @@
 // BUILD §4.6, §8, §9 — one draft, read for the account that owns it.
 //
 // The other half of `provider.ts`: the `drafts` row behind the draft view,
-// for a real signed-in account rather than the reserved fixture one. It
+// for the signed-in account. It
 // reads and never writes — every state change on this screen goes through
 // `publishing-actions.ts` to §9's one mover.
 //
