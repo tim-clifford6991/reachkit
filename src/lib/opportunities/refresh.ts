@@ -13,7 +13,9 @@ import { googleRead, readingOf, type PageReading } from "@/lib/measure/page-read
 import type { Candidate } from "./derive/candidate";
 import { pastRefreshFloor } from "./derive/known";
 import { persist } from "./derive/persist";
-import { COLUMNS, opportunityStore, readOpportunity, untyped, type OpportunityRow } from "./store";
+import { untyped } from "./client";
+import { COLUMNS, readOpportunity, type OpportunityRow } from "./row";
+import { opportunityStore } from "./store";
 import { FAMILY_OF, isOwnRefresh, isRetarget, type Evidence, type Opportunity, type RefreshCause } from "./types";
 export { addressKey };
 

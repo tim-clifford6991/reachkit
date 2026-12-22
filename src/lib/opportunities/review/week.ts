@@ -1,7 +1,8 @@
 // The owner's review of a site's week (`/app/review`): committed rows and the rows left out, as the golden plans print. Pure.
 import type { PageReading } from "@/lib/measure/page-reading";
 import { contentTypeOf, type ContentType } from "../content-type";
-import { readOpportunity, type OpportunityRow, type PlanEntry } from "../store";
+import type { PlanEntry } from "../port";
+import { readOpportunity, type OpportunityRow } from "../row";
 import type { PlanReason } from "../types";
 import type { Label } from "../verdicts/types";
 import { verdict } from "../verdicts/verdict";

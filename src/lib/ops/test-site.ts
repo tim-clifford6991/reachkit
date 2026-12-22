@@ -54,7 +54,7 @@ export async function addTestSite(body: z.infer<typeof SiteBody>, now: Date, sen
   if (await dayRefused(NO_SITE, now, RUN_MAX_C.first)) return { status: 429, body: { error: "spend_ceiling" } };
 
   const store = accountStore(), email = aliasOf(domain);
-  const added = await store.insertAccount({ email, checkoutSessionId: null, facts: null });
+  const added = await store.insertAccount({ email, checkoutSessionId: null, stripeCustomerId: null });
   const prior = added.ok || added.conflict === undefined ? null : await store.accountByEmail(email);
   const userId = added.ok ? added.id : prior?.ok === true ? prior.account?.id : undefined;
   if (userId === undefined) return { status: 503, body: { error: "unavailable" } };

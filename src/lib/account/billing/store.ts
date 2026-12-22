@@ -8,9 +8,8 @@
 //
 // **Nothing here throws.** Every method says what it did or says it could
 // not. A store that cannot be read is a different fact from a store that
-// holds nothing, and the two failure directions this module needs —
-// `hostedServingState` fails *closed* on deletion and *open* on retention —
-// are only expressible if "we could not tell" survives as its own answer.
+// holds nothing, and callers can only tell the two
+// apart if "we could not tell" survives as its own answer.
 //
 // It reads through `dbAdmin()` throughout. A tombstoned row is hidden from
 // `db()` by BP-002's policy (ADR-051 point 3), and the one question this

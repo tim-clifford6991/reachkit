@@ -52,7 +52,7 @@ async function openAccount(email: string, patch: Record<string, unknown> = {}) {
   await store.insertAccount({
     email,
     checkoutSessionId: `cs_${email}`,
-    facts: { stripe_customer_id: "cus_x", billing_country: null, vat_number: null },
+    stripeCustomerId: "cus_x",
   });
   const index = accounts.users.length - 1;
   const existing = accounts.users[index];

@@ -34,8 +34,6 @@ function account(patch: Record<string, unknown> = {}) {
     first_signed_in_at: null,
     sign_in_chased_at: null,
     stripe_customer_id: "cus_one",
-    billing_country: "IE",
-    vat_number: null,
     created_at: CHARGED.toISOString(),
     ...patch,
   });

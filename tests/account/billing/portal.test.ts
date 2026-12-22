@@ -169,9 +169,8 @@ describe("REQ-097 c6 — the surface cannot be produced", () => {
 
 describe("REQ-097 c1 — the portal is the only surface, and the product offers no field for any of the five", () => {
   it("no function under src/lib/account takes a card, billing address, VAT number or invoice parameter", () => {
-    // The half `PORTAL_FEATURES` cannot assert. Checkout *records* the VAT
-    // number the vendor's own form collected (REQ-022 c5/c6) and is named
-    // here as the one file that may; a second one is a failure.
+    // The half `PORTAL_FEATURES` cannot assert. Any file besides
+    // the portal's own configuration is a failure.
     const offenders: string[] = [];
     // A card, a billing address or an invoice, as an identifier a caller
     // could pass. Comments are stripped first: a file that *explains* the
@@ -194,19 +193,9 @@ describe("REQ-097 c1 — the portal is the only surface, and the product offers 
       if (VAT.test(source)) offenders.push(`${relative}: VAT`);
     }
 
-    // Four files name a VAT identifier, and not one of them is a field the
-    // product renders. `record.ts` reads back what Stripe's own checkout
-    // collected, `provision.ts` carries that value to the insert and
-    // `store.ts` writes the column (REQ-022 c5, c6) — a record of what the
-    // vendor's form captured, which is what §13's tax ruling requires exist.
-    // `portal.ts` names `tax_id` inside `PORTAL_FEATURES`, which is the
-    // capability being *delegated* to Stripe and the opposite of a field
-    // here. A fifth is a failure.
+    // `portal.ts` names `tax_id` in `PORTAL_FEATURES`: the capability delegated to Stripe, not a field here.
     expect(offenders.sort()).toEqual([
       "lib/account/billing/portal.ts: VAT",
-      "lib/account/checkout/record.ts: VAT",
-      "lib/account/provisioning/provision.ts: VAT",
-      "lib/account/store.ts: VAT",
     ]);
   });
 

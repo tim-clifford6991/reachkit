@@ -60,14 +60,14 @@ export interface ProvisionResult {
 }
 
 export async function provisionFromPayment(sessionId: string): Promise<ProvisionResult> {
-  // 1. The facts the session collected, recorded before anything is
+  // 1. The facts the session collected, read before anything is
   //    created. A session that did not complete stops here and opens
   //    nothing (REQ-024 c2).
   const recorded = await recordCheckoutFacts(sessionId);
   if (!recorded.ok) {
     const refused = recorded.reason === "session_incomplete_facts" ? "vendor" : recorded.reason;
     logProvision({ sessionId, outcome: refused });
-    const retry = recorded.reason === "store" || (recorded.reason === "vendor" && recorded.transient === true);
+    const retry = recorded.reason === "vendor" && recorded.transient === true;
     return { userId: null, siteId: null, created: false, refused, retry };
   }
   const facts = recorded.facts;
@@ -88,15 +88,16 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
   //    mints a link for a known address and so kills the one already sent.
   const store = accountStore();
   const seen = await store.accountByCheckoutSession(sessionId);
-  if (seen.ok && seen.account !== null) return replayOf(sessionId, seen.account, facts);
+  // An unread row may be a replay, whose sent link the insert would end.
+  if (!seen.ok) {
+    logProvision({ sessionId, outcome: "store" });
+    return { userId: null, siteId: null, created: false, refused: "store", retry: true };
+  }
+  if (seen.account !== null) return replayOf(sessionId, seen.account, facts);
   const inserted = await store.insertAccount({
     email: facts.email,
     checkoutSessionId: sessionId,
-    facts: {
-      stripe_customer_id: facts.stripeCustomerId,
-      billing_country: facts.billingCountry,
-      vat_number: facts.vatNumber,
-    },
+    stripeCustomerId: facts.stripeCustomerId,
   });
 
   if (!inserted.ok && inserted.conflict === "checkout_session_id") {

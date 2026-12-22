@@ -24,7 +24,7 @@ export type SignInLinkIssuer = (a: {
 }) => Promise<string | null>;
 
 const identityIssuer: SignInLinkIssuer = async (a) => {
-  // Lazy: this module rides `src/jobs/engine.ts`'s static imports, and identity pulls Supabase Auth.
+  // Lazy: this module rides `src/jobs/account-maintenance.ts`'s static imports, and identity pulls Supabase Auth.
   const { signInLinkTo } = await import("@/lib/account/identity/links");
   return signInLinkTo({ userId: a.userId, to: a.email, landsOn: a.landsOn, reuseMin: MAILED_LINK_REUSE_MIN });
 };

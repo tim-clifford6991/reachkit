@@ -377,20 +377,21 @@ export function readingOf(value: unknown): PageReading | null {
 }
 
 /** The answer engines whose answer to the page's own question linked its
- *  address; `null` where the report asked no question for the page. */
+ *  address; `null` where no engine was read for the page's question. */
 export function linkedByIn(report: Pick<PlaceReport, "pageQuestions"> | null, publicationId: string, liveUrl: string): string[] | null {
   const rows = (report?.pageQuestions?.rows ?? []).filter((row) => row.publicationId === publicationId);
-  if (rows.length === 0) return null;
   const page = addressOf(liveUrl);
+  let read = false;
   const engines = new Set<string>();
   for (const row of rows) {
     const cells = row.engines.length === 0 ? [{ engine: "ai_overview", cell: row.cell }] : row.engines;
     for (const { engine, cell } of cells) {
+      if (cell.kind !== "unmeasured") read = true;
       const urls = cell.kind === "answered" ? (cell.ownUrls ?? []) : [];
       if (urls.some((url) => addressOf(url) === page)) engines.add(engine);
     }
   }
-  return [...engines];
+  return read ? [...engines] : null;
 }
 
 /** The other searches the page holds a row on, best place first. */

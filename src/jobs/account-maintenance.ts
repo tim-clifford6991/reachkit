@@ -10,28 +10,10 @@
 // **What makes a second delivery harmless.** Each obligation asks what is due and hands it off inside one step, and at
 // most one step of this job runs at a time, so a second tick asks after the first has stamped its row. A step that is
 // retried asks again and finds only what is still due.
-import {
-  accountsDueCancellation,
-  accountsDueForPurge,
-  noticeCancellation,
-  backstopProvision,
-  chaseSignIn,
-  finishScanLeftRunning,
-  destinationsDueHealth,
-  noticeHostingEnd,
-  paymentsAwaitingSignIn,
-  paymentsWithoutAccounts,
-  purgeAccount,
-  refreshDestinationHealth,
-  remindSetup,
-  scansLeftRunning,
-  sitesDueHostingEndNotice,
-  sitesDueSetupReminder,
-  type EngineResult,
-} from "@/jobs/engine";
+import { sendSetupReminder, sitesDueSetupReminder } from "@/lib/mail/setup/reminders";
 import { fanOut, settle } from "./fan-out";
 import { CRONS } from "./schedule";
-import type { JobDefinition, JobInput, Outcome } from "./types";
+import type { EngineResult, JobDefinition, JobInput, Outcome } from "./types";
 
 /** A query and the hand-off that owns its rule. */
 export interface Obligation {
@@ -45,6 +27,106 @@ export interface Obligation {
   readonly after?: Date;
 }
 
+// Each call imports its module when it is made: a static import would put a database client in every graph this file is in.
+
+async function paymentsAwaitingSignIn(): Promise<readonly string[]> {
+  const { paymentsAwaitingSignIn: due } = await import("@/lib/account/provisioning/due-work");
+  return due(new Date());
+}
+
+/** The answers that leave nothing owed; any other is a mail that failed and is tried again until its tries are used (SPEC §8). */
+const NOTHING_OWED: ReadonlySet<string> = new Set(["no_account", "already_chased", "signed_in", "not_due", "not-due", "live", "cancelled", "suppressed", "stopped"]);
+
+export const mailResult = (mail: string, because: string): EngineResult => (NOTHING_OWED.has(because) ? { done: true } : { degraded: `${mail}:${because}` });
+
+async function chaseSignIn(paymentId: string): Promise<EngineResult> {
+  const { chaseSignIn: chase } = await import("@/lib/account/provisioning/chase");
+  const outcome = await chase(paymentId);
+  return outcome.chased ? { done: true } : mailResult("chase", outcome.because);
+}
+
+async function paymentsWithoutAccounts(): Promise<readonly string[]> {
+  const { paymentsWithoutAccounts: due } = await import("@/lib/account/provisioning/due-work");
+  return due(new Date());
+}
+
+async function backstopProvision(paymentId: string): Promise<EngineResult> {
+  const { backstopProvision: backstop } = await import("@/lib/account/provisioning/backstop");
+  const outcome = await backstop(paymentId);
+  return outcome.provisioned ? { done: true } : { degraded: `backstop:${outcome.because}` };
+}
+
+async function sitesDueHostingEndNotice(): Promise<readonly string[]> {
+  const { sitesDueHostingEndNotice: due } = await import("@/lib/account/billing");
+  return due(new Date());
+}
+
+async function noticeHostingEnd(siteId: string): Promise<EngineResult> {
+  const { sendHostingEndNotice } = await import("@/lib/account/billing");
+  const outcome = await sendHostingEndNotice(siteId);
+  return outcome.sent ? { done: true } : mailResult("hosting-end", outcome.because);
+}
+
+async function accountsDueForPurge(): Promise<readonly string[]> {
+  const { accountsDueForPurge: due } = await import("@/lib/account/lifecycle");
+  return due(new Date());
+}
+
+async function purgeAccount(accountId: string): Promise<EngineResult> {
+  const { purgeAccount: purge } = await import("@/lib/account/lifecycle");
+  // A purge that cannot clear a row throws, and the tick lets it: it means
+  // data promised gone at thirty days is still present, which is not a
+  // degraded run to record and carry on from.
+  await purge(accountId);
+  return { done: true };
+}
+
+async function remindSetup(siteId: string): Promise<EngineResult> {
+  const outcome = await sendSetupReminder(siteId);
+  return outcome.sent ? { done: true } : mailResult("setup-reminder", outcome.reason);
+}
+
+/** Every free or weekly scan left `running` past the bound its pass ends
+ *  within. */
+export async function scansLeftRunning(): Promise<readonly string[]> {
+  const { scansLeftRunning: due } = await import("@/lib/scan/stuck");
+  return due(new Date());
+}
+
+/** Finishes one of them. Never a degradation: a row the sweep found and
+ *  finished is the sweep doing its whole job, and a row that finished
+ *  itself between the query and the write is the guard doing its — the
+ *  module's own log line records which of the two it was. */
+export async function finishScanLeftRunning(scanId: string): Promise<EngineResult> {
+  const { finishScanLeftRunning: finish } = await import("@/lib/scan/stuck");
+  await finish(scanId);
+  return { done: true };
+}
+
+async function accountsDueCancellation(): Promise<readonly string[]> {
+  const { accountsDueCancellation: due } = await import("@/lib/mail/retention");
+  return due();
+}
+
+async function noticeCancellation(userId: string): Promise<EngineResult> {
+  const { sendCancellation } = await import("@/lib/mail/retention");
+  const outcome = await sendCancellation(userId);
+  return outcome.sent ? { done: true } : mailResult(outcome.kind, outcome.reason);
+}
+
+async function destinationsDueHealth(): Promise<readonly string[]> {
+  const { destinationsDueHealth: due } = await import("@/lib/publish/destinations/health");
+  return due(new Date());
+}
+
+async function refreshDestinationHealth(destinationId: string): Promise<EngineResult> {
+  const { checkHealth } = await import("@/lib/publish/destinations/health");
+  // Whatever state it finds is an answer and is recorded; a broken
+  // destination is the founder's to fix, not a degraded tick.
+  await checkHealth(destinationId);
+  return { done: true };
+}
+
 const OBLIGATIONS: readonly Obligation[] = Object.freeze([
   { name: "sign-in-chase", due: paymentsAwaitingSignIn, handOff: chaseSignIn },
   { name: "provision", due: paymentsWithoutAccounts, handOff: backstopProvision },
@@ -55,7 +137,7 @@ const OBLIGATIONS: readonly Obligation[] = Object.freeze([
   // what makes "stopped at send time" true by construction: a founder who
   // finishes at hour 71 is simply not returned by the query at hour 72,
   // and there is no queue entry anywhere to cancel.
-  { name: "setup-reminder", due: sitesDueSetupReminder, handOff: remindSetup },
+  { name: "setup-reminder", due: () => sitesDueSetupReminder(), handOff: remindSetup },
   // §6.4's in-flight bound, kept honest. A free pass runs
   // inside the request that started it, and an invocation the platform
   // froze at its own ceiling leaves the claimed row `running` — which is

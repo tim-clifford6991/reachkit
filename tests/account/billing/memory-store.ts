@@ -5,10 +5,7 @@
 // query builder. The shape mirrors `tests/account/memory-store.ts`'s, which
 // the payment suites drive, for the same reason it exists at all.
 //
-// **Every failure direction is a switch, not a mock.** `hostedServingState`
-// fails closed on deletion and open on retention (BP-060's NFR budget), and
-// those two arms are only reachable if "the store could not answer" is a
-// state a test can put the store into.
+// **Every failure direction is a switch, not a mock**: a test can put the store into "could not answer".
 import type {
   BillingRow,
   BillingStore,
