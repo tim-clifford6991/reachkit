@@ -6,6 +6,7 @@
 // call or model call happens on render. It declares no `Surface`: the shell's layout owns the screen root.
 import type React from "react";
 import type { Metadata } from "next";
+import { ANSWER_RATE_WEEKS } from "@/lib/config/constants";
 import { copy } from "@/lib/presentation/copy";
 import { formatShortDay } from "../../_shell/format";
 import { readLastPass, readZone } from "../../_shell/provider";
@@ -13,7 +14,7 @@ import { readRivals } from "../../_overview/rivals-provider";
 import { readPlanned } from "../../_overview/google-pages";
 import { formatCount } from "../../_overview/present";
 import { namedOf, type RivalsModel } from "../../_overview/rivals-model";
-import { AI_WINDOW_WEEKS, type AiAnswers } from "@/lib/measure/results";
+import type { AiAnswers } from "@/lib/measure/results";
 import { RivalTable } from "../../_overview/RivalTable";
 import { loadShowAll, OVERVIEW } from "../../_overview/frame";
 import { TabHead } from "../../_overview/TabHead";
@@ -29,7 +30,7 @@ function aiLine(model: RivalsModel, answers: AiAnswers | null): string | null {
   if (named.of === 0) return null;
   const counts = [...named.rivals.map((row) => ({ name: row.domain, n: row.count })), { name: copy("overview.rivals.you"), n: named.you.count }].sort((a, b) => b.n - a.n);
   const list = counts.map((row) => `${row.name} ${formatCount(row.n)}`).join(" · ");
-  return copy("overview.rivals.ai", { w: formatCount(AI_WINDOW_WEEKS), list, m: formatCount(named.of) });
+  return copy("overview.rivals.ai", { w: formatCount(ANSWER_RATE_WEEKS), list, m: formatCount(named.of) });
 }
 
 export default async function RivalsTabPage(p: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<React.JSX.Element> {
