@@ -5,7 +5,8 @@ import { liveQuestion, oneHead, oneQuestion, queryKey, shownFor } from "./cluste
 import { orderRanked, rankingOf, type RankLoad, type Rejection } from "./rank/open";
 import { hotResearch, timelyFirst } from "@/lib/hot/timely";
 import { addDays } from "@/lib/scan/weekly/week";
-import { readOpportunity, type PlanEntry } from "./store";
+import type { PlanEntry } from "./port";
+import { readOpportunity } from "./row";
 import { PLAN_WRITE_AS, type Opportunity, type Ranked } from "./types";
 
 export interface ChooseInput extends RankLoad {

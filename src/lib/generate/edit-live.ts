@@ -62,7 +62,7 @@ export async function startLiveEdit(a: LiveEdit): Promise<LiveEditOutcome> {
     a.description === (typeof meta.description === "string" ? meta.description : "");
   if (unchanged) return { ok: true, changed: false };
 
-  const { opportunityStore, readOpportunity } = await import("@/lib/opportunities/store");
+  const [{ opportunityStore }, { readOpportunity }] = await Promise.all([import("@/lib/opportunities/store"), import("@/lib/opportunities/row")]);
   const opportunities = opportunityStore();
   const own = await opportunities.byId(live.opportunity_id);
   if (own === null) return { ok: false, refused: "not_editable" };

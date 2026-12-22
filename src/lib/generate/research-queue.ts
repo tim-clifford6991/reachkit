@@ -14,7 +14,7 @@ import { siteLocale } from "@/lib/locale/site";
 import { isListingAddress, isMarketplaceHost, isOwnDomain, isPlatformDomain, googleWrapper, registrableDomain } from "@/lib/market/rivals/domains";
 import { stemKey } from "@/lib/market/questions/select";
 import { opportunityById } from "@/lib/opportunities";
-import type { OpportunityRow } from "@/lib/opportunities/store";
+import type { OpportunityRow } from "@/lib/opportunities/row";
 import { contentTypeOf, type WrittenType } from "@/lib/opportunities/content-type";
 import { ASSET_KIND_OF, type Opportunity, type PlanWriteAs } from "@/lib/opportunities/types";
 import type { Locale } from "@/lib/locale/locales";

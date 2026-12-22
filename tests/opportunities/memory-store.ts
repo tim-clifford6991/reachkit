@@ -13,17 +13,12 @@
 import "./env";
 import type { KnownPage } from "@/lib/known-content/types";
 import { linkBackOf } from "@/lib/opportunities/types";
-import type {
-  DraftedPage,
-  InsertOutcome,
-  OpportunityInsert,
-  OpportunityRow,
-  OpportunityStore,
-} from "../../src/lib/opportunities/store";
+import type { DraftedPage, InsertOutcome, OpportunityStore } from "../../src/lib/opportunities/port";
+import type { OpportunityInsert, OpportunityRow } from "../../src/lib/opportunities/row";
 import type { MarketConclusion } from "../../src/lib/market/infer/types";
 import type { Profile } from "../../src/lib/market/questions/profile";
 import type { HostedOwnPages } from "../../src/lib/publish/destinations/hosted/own-page";
-import { dismissedSearchesOf } from "../../src/lib/opportunities/store";
+import { dismissedSearchesOf } from "../../src/lib/opportunities/row";
 import { topTensOf } from "../../src/lib/opportunities/cluster";
 import type { AskedBeside } from "../../src/lib/opportunities/derive/topics";
 import type { OwnLivePage } from "../../src/lib/opportunities/refresh";
@@ -397,10 +392,6 @@ export function memoryStore(state: MemoryState): OpportunityStore {
 
     async topTenRows() {
       return new Map();
-    },
-
-    async trackedPrompts() {
-      return [];
     },
 
     async setVolume(opportunityId, volume, evidence) {
