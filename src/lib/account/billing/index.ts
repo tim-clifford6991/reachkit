@@ -20,6 +20,7 @@
 // other one. Nothing in `src/` outside the tests imports either —
 // `tests/account/billing/single-gate.test.ts` is what holds that true.
 export { accessCause, hasActiveAccess, sitesWithActiveAccess, type AccessCause } from "./gate";
+export { accessEndedAt, type AccessAccount } from "./status";
 export { hostedServingState, servingStateOf, type HostedServingState } from "./hosted-serving";
 export {
   billingSummary,

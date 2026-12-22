@@ -19,7 +19,9 @@ const { HOSTED_RETENTION_DAYS, HOSTING_END_REMINDER_DAYS } = await import(
 );
 const { sendHostingEndNotice } = await import("@/lib/account/billing");
 const { winbackDue } = await import("@/lib/mail/retention/rules");
-const { memoryBillingStore, newMemoryBilling, site } = await import("./memory-store");
+const { hasActiveAccess } = await import("@/lib/account/billing");
+const { hasEnded } = await import("@/lib/account/billing/status");
+const { account: user, memoryBillingStore, newMemoryBilling, site } = await import("./memory-store");
 
 let state = newMemoryBilling();
 const NOW = new Date("2026-09-06T12:00:00.000Z");
@@ -208,9 +210,41 @@ describe("the owner's own account never lapses", () => {
       }
       const account = {
         id: "u1", email: owner_email, paidThrough: ended, cancelledAt: ended, deletedAt: null,
+        access: user({ id: "u1", email: owner_email, plan_status: "canceled", paid_through: ended.toISOString() }),
         cancellationMailedAt: ended, winbackSentAt: null,
       };
       expect(winbackDue({ account, now: NOW }), owner_email).toBe(due);
     }
+  });
+});
+
+describe("access has ended is one rule for the gate, the plan's state, the hosting notice and the win-back", () => {
+  // A past-due account is unpaid, but Stripe still charges it: no notice goes and nothing may replace its subscription.
+  it.each([
+    ["canceled, term over", { plan_status: "canceled", cancelled_at: "x" }, -40, { gate: false, over: true, notice: true, winback: true }],
+    ["canceled, paid month left", { plan_status: "canceled", cancelled_at: "x" }, 1, { gate: true, over: false, notice: false, winback: false }],
+    ["past due", { plan_status: "past_due" }, -40, { gate: false, over: false, notice: false, winback: false }],
+    ["past due, cancelled", { plan_status: "past_due", cancelled_at: "x" }, -40, { gate: false, over: false, notice: false, winback: true }],
+    ["active, still collecting", {}, -6, { gate: true, over: false, notice: false, winback: false }],
+    ["active, not collected in time", {}, -7, { gate: false, over: false, notice: true, winback: false }],
+    ["active, cancelled, day passed", { cancelled_at: "x" }, -1, { gate: false, over: false, notice: true, winback: false }],
+    ["owner", { plan_status: "canceled", cancelled_at: "x", email: "Owner@Example.com" }, -40, { gate: true, over: false, notice: false, winback: false }],
+  ] as const)("%s", async (_name, facts, through, expected) => {
+    vi.useFakeTimers({ now: NOW });
+    const cancelled = "cancelled_at" in facts ? days(-41) : null;
+    const row = user({ id: "u1", ...facts, cancelled_at: cancelled?.toISOString() ?? null, paid_through: days(through).toISOString() });
+    state.users.push(row);
+    state.sites.push(site({ id: "s1", user_id: "u1" }));
+    const account = {
+      id: "u1", email: row.email, access: row, paidThrough: days(through), cancelledAt: cancelled, deletedAt: null,
+      cancellationMailedAt: cancelled, winbackSentAt: null,
+    };
+    expect({
+      gate: await hasActiveAccess("s1"),
+      over: hasEnded(row, NOW),
+      notice: (await hostingEndNoticesDue(NOW)).length > 0,
+      winback: winbackDue({ account, now: NOW }),
+    }).toEqual(expected);
+    vi.useRealTimers();
   });
 });

@@ -17,11 +17,9 @@
 // module must still answer about a deleted account is whether to keep
 // serving its pages — a question a policy that hid the row would answer
 // wrong by hiding it.
-import { subDays } from "date-fns";
-import { RENEWAL_COLLECT_DAYS } from "@/lib/config/constants";
-import { env } from "@/lib/config/env";
 import { dbAdmin } from "@/lib/db";
 import { SITE_PASS_TIERS } from "@/lib/scan/report";
+import { accessEndedAt, type AccessAccount } from "./status";
 
 /** The `users` row, as billing reads it. Narrow on purpose: a column not
  *  named here cannot be read by accident. `plan_status` is on the list
@@ -68,6 +66,9 @@ export interface HostingRow {
   readonly owner_deleted_at: string | null;
   readonly owner_email: string;
   readonly owner_paid_through: string;
+  readonly owner_plan_status: string;
+  readonly owner_cancelled_at: string | null;
+  readonly owner_stripe_subscription_id: string | null;
   /** Whether this site has a hosted destination — the `destinations` row of
    *  kind `hosted` (§10). Everything in this module about the end of
    *  hosting is about sites that have one: a customer publishing only to
@@ -91,9 +92,8 @@ export interface PeriodPageRow {
 export type HostingNotice = "access_ended" | "seven_days";
 
 export interface BillingStore {
-  /** How many sites' accounts are paid through past `at`, have a renewal Stripe is still collecting, or are the owner's own, of `siteId` alone
-   *  where given: the access gate's one comparison, for one site or for the
-   *  day's spend ceiling. */
+  /** How many sites' accounts have access at `at` (`accessEndedAt`), of `siteId` alone where given: for one site or for
+   *  the day's spend ceiling. */
   payingSiteCount(at: Date, siteId?: string): Promise<{ ok: true; count: number } | { ok: false }>;
 
   account(userId: string): Promise<{ ok: true; account: BillingRow | null } | { ok: false }>;
@@ -126,10 +126,9 @@ export interface BillingStore {
    *  pages at all". */
   hostingForAccount(userId: string): Promise<{ ok: true; sites: readonly HostingRow[] } | { ok: false }>;
 
-  /** Sites whose owner's access has ended and whose first notice has not
-   *  gone (REQ-076 c11). A
-   *  renewal Stripe is still collecting, or retrying (`past_due`), has not ended. */
-  sitesWithEndedAccess(now: Date): Promise<{ ok: true; sites: readonly HostingRow[] } | { ok: false }>;
+  /** Sites whose first notice has not gone and whose paid-through day has passed. `hosting-end.ts` decides
+   *  which of them have ended. */
+  sitesPastPaidThrough(now: Date): Promise<{ ok: true; sites: readonly HostingRow[] } | { ok: false }>;
 
   /** Sites whose serving stops on or before `before`: the reminder's window. */
   sitesServingEndingBy(before: Date): Promise<{ ok: true; sites: readonly HostingRow[] } | { ok: false }>;
@@ -162,12 +161,11 @@ export interface BillingStore {
 interface QueryResult<T> {
   data: T[] | null;
   error: { message: string; code?: string } | null;
-  count?: number | null;
 }
 
 interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string, options?: { count: "exact"; head: true }): MinimalQueryBuilder<T>;
-  or(filters: string, options: { referencedTable: string }): MinimalQueryBuilder<T>;
+  select(columns: string): MinimalQueryBuilder<T>;
+  range(from: number, to: number): MinimalQueryBuilder<T>;
   update(patch: object): MinimalQueryBuilder<T>;
   eq(column: string, value: string): MinimalQueryBuilder<T>;
   is(column: string, value: null): MinimalQueryBuilder<T>;
@@ -205,7 +203,8 @@ const BILLING_COLUMNS =
  *  flattened by `toHostingRow` so no caller below meets the nesting. */
 const HOSTING_COLUMNS =
   "id, user_id, hosted_serving_ends_at, hosting_end_notice_at, " +
-  "hosting_end_reminder_at, timezone, users!inner(deleted_at, email, paid_through), " +
+  "hosting_end_reminder_at, timezone, " +
+  "users!inner(deleted_at, email, paid_through, plan_status, cancelled_at, stripe_subscription_id), " +
   // A left join, deliberately: a site with no destination at all must still
   // come back, as a site with no hosted pages. An `!inner` here would drop
   // it from every query in this module.
@@ -218,7 +217,7 @@ interface HostingJoinRow {
   hosting_end_notice_at: string | null;
   hosting_end_reminder_at: string | null;
   timezone: string | null;
-  users: { deleted_at: string | null; email: string; paid_through: string };
+  users: AccessAccount;
   destinations: { kind: string }[] | null;
 }
 
@@ -233,6 +232,9 @@ function toHostingRow(row: HostingJoinRow): HostingRow {
     owner_deleted_at: row.users.deleted_at,
     owner_email: row.users.email,
     owner_paid_through: row.users.paid_through,
+    owner_plan_status: row.users.plan_status,
+    owner_cancelled_at: row.users.cancelled_at,
+    owner_stripe_subscription_id: row.users.stripe_subscription_id,
     hasHostedPages: (row.destinations ?? []).some((d) => d.kind === "hosted"),
   };
 }
@@ -247,8 +249,8 @@ const NOTICE_COLUMN: Readonly<Record<HostingNotice, string>> = Object.freeze({
   seven_days: "hosting_end_reminder_at",
 });
 
-/** A running plan paid to later than this is a renewal Stripe has not collected yet, not a lapse. */
-const collectingSince = (at: Date): string => subDays(at, RENEWAL_COLLECT_DAYS).toISOString();
+/** PostgREST answers at most this many rows, so the day's count is read page by page. */
+const PAGE = 1000;
 
 export function supabaseBillingStore(): BillingStore {
   async function oneAccount(
@@ -266,21 +268,19 @@ export function supabaseBillingStore(): BillingStore {
 
   return {
     async payingSiteCount(at, siteId) {
-      // No account or no date is excluded by the inner join and `gt`, so the gate fails closed; an outstanding invoice is `past_due`.
-      // The owner's own account needs no payment until it is deleted; `_` is escaped because `ilike` reads it as any character.
-      const owners = env.OWNER_EMAILS.map((email) => `email.ilike."${email.replaceAll("_", "\\\\_")}"`).join(",");
-      const paying = untyped()
-        .from("sites")
-        .select("id, users!inner(paid_through, plan_status)", { count: "exact", head: true })
-        .or(
-          `and(paid_through.gt.${at.toISOString()},plan_status.neq.past_due),` +
-            `and(paid_through.gt.${collectingSince(at)},plan_status.eq.active,cancelled_at.is.null,stripe_subscription_id.not.is.null),` +
-            `and(deleted_at.is.null,or(${owners}))`,
-          { referencedTable: "users" }
-        );
-      const { count, error } = await (siteId === undefined ? paying : paying.eq("id", siteId));
-      if (error || typeof count !== "number") return { ok: false };
-      return { ok: true, count };
+      // A site with no account is excluded by the inner join, so the gate fails closed.
+      let count = 0;
+      for (let from = 0; ; from += PAGE) {
+        const sites = untyped()
+          .from<{ users: AccessAccount }>("sites")
+          .select("id, users!inner(email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at)");
+        const { data, error } = await (siteId === undefined ? sites : sites.eq("id", siteId))
+          .order("id", { ascending: true })
+          .range(from, from + PAGE - 1);
+        if (error || data === null) return { ok: false };
+        count += data.filter((site) => accessEndedAt(site.users, at) === null).length;
+        if (data.length < PAGE) return { ok: true, count };
+      }
     },
 
     account: (userId) => oneAccount("id", userId),
@@ -328,16 +328,12 @@ export function supabaseBillingStore(): BillingStore {
       return { ok: true, sites: (data ?? []).map(toHostingRow) };
     },
 
-    async sitesWithEndedAccess(now) {
+    async sitesPastPaidThrough(now) {
       const { data, error } = await untyped()
         .from<HostingJoinRow>("sites")
         .select(HOSTING_COLUMNS)
         .is("hosting_end_notice_at", null)
-        .or(
-          `and(plan_status.eq.canceled,paid_through.lte.${now.toISOString()}),` +
-            `and(plan_status.eq.active,paid_through.lte.${collectingSince(now)})`,
-          { referencedTable: "users" }
-        );
+        .lte("users.paid_through", now.toISOString());
       if (error) return { ok: false };
       return { ok: true, sites: (data ?? []).map(toHostingRow) };
     },
