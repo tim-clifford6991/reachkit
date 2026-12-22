@@ -70,9 +70,9 @@ export const MAIL_COPY = Object.freeze({
 
   // The message that closes the request when no page is coming (c7), one
   // line per cause.
-  "mail.firstPageUnavailable.subject": "About your free page",
+  "mail.firstPageUnavailable.subject": "No page for {domain} this time",
   "mail.firstPageUnavailable.preheader": "Your report is ready, and your pages start when you do.",
-  "mail.firstPageUnavailable.no-page-to-write": "This scan found no page worth writing for free. Once you start, we research your market in depth.",
+  "mail.firstPageUnavailable.no-page-to-write": "We had too little to write your free page from. Once you start, we research your market in depth.",
   "mail.firstPageUnavailable.writing-failed": "We couldn’t write your page this time. Once you start, we plan your first week from a deeper look.",
   "mail.firstPageUnavailable.writing-refused": "Your page failed our own checks, so we didn’t send it. No page goes live without passing them.",
   "mail.firstPageUnavailable.delivery-failed": "We couldn’t get your page to you in time. Your free report stays online.",
@@ -453,9 +453,16 @@ export const MAIL_COPY = Object.freeze({
   // it on the number, not on the domain alone (6a names the number).
   "mail.report.subject": "{domain}: Visibility Score {score}, {band}",
   "mail.report.subject.unmeasured": "{domain}: your free report",
-  "mail.report.preheader": "Who gets your buyers, and the searches you’re missing.",
+  "mail.report.preheader": "You’re on Google’s first page for {top10} of {searches} searches.",
+  "mail.report.preheader.page": "You’re on Google’s first page for {top10} of {searches} searches. Your free page follows in minutes.",
+  "mail.report.google": "We checked {searches} searches your buyers make. You are on Google’s first page for {top10} of them.",
+  "mail.report.links": "Google’s AI answers link {competitor} {links} times, and you {ownLinks} times.",
+  "mail.report.links.once": "Google’s AI answers link {competitor} {links} times, and you once.",
+  "mail.report.missing": "No page of yours answers these:",
+  "mail.report.missing.one": "No page of yours answers this:",
+  "mail.report.missing.row": "{search} · {volume} searches a month",
+  "mail.report.page": "Your free page for “{search}” follows in a few minutes.",
   "mail.report.action": "Open My Report",
-  "mail.report.next": "Your free first page follows in its own email. We write the rest, every week.",
 
   // The headings S20 gives these kinds; a page's own title travels in its frame.
   "mail.magicLink.heading": "Sign In to ReachKit",

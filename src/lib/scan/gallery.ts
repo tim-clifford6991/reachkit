@@ -4,7 +4,7 @@
 import { unstable_cache } from "next/cache";
 import nlp from "compromise";
 import { kindOfProfile } from "@/lib/business/retrofit";
-import { PREVIEW_HOST_SUFFIX } from "@/lib/config/constants";
+import { CACHE_CEILING_S, PREVIEW_HOST_SUFFIX } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import type { BusinessKind } from "@/lib/market/kinds";
 import { HOME_WORDLESS } from "@/lib/measure/blank-page";
@@ -13,7 +13,7 @@ import { isPlaceholder } from "@/lib/measure/placeholder";
 import { brandName, domainBrand } from "@/lib/site-profile/site-name";
 import { challengedHomes } from "./challenged";
 import { deployedDerivation, deployedFactsVersion } from "./derivation";
-import { CACHE_CEILING_S, ceilingHour, tags } from "./report-cache";
+import { ceilingHour, tags } from "./report-cache";
 import panel from "../../../docs/walk/panel/sites.json";
 
 export const GALLERY_SORTS = ["newest", "highest", "lowest", "az"] as const;

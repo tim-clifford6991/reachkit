@@ -1,7 +1,6 @@
 // SPEC §8: the free-scan sequence's `report` mail, sent at capture because the report is stored and costs nothing to send.
 import { stripe } from "@/lib/account/stripe/client";
 import { env } from "@/lib/config/env";
-import { shownLimitingOf } from "@/lib/measure/verdict";
 import { copy } from "@/lib/presentation/copy";
 import { SCORE_BANDS } from "@/lib/presentation/bands";
 import { freeFirst, linkedMost, missingPagesOf } from "@/lib/scan/buyers";
@@ -12,17 +11,21 @@ import type { NotePage } from "../templates/nurture/selling";
 import { buildReport, type ReportFacts } from "../templates/report";
 import { leadStore, type LeadRow } from "./store";
 
-/** The report's first-screen figures at this moment, by the rules its own chips use: a count over no search is not drawn. */
+/** What the mail says, read from the stored report by the readers its own screen uses. */
 export function reportFacts(report: StoredReport): ReportFacts {
   const reading = report.verdict.scoreAndBand;
   const { aiAnswers: ai, presence } = report;
+  const rival = ai === null ? null : linkedMost(ai);
+  const freeSearch = report.freePage?.target.keyword ?? null;
   return {
     domain: report.domain,
     score: reading.kind === "unmeasured" ? reading : { ...reading, value: reading.value.score },
     band: reading.kind === "unmeasured" ? null : SCORE_BANDS[reading.value.band],
-    google: presence === null || presence.measuredSearches === 0 ? null : { n: presence.you.top10Count, of: presence.measuredSearches },
-    ai: ai === null || ai.answeredSearches === 0 ? null : { n: ai.customerCitations, of: ai.answeredSearches },
-    limiting: reading.kind === "unmeasured" ? null : shownLimitingOf(report.verdict),
+    google: presence === null || presence.measuredSearches < 2 ? null : { n: presence.you.top10Count, of: presence.measuredSearches },
+    // `customerCitations` also counts answers that only name the site, so its links are counted from the answers.
+    rival: ai === null || rival === null ? null : { domain: rival.domain, links: rival.count, ownLinks: ai.rows.filter(({ cell }) => cell.kind === "answered" && cell.namesCustomer).length },
+    missing: freeFirst(missingPagesOf(report) ?? [], freeSearch).pages,
+    freeSearch,
   };
 }
 
@@ -35,18 +38,19 @@ export async function mailReport(a: { scanId: string; email: string }): Promise<
   if (!read.ok) return "store";
   if (read.report === null) return "no-report";
   let report: StoredReport;
+  let facts: ReportFacts;
   try {
     report = readStoredReport(read.report);
+    facts = reportFacts(report);
   } catch {
     return "report-unreadable";
   }
 
   const mail = buildReport({
-    facts: reportFacts(report),
+    facts,
     href: new URL(`/scan/${encodeURIComponent(report.domain)}`, env.NEXT_PUBLIC_APP_URL).toString(),
     removalAddress: copy("removal.address"),
     issues: report.siteIssues,
-    freePage: report.freePage !== null,
   });
   const result = await sendEmail({
     kind: "report",
@@ -54,6 +58,7 @@ export async function mailReport(a: { scanId: string; email: string }): Promise<
     subject: mail.subject,
     subjectVars: mail.subjectVars,
     preheader: mail.preheader,
+    preheaderVars: mail.preheaderVars,
     blocks: mail.blocks,
     reason: mail.reason,
     reasonVars: mail.reasonVars,
@@ -129,7 +134,7 @@ export async function noteFacts(lead: Pick<LeadRow, "id" | "scan_id" | "first_pa
       checkout,
       page,
       rival: ai === null || rival === null ? null : { domain: rival.domain, links: rival.count, mentions: ai.customerCitations, of: ai.answeredSearches },
-      missing: pages.length < 2 ? [] : pages.map((row, at) => ({ search: row.search, volume: row.volume, written: page !== null && free && at === 0 })),
+      missing: pages.map((row, at) => ({ search: row.search, volume: row.volume, written: page !== null && free && at === 0 })),
     };
   } catch {
     return { ...NO_FACTS, checkout };

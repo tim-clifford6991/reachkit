@@ -31,10 +31,10 @@
 // Deterministic, no I/O. A failure carries handles, never a sentence.
 import { languagePack, SHAPES } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
-import { AI_ENGINES, TITLE } from "@/lib/config/constants";
+import { AI_ENGINES, REGISTER_FLOOR, TITLE } from "@/lib/config/constants";
 import type { WrittenType } from "@/lib/opportunities/content-type";
 import { escapeRegExp } from "@/lib/regexp";
-import { figuresOf, numeralsOf, REGISTER_FLOOR, valuesStated } from "./figures";
+import { figuresOf, numeralsOf, valuesStated } from "./figures";
 import { renderOf } from "./text";
 import type { RuleFailure } from "./types";
 

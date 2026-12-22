@@ -6,14 +6,12 @@
 // knowledge_base the site's knowledge base holds at least one page.
 // A failing check deletes nothing: it is listed in the Monday owner digest, and headline numbers are read from the last pass that had none.
 // Pure: no I/O and no clock. `./health-record.ts` reads and writes.
+import { SERP_TIMEOUT_SHARE } from "@/lib/config/constants";
 import { brandKeywords } from "@/lib/market/infer/demand";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { measurePrompts, type PromptSample } from "@/lib/market/prompts/rate";
 
 export const HEALTH_CHECKS = ["brand_volume", "market_terms", "mention_rate", "serp_timeouts", "knowledge_base"] as const;
-
-/** The share of a pass's SERP reads that may time out. More fails. */
-export const SERP_TIMEOUT_SHARE = 0.2;
 
 /** A pass's SERP reads as the ledger holds them: every read that reached
  *  the vendor, a second ask of one search included, and how many of them

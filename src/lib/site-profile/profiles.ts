@@ -5,6 +5,7 @@
 // A leaf the crawl and the main-site reading share, so both call one link a
 // profile. Pure; no I/O.
 import { parse } from "node-html-parser";
+import { MAX_PROFILES } from "@/lib/config/constants";
 
 /** The hosts a profile lives on. A link to one of their own share or login
  *  pages is not a profile. */
@@ -27,8 +28,6 @@ const PROFILE_HOSTS: readonly string[] = [
   "wikidata.org",
 ];
 const NOT_A_PROFILE_RE = /^\/(?:sharer|share|sharearticle|intent|dialog|login|signup|home|search|hashtag|watch)\b/i;
-/** How many profiles one page contributes: a footer lists a handful. */
-export const MAX_PROFILES = 10;
 
 const hostKey = (host: string): string => host.trim().toLowerCase().replace(/^www\./, "").replace(/\.$/, "");
 

@@ -7,17 +7,16 @@ import { lifecycleStore } from "@/lib/account/lifecycle/store";
 import { isOwnerSite } from "@/lib/account/owner";
 import { accountStore } from "@/lib/account/store";
 import { env } from "@/lib/config/env";
-import { BOX_TRIGGER_CAP } from "@/lib/config/constants";
+import { BOX_TRIGGER_CAP, RUN_MAX_C, TEST_SITES_MAX } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { SUPPORTED_LOCALES, type Country } from "@/lib/locale/locales";
 import { writeSiteLocale } from "@/lib/locale/site";
 import { writePlace } from "@/lib/market/infer/stored";
 import { parseDomain } from "@/lib/scan/domain";
-import { dayRefused, RUN_MAX_C } from "@/lib/scan/weekly/rerun";
+import { dayRefused } from "@/lib/scan/weekly/rerun";
 import { claimBoxTrigger, opsEventHeld } from "./events";
 import type { Answer, Send } from "./trigger";
 
-const TEST_SITES_MAX = 4;
 const NO_SITE = "00000000-0000-0000-0000-000000000000";
 
 const validZone = (zone: string): boolean => { try { new Intl.DateTimeFormat("en", { timeZone: zone }); return true; } catch { return false; } };

@@ -33,16 +33,13 @@
 // **One page is never the whole grounding.** The pages are taken in turn, one passage each per round, the pages that
 // share the target search's words first, so the facts come from as many pages as there are and speak to the question.
 import nlp from "compromise";
+import { PASSAGE_MAX_CHARS, PASSAGE_MIN_CHARS, REPEATED_ON_PAGES, REPEATED_ON_SHARE } from "@/lib/config/constants";
 import { readLatestMeasuredText, readMeasuredText, readPageText, type MeasuredText } from "@/lib/measure/text";
 import { isReadForFacts } from "@/lib/site-profile/knowledge/priority";
 import { readReportPage } from "./report-facts";
 import type { GroundedFact } from "../rules/types";
 import { checkGrounding } from "../rules/grounding";
 import { urlKey } from "../links/select";
-
-/** A passage short enough to quote and long enough to say something. */
-const PASSAGE_MIN_CHARS = 40;
-const PASSAGE_MAX_CHARS = 300;
 
 /** A sentence carrying a numeral says something a reader can check against
  *  the page. Preferred over one that does not; a page with none still
@@ -54,14 +51,6 @@ const SENTENCE_SPLIT_RE = /(?<=[.!?])\s+/;
 
 /** Ends as a sentence ends, allowing a closing quote or bracket. */
 const SENTENCE_END_RE = /[.!?]["'”’)\]]?$/;
-
-/** A passage is the site's chrome, not something one page says, where it
- *  repeats on at least this many of the site's pages **and** on more than
- *  half of them (SPEC §5, 2026-10-03, issue 1163). The count alone cut real
- *  claims on a small site: on six pages, a promise made on three is the
- *  site saying it three times, not a menu. */
-const REPEATED_ON_PAGES = 3;
-const REPEATED_ON_SHARE = 0.5;
 
 /** A skip link or a doubled search label run into a sentence, and all before
  *  it: what follows is still the page's own words, quotable as they stand. */

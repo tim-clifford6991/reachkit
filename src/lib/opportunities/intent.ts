@@ -3,6 +3,7 @@
 // tracked prompt it should be cited for.
 //
 // A leaf, and pure: readiness, the generator and Monday's verdict read the same answer from it, and none asks a model.
+import { INTENT_MATCH } from "@/lib/config/constants";
 import type { Measured } from "@/lib/measure/measured";
 import { stemKey } from "@/lib/market/questions/select";
 
@@ -25,11 +26,6 @@ export interface IntentPrompt {
 export function topicWords(text: string): Set<string> {
   return new Set(stemKey(text).split(" ").filter((word) => word !== ""));
 }
-
-/** The share of the search's topic words a prompt must hold, and the fewest
- *  it must share, to be the prompt a page is for (drafted defaults; the
- *  owner may correct them). */
-export const INTENT_MATCH = Object.freeze({ share: 0.4, words: 2 });
 
 /**
  * The tracked prompt closest to a search: the one holding the largest share

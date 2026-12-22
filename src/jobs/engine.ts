@@ -2,7 +2,7 @@
 // This module reaches no database and no vendor of its own: every body below is one call into a module that owns the rule.
 import { runFirstPass } from "@/lib/scan/weekly/first";
 import { sendSetupReminder, sitesDueSetupReminder as sitesDueSetupReminderRows } from "@/lib/mail/setup/reminders";
-import { TIMING, WEEK_RESEARCH } from "@/lib/config/constants";
+import { RESEARCH_COLLECT, TIMING, WEEK_RESEARCH } from "@/lib/config/constants";
 import { claimWeekly, dueSites, finishWeekly, measureWeekly, refreshWeeklyKnowledge, watchedSteps, type DueSite, type WeeklyOutcome } from "@/lib/scan/weekly";
 import type { OwedMail } from "@/lib/mail/weekly/owed";
 import { fanOut, type FanOutResult } from "./fan-out";
@@ -132,11 +132,11 @@ export async function startWeeklyScan(
 
     // SPEC §7: the week judged, its best rows' own SERPs bought and their research checked, then committed before it is told.
     if (outcome.ran && outcome.status !== "failed") {
-      const [{ askWeekResearch, checkWeekResearch, COLLECT }, { commitWeek, judgeWeekRows }] = await Promise.all([import("@/lib/generate/research-queue"), import("@/lib/scan/weekly/commit")]);
+      const [{ askWeekResearch, checkWeekResearch }, { commitWeek, judgeWeekRows }] = await Promise.all([import("@/lib/generate/research-queue"), import("@/lib/scan/weekly/commit")]);
       const week = { siteId: a.siteId, scanId: outcome.scanId, weekStart: a.weekStart, now: a.now };
       const rows = await step(`judge-${a.siteId}`, () => judgeWeekRows(week)), at = (n: number) => rows.slice(n * WEEK_RESEARCH.batch, (n + 1) * WEEK_RESEARCH.batch);
-      let left = await step(`research-post-${a.siteId}`, () => askWeekResearch({ ...week, rows, waitMs: COLLECT.askMs }));
-      for (let n = 1; left > 0 && n <= TIMING.weeklyCollectRounds; n++) left = await step(`research-collect-${a.siteId}-${n}`, () => askWeekResearch({ ...week, rows, waitMs: COLLECT.stepMs }));
+      let left = await step(`research-post-${a.siteId}`, () => askWeekResearch({ ...week, rows, waitMs: RESEARCH_COLLECT.askMs }));
+      for (let n = 1; left > 0 && n <= TIMING.weeklyCollectRounds; n++) left = await step(`research-collect-${a.siteId}-${n}`, () => askWeekResearch({ ...week, rows, waitMs: RESEARCH_COLLECT.stepMs }));
       const checks: Awaited<ReturnType<typeof checkWeekResearch>> = [];
       for (let n = 0; at(n).length > 0; n++) checks.push(...(await step(`research-check-${a.siteId}-${n}`, () => checkWeekResearch({ ...week, rows: at(n) }))));
       await step(`commit-${a.siteId}`, () => commitWeek({ ...week, rows, checks, again: a.rerun !== undefined }));
@@ -331,7 +331,7 @@ export async function generateDraft(a: {
   readonly step?: StepRunner;
 }): Promise<EngineResult> {
   const step: StepRunner = a.step ?? ((_name, body) => body());
-  const [{ decideDayPage, generateDayPage, stopPage }, { roomForTopic }, { askDayResearch, COLLECT }, { startDay }] = await Promise.all([import("@/lib/generate"), import("@/lib/generate/cost"), import("@/lib/generate/research-queue"), import("@/lib/publish/daily")]);
+  const [{ decideDayPage, generateDayPage, stopPage }, { roomForTopic }, { askDayResearch }, { startDay }] = await Promise.all([import("@/lib/generate"), import("@/lib/generate/cost"), import("@/lib/generate/research-queue"), import("@/lib/publish/daily")]);
   // Before the plan is read: deciding a day's page writes the week's plan.
   const held = await step("hold", () => startDay(a.siteId, a.publishDate));
   if (held !== null) return { degraded: held };
@@ -348,8 +348,8 @@ export async function generateDraft(a: {
     if (!decided.ok) return decided.because === "already_drafted" ? written() : ended(`generate:${decided.because}`);
     // Research SERPs are queued before the write, which reads them at 0¢; run inline (the first draft), no step waits.
     const topic = { ...day, opportunityId: decided.opportunityId };
-    let left = await step(named("research-post"), () => askDayResearch({ ...topic, waitMs: COLLECT.askMs }));
-    for (let round = 1; a.step !== undefined && left > 0 && round <= COLLECT.rounds; round++) left = await step(named(`research-collect-${round}`), () => askDayResearch({ ...topic, waitMs: COLLECT.stepMs }));
+    let left = await step(named("research-post"), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.askMs }));
+    for (let round = 1; a.step !== undefined && left > 0 && round <= RESEARCH_COLLECT.rounds; round++) left = await step(named(`research-collect-${round}`), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.stepMs }));
     // The write never waits on the queue: research still out is no page today and no rest, and the next tick asks again.
     if (left > 0) return ended("generate:research_pending", `;topic:${topic.opportunityId}`);
     const outcome = await step(named("write"), () => generateDayPage(topic));

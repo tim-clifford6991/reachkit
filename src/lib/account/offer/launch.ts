@@ -8,9 +8,6 @@ import {
   PRICE_EUR_CENTS,
 } from "@/lib/config/constants";
 
-/** A sale's last hours: its clock's chips turn white and its line says so. */
-export const LAST_HOURS_MS = 72 * 3_600_000;
-
 /** The one sale, with its copy name; the standing price follows it. */
 export const SALES = [{ phase: "launch", name: "offer.name.launch", cents: PRICE_EUR_CENTS, ends: Date.parse(FOUNDING_ENDS_AT) }] as const;
 const [LAUNCH] = SALES;

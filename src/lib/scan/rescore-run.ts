@@ -2,16 +2,17 @@
 // and the before and after written back. Every scoring, rival or market change reaches every stored scan at 0¢: only stored rows are downloaded,
 // and each computation runs inside `offline`, so no vendor, model or site is reachable; the database is the only network, outside it.
 // Each stored read is scored from its facts (`fetch-facts.ts`), a cache outside these writes.
-// A dry run, or an apply its guard holds, writes the summary only. An apply writes each moved scan through `rescore_scan`: only moved paths,
+// A dry run, or an apply its guard holds, writes the summary only. An apply writes each moved scan, and each of an older report version whole, through `rescore_scan`: only moved paths,
 // the old report under `report.previous`, the stamps, and the checksum as guard, so a scan written since it was read is left alone and a second apply
 // changes nothing. It raises on a change that did not land.
+import { AI_OVERVIEW_TEXT_MAX_CHARS } from "@/lib/config/constants";
 import { offline } from "@/lib/egress/offline";
 import type { Measured } from "@/lib/measure/measured";
 import type { Drivers, ScoreFactorName } from "@/lib/measure/score";
 import type { RivalConclusion } from "@/lib/market/infer/types";
 import { promptSiteName } from "@/lib/market/prompts/names";
 import { rewrittenSiteName, storedSiteName } from "@/lib/site-profile/site-name";
-import { AI_ANSWER_SOURCES, AI_OVERVIEW_TEXT_MAX_CHARS } from "@/lib/vendors/dataforseo/types";
+import { AI_ANSWER_SOURCES } from "@/lib/vendors/dataforseo/types";
 import { OWN_FETCH_SOURCE } from "@/lib/measure/own-fetch";
 import { checked, factsLoader, type MinimalClient, type MinimalResult } from "./fetch-facts";
 import { readStoredReport } from "./report";
@@ -19,7 +20,7 @@ import { invalidateReport } from "./report-cache";
 import { pageAnswerKeys } from "./page-rivals";
 import { withdrawnSitesOf, type SiteWithdrawal } from "./rescore-blank";
 import { readingLines } from "./rescore-reading";
-import { scanWriteOf } from "./rescore-write";
+import { behind, scanWriteOf } from "./rescore-write";
 import { homeOf, homeReadsFor, type HomeReadRow, type StoredRead } from "./home-reads";
 import { livePagesAt, measuredOf, oursPicked, type OwnReadRow, type OwnReads, type StoredPublication } from "./own-reads";
 import { rehomeSite, rescoreScan, type RehomedSite, type ReportChange, type Rescored, type RescoredMembers, type RescoreReport, type RescoreScan, type StoredAnswer } from "./rescore";
@@ -361,7 +362,7 @@ function totals(rows: readonly Row[], unreadable: readonly { id: string; because
   const down = deltas.filter((d) => d < 0);
   return [
     `- Scans read: ${rows.length}; not readable by this build: ${unreadable.length}`,
-    `- Scans that change: ${count(moves)}`,
+    `- Scans that change: ${count(moves)}; stored at an older report version: ${count(behind)}`,
     `- Score moves on ${deltas.length}: ${up.length} up (${up.join(", ") || "none"}), ${down.length} down (${down.join(", ") || "none"})`,
     `- Score becomes unmeasured (no number): ${unscored}; becomes measured: ${scored}`,
     `- Band changes: ${count((row) => bandText(row.result.before) !== bandText(row.result.after))}`,
@@ -499,7 +500,7 @@ export async function rescoreStored(store: RescoreStore, o: RescoreOptions): Pro
   let written: { scans: number; left: string[]; names: number } | null = null;
   if (o.apply && held === null) {
     written = { scans: 0, left: [], names: 0 };
-    for (const row of rows.filter(moves)) {
+    for (const row of rows.filter((r) => moves(r) || behind(r))) {
       if (await store.writeScan(scanWriteOf(row, o.at.toISOString(), o.version))) written.scans += 1;
       else written.left.push(row.scan.id);
     }
@@ -514,7 +515,7 @@ export async function rescoreStored(store: RescoreStore, o: RescoreOptions): Pro
     }
   }
   // Every run stores its stale list, which the report shows, so a dry run clears the stale reports too.
-  invalidateReport([...rows.filter((row) => moves(row) || row.result.stale).map((row) => row.scan.domain), ...renamed.map((name) => name.domain)]);
+  invalidateReport([...rows.filter((row) => moves(row) || behind(row) || row.result.stale).map((row) => row.scan.domain), ...renamed.map((name) => name.domain)]);
   return {
     scansRead: rows.length + unreadable.length,
     scansChanged: moving.length,
@@ -590,7 +591,6 @@ export async function claimRequest(
 }
 
 // ── The database ────────────────────────────────────────────────────────
-
 const PAGE = 25;
 
 interface ScanRecord {

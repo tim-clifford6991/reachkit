@@ -24,6 +24,18 @@ export const PACK = Object.freeze({ facts: 40, pages: 100, questions: 8, repeate
  *  of the longer one's words, or open with this many of the same words. */
 export const DISTINCT_HEADINGS = Object.freeze({ overlap: 0.6, opening: 6 } as const);
 
+/** How many entries each list the model answers with may carry. An
+ *  unbounded list is how one answer spends the whole of a call's output
+ *  budget. The schema and the instruction read the same numbers, so what
+ *  the model is asked for and what is accepted cannot disagree. */
+export const VOICE_LIST_MAX = Object.freeze({
+  products: 8,
+  claims: 8,
+  vocabulary: 8,
+  claimsToKeep: 6,
+  claimsToAvoid: 6,
+} as const);
+
 /**
  * How much of the confirmed business profile a generation prompt may carry
  * (SPEC §7: the confirmed business profile joins the writer's inputs).
@@ -34,12 +46,9 @@ export const DISTINCT_HEADINGS = Object.freeze({ overlap: 0.6, opening: 6 } as c
  * is the ceiling this protects — a page written from an unbounded list is a
  * page that spends the day's budget on vocabulary.
  *
- * **Four of the item caps restate pins held elsewhere**, rather than importing
- * them, because their homes reach the language model
- * (`src/lib/site-profile/summary.ts`'s `VOICE_LIST_MAX`) or bound what a
+ * **Two of the item caps restate pins held elsewhere**, which bound what a
  * model may *answer* with rather than what a prompt may *carry*:
  *
- *   · `products` 8 and `promises` 8 — `VOICE_LIST_MAX.products` / `.claims`;
  *   · `audience` 4 — `PROFILE_LIST_BOUNDS.audienceTerms.max`;
  *   · `vocabulary` 12 — `PROFILE_LIST_BOUNDS.vocabulary.max`.
  *
@@ -58,9 +67,9 @@ export const DISTINCT_HEADINGS = Object.freeze({ overlap: 0.6, opening: 6 } as c
  * result is a sentence, not a product name.
  */
 export const PROFILE_PROMPT_CAPS = Object.freeze({
-  products: 8,
+  products: VOICE_LIST_MAX.products,
   audience: 4,
-  promises: 8,
+  promises: VOICE_LIST_MAX.claims,
   vocabulary: 12,
   itemChars: 80,
   jobChars: 200,
@@ -335,3 +344,71 @@ export const ADDS = Object.freeze({
  *  (`cites_market`), because a pack full of claims can still yield a body
  *  that links none. */
 export const CITES_MARKET = Object.freeze({ min: 2 } as const);
+
+/** The newer read's new sentences the fact-change call may judge a lost cited one against. */
+export const FACT_CHANGE_FRESH_SENTENCES = 40;
+
+/** How often a page a changed fact left uncorrected is tried, its first pass and the next. */
+export const FACT_CHANGE_TRIES = 2;
+
+/** The newest scans of each kind read for a changed fact (RUNBOOK §9): at most ~1,040 buffers on reachkit.app's history. */
+export const FACT_CHANGE_RECENT_SCANS = 12;
+
+/** The places a changed fact is stated that one page's row keeps. */
+export const FACT_CHANGE_SPANS_KEPT = 3;
+
+/** A body past this is refused rather than truncated — truncating is losing
+ *  the founder's words. Far above any page the pipeline writes. */
+export const DRAFT_EDIT_MAX_CHARS = 200_000;
+
+/** The share of its maximum a new page aims at: below the stop line, as the old midpoint was. */
+export const WRITE_AIM_SHARE = 0.8;
+
+/** The links to a new page one run adds to older pages, so a backlog never fills the run's step. */
+export const LINK_BACKS_A_RUN = 10;
+
+/** SPEC §7: a time-sensitive source older than this many days states its month and year. */
+export const DATED_AFTER_DAYS = 365;
+
+/** A passage short enough to quote and long enough to say something. */
+export const PASSAGE_MIN_CHARS = 40;
+export const PASSAGE_MAX_CHARS = 300;
+
+/** A passage is the site's chrome, not something one page says, where it
+ *  repeats on at least this many of the site's pages **and** on more than
+ *  half of them (SPEC §5). The count alone cut real
+ *  claims on a small site: on six pages, a promise made on three is the
+ *  site saying it three times, not a menu. */
+export const REPEATED_ON_PAGES = 3;
+export const REPEATED_ON_SHARE = 0.5;
+
+/** Below this many AI answers a share is no finding: the passage says all or none plainly, and a split is not offered. */
+export const SHARE_MIN_ANSWERS = 5;
+
+/** The most rivals the report's facts name, one sentence each — the ones cited most. */
+export const MAX_RIVAL_FACTS = 3;
+
+/** No outside site is cited on more of a site's pages in one committed week. */
+export const OUTSIDE_SITE_PAGES_A_WEEK = 3;
+
+/** The research queue's asking steps: the first waits `askMs` for a read that is ready at once, then each round its own invocation inside
+ *  the job route's 300 s, about 45 minutes in all, the queue's own turnaround (`VENDOR.stdQueueDeadlineMin`). */
+export const RESEARCH_COLLECT = Object.freeze({ rounds: 11, stepMs: 240_000, askMs: 20_000 });
+
+/** seo-master's test of a result: the first `results` organic rows are read, a readable one holds `words`, and a
+ *  laid-out how-to has `steps` step headings. */
+export const RESEARCH_READ = Object.freeze({ results: 8, words: 300, steps: 3 });
+
+/** A figure below this is not one a reader would look for a source for:
+ *  single digits are ordinals, list counts and prices, and holding them to a
+ *  source would fail every draft that says "three steps". */
+export const REGISTER_FLOOR = 10;
+
+/** The results a buyer's asking shows as, where no volume is measured: one "People also ask", or this many results. */
+export const ASKED_DEMAND_RESULTS = 3;
+
+/** The first organic results read for vendors' own pages: at least half of them make a results page a vendor one. */
+export const VENDOR_PAGE_TOP = 5;
+
+/** When a draft's row is taken back from a dead run: longer than a run's `write` → `review` gap, its step retries and its queue included, so a live run's row is not taken. */
+export const DRAFT_RUN_FLOOR_MS = 2 * 60 * 60_000;

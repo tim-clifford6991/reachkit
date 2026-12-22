@@ -13,7 +13,7 @@
 // this is it: every fixture below is a literal and `composeMail` is pure.
 //
 // The fixtures are the set's own figures where the set states them — 62 ·
-// Hard to find, 0 of 9, 0 of 12 on the report, and the digest's ▲8, ▲1 and
+// Hard to find, 0 of 12 on the report, and the digest's ▲8, ▲1 and
 // its two judged pages — because a preview that showed different numbers
 // from the screen it is checked against would be checking nothing.
 import { measured, unmeasured as notRead } from "../../../src/lib/measure/measured";
@@ -175,19 +175,20 @@ export async function composePreview(kind: PreviewKind): Promise<PreviewMail> {
           domain: "example.com",
           score: measured(62, AT),
           band: "band.score.hard-to-find",
-          ai: { n: 0, of: 9 },
           google: { n: 0, of: 12 },
-          limiting: "presence",
+          rival: { domain: "rival.example", links: 5, ownLinks: 0 },
+          missing: NOTE_FACTS.missing,
+          freeSearch: NOTE_FACTS.page.search,
         },
         href: `${APP}/scan/example.com`,
         removalAddress: "remove@reachkit.app",
-        freePage: true,
       });
       return composeMail({
         kind,
         subject: mail.subject,
         subjectVars: mail.subjectVars,
         preheader: mail.preheader,
+        preheaderVars: mail.preheaderVars,
         blocks: mail.blocks,
         reason: mail.reason,
         reasonVars: mail.reasonVars,
@@ -332,7 +333,8 @@ export async function composeWeekly(
 export async function composeDeadline(mail: "open" | "three" | "last"): Promise<PreviewMail> {
   const composeMail = await composer();
   const { buildDeadline } = await import("../../../src/lib/mail/templates/nurture/deadline");
-  const { LAST_HOURS_MS, SALES } = await import("../../../src/lib/account/offer/launch");
+  const { SALES } = await import("../../../src/lib/account/offer/launch");
+  const { LAST_HOURS_MS } = await import("../../../src/lib/config/constants");
   const at = { open: SELLING_AT, three: new Date(SALES[0].ends - LAST_HOURS_MS), last: new Date(SALES[0].ends - 86_400_000) }[mail];
   const letter = buildDeadline({ email: "you@example.com", domain: "example.com", mail, at, left: mail === "last" ? 0 : 7, page: NOTE_FACTS.page });
   return composeMail({ kind: "nurture", ...letter });
@@ -444,10 +446,10 @@ export async function composeRemainingPreview(
       const { buildFirstPageUnavailable } = await import(
         "../../../src/lib/mail/templates/first-page-unavailable"
       );
-      const mail = buildFirstPageUnavailable({ email: "you@example.com", domain: "example.com", causeLine: PREVIEW_CAUSE });
+      const mail = buildFirstPageUnavailable({ email: "you@example.com", domain: "example.com", causeLine: PREVIEW_CAUSE, missing: NOTE_FACTS.missing });
       return composeMail({
         kind,
-        subject: mail.subject,
+        subject: mail.subject, subjectVars: mail.subjectVars,
         preheader: mail.preheader,
         blocks: mail.blocks,
         reason: mail.reason,

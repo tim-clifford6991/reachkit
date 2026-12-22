@@ -4,6 +4,7 @@
 // Code keeps an answer only where the newer read states its sentence word for word and a lost sentence its old values.
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { FACT_CHANGE_FRESH_SENTENCES } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import type { Language, Locale } from "@/lib/locale/locales";
 import { figuresIn, type Figure } from "@/lib/market/prompts/misstated";
@@ -49,9 +50,6 @@ export const hash = (parts: readonly string[]): string => createHash("sha256").u
 const sentences = (text: string, language: Language): { text: string; figures: Figure[] }[] =>
   text.split(/\n+/).flatMap((line) => line.split(/(?<=[.!?])\s+/)).map(squash).filter((sentence) => sentence !== "").map((sentence) => ({ text: sentence, figures: figuresIn(sentence, language) }));
 
-/** The newer read's new sentences the call may judge a lost cited one against. */
-const FRESH = 40;
-
 /** The pages the call reads, one an address (its newest read), those that lost a figure first, within 12,000 characters. `cited` holds the
  *  business's passages our live pages were written from. */
 export function changedPages(reads: readonly { before: PageRead; after: PageRead; seen: readonly string[] }[], language: Language, cited: readonly string[] = []): ChangedPage[] {
@@ -62,7 +60,7 @@ export function changedPages(reads: readonly { before: PageRead; after: PageRead
     const newer = sentences(after.text, language), kept = new Set(newer.map((sentence) => fold(sentence.text)));
     const older = sentences(before.text, language), said = older.flatMap((sentence) => sentence.figures.flatMap((figure) => figure.values.map((value) => `${figure.kind}|${figure.key}|${value}`)));
     const gone = older.filter((sentence) => (sentence.figures.length > 0 || isCited(sentence.text)) && !kept.has(fold(sentence.text)) && seen.some((text) => text.includes(fold(sentence.text))));
-    const held = new Set(older.map((sentence) => fold(sentence.text))), fresh = gone.every((sentence) => sentence.figures.length > 0) ? [] : newer.filter((sentence) => sentence.figures.length === 0 && !held.has(fold(sentence.text))).slice(0, FRESH);
+    const held = new Set(older.map((sentence) => fold(sentence.text))), fresh = gone.every((sentence) => sentence.figures.length > 0) ? [] : newer.filter((sentence) => sentence.figures.length === 0 && !held.has(fold(sentence.text))).slice(0, FACT_CHANGE_FRESH_SENTENCES);
     if (gone.length > 0) pages.set(after.url, { after, gone, now: [...newer.filter((sentence) => sentence.figures.length > 0), ...fresh].map((sentence) => sentence.text), said });
   }
   let room = 12_000;

@@ -29,7 +29,7 @@
 import { disableTypes, imageSize, types } from "image-size";
 import { safeFetch } from "@/lib/egress/safe-fetch";
 import type { FetchOutcome } from "@/lib/egress/types";
-import { SITE_LOGO } from "@/lib/config/constants";
+import { ICON_MIN_PX, SITE_LOGO } from "@/lib/config/constants";
 
 export const LOGO_TYPES = [
   "image/png",
@@ -62,9 +62,6 @@ const ICON_TYPES: Readonly<Record<string, string>> = {
 };
 const SIZED = new Set(Object.values(ICON_TYPES));
 disableTypes(types.filter((type) => !SIZED.has(type)));
-
-/** Google's floor for a result's icon (SPEC §7, 2026-10-18, issue 1514). */
-const ICON_MIN_PX = 48;
 
 /** Whether a kept logo can stand as a host's icon in a search result: a PNG,
  *  ICO, GIF or JPEG that is a square of at least 48 px — in any of an ICO's

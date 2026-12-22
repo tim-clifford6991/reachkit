@@ -3,6 +3,7 @@
 // A block list only (ADR-040). The results are Overview's own tiles in their own words, a fall in words and muted ink
 // like any change; the standing line sends the reader to Overview. Footer links are the caller's: each carries a token only it can sign.
 // A page and an opportunity are named by their search: titles are model text, which REQ-093 keeps out (§8, ADR-012).
+import { MAIL_PACE_WEEKS } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import type { Tile } from "@/lib/measure/results";
@@ -51,8 +52,6 @@ const NEXT_EDIT = "mail.weekly.next.edit" satisfies CopyKey;
 const NEXT_ALL = "mail.weekly.next.all" satisfies CopyKey;
 const NEXT_FEW = { one: "mail.weekly.next.few.one", many: "mail.weekly.next.few" } as const satisfies Record<string, CopyKey>;
 const PACE = "mail.weekly.pace" satisfies CopyKey;
-// After two months the "can take months" line reads as a reason to leave, not a promise.
-const PACE_WEEKS = 8;
 
 /** The subject is the first of these that applies (owner E). */
 const SUBJECT = {
@@ -247,7 +246,7 @@ export function buildWeekly(a: {
       ...(a.results === undefined ? [] : resultBlocks(a.results)),
       ...(measuredWeek ? [{ block: "paragraph", text: STANDING, tone: "quiet" } as const] : []),
       ...weekBlocks(a.next, a.calendar, a.supply),
-      ...(measuredWeek && g.week <= PACE_WEEKS ? [{ block: "paragraph", text: PACE, tone: "quiet" } as const] : []),
+      ...(measuredWeek && g.week <= MAIL_PACE_WEEKS ? [{ block: "paragraph", text: PACE, tone: "quiet" } as const] : []),
       // S20's one solid button unless the week needs the customer, absolute: an inbox resolves no relative path.
       { block: "action", label: ACTION, href: new URL("/app", env.NEXT_PUBLIC_APP_URL).toString(), variant: solid === "overview" ? "primary" : "secondary" },
       // A week that measured nothing: the standing line sits under the whole-mail line, which stands above the actions.

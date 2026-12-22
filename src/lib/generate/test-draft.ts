@@ -2,6 +2,7 @@
 // The row is undated and marked `meta.test`, claims and rests no topic, and ends `skipped` from review: no screen, mail,
 // veto clock or publish reads it, and the date's scheduled write still happens.
 import { AsyncLocalStorage } from "node:async_hooks";
+import { RESEARCH_COLLECT, RUN_MAX_C } from "@/lib/config/constants";
 import type { Actor } from "@/lib/publish/types";
 
 // What this test's own cost contexts have spent so far: a step adds its calls, and its result carries the total on.
@@ -16,7 +17,7 @@ type Step = <T>(name: string, body: () => Promise<T>) => Promise<T>;
 
 /** One owner-sent test write: refused at 0¢ for a site not marked a test site or at a full day, else the date's page as a test draft, and one ops row of its own cost. */
 export async function writeTestDraft(a: { siteId: string; publishDate: string; key: string; now: Date; step: Step }): Promise<{ outcome: string; draftId: string | null; step?: string }> {
-  const { isTestSite, dayRefused, RUN_MAX_C } = await import("@/lib/scan/weekly/rerun");
+  const { isTestSite, dayRefused } = await import("@/lib/scan/weekly/rerun");
   let cents = 0;
   const testing: Step = (name, body) => a.step(name, async () => { const own = { cents }; return { value: await scope.run(own, body), cents: own.cents }; }).then((done) => ((cents = done.cents), done.value));
   const ran = !(await isTestSite(a.siteId)) ? { outcome: "not_a_test_site", draftId: null } : (await a.step("ceiling", () => dayRefused(a.siteId, a.now, RUN_MAX_C.write))) ? { outcome: "spend_ceiling", draftId: null } : await write(a, testing);
@@ -27,15 +28,15 @@ export async function writeTestDraft(a: { siteId: string; publishDate: string; k
 
 async function write(a: { siteId: string; publishDate: string; now: Date }, testing: Step): Promise<{ outcome: string; draftId: string | null; step?: string }> {
   const { decideDayPage, generateDayPage } = await import(".");
-  const { askDayResearch, COLLECT } = await import("./research-queue");
+  const { askDayResearch } = await import("./research-queue");
   const day = { siteId: a.siteId, publishDate: a.publishDate, now: a.now };
   // As the date's run does, the week is titled first, so the page's own searches exist before its research is asked.
   await testing("titles", async () => (await import("@/lib/scan/weekly/titles")).titleWeek(a.siteId));
   const decided = await testing("select", () => decideDayPage(day));
   if (!decided.ok) return { outcome: decided.because, draftId: null };
   const research = { ...day, opportunityId: decided.opportunityId };
-  let left = await testing("research-post", () => askDayResearch({ ...research, waitMs: COLLECT.askMs }));
-  for (let round = 1; left > 0 && round <= COLLECT.rounds; round++) left = await testing(`research-collect-${round}`, () => askDayResearch({ ...research, waitMs: COLLECT.stepMs }));
+  let left = await testing("research-post", () => askDayResearch({ ...research, waitMs: RESEARCH_COLLECT.askMs }));
+  for (let round = 1; left > 0 && round <= RESEARCH_COLLECT.rounds; round++) left = await testing(`research-collect-${round}`, () => askDayResearch({ ...research, waitMs: RESEARCH_COLLECT.stepMs }));
   if (left > 0) return { outcome: "research_pending", draftId: null };
   const wrote = await testing("write", () => generateDayPage({ ...day, opportunityId: decided.opportunityId }));
   // A write with no room left for its fix owes it, and makes it in its own step, as the date's run does.

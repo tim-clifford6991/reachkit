@@ -211,3 +211,63 @@ export const CLOSE_PAGE_POSITION_BAND = Object.freeze({ min: 4, max: 20, impress
  *  since the shortfall row records the measured count itself and not the
  *  comparison. */
 export const THIN_PAGE_VISIBLE_CHARS = 1800 as const;         // §7
+
+/** The deepest place a page's verdict counts, and Google's first page. */
+export const TRACKED_DEPTH = 20;
+export const FIRST_PAGE_PLACES = 10;
+
+/** The searches a page earns on that its stored reading keeps, the impressions over the window a new section on one needs, and the places a live page is shown at that join a search to it. */
+export const EARNING = Object.freeze({ kept: 20, offered: { max: 30, impressions: 5 } } as const);
+
+/** The most other searches a page's reading keeps. */
+export const VARIANTS_MAX = 3;
+
+/** The owner's guards (rulings 90 and 91): two independent reports dated within 14 days, and an event cut at a word to 60 characters. */
+export const HOT = Object.freeze({ sources: 2, days: 14, eventChars: 60 });
+
+/** An event first reported within 7 days, then within 14 (the coordinator's defaults under ruling 97). */
+export const TIMELY = Object.freeze({ week: 4, fortnight: 2 });
+
+/** How many held rows one pass's judgement may also score. */
+export const HELD_ROWS_JUDGED = 20;
+
+/** How old a stored SERP may be to say anything of its search. */
+export const TOP_TEN_MAX_AGE_DAYS = 30;
+
+/** The drafted thresholds of an offering results page (SEO ruling,
+ *  2026-10-20); the owner may correct them. */
+export const OFFERING_TOP_TEN = Object.freeze({
+  /** Fewer organic results than this say nothing. */
+  minRows: 6,
+  /** More job pages than this make it a job seeker's search. */
+  maxJobs: 2,
+  /** Providers' own pages, and more of them than articles. */
+  minProviders: 4,
+  /** Beside a local pack, at most this many articles. */
+  maxArticlesBesidePack: 3,
+});
+
+/** The share of the search's topic words a prompt must hold, and the fewest
+ *  it must share, to be the prompt a page is for (drafted defaults; the
+ *  owner may correct them). */
+export const INTENT_MATCH = Object.freeze({ share: 0.4, words: 2 });
+
+/** A site ranking fewer than `rankedBelow` searches is new, and its own offering or asked questions earn `points` (R31). */
+export const NEW_SITE = Object.freeze({ rankedBelow: 30, points: 1 });
+
+/** The points each part is worth (owner ruling of 2026-10-19, "all as
+ *  recommended"). A part that does not apply is not stored. */
+export const POINTS = Object.freeze({
+  fit: { 3: 3, 2: 1 } as Readonly<Record<number, number>>,
+  demand: { measured: 2, asked: 1 },
+  aiGap: 2,
+  rising: 2,
+  linkedByAi: 1,
+  outsized: -2,
+  noFootprint: -2,
+  works: 1,
+  notWorkingHere: -1,
+});
+
+/** The quarterly change in searches, in percent, from which a search is rising. */
+export const RISING_QUARTERLY_PCT = 30;
