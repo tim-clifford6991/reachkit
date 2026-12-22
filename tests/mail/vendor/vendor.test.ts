@@ -4,9 +4,8 @@ import { ENV_FIXTURE, applyEnvFixture } from "../env-fixture";
 
 applyEnvFixture();
 
-const { __setVendorTransportForTesting, recipientDigest, sendViaVendor } = await import(
-  "../../../src/lib/mail/vendor/resend"
-);
+const { recipientDigest, sendViaVendor } = await import("../../../src/lib/mail/vendor/resend");
+const { __setVendorTransportForTesting } = await import("../resend-stub");
 
 const SEND = {
   kind: "report", event: "scan-1",
@@ -141,7 +140,7 @@ describe("BUILD §12 — every outcome is a value, never an exception", () => {
   });
 
   it("an accepted send we cannot name is permanent — re-sending would duplicate the mail", async () => {
-    respond(200, "not json at all");
+    respond(200, "{}");
     await expect(sendViaVendor(SEND)).resolves.toEqual({ ok: false, retriable: false });
   });
 

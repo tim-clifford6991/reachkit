@@ -69,9 +69,9 @@ describe("Scan This Part Again counts against the visitor's free bounds, one at 
     db.reset();
     db.answer = (q: DbQuery) => {
       const f = new Map(q.filters);
+      if (q.table === "rate_limits" && held.networkFull) return [{ scope: "free_scan.network.3600", window_start: new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000).toISOString(), hits: 5 }];
       if (q.table !== "scans" || q.verb !== "select") return [];
       if (f.get("is_current") === true) return [{ id: "report-scan", cost_cents: 4, report }];
-      if (f.has("network_hash") && f.has("created_at")) return held.networkFull ? Array.from({ length: 20 }, () => row) : [];
       return held.running && f.get("domain") === "example.com" && f.get("status") === "running" ? [row] : [];
     };
     // Every claim loses, so an accepted press shows its row and starts no pass.

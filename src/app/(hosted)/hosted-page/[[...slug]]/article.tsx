@@ -104,8 +104,7 @@ async function loadArticle(host: string, slug: string): Promise<Resolved | null>
     retired: await retiredSlugsForSite(disposition.siteId),
     moved: await movedSlugsForSite(disposition.siteId),
     // Always the customer's own domain, and always the page's own address:
-    // the store composed it from the host that resolved (`liveUrlOnHost`,
-    // which `liveUrlFor` is itself written in terms of), so the canonical,
+    // the store composed it from the host that resolved (`liveUrlOnHost`), so the canonical,
     // the sitemap entry and §9's record are one string rather than three
     // compositions that can disagree. The host is the one that resolved —
     // the label is the customer's since SPEC §5's ruling of 2026-09-12, and

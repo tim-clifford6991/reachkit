@@ -1,5 +1,7 @@
 // src/lib/scan/pass/row.ts — the scans row a pass writes to: adopted or claimed.
 import { dbAdmin } from "@/lib/db";
+import { takeLimits } from "@/lib/limits";
+import type { NetworkKey } from "../admission";
 import { parseDomain, type CanonicalDomain } from "../domain";
 import type { Tier } from "../report";
 import { untyped } from "./sections";
@@ -57,6 +59,8 @@ export async function claimPassRow(a: {
   // The row already exists: a claim made earlier under the same id.
   if (error?.code === UNIQUE_VIOLATION) return { claimed: false };
   if (error) throw new Error(`runScan: could not claim the scan row: ${error.message}`);
+  // A correction or a part retry counts as a free scan; its route has already asked the visitor's bounds.
+  if (a.tier === "free") await takeLimits("free_scan", { domain: a.domain, ...(a.network === undefined ? {} : { network: a.network as NetworkKey }) });
   return { claimed: true };
 }
 

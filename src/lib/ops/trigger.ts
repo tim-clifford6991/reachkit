@@ -2,16 +2,16 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
+import { BOX_TRIGGER_CAP, BOX_TRIGGER_QUIET } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { tellOwner } from "@/lib/mail/ops/incident";
 import { parseDomain } from "@/lib/scan/domain";
 import { invalidateReport } from "@/lib/scan/report-cache";
-import { localDay, weekStartFor } from "@/lib/scan/weekly/week";
+import { addDays, localDay, weekStartFor } from "@/lib/scan/weekly/week";
 import { addTestSite, ForgetBody, forgetTestSite, SiteBody } from "./test-site";
 
 const CLAIM = "box_trigger";
 const OCCASION = "box-trigger";
-const CAP = { rerun: 2, test: 8 } as const;
 const RAN = { rerun: "weekly_rerun", test: "draft_test" } as const;
 
 const Body = z.discriminatedUnion("kind", [
@@ -21,13 +21,12 @@ const Body = z.discriminatedUnion("kind", [
   SiteBody,
   ForgetBody,
 ]);
-type Kind = keyof typeof CAP;
+type Kind = keyof typeof RAN;
 
 export type Send = (jobId: "weekly/refresh" | "draft/generate", events: readonly { key: string; data: Record<string, unknown> }[]) => Promise<void>;
 export type Answer = { status: number; body: Record<string, unknown> };
 
 const sha = (value: string) => createHash("sha256").update(value).digest();
-const plusDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 const keyOf = (read: string): string => { try { return String((JSON.parse(read) as { key?: unknown }).key ?? ""); } catch { return ""; } };
 
 function authorized(header: string | null, secret: string): boolean {
@@ -65,9 +64,8 @@ async function accepted(body: z.infer<typeof Body>, now: Date, send: Send): Prom
   // Before the switch and the window: it spends and sends nothing, and a takedown must not wait an hour.
   if (body.kind === "revalidate") return revalidate(body.domains, now);
   if (killSwitchEngaged()) return { status: 423, body: { error: "kill_switch" } };
-  // The 08:03 draft tick runs inside this window.
   const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
-  if (minute >= 450 && minute < 510) return { status: 409, body: { error: "quiet_window" } };
+  if (minute >= BOX_TRIGGER_QUIET.from && minute < BOX_TRIGGER_QUIET.until) return { status: 409, body: { error: "quiet_window" } };
   if (body.kind === "site") return addTestSite(body, now, send);
   if (body.kind === "forget") return forgetTestSite(body, now);
   const db = dbAdmin();
@@ -77,12 +75,6 @@ async function accepted(body: z.infer<typeof Body>, now: Date, send: Send): Prom
   const site = { id: sites.data[0]!.id, domain: body.domain, zone: sites.data[0]!.timezone ?? "UTC" };
   const kind: Kind = body.kind;
 
-  const claimed = await db.from("ops_events").select("id", { count: "exact", head: true })
-    .eq("kind", CLAIM).eq("site_id", site.id).like("code", `${kind}:%`).gte("at", `${now.toISOString().slice(0, 10)}T00:00:00Z`);
-  if (claimed.error !== null) throw new Error(`box trigger: could not count the claims: ${claimed.error.message}`);
-  const count = claimed.count ?? 0;
-  if (count >= CAP[kind]) return { status: 429, body: { kind, count, cap: CAP[kind] } };
-
   const date = body.kind === "rerun" ? weekOf(site.zone, now, body.early === true) : await publishDateOf(site, now, body.date);
   const prefix = body.kind === "rerun" ? `weekly:${site.id}:${date}:rerun:` : `draft:${site.id}:${date}:test:`;
   const held = await db.from("ops_events").select("read").eq("site_id", site.id).in("kind", [RAN[kind], CLAIM]).or(`code.eq."${date}",code.like."${kind}:${date}:*"`);
@@ -91,10 +83,11 @@ async function accepted(body: z.infer<typeof Body>, now: Date, send: Send): Prom
   const n = 1 + Math.max(0, ...held.data.map((row) => keyOf(row.read)).filter((key) => key.startsWith(prefix)).map((key) => Number(key.slice(prefix.length))).filter(Number.isInteger));
   const key = `${prefix}${n}`, code = `${kind}:${date}:${n}`;
 
-  // The count above refuses early at 0¢; the claim counts again under a lock, so concurrent calls cannot pass the cap.
-  const claim = await db.rpc("box_trigger_claim", { p_site: site.id, p_code: code, p_read: JSON.stringify({ key }), p_at: now.toISOString(), p_cap: CAP[kind] });
+  // The one count of the day's claims, under a lock, so concurrent calls cannot pass the cap.
+  const cap = BOX_TRIGGER_CAP[kind];
+  const claim = await db.rpc("box_trigger_claim", { p_site: site.id, p_code: code, p_read: JSON.stringify({ key }), p_at: now.toISOString(), p_cap: cap });
   if (claim.error !== null) return { status: 503, body: { error: "unclaimed" } };
-  if (claim.data === "capped") return { status: 429, body: { kind, count: CAP[kind], cap: CAP[kind] } };
+  if (claim.data === "capped") return { status: 429, body: { kind, count: cap, cap } };
   if (claim.data !== "claimed") return { status: 409, body: { error: "retry" } };
   try {
     if (body.kind === "rerun") {
@@ -105,7 +98,7 @@ async function accepted(body: z.infer<typeof Body>, now: Date, send: Send): Prom
   } catch {
     return { status: 502, body: { error: "unsent", code } };
   }
-  return { status: 202, body: { kind, key, code, count: count + 1, cap: CAP[kind] } };
+  return { status: 202, body: { kind, key, code, cap } };
 }
 
 /** Clears each named report and the listing after an edit made outside the app; one claimed row, no cap, no send. */
@@ -125,13 +118,13 @@ async function revalidate(asked: readonly string[], now: Date): Promise<Answer> 
 /** The site's current local week, or next Monday's for an early pass. */
 function weekOf(zone: string, now: Date, early: boolean): string {
   const week = weekStartFor({ at: now, zone });
-  return early ? plusDays(week, 7) : week;
+  return early ? addDays(week, 7) : week;
 }
 
 /** The asked date within the site-local week ahead, else the earliest open planned date from tomorrow, else tomorrow. */
 async function publishDateOf(site: { id: string; zone: string }, now: Date, asked: string | undefined): Promise<string> {
-  const today = localDay(now, site.zone), tomorrow = plusDays(today, 1);
-  if (asked !== undefined && asked >= today && asked <= plusDays(today, 7)) return asked;
+  const today = localDay(now, site.zone), tomorrow = addDays(today, 1);
+  if (asked !== undefined && asked >= today && asked <= addDays(today, 7)) return asked;
   const planned = await dbAdmin().from("opportunities").select("planned_for").eq("site_id", site.id).eq("status", "open")
     .gte("planned_for", tomorrow).order("planned_for", { ascending: true }).limit(1);
   if (planned.error !== null) throw new Error(`box trigger: could not read the plan: ${planned.error.message}`);

@@ -8,6 +8,7 @@ import { AI_BLOG_ENGINES, BLOG_READS_RETENTION_W } from "@/lib/config/constants"
 import { measured, measuredZero, unmeasured, type Measured } from "@/lib/measure/measured";
 import type { BlogEngine } from "@/lib/publish/reads/classify";
 import type { BlogReadRow } from "@/lib/publish/reads/store";
+import { addDays, localDay } from "@/lib/scan/weekly/week";
 
 /** `rows: null` is "could not be read" and `rows: []` "nothing counted": two sentences, never one. */
 export interface BlogReadsFacts {
@@ -52,9 +53,7 @@ export const READS_KEPT_D = BLOG_READS_RETENTION_W * 7;
 
 /** The window's first day as the stored `date`, inclusive: seven days is today and the six before, never eight. */
 export function windowStartDay(at: Date, windowDays: number): string {
-  const start = new Date(at.getTime());
-  start.setUTCDate(start.getUTCDate() - (windowDays - 1));
-  return start.toISOString().slice(0, 10);
+  return addDays(localDay(at, null), 1 - windowDays);
 }
 
 /** Every engine, in the pin's order, with zero where nothing was counted. */

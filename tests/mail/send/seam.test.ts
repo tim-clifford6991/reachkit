@@ -20,7 +20,7 @@ const fakeDbRef = { current: fakeDb(state) };
 const { sendEmail } = await import("../../../src/lib/mail/send");
 type SendInput = import("../../../src/lib/mail/send").SendInput;
 const { composeMail } = await import("../../../src/lib/mail/shell/compose");
-const { __setVendorTransportForTesting } = await import("../../../src/lib/mail/vendor/resend");
+const { __setVendorTransportForTesting } = await import("../resend-stub");
 
 const USER = "1b1f5c2e-0000-4000-8000-000000000001";
 let requests: Record<string, unknown>[] = [];

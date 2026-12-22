@@ -8,6 +8,7 @@
 //
 // Pure: no I/O and no clock of its own.
 import { TRACKED_PROMPTS } from "@/lib/config/constants";
+import { WEEK_MS } from "@/lib/scan/weekly/week";
 import { PROMPT_KINDS, type GeneratedPrompt, type PromptKind } from "./generate";
 
 export interface TrackedPrompt {
@@ -69,8 +70,6 @@ export function parsePromptSet(value: unknown): PromptSet {
   }
   return { prompts, rotations, ...(typeof record.rebuiltAt === "string" ? { rebuiltAt: record.rebuiltAt } : {}) };
 }
-
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** The set this pass asks, from the stored one and the panel the searches yield today. The same object where nothing changed. */
 export function nextPromptSet(before: PromptSet, generated: readonly GeneratedPrompt[], now: Date): PromptSet {

@@ -38,7 +38,7 @@ import type { ACCOUNT_NOTE_KEYS } from "@/lib/account/identity/notes";
 import type { PublishingMode } from "../_shell/model";
 import { formatDate, formatDateTime, formatDayDate } from "../_shell/format";
 import type { BillingSummary, PlanState } from "./billing";
-import { founderDates } from "@/lib/config/constants";
+import { OFFER_CHECKIN_DAYS } from "@/lib/config/constants";
 import type { PlanPrice } from "@/lib/account/billing";
 import { euros } from "@/lib/account/offer/launch";
 import { notificationRows, type NotificationRow, type NotifyKind } from "./notifications";
@@ -61,6 +61,7 @@ export type {
   DestinationView,
   HealthReason,
 } from "@/lib/publish/types";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 
 /** A destination as this screen renders it: the registry's view, plus the
  *  record a hosted destination still waiting for DNS asks the customer to
@@ -381,7 +382,7 @@ export function billingSummaryOf(billing: BillingFacts, timeZone: string, now: D
   const place = live ? (billing.founder?.place ?? null) : null;
   // Only the next check-in is drawn, and it stays until its own day has ended in the account's zone.
   const day = (at: Date) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
-  const checkIn = place === null ? undefined : founderDates(place.takenAt).checkIns.find((at) => day(at) >= day(now));
+  const checkIn = place === null ? undefined : OFFER_CHECKIN_DAYS.map((days) => new Date(place.takenAt.getTime() + days * DAY_MS)).find((at) => day(at) >= day(now));
   return billing.readable
     ? {
         readable: true,

@@ -12,6 +12,7 @@ import { brandOf, classifyIntent, ownBrandTokens, passesRelevanceGuard, stemKey 
 import { malformedSearch } from "@/lib/market/questions/well-formed";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import type { PromptAnswer, StoredReport } from "@/lib/scan/report";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { queryKey } from "../cluster";
 import { FAMILY_OF, type Evidence, type ReadTrend, type TopicSource } from "../types";
 import { searchBand } from "../winnability/band";
@@ -303,8 +304,7 @@ export function askedOfReport(report: Pick<StoredReport, "questions" | "serps">)
  * search, distinct, from a SERP no older than `ASKED_TOPICS.maxAgeDays`, and at most `ASKED_TOPICS.max`. Pure.
  */
 export function askedTopics(asked: readonly AskedBeside[], now: Date, max: number = ASKED_TOPICS.max): AskedTopic[] {
-  const since = now.getTime() - ASKED_TOPICS.maxAgeDays * 86_400_000;
-  const fresh = asked.filter((serp) => serp.at === undefined || serp.at.getTime() >= since);
+  const since = now.getTime() - ASKED_TOPICS.maxAgeDays * DAY_MS, fresh = asked.filter((serp) => serp.at === undefined || serp.at.getTime() >= since);
   const out: AskedTopic[] = [];
   const seen = new Set(fresh.map((serp) => queryKey(serp.term)));
   for (const list of [(serp: AskedBeside) => serp.peopleAlsoAsk, (serp: AskedBeside) => serp.related]) {
@@ -327,8 +327,8 @@ export function askedTopics(asked: readonly AskedBeside[], now: Date, max: numbe
 function newSince(query: string, term: string, asked: readonly AskedBeside[], now: Date): Date | undefined {
   const reads = asked.flatMap((serp) => (serp.at === undefined || queryKey(serp.term) !== queryKey(term) ? [] : [{ at: serp.at.getTime(), shows: [...serp.peopleAlsoAsk, ...serp.related].some((text) => phrase(text, ASKED_TOPICS.maxWords) === query) }]));
   const first = Math.min(...reads.filter((read) => read.shows).map((read) => read.at));
-  const before = Math.max(...reads.filter((read) => read.at <= first - 6 * 86_400_000).map((read) => read.at));
-  return Number.isFinite(first) && first >= now.getTime() - 7 * 86_400_000 && Number.isFinite(before) ? new Date(before) : undefined;
+  const before = Math.max(...reads.filter((read) => read.at <= first - 6 * DAY_MS).map((read) => read.at));
+  return Number.isFinite(first) && first >= now.getTime() - 7 * DAY_MS && Number.isFinite(before) ? new Date(before) : undefined;
 }
 
 /** Whether `query` names the business itself and sets it against no rival:

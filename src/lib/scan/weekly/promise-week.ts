@@ -4,6 +4,7 @@ import { WEEK_PLAN } from "@/lib/config/constants";
 import type { MarketWeek } from "@/lib/mail/templates/ops/incident";
 import { publishDb } from "@/lib/publish/db";
 import { becameUpdate } from "@/lib/publish/record/needs-you";
+import { addDays } from "./week";
 
 export type PromiseWeek = NonNullable<MarketWeek["promise"]>;
 type PromiseSite = PromiseWeek["sites"][number];
@@ -92,7 +93,7 @@ export async function readPromiseWeek(from: string, weekStart: string): Promise<
   const selection = await sitesForDailyTick();
   const ids = selection.sites.map((site) => site.siteId);
   if (ids.length === 0) return null;
-  const dates = Array.from({ length: WEEK_PLAN.days }, (_, i) => new Date(Date.parse(`${from}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10));
+  const dates = Array.from({ length: WEEK_PLAN.days }, (_, i) => addDays(from, i));
   const db = publishDb();
   const [sites, drafts, days, research] = await Promise.all([
     db.from<{ id: string; domain: string }>("sites").select("id, domain").in("id", ids),

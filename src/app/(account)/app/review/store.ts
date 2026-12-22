@@ -4,6 +4,7 @@ import { hasActiveAccess } from "@/lib/account/billing";
 import { siteLinkMap } from "@/lib/known-content/link-map";
 import { readingOf } from "@/lib/measure/page-reading";
 import { pageLabel, reviewWeek, storedChoice } from "@/lib/opportunities/review/week";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { COLUMNS, opportunityStore, readOpportunity, untyped, type OpportunityRow } from "@/lib/opportunities/store";
 import { isWritingStop } from "@/lib/publish/record/needs-you";
 import { weekStartFor } from "@/lib/scan/weekly/week";
@@ -11,7 +12,6 @@ import type { TargetFacts } from "@/lib/opportunities/types";
 import { readMarks, reviewWeekOf } from "./marks";
 import { reviewModel, type Review, type SiteRead } from "./model";
 
-const DAY_MS = 86_400_000;
 // A page's verdict before this week may be a few weeks old; a draft stopped this week may have been started last week.
 const LOOK_BACK_DAYS = 28;
 

@@ -41,6 +41,7 @@ import type { CostContext } from "@/lib/costs";
 import { measured, measuredZero, type Measured } from "@/lib/measure/measured";
 import { rankedKeywords } from "@/lib/vendors/dataforseo";
 import type { RankedRow } from "@/lib/vendors/dataforseo/types";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { bandRivalSize, type RivalSizeBand } from "./band";
 // The shape lives one file over so a screen can name it without pulling
 // the vendor client this module imports (issue #223). Re-exported here so
@@ -48,8 +49,6 @@ import { bandRivalSize, type RivalSizeBand } from "./band";
 import type { RivalSize, RivalUnsizedReason } from "./rival-size";
 
 export type { RivalSize, RivalUnsizedReason } from "./rival-size";
-
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /**
  * REQ-096 c3. True when this rival has never been measured, or when its
@@ -62,7 +61,7 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
  */
 export function dueForResizing(a: { lastMeasuredAt?: Date; now: Date }): boolean {
   if (a.lastMeasuredAt === undefined) return true;
-  const elapsedDays = (a.now.getTime() - a.lastMeasuredAt.getTime()) / MS_PER_DAY;
+  const elapsedDays = (a.now.getTime() - a.lastMeasuredAt.getTime()) / DAY_MS;
   return elapsedDays >= CACHE_WINDOWS_D.rival;
 }
 

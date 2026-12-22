@@ -16,6 +16,7 @@ import { sendEmail } from "@/lib/mail/send";
 import { formatMailDate } from "@/lib/mail/blocks/format";
 import { mailStopped, noteUnsent } from "@/lib/mail/unsent";
 import { buildHostingEnd } from "@/lib/mail/templates/account";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { hostedServingEndsAt, hostingCanEnd } from "./hosting-end";
 import { billingStore, type HostingNotice } from "./store";
 
@@ -56,7 +57,7 @@ export async function sendHostingEndNotice(siteId: string): Promise<HostingNotic
   const mail = buildHostingEnd({
     occasion: which,
     stopsOn: formatMailDate(stopsOn, site.timezone),
-    daysLeft: Math.max(1, Math.ceil((stopsOn.getTime() - Date.now()) / 86_400_000)),
+    daysLeft: Math.max(1, Math.ceil((stopsOn.getTime() - Date.now()) / DAY_MS)),
   });
 
   const result = await sendEmail({

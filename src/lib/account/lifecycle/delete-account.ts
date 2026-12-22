@@ -34,12 +34,11 @@ import { ERASURE_DAYS } from "@/lib/config/constants";
 import { formatMailDate } from "@/lib/mail/blocks/format";
 import { oweMail } from "@/lib/mail/unsent";
 import { invalidateHosted } from "@/lib/publish/destinations/hosted/cache";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { endSubscriptionNow } from "../billing";
 import { sendGoodbye } from "./goodbye";
 import { lifecycleStore } from "./store";
 import { unpublishEverything, type UnpublishAllResult } from "./unpublish-all";
-
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 export interface DeleteAccountResult {
   readonly signedOut: true;
@@ -78,7 +77,7 @@ export async function deleteAccount(a: {
   if (!takenDown.ok) return { ok: false, reason: "unpublish" };
 
   // 3 — the tombstone and the promised date, stored rather than computed.
-  const purgeDueAt = new Date(now.getTime() + ERASURE_DAYS * MS_PER_DAY);
+  const purgeDueAt = new Date(now.getTime() + ERASURE_DAYS * DAY_MS);
   const stamped = await store.stampTombstone(userId, { deletedAt: now, purgeDueAt });
   if (!stamped.ok) return { ok: false, reason: "store" };
   // Every cached address on the site answers 410 from the next request.

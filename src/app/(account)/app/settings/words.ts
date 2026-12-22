@@ -109,7 +109,7 @@ export const notificationsWords = () =>
   wordsOf([
     ...SETTING_KEYS, ...VETO, ...Object.values(NOTIFICATION_COPY_KEY),
     "settings.notifications.always-on", "settings.notifications.draft-ready.note", "settings.notifications.draft-ready.off",
-    "settings.notifications.none", "settings.notifications.title", "settings.notifications.to", "settings.notifications.weekly.note", "shell.nav.plan",
+    "settings.notifications.none", "settings.notifications.title", "settings.notifications.to", "settings.notifications.weekly.note", "shell.nav.week",
   ]);
 export type NotificationsWords = ReturnType<typeof notificationsWords>;
 
@@ -121,6 +121,6 @@ export const publishingWords = () =>
     "settings.publishing.flow.window", "settings.publishing.flow.window.note", "settings.publishing.flow.written", "settings.publishing.publish-time",
     "settings.publishing.time.note", "settings.publishing.time-zone", "settings.publishing.title", "settings.publishing.veto",
     "settings.publishing.veto.less.label", "settings.publishing.veto.more.label", "settings.publishing.veto.note", "settings.publishing.where.same",
-    "shell.nav.plan",
+    "shell.nav.week",
   ]);
 export type PublishingWords = ReturnType<typeof publishingWords>;

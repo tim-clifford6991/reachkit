@@ -27,12 +27,9 @@ export const VETO = Object.freeze({
  *  agent string also says.
  *
  *  Each token maps to the engine a customer knows it by; the engine names
- *  are internal handles, and every word drawn on the card is a registry key. */
-export const AI_BLOG_ENGINES = Object.freeze([               // SPEC §6 (d)
-  "chatgpt", "perplexity", "claude", "gemini", "copilot",
-] as const);
-
-/** The user-triggered fetchers: an engine fetching the page because a
+ *  are internal handles, and every word drawn on the card is a registry key.
+ *
+ *  The user-triggered fetchers: an engine fetching the page because a
  *  person asked it a question. */
 export const AI_ANSWER_FETCHERS = Object.freeze({
   "ChatGPT-User": "chatgpt",
@@ -222,9 +219,8 @@ export const VERIFY = Object.freeze({
    *  needs more is reported as unread for that one page. */
   sitemapMaxDocuments: 5,
 } as const);
-/** A published page's live check falls due this long after the publish. Distinct from
- *  `DAILY_WINDOW_H`, the free-scan rate-limit window, which shares the
- *  number; the two move independently. */
+/** A published page's live check falls due this long after the publish. Its own number:
+ *  no other 24-hour window moves with it. */
 export const PUBLISH_VERIFY_DELAY_H = 24 as const;            // BUILD §11
 
 // ── Setup's destination card — BUILD §4.3 (§9's hosted CMS)
@@ -274,9 +270,7 @@ export const PREVIEW_HOST_SUFFIX = "reachkit.app" as const;   // BUILD §9
  *
  *  Deliberately **not** `REPORT_REMOVED_STATUS`, which holds the same number
  *  and bounds a different thing: that one is the report address's answer
- *  after a written removal request, and the two move independently — the
- *  same reason `PUBLISH_VERIFY_DELAY_H` is its own constant beside
- *  `DAILY_WINDOW_H`. */
+ *  after a written removal request, and the two move independently. */
 export const HOSTED_GONE_STATUS = 410 as const;               // BUILD §9
 /** A hosted host whose rows could not be read: nothing served, and crawlers retry a 503 where they drop a 4xx. */
 export const HOSTED_UNAVAILABLE_INIT = { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "120" } };

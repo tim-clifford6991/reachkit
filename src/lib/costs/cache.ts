@@ -2,6 +2,7 @@
 // Keyed `source + cacheKey + policyVersion`; bumping `policyVersion` invalidates, and nothing is ever deleted.
 // An empty payload is excluded at the read, not the write, so it is re-bought rather than served.
 import { dbAdmin } from "@/lib/db";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { untypedFetches, type FetchesRow } from "./ledger";
 import { isFetchRefusal, isVendorFailure } from "./refusal";
 
@@ -38,7 +39,7 @@ export async function readCache(params: {
   scanId?: string;
 }): Promise<{ payload: unknown; storedAt: Date } | null> {
   const cutoff = new Date(
-    Date.now() - params.freshnessDays * 24 * 60 * 60 * 1000
+    Date.now() - params.freshnessDays * DAY_MS
   ).toISOString();
 
   const keyed = untypedFetches(dbAdmin())

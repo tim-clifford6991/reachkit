@@ -71,7 +71,7 @@ const { resolveHost, normaliseHost } = await import("../../src/app/(hosted)/reso
 const articleRoute = await import("../../src/app/(hosted)/hosted-live/[host]/[hour]/[slug]/route");
 const { COPY } = await import("../../src/lib/presentation/copy/registry");
 const { copy } = await import("../../src/lib/presentation/copy");
-const { __setVendorTransportForTesting } = await import("../../src/lib/mail/vendor/resend");
+const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
 const { sendEmail } = await import("../../src/lib/mail/send");
 const { buildGoodbye } = await import("../../src/lib/mail/templates/account");
 

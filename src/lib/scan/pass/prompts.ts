@@ -1,5 +1,5 @@
 // src/lib/scan/pass/prompts.ts — asking the AI engines the market's prompts, the tracked prompts and the page questions.
-import { PAGE_QUESTION_RETIRE_WEEKS, TRACKED_PROMPTS } from "@/lib/config/constants";
+import { PAGE_QUESTION_RETIRE_WEEKS, PROMPT_ENGINES, TRACKED_PROMPTS } from "@/lib/config/constants";
 import { EVIDENCE_BOUNDS } from "@/lib/market/infer/evidence";
 import { spokenMarket } from "@/lib/market/infer/terms";
 import { buyerPrompts } from "@/lib/market/questions/buyer-prompts";
@@ -13,7 +13,7 @@ import { classifyReferences } from "@/lib/measure";
 import { unmeasured } from "@/lib/measure/measured";
 import { aiMode, llmScraper, serpOrganic } from "@/lib/vendors/dataforseo";
 import { pageQuestionCandidates, pageQuestionMisses } from "../page-questions";
-import { PROMPT_ENGINES, type MarketPromptAnswer, type PromptAnswer, type PromptEngine } from "../report";
+import type { MarketPromptAnswer, PromptAnswer, PromptEngine } from "../report";
 import { attempt, cacheScope, failed, localeOfPass, noBattery, queueOf, serpAbortFor, serpWindowOf, type StageArgs, untilCeiling } from "./sections";
 import { askTheBattery, newEngineWatch } from "./battery";
 

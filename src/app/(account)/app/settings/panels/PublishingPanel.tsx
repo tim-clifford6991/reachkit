@@ -200,7 +200,7 @@ export function PublishingPanel(p: { settings: SettingsModel; next?: NextPage; w
             </Moment>
             <Moment icon={<Clock4 {...icon} />} title={fill(w["settings.publishing.flow.window"], { window: stop })}>
               <span className="text-base-content/70 wrap-anywhere">
-                <Linked sentence={w["settings.publishing.flow.window.note"]} word={w["shell.nav.plan"]} href={CALENDAR_HREF} />
+                <Linked sentence={w["settings.publishing.flow.window.note"]} word={w["shell.nav.week"]} href={CALENDAR_HREF} />
               </span>
             </Moment>
             <Moment icon={<Globe {...icon} />} title={w["settings.publishing.flow.live"]} last>

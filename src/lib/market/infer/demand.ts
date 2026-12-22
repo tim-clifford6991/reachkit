@@ -13,6 +13,7 @@ import { languagePack } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import { RIVAL_DEMAND } from "@/lib/config/constants";
 import { comparisonName } from "@/lib/market/questions/well-formed";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import type { BrandDemand, MarketConclusion, RivalConclusion } from "./types";
 
 const key = (text: string): string => text.toLowerCase().replace(/\s+/g, " ").trim();
@@ -71,7 +72,7 @@ export function ownKeywords(a: { domain: string; siteName: string | null }): str
 function stale(demand: BrandDemand | undefined, at: Date): boolean {
   if (demand === undefined) return true;
   const read = Date.parse(demand.at);
-  return Number.isNaN(read) || at.getTime() - read >= RIVAL_DEMAND.REFRESH_DAYS * 86_400_000;
+  return Number.isNaN(read) || at.getTime() - read >= RIVAL_DEMAND.REFRESH_DAYS * DAY_MS;
 }
 
 /** The keywords a pass still has to buy: every one where the stored read

@@ -18,6 +18,7 @@ import { pageTypeOf } from "../page-type";
 import { OUTSIZED, type Opportunity, type PlaceRule, type PlanReason, type PointPart, type Ranked } from "../types";
 import { fitOf, POINTS, pointsOf, volumeOrder } from "./points";
 import { addTimely, timelyReason } from "@/lib/hot/timely";
+import { addDays, localDay } from "@/lib/scan/weekly/week";
 
 /** A site ranking fewer than `rankedBelow` searches is new, and its own offering or asked questions earn `points` (R31). */
 export const NEW_SITE = Object.freeze({ rankedBelow: 30, points: 1 });
@@ -63,12 +64,9 @@ function actionOf(entry: Scored): PlaceRule | null {
   return entry.opportunity.family === "write" && entry.parts.some((part) => part.part === "linked_by_ai") ? "linked by AI: one more in its cluster" : null;
 }
 
-const DAY_MS = 86_400_000;
-
-/** The first day, as a count of days, that the week plans: the day after the latest drafted date, never before `at`'s own. */
-export function firstOpenDay(drafted: readonly DraftedPage[], at: Date): number {
-  const days = drafted.map((page) => Math.floor(Date.parse(`${page.date}T00:00:00Z`) / DAY_MS) + 1);
-  return Math.max(Math.floor(at.getTime() / DAY_MS), ...days);
+/** The first date the week plans: the day after the latest drafted date, never before `at`'s own. */
+export function firstOpenDay(drafted: readonly DraftedPage[], at: Date): string {
+  return [localDay(at, null), ...drafted.map((page) => addDays(page.date, 1))].sort().at(-1)!;
 }
 
 /** The site's open, rankable opportunities in ranked order. */

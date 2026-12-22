@@ -4,6 +4,7 @@
 import { EFFORT_BY_TYPE, REFRESH_MIN_AGE_DAYS } from "@/lib/config/constants";
 import { measured } from "@/lib/measure/measured";
 import type { KnownMatch } from "@/lib/known-content/types";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { FAMILY_OF, type Evidence } from "../types";
 import type { Candidate } from "./candidate";
 
@@ -68,7 +69,7 @@ export function tooYoungToRefresh(page: KnownMatch["page"], at: Date): boolean {
 }
 
 /** §6's floor, the one comparison against `REFRESH_MIN_AGE_DAYS`: a page exactly that old is past it. */
-export const pastRefreshFloor = (publishedAt: Date, at: Date): boolean => at.getTime() - publishedAt.getTime() >= REFRESH_MIN_AGE_DAYS * 86_400_000;
+export const pastRefreshFloor = (publishedAt: Date, at: Date): boolean => at.getTime() - publishedAt.getTime() >= REFRESH_MIN_AGE_DAYS * DAY_MS;
 
 /**
  * The candidates, with every repeat either turned into an update or left to

@@ -29,7 +29,7 @@ const { setLeadStore } = await import("../../../src/lib/mail/leads/store");
 const suppressionAnswers = (read: ((a: string) => Promise<"send" | "suppressed">) | null): void =>
   setLeadStore({ isSuppressed: async (a: string) => (read === null ? { ok: false } : { ok: true, suppressed: (await read(a)) === "suppressed" }) } as unknown as Parameters<typeof setLeadStore>[0]);
 const { MAIL_KINDS } = await import("../../../src/lib/mail/kinds");
-const { __setVendorTransportForTesting } = await import("../../../src/lib/mail/vendor/resend");
+const { __setVendorTransportForTesting } = await import("../resend-stub");
 
 const USER = "1b1f5c2e-0000-4000-8000-000000000001";
 const TO = "reader@example.com";

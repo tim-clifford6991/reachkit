@@ -4,6 +4,7 @@
 // No job runtime is installed anywhere here: the request path (free-scan admission) never runs `installHeartbeat`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../mail/env-fixture";
+import { __setVendorTransportForTesting } from "../mail/resend-stub";
 
 const db = vi.hoisted(() => ({ claims: new Set<string>(), ledgerReadable: false, claimTableDown: false }));
 
@@ -78,9 +79,7 @@ async function coldProcess(): Promise<typeof import("@/lib/mail/ops/spend-ceilin
   daily = await import("@/lib/costs/daily");
   heartbeat = await import("@/jobs/heartbeat");
   admission = await import("@/lib/scan/admission");
-  const vendor = await import("@/lib/mail/vendor/resend");
-  vendors.push(vendor);
-  vendor.__setVendorTransportForTesting(async (payload) => {
+  __setVendorTransportForTesting(async (payload) => {
     if (refuseNext-- > 0) return { status: 422, headers: {}, body: "{}" };
     mails.push(payload);
     return { status: 200, headers: {}, body: JSON.stringify({ id: `vendor-${mails.length}` }) };
@@ -90,8 +89,6 @@ async function coldProcess(): Promise<typeof import("@/lib/mail/ops/spend-ceilin
   daily.registerLedgerUnreadableSink(ops.ledgerUnreadableSink);
   return ops;
 }
-
-const vendors: (typeof import("@/lib/mail/vendor/resend"))[] = [];
 
 beforeEach(async () => {
   db.claims.clear();
@@ -110,7 +107,7 @@ beforeEach(async () => {
 afterEach(() => {
   daily.registerSpendAlertSink(null);
   daily.registerLedgerUnreadableSink(null);
-  for (const vendor of vendors.splice(0)) vendor.__setVendorTransportForTesting(null);
+  __setVendorTransportForTesting(null);
   vi.useRealTimers();
   vi.restoreAllMocks();
 });

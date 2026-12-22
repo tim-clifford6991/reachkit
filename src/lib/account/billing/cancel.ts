@@ -31,11 +31,10 @@
 // page has no such day, and stating one would be stating a fact about
 // nothing.
 import { HOSTED_RETENTION_DAYS } from "@/lib/config/constants";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { stripe } from "../stripe/client";
 import { paidThroughOf } from "./period";
 import { billingStore } from "./store";
-
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 export type CancelResult =
   | { ok: true; accessEndsAt: Date; hostedServingEndsAt: Date | null }
@@ -93,7 +92,7 @@ export async function cancelSubscription(userId: string): Promise<CancelResult> 
     ok: true,
     accessEndsAt,
     hostedServingEndsAt: hasHostedPages
-      ? new Date(accessEndsAt.getTime() + HOSTED_RETENTION_DAYS * MS_PER_DAY)
+      ? new Date(accessEndsAt.getTime() + HOSTED_RETENTION_DAYS * DAY_MS)
       : null,
   };
 }

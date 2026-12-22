@@ -6,10 +6,8 @@ import { isIP } from "node:net";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
 import { rootMac } from "@/lib/crypto/keys";
 import {
-  DAILY_WINDOW_H,
   FAILURE_COOLDOWN_H,
   FREE_BOUNDS,
-  HOURLY_WINDOW_H,
 } from "@/lib/config/constants";
 import { now } from "@/lib/config/now";
 // By file, not through `@/lib/costs`: the barrel is the spending seam and
@@ -24,9 +22,11 @@ import {
   type FreeScanBound,
 } from "@/lib/costs/daily";
 import { dbAdmin } from "@/lib/db";
+import { readAllowances, takeLimits, type Allowance } from "@/lib/limits";
 import { isDomainRemoved, siteHolds } from "./removal";
 import { offersFreeScan } from "./free-scan-offer";
 import { readCurrentReport } from "./report";
+import { finishScanLeftRunning } from "./stuck";
 import type { CanonicalDomain } from "./domain";
 import type { RefTag } from "@/lib/analytics/ref";
 
@@ -139,7 +139,6 @@ interface SingleResult<T> {
 interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
   select(columns: string): MinimalQueryBuilder<T>;
   eq(column: string, value: string): MinimalQueryBuilder<T>;
-  gte(column: string, value: string): MinimalQueryBuilder<T>;
   order(column: string, opts: { ascending: boolean }): MinimalQueryBuilder<T>;
   limit(count: number): MinimalQueryBuilder<T>;
   insert<R extends object>(row: R): MinimalQueryBuilder<T>;
@@ -217,24 +216,25 @@ async function checkDailySpend(): Promise<Admission | null> {
   return { refuse: "daily", retryAfterSeconds: secondsUntilDayRollsOver(at) };
 }
 
-async function checkDaily(client: Client): Promise<Admission | null> {
-  const windowMs = DAILY_WINDOW_H * 3_600_000;
-  const since = new Date(Date.now() - windowMs).toISOString();
-  const { data, error } = await client
-    .from("scans")
-    .select("created_at")
-    .eq("tier", "free")
-    .gte("created_at", since)
-    .order("created_at", { ascending: false })
-    .limit(FREE_BOUNDS.scansPerDay);
-  if (error) throw new Error(error.message);
-  const rows = data ?? [];
-  if (rows.length < FREE_BOUNDS.scansPerDay) return null;
-  const oldest = rows[rows.length - 1];
-  if (!oldest) return null;
-  const ageMs = Date.now() - new Date(oldest.created_at).getTime();
-  const remainingMs = Math.max(0, windowMs - ageMs);
-  return { refuse: "daily", retryAfterSeconds: Math.ceil(remainingMs / 1000) };
+/** Each rate bound's scope in `src/lib/limits`, by the refusal it answers with. */
+const BOUND_SCOPE = {
+  daily: "free_scan.product.86400",
+  hourly: "free_scan.network.3600",
+  network_daily: "free_scan.network.86400",
+  domain_daily: "free_scan.domain.86400",
+} as const;
+
+type Allowances = ReadonlyMap<string, Allowance>;
+
+function allowanceOf(allowances: Allowances, bound: keyof typeof BOUND_SCOPE): Allowance {
+  const found = allowances.get(BOUND_SCOPE[bound]);
+  if (found === undefined) throw new Error(`no ${bound} count`);
+  return found;
+}
+
+function refusalAt(allowances: Allowances, bound: keyof typeof BOUND_SCOPE): Admission | null {
+  const { left, waitS } = allowanceOf(allowances, bound);
+  return left > 0 ? null : { refuse: bound, retryAfterSeconds: waitS };
 }
 
 /** A running free scan of this domain from any network: a second press joins it rather than paying twice. */
@@ -287,84 +287,6 @@ async function checkInFlight(
     : { refuse: "in_flight", sameDomain: false, ...sinceOf(running.created_at) };
 }
 
-async function checkHourly(client: Client, network: NetworkKey): Promise<Admission | null> {
-  const windowMs = HOURLY_WINDOW_H * 3_600_000;
-  const since = new Date(Date.now() - windowMs).toISOString();
-  const { data, error } = await untyped(client)
-    .from<{ created_at: string }>("scans")
-    .select("created_at")
-    .eq("network_hash", network)
-    .gte("created_at", since)
-    .order("created_at", { ascending: false })
-    .limit(FREE_BOUNDS.scansPerIpPerHour);
-  if (error) throw new Error(error.message);
-  const rows = data ?? [];
-  if (rows.length < FREE_BOUNDS.scansPerIpPerHour) return null;
-  const oldest = rows[rows.length - 1];
-  if (!oldest) return null;
-  const ageMs = Date.now() - new Date(oldest.created_at).getTime();
-  const remainingMs = Math.max(0, windowMs - ageMs);
-  return { refuse: "hourly", retryAfterSeconds: Math.ceil(remainingMs / 1000) };
-}
-
-/** Free scans one network has had today: `checkHourly` alone allows 120 a day. Counts free-tier rows only.
- *  `fills` is true where this claim takes the count to the bound, so the owner is told once. */
-async function checkNetworkDaily(
-  client: Client,
-  network: NetworkKey
-): Promise<{ result: Admission | null; fills: boolean }> {
-  const bound = FREE_BOUNDS.scansPerIpPerDay;
-  const windowMs = DAILY_WINDOW_H * 3_600_000;
-  const since = new Date(Date.now() - windowMs).toISOString();
-  const { data, error } = await untyped(client)
-    .from<{ created_at: string }>("scans")
-    .select("created_at")
-    .eq("tier", "free")
-    .eq("network_hash", network)
-    .gte("created_at", since)
-    .order("created_at", { ascending: false })
-    .limit(bound);
-  if (error) throw new Error(error.message);
-  const rows = data ?? [];
-  if (rows.length < bound) return { result: null, fills: rows.length === bound - 1 };
-  return { result: refusalAfter(rows, windowMs, "network_daily"), fills: false };
-}
-
-/** Free scans one domain has had today, whoever asked: a script with many networks could otherwise re-buy one domain's report. */
-async function checkDomainDaily(
-  client: Client,
-  domain: CanonicalDomain
-): Promise<{ result: Admission | null; fills: boolean }> {
-  const bound = FREE_BOUNDS.scansPerDomainPerDay;
-  const windowMs = DAILY_WINDOW_H * 3_600_000;
-  const since = new Date(Date.now() - windowMs).toISOString();
-  const { data, error } = await client
-    .from("scans")
-    .select("created_at")
-    .eq("tier", "free")
-    .eq("domain", domain)
-    .gte("created_at", since)
-    .order("created_at", { ascending: false })
-    .limit(bound);
-  if (error) throw new Error(error.message);
-  const rows = data ?? [];
-  if (rows.length < bound) return { result: null, fills: rows.length === bound - 1 };
-  return { result: refusalAfter(rows, windowMs, "domain_daily"), fills: false };
-}
-
-/** Seconds until the oldest row in the window ages out, rounded up, as `checkHourly` and `checkDaily` answer. */
-function refusalAfter(
-  rows: readonly { created_at: string }[],
-  windowMs: number,
-  refuse: "network_daily" | "domain_daily"
-): Admission | null {
-  const oldest = rows[rows.length - 1];
-  if (!oldest) return null;
-  const ageMs = Date.now() - new Date(oldest.created_at).getTime();
-  const remainingMs = Math.max(0, windowMs - ageMs);
-  return { refuse, retryAfterSeconds: Math.ceil(remainingMs / 1000) };
-}
-
 /** Which bound a claim filled, for the owner's telling. */
 const BOUND_SIZE: Readonly<Record<FreeScanBound, number>> = Object.freeze({
   "network-day": FREE_BOUNDS.scansPerIpPerDay,
@@ -411,8 +333,8 @@ async function evaluateAdmission(
 ): Promise<{ result: Admission; step: FreeStep; fills: FreeScanBound | null }> {
   // With the switch on nothing after it runs: the spend read can mail the owner, and `switched_off` outranks every later answer.
   const open = !killSwitchEngaged();
-  const networkDaily = open ? checkNetworkDaily(client, network) : null;
-  const domainDaily = open ? checkDomainDaily(client, domain) : null;
+  const counts = open ? readAllowances("free_scan", { network, domain }) : null;
+  const at = (bound: keyof typeof BOUND_SCOPE) => counts?.then((c) => refusalAt(c, bound)) ?? null;
   const order: readonly (readonly [FreeStep, Admission | null | Promise<Admission | null>])[] = [
     // A removal read that errors refuses as removed, because failing open would serve a removed report.
     ["removed", removalClear ? null : isDomainRemoved(domain).then((r) => (r ? { refuse: "removed" } : null), () => ({ refuse: "removed" }))],
@@ -421,12 +343,12 @@ async function evaluateAdmission(
     ["switched_off", open ? null : { refuse: "switched_off" }],
     // `daily` asks the spend ceiling (BUILD §6.5) before BUILD §11's free-scan count; both settle on the same refusal.
     ["daily", open ? checkDailySpend() : null],
-    ["daily", open ? checkDaily(client) : null],
+    ["daily", at("daily")],
     ["in_flight", open ? checkInFlight(client, network, domain) : null],
-    ["hourly", open ? checkHourly(client, network) : null],
+    ["hourly", at("hourly")],
     // The widest windows go last, so a visitor is never sent away with a day's wait for an hour's cause.
-    ["network_daily", networkDaily?.then((d) => d.result) ?? null],
-    ["domain_daily", domainDaily?.then((d) => d.result) ?? null],
+    ["network_daily", at("network_daily")],
+    ["domain_daily", at("domain_daily")],
   ];
   // Fail closed: a read that threw refuses as unreadable, naming its step, unless an earlier step already refused.
   const steps = await Promise.all(
@@ -442,11 +364,9 @@ async function evaluateAdmission(
   if (refused?.result) return { result: refused.result, step: refused.step, fills: null };
 
   // Where this claim takes a count to its bound the owner is told, once even where it fills both.
-  const fills: FreeScanBound | null = (await networkDaily)?.fills
-    ? "network-day"
-    : (await domainDaily)?.fills
-      ? "domain-day"
-      : null;
+  const allowances = await counts;
+  const last = (bound: "network_daily" | "domain_daily") => allowances !== null && allowanceOf(allowances, bound).left === 1;
+  const fills: FreeScanBound | null = last("network_daily") ? "network-day" : last("domain_daily") ? "domain-day" : null;
   return { result: { admit: true }, step: "none", fills };
 }
 
@@ -466,11 +386,10 @@ export async function admitFreeScan(a: {
 export async function networkAdmits(network: NetworkKey): Promise<Admission> {
   const client = dbAdmin();
   try {
-    return (
-      (await checkInFlight(client, network, null)) ??
-      (await checkHourly(client, network)) ??
-      (await checkNetworkDaily(client, network)).result ?? { admit: true }
-    );
+    const inFlight = await checkInFlight(client, network, null);
+    if (inFlight !== null) return inFlight;
+    const allowances = await readAllowances("free_scan", { network });
+    return refusalAt(allowances, "hourly") ?? refusalAt(allowances, "network_daily") ?? { admit: true };
   } catch {
     return { refuse: "unreadable" };
   }
@@ -533,6 +452,12 @@ export async function claimFreeScanSlot(a: {
     const refusal: Admission = lost ?? { refuse: "in_flight", sameDomain: false };
     finish(refusal, "in_flight", a.network, a.domain);
     return { claimed: false, refusal };
+  }
+
+  // Counted once the row is won, so a press that loses the race spends no allowance; a claim that cannot be counted does not run.
+  if (!(await takeLimits("free_scan", { network: a.network, domain: a.domain }, false))) {
+    await finishScanLeftRunning(inserted.id, "time_ceiling");
+    return { claimed: false, refusal: finish({ refuse: "unreadable" }, "daily", a.network, a.domain) };
   }
 
   // The claim that fills a bound tells the owner, after the row exists; later refusals are silent, so the telling stays news.

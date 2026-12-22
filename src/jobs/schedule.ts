@@ -1,10 +1,10 @@
 // src/jobs/schedule.ts — every cron, written once: the job files run it and `/api/health` judges by it, without loading a job.
-import { MAINTENANCE_TICK_MINUTES } from "@/lib/config/constants/costs";
+import { DRAFT_TICK_MINUTE, MAINTENANCE_TICK_MINUTES } from "@/lib/config/constants/costs";
 import type { JobDefinition, JobId } from "./types";
 
 /** An hourly tick decides due-ness per row or per site, so its minute only keeps it off the other jobs' database reads. */
 export const CRONS = {
-  "draft/generate": "3 * * * *",
+  "draft/generate": `${DRAFT_TICK_MINUTE} * * * *`,
   // On the hour, when veto windows end.
   "publish/retry": "0 * * * *",
   "weekly/refresh": "41 * * * *",

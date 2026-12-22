@@ -41,6 +41,7 @@ const CLAIM_MIGRATIONS = [
   path.join(REPO_ROOT, "supabase/migrations/20260903080000_fetches.sql"),
   path.join(REPO_ROOT, "supabase/migrations/20260909200000_fetches_daily_spend.sql"),
   path.join(REPO_ROOT, "supabase/migrations/20260910090000_fetches_money.sql"),
+  path.join(REPO_ROOT, "supabase/migrations/20261031170000_rate_limits.sql"),
 ];
 
 const ENV_FIXTURE: Record<string, string> = {
@@ -94,17 +95,11 @@ type Step =
   | "current"
   | "domain_in_flight"
   | "cooldown"
-  | "daily"
-  | "in_flight"
-  | "hourly"
-  // Issue 885's two bounds read the same table with their own predicates.
-  | "network_daily"
-  | "domain_daily";
+  | "in_flight";
 
 interface QueryLog {
   table: string;
   eq: [string, unknown][];
-  gte: [string, unknown][];
 }
 
 interface ScenarioResult {
@@ -119,18 +114,17 @@ function stepOf(log: QueryLog): Step | "unknown" {
   if (eq.is_current === true) return "current";
   if (eq.status === "running") return "domain" in eq ? "domain_in_flight" : "in_flight";
   if (eq.status === "failed") return "cooldown";
-  // Issue 885: both new bounds name the tier, which is what keeps them
-  // apart from `hourly`'s read of the same index and from `daily`'s read
-  // of the same tier.
-  if (eq.tier === "free" && "network_hash" in eq) return "network_daily";
-  if (eq.tier === "free" && "domain" in eq) return "domain_daily";
-  if (eq.tier === "free") return "daily";
-  if ("network_hash" in eq && log.gte.length > 0) return "hourly";
   return "unknown";
 }
 
 function scansScenario(byStep: Partial<Record<Step, Row[]>>): TableScenario {
   return (log) => ({ rows: byStep[stepOf(log) as Step] ?? [] });
+}
+
+/** One bound's count in the window it is in now, as `rate_limits` holds it. */
+function counted(scope: string, windowS: number, hits: number): TableScenario {
+  const window_start = new Date(Math.floor(Date.now() / 1000 / windowS) * windowS * 1000).toISOString();
+  return { rows: [{ scope: `free_scan.${scope}.${windowS}`, window_start, hits }] };
 }
 
 let scenarios: Record<string, TableScenario>;
@@ -149,7 +143,7 @@ function resolveScenario(table: string, log: QueryLog): { rows: Row[]; throws: b
 }
 
 function makeBuilder(table: string) {
-  const log: QueryLog = { table, eq: [], gte: [] };
+  const log: QueryLog = { table, eq: [] };
   let pendingInsertRow: Row | null = null;
   const builder = {
     select() {
@@ -163,9 +157,12 @@ function makeBuilder(table: string) {
       log.eq.push([column, value]);
       return builder;
     },
-    gte(column: string, value: unknown) {
-      log.gte.push([column, value]);
+    in() {
       return builder;
+    },
+    // The last call of the `rate_limits` read, the only one here with a floor.
+    gte() {
+      return builder.limit(Number.MAX_SAFE_INTEGER);
     },
     order() {
       return builder;
@@ -232,8 +229,10 @@ let daySpendCents: number | null;
 function fakeClient() {
   return {
     from: (table: string) => makeBuilder(table),
-    rpc: async () =>
-      daySpendCents === null
+    rpc: async (fn: string) =>
+      fn === "take_rate_limits"
+        ? { data: true, error: null }
+        : daySpendCents === null
         ? { data: null, error: { message: "fetches_spend_since: stubbed read failure" } }
         : { data: daySpendCents, error: null },
   };
@@ -451,17 +450,6 @@ describe("REQ-003 c7 — two simultaneous claims resolve to one scan (live subst
 describe(
   'REQ-003 c6 — "… when another scan would start for them, then it does not start, they are refused with one written line saying how long until they may scan again, and the refused scan, having never run, produces no report of its own."',
   () => {
-    const FIVE_HOURLY_ROWS: Row[] = [
-      { created_at: isoMinutesAgo(5) },
-      { created_at: isoMinutesAgo(15) },
-      { created_at: isoMinutesAgo(25) },
-      { created_at: isoMinutesAgo(35) },
-      { created_at: isoMinutesAgo(45) },
-    ];
-    const TWO_HUNDRED_DAILY_ROWS: Row[] = Array.from({ length: 200 }, (_, i) => ({
-      created_at: isoMinutesAgo(i),
-    }));
-
     const REFUSAL_SETUPS: Record<string, () => void> = {
       removed: () => {
         scenarios.domain_blocks = { rows: [{ domain: DOMAIN }] };
@@ -470,13 +458,13 @@ describe(
         scenarios.scans = scansScenario({ cooldown: [{ created_at: isoMinutesAgo(60) }] });
       },
       daily: () => {
-        scenarios.scans = scansScenario({ daily: TWO_HUNDRED_DAILY_ROWS });
+        scenarios.rate_limits = counted("product", 86_400, 200);
       },
       in_flight: () => {
         scenarios.scans = scansScenario({ in_flight: [{ id: "running-id", domain: OTHER_DOMAIN }] });
       },
       hourly: () => {
-        scenarios.scans = scansScenario({ hourly: FIVE_HOURLY_ROWS });
+        scenarios.rate_limits = counted("network", 3_600, 5);
       },
     };
 
@@ -554,7 +542,7 @@ describe(
 // ── Issue #792 — a limiter that cannot be read refuses; removal keeps its own ─
 
 describe("issue #792 — a limiter that cannot be read claims nothing", () => {
-  it.each(["cooldown", "daily", "in_flight", "hourly"] as const)(
+  it.each(["cooldown", "in_flight"] as const)(
     "admission/claim · a counting error at the %s step refuses and inserts no row",
     async (target) => {
       scenarios.scans = (log) => (stepOf(log) === target ? { throws: true } : { rows: [] });
@@ -590,35 +578,12 @@ describe("issue #792 — a limiter that cannot be read claims nothing", () => {
 describe(
   'REQ-003 c12, first sentence — "… once the limit has passed the same address starts a scan for them, unless that domain\'s report was removed at its owner\'s request (REQ-002 criterion 3), when it never does …"',
   () => {
-    // This file's mock answers a query with a fixed row set regardless of
-    // the `gte(...)` value the code under test actually passed — the real
-    // filtering by elapsed time is the database's job, not this fixture's
-    // (`admission-check.test.ts`'s own hourly suite uses the same
-    // convention: the "clock advancing" is expressed as fewer rows still
-    // being inside the window, not as a literal system-clock change, since
-    // changing `Date.now()` here would not change what this mock returns).
-    const FIVE_ROWS_INSIDE_WINDOW: Row[] = [
-      { created_at: isoMinutesAgo(5) },
-      { created_at: isoMinutesAgo(15) },
-      { created_at: isoMinutesAgo(25) },
-      { created_at: isoMinutesAgo(35) },
-      { created_at: isoMinutesAgo(45) },
-    ];
-    // The limit passing: one of the network's five scans has aged out of
-    // the window, leaving four — under `FREE_BOUNDS.scansPerIpPerHour`.
-    const FOUR_ROWS_INSIDE_WINDOW: Row[] = [
-      { created_at: isoMinutesAgo(15) },
-      { created_at: isoMinutesAgo(25) },
-      { created_at: isoMinutesAgo(35) },
-      { created_at: isoMinutesAgo(45) },
-    ];
-
     it("admission/claim · the hourly limit passing lets a previously refused network claim", async () => {
-      scenarios.scans = scansScenario({ hourly: FIVE_ROWS_INSIDE_WINDOW });
+      scenarios.rate_limits = counted("network", 3_600, 5);
       const refused = await claimFreeScanSlot({ domain: DOMAIN, network: NETWORK, fromIncompleteRescan: false });
       expect(refused).toEqual({ claimed: false, refusal: expect.objectContaining({ refuse: "hourly" }) });
 
-      scenarios.scans = scansScenario({ hourly: FOUR_ROWS_INSIDE_WINDOW });
+      scenarios.rate_limits = counted("network", 3_600, 4);
       const claimed = await claimFreeScanSlot({ domain: DOMAIN, network: NETWORK, fromIncompleteRescan: false });
       expect(claimed.claimed).toBe(true);
     });
@@ -626,11 +591,11 @@ describe(
     it("admission/claim · a removed domain refuses regardless of the hourly window's own state, before and after the limit passes", async () => {
       scenarios.domain_blocks = { rows: [{ domain: DOMAIN }] };
 
-      scenarios.scans = scansScenario({ hourly: FIVE_ROWS_INSIDE_WINDOW });
+      scenarios.rate_limits = counted("network", 3_600, 5);
       const before = await claimFreeScanSlot({ domain: DOMAIN, network: NETWORK, fromIncompleteRescan: false });
       expect(before).toEqual({ claimed: false, refusal: { refuse: "removed" } });
 
-      scenarios.scans = scansScenario({ hourly: FOUR_ROWS_INSIDE_WINDOW });
+      scenarios.rate_limits = counted("network", 3_600, 4);
       const after = await claimFreeScanSlot({ domain: DOMAIN, network: NETWORK, fromIncompleteRescan: false });
       expect(after).toEqual({ claimed: false, refusal: { refuse: "removed" } });
     });

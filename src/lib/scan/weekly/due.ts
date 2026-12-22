@@ -9,7 +9,7 @@
 // of that row's `WEEK` cap. A completed run is never selected again that week.
 import { sitesWithActiveAccess } from "@/lib/account/billing";
 import { sitesWithAZone, weekStatuses } from "./store";
-import { isWeeklyDue, weekHasBegun, weekKey, weekStartFor } from "./week";
+import { addDays, isWeeklyDue, weekHasBegun, weekKey, weekStartFor } from "./week";
 
 /** One site due this hour, with the week the run belongs to. */
 export interface DueSite {
@@ -25,11 +25,10 @@ export async function dueSites(now: Date): Promise<readonly DueSite[]> {
     if (!weekHasBegun({ at: now, zone: site.zone })) continue;
     begun.push({ ...site, weekStart: weekStartFor({ at: now, zone: site.zone }) });
   }
-  const lastWeek = (weekStart: string) => new Date(Date.parse(`${weekStart}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
-  const weeks = begun.flatMap((site) => [site.weekStart, lastWeek(site.weekStart)]);
+  const weeks = begun.flatMap((site) => [site.weekStart, addDays(site.weekStart, -7)]);
   const rows = begun.length === 0 ? new Map<string, string>() : await weekStatuses([...new Set(weeks)]);
   // A missed Monday hour stays owed all week to any site with a row last week, measured or failed; a new site waits for its first Monday.
-  const owed = (site: DueSite) => rows.has(weekKey({ ...site, weekStart: lastWeek(site.weekStart) }));
+  const owed = (site: DueSite) => rows.has(weekKey({ ...site, weekStart: addDays(site.weekStart, -7) }));
   const candidates = begun.filter((site) => {
     const key = weekKey(site);
     return rows.get(key) === "failed" || (!rows.has(key) && (owed(site) || isWeeklyDue({ at: now, zone: site.zone })));

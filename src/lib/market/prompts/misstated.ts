@@ -28,6 +28,7 @@ import { languagePack } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import { namesSite, says } from "@/lib/measure/drivers";
 import { figuresOf } from "@/lib/generate/rules/figures";
+import { escapeRegExp } from "@/lib/regexp";
 import type { AnswerStatement, MisstatedFact, SiteFact, SiteFacts } from "./misstated-types";
 
 export type { AnswerStatement, MisstatedFact, SiteFact, SiteFacts, StatedKind } from "./misstated-types";
@@ -101,8 +102,6 @@ interface Region {
 
 const regionsCache = new Map<Language, readonly Region[]>();
 
-const escapeRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 /** Every country by its name in English and in the site's language. */
 function regionNames(language: Language): readonly Region[] {
   const held = regionsCache.get(language);
@@ -116,7 +115,7 @@ function regionNames(language: Language): readonly Region[] {
         if (NOT_A_COUNTRY.has(code)) continue;
         const name = names.of(code);
         if (name === undefined || name === code || out.some((each) => each.name === name)) continue;
-        out.push({ code, name, pattern: new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(name)}(?![\\p{L}\\p{N}])`, "u") });
+        out.push({ code, name, pattern: new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(name)}(?![\\p{L}\\p{N}])`, "u") });
       }
     }
   }

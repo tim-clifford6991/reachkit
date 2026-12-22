@@ -11,6 +11,7 @@
 //   `live_edit`                     the customer's own edit of a live page, held until it passes
 // Anything else is `unknown`, which claims nothing about why. Pure, so every surface reads one derivation without a db client.
 import { DELIVERY_REATTEMPT_DAYS } from "@/lib/config/constants";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import type { State } from "../types";
 
 /** Every reason a writer may record on a move into `needs_attention`; closed, so a new one is classified before it compiles. */
@@ -158,7 +159,7 @@ export function critical(cause: NeedsYouCause | null, now: Date): boolean {
     case "unknown":
       return true;
     case "delivery":
-      return cause.since === undefined || now.getTime() - Date.parse(cause.since) > DELIVERY_REATTEMPT_DAYS * 86_400_000;
+      return cause.since === undefined || now.getTime() - Date.parse(cause.since) > DELIVERY_REATTEMPT_DAYS * DAY_MS;
     case "rules":
     case "step":
     case "adds":

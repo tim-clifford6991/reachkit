@@ -12,10 +12,10 @@
 import { priceCentsAt } from "@/lib/account/offer/launch";
 import { TEST_DAY_EUR, USD_PER_EUR } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
+import { addDays } from "@/lib/scan/weekly/week";
 import { FIXED_VENDORS, previousMonth, utcDay } from "./vendor-days";
 
 export const COST_DAYS = 7;
-const DAY_MS = 24 * 60 * 60 * 1000;
 /** A month is this many weeks: 365.25 / 12 / 7. */
 export const WEEKS_A_MONTH = 4.348;
 
@@ -162,7 +162,7 @@ export function usdCentsToEur(cents: number): number {
 
 /** The seven UTC days ending with `now`'s, newest first. */
 export function costDays(now: Date): string[] {
-  return Array.from({ length: COST_DAYS }, (_, i) => utcDay(new Date(now.getTime() - i * DAY_MS)));
+  return Array.from({ length: COST_DAYS }, (_, i) => addDays(utcDay(now), -i));
 }
 
 /** The page's figures, from the rows. Pure. */

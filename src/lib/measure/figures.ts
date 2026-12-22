@@ -3,6 +3,7 @@
 // list it opens are one selector. Pure: stored readings in, figures out, and
 // a figure nothing measured is `null`, never 0.
 import { shownScore } from "@/lib/scan/shown-score";
+import { localDay, mondayOf } from "@/lib/scan/weekly/week";
 import type { Measured } from "./measured";
 
 // ── The months-scale figures ──────────────────────────────────────────────
@@ -34,9 +35,7 @@ function isFirstMonday(week: string): boolean {
 /** The first Monday of the month after the one `week` starts in. */
 export function nextFirstMonday(week: string): string {
   const [year, month] = week.split("-").map(Number) as [number, number];
-  const first = new Date(Date.UTC(year, month, 1, 12));
-  first.setUTCDate(1 + ((8 - first.getUTCDay()) % 7));
-  return first.toISOString().slice(0, 10);
+  return mondayOf(localDay(Date.UTC(year, month, 7), null));
 }
 
 /** The newest first-Monday week among the measured ones, oldest first. */

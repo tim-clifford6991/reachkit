@@ -41,7 +41,7 @@ function RowLine(p: { row: NotificationRow; vetoHours: number; words: Notificati
       <p className={`flex min-w-0 items-start gap-2 text-sm ${INK}`} data-testid="notification-draft-ready-off">
         <Info size={16} strokeWidth={1.75} aria-hidden className="mt-0.5 shrink-0 text-primary" />
         <span className="min-w-0 wrap-anywhere">
-          <Linked sentence={w["settings.notifications.draft-ready.off"]} word={w["shell.nav.plan"]} href={CALENDAR_HREF} />
+          <Linked sentence={w["settings.notifications.draft-ready.off"]} word={w["shell.nav.week"]} href={CALENDAR_HREF} />
         </span>
       </p>
     );

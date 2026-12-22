@@ -2,13 +2,12 @@
 // draft's transitions (§9's `published → unpublished` with the customer as actor and reason `take_down`). Derived here
 // alone, so the put-back window, the machine's one guard, readiness and the planners cannot disagree.
 import { TAKE_DOWN } from "@/lib/config/constants";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import type { State, TransitionRecord, UnpublishOutcome } from "../types";
 
 /** The reasons the customer's take-down and put-back are recorded under. */
 export const TAKE_DOWN_REASON = "take_down";
 export const PUT_BACK_REASON = "put_back";
-
-const DAY_MS = 86_400_000;
 
 function asRecords(transitions: unknown): readonly Partial<TransitionRecord>[] {
   return Array.isArray(transitions) ? (transitions as Partial<TransitionRecord>[]) : [];

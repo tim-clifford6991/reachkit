@@ -26,10 +26,10 @@ import {
   type PageType,
   type PlanReason,
   type PlanWriteAs,
-  type TopicSource,
-  type UnreadyReason, type Winnability,
+  type TopicSource, type UnreadyReason, type Winnability,
 } from "./types";
 import { isSourceHost } from "@/lib/market/rivals/domains";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { topTenRowsOf, topTensOf } from "./cluster";
 import type { TopTenRead } from "./derive/top-ten-kind";
 import type { AskedBeside } from "./derive/topics";
@@ -583,7 +583,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
     },
 
     async askedBeside(siteId, days) {
-      const since = new Date(Date.now() - days * 86_400_000).toISOString();
+      const since = new Date(Date.now() - days * DAY_MS).toISOString();
       const { data, error } = await untyped()
         .from<{ cache_key: string; created_at: string; paa: unknown; related: unknown; listedPaa: unknown; listedRelated: unknown }>("fetches")
         // The two lists only, from a stored SERP object or the vendor's one-row list: the rest of the SERP never leaves the database.

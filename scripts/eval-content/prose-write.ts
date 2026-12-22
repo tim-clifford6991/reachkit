@@ -46,6 +46,7 @@ import type { Language } from "@/lib/locale/locales";
 import { templateQuestion } from "@/lib/market/questions/template";
 import type { WrittenType } from "@/lib/opportunities/content-type";
 import { proofLedger } from "../page/ledger";
+import { cents } from "../lib/money.mjs";
 import { appendSpend } from "../spend-log.mjs";
 import { judgePair, type JudgeSpend, type PairVerdict } from "./judge";
 import { htmlToMarkdown } from "./prose";
@@ -204,7 +205,7 @@ export async function main(options: WriteOptions): Promise<number> {
   for (const site of options.judge ? [] : sites) {
     at++;
     if (ledger.headroomCents() < CAPS.DRAFT_C / 3) {
-      console.log(`${site.domain}: not started, the run's cap is near (${ledger.spentCents().toFixed(1)}¢ of ${options.capCents}¢).`);
+      console.log(`${site.domain}: not started, the run's cap is near (${cents(ledger.spentCents())} of ${options.capCents}¢).`);
       continue;
     }
     const cost = ledger.contextFor(at);
@@ -250,7 +251,7 @@ export async function main(options: WriteOptions): Promise<number> {
   }
 
   if (options.judge) await judgeStored(options, ledger, outDir);
-  console.log(`\nspent ${ledger.spentCents().toFixed(2)}¢ of ${options.capCents}¢ → ${path.relative(options.root, outDir)}`);
+  console.log(`\nspent ${cents(ledger.spentCents())} of ${options.capCents}¢ → ${path.relative(options.root, outDir)}`);
   return 0;
 }
 

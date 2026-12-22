@@ -234,7 +234,7 @@ const billingDoubles = await import("../account/billing/memory-store");
 const { payingStore } = billingDoubles;
 const { newStripeDouble, stripeDouble, subscriptionDouble } = await import("../account/stripe-double");
 const { setStripe } = await import("../../src/lib/account/stripe/client");
-const { __setVendorTransportForTesting } = await import("../../src/lib/mail/vendor/resend");
+const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
 const { sendDraftReadyMail } = await import("../../src/lib/mail/draft-ready");
 const { enterReview, dueApprovals } = await import("../../src/lib/publish/attempt/window");
 

@@ -8,13 +8,13 @@ import { deriveForPass } from "@/lib/opportunities";
 import { topUpSpend } from "@/lib/market/questions/top-up-buy";
 import { FREE_SCAN_POLICY_VERSION } from "@/lib/scan/ceilings";
 import type { StoredReport } from "@/lib/scan/report";
+import { cents } from "../lib/money.mjs";
 import { psql } from "../local-run.mjs";
 import { appendSpend } from "../spend-log.mjs";
 
 type Bought = { source: string; cost_cents: number | string; billed_cents?: number | string | null; activity?: string; id?: string };
 type Topic = { target_query: string; volume: number | null; business_fit: number | null; ready: boolean | null; unready_reason: string | null; fit_fact: unknown; status: string; family: string };
 
-const cents = (n: number): string => `${n.toFixed(2)}¢`;
 const writable = `o.status = 'open' and o.family in ('write', 'earn') and (o.business_fit is null or o.business_fit >= ${TOPIC_FIT.gate}) and not (o.ready = false and o.unready_reason in ('resting', 'out_of_reach'))`;
 
 export async function replayWeekly(a: {
