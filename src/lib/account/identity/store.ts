@@ -4,7 +4,7 @@
 // suites can supply a store instead of a database and so no file beside
 // this one holds a query. The shape is `src/lib/account/store.ts`'s,
 // deliberately: same three-answer discipline, same `dbAdmin()` cast at one
-// boundary, same swap door for the tests.
+// boundary.
 //
 // **No session lives here** (#468), and no link in the clear. Supabase Auth
 // holds both (`./auth.ts`); what is left is the account row itself — the
@@ -289,9 +289,4 @@ let store: IdentityStore | null = null;
 export function identityStore(): IdentityStore {
   if (store === null) store = supabaseIdentityStore();
   return store;
-}
-
-/** Swaps the store. The suites' one door in; `null` restores the real one. */
-export function setIdentityStore(next: IdentityStore | null): void {
-  store = next;
 }

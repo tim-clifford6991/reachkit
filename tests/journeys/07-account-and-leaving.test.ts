@@ -48,6 +48,7 @@
 // never existed. Both are asserted, on the same host, in the same test.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, installTransitionRpc, type FakeDb } from "../publish/harness";
+import { setBillingStore, setExportStore, setLifecycleStore } from "../stores";
 
 const db: FakeDb = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
@@ -62,7 +63,6 @@ const { ERASURE_DAYS, HOSTED_RETENTION_DAYS, HOSTED_GONE_STATUS } = await import
   "../../src/lib/config/constants"
 );
 const billingApi = await import("../../src/lib/account/billing");
-const { setBillingStore } = await import("../../src/lib/account/billing/store");
 const { setStripe } = await import("../../src/lib/account/stripe/client");
 const exportApi = await import("../../src/lib/account/export");
 const lifecycle = await import("../../src/lib/account/lifecycle");
@@ -153,12 +153,12 @@ beforeEach(() => {
   setBillingStore(billingDoubles.memoryBillingStore(billing));
 
   exported = exportDoubles.newMemoryExport();
-  exportApi.setExportStore(exportDoubles.memoryExportStore(exported));
+  setExportStore(exportDoubles.memoryExportStore(exported));
 
   lifecycleState = lifecycleDoubles.newMemoryLifecycle();
   lifecycleState.accounts = [lifecycleDoubles.account({ id: USER_ID, email: EMAIL })];
   lifecycleState.sites = [{ id: SITE_ID, user_id: USER_ID, timezone: "UTC" }];
-  lifecycle.setLifecycleStore(lifecycleDoubles.memoryLifecycleStore(lifecycleState));
+  setLifecycleStore(lifecycleDoubles.memoryLifecycleStore(lifecycleState));
 
   vendor = stripeDoubles.newStripeDouble();
   vendor.subscriptions.set(
@@ -179,8 +179,8 @@ beforeEach(() => {
 
 afterEach(() => {
   setBillingStore(null);
-  exportApi.setExportStore(null);
-  lifecycle.setLifecycleStore(null);
+  setExportStore(null);
+  setLifecycleStore(null);
   setStripe(null);
   __setVendorTransportForTesting(null);
 });
@@ -346,7 +346,7 @@ describe("settings → cancel → export → erasure, and the pages stop being s
     vendor.cancelError = new Error("stripe is down");
     const store = lifecycleDoubles.memoryLifecycleStore(lifecycleState);
     let takeDowns = 0;
-    lifecycle.setLifecycleStore({ ...store, livePublications: (siteId) => ((takeDowns += 1), store.livePublications(siteId)) });
+    setLifecycleStore({ ...store, livePublications: (siteId) => ((takeDowns += 1), store.livePublications(siteId)) });
     expect(await deleteAccount({ siteId: SITE_ID, now: new Date() })).toEqual({ ok: false, reason: "subscription" });
     expect([takeDowns, await billingApi.hasActiveAccess(SITE_ID)]).toEqual([0, true]);
     vendor.cancelError = null;

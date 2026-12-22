@@ -43,6 +43,7 @@ import { createHmac } from "node:crypto";
 import { ENV_FIXTURE, fakeDb } from "../scan/run/harness";
 import { memoryStore, newMemoryState, type MemoryState } from "../mail/leads/memory-store";
 import { memoryAccountStore, newMemoryAccounts, type MemoryAccounts } from "../account/memory-store";
+import { setAccountStore, setLeadStore } from "../stores";
 
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
@@ -80,8 +81,6 @@ const { NURTURE_H, NURTURE_MAX_TOUCHES, SEQUENCE_START_DEADLINE_DAYS } = await i
 const { AddressView } = await import("../../src/app/(public)/scan/[domain]/_address/view");
 const { FIXTURE_REPORT } = await import("../../src/app/(public)/scan/[domain]/_fixture/states");
 const { fromStored } = await import("../../src/lib/presentation/generated");
-const { setLeadStore } = await import("../../src/lib/mail/leads/store");
-const { setAccountStore } = await import("../../src/lib/account/store");
 const { registerDraftWriter, registerOfferReader } = await import("../../src/lib/mail/leads/ports");
 const { sendEmail } = await import("../../src/lib/mail/send");
 const { __setVendorTransportForTesting } = await import("../mail/resend-stub");

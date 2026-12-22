@@ -7,6 +7,7 @@
 // inbox, too late and REQ-024's promise is broken.
 import { beforeEach, describe, expect, it } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setAccountStore } from "../../stores";
 
 applyEnvFixture();
 
@@ -15,7 +16,6 @@ const { paymentsAwaitingSignIn, paymentsWithoutAccounts } = await import(
 );
 const { PAYMENT_BACKSTOP_H, PAYMENT_CHASE_MINUTES } = await import("@/lib/config/constants");
 const { setStripe } = await import("@/lib/account/stripe/client");
-const { setAccountStore } = await import("@/lib/account/store");
 const { memoryAccountStore, newMemoryAccounts } = await import("../memory-store");
 const { newStripeDouble, stripeDouble } = await import("../stripe-double");
 

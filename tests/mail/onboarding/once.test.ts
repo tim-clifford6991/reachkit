@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../env-fixture";
 import { fakeDb, type FakeDb } from "../../scan/deep/fake-db";
+import { setRetentionStore } from "../../stores";
 
 applyEnvFixture();
 
@@ -10,7 +11,7 @@ let db: FakeDb = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 const { sendOnboardingMails } = await import("@/lib/mail/onboarding");
-const { retentionStore, sendCancellation, sendWinback, setRetentionStore } = await import("@/lib/mail/retention");
+const { retentionStore, sendCancellation, sendWinback } = await import("@/lib/mail/retention");
 const { setStripe } = await import("@/lib/account/stripe/client");
 const { owedMails, sendOwedMail } = await import("@/lib/mail/unsent");
 const { MAIL_MAX_TRIES } = await import("@/lib/config/constants");

@@ -9,6 +9,7 @@
 //
 // **The voice text is read and never written.** `sites.voice_text` is the customer's field; nothing here copies it
 // onto a draft, caches it, or carries an earlier version of it. See `voice/inputs.ts`.
+import { AsyncLocalStorage } from "node:async_hooks";
 import { DRAFT_RUN_FLOOR_MS } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import type { KnownPage } from "@/lib/known-content/types";
@@ -513,16 +514,12 @@ function stringsOf(payload: unknown): string[] {
 
 // ── The port ────────────────────────────────────────────────────────────
 
-let override: GenerateStore | null = null;
-
-/** Test seam: `generateStore()` is the Postgres store above unless a test has replaced it. */
-export function setGenerateStore(store: GenerateStore | null): void {
-  override = store;
-}
+/** A script's in-memory store for the calls inside it alone, so nothing it writes reaches Postgres. */
+export const storeScope = new AsyncLocalStorage<GenerateStore>();
 
 /** Every write of a body records, in the same write, which source each sentence cites. */
 export function generateStore(): GenerateStore {
-  const store = override ?? supabaseGenerateStore();
+  const store = storeScope.getStore() ?? supabaseGenerateStore();
   // A test draft is undated and marked on every write, so the date it names stays the scheduled write's.
   const marked = <R extends { meta?: unknown }>(row: R): R => (inTest() && row.meta !== undefined ? { ...row, meta: { ...(row.meta as object | null), test: true } } : row);
   return Object.assign(Object.create(store) as GenerateStore, {

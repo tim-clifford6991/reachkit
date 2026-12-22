@@ -21,6 +21,7 @@ import {
 } from "@/app/(account)/setup/_setup/business";
 import { assembleSetup } from "@/app/(account)/setup/_setup/facts";
 import { FIXTURE_SETUP_FACTS, FIXTURE_SITE_PROFILE } from "./facts";
+import { setBillingStore } from "../../stores";
 
 const SITE = "site-1";
 const USER = "user-1";
@@ -28,7 +29,6 @@ const USER = "user-1";
 // The gate reads billing's store, whose module parses the environment when it loads.
 applyEnvFixture();
 const { saveSetupStep } = await import("@/app/(account)/setup/submit");
-const { setBillingStore } = await import("@/lib/account/billing");
 const { payingStore } = await import("../../account/billing/memory-store");
 
 beforeEach(() => setBillingStore(payingStore()));

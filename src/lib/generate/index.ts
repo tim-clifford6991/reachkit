@@ -68,7 +68,7 @@ export { type GenerateOutcome } from "./pipeline";
 export { type PipelineStep } from "./pipeline";
 export { type ContextPack } from "./pipeline/pack";
 export { type Template } from "./templates";
-export { PageStopped, setGenerateStore, type GenerateStore, type LeftPage } from "./store";
+export { PageStopped, type GenerateStore, type LeftPage } from "./store";
 
 /** Why a day has no page. Every arm is a fact, and none of them is a
  *  sentence: the calendar's own module owns the words. */
