@@ -38,15 +38,15 @@ import { stripe } from "../stripe/client";
 import { billingStore } from "./store";
 
 /** The portal configuration, declared here and applied to the vendor.
- *  Every one of REQ-076 criterion 2's four customer-owned changes is
- *  enabled, and cancelling (REQ-097 c1's fifth) is `at_period_end` —
+ *  The email is not offered: it lives in the app, which writes it to Stripe.
+ *  Every other customer-owned change is enabled, and cancelling (REQ-097 c1's fifth) is `at_period_end` —
  *  REQ-076 criterion 3's "measurement, generation and publishing continue
  *  unchanged until that date" is that mode, not a rule applied afterwards. */
 export const PORTAL_FEATURES = Object.freeze({
   payment_method_update: { enabled: true },
   customer_update: {
     enabled: true,
-    allowed_updates: ["address", "tax_id", "email"],
+    allowed_updates: ["address", "tax_id"],
   },
   invoice_history: { enabled: true },
   subscription_cancel: { enabled: true, mode: "at_period_end" },
@@ -57,20 +57,18 @@ export type PortalLinkResult =
   | { ok: true; url: string }
   | { ok: false; reason: "no_customer" | "return_to_not_ours" | "vendor" };
 
-/** The portal configuration id, made once per process. Stripe's
- *  configurations are durable objects; creating one per request would leave
- *  a trail of identical configurations and add a round trip to every press
- *  of a billing control. */
-let configurationId: string | null = null;
-
+/** Stripe's one active configuration for these features, created only where none exists. The tag is the
+ *  features themselves, so a change to them is never served by the configuration made before it. */
 async function portalConfiguration(): Promise<string> {
-  if (configurationId !== null) return configurationId;
-  const created = await stripe().billingPortal.configurations.create({
+  const tag = JSON.stringify(PORTAL_FEATURES);
+  const { configurations } = stripe().billingPortal;
+  for await (const held of configurations.list({ active: true, limit: 100 })) {
+    if (held.metadata?.reachkit === tag) return held.id;
+  }
+  const created = await configurations.create({
     business_profile: {},
-    // The vendor's own parameter type wants a mutable array where
-    // `PORTAL_FEATURES` declares a frozen tuple. The tuple is the thing the
-    // test asserts against and the thing a reader should meet, so the copy
-    // is made here, at the call, rather than by loosening the declaration.
+    metadata: { reachkit: tag },
+    // Copied because Stripe's parameter type wants a mutable array.
     features: {
       ...PORTAL_FEATURES,
       customer_update: {
@@ -79,14 +77,7 @@ async function portalConfiguration(): Promise<string> {
       },
     },
   });
-  configurationId = created.id;
-  return configurationId;
-}
-
-/** Discards the memoised configuration. The suites' door in, and the one
- *  thing a process needs to do after `setStripe()`. */
-export function resetPortalConfiguration(): void {
-  configurationId = null;
+  return created.id;
 }
 
 /** REQ-076 criterion 2 / REQ-097 criterion 1 — one portal session.
