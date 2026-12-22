@@ -382,13 +382,11 @@ function databaseDraftDayStore(): DraftDayStore {
       if (error !== null) throw new Error(error.message);
       const week = data?.[0]?.week_start;
       // The week's plan is committed minutes after its scan closes; the commit step's own record is the time it was.
-      const commit = week === undefined ? null : await publishDb().from<{ at: string }>("ops_events").select("at").eq("kind", "week_research").eq("site_id", siteId).eq("code", week).order("at", { ascending: false }).limit(1);
+      const { opsEvents } = await import("@/lib/ops/events");
+      const [commit] = week === undefined ? [] : await opsEvents("week_research", { siteId, code: week }, { newest: true, limit: 1 });
       // A re-plan that changed the week commits it again; its claim reads the date it planned from, else `unchanged`, `held`, `empty` or `no-week`.
-      const replan = await publishDb().from<{ at: string }>("ops_events").select("at").eq("kind", "week_replanned").eq("site_id", siteId)
-        .not("read", "in", '("unchanged","held","empty","no-week")').order("at", { ascending: false }).limit(1);
-      const failed = commit?.error ?? replan.error;
-      if (failed != null) throw new Error(failed.message);
-      const times = [commit?.data?.[0]?.at, replan.data?.[0]?.at].filter((at) => at !== undefined);
+      const replan = (await opsEvents("week_replanned", { siteId }, { newest: true })).find((row) => !["unchanged", "held", "empty", "no-week"].includes(row.read));
+      const times = [commit?.at, replan?.at].filter((at) => at !== undefined);
       return times.length === 0 ? null : times.reduce((a, b) => (Date.parse(a) >= Date.parse(b) ? a : b));
     },
     async domainOf(siteId) {

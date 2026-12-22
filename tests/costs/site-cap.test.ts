@@ -156,7 +156,7 @@ describe("one site's cap is one site's — the property the product-wide ceiling
         }
       )
     ).resolves.toBeUndefined();
-    expect(updates).toEqual([{ table: "scans", values: { cost_cents: 0, status: "degraded" } }]);
+    expect(updates).toEqual([{ table: "scans", values: { status: "degraded" } }]);
   });
 
   it("the log names which site, and says it was the site's cap and not the day's", async () => {

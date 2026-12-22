@@ -154,7 +154,7 @@ export async function provenBeforeBuying(a: { siteId?: string; domain: StoredRep
 /** What `footprintOpen` reads and writes: the opportunity store's members. */
 interface FootprintStore {
   footprintOpened?(siteId: string): Promise<boolean>;
-  openFootprint?(siteId: string, row: string): Promise<void>;
+  openFootprint?(siteId: string, row: FootprintRow): Promise<void>;
   refreshPages(siteId: string): Promise<readonly { reading?: Reading }[]>;
 }
 
@@ -165,8 +165,8 @@ export async function footprintOpen(store: FootprintStore, siteId: string, a: { 
   // Unreadable pages leave the report's rows to decide.
   const pages = await store.refreshPages(siteId).catch(() => []);
   const rows = footprintRows({ ...a, readings: pages.map((page) => page.reading) });
-  const open = rows.some(opensGate);
+  const opening = rows.find(opensGate), open = opening !== undefined;
   console.log(JSON.stringify({ event: "market_footprint", siteId, open, rows }));
-  if (open && a.record) await store.openFootprint?.(siteId, JSON.stringify(rows.find(opensGate)));
+  if (opening !== undefined && a.record) await store.openFootprint?.(siteId, opening);
   return open;
 }

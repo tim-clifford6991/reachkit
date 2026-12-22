@@ -147,23 +147,17 @@ export async function withCostContext<T>(
     scanId: string;
     cap: CapName;
     policyVersion: number;
-    /** Which row the close writes its roll-up to. `"scan"` (the default,
-     *  and every caller's behaviour before this argument existed) writes
-     *  `scans.cost_cents` and `scans.status`; `"none"` writes nothing.
+    /** Whether the close writes `scans.status`: only `"scan"`, the default, does. No context writes a `cost_cents`:
+     *  the ledger's triggers sum it.
      *
-     *  `"none"` is a draft's (BUILD §8): its rows are keyed to the grounding
-     *  scan, but its spend is `drafts.cost_cents` (BUILD §10), and rolling it
-     *  in would overstate the scan and flip a degraded one to `done`.
+     *  `"none"` is a draft's, or a week's step named by `activity`: it spends beside the scan it is keyed to.
      *
      *  `"add"` is spend against a row outside the pass that closes it, such
-     *  as setup's rival suggestion: the row's `cost_cents` counts against the
-     *  cap and the close writes the total back, leaving the status alone. */
+     *  as setup's rival suggestion: the row's `cost_cents` counts against the cap. */
     rollUp?: "scan" | "add" | "none";
     /** Spend already ledgered against this row by an earlier context: the
      *  claimed onboarding row carries setup's rival suggestion.
-     *  It counts against this cap and is part of the roll-up, so the row's
-     *  `cost_cents` is every paid call made against it, not only this
-     *  context's. `rollUp: "add"` reads it from the row instead. */
+     *  It counts against this cap. `rollUp: "add"` reads it from the row instead. */
     priorCents?: number;
     /** The draft this context spends for, where it already has
      *  a row — an edit, or a rewrite of the date's row. */
@@ -181,7 +175,7 @@ export async function withCostContext<T>(
   // The site is read off the row, never taken as an argument: a cap a caller could omit is one it could walk past.
   const row = await readScanRow(ctx.scanId);
   if (ctx.rollUp === "add" && row.costCents === null) {
-    // Counting an unreadable row as nothing would open with headroom already spent, and the close would erase it.
+    // Counting an unreadable row as nothing would open with headroom already spent.
     throw new Error(`withCostContext: could not read ${ctx.scanId}'s cost: ${row.unreadable}`);
   }
   const joined = ctx.cap === "WEEK" ? openWeeks.get(ctx.scanId) : undefined;
@@ -386,29 +380,20 @@ export async function withCostContext<T>(
       : {}),
   };
 
-  // The roll-up is written on a clean close only: an exception from `body` propagates untouched for the scan's own
+  // The status is written on a clean close only: an exception from `body` propagates untouched for the scan's own
   // error path, and every ledgered row stands, since `fetches` is the source of truth. The robots memo closes with it.
   const result = await withRobotsMemo(() => body(cost)).finally(() => {
     if (joined === undefined && openWeeks.get(ctx.scanId) === tally) openWeeks.delete(ctx.scanId);
   });
 
-  if (ctx.rollUp === "none") return result;
+  if (ctx.rollUp === "none" || ctx.rollUp === "add") return result;
 
-  // The database replaces this with the ledger's sum (`scans_cost_from_ledger`); it stands where that migration is absent.
   const { error } = await dbAdmin()
     .from("scans")
-    .update(
-      ctx.rollUp === "add"
-        ? { cost_cents: cost.spentCents() }
-        : {
-            cost_cents: cost.spentCents(),
-            status:
-              ctx.failsWhenFundsRefused === true && refusedForFunds ? "failed" : cost.degraded() ? "degraded" : "done",
-          }
-    )
+    .update({ status: ctx.failsWhenFundsRefused === true && refusedForFunds ? "failed" : cost.degraded() ? "degraded" : "done" })
     .eq("id", ctx.scanId);
   if (error) {
-    throw new Error(`withCostContext: roll-up write to scans failed: ${error.message}`);
+    throw new Error(`withCostContext: status write to scans failed: ${error.message}`);
   }
 
   return result;
