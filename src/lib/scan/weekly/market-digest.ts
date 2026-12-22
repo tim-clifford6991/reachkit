@@ -211,7 +211,7 @@ const MONDAY_ENDS_EVERYWHERE_MS = 36 * 60 * 60 * 1000;
 
 /** The latest Monday, as `YYYY-MM-DD`, that has ended in every zone. */
 export function lastEndedMonday(now: Date): string {
-  return mondayOf(localDay(now.getTime() - MONDAY_ENDS_EVERYWHERE_MS, null));
+  return mondayOf(localDay(now.getTime() - MONDAY_ENDS_EVERYWHERE_MS, "UTC"));
 }
 
 /** A `failed` row is not a measured pass, and a later retry retakes it. */
