@@ -413,7 +413,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
           </p>
         ) : null}
         {step === "publishing" ? (
-          <PassStatusLine stage={p.model.passStage} channel={p.model.passChannel} started={started} words={w} />
+          <PassStatusLine stage={p.model.passStage} started={started} words={w} />
         ) : null}
       </SetupHeader>
 

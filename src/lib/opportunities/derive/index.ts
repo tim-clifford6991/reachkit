@@ -3,7 +3,7 @@
 import type { Locale } from "@/lib/locale/locales";
 import { siteLocale } from "@/lib/locale/site";
 import type { KnowledgeDigest } from "@/lib/site-profile/knowledge/read";
-import { ASKED_TOPICS, PLAN_DEPTH, TOPIC_FIT, WEEK_RESEARCH } from "@/lib/config/constants";
+import { ASKED_TOPICS, HELD_ROWS_JUDGED, PLAN_DEPTH, TOPIC_FIT, WEEK_RESEARCH } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { ownSearched } from "@/lib/market/infer/demand";
 import type { MarketConclusion } from "@/lib/market/infer/types";
@@ -21,7 +21,8 @@ import { improveCandidates } from "./improve";
 import { brandTokensOf, clusterKey, collapse, queryKey, topTenRowsOf, topTensOf, type Dismissal } from "../cluster";
 import { rebandFor } from "../readiness";
 import { proofOf } from "../winnability/bars";
-import { opportunityStore, readOpportunity, type DismissedSearch } from "../store";
+import { readOpportunity, type DismissedSearch } from "../row";
+import { opportunityStore } from "../store";
 import { persist } from "./persist";
 import { judgeSameQuestion, LIVE_ASK_BATCH, liveAsk } from "./same-question";
 import { refineType } from "./typing";
@@ -69,9 +70,6 @@ export interface DeriveInput {
   /** Each competitor's ranked rows as its sizing cached them; absent reads as none read. */
   rivalRows?: ReadonlyMap<string, readonly RankedRow[]>;
 }
-
-/** How many held rows one pass's judgement may also score. */
-const HELD_ROWS_JUDGED = 20;
 
 export interface DeriveOutcome {
   created: Opportunity[];

@@ -70,21 +70,18 @@ export const MAIL_COPY = Object.freeze({
 
   // The message that closes the request when no page is coming (c7), one
   // line per cause.
-  "mail.firstPageUnavailable.subject": "About your free page",
+  "mail.firstPageUnavailable.subject": "No page for {domain} this time",
   "mail.firstPageUnavailable.preheader": "Your report is ready, and your pages start when you do.",
-  "mail.firstPageUnavailable.no-page-to-write": "This scan found no page worth writing for free. Once you start, we research your market in depth.",
+  "mail.firstPageUnavailable.no-page-to-write": "We had too little to write your free page from. Once you start, we research your market in depth.",
   "mail.firstPageUnavailable.writing-failed": "We couldn’t write your page this time. Once you start, we plan your first week from a deeper look.",
   "mail.firstPageUnavailable.writing-refused": "Your page failed our own checks, so we didn’t send it. No page goes live without passing them.",
   "mail.firstPageUnavailable.delivery-failed": "We couldn’t get your page to you in time. Your free report stays online.",
 
-  // The three touches (c9). One subject and one line each; the touch is
+  // The three touches (c9). One subject each; the touch is
   // carried by the key, never by a conditional inside a template.
   "mail.nurture.subject.1": "Your other missing pages",
   "mail.nurture.subject.2": "Who AI mentions instead of you",
   "mail.nurture.subject.3": "Last note: pages done for you",
-  "mail.nurture.body.1": "We write up to {weekPages} new pages a week for {domain} and put them live.",
-  "mail.nurture.body.2": "Each page we write for {domain} answers a search a competitor wins today.",
-  "mail.nurture.body.3": "Your report stays yours. We write the rest and put it live.",
 
   // BUILD §4.3's setup reminder (REQ-025 c6); the last three ask a stamped founder who is not live to connect (R15).
   "mail.setupReminder.subject": "Finish setup for your first page",
@@ -437,7 +434,7 @@ export const MAIL_COPY = Object.freeze({
   // (REQ-002 c1), and a second copy here is exactly what that rule is for.
   "mail.reason.magicLink": "If you didn't ask for this, ignore it. Nothing changes.",
   "mail.reason.report": "Own this site and want the report taken down? Write to {address}.",
-  "mail.reason.firstPage": "Sent once, because you asked for it on the report. Follow-up mail has an opt-out link.",
+  "mail.reason.firstPage": "Sent once, because you asked for it.",
   "mail.reason.draftReady": "Sent for new pages in your first week. Turn it off in Settings › Pages.",
   "mail.reason.published": "Sent once, when your first page goes live. Turn it off in Settings › Pages.",
   "mail.reason.weekly": "You get this one mail each Monday.",
@@ -446,16 +443,21 @@ export const MAIL_COPY = Object.freeze({
   "mail.reason.setupReminder": "Up to 3 reminders, until your first page is live.",
   "mail.reason.nurture": "Opt out of all follow-up: one link, every domain, for good.",
 
-  // The `report` kind — registered in `MAIL_KINDS` since the seam was
-  // built and drawn for the first time by the approved set, so this is
-  // where its sentences arrive. The subject carries the score and its band
-  // word because the set puts them there: a reader decides whether to open
-  // it on the number, not on the domain alone (6a names the number).
-  "mail.report.subject": "{domain}: Visibility Score {score}, {band}",
+  // The reader has just seen the score on screen, so the subject names who buyers find instead (owner, 2026-12-22); `.led` where buyers find the reader too.
+  "mail.report.subject": "{domain}: buyers find {competitor}, not you",
+  "mail.report.subject.led": "AI links {competitor} more than you",
+  "mail.report.subject.scored": "{domain}: Visibility Score {score}, {band}",
   "mail.report.subject.unmeasured": "{domain}: your free report",
-  "mail.report.preheader": "Who gets your buyers, and the searches you’re missing.",
+  "mail.report.preheader": "You’re on Google’s first page for {top10} of {searches} searches.",
+  "mail.report.preheader.page": "You’re on Google’s first page for {top10} of {searches} searches. Your free page follows in minutes.",
+  "mail.report.google": "We checked {searches} searches your buyers make. You are on Google’s first page for {top10} of them.",
+  "mail.report.links": "Google’s AI answers link {competitor} {links} times, and you {ownLinks} times.",
+  "mail.report.links.once": "Google’s AI answers link {competitor} {links} times, and you once.",
+  "mail.report.missing": "No page of yours answers these:",
+  "mail.report.missing.one": "No page of yours answers this:",
+  "mail.report.missing.row": "{search} · {volume} searches a month",
+  "mail.report.page": "Your free page for “{search}” follows in a few minutes.",
   "mail.report.action": "Open My Report",
-  "mail.report.next": "Your free first page follows in its own email. We write the rest, every week.",
 
   // The headings S20 gives these kinds; a page's own title travels in its frame.
   "mail.magicLink.heading": "Sign In to ReachKit",

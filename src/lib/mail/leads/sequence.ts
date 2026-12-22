@@ -9,14 +9,12 @@ import {
   NURTURE_MAX_TOUCHES,
   SEQUENCE_START_DEADLINE_DAYS,
 } from "@/lib/config/constants";
-import { isProduction } from "@/lib/config/now";
 import { buildNurture, type NurtureTouch } from "../templates/nurture";
 import { sendEmail } from "../send";
 import { noteUnsent } from "../unsent";
 import { hoursAfter } from "./clock";
-import { lastSellingAt, sendDeadlineMails } from "./deadline";
+import { lastSellingAt, sendDeadlineMails, skipMark } from "./deadline";
 import { accountStore } from "@/lib/account/store";
-import { placesTaken } from "@/lib/account/offer/places";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { noteFacts, openedCheckouts } from "./report";
 import { leadStore, type LeadRow } from "./store";
@@ -217,6 +215,8 @@ export type TouchOutcome =
         | "suppressed"
         /** Three touches have gone; there is no fourth. */
         | "finished"
+        /** The lead's report gives this touch no fact: counted as done, nothing sent. */
+        | "nothing-to-say"
         /** The opt-out could not be read or the seam refused; the reason is stored and the touch is still owed until its tries are used. */
         | "not-sent";
     };
@@ -289,11 +289,12 @@ async function advanceLead(
 
   if (suppression === "unreadable") return touchNotSent(lead, "suppression-unreadable");
 
-  // Reads only: a failed one leaves its part out and never holds the touch. The places are production's count, as the deadline mails'.
+  // Reads only: a failed one leaves its part out, and holds the touch only where the report or its page was not read and nothing else leads.
   const checkout = checkoutTouches(lead, touch, (await checkouts())?.get(lead.scan_id) ?? [], now);
-  const [facts, places] = await Promise.all([noteFacts(lead, checkout), isProduction() ? placesTaken() : null]);
-  const mail = buildNurture({ email: lead.email, domain: lead.domain, touch, at: now, facts, left: places?.left ?? null });
-  const result = await sendEmail({
+  const facts = await noteFacts(lead, checkout);
+  const mail = buildNurture({ email: lead.email, domain: lead.domain, touch, at: now, facts });
+  if (mail === null && facts.unread) return touchNotSent(lead, "report-unreadable");
+  const result = mail === null ? null : await sendEmail({
     kind: "nurture",
     to: lead.email,
     event: `${lead.id}/${touch}`,
@@ -306,7 +307,7 @@ async function advanceLead(
     optOut: mail.optOut,
   });
 
-  if (!result.sent) return touchNotSent(lead, result.reason);
+  if (result?.sent === false) return touchNotSent(lead, result.reason);
 
   const count = lead.touch_count + 1;
   const done = count >= NURTURE_MAX_TOUCHES;
@@ -317,8 +318,10 @@ async function advanceLead(
     touch_count: count,
     sequence_state: done ? "finished" : "running",
     next_touch_at: nextTouchAt === null ? null : nextTouchAt.toISOString(),
+    ...(mail === null ? { deadline_mails: { ...lead.deadline_mails, [skipMark(touch)]: now.toISOString() } } : {}),
   });
-  log({ leadId: lead.id, domain: lead.domain, outcome: "touch-sent", touch: count });
+  log({ leadId: lead.id, domain: lead.domain, outcome: mail === null ? "touch-skipped" : "touch-sent", touch: count });
+  if (mail === null) return { advanced: false, reason: "nothing-to-say" };
   return { advanced: true, touch: count, nextTouchAt };
 }
 

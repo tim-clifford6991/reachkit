@@ -18,9 +18,9 @@
 //
 // A sentence that is itself one of the handed passages is the customer's own
 // words and is never failed by the two phrase rules. Deterministic, no I/O.
-import { ANSWER_FIRST_BLOCK_CHARS, PAGE_BLOCKS } from "@/lib/config/constants";
+import { ANSWER_FIRST_BLOCK_CHARS, PAGE_BLOCKS, REGISTER_FLOOR } from "@/lib/config/constants";
 import { answerBoxOf } from "./blocks";
-import { measurementsIn, numeralsOf, ownMeasurementIn, REGISTER_FLOOR } from "./figures";
+import { measurementsIn, numeralsOf, ownMeasurementIn } from "./figures";
 import { blocksOf, ownWordsOf, sentencesOf } from "./text";
 import type { RuleFailure } from "./types";
 

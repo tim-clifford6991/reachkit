@@ -18,7 +18,8 @@ import { deriveOpportunities, type DeriveInput } from "./derive";
 import { afterReadiness, shortfallOf } from "./derive/ledger";
 import { liveTwinIds } from "./plan";
 import { assessReadiness, canUpdateOf } from "./readiness";
-import { opportunityStore, readOpportunity } from "./store";
+import { readOpportunity } from "./row";
+import { opportunityStore } from "./store";
 import { rankedCountsFromSizes, type RankedCounts } from "./winnability/counts";
 
 /** Which pass is asking; a free scan has no site to hold supply for. */

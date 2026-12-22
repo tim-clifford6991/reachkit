@@ -5,7 +5,7 @@ import path from "node:path";
 import { generateDraft, type GenerateInputs, type GenerateOutcome } from "@/lib/generate/pipeline";
 import { readRecordedRules } from "@/lib/generate/record";
 import { HARD_RULES } from "@/lib/generate/rules/types";
-import { setGenerateStore } from "@/lib/generate/store";
+import { storeScope } from "@/lib/generate/store";
 import { servePages } from "../page/measured-text";
 import { memoryStore, type PageSnapshot } from "../page/run";
 import { loadCaseFile } from "./cases";
@@ -55,12 +55,11 @@ export async function runWriter(run: Run, cases: readonly WriterCase[], repeat: 
       const seen: Seen[] = [];
       const snapshot = { domain: each.inputs.site.domain, pages: [], written: each.written ?? [] } as unknown as PageSnapshot;
       const store = memoryStore(snapshot, null as never);
-      setGenerateStore(store);
       servePages({ siteId: each.inputs.siteId, domain: each.inputs.site.domain, pages: (each.ownText ?? []).map((page) => ({ url: page.url, text: page.text, measuredAt: new Date(page.readAt) })) });
       run.fakeAnswers = each.fake ?? {};
       const sendsBefore = run.sends;
       try {
-        const outcome = await generateDraft(passThrough(seen), { ...revive(each.inputs), startedAt: Date.now() });
+        const outcome = await storeScope.run(store, () => generateDraft(passThrough(seen), { ...revive(each.inputs), startedAt: Date.now() }));
         const row = outcome.draftId === null ? null : await store.draftById(outcome.draftId);
         const failed = readRecordedRules(row?.rule_failures ?? null) ?? [];
         const meta = row?.meta as { standard?: { parts: unknown; met: boolean }; length?: { words: number } } | null;
@@ -84,7 +83,6 @@ export async function runWriter(run: Run, cases: readonly WriterCase[], repeat: 
           writeKey,
         });
       } finally {
-        setGenerateStore(null);
         servePages(null);
       }
     }

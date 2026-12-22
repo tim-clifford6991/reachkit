@@ -14,7 +14,7 @@ const { readOptOutToken } = await import("../../../../src/lib/mail/leads/optout"
 function build(cause: keyof typeof FIRST_PAGE_UNAVAILABLE_COPY = "writing-failed") {
   return buildFirstPageUnavailable({
     email: "anna@example.com",
-    domain: "a.com",
+    domain: "a.com", missing: [],
     causeLine: FIRST_PAGE_UNAVAILABLE_COPY[cause],
   });
 }

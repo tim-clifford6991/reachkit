@@ -110,5 +110,5 @@ export async function sendWinback(userId: string, now: Date = new Date()): Promi
   return sendTouch({ kind, userId, column: "winback_sent_at", now }, { kind, to: account.email, event: userId, ...mail });
 }
 
-export { setRetentionStore, retentionStore, type RetentionStore } from "./store";
+export { retentionStore, type RetentionStore } from "./store";
 export type { RetentionAccount } from "./rules";

@@ -1,11 +1,6 @@
 // SPEC §7: the numerals a sentence states, and the floor below which a numeral is not a figure. A number the product
 // measured that no source states is stopped by `traceable_numerals` (`./brief.ts`), never by matching the report's counts.
 
-/** A figure below this is not one a reader would look for a source for:
- *  single digits are ordinals, list counts and prices, and holding them to a
- *  source would fail every draft that says "three steps". */
-export const REGISTER_FLOOR = 10;
-
 /** The numerals a sentence states, normalised: grouping separators dropped,
  *  a decimal part rounded. */
 // Digits glued to a letter before them are part of a name — "GA4", "ISO27001",

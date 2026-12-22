@@ -19,6 +19,7 @@
 //     belongs to another market or is a company's name.
 //
 // Pure, like `select.ts`, which reads this: no context, no clock, no I/O.
+import { SEARCH_JUDGEMENTS_KEPT } from "@/lib/config/constants";
 import { hostOf } from "@/lib/host";
 import type { Place } from "@/lib/locale/locales";
 import { folded, isLocalSearch, namesPlace } from "@/lib/locale/place";
@@ -141,9 +142,6 @@ export function unjudged(selected: readonly { keyword: string; term?: true }[], 
   return selected.filter((search) => search.term !== true && m.judged[searchKey(search.keyword)] === undefined).map((search) => search.keyword);
 }
 
-/** How many judgements a market keeps: the newest. */
-const JUDGED_MAX = 200;
-
 /** The market's judgements with a pass's own added, newest last, bounded. */
 export function withJudged(held: Readonly<Record<string, boolean>> | undefined, fresh: Readonly<Record<string, boolean>>): Record<string, boolean> {
   const all = { ...(held ?? {}) };
@@ -151,5 +149,5 @@ export function withJudged(held: Readonly<Record<string, boolean>> | undefined, 
     delete all[searchKey(search)];
     all[searchKey(search)] = on;
   }
-  return Object.fromEntries(Object.entries(all).slice(-JUDGED_MAX));
+  return Object.fromEntries(Object.entries(all).slice(-SEARCH_JUDGEMENTS_KEPT));
 }

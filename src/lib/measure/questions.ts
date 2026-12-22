@@ -21,14 +21,10 @@
 // Read from the parsed document before `prose.ts` removes its chrome: an
 // accordion's question is usually a `button`, and the schema is a `script`.
 import type { HTMLElement } from "node-html-parser";
+import { PAGE_QUESTIONS_MAX, PAGE_QUESTION_MAX_CHARS, PAGE_QUESTION_MIN_WORDS } from "@/lib/config/constants";
 
 /** The marks a question ends with: Latin, full-width, Arabic. */
 const ENDS_AS_QUESTION = /[?？؟]$/;
-const MIN_WORDS = 3;
-const MAX_CHARS = 300;
-/** The most one page yields: an FAQ page of a hundred entries is still one
- *  page of the base. */
-export const PAGE_QUESTIONS_MAX = 40;
 
 /** Elements built to hold a question and its answer: their own text is a
  *  question where it is phrased as one. */
@@ -65,7 +61,7 @@ const ENUMERATOR = /^(?:\d{1,2}[.)]|q\d{0,2}[.:)])\s+/i;
 
 function asked(text: string): string | null {
   const line = oneLine(text).replace(ENUMERATOR, "");
-  if (line.length > MAX_CHARS || !ENDS_AS_QUESTION.test(line) || line.split(" ").length < MIN_WORDS) return null;
+  if (line.length > PAGE_QUESTION_MAX_CHARS || !ENDS_AS_QUESTION.test(line) || line.split(" ").length < PAGE_QUESTION_MIN_WORDS) return null;
   return line;
 }
 

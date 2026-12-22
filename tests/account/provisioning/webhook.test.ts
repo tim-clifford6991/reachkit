@@ -11,6 +11,7 @@
 // that ran and failed quietly looks identical to one that never ran.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setAccountStore } from "../../stores";
 
 applyEnvFixture();
 
@@ -19,7 +20,6 @@ const { handleStripeWebhook, registerProvisionHandler, registerSubscriptionHandl
 );
 const { STRIPE_EVENTS } = await import("@/lib/account/provisioning/events");
 const { setStripe } = await import("@/lib/account/stripe/client");
-const { setAccountStore } = await import("@/lib/account/store");
 const { memoryAccountStore, newMemoryAccounts } = await import("../memory-store");
 const { newStripeDouble, stripeDouble, stripeErrors } = await import("../stripe-double");
 

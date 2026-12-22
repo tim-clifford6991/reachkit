@@ -102,8 +102,8 @@ Each setting is the owner's, in live and in test mode separately unless it says 
 - **The four Stripe bindings move together.** `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`,
   `STRIPE_LIST_PRICE_ID` and `STRIPE_WEBHOOK_SECRET` are replaced as one, on both targets, then redeployed. A live key with a
   test price fails the build; a crossed webhook secret is silent until a payment's webhook answers
-  `400` with `{"event":"stripe_webhook","outcome":"signature"}`, and the account opens a day late
-  from the provisioning backstop.
+  `400` with `{"event":"stripe_webhook","outcome":"signature"}`, and the provisioning backstop
+  opens the account within the hour and mails the owner only if the buyer's return did not open it.
 - **Settings → Business → Branding:** icon `public/brand/mark-512.png`, logo
   `public/brand/logo@2x.png`, brand and accent colour `#5b4be0`. **Public details:** business name
   `ReachKit`, and Terms of service `https://reachkit.app/terms`. Checkout sends no terms tick
@@ -127,8 +127,9 @@ One payment on a real card, watching the production runtime log, in order:
    `paid_through` about a month out. One still on the column's default means the subscription could
    not be read: look for `{"event":"billing_open_subscription","outcome":"vendor"}`.
 4. The sign-in mail, in a real inbox.
-5. `{"event":"provisioning_backstop_fired"}` **must not appear**: it means the payment was rescued a
-   day late.
+5. No `payment-unprovisioned` owner mail: it means the webhook did not open the account and the backstop
+   had to. No mail does not prove the webhook works, since the buyer's return opens the account too; step 1's
+   log line does.
 
 ReachKit refunds nothing by itself (owner, 2026-11-06, #2448). A refund made by hand is three
 dashboard acts, in `docs/walk/refund.md`.
@@ -231,14 +232,14 @@ events: `weekly/refresh/subject` with `first: true` when a setup completes (`src
 #### The box's trigger: adding or forgetting a test site, its re-run and test write, and clearing a report
 
 `POST /api/ops/trigger` (`src/lib/ops/trigger.ts`) sends `scan/rescore` ("Re-scoring every stored scan" below) and the two test-site events below, these only
-for the one `sites` row whose domain is the body's `"domain"` and whose `is_test` is true, and
-builds the payload and key itself. A test site is a `sites` row with `is_test` true, set only by the
+for the one `sites` row whose domain is the body's `"domain"` and which is a test site or the owner's own (its account is an
+`OWNER_EMAILS` address, as reachkit.app's is; `is_test` is false there), and builds the payload and key itself. A test site is a `sites` row with `is_test` true, set only by the
 service role (never a customer). The body is `{"kind":"rerun","domain":"<domain>"}`, optionally with `"early":true`
 (next Monday's week) and `"mail":true` (send the Monday mail again, once per re-run row), or `{"kind":"test","domain":"<domain>"}`, optionally with `"date":"YYYY-MM-DD"` (site-local today to
 today+7; else the earliest open planned date from tomorrow, else tomorrow). Refusals, all at 0¢ and
 before any claim: no or wrong secret 401 (unset secret: every call), any other body 400,
-`KILL_SWITCH` 423, 07:30–08:30 UTC (`BOX_TRIGGER_QUIET`) 409 `quiet_window`, no test site with that domain 409 `not_a_test_site`, over the
-day's cap 429 `{kind, count, cap}`. The caps a UTC day per test site are `BOX_TRIGGER_CAP` (`src/lib/config/constants/costs.ts`), counted only from
+`KILL_SWITCH` 423, 07:30–08:30 UTC (`BOX_TRIGGER_QUIET`) 409 `quiet_window`, no test site or owner's site with that domain 409 `not_a_test_site`, over the
+day's cap 429 `{kind, count, cap}`. The caps a UTC day per site are `BOX_TRIGGER_CAP` (`src/lib/config/constants/costs.ts`), counted only from
 its `box_trigger` rows in `ops_events`, each claimed before its send through `box_trigger_claim`, which counts the day's claims and inserts under one lock; `<n>` is one more than any
 key already stored for that week or date. A conflicting claim answers 409 `retry`, a claim that
 cannot be written 503 (so the route refuses every call until migration `20261127120000_jobs_box_trigger_claims`
@@ -279,7 +280,7 @@ unpaid test site and sends its first pass once. The account is the first `OWNER_
 sha256(domain)>` on its local part, `plan_status` `canceled` and no access; every mail goes there, never to the business.
 The site has `is_test`, the zone, setup done and no destination, so nothing is published, pinged or mailed to the business.
 After the shared refusals, all at 0¢ and before any write: any non-test site with that domain 409 `not_a_test_site`, four
-test sites already (`reachkit.app` counts) 409 `test_sites_full`, the test sites' shared day full 429 `spend_ceiling`.
+test sites already 409 `test_sites_full`, the test sites' shared day full 429 `spend_ceiling`.
 Accepted is 202 `{siteId, key}` (claim `site:<UTC date>:1`, cap `BOX_TRIGGER_CAP.site`); a domain already a test site creates and sends nothing,
 200 `{siteId, created: false}`, or 429 while today's claim is held. Cost: the first pass at most 150¢ (300¢ if it measures
 again), then about 35¢ a weekly re-run and 20–45¢ a test page. **No real business's domain goes in the repository, its tests,
@@ -322,8 +323,8 @@ Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reach
   `not_next_week` before spend; a second send for the same week is `already_measured` at 0¢. Never
   send it without `early` and with `at` in the future: that claims next week and plans from that
   Monday, not from the first unwritten date.
-- **A test site's week, measured again on a fresh budget** (temporary). Only a test site (`sites.is_test`)
-  may re-run; any other is refused `not_a_test_site` at 0¢. A test site needs no payment: its re-run
+- **A test site's week, measured again on a fresh budget** (temporary). Only a test site (`sites.is_test`) or the owner's site
+  may re-run; any other is refused `not_a_test_site` at 0¢. Neither needs a payment: the re-run
   skips the access check, and every other path (the Monday pass, the 08:03 write, publishing) keeps it. The owner sends
   `weekly/refresh/subject` with `{siteId, domain, zone, weekStart: <the site's current local
   Monday>, at: <now, ISO>, rerun: true, key: "weekly:<siteId>:<weekStart>:rerun:<n>"}`, a new `<n>`
@@ -331,14 +332,14 @@ Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reach
   It measures on a row of its own under a fresh `WEEK_C` 59¢; the week's row is replaced only when it finishes, so a failed re-run leaves
   the week as it was. The plan recommits from the first unwritten date, and `market_changes` and
   `publication_weeks` are written again. **All test sites share one day**: their
-  spend summed is held to `CAPS.TEST_DAY_C` 1,000¢: a run starts only while its whole budget (`RUN_MAX_C`: 59¢ a re-run, 300¢
+  spend summed, with the owner's site's own when it is the one run, is held to `CAPS.TEST_DAY_C` 1,000¢: a run starts only while its whole budget (`RUN_MAX_C`: 59¢ a re-run, 300¢
   a first pass, 250¢ a test write) fits that day, and fits the product's ceiling with one `DRAFT_C` page to spare, so a scheduled morning page is still written; a day at either, or one that cannot be read, is refused `spend_ceiling` before spend. Each re-run writes one
   `weekly_rerun` row in `ops_events`.
   Add `early: true` with next Monday's `weekStart` to re-run an early pass.
 - **A test site's page for a date, written now** (temporary). The owner sends `draft/generate/subject`
   with `{siteId, publishDate: <the site-local date, YYYY-MM-DD>, hour: <now, ISO>, test: true,
   key: "draft:<siteId>:<publishDate>:test:<n>"}`, a new `<n>` each time (the same key twice is one
-  run). Only a test site (`sites.is_test`) may; any other is refused `not_a_test_site` at 0¢, and a
+  run). Only a test site (`sites.is_test`) or the owner's site may; any other is refused `not_a_test_site` at 0¢, and a
   day already at the test sites' shared `TEST_DAY_C` or the product's day ceiling is refused `spend_ceiling` before spend.
   It runs the date's plan row, research, write and rules under a fresh `DRAFT_C` 250¢, and saves the
   page as a **test draft**: undated, `meta.test: true`, moving no topic, taken `in_review` (or
@@ -406,7 +407,7 @@ everywhere. A day with nothing stored sends nothing. Only these come at once: a 
 publish (`no-draft-at-publish`, `autopilot-stalled`, a `publish/*` job failing or stale, a stale
 `account/*` job, whose mails would never go), a payment or
 sign-in path that is down (`boot-refused`, a job whose claim found the database down, a sign-in link
-not sent, once a day per cause), and a refused spend (`reached`, `site-reached`,
+not sent, once a day per cause, a payment with no account 30 minutes on, `payment-unprovisioned`, once per checkout), and a refused spend (`reached`, `site-reached`,
 `kill-switch-engaged`, `ledger-unreadable`). A row that cannot be written is mailed at once instead.
 `mail-unsent` names a mail that stopped: its tries are its `mail_try` rows in `ops_events`. Delete them to have it tried again; `mail_owed` holds a mail with no tick of its own, still waiting for this one.
 
@@ -739,7 +740,8 @@ To ask by hand, as before:
    a moved rival set and a rewritten name. If `error` is set, the run failed. Read the
    message and ask again.
 3. **Ask for the apply**: `insert into rescore_runs (mode) values ('apply') returning id;`, then
-   start the job and read it the same way. Each scan that moves is written by `rescore_scan`. The function rewrites
+   start the job and read it the same way. Each scan that moves is written by `rescore_scan`, and so is
+   each one stored at an older report version, lifted whole even where nothing moves. The function rewrites
    only the members that moved. It keeps the original report under `report.previous` and the
    original `score`, `status` and `drivers` under `report.previousColumns`, and stamps
    `rescoredAt` and `rescoredBy`. It is guarded by the report's checksum as the job read it:
@@ -1088,18 +1090,24 @@ month for Vercel, Supabase, the job platform and Resend with no figure; a figure
 ### Migrations
 
 `supabase/migrations/` holds them, applied in filename order. **There is no migration tool.** A
-migration reaches the live project by hand, through the Supabase SQL editor or the connector:
+migration reaches the live project by hand, through the Supabase SQL editor or the connector's
+`execute_sql`; its `apply_migration` records a version of its own that matches no file:
 
 1. An expand-only migration is applied before the deploy whose code reads it; any other after the
    target deploy is READY. Dev shares this database, so an unapplied migration breaks
    `dev.reachkit.app` as soon as code reads it.
 2. Paste the file into the SQL editor on the `reachkit` project, one migration per run, oldest first.
-3. Re-read the **security and performance advisors**. A finding not in the table below is new and
+3. Once it has succeeded, record it in a run of its own (`concurrently` fails in a shared one):
+   `insert into supabase_migrations.schema_migrations (version, name, statements, created_by)
+   values ('<version>', '<name>', array['supabase/migrations/<version>_<name>.sql'], 'by hand');`
+4. Re-read the **security and performance advisors**. A finding not in the table below is new and
    gets a row in the same change that answers it.
-4. A migration pasted as SQL is not in the connector's migration list; its record is the
-   constraint read-back posted on its PR.
 
-`schema_migrations` is the connector's log, not the schema's record; the files are.
+**What is applied:** `select version, name from supabase_migrations.schema_migrations order by version
+desc`. Match a file to its row by name, not version: most rows before 2026-12-09 carry the
+connector's version, not the file's. A file whose name has no row is not applied, with two exceptions: the 38 files before
+`20260909` are the five `v3_chunk` rows, and `sites_market` is recorded as `20261002120000_sites_market`.
+`version` is the key, so a new file takes a version no other file has.
 
 Verify a migration against a throwaway database first, never the shared scratch one:
 

@@ -129,7 +129,6 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
       ...(replaced[0]?.search_reading == null ? {} : { search_reading: replaced[0].search_reading }),
       published_at: publishedAt.toISOString(),
       live_url: liveUrl,
-      failure_reason: null,
       // `publish_delivered` copies this not-null column as sent, so leaving it out fails every delivery.
       made_live_by_us: true,
       verify_due_at:
@@ -210,10 +209,7 @@ async function failWith(
 ): Promise<PublishResult> {
   await publishDb()
     .from<{ id: string }>("publications")
-    .update({
-      delivery_state: "failed",
-      failure_reason: reason,
-    })
+    .update({ delivery_state: "failed" })
     .eq("id", publicationId);
 
   await transition(a.draftId, "failed", a.by, {

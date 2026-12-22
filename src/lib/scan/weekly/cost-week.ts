@@ -4,12 +4,10 @@
 //   * `fetches`: the ledger's product-wide total; the week's Google SERP reads, how many met our request bound and what timed-out ones were billed;
 //     and each source's priced rows, billed beside estimated, so price-book drift reaches the owner.
 // No cost figure is ever rendered to a customer: this is for the owner's mail only.
+import { BILLED_DRIFT } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { FAILURE_KIND, SERP_SOURCES } from "../health-record";
 import { addDays, DAY_MS } from "./week";
-
-/** A source billed more than this many times its estimate is named in the digest. The caps still decide on estimates. */
-export const BILLED_DRIFT = 1.1;
 
 export interface CostLine {
   count: number;

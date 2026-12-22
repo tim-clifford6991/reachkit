@@ -40,13 +40,9 @@ export const PRICE_BOOK = Object.freeze({
  *  other customer's pass, draft and publish until midnight. It is read over
  *  the same ledger, for every paid call made against a scan row that carries
  *  a `site_id`; a free scan has no site and is bounded by `FREE_BOUNDS`.
- *  A drafted default the owner may correct, sized from two readings:
- *   - one deep pass (`DEEP_C` 150¢) plus a day's draft (`DRAFT_C` 250¢) is
- *     400¢; a date with no page may spend past 250¢ by one page an attempt, inside this ceiling;
- *   - the largest day SPEC §6 allows a site, 3 deep passes in 24 hours (450¢)
- *     and the day's one draft (250¢), is 700¢, 150¢ over this ceiling.
- *  550¢ covers the first, and is about half the product's smallest day (1000¢), so
- *  one runaway site never takes the whole of it.
+ *  30 days at it stay under the launch price a month (SPEC §6 *Per-site daily cap*). No recorded day lost a kept page
+ *  at it. It is under `DRAFT_C`, so in one UTC day it ends a site's writing first, and a deep pass that spends all
+ *  of `DEEP_C` leaves that day's page to the next. The call that reaches it may finish past it.
  *
  *  The UTC day and not the site's, because the two figures are read off one
  *  ledger in one call, and a site-local day would make "today" mean two
@@ -63,7 +59,7 @@ export const CAPS = Object.freeze({
    *  expensive failed attempts (~164¢ on one day) plus one more full write and its fix. It paces a day's
    *  pages and is never why a day has none: past it, each attempt of a date with no page opens with one page's room. */
   DRAFT_C: 250,
-  DAILY_SITE_C: 550,
+  DAILY_SITE_C: 150,
   /** The test sites' one shared day, summed across them, while the owner proves sources on them (owner, 2026-12-06). */
   TEST_DAY_C: 1000,
 } as const);
@@ -448,7 +444,39 @@ export const PRICE_INTERVAL = "month" as const;
  *  runs: a five-minute tick would not change when a founder is chased. */
 export const PAYMENT_CHASE_MINUTES = 15 as const;
 /** How long after a completed payment with no account opened before the
- *  backstop opens one from the payment alone. Deliberately not
- *  `PUBLISH_VERIFY_DELAY_H`, which also holds 24 and bounds a publication
- *  check. */
-export const PAYMENT_BACKSTOP_H = 24 as const;
+ *  backstop opens one from the payment alone and tells the owner. With the
+ *  15-minute tick behind it, both happen within the hour. */
+export const PAYMENT_BACKSTOP_MINUTES = 30 as const;
+/** How far back the backstop lists checkouts by when they opened: one stays
+ *  payable for 24 hours, and a day is left for the retries. */
+export const PAYMENT_BACKSTOP_LOOKBACK_H = 48 as const;
+
+/** How long a `job_days` row is kept: past it, `account/daily` deletes it. */
+export const JOB_DAYS_KEPT_DAYS = 35;
+
+/** How long an own or rendered page read keeps its html; past it the facts and text kept from it stand in. */
+export const PAGE_HTML_KEPT_DAYS = 30;
+
+/** How long a hashed network address or limit count is kept; the privacy page promises it. */
+export const HASHES_KEPT_DAYS = 2;
+
+/** How long after the payment its checkout return still signs the buyer in. */
+export const CHECKOUT_RETURN_WINDOW_MS = 60 * 60 * 1000;
+
+/** The most one page's correction call may spend, in cents, inside the site's day (owner, 2026-12-04). */
+export const FACT_CORRECTION_CALL_C = 2;
+
+/** The most the call that links an older page to a new one may spend, in cents. */
+export const LINK_BACK_CALL_C = 1;
+
+/** A model call's attempts unless `INFERENCE_ATTEMPTS` names its site: one retry, both inside the same `binding.timeoutMs`, so a retry never doubles the call's bound. */
+export const INFERENCE_DEFAULT_ATTEMPTS = 2;
+
+/** The most one box-triggered run may spend: a test site's first pass and its one measuring again, a week's re-run, and a test write. */
+export const RUN_MAX_C = Object.freeze({ first: 2 * CAPS.DEEP_C, week: CAPS.WEEK_C, write: CAPS.DRAFT_C } as const);
+
+/** A source billed more than this many times its estimate is named in the digest. The caps still decide on estimates. */
+export const BILLED_DRIFT = 1.1;
+
+/** The most test sites the box may hold at once. */
+export const TEST_SITES_MAX = 4;

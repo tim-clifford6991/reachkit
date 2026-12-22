@@ -186,11 +186,10 @@ export const OFFER_COPY = Object.freeze({
   "pricing.faq.sites.a": "Each plan covers one website and up to {weekPages} new pages a week.",
   "mail.offer.price": "{price} a month, not {listPrice}, if you start by {endsOn}",
   "mail.offer.plain": "{price} a month, everything included",
-  // The launch's three deadline mails; `{endsAt}` is `mail.deadline.endsAt`, and the places lines are read at send.
+  // The launch's three deadline mails; `{endsAt}` is `mail.deadline.endsAt`.
   "mail.deadline.endsAt": "{endsOn}, 23:59 UTC",
   "mail.deadline.open.subject": "{price}, not {listPrice}, until {endsOn}",
   "mail.deadline.open.body.1": "We write up to {weekPages} new pages a week for {domain} and put them live.",
-  "mail.deadline.open.body.3": "The first {places} to start get four founder bonuses.",
   "mail.deadline.three.subject": "3 days left for {price}",
   "mail.deadline.three.preheader": "Ends {endsAt}. After that, {price} never comes back.",
   "mail.deadline.three.body.2": "After that it is {listPrice} a month. Start now and save {yearSaving} every year you stay.",
@@ -201,13 +200,7 @@ export const OFFER_COPY = Object.freeze({
   "mail.deadline.open.heading": "Lock In {price} a Month",
   "mail.deadline.three.heading": "{days} Days Left for {price}",
   "mail.deadline.last.heading": "Last Chance at {price}",
-  // A selling note's deadline as text worked out at send: `{days}` counts UTC days to the end, both ends counted.
-  "mail.deadline.left": "{days} days left. Ends {endsAt}.",
-  "mail.deadline.left.last": "Last day. Ends {endsAt}.",
-  // The selling mails' clock image: its alt names the end once, and once the sale is over the image says what is true now.
-  "mail.clock.alt": "Time left until {endsOn}, 23:59 UTC",
-  "mail.clock.ended": "Ended {endsOn}, 23:59 UTC. Now {listPrice} a month.",
-  // The follow-ups' reasons, each read from the lead's own report at send, and the fallback's headings where none was read.
+  // The follow-ups' reasons, each read from the lead's own report at send; a note with none is not sent.
   "mail.note.page.heading": "Your Page Is Written, Not Live",
   "mail.note.page.reason": "Buyers search “{search}” {volume} times a month. No page of yours answers it.",
   "mail.note.page.reason.unmeasured": "No page of yours answers “{search}”. This one does.",
@@ -218,7 +211,7 @@ export const OFFER_COPY = Object.freeze({
   "mail.note.missing.body": "Buyers search for these. No page of yours answers them.",
   "mail.note.missing.after": "Start now and we write them, up to {weekPages} a week, and put them live.",
   "mail.note.row.weWrite": "We write it",
-  "mail.note.last": "This is our last note. You add one line; we do the rest.",
+  "mail.note.last": "This is our last note. You paste one line into your domain settings; we do the rest.",
   // A Checkout from the lead's report was opened or expired and not paid; it names the domain, never who opened it.
   "mail.nurture.reason.checkout.title": "Checkout Wasn’t Finished",
   "mail.nurture.reason.checkout.line": "Checkout for {domain} was opened and not paid. Nothing was charged.",
@@ -229,16 +222,11 @@ export const OFFER_COPY = Object.freeze({
   "mail.nurture.preheader.checkout": "Nothing was charged. Reply with any question, and we answer it ourselves.",
   // The last note goes from the founder, so it says "I".
   "mail.nurture.preheader.checkout.last": "Nothing was charged. Reply with any question, and I answer it myself.",
-  "mail.nurture.heading.1": "Your Other Missing Pages",
-  "mail.nurture.heading.2": "Who AI Mentions Instead of You",
-  "mail.nurture.heading.3": "Last Note: Pages Done for You",
-  "mail.deadline.places": "{left} of {places} founder bonus places were left when we sent this.",
-  "mail.deadline.places.gone": "Founding places: all taken. {price} still open.",
   // The nurture notes' inbox lines and the cancellation mail's loss lines, here because `mail.ts` is over its line cap.
   "mail.nurture.preheader.1": "Each answers a search your buyers make today. We write them and put them live.",
   "mail.nurture.preheader.2": "Your report for {domain} shows them. Each page we write answers a search they win.",
-  "mail.nurture.preheader.3.launch": "You add one line; we do the rest. {price} ends {endsOn}, then never again.",
-  "mail.nurture.preheader.3": "You add one line to your domain settings. We do the rest, every week.",
+  "mail.nurture.preheader.3.launch": "One line in your domain settings; we do the rest. {price} ends {endsOn}, then never again.",
+  "mail.nurture.preheader.3": "One line in your domain settings. We do the rest, every week.",
   "mail.cancellation.launchPrice": "Your {price} launch price ends with this subscription on {accessEndsOn}. After {endsOn}, it never comes back.",
   "mail.cancellation.launchPrice.standing": "Your {price} launch price ends with this subscription on {accessEndsOn}. It never comes back.",
   "mail.cancellation.resume.keep": "To keep it, press Resume My Subscription in Settings › Account before {accessEndsOn}.",

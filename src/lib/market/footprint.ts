@@ -3,12 +3,13 @@
 // or better whose search carries no own brand token and passes the test a search passes before it joins the twelve
 // (`selectTwelve`: `neverMeasured` against the market in force, then `passesRelevanceGuard`); a live page's own search
 // needs no test. Pure; nothing is bought.
+import { TRACKED_DEPTH } from "@/lib/config/constants";
 import { withoutPlace } from "@/lib/locale/place";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { measuredMarketOf, neverMeasured, searchKey } from "@/lib/market/questions/measured";
 import { classifyIntent, passesRelevanceGuard } from "@/lib/market/questions/select";
 import { isOwnDomain, registrableDomain } from "@/lib/market/rivals/domains";
-import { googleRead, TRACKED_DEPTH, type PageReading } from "@/lib/measure/page-reading";
+import { googleRead, type PageReading } from "@/lib/measure/page-reading";
 import { measured as measuredAs, unmeasured } from "@/lib/measure/measured";
 import type { Profile } from "@/lib/market/questions/profile";
 import type { StoredReport } from "@/lib/scan/report";
@@ -119,7 +120,7 @@ export interface ProofStore {
 /** The newest proof among the site's stored reports. A report stored without one is passed over, so a pass that could not read
  *  the proof never lowers it. Throws where unreadable. */
 async function storedProven(siteId: string): Promise<Proven | null> {
-  const { untyped } = await import("@/lib/opportunities/store");
+  const { untyped } = await import("@/lib/opportunities/client");
   const { data, error } = await untyped().from<{ proven: Proven }>("scans").select("proven:report->proven").eq("site_id", siteId).not("report->proven", "is", null).order("created_at", { ascending: false }).limit(1);
   if (error) throw new Error(`footprint.storedProven: ${error.message}`);
   return data?.[0]?.proven ?? null;

@@ -9,15 +9,15 @@
 // `NURTURE_H` and never from a literal.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../env-fixture";
-import { blankLead, memoryStore, newMemoryState, type MemoryState } from "./memory-store";
+import { blankLead, memoryStore, notedState, type MemoryState } from "./memory-store";
 import { sendCalls, sendMock, sendOutcome } from "./send-mock";
+import { setLeadStore } from "../../stores";
 
 applyEnvFixture();
 
 vi.mock("@/lib/mail/send", () => sendMock());
 
 const { advanceOneTouch, advanceSequences } = await import("../../../src/lib/mail/leads/sequence");
-const { setLeadStore } = await import("../../../src/lib/mail/leads/store");
 const { NURTURE_H, NURTURE_MAX_TOUCHES } = await import("../../../src/lib/config/constants");
 
 let state: MemoryState;
@@ -33,6 +33,7 @@ function running(over: Record<string, unknown> = {}): void {
       id: "lead-1",
       email: "anna@example.com",
       domain: "acme.com",
+      first_page_state: "sent",
       sequence_state: "running",
       sequence_started_at: STARTED.toISOString(),
       page_delivered_at: STARTED.toISOString(),
@@ -44,7 +45,7 @@ function running(over: Record<string, unknown> = {}): void {
 }
 
 beforeEach(() => {
-  state = newMemoryState();
+  state = notedState();
   setLeadStore(memoryStore(state));
   sendCalls.length = 0;
   sendOutcome.next = { sent: true, id: "vendor-1" };
@@ -180,7 +181,7 @@ describe("REQ-010 c10/c11 — converted, suppressed or opted-out advances nothin
 
   it("a sequence that never started, was dropped or already stopped advances nothing", async () => {
     for (const sequence_state of [null, "waiting", "dropped", "stopped", "finished"] as const) {
-      state = newMemoryState();
+      state = notedState();
       setLeadStore(memoryStore(state));
       sendCalls.length = 0;
       running({ sequence_state });

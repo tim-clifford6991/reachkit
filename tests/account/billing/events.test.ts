@@ -9,12 +9,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock } from "../send-mock";
+import { setBillingStore, setOfferStore } from "../../stores";
 
 applyEnvFixture();
 
 vi.mock("@/lib/mail/send", () => sendMock());
 
-const { hostingEndNoticesDue, onSubscriptionEvent, openSubscription, hasActiveAccess, setBillingStore } = await import(
+const { hostingEndNoticesDue, onSubscriptionEvent, openSubscription, hasActiveAccess } = await import(
   "@/lib/account/billing"
 );
 const { STRIPE_EVENTS } = await import("@/lib/account/provisioning/events");
@@ -23,7 +24,7 @@ const { registerSubscriptionHandler } = await import("@/lib/account/provisioning
 const { setStripe } = await import("@/lib/account/stripe/client");
 const { memoryBillingStore, newMemoryBilling, account, site, storedUser } = await import("./memory-store");
 const { newStripeDouble, stripeDouble, stripeErrors, subscriptionDouble } = await import("../stripe-double");
-const { placesTaken, setOfferStore } = await import("@/lib/account/offer/places");
+const { placesTaken } = await import("@/lib/account/offer/places");
 
 let state = newMemoryBilling();
 let vendor = newStripeDouble();

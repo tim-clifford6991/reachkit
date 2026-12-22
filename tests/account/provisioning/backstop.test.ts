@@ -1,6 +1,6 @@
 // tests/account/provisioning/backstop.test.ts — BUILD §13, issue #33
 //
-// REQ-024 criterion 6: twenty-four hours after a payment against which no
+// REQ-024 criterion 6: thirty minutes after a payment against which no
 // account opened, "an account is open against that payment and a sign-in
 // link to it has been sent to the address that paid, with no second charge
 // and nothing required of the founder beyond opening that link."
@@ -12,17 +12,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock, sendOutcome } from "../send-mock";
+import { setAccountStore, setBillingStore, setLeadStore } from "../../stores";
 
 applyEnvFixture();
 
 vi.mock("@/lib/mail/send", () => sendMock());
 
 const { backstopProvision } = await import("@/lib/account/provisioning/backstop");
+const { paymentsWithoutAccounts } = await import("@/lib/account/provisioning/due-work");
 const { issuingLinks, resetLinks } = await import("../identity/issuing");
 const { setStripe } = await import("@/lib/account/stripe/client");
-const { setAccountStore } = await import("@/lib/account/store");
-const { setLeadStore } = await import("@/lib/mail/leads/store");
 const { memoryAccountStore, newMemoryAccounts } = await import("../memory-store");
+const { memoryBillingStore, newMemoryBilling } = await import("../billing/memory-store");
 const { memoryStore, newMemoryState } = await import("../../mail/leads/memory-store");
 const { newStripeDouble, stripeDouble } = await import("../stripe-double");
 
@@ -98,31 +99,41 @@ describe("running twice provisions once", () => {
   });
 });
 
-describe("the firing is itself the alert", () => {
-  it("a warning names the session and says what the firing means", async () => {
-    const lines: string[] = [];
-    const original = console.warn;
-    console.warn = (line: string) => void lines.push(String(line));
-    try {
-      await backstopProvision("cs_orphan");
-    } finally {
-      console.warn = original;
+describe("a payment with no account reaches the owner", () => {
+  const ownerMails = () => sendCalls.filter((mail) => mail.kind === "ops");
+
+  beforeEach(() => {
+    const claimed = new Set<string>();
+    vi.stubGlobal("fetch", async (_input: unknown, init?: RequestInit) => {
+      const { error_name } = JSON.parse(String(init?.body)) as { error_name: string };
+      const fresh = !claimed.has(error_name);
+      claimed.add(error_name);
+      return new Response(JSON.stringify(fresh ? [{ job_id: "claimed" }] : []), { status: 201, headers: { "content-type": "application/json" } });
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("one mail names the checkout and the reason, and a second run sends none", async () => {
+    accounts.failInsert = true;
+    vendor.listed = [{ id: "cs_orphan", created: 0 }];
+    for (let run = 0; run < 2; run += 1) {
+      for (const due of await paymentsWithoutAccounts(new Date())) await backstopProvision(due);
     }
-    const alert = lines.find((line) => line.includes("provisioning_backstop_fired"));
-    expect(alert).toBeDefined();
-    expect(alert).toContain("cs_orphan");
+    expect(ownerMails()).toHaveLength(1);
+    expect(JSON.stringify(ownerMails()[0]?.blocks)).toMatch(/payment-unprovisioned\.closed.*cs_orphan.*store/);
   });
 
-  it("emitted exactly once per firing", async () => {
-    const lines: string[] = [];
-    const original = console.warn;
-    console.warn = (line: string) => void lines.push(String(line));
-    try {
-      await backstopProvision("cs_orphan");
-    } finally {
-      console.warn = original;
-    }
-    expect(lines.filter((line) => line.includes("provisioning_backstop_fired"))).toHaveLength(1);
+  it("an account the backstop opened is told too", async () => {
+    await backstopProvision("cs_orphan");
+    expect(JSON.stringify(ownerMails()[0]?.blocks)).toMatch(/payment-unprovisioned\.opened.*cs_orphan.*webhook/);
+  });
+
+  it("a restart that could not be applied is told as unfinished, never as open", async () => {
+    setBillingStore(memoryBillingStore({ ...newMemoryBilling(), failAccountRead: true }));
+    vendor.sessions.set("cs_restart", { ...vendor.sessions.get("cs_orphan"), id: "cs_restart", livemode: true, metadata: { originKind: "restart", userId: "u1" } });
+    await backstopProvision("cs_restart");
+    setBillingStore(null);
+    expect(JSON.stringify(ownerMails()[0]?.blocks)).toMatch(/payment-unprovisioned\.unfinished.*cs_restart.*unfinished/);
   });
 });
 

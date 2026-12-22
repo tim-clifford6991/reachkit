@@ -1,19 +1,17 @@
-// A test site's week measured again on a fresh weekly budget, so the owner can evaluate a pass as often as needed. Temporary.
+// A test site's or the owner's week measured again on a fresh weekly budget, so the owner can evaluate a pass as often as needed. Temporary.
 // The re-run measures on a row of its own, so its `WEEK` budget starts at 0¢, and takes the week only once it finishes.
+import { isOwnerSite } from "@/lib/account/owner";
 import { CAPS } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { recordOpsEvent } from "@/lib/ops/events";
 import type { WeeklyOutcome } from "./run";
 
-/** Whether the site's row is marked a test site; only the service role sets it. */
-export async function isTestSite(siteId: string): Promise<boolean> {
+/** Whether the box may run the site it names: a marked test site, or the owner's own, which is never marked. */
+export async function boxMayRun(siteId: string): Promise<boolean> {
   const { data, error } = await dbAdmin().from("sites").select("is_test").eq("id", siteId);
   if (error !== null) throw new Error(`weekly rerun: could not read the site: ${error.message}`);
-  return data[0]?.is_test === true;
+  return data[0]?.is_test === true || isOwnerSite(siteId);
 }
-
-/** The most one box-triggered run may spend: a test site's first pass and its one measuring again, a week's re-run, and a test write. */
-export const RUN_MAX_C = Object.freeze({ first: 2 * CAPS.DEEP_C, week: CAPS.WEEK_C, write: CAPS.DRAFT_C } as const);
 
 /** Whether a run spending up to `runC` would take the test sites' shared day past `CAPS.TEST_DAY_C`, or leave the product's
  *  day without one full page (`CAPS.DRAFT_C`); a day that cannot be read has none. Checked only at the start, so the run's

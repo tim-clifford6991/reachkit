@@ -2,12 +2,17 @@ import { REPORT_VERSION } from "./report";
 import type { ReportChange } from "./rescore";
 import type { Row, ScanWrite } from "./rescore-run";
 
+/** Whether the stored blob is of an older version: an apply writes it at this
+ *  build's even where its reading stands, so no reader has to lift it. */
+export function behind(row: Row): boolean {
+  return (row.scan.report as { version?: unknown } | null)?.version !== REPORT_VERSION;
+}
+
 /** The changes as `rescore_scan` takes them. They were found on the upgraded
  *  copy, so a stored blob of an older version, which may lack their parents,
  *  takes the whole upgraded report instead (the empty path). */
 export function changesToWrite(row: Row): readonly ReportChange[] {
-  const stored = row.scan.report as { version?: unknown } | null;
-  if (stored?.version === REPORT_VERSION) return row.result.changes;
+  if (!behind(row)) return row.result.changes;
   const whole = JSON.parse(JSON.stringify(row.report)) as Record<string, unknown>;
   for (const change of row.result.changes) {
     let at = whole as Record<string | number, unknown>;

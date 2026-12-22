@@ -11,15 +11,13 @@
 // Measuring never fails or slows a job: the write starts after the answer is
 // ready, is not awaited, stops at `WRITE_DEADLINE_MS`, and a failure is a log.
 import { after } from "next/server";
+import { JOB_DAYS_KEPT_DAYS } from "@/lib/config/constants";
 import { addDays, localDay } from "@/lib/scan/weekly/week";
-
-/** How long a row is kept: past it, `account/daily` deletes it. */
-export const JOB_DAYS_KEPT_DAYS = 35;
 
 const WRITE_DEADLINE_MS = 2_000;
 const SITE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export interface JobDayAdd {
+interface JobDayAdd {
   readonly jobId: string;
   /** The UTC day, `YYYY-MM-DD`. */
   readonly day: string;
@@ -27,8 +25,6 @@ export interface JobDayAdd {
   readonly cpuMs: number;
   readonly wallMs: number;
 }
-
-export type JobDaysStore = (add: JobDayAdd) => Promise<void>;
 
 type Answer = PromiseLike<{ error: { message: string } | null }>;
 
@@ -51,13 +47,6 @@ async function databaseStore(add: JobDayAdd): Promise<void> {
   if (error !== null) throw new Error(error.message);
 }
 
-let store: JobDaysStore = databaseStore;
-
-/** Stands a store in for the database; `null` puts the database back. */
-export function setJobDaysStore(next: JobDaysStore | null): void {
-  store = next ?? databaseStore;
-}
-
 /** The run's site, from its event's `siteId`; null for a tick, which has none. */
 export function siteOf(data: unknown): string | null {
   const siteId = (data as { siteId?: unknown } | null | undefined)?.siteId;
@@ -66,7 +55,7 @@ export function siteOf(data: unknown): string | null {
 
 function record(add: JobDayAdd): void {
   const write = Promise.resolve()
-    .then(() => store(add))
+    .then(() => databaseStore(add))
     .catch(() => {
       console.warn(JSON.stringify({ event: "job_days", outcome: "record-failed", jobId: add.jobId }));
     });

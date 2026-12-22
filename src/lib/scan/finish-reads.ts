@@ -3,14 +3,13 @@
 // The report is rewritten and re-scored through `rescoreRow`/`rescore_scan`, checksum-guarded, keeping the old one under `report.previous`.
 // Stored scans are never read again by this: that would be new DataForSEO spend. Only a report a pass marked is finished.
 // A weekly pass's searches whose queued task outlived its ceiling are read the same way after it, from the task its post paid for (`finishLateSerps`).
-import { CAPS, CACHE_WINDOWS_D, TIMING } from "@/lib/config/constants";
+import { CACHE_WINDOWS_D, CAPS, PAID_SERP_FANOUT, TIMING } from "@/lib/config/constants";
 import type { CostContext, VendorFailure } from "@/lib/costs";
 import { measured, measuredZero, unmeasured, type Measured } from "@/lib/measure/measured";
 import type { Locale } from "@/lib/locale/locales";
 import { promptSiteName } from "@/lib/market/prompts/names";
 import type { SerpResult } from "@/lib/vendors/dataforseo/types";
 import { storedSiteName } from "@/lib/site-profile/site-name";
-import { PAID_SERP_FANOUT } from "./budgets";
 import { cardsOf, reachOfReport } from "./cards";
 import { localeOfReport, readStoredReport, type StoredReport } from "./report";
 import { invalidateReport } from "./report-cache";
@@ -265,7 +264,7 @@ interface FinishRecord {
   free_page_state: string | null;
 }
 
-/** The database, imported at the call: the engine seam reaches this module. */
+/** The database, imported at the call: a job reaches this module. */
 export function databaseFinish(): FinishStore {
   async function client(): Promise<MinimalClient> {
     const { dbAdmin } = await import("@/lib/db");

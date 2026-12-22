@@ -4,13 +4,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../env-fixture";
 import { memoryStore, newMemoryState, type MemoryState } from "./memory-store";
+import { setLeadStore } from "../../stores";
 
 applyEnvFixture();
 // Outside a request `after` has no scope; the queued send is the job's, not this suite's.
 vi.mock("next/server", () => ({ after: () => {} }));
 
 const { POST } = await import("@/app/api/lead/route");
-const { setLeadStore } = await import("@/lib/mail/leads/store");
 
 const MINUTE = 60_000;
 const START = Date.parse("2026-10-31T00:00:00Z");

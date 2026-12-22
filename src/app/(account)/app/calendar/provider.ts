@@ -19,7 +19,7 @@
 // **`./store` is reached through `await import`, and that is not style.**
 // It resolves `@/lib/opportunities`, which resolves `@/lib/db`, which parses
 // the deployment's own bindings at module load — the same reason
-// `src/jobs/engine.ts` reaches its provisioning modules this way.
+// `src/jobs/account-maintenance.ts` reaches its provisioning modules this way.
 //
 // `React.cache` is what makes it one read per request even though the page
 // and, later, its sibling reads each ask.

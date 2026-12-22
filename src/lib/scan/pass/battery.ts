@@ -1,4 +1,5 @@
 // src/lib/scan/pass/battery.ts — the AI battery: two engines per search, each dropped after repeated failures.
+import { ENGINE_GIVE_UP_AFTER } from "@/lib/config/constants";
 import type { VendorFailure } from "@/lib/costs";
 import type { BatteryAnswers, BatteryEngine } from "@/lib/market/questions/matrix";
 import { unmeasured, type Measured } from "@/lib/measure/measured";
@@ -55,9 +56,6 @@ interface EngineWatch {
   readonly failures: Map<BoughtEngine, number>;
   readonly because: Map<BoughtEngine, string>;
 }
-
-/** Two in a row, counted per pass. */
-const ENGINE_GIVE_UP_AFTER = 2;
 
 export function newEngineWatch(): EngineWatch {
   return { failures: new Map(), because: new Map() };

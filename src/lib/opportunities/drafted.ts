@@ -15,7 +15,8 @@ import { hostOf } from "@/lib/host";
 import { canonicalUrl } from "@/lib/measure/page-reading";
 import { isWritingStop } from "@/lib/publish/record/needs-you";
 import { nearRepeatsOf, queryKey, sameTopic } from "./cluster";
-import { opportunityStore, readOpportunity } from "./store";
+import { readOpportunity } from "./row";
+import { opportunityStore } from "./store";
 import type { Opportunity, StoppedInputs } from "./types";
 
 /** A draft that passed now exists for this opportunity: it leaves the open set, and takes its open repeats with it. */

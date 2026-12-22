@@ -54,7 +54,8 @@ export { readSiteProfile, adoptVoiceText, saveVoiceText, saveWritingVoice, readS
 export type { MainSite, MainSiteLink } from "./main-site-row";
 export { iconWorthy, type SiteLogo } from "./logo";
 export { type SiteReading } from "./summary";
-export { type CrawledPage, type CrawlOutcome } from "./crawl";
+export { type CrawledPage } from "./crawl-page";
+export { type CrawlOutcome } from "./crawl";
 export { type InventoryRow, type PagePurpose, type SiteProfile, type VoiceSummary } from "./types";
 
 /**

@@ -106,7 +106,7 @@ describe("the box trigger: its own secret, the owner's daily caps, one send per 
 
   it("an unset or a wrong secret answers 401, claims nothing and sends nothing", async () => {
     run(`insert into users (email, plan_status) values ('owner@example.com', 'active'), ('customer@example.com', 'active');
-      insert into sites (id, user_id, domain, timezone, is_test) select '${SITE}', id, '${DOMAIN}', 'UTC', true from users where email = 'owner@example.com';
+      insert into sites (id, user_id, domain, timezone, is_test) select '${SITE}', id, '${DOMAIN}', 'UTC', false from users where email = 'owner@example.com';
       insert into sites (user_id, domain, timezone) select id, 'customer.example.com', 'UTC' from users where email = 'customer@example.com';`);
     expect((await call({ kind: "test" }, undefined)).status).toBe(401);
     expect((await call({ kind: "test" }, "s", "Bearer t")).status).toBe(401);
@@ -161,7 +161,7 @@ describe("the box trigger adds a test site", () => {
 
 describe("the test sites' shared day", () => {
   it("a test write starts only while its whole budget fits the shared 1,000¢ and leaves the product's day a page; one started at the product's last allowed moment still leaves the morning page DRAFT_C", async () => {
-    const [{ CAPS }, { dayRefused, RUN_MAX_C }, { writeTestDraft }, daily] = await Promise.all([import("@/lib/config/constants"), import("@/lib/scan/weekly/rerun"), import("@/lib/generate/test-draft"), import("@/lib/costs/daily")]);
+    const [{ CAPS, RUN_MAX_C }, { dayRefused }, { writeTestDraft }, daily] = await Promise.all([import("@/lib/config/constants"), import("@/lib/scan/weekly/rerun"), import("@/lib/generate/test-draft"), import("@/lib/costs/daily")]);
     const [two, third, now] = ["00000000-0000-4000-8000-0000000000b2", "00000000-0000-4000-8000-0000000000b3", new Date()];
     const spend = (site: string, cents: number) => run(`with s as (insert into scans (site_id, domain, tier, status) values ('${site}', 'x.example.com', 'weekly', 'done') returning id)
       insert into fetches (scan_id, source, cache_key, policy_version, cost_cents, reserved_cents, payload) select id, 'vendor', 'k', 1, ${cents}, ${cents}, '{}'::jsonb from s;`);

@@ -11,7 +11,6 @@ import { TYPING_CALL_SITE } from "../../../src/lib/opportunities/derive/typing";
 import { rawTextMessage, toolUseMessage } from "../../llm/fixtures";
 import { measured, unmeasured } from "../../../src/lib/measure/measured";
 import { marketSetOf } from "../../../src/lib/market/questions/market-set";
-import { setOpportunityStore } from "../../../src/lib/opportunities/store";
 import { deriveOpportunities } from "../../../src/lib/opportunities/derive";
 import { explainChoice } from "../../../src/lib/opportunities/derive/explain";
 import { fakeCost } from "../cost";
@@ -27,6 +26,7 @@ import {
   serp,
   smallCounts,
 } from "../fixtures";
+import { setOpportunityStore } from "../../stores";
 
 // No model in this suite but the supply ledger's: every other derivation is
 // the deterministic one, so a count that moves is a rule that moved and never a stubbed label.

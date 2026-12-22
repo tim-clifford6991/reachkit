@@ -6,7 +6,7 @@ import { classifyReferences } from "@/lib/measure/drivers";
 import type { StoredReport } from "@/lib/scan/report";
 import type { SerpResult } from "@/lib/vendors/dataforseo/types";
 import { previousWeekStart, readWeekScans, weekStartFor } from "@/lib/scan/weekly";
-import { OVERVIEW_TRAILING_WEEKS, RIVAL_PRESENCE } from "@/lib/config/constants";
+import { FIRST_PAGE_PLACES, OVERVIEW_TRAILING_WEEKS, OWN_PLACE_DEPTH, RIVAL_PRESENCE } from "@/lib/config/constants";
 import { isPlatformDomain, registrableDomain, resolvedRows } from "@/lib/market/rivals/domains";
 import { trackedRivals } from "@/lib/market/rivals/tracked";
 import { onFirstPage } from "@/lib/measure/results-store";
@@ -26,13 +26,6 @@ export interface RivalsSite {
 export function isTheirs(domain: string, hosts: readonly string[]): boolean {
   return classifyReferences(hosts, domain).cited;
 }
-
-/** Google's first page. Ten results to a page is what it means to the
- *  customer, and it is the same ten the Search tab's own tile counts to. */
-const FIRST_PAGE = 10;
-
-/** How deep the site's own place is stated. */
-const OWN_DEPTH = 100;
 
 export async function readRivalFacts(site: RivalsSite, at: Date): Promise<RivalsFacts> {
   const { opportunityStore } = await import("@/lib/opportunities/store");
@@ -94,7 +87,7 @@ export function holdersOf(
     if (organic === null) continue;
     const here = new Map<string, number>();
     for (const row of [...(serp.value.localPack ?? []).map((local) => ({ ...local, position: 0 })), ...organic]) {
-      if (row.position > FIRST_PAGE) continue;
+      if (row.position > FIRST_PAGE_PLACES) continue;
       const domain = registrableDomain(row.domain);
       if (domain === null || here.has(domain) || isPlatformDomain(row.domain)) continue;
       if (tracked.some((mine) => isTheirs(mine, [domain]))) continue;
@@ -116,7 +109,7 @@ export function holdersOf(
  *  Competitors are read no deeper: the pass buys ten (`VENDOR.serpDepth`). */
 function placeIn(serp: SerpResult, organic: readonly { domain: string; position: number }[], domain: string): number | "map" | null {
   if (!onFirstPage(serp, domain)) return null;
-  const places = organic.filter((row) => row.position <= FIRST_PAGE && isTheirs(domain, [row.domain])).map((row) => row.position);
+  const places = organic.filter((row) => row.position <= FIRST_PAGE_PLACES && isTheirs(domain, [row.domain])).map((row) => row.position);
   return places.length === 0 ? "map" : Math.min(...places);
 }
 
@@ -133,7 +126,7 @@ export function rowsOf(
   const ranked = new Map<string, number>();
   for (const row of report.ownRankedRows) {
     const key = row.keyword.trim().toLowerCase();
-    if (row.position <= OWN_DEPTH && row.position < (ranked.get(key) ?? Infinity)) ranked.set(key, row.position);
+    if (row.position <= OWN_PLACE_DEPTH && row.position < (ranked.get(key) ?? Infinity)) ranked.set(key, row.position);
   }
   const rows: RivalSearchRow[] = [];
   questions.value.forEach((question, i) => {
@@ -148,7 +141,7 @@ export function rowsOf(
       const place = placeIn(serp.value, organic, rival);
       if (place !== null) places[rival] = place;
     }
-    const status = statuses.get(key) ?? (you !== null && (you === "map" || you <= FIRST_PAGE) ? "live" : "needs_page");
+    const status = statuses.get(key) ?? (you !== null && (you === "map" || you <= FIRST_PAGE_PLACES) ? "live" : "needs_page");
     rows.push({ search: question.search.keyword, volume: question.search.volume, you, places, status });
   });
   return rows;

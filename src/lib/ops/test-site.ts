@@ -7,17 +7,16 @@ import { lifecycleStore } from "@/lib/account/lifecycle/store";
 import { isOwnerSite } from "@/lib/account/owner";
 import { accountStore } from "@/lib/account/store";
 import { env } from "@/lib/config/env";
-import { BOX_TRIGGER_CAP } from "@/lib/config/constants";
+import { BOX_TRIGGER_CAP, RUN_MAX_C, TEST_SITES_MAX } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { SUPPORTED_LOCALES, type Country } from "@/lib/locale/locales";
 import { writeSiteLocale } from "@/lib/locale/site";
 import { writePlace } from "@/lib/market/infer/stored";
 import { parseDomain } from "@/lib/scan/domain";
-import { dayRefused, RUN_MAX_C } from "@/lib/scan/weekly/rerun";
+import { dayRefused } from "@/lib/scan/weekly/rerun";
 import { claimBoxTrigger, opsEventHeld } from "./events";
 import type { Answer, Send } from "./trigger";
 
-const TEST_SITES_MAX = 4;
 const NO_SITE = "00000000-0000-0000-0000-000000000000";
 
 const validZone = (zone: string): boolean => { try { new Intl.DateTimeFormat("en", { timeZone: zone }); return true; } catch { return false; } };
@@ -88,7 +87,7 @@ async function repeat(siteId: string, code: string): Promise<Answer> {
   return (await opsEventHeld("box_trigger", siteId, code)) ? { status: 429, body: { kind: "site", count: BOX_TRIGGER_CAP.site, cap: BOX_TRIGGER_CAP.site } } : { status: 200, body: { siteId, created: false } };
 }
 
-/** Refused at 0¢ before any write unless the domain is a test site that is not the owner's own; else the account purge,
+/** Refused at 0¢ before any write for the owner's own site and for any that is not a test site; else the account purge,
  *  the one deleter. Not `deleteAccount`: it ends the caller's own session, and a box call has none. */
 export async function forgetTestSite(body: z.infer<typeof ForgetBody>, now: Date): Promise<Answer> {
   const parsed = parseDomain(body.domain);
@@ -96,8 +95,8 @@ export async function forgetTestSite(body: z.infer<typeof ForgetBody>, now: Date
   const held = await dbAdmin().from("sites").select("id, user_id, is_test").eq("domain", parsed.domain);
   if (held.error !== null) throw new Error(`test site: could not read the domain: ${held.error.message}`);
   const site = held.data[0];
+  if (site !== undefined && (await isOwnerSite(site.id))) return { status: 409, body: { error: "owner_site" } };
   if (held.data.length !== 1 || site?.is_test !== true) return { status: 409, body: { error: "not_a_test_site" } };
-  if (await isOwnerSite(site.id)) return { status: 409, body: { error: "owner_site" } };
   // Due now, so a purge that stops after the site row is finished by the account-maintenance tick.
   const due = await lifecycleStore().stampTombstone(site.user_id, { deletedAt: now, purgeDueAt: now });
   if (!due.ok) throw new Error("test site: could not mark the account due");

@@ -1,45 +1,25 @@
-// src/jobs/engine.ts — BUILD §11. The seam between the job definitions and the engine: every function is the interface a job calls.
-// This module reaches no database and no vendor of its own: every body below is one call into a module that owns the rule.
-import { runFirstPass } from "@/lib/scan/weekly/first";
-import { sendSetupReminder, sitesDueSetupReminder as sitesDueSetupReminderRows } from "@/lib/mail/setup/reminders";
-import { TIMING, WEEK_RESEARCH } from "@/lib/config/constants";
-import { claimWeekly, dueSites, finishWeekly, measureWeekly, refreshWeeklyKnowledge, watchedSteps, type DueSite, type WeeklyOutcome } from "@/lib/scan/weekly";
-import type { OwedMail } from "@/lib/mail/weekly/owed";
+// src/jobs/engine.ts — BUILD §11. The day's page: its sites, and the page written, reviewed, published and checked.
+// This module reaches no database and no vendor of its own: every rule is the called module's.
+import { RESEARCH_COLLECT } from "@/lib/config/constants";
 import { fanOut, type FanOutResult } from "./fan-out";
-import type { StepRunner } from "./types";
-
-/** A site and the zone its own clock runs in. Due-ness is computed from
- *  this — never from UTC (ADR-060). */
-export interface SiteClock {
-  readonly siteId: string;
-  readonly timeZone: string;
-}
-
-/** `draft/generate`'s selection, as the engine hands it over: the daily module's own type, so the hold is never forgotten
- *  in a copy, and a **type** import, so it drags no database client onto this seam's graph. */
 import type { DailySelection } from "@/lib/publish/daily";
 import type { Actor } from "@/lib/publish/types";
 import type { DayPageOutcome, LeftPage } from "@/lib/generate";
-export type { DailySelection };
+import type { EngineResult, StepRunner } from "./types";
 
-/** What one call into the engine reports back. `degraded` names the step that ran out of budget, so a job can mark its
- *  subject degraded rather than throw (§6.5 — the spend ceiling outranks the verdict). */
-export type EngineResult = { readonly done: true; readonly instead?: string } | { readonly degraded: string };
-
-// ── The site list — BP-014, built (issue #173), gated on access (#201)
+// ── The site list
 //
 // One call into `src/lib/publish/daily/`, which owns the four predicates:
 // a zone, `publishing_enabled`, a live destination that can publish, and
 // active access through the gate the weekly tick asks
 // (ADR-050 — one rule, one reader).
-// It is not the weekly tick's list — `weeklyDueSites()` selects on four
-// predicates this one does not carry (issue #41) — and it is not the hour
+// It is not the weekly tick's list — `dueSites()` selects on four
+// predicates this one does not carry — and it is not the hour
 // either: ADR-060's gate is `isDraftDue(tick, site)` in
 // `src/jobs/site-clock.ts`, applied by `draft/generate` to every row this
 // returns, where the tick's own `now` lives.
 //
-// Imported at the call, on the same footing as the hosting and erasure
-// wrappers below: the module reaches `@/lib/db`, which parses the
+// Imported at the call: the module reaches `@/lib/db`, which parses the
 // environment the moment it is imported, and a static import here would
 // put a database client in every module graph this seam appears in.
 
@@ -78,244 +58,6 @@ export async function alertSiteDay(a: {
   return alert(a);
 }
 
-// ── The weekly measurement: calls into `src/lib/scan/weekly/`, since three of the selection's four predicates are database questions.
-
-export type { DueSite } from "@/lib/scan/weekly";
-
-/** Every site whose own local Monday and due hour have arrived, that has
- *  active access, and that carries no measurement for the week it is in
- *  (ADR-060). */
-export async function weeklyDueSites(now: Date): Promise<readonly DueSite[]> {
-  return dueSites(now);
-}
-
-/** Starts one site's weekly pass. The hourly tick mails what it found (`src/lib/mail/weekly/owed.ts`), once the pass has ended.
- *
- *  `weekStart` is the site-local Monday the run belongs to; the `unique (site_id, week_start)
- *  where tier = 'weekly'` constraint makes a second delivery of the same key start nothing.
- *  **Each obligation is a step of its own** (#181, #1160): the pass records what it measured, its late answers are read
- *  in up to `TIMING.weeklyCollectRounds` steps, the week is judged, and its best rows researched and committed. The judgement
- *  is once per `(publication_id, week_start)` and the week's record once per site and week, so a re-delivery adds nothing. */
-export async function startWeeklyScan(
-  a: DueSite & { readonly now: Date; readonly step?: StepRunner; readonly attempt?: number; readonly early?: boolean; readonly rerun?: Rerun }
-): Promise<EngineResult> {
-  const { siteId, domain, zone, now, weekStart } = a, watch = watchedSteps(a.step ?? ((_name, body) => body()), { siteId, attempt: a.attempt ?? 0 }), step = watch.step;
-  const pass = { siteId, domain, zone, now, ...(a.early === true ? { early: true, weekStart } : {}), ...(a.rerun === undefined ? {} : { rerun: { mail: a.rerun.mail }, weekStart }) };
-  // The claim, the scan and its supply are steps of their own: a retried step measures on the row its first attempt claimed, and each fits the function limit.
-  const claim = await step(`claim-${siteId}`, () => claimWeekly(pass));
-  const scanned = "ran" in claim ? claim : { claim, measured: await step(`scan-${siteId}`, () => measureWeekly(pass, claim)) };
-  let outcome: WeeklyOutcome = "ran" in scanned ? scanned : await step(`supply-${siteId}`, () => finishWeekly(pass, scanned.claim, scanned.measured));
-  // A refused re-run touches nothing further; every re-run records what it cost.
-  const recorded = (rerun: Rerun) => step(`rerun-${siteId}`, async () => (await import("@/lib/scan/weekly/rerun")).recordRerun({ siteId, weekStart, key: rerun.key, outcome }));
-  if (a.rerun !== undefined && !outcome.ran) { const { because } = outcome; return recorded(a.rerun).then(() => ({ degraded: because })); }
-
-  try {
-    if (outcome.ran && outcome.status !== "failed") {
-      const scanId = outcome.scanId;
-      // The knowledge read keeps its own clock, so it never shares the pass's invocation.
-      await step(`knowledge-${a.siteId}`, () => refreshWeeklyKnowledge({ scanId, siteId: a.siteId, domain: a.domain }));
-      // The searches and the tracked prompts whose paid tasks outlived the pass, each read in its own step, since both rewrite the report.
-      for (let round = 1, until = () => Date.now() + TIMING.paidPassCeilingS * 1000; round <= TIMING.weeklyCollectRounds; round += 1) {
-        const serps = await step(`late-serps-${a.siteId}-${round}`, async () => (await import("@/lib/scan/finish-reads")).finishLateSerps({ scanId, now: a.now, untilMs: until() }));
-        if (serps.done === true) outcome = { ran: true, scanId, status: "done" };
-        const { left } = await step(`late-answers-${a.siteId}-${round}`, async () => (await import("@/lib/scan/weekly/collect")).collectLateAnswers({ scanId, siteId: a.siteId, domain: a.domain, untilMs: until() }));
-        if (left + serps.left === 0) break;
-      }
-      await step(`market-changes-${a.siteId}`, async () => (await import("@/lib/scan/weekly/market-changes")).recordMarketChanges({ scanId, siteId: a.siteId, weekStart: a.weekStart, now: a.now, ...(a.rerun === undefined ? {} : { again: true as const }) }));
-    }
-
-    // Search Console and the stored rows, per page, before the week is judged, since `seen` reads URL Inspection. Never throws.
-    await step(`search-${a.siteId}`, async () => {
-      const { readSearchEngines } = await import("@/lib/publish/destinations/hosted/search-engines");
-      await readSearchEngines({ siteId: a.siteId, now: a.now, again: a.rerun !== undefined });
-    });
-
-    // SPEC §7: the week judged, its best rows' own SERPs bought and their research checked, then committed before it is told.
-    if (outcome.ran && outcome.status !== "failed") {
-      const [{ askWeekResearch, checkWeekResearch, COLLECT }, { commitWeek, judgeWeekRows }] = await Promise.all([import("@/lib/generate/research-queue"), import("@/lib/scan/weekly/commit")]);
-      const week = { siteId: a.siteId, scanId: outcome.scanId, weekStart: a.weekStart, now: a.now };
-      const rows = await step(`judge-${a.siteId}`, () => judgeWeekRows(week)), at = (n: number) => rows.slice(n * WEEK_RESEARCH.batch, (n + 1) * WEEK_RESEARCH.batch);
-      let left = await step(`research-post-${a.siteId}`, () => askWeekResearch({ ...week, rows, waitMs: COLLECT.askMs }));
-      for (let n = 1; left > 0 && n <= TIMING.weeklyCollectRounds; n++) left = await step(`research-collect-${a.siteId}-${n}`, () => askWeekResearch({ ...week, rows, waitMs: COLLECT.stepMs }));
-      const checks: Awaited<ReturnType<typeof checkWeekResearch>> = [];
-      for (let n = 0; at(n).length > 0; n++) checks.push(...(await step(`research-check-${a.siteId}-${n}`, () => checkWeekResearch({ ...week, rows: at(n) }))));
-      await step(`commit-${a.siteId}`, () => commitWeek({ ...week, rows, checks, again: a.rerun !== undefined }));
-      for (let n = 1, left = 1; left > 0 && n <= TIMING.weeklyCollectRounds; n++) left = (await step(`facts-${a.siteId}-${n}`, async () => (await import("@/lib/fact-changes")).correctChangedFacts({ siteId: a.siteId, domain: a.domain, scanId: week.scanId, now: a.now, untilMs: Date.now() + TIMING.paidPassCeilingS * 1000 }))).left;
-      await step(`links-${a.siteId}`, async () => (await import("@/lib/generate/unlink-gone")).unlinkGonePages({ siteId: a.siteId, domain: a.domain, since: a.now }));
-    }
-  } finally {
-    // Also where a step above died for good: the week is measured, so its mail is owed whatever became of its plan.
-    if (outcome.ran && outcome.status !== "failed") {
-      const scanId = outcome.scanId;
-      await step(`mail-owed-${siteId}`, async () => (await import("@/lib/mail/weekly/owed")).mailOwed({ siteId, scanId, asked: a.rerun?.mail === true }));
-    }
-  }
-  const hot = await import("@/lib/hot/offer"), scanId = outcome.ran ? outcome.scanId : null, unstored = await step(`hot-${siteId}`, () => hot.topicUnstored(siteId, scanId));
-  if (a.rerun !== undefined) await recorded(a.rerun);
-  if (outcome.ran && outcome.status === "degraded") return { degraded: outcome.unmeasured.join(",") };
-  // A week the vendor refused for credit is still due.
-  if (outcome.ran && outcome.status === "failed" && outcome.because !== undefined) return { degraded: outcome.because };
-  if (unstored) return { degraded: hot.HOT_FAILED };
-  return watch.died() ? { degraded: "step-retried" } : { done: true };
-}
-
-/** The measured weeks whose Monday mail is due this hour. */
-export async function weeklyMailsOwed(now: Date): Promise<readonly OwedMail[]> {
-  return (await import("@/lib/mail/weekly/owed")).owedMails(now);
-}
-
-/** Sends one, or stores why not; only one that could not be written or sent degrades the run. */
-export async function sendWeeklyMail(a: OwedMail & { readonly now: Date }): Promise<EngineResult> {
-  const unsent = await (await import("@/lib/mail/weekly/owed")).sendOwedMail(a);
-  return unsent === "not-composable" || unsent === "mail-failed" ? { degraded: `digest:${unsent}` } : { done: true };
-}
-
-/** The owner's re-run of a test site's week: its own idempotency key, and whether the Monday mail goes again. */
-export type Rerun = { readonly key: string; readonly mail: boolean };
-
-/** A site's first pass (`weekly/refresh` with `first: true`): setup's, and each *Measure again* on the row its request claimed. */
-export async function startFirstPass(a: {
-  readonly siteId: string;
-  readonly domain: string;
-  readonly step?: StepRunner;
-  readonly remeasure?: boolean;
-}): Promise<EngineResult> {
-  const { siteId } = a;
-  const pass = await runFirstPass({
-    ...a,
-    // SPEC §5: setup reaches `/app` with a first draft, started before the release; its outcome is logged, since a site not yet draftable is no degraded pass.
-    beforeRelease: async () => {
-      const first = await kickOffFirstDraft({ siteId, now: new Date() });
-      console.log(JSON.stringify({ event: "first_draft", siteId, outcome: first }));
-    },
-  });
-  return pass.status === "degraded" ? { degraded: "deep-pass" } : { done: true };
-}
-
-/**
- * The first draft, started when onboarding's pass ends (issue 737).
- *
- * The draft tick's own selection, for one site, without waiting for the
- * site's due hour: a site the tick would not draft for (no zone, not
- * paying, no destination a page could reach) is not drafted for here
- * either. The draft is for the first date whose publish time is at least
- * the veto window away (issue 1337), and `generateDayPage` refuses a date
- * that already has one, so this and a later tick never write two.
- *
- * Never a throw: the onboarding pass already ran and released its founder,
- * and a job that re-ran it because a first page could not be written would
- * spend a second paid pass.
- */
-export async function kickOffFirstDraft(a: { readonly siteId: string; readonly now: Date }): Promise<EngineResult> {
-  try {
-    const selection = await activeSites();
-    if (selection.held !== null) return { degraded: `first-draft:held:${selection.held}` };
-    const site = selection.sites.find((row) => row.siteId === a.siteId);
-    if (site === undefined) return { degraded: "first-draft:not-selected" };
-    const { nextPublishDate } = await import("./site-clock");
-    const outcome = await generateDraft({
-      siteId: a.siteId,
-      publishDate: nextPublishDate(a.now, site),
-      now: a.now,
-    });
-    return "degraded" in outcome ? { degraded: `first-draft:${outcome.degraded}` } : outcome;
-  } catch (error) {
-    console.log(JSON.stringify({ event: "first_draft_not_started", siteId: a.siteId, detail: String(error) }));
-    return { degraded: "first-draft:error" };
-  }
-}
-
-// ── The free passes nobody is coming back for — issue #438. Built.
-//
-// The free tier runs inline on `POST /api/scan` (see the block above), so
-// the pass lives inside a request whose invocation the platform bounds by
-// `maxDuration`. A pass frozen at that bound emits no ending and stores no
-// report, and the row admission claimed stays `running` — which is not a
-// dead row but a live refusal: §6.4's in-flight bound reads exactly that
-// column, so the next visitor from that network is turned away for a scan
-// that will never finish.
-//
-// Two calls into `src/lib/scan/stuck.ts`, which owns the threshold, the
-// bound on the query and the guard that makes the write safe against a
-// pass finishing underneath it. This seam holds no predicate over a
-// timestamp; `now` is read here for the same reason the other due-work
-// queries read it here — the tick's own signature supplies none.
-
-/** Every free or weekly scan left `running` past the bound its pass ends
- *  within. */
-export async function scansLeftRunning(): Promise<readonly string[]> {
-  const { scansLeftRunning: due } = await import("@/lib/scan/stuck");
-  return due(new Date());
-}
-
-/** Finishes one of them. Never a degradation: a row the sweep found and
- *  finished is the sweep doing its whole job, and a row that finished
- *  itself between the query and the write is the guard doing its — the
- *  module's own log line records which of the two it was. */
-export async function finishScanLeftRunning(scanId: string): Promise<EngineResult> {
-  const { finishScanLeftRunning: finish } = await import("@/lib/scan/stuck");
-  await finish(scanId);
-  return { done: true };
-}
-
-/** The day whose owner digest may be due: from its hour on, until the day's claim is taken. */
-export async function ownerDigestDue(): Promise<readonly string[]> {
-  const { ownerDigestDue: due } = await import("@/lib/mail/ops/incident");
-  return due(new Date());
-}
-
-/** Sends the day's one owner digest with the week's section; one not accepted is a degradation, which its step retries. */
-export async function sendOwnerDigest(day: string): Promise<EngineResult> {
-  const { sendOwnerDigest: send } = await import("@/lib/mail/ops/incident");
-  const { marketWeekSection } = await import("@/lib/scan/weekly/market-digest");
-  const now = new Date();
-  return (await send(day, now, () => marketWeekSection(now))) ? { done: true } : { degraded: "owner-digest-not-sent" };
-}
-
-// ── The re-score — issues 1433 and 1481, built.
-//
-// A `rescore_runs` row asks for one, or production's run asks itself at a new
-// derivation; `src/lib/scan/rescore-run.ts` answers it. Imported at the call: it reaches `@/lib/db`.
-
-import type { RescoreRequest } from "@/lib/scan/rescore-run";
-export type { RescoreRequest };
-const rescoreModules = () => Promise.all([import("@/lib/scan/rescore-run"), import("@/lib/scan/derivation")]);
-
-/** Read-only: whether a re-score waits. */
-export async function rescoreDue(): Promise<boolean> {
-  const [{ databaseRescore }, { deployedDerivation, rescoreWaits }] = await rescoreModules();
-  return rescoreWaits(await databaseRescore().runs(), deployedDerivation());
-}
-
-/** The oldest re-score asked for, now marked started, or the tick's own; `held` where the guard stopped it. */
-export async function claimRescore(now: Date): Promise<RescoreRequest | { held: string } | null> {
-  const [{ claimRequest }, { deployedDerivation }] = await rescoreModules();
-  return claimRequest(now, deployedDerivation());
-}
-
-/** Answers it with the deployed code: `rescoredBy` is the deployed commit,
- *  and the run records the deployed derivation. */
-export async function answerRescore(a: { readonly request: RescoreRequest; readonly now: Date }): Promise<EngineResult> {
-  const [{ answerRequest }, { deployedDerivation }] = await rescoreModules();
-  await answerRequest(a.request, {
-    version: (process.env.VERCEL_GIT_COMMIT_SHA ?? "unknown").slice(0, 7),
-    derivation: deployedDerivation(),
-    at: a.now,
-  });
-  return { done: true };
-}
-
-// ── The free scan's unread searches — issue 1440. A free pass that left searches unread sends `scan/finish-reads`;
-// `src/lib/scan/finish-reads.ts` reads them once and rewrites the report. Imported at the call: it reaches `@/lib/db`.
-
-import type { FinishResult } from "@/lib/scan/finish-reads";
-export type { FinishResult };
-
-export async function finishReads(a: { readonly scanId: string; readonly now: Date }): Promise<FinishResult> {
-  const { finishReads: finish } = await import("@/lib/scan/finish-reads");
-  return finish({ scanId: a.scanId, now: a.now, version: (process.env.VERCEL_GIT_COMMIT_SHA ?? "unknown").slice(0, 7) });
-}
-
 // ── Generation — BUILD §8. `src/lib/generate/` owns the pipeline; a day with no page is `degraded`, never a throw (§7), and a
 // passing page enters review in the same call (`publish/attempt/window.ts`); a telling that could not leave holds it there.
 
@@ -331,7 +73,7 @@ export async function generateDraft(a: {
   readonly step?: StepRunner;
 }): Promise<EngineResult> {
   const step: StepRunner = a.step ?? ((_name, body) => body());
-  const [{ decideDayPage, generateDayPage, stopPage }, { roomForTopic }, { askDayResearch, COLLECT }, { startDay }] = await Promise.all([import("@/lib/generate"), import("@/lib/generate/cost"), import("@/lib/generate/research-queue"), import("@/lib/publish/daily")]);
+  const [{ decideDayPage, generateDayPage, stopPage }, { roomForTopic }, { askDayResearch }, { startDay }] = await Promise.all([import("@/lib/generate"), import("@/lib/generate/cost"), import("@/lib/generate/research-queue"), import("@/lib/publish/daily")]);
   // Before the plan is read: deciding a day's page writes the week's plan.
   const held = await step("hold", () => startDay(a.siteId, a.publishDate));
   if (held !== null) return { degraded: held };
@@ -348,8 +90,8 @@ export async function generateDraft(a: {
     if (!decided.ok) return decided.because === "already_drafted" ? written() : ended(`generate:${decided.because}`);
     // Research SERPs are queued before the write, which reads them at 0¢; run inline (the first draft), no step waits.
     const topic = { ...day, opportunityId: decided.opportunityId };
-    let left = await step(named("research-post"), () => askDayResearch({ ...topic, waitMs: COLLECT.askMs }));
-    for (let round = 1; a.step !== undefined && left > 0 && round <= COLLECT.rounds; round++) left = await step(named(`research-collect-${round}`), () => askDayResearch({ ...topic, waitMs: COLLECT.stepMs }));
+    let left = await step(named("research-post"), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.askMs }));
+    for (let round = 1; a.step !== undefined && left > 0 && round <= RESEARCH_COLLECT.rounds; round++) left = await step(named(`research-collect-${round}`), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.stepMs }));
     // The write never waits on the queue: research still out is no page today and no rest, and the next tick asks again.
     if (left > 0) return ended("generate:research_pending", `;topic:${topic.opportunityId}`);
     const outcome = await step(named("write"), () => generateDayPage(topic));
@@ -551,163 +293,9 @@ export async function verifyLive(a: {
   return told.sent || told.reason === "not-first-page" ? { done: true } : { degraded: `published-mail:${told.reason}` };
 }
 
-// ── Lead sequences — BP-029
-// Built (issue #176): one call into `src/lib/mail/leads/sequence`, which
-// owns the rule. The sequence key stays the `(lower(email), domain)`
-// partial unique index and is not re-derived here or in the job.
-
-/**
- * The whole sweep, for the hourly `lead/nurture` tick (#182).
- *
- * The owner's ruling on that issue chose a due-work tick over chained
- * events: `advanceSequences` already drops what missed its start deadline,
- * releases the next waiting sequence per address, and sends every touch
- * that has come round by `next_touch_at` — the three steps in that order,
- * decided in `src/lib/mail/leads/sequence.ts` and not re-derived here.
- *
- * **A tick reports what it moved, never what it looked at.** Zero of all
- * three is a legitimate hour and is `done` — a sweep that found nothing due
- * did its whole job. There is no `degraded` arm: a touch the send seam
- * refused is still owed, and the next tick re-reads the row and tries
- * again, which is the property that made the clock the safer shape.
- */
-export async function advanceDueSequences(now: Date): Promise<{
-  readonly dropped: number;
-  readonly released: number;
-  readonly sent: number;
-}> {
-  const { advanceSequences } = await import("@/lib/mail/leads/sequence");
-  return advanceSequences(now);
-}
-
-/**
- * The free first pages owed to captured leads (SPEC §2, issue 787), on the same
- * hourly tick. `dueFirstPageDeliveries` decides which leads are due against
- * their stored attempts; each is delivered once through `deliverFirstPage`,
- * which writes the page, mails it and starts the nurture sequence. Returns
- * how many it attempted.
- *
- * Writing a page spends on a model, so the kill switch holds it (§11 stops
- * generation) while the tick's touches still run. A held lead has made no
- * attempt, so its retry window has not started.
- */
-export async function deliverDueFirstPages(now: Date): Promise<number> {
-  const { killSwitchEngaged } = await import("@/jobs/kill-switch");
-  if (killSwitchEngaged()) return 0;
-  const { dueFirstPageDeliveries, deliverFirstPage } = await import("@/lib/mail/leads");
-  const due = await dueFirstPageDeliveries(now);
-  for (const leadId of due) await deliverFirstPage(leadId, now);
-  return due.length;
-}
-
-// ── Payments and provisioning — BUILD §13 (issue #33)
-// Built, like the weekly measurement above: `src/lib/account/provisioning/**`
-// owns the rules, and the four wrappers here do nothing but pass a clock
-// in and map the result to an `EngineResult`.
+// ── Destinations — BUILD §9
 //
-// The two due-work queries take `now` from the tick, which is what makes
-// due-ness testable without a scheduler. The tick's own signature supplies
-// none, so `new Date()` is read here — the one place in this file that
-// reads a clock, and the boundary the engine's own `now` parameter exists
-// to keep out of the rules.
-
-export async function paymentsAwaitingSignIn(): Promise<readonly string[]> {
-  const { paymentsAwaitingSignIn: due } = await import("@/lib/account/provisioning/due-work");
-  return due(new Date());
-}
-
-/** The answers that leave nothing owed; any other is a mail that failed and is tried again until its tries are used (SPEC §8). */
-const NOTHING_OWED: ReadonlySet<string> = new Set(["no_account", "already_chased", "signed_in", "not_due", "not-due", "live", "cancelled", "suppressed", "stopped"]);
-
-const mailResult = (mail: string, because: string): EngineResult => (NOTHING_OWED.has(because) ? { done: true } : { degraded: `${mail}:${because}` });
-
-export async function chaseSignIn(paymentId: string): Promise<EngineResult> {
-  const { chaseSignIn: chase } = await import("@/lib/account/provisioning/chase");
-  const outcome = await chase(paymentId);
-  return outcome.chased ? { done: true } : mailResult("chase", outcome.because);
-}
-
-export async function paymentsWithoutAccounts(): Promise<readonly string[]> {
-  const { paymentsWithoutAccounts: due } = await import("@/lib/account/provisioning/due-work");
-  return due(new Date());
-}
-
-export async function backstopProvision(paymentId: string): Promise<EngineResult> {
-  const { backstopProvision: backstop } = await import("@/lib/account/provisioning/backstop");
-  const outcome = await backstop(paymentId);
-  return outcome.provisioned ? { done: true } : { degraded: `backstop:${outcome.because}` };
-}
-
-// ── Hosted pages — BUILD §13, §9 (issue #34)
-// Built. `src/lib/account/billing/**` owns the rules; the two wrappers
-// here pass a clock in and map the result to an `EngineResult`. Imported
-// from the module's bare entry point and never from a file under it —
-// `eslint.config.mjs`'s `no-billing-internal-import` fence (ADR-050).
-//
-// The two due-work queries take `now` from the tick, which is what makes
-// due-ness testable without a scheduler; the tick's own signature supplies
-// none, so `new Date()` is read here, on the same footing as the
-// provisioning pair above.
-
-export async function sitesDueHostingEndNotice(): Promise<readonly string[]> {
-  const { sitesDueHostingEndNotice: due } = await import("@/lib/account/billing");
-  return due(new Date());
-}
-
-export async function noticeHostingEnd(siteId: string): Promise<EngineResult> {
-  const { sendHostingEndNotice } = await import("@/lib/account/billing");
-  const outcome = await sendHostingEndNotice(siteId);
-  return outcome.sent ? { done: true } : mailResult("hosting-end", outcome.because);
-}
-
-// ── Setup reminders — BP-033, built (issue #36) and wired here
-//
-// The sixth obligation on `account/maintenance`'s tick: a founder who paid
-// and has not answered §4.3's three questions. Both halves are
-// `src/lib/mail/setup/reminders.ts`'s — this file holds no offset, no
-// threshold and no predicate over a timestamp.
-
-export async function sitesDueSetupReminder(): Promise<readonly string[]> {
-  return sitesDueSetupReminderRows();
-}
-
-export async function remindSetup(siteId: string): Promise<EngineResult> {
-  const outcome = await sendSetupReminder(siteId);
-  return outcome.sent ? { done: true } : mailResult("setup-reminder", outcome.reason);
-}
-
-// ── Retention / win-back — SPEC §8 (issue #569), built and wired here
-//
-// Two obligations, one per retention mail: the cancellation on `account/maintenance`'s
-// tick, the win-back once a day on `account/daily` (the third kind, the hosting-end notice, is the pair above).
-// Every rule is `src/lib/mail/retention/`'s, imported at the call because it
-// reaches `@/lib/db`.
-
-export async function accountsDueCancellation(): Promise<readonly string[]> {
-  const { accountsDueCancellation: due } = await import("@/lib/mail/retention");
-  return due();
-}
-
-export async function noticeCancellation(userId: string): Promise<EngineResult> {
-  const { sendCancellation } = await import("@/lib/mail/retention");
-  const outcome = await sendCancellation(userId);
-  return outcome.sent ? { done: true } : mailResult(outcome.kind, outcome.reason);
-}
-
-export async function accountsDueWinback(): Promise<readonly string[]> {
-  const { accountsDueWinback: due } = await import("@/lib/mail/retention");
-  return due(new Date());
-}
-
-export async function winBack(userId: string): Promise<EngineResult> {
-  const { sendWinback } = await import("@/lib/mail/retention");
-  const outcome = await sendWinback(userId);
-  return outcome.sent ? { done: true } : mailResult(outcome.kind, outcome.reason);
-}
-
-// ── Destinations — BUILD §9 (issue #48), built and wired here
-//
-// The seventh obligation on `draft/generate`'s daily per-site tick: a
+// An obligation of `draft/generate`'s daily per-site tick: a
 // destination that has needed reconnecting for 24 hours whose customer has
 // not signed in since it broke. It rides this job because the occasion is
 // one where the customer has *not* come to a screen, so no read path can
@@ -727,54 +315,5 @@ export async function noticeBrokenDestination(a: {
   // the ordinary answer for a site whose destination is working, has
   // already been written about, or whose customer has been back since.
   await sendBreakageMail(a.siteId, a.now);
-  return { done: true };
-}
-
-// ── Destination health.
-//
-// `account/maintenance` refreshes the health of a destination whose last
-// check is older than its window, so no screen has to: the windows are
-// `health/due.ts`'s and the check is `checkHealth`'s; this wrapper holds
-// neither.
-
-export async function destinationsDueHealth(): Promise<readonly string[]> {
-  const { destinationsDueHealth: due } = await import("@/lib/publish/destinations/health");
-  return due(new Date());
-}
-
-export async function refreshDestinationHealth(destinationId: string): Promise<EngineResult> {
-  const { checkHealth } = await import("@/lib/publish/destinations/health");
-  // Whatever state it finds is an answer and is recorded; a broken
-  // destination is the founder's to fix, not a degraded tick.
-  await checkHealth(destinationId);
-  return { done: true };
-}
-
-// ── Erasure — issue #52, built.
-//
-// Two calls into `src/lib/account/lifecycle/`, and no logic of their own.
-// Imported at the call, on the same footing as the hosting two above: the
-// module reaches `@/lib/db`, which parses the environment the moment it is
-// imported, and a static import here would put a database client in every
-// module graph this seam appears in.
-//
-// The due-work predicate is a stored date on an indexed column and the
-// sweep is the one code path in this product that deletes a customer's
-// rows; neither is a job's to hold. The tick's cadence
-// (`MAINTENANCE_TICK_MINUTES`) is tighter than the promise
-// (`ERASURE_DAYS`), so the boundary a customer was told about is decided
-// by `purge_due_at` and never by when a tick happened to fire.
-
-export async function accountsDueForPurge(): Promise<readonly string[]> {
-  const { accountsDueForPurge: due } = await import("@/lib/account/lifecycle");
-  return due(new Date());
-}
-
-export async function purgeAccount(accountId: string): Promise<EngineResult> {
-  const { purgeAccount: purge } = await import("@/lib/account/lifecycle");
-  // A purge that cannot clear a row throws, and the tick lets it: it means
-  // data promised gone at thirty days is still present, which is not a
-  // degraded run to record and carry on from.
-  await purge(accountId);
   return { done: true };
 }

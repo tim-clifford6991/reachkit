@@ -1,6 +1,7 @@
 // The owner's operations mail: no error-tracking vendor, so this seam tells `OWNER_EMAILS`. Only a page that failed to publish,
 // a payment or sign-in path that is down, and a refused spend are sent at once; every other occasion is an `ops_events` row that
 // one daily digest lists. Nothing here throws: a report about a failure must not become a second one. Every arm ends in one log line.
+import { DIGEST_HOUR_UTC } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { opsEvents, writeOpsEvents } from "@/lib/ops/events";
 import { sendEmail } from "../send";
@@ -124,6 +125,7 @@ const ROUTE: Route = {
   "dead-lettered": job,
   "boot-refused": buildIncidentAlert,
   "sign-in-unsent": buildIncidentAlert,
+  "payment-unprovisioned": buildIncidentAlert,
   "no-draft-at-publish": buildIncidentAlert,
   "autopilot-stalled": buildIncidentAlert,
   "market-too-small": (i) => [i.tier],
@@ -147,8 +149,6 @@ export async function reportIncident(incident: OpsIncident, period?: string): Pr
   return mailOwners(mail, `${period ?? today()}/${JSON.stringify(incident)}`, (outcome) => log(incident.occasion, outcome));
 }
 
-/** The digest's hour: the owner reads one mail a day, after the night's work. */
-export const DIGEST_HOUR_UTC = 7;
 /** One page of rows per digest: a larger backlog is the next day's. */
 const ROWS_PER_DIGEST = 500;
 

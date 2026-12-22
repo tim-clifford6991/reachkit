@@ -6,7 +6,7 @@
 // The key carries whose purchase it is (`CacheScope`), so customers sharing a search do not share a bill.
 // No answer is the vendor's zero-result `[]`, never cached (§6.4), and surfaces as `answered: false`.
 import type { CostContext } from "@/lib/costs";
-import { CACHE_WINDOWS_D, PRICE_BOOK } from "@/lib/config/constants";
+import { AI_FAN_OUTS_MAX, AI_RETRIEVED_MAX, CACHE_WINDOWS_D, PRICE_BOOK } from "@/lib/config/constants";
 import type { Locale } from "@/lib/locale/locales";
 import { mapMeasured, unmeasured, type Measured } from "@/lib/measure/measured";
 import {
@@ -59,10 +59,6 @@ export function parseAiMode(result: unknown): AiAnswer[] | undefined {
   }
   return [];
 }
-
-/** Caps on what a stored ChatGPT answer keeps of its searches and reads, so each payload grows by about 2 KB at most. */
-export const AI_FAN_OUTS_MAX = 8;
-export const AI_RETRIEVED_MAX = 20;
 
 /** Absent where the vendor sent no list, so an older or search-less answer stays "not measured", never "none". */
 function searchedAndRead(item: Record<string, unknown>): Pick<AiAnswer, "fanOuts" | "retrievedUrls"> {

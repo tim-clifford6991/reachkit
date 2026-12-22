@@ -26,6 +26,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { envelope } from "./harness";
 import { fakeDb, type DbQuery } from "../scan/run/harness";
 import type { FetchOutcome } from "../../src/lib/egress/types";
+import { setBillingStore, setOpportunityStore } from "../stores";
 
 const db = fakeDb();
 
@@ -261,7 +262,7 @@ interface SiteRow {
   timezone: string | null;
   /** The account that owns the site — read by #181's digest to find the
    *  address to write to. */
-  user_id?: string;
+  user_id?: string; users?: { email: string };
   /** The market the passes concluded for the site (#1185), which the
    *  week's tracked buyer prompts are built from (D19, issue 1162). */
   market?: unknown;
@@ -379,9 +380,8 @@ function answerQuery(query: DbQuery): unknown[] | typeof UNIQUE_VIOLATION | null
 
 const { CAPS, TRACKED_PROMPTS } = await import("../../src/lib/config/constants");
 const weekly = await import("../../src/lib/scan/weekly");
-const { setBillingStore, supabaseBillingStore } = await import("../../src/lib/account/billing");
+const { supabaseBillingStore } = await import("../../src/lib/account/billing");
 const { payingStore } = await import("../account/billing/memory-store");
-const { setOpportunityStore } = await import("../../src/lib/opportunities");
 const verdicts = await import("../../src/lib/opportunities/verdicts");
 const { readStoredReport } = await import("../../src/lib/scan/report");
 const { buildWeekly } = await import("../../src/lib/mail/templates/weekly");
@@ -600,7 +600,7 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
     const told = () => db.queries.filter((q) => (q.table === "ops_events" && q.verb === "insert" && JSON.stringify(q.values).includes("weekly-failed")) || (q.table === "scans" && q.verb === "update" && q.values?.status === "failed"));
     db.answer = (q) => (["domain_blocks", "fetches"].includes(q.table) ? [] : null);
     setOpportunityStore({ ...opportunityDoubles.memoryStore(opportunities), hostedHostFor: () => Promise.reject(new Error("supply")) });
-    const { startWeeklyScan } = await import("../../src/jobs/engine"), report = () => db.rpcCalls.find((c) => c.fn === "store_current_report")?.args.p_report;
+    const { startWeeklyScan } = await import("../../src/jobs/weekly-refresh"), report = () => db.rpcCalls.find((c) => c.fn === "store_current_report")?.args.p_report;
     // The journey's scans row keeps no report, so the supply step reads the stored one.
     const once = async <T,>(name: string, body: () => Promise<T>) => (name.startsWith("supply-") ? ((scans.at(-1)!.report = report()), body()) : body());
     await expect(startWeeklyScan({ siteId: SITE_ID, domain: DOMAIN, zone: ZONE, weekStart: "2026-08-31", now: MONDAY, step: once })).rejects.toThrow("supply");
@@ -638,7 +638,7 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
     await expect(passOf({ siteId: SITE_ID, domain: DOMAIN, now: MONDAY })).resolves.toEqual({ ran: false, because: "week_not_begun" });
 
     // Access ended: no week is owed, and none is measured.
-    sites = [{ id: SITE_ID, domain: DOMAIN, timezone: ZONE, user_id: USER_ID }];
+    sites = [{ id: SITE_ID, domain: DOMAIN, timezone: ZONE, user_id: USER_ID, users: { email: "customer@example.com" } }];
     setBillingStore(payingStore(() => false, supabaseBillingStore()));
     await expect(weekly.dueSites(MONDAY)).resolves.toEqual([]);
     await expect(passOf({ siteId: SITE_ID, domain: DOMAIN, zone: ZONE, now: MONDAY })).resolves.toEqual({ ran: false, because: "no_active_access" });

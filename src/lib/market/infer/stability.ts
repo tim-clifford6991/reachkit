@@ -6,9 +6,10 @@
 // makes and reports. A field the founder overrode is never replaced.
 //
 // Pure: no I/O, no clock. The caller reads and writes `sites.market`.
+import { BATTERY, MARKET_CLEARLY_BETTER } from "@/lib/config/constants";
 import { direct, searched } from "./demand";
 import { chooseRivals, type SeenByDomain } from "./presence";
-import { RIVALS_MAX, type MarketConclusion, type RivalConclusion, type StoredMarket } from "./types";
+import type { MarketConclusion, RivalConclusion, StoredMarket } from "./types";
 
 export type MarketFields = Omit<MarketConclusion, "rivals">;
 
@@ -69,10 +70,6 @@ export function support(m: Pick<MarketFields, "category" | "synonyms">, siteText
   return found / named.size;
 }
 
-/** How much more of its own name the site must carry for a new market to be
- *  "clearly better on evidence" and replace the standing one at once. */
-export const CLEARLY_BETTER = 0.5;
-
 /**
  * The market after one pass's conclusion.
  *
@@ -127,7 +124,7 @@ export function settleMarket(a: {
     return { next: { ...stored, pending: null }, adopted: false };
   }
   if (stored.pending !== null && sameMarket(stored.pending, fresh)) return adopt();
-  if (support(fresh, a.siteText) - support(current, a.siteText) >= CLEARLY_BETTER) return adopt();
+  if (support(fresh, a.siteText) - support(current, a.siteText) >= MARKET_CLEARLY_BETTER) return adopt();
   return { next: { ...stored, pending: { ...fresh, rivals: [] } }, adopted: false };
 }
 
@@ -144,7 +141,7 @@ export function settleMarket(a: {
  * - A new rival enters at once only where a place is free and buyers search
  *   it more than the weakest rival in force; otherwise it waits one pass,
  *   and enters on the next pass that wants it again, where a place is free.
- * - Never more than `RIVALS_MAX`.
+ * - Never more than `BATTERY.COMPETITORS_MAX`.
  *
  * A site with no rivals yet takes the pass's own. A pass that concluded
  * none changes nothing, and the founder's own set stands.
@@ -192,7 +189,7 @@ export function settleRivals(a: {
   const waiting: string[] = [];
   for (const rival of wanted) {
     if (a.standing.includes(rival.domain)) continue;
-    const room = kept.length + entering.length < RIVALS_MAX;
+    const room = kept.length + entering.length < BATTERY.COMPETITORS_MAX;
     const outranks = kept.length === 0 || (searched(rival.volume) && (rival.volume ?? 0) > weakest);
     if (room && (outranks || waitedBefore.has(rival.domain))) entering.push(rival);
     else waiting.push(rival.domain);

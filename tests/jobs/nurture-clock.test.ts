@@ -20,8 +20,9 @@
 // product stopped matching it.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubEnv } from "./env-fixture";
-import { blankLead, memoryStore, newMemoryState, type MemoryState } from "../mail/leads/memory-store";
+import { blankLead, memoryStore, notedState, type MemoryState } from "../mail/leads/memory-store";
 import { sendCalls, sendMock, sendOutcome } from "../mail/leads/send-mock";
+import { setAccountStore, setLeadStore, setOfferStore } from "../stores";
 
 stubEnv(false);
 
@@ -29,8 +30,8 @@ vi.mock("@/lib/mail/send", () => sendMock());
 
 const { jobs } = await import("@/jobs");
 type JobDefinition = (typeof jobs)[number];
-const { setLeadStore } = await import("@/lib/mail/leads/store");
-const { NURTURE_H, NURTURE_MAX_TOUCHES } = await import("@/lib/config/constants");
+const { lastSellingAt } = await import("@/lib/mail/leads/deadline");
+const { LAST_HOURS_MS, NURTURE_H, NURTURE_MAX_TOUCHES } = await import("@/lib/config/constants");
 
 const MS_PER_HOUR = 3_600_000;
 const STARTED = new Date("2026-09-07T09:00:00.000Z");
@@ -81,7 +82,7 @@ function lead(): Record<string, unknown> {
 }
 
 beforeEach(() => {
-  state = newMemoryState();
+  state = notedState();
   setLeadStore(memoryStore(state));
   sendCalls.length = 0;
   sendOutcome.next = { sent: true, id: "vendor-1" };
@@ -169,6 +170,18 @@ describe("a re-run sends nothing — the property that made the clock the safer 
     expect(lead().touch_count).toBe(NURTURE_MAX_TOUCHES);
   });
 
+  it("a note with no fact is skipped once, is no selling mail, and the next goes at its own time", async () => {
+    running();
+    state.reports.set("scan-1", { ...(state.reports.get("scan-1") as object), aiAnswers: null });
+    for (const [index, sent] of [1, 1, 2].entries()) {
+      await tick(at(NURTURE_H[index]!));
+      await tick(at(NURTURE_H[index]!));
+      expect(sendCalls).toHaveLength(sent);
+      expect(lastSellingAt(state.leads[0]!)).toBe(at(NURTURE_H[index === 1 ? 0 : index]!).getTime());
+    }
+    expect(lead().sequence_state).toBe("finished");
+  });
+
   it("a missed tick does not lose a touch — the next one still finds it due", async () => {
     // The reason the ruling took the clock over chained events: a declined
     // event is never re-delivered, and a touch lost that way is lost
@@ -186,10 +199,8 @@ describe("a re-run sends nothing — the property that made the clock the safer 
   });
 
   it("a deadline mail run twice in the same minute goes once, as one of the lead's three notes", async () => {
-    const [{ setAccountStore }, { memoryAccountStore, newMemoryAccounts }, { setOfferStore }, { LAST_HOURS_MS, SALES }] = await Promise.all([
-      import("@/lib/account/store"),
+    const [{ memoryAccountStore, newMemoryAccounts }, { SALES }] = await Promise.all([
       import("../account/memory-store"),
-      import("@/lib/account/offer/places"),
       import("@/lib/account/offer/launch"),
     ]);
     vi.stubEnv("VERCEL_ENV", "production");

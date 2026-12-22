@@ -43,7 +43,7 @@ import { newsReads, researchMarket, storedAsk, type MarketResearch } from "@/lib
 import { serpNews } from "@/lib/vendors/dataforseo";
 import { readRecordedRules, readRecordedVerdict } from "@/lib/generate/record";
 import { HARD_RULES } from "@/lib/generate/rules/types";
-import { setGenerateStore, type DraftInsert, type DraftPatch, type DraftRow, type GenerateStore } from "@/lib/generate/store";
+import { storeScope, type DraftInsert, type DraftPatch, type DraftRow, type GenerateStore } from "@/lib/generate/store";
 import { sourcesNeed, TEMPLATES } from "@/lib/generate/templates";
 import { writingMarket } from "@/lib/generate/voice/market";
 import { promptProfile } from "@/lib/generate/voice/profile-block";
@@ -260,7 +260,7 @@ export async function main(opts: Options): Promise<number> {
   const pages = snapshot.pages.map((page) => ({ url: page.url, text: page.text, measuredAt: new Date(page.readAt) }));
   const site = { businessName, domain: opts.site, doNotClaim: snapshot.site?.doNotClaim ?? [], rivals };
   const store = memoryStore(snapshot, report);
-  setGenerateStore(store);
+  storeScope.enterWith(store);
   servePages({ siteId: SITE_ID, domain: opts.site, pages });
 
   // The product's own ceiling bounds the calls; `--cap-cents` is what the
@@ -440,7 +440,6 @@ export async function main(opts: Options): Promise<number> {
     writeFileSync(path.join(opts.outDir, `${type}.run.json`), `${JSON.stringify(state, null, 1)}\n`);
     return outcome.ok ? 0 : 2;
   } finally {
-    setGenerateStore(null);
     servePages(null);
   }
 }

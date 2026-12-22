@@ -20,7 +20,7 @@ import "./env";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { topicOf } from "../../src/lib/db/topics";
+import { topicOf } from "../db/topics";
 import { FAMILY_OF, OPPORTUNITY_TYPES, UNREADY_REASONS } from "../../src/lib/opportunities/types";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
@@ -447,7 +447,7 @@ describe("SPEC §0: the Earn family publishes a page, so it proposes a slug", ()
 });
 
 describe("a topic the customer stopped is told apart from one a gate dismissed", () => {
-  let store: import("../../src/lib/opportunities/store").OpportunityStore;
+  let store: import("../../src/lib/opportunities/port").OpportunityStore;
   const stoppedOf = (id: string) => psqlRows(`select status, stopped from opportunities where id = '${id}';`)[0];
 
   beforeAll(async () => {

@@ -4,7 +4,7 @@
 // The shape is `src/lib/account/store.ts`'s and `billing/store.ts`'s: three
 // answers (`ok: false` for a store that could not be read, an empty list or
 // a `null` for one that holds nothing), one `dbAdmin()` cast at one
-// boundary, one swap door for the suites.
+// boundary.
 //
 // **`dbAdmin()` throughout, and that is load-bearing rather than
 // convenient** (ADR-051 point 3). Deletion stamps a tombstone, and every RLS
@@ -408,9 +408,4 @@ let store: LifecycleStore | null = null;
 export function lifecycleStore(): LifecycleStore {
   store ??= supabaseLifecycleStore();
   return store;
-}
-
-/** The suites' door. `null` restores the Supabase store. */
-export function setLifecycleStore(next: LifecycleStore | null): void {
-  store = next;
 }

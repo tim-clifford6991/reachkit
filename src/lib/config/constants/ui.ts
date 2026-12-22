@@ -76,3 +76,9 @@ export const WEB_VITALS_BUDGET = Object.freeze({
 /** The share of page views whose real load times are reported to `/vitals`, and the most `web_vitals` events one server instance sends a UTC day: budget ≤ 100,000 a month, a tenth of PostHog's free allowance (owner, 2026-12-09). */
 export const WEB_VITALS_SAMPLE = 1 as const;
 export const WEB_VITALS_DAILY_CAP = 3_000 as const;
+
+/** How deep the site's own place is stated beside a rival's. */
+export const OWN_PLACE_DEPTH = 100;
+
+/** The landing's count of sites scanned is drawn from this many. */
+export const SCANNED_SHOWN_FROM = 100;
