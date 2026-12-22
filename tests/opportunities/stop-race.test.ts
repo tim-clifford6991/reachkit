@@ -39,7 +39,6 @@ function draft(): Parameters<ReturnType<typeof supabaseGenerateStore>["insertDra
     grounded_fact: null,
     attribution: null,
     scheduled_for: DAY,
-    cost_cents: 0,
   };
 }
 

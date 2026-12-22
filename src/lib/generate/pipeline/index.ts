@@ -235,7 +235,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
   /** The date's row, written or rewritten. `attribution` is the byline the
    *  caller read (SPEC §7, 2026-09-29), never what a model wrote. */
   const writeRow = async (fields: { title: string | null; body_md: string | null; meta: Record<string, unknown> }): Promise<string> => {
-    const row = { ...fields, grounded_fact: grounding === undefined ? null : recordedFactValue(grounding.fact), cost_cents: c.spentCents() };
+    const row = { ...fields, grounded_fact: grounding === undefined ? null : recordedFactValue(grounding.fact) };
     if (existing !== null) {
       await store.patchDraft(existing.id, row);
       return existing.id;
@@ -401,7 +401,6 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       // Written on every run — the empty array on a run that found nothing, because "the checks ran and passed"
       // and "no check has touched this row" are different facts (#424).
       rule_failures: recordedRulesValue(checked.outcome),
-      cost_cents: c.spentCents(),
       // The publishing engine's guard on `generating → in_review`, written
       // here and nowhere else. An unrun fit check leaves it false: "we could
       // not check" is not "it passed".

@@ -34,6 +34,12 @@ function fetchesBuilder() {
       db.tables.get("fetches")?.push({ ...values });
       return self;
     },
+    update: (values: Row) => ({
+      in: (column: string, ids: unknown[]) => {
+        for (const row of db.rows("fetches")) if (ids.includes(row[column])) Object.assign(row, values);
+        return Promise.resolve({ data: [], error: null });
+      },
+    }),
     eq(column: string, value: unknown) {
       filters.push({ op: "eq", column, value });
       return self;
@@ -567,7 +573,8 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       expect(spent).toBeLessThanOrEqual(CAPS.DRAFT_C);
       // The draft's own spend stays the draft's: the roll-up is off, so nothing wrote to the scan at all.
       expect(db.queries.filter((q) => q.table === "scans" && q.verb === "update")).toEqual([]);
-      expect(Number(generateStore.rows.get(draftId)?.cost_cents)).toBeCloseTo(spent, 10);
+      // Every paid row names the draft, which is what the database sums into its cost.
+      expect(db.rows("fetches").filter((r) => Number(r.cost_cents) > 0).map((r) => r.draft_id)).toEqual([draftId]);
       // Run twice for one date: one page, and one meta.citations, the same both times.
       const citations = (stored?.meta as { citations?: { sentences: unknown[] } }).citations;
       expect(citations?.sentences.length).toBeGreaterThan(0);
@@ -1064,7 +1071,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
   it("an interrupted write is stopped and its date freed, and the next tick writes the day again: one page on the date", async () => {
     const [date, later, cut] = [nextPublishDate(EVENING, SITE_CLOCK), new Date(EVENING.getTime() + 3 * 3_600_000), await seedOneOpportunity("task tracking for agencies")];
     // The run was cut off with its row on the date in `generating`, and a tick in between recorded the day drafted.
-    const cutId = await generateStore.insertDraft({ site_id: SITE_ID, opportunity_id: cut, state: "generating", title: null, body_md: null, grounded_fact: null, attribution: null, scheduled_for: date, cost_cents: 0 } as never);
+    const cutId = await generateStore.insertDraft({ site_id: SITE_ID, opportunity_id: cut, state: "generating", title: null, body_md: null, grounded_fact: null, attribution: null, scheduled_for: date } as never);
     Object.assign(generateStore.rows.get(cutId)!, { created_at: EVENING.toISOString() });
     db.seed("drafts", [...db.rows("drafts"), { id: "draft-before", site_id: SITE_ID, state: "published", transitions: [], scheduled_for: "2026-08-31" }]);
     await engine.recordDraftDay({ siteId: SITE_ID, publishDate: date, outcome: "drafted", reason: null, at: EVENING });

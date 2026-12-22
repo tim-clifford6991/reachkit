@@ -59,7 +59,6 @@ export interface DraftInsert {
   grounded_fact: unknown;
   attribution: string | null;
   scheduled_for: string | null;
-  cost_cents: number;
   /** The page's head facts. A written page stores the description its
    *  draft step wrote (`{ description }`), which the hosted template reads
    *  (issue 697); a `fix_page` draft (#690) stores the metadata the update
@@ -82,7 +81,6 @@ export interface DraftPatch {
   rule_failures?: unknown;
   hard_rule_attempts?: number;
   claim_check?: unknown;
-  cost_cents?: number;
   /** The guard on `generating → in_review`, written here because only the engine that ran §8's battery may assert it. */
   hard_rules_passed?: boolean;
   /** SPEC §7 (D26, issue 1179): only ever set to `null`, and only on a row the generator stopped — the stopped
