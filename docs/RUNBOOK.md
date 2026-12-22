@@ -235,8 +235,8 @@ service role (never a customer). The body is `{"kind":"rerun","domain":"<domain>
 (next Monday's week) and `"mail":true` (send the Monday mail again, once per re-run row), or `{"kind":"test","domain":"<domain>"}`, optionally with `"date":"YYYY-MM-DD"` (site-local today to
 today+7; else the earliest open planned date from tomorrow, else tomorrow). Refusals, all at 0¢ and
 before any claim: no or wrong secret 401 (unset secret: every call), any other body 400,
-`KILL_SWITCH` 423, 07:30–08:30 UTC 409 `quiet_window`, no test site with that domain 409 `not_a_test_site`, over the
-day's cap 429 `{kind, count, cap}`. The cap is **2 re-runs and 8 test writes a UTC day per test site**, counted from
+`KILL_SWITCH` 423, 07:30–08:30 UTC (`BOX_TRIGGER_QUIET`) 409 `quiet_window`, no test site with that domain 409 `not_a_test_site`, over the
+day's cap 429 `{kind, count, cap}`. The caps a UTC day per test site are `BOX_TRIGGER_CAP` (`src/lib/config/constants/costs.ts`), counted only from
 `ops_events` rows of kind `box_trigger` (code `rerun:<weekStart>:<n>` or `test:<publishDate>:<n>`,
 read `{key}`), each claimed before its send through `box_trigger_claim`, which counts the day's claims and inserts under one lock; `<n>` is one more than any
 key already stored for that week or date. A conflicting claim answers 409 `retry`, a claim that
@@ -279,7 +279,7 @@ sha256(domain)>` on its local part, `plan_status` `canceled` and no access; ever
 The site has `is_test`, the zone, setup done and no destination, so nothing is published, pinged or mailed to the business.
 After the shared refusals, all at 0¢ and before any write: any non-test site with that domain 409 `not_a_test_site`, four
 test sites already (`reachkit.app` counts) 409 `test_sites_full`, the test sites' shared day full 429 `spend_ceiling`.
-Accepted is 202 `{siteId, key}` (claim `site:<UTC date>:1`, cap 1); a domain already a test site creates and sends nothing,
+Accepted is 202 `{siteId, key}` (claim `site:<UTC date>:1`, cap `BOX_TRIGGER_CAP.site`); a domain already a test site creates and sends nothing,
 200 `{siteId, created: false}`, or 429 while today's claim is held. Cost: the first pass at most 150¢ (300¢ if it measures
 again), then about 35¢ a weekly re-run and 20–45¢ a test page. **No real business's domain goes in the repository, its tests,
 this page or an issue**; the coordinator names them to the owner outside it, and nobody opens `/scan/{domain}` for a test site.

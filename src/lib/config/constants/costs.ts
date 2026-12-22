@@ -419,6 +419,13 @@ export const JOB_SUBJECT_CONCURRENCY = 5 as const;
 /** Per-site runs that call a model start at most this often, so a zone's
  *  due hour does not arrive at the model vendor as one burst. */
 export const LLM_RUN_THROTTLE = Object.freeze({ limit: 10, periodSeconds: 60 } as const);
+/** The hourly draft tick's minute, off the minute the other hourly jobs read in. */
+export const DRAFT_TICK_MINUTE = 3 as const;
+/** The box trigger's claims a UTC day, per test site. */
+export const BOX_TRIGGER_CAP = Object.freeze({ rerun: 2, test: 8, site: 1 } as const);
+const MORNING_DRAFT_TICK = 8 * 60 + DRAFT_TICK_MINUTE;
+/** The minutes of the UTC day around the 08:00 hour's draft tick, 07:30 up to 08:30, when the box trigger sends nothing. */
+export const BOX_TRIGGER_QUIET = Object.freeze({ from: MORNING_DRAFT_TICK - 33, until: MORNING_DRAFT_TICK + 27 } as const);
 
 // ── Payments — BUILD §13
 /** The price, in minor units of its currency: the three pins the Stripe
