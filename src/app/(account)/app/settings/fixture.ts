@@ -16,7 +16,6 @@
 //   name / email                                           → §13 identity
 //   notifyPrefs                                            → §12 notifications
 //   billing                                                → §13 Stripe
-//   publishedPages                                         → §9 publications
 //
 // One exported constant, not a generator: a fixture that varied per call
 // would make the layout conformance sweep non-deterministic. Its state is the
@@ -133,7 +132,6 @@ export const FIXTURE_SETTINGS_FACTS: SettingsFacts = Object.freeze({
   noteKeys: ACCOUNT_NOTE_KEYS,
   // Both switches on, the Mail board's own state.
   notifyPrefs: Object.freeze({}),
-  publishedPages: 17,
 });
 
 /** The Market card's two facts for the reserved account: its one tracked rival far ahead, and August's first Monday. */

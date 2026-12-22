@@ -48,6 +48,8 @@ import { accountCardOf, assembleSettings, billingSummaryOf, type AccountCardView
 import type { BillingSummary } from "./billing";
 import { FIXTURE_BILLING, FIXTURE_MARKET_WEEK, FIXTURE_MONTH_GOT, FIXTURE_SETTINGS_FACTS } from "./fixture";
 import { isDemoAccount, isReservedFixtureAccount, requireSetUpAccount } from "../_session/account";
+import { readPublished } from "../_overview/content-provider";
+import { contentOf } from "@/lib/measure/published";
 import { recorded } from "@/lib/ops/events";
 import { now as clock } from "@/lib/config/now";
 
@@ -83,13 +85,20 @@ export const readBillingSummary = cache(async function readBillingSummary(restar
   return billingSummaryOf(await readBilling(account.userId), account.timeZone, new Date());
 });
 
+/** Pages Live's own count. A count that could not be taken throws: it is never 0. */
+async function livePages(): Promise<number> {
+  const live = contentOf(await readPublished());
+  if (live === null) throw new Error("settings: could not count the live pages");
+  return live.pages.length;
+}
+
 /** The account card and the live page count alone: the account tab draws nothing else of `readSettings`. */
 export const readAccountCard = cache(async function readAccountCard(): Promise<{ account: AccountCardView; pages: number }> {
   const account = await requireSetUpAccount();
-  if (isReservedFixtureAccount(account)) return { account: accountCardOf(FIXTURE_SETTINGS_FACTS, FIXTURE_SETTINGS_FACTS.timeZone), pages: FIXTURE_SETTINGS_FACTS.publishedPages };
+  if (isReservedFixtureAccount(account)) return { account: accountCardOf(FIXTURE_SETTINGS_FACTS, FIXTURE_SETTINGS_FACTS.timeZone), pages: await livePages() };
   if (isDemoAccount(account)) throw new Error("the live demo holds no account card");
-  const [{ readAccountFacts }, { livePageCount }] = await Promise.all([import("./store"), import("./pages")]);
-  const [card, pages] = await Promise.all([readAccountFacts(account.userId), recorded(livePageCount(account.siteId), "pages", account.siteId)]);
+  const { readAccountFacts } = await import("./store");
+  const [card, pages] = await Promise.all([readAccountFacts(account.userId), recorded(livePages(), "pages", account.siteId)]);
   return { account: accountCardOf(card, account.timeZone), pages };
 });
 
