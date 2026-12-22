@@ -57,7 +57,7 @@ export async function restartFromCheckout(a: { userId: string; customerId: strin
   for (const site of sites.sites) {
     // Every site, even one a render already un-stamped: a render cannot clear, and the webhook always runs this again.
     invalidateHosted({ siteId: site.id });
-    if (site.hosted_serving_ends_at !== null) await store.stampHostedServingEndsAt(site.id, null);
+    if (site.hosted_serving_ends_at !== null) await store.clearHostingEnd(site.id);
   }
   return "applied";
 }

@@ -8,7 +8,7 @@
 // `BUILD.md` §11's table names six jobs. `account/maintenance` is the
 // seventh: the clock-triggered obligations no read path can serve (a
 // payment awaiting sign-in, a payment with no account, a hosting-end
-// notice, a hosting stop, an account due for purge) have no other trigger,
+// notice, an account due for purge) have no other trigger,
 // and each is owned by the module that holds its rule — this tick only
 // hands the subject back.
 //
