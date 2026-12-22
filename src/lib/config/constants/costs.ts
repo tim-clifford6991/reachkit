@@ -117,16 +117,9 @@ export const TEST_DAY_EUR = Object.freeze({ cap: TEST_DAY_CAP_EUR, warn: TEST_DA
 /** Per-token model prices, cents per million tokens. `costCents` for one call
  *  is `tokensIn/1e6 * inCentsPerM + tokensOut/1e6 * outCentsPerM`, computed at
  *  the call site (`src/lib/llm/tiers.ts`): this file holds the price, never
- *  the formula.
- *
- *  `nano` and `haiku` both call `claude-haiku-4-5`, so they share one frozen
- *  row rather than a retyped copy and cannot drift apart. A genuinely cheaper
- *  nano model is a new row. */
-const HAIKU_INFERENCE_PRICE = Object.freeze({ inCentsPerM: 100, outCentsPerM: 500 } as const);
-
+ *  the formula. */
 export const INFERENCE_PRICE_BOOK = Object.freeze({
-  nano: HAIKU_INFERENCE_PRICE,
-  haiku: HAIKU_INFERENCE_PRICE,
+  haiku: Object.freeze({ inCentsPerM: 100, outCentsPerM: 500 } as const),
   /** `claude-sonnet-5`'s list price per million tokens, in cents: the pass's
    *  market, rival and business-fit judgements (SPEC §6). */
   sonnet: Object.freeze({ inCentsPerM: 200, outCentsPerM: 1000 } as const),
@@ -143,19 +136,18 @@ export const INFERENCE_PRICE_BOOK = Object.freeze({
 /** The wall clock one `llm()` call may hold, per tier, in milliseconds: the
  *  whole call, every attempt inside it included.
  *
- *  `nano` is 15 000 because a structured call to `claude-haiku-4-5` from a
+ *  `haiku` is 15 000 because a structured call to `claude-haiku-4-5` from a
  *  cold serverless function does not answer inside 3 s.
  *
  *  The budget is the call and not the attempt because how many attempts
  *  `llm()` spends is its own retry policy, which no caller can see, so one
  *  budget per call is the only figure the pass's arithmetic can be written
- *  from: `FREE_PASS_INFERENCE_CALLS` × `nano` = 30 s of the 60 the platform
+ *  from: `FREE_PASS_INFERENCE_CALLS` × `haiku` = 30 s of the 60 the platform
  *  allows the free pass's invocation (`maxDuration`,
  *  `src/app/api/scan/route.ts`), leaving the other 30 to everything else that
- *  pass buys. `tests/llm/budget.test.ts` asserts that arithmetic against
- *  these pins and the route's own literal. */
+ *  pass buys. */
 export const INFERENCE_TIMEOUT_MS = Object.freeze({
-  nano: 15_000, haiku: 20_000,
+  haiku: 15_000,
   /** One judgement over every candidate of a pass: a longer answer on a
    *  slower model, made once, in the paid pass's derivation step and never on
    *  the free path. */
@@ -276,7 +268,7 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   /** `{ heading, sentence }`: a heading of the page and one sentence with its link, ~120 needed. */
   "generate.link_back": 300,
   /** `{ changes }` for a site's changed pages, at most 12,000 characters read: a few figures with a sentence each,
-   *  ~300 needed; two attempts reserve ~1.3¢ at the nano price. */
+   *  ~300 needed; two attempts reserve ~1.3¢ at the Haiku price. */
   "generate.fact_change": 600,
   /** The market ReachKit concludes for a site: every list at its schema's most (4 synonyms, 5 differentiators, 6 not
    *  our market, 4 watch) and buyer, job and reason a long sentence each is ~3,700 characters, ~1,250 tokens at a
@@ -309,6 +301,15 @@ export const INFERENCE_TEMPERATURE: Readonly<Partial<Record<keyof typeof INFEREN
     // The same page read twice says the same thing about the business.
     "site-knowledge": 0,
   });
+
+/** A call site whose whole call may outlast its tier's `INFERENCE_TIMEOUT_MS`, in milliseconds; none is on the free path. */
+export const INFERENCE_SITE_TIMEOUT_MS: Readonly<Partial<Record<keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, number>>> = Object.freeze({
+  "opportunity-typing": 20_000,
+  "topic-same-question": 20_000,
+  "topic-buyer-searches": 20_000,
+  "topic-typed": 20_000,
+  "generate.news_fit": 20_000,
+});
 
 /** A call site asked fewer times than the seam's two, where a retry buys
  *  nothing: what it missed is asked again next pass. */

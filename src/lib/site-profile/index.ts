@@ -21,7 +21,7 @@
 // in the free scan and the crawl, the purposes, the inventory and the site
 // name are all there. The voice summary, the products and the claims are
 // the half that needs a model call, and the free pass has no room for a
-// third one: two nano calls already hold half the invocation the platform
+// third one: two Haiku calls already hold half the invocation the platform
 // allows it (`FREE_PASS_INFERENCE_CALLS`, and `tests/llm/budget.test.ts`
 // is that arithmetic). So they derive on the first paid pass — the deep
 // pass, in the background after setup is submitted, which is why setup

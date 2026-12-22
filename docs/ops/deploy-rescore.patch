@@ -1,0 +1,80 @@
+--- a/deployer.sh
++++ b/deployer.sh
+@@ -39,12 +39,18 @@
+ # 2026-11-06 (owner, "yes to the deployer check"): a pass needs the domain to serve this build; a pinned alias once hid a day
+ alias_id(){ api_get reachkit.app | python3 -c "import sys,json;print(json.load(sys.stdin).get('id',''))" 2>/dev/null; }
+ sync_jobs(){ curl -s -o /dev/null -w '%{http_code}' -X PUT https://reachkit.app/api/jobs; }
++ask_rescore(){ # $1 = the shipped sha: starts scan/rescore, retried for a minute while the domain still serves the last build; prints the last code
++  local c _i; for _i in 1 2 3 4 5 6; do
++    c=$(printf 'Authorization: Bearer %s' "$(cat /root/ops/reachkit/secrets/box-trigger.secret)" | curl -s -m 30 -o /dev/null -w '%{http_code}' -X POST https://reachkit.app/api/ops/trigger \
++      -H @- -H 'content-type: application/json' -d "{\"kind\":\"rescore\",\"sha\":\"$1\"}")
++    [ "$c" = 202 ] && break; sleep 10; done; echo "$c"; }
+ minute(){ date -u +%M; }
+ if [ -n "$DRY" ]; then
+   deploy(){ echo "deploy $1 $(body "$@")" >> $S/dry.calls; echo "dpl_dry$1"; }
+   inspect(){ cat "$S/dry.inspect" 2>/dev/null || echo "${DEPLOYER_DRY_INSPECT:-Ready}"; }
+   alias_id(){ echo "${DEPLOYER_DRY_ALIAS:-$1}"; }
+   sync_jobs(){ echo "inngest PUT" >> $S/dry.calls; echo 200; }
++  ask_rescore(){ echo "rescore $1" >> $S/dry.calls; echo "${DEPLOYER_DRY_RESCORE:-202}"; }
+   minute(){ echo "${DEPLOYER_MINUTE:-$(date -u +%M)}"; }
+   gh(){ case "$1 $2" in "issue list") echo "${DEPLOYER_DRY_OPEN:-}" ;; "issue "*) echo "gh issue $2 | ${*: -1}" | tr '\n' ' ' >> $S/dry.calls; echo >> $S/dry.calls ;;
+         "api "*) echo "${DEPLOYER_HEAD:-$(command gh "$@")}" ;; *) command gh "$@" ;; esac; }
+@@ -67,7 +73,7 @@
+   if [ -n "$n" ]; then gh issue comment "$n" --repo $R --body "$1" >/dev/null; elif [ -z "${2:-}" ]; then gh issue create --repo $R --title "$TITLE" --body "$1" >/dev/null; fi
+ }
+ after(){ # $1 preview|production, $2 deployment id, $3 sha: the Ready poll and what follows it
+-  local st c r w tries note=""
++  local st c e="not asked" r w tries note=""
+   st=$(poll "$2")
+   if [ "$1" = preview ]; then
+     if [ "$st" = Ready ]; then r=$(check "$DEVCHECK_BASE_URL" "$3" devcheck); else r="red build"; fi
+@@ -75,7 +81,7 @@
+     echo "$(stamp) dev check of $3 ($2 $st): $(tr '\n' ' ' <<<"$r")" >> $L; return
+   fi
+   [ "$st" = Ready ] && { echo "$3" > $S/deploy-prod.sha; date +%s > $S/deploy-prod.at; }
+-  c=$(sync_jobs); echo "$(stamp) production $2 $st; inngest sync $c" >> $L
++  c=$(sync_jobs); [ "$st" = Ready ] && e=$(ask_rescore "$3"); echo "$(stamp) production $2 $st; inngest sync $c; rescore $e" >> $L
+   if [ "$st" = Ready ]; then r=$(check "$PRODCHECK_BASE_URL" "$3" prodcheck); else r=$(printf 'red build\nproduction build %s' "$st"); fi
+   # 2026-11-06: a red hosted first-byte step right after Ready is usually a cold start (#2455); re-run the check once, 60 s later
+   case "$r" in "red hosted"*) [ -n "$DRY" ] || sleep 60; echo "$(stamp) production check of $3: hosted red, re-running once" >> $L; r=$(check "$PRODCHECK_BASE_URL" "$3" prodcheck) ;; esac
+@@ -83,6 +89,7 @@
+   if [ "$r" = pass ]; then local a _j; for _j in 1 2 3 4 5 6; do a=$(alias_id "$2"); [ "$a" = "$2" ] && break; [ -n "$DRY" ] || sleep 10; done
+     [ "$a" = "$2" ] || r=$(printf 'red alias\nreachkit.app serves %s, not %s: production is pinned (instant rollback?); run vercel promote %s' "${a:-unknown}" "$2" "$2"); fi
+   [ "$r" = pass ] && [ "$c" != 200 ] && r=$(printf 'red inngest\nInngest sync PUT /api/jobs answered %s, not 200' "${c:-nothing}")
++  [ "$r" = pass ] && [ "$e" != 202 ] && r=$(printf 'red rescore\nPOST /api/ops/trigger rescore answered %s, not 202' "$e")
+   rm -f $S/deploy-prod.inflight
+   echo "$(stamp) production check of $3 ($2): $(tr '\n' ' ' <<<"$r")${w:+· $(tr '\n' ' ' <<<"$w")}" >> $L
+   [ "$r" = pass ] && { echo "pass $3" > $S/prod-check.last
+--- a/redeploy.sh
++++ b/redeploy.sh
+@@ -29,14 +29,20 @@
+   | curl -sf -m 20 -H @- "https://api.vercel.com/v13/deployments/$1?teamId=$TEAM" \
+   | python3 -c "import sys,json;print({'READY':'Ready','ERROR':'Error','CANCELED':'Canceled'}.get(json.load(sys.stdin).get('readyState'),''))" 2>/dev/null; }
+ sync_jobs(){ curl -s -o /dev/null -w '%{http_code}' -X PUT https://reachkit.app/api/jobs; }
++ask_rescore(){ # $1 = the shipped sha: starts scan/rescore, retried for a minute while the domain still serves the last build; prints the last code
++  local c _i; for _i in 1 2 3 4 5 6; do
++    c=$(printf 'Authorization: Bearer %s' "$(cat /root/ops/reachkit/secrets/box-trigger.secret)" | curl -s -m 30 -o /dev/null -w '%{http_code}' -X POST https://reachkit.app/api/ops/trigger \
++      -H @- -H 'content-type: application/json' -d "{\"kind\":\"rescore\",\"sha\":\"$1\"}")
++    [ "$c" = 202 ] && break; sleep 10; done; echo "$c"; }
+ if [ -n "$DRY" ]; then
+   main_head(){ echo "${REDEPLOY_HEAD:-}"; }
+   post(){ echo "deploy production $(body "$1")" >> $S/dry.calls; echo '{"id":"dpl_dryhand"}'; }
+   inspect(){ cat "$S/dry.inspect" 2>/dev/null; }
+   sync_jobs(){ echo "inngest PUT" >> $S/dry.calls; echo 200; }
++  ask_rescore(){ echo "rescore $1" >> $S/dry.calls; echo 202; }
+ fi
+ try() {
+-  local age head r id st c
++  local age head r id st c e
+   if [ -n "$(find $S/deploy-prod.inflight -mmin -30 2>/dev/null)" ]; then
+     age=$(( ($(date +%s) - $(stat -c %Y $S/deploy-prod.inflight)) / 60 ))
+     echo "$(date -u +%F' '%H:%M) redeploy refused: production build in flight (inflight ${age}m old) trigger=hand reason=\"$REASON\"" | tee -a "$L"; return 3
+@@ -52,7 +58,7 @@
+       ( for i in $(seq 1 60); do st=$(inspect $id | grep -m1 -oE "Ready|Error|Canceled"); [ -n "$st" ] && break; sleep $POLL_S; done
+         # a timed-out poll leaves the in-flight mark to expire, so nothing builds over a build that may still land
+         [ -n "$st" ] && rm -f $S/deploy-prod.inflight
+-        c=$(sync_jobs); echo "$(date -u +%F' '%H:%M) production $id ${st:-timeout}; inngest sync $c" >> "$L" ) >/dev/null 2>&1 &
++        c=$(sync_jobs); e="not asked"; [ "$st" = Ready ] && e=$(ask_rescore "$head"); echo "$(date -u +%F' '%H:%M) production $id ${st:-timeout}; inngest sync $c; rescore $e" >> "$L" ) >/dev/null 2>&1 &
+       return 0;;
+     *) echo "$(date -u +%F' '%H:%M) redeploy refused: $id trigger=hand reason=\"$REASON\"" | tee -a "$L"; return 1;; esac
+ }
