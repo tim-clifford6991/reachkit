@@ -94,7 +94,7 @@ async function Business(): Promise<React.JSX.Element> {
 
 async function Voice(): Promise<React.JSX.Element> {
   const [all, business, name] = await Promise.all([recorded(readSettings(), "settings"), soft(readBusiness(), "business"), soft(readBusinessName(), "businessName")]);
-  const voice = readsLanded(all, "site", "pages");
+  const voice = readsLanded(all, "site");
   const screen = await screenOf({
     business: business === null ? null : { profile: business.profile, knowledge: business.knowledge, empty: profileIsEmpty(business.profile) },
     kind: null,

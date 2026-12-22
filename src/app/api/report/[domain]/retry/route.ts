@@ -22,8 +22,8 @@
 // one request line every API route emits and a thrown error — a database
 // failure reading the report, a vendor payload from inside the
 // re-measurement — answers `unavailable` rather than reaching a body.
-import { after } from "next/server";
 import { adapter } from "../../../_adapter";
+import { startPipeline } from "../../../_start-pipeline";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
 import { networkAdmits, networkKeyOf, runningFreeScanOf } from "@/lib/scan/admission";
 import { parseDomain, type DomainProblem } from "@/lib/scan/domain";
@@ -90,6 +90,7 @@ async function handle(
   request: Request,
   { params }: { params: Promise<{ domain: string }> }
 ): Promise<Response> {
+  const requestStartedAt = Date.now();
   const { domain: segment } = await params;
 
   const parsed = parseDomain(segment);
@@ -124,24 +125,11 @@ async function handle(
 
   // The seam answers once the retry's row exists and the pass has started,
   // so the report can follow its stages at once; the pass itself is handed
-  // to `after()`, which keeps this invocation alive until it settles,
-  // exactly as `POST /api/scan` and the correction route do.
+  // to `startPipeline`, as every free pass is.
   const run = await runner({ domain: parsed.domain, tier: "free", retryOf: facts.scanId, part, network });
   // Another press claimed the domain between the check above and this row.
   if (run === null) return refuse("scan_running");
-  after(async () => {
-    try {
-      const { status } = await run.finished;
-      log({ outcome: "finished", scanId: run.scanId, part, status });
-    } catch (error: unknown) {
-      log({
-        outcome: "run_failed",
-        scanId: run.scanId,
-        part,
-        because: error instanceof Error ? error.message : String(error),
-      });
-    }
-  });
+  startPipeline(run.scanId, requestStartedAt, () => run.finished);
   log({ outcome: "accepted", scanId: run.scanId, retryOf: facts.scanId, part });
   return Response.json({ ok: true, scanId: run.scanId } satisfies RetryPartResponse, { status: 200 });
 }

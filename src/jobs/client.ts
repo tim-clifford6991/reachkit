@@ -153,6 +153,7 @@ export function defineJobs(definition: JobDefinition): PlatformFunction[] {
         now: new Date(),
         attempt,
         step: (name, body) => step.run(name, body) as Promise<Awaited<ReturnType<typeof body>>>,
+        waitUntil: async (name, at) => step.sleepUntil(name, at),
         // A step, so a tick re-entered after the send does not send again.
         send: async (events) => {
           if (events.length > 0) await step.sendEvent("send-subjects", subjectEvents(definition.id, events));
