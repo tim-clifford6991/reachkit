@@ -8,7 +8,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { networkKeyOf } from "@/lib/scan/admission";
 import { parseDomain } from "@/lib/scan/domain";
-import { readShownReport } from "@/lib/scan/shown-report";
+import { readCurrentReport } from "@/lib/scan/report";
 import LandingPage, { metadata as landing } from "../../page";
 import { noReportArm } from "./no-report";
 import { fixtureStateFor } from "../[domain]/_fixture/states";
@@ -30,6 +30,6 @@ export default async function RefusedScan(p: { searchParams: Promise<Query> }): 
   const arm = fixtureStateFor(parsed.domain) ?? (await noReportArm({ domain: parsed.domain, network: networkKeyOf(await headers()), now: new Date() }));
   if (arm.kind !== "refused" && arm.kind !== "cooldown") redirect(`/scan/${parsed.domain}`);
   // A report that cannot be read is no report here: the card offers the example instead.
-  const hasReport = fixtureStateFor(parsed.domain) === null && (await readShownReport(parsed.domain).catch(() => null)) !== null;
+  const hasReport = fixtureStateFor(parsed.domain) === null && (await readCurrentReport(parsed.domain).catch(() => null)) !== null;
   return <AddressView state={arm} hasReport={hasReport} />;
 }
