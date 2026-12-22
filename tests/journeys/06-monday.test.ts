@@ -262,7 +262,7 @@ interface SiteRow {
   timezone: string | null;
   /** The account that owns the site — read by #181's digest to find the
    *  address to write to. */
-  user_id?: string;
+  user_id?: string; users?: { email: string };
   /** The market the passes concluded for the site (#1185), which the
    *  week's tracked buyer prompts are built from (D19, issue 1162). */
   market?: unknown;
@@ -638,7 +638,7 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
     await expect(passOf({ siteId: SITE_ID, domain: DOMAIN, now: MONDAY })).resolves.toEqual({ ran: false, because: "week_not_begun" });
 
     // Access ended: no week is owed, and none is measured.
-    sites = [{ id: SITE_ID, domain: DOMAIN, timezone: ZONE, user_id: USER_ID }];
+    sites = [{ id: SITE_ID, domain: DOMAIN, timezone: ZONE, user_id: USER_ID, users: { email: "customer@example.com" } }];
     setBillingStore(payingStore(() => false, supabaseBillingStore()));
     await expect(weekly.dueSites(MONDAY)).resolves.toEqual([]);
     await expect(passOf({ siteId: SITE_ID, domain: DOMAIN, zone: ZONE, now: MONDAY })).resolves.toEqual({ ran: false, because: "no_active_access" });
