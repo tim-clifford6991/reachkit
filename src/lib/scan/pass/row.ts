@@ -12,23 +12,21 @@ interface RunningScanRow {
   costCents?: number | string | null;
 }
 
-/** The running row already claimed for this pass, or `null`: for a free
- *  scan the one admission inserted for the domain, and for a pass that
- *  belongs to a site the one setup claimed for that site. */
+/** The running row already claimed for this pass, or `null`: a free scan's by the id admission gave it, a site's first pass by its site.
+ *  Never by domain: a retry or correction of the same domain may hold a newer row. */
 export async function adoptClaimedRow(a: {
-  domain: CanonicalDomain;
   tier: Tier;
+  scanId?: string;
   siteId?: string;
 }): Promise<RunningScanRow | null> {
-  const running = untyped(dbAdmin())
+  const [column, held] = a.siteId === undefined ? ["id", a.scanId] : ["site_id", a.siteId];
+  if (held === undefined) return null;
+  const { data, error } = await untyped(dbAdmin())
     .from<RunningScanRow>("scans")
     .select("id, fromIncompleteRescan:from_incomplete_rescan, costCents:cost_cents")
     .eq("tier", a.tier)
-    .eq("status", "running");
-  const { data, error } = await (a.siteId === undefined
-    ? running.eq("domain", a.domain)
-    : running.eq("site_id", a.siteId)
-  )
+    .eq("status", "running")
+    .eq(column, held)
     .order("created_at", { ascending: false })
     .limit(1);
   if (error) throw new Error(`runScan: could not read the claimed scan row: ${error.message}`);

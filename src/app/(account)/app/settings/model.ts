@@ -15,8 +15,7 @@
 // derived number and no billing figure at all: REQ-097 keeps the next
 // invoice, the card and the invoice history off every ReachKit surface
 // (`billing.ts` records the owner's ruling on which of §4.7's four things
-// survive it), and `content.pages` is a count of the customer's own
-// published pages, which is not a billing value and not a measurement.
+// survive it).
 //
 // **`vetoHours` is read, never corrected.** WO-179 step 5: the rule — a whole
 // multiple of 24 in [0, 168] — belongs to the publishing settings writer
@@ -196,8 +195,6 @@ export interface SettingsModel {
   doNotClaim: readonly string[];
   notifications: readonly NotificationRow[];
   account: AccountCardView;
-  /** §4.7's "pages count" — how many of the customer's pages are published. */
-  content: { pages: number };
   unread: readonly SettingsRead[];
 }
 
@@ -300,14 +297,12 @@ export interface SettingsFacts {
    *  `accountCard()`'s `noteKeys`, carried through untouched. */
   noteKeys: typeof ACCOUNT_NOTE_KEYS;
   notifyPrefs: Partial<Record<NotifyKind, boolean>>;
-  /** `publications` (§10) — the customer's live pages. */
-  publishedPages: number;
   /** The strict reads that failed; their fields hold no value, so a panel that states one draws its error line instead. */
   unread?: readonly SettingsRead[];
 }
 
 /** The reads with no honest degraded arm, named so a panel can say which ones it states. */
-export type SettingsRead = "answers" | "measured" | "publishing" | "publishingOn" | "site" | "notify" | "pages" | "card" | "destinations";
+export type SettingsRead = "answers" | "measured" | "publishing" | "publishingOn" | "site" | "notify" | "card" | "destinations";
 
 /** The model when every read a panel states landed; else it throws, and the panel's boundary draws its error. */
 export function readsLanded(settings: SettingsModel, ...reads: readonly SettingsRead[]): SettingsModel {
@@ -455,7 +450,6 @@ export function assembleSettings(facts: SettingsFacts): SettingsModel {
     doNotClaim: facts.doNotClaim,
     notifications: notificationRows(facts.notifyPrefs),
     account: accountCardOf(facts, facts.timeZone),
-    content: { pages: facts.publishedPages },
     unread: facts.unread ?? [],
   };
 }
