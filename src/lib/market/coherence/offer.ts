@@ -17,7 +17,7 @@
 // moving a threshold re-renders correctly against every report already
 // stored.
 import { CORRECTION } from "@/lib/config/constants";
-import { DAY_MS } from "@/lib/scan/weekly/week";
+import { millisecondsInDay } from "date-fns/constants";
 import type { CorrectionState } from "./state";
 
 /** What this node needs from a stored report, supplied by its caller.
@@ -61,7 +61,7 @@ export function categoryOnReport(report: ReportFacts): CategoryOnReport {
 /** Whole days between two instants, floored — the unit the offer's age
  *  bound is stated in. */
 function wholeDaysBetween(from: Date, to: Date): number {
-  return Math.floor((to.getTime() - from.getTime()) / DAY_MS);
+  return Math.floor((to.getTime() - from.getTime()) / millisecondsInDay);
 }
 
 /**
