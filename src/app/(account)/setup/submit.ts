@@ -34,13 +34,10 @@ export interface SetupSubmission {
   category: string;
   /** At most `BATTERY.COMPETITORS_MAX`; an empty set is legal (REQ-026 c11). */
   competitors: readonly string[];
-  /** REQ-028 c3: WordPress can be deferred and setup still completes.
-   *
-   *  The hosted arm carries the subdomain label the founder chose (SPEC §5,
-   *  2026-09-12). It is a required member of that arm and not an optional
-   *  one: a hosted destination with no label is a host with an empty first
-   *  segment, and the screen always has a value — the default. */
-  destination: { kind: "hosted"; label: string } | { kind: "wordpress"; connectLater: true };
+  /** The subdomain label the founder chose (SPEC §5, 2026-09-12), required: a
+   *  destination with no label is a host with an empty first segment, and the
+   *  screen always has a value — the default. */
+  destination: { kind: "hosted"; label: string };
   /**
    * SPEC.md §5 (2026-09-12), "The site profile is confirmed here": the
    * brand-voice summary as the founder leaves it — the text the scan read
@@ -211,13 +208,11 @@ export async function completeSetup(
   // refusal sits here rather than in `shapeRefusal`. The browser asked the
   // same two questions as the founder typed; they are asked again because
   // an answer from a browser is not a fact (SPEC §5).
-  if (a.submission.destination.kind === "hosted") {
-    const label = checkLabel(a.submission.destination.label);
-    if (!label.ok) return { ok: false, refused: "invalid_label" };
-    const hostname = hostFor({ label: label.label, domain });
-    if (await store.hostnameTaken({ hostname, siteId: progress.siteId })) {
-      return { ok: false, refused: "label_taken" };
-    }
+  const label = checkLabel(a.submission.destination.label);
+  if (!label.ok) return { ok: false, refused: "invalid_label" };
+  const hostname = hostFor({ label: label.label, domain });
+  if (await store.hostnameTaken({ hostname, siteId: progress.siteId })) {
+    return { ok: false, refused: "label_taken" };
   }
 
   try {

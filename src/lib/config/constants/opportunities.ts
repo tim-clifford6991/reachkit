@@ -33,11 +33,6 @@
  * against a topic. A long page has dozens; the first few are what it is
  * about, and the rest are its detail.
  *
- * `WORDPRESS_POSTS_MAX` bounds one connection's read. The REST list is
- * paginated and this is how many posts are taken in all — enough for the
- * blogs this product meets, and a bound rather than an open crawl of a site
- * we do not own. `WORDPRESS_PER_PAGE` is one page of that read.
- *
  * `INVENTORY_MAX` caps the crawled main-site pages the index holds — the
  * site profile's hundred.
  */
@@ -46,8 +41,6 @@ export const KNOWN_CONTENT = Object.freeze({
   /** A live page of ours answers a row's question at the commit from here, by its title or answer-box question. */
   LIVE_TWIN_MIN: 0.55,
   HEADINGS_COMPARED: 12,
-  WORDPRESS_POSTS_MAX: 300,
-  WORDPRESS_PER_PAGE: 100,
   INVENTORY_MAX: 100,
   /** How many rows the database's own narrowing hands back for one topic.
    *  It is a shortlist, not a page of results: past the first handful the

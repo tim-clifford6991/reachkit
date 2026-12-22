@@ -40,13 +40,6 @@
 //    forwarder that loads the mail module on the first alert. Nothing
 //    registered costs the owner an alert and costs the product nothing:
 //    the ceiling refuses and holds whether or not anybody is told.
-//  - **The deleted-account mail's WordPress place port not being wired**
-//    is registered here and does not throw (issue #160). The seam in
-//    `src/lib/account/lifecycle/left-in-wordpress.ts` answers "no place"
-//    while nothing is registered, which is a true answer rather than a
-//    broken one — every sentence still carries its count — so an
-//    unregistered port costs one mail its link and nothing else. Its
-//    `place` loads the WordPress destination on first use.
 //  - **The price is not checked here.** The production build refuses a
 //    crossed Stripe price (`scripts/check-price.mjs`, npm's `prebuild`), so
 //    a crossed deployment never reaches READY and no boot waits on Stripe.
@@ -90,7 +83,7 @@ export async function register(): Promise<void> {
   }
 }
 
-type BootCheck = "paying-count" | "stamp-place" | "clock" | "jobs" | "spend-alerts";
+type BootCheck = "paying-count" | "clock" | "jobs" | "spend-alerts";
 
 /** Never throws: a boot refused because `env` does not parse cannot reach
  *  the mail seam at all, and the log line above is then the whole telling. */
@@ -135,12 +128,6 @@ async function assertInvariants(current: { check: BootCheck }): Promise<void> {
   registerPayingSiteCounter(payingSitesAt);
   log("paying-count", "checked");
 
-  // ADR-083 Decision 4's port; the WordPress destination loads on first use.
-  current.check = "stamp-place";
-  const { setStampCapability } = await import("@/lib/account/lifecycle/left-in-wordpress");
-  setStampCapability({ place: async (destinationId) => (await wordpressPlace()).stampPlace(destinationId) });
-  log("stamp-place", "checked");
-
   // The cost seam's crossings, introduced to the side that can mail them.
   // Synchronous, as the seam expects: the mail module loads on the first
   // alert and the send is started, never awaited.
@@ -158,11 +145,6 @@ async function assertInvariants(current: { check: BootCheck }): Promise<void> {
 /** Loaded on the first alert, never at boot. */
 function opsMail(): Promise<typeof import("@/lib/mail/ops")> {
   return import("@/lib/mail/ops");
-}
-
-/** Loaded on the first deleted-account mail that asks, never at boot. */
-function wordpressPlace(): Promise<typeof import("@/lib/publish/destinations/wordpress/stamp-place")> {
-  return import("@/lib/publish/destinations/wordpress/stamp-place");
 }
 
 /** The same line the seam logs for a sink that throws. */

@@ -14,8 +14,8 @@ export async function writtenFor(row: Pick<DraftRow, "opportunity_id" | "meta">)
   return found === null || writtenAs === undefined ? found : { ...found, writeAs: writtenAs };
 }
 
-/** `now` is the run's due hour, which the date's spend so far is read since unless `since` says otherwise; an undated test row takes its test's date. */
-export async function fixOwedPage(a: { draftId: string; now: Date; since?: Date | undefined; further?: boolean | undefined; publishDate?: string }): Promise<DayPageOutcome> {
+/** `now` is the run's due hour; an undated test row takes its test's date. */
+export async function fixOwedPage(a: { draftId: string; now: Date; further?: number | undefined; publishDate?: string }): Promise<DayPageOutcome> {
   const store = generateStore();
   const row = await store.draftById(a.draftId);
   const publishDate = row?.scheduled_for ?? a.publishDate;
@@ -30,5 +30,5 @@ export async function fixOwedPage(a: { draftId: string; now: Date; since?: Date 
   const [site, report, opportunity] = await Promise.all([store.siteFacts(row.site_id), store.latestReport(row.site_id), writtenFor(row)]);
   if (site === null || report === null || opportunity === null) return { ok: false, because: "no_draft" };
   const { writeFallback } = await import(".");
-  return writeFallback({ siteId: row.site_id, site, report, opportunity, publishDate, draftId: row.id, fixStep: "owed" }, a.now, a.since, a.further);
+  return writeFallback({ siteId: row.site_id, site, report, opportunity, publishDate, draftId: row.id, fixStep: "owed" }, a.now, a.further);
 }

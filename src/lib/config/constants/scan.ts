@@ -207,7 +207,7 @@ export const BATTERY = Object.freeze({
 /** BUILD §11's free-path bounds, plus two that stop a script walking past
  *  them.
  *
- *  `scansPerIpPerHour`, `inFlightPerIp` and `scansPerDay` alone would let one
+ *  `scansPerIpPerHour` and `scansPerDay` alone would let one
  *  network run 5 scans an hour for 24 hours — 120 scans, 1440¢ — and let one
  *  domain be claimed over and over from different networks, because the
  *  stored report that makes a repeat free is read at the report address and
@@ -224,7 +224,7 @@ export const BATTERY = Object.freeze({
  *     networks ask for it. A correction re-measures inside the report and
  *     never through admission, so it does not spend one of the three. */
 export const FREE_BOUNDS = Object.freeze({
-  scansPerIpPerHour: 5, inFlightPerIp: 1, scansPerDay: 200,
+  scansPerIpPerHour: 5, scansPerDay: 200,
   scansPerIpPerDay: 20, scansPerDomainPerDay: 3,
 } as const);
 

@@ -621,11 +621,9 @@ export default tseslint.config(
             "@/lib/account/billing/gate",
             "@/lib/costs/daily",
             "@/lib/costs/sinks",
-            "@/lib/account/lifecycle/left-in-wordpress",
           ],
           lazy: {
             "@/lib/mail/ops": ["tellOwnersOfRefusal", "opsMail"],
-            "@/lib/publish/destinations/wordpress/stamp-place": ["wordpressPlace"],
           },
         },
       ],

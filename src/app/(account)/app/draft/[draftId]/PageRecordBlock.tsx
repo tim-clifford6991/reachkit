@@ -1,14 +1,13 @@
 // BUILD §4.6, §9 — what became of this page, on the page's own view.
 //
-// The address it is or was readable at, what ReachKit's one check saw, what
-// the last unpublish call found, and REQ-060 criterion 4's line — the four
+// The address it is or was readable at, what ReachKit's one check saw and what
+// the last unpublish call found — the three
 // facts `PageRecord` has carried since #215 and no surface rendered
 // (issue #217).
 //
 // **The record decides; this reads.** Every choice below is already made in
 // `src/lib/publish/record/`: which address label a page has earned is
-// `addressOf`'s, which verification line it has is `verificationLine`'s,
-// and whether criterion 4's line appears at all is `seoNoteOf`'s. This
+// `addressOf`'s and which verification line it has is `verificationLine`'s. This
 // component holds no condition about liveness, asks nothing about the
 // destination's kind, and picks no key. What it owns is the one thing that
 // is presentation and not fact: which tone each standing wears.
@@ -30,7 +29,6 @@ import type React from "react";
 import type { Tone } from "@/ui/types";
 import { TONE_BADGE } from "../../calendar/stages";
 import {
-  unpublishedLine,
   verificationLine,
   type VerificationKind,
 } from "@/lib/publish/record/lines";
@@ -119,7 +117,7 @@ export function PageRecordBlock(p: {
           <span
             className={`badge h-auto whitespace-normal py-1 text-left ${TONE_BADGE.neutral}`}
           >
-            {writtenLine(unpublishedLine(record.unpublishOutcome))}
+            {writtenLine("record.unpublished.removed")}
           </span>
         </Row>
       )}
@@ -138,15 +136,6 @@ export function PageRecordBlock(p: {
           )}
         </span>
       </Row>
-
-      {/* REQ-060 criterion 4's line, exactly where the record put it and on
-          no other surface. It takes no tone: the customer's site had no SEO
-          plugin to write the title and description into, which is a fact
-          about their site and not a failure of their page — the page went
-          out and is readable. */}
-      {record.seoNote === null ? null : (
-        <p className="text-xs opacity-70">{writtenLine(record.seoNote)}</p>
-      )}
     </>
   );
 

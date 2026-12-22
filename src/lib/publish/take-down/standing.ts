@@ -84,16 +84,12 @@ export function canPutBack(transitions: unknown, now: Date): boolean {
   return until !== null && now.getTime() < until.getTime();
 }
 
-/** The outcomes after which the page can stand at the same address again: hosted only, since re-publishing a WordPress
- *  post is a call ADR-084 decision 1 keeps out of that client. */
-export const RESTORABLE: readonly UnpublishOutcome[] = Object.freeze(["removed"] as const);
-
 /** What the page's own screen draws: a live page with *Stop this page*, or
- *  one its customer stopped, with *Put it back* while the window is open on
- *  a hosted page; `null` for any other page. */
+ *  one its customer stopped, with *Put it back* while the window is open;
+ *  `null` for any other page. */
 export type TakeDownStanding =
   | { kind: "live" }
-  | { kind: "stopped"; wordpress: boolean; putBackUntil: Date | null }
+  | { kind: "stopped"; putBackUntil: Date | null }
   | null;
 
 export function takeDownStanding(a: {
@@ -108,7 +104,7 @@ export function takeDownStanding(a: {
   const records = asRecords(a.transitions);
   if (a.state !== "unpublished" || !isTakeDown(records[records.length - 1])) return null;
   const until = putBackUntil(a.transitions);
-  const open = a.unpublishOutcome !== null && RESTORABLE.includes(a.unpublishOutcome) && until !== null && a.now.getTime() < until.getTime();
-  return { kind: "stopped", wordpress: a.unpublishOutcome === "returned_to_draft", putBackUntil: open ? until : null };
+  const open = a.unpublishOutcome === "removed" && until !== null && a.now.getTime() < until.getTime();
+  return { kind: "stopped", putBackUntil: open ? until : null };
 }
 

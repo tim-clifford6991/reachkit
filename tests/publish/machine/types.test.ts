@@ -11,10 +11,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type {
-  DeliveryResult,
-  DestinationAdapter,
   State,
-  UnpublishResult,
   VerifyOutcome,
 } from "@/lib/publish/types";
 
@@ -60,84 +57,6 @@ describe("§9's state machine has exactly ten states", () => {
     // @ts-expect-error there is no eleventh state
     const eleventh: State = "paused";
     expect(eleventh).toBe("paused");
-  });
-});
-
-describe("ADR-084 Decision 2 — servesPublicly and hostedByUs are two members", () => {
-  const methods = {
-    async deliver() {
-      return { ok: true, madeLive: true } satisfies DeliveryResult;
-    },
-    async unpublish() {
-      return { ok: true, outcome: "removed" } as const;
-    },
-    async health() {
-      return { health: "ok" as const, reason: null };
-    },
-  };
-
-  it("an adapter carrying both type-checks", () => {
-    const adapter: DestinationAdapter = {
-      kind: "hosted",
-      servesPublicly: true,
-      hostedByUs: true,
-      ...methods,
-    };
-    expect(adapter.servesPublicly && adapter.hostedByUs).toBe(true);
-  });
-
-  it("an adapter missing servesPublicly does not type-check", () => {
-    // @ts-expect-error servesPublicly is required — merging the two booleans back into one makes this compile
-    const adapter: DestinationAdapter = { kind: "hosted", hostedByUs: true, ...methods };
-    expect(adapter.hostedByUs).toBe(true);
-  });
-
-  it("an adapter missing hostedByUs does not type-check", () => {
-    // @ts-expect-error hostedByUs is required — the two agreed until 2026-09-01 and differ at WordPress
-    const adapter: DestinationAdapter = { kind: "hosted", servesPublicly: true, ...methods };
-    expect(adapter.servesPublicly).toBe(true);
-  });
-});
-
-describe("ADR-084 Decision 4 — madeLive is a stated fact, not an optional one", () => {
-  it("a DeliveryResult without madeLive is a type error", () => {
-    // @ts-expect-error madeLive is required: an omitted one reads as "never made live"
-    const result: DeliveryResult = { ok: true, liveUrl: "https://content.example.com/a" };
-    expect(result.ok).toBe(true);
-  });
-
-  it("madeLive and liveUrl are independent — a true one with no address type-checks", () => {
-    const result: DeliveryResult = { ok: true, madeLive: true };
-    expect(result.liveUrl).toBeUndefined();
-  });
-});
-
-describe("ADR-084 Decision 4 — UnpublishResult has five ok-arms and one failure arm", () => {
-  it("an exhaustive switch over the five with no default arm compiles", () => {
-    const line = (r: UnpublishResult): string => {
-      if (!r.ok) return `failed:${r.reason}`;
-      switch (r.outcome) {
-        case "removed":
-          return "removed";
-        case "returned_to_draft":
-          return "returned_to_draft";
-        case "named_for_removal":
-          return "named_for_removal";
-        case "already_gone":
-          return "already_gone";
-        case "unreachable":
-          return "unreachable";
-      }
-    };
-    expect(line({ ok: true, outcome: "named_for_removal" })).toBe("named_for_removal");
-    expect(line({ ok: true, outcome: "unreachable", retryOffered: true })).toBe("unreachable");
-    expect(line({ ok: false, reason: "network" })).toBe("failed:network");
-  });
-
-  it("a sixth outcome is a type error", () => {
-    // @ts-expect-error the union is closed at five ok-arms
-    const sixth: UnpublishResult = { ok: true, outcome: "deleted" };
-    expect(sixth.ok).toBe(true);
   });
 });
 
@@ -191,8 +110,8 @@ describe("the leaf imports nothing from src/lib/publish", () => {
   // out. Neither module imports anything from here, so neither adds one.
   // `Language` joined with issue 1397: a page is handed the language its
   // fixed lines are said in. `locale/locales.ts` imports nothing at all.
-  it("its imports are Measured<T>, CopyKey and Language, and nothing else", () => {
-    expect(specifiers).toEqual(["@/lib/measure/measured", "@/lib/presentation/copy", "@/lib/locale/locales"]);
+  it("its imports are Measured<T> and CopyKey, and nothing else", () => {
+    expect(specifiers).toEqual(["@/lib/measure/measured", "@/lib/presentation/copy"]);
   });
 
   it("no specifier resolves inside src/lib/publish — the leaf property, kept by test", () => {

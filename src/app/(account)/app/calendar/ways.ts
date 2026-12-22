@@ -25,32 +25,27 @@
 // What the offered arm claims is **where the page was put**, never that it
 // is there now. ReachKit's one look was the check at 24 hours and nothing
 // ever goes back (REQ-062's non-goal).
-//
-// The archived plans are WO-258 (this file) and WO-259 (the second way,
-// inside the customer's own WordPress, which is issue #54's).
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { PageRecord } from "@/lib/publish/record";
 
 /** Criterion 12's ways through, each offered or refused from what ReachKit
- *  already recorded. Three grounds and no fourth: a `switch` over
+ *  already recorded. Two grounds and no third: a `switch` over
  *  `RefusalGround` that misses one does not compile. */
-export type RefusalGround = "unpublished_by_us" | "page_not_found" | "no_admin_address";
+export type RefusalGround = "unpublished_by_us" | "page_not_found";
 
 export type WayThrough =
   | { offered: true; href: string }
   /** The record already says this way leads nowhere: ReachKit unpublished
-   *  the page itself, the recorded check found no page at the public address, or
-   *  no address inside that WordPress can be formed for that post. The
+   *  the page itself, or the recorded check found no page at the public address. The
    *  detail says so **in place of** the way, never offering it. */
   | { offered: false; because: RefusalGround; copy: CopyKey };
 
 /** The one mapping from a ground to the key its line is written under, so a
  *  refusal cannot be rendered without one and no component picks a key of
- *  its own. Total over the three grounds; the sentences are the owner's. */
+ *  its own. Total over the two grounds; the sentences are the owner's. */
 export const REFUSAL_COPY = Object.freeze({
   unpublished_by_us: "waythrough.unpublished-by-us",
   page_not_found: "waythrough.page-not-found",
-  no_admin_address: "waythrough.no-admin-address",
 } as const satisfies Record<RefusalGround, CopyKey>);
 
 function refuse(because: RefusalGround): WayThrough {
@@ -80,17 +75,15 @@ export function wayAsVisitor(record: PageRecord): WayThrough | null {
 
   if (!record.address.offered) {
     // A page ReachKit never made live at its destination has no public
-    // address, and criterion 12 names no ground for it — its three are
-    // "unpublished by us", "no page found" and "no admin address", and
-    // none of them is "ReachKit never made this page live". So there is no
+    // address, and criterion 12 names no ground for it — its two are
+    // "unpublished by us" and "no page found", and
+    // neither is "ReachKit never made this page live". So there is no
     // way here to offer **and none to refuse**: the record's own address
     // arm already says, in place of an address, that there is none
     // (`record.address.neverMadeLive`), and a refusal beside it would say
     // the same thing twice under a ground that is not this page's.
     //
-    // `null` is an absent way, not a refused one — the same distinction
-    // issue #54's second way draws for a page at a destination ReachKit
-    // serves. Narrowed here rather than defaulted around: the arm carries
+    // `null` is an absent way, not a refused one. Narrowed here rather than defaulted around: the arm carries
     // no `url` field at all, so a component could not be handed an address
     // even if this branch were deleted.
     return null;

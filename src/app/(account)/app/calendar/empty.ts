@@ -24,8 +24,8 @@ import type { SiteCheck } from "@/lib/site-issues/types";
 import type { WorkStop } from "@/lib/presentation/stopped";
 
 /** The saved setting holding pages back (REQ-043 c4). A hosted host still
- *  waiting for its CNAME, and a WordPress never given its login, are each
- *  their own member, apart from a destination that broke, because each has
+ *  waiting for its CNAME is
+ *  its own member, apart from a destination that broke, because each has
  *  its own remedy (#754). */
 export type HeldBySetting =
   /** The site is not paid for (SPEC §3): an invoice outstanding, a term ended, or a billing store that cannot say. */
@@ -34,7 +34,6 @@ export type HeldBySetting =
   | "billing_unreadable"
   | "publishing_off"
   | "destination_pending_dns"
-  | "destination_pending_connect"
   | "destination_disconnected";
 
 /** REQ-043 criteria 3, 4 and 5. One account per date, resolved in one fixed
@@ -213,7 +212,6 @@ export const HELD_BY_SETTING_COPY_KEY: Record<HeldBySetting, CopyKey> = {
   billing_unreadable: "calendar.empty.page-held",
   publishing_off: "calendar.empty.customer-change-holds-pages.publishing-off",
   destination_pending_dns: "calendar.empty.customer-change-holds-pages.destination-pending-dns",
-  destination_pending_connect: "calendar.empty.customer-change-holds-pages.destination-pending-connect",
   destination_disconnected: "calendar.empty.customer-change-holds-pages.destination-disconnected",
 };
 

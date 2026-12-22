@@ -122,7 +122,7 @@ async function pageOf(publicationId: string): Promise<PublishedPage | null> {
   return { title: pageTitle(row.title, row.sites?.language), markdown: firstLines(row.body_md ?? "") };
 }
 
-/** Visits are counted only on a connected hosted address: never on WordPress, never while the address waits; unread, no line. */
+/** Visits are counted only on a connected address, never while it waits; unread, no line. */
 async function countsVisits(siteId: string): Promise<boolean> {
   const { hostedHostFor } = await import("@/lib/publish/destinations/hosted/hostname");
   const host = await hostedHostFor(siteId).catch(() => null);

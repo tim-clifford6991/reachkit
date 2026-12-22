@@ -134,18 +134,15 @@ function parseBusinessLists(
   return out;
 }
 
-/** SPEC §5's two destinations, shared by a publishing step and the finish.
- *  A hosted arm with no label is the default the founder was shown — never
+/** SPEC §5's one destination. No label is the default the founder was shown — never
  *  a blank first segment, and never a refusal for a field left as found. */
 function parseDestination(value: unknown): SetupSubmission["destination"] | null {
   if (typeof value !== "object" || value === null) return null;
   const kind = (value as Record<string, unknown>).kind;
-  if (kind !== "hosted" && kind !== "wordpress") return null;
+  if (kind !== "hosted") return null;
   const label = (value as Record<string, unknown>).label;
   if (label !== undefined && typeof label !== "string") return null;
-  return kind === "hosted"
-    ? { kind: "hosted", label: label ?? DEFAULT_HOSTED_LABEL }
-    : { kind: "wordpress", connectLater: true };
+  return { kind: "hosted", label: label ?? DEFAULT_HOSTED_LABEL };
 }
 
 /** Narrows an unknown body to `SetupSubmission` without widening it: a
@@ -170,7 +167,7 @@ function parseSubmission(body: unknown): SetupSubmission | null {
   // never a refusal of the founder's three answers.
   if (b.timezone !== undefined && b.timezone !== null && typeof b.timezone !== "string") return null;
 
-  // SPEC §5: the hosted arm carries the subdomain label the founder chose.
+  // SPEC §5: it carries the subdomain label the founder chose.
   // Whether it is *usable* is `completeSetup`'s, which asks the same two
   // questions the screen asked.
   const destination = parseDestination(b.destination);
