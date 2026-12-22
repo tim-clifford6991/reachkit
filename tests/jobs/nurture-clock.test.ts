@@ -210,8 +210,7 @@ describe("a re-run sends nothing — the property that made the clock the safer 
   });
 
   it("an unpaid checkout is answered once, on the first tick an hour after it, and the next note keeps its time", async () => {
-    const [{ setAccountStore }, { memoryAccountStore, newMemoryAccounts }, { setStripe }] = await Promise.all([
-      import("@/lib/account/store"),
+    const [{ memoryAccountStore, newMemoryAccounts }, { setStripe }] = await Promise.all([
       import("../account/memory-store"),
       import("@/lib/account/stripe/client"),
     ]);
