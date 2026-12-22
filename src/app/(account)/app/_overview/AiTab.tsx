@@ -5,6 +5,7 @@
 import type React from "react";
 import { Suspense } from "react";
 import Link from "next/link";
+import { ANSWER_RATE_WEEKS } from "@/lib/config/constants";
 import { copy } from "@/lib/presentation/copy";
 import { renderQuestion } from "@/lib/presentation/generated";
 import type { AnswerEngine } from "@/lib/opportunities/types";
@@ -13,7 +14,7 @@ import { formatShortDay } from "../_shell/format";
 import { AI_MARK, type AiMark } from "./ai-mark";
 import type { AiQuestionRow, AiQuestions } from "./ai-pages";
 import { rowClass } from "./frame";
-import { AI_WINDOW_WEEKS, type Tile } from "@/lib/measure/results";
+import type { Tile } from "@/lib/measure/results";
 import { formatCount } from "./present";
 import { ShowAll } from "./ShowAll";
 
@@ -23,7 +24,7 @@ const INK = "text-base-content/70";
 export function aiLead(tile: Tile | undefined): string | null {
   const said = tile?.mentioned;
   const read = tile?.n == null || tile.of.kind !== "count" ? null : copy("overview.ai.lead.read", { r: formatCount(tile.n), m: formatCount(tile.of.m) });
-  const mentioned = !said?.k ? null : copy("overview.ai.lead.mentioned", { k: formatCount(said.k), n: formatCount(said.n), weeks: formatCount(AI_WINDOW_WEEKS) });
+  const mentioned = !said?.k ? null : copy("overview.ai.lead.mentioned", { k: formatCount(said.k), n: formatCount(said.n), weeks: formatCount(ANSWER_RATE_WEEKS) });
   return [read, mentioned].filter((line) => line !== null).join(" ") || null;
 }
 
