@@ -14,7 +14,7 @@ import { retentionStore, type AccountStamp } from "./store";
 
 export type RetentionKind = "cancellation" | "win-back";
 
-type Unsent = "price-unread" | "hosting-unread" | Extract<SendResult, { sent: false }>["reason"];
+type Unsent = "hosting-unread" | Extract<SendResult, { sent: false }>["reason"];
 
 export type RetentionOutcome =
   | { sent: true; kind: RetentionKind }
@@ -80,17 +80,16 @@ export async function sendCancellation(userId: string, now: Date = new Date()): 
   const at = account.cancelledAt;
   const event = `${userId}/${at.toISOString()}`;
   if (await mailStopped(`${kind}/${event}`)) return { sent: false, kind, reason: "stopped" };
-  // The loss line needs the subscription's Price; an unread one is never guessed: no stamp, so the next run sends it.
-  const plan = await planOfUser(userId);
-  if (plan === null) return withheld(kind, userId, event, "price-unread");
   // Hosted pages are never mailed without their offline date: an unread one sends nothing, so the next run sends it.
   const offline = await pagesOfflineOn(userId);
   if (offline === undefined) return withheld(kind, userId, event, "hosting-unread");
   const site = await store.siteOf(userId);
+  // A price that cannot be read costs the loss line, never the mail: some never can be.
+  const plan = await planOfUser(userId);
   const mail = buildCancellation({
     accessEndsOn: formatMailDate(account.paidThrough, site?.timezone ?? null),
     pagesOfflineOn: offline === null ? null : formatMailDate(offline, site?.timezone ?? null),
-    launchPrice: plan.launch ? euros(plan.cents) : null,
+    launchPrice: plan?.launch ? euros(plan.cents) : null,
     at: now,
   });
   return sendTouch({ kind, userId, column: "cancellation_mailed_at", now, before: at }, { kind, to: account.email, event, ...mail });
