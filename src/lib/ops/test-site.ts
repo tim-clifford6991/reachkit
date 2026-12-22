@@ -87,7 +87,7 @@ async function repeat(siteId: string, code: string): Promise<Answer> {
   return (await opsEventHeld("box_trigger", siteId, code)) ? { status: 429, body: { kind: "site", count: BOX_TRIGGER_CAP.site, cap: BOX_TRIGGER_CAP.site } } : { status: 200, body: { siteId, created: false } };
 }
 
-/** Refused at 0¢ before any write unless the domain is a test site that is not the owner's own; else the account purge,
+/** Refused at 0¢ before any write for the owner's own site and for any that is not a test site; else the account purge,
  *  the one deleter. Not `deleteAccount`: it ends the caller's own session, and a box call has none. */
 export async function forgetTestSite(body: z.infer<typeof ForgetBody>, now: Date): Promise<Answer> {
   const parsed = parseDomain(body.domain);
@@ -95,8 +95,8 @@ export async function forgetTestSite(body: z.infer<typeof ForgetBody>, now: Date
   const held = await dbAdmin().from("sites").select("id, user_id, is_test").eq("domain", parsed.domain);
   if (held.error !== null) throw new Error(`test site: could not read the domain: ${held.error.message}`);
   const site = held.data[0];
+  if (site !== undefined && (await isOwnerSite(site.id))) return { status: 409, body: { error: "owner_site" } };
   if (held.data.length !== 1 || site?.is_test !== true) return { status: 409, body: { error: "not_a_test_site" } };
-  if (await isOwnerSite(site.id)) return { status: 409, body: { error: "owner_site" } };
   // Due now, so a purge that stops after the site row is finished by the account-maintenance tick.
   const due = await lifecycleStore().stampTombstone(site.user_id, { deletedAt: now, purgeDueAt: now });
   if (!due.ok) throw new Error("test site: could not mark the account due");
