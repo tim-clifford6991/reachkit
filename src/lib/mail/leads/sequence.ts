@@ -9,6 +9,7 @@ import {
   NURTURE_MAX_TOUCHES,
   SEQUENCE_START_DEADLINE_DAYS,
 } from "@/lib/config/constants";
+import { isProduction } from "@/lib/config/now";
 import { buildNurture, type NurtureTouch } from "../templates/nurture";
 import { sendEmail } from "../send";
 import { noteUnsent } from "../unsent";
@@ -290,7 +291,7 @@ async function advanceLead(
 
   // Reads only: a failed one leaves its part out and never holds the touch. The places are production's count, as the deadline mails'.
   const checkout = checkoutTouches(lead, touch, (await checkouts())?.get(lead.scan_id) ?? [], now);
-  const [facts, places] = await Promise.all([noteFacts(lead, checkout), process.env.VERCEL_ENV === "production" ? placesTaken() : null]);
+  const [facts, places] = await Promise.all([noteFacts(lead, checkout), isProduction() ? placesTaken() : null]);
   const mail = buildNurture({ email: lead.email, domain: lead.domain, touch, at: now, facts, left: places?.left ?? null });
   const result = await sendEmail({
     kind: "nurture",
