@@ -5,7 +5,7 @@ import { ANSWER_RATE_WEEKS, FIRST_PAGE_PLACES, PROPERTY_NEW_D, TILE_WEEKS } from
 import { googleStateOf } from "@/lib/measure/ladder";
 import { addressOf, googleRead, linkedByIn, ownPlaceIn, searchRowsFor, type PlaceReport } from "@/lib/measure/page-reading";
 import { contentOf, countedBy, standingAt, type ContentModel, type PublishedPage, type PublishedRead } from "@/lib/measure/published";
-import { anotherCarries, classifyReferences, namesOrLinks, namesSite as textNamesSite } from "@/lib/measure/drivers";
+import { classifyReferences, namesOrLinks, namesSite as textNamesSite } from "@/lib/measure/drivers";
 import { newestSet } from "@/lib/market/prompts/rate";
 import type { PromptsSection } from "@/lib/scan/report";
 import type { Visits } from "@/lib/publish/reads/visits";
@@ -161,16 +161,8 @@ function onGoogleIn(pass: TilePass, pages: readonly TilePage[]): number | null {
   return addresses(standing(pages, at).filter((page) => page.onGoogle != null && Date.parse(page.onGoogle) <= at));
 }
 
-/** A stored answer cell names the site or links a page of it: the mention the AI detail's marks and count read. The name is
- *  another company's where the answer cites that company's domain and never the site's. */
-export function namesSite(cell: unknown, domain: string, siteName: string | null): boolean {
-  const c = cell as { kind?: string; citedDomains?: readonly string[]; named?: boolean; namesCustomer?: boolean; ownUrls?: readonly string[] } | null;
-  if (c?.kind !== "answered") return false;
-  if (c.namesCustomer === true || (c.ownUrls?.length ?? 0) > 0) return true;
-  if (c.named !== true) return false;
-  const cited = c.citedDomains ?? [];
-  return classifyReferences(cited, domain).cited || !anotherCarries(cited, domain, siteName);
-}
+/** A stored answer cell names the site or links a page of it: decided when the answer was read, so every count and mark agrees. */
+export const namesSite = (cell: QuestionRow["cell"]): boolean => cell.kind === "answered" && namesOrLinks(cell);
 
 /** The Competitors view's count: the window's answered, unbranded panel answers on AI Overview, AI Mode and ChatGPT, and those that mentioned or
  *  linked the site; `named` is the sites each of those answers named or cited, which the competitors' counts read over the same N. */
@@ -203,14 +195,14 @@ export function pageAnswersOf(passes: readonly TilePass[], week: string, domain:
     for (const cell of unbrandedOf(pass, domain).flatMap(cellsOf)) {
       if (cell.kind !== "answered") continue;
       n += 1;
-      if (namesSite(cell, domain, pass.prompts?.siteName ?? null)) k += 1;
+      if (namesSite(cell)) k += 1;
     }
   }
   return n === 0 ? null : { k, n };
 }
 
 /** The pages asked over the weeks ending at `week`, those an answer linked, and those only named. */
-export function aiWindowOf(passes: readonly TilePass[], pages: readonly TilePage[], week: string, domain: string): { asked: Set<string>; linked: Set<string>; mentioned: Set<string> } {
+export function aiWindowOf(passes: readonly TilePass[], pages: readonly TilePage[], week: string): { asked: Set<string>; linked: Set<string>; mentioned: Set<string> } {
   const asked = new Set<string>();
   const linked = new Set<string>();
   const named = new Set<string>();
@@ -221,7 +213,7 @@ export function aiWindowOf(passes: readonly TilePass[], pages: readonly TilePage
       if (by === null) continue;
       asked.add(address);
       if (by.length > 0) linked.add(address);
-      if ((pass.report.pageQuestions?.rows ?? []).some((row) => row.publicationId === page.id && cellsOf(row).some((cell) => namesSite(cell, domain, pass.prompts?.siteName ?? null)))) named.add(address);
+      if ((pass.report.pageQuestions?.rows ?? []).some((row) => row.publicationId === page.id && cellsOf(row).some((cell) => namesSite(cell)))) named.add(address);
     }
   }
   return { asked, linked, mentioned: new Set([...named].filter((address) => !linked.has(address))) };

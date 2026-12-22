@@ -109,7 +109,7 @@ async function draftSite(input: JobInput): Promise<Outcome> {
     // generation that falls over must not also cost the customer the only
     // telling they get that their pages are going nowhere.
     await step("notice", () => noticeBrokenDestination({ siteId, now: input.now }));
-    // Before the write, so the day's own row is still open and a title planned by older rules is asked again.
+    // Before the write, so the day's own row is still open and a page not yet asked for a title this pass is asked.
     await step("titles", async () => (await import("@/lib/scan/weekly/titles")).titleWeek(siteId));
     // Every delivery of a date, a rewrite's too, spends what is left of the date's one cap, counted from its due hour.
     const result = await generateDraft({ siteId, publishDate, now: hour, clock: input.now, ...(input.step === undefined ? {} : { step: input.step }) });
