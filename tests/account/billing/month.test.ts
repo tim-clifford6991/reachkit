@@ -4,10 +4,11 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setBillingStore } from "../../stores";
 
 applyEnvFixture();
 
-const { monthGot, periodEnding, setBillingStore } = await import("@/lib/account/billing");
+const { monthGot, periodEnding } = await import("@/lib/account/billing");
 const { HARD_RULES } = await import("@/lib/generate/rules/types");
 const { memoryBillingStore, newMemoryBilling, account } = await import("./memory-store");
 

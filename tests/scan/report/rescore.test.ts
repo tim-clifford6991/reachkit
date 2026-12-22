@@ -44,6 +44,14 @@ describe("gusto.com's scan of 8 October (issue 1418): measured off Cloudflare's 
     expect(db.written).toHaveLength(1);
   });
 
+  it("a report of an older version whose reading stands is written at this build's, once", async () => {
+    const db = storeOf([fixture("gusto.com")]);
+    await rescoreStored(db.store, apply);
+    Object.assign(db.rows.get(fixture("gusto.com").id)!.report as object, { version: 14 });
+    expect(await rescoreStored(db.store, apply)).toMatchObject({ scansChanged: 0, scansWritten: 1, stale: [], held: null });
+    expect(await rescoreStored(db.store, apply)).toMatchObject({ scansWritten: 0 });
+  });
+
   it("a scan written after it was read is left alone and counted", async () => {
     const db = storeOf([fixture("gusto.com")]);
     const store: RescoreStore = { ...db.store, writeScan: async () => false };

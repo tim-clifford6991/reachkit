@@ -8,6 +8,7 @@ import {
 } from "../../../src/lib/config/constants";
 import { blankLead, memoryStore, notedState, type MemoryState } from "./memory-store";
 import { sendCalls, sendMock, sendOutcome } from "./send-mock";
+import { setLeadStore } from "../../stores";
 
 applyEnvFixture();
 
@@ -15,7 +16,6 @@ vi.mock("@/lib/mail/send", () => sendMock());
 
 const { advanceSequences } = await import("../../../src/lib/mail/leads/sequence");
 const { suppressAddress } = await import("../../../src/lib/mail/leads/suppress");
-const { setLeadStore } = await import("../../../src/lib/mail/leads/store");
 
 let state: MemoryState;
 

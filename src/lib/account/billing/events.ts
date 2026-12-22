@@ -37,14 +37,14 @@
 import { stripe, type Stripe } from "../stripe/client";
 import { isTransient, redeliver } from "../stripe/transient";
 import { invoicePaidThrough, paidThroughOf } from "./period";
-import { hasEnded, recordedStatus } from "./status";
+import { hasEnded, recordedStatus, testOnLiveAccount } from "./status";
 import { billingStore, type BillingRow } from "./store";
 
 export type SubscriptionEventOutcome =
   | { applied: true }
-  /** Received, understood, and correctly nothing: a replay, or an event
-   *  about a subscription no account here owns. Neither is a failure. */
-  | { applied: false; because: "replay" | "no_account" };
+  /** Received, understood, and correctly nothing: a replay, an event about a
+   *  subscription no account here owns, or a test-mode event for a live account. None is a failure. */
+  | { applied: false; because: "replay" | "no_account" | "test_mode" };
 
 /** The subscription an event is about, as the vendor holds it now.
  *  `customer.subscription.*` carries a snapshot; the two invoice events
@@ -106,6 +106,11 @@ export async function onSubscriptionEvent(event: Stripe.Event): Promise<Subscrip
     // and provisioning stamps the first period end itself when it is
     // (`openSubscription`). Nothing is retried and nothing is stored.
     return { applied: false, because: "no_account" };
+  }
+
+  if (testOnLiveAccount(event.livemode, account)) {
+    console.warn(JSON.stringify({ event: "billing_test_mode_refused", type: event.type }));
+    return { applied: false, because: "test_mode" };
   }
 
   if (account.last_subscription_event_id === event.id) {

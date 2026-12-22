@@ -446,10 +446,10 @@ export async function composeRemainingPreview(
       const { buildFirstPageUnavailable } = await import(
         "../../../src/lib/mail/templates/first-page-unavailable"
       );
-      const mail = buildFirstPageUnavailable({ email: "you@example.com", domain: "example.com", causeLine: PREVIEW_CAUSE });
+      const mail = buildFirstPageUnavailable({ email: "you@example.com", domain: "example.com", causeLine: PREVIEW_CAUSE, missing: NOTE_FACTS.missing });
       return composeMail({
         kind,
-        subject: mail.subject,
+        subject: mail.subject, subjectVars: mail.subjectVars,
         preheader: mail.preheader,
         blocks: mail.blocks,
         reason: mail.reason,

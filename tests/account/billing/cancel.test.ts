@@ -4,10 +4,11 @@
 // looks redundant: after cancelling, `hasActiveAccess` is still true.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setBillingStore } from "../../stores";
 
 applyEnvFixture();
 
-const { cancelSubscription, hasActiveAccess, setBillingStore } = await import(
+const { cancelSubscription, hasActiveAccess } = await import(
   "@/lib/account/billing"
 );
 const { HOSTED_RETENTION_DAYS } = await import("@/lib/config/constants");

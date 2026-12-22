@@ -50,7 +50,7 @@ function pageReason(page: DayPage): string {
   return typeof reason === "string" ? `state:${page.state}:${reason}` : `state:${page.state}`;
 }
 
-export interface DraftDayStore {
+interface DraftDayStore {
   record(a: { siteId: string; publishDate: string; outcome: DayOutcome; reason: string | null; at: Date }): Promise<void>;
   /** The drafts dated `publishDate`. */
   statesOn(siteId: string, publishDate: string): Promise<readonly (DayPage & { readonly id: string })[]>;
@@ -84,11 +84,6 @@ export interface DraftDayStore {
 }
 
 let store: DraftDayStore | null = null;
-
-/** The swap door. `null` restores the database store. */
-export function setDraftDayStore(next: DraftDayStore | null): void {
-  store = next;
-}
 
 function draftDays(): DraftDayStore {
   store ??= databaseDraftDayStore();

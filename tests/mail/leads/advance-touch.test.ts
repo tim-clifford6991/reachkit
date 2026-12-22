@@ -11,13 +11,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../env-fixture";
 import { blankLead, memoryStore, notedState, type MemoryState } from "./memory-store";
 import { sendCalls, sendMock, sendOutcome } from "./send-mock";
+import { setLeadStore } from "../../stores";
 
 applyEnvFixture();
 
 vi.mock("@/lib/mail/send", () => sendMock());
 
 const { advanceOneTouch, advanceSequences } = await import("../../../src/lib/mail/leads/sequence");
-const { setLeadStore } = await import("../../../src/lib/mail/leads/store");
 const { NURTURE_H, NURTURE_MAX_TOUCHES } = await import("../../../src/lib/config/constants");
 
 let state: MemoryState;

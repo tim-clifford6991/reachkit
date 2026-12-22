@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock, sendOutcome } from "../send-mock";
 import { fakeDb } from "../../publish/harness";
+import { setBillingStore } from "../../stores";
 
 applyEnvFixture();
 
@@ -14,7 +15,7 @@ vi.mock("@/lib/mail/send", () => sendMock());
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client }));
 
-const { sendHostingEndNotice, setBillingStore } = await import(
+const { sendHostingEndNotice } = await import(
   "@/lib/account/billing"
 );
 const { MAIL_KINDS } = await import("@/lib/mail/kinds");

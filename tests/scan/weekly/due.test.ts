@@ -8,8 +8,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DB, captureLog } from "./harness";
 import { dueSites } from "@/lib/scan/weekly";
-import { setBillingStore } from "@/lib/account/billing";
 import { payingStore } from "../../account/billing/memory-store";
+import { setBillingStore } from "../../stores";
 
 const MONDAY_0600_UTC = new Date("2026-09-07T06:00:00Z");
 const LA = "America/Los_Angeles"; // UTC−7 — Sunday 23:00 at that instant

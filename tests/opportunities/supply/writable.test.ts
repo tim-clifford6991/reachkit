@@ -4,11 +4,11 @@ import "../env";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { measured } from "../../../src/lib/measure/measured";
 import { countWritable } from "../../../src/lib/opportunities/rank/open";
-import { setOpportunityStore } from "../../../src/lib/opportunities/store";
 import type { Opportunity } from "../../../src/lib/opportunities/types";
 import { fakeCost } from "../cost";
 import { memoryStore, newMemoryState, setStatus, type MemoryState } from "../memory-store";
 import { AT, PROFILE, SCAN_ID, SITE_ID, question, reportOf, search, serp, smallCounts } from "../fixtures";
+import { setOpportunityStore } from "../../stores";
 
 vi.mock("@anthropic-ai/sdk", () => ({
   default: class MockAnthropic {

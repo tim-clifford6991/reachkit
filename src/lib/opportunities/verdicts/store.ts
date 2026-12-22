@@ -471,8 +471,3 @@ export function verdictStore(): VerdictStore {
   if (store === null) store = supabaseVerdictStore();
   return store;
 }
-
-/** The suites' one door in; `null` restores the real one. */
-export function setVerdictStore(next: VerdictStore | null): void {
-  store = next;
-}
