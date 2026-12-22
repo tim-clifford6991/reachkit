@@ -1,5 +1,15 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["scripts/**/*.mjs", "scripts/*/run.ts", "scripts/eval-content/*.ts"],
-  "ignore": [".claude/**", ".factory/**"]
+  "include": ["files", "dependencies", "exports", "types"],
+  "entry": [
+    "scripts/*.mjs",
+    "scripts/{brand,daily-check,db-substrate,pass}/*.mjs",
+    "scripts/*/run.ts",
+    "scripts/costs/report.ts",
+    "scripts/eval-content/*.ts",
+    "scripts/eval-models/{pass-site,transport}.ts",
+    "scripts/panel/{font,score}.ts"
+  ],
+  "ignore": [".claude/**"],
+  "ignoreDependencies": ["@fontsource/*"]
 }
