@@ -351,7 +351,7 @@ A dependency is admitted only where it deletes hand-written UI code. This is the
 | `@axe-core/playwright` | Hand checks of accessibility, run with the no-overflow check. |
 | `title-case` | A hand-kept small-word list: an English page's title in Title Case, its brand casing kept (owner ruling 88.4, 2026-11-22). |
 
-Use what is installed before adding anything: daisyUI `drawer` and its `is-drawer-open` / `is-drawer-close` variants, `inngest/realtime` and `inngest/react`, React 19 `useActionState` / `useOptimistic`, Next `after()`, Postgres `pg_trgm` and full-text search.
+Use what is installed before adding anything: daisyUI `drawer` and its `is-drawer-open` / `is-drawer-close` variants, React 19 `useActionState` / `useOptimistic`, Next `after()`, Postgres `pg_trgm` and full-text search.
 
 Not admitted: a second component system (shadcn, Radix, Headless UI), a form, state or animation library, `react-markdown` (the preview is the publishing renderer), a second chart library, Storybook.
 

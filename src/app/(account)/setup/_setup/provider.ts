@@ -27,7 +27,6 @@ import type { SetupStore } from "../submit";
 import type { ReportFacts } from "@/lib/market/setup/state";
 import type { ConfirmedReadings } from "@/lib/site-profile/business/confirmed";
 import type { OnboardingStage } from "@/lib/scan/deep/progress";
-import { setupChannelName } from "@/lib/scan/deep/channel";
 
 /** The signed-in founder, or §4.3's refusal. `src/middleware.ts` has
  *  already refused a request carrying no cookie at all, so the `null` arm
@@ -106,8 +105,7 @@ export const readSetupScreen = cache(async function readSetupScreen(): Promise<S
     saved: await savedSetupFor(founder.userId),
     locale: await localeFor(founder),
     place: await placeFor(founder),
-    // SPEC §5 (2026-09-20, #923): the pass's step as the server knows it,
-    // and the channel the browser may watch for the next one. Reading it
+    // The pass's step as the server knows it. Reading it
     // here is what makes the status line open on a fact rather than on a
     // spinner. `readPassProgress` is request-cached, and its read is what
     // latches the release deadline — asking here and asking again for the
@@ -140,25 +138,16 @@ export async function publishTimeOf(siteId: string): Promise<string | null> {
     .catch(() => null);
 }
 
-/**
- * The pass's step and this founder's channel, for the status line (#923).
- *
- * A founder with no site row has neither: no pass to name a step of, and no
- * channel to watch. The line is then not drawn, rather than drawn empty.
- */
+/** The pass's step, for the status line. With no site row there is no pass, and the line is not drawn. */
 async function passFor(
   siteId: string
-): Promise<{ passStage: OnboardingStage | null; passChannel: string | null; passStartedAt: string | null }> {
-  if (siteId === "") return { passStage: null, passChannel: null, passStartedAt: null };
+): Promise<{ passStage: OnboardingStage | null; passStartedAt: string | null }> {
+  if (siteId === "") return { passStage: null, passStartedAt: null };
   const progress = await readPassProgress();
   return {
     passStage: progress.running ? progress.stage : null,
     // ISO instants sort as text, so the first is when the pass began.
     passStartedAt: progress.running ? (Object.values(progress.enteredAt ?? {}).sort()[0] ?? null) : null,
-    // `setupChannelName`'s, not a second spelling: the publish, the token
-    // and this screen all read the one template, and a name spelled twice
-    // is a subscription that watches a channel nothing publishes to.
-    passChannel: setupChannelName(siteId),
   };
 }
 
@@ -198,8 +187,8 @@ async function readConfirmedBusiness(founder: {
  * The site the signed-in founder is setting up, or `""` where provisioning
  * has not written the row yet (#923).
  *
- * Exported so the realtime route can mint a token for *this* founder's
- * channel without taking a site id from the request. It is the same
+ * Exported for the Connect step's checks, which take no site id from the
+ * request. It is the same
  * `currentFounder` read every other setup surface makes, request-cached,
  * and it states nothing else about the account.
  */
