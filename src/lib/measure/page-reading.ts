@@ -9,6 +9,7 @@
 //
 // Pure. Nothing is bought, and a field nothing measured is `null`, never 0.
 import { VENDOR } from "@/lib/config/constants";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { googleStateOf, onGoogleSince } from "./ladder";
 import { measured, measuredZero, unmeasured, type Measured } from "./measured";
 
@@ -434,7 +435,7 @@ export interface PageFacts {
   google: GoogleReading | null;
 }
 
-const WEEK_MS = 6 * 86_400_000;
+const SAME_WEEK_MS = 6 * DAY_MS;
 
 /**
  * This week's reading of one page, carried forward from the one before it:
@@ -458,7 +459,7 @@ export function assembleReading(a: { before: PageReading | null; report: PlaceRe
   }
 
   // A second read in the same week keeps the week before as `prev`; a place is never differenced across two sources.
-  const sameWeek = before !== null && a.now.getTime() - Date.parse(before.at) < WEEK_MS;
+  const sameWeek = before !== null && a.now.getTime() - Date.parse(before.at) < SAME_WEEK_MS;
   const sameSource = place !== null && before?.place?.source === place.source;
   const prev = !sameSource ? null : sameWeek ? before!.prev : before!.place!.value;
   const best = place !== null && (before?.best == null || place.value < before.best.place) ? { place: place.value, at: nowIso } : (before?.best ?? null);

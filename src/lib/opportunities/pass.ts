@@ -3,6 +3,7 @@
 import { SUPPLY_SHORT_BELOW } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { siteLocale } from "@/lib/locale/site";
+import { tellOwner } from "@/lib/mail/ops/incident";
 import { recordOpsEvent } from "@/lib/ops/events";
 import { FREE_SCAN_POLICY_VERSION } from "@/lib/scan/ceilings";
 import type { TopUpSpend } from "@/lib/market/questions/top-up-buy";
@@ -81,7 +82,7 @@ export async function deriveForPass(
   const [hostedHost, inventory] = await Promise.all([store.hostedHostFor(a.siteId), store.inventoryFor(a.report.domain)]);
 
   // Before the derivation, so the net-new rule reads this pass's index of the site and not last week's. Never throws.
-  await store.refreshKnownContent({ siteId: a.siteId, domain: a.report.domain, inventory });
+  await store.refreshKnownContent({ siteId: a.siteId, inventory });
 
   // A market that cannot be read leaves fit judged against the profile, never a pass that derives nothing.
   const { market, competitors, prompts, knowledge, area } = await store
@@ -111,7 +112,9 @@ export async function deriveForPass(
   // `spentCents` tells a spent reserve (at the cap) from a day or site ceiling (below it), which `capHit()` lumps.
   const derivation = supply === null ? { derived: "not_run" as const, because: "spend_ceiling" as const, spentCents: c.spentCents() } : { derived: added, ...supply };
   // Rows, not log lines: the runtime log drops a long request's tail, and the daily check tells a thin pass from a dry source.
-  await recordOpsEvent("supply_pass", JSON.stringify({ tier: a.tier, added, ...derivation }), a.report.scanId, a.siteId);
+  await recordOpsEvent("supply_pass", { tier: a.tier, added, ...derivation }, a.report.scanId, a.siteId);
+  // The setup pass too: nothing else names a fit call that failed there.
+  if (supply?.unscored !== undefined) await tellOwner("fit-unscored", Object.entries(supply.unscored).map(([why, n]) => `${n} ${why} ${a.report.domain}`));
   if (supply !== null && supply.have < SUPPLY_SHORT_BELOW) await recordOpsEvent("supply_short", shortfallOf(supply.sources, rows, twins), String(SUPPLY_SHORT_BELOW - supply.have), a.siteId);
   return { tier: a.tier, added };
 }

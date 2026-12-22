@@ -30,8 +30,8 @@
 // emits the one request line every API route emits and a thrown error —
 // a database failure reading the report, a vendor payload from inside the
 // re-measurement — answers `unavailable` rather than reaching a body.
-import { after } from "next/server";
 import { adapter } from "../../../_adapter";
+import { startPipeline } from "../../../_start-pipeline";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
 import { correctionOffer } from "@/lib/market/coherence/offer";
 import { nextCorrectionState } from "@/lib/market/coherence/state";
@@ -113,6 +113,7 @@ async function handle(
   request: Request,
   { params }: { params: Promise<{ domain: string }> }
 ): Promise<Response> {
+  const requestStartedAt = Date.now();
   const { domain: segment } = await params;
 
   const parsed = parseDomain(segment);
@@ -149,7 +150,7 @@ async function handle(
     return refuse("scanning_unavailable");
   }
   const network = networkKeyOf(request.headers);
-  if (!(await networkAdmits(network))) return refuse("limited");
+  if ("refuse" in (await networkAdmits(network))) return refuse("limited");
 
   // A free scan of this domain is measuring it now: refused before the state advances, so neither attempt is used.
   if (await runningFreeScanOf(parsed.domain)) return refuse("scan_running");
@@ -165,22 +166,14 @@ async function handle(
 
   // The seam answers once the rerun's row exists and the pass has started
   // (#786). The id goes back at once so the report can follow the stages;
-  // the pass itself is handed to `after()`, which keeps this invocation
-  // alive until it settles, exactly as `POST /api/scan` does.
+  // the pass itself is handed to `startPipeline`, as every free pass is.
   const run = await runner({ domain: parsed.domain, tier: "free", correctionOf: report.scanId, category, network });
   // A free scan claimed the domain between the check above and the rerun's row: the state goes back, so no correction is left running for good.
   if (run === null) {
     await advanceCorrectionState({ scanId: report.scanId, from: advanced.next, to: report.correctionState });
     return refuse("scan_running");
   }
-  after(async () => {
-    try {
-      const { status } = await run.finished;
-      log({ outcome: "finished", scanId: run.scanId, status });
-    } catch (error: unknown) {
-      log({ outcome: "run_failed", scanId: run.scanId, because: error instanceof Error ? error.message : String(error) });
-    }
-  });
+  startPipeline(run.scanId, requestStartedAt, () => run.finished);
   log({ outcome: "accepted", scanId: run.scanId, as: offer.as });
   return Response.json({ ok: true, scanId: run.scanId } satisfies CorrectReportResponse, { status: 200 });
 }

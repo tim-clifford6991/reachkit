@@ -1,14 +1,11 @@
 // BUILD §9 — `publish()`: the delivery after the claim, and the outcome written exactly as it happened.
 //  1. The adapter is called after the claim, never inside it: the `publications` row comes first (ADR-080).
-//  2. `made_live_by_us` is `result.madeLive` and nothing else, never `servesPublicly`, `hostedByUs`, `liveUrl != null`
-//     or `kind === 'hosted'`: what this call did to this page, declared by the adapter (ADR-084 decision 4).
-//  3. `verify_due_at` reads the address, never the kind, or WordPress silently leaves the verified population.
-//  4. `seo_written` keeps "no answer" (`null`) apart from "no plugin wrote" (`'{}'`, REQ-060 c4), written on this update only.
+//  2. `verify_due_at` is set wherever there is an address to check.
 // Written as it happened, never inferred from the switch: a page that went out mid-pause is delivered, one that did not is failed.
 import { PUBLISH_DELIVER_TIMEOUT_MS, PUBLISH_VERIFY_DELAY_H } from "@/lib/config/constants";
 import { publishDb } from "../db";
-import { adapterFor as defaultAdapterFor, withConfig } from "../destinations";
-import { NoConfigError } from "../destinations/config";
+import { adapterFor as defaultAdapterFor } from "../destinations";
+import { invalidateHosted } from "../destinations/hosted/cache";
 import { hostedAddressesNow, storedAddressesNow } from "../destinations/hosted/store";
 import { slugOf } from "../destinations/hosted/moved";
 import type { GuardDeps } from "../machine";
@@ -77,6 +74,8 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
 
   // Already delivered, its outcome unrecorded: reconciled to `published`, never sent again, the adapter not called.
   if (claimed.alreadyPublished) {
+    // The attempt that delivered it may have died before its clear.
+    if (a.destination === "hosted") invalidateHosted({ siteId: claimed.siteId });
     const row = await readOutcome(claimed.publicationId);
     await transition(a.draftId, "published", a.by, {
       at,
@@ -109,10 +108,10 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
   // the whole attempt, since several slow requests would otherwise hold a claim open unbounded.
   let result: DeliveryResult;
   try {
-    result = await withinDeliveryBound(delivered(adapter, page, claimed.destinationId, a.draftId));
+    result = await withinDeliveryBound(adapter.deliver(page, a.draftId));
   } catch {
     // A throw says nothing about the destination: retryable `timeout`, and the idempotency key reconciles a landed delivery.
-    result = { ok: false, madeLive: false, reason: "timeout" };
+    result = { ok: false, reason: "timeout" };
   }
 
   if (!result.ok) {
@@ -122,8 +121,7 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
 
   const publishedAt = at;
   const liveUrl = result.liveUrl ?? null;
-  // A metadata fix is not a version of the page's content, so it replaces none.
-  const replaced = liveUrl === null || page.metadataOnly !== undefined ? [] : await versionsReplaced(claimed.publicationId, a.destination, liveUrl);
+  const replaced = liveUrl === null ? [] : await versionsReplaced(claimed, a.destination, liveUrl);
   // One write: this version delivered, and the versions it replaces stop being live at its moment (no row deleted).
   const recorded = await publishDb().rpc<null>("publish_delivered", {
     p_id: claimed.publicationId,
@@ -134,22 +132,19 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
       ...(replaced[0]?.search_reading == null ? {} : { search_reading: replaced[0].search_reading }),
       published_at: publishedAt.toISOString(),
       live_url: liveUrl,
-      remote_id: result.remoteId ?? null,
       failure_reason: null,
-      // ADR-084 decision 4: off the `DeliveryResult`, derived from nothing else.
-      made_live_by_us: result.madeLive,
-      // REQ-060 c4: what the adapter read back, as is. `=== undefined` keeps "no such answer" apart from "written into no
-      // plugin"; a falsy test or `?? []` would merge them and misplace c4's line.
-      seo_written: result.seoWritten === undefined ? null : [...result.seoWritten],
-      // BP-049: the address decides, never the kind.
+      // `publish_delivered` copies this not-null column as sent, so leaving it out fails every delivery.
+      made_live_by_us: true,
       verify_due_at:
         liveUrl === null
           ? null
           : new Date(publishedAt.getTime() + PUBLISH_VERIFY_DELAY_H * 3600_000).toISOString(),
     },
   });
-  // Never published without its address and remote id: a retryable failure, and the retry's idempotency key reconciles.
+  // Never published without its address: a retryable failure, and the retry's idempotency key reconciles.
   if (recorded.error !== null) return failWith(a, claimed.publicationId, claimed.attemptNo, "network", at);
+  // Only once the row serves the page: cleared earlier, a request in between is cached as a 404.
+  if (a.destination === "hosted") invalidateHosted({ siteId: claimed.siteId });
 
   await transition(a.draftId, "published", a.by, {
     at,
@@ -174,7 +169,7 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
 /** The page as it goes out: links asked, gone ones removed, and `drafts.meta.linkCheck` written beside the delivered
  *  body, which the hosted page and the draft screen read. Never a reason not to publish. */
 async function withLiveLinks(page: RenderedPage, draftId: string, at: Date, ask?: AskAddress): Promise<RenderedPage> {
-  if (page.metadataOnly !== undefined || page.bodyMd.trim() === "") return page;
+  if (page.bodyMd.trim() === "") return page;
   try {
     const draft = await publishDb().from<{ site_id: string }>("drafts").select("site_id").eq("id", draftId).single();
     const siteId = draft.data?.site_id;
@@ -234,15 +229,13 @@ async function failWith(
 }
 
 /** The other live versions of this site and destination at `liveUrl`'s slug, newest first: the edge serves by slug. */
-async function versionsReplaced(publicationId: string, destination: DestinationKind, liveUrl: string): Promise<{ id: string; search_reading: unknown }[]> {
-  const own = await readOutcome(publicationId);
-  if (own === null) return [];
+async function versionsReplaced(own: { publicationId: string; siteId: string }, destination: DestinationKind, liveUrl: string): Promise<{ id: string; search_reading: unknown }[]> {
   const { data } = await publishDb()
     .from<{ id: string; live_url: string | null; search_reading: unknown }>("publications")
     .select("id, live_url, search_reading")
-    .eq("site_id", own.site_id)
+    .eq("site_id", own.siteId)
     .eq("destination", destination)
-    .neq("id", publicationId)
+    .neq("id", own.publicationId)
     .not("published_at", "is", null)
     .is("unpublished_at", null)
     .order("published_at", { ascending: false });
@@ -270,26 +263,12 @@ interface DraftPageRow {
   site_id: string;
   title: string;
   body_md: string | null;
-  attribution?: string | null;
   meta: Record<string, unknown> | null;
-  sites?: { domain: string | null } | null;
   opportunities?: {
     family?: string | null;
-    type?: string | null;
     proposed_slug?: string | null;
     target_ref?: string | null;
   } | null;
-}
-
-/** `drafts.meta.fix`'s new values, read defensively off jsonb. */
-function metadataFixOf(meta: Record<string, unknown>): { title: string | null; description: string | null } | null {
-  const fix = meta.fix;
-  if (typeof fix !== "object" || fix === null) return null;
-  const record = fix as Record<string, unknown>;
-  const title = typeof record.title === "string" && record.title !== "" ? record.title : null;
-  const description =
-    typeof record.description === "string" && record.description !== "" ? record.description : null;
-  return title === null && description === null ? null : { title, description };
 }
 
 /** An existing page's last path segment, how a destination looks it up; `null` for a site root. */
@@ -304,24 +283,12 @@ function slugOfUrl(url: string): string | null {
   return segments.length === 0 ? null : (segments[segments.length - 1] ?? null);
 }
 
-/** The site's domain and language for the made-with note; unreadable, no note. */
-async function siteOf(row: DraftPageRow): Promise<Pick<RenderedPage, "site">> {
-  const domain = row.sites?.domain ?? null;
-  if (domain === null || domain.trim() === "") return {};
-  try {
-    const { siteLocale } = await import("@/lib/locale/site");
-    return { site: { domain, language: (await siteLocale(row.site_id)).language } };
-  } catch {
-    return {};
-  }
-}
-
 /** What the adapter is handed: the page's facts, no rendering and no sentence. A Write target publishes at its proposed
  *  slug, an Improve target changes the page it named (§7); a fix's `target_ref` is a barrier, not a page to rewrite. */
 async function renderedPage(draftId: string): Promise<RenderedPage | null> {
   const { data, error } = await publishDb()
     .from<DraftPageRow>("drafts")
-    .select("site_id, title, body_md, attribution, meta, sites(domain), opportunities(family, type, proposed_slug, target_ref)")
+    .select("site_id, title, body_md, meta, opportunities(family, proposed_slug, target_ref)")
     .eq("id", draftId)
     .single();
   if (error !== null || data === null) return null;
@@ -331,17 +298,7 @@ async function renderedPage(draftId: string): Promise<RenderedPage | null> {
     title: data.title,
     bodyMd: data.body_md ?? "",
     meta: data.meta ?? {},
-    byline: data.attribution ?? null,
-    ...(await siteOf(data)),
   };
-
-  // SPEC §9: a `fix_page` updates only the named page's metadata; nothing recorded to change, nothing to deliver.
-  if (opportunity?.type === "fix_page") {
-    const updateOf = opportunity.target_ref;
-    const metadataOnly = metadataFixOf(page.meta);
-    if (typeof updateOf !== "string" || updateOf.length === 0 || metadataOnly === null) return null;
-    return { ...page, bodyMd: "", slug: slugOfUrl(updateOf) ?? "", updateOf, metadataOnly };
-  }
 
   // A fact's correction is a new version of the live page it names, whatever its topic's family (SPEC §7).
   const corrects = (page.meta as { correction?: { at?: unknown } }).correction?.at;
@@ -356,26 +313,6 @@ async function renderedPage(draftId: string): Promise<RenderedPage | null> {
   const slug = opportunity?.proposed_slug;
   if (typeof slug !== "string" || slug.length === 0) return null;
   return { ...page, slug };
-}
-
-/** The delivery, with the credential plaintext only inside `withConfig`, which returns the callback's value, never the
- *  config. No destination row means an empty config, as hosted gets. */
-async function delivered(
-  adapter: DestinationAdapter,
-  page: RenderedPage,
-  destinationId: string,
-  idempotencyKey: string
-): Promise<DeliveryResult> {
-  if (destinationId === "") return adapter.deliver(page, {}, idempotencyKey);
-  try {
-    return await withConfig(destinationId, (cfg: Record<string, unknown>) =>
-      adapter.deliver(page, cfg, idempotencyKey)
-    );
-  } catch (cause) {
-    // No credential is ordinary (hosted has none): the adapter gets an empty config and judges for itself.
-    if (cause instanceof NoConfigError) return adapter.deliver(page, {}, idempotencyKey);
-    throw cause;
-  }
 }
 
 /** The delivery, bounded; the caller turns a rejection into retryable `timeout`. The timer is cleared either way. */

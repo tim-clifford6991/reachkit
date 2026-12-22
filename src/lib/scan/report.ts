@@ -8,7 +8,7 @@
 // `coherence` is a member of the blob, not of `MarketSet`.
 // Old versions are upgraded here, since `readStoredReport` is the blob's one reader; each upgrade writes frozen literals, never a moving helper.
 import { measuredLocale, type Country, type Locale } from "@/lib/locale/locales";
-import { AI_READER_AGENTS, TIMING } from "@/lib/config/constants";
+import { AI_READER_AGENTS, TIMING, type PROMPT_ENGINES } from "@/lib/config/constants";
 import type { RobotsPolicy } from "@/lib/egress/types";
 import type { SiteIssuesSection } from "@/lib/site-issues/types";
 import type { CoherenceVerdict } from "@/lib/market/coherence/check";
@@ -283,8 +283,7 @@ export function stillReading(report: Pick<StoredReport, "finishingReads">, now: 
 
 export const localeOfReport: (report: Pick<StoredReport, "locale">) => Locale = measuredLocale;
 
-/** The two engines a tracked prompt is asked on. */
-export const PROMPT_ENGINES = ["ai_mode", "chatgpt"] as const;
+/** The engines a tracked prompt is asked on. */
 export type PromptEngine = (typeof PROMPT_ENGINES)[number];
 
 /** One answer to one tracked prompt as read: whether it named or linked the site, which of its pages it cited and which rivals it named.

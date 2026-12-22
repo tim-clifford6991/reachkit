@@ -13,7 +13,7 @@ import { cache } from "react";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { DeepPassProgress, OnboardingStage } from "@/lib/scan/deep/progress";
 import type { PassEnd } from "@/lib/scan/deep/pass-end";
-import { isReservedFixtureAccount, requireSetUpAccount } from "../_session/account";
+import { requireSetUpAccount } from "../_session/account";
 import { readWeeks } from "./provider";
 
 export type OnboardingState =
@@ -75,8 +75,7 @@ function quietPanel(state: OnboardingState): boolean {
  * The release notice Overview states (issue 784): what the panel is not already
  * saying. Nothing while the pass runs, and nothing the panel shows. A market
  * too small is told in any week — a weekly pass can record it too, and its
- * sentence says Monday measures again, and so is a day the site's own facts
- * could not fill; the others speak of the *first*
+ * sentence says Monday measures again; the others speak of the *first*
  * measurement, so only in week zero.
  */
 export function overviewNotice(a: {
@@ -85,7 +84,7 @@ export function overviewNotice(a: {
   weekZero: boolean;
 }): CopyKey | null {
   if (!quietPanel(a.onboarding) || a.notice === null) return null;
-  if (a.weekZero || a.notice.key === "setup.release.market-too-small" || a.notice.key === "setup.release.own-facts") return a.notice.key;
+  if (a.weekZero || a.notice.key === "setup.release.market-too-small") return a.notice.key;
   return null;
 }
 
@@ -93,15 +92,13 @@ export function overviewNotice(a: {
  *  and Overview read the same answer. */
 export const readReleaseNotice = cache(async function readReleaseNotice(): Promise<{ readonly key: CopyKey } | null> {
   const account = await requireSetUpAccount();
-  if (isReservedFixtureAccount(account)) return null;
   // Imported at the call: the report reader reaches `@/lib/db`.
   const { releaseNotice } = await import("@/lib/scan/deep/notice");
-  return releaseNotice({ domain: account.domain, siteId: account.siteId });
+  return releaseNotice({ domain: account.domain });
 });
 
 export const readOnboarding = cache(async function readOnboarding(): Promise<OnboardingState> {
   const account = await requireSetUpAccount();
-  if (isReservedFixtureAccount(account)) return { kind: "none" };
 
   // Imported at the call: both reach `@/lib/db` (`provider.ts`'s reason).
   const { passProgressFor } = await import("@/lib/scan/deep/progress");

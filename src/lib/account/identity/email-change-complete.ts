@@ -9,26 +9,29 @@
 // By the time this runs Supabase has verified the link and moved
 // `auth.users.email` — it moves it on that token and on no other, which is
 // what keeps criterion 2's "the old address keeps working until that link
-// is used" (#468). Three things follow, in this order:
+// is used" (#468). Four things follow, in this order:
 //
 // 1. **The address is mirrored into `users.email` and the pending columns
 //    clear — in one statement.** Every mail ReachKit sends reads
 //    `users.email`, so the mirror is what makes "every mail goes to it"
 //    true.
-// 2. **Every other session ends** (BP-061 decision 4: "The likeliest reason
+// 2. **The Stripe customer takes the same address**, so invoices follow it.
+//    A refusal is logged and the change still stands.
+// 3. **Every other session ends** (BP-061 decision 4: "The likeliest reason
 //    to move an address is that the old one is no longer the customer's").
 //    `signOut(…, "others")` with the session this redemption just issued,
 //    so the customer who proved the address stays signed in and nobody
 //    else does. A sign-in link still live from before the move is spent the
 //    same way: one is minted and sent to nobody, which Supabase's
 //    one-token-per-type rule makes the end of the old one.
-// 3. **One `account` mail goes to the old address.** If it fails, the
+// 4. **One `account` mail goes to the old address.** If it fails, the
 //    change still stands and the failure is recorded loudly and carried
 //    back in the outcome — BP-061, verbatim: "reverting an address the
 //    customer has already proved would lock them out of the account they
 //    just moved."
 import { sendEmail } from "@/lib/mail/send";
 import { buildAddressMoved } from "@/lib/mail/templates/account";
+import { stripe } from "../stripe/client";
 import { identityAuth } from "./auth";
 import { deadLink, logLink, type RedeemedLink } from "./outcomes";
 import { identityStore, type IdentityAccountRow } from "./store";
@@ -59,6 +62,15 @@ export async function completeEmailChange(a: {
     // person has to reconcile it.
     logLink({ event: "email_change_mirror_failed", userId: account.id, purpose, outcome: "store" });
     return deadLink("unknown", { userId: account.id, purpose });
+  }
+
+  if (account.stripe_customer_id !== null) {
+    try {
+      await stripe().customers.update(account.stripe_customer_id, { email: newEmail }, { timeout: 10_000 });
+    } catch {
+      // Loud, because the portal offers no email: a person has to set it at Stripe.
+      logLink({ event: "email_change_stripe_not_updated", userId: account.id, purpose, outcome: "vendor" });
+    }
   }
 
   const ended = await identityAuth().signOutEverywhere(verified.accessToken, "others");

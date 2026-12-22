@@ -10,6 +10,7 @@ import type { BlogEngine, BlogRead, BlogReadKind } from "./classify";
 import { ladderOf, type Ladder } from "@/lib/measure/ladder";
 import { readingOf, type PageReading } from "@/lib/measure/page-reading";
 import { readPublications } from "@/lib/measure/publications";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { windowStartDay, type VisitWeek } from "./model";
 
 /** So the retention pin stays in weeks, as §6 states every window here. */
@@ -158,7 +159,7 @@ export async function readSearchVisitsWeekly(a: { siteId: string; now: Date }): 
   }));
   const today = Date.parse(utcDay(a.now));
   for (const row of data ?? []) {
-    const back = Math.floor((today - Date.parse(row.day)) / (DAYS_PER_WEEK * 86_400_000));
+    const back = Math.floor((today - Date.parse(row.day)) / (DAYS_PER_WEEK * DAY_MS));
     const week = back >= 0 ? weeks[BLOG_READS_RETENTION_W - 1 - back] : undefined;
     if (week !== undefined) week.visits += row.hits;
   }
@@ -172,15 +173,13 @@ export interface PageLadder {
   draftId: string | null;
   ladder: Ladder;
   reading: PageReading | null;
-  /** WordPress keeps no server logs, so the steps only they show are unread. */
-  wordpress: boolean;
 }
 
 /**
  * The ladder of every live page of one site, from its stored weekly
  * reading and the verified Googlebot hits counted on it; `null` where the
- * pages could not be read. A page ReachKit does not serve has no crawler
- * count, so its crawled step stands on the engines alone.
+ * pages could not be read. Where the hits could not be read, the
+ * crawled step stands on the engines alone.
  */
 export async function readLadders(siteId: string): Promise<readonly PageLadder[] | null> {
   const [pages, cells] = await Promise.all([readPublications(siteId), readCells(siteId)]);
@@ -192,9 +191,8 @@ export async function readLadders(siteId: string): Promise<readonly PageLadder[]
     return {
       publicationId: row.id,
       draftId: row.draft_id,
-      ladder: ladderOf(reading, row.destination === "hosted" && cells.error === null ? (hits.get(row.id) ?? 0) : null),
+      ladder: ladderOf(reading, cells.error === null ? (hits.get(row.id) ?? 0) : null),
       reading,
-      wordpress: row.destination === "wordpress",
     };
   });
 }

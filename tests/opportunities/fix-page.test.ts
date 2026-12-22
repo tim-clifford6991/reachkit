@@ -1,11 +1,10 @@
-// SPEC §9, issue #690 — a ReachKit-fixable technical issue becomes a Fix
-// opportunity for its page, is ready
-// only where the destination can update that page, and drops once a week's
+// SPEC §9, issue #690 — a failed page check becomes a Fix
+// opportunity for its page, is never ready, and drops once a week's
 // scan shows it fixed.
 import "./env";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fixCandidates } from "../../src/lib/opportunities/derive/fix";
-import { assessFixPages, fixPageReadiness } from "../../src/lib/opportunities/fix-page";
+import { assessFixPages } from "../../src/lib/opportunities/fix-page";
 import { eligible, type ReadinessContext } from "../../src/lib/opportunities/readiness";
 import { readOpportunity, setOpportunityStore } from "../../src/lib/opportunities/store";
 import { persist } from "../../src/lib/opportunities/derive/persist";
@@ -18,10 +17,9 @@ import { AT, SITE_ID, defaultReport } from "./fixtures";
 const PRICING = "https://example.com/pricing";
 const ABOUT = "https://example.com/about";
 const HOSTED = "https://blog.example.com/guide";
-const WORDPRESS = { kind: "wordpress", host: "example.com" } as const;
 
 function ran(check: SiteIssue["check"], pages: string[]): SiteIssue {
-  return { check, ran: true, count: pages.length, over: 3, unit: "pages", severity: "worth_fixing", doer: "reachkit_rewrites", pages };
+  return { check, ran: true, count: pages.length, over: 3, unit: "pages", severity: "worth_fixing", doer: "free_fix", pages };
 }
 
 function section(over: { titles?: string[]; descriptions?: string[]; checked?: string[] | null } = {}): SiteIssuesSection {
@@ -62,22 +60,7 @@ describe("derivation — one Fix opportunity per affected page", () => {
   });
 });
 
-describe("readiness — only where the destination can make the update", () => {
-  it("a title or description fix on the WordPress site's own host, at a page with a slug, is ready", () => {
-    expect(fixPageReadiness({ pageUrl: PRICING, issues: ["page_titles", "meta_descriptions"] }, WORDPRESS)).toBeNull();
-    expect(fixPageReadiness({ pageUrl: "https://www.example.com/pricing", issues: ["page_titles"] }, WORDPRESS)).toBeNull();
-  });
-
-  it("anything else is not ready, and says the destination cannot address it", () => {
-    for (const [fix, delivery] of [
-      [{ pageUrl: PRICING, issues: ["page_titles"] }, { kind: "none" }],
-      [{ pageUrl: "https://shop.other.com/pricing", issues: ["page_titles"] }, WORDPRESS],
-      [{ pageUrl: "https://example.com/", issues: ["page_titles"] }, WORDPRESS],
-      [{ pageUrl: PRICING, issues: ["structured_data"] }, WORDPRESS],
-    ] as const) {
-      expect(fixPageReadiness(fix, delivery), fix.pageUrl).toBe("destination_cannot_address");
-    }
-  });
+describe("readiness", () => {
   it("fit ranks a new page: an unscored or fit-1 one is ready, and only one the business does not sell is low fit", () => {
     const ctx = { now: new Date(AT), canUpdate: () => true, coveredBy: () => null } as unknown as ReadinessContext;
     const row = (businessFit: number | null) => ({ family: "write", businessFit, targetRef: PRICING, evidence: { family: "write", fitFact: "x" } }) as unknown as Opportunity;
@@ -91,12 +74,12 @@ describe("assessment — readiness recorded, and a fixed page drops", () => {
     await persist({ candidates: candidates.filter((c) => c.type === "fix_page") });
   }
 
-  it("records ready or not ready on each open fix", async () => {
+  it("no open fix is ready", async () => {
     await derived(defaultReport({ blockedAgents: [], siteIssues: section({ titles: [PRICING, HOSTED] }) }));
-    await assessFixPages(SITE_ID, { report: null, delivery: WORDPRESS });
+    await assessFixPages(SITE_ID, { report: null });
     const rows = state.rows.map(readOpportunity).map((o) => [o.targetRef, o.ready, o.unreadyReason]);
     expect(rows).toEqual([
-      [PRICING, true, null],
+      [PRICING, false, "destination_cannot_address"],
       [HOSTED, false, "destination_cannot_address"],
     ]);
   });
@@ -104,7 +87,7 @@ describe("assessment — readiness recorded, and a fixed page drops", () => {
   it("a week that checked the page and found it passing marks the fix done; a page it did not check stays open", async () => {
     await derived(defaultReport({ blockedAgents: [], siteIssues: section({ titles: [PRICING, ABOUT] }) }));
     const nextWeek = defaultReport({ blockedAgents: [], siteIssues: section({ titles: [], checked: [PRICING] }) });
-    const { done } = await assessFixPages(SITE_ID, { report: nextWeek, delivery: WORDPRESS });
+    const { done } = await assessFixPages(SITE_ID, { report: nextWeek });
     expect(done).toBe(1);
     expect(state.rows.map((r) => [r.target_ref, r.status])).toEqual([
       [PRICING, "done"],

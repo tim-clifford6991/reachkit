@@ -28,6 +28,7 @@ import type { Language } from "@/lib/locale/locales";
 import type { HardRule, RuleFailure } from "../rules/types";
 import { languagePack } from "@/lib/locale/language";
 import { GENERIC_TOKENS } from "@/lib/market/questions/select";
+import { escapeRegExp } from "@/lib/regexp";
 import { topicWords } from "../rules/gaps";
 import { urlKey } from "../links/select";
 import type { Template } from "../templates";
@@ -114,12 +115,11 @@ const NOTE_SENTENCES_MAX = 5;
 
 const collapse = (text: string): string => text.replace(/\s+/g, " ").trim();
 const wordsOf = (markdownFragment: string): string => collapse(renderOf(markdownFragment));
-const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** The numeral standing alone — not the "12" inside "120" or "1.25", and
  *  not the "2" glued into "B2B" (issue 1507). */
 function numeralRe(raw: string): RegExp {
-  return new RegExp(`(?<![\\p{L}\\d.,])${escaped(raw)}(?![\\p{L}\\d])`, "u");
+  return new RegExp(`(?<![\\p{L}\\d.,])${escapeRegExp(raw)}(?![\\p{L}\\d])`, "u");
 }
 
 interface Edit { from: number; to: number; text: string }
@@ -167,7 +167,7 @@ function sourceOf(raw: string, words: string, sources: RepairInputs["sources"]):
   // A price in its currency is specific alone: "€29 a month" is what "Lite €29 /month" states.
   for (const each of [needle, /^[$€£]/.test(raw) ? raw : null]) {
     // On number boundaries, so "4 of" is never read off "14 of".
-    const states = each === null ? null : new RegExp(`(?<![\\p{L}\\d.,])${escaped(each.toLowerCase())}(?![\\p{L}\\d])`, "u");
+    const states = each === null ? null : new RegExp(`(?<![\\p{L}\\d.,])${escapeRegExp(each.toLowerCase())}(?![\\p{L}\\d])`, "u");
     const url = states === null ? undefined : sources.find((source) => states.test(collapse(source.text).toLowerCase()))?.url;
     if (url !== undefined) return url;
   }

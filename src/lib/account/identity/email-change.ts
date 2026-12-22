@@ -32,8 +32,8 @@
 // `invalid` one. So there are three, and the third says what is true.
 //
 // **The card never returns an invoice address** (REQ-076 c2, restated by
-// REQ-077 c1): invoices and receipts go to the address held in the billing
-// portal and are changed there. This module holds no billing import at all,
+// REQ-077 c1): invoices and receipts go to the account's own address, which
+// `email-change-complete.ts` writes to Stripe. This module holds no billing import at all,
 // which is what makes that structural — `local/no-billing-internal-import`
 // would fail the build if one appeared.
 import { z } from "zod";

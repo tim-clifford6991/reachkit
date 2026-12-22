@@ -21,19 +21,19 @@ export async function writeTestDraft(a: { siteId: string; publishDate: string; k
   const testing: Step = (name, body) => a.step(name, async () => { const own = { cents }; return { value: await scope.run(own, body), cents: own.cents }; }).then((done) => ((cents = done.cents), done.value));
   const ran = !(await isTestSite(a.siteId)) ? { outcome: "not_a_test_site", draftId: null } : (await a.step("ceiling", () => dayRefused(a.siteId, a.now, RUN_MAX_C.write))) ? { outcome: "spend_ceiling", draftId: null } : await write(a, testing);
   const { recordOpsEvent } = await import("@/lib/ops/events");
-  await a.step("record", () => recordOpsEvent("draft_test", JSON.stringify({ key: a.key, publishDate: a.publishDate, ...ran, cents }), a.publishDate, a.siteId).then(() => null));
+  await a.step("record", () => recordOpsEvent("draft_test", { key: a.key, publishDate: a.publishDate, ...ran, cents }, a.publishDate, a.siteId).then(() => null));
   return ran;
 }
 
 async function write(a: { siteId: string; publishDate: string; now: Date }, testing: Step): Promise<{ outcome: string; draftId: string | null; step?: string }> {
   const { decideDayPage, generateDayPage } = await import(".");
   const { askDayResearch, COLLECT } = await import("./research-queue");
-  const day = { siteId: a.siteId, publishDate: a.publishDate, now: a.now, since: a.now };
+  const day = { siteId: a.siteId, publishDate: a.publishDate, now: a.now };
   // As the date's run does, the week is titled first, so the page's own searches exist before its research is asked.
   await testing("titles", async () => (await import("@/lib/scan/weekly/titles")).titleWeek(a.siteId));
   const decided = await testing("select", () => decideDayPage(day));
   if (!decided.ok) return { outcome: decided.because, draftId: null };
-  const research = { siteId: a.siteId, opportunityId: decided.opportunityId, now: a.now, since: a.now };
+  const research = { ...day, opportunityId: decided.opportunityId };
   let left = await testing("research-post", () => askDayResearch({ ...research, waitMs: COLLECT.askMs }));
   for (let round = 1; left > 0 && round <= COLLECT.rounds; round++) left = await testing(`research-collect-${round}`, () => askDayResearch({ ...research, waitMs: COLLECT.stepMs }));
   if (left > 0) return { outcome: "research_pending", draftId: null };

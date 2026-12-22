@@ -25,10 +25,9 @@ import { runStages } from "./pass/sequence";
 import { offeredCard } from "@/lib/mail/leads/writer";
 import { composeReport, score } from "./pass/compose";
 import { proofStore, provenForPass } from "@/lib/market/footprint";
+import { DAY_MS } from "./weekly/week";
 export { TIER_PARAMETERS } from "./pass/tier";
 export { claimOnboardingPass } from "./pass/row";
-
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 // ── runScan ─────────────────────────────────────────────────────────────
 
@@ -39,12 +38,12 @@ export interface RunScanArgs {
   /** A site's first weekly pass (`passParameters` names its differences): setup's, and each *Measure again*. */
   first?: boolean;
   /** The row this pass writes to, where the caller claimed one: the weekly `(site_id, week_start)` row is the once-a-week guarantee,
-   *  so the report goes into it rather than a second row. Absent, a paid pass generates its own id. */
+   *  so the report goes into it rather than a second row. A free pass always names its row. Absent, a paid pass generates its own id. */
   scanId?: string;
   /** A market correction re-measures inside the scan it corrects: same
    *  spend ceiling, no second allowance consumed. */
   correctionOf?: string;
-  /** The report this pass re-measures one part of, and which part. It spends no second allowance: the retried row's `cost_cents` becomes
+  /** The report this pass re-measures one part of, and which part. The retried row's `cost_cents` becomes
    *  `priorCents`, so the 12¢ free cap covers every retry. It changes no question: the market is read back (`resumeMarket`). */
   retryOf?: { scanId: string; part: RetryPart };
   /** The category the founder confirmed (`sites.category`, or a correction's): the market's seed ahead of the inferred one, its words joining
@@ -52,8 +51,6 @@ export interface RunScanArgs {
   category?: string;
   /** The site's stored country and language from setup: every vendor read is made in it. Absent, the pass reads it from the address and home page. */
   locale?: Locale;
-  /** The deep and weekly passes re-check the site's market before seeding and measure the one that stands (needs `siteId`); a founder's category stands. */
-  concludesMarket?: boolean;
   /** The founder's *Measure again now* also asks the tracked buyer prompts, so no founder waits for Monday to see a mention rate. */
   asksTrackedPrompts?: boolean;
   /** "Missing values omit the row, never repeat last week": the start of this pass's period (a weekly pass's site-local Monday).
@@ -62,15 +59,11 @@ export interface RunScanArgs {
   /** Called as each stage is entered: `stages.ts`'s bus is in-process only, so a reader in another process (the onboarding progress screen)
    *  needs this durable write. Awaited, so stages are never reported out of order; a throw would stop the pass, so the caller swallows its own failures. */
   onStage?: (stage: StageName) => void | Promise<void>;
-  /** Called once the report is stored, with a `CostContext` on the pass's own money (`spendOnStoredReport`): §6.3 puts opportunity typing
-   *  inside the pass's budget, so the hook's spend is added to the row's `cost_cents`. After the store, since `opportunities.scan_id` references the row.
-   *  Awaited but never stops the pass: a throw is logged, and zero proposals is legal, never faked. */
-  afterReport?: (a: { report: StoredReport; cost: CostContext }) => Promise<void>;
   /** The report of a pass the vendor refused for credit is stored `failed`, in the one write, so no reader ever sees it measured. */
   failsWhenFundsRefused?: true;
 }
 
-export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status: ScanStatus; fundsRefused?: true; supplyFailed?: true }> {
+export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status: ScanStatus; fundsRefused?: true }> {
   const parameters = passParameters(a.tier, a.first === true);
   // A first pass keeps the stored `deep` label on its row, report and reads, so new rows and stored ones read alike.
   const tier: Tier = a.first === true ? "deep" : a.tier;
@@ -90,8 +83,8 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
   // A correction never went through admission, so there is no claimed row to adopt: the correction seam claims it.
   if (parameters.adoptsClaim && a.correctionOf === undefined && a.retryOf === undefined) {
     const claimed = await adoptClaimedRow({
-      domain,
       tier,
+      ...(a.scanId === undefined ? {} : { scanId: a.scanId }),
       ...(a.siteId === undefined ? {} : { siteId: a.siteId }),
     });
     if (claimed === null) {
@@ -174,11 +167,10 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
           ...(a.onStage === undefined ? {} : { onStage: a.onStage }),
           ...(a.category === undefined ? {} : { category: a.category }),
           ...(storedLocale === null ? {} : { locale: storedLocale }),
-          ...(a.concludesMarket === true ? { concludesMarket: true } : {}),
           ...(a.asksTrackedPrompts === true ? { asksTrackedPrompts: true } : {}),
           ...(a.measuredSince === undefined
             ? {}
-            : { sinceDays: Math.max(0, (startedAt.getTime() - a.measuredSince.getTime()) / MS_PER_DAY) }),
+            : { sinceDays: Math.max(0, (startedAt.getTime() - a.measuredSince.getTime()) / DAY_MS) }),
           ...(retry === undefined ? {} : { retry }),
         });
       } finally {
@@ -246,20 +238,6 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
     await advanceCorrectionState({ scanId: a.correctionOf, from: correctionBefore, to: correctionState });
   }
 
-  // 7. What the pass measured, turned into supply — the paid
-  //    passes' own step, supplied by their callers rather than decided
-  //    here (this file branches on no tier). A hook that throws does not
-  //    take the report down with it.
-  let supplyFailed = false;
-  if (a.afterReport !== undefined) {
-    try {
-      await spendOnStoredReport({ scanId, tier: a.tier, first: a.first === true, report: composed.report }, a.afterReport);
-    } catch (error) {
-      supplyFailed = true;
-      await reportSupplyFailed({ scanId, ...(a.siteId === undefined ? {} : { siteId: a.siteId }) }, error);
-    }
-  }
-
   logPass({
     scanId,
     tier,
@@ -279,17 +257,17 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
             : "pass_ended",
   });
 
-  // 8. The searches this pass left unread are finished in the background, sent after the report is stored since the job reads it.
+  // 7. The searches this pass left unread are finished in the background, sent after the report is stored since the job reads it.
   if (finishing !== null && stored.status !== "failed") await sendFinishingReads(scanId);
 
-  // 9. A paid pass that found too little market tells the owner at once where its parameters say `immediate`; `digest` waits for Monday.
+  // 8. A paid pass that found too little market tells the owner at once where its parameters say `immediate`; `digest` waits for Monday.
   // Imported at the call; `reportIncident` never throws.
   if (composed.marketTooSmall && a.siteId !== undefined && parameters.marketTooSmallAlert === "immediate") {
     const { reportIncident } = await import("@/lib/mail/ops");
     await reportIncident({ occasion: "market-too-small", scanId, tier });
   }
   // A pass the vendor refused for credit measured nothing it can stand on; its caller decides what that leaves.
-  return { ...stored, ...(spend.fundsRefused ? { fundsRefused: true as const } : {}), ...(supplyFailed ? { supplyFailed: true as const } : {}) };
+  return { ...stored, ...(spend.fundsRefused ? { fundsRefused: true as const } : {}) };
 }
 
 /** A pass whose supply step threw: an error line the runtime errors show, and one ops event the daily check reads. Never throws. */
@@ -318,10 +296,10 @@ async function sendFinishingReads(scanId: string): Promise<void> {
 /** The work a paid pass does with its stored report, on its own money: a context under the tier's cap opening on the row's `cost_cents`.
  *  The onboarding pass calls it as its own step and reads the report back; a row with none opens nothing. */
 export async function spendOnStoredReport(
-  a: { scanId: string; tier: PassTier; first?: boolean; report?: StoredReport },
+  a: { scanId: string; tier: PassTier; first?: boolean },
   body: (a: { report: StoredReport; cost: CostContext }) => Promise<void>
 ): Promise<void> {
-  const report = a.report ?? (await readScanReport(a.scanId));
+  const report = await readScanReport(a.scanId);
   if (report === null) return;
   const { cap, afterC } = passParameters(a.tier, a.first === true);
   await withStoredPassSpend({ scanId: a.scanId, cap, holdBackCents: afterC }, (cost) =>
@@ -356,14 +334,14 @@ function logPass(fields: {
 
 // ── The retry and correction seams ───────────────────────────────────────
 // Registered at module load, so a route's "scanning unavailable" means no pipeline is reachable. Each claims its row before answering,
-// since the report opens its stream on it, and starts the pass without awaiting. A correction claims under the visitor's network so it counts as a scan;
-// its `loadAsyncAiOverview: false` travels as `correctionOf`. A retry spends no second allowance: `priorCents` shares the 12¢ purse.
+// since the report opens its stream on it, and starts the pass without awaiting. Both claim under the visitor's network, so each counts as a scan and
+// loses to a running one. A correction's `loadAsyncAiOverview: false` travels as `correctionOf`; a retry's `priorCents` shares the 12¢ purse.
 registerRetryRunner(async (a) => {
   const parsed = parseDomain(a.domain);
   if (!parsed.ok) throw new Error(`retry: ${parsed.problem}`);
   const scanId = crypto.randomUUID();
-  const { claimed } = await claimPassRow({ scanId, domain: parsed.domain, tier: a.tier });
-  if (!claimed) throw new Error(`retry: the scan row ${scanId} already exists`);
+  const { claimed } = await claimPassRow({ scanId, domain: parsed.domain, tier: a.tier, network: a.network });
+  if (!claimed) return null;
   return {
     scanId,
     finished: runScan({

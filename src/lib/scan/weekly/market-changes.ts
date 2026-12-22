@@ -22,6 +22,7 @@ import { serpNews } from "@/lib/vendors/dataforseo";
 import type { NewsRow } from "@/lib/vendors/dataforseo/types";
 import { readScanReport } from "../report";
 import { claimMarketWeek, readMarketChanges, storeMarketChanges } from "./store";
+import { addDays } from "./week";
 
 /** Why a change in the market ranks lower: it reports no dated event, or names nothing new. */
 export type Weak = Extract<NewsVerdict, { weak: string }>["weak"];
@@ -101,7 +102,7 @@ export async function buyMarketChanges(
     return { changes, stories: said };
   };
   const today = a.today.toISOString().slice(0, 10);
-  const since = new Date(a.today.getTime() - MARKET_CHANGES.days * 86_400_000).toISOString().slice(0, 10);
+  const since = addDays(today, -MARKET_CHANGES.days);
   const inWindow = (day: string): boolean => day >= since && day <= today;
   const rows: (NewsRow & { query: string })[] = [];
   // At once, since each waits on the vendor following Google's links; a link it could not follow names no publisher and is skipped alone.
@@ -196,10 +197,10 @@ async function recordWeek(a: { scanId: string; siteId: string; weekStart: string
 /** Stores a read as the week's: its changes, each change the week already held still inside the window, and what became of each story. */
 export async function storeWeek(a: { scanId: string; siteId: string; weekStart: string; now: Date }, found: Awaited<ReturnType<typeof buyMarketChanges>>): Promise<number> {
   // A change seen in an earlier week keeps the week it was first seen.
-  const weeks = await readMarketChanges({ siteIds: [a.siteId], from: new Date(Date.parse(`${a.weekStart}T00:00:00Z`) - 5 * 7 * 86_400_000).toISOString().slice(0, 10) });
+  const weeks = await readMarketChanges({ siteIds: [a.siteId], from: addDays(a.weekStart, -5 * 7) });
   const stored = (week?: string) => weeks.filter((held) => week === undefined || held.weekStart === week).flatMap((held) => held.changes as Partial<MarketChange>[])
     .filter((change): change is MarketChange => Array.isArray(change.words) && typeof change.firstSeen === "string" && typeof change.reportedOn === "string");
-  const earlier = stored(), day = a.now.toISOString().slice(0, 10), since = new Date(a.now.getTime() - MARKET_CHANGES.days * 86_400_000).toISOString().slice(0, 10);
+  const earlier = stored(), day = a.now.toISOString().slice(0, 10), since = addDays(day, -MARKET_CHANGES.days);
   const changes: MarketChange[] = found.changes.map((change) => {
     const before = earlier.find((held) => sameTopic(new Set(held.words), new Set(change.words)));
     return { ...change, firstSeen: before?.firstSeen ?? day, lastSeen: day };
@@ -207,6 +208,6 @@ export async function storeWeek(a: { scanId: string; siteId: string; weekStart: 
   // A re-run adds to the week: each change it already holds inside the window stays, though the news no longer carries it.
   const kept = stored(a.weekStart).filter((held) => held.reportedOn >= since && !changes.some((change) => sameTopic(new Set(change.words), new Set(held.words))));
   await storeMarketChanges({ siteId: a.siteId, weekStart: a.weekStart, changes: [...changes, ...kept] });
-  await replaceOpsEvent(MARKET_PASS, a.siteId, a.scanId, JSON.stringify({ stories: found.stories }));
+  await replaceOpsEvent(MARKET_PASS, a.siteId, a.scanId, { stories: found.stories });
   return changes.length + kept.length;
 }

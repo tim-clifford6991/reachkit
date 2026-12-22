@@ -5,9 +5,7 @@
 // stoppable subset of `MAIL_KINDS` rather than hand-written."
 //
 // `assembleSettings` is pure: facts in, model out. The reading of those facts
-// is `provider.ts`'s, and today it reads a fixture — issue #18 builds this
-// screen on fixture data behind the typed provider, exactly as issue #9 built
-// the shell. Keeping the assembly pure is what lets every criterion be
+// is `provider.ts`'s. Keeping the assembly pure is what lets every criterion be
 // decided by a test with no database at all.
 //
 // The model carries a value for each of the fourteen `SETTABLE` keys and
@@ -15,8 +13,7 @@
 // derived number and no billing figure at all: REQ-097 keeps the next
 // invoice, the card and the invoice history off every ReachKit surface
 // (`billing.ts` records the owner's ruling on which of §4.7's four things
-// survive it), and `content.pages` is a count of the customer's own
-// published pages, which is not a billing value and not a measurement.
+// survive it).
 //
 // **`vetoHours` is read, never corrected.** WO-179 step 5: the rule — a whole
 // multiple of 24 in [0, 168] — belongs to the publishing settings writer
@@ -41,7 +38,7 @@ import type { ACCOUNT_NOTE_KEYS } from "@/lib/account/identity/notes";
 import type { PublishingMode } from "../_shell/model";
 import { formatDate, formatDateTime, formatDayDate } from "../_shell/format";
 import type { BillingSummary, PlanState } from "./billing";
-import { founderDates } from "@/lib/config/constants";
+import { OFFER_CHECKIN_DAYS } from "@/lib/config/constants";
 import type { PlanPrice } from "@/lib/account/billing";
 import { euros } from "@/lib/account/offer/launch";
 import { notificationRows, type NotificationRow, type NotifyKind } from "./notifications";
@@ -50,27 +47,25 @@ import { notificationRows, type NotificationRow, type NotifyKind } from "./notif
  *  `DestinationView`, not a narrower copy of it** (#48).
  *
  *  This screen carried three fields of its own until the registry landed
- *  (an id, a kind and a health), and with them it could render neither the
- *  one written line a broken destination owes the customer nor the action
- *  that is not ordinary Reconnect. A screen-shaped copy of an engine's
+ *  (an id, a kind and a health), and with them it could not render the
+ *  one written line a broken destination owes the customer. A screen-shaped copy of an engine's
  *  read model is how a surface ends up unable to say what the engine
  *  knows, so there is one shape and the screen reads it.
  *
- *  `health` is a **state** and never an error (ADR-086): `expired` carries
- *  an action and the queue holds — it is not a failure the screen
+ *  `health` is a **state** and never an error (ADR-086): under `expired`
+ *  the queue holds — it is not a failure the screen
  *  apologises for. */
 export type {
-  DestinationAction,
   DestinationHealth,
   DestinationKind,
   DestinationView,
   HealthReason,
 } from "@/lib/publish/types";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 
 /** A destination as this screen renders it: the registry's view, plus the
  *  record a hosted destination still waiting for DNS asks the customer to
- *  create (#754). `null` on every other destination — a live host, a
- *  WordPress site, or a row with no host of its own has no record to show. */
+ *  create (#754). `null` on a row with no host of its own. */
 export type SettingsDestination = DestinationView & { dns: DnsRecord | null };
 
 export interface PublishingSettings {
@@ -199,8 +194,6 @@ export interface SettingsModel {
   doNotClaim: readonly string[];
   notifications: readonly NotificationRow[];
   account: AccountCardView;
-  /** §4.7's "pages count" — how many of the customer's pages are published. */
-  content: { pages: number };
   unread: readonly SettingsRead[];
 }
 
@@ -232,8 +225,7 @@ export interface AccountCardView {
   noteKeys: typeof ACCOUNT_NOTE_KEYS;
 }
 
-/** Everything Settings reads, before it is a model. One shape, so a fixture
- *  and the three queries that replace it answer the same question. */
+/** Everything Settings reads, before it is a model. */
 export interface SettingsFacts {
   /**
    * The instant this screen is being read at.
@@ -248,10 +240,6 @@ export interface SettingsFacts {
    * the model read it again for the second, so a render that straddled the
    * boundary between them would have stated two different weeks on one
    * card.
-   *
-   * The reserved fixture account passes a fixed instant, the same way
-   * `FIXTURE_BILLING.paidThrough` is fixed and for the same reason — a
-   * fixture that moves makes the layout sweep non-deterministic.
    */
   now: Date;
   /** `sites` (§10). */
@@ -303,14 +291,12 @@ export interface SettingsFacts {
    *  `accountCard()`'s `noteKeys`, carried through untouched. */
   noteKeys: typeof ACCOUNT_NOTE_KEYS;
   notifyPrefs: Partial<Record<NotifyKind, boolean>>;
-  /** `publications` (§10) — the customer's live pages. */
-  publishedPages: number;
   /** The strict reads that failed; their fields hold no value, so a panel that states one draws its error line instead. */
   unread?: readonly SettingsRead[];
 }
 
 /** The reads with no honest degraded arm, named so a panel can say which ones it states. */
-export type SettingsRead = "answers" | "measured" | "publishing" | "publishingOn" | "site" | "notify" | "pages" | "card" | "destinations";
+export type SettingsRead = "answers" | "measured" | "publishing" | "publishingOn" | "site" | "notify" | "card" | "destinations";
 
 /** The model when every read a panel states landed; else it throws, and the panel's boundary draws its error. */
 export function readsLanded(settings: SettingsModel, ...reads: readonly SettingsRead[]): SettingsModel {
@@ -367,7 +353,7 @@ function savedChange(facts: SettingsFacts): MarketChange | null {
 
 /** The one CNAME a hosted address is reached by, live or still waiting: `recordForHost`'s, never composed twice. */
 function dnsFor(view: DestinationView, cnameTarget: string): DnsRecord | null {
-  if (view.kind !== "hosted" || view.hostname === null) return null;
+  if (view.hostname === null) return null;
   return recordForHost({ hostname: view.hostname, siteEdge: cnameTarget });
 }
 
@@ -396,7 +382,7 @@ export function billingSummaryOf(billing: BillingFacts, timeZone: string, now: D
   const place = live ? (billing.founder?.place ?? null) : null;
   // Only the next check-in is drawn, and it stays until its own day has ended in the account's zone.
   const day = (at: Date) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
-  const checkIn = place === null ? undefined : founderDates(place.takenAt).checkIns.find((at) => day(at) >= day(now));
+  const checkIn = place === null ? undefined : OFFER_CHECKIN_DAYS.map((days) => new Date(place.takenAt.getTime() + days * DAY_MS)).find((at) => day(at) >= day(now));
   return billing.readable
     ? {
         readable: true,
@@ -458,7 +444,6 @@ export function assembleSettings(facts: SettingsFacts): SettingsModel {
     doNotClaim: facts.doNotClaim,
     notifications: notificationRows(facts.notifyPrefs),
     account: accountCardOf(facts, facts.timeZone),
-    content: { pages: facts.publishedPages },
     unread: facts.unread ?? [],
   };
 }

@@ -11,7 +11,7 @@
 // caller supplies the value.
 //
 // **Extended:** nothing under `src/lib/account/lifecycle/**` reads
-// `made_live_by_us` or `live_url` to decide anything. This module takes no
+// `live_url` to decide anything. This module takes no
 // liveness branch of its own and reports what the adapter returned; the
 // `live_url != null` substitution is the one that over-classifies.
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -73,11 +73,8 @@ describe("REQ-079 c5 / REQ-074 c3 — nothing outside the customer's Settings to
 });
 
 describe("ADR-084 — this module takes no liveness branch of its own", () => {
-  it("nothing under src/lib/account/lifecycle/** reads made_live_by_us or live_url to decide anything", () => {
+  it("nothing under src/lib/account/lifecycle/** compares live_url to decide anything", () => {
     for (const file of LIFECYCLE) {
-      expect(code(file), `${path.relative(ROOT, file)} reads made_live_by_us`).not.toContain(
-        "made_live_by_us"
-      );
       // `live_url` is carried into the still-live report, never compared:
       // no file here may test it against null.
       expect(code(file), `${path.relative(ROOT, file)} branches on live_url`).not.toMatch(

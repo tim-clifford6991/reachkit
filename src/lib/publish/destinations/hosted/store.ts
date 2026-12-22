@@ -1,7 +1,6 @@
 // BUILD §9 — everything the hosted edge reads, in one place. The edge answers strangers with no session, so it reads
 // through `publishDb()` and writes nothing: nothing under `src/app/(hosted)/` can advance the state machine.
-// Every column named is one the page, the sitemap or §9's record needs; `sites.user_id`, `destinations.config` and
-// every credential-adjacent column are absent by construction.
+// Every column named is one the page, the sitemap or §9's record needs; `sites.user_id` is absent by construction.
 // "Live" is one predicate, written once (`published_at` set, `unpublished_at` null), so the page, the sitemap and the
 // 410 cannot disagree.
 import { readRecordedFact, type RecordedFact } from "@/lib/generate/fact";
@@ -17,6 +16,7 @@ import { ADDRESS_COLUMNS, toAddressRow, type AddressJoin } from "./answer";
 import type { HostedOwnPages } from "./own-page";
 import { storedSiteName } from "@/lib/site-profile/site-name";
 import { pageTitle } from "@/lib/presentation/page-title";
+import { siteZone } from "@/lib/scan/weekly/week";
 import { datedAt, emptyToNull, readDescription, readHeading, readSectionHeading } from "./page-fields";
 import { mainSiteOf, type MainSite } from "@/lib/site-profile/main-site-row";
 
@@ -50,7 +50,7 @@ export interface PublishedPageRecord {
 export interface HostedPublisher {
   name: string;
   category: string | null;
-  timeZone: string | null;
+  timeZone: string;
 }
 
 /** §8's grounded fact from `drafts.grounded_fact` (hard rule 1) and nowhere else, marked in the body with its source.
@@ -213,7 +213,7 @@ function toListing(row: PublicationRow, host: string): HostedListing | null {
     publisher: {
       name: domain,
       category: emptyToNull(row.sites?.category ?? null),
-      timeZone: emptyToNull(row.sites?.timezone ?? null),
+      timeZone: siteZone(row.sites?.timezone),
     },
     byline: emptyToNull(draft.attribution ?? null),
     offering: draft.content_type === "offering",
@@ -497,8 +497,7 @@ export async function hostedAddressNow(a: {
  */
 export type AddressNow = (row: { destination: string | null; liveUrl: string }) => string;
 
-/** The re-addresser for a whole site: the host read once and applied, so thirty pages cost one query. The `hosted` test
- *  is inside: a WordPress address is the only one there is (SPEC §7). Falls back to the stored address, never a blank. */
+/** The re-addresser for a whole site: the host read once and applied, so thirty pages cost one query. Falls back to the stored address, never a blank. */
 export async function hostedAddressesNow(siteId: string): Promise<AddressNow> {
   const host = await hostedHostOfSite(siteId);
   return (row) => {

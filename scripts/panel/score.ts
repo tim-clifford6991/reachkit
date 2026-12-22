@@ -20,6 +20,7 @@ import { citedIndependent } from "@/lib/generate/pipeline/source-tier";
 import { urlKey } from "@/lib/generate/links/select";
 import { costCentsFor, tierBinding } from "@/lib/llm/tiers";
 import { inlineText, parseMarkdown } from "@/lib/publish/render/markdown";
+import { cents } from "../lib/money.mjs";
 import { appendSpend } from "../spend-log.mjs";
 
 /** One exported row: a site's draft and its first live publication's day in the site's own time zone. */
@@ -87,7 +88,7 @@ export function readable(row: ScoredRow, meta: Record<string, unknown>): boolean
   const business = { ...identityOfRows({ domain: row.domain, profile: row.profile ?? undefined, market: row.market, job: row.job ?? null, mainSite: mainSiteOf(row.main_site) }), domain: row.domain };
   const faq = readFaq(meta), place = servesOf(business);
   const record = { opportunityId: row.id, targetQuery: row.title ?? "", measuredOn: null, mode: "autopilot" as const, liveUrl: canonical };
-  const page: HostedPage = { publicationId: row.id, siteId: row.id, slug: row.id, title: row.title ?? "", heading: readHeading(meta), description: readDescription(meta), publisher: { name: row.domain, category: null, timeZone: null }, byline: null, offering: meta.contentType === "offering", publishedAt: at, firstPublishedAt: at, liveUrl: canonical, record, bodyMd: row.body_md, faq, grounded: null, made: null };
+  const page: HostedPage = { publicationId: row.id, siteId: row.id, slug: row.id, title: row.title ?? "", heading: readHeading(meta), description: readDescription(meta), publisher: { name: row.domain, category: null, timeZone: "UTC" }, byline: null, offering: meta.contentType === "offering", publishedAt: at, firstPublishedAt: at, liveUrl: canonical, record, bodyMd: row.body_md, faq, grounded: null, made: null };
   const resolved: Resolved = { page, canonical, others: [], business };
   const html = readingIn(() => renderToStaticMarkup(createElement(Fragment, null, createElement(ArticleHead, { resolved }), createElement(HostedArticle, { resolved }))));
   try {
@@ -220,7 +221,7 @@ export async function score(o: { file: string; capCents: number; judge: boolean;
   }
   say(`\n| group | pages | good | ${tallied.join(" | ")} |\n|${" --- |".repeat(tallied.length + 3)}`);
   for (const [key, group] of groups) say(`| ${key} | ${group.pages} | ${group.good} | ${group.yes.join(" | ")} |`);
-  say(`\n${verdicts.filter((v) => v === true).length} of ${rows.length} good. Judge spent ${ledger.spent.toFixed(2)}¢ of ${o.capCents}¢.`);
+  say(`\n${verdicts.filter((v) => v === true).length} of ${rows.length} good. Judge spent ${cents(ledger.spent)} of ${o.capCents}¢.`);
   const marks = o.marks !== null && existsSync(o.marks) ? readMarks(readFileSync(o.marks, "utf8")) : new Map<number, boolean>();
   if (marks.size === 0) {
     say("uncalibrated: no owner marks.");

@@ -47,20 +47,12 @@
 // are no longer made** (SPEC §7), so none of them publishes. 0¢.
 import { duePublishApprovals, duePublishRetries, publishApproved, retireUpdates, runDueChecks } from "@/jobs/engine";
 import { fanOut, settle } from "./fan-out";
+import { CRONS } from "./schedule";
 import type { JobDefinition, Outcome } from "./types";
-
-/** Hourly, on the hour — the same tick `draft/generate`, `weekly/refresh`
- *  and `lead/nurture` run on, and for the same reason: due-ness is decided
- *  per row inside the run, against the moment the row itself names, rather
- *  than by the schedule. An hour is coarser than the first backoff step
- *  (`PUBLISH_RETRY_BACKOFF_MIN[0]`, 5 minutes), so a retry waits at most
- *  one tick past its moment — which §9 permits: the schedule bounds how
- *  *soon* a retry may be made, never how late it may be. */
-export const PUBLISH_RETRY_TICK_CRON = "0 * * * *";
 
 export const publishRetry: JobDefinition = {
   id: "publish/retry",
-  trigger: { kind: "cron", cron: PUBLISH_RETRY_TICK_CRON },
+  trigger: { kind: "cron", cron: CRONS["publish/retry"] },
   idempotencyKey: [],
   async run(input): Promise<Outcome> {
     const { retired } = await retireUpdates(input.now);
@@ -75,13 +67,13 @@ export const publishRetry: JobDefinition = {
       await reportHold(page.draftId, "degraded" in result && result.degraded.startsWith("held:") ? result.degraded.slice("held:".length) : null);
       return result;
     });
-    // A live check whose run was lost is run here; its recorded outcome keeps it to one.
-    await runDueChecks(input.now);
+    // After the publishing, so a failed check never holds a page; its recorded outcome keeps it to one.
+    const checks = await runDueChecks(input.now);
     // An hour with nothing due is the ordinary case and is recorded as
     // such — never as a run, which would make the observability line say
     // work happened on every hour of every day.
-    if (due.length === 0) return retired > 0 ? { outcome: "ran", subjectId: null } : { outcome: "skipped", subjectId: null, reason: "not-due" };
-    return settle(results, null);
+    if (due.length + checks.length === 0) return retired > 0 ? { outcome: "ran", subjectId: null } : { outcome: "skipped", subjectId: null, reason: "not-due" };
+    return settle([...results, ...checks], null);
   },
 };
 

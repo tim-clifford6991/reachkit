@@ -7,10 +7,7 @@
 // Approve/Edit/Veto, and the 'what happens if you do nothing' info box)."
 //
 // `assembleDraft` is pure — facts in, model out. Reading the facts is
-// `provider.ts`'s, and today that is a fixture (this issue builds the draft
-// view on fixture data behind the typed provider; §8's generation (#43),
-// §7's opportunities (#40) and §9's publishing (#45, #46) supply the real
-// ones later). Keeping the assembly pure is what lets every REQ-045
+// `provider.ts`'s. Keeping the assembly pure is what lets every REQ-045
 // criterion be decided by a test with no database at all.
 //
 // **This module writes nothing and truncates nothing.** `bodyMd` is
@@ -29,7 +26,7 @@ import type { Label } from "@/lib/opportunities/verdicts/types";
 import type { TakeDownStanding } from "@/lib/publish/take-down/standing";
 import type { PageTarget } from "../../_shell/page-target";
 import type { PageType, PlanReason } from "@/lib/opportunities/types";
-import { weekStartFor } from "@/lib/scan/weekly/week";
+import { WEEK_MS, weekStartFor } from "@/lib/scan/weekly/week";
 import type { RecordedChecks } from "@/lib/generate/rules/types";
 import type { PublishingMode } from "../../_shell/model";
 import { STAGE_OF, type State } from "../../calendar/stages";
@@ -223,9 +220,6 @@ export function knownNeeds(handles: readonly string[]): PackNeed[] {
  */
 export interface PageAdds {
   readonly claims: readonly { readonly claim: string; readonly business: boolean }[];
-  /** The page is held for adding too little, and waits on a fact only the
-   *  founder has. */
-  readonly ask: boolean;
 }
 
 /**
@@ -354,14 +348,13 @@ export interface DraftView extends Required<Standing> {
 export interface LiveFacts {
   since: Date;
   url: string;
-  wordpress: boolean;
   reading: PageReading | null;
   label: Label | null;
   /** Its own 28-day visits (`null` where unread, never 0). */
-  visits: Visits | "wordpress" | null;
+  visits: Visits | null;
   /** What *Edit this page* does (R19): opens the editor on this version, or
    *  opens the version of this address already waiting; `null` draws no
-   *  button (a version being written or going out, the reserved account). */
+   *  button (a version being written or going out). */
   edit: LiveEdit;
 }
 
@@ -392,8 +385,7 @@ export interface Publisher {
   readonly addressRecorded: boolean;
 }
 
-/** Everything the draft view reads, before it is a model. One shape, so the
- *  fixture and a future query answer the same question. */
+/** Everything the draft view reads, before it is a model. */
 export interface DraftFacts extends Standing {
   draftId: string;
   title: string;
@@ -483,8 +475,6 @@ export function wordCount(bodyMd: string): number {
   const trimmed = bodyMd.trim();
   return trimmed === "" ? 0 : trimmed.split(/\s+/).length;
 }
-
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** The weekly scan after a page goes live is the first to read it in Google
  *  and AI answers: the site's Monday of the following week, as a noon-UTC

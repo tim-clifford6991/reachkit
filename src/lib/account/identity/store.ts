@@ -30,6 +30,7 @@ export interface IdentityAccountRow {
   readonly id: string;
   readonly email: string;
   readonly name: string | null;
+  readonly stripe_customer_id: string | null;
   readonly pending_email: string | null;
   /** Supabase's `hashed_token` for the pending change's link (#468) — the
    *  hash Supabase verifies, never a token of ours. Which link the change
@@ -75,11 +76,6 @@ export interface IdentityStore {
     userId: string,
     at: Date
   ): Promise<{ ok: true; stamped: boolean } | { ok: false }>;
-
-  /** SPEC §8 (#569): every successful redemption moves `users.last_seen_at`,
-   *  which is what the retention sequence's "idle 7 days" is measured from
-   *  and what ends an idle spell. */
-  stampSeen(userId: string, at: Date): Promise<{ ok: true } | { ok: false }>;
 
   /** The three pending columns and nothing else — `users.email` is not in
    *  this statement (REQ-077 c2). `conflict` is
@@ -154,7 +150,7 @@ function untyped(): MinimalClient {
 }
 
 const ACCOUNT_COLUMNS =
-  "id, email, name, pending_email, pending_email_token_hash, pending_email_sent_at, " +
+  "id, email, name, stripe_customer_id, pending_email, pending_email_token_hash, pending_email_sent_at, " +
   "first_signed_in_at, deleted_at";
 
 /** Postgres' unique-violation class. */
@@ -206,14 +202,6 @@ export function supabaseIdentityStore(): IdentityStore {
         .select("id");
       if (error) return { ok: false };
       return { ok: true, stamped: (data?.length ?? 0) > 0 };
-    },
-
-    async stampSeen(userId, at) {
-      const { error } = await untyped()
-        .from<IdentityAccountRow>("users")
-        .update({ last_seen_at: at.toISOString() })
-        .eq("id", userId);
-      return error ? { ok: false } : { ok: true };
     },
 
     async writePending(a) {

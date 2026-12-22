@@ -23,7 +23,7 @@ export interface CitedSource extends ClaimDates {
 export interface SourcesAs {
   language: Language;
   tag: string;
-  timeZone: string | null;
+  timeZone: string;
 }
 
 const SEPARATOR_RE = /\s*\|\s*|\s+[-–—·]\s+/;

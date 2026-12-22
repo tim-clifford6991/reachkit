@@ -130,8 +130,6 @@ describe("§9's idempotency key is a unique index, not a code path", () => {
     const draft = insertDraft();
     expect(claim(draft, "hosted")).toBe(false);
     expect(claim(draft, "hosted")).toBe(true);
-    // Another destination for the same page is a different attempt.
-    expect(claim(draft, "wordpress")).toBe(false);
   });
 
   it("no foreign key into or out of `publications` carries ON DELETE CASCADE", () => {
@@ -184,9 +182,8 @@ describe("the attempt's own columns", () => {
     expect(claim(draft, "dest-null-claimed-at", { claimed_at: "null" })).toBe(true);
   });
 
-  it("failure_reason and remote_id are nullable", () => {
+  it("failure_reason is nullable", () => {
     expect(columnOf("publications", "failure_reason")).toEqual(["text", "YES", "no default"]);
-    expect(columnOf("publications", "remote_id")).toEqual(["text", "YES", "no default"]);
   });
 
   it("every column a take-down and an unpublish name is one of the table's", async () => {
@@ -200,56 +197,6 @@ describe("the attempt's own columns", () => {
       "YES",
       "no default",
     ]);
-  });
-});
-
-describe("ADR-084 Decision 4 — made_live_by_us exists and defaults to false", () => {
-  it("it is boolean not null default false", () => {
-    expect(columnOf("publications", "made_live_by_us")).toEqual(["boolean", "NO", "false"]);
-  });
-
-  it("nothing constrains it to one value — the false arm is the one no production path writes today", () => {
-    const draft = insertDraft();
-    expect(claim(draft, "dest-live-true", { made_live_by_us: "true" })).toBe(false);
-    expect(claim(draft, "dest-live-false", { made_live_by_us: "false" })).toBe(false);
-  });
-});
-
-describe("REQ-060 c4 — seo_written is three-valued in the database (issue #156)", () => {
-  it("it is a text array, nullable, and has no default", () => {
-    // The default is the whole assertion. `not null default '{}'` would
-    // make every row that was never delivered — and every hosted row —
-    // indistinguishable from a delivery that found no SEO plugin, which
-    // puts criterion 4's line on pages it must never appear on.
-    expect(columnOf("publications", "seo_written")).toEqual(["ARRAY", "YES", "no default"]);
-  });
-
-  it("null, the empty array and a populated array are three storable values", () => {
-    const draft = insertDraft();
-    expect(claim(draft, "dest-seo-null", { seo_written: "null" })).toBe(false);
-    expect(claim(draft, "dest-seo-empty", { seo_written: "'{}'" })).toBe(false);
-    expect(claim(draft, "dest-seo-one", { seo_written: "'{yoast}'" })).toBe(false);
-  });
-
-  it("they read back as three distinct values, and the empty array is not null", () => {
-    const draft = insertDraft();
-    claim(draft, "dest-seo-read-null", { seo_written: "null" });
-    claim(draft, "dest-seo-read-empty", { seo_written: "'{}'" });
-    claim(draft, "dest-seo-read-one", { seo_written: "'{yoast,rankmath}'" });
-    const rows = psqlRows(
-      `select destination, coalesce(seo_written::text, 'NULL'), coalesce(array_length(seo_written, 1)::text, 'none') ` +
-        `from publications where destination like 'dest-seo-read-%' order by destination;`
-    );
-    expect(rows).toEqual([
-      ["dest-seo-read-empty", "{}", "none"],
-      ["dest-seo-read-null", "NULL", "none"],
-      ["dest-seo-read-one", "{yoast,rankmath}", "2"],
-    ]);
-  });
-
-  it("no constraint names the plugins — the closed list lives in the adapter, not in the schema", () => {
-    const draft = insertDraft();
-    expect(claim(draft, "dest-seo-unknown", { seo_written: "'{some_other_plugin}'" })).toBe(false);
   });
 });
 
@@ -271,13 +218,6 @@ describe("ADR-082 Decision 6 — unpublish_outcome records which of five things 
     expect(row).toEqual(["5"]);
     const draft = insertDraft();
     expect(claim(draft, "dest-sixth", { unpublish_outcome: "'tidied'" })).toBe(true);
-  });
-
-  it("named_for_removal is present, and it is the arm a narrowed constraint would quietly drop", () => {
-    // No production adapter can return it since 2026-09-01, so nothing else
-    // in the suite would notice its absence.
-    const draft = insertDraft();
-    expect(claim(draft, "dest-named", { unpublish_outcome: "'named_for_removal'" })).toBe(false);
   });
 });
 

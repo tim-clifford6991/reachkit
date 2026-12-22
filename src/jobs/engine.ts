@@ -1,12 +1,11 @@
 // src/jobs/engine.ts — BUILD §11. The seam between the job definitions and the engine: every function is the interface a job calls.
-// **Every engine behind them is built.** `EngineNotBuilt` and its `TODO(engine)` convention stay for the next one genuinely owed.
-// **Nothing here fakes work.** A stub throws rather than return a plausible empty list, so a job whose engine is missing fails visibly.
-// This module reaches no database and no vendor of its own: every body below is one call into a module that owns the rule, or a named refusal.
+// This module reaches no database and no vendor of its own: every body below is one call into a module that owns the rule.
 import { runFirstPass } from "@/lib/scan/weekly/first";
 import { sendSetupReminder, sitesDueSetupReminder as sitesDueSetupReminderRows } from "@/lib/mail/setup/reminders";
 import { TIMING, WEEK_RESEARCH } from "@/lib/config/constants";
 import { claimWeekly, dueSites, finishWeekly, measureWeekly, refreshWeeklyKnowledge, watchedSteps, type DueSite, type WeeklyOutcome } from "@/lib/scan/weekly";
 import type { OwedMail } from "@/lib/mail/weekly/owed";
+import { fanOut, type FanOutResult } from "./fan-out";
 import type { StepRunner } from "./types";
 
 /** A site and the zone its own clock runs in. Due-ness is computed from
@@ -20,26 +19,12 @@ export interface SiteClock {
  *  in a copy, and a **type** import, so it drags no database client onto this seam's graph. */
 import type { DailySelection } from "@/lib/publish/daily";
 import type { Actor } from "@/lib/publish/types";
-import type { DayPageOutcome } from "@/lib/generate";
+import type { DayPageOutcome, LeftPage } from "@/lib/generate";
 export type { DailySelection };
 
 /** What one call into the engine reports back. `degraded` names the step that ran out of budget, so a job can mark its
  *  subject degraded rather than throw (§6.5 — the spend ceiling outranks the verdict). */
 export type EngineResult = { readonly done: true; readonly instead?: string } | { readonly degraded: string };
-
-/** An engine a job calls that has not been written yet. No body here throws one today; it is kept and exported because
- *  `account/maintenance` catches it to skip an unbuilt obligation, and the next owed engine is written against it. */
-export class EngineNotBuilt extends Error {
-  readonly engine: string;
-  constructor(engine: string, fn: string) {
-    super(
-      `src/jobs/engine.ts: ${fn} is not built yet (${engine}). The job that ` +
-        "called it is a thin adapter and has nothing of its own to run."
-    );
-    this.name = "EngineNotBuilt";
-    this.engine = engine;
-  }
-}
 
 // ── The site list — BP-014, built (issue #173), gated on access (#201)
 //
@@ -279,7 +264,7 @@ export async function ownerDigestDue(): Promise<readonly string[]> {
   return due(new Date());
 }
 
-/** Sends the day's one owner digest with the week's section; one not accepted is a degradation, offered again next tick. */
+/** Sends the day's one owner digest with the week's section; one not accepted is a degradation, which its step retries. */
 export async function sendOwnerDigest(day: string): Promise<EngineResult> {
   const { sendOwnerDigest: send } = await import("@/lib/mail/ops/incident");
   const { marketWeekSection } = await import("@/lib/scan/weekly/market-digest");
@@ -289,7 +274,7 @@ export async function sendOwnerDigest(day: string): Promise<EngineResult> {
 
 // ── The re-score — issues 1433 and 1481, built.
 //
-// A `rescore_runs` row asks for one, or production's tick asks itself at a new
+// A `rescore_runs` row asks for one, or production's run asks itself at a new
 // derivation; `src/lib/scan/rescore-run.ts` answers it. Imported at the call: it reaches `@/lib/db`.
 
 import type { RescoreRequest } from "@/lib/scan/rescore-run";
@@ -335,13 +320,13 @@ export async function finishReads(a: { readonly scanId: string; readonly now: Da
 // passing page enters review in the same call (`publish/attempt/window.ts`); a telling that could not leave holds it there.
 
 /** The endings every topic would meet the same, so they end the attempt; any other ends its topic alone. */
-const ENDS_ATTEMPT = /^generate:(?:no_site|no_scan|no_own_facts|vendor_funds|research_pending)\b/;
+const ENDS_ATTEMPT = /^generate:(?:no_site|no_scan|vendor_funds|research_pending)\b/;
 
 /** SPEC §7 *Every day has a new page*: the date's topic, then the next spare, then the next ranked new topic, each in its own steps. */
 export async function generateDraft(a: {
   readonly siteId: string;
   readonly publishDate: string;
-  readonly now: Date; readonly clock?: Date; // spend is read since `now`, the date's due hour, on every delivery; review is entered at `clock`, the run's own time
+  readonly now: Date; readonly clock?: Date; // `now` is the date's due hour on every delivery; review is entered at `clock`, the run's own time
   /** The per-site run's durable steps, a topic's named by its turn. */
   readonly step?: StepRunner;
 }): Promise<EngineResult> {
@@ -355,9 +340,9 @@ export async function generateDraft(a: {
   const written = (): EngineResult => ({ done: true, ...(trail.length === 0 ? {} : { instead: `next:${told()[0]}` }) });
   // A day with no page ends with why, each topic tried, and whether a spend ceiling was reached.
   const ended = async (why: string, topic = ""): Promise<EngineResult> => ({ degraded: `${[why, ...told()].join(";")}${topic}${await step("ceiling", ceiling)}` });
-  for (let turn = 1; ; turn++) {
+  for (let turn = 1, rowless = 0; ; turn++) { // `rowless`: what this attempt's topics spent that left no row
     const named = (name: string) => (turn === 1 ? name : `${name}-${turn}`);
-    const day = { siteId: a.siteId, publishDate: a.publishDate, now: a.now, since: a.now, further: turn > 1 };
+    const day = { siteId: a.siteId, publishDate: a.publishDate, now: a.now, further: turn > 1 ? rowless : undefined };
     const decided = await step(named("select"), () => decideDayPage({ ...day, tried }));
     trail.push(...(decided.rested ?? []).map((id) => `${id}=step_failed:pack:rival_evidence`));
     if (!decided.ok) return decided.because === "already_drafted" ? written() : ended(`generate:${decided.because}`);
@@ -371,12 +356,14 @@ export async function generateDraft(a: {
     if (!outcome.ok && outcome.because === "already_drafted") return written();
     const reviewed = await step(named("review"), () => reviewWritten(outcome, { ...day, clock: a.clock }));
     if (!("degraded" in reviewed)) return written();
-    if (!reviewed.degraded.startsWith("generate:")) return reviewed;
+    const draftId = "draftId" in outcome ? outcome.draftId : null, stop = (why: string) => step(named("stop"), () => stopPage(draftId!, why, a.now));
+    // A passing page review refused is ended here, and the day with it: the next topic would meet the same.
+    if (!reviewed.degraded.startsWith("generate:")) return (draftId !== null && (await stop(reviewed.degraded)), reviewed);
     if (ENDS_ATTEMPT.test(reviewed.degraded)) return ended(reviewed.degraded, `;topic:${topic.opportunityId}`);
-    const why = reviewed.degraded.slice("generate:".length), draftId = !outcome.ok && "draftId" in outcome ? outcome.draftId : null;
-    tried.push(topic.opportunityId);
-    trail.push(`${topic.opportunityId}=${draftId === null ? why.replaceAll(",", "+") : `${await step(named("stop"), () => stopPage(draftId, why))};draft:${draftId}`}`);
-    if (!(await step(named("room"), async () => (await ceiling()) === "" && roomForTopic(a.siteId, a.now)))) return ended("generate:no_room");
+    const why = reviewed.degraded.slice("generate:".length);
+    tried.push(topic.opportunityId); rowless += "cents" in outcome ? (outcome.cents ?? 0) : 0;
+    trail.push(`${topic.opportunityId}=${draftId === null ? why.replaceAll(",", "+") : `${await stop(why)};draft:${draftId}`}`);
+    if (!(await step(named("room"), async () => (await ceiling()) === "" && roomForTopic(a.siteId, a.publishDate, rowless)))) return ended("generate:no_room");
   }
 }
 
@@ -388,27 +375,22 @@ export async function missedDays<T extends { readonly siteId: string; readonly p
   return missed(days);
 }
 
-/** Drafts in `generating` on these sites that no run is still writing: the customer's restart, or an interrupted run's row — one a site. */
-export async function restartedDrafts(
-  siteIds: readonly string[],
-  now: Date
-): Promise<readonly { readonly draftId: string; readonly siteId: string }[]> {
-  const { restartedDrafts: restarted } = await import("@/lib/generate");
-  return restarted(siteIds, now);
+/** The rows on these sites no run will finish: a write cut off, or one an earlier build left stopped. */
+export async function leftPages(siteIds: readonly string[], now: Date): Promise<readonly LeftPage[]> {
+  return (await import("@/lib/generate")).leftPages(siteIds, now);
 }
 
-/** The customer's Regenerate, carried out by the draft tick (#788): the page is written again for its own date, and a
- *  passing one enters review exactly as the evening's does. */
-export async function regenerateDraft(a: { readonly siteId: string; readonly draftId: string; readonly now: Date }): Promise<EngineResult> {
-  const { regenerateRestarted } = await import("@/lib/generate");
-  return reviewWritten(await regenerateRestarted({ siteId: a.siteId, draftId: a.draftId, now: a.now }), { now: a.now });
+/** Ends one of them at 0¢. */
+export async function stopLeftPage(page: LeftPage, now: Date): Promise<EngineResult> {
+  await (await import("@/lib/generate")).stopLeftPage(page, now);
+  return { done: true };
 }
 
-async function reviewWritten(outcome: DayPageOutcome, a: { now: Date; since?: Date; clock?: Date | undefined; further?: boolean }): Promise<EngineResult> {
+async function reviewWritten(outcome: DayPageOutcome, a: { now: Date; clock?: Date | undefined; further?: number | undefined }): Promise<EngineResult> {
   // A page its write step had no room to fix takes its one fix call here, in this step's own time, before review.
-  if (!outcome.ok && outcome.because === "fix_owed") return reviewWritten(await (await import("@/lib/generate/fix-step")).fixOwedPage({ draftId: outcome.draftId, now: a.now, since: a.since, further: a.further }), a);
+  if (!outcome.ok && outcome.because === "fix_owed") return reviewWritten(await (await import("@/lib/generate/fix-step")).fixOwedPage({ draftId: outcome.draftId, now: a.now, further: a.further }), a);
   // Issue 1536: a step names itself, and a short pack what it lacked, so the day's kept reason says which stage left it without a page.
-  if (!outcome.ok) return { degraded: outcome.because === "step_failed" || outcome.because === "no_own_facts" ? `generate:${outcome.because}:${outcome.step}` : `generate:${(outcome.because === "rules" ? outcome.stop : undefined) ?? outcome.because}` };
+  if (!outcome.ok) return { degraded: outcome.because === "step_failed" ? `generate:${outcome.because}:${outcome.step}` : `generate:${(outcome.because === "rules" ? outcome.stop : undefined) ?? outcome.because}` };
   const { enterReview } = await import("@/lib/publish/attempt/window");
   const entry = await enterReview({ draftId: outcome.draftId, at: a.clock ?? a.now });
   if (entry.kind === "not_entered") return { degraded: `review:${entry.reason}` };
@@ -418,12 +400,8 @@ async function reviewWritten(outcome: DayPageOutcome, a: { now: Date; since?: Da
 
 // ── Publishing — BP-015, built (issue #173)
 //
-// One call into `src/lib/publish/attempt/deliver.ts`, which owns the edge,
-// and one obligation the leaf cannot discharge itself, since `src/lib/**`
-// may not import `src/jobs/**`: asking for the +24h check. It is asked on
-// every delivery that has an address, the fact `verify_due_at` is written
-// from (BP-049). A lost send or run is caught by `runDueChecks` each hour,
-// and the recorded outcome keeps it to one check.
+// One call into `src/lib/publish/attempt/deliver.ts`, which owns the edge.
+// The delivery writes `verify_due_at`, which `runDueChecks` reads each hour.
 //
 // **Neither a hold nor a failure throws.** A held page is §9 working — the switch is off, a ceiling is reached, the
 // claim needs re-checking — and the page keeps its state and resumes in the order it was held. A failure has already
@@ -441,10 +419,6 @@ export async function publishApproved(a: { readonly draftId: string; readonly de
   if (outcome.kind === "taken") return { done: true, instead: "taken" };
   if (outcome.kind === "failed") return { degraded: `publish:${outcome.reason}` };
 
-  if (outcome.verifyDue) {
-    const { sendJobEvent } = await import("./client");
-    await sendJobEvent("publish/verify", { publicationId: outcome.publicationId });
-  }
   return { done: true };
 }
 
@@ -519,13 +493,10 @@ export async function retireUpdates(now: Date): Promise<{ readonly retired: numb
   }
 }
 
-/** Runs the three oldest checks 30 minutes past due, so an outage costs an hour, not another 24 h sleep; the margin
- *  leaves a run waking at its due moment unraced, and a failure here never stops the hour's publishing. */
-export async function runDueChecks(now: Date): Promise<void> {
+/** Runs every live check that is due; one that throws records nothing, so its row stays due for the next tick. */
+export async function runDueChecks(now: Date): Promise<readonly FanOutResult<EngineResult>[]> {
   const { dueNow } = await import("@/lib/publish/verify/due");
-  for (const publicationId of await dueNow(3, new Date(now.getTime() - 1_800_000)).catch(() => [])) {
-    await verifyLive({ publicationId }).catch((error: unknown) => console.log(JSON.stringify({ event: "verify_request_failed", error: error instanceof Error ? error.name : "unknown" })));
-  }
+  return fanOut(await dueNow(now), (publicationId) => verifyLive({ publicationId }));
 }
 
 export async function duePublishRetries(now: Date): Promise<readonly { readonly draftId: string; readonly destinationId: string }[]> {
@@ -668,7 +639,7 @@ export async function backstopProvision(paymentId: string): Promise<EngineResult
 }
 
 // ── Hosted pages — BUILD §13, §9 (issue #34)
-// Built. `src/lib/account/billing/**` owns the rules; the four wrappers
+// Built. `src/lib/account/billing/**` owns the rules; the two wrappers
 // here pass a clock in and map the result to an `EngineResult`. Imported
 // from the module's bare entry point and never from a file under it —
 // `eslint.config.mjs`'s `no-billing-internal-import` fence (ADR-050).
@@ -685,24 +656,8 @@ export async function sitesDueHostingEndNotice(): Promise<readonly string[]> {
 
 export async function noticeHostingEnd(siteId: string): Promise<EngineResult> {
   const { sendHostingEndNotice } = await import("@/lib/account/billing");
-  // The stop queue goes on excluding the site until a notice has actually gone (REQ-076 c11).
   const outcome = await sendHostingEndNotice(siteId);
   return outcome.sent ? { done: true } : mailResult("hosting-end", outcome.because);
-}
-
-export async function sitesDueHostingStop(): Promise<readonly string[]> {
-  const { sitesDueHostingStop: due } = await import("@/lib/account/billing");
-  return due(new Date());
-}
-
-export async function stopHosting(siteId: string): Promise<EngineResult> {
-  // Serving is computed from `sites.hosted_serving_ends_at` (BP-060; REQ-076 c10), never from a flag this could flip;
-  // both notices have been sent, or `sitesDueHostingStop` would not return the site.
-  // The one write is to the cache: the site's cached pages answer 410 from the next request, within one tick of the end.
-  const { invalidateHosted } = await import("@/lib/publish/destinations/hosted/cache");
-  invalidateHosted({ siteId });
-  console.log(JSON.stringify({ event: "hosting_stopped", siteId }));
-  return { done: true };
 }
 
 // ── Setup reminders — BP-033, built (issue #36) and wired here
@@ -723,8 +678,8 @@ export async function remindSetup(siteId: string): Promise<EngineResult> {
 
 // ── Retention / win-back — SPEC §8 (issue #569), built and wired here
 //
-// Two obligations on `account/maintenance`'s tick, one per retention mail
-// the tick owns (the third kind, the hosting-end notice, is the pair above).
+// Two obligations, one per retention mail: the cancellation on `account/maintenance`'s
+// tick, the win-back once a day on `account/daily` (the third kind, the hosting-end notice, is the pair above).
 // Every rule is `src/lib/mail/retention/`'s, imported at the call because it
 // reaches `@/lib/db`.
 
@@ -798,7 +753,7 @@ export async function refreshDestinationHealth(destinationId: string): Promise<E
 // ── Erasure — issue #52, built.
 //
 // Two calls into `src/lib/account/lifecycle/`, and no logic of their own.
-// Imported at the call, on the same footing as the hosting four above: the
+// Imported at the call, on the same footing as the hosting two above: the
 // module reaches `@/lib/db`, which parses the environment the moment it is
 // imported, and a static import here would put a database client in every
 // module graph this seam appears in.

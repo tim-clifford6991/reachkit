@@ -35,7 +35,7 @@ describe("#928 — a link candidate is vetted, published and this site's own", (
 
   it("a page nobody can open yet is never a candidate — ours or theirs", () => {
     const ourDraft = page({ ref: "d", source: "reachkit", live: false, url: null });
-    const theirDraft = page({ ref: "w", source: "wordpress", live: false, url: "https://acme.example/blog/x" });
+    const theirDraft = page({ ref: "w", source: "site", live: false, url: "https://acme.example/blog/x" });
     expect(knownLinkTargets([ourDraft, theirDraft], about)).toEqual([]);
   });
 

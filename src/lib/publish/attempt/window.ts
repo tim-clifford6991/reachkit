@@ -7,6 +7,7 @@
 // `publishDueAt` names the moment for one `publish/execute`, which re-enters through `dueApproval`; the tick is the backstop.
 import { VETO } from "@/lib/config/constants";
 import { isOwnerSite } from "@/lib/account/owner";
+import { addDays } from "@/lib/scan/weekly/week";
 import { outsideOf } from "../ceilings";
 import { publishDb, type PublishQuery } from "../db";
 import { keepsDate, publishDateAtOrAfter, reviewDeadline } from "../settings/clock";
@@ -26,8 +27,6 @@ export type ReviewEntry =
   /** In review with its window open; `told` is whether the draft-ready mail left, which holds nothing. */
   | { readonly kind: "entered"; readonly told: boolean }
   | { readonly kind: "not_entered"; readonly reason: "no_draft" | "not_generating" | "hard_rules" | "no_destination" | "moved" };
-
-const MS_PER_HOUR = 3_600_000;
 
 const OPENED_BY: Actor = { kind: "system", job: "draft/generate" };
 const CLOSED_BY: Actor = { kind: "system", job: "publish/execute" };
@@ -61,9 +60,8 @@ export async function enterReview(a: { draftId: string; at: Date; by?: Actor; wi
   // The edge has no guard; the battery's record is the condition.
   if (!draft.hardRulesPassed) return { kind: "not_entered", reason: "hard_rules" };
 
-  // The telling names the destination; with none there is nothing true to tell.
-  const destination = await liveDestination(draft.siteId);
-  if (destination === null) return { kind: "not_entered", reason: "no_destination" };
+  // With no destination there is nothing true to tell.
+  if ((await liveDestination(draft.siteId)) === null) return { kind: "not_entered", reason: "no_destination" };
 
   // The owner's own sites take 0 h from `OWNER_EMAILS`, never from a setting, so no customer can choose it.
   const hours = (await isOwnerSite(draft.siteId)) ? 0 : draft.governing.vetoHours > 0 ? draft.governing.vetoHours : VETO.defaultHours;
@@ -87,13 +85,13 @@ export async function enterReview(a: { draftId: string; at: Date; by?: Actor; wi
   const moved = await transition(a.draftId, "in_review", by, { at: a.at });
   if (!moved.ok) return { kind: "not_entered", reason: "moved" };
 
-  return { kind: "entered", told: draft.outside !== undefined || (await tell(a.draftId, destination.kind, a.at)) };
+  return { kind: "entered", told: draft.outside !== undefined || (await tell(a.draftId, a.at)) };
 }
 
 /** The draft-ready mail, once per pair; a failure keeps its reason and returns `false`, never a throw. */
-async function tell(draftId: string, destination: DestinationKind, at: Date): Promise<boolean> {
+async function tell(draftId: string, at: Date): Promise<boolean> {
   const { sendDraftReadyMail } = await import("@/lib/mail/draft-ready");
-  const outcome = await sendDraftReadyMail({ draftId, destination, at }).catch((error: unknown) => ({
+  const outcome = await sendDraftReadyMail({ draftId, at }).catch((error: unknown) => ({
     sent: false as const,
     reason: String(error),
   }));
@@ -109,22 +107,18 @@ async function keepUnsent(draftId: string, unsent: string, at: Date): Promise<vo
   if (error !== null) console.warn(JSON.stringify({ event: "draft_ready_unsent", draftId, reason: unsent }));
 }
 
-const MS_PER_DAY = 24 * MS_PER_HOUR;
 const UNIQUE_VIOLATION = "23505";
-
-const isoDate = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
 /** The row takes its publish day `from`, or the first later date no page of the site holds: an undated row (its date
  *  went to a replacement, SPEC §7 D26) or one whose date has gone by. A row at `from` or later keeps its date. */
 async function takeDate(draftId: string, from: string): Promise<void> {
-  const start = Date.parse(`${from}T00:00:00.000Z`);
-  const dayBefore = isoDate(start - MS_PER_DAY);
+  const dayBefore = addDays(from, -1);
   const undatedOrTooEarly = [
     (rows: PublishQuery<{ id: string }>) => rows.is("scheduled_for", null),
     (rows: PublishQuery<{ id: string }>) => rows.lte("scheduled_for", dayBefore),
   ];
   dates: for (let day = 0; day < 31; day++) {
-    const date = isoDate(start + day * MS_PER_DAY);
+    const date = addDays(from, day);
     for (const only of undatedOrTooEarly) {
       const taken = await only(
         publishDb().from<{ id: string }>("drafts").update({ scheduled_for: date }).eq("id", draftId)
@@ -177,7 +171,7 @@ async function approveIfDue(row: WaitingRow, now: Date): Promise<DueApproval | n
 
   // Window still open: the one moment a missed mail is worth retrying; a version outside the day's pages is never mailed.
   if (row.state === "in_review" && (row.veto_deadline === null || new Date(row.veto_deadline) > now)) {
-    if (outsideOf(row) === undefined) await tell(row.id, destination.kind, now);
+    if (outsideOf(row) === undefined) await tell(row.id, now);
     return null;
   }
 

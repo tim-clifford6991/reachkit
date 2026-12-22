@@ -406,9 +406,7 @@ const { destinationFor, APP_PATH } = await import(
 const { committedWeek, opportunityById, planFirstWeek, supplyDepth } = await import("../../src/lib/opportunities");
 const [{ SetupForm }, { setupWords }] = await Promise.all([import("../../src/app/(account)/setup/SetupForm"), import("../../src/app/(account)/setup/words")]);
 const { assembleSetup } = await import("../../src/app/(account)/setup/_setup/facts");
-const { FIXTURE_SETUP_FACTS } = await import(
-  "../../src/app/(account)/setup/_setup/fixture"
-);
+const { FIXTURE_SETUP_FACTS } = await import("../app/setup/facts");
 
 /** The three decisions, as the one submit carries them. */
 const THE_THREE_DECISIONS = {
@@ -698,34 +696,6 @@ describe("three decisions → deep pass → the first page already on the calend
     expect((await activeSites()).sites).toEqual([{ siteId: SITE_ID, timeZone: "Europe/Lisbon", publishTime: "09:00", vetoHours: 24 }]);
   });
 
-  it("step 3, WordPress — setup completes, and the row it leaves is one the card can connect", async () => {
-    const submitted = await submitTheThree({
-      destination: { kind: "wordpress", connectLater: true },
-    });
-    expect(submitted).toEqual({ status: 200, body: { ok: true, siteId: SITE_ID } });
-
-    // Setup finished: a deferred WordPress does not hold it up (c3).
-    expect(site.setup_completed_at).not.toBeNull();
-
-    const applied = db.rpcCalls.filter((call) => call.fn === "apply_setup_choice");
-    expect(applied).toHaveLength(1);
-    expect(applied[0]?.args).toMatchObject({ p_site_id: SITE_ID, p_kind: "wordpress" });
-
-    // And the state that row lands in is the one the card reads as "needs
-    // a first credential" — `connect`, not `reconnect`: this founder has
-    // never connected, and the control's word is the difference.
-    const { destinationView } = await import("../../src/lib/publish/destinations/view");
-    const view = destinationView({
-      id: "dest-wordpress",
-      kind: "wordpress",
-      health: "expired",
-      reason: "never_connected",
-      lastCheckedAt: new Date(),
-      heldPages: 0,
-    });
-    expect(view.action).toBe("connect");
-  });
-
   it("step 3 — the refusals §4.3 names, in the order the facts become knowable", async () => {
     // Access first: a founder without it is told that, not that their
     // domain is wrong.
@@ -848,15 +818,12 @@ describe("three decisions → deep pass → the first page already on the calend
       }
 
       // Issue 798: the derivation is a step of its own, after the pass's,
-      // and the typing it paid for is in the row's cost — every ledgered
-      // call, not only the stages'.
+      // and the typing it paid for is ledgered against the pass's row, which
+      // is what the database sums into the row's cost.
       expect(steps.filter((name) => !name.startsWith("first-week-"))).toEqual(["deep-pass", "knowledge-base", "opportunities", "voice", "first-draft", "onboarding-mail", "re-measure"]);
-      const spent = ledger().reduce((total, row) => total + row.costCents, 0);
-      const typingCents = ledger()
-        .filter((row) => row.source === "opportunity-typing")
-        .reduce((total, row) => total + row.costCents, 0);
-      expect(typingCents).toBeGreaterThan(0);
-      expect(Number(scanRows[0]!.cost_cents)).toBeCloseTo(spent, 6);
+      const typed = db.queries.filter((q) => q.table === "fetches" && q.verb === "insert" && q.values?.source === "opportunity-typing");
+      expect(typed.reduce((total, q) => total + Number(q.values?.cost_cents), 0)).toBeGreaterThan(0);
+      expect(new Set(typed.map((q) => q.values?.scan_id))).toEqual(new Set([scanRows[0]!.id]));
     },
     JOURNEY_TIMEOUT_MS
   );

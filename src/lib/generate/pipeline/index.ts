@@ -36,6 +36,7 @@
 //
 // **The hard rules bind what ReachKit generates, never what the customer
 // writes.** An edit the customer saves does not come through here.
+import { MAX_AUTOMATIC_ATTEMPTS } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import type { Tier } from "@/lib/llm/tiers";
 import type { Opportunity } from "@/lib/opportunities";
@@ -71,7 +72,6 @@ import { completeTables } from "./sources";
 import { withTable } from "./table";
 import { pickCased, titleRuleFor, unclaimedSuperlatives } from "./title";
 import { competitorOf, fixPage, writePage, type PageParts } from "./write";
-import { carriedMark } from "../interrupted";
 
 /** The stages a page can stop at without a rule failing. */
 export type PipelineStep =
@@ -88,7 +88,6 @@ const STOPS_BEFORE: ReadonlySet<PackNeed> = new Set<PackNeed>(["rival_evidence"]
 /** The state a row this function writes is left in. The edge into
  *  `in_review` — with the veto clock it starts — is the publishing engine's. */
 const GENERATING = "generating";
-/** ADR-070's two automatic attempts, the most `drafts.hard_rule_attempts` holds: a customer's rewrite is its own and adds none past it. */ const MOST_ATTEMPTS = 2;
 
 export type GenerateOutcome =
   /** `grounded` is `null` for a `fix_page` draft (#690): a metadata-only
@@ -229,13 +228,11 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     // Why the week committed the slot this page fills.
     ...(a.opportunity.planReason == null ? {} : { why: a.opportunity.planReason }),
     ...(priorRepairs.length === 0 ? {} : { repairs: priorRepairs }),
-    // A restart's first ask stays recorded through the rewrite itself.
-    ...carriedMark(existing?.meta),
   };
   /** The date's row, written or rewritten. `attribution` is the byline the
    *  caller read (SPEC §7, 2026-09-29), never what a model wrote. */
   const writeRow = async (fields: { title: string | null; body_md: string | null; meta: Record<string, unknown> }): Promise<string> => {
-    const row = { ...fields, grounded_fact: grounding === undefined ? null : recordedFactValue(grounding.fact), cost_cents: c.spentCents() };
+    const row = { ...fields, grounded_fact: grounding === undefined ? null : recordedFactValue(grounding.fact) };
     if (existing !== null) {
       await store.patchDraft(existing.id, row);
       return existing.id;
@@ -401,12 +398,11 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       // Written on every run — the empty array on a run that found nothing, because "the checks ran and passed"
       // and "no check has touched this row" are different facts (#424).
       rule_failures: recordedRulesValue(checked.outcome),
-      cost_cents: c.spentCents(),
       // The publishing engine's guard on `generating → in_review`, written
       // here and nowhere else. An unrun fit check leaves it false: "we could
       // not check" is not "it passed".
       hard_rules_passed: batteryCleared(checked.outcome),
-      ...(attempts === null ? {} : { hard_rule_attempts: Math.min(attempts, MOST_ATTEMPTS) }),
+      ...(attempts === null ? {} : { hard_rule_attempts: Math.min(attempts, MAX_AUTOMATIC_ATTEMPTS) }),
     });
   };
 
@@ -486,18 +482,12 @@ function recordedRepairs(meta: unknown): RepairRecord[] {
   return Array.isArray(value) ? (value as RepairRecord[]) : [];
 }
 
-/** A rewrite whose recorded passage left its page is rested before it buys anything: hard rule 1 cannot pass again. */
-export async function lostBeforeRewrite(row: DraftRow): Promise<number | null> {
-  const recorded = readRecordedFact(row.grounded_fact);
-  return recorded === null || (await recordedRead(row.site_id, recorded)) !== undefined ? null : (await lostFact(row.site_id, row)).attempt;
-}
-
 /** Hard rule 1 on a rewrite: the passage the row records is no longer on its page, and the trigger will not let the row
- *  stand on another. Recorded on that row and counted like any other, so the caller rests it where the customer sees why. */
+ *  stand on another. Recorded on that row and counted like any other, so the caller stops it with why. */
 async function lostFact(siteId: string, row: DraftRow): Promise<Extract<GenerateOutcome, { reason: "rules" }>> {
   const failed: RuleFailure[] = [{ rule: "grounding" }];
   const attempt = row.hard_rule_attempts + 1;
-  await generateStore().patchDraft(row.id, { rule_failures: failed, hard_rule_attempts: Math.min(attempt, MOST_ATTEMPTS), hard_rules_passed: false });
+  await generateStore().patchDraft(row.id, { rule_failures: failed, hard_rule_attempts: Math.min(attempt, MAX_AUTOMATIC_ATTEMPTS), hard_rules_passed: false });
   logRun({ siteId, draftId: row.id, outcome: "rules", failed: "grounding", attempt });
   return { ok: false, reason: "rules", draftId: row.id, failed, attempt, recovery: "rest" };
 }

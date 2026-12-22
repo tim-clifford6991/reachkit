@@ -241,7 +241,6 @@ async function measure(a: {
     tier: "weekly",
     first: true,
     ...(category === undefined ? {} : { category }),
-    concludesMarket: true,
     // A re-measure also asks the site's tracked buyer prompts, so the mention rate does not wait for Monday.
     ...(a.remeasure === true ? { asksTrackedPrompts: true } : {}),
     onStage: (stage) => recordStage(a.siteId, stage),

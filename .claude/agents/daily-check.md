@@ -31,7 +31,7 @@ For each one, report the evidence and PASS / FAIL / NO-DATA. NO-DATA is not a fa
 5. **Mails:** the mail and job tables show sends, or show none due; `job_error_mails` rows (each one is an incident).
 6. **Jobs:**
    - cadence is read from `job_runs` only: every cron job's row ran within its expected cadence, with `last_outcome` ok, ran or skipped;
-   - `job_days.invocations` counts calls to `/api/jobs`, one per step, never runs, so it is never compared with runs due. Print it as calls per tick (the calls whose `site_id` is null ÷ the ticks in the window; an idle `scan/rescore` reads about 4) and the per-site run calls apart. None of it is a WARN, except a job whose calls per tick more than double against the report 7 days earlier on a day with no deploy (item 7): that WARN names the job as a cost signal;
+   - `job_days.invocations` counts calls to `/api/jobs`, one per step, never runs, so it is never compared with runs due. Print it as calls per tick (the calls whose `site_id` is null ÷ the ticks in the window) and the per-site run calls apart. None of it is a WARN, except a job whose calls per tick more than double against the report 7 days earlier on a day with no deploy (item 7): that WARN names the job as a cost signal;
    - an event job (`trigger: { kind: "event" }` in `src/jobs/`) whose `last_run_at` is before the window is "idle since {date} (last: {outcome}, {error})", never FAIL on that past outcome; {error} is its latest `job_error_mails.error_name`, or "none recorded". One that ran inside the window is judged as a cron job is;
    - no `stale_alerted_at` in 24 h;
    - Vercel runtime errors in 24 h (`get_runtime_errors`).

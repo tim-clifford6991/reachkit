@@ -3,6 +3,7 @@ import { SMALL_WORDS, titleCase } from "title-case";
 import { languagePack } from "@/lib/locale/language";
 import { DEFAULT_LOCALE, isLanguage, type Language } from "@/lib/locale/locales";
 import { copy } from "@/lib/presentation/copy";
+import { ENGINE_LABEL } from "@/lib/presentation/engine-label";
 
 // The library keeps iPhone mid-title but capitalises it as a first word; a word cased this way is the brand's own.
 const OWN_CASE = /\p{Ll}\p{Lu}/u;
@@ -21,7 +22,7 @@ export function ownCasings(texts: readonly string[]): string[] {
 }
 
 // The engines the product measures, as it names them: their casing outranks any a title or a source carries.
-const ENGINES = ownCasings((["ai-answers.engine.chatgpt", "ai-answers.engine.ai-overview", "ai-answers.engine.ai-mode"] as const).map((key) => copy(key)));
+const ENGINES = ownCasings(Object.values(ENGINE_LABEL).map((key) => copy(key)));
 
 /** A title that opens as a yes-or-no question closes its first clause with the mark, which a colon after it gives way to. */
 function questionMarked(text: string, language: Language): string {

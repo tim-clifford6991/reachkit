@@ -32,16 +32,11 @@ import { dbAdmin } from "@/lib/db";
 import type { MeasuredText } from "@/lib/measure/text";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { copyIn } from "@/lib/presentation/copy/translated";
+import { ENGINE_LABEL } from "@/lib/presentation/engine-label";
 import { localeOfReport, readStoredReport, type StoredReport } from "@/lib/scan/report";
 
 /** The most rivals named, one sentence each — the ones cited most. */
 const MAX_RIVAL_FACTS = 3;
-
-const ENGINE_LABEL = {
-  ai_overview: "ai-answers.engine.ai-overview",
-  ai_mode: "ai-answers.engine.ai-mode",
-  chatgpt: "ai-answers.engine.chatgpt",
-} as const satisfies Record<string, CopyKey>;
 
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 

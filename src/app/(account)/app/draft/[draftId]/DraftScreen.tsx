@@ -44,14 +44,13 @@
 
 import type React from "react";
 import { useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
-import { AUTOSAVE_DEBOUNCE_MS, TIMING } from "@/lib/config/constants";
+import { AUTOSAVE_DEBOUNCE_MS } from "@/lib/config/constants";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { parseAsString, useQueryState } from "nuqs";
-import { useRefreshWhenMoved } from "@/app/_poll/useRefreshWhenMoved";
-import { useWritable } from "../../_shell/writable";
 import { fill } from "@/lib/presentation/copy/fill";
+import { useWritable } from "../../_shell/writable";
 import { ArrowLeft, Check, CircleCheck, LoaderCircle, Plus, RefreshCw, Search, TriangleAlert } from "lucide-react";
 import { formatCount, formatDate, formatTime } from "../../_shell/format";
 import { PageSkeleton } from "../../_shell/skeletons";
@@ -144,8 +143,10 @@ export function DraftScreen(p: {
   const { view } = p;
   const [editing, setEditing] = useState(false);
   const [, setTab] = useQueryState("tab", parseAsString.withOptions({ history: "replace", scroll: false }));
+  const writable = useWritable();
   /** The editor lives in the Page tab, so Edit opens it from whichever tab is showing. */
   const openEditor = (): void => {
+    if (!writable) return;
     setEditing(true);
     void setTab(null);
   };
@@ -196,13 +197,10 @@ export function DraftScreen(p: {
   /** Which command the pending press is, so only its button spins (issue
    *  1196). The pending state itself is the transition's. */
   const [pressed, setPressed] = useState<DraftCommand | null>(null);
-  const writable = useWritable();
 
   /** What each decision says once the machine has answered. */
   function decisionLine(command: DraftCommand): string {
-    if (command === "veto") return p.words["draft.answer.veto"];
-    if (command === "skip") return p.words["calendar.answer.skip"];
-    return p.words["calendar.answer.regenerate"];
+    return p.words[command === "veto" ? "draft.answer.veto" : "calendar.answer.skip"];
   }
 
   /** One press: show the state the command asks for, ask for it, and say
@@ -843,7 +841,6 @@ export function DraftScreen(p: {
 
       <div className={SHAPE.grid}>
         <header className={SHAPE.head} data-testid="draft-head">
-          {state === "generating" && writable ? <Rewriting draftId={view.draftId} line={p.words["draft.rewriting"]} /> : null}
           <h1 className="line-clamp-2 min-w-0 wrap-anywhere" title={view.shownTitle} data-testid="draft-title">
             {view.shownTitle}
           </h1>
@@ -899,20 +896,6 @@ export function DraftScreen(p: {
         </section>
       </div>
       {openVersion}
-    </div>
-  );
-}
-
-/** A page being written again is rewritten by the draft tick, not the press: the screen says so and asks the
- *  draft's state at the heartbeat, re-reading itself once it moves. Mounted only in that state and never where
- *  nothing may be written, so no other screen holds a router or a timer. */
-function Rewriting(p: { draftId: string; line: string }): React.JSX.Element {
-  const url = `/api/draft-state/${encodeURIComponent(p.draftId)}`;
-  useRefreshWhenMoved({ url, everyMs: TIMING.progressHeartbeatS * 1000, field: "state", waiting: "generating" });
-  return (
-    <div role="status" aria-live="polite" className="alert text-sm" data-testid="draft-rewriting">
-      <LoaderCircle size={20} strokeWidth={1.75} aria-hidden />
-      <span className="min-w-0 wrap-anywhere">{p.line}</span>
     </div>
   );
 }

@@ -2,8 +2,7 @@
 //
 // `BUILD.md` §11: "kill switch env var stops scan+generate+publish". The
 // scope is those ids and no others — a stop that also held
-// `publish/verify` would leave a published page unchecked, and a stop that
-// held `account/maintenance` would hold a purge, withhold a hosting notice
+// `account/maintenance` would hold a purge, withhold a hosting notice
 // and strand a paid customer waiting for a sign-in link. Widening this set
 // is the mutation `tests/jobs/kill-switch.test.ts` fails on.
 //
@@ -16,7 +15,8 @@ import type { JobId } from "./types";
  *  it is the same delivery `publish/execute` makes, occasioned by a clock
  *  rather than by an approval, and a stop that held one and not the other
  *  would stop publishing for a page a customer approved while letting one
- *  that failed go out. */
+ *  that failed go out. A live check waits with it: its row stays due, so the
+ *  first tick after the release runs it. */
 export const KILL_SWITCH_SCOPE = Object.freeze([
   // Issue 1440: it buys the searches a free scan left unread.
   "scan/finish-reads",

@@ -50,6 +50,7 @@
 // ReachKit ("ReachKit vs Ahrefs") is not given the `· ReachKit` suffix
 // again (issue 1512).
 import type { Metadata } from "next";
+import { isProduction } from "@/lib/config/now";
 import { copy } from "@/lib/presentation/copy";
 import { PUBLIC_ORIGIN, canonicalUrl } from "../_chrome/canonical";
 import type { PublicRouteSeo } from "./routes";
@@ -94,7 +95,7 @@ export function publicMetadata(a: {
   // restating it would publish the stop link into the document.
   // A deployment other than production never names itself the canonical copy.
   const canonical =
-    a.path.includes("{") || process.env.VERCEL_ENV !== "production" ? null : canonicalUrl(a.path);
+    a.path.includes("{") || !isProduction() ? null : canonicalUrl(a.path);
   return {
     metadataBase: metadataBase(),
     title,

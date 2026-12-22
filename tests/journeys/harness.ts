@@ -13,7 +13,6 @@
 // questions, and this file imports neither.
 import { vi } from "vitest";
 import type { FetchOutcome, RobotsPolicy } from "../../src/lib/egress/types";
-import type { JobDefinition, Outcome } from "../../src/jobs/types";
 import type { FakeDb, Row } from "../publish/harness";
 
 export const JOURNEY_TIMEOUT_MS = 60_000;
@@ -365,13 +364,10 @@ export async function installPassRpcs(db: FakeDb, destinationId: string): Promis
       id: destinationId,
       site_id: args.p_site_id,
       kind: args.p_kind,
-      config: null,
       health: "expired",
       health_reason: null,
       health_changed_at: new Date().toISOString(),
       last_checked_at: new Date().toISOString(),
-      publish_capable: null,
-      stamp_capable: null,
       hostname: args.p_hostname,
       hostname_state: args.p_hostname === null ? null : "pending_dns",
       hostname_checked_at: null,
@@ -429,7 +425,7 @@ export interface SentMail {
 
 /** Resend's transport, writing every mail into `inbox`. */
 export async function captureMail<T = SentMail>(inbox: T[]): Promise<void> {
-  const { __setVendorTransportForTesting } = await import("../../src/lib/mail/vendor/resend");
+  const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
   __setVendorTransportForTesting(async (payload: string) => {
     inbox.push(JSON.parse(payload) as T);
     return { status: 200, headers: {}, body: JSON.stringify({ id: `resend-${inbox.length}` }) };
@@ -472,34 +468,6 @@ export function collapseTimers(): void {
  *  timeout, and a timeout that fires at once is a delivery that timed out. */
 export function realTimers(): void {
   vi.stubGlobal("setTimeout", realSetTimeout);
-}
-
-export interface QueuedEvent {
-  name: string;
-  data: Record<string, unknown>;
-  at: Date | null;
-}
-
-/** Delivers every queued event of a name whose moment has come, through
- *  `runJob()`, recording each outcome in `runs`. */
-export function deliverer(a: {
-  queued: QueuedEvent[];
-  jobs: Readonly<Record<string, JobDefinition>>;
-  runs: { job: string; outcome: Outcome }[];
-}): (name: string, now: Date) => Promise<Outcome[]> {
-  return async (name, now) => {
-    const { runJob } = await import("../../src/jobs/run");
-    const job = a.jobs[name]!;
-    const out: Outcome[] = [];
-    for (;;) {
-      const next = a.queued.find((event) => event.name === name && (event.at === null || event.at <= now));
-      if (next === undefined) return out;
-      a.queued.splice(a.queued.indexOf(next), 1);
-      const result = await runJob(job, { data: next.data, now });
-      a.runs.push({ job: job.id, outcome: result });
-      out.push(result);
-    }
-  };
 }
 
 /** The founder's one setup submit, through `POST /api/setup`. */

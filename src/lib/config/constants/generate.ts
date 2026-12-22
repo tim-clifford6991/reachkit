@@ -9,6 +9,10 @@ export const PIPELINE = Object.freeze({
   fixBeforeMs: 165_000,
 } as const);
 
+/** The automatic attempts at one page, the most `drafts.hard_rule_attempts` holds: a write call that did not answer is
+ *  tried once more, and a customer's rewrite adds none past it. */
+export const MAX_AUTOMATIC_ATTEMPTS = 2;
+
 /** What a context pack carries at most (SPEC §7, D41 stage 2): the business
  *  passages handed to the writer, the site's published and planned pages
  *  (D36: at most 100), and a Q&A page's questions (D42: 5–8). A business
@@ -225,7 +229,8 @@ export const TITLE = Object.freeze({
     "revolutionary",
     "skyrocket",
   ],
-  engines: ["chatgpt", "perplexity", "claude", "gemini", "copilot", "google", "ai overview", "ai overviews", "ai mode"],
+  /** Named beside every one of `AI_ENGINES`. */
+  engines: ["google", "ai overviews"],
 } as const);                                                   // §7 · D51
 
 

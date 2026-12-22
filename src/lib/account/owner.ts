@@ -16,7 +16,7 @@ export async function isOwner(userId: string): Promise<boolean> {
 
 /** Whether the site's account is an owner's. */
 export async function isOwnerSite(siteId: string): Promise<boolean> {
-  const { data, error } = await dbAdmin().from("sites").select("user_id").eq("id", siteId).limit(1);
-  const userId = error === null ? data?.[0]?.user_id : undefined;
-  return userId !== undefined && (await isOwner(userId));
+  const { data, error } = await dbAdmin().from("sites").select("user_id, users!inner(email)").eq("id", siteId).limit(1);
+  const email = error === null ? data?.[0]?.users.email : undefined;
+  return email !== undefined && isOwnerEmail(email);
 }

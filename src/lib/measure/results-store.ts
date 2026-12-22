@@ -1,5 +1,6 @@
 // SPEC §4 *Overview's four tiles* — the reads the tiles and the Monday mail's results count over: the
 // weekly passes of the last nine weeks and every page ever published, and the site's Search Console property.
+import { ANSWER_RATE_WEEKS, TILE_WEEKS } from "@/lib/config/constants";
 import { failingChecks, parseHealth } from "@/lib/scan/health";
 import { resolvedRows } from "@/lib/market/rivals/domains";
 import { classifyReferences } from "@/lib/measure/drivers";
@@ -12,7 +13,8 @@ import type { SerpResult } from "@/lib/vendors/dataforseo/types";
 import type { PromptsSection } from "@/lib/scan/report";
 import { readWeekScans } from "@/lib/scan/weekly/store";
 import { weeksEndingAt } from "@/lib/scan/weekly/movement";
-import { AI_WINDOW_WEEKS, TILE_WEEKS, type GoogleConsole, type TilePage, type TilePass } from "./results";
+import { addDays } from "@/lib/scan/weekly/week";
+import type { GoogleConsole, TilePage, TilePass } from "./results";
 
 interface TileReads {
   questions: PlaceReport["questions"] | null;
@@ -69,8 +71,8 @@ function firstPageOf(questions: PassRow["questions"], serps: PassRow["serps"], d
   return [...out.values()].some((on) => on !== null) ? out : null;
 }
 
-export async function readTileRows(a: { siteId: string; domain: string; week: string }): Promise<{ passes: TilePass[]; pages: TilePage[]; gsc: GoogleConsole | null; hosted: boolean }> {
-  const since = new Date(Date.parse(`${a.week}T12:00:00Z`) - (TILE_WEEKS + AI_WINDOW_WEEKS) * 7 * 86_400_000).toISOString().slice(0, 10);
+export async function readTileRows(a: { siteId: string; domain: string; week: string }): Promise<{ passes: TilePass[]; pages: TilePage[]; gsc: GoogleConsole | null }> {
+  const since = addDays(a.week, -7 * (TILE_WEEKS + ANSWER_RATE_WEEKS));
   const [passes, pages, live] = await Promise.all([
     readPasses(a.siteId, a.week, since),
     readPublications(a.siteId),
@@ -78,8 +80,7 @@ export async function readTileRows(a: { siteId: string; domain: string; week: st
   ]);
   if (pages.error !== null || pages.data === null) throw new Error(`tiles: could not read the pages: ${pages.error?.message}`);
   if (live.error !== null || live.data === null) throw new Error(`tiles: could not read the destination: ${live.error?.message}`);
-  const hosted = live.data.find((row) => row.kind === "hosted");
-  const google = hosted?.search_verification?.google;
+  const google = live.data[0]?.search_verification?.google;
   const sitemapAt = google?.sitemapAt;
   return {
     passes: passes.map((row) => ({
@@ -109,7 +110,5 @@ export async function readTileRows(a: { siteId: string; domain: string; week: st
       onGoogle: onGoogleSince(readingOf(row.search_reading)),
     })),
     gsc: google === undefined ? null : { sitemapAt: typeof sitemapAt === "string" ? sitemapAt : null },
-    // No hosted destination: the pages are on WordPress, whose visits no request of ours sees.
-    hosted: hosted !== undefined,
   };
 }

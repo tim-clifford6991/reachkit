@@ -1,7 +1,9 @@
 // BUILD §6.5 — the ledger write — every vendor call recorded before it is answered.
 // One row for every call that reached the vendor, a parse failure included; this module writes the two figures it is given.
+import { isProduction } from "@/lib/config/now";
 import { dbAdmin } from "@/lib/db";
 import type { TextClient } from "@/lib/measure/text-store";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 
 /** One `fetches` row, declared here because the generated types do not hold
  *  the table. `payload` is `unknown`; each caller knows its own shape.
@@ -148,11 +150,11 @@ export async function nameDraftOnRows(rowIds: readonly string[], draftId: string
 
 /** How long an own or rendered page read keeps its html; past it the facts and text kept from it stand in. */
 export const PAGE_HTML_KEPT_DAYS = 30;
-// One tick's ceiling: reads listed, payload moved and time spent, so a tick stays small beside production traffic.
+// One batch's ceiling: reads listed, payload moved and time spent, so a batch stays small beside production traffic.
 const PRUNE_READS = 10;
 const PRUNE_BYTES = 4_000_000;
 const PRUNE_MS = 20_000;
-// After any failure the prune waits this long, so a struggling database is not asked again every tick.
+// After any failure the prune waits this long, so a struggling database is not asked again by the next batch.
 const PRUNE_BACKOFF_MS = 6 * 3_600_000;
 
 interface DueRead { id: string; scan_id: string; source: string; cache_key: string; stored_bytes: number; has_facts: boolean; has_text: boolean }
@@ -167,20 +169,20 @@ function ok<T>(result: { data: T | null; error: { message: string; code?: string
 /** Empties the html of page reads older than the window, the cutoff fixed for the UTC day, one payload at a time
  *  under a byte and time budget, once each read's facts and text are kept. Production only: dev shares the database,
  *  and a row derived by dev's code would outlive the html it came from. Any failure is one `ops_events` row and a
- *  6 h pause, never a retry. */
-export async function prunePageHtml(now: Date = new Date()): Promise<void> {
+ *  6 h pause, never a retry. True when it emptied something, so another batch may wait. */
+export async function prunePageHtml(now: Date = new Date()): Promise<boolean> {
   const factsVersion = process.env.RK_FACTS_VERSION;
   const textVersion = process.env.RK_TEXT_VERSION;
-  if (process.env.VERCEL_ENV !== "production" || !factsVersion || !textVersion) return;
+  if (!isProduction() || !factsVersion || !textVersion) return false;
   const started = Date.now();
   const client = dbAdmin() as unknown as PruneClient;
   try {
-    const recent = ok(await client.from<{ id: number }>("ops_events").select("id").eq("kind", "page_html_prune").gte("at", new Date(now.getTime() - PRUNE_BACKOFF_MS).toISOString()).limit(1));
-    if ((recent ?? []).length > 0) {
+    const recent = await (await import("@/lib/ops/events")).opsEvents("page_html_prune", { since: new Date(now.getTime() - PRUNE_BACKOFF_MS).toISOString() }, { limit: 1 });
+    if (recent.length > 0) {
       console.log(JSON.stringify({ event: "page_html_prune", outcome: "backoff" }));
-      return;
+      return false;
     }
-    const before = new Date(Date.parse(now.toISOString().slice(0, 10)) - PAGE_HTML_KEPT_DAYS * 86_400_000).toISOString();
+    const before = new Date(Date.parse(now.toISOString().slice(0, 10)) - PAGE_HTML_KEPT_DAYS * DAY_MS).toISOString();
     const due = ok(await client.rpc<DueRead[]>("fetches_html_due", { p_before: before, p_limit: PRUNE_READS })) ?? [];
     const [{ pageFactsOf }, { textRowOf }] = await Promise.all([import("@/lib/scan/page-facts"), import("@/lib/measure/text-store")]);
     const dealt: string[] = [];
@@ -206,10 +208,12 @@ export async function prunePageHtml(now: Date = new Date()): Promise<void> {
     }
     const pruned = dealt.length === 0 ? 0 : (ok(await client.rpc<number>("fetches_html_prune", { p_ids: dealt })) ?? 0);
     console.log(JSON.stringify({ event: "page_html_pruned", listed: due.length, derived, pruned, bytes, ms: Date.now() - started }));
+    return pruned > 0;
   } catch (error) {
     const { failureCode, recordOpsEvent } = await import("@/lib/ops/events");
     await recordOpsEvent("page_html_prune", "fetches", failureCode(error));
     console.warn(JSON.stringify({ event: "page_html_prune", outcome: "failed", message: error instanceof Error ? error.message : String(error) }));
+    return false;
   }
 }
 

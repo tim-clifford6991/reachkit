@@ -7,20 +7,18 @@
 import type React from "react";
 import Link from "next/link";
 import { Check, ChevronDown } from "lucide-react";
-import { WORDPRESS_CONNECT } from "@/lib/config/constants";
 import { copy } from "@/lib/presentation/copy";
 import { nameInZone } from "@/lib/publish/destinations/hosted/dns-guide";
 import { lineFor } from "@/lib/publish/destinations/view";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { CnameRecord, CopyValue } from "../../_destination/CnameRecord";
 import { copyValueWords } from "../../_destination/words";
 import { dayKeyOf } from "../calendar/dates";
-import { SETTINGS_TAB_HREF } from "../settings/tabs";
 import { CheckNow } from "./CheckNow";
 import { checkWords } from "./words";
 import type { AddressWaiting } from "./model";
 import type { WaitingPage } from "./waiting";
 
-const DAY_MS = 86_400_000;
 const QUIET = "text-sm text-base-content/70";
 /** A step's number tile; the last step's is the success check. */
 const MARKER = "grid size-7 shrink-0 place-items-center rounded-field text-sm font-extrabold tabular-nums";
@@ -58,7 +56,7 @@ function Step(p: { marker: React.ReactNode; tone: string; title: string; line: s
 function standingLine({ broken, reason }: AddressWaiting): string | null {
   if (broken) return null;
   const held = reason === "destination_rejected" || reason === "dns_elsewhere" || reason === "unreachable";
-  return copy(held ? lineFor({ kind: "hosted", hostnameState: "pending_dns" }, reason) : "settings.destination.check.wait");
+  return copy(held ? lineFor("pending_dns", reason) : "settings.destination.check.wait");
 }
 
 export function ConnectAddress(p: {
@@ -143,14 +141,6 @@ export function ConnectAddress(p: {
             <div className={`collapse-content flex flex-col gap-2 px-0 ${QUIET}`}>
               <h3 className="font-semibold text-base-content">{copy("setup.connect.steps.guide")}</h3>
               <CnameRecord record={record} send={false} {...(broken ? { state: null } : {})} words={words} />
-              {WORDPRESS_CONNECT ? (
-                <p>
-                  <span className="me-1">{copy("overview.connect.wordpress")}</span>
-                  <Link className="link link-primary" href={SETTINGS_TAB_HREF.pages}>
-                    {copy("overview.connect.wordpress.link")}
-                  </Link>
-                </p>
-              ) : null}
               <p>{copy("overview.connect.later")}</p>
             </div>
           </details>
@@ -163,7 +153,7 @@ export function ConnectAddress(p: {
 }
 
 /** The first page waiting to go live, and the line saying progress comes once one is, which a site once live is past. */
-export function ConnectWaiting(p: { page: WaitingPage | null; broken?: boolean }): React.JSX.Element {
+function ConnectWaiting(p: { page: WaitingPage | null; broken?: boolean }): React.JSX.Element {
   return (
     <>
       {p.page === null ? null : (

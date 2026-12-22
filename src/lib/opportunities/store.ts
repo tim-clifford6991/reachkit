@@ -26,10 +26,10 @@ import {
   type PageType,
   type PlanReason,
   type PlanWriteAs,
-  type TopicSource,
-  type UnreadyReason, type Winnability,
+  type TopicSource, type UnreadyReason, type Winnability,
 } from "./types";
 import { isSourceHost } from "@/lib/market/rivals/domains";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { topTenRowsOf, topTensOf } from "./cluster";
 import type { TopTenRead } from "./derive/top-ten-kind";
 import type { AskedBeside } from "./derive/topics";
@@ -169,7 +169,7 @@ export interface OpportunityStore {
   claimRecommit(siteId: string, date: string): Promise<boolean>;
   /** Whether the site's market footprint was recorded open (SPEC §7 `no_footprint`; absent: never), and its one record. */
   footprintOpened?(siteId: string): Promise<boolean>;
-  openFootprint?(siteId: string, row: string): Promise<void>;
+  openFootprint?(siteId: string, row: import("@/lib/market/footprint").FootprintRow): Promise<void>;
   /** Each row's research as the cache holds it, at 0¢; absent, none is read and the week keeps the ranking's order. */
   researchHeld?(siteId: string, rows: readonly OpportunityRow[], now: Date): Promise<ReadonlyMap<string, import("@/lib/generate/standard").ResearchRead | null>>;
   /** SPEC §5: the search the free page of the scan the site was bought from was written for; absent or `null`, none. */
@@ -260,14 +260,10 @@ export interface OpportunityStore {
    *  could not be read, which reads as "nothing is covered": an index that
    *  did not answer must never refuse a topic. */
   knownContentNear(a: { siteId: string; query: string }): Promise<readonly KnownPage[]>;
-  /** SPEC §7 (2026-09-20, #928): re-reads the three sources of known content
+  /** SPEC §7 (2026-09-20, #928): re-reads both sources of known content
    *  and writes what they say, before a pass derives. Never throws — a
    *  source that could not be read leaves its own rows as they were. */
-  refreshKnownContent(a: {
-    siteId: string;
-    domain: string;
-    inventory: readonly InventoryRow[];
-  }): Promise<void>;
+  refreshKnownContent(a: { siteId: string; inventory: readonly InventoryRow[] }): Promise<void>;
   /** The live pages ReachKit wrote for this site, each at its current version and marked with the customer's hold on it. */
   refreshPages(siteId: string): Promise<readonly OwnLivePage[]>;
   /** SPEC §6 (D60, issue 1288): the prompts the site tracks today, which a
@@ -587,7 +583,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
     },
 
     async askedBeside(siteId, days) {
-      const since = new Date(Date.now() - days * 86_400_000).toISOString();
+      const since = new Date(Date.now() - days * DAY_MS).toISOString();
       const { data, error } = await untyped()
         .from<{ cache_key: string; created_at: string; paa: unknown; related: unknown; listedPaa: unknown; listedRelated: unknown }>("fetches")
         // The two lists only, from a stored SERP object or the vendor's one-row list: the rest of the SERP never leaves the database.
@@ -771,7 +767,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
         await refreshKnownContentFor(a);
       } catch {
         // `refreshKnownContentFor` logs what it could not read; a pass does
-        // not fail because a customer's blog did not answer.
+        // not fail because of it.
       }
     },
 
@@ -811,7 +807,7 @@ export function opportunityStore(): OpportunityStore {
   return storeScope.getStore() ?? (store ??= supabaseOpportunityStore());
 }
 
-/** One opportunity by id: a restarted draft is written again for the one it was written for. */
+/** One opportunity by id. */
 export async function opportunityById(opportunityId: string): Promise<Opportunity | null> {
   const row = await opportunityStore().byId(opportunityId);
   return row === null ? null : readOpportunity(row);

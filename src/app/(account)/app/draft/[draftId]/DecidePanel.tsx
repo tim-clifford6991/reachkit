@@ -1,5 +1,5 @@
-// SPEC §7 — a page's rail: when the page goes live on its own, Edit and Stop (or, on a page the rules stopped, Edit,
-// Write it again, Skip; #1180), what Stop does, the page's day and the copy-out buttons. There is no Approve (owner
+// SPEC §7 — a page's rail: when the page goes live on its own, Edit and Stop (or, on a page that needs the customer,
+// Edit and Skip), what Stop does, the page's day and the copy-out buttons. There is no Approve (owner
 // 2026-10-08, issue 1337: autopilot only), and no control on it is a solid primary.
 //
 // Below `md` the controls and Stop's line are a bar at the foot (`SHAPE.foot`): one set of buttons at every width,
@@ -8,7 +8,7 @@
 "use client";
 
 import type React from "react";
-import { CircleCheck, CircleStop, Clock4, Pencil, RotateCcw } from "lucide-react";
+import { CircleCheck, CircleStop, Clock4, Pencil } from "lucide-react";
 import { fill } from "@/lib/presentation/copy/fill";
 import { formatDateTime, formatShortDay, formatTime, localDate } from "../../_shell/format";
 import { draftActionsFor, type DraftCommand } from "./actions";
@@ -157,7 +157,7 @@ export function DecidePanel(p: {
                     <Pencil size={14} strokeWidth={1.75} aria-hidden />
                     {p.words[action.key]}
                   </button>
-                ) : action.command === "veto" || action.command === "skip" ? (
+                ) : (
                   <button
                     key={action.key}
                     type="button"
@@ -171,22 +171,6 @@ export function DecidePanel(p: {
                       <span className="loading loading-spinner loading-xs" aria-hidden />
                     ) : (
                       <CircleStop size={14} strokeWidth={1.75} aria-hidden />
-                    )}
-                    {p.words[action.key]}
-                  </button>
-                ) : (
-                  <button
-                    key={action.key}
-                    type="button"
-                    className="btn btn-soft min-h-11"
-                    data-testid={`draft-action-${action.key}`}
-                    disabled={p.deciding}
-                    onClick={() => p.onCommand("regenerate")}
-                  >
-                    {p.pressed === "regenerate" ? (
-                      <span className="loading loading-spinner loading-xs" aria-hidden />
-                    ) : (
-                      <RotateCcw size={14} strokeWidth={1.75} aria-hidden />
                     )}
                     {p.words[action.key]}
                   </button>

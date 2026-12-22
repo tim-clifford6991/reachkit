@@ -27,7 +27,7 @@ const LINKS_A_RUN = 10;
 /** The characters of a section's opening the call reads. */
 const OPENING_CHARS = 240;
 
-const BY: Actor = { kind: "system", job: "draft/generate" };
+const BY: Actor = { kind: "system", job: "draft/links" };
 const SOURCES_RE = /^(?:sources|references|quellen)$/i;
 /** A line that is not prose: the sentence goes under it, never on it. */
 const MARKED_RE = /^(?:\s|#|[-*+>|]|\d+[.)]\s|:::|```)/;
@@ -144,13 +144,13 @@ async function addLink(a: { siteId: string; now: Date; row: Opportunity; scanId:
     if (judged.added.length > 0) return ended(`rules:${judged.added.join(",")}`);
     const links = [...(Array.isArray(meta.links) ? meta.links : []), { url: link.url, label: link.title, source: "known", why: { kind: "newer" } }];
     const draftId = await store.insertDraft({
-      site_id: a.siteId, opportunity_id: a.row.id, state: "generating", title: live.draft.title, body_md, grounded_fact: live.draft.grounded_fact, attribution: live.draft.attribution, scheduled_for: null, cost_cents: cost.spentCents(),
+      site_id: a.siteId, opportunity_id: a.row.id, state: "generating", title: live.draft.title, body_md, grounded_fact: live.draft.grounded_fact, attribution: live.draft.attribution, scheduled_for: null,
       meta: { ...meta, links, datedAs: typeof meta.datedAs === "string" ? meta.datedAs : live.publishedAt.toISOString(), checks: (checked.patch.meta as { checks?: unknown }).checks, correction: { at: url, from: live.draft.id, link: link.url } },
     });
     await cost.forDraft?.(draftId);
     await store.patchDraft(draftId, { claim_check: checked.patch.claim_check, rule_failures: checked.patch.rule_failures, hard_rules_passed: true });
     const { enterReview } = await import("@/lib/publish/attempt/window");
-    const entry = await enterReview({ draftId, at: a.now });
+    const entry = await enterReview({ draftId, at: a.now, by: BY });
     if (entry.kind !== "entered") {
       log(a.siteId, a.row, entry.reason);
       await transition(draftId, "needs_attention", BY, { at: a.now, reason: `step_failed:link_${entry.reason}` });

@@ -9,6 +9,7 @@ import { checkLinks, withoutGoneLinks, type AskAddress } from "@/lib/publish/lin
 import { holdsOf } from "@/lib/publish/take-down/standing";
 import type { Actor, State } from "@/lib/publish/types";
 import { readSiteProfile } from "@/lib/site-profile";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { waitingVersion } from "./edit-live";
 import { onSite, urlKey } from "./links/select";
 import { siteSets, versionAt0, type RecheckWorld } from "./recheck";
@@ -16,7 +17,6 @@ import { linksOf } from "./rules/text";
 import { generateStore } from "./store";
 
 const BY: Actor = { kind: "system", job: "draft/generate" };
-const DAY_MS = 86_400_000;
 /** The states a version copied from a live page waits in, so a second run finds the first's. */
 const WAITING: readonly State[] = ["generating", "in_review", "approved", "publishing", "failed"];
 
@@ -95,13 +95,12 @@ async function unlinkPage(a: { siteId: string; domain: string; url: string; now:
   const unlinked = removed.map((link) => link.url), { checked } = judged;
   const links = Array.isArray(meta.links) ? (meta.links as { url?: unknown }[]).filter((link) => !a.gone.has(urlKey(String(link.url)) ?? "")) : meta.links;
   const draftId = await store.insertDraft({
-    site_id: a.siteId, opportunity_id: live.draft.opportunity_id, state: "generating", title: live.draft.title, body_md, grounded_fact: live.draft.grounded_fact, attribution: live.draft.attribution, scheduled_for: null, cost_cents: 0,
+    site_id: a.siteId, opportunity_id: live.draft.opportunity_id, state: "generating", title: live.draft.title, body_md, grounded_fact: live.draft.grounded_fact, attribution: live.draft.attribution, scheduled_for: null,
     meta: { ...meta, links, datedAs: typeof meta.datedAs === "string" ? meta.datedAs : live.publishedAt.toISOString(), checks: (checked.patch.meta as { checks?: unknown }).checks, correction: { at: a.url, from: live.draft.id, unlinked } },
   });
   const { transition } = await import("@/lib/publish/machine");
-  // No edge leaves `generating` for `skipped`, so a version that cannot enter review passes through and ends at once.
   const ended = async (why: string): Promise<null> => {
-    if ((await transition(draftId, "needs_attention", BY, { at: a.now, reason: `step_failed:unlink_${why}` })).ok) await transition(draftId, "skipped", BY, { at: a.now, reason: `unlink_${why}` });
+    await transition(draftId, "skipped", BY, { at: a.now, reason: `step_failed:unlink_${why}` });
     return skip(why);
   };
   try {

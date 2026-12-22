@@ -17,7 +17,7 @@ import { STAGE_OF } from "@/app/(account)/app/calendar/stages";
 import {
   FIXTURE_CALENDAR_FACTS,
   FIXTURE_MONTH,
-} from "@/app/(account)/app/calendar/fixture";
+} from "./facts";
 
 const AT = new Date(Date.UTC(2026, 8, 14, 6, 0, 0));
 
@@ -43,7 +43,6 @@ function draft(day: string, state: DraftOnDay["state"]): DraftOnDay {
     liveUrl: state === "published" ? "https://content.example.com/p" : null,
     vetoDeadline: null,
     publishAt: null,
-    enteredReview: false,
     verification: { kind: "never", because: "no_live_address" } as const,
     unpublishOutcome: null,
     needsYou: null,

@@ -117,10 +117,10 @@ export default async function DraftPage(p: {
     body: fromStored("drafts.body", view.bodyMdGenerated),
   });
 
-  // Only the live arm draws the facts and a hosted page's AI reads, so only it starts their reads.
+  // Only the live arm draws the facts and the page's AI reads, so only it starts their reads.
   const live = view.takeDown !== null && view.live !== null;
   const facts = live ? <PageFacts /> : undefined;
-  const reads = live && view.live?.wordpress === false ? <AiReads /> : undefined;
+  const reads = live ? <AiReads /> : undefined;
   // The Sources tab reads the page as This Week's pane does; an unread body leaves the tab out.
   const row = bodies?.get(draftId);
   const sources = row === undefined ? null : sourcesOf(pageCitations(row), { live, goesLive: !live && view.doNothing.publishesAt !== null }, view.timeZone);

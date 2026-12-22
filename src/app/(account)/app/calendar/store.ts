@@ -1,7 +1,6 @@
 // BUILD §4.6, §7 — the calendar's facts, read from the opportunity engine.
 //
-// The other half of `provider.ts`: what `readMonth` assembles from when the
-// site is a real one rather than the reserved fixture account. Everything
+// The other half of `provider.ts`: what `readMonth` assembles from. Everything
 // here is a projection of rows §7 already wrote — this file measures
 // nothing, buys nothing, and **creates nothing**. "Supply is the cap: never
 // invent an opportunity to fill a day; the calendar is never padded"
@@ -227,7 +226,6 @@ function pageOn(a: {
     title: written?.text ?? pageTitle(search, a.language),
     ...(written === null ? {} : { titleLabel: written.label }),
     state: a.page.state,
-    enteredReview: a.page.enteredReview,
     scheduledFor: a.page.scheduledFor as DayKey,
     why: whyOf(a.choice, at),
     measuredAt: at,
@@ -273,10 +271,6 @@ function plannedOn(day: DayKey, row: Opportunity, language: Language, now: Date)
     title: pageTitle(search, language),
     ...(proposed === null ? {} : { proposed: { title: proposed.text, label: generatedLabel({ pageTitle: search, written: false }).label } }),
     state: "planned",
-    // A planned page has no draft at all yet, so it has certainly never
-    // been in review (#143). Honest rather than defaulted: every §9 field
-    // on this shape is its own empty for the same reason.
-    enteredReview: false,
     scheduledFor: day,
     why: whyOf(choice, at),
     measuredAt: at,

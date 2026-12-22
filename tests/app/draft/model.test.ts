@@ -3,37 +3,34 @@
 // The draft read, decided with no database at all: `assembleDraft` is pure,
 // so every criterion about *what the view holds* is a call and an equality
 // rather than a render.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   assembleDraft,
   doNothingOf,
   DO_NOTHING_COPY_KEY,
+  NO_RULE_FACTS,
   type DraftFacts,
 } from "@/app/(account)/app/draft/[draftId]/model";
-import {
-  FIXTURE_DRAFTS,
-  FIXTURE_DRAFT_ID,
-  FIXTURE_EDITED_DRAFT_ID,
-} from "@/app/(account)/app/draft/[draftId]/fixture";
-import { readDraft } from "@/app/(account)/app/draft/[draftId]/provider";
 import type { RecordedFact } from "@/lib/generate/fact";
-import { parseMarkdown } from "@/lib/publish/render/markdown";
+import { NO_CHECKS } from "@/lib/generate/rules/types";
 
-// BUILD §4.4–§4.6, issue #169 — the surfaces under test now resolve who is
-// asking through `_session/account.ts`, which reads a signed cookie and a
-// `sites` row. This suite has neither, so it signs in as the reserved
-// fixture account: the surfaces then take the same fixture branch they
-// always took, and what changed is only how they learned whose it is.
-import { resetAccount, signedInAs } from "../account-door";
-
-beforeEach(() => signedInAs());
-afterEach(() => resetAccount());
-
+const AT = new Date("2026-09-14T06:00:00Z");
+const PASSAGE = "HubSpot's free tier caps custom properties at ten per object.";
+const BODY = `Compare the limits first.\n\n## Start there\n\n${PASSAGE} So check the ceiling.`;
 
 function facts(): DraftFacts {
-  const f = FIXTURE_DRAFTS[FIXTURE_DRAFT_ID];
-  if (f === undefined) throw new Error("the fixture lost its own draft id");
-  return f;
+  return {
+    draftId: "d1", title: "How to choose a CRM for a small team", description: "What to weigh.", writtenAt: AT, emailedAt: AT,
+    bodyMd: BODY, bodyMdGenerated: BODY, state: "in_review", enteredReview: true, firstEditedAt: null,
+    groundedFact: { passage: PASSAGE, url: "https://www.hubspot.com/pricing/crm", readAt: AT },
+    claim: { state: "passed", at: AT }, mode: "autopilot", autoApprovesAt: new Date("2026-09-16T14:00:00Z"), lastSavedAt: null,
+    record: {
+      draftId: "d1", state: "in_review", opportunityId: "o1", targetQuery: "best crm", measuredAt: AT, mode: "approved", unpublishOutcome: null,
+      address: { offered: false, because: "never_made_live", copy: "record.address.neverMadeLive" }, verification: { kind: "never", because: "no_live_address" },
+    },
+    recordedChecks: NO_CHECKS, rulesFailed: false, target: { kind: "unknown" }, timeZone: "America/New_York",
+    writtenFrom: { profileItems: [], facts: [] }, ruleFacts: NO_RULE_FACTS, domain: "example.com",
+  };
 }
 
 /** The recorded fact of a draft that has one. `groundedFact` is nullable
@@ -115,10 +112,7 @@ describe("REQ-045 c2 and c8 — the grounding follows the text and the fact is n
 
   it("present is recomputed, never read from the facts: a stored flag cannot contradict the body", () => {
     const f = facts();
-    // The fixture's edited draft is the case in the round: its body no
-    // longer contains the fact, and nothing in `DraftFacts` says so.
-    const editedFacts = FIXTURE_DRAFTS[FIXTURE_EDITED_DRAFT_ID];
-    if (editedFacts === undefined) throw new Error("the fixture lost its edited draft");
+    const editedFacts = { ...f, bodyMd: "Every free tier has a ceiling.", firstEditedAt: AT };
     expect(grounding(editedFacts).passage).toBe(grounding(f).passage);
     expect(assembleDraft(editedFacts).grounded.present).toBe(false);
   });
@@ -188,62 +182,5 @@ describe("REQ-045 c4 — what happens if you do nothing", () => {
       key: null,
       publishesAt: null,
     });
-  });
-});
-
-describe("the provider is the one read, and an unknown id is a value rather than a throw", () => {
-  it("readDraft returns the assembled view for an id the store holds", async () => {
-    const view = await readDraft(FIXTURE_DRAFT_ID);
-    expect(view?.draftId).toBe(FIXTURE_DRAFT_ID);
-    expect(view?.bodyMd).toBe(facts().bodyMd);
-  });
-
-  it("readDraft returns null for an id it does not hold, and does not throw", async () => {
-    await expect(readDraft("draft-does-not-exist")).resolves.toBeNull();
-  });
-
-  it("the fixture's ids are the calendar's own, so 'Read the full page' lands on a draft", () => {
-    // `../../calendar/fixture.ts` keys every draft `draft-{date}` and the
-    // day panel links to `/app/draft/{draftId}`.
-    expect(Object.keys(FIXTURE_DRAFTS)).toContain("draft-2026-09-15");
-    for (const id of Object.keys(FIXTURE_DRAFTS)) expect(id).toMatch(/^draft-\d{4}-\d{2}-\d{2}$/);
-  });
-});
-
-/**
- * Issue #446 — the fixture body is a page the pipeline could have written.
- *
- * Both defects here reached every S16 and S17 render for as long as the
- * fixture existed, and neither was a layout defect: the body opened with a
- * `# ` heading equal to `title`, so the screen — which draws the title as
- * its own `<h1>` above the body — stated it twice; and its list items were
- * hard-wrapped, which `parseMarkdown` (line-based, by design) reads as a
- * one-item list followed by a paragraph made of the continuation.
- *
- * The assertions are on the *source Markdown* rather than on a render,
- * because that is where the shape is decided: §8's pipeline returns a title
- * and a body as two fields and §10 stores them in two columns, so a body
- * repeating its title is a row no generation run could have produced.
- */
-describe("the fixture body is the shape BUILD §8's pipeline writes", () => {
-  const bodies = Object.entries(FIXTURE_DRAFTS).map(
-    ([id, draft]) => [id, draft.bodyMd] as const
-  );
-
-  it.each(bodies)("%s carries no heading of its own title", (_id, body) => {
-    expect(body.split("\n").filter((line) => /^#\s/.test(line))).toEqual([]);
-  });
-
-  it.each(bodies)("%s wraps no block onto a continuation line", (_id, body) => {
-    // A continuation line is an indented one. It is what splits a list item
-    // into a bullet and a stray paragraph, and the file wraps with `+`
-    // instead so that every block is one logical line.
-    expect(body.split("\n").filter((line) => /^\s+\S/.test(line))).toEqual([]);
-  });
-
-  it.each(bodies)("%s parses to one whole list of three items", (_id, body) => {
-    const lists = parseMarkdown(body).filter((block) => block.kind === "list");
-    expect(lists.length).toBe(1);
-    expect(lists[0]?.kind === "list" ? lists[0].items.length : 0).toBe(3);
   });
 });

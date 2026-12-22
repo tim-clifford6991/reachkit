@@ -11,9 +11,8 @@ import { dayNumber, weekdayShort } from "../calendar/dates";
 import type { WeekModel } from "../calendar/month";
 import { searchKey, type Planned } from "./search-model";
 import { googleCountsOf, type GoogleConsole, type GoogleCounts, type TilePage, type TilePass } from "@/lib/measure/results";
+import { WEEK_MS } from "@/lib/scan/weekly/week";
 import { spare } from "../_session/demo";
-
-const MS_PER_WEEK = 7 * 86_400_000;
 
 /** The one line under a page's search, as facts; the screen speaks them. */
 export type PlaceLine =
@@ -53,7 +52,7 @@ function lineOf(page: PublishedPage, now: Date): PlaceLine {
   if (first !== null && first.place > place.value) {
     return { kind: "up", place: place.value, search: place.query, gain: first.place - place.value, since: first.at };
   }
-  const weeks = best === null ? 0 : Math.round((now.getTime() - Date.parse(best.at)) / MS_PER_WEEK);
+  const weeks = best === null ? 0 : Math.round((now.getTime() - Date.parse(best.at)) / WEEK_MS);
   return weeks >= 2 ? { kind: "flat", place: place.value, search: place.query, weeks } : { kind: "now", place: place.value, search: place.query };
 }
 

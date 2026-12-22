@@ -9,13 +9,15 @@ import {
   NURTURE_MAX_TOUCHES,
   SEQUENCE_START_DEADLINE_DAYS,
 } from "@/lib/config/constants";
+import { isProduction } from "@/lib/config/now";
 import { buildNurture, type NurtureTouch } from "../templates/nurture";
 import { sendEmail } from "../send";
 import { noteUnsent } from "../unsent";
-import { daysAfter, hoursAfter } from "./clock";
+import { hoursAfter } from "./clock";
 import { lastSellingAt, sendDeadlineMails } from "./deadline";
 import { accountStore } from "@/lib/account/store";
 import { placesTaken } from "@/lib/account/offer/places";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { noteFacts, openedCheckouts } from "./report";
 import { leadStore, type LeadRow } from "./store";
 import { normaliseAddress, suppressionState } from "./suppress";
@@ -106,7 +108,7 @@ async function sweep(now: Date): Promise<number> {
   let dropped = 0;
   for (const lead of read.leads) {
     if (lead.page_delivered_at === null) continue;
-    const deadline = daysAfter(new Date(lead.page_delivered_at), SEQUENCE_START_DEADLINE_DAYS);
+    const deadline = new Date(Date.parse(lead.page_delivered_at) + SEQUENCE_START_DEADLINE_DAYS * DAY_MS);
     if (deadline.getTime() >= now.getTime()) continue;
 
     const patched = await store.patchLead(lead.id, {
@@ -190,7 +192,7 @@ async function sendDueTouches(now: Date): Promise<number> {
     if (new Date(lead.next_touch_at).getTime() > now.getTime()) continue;
     // One selling mail a day per address: a touch waits, still due, while another of the address's leads was mailed.
     const address = await store.leadsForAddress(lead.email);
-    if (!address.ok || Math.max(...address.leads.map(lastSellingAt)) > daysAfter(now, -1).getTime()) continue;
+    if (!address.ok || Math.max(...address.leads.map(lastSellingAt)) > now.getTime() - DAY_MS) continue;
     const outcome = await advanceLead(lead, now, null, checkouts);
     if (outcome.advanced) sent += 1;
   }
@@ -289,7 +291,7 @@ async function advanceLead(
 
   // Reads only: a failed one leaves its part out and never holds the touch. The places are production's count, as the deadline mails'.
   const checkout = checkoutTouches(lead, touch, (await checkouts())?.get(lead.scan_id) ?? [], now);
-  const [facts, places] = await Promise.all([noteFacts(lead, checkout), process.env.VERCEL_ENV === "production" ? placesTaken() : null]);
+  const [facts, places] = await Promise.all([noteFacts(lead, checkout), isProduction() ? placesTaken() : null]);
   const mail = buildNurture({ email: lead.email, domain: lead.domain, touch, at: now, facts, left: places?.left ?? null });
   const result = await sendEmail({
     kind: "nurture",

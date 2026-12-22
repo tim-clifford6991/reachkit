@@ -37,7 +37,6 @@ import { claimCheck } from "../claims/check";
 import { recoveryOutcome } from "../claims/recovery";
 import { recordedVerdictValue } from "../record";
 import { generateStore } from "../store";
-import { carriedMark } from "../interrupted";
 import type { GenerateOutcome } from "./index";
 
 const GENERATING = "generating";
@@ -93,22 +92,19 @@ export async function generatePageFix(
     voiceText: string | null;
     /** The other crawled pages' titles, so a duplicate is written apart. */
     otherTitles: readonly string[];
-    /** The date's row, when the customer restarted it: rewritten in place,
-     *  never inserted beside (#788). */
-    draftId?: string;
   }
 ): Promise<GenerateOutcome> {
   const evidence = a.opportunity.evidence;
   if (evidence.family !== "fix" || !("issues" in evidence)) {
-    return { ok: false, reason: "step_failed", draftId: a.draftId ?? null, step: "page_read" };
+    return { ok: false, reason: "step_failed", draftId: null, step: "page_read" };
   }
   const { pageUrl, issues } = evidence;
 
-  if (c.capHit()) return { ok: false, reason: "step_failed", draftId: a.draftId ?? null, step: "page_read" };
+  if (c.capHit()) return { ok: false, reason: "step_failed", draftId: null, step: "page_read" };
   const page = await readPage(c, pageUrl);
   if (page === null) {
     logRun({ siteId: a.siteId, step: "page_read", outcome: "unreadable" });
-    return { ok: false, reason: "step_failed", draftId: a.draftId ?? null, step: "page_read" };
+    return { ok: false, reason: "step_failed", draftId: null, step: "page_read" };
   }
 
   const root = parse(page.html);
@@ -119,7 +115,7 @@ export async function generatePageFix(
   const fixesTitle = issues.includes("page_titles");
   const fixesDescription = issues.includes("meta_descriptions");
 
-  if (c.capHit()) return { ok: false, reason: "step_failed", draftId: a.draftId ?? null, step: "page_fix" };
+  if (c.capHit()) return { ok: false, reason: "step_failed", draftId: null, step: "page_fix" };
   const locale = await siteLocale(a.siteId);
   const written = await import("@/lib/llm").then(({ llm }) =>
     llm(c, {
@@ -147,7 +143,7 @@ export async function generatePageFix(
   );
   if (written.kind === "unmeasured") {
     logRun({ siteId: a.siteId, step: "page_fix", outcome: "step_failed" });
-    return { ok: false, reason: "step_failed", draftId: a.draftId ?? null, step: "page_fix" };
+    return { ok: false, reason: "step_failed", draftId: null, step: "page_fix" };
   }
 
   const record: PageFixRecord = {
@@ -162,25 +158,17 @@ export async function generatePageFix(
   const fields = {
     title: record.title ?? before.title,
     body_md: "",
-    cost_cents: c.spentCents(),
     meta: { fix: record, ...(record.description === null ? {} : { description: record.description }) },
   };
-  let draftId: string;
-  if (a.draftId === undefined) {
-    draftId = await store.insertDraft({
-      ...fields,
-      site_id: a.siteId,
-      opportunity_id: a.opportunity.id,
-      state: GENERATING,
-      grounded_fact: null,
-      attribution: null,
-      scheduled_for: a.scheduledFor,
-    });
-  } else {
-    draftId = a.draftId;
-    // A restart's first ask stays recorded through the rewrite itself.
-    await store.patchDraft(draftId, { ...fields, meta: { ...fields.meta, ...carriedMark((await store.draftById(draftId))?.meta) } });
-  }
+  const draftId = await store.insertDraft({
+    ...fields,
+    site_id: a.siteId,
+    opportunity_id: a.opportunity.id,
+    state: GENERATING,
+    grounded_fact: null,
+    attribution: null,
+    scheduled_for: a.scheduledFor,
+  });
   // Issue 1478: the calls this page made are named for its row.
   await c.forDraft?.(draftId);
 
@@ -192,7 +180,6 @@ export async function generatePageFix(
   await store.patchDraft(draftId, {
     claim_check: recordedVerdictValue(claim),
     rule_failures: [],
-    cost_cents: c.spentCents(),
     hard_rules_passed: passed,
   });
 

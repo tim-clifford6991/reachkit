@@ -11,6 +11,7 @@ import { Box, Waiting } from "../_shell/skeletons";
 import { REGION } from "./frame";
 import { weeksBefore, type Tile, type TileKey, type TilesModel } from "@/lib/measure/results";
 import { TILE_NAME } from "@/lib/measure/results-words";
+import { WEEK_MS } from "@/lib/scan/weekly/week";
 import { Figure, ICON, INK, ofLine, TileBody, type TileDates } from "./TileBody";
 
 export const TILE_HREF: Readonly<Record<TileKey, string>> = {
@@ -26,7 +27,6 @@ const SHORT: Readonly<Record<TileKey, CopyKey>> = {
   ai: "overview.tile.short.ai",
   visits: "overview.tile.short.visits",
 };
-const WEEK_MS = 7 * 86_400_000;
 
 /** The box every tile's line is drawn in, a third of the card, so the four share one baseline. */
 const TREND = "h-24";
@@ -41,8 +41,8 @@ function Trend(p: { tile: Tile; week: string; dates: TileDates }): React.JSX.Ele
     // On Google's needs two readings after its counts start, a day not always known.
     const counts = tile.shown?.kind === "waiting" ? tile.shown : null;
     const starts = tile.key === "pages" ? p.dates.goLive : counts !== null ? (counts.start === null ? null : new Date(Date.parse(`${counts.start}T12:00:00Z`) + WEEK_MS)) : new Date(p.dates.due.getTime() + (read === 0 || tile.later ? WEEK_MS : 0));
-    // A WordPress site is never read and a failed read has no date: the space holds.
-    const dated = starts !== null && tile.of.kind !== "wordpress" && tile.of.kind !== "unread";
+    // A failed read has no date: the space holds.
+    const dated = starts !== null && tile.of.kind !== "unread";
     return <p className={`${INK} ${TREND} flex items-end`}>{dated ? copy("overview.tile.trend.soon", { date: formatShortDay(starts, p.dates.timeZone) }) : null}</p>;
   }
   // The weeks are days, not instants: noon UTC names the same day in every zone.

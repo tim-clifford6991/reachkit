@@ -8,6 +8,7 @@
 //
 // Pure: it reads the text it is handed. No fetch, no model call, no clock.
 import { parse } from "node-html-parser";
+import { escapeRegExp } from "@/lib/regexp";
 import { COUNTRIES, type Place } from "./locales";
 
 /** What on a site said it serves a place, strongest first (issue 1370;
@@ -132,21 +133,17 @@ export function withoutPlace(search: string, place: Place): string {
     const words = form.split(" ").map((word) => word.split("").map(letterPattern).join("").split("(?:s|ß)(?:s|ß)").join("(?:ss|ß)"));
     // What may follow the name as part of it: its region, or a state's two
     // letters where they close the search ("austin tx").
-    const after = `(?:[\\s,]+(?:${region === "" ? "(?!)" : region.split(" ").map(escaped).join("\\s+")}|[A-Za-z]{2}(?=\\s*$)))?`;
+    const after = `(?:[\\s,]+(?:${region === "" ? "(?!)" : region.split(" ").map(escapeRegExp).join("\\s+")}|[A-Za-z]{2}(?=\\s*$)))?`;
     out = out.replace(new RegExp(`${EDGE_BEFORE}(?:in\\s+)?${words.join("[\\s-]+")}${after}${EDGE_AFTER}`, "giu"), " ");
   }
   const left = tidy(out).replace(/^[\s,–-]+|[\s,–-]+$/g, "");
   return left === "" ? tidy(search) : left;
 }
 
-function escaped(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 /** One folded letter as the letters it may have been written with. */
 function letterPattern(letter: string): string {
   const variants: Record<string, string> = { a: "[aäàáâ]", e: "[eèéêë]", i: "[iìíîï]", o: "[oöòóô]", u: "[uüùúû]", s: "(?:s|ß)", c: "[cç]", n: "[nñ]" };
-  return variants[letter] ?? escaped(letter);
+  return variants[letter] ?? escapeRegExp(letter);
 }
 
 /**

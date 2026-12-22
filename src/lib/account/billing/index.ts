@@ -20,6 +20,7 @@
 // other one. Nothing in `src/` outside the tests imports either —
 // `tests/account/billing/single-gate.test.ts` is what holds that true.
 export { accessCause, hasActiveAccess, sitesWithActiveAccess, type AccessCause } from "./gate";
+export { accessEndedAt, type AccessAccount } from "./status";
 export { hostedServingState, servingStateOf, type HostedServingState } from "./hosted-serving";
 export {
   billingSummary,
@@ -29,12 +30,7 @@ export {
   type PlanState,
 } from "./summary";
 export { monthEnding, monthGot, periodEnding, type MonthGot } from "./month";
-export {
-  PORTAL_FEATURES,
-  portalLink,
-  resetPortalConfiguration,
-  type PortalLinkResult,
-} from "./portal";
+export { PORTAL_FEATURES, portalLink, type PortalLinkResult } from "./portal";
 export { cancelSubscription, type CancelResult } from "./cancel";
 export { endSubscriptionNow, onRefundOrDispute, type EndSubscriptionNow } from "./end-now";
 export { applyPaidRestart, restartFromCheckout, startAgain, type RestartOutcome, type StartAgain } from "./restart";
@@ -48,7 +44,6 @@ export {
   hostingEndNoticesDue,
   hostedServingEndsAt,
   sitesDueHostingEndNotice,
-  sitesDueHostingStop,
   type HostingNoticeDue,
 } from "./hosting-end";
 export { sendHostingEndNotice, type HostingNoticeOutcome } from "./hosting-notices";

@@ -11,9 +11,8 @@
 //   - "refuses only a delivered row" rides the update itself (`.neq('delivery_state', 'delivered')`), so a delivery
 //     landing between read and write still wins.
 // Two tidy-looking edits break ADR-080: `do nothing` on conflict, which refuses §9's three retries; and adding
-// `made_live_by_us` or `live_url` to the update's `set` list, which would reset the discriminator on a retry.
+// `live_url` to the update's `set` list, which would lose a delivered address on a retry.
 import { publishDb } from "../db";
-import { destinationOf } from "../destinations";
 import type { GuardDeps } from "../machine";
 import { transition } from "../machine";
 import type { Actor, DestinationKind } from "../types";
@@ -38,10 +37,9 @@ export type ClaimResult =
   | {
       ok: true;
       publicationId: string;
+      siteId: string;
       alreadyPublished: boolean;
       attemptNo: number;
-      /** The row the credential is sealed on, never the credential; the delivery reads it through `withConfig`. */
-      destinationId: string;
     }
   | {
       ok: false;
@@ -87,8 +85,6 @@ export async function claim(a: ClaimArgs): Promise<ClaimResult> {
   const draft = await loadDraft(a.draftId);
   if (draft === null) return { ok: false, reason: "held", heldBy: "not_publishable" };
 
-  const destination = await destinationOf(draft.site_id, a.destination);
-
   // 1. The move: every guard on the edge, evaluated by the one thing that owns them.
   const moved = await transition(a.draftId, "publishing", a.by, {
     at,
@@ -124,9 +120,9 @@ export async function claim(a: ClaimArgs): Promise<ClaimResult> {
       return {
         ok: true,
         publicationId: inserted.id,
+        siteId: draft.site_id,
         alreadyPublished: false,
         attemptNo: 1,
-        destinationId: destination?.id ?? "",
       };
     }
     // Lost the unique index to a concurrent claim: re-read the winner's row and continue as a retry.
@@ -142,13 +138,13 @@ export async function claim(a: ClaimArgs): Promise<ClaimResult> {
     return {
       ok: true,
       publicationId: row.id,
+      siteId: draft.site_id,
       alreadyPublished: true,
       attemptNo: row.attempt_no,
-      destinationId: destination?.id ?? "",
     };
   }
 
-  // The conflict clause on the write: only an undelivered row is re-claimed; `made_live_by_us` and `live_url` are in no `set` list.
+  // The conflict clause on the write: only an undelivered row is re-claimed; `live_url` is in no `set` list.
   const attemptNo = row.attempt_no + 1;
   const { error } = await publishDb()
     .from<PublicationRow>("publications")
@@ -167,9 +163,9 @@ export async function claim(a: ClaimArgs): Promise<ClaimResult> {
   return {
     ok: true,
     publicationId: row.id,
+    siteId: draft.site_id,
     alreadyPublished: false,
     attemptNo,
-    destinationId: destination?.id ?? "",
   };
 }
 
@@ -258,8 +254,6 @@ async function insertPublication(a: {
       delivery_state: "claimed",
       attempt_no: 1,
       claimed_at: a.claimedAt.toISOString(),
-      // `made_live_by_us` stays at its default `false`: nothing is delivered yet, and the discriminator is what this
-      // call did to the page, never a property of the destination's kind.
     })
     .select("id");
   if (error !== null) return null;

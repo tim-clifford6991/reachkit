@@ -20,6 +20,7 @@ import { attempt, failed, localeOfPass, ownRankedValue, poolOf, type StageArgs, 
 import { holdsTown, inPlace, outOfPlace, townFromPage } from "./place";
 import { sizeTrackedRivals } from "./rivals";
 import { provenBeforeBuying } from "@/lib/market/footprint";
+import { DAY_MS } from "../weekly/week";
 
 /** What the profile call reads (§6.7 step 1): the site's own home and pricing text, or `null` where there is none.
  *  A site bot protection kept the reader off, whose home page did not answer in time or says nothing of what it sells has no text of its own;
@@ -127,7 +128,7 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   // pass was claimed; a site holding none has no market, and none is guessed.
   let measuredUnder = a.category;
   if (profile.kind !== "unmeasured" && profile.value.category === "") {
-    measuredUnder = a.concludesMarket === true && a.siteId !== undefined ? ((await readSiteCategory(a.siteId).catch(() => undefined)) ?? a.category) : undefined;
+    measuredUnder = !a.parameters.measuresStatedPlace && a.siteId !== undefined ? ((await readSiteCategory(a.siteId).catch(() => undefined)) ?? a.category) : undefined;
     if (abandoned()) return;
     if (measuredUnder === undefined) {
       sections.marketThin = "market_not_named";
@@ -140,18 +141,18 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   sections.profile = profile;
   if (profile.kind === "unmeasured") return;
   // On a paying site the customer's corrections to who buys and what the business does choose its searches; the report keeps the profile as read.
-  const selecting = a.siteId !== undefined && a.concludesMarket === true ? await withFounderEdits(a.siteId, profile.value) : profile.value;
+  const selecting = a.siteId !== undefined && !a.parameters.measuresStatedPlace ? await withFounderEdits(a.siteId, profile.value) : profile.value;
   if (abandoned()) return;
   // A town is the market of a business that sells there, by the rule a paid pass holds its place to; one read as selling nationally or beyond,
   // or as software, is measured in its country whatever address its home page states. The seeds below first read the town.
   const placedIn = sections.measurement?.locale.place;
-  if (a.concludesMarket !== true && sections.placeFrom !== null && placedIn !== undefined && !holdsTown(placedIn, selecting, measurement, a.domain)) {
+  if (a.parameters.measuresStatedPlace && sections.placeFrom !== null && placedIn !== undefined && !holdsTown(placedIn, selecting, measurement, a.domain)) {
     outOfPlace(sections);
   }
 
   // The market is ReachKit's to keep current: re-checked here, before anything is bought, so this pass seeds and measures the market that stands.
   let synonyms: readonly string[] = [];
-  if (a.concludesMarket === true && a.siteId !== undefined && sections.pagesRead !== null) {
+  if (!a.parameters.measuresStatedPlace && a.siteId !== undefined && sections.pagesRead !== null) {
     try {
       const { concludeMarketForPass } = await import("../market-conclusion");
       const concluded = await concludeMarketForPass({
@@ -189,7 +190,7 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   }
 
   // Where the structured data named no town, the town the profile call read off the page's own words, once the vendor's list holds it.
-  if (a.parameters.measuresStatedPlace && a.concludesMarket !== true && sections.measurement !== null && localeOfPass(a).place === undefined) {
+  if (a.parameters.measuresStatedPlace && sections.measurement !== null && localeOfPass(a).place === undefined) {
     const fromPage = await townFromPage(selecting.town, sections.measurement);
     if (abandoned()) return;
     if (fromPage !== null && holdsTown(fromPage.place, selecting, measurement, a.domain)) inPlace(sections, fromPage);
@@ -324,7 +325,7 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
 /** The searches this site's passes measured in the `SELECTION.freshWeeks` weeks before `at`, from stored reports; none where unreadable. */
 async function recentSearches(siteId: string, at: Date): Promise<string[]> {
   try {
-    const since = new Date(at.getTime() - SELECTION.freshWeeks * 7 * 86_400_000).toISOString();
+    const since = new Date(at.getTime() - SELECTION.freshWeeks * 7 * DAY_MS).toISOString();
     const { data, error } = await untyped(dbAdmin())
       .from<{ questions: unknown }>("scans")
       .select("questions:report->questions")

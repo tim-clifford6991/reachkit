@@ -22,8 +22,10 @@ worktree.
 
 **Deploys.** `rk-deployer` (`/root/ops/reachkit/bin/deployer.sh`) takes main's head to production
 once per UTC day when `main` moved since the last production deploy. There is no standing dev build and no dev check in front of production (owner 2026-11-25).
-Once production is Ready it `PUT`s `https://reachkit.app/api/jobs` to sync Inngest and runs
-`scripts/smoke.sh --free` against production (`state/prod-check.last`). A red check files or comments on one
+Once production is Ready it `PUT`s `https://reachkit.app/api/jobs` to sync Inngest, starts `scan/rescore` with
+`{"kind":"rescore","sha":"<shipped sha>"}` on the box's trigger (§4; retried for a minute, and a check that would pass
+is red at `rescore` without a 202), and runs `scripts/smoke.sh --free` against production (`state/prod-check.last`).
+`redeploy.sh` syncs and starts it the same way. A red check files or comments on one
 `[deploy] production check red` issue. The box's changes to these scripts are the patches in
 `docs/ops/` (with dry cases `deployer-dry.sh` and `redeploy-dry.sh`); to recreate a script, apply them
 in date order.
@@ -108,8 +110,9 @@ Each setting is the owner's, in live and in test mode separately unless it says 
   (`consent_collection`), by owner ruling 2026-11-06/2026-11-07.
 - **Settings → Customer emails:** whether Stripe mails the paying customer an invoice and receipt.
   Stripe sends none in test mode, and ReachKit sends no receipt of its own. The API cannot read it.
-- **The customer portal** configures itself from `PORTAL_FEATURES` on first use; do not edit it in
-  the dashboard.
+- **The customer portal** configures itself from `PORTAL_FEATURES` on first use and reuses the one
+  active configuration whose `metadata.reachkit` matches; do not edit it in the dashboard. The
+  untagged ones are left over and can be deactivated.
 - Two v2 prices are still `active` on archived products ("Solo Monthly €59", "Growth Monthly €129").
   Nothing binds them; deactivating them is a dashboard act.
 
@@ -151,7 +154,7 @@ Sensitive rows are write-only. Agents never see a value.
 |---|---|
 | Vercel, both targets | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID`, `STRIPE_LIST_PRICE_ID`, `RESEND_API_KEY`, `MAIL_FROM`, `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD`, `ANTHROPIC_API_KEY`, `NANO_API_KEY`, `INNGEST_SIGNING_KEY`, `INNGEST_EVENT_KEY`, `IP_HASH_SALT`, `KILL_SWITCH`, `OWNER_EMAILS`, `NEXT_PUBLIC_APP_URL`, `HOSTED_EDGE_CNAME_TARGET`, `VERCEL_API_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_TEAM_ID`, `POSTHOG_API_KEY`, `POSTHOG_HOST`, `ANTHROPIC_ADMIN_KEY` (optional), `RESEND_WEBHOOK_SECRET` (optional; unset refuses every mail webhook), `BOX_TRIGGER_SECRET` (optional; unset refuses every `/api/ops/trigger` call; set it or leave it absent, never blank, which fails the boot) |
 | Vercel, dev and preview only | `HOSTED_TEST_HOST` (ignored on production) |
-| Vercel, production only | `DEMO_DOMAIN` (optional; ReachKit's own domain, the site the live demo draws; unset, it draws the reserved fixture; never blank, which fails the boot) |
+| Vercel, both targets | `DEMO_DOMAIN` (ReachKit's own domain, the site the live demo draws; unset or naming no site, every demo address answers an error page; never blank, which fails the boot) |
 | The owner's shell only, never Vercel | `DATABASE_URL` (Supabase → Project Settings → Database) |
 | Nowhere | `RK_FIXED_NOW`, a test fixture; a real deployment refuses to boot with it |
 | The box, `/root/projects/reachkit/.env.local` | the keys box scripts read (`scripts/vendor-snapshot.mjs`, `npm run costs`); its `SUPABASE_*` are placeholders |
@@ -177,54 +180,42 @@ even with `VERCEL_TEAM_ID` set. `IP_HASH_SALT` is a fresh random value per envir
 
 ### Rotating the root secret
 
-`IP_HASH_SALT` is the root every server key is derived from (`src/lib/crypto/keys.ts`). It seals the
-WordPress credentials in `destinations.config` and signs every mailed link. `IP_HASH_SALT_PREVIOUS`
+`IP_HASH_SALT` is the root every server key is derived from (`src/lib/crypto/keys.ts`). It seals a
+stored sign-in link and signs every mailed link. `IP_HASH_SALT_PREVIOUS`
 only opens and verifies; nothing new is sealed or signed under it. The owner does every step.
-Production and preview (dev) each have their own root over **one shared database**, so
-`destinations.config` holds rows sealed under both. Rotate **one target at a time**, every step with
-that target's own pair; one value shared by both targets strands the other target's rows.
+Production and preview (dev) each have their own root. Rotate **one target at a time**.
 
 1. **On the target you rotate, set `IP_HASH_SALT_PREVIOUS` to that target's current root, and
-   `IP_HASH_SALT` to a fresh random value for that target**, then redeploy that target. Its stored
-   credentials still open, and each one is re-sealed the first time it publishes. Links in mail
+   `IP_HASH_SALT` to a fresh random value for that target**, then redeploy that target. Links in mail
    already sent still work. Free-scan rate limits start fresh.
-2. **Dry run the re-seal, once per target**, from your shell, with that target's bindings (its own
-   two roots) in a file: `node --env-file=<file> scripts/reseal-destinations.mjs`. It prints counts
-   and writes nothing: `current` (already under the new root), `previous` (to re-seal), `unopenable`
-   (under neither of this target's roots; it exits 2). On the shared database, a row `unopenable`
-   under one target is a row the other target sealed, which is expected. A row is a problem only if
-   it is `unopenable` under **both** targets' bindings: `current + previous` of the two runs should
-   add up to all non-null configs. If they fall short, stop and look before you go on.
-3. **Re-seal, per target:** the same command with `--write`. Each row is written only if it is
-   unchanged since it was read. Run the dry run again; `previous` must be 0.
-4. **Drop that target's `IP_HASH_SALT_PREVIOUS` after the longest link lifetime**, then redeploy that
+2. **Drop that target's `IP_HASH_SALT_PREVIOUS` after the longest link lifetime**, then redeploy that
    target. Sign-in links last hours and planned-page links end on their day, but unsubscribe and
    opt-out links never expire. The law gives an unsubscribe link 30 days after the mail was sent,
-   so wait 30 days. After a leak, drop it as soon as step 3 reads 0 for that target; links mailed
+   so wait 30 days. After a leak, drop it at once; links mailed
    earlier then answer "invalid".
 
 ---
 
 ## 4. The jobs
 
-Nine, closed. The registry is `src/jobs/index.ts` and it is a frozen array — a definition that is
+Ten, closed. The registry is `src/jobs/index.ts` and it is a frozen array — a definition that is
 not in it is unreachable over HTTP. `src/jobs/client.ts` is the only file that names the platform.
 
 | Job | Trigger | Does | In the kill switch |
 |---|---|---|---|
 | `draft/generate` | cron `3 * * * *` | next opportunity → pipeline → `in_review`, veto clock starts, daily mail. The tick is hourly; a site's page for a date is written in the hour whose start plus its veto window is at, or less than an hour before, that date's publish time in the site's zone (#1337). The tick sends each due site as `draft/generate/subject`, keyed `draft:{site}:{date}` (a day asked again while its research is queued adds `:pending:{hour}`), to its own run (`draft-generate-subject`): one per site, five at once, ten starts a minute; steps `notice`, `select`, `write`, `review`. A day owed with nothing recorded in `draft_days` is sent on the next tick while its window is open | ● |
 | `publish/execute` | event `publish/execute` | state machine → destination | ● |
-| `publish/verify` | event `publish/verify`, +24h | liveness checks on a published page | |
-| `publish/retry` | cron `0 * * * *` | claims failed pages whose retry moment has come round | ● |
-| `weekly/refresh` | cron `41 * * * *` | weekly scan per active site, gated on that site's local Monday. The tick's step is `due`; each due site is sent as `weekly/refresh/subject`, keyed `weekly:{site}:{week}:{hour}` (the tick's UTC hour, so a released week is taken again on the next tick), to its own run; an hour with no site due enters no step, (`weekly-refresh-subject`, bounded as the draft one), whose steps include up to three `late-answers-…` (free reads of queued answers, #1160), `search-…` and, last, `mail-owed-…`. The same tick sends each measured week with no Monday mail as its own run, keyed `monday-mail:{scan}:{hour}`, step `tell-…`; an `ops_events` row of kind `monday_mail`, code the scan id, reads `owed`, `asked` or why it was not sent | (stopped inside the run, not by the runner) |
+| `publish/retry` | cron `0 * * * *` | claims failed pages whose retry moment has come round, then runs the live check of every page published at least 24 hours ago with none recorded; under the switch a due check waits for the first tick after the release | ● |
+| `weekly/refresh` | cron `41 * * * *` | weekly scan per active site, gated on that site's local Monday. The tick's step is `due`; each due site is sent as `weekly/refresh/subject`, keyed `weekly:{site}:{week}:{hour}` (the tick's UTC hour, so a released week is taken again on the next tick), to its own run; an hour with no site due enters no step, (`weekly-refresh-subject`, bounded as the draft one), whose steps include up to three `late-answers-…` (free reads of queued answers, #1160), `search-…` and, last, `mail-owed-…`. The same tick sends each measured week with no Monday mail as its own run, keyed `monday-mail:{scan}:{hour}`, step `tell-…`; its `monday_mail` row in `ops_events` says where it stands | (stopped inside the run, not by the runner) |
 | `lead/nurture` | cron `26 * * * *` | retries the free first pages still owed, then advances sequences over `next_touch_at` | |
-| `account/maintenance` | cron `*/15 * * * *` | five due-work queries: a payment awaiting sign-in, a payment with no account, a hosting-end notice, a hosting stop, an account due for purge; and the page-html prune (§8) | |
-| `scan/rescore` | cron `7 * * * *` (hourly) | answers the oldest `rescore_runs` request: every stored scan and rival set scored again, dry or applied (issue 1433, "Re-scoring every stored scan" below). Steps: `claim`, then `answer-<id>`; `skipped` / `no-subject`, with no step entered, when a read-only check finds nothing asked or due | |
+| `account/maintenance` | cron `*/15 * * * *` | what falls due at any minute: sign-in chase, payment with no account, hosting-end notice, purge, setup reminder, stuck free scan, cancellation mail, owed mails, destination health, and a cached report at its age or price boundary. Step `due` asks for all of them; each with something due then runs in its own step (`purge`, `owed-mails`, …), retried alone. One step of the job at a time, across ticks | |
+| `account/daily` | cron `10 0 * * *` | what falls due once a day, each in its own step, retried alone: `vendor-days`, `hashes`, `job-days`, `page-html` (up to 96 batches, §8), then from 07:10 UTC `win-back` and `owner-digest`. The run waits between the two groups, so its `job_runs` row is written after 07:10 | |
+| `scan/rescore` | event `scan/rescore` | sent by the deployer once a production build is live, or by hand ("Re-scoring every stored scan" below): re-commits each paying site's week once per planner deploy, then answers the oldest `rescore_runs` request: every stored scan and rival set scored again, dry or applied (issue 1433, "Re-scoring every stored scan" below). Steps: `claim`, then `answer-<id>`; `skipped` / `no-subject`, with no step entered, when a read-only check finds nothing asked or due | |
 | `scan/finish-reads` | event `scan/finish-reads` | sent by a free pass that stored a report with searches it chose and did not read (issue 1440): reads only those, once, inside the free cap the pass already spent from, and rewrites the report through `rescore_scan`. Step: `finish`; `degraded` where a search failed again, `skipped` / `no-subject` where the report has nothing left to finish. Log line `finish_reads` | ● |
 | `lead/first-page` | event `lead/first-page` | sent by `captureLead` after the insert: writes and mails that lead's free page in step `deliver`; `degraded` where nothing arrived yet, and the `lead/nurture` tick retries it. Five at once, ten starts a minute | ● |
 
 Five ids are sendable events (`src/jobs/types.ts`, `JobEvent`):
-`publish/execute`, `publish/verify`, `lead/nurture`, `scan/finish-reads`, `lead/first-page`. The five clock-triggered jobs have no event;
+`publish/execute`, `lead/nurture`, `scan/rescore`, `scan/finish-reads`, `lead/first-page`. The other clock-triggered jobs have no event;
 two of them send `…/subject` events to their own per-site runs, so twelve functions are synced.
 Every mail carries `Idempotency-Key: {kind}:{digest of the mail}:{UTC day}`, so a retried send,
 or the same ops alert from a later tick that day, is one mail.
@@ -235,22 +226,20 @@ or the same ops alert from a later tick that day, is one mail.
 `GET`, `POST` and `PUT`, but a `POST` is signature-verified by the SDK against
 `INNGEST_SIGNING_KEY`, so it cannot be called by hand. The product itself sends these
 events: `weekly/refresh/subject` with `first: true` when a setup completes (`src/app/(account)/setup/_setup/store.ts`) and on each *Measure again* (`src/lib/scan/deep/remeasure.ts`),
-`publish/verify` after a publication (`src/jobs/engine.ts`), and `scan/finish-reads` after a free
-pass that left searches unread (`src/lib/scan/run.ts`), and `lead/first-page` for each new lead (`src/lib/mail/leads/capture.ts`).
+`scan/finish-reads` after a free pass that left searches unread (`src/lib/scan/run.ts`), and `lead/first-page` for each new lead (`src/lib/mail/leads/capture.ts`).
 
 #### The box's trigger: adding or forgetting a test site, its re-run and test write, and clearing a report
 
-`POST /api/ops/trigger` (`src/lib/ops/trigger.ts`) sends only the two test-site events below, only
+`POST /api/ops/trigger` (`src/lib/ops/trigger.ts`) sends `scan/rescore` ("Re-scoring every stored scan" below) and the two test-site events below, these only
 for the one `sites` row whose domain is the body's `"domain"` and whose `is_test` is true, and
 builds the payload and key itself. A test site is a `sites` row with `is_test` true, set only by the
 service role (never a customer). The body is `{"kind":"rerun","domain":"<domain>"}`, optionally with `"early":true`
 (next Monday's week) and `"mail":true` (send the Monday mail again, once per re-run row), or `{"kind":"test","domain":"<domain>"}`, optionally with `"date":"YYYY-MM-DD"` (site-local today to
 today+7; else the earliest open planned date from tomorrow, else tomorrow). Refusals, all at 0¢ and
 before any claim: no or wrong secret 401 (unset secret: every call), any other body 400,
-`KILL_SWITCH` 423, 07:30–08:30 UTC 409 `quiet_window`, no test site with that domain 409 `not_a_test_site`, over the
-day's cap 429 `{kind, count, cap}`. The cap is **2 re-runs and 8 test writes a UTC day per test site**, counted from
-`ops_events` rows of kind `box_trigger` (code `rerun:<weekStart>:<n>` or `test:<publishDate>:<n>`,
-read `{key}`), each claimed before its send through `box_trigger_claim`, which counts the day's claims and inserts under one lock; `<n>` is one more than any
+`KILL_SWITCH` 423, 07:30–08:30 UTC (`BOX_TRIGGER_QUIET`) 409 `quiet_window`, no test site with that domain 409 `not_a_test_site`, over the
+day's cap 429 `{kind, count, cap}`. The caps a UTC day per test site are `BOX_TRIGGER_CAP` (`src/lib/config/constants/costs.ts`), counted only from
+its `box_trigger` rows in `ops_events`, each claimed before its send through `box_trigger_claim`, which counts the day's claims and inserts under one lock; `<n>` is one more than any
 key already stored for that week or date. A conflicting claim answers 409 `retry`, a claim that
 cannot be written 503 (so the route refuses every call until migration `20261127120000_jobs_box_trigger_claims`
 is applied), and a send that throws 502 (the claim still counts). Accepted is 202 with the key. Every
@@ -267,8 +256,8 @@ curl -sS -X POST https://reachkit.app/api/ops/trigger \
 `gallery` (`src/lib/scan/report-cache.ts`), and every writer in the app clears them. An edit made outside the app (a
 takedown row in `domain_blocks`, the undo below, or a data migration or backfill that rewrites `report`) is cleared with
 `{"kind":"revalidate","domains":["<domain>", …]}` (1 to 50 domains). It is authenticated like the others and answered
-before the switch and the window, has no cap, sends nothing and spends nothing: one `ops_events` row of kind `box_trigger`
-(no site, code `revalidate:<n>`, read `{domains}`), then 200 `{kind, code, domains}`. A domain that does not parse, or 51,
+before the switch and the window, has no cap, sends nothing and spends nothing: one `box_trigger` row
+in `ops_events` with no site, then 200 `{kind, code, domains}`. A domain that does not parse, or 51,
 answers 400.
 
 ```bash
@@ -291,7 +280,7 @@ sha256(domain)>` on its local part, `plan_status` `canceled` and no access; ever
 The site has `is_test`, the zone, setup done and no destination, so nothing is published, pinged or mailed to the business.
 After the shared refusals, all at 0¢ and before any write: any non-test site with that domain 409 `not_a_test_site`, four
 test sites already (`reachkit.app` counts) 409 `test_sites_full`, the test sites' shared day full 429 `spend_ceiling`.
-Accepted is 202 `{siteId, key}` (claim `site:<UTC date>:1`, cap 1); a domain already a test site creates and sends nothing,
+Accepted is 202 `{siteId, key}` (claim `site:<UTC date>:1`, cap `BOX_TRIGGER_CAP.site`); a domain already a test site creates and sends nothing,
 200 `{siteId, created: false}`, or 429 while today's claim is held. Cost: the first pass at most 150¢ (300¢ if it measures
 again), then about 35¢ a weekly re-run and 20–45¢ a test page. **No real business's domain goes in the repository, its tests,
 this page or an issue**; the coordinator names them to the owner outside it, and nobody opens `/scan/{domain}` for a test site.
@@ -315,13 +304,13 @@ steps 2–3.
 
 Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reachkit` app:
 
-- **A cron job** (`draft/generate`, `publish/retry`, `weekly/refresh`, `account/maintenance`, `scan/rescore`):
+- **A cron job** (`draft/generate`, `publish/retry`, `weekly/refresh`, `account/maintenance`, `account/daily`):
   find the function and use *Invoke*. A tick takes no data. Each of these is due-gated, so an
   out-of-hours invocation is expected to return `skipped` with reason `not-due` or `no-subject` —
   that is the job working, not failing.
 - **An event job**: send the event with its payload, or *Replay* a past run. The payload keys are
   the job's `idempotencyKey` in `src/jobs/*.ts` — `publish/execute`
-  takes `draftId` and `destinationId`, `publish/verify` takes `publicationId`, `scan/finish-reads`
+  takes `draftId` and `destinationId`, `scan/finish-reads`
   takes `scanId`. A delivery is deduplicated on those keys, so re-sending the same one is a no-op rather than a second run.
 - **Next week's pass for one site, run now.** The owner sends `weekly/refresh/subject` from the
   Inngest dashboard with `{siteId, domain, zone, weekStart: <the site's next local Monday,
@@ -342,9 +331,9 @@ Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reach
   It measures on a row of its own under a fresh `WEEK_C` 59¢; the week's row is replaced only when it finishes, so a failed re-run leaves
   the week as it was. The plan recommits from the first unwritten date, and `market_changes` and
   `publication_weeks` are written again. **All test sites share one day**: their
-  spend summed is held to `CAPS.TEST_DAY_C` 1,000¢: a run starts only while its whole budget (`RUN_MAX_C`: 300¢ a pass, 250¢
-  a test write) fits that day, and fits the product's ceiling with one `DRAFT_C` page to spare, so a scheduled morning page is still written; a day at either, or one that cannot be read, is refused `spend_ceiling` before spend. Each re-run writes one
-  `ops_events` row of kind `weekly_rerun`, code its key, read `{weekStart, scanId, cents, outcome}`.
+  spend summed is held to `CAPS.TEST_DAY_C` 1,000¢: a run starts only while its whole budget (`RUN_MAX_C`: 59¢ a re-run, 300¢
+  a first pass, 250¢ a test write) fits that day, and fits the product's ceiling with one `DRAFT_C` page to spare, so a scheduled morning page is still written; a day at either, or one that cannot be read, is refused `spend_ceiling` before spend. Each re-run writes one
+  `weekly_rerun` row in `ops_events`.
   Add `early: true` with next Monday's `weekStart` to re-run an early pass.
 - **A test site's page for a date, written now** (temporary). The owner sends `draft/generate/subject`
   with `{siteId, publishDate: <the site-local date, YYYY-MM-DD>, hour: <now, ISO>, test: true,
@@ -356,10 +345,7 @@ Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reach
   `needs_attention` when the rules stop it) and then `skipped` by `draft/test`, so it never
   publishes, mails or starts a veto clock, and the date's 08:03 write still happens. Read it with
   `select title, body_md, meta, transitions from drafts where site_id = '<siteId>' and meta->>'test' = 'true' order by created_at desc`.
-  Each run writes one `ops_events` row of kind `draft_test`, code the date, read
-  `{key, publishDate, outcome, draftId, cents}`.
-- **`publish/verify` sleeps 24 hours** before its body, by design. Invoking it is not a way to
-  check a page now.
+  Each run writes one `draft_test` row in `ops_events`.
 
 ### Reading what a job did
 
@@ -388,6 +374,11 @@ service-account key whose `private_key` loads; none usable stores `bad_credentia
 `analytics`, `inspect`), `status` and `googleReason`: `SERVICE_DISABLED` the API is off in the key's Cloud project,
 `PERMISSION_DENIED` the account does not own the property, `RESOURCE_EXHAUSTED` quota, `invalid_grant`/`invalid_client` a bad key.
 
+**`ops_events`** keeps what the runtime log loses, and the once-only claims. Its kinds, and what `code` and `read` hold
+for each, are listed once, in `OpsEvents` (`src/lib/ops/events.ts`), the only code that reads or writes the table; the
+purge deletes a site's rows by `site_id`. Read one kind with
+`select at, site_id, code, read from ops_events where kind = '<kind>' order by id desc limit 50`.
+
 ### Is it firing?
 
 The heartbeat (#799) answers this without the Inngest dashboard or a Vercel log query. Every
@@ -402,27 +393,26 @@ from job_runs order by last_run_at;
 
 | What you see | Means |
 |---|---|
-| every cron job within its interval (`account/maintenance` 15 min, the other five 60 min) | the crons fire; `skipped` is a tick with nothing due, not a fault |
+| every cron job within its interval (`account/maintenance` 15 min, `account/daily` 24 h, the others 60 min) | the crons fire; `skipped` is a tick with nothing due, not a fault |
 | one job far behind the others | that function stopped — check it is synced on the `reachkit` app in Inngest |
 | every row old, or the table empty | nothing is firing: the app is not synced, or `/api/jobs` is not answering |
 | a job with no row at all | it has never run against this database — an event job nobody has sent yet, or a cron that never fired |
 
-**The owner's operations mail.** `OWNER_EMAILS` gets one digest a day, sent by `account/maintenance`
-from 07:00 UTC (`job_error_mails` key `owner-digest`/`daily`/day): one line per occasion stored as an
+**The owner's operations mail.** `OWNER_EMAILS` gets one digest a day, sent by `account/daily`
+at 07:10 UTC (`job_error_mails` key `owner-digest`/`daily`/day): one line per occasion stored as an
 `ops_events` row of kind `owner-digest` since the last digest (`owner-digest-sent` holds the last row
 it listed), with its count and short codes, and the week's section once that Monday has ended
 everywhere. A day with nothing stored sends nothing. Only these come at once: a page that failed to
 publish (`no-draft-at-publish`, `autopilot-stalled`, a `publish/*` job failing or stale, a stale
-`account/maintenance`, whose digest would never go), a payment or
+`account/*` job, whose mails would never go), a payment or
 sign-in path that is down (`boot-refused`, a job whose claim found the database down, a sign-in link
 not sent, once a day per cause), and a refused spend (`reached`, `site-reached`,
 `kill-switch-engaged`, `ledger-unreadable`). A row that cannot be written is mailed at once instead.
-`mail-unsent` names a mail that stopped: its tries are the `ops_events` rows of kind `mail_try` (`read` the mail, `code` the
-reason). Delete them to have it tried again; `mail_owed` holds a mail with no tick of its own, still waiting for this one.
+`mail-unsent` names a mail that stopped: its tries are its `mail_try` rows in `ops_events`. Delete them to have it tried again; `mail_owed` holds a mail with no tick of its own, still waiting for this one.
 
 **The stale-job alert.** After recording its own run, each invocation reads the other rows. A
 scheduled job whose `last_run_at` is more than **twice its interval** ago is mailed at once when it
-is `publish/*` or `account/maintenance` (which sends the digest), else it is a `job-stale` digest line. `stale_alerted_at` records it; the job is not told again until it has run and
+is `publish/*` or `account/*` (which sends the digest), else it is a `job-stale` digest line. `stale_alerted_at` records it; the job is not told again until it has run and
 gone quiet again.
 
 **The failing-job mail.** A job that throws on its first delivery is told to `OWNER_EMAILS` (at
@@ -435,7 +425,7 @@ again. A store that cannot answer still mails and logs
 reads the same rows on each request: `200 {"ok":true}` when every scheduled job with a row is within
 twice its interval, `503` with `stale` (the job ids, mailed or not) or `reason` (`no-runs`,
 `read-failed`) otherwise. It needs no session, is never cached, and writes nothing. It judges the
-cron list in `src/jobs/schedule.ts`, which `tests/jobs/schedule.test.ts` holds equal to the registry.
+crons in `src/jobs/schedule.ts`, which the job files run.
 
 **The outage alarm.** UptimeRobot, run by the owner outside the box and outside Vercel, probes
 `https://reachkit.app/api/health` and alerts the owner by email. Its HTTP monitor counts any
@@ -493,7 +483,7 @@ job with its `site_id`; a tick's own invocations have `site_id` null.
 `cpu_ms` is the process's CPU over the invocation. Under Fluid compute, invocations that overlap on
 one instance each see the others' CPU, so the figure is an upper bound; read it beside `wall_ms`.
 A day with no row was not measured, which is not the same as 0. Rows older than 35 days are
-deleted by `account/maintenance`. A failed write logs `{"event":"job_days","outcome":"record-failed"}`
+deleted by `account/daily`. A failed write logs `{"event":"job_days","outcome":"record-failed"}`
 and never changes the job's answer.
 
 Per job and day, the costliest first:
@@ -545,60 +535,6 @@ order by s.domain, d.publish_date desc;
 A latest row that is not `drafted` while `ready_open` is above 0 means the run ended its day with a
 topic still writable. Read the site's drafts for that date: each topic the run tried has a row with
 its reason (`step_failed:pack:…` names what its pack lacked).
-
-### Verifying a WordPress destination end to end
-
-The walk, in order, with the observation each step should produce. It has not been run against a
-real WordPress — when it is, §11 records it. The site must be **publicly addressed, over https, on
-port 80 or 443**: the egress policy refuses loopback, private, link-local, multicast and reserved
-addresses and every other port (`src/lib/egress/policy.ts`), so a laptop install or a tunnel on
-`:8080` cannot be the site, and WordPress itself offers Application Passwords only over https. The
-credential is sealed with a key derived from `IP_HASH_SALT` (§3), so that binding must exist in
-whichever environment is walked.
-
-1. **Connect.** `/app/settings` → Publishing → the WordPress row → **Connect WordPress**. Three
-   fields: Site URL, Username, Application password — the last made in wp-admin under Users →
-   Profile → Application Passwords. The Site URL is the site root, not the REST root; `/wp-json` is
-   appended at every call. Expect the form to close and the row to read **ok** with no line under
-   it. Underneath: the credential is sealed, then validated by the health check — one authenticated
-   `GET {site}/wp-json` — and never by the act of connecting, so a refusal leaves the row reading
-   *expired* or *error* with that reason's own written line and no vendor text, and the password
-   field clears on both arms.
-2. **The two probe results**, which is what this step exists to record. They are written beside
-   health and never inside it: `destinations.publish_capable` from `capabilities.publish_posts`, and
-   `destinations.stamp_capable` from `capabilities.manage_categories`, both read from one
-   `GET /wp-json/wp/v2/users/me?context=edit`. A Contributor-level password is the case that makes
-   the first `false`; the card then reads *error* and offers **Connect a different account**, never
-   Reconnect, because re-entering a valid credential that cannot publish changes nothing.
-3. **One page, delivered live.** Publication is a job (`publish/execute`, above) — no endpoint and
-   no script — so either let a draft reach the end of its veto window or *Invoke* it from the
-   Inngest dashboard with `draftId` and `destinationId`. Expect one post at status `publish`, and on
-   the publication row the permalink **the site returned**, never one computed here. Expect the
-   title and description in `_yoast_wpseo_title` / `_yoast_wpseo_metadesc` or `rank_math_title` /
-   `rank_math_description`, for whichever plugin the REST index announced (`yoast/v1`,
-   `rankmath/v1`) — read back from the create response, so a site that dropped the meta records
-   *no SEO plugin was found* instead of a claim. Expect **both marks**: the `reachkit` tag, which
-   the customer sees, and `<!-- reachkit-draft:{draftId} -->` at the foot of the post body, which
-   only ReachKit reads. Re-run the same delivery: it must find that post by the comment and create
-   nothing, and it must never search for the tag.
-4. **Unpublish, once.** `/app/settings` → Danger zone → **unpublish all**, confirmed by typing
-   `unpublish all`. A post ReachKit made live is returned to draft by one write of one field and
-   stays in the site; the record reads *returned to draft in your WordPress*. The other three arms
-   are *already gone from your site*, *your site couldn't be reached — the post may still be live*
-   (the stop is taken all the same), and *never live there — yours to remove*.
-5. **Revoke the password** in wp-admin, and watch a state rather than an error. Nothing re-reads
-   health on the publish path: the card turns on the next check, which is the read path's own once
-   the stored one is older than `DESTINATION_HEALTH_MAX_AGE_H` (24 h, debounced 60 s per process),
-   or immediately on the next connect attempt. Expect **expired**, the line *The connection has
-   expired. Your pages are being held — nothing is lost — and reconnecting releases them.*, and
-   **Reconnect** offered — not an error page. A destination broken for 24 h whose customer has not
-   been back since mails them once, from `draft/generate`'s per-site tick.
-6. **What must never appear**, on a screen or in a log line: the password. The field is
-   `type="password"`; the connect outcome is a boolean and a reason token, with no member a string
-   could travel in; `safeFetch` logs five fields — host, reason, status, bytes, duration — and no
-   header; the destination lifecycle line carries an id, a kind, a state and an actor; the seal logs
-   the operation alone. A 401 becomes the token `credentials_expired` in
-   `destinations/wordpress/errors.ts`, and the payload stops there.
 
 ### The deep pass, for real
 
@@ -708,8 +644,10 @@ conclusion, the prompts that follow the rivals, the topics and their prune, and 
 It costs 0¢ and reaches neither production nor a vendor. It prints the measured searches and why a
 stored one is no longer measured, the rivals with any left out or waiting, the sizings, the cost
 against the stored pass, the checks, the topics and the prompts, and exits 0 when the acceptance
-list holds. The baseline snapshot is `0e5c5228`; `d4bb3740` and `17f5bbff` predate D65's export
-and replay with calls refused.
+list holds. A stored weekly pass runs production's own step after the report (`finishWeekly`): the
+topics and their top-up, the rivals' monthly re-check where it is due, and the health checks. The
+baseline snapshot is `0e5c5228`; `d4bb3740` and `17f5bbff` predate D65's export and replay with
+calls refused.
 
 The pass is read from `scripts/pass/snapshot/<first 8 of the scan id>.json`. To add one, run the
 statement in `scripts/pass/export.sql` through the Supabase connector, read-only, in the checked
@@ -750,8 +688,8 @@ the summary's `read ≈ N MB (facts refresh ≈ M MB)` line says how much it rea
 was pages read for their facts. `fetch_facts` is a cache: a row is never trusted at another version,
 except for a read whose html was pruned after 30 days (§8), which keeps the facts it had and is scored
 from those, never counted as unreadable (owner ruling 50, 2026-11-20); `fetch_text` keeps such a read's
-text the same way. Old public reports keep working and stop following extractor changes. The account purge deletes a scan's facts by `scan_id` before its `fetches` rows (no cascade, ADR-051), and dropping every row costs one refresh. Production's tick,
-every hour, finds no run at the deployed derivation and asks one apply itself
+text the same way. Old public reports keep working and stop following extractor changes. The account purge deletes a scan's facts by `scan_id` before its `fetches` rows (no cascade, ADR-051), and dropping every row costs one refresh. The run the
+deployer starts finds no run at the deployed derivation and asks one apply itself
 (`auto = true`; `docs/SPEC.md` §2 Re-score follows each scoring deploy). That run scores every stored
 scan in memory and decides the guard before it writes anything (`RESCORE_GUARD` in
 `src/lib/config/constants.ts`: no score moves more than 15 points, no scored scan loses its
@@ -760,7 +698,7 @@ nothing. Where the guard passes, it writes, and `rescore_scan` raises on a chang
 land, so no check run follows. Only when a scan was written by someone else between the read and
 the write does the run read the stored scans again. Any finished run settles the derivation: one
 `rescore_runs` row per scoring deploy. A deploy whose fingerprint did not change asks nothing.
-Dev's ticks never ask: it reads the same database with newer code.
+Dev's runs never ask: it reads the same database with newer code.
 
 Where it stands at the deployed derivation:
 
@@ -772,7 +710,7 @@ from rescore_runs order by requested_at desc limit 6;
 
 **A held run.** `held` says why the guard stopped the apply before it wrote anything, or that a
 scan written after the read still moves; `error` says a run failed. Nothing more is asked at that
-derivation, and every tick records `scan/rescore` as `degraded` at `rescore-held` in `job_runs`
+derivation, and every run records `scan/rescore` as `degraded` at `rescore-held` in `job_runs`
 until it moves on. Each public report in `stale_scans` says when it was read and that the reading
 has changed since. Read the summary (step 2 below). If the moves are the change you meant, ask the
 apply by hand (step 3). A person's apply is not guarded, and it settles the derivation. If they
@@ -781,8 +719,17 @@ are not, the fix is a code change, and its deploy is a new derivation that start
 To ask by hand, as before:
 
 1. **Ask for a dry run** through the Supabase connector:
-   `insert into rescore_runs (mode) values ('dry') returning id;`. The job ticks every hour,
-   claims the oldest request not yet started, and answers it on the same row.
+   `insert into rescore_runs (mode) values ('dry') returning id;`. Then start the job, which claims
+   the oldest request not yet started and answers it on the same row:
+
+   ```bash
+   curl -sS -X POST https://reachkit.app/api/ops/trigger \
+     -H "Authorization: Bearer $(cat /root/ops/reachkit/secrets/box-trigger.secret)" \
+     -H 'content-type: application/json' -d '{"kind":"rescore"}'
+   ```
+
+   It is answered before the switch and the window, has no cap and spends nothing: 202, or 409 `not_serving` where a
+   `sha` is given and another build answers.
 2. **Read the summary**: `select finished_at, rescored_by, scans_read, scans_changed, sites_moved,
    held, error, summary from rescore_runs where id = '<id>';`. `finished_at` is null while it runs.
    `rescored_by` is the deployed commit. `summary` is a markdown table with one row per scan:
@@ -792,7 +739,7 @@ To ask by hand, as before:
    a moved rival set and a rewritten name. If `error` is set, the run failed. Read the
    message and ask again.
 3. **Ask for the apply**: `insert into rescore_runs (mode) values ('apply') returning id;`, then
-   read it the same way. Each scan that moves is written by `rescore_scan`. The function rewrites
+   start the job and read it the same way. Each scan that moves is written by `rescore_scan`. The function rewrites
    only the members that moved. It keeps the original report under `report.previous` and the
    original `score`, `status` and `drivers` under `report.previousColumns`, and stamps
    `rescoredAt` and `rescoredBy`. It is guarded by the report's checksum as the job read it:
@@ -1031,14 +978,19 @@ select source, sum(cost_cents) as cents, count(*) as calls
  group by 1 order by 2 desc;
 ```
 
-**Retention.** An own or rendered page read keeps its html 30 days (SPEC §0). Each `account/maintenance`
-tick in production lists at most 10 due reads (`fetches_html_due`), then reads one payload at a time
+`scans.cost_cents` and `drafts.cost_cents` are set by the database's triggers: each is the row's
+`carried_cents` plus the sum of its `fetches` rows, a draft's calls counting on the draft and not the
+scan. The figure `store_current_report` is passed is replaced by that sum. `scans.carried_cents` is what the scan a retry started from had spent. `drafts.carried_cents`
+is history: spend from before 2026-10-17 that no ledger row names, and no code writes it.
+
+**Retention.** An own or rendered page read keeps its html 30 days (SPEC §0). Each `account/daily`
+batch in production lists at most 10 due reads (`fetches_html_due`), then reads one payload at a time
 to write the facts and text a read lacks, never overwriting a kept row. It stops at 20 s or 4 MB of stored
-payload, though a tick's first read goes through whatever its size, so one oversized read cannot stall it.
+payload, though a batch's first read goes through whatever its size, so one oversized read cannot stall it.
 It then empties those reads' html once (`fetches_html_prune`). The log line is `page_html_pruned`
 (`listed`, `derived`, `pruned`, `bytes` as stored, `ms`). Any failure writes one `ops_events` row of kind
 `page_html_prune`, and the prune logs `backoff` and does nothing for 6 h. To stop it, revoke execute on
-both functions from `service_role`: each tick then fails soft into back-off. The daily check reports the
+both functions from `service_role`: each run then fails soft into back-off. The daily check reports the
 database's size against the plan's limit.
 Emptied rows free space inside the table; returning it to the plan's count (`vacuum full fetches`)
 is an operator step, done and recorded on its own.
@@ -1081,8 +1033,8 @@ appends to `/root/ops/reachkit/vendor-snapshots.jsonl` and logs to
 the Claude Console under Settings, Admin keys), and Vercel's billing charges with the Vercel CLI's
 token (`/root/.local/share/com.vercel.cli/auth.json`). It mails `OWNER_EMAILS` at 50%, 80% and 100%
 of the monthly Active CPU budget in that script; what it mailed is in
-`/root/ops/reachkit/state/cpu-budget.json`. To recreate it, as root, write these two units, then
-`systemctl daemon-reload && systemctl enable --now rk-vendor-snapshot.timer`:
+`/root/ops/reachkit/state/cpu-budget.json`. It writes nothing to the database. To recreate it, as root,
+write these two units, then `systemctl daemon-reload && systemctl enable --now rk-vendor-snapshot.timer`:
 
 ```ini
 # /etc/systemd/system/rk-vendor-snapshot.service
@@ -1126,8 +1078,8 @@ select coalesce(jsonb_agg(d), '[]'::jsonb) from (
 ) d;
 ```
 
-`vendor_days` holds a `fixed` row a month for Vercel, Supabase, the job platform and Resend with no
-figure; a figure learned from their dashboards is written into that row by hand in the SQL editor.
+`vendor_days` is written by one job, `account/daily`'s `vendor-days` step. It holds a `fixed` row a
+month for Vercel, Supabase, the job platform and Resend with no figure; a figure learned from their dashboards is written into that row by hand in the SQL editor.
 
 ---
 

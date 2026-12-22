@@ -8,9 +8,10 @@
 // Each pass, a retry included, gets its own `TIMING.reportCeilingS`. The re-measurement is `runScan`, through the seam below, so there is one pipeline.
 import { dbAdmin } from "@/lib/db";
 import { CAPS } from "@/lib/config/constants";
+import { readPastProtection } from "./challenged";
 import { isDomainRemoved, siteHolds } from "./removal";
 import type { CanonicalDomain } from "./domain";
-import { readStoredReport, type StoredReport } from "./report";
+import { oneScan, readStoredReport, type StoredReport } from "./report";
 import { cutByCeiling } from "./sections";
 import type { StageName } from "./stages";
 
@@ -51,7 +52,7 @@ export function partIsAbsent(report: StoredReport, part: RetryPart): boolean {
   }
 }
 
-/** The facts a retry is decided from: the domain's one current report, as the row holds it. */
+/** The facts a retry is decided from: the domain's one current report, as its page shows it. */
 export interface RetryFacts {
   scanId: string;
   report: StoredReport;
@@ -67,7 +68,9 @@ export type RetryRefusal =
   | "part_present"
   | "no_budget_left"
   | "domain_removed"
-  | "scanning_unavailable";
+  | "scanning_unavailable"
+  /** A free scan or another re-run of the domain is measuring it now. */
+  | "scan_running";
 
 /** What the free cap still holds, never below zero, read from the row, whose `cost_cents` is the next pass's `priorCents`. */
 export function budgetLeftCents(spentCents: number): number {
@@ -95,13 +98,15 @@ export function retryOffer(a: {
 
 // ── The seam over the pipeline ──────────────────────────────────────────
 
-/** `runScan` as this seam calls it: told which report to start from and which part it buys. No ceiling override, deadline or allowance flag. */
+/** `runScan` as this seam calls it: told which report to start from and which part it buys. No ceiling override or deadline. `null` where a running row already holds the domain or the network. */
 export type RetryRunner = (a: {
   domain: string;
   tier: "free";
   retryOf: string;
   part: RetryPart;
-}) => Promise<RetryRun>;
+  /** The visitor's network, so the re-run counts against their free bounds. */
+  network: string;
+}) => Promise<RetryRun | null>;
 
 /** A started re-measurement: `scanId` is already claimed, so the report can follow its stages at `/api/scan/{scanId}/progress`; `finished` goes to `after()`. */
 export interface RetryRun {
@@ -121,78 +126,33 @@ export function retryRunner(): RetryRunner | null {
   return runner;
 }
 
-// ── The one read ─────────────────────────────────────────────────────────
-// `scans.is_current` is not in the generated `Database` type, so this read uses a narrow cast against a local row shape.
-
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  eq(column: string, value: string): MinimalQueryBuilder<T>;
-  is(column: string, value: boolean): MinimalQueryBuilder<T>;
-  limit(n: number): MinimalQueryBuilder<T>;
-  update(values: object): MinimalQueryBuilder<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-function untyped(client: ReturnType<typeof dbAdmin>): MinimalClient {
-  return client as unknown as MinimalClient;
-}
-
-interface CurrentScanRow {
-  id: string;
-  cost_cents: number | string | null;
-  report: unknown;
-}
+// ── The reads ───────────────────────────────────────────────────────────
 
 /** What one scan row has spent. `CAPS.FREE_C` where unreadable or missing: a retry opened on uncountable money could walk past the cap, so it buys nothing. */
 export async function readSpentCents(scanId: string): Promise<number> {
-  const { data, error } = await untyped(dbAdmin())
-    .from<CurrentScanRow>("scans")
-    .select("id, cost_cents, report")
-    .eq("id", scanId)
-    .limit(1);
-  if (error) throw new Error(error.message);
-  const spent = Number(data?.[0]?.cost_cents);
+  const row = await oneScan<{ cost_cents: number | string | null }>("cost_cents", "id", scanId);
+  const spent = Number(row?.cost_cents);
   return Number.isFinite(spent) ? spent : CAPS.FREE_C;
 }
 
-/** The retried row's spend, carried on the retry's own row so the next retry reads the whole purse (`scans_cost_from_ledger` adds it).
- *  A database without the column has nowhere to carry it, and the pass's close writes the total. */
+/** The retried row's spend, carried on the retry's own row so the next retry reads the whole purse (`scans_cost_from_ledger` adds it). */
 export async function carrySpentCents(scanId: string, cents: number): Promise<void> {
   if (!(cents > 0)) return;
-  const { error } = await untyped(dbAdmin())
-    .from<CurrentScanRow>("scans")
-    .update({ carried_cents: cents })
-    .eq("id", scanId);
-  if (error !== null && !error.message.includes("carried_cents")) throw new Error(error.message);
+  const { error } = await dbAdmin().from("scans").update({ carried_cents: cents }).eq("id", scanId);
+  if (error !== null) throw new Error(error.message);
 }
 
 /** The domain's current report and what its row spent, or `null`, as for a site's domain, which no free pass measures. A blob this build cannot lift throws, as at every reader. */
 export async function readRetryFacts(domain: CanonicalDomain): Promise<RetryFacts | null> {
   if (await siteHolds(domain)) return null;
-  const { data, error } = await untyped(dbAdmin())
-    .from<CurrentScanRow>("scans")
-    .select("id, cost_cents, report")
-    .eq("domain", domain)
-    .is("is_current", true)
-    .limit(1);
-  if (error) throw new Error(error.message);
-
-  const row = data?.[0];
+  const row = await oneScan<{ id: string; cost_cents: number | string | null; report: unknown }>("id, cost_cents, report", "domain", domain);
   if (!row || row.report === null || row.report === undefined) return null;
 
   // An unreadable total is not a zero: it reads as the whole cap spent and the offer closes.
   const spent = Number(row.cost_cents);
   return {
     scanId: row.id,
-    report: readStoredReport(row.report),
+    report: await readPastProtection(readStoredReport(row.report)),
     spentCents: Number.isFinite(spent) ? spent : CAPS.FREE_C,
     // An unreadable takedown list refuses, as admission does: failing open would re-measure a removed report.
     domainRemoved: await isDomainRemoved(domain).catch(() => true),

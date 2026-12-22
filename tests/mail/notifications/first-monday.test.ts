@@ -21,7 +21,7 @@ const { setBillingStore, supabaseBillingStore } = await import("../../../src/lib
 const { payingStore } = await import("../../account/billing/memory-store");
 const { setOpportunityStore } = await import("../../../src/lib/opportunities");
 const { memoryStore, newMemoryState } = await import("../../opportunities/memory-store");
-const { __setVendorTransportForTesting } = await import("../../../src/lib/mail/vendor/resend");
+const { __setVendorTransportForTesting } = await import("../resend-stub");
 
 const USER = "1b1f5c2e-0000-4000-8000-000000000001";
 let vendorCalls = 0;
@@ -145,7 +145,7 @@ describe("the Monday mail's sweep", () => {
     expect(sent, "the retake is still planning the week").toBe(0);
     await mailOwed({ siteId, scanId: "w1", asked: false });
     await sweep(2);
-    expect([sent, db.rows("scans")[0]!.digest_sent_at]).toEqual([1, tickAt(2).toISOString()]);
+    expect([sent, Date.now() - Date.parse(String(db.rows("scans")[0]!.digest_sent_at)) < 60_000], "stamped when sent, not at the tick's own clock").toEqual([1, true]);
   });
 
   it("a re-run with mail off leaves an unmailed week to the tick, and never a second mail", async () => {

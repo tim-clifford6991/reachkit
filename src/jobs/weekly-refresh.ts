@@ -20,7 +20,7 @@
 // measured week's Monday mail to a run of its own, once that pass has ended.
 //
 // Not in the kill switch's scope directly; the scan each due site starts
-// is stopped at its own door, inside `runWeekly`, before any spend.
+// is stopped at its own door, inside `claimWeekly`, before any spend.
 //
 // A site's first pass is a subject event too, sent once by setup with `first: true` under `first:{site}`: it measures as onboarding needs,
 // plans the first week and releases the founder, and sends no Monday mail. *Measure again* sends it once more with `again: true`.
@@ -32,12 +32,8 @@ import { killSwitchEngaged } from "./kill-switch";
 import { sendSubjects, settle } from "./fan-out";
 import { requiredString } from "./payload";
 import { tickHour } from "./site-clock";
+import { CRONS } from "./schedule";
 import type { JobDefinition, JobInput, Outcome } from "./types";
-
-/** The hourly tick ADR-060 requires — every hour, in every zone at once, at
- *  :41 so it shares no minute with another job. Due-ness is decided per site
- *  inside the run. */
-export const WEEKLY_TICK_CRON = "41 * * * *";
 
 /** A pass's admin database requests in flight at once: the database API's pool is small and people share it. */
 const PASS_DB_LANES = 4;
@@ -117,7 +113,7 @@ function mailEvent(mail: Awaited<ReturnType<typeof weeklyMailsOwed>>[number], no
 
 export const weeklyRefresh: JobDefinition = {
   id: "weekly/refresh",
-  trigger: { kind: "cron", cron: WEEKLY_TICK_CRON },
+  trigger: { kind: "cron", cron: CRONS["weekly/refresh"] },
   idempotencyKey: [],
   perSubject: weeklySite,
   concurrency: [{ key: "siteId", shared: true, limit: 1 }, { limit: JOB_SUBJECT_CONCURRENCY }],

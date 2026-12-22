@@ -1,5 +1,30 @@
 // src/lib/config/constants/scan.ts — reading a site, the free and paid pass bounds, scoring and the report. Imports nothing.
 
+/** Every AI engine the product knows, with the steps that ask it: `battery` the answer columns, `prompts` the tracked prompts, `visits` the
+ *  readers and visitors a hosted page counts. The order is the order each step lists them in. */
+export const AI_ENGINES = Object.freeze({
+  ai_overview: ["battery"],
+  ai_mode: ["battery", "prompts"],
+  chatgpt: ["battery", "prompts", "visits"],
+  perplexity: ["visits"],
+  claude: ["visits"],
+  gemini: ["visits"],
+  copilot: ["visits"],
+} as const);
+
+type AiEngine = keyof typeof AI_ENGINES;
+type EngineStep = (typeof AI_ENGINES)[AiEngine][number];
+type EngineOf<S extends EngineStep> = { [E in AiEngine]: S extends (typeof AI_ENGINES)[E][number] ? E : never }[AiEngine];
+
+function enginesOf<S extends EngineStep>(step: S): readonly EngineOf<S>[] {
+  const all = Object.keys(AI_ENGINES) as AiEngine[];
+  return Object.freeze(all.filter((engine): engine is EngineOf<S> => (AI_ENGINES[engine] as readonly EngineStep[]).includes(step)));
+}
+
+export const BATTERY_ENGINES = enginesOf("battery");          // SPEC §6.2
+export const PROMPT_ENGINES = enginesOf("prompts");
+export const AI_BLOG_ENGINES = enginesOf("visits");           // SPEC §6 (d)
+
 /**
  * The knowledge base's bounds — SPEC §5. Drafted defaults the owner may
  * correct.
@@ -207,7 +232,7 @@ export const BATTERY = Object.freeze({
 /** BUILD §11's free-path bounds, plus two that stop a script walking past
  *  them.
  *
- *  `scansPerIpPerHour`, `inFlightPerIp` and `scansPerDay` alone would let one
+ *  `scansPerIpPerHour` and `scansPerDay` alone would let one
  *  network run 5 scans an hour for 24 hours — 120 scans, 1440¢ — and let one
  *  domain be claimed over and over from different networks, because the
  *  stored report that makes a repeat free is read at the report address and
@@ -224,7 +249,7 @@ export const BATTERY = Object.freeze({
  *     networks ask for it. A correction re-measures inside the report and
  *     never through admission, so it does not spend one of the three. */
 export const FREE_BOUNDS = Object.freeze({
-  scansPerIpPerHour: 5, inFlightPerIp: 1, scansPerDay: 200,
+  scansPerIpPerHour: 5, scansPerDay: 200,
   scansPerIpPerDay: 20, scansPerDomainPerDay: 3,
 } as const);
 
@@ -385,8 +410,6 @@ export const AI_READER_AGENTS = Object.freeze([              // SPEC §9 D14
 export const FREE_RESCAN_WINDOW_D = 7 as const;              // BUILD §6.4
 export const FAILURE_COOLDOWN_H = 24 as const;               // BUILD §6.4
 export const MARKET_REMEASURE_H = 24 as const;               // an unread market on a ranked site, measured again at most this often
-export const HOURLY_WINDOW_H = 1 as const;                   // BUILD §11 bounds
-export const DAILY_WINDOW_H = 24 as const;                   // BUILD §11 bounds
 
 /** How often a founder may have their market measured again now (SPEC §6),
  *  so it cannot be spammed. `perDay` counts every paid deep pass the site

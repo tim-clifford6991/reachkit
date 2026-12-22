@@ -16,7 +16,6 @@ import {
   Link,
   Pencil,
   PencilLine,
-  Plug,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -24,7 +23,6 @@ import {
   TrendingUp,
   type LucideIcon,
 } from "lucide-react";
-import { WORDPRESS_CONNECT } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { FLOAT } from "@/ui/lift";
 import { Num } from "../scan/[domain]/_address/measured";
@@ -395,7 +393,6 @@ export function YourPart(): React.JSX.Element {
                   <Link {...SMALL_ICON} />
                   {copy("how.part.pill.line")}
                 </span>
-                {WORDPRESS_CONNECT ? <span className="badge badge-ghost badge-sm gap-1"><Plug {...SMALL_ICON} />{copy("settings.destination.wordpress")}</span> : null}
               </span>
             </span>
           </li>

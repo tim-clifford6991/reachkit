@@ -9,13 +9,11 @@
 // is real: `cancelSubscription` and the running-until date, Start Again
 // (`startAgain`, `restartFromCheckout`), `exportEverything` and the archive it builds, the
 // danger zone's ticket and its confirmation, `deleteAccount` in its own
-// order, the WordPress adapter's four unpublish arms, the hosted edge's
-// two answers, and the thirty-day purge. Four things outside the process
+// order, the hosted edge's
+// two answers, and the thirty-day purge. Three things outside the process
 // are doubled, each at the last line of our own code:
 //
 //   · Stripe                   → the SDK object `setStripe()` takes
-//   · the customer's WordPress → `safeFetch`, the one door its REST client
-//                                has
 //   · Resend                   → `__setVendorTransportForTesting`
 //   · Postgres                 → the storing PostgREST double the §9 suites
 //                                share, plus billing's, the export's and
@@ -50,81 +48,13 @@
 // never existed. Both are asserted, on the same host, in the same test.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, installTransitionRpc, type FakeDb } from "../publish/harness";
-import type { Publication } from "../../src/lib/publish/types";
 
 const db: FakeDb = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 const cleared = vi.hoisted(() => [] as string[]); // the hosted cache tags an ending clears
 vi.mock("next/cache", async () => ({ ...(await import("./harness")).nextCache(), revalidateTag: (tag: string) => void cleared.push(tag) }));
 
-// ── The customer's own WordPress ────────────────────────────────────────
-
-interface WpRequest {
-  method: string;
-  path: string;
-}
-
-const wordpress = {
-  requests: [] as WpRequest[],
-  /** What the site says about the post the customer is taking down. */
-  post: { status: "publish" } as Record<string, unknown> | null,
-  reachable: true,
-};
-
-const WP_BASE = "https://blog.acme.com";
 const DOMAIN = "acme.com";
-
-function jsonAnswer(status: number, value: unknown, url: string) {
-  const body = JSON.stringify(value);
-  return {
-    // `ok` on a `FetchOutcome` means an answer came back, not a 2xx: a 404
-    // from their site is an answer, and reading it as a transport failure
-    // is what would turn "already gone" into "unreachable".
-    ok: true as const,
-    status,
-    url,
-    html: body,
-    bytes: body.length,
-    readAt: new Date("2026-10-02T12:00:00.000Z"),
-    headers: { "content-type": "application/json" },
-  };
-}
-
-vi.mock("@/lib/egress", () => ({
-  resolvesInDns: async () => true,
-  readRobots: async (origin: string) => ({
-    ok: true,
-    origin,
-    readAt: new Date("2026-10-02T12:00:00.000Z"),
-    disallowsAll: false,
-    disallowedAgents: {},
-    sitemaps: [],
-    absent: false,
-  }),
-  safeFetch: async (url: string, opts: Record<string, unknown> = {}) => {
-    const parsed = new URL(url);
-    const path = parsed.pathname.replace("/wp-json", "") + parsed.search;
-    const method = (opts.method as string) ?? "GET";
-    wordpress.requests.push({ method, path });
-
-    if (!wordpress.reachable) {
-      return { ok: false as const, status: 0, url, reason: "network" as const, readAt: new Date() };
-    }
-    if (path === "/") return jsonAnswer(200, { namespaces: ["wp/v2"] }, url);
-    if (path.startsWith("/wp/v2/users/me")) {
-      return jsonAnswer(200, { id: 1, capabilities: { publish_posts: true, edit_posts: true } }, url);
-    }
-    if (path.startsWith("/wp/v2/posts")) {
-      if (wordpress.post === null) return jsonAnswer(404, { code: "rest_post_invalid_id" }, url);
-      if (method === "POST") {
-        wordpress.post = { ...wordpress.post, status: "draft" };
-        return jsonAnswer(200, wordpress.post, url);
-      }
-      return jsonAnswer(200, wordpress.post, url);
-    }
-    return jsonAnswer(404, {}, url);
-  },
-}));
 
 // ── The modules, after the fixtures above are in place ──────────────────
 
@@ -137,19 +67,13 @@ const { setStripe } = await import("../../src/lib/account/stripe/client");
 const exportApi = await import("../../src/lib/account/export");
 const lifecycle = await import("../../src/lib/account/lifecycle");
 const { deleteAccount } = await import("../../src/lib/account/lifecycle/delete-account");
-const { WORDPRESS_ADAPTER } = await import(
-  "../../src/lib/publish/destinations/wordpress/adapter"
-);
-const { unpublishWordPress } = await import(
-  "../../src/lib/publish/destinations/wordpress/unpublish"
-);
 const { resolveHost, normaliseHost } = await import("../../src/app/(hosted)/resolve-host");
 const articleRoute = await import("../../src/app/(hosted)/hosted-live/[host]/[hour]/[slug]/route");
 const { COPY } = await import("../../src/lib/presentation/copy/registry");
 const { copy } = await import("../../src/lib/presentation/copy");
-const { __setVendorTransportForTesting } = await import("../../src/lib/mail/vendor/resend");
+const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
 const { sendEmail } = await import("../../src/lib/mail/send");
-const { buildAccountDeleted } = await import("../../src/lib/mail/templates/account");
+const { buildGoodbye } = await import("../../src/lib/mail/templates/account");
 
 const billingDoubles = await import("../account/billing/memory-store");
 const exportDoubles = await import("../account/export/memory-store");
@@ -222,9 +146,6 @@ function seedBilling(over: Partial<ReturnType<typeof billingDoubles.account>> = 
 beforeEach(() => {
   db.reset();
   installTransitionRpc(db);
-  wordpress.requests.length = 0;
-  wordpress.post = { status: "publish" };
-  wordpress.reachable = true;
   mails = 0;
 
   billing = billingDoubles.newMemoryBilling();
@@ -236,7 +157,7 @@ beforeEach(() => {
 
   lifecycleState = lifecycleDoubles.newMemoryLifecycle();
   lifecycleState.accounts = [lifecycleDoubles.account({ id: USER_ID, email: EMAIL })];
-  lifecycleState.sites = [{ id: SITE_ID, user_id: USER_ID }];
+  lifecycleState.sites = [{ id: SITE_ID, user_id: USER_ID, timezone: "UTC" }];
   lifecycle.setLifecycleStore(lifecycleDoubles.memoryLifecycleStore(lifecycleState));
 
   vendor = stripeDoubles.newStripeDouble();
@@ -418,7 +339,6 @@ describe("settings → cancel → export → erasure, and the pages stop being s
       expect(mails).toBe(1);
       expect(Array.isArray(deleted.result.stillLive)).toBe(true);
       expect(deleted.result.stillLive).toEqual([]);
-      expect(deleted.result.leftInWordPress).toEqual({});
     }
   );
 
@@ -444,66 +364,6 @@ describe("settings → cancel → export → erasure, and the pages stop being s
     for (const read of await owedMails()) await expect(sendOwedMail(read)).resolves.toEqual({ done: true });
     expect(mails).toBe(1);
     expect(await owedMails()).toEqual([]);
-  });
-
-  it("the destination's four arms, each said as what it is", async () => {
-    const publication: Publication = {
-      id: "pub-1",
-      draftId: "draft-1",
-      siteId: SITE_ID,
-      destination: "wordpress",
-      deliveryState: "delivered",
-      attemptNo: 1,
-      claimedAt: new Date(TODAY.getTime() - 30 * MS_PER_DAY),
-      publishedAt: new Date(TODAY.getTime() - 30 * MS_PER_DAY),
-      unpublishedAt: null,
-      liveUrl: `${WP_BASE}/?p=500`,
-      remoteId: "500",
-      failureReason: null,
-      mode: "autopilot",
-      unpublishOutcome: null,
-      madeLiveByUs: true,
-      verifyDueAt: null,
-    };
-    const config = { baseUrl: WP_BASE, username: "reachkit", applicationPassword: "abcd efgh ijkl mnop" };
-
-    // Made live by us and still there: returned to draft.
-    await expect(unpublishWordPress(publication, config)).resolves.toEqual({
-      ok: true,
-      outcome: "returned_to_draft",
-    });
-
-    // Already gone from the site: nothing to remove, and saying so is not
-    // a failure.
-    wordpress.post = null;
-    await expect(unpublishWordPress(publication, config)).resolves.toEqual({
-      ok: true,
-      outcome: "already_gone",
-    });
-
-    // Their site did not answer: the customer's stop stands, and a retry
-    // is offered rather than the page being recorded as taken down.
-    wordpress.post = { status: "publish" };
-    wordpress.reachable = false;
-    await expect(unpublishWordPress(publication, config)).resolves.toEqual({
-      ok: true,
-      outcome: "unreachable",
-      retryOffered: true,
-    });
-
-    // Never made live by us: there is nothing of ours to take down, so the
-    // page is named for the customer to remove — and nothing leaves the
-    // process at all.
-    wordpress.reachable = true;
-    wordpress.requests.length = 0;
-    await expect(
-      unpublishWordPress({ ...publication, madeLiveByUs: false }, config)
-    ).resolves.toEqual({ ok: true, outcome: "named_for_removal" });
-    expect(wordpress.requests).toEqual([]);
-
-    // The adapter this journey drove is the one the product registers.
-    expect(WORDPRESS_ADAPTER.kind).toBe("wordpress");
-    expect(WORDPRESS_ADAPTER.hostedByUs).toBe(false);
   });
 
   it(
@@ -582,7 +442,7 @@ describe("settings → cancel → export → erasure, and the pages stop being s
       payloads.push(payload);
       return { status: 200, headers: {}, body: JSON.stringify({ id: `resend-${mails}` }) };
     });
-    const mail = buildAccountDeleted({ stillLive: 2, leftInWordPress: {} });
+    const mail = buildGoodbye({ stillLive: 2, erasedBy: "2026-11-01" });
     const sent = await sendEmail({ event: "e",
       kind: "account",
       to: EMAIL,

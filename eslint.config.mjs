@@ -621,11 +621,9 @@ export default tseslint.config(
             "@/lib/account/billing/gate",
             "@/lib/costs/daily",
             "@/lib/costs/sinks",
-            "@/lib/account/lifecycle/left-in-wordpress",
           ],
           lazy: {
             "@/lib/mail/ops": ["tellOwnersOfRefusal", "opsMail"],
-            "@/lib/publish/destinations/wordpress/stamp-place": ["wordpressPlace"],
           },
         },
       ],
@@ -643,7 +641,7 @@ export default tseslint.config(
     rules: {
       "local/no-network-in-middleware": ["error", {
         allow: [
-          "next/server", "@/lib/config/constants/publish", "@/lib/config/env", "@/lib/publish/reads/count",
+          "next/server", "@/lib/config/constants/publish", "@/lib/config/env", "@/lib/config/now", "@/lib/publish/reads/count",
           "@/app/(account)/setup/gate", "@/app/(public)/_seo/moved", "@/app/_root/csp", "@/lib/account/identity/addresses",
           "@/lib/scan/report-cache", // the hour in the hosted cache key; no network
         ],
@@ -656,7 +654,7 @@ export default tseslint.config(
   {
     files: ["src/jobs/schedule.ts"],
     plugins: { local: localImportRules },
-    rules: { "local/health-imports": ["error", { allow: [] }] },
+    rules: { "local/health-imports": ["error", { allow: ["@/lib/config/constants/costs"] }] },
   },
   {
     files: ["src/jobs/heartbeat.ts"],
@@ -704,9 +702,9 @@ export default tseslint.config(
   {
     // (e) — all server source; the screens' .tsx call only our own /api.
     // Exempt: the audited boundary, and the vendor clients whose host is
-    // fixed in code (DataForSEO, Anthropic, Resend), so no SSRF can reach them.
+    // fixed in code (DataForSEO, Anthropic), so no SSRF can reach them.
     files: ["src/**/*.ts", "src/lib/**/*.tsx"],
-    ignores: ["src/lib/egress/**", "src/lib/vendors/**", "src/lib/mail/vendor/resend.ts"],
+    ignores: ["src/lib/egress/**", "src/lib/vendors/**"],
     plugins: { local: localImportRules },
     rules: { "local/no-fetch-outside-egress": "error" },
   },

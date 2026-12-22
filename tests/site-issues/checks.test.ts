@@ -94,7 +94,7 @@ describe("the nine checks, over the crawled set", () => {
     // 3 of 12 is 25%: the share at which a per-page fault turns Critical.
     expect(3 / 12).toBe(SITE_ISSUES.CRITICAL_PAGE_SHARE);
     expect(titles.severity).toBe("critical");
-    expect(titles.doer).toBe("reachkit_rewrites");
+    expect(titles.doer).toBe("free_fix");
   });
 
   it("counts duplicate meta descriptions the same way, and one affected page in many is Worth fixing", () => {

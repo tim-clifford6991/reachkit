@@ -204,28 +204,19 @@ async function writeDestination(a: {
   domain: string;
   destination: SetupSubmission["destination"];
 }): Promise<void> {
-  const hostname =
-    a.destination.kind === "hosted"
-      ? hostFor({ label: a.destination.label, domain: a.domain })
-      : null;
+  const hostname = hostFor({ label: a.destination.label, domain: a.domain });
 
-  const applied = await applySetupChoice({
-    siteId: a.siteId,
-    destinationKind: a.destination.kind,
-    hostname,
-  });
+  const applied = await applySetupChoice({ siteId: a.siteId, hostname });
 
   // **The hostname is added to the project here, on the save** (SPEC §5).
   // Swallowed: the attachment is idempotent and the health check makes it
-  // again on every pass, so a vendor unreachable for one second costs a
+  // again while the host waits, so a vendor unreachable for one second costs a
   // wait, not a founder who has to answer again.
-  if (hostname !== null) {
-    try {
-      const { syncHostname } = await import("@/lib/publish/destinations/hosted/hostname");
-      await syncHostname({ destinationId: applied.destinationId, hostname });
-    } catch {
-      // The next health check attaches it.
-    }
+  try {
+    const { checkHealth } = await import("@/lib/publish/destinations/health/check");
+    await checkHealth(applied.destinationId);
+  } catch {
+    // The next health check attaches it.
   }
 }
 

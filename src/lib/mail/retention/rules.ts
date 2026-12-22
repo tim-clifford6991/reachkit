@@ -5,14 +5,15 @@
 //   (access ended)   hosting-end     `account/billing/hosting-notices.ts`  resume
 //   access +30 d     win-back        cancelled, access ended ≥ 30 d ago,   resume; never repeats
 //                                    never sent, not the owner's account
-import { isOwnerEmail } from "@/lib/account/owner";
+import { accessEndedAt, type AccessAccount } from "@/lib/account/billing";
 import { RETENTION_MAIL } from "@/lib/config/constants";
-
-const MS_PER_DAY = 86_400_000;
+import { DAY_MS } from "@/lib/scan/weekly/week";
 
 export interface RetentionAccount {
   readonly id: string;
   readonly email: string;
+  /** The row as the access rule reads it. */
+  readonly access: AccessAccount;
   readonly paidThrough: Date;
   readonly cancelledAt: Date | null;
   readonly deletedAt: Date | null;
@@ -32,14 +33,7 @@ export function cancellationDue(account: RetentionAccount): boolean {
 export function winbackDue(a: { account: RetentionAccount; now: Date }): boolean {
   const { account } = a;
   if (account.deletedAt !== null || account.cancelledAt === null) return false;
-  if (account.winbackSentAt !== null || isOwnerEmail(account.email)) return false;
-  const since = a.now.getTime() - account.paidThrough.getTime();
-  return since >= RETENTION_MAIL.winbackAfterAccessDays * MS_PER_DAY;
-}
-
-/** Whether a stored "last seen" is stale enough for a visit to rewrite it —
- *  so an /app visit is one write an hour, not one per request. */
-export function seenIsStale(a: { seenAt: Date | null; now: Date }): boolean {
-  if (a.seenAt === null) return true;
-  return a.now.getTime() - a.seenAt.getTime() >= RETENTION_MAIL.seenRefreshMinutes * 60_000;
+  if (account.winbackSentAt !== null) return false;
+  const ended = accessEndedAt(account.access, a.now);
+  return ended !== null && a.now.getTime() - ended.getTime() >= RETENTION_MAIL.winbackAfterAccessDays * DAY_MS;
 }

@@ -26,7 +26,7 @@ import { heldPages, isPublishingOn } from "@/lib/publish/switch";
 import { pauseTokenFor } from "@/lib/publish/switch/pause-link";
 import { readPublishingSettings } from "@/lib/publish/settings/settings";
 import { accountForWeek, weekStartFor, type UnmeasuredPart } from "@/lib/scan/weekly";
-import { localDay, mailedInWeek } from "@/lib/scan/weekly/week";
+import { addDays, DAY_MS, localDay, mailedInWeek } from "@/lib/scan/weekly/week";
 import { formatMailClock, formatMailDayMonth } from "../blocks/format";
 import { unsubscribeTokenFor } from "../notifications/unsubscribe";
 import type { MeasurementState } from "../shell/compose";
@@ -120,7 +120,7 @@ export async function sendWeeklyDigest(a: {
   if (access === "unreadable") throw new Error(`sendWeeklyDigest(${a.siteId}): could not read the site's access`);
   if (access !== "active") return { sent: false, reason: "access-ended" };
 
-  const connect = await addressToConnect(a.siteId, recipient);
+  const connect = await addressToConnect(a.siteId);
   const needsYou = await oneNeedsYou(a.siteId, now);
   const blogLink = await blogLinkToName(a.siteId, recipient.domain);
   const settings = await readPublishingSettings(a.siteId).catch(() => null);
@@ -141,7 +141,8 @@ export async function sendWeeklyDigest(a: {
 
   // The footer's ways out: pause every page, the mail settings, and this mail's unsubscribe, which an inbox can press too.
   const unsubscribe = encodeURIComponent(unsubscribeTokenFor({ userId: recipient.userId, kind: "weekly" }));
-  const at = now.toISOString();
+  // The clock itself, since `now` is when the tick began and readers take the stamp as the send.
+  const at = new Date().toISOString();
   const result = await sendOnce({
     kind: "weekly",
     subjectId: week.id,
@@ -178,37 +179,23 @@ function appHref(path: string): string {
   return new URL(path, env.NEXT_PUBLIC_APP_URL).toString();
 }
 
-/** The date `days` after `day`, both `YYYY-MM-DD`. */
-function plusDays(day: string, days: number): string {
-  return new Date(Date.parse(`${day}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
-}
-
 /** Monday to Sunday of the week that starts on `weekStart`. */
 function weekDates(weekStart: string): string[] {
-  return Array.from({ length: 7 }, (_, i) => plusDays(weekStart, i));
+  return Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 }
 
-const CONNECT_WORDPRESS = "mail.weekly.connect.wordpress" satisfies CopyKey;
 const BROKEN_LINE = "publish.destination.line.broken" satisfies CopyKey;
 const BROKEN_ACTION = "mail.account.destinationBroken.action" satisfies CopyKey;
 
 /** The address waiting to be connected, with the step that connects it, or a live one visitors cannot open, with the
  *  breakage's one sentence; `undefined` once working, with none, on a failed read, or with no address to name. */
-async function addressToConnect(siteId: string, recipient: { userId: string; email: string; domain: string }): Promise<Connect | undefined> {
+async function addressToConnect(siteId: string): Promise<Connect | undefined> {
   try {
     const { hostedHostFor } = await import("@/lib/publish/destinations/hosted/hostname");
     const host = await hostedHostFor(siteId);
-    if (host !== null) {
-      if ((host.state === "live" && host.ok) || host.hostname === "") return undefined;
-      if (host.state === "live") return { host: host.hostname, href: appHref(PAGES_LANDING_PATH), text: BROKEN_LINE, action: BROKEN_ACTION };
-      return { host: host.hostname, href: new URL("/setup/connect", env.NEXT_PUBLIC_APP_URL).toString() };
-    }
-    const { destinationWaitingOnWordPress } = await import("@/lib/publish/destinations");
-    if (recipient.domain === "" || !(await destinationWaitingOnWordPress(siteId))) return undefined;
-    // Signed so the press lands on Settings › Pages; with no link issued the notice still goes, unsigned.
-    const { signInLinkTo } = await import("@/lib/account/identity/links");
-    const signed = await signInLinkTo({ userId: recipient.userId, to: recipient.email, landsOn: PAGES_LANDING_PATH }).catch(() => null);
-    return { host: recipient.domain, href: signed ?? appHref(PAGES_LANDING_PATH), text: CONNECT_WORDPRESS };
+    if (host === null || (host.state === "live" && host.ok) || host.hostname === "") return undefined;
+    if (host.state === "live") return { host: host.hostname, href: appHref(PAGES_LANDING_PATH), text: BROKEN_LINE, action: BROKEN_ACTION };
+    return { host: host.hostname, href: new URL("/setup/connect", env.NEXT_PUBLIC_APP_URL).toString() };
   } catch {
     return undefined;
   }
@@ -248,7 +235,7 @@ async function measuredWeek(a: {
     setAsideLastWeek(siteId, weekStart).catch(() => undefined),
     marketChangesSince(siteId, weekStart),
     theWeek(siteId, weekStart, now),
-    firstsIn({ siteId, from: plusDays(weekStart, -7), to: weekStart }).catch(() => null),
+    firstsIn({ siteId, from: addDays(weekStart, -7), to: weekStart }).catch(() => null),
     factsOf(siteId, a.scanId).catch((): WeeklyFact[] => []),
     rivalOf(siteId, a.scanId),
   ]);
@@ -269,9 +256,9 @@ async function measuredWeek(a: {
   const supply = empty ? await weekSupply(siteId).catch(() => null) : undefined;
   if (empty && (supply == null || supply.kind === "arrival_shortfall")) console.warn(JSON.stringify({ event: "weekly_empty_week_unexplained", siteId, supply: supply?.kind ?? null }));
   if (rows === null || published === null) return { did, next, supply };
-  // Visits as the tile reads them: no hosted page is WordPress, and an unread hosted read is its unread line, never 0.
+  // Visits as the tile reads them: an unread read is its unread line, never 0.
   const firstLive = published.length === 0 ? null : new Date(Math.min(...published.map((page) => page.publishedAt.getTime())));
-  const visits = rows.hosted ? await readVisits({ siteId, now, firstLive }).catch(() => null) : "wordpress";
+  const visits = await readVisits({ siteId, now, firstLive }).catch(() => null);
   const results = resultsOf({ published: { pages: published, now }, passes: rows.passes, rows: rows.pages, visits, gsc: rows.gsc, week, domain: a.domain });
   if (results === null) return { did, next, supply };
   // Told once: readings are written by the weekly pass, so the site's first page-1 date falls inside this week's pass only once.
@@ -285,7 +272,7 @@ async function measuredWeek(a: {
     did,
     next,
     supply,
-    results: { tiles: results.model.tiles, at: now, due: plusDays(weekStart, 7), goLive: firstDay ?? null, firstPage, firstVisit: firsts?.visit === true, firstClick },
+    results: { tiles: results.model.tiles, at: now, due: addDays(weekStart, 7), goLive: firstDay ?? null, firstPage, firstVisit: firsts?.visit === true, firstClick },
   };
 }
 
@@ -306,12 +293,12 @@ async function pagesLiveLastWeek(siteId: string, weekStart: string, zone: string
     unpublished_at: string | null;
     drafts: { title: string | null; meta: unknown; sites?: { language: string | null } | null; opportunities: { target_query: string | null; family: string | null } | null } | null;
   };
-  const lastWeek = plusDays(weekStart, -7);
+  const lastWeek = addDays(weekStart, -7);
   const { data, error } = await untyped()
     .from<Row>("publications")
     .select("live_url, destination, published_at, unpublished_at, drafts(title, meta, sites(language), opportunities(target_query, family))")
     .eq("site_id", siteId)
-    .gte("published_at", `${plusDays(lastWeek, -1)}T00:00:00Z`);
+    .gte("published_at", `${addDays(lastWeek, -1)}T00:00:00Z`);
   if (error !== null) return [];
   return (data ?? [])
     // A fact's change was told the Monday it was found, so it is no page of last week's.
@@ -366,10 +353,10 @@ async function setAsideLastWeek(siteId: string, weekStart: string): Promise<Week
   if (error !== null) return undefined;
   const n = (data ?? []).filter((row) => {
     const at = Date.parse(String((Array.isArray(row.transitions) ? (row.transitions as { at?: unknown }[]) : []).at(-1)?.at));
-    return setAsideOf({ state: "skipped", transitions: row.transitions }) && at >= to - 7 * 86_400_000 && at < to;
+    return setAsideOf({ state: "skipped", transitions: row.transitions }) && at >= to - 7 * DAY_MS && at < to;
   }).length;
   if (n === 0) return undefined;
-  return { n, arm: await filledBy(siteId, weekDates(new Date(to - 7 * 86_400_000).toISOString().slice(0, 10))) };
+  return { n, arm: await filledBy(siteId, weekDates(addDays(weekStart, -7))) };
 }
 
 /** No set-aside page is paired with the date it gave up, so the claim is the week's: replaced only where new pages filled every day. */

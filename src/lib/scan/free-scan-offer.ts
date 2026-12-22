@@ -3,6 +3,7 @@ import { FREE_RESCAN_WINDOW_D, MARKET_REMEASURE_H } from "@/lib/config/constants
 import { BOT_PROTECTION } from "@/lib/measure/challenge";
 import { HOME_WORDLESS } from "@/lib/measure/blank-page";
 import type { StoredReport } from "./report";
+import { DAY_MS } from "./weekly/week";
 
 /** The parts of the current report the rule reads. */
 export type OfferFacts = Pick<StoredReport, "complete" | "fromIncompleteRescan" | "market" | "onPage" | "ownRankedRows"> & {
@@ -11,22 +12,20 @@ export type OfferFacts = Pick<StoredReport, "complete" | "fromIncompleteRescan" 
 
 export type FreeScanOffer = { offers: true; because: "new" | "market" | "incomplete" | "age" } | { offers: false };
 
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
 /** First match wins; `null` is a domain with no current report. */
 export function offersFreeScan(facts: OfferFacts | null, now: Date): FreeScanOffer {
   if (facts === null) return { offers: true, because: "new" };
   if (awaitsMarketFromSearch(facts, now)) return { offers: true, because: "market" };
   // The incomplete offer is made once and does not chain (REQ-001 c14); a re-scan cut short again waits out the age like any report.
   if (!facts.complete && !facts.fromIncompleteRescan) return { offers: true, because: "incomplete" };
-  const days = Math.floor((now.getTime() - new Date(facts.verdict.measuredAt).getTime()) / MS_PER_DAY);
+  const days = Math.floor((now.getTime() - new Date(facts.verdict.measuredAt).getTime()) / DAY_MS);
   return days >= FREE_RESCAN_WINDOW_D ? { offers: true, because: "age" } : { offers: false };
 }
 
 /** The first moment `offersFreeScan` offers this report a scan, read from that rule at each time it can turn. */
 export function nextFreeScanAt(facts: OfferFacts): Date {
   const at = new Date(facts.verdict.measuredAt).getTime();
-  const byAge = new Date(at + FREE_RESCAN_WINDOW_D * MS_PER_DAY);
+  const byAge = new Date(at + FREE_RESCAN_WINDOW_D * DAY_MS);
   const byMarket = new Date(at + MARKET_REMEASURE_H * 3_600_000);
   return offersFreeScan(facts, byMarket).offers ? byMarket : byAge;
 }

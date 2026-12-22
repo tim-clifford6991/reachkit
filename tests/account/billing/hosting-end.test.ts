@@ -1,6 +1,6 @@
 // tests/account/billing/hosting-end.test.ts — REQ-076 c10, c11
 //
-// The two due-work queries, on a fixed clock. What is being asserted is the
+// The notice queue, on a fixed clock. What is being asserted is the
 // *rule*, not the schedule: BUILD §11's `account/maintenance` tick owns when
 // these run, and every case below calls them directly with a `now`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,7 +12,6 @@ const {
   hostingEndNoticesDue,
   hostedServingEndsAt,
   sitesDueHostingEndNotice,
-  sitesDueHostingStop,
   setBillingStore,
 } = await import("@/lib/account/billing");
 const { HOSTED_RETENTION_DAYS, HOSTING_END_REMINDER_DAYS } = await import(
@@ -20,7 +19,9 @@ const { HOSTED_RETENTION_DAYS, HOSTING_END_REMINDER_DAYS } = await import(
 );
 const { sendHostingEndNotice } = await import("@/lib/account/billing");
 const { winbackDue } = await import("@/lib/mail/retention/rules");
-const { memoryBillingStore, newMemoryBilling, site } = await import("./memory-store");
+const { hasActiveAccess } = await import("@/lib/account/billing");
+const { hasEnded } = await import("@/lib/account/billing/status");
+const { account: user, memoryBillingStore, newMemoryBilling, site } = await import("./memory-store");
 
 let state = newMemoryBilling();
 const NOW = new Date("2026-09-06T12:00:00.000Z");
@@ -86,7 +87,7 @@ describe("REQ-076 c11 — the first notice falls due the instant access ends", (
     // Nothing to lose, no day to be told, nothing for the stop to stop.
     state.sites.push(
       site({
-        id: "wordpress-only",
+        id: "no-hosted",
         user_id: "u1",
         owner_paid_through: days(-1).toISOString(),
         hasHostedPages: false,
@@ -115,7 +116,6 @@ describe("REQ-076 c11 — the first notice falls due the instant access ends", (
       })
     );
     expect(await hostingEndNoticesDue(NOW)).toEqual([]);
-    expect(await sitesDueHostingStop(NOW)).toEqual([]);
   });
 });
 
@@ -154,7 +154,7 @@ describe("REQ-076 c11 — the reminder falls due HOSTING_END_REMINDER_DAYS befor
   });
 });
 
-describe("REQ-076 c10 — the stop, and the two stamps that gate it", () => {
+describe("REQ-076 c10 — the day serving stops", () => {
   it("the window is HOSTED_RETENTION_DAYS after the paid-through date", async () => {
     const paidThrough = days(-1);
     const unstamped = site({
@@ -177,57 +177,6 @@ describe("REQ-076 c10 — the stop, and the two stamps that gate it", () => {
       hosted_serving_ends_at: told.toISOString(),
     });
     expect(hostedServingEndsAt(stamped).getTime()).toBe(told.getTime());
-  });
-
-  it("due when the window has elapsed and both notices have gone", async () => {
-    state.sites.push(
-      site({
-        id: "s1",
-        user_id: "u1",
-        owner_paid_through: days(-HOSTED_RETENTION_DAYS - 1).toISOString(),
-        hosted_serving_ends_at: days(-1).toISOString(),
-        hosting_end_notice_at: days(-30).toISOString(),
-        hosting_end_reminder_at: days(-7).toISOString(),
-      })
-    );
-    expect(await sitesDueHostingStop(NOW)).toEqual(["s1"]);
-  });
-
-  it("not due before the window elapses", async () => {
-    state.sites.push(
-      site({
-        id: "s1",
-        user_id: "u1",
-        hosted_serving_ends_at: days(1).toISOString(),
-        hosting_end_notice_at: days(-30).toISOString(),
-        hosting_end_reminder_at: days(-7).toISOString(),
-      })
-    );
-    expect(await sitesDueHostingStop(NOW)).toEqual([]);
-  });
-
-  it("a site missing EITHER stamp is never stopped, and is raised", async () => {
-    // BP-060 decision 3, the discriminating case: a page going dark
-    // unannounced is worse than a page served a day longer than promised.
-    for (const missing of ["access_ended", "seven_days"] as const) {
-      state = newMemoryBilling();
-      setBillingStore(memoryBillingStore(state));
-      state.sites.push(
-        site({
-          id: "s1",
-          user_id: "u1",
-          hosted_serving_ends_at: days(-1).toISOString(),
-          hosting_end_notice_at:
-            missing === "access_ended" ? null : days(-30).toISOString(),
-          hosting_end_reminder_at:
-            missing === "seven_days" ? null : days(-7).toISOString(),
-        })
-      );
-      expect(await sitesDueHostingStop(NOW), missing).toEqual([]);
-      expect(console.warn).toHaveBeenCalled();
-      const logged = vi.mocked(console.warn).mock.calls.at(-1)?.[0] as string;
-      expect(JSON.parse(logged).missingNotices, missing).toContain(missing);
-    }
   });
 
   it("the tick's queue is site ids, deduplicated", async () => {
@@ -255,16 +204,47 @@ describe("the owner's own account never lapses", () => {
         site({ id: "told-twice", ...lapsed, ...told, hosting_end_reminder_at: days(-7).toISOString() })
       );
       expect(await hostingEndNoticesDue(NOW), owner_email).toHaveLength(due ? 2 : 0);
-      expect(await sitesDueHostingStop(NOW), owner_email).toEqual(due ? ["told-twice"] : []);
       if (!due) {
         for (const id of ["unstamped", "told-once"]) expect(await sendHostingEndNotice(id)).toEqual({ sent: false, because: "not_due" });
         expect(state.sites[0]?.hosted_serving_ends_at).toBeNull();
       }
       const account = {
         id: "u1", email: owner_email, paidThrough: ended, cancelledAt: ended, deletedAt: null,
+        access: user({ id: "u1", email: owner_email, plan_status: "canceled", paid_through: ended.toISOString() }),
         cancellationMailedAt: ended, winbackSentAt: null,
       };
       expect(winbackDue({ account, now: NOW }), owner_email).toBe(due);
     }
+  });
+});
+
+describe("access has ended is one rule for the gate, the plan's state, the hosting notice and the win-back", () => {
+  // A past-due account is unpaid, but Stripe still charges it: no notice goes and nothing may replace its subscription.
+  it.each([
+    ["canceled, term over", { plan_status: "canceled", cancelled_at: "x" }, -40, { gate: false, over: true, notice: true, winback: true }],
+    ["canceled, paid month left", { plan_status: "canceled", cancelled_at: "x" }, 1, { gate: true, over: false, notice: false, winback: false }],
+    ["past due", { plan_status: "past_due" }, -40, { gate: false, over: false, notice: false, winback: false }],
+    ["past due, cancelled", { plan_status: "past_due", cancelled_at: "x" }, -40, { gate: false, over: false, notice: false, winback: true }],
+    ["active, still collecting", {}, -6, { gate: true, over: false, notice: false, winback: false }],
+    ["active, not collected in time", {}, -7, { gate: false, over: false, notice: true, winback: false }],
+    ["active, cancelled, day passed", { cancelled_at: "x" }, -1, { gate: false, over: false, notice: true, winback: false }],
+    ["owner", { plan_status: "canceled", cancelled_at: "x", email: "Owner@Example.com" }, -40, { gate: true, over: false, notice: false, winback: false }],
+  ] as const)("%s", async (_name, facts, through, expected) => {
+    vi.useFakeTimers({ now: NOW });
+    const cancelled = "cancelled_at" in facts ? days(-41) : null;
+    const row = user({ id: "u1", ...facts, cancelled_at: cancelled?.toISOString() ?? null, paid_through: days(through).toISOString() });
+    state.users.push(row);
+    state.sites.push(site({ id: "s1", user_id: "u1" }));
+    const account = {
+      id: "u1", email: row.email, access: row, paidThrough: days(through), cancelledAt: cancelled, deletedAt: null,
+      cancellationMailedAt: cancelled, winbackSentAt: null,
+    };
+    expect({
+      gate: await hasActiveAccess("s1"),
+      over: hasEnded(row, NOW),
+      notice: (await hostingEndNoticesDue(NOW)).length > 0,
+      winback: winbackDue({ account, now: NOW }),
+    }).toEqual(expected);
+    vi.useRealTimers();
   });
 });

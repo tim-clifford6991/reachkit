@@ -1,7 +1,7 @@
 // Issue #926 — the one read Settings › Your business makes.
 //
 // The shape `./provider.ts` sets for the rest of Settings: resolve the
-// signed-in account, take the one fixture branch, otherwise read live. The
+// signed-in account, then read live. The
 // quotable passages are a second read, `readBusinessQuotable`, drawn in
 // their own boundary.
 //
@@ -19,7 +19,7 @@
 // that reason — see that file's note, and the guard in
 // `tests/app/overview/page.test.tsx` that the Overview was once broken by.
 import { cache } from "react";
-import { isReservedFixtureAccount, requireSetUpAccount } from "../_session/account";
+import { requireSetUpAccount } from "../_session/account";
 import { confirmedProfile, quotableFacts } from "@/lib/site-profile/business/confirm";
 import type { BusinessProfile, QuotableFact } from "@/lib/site-profile/business/types";
 import { knowledgeBase } from "@/lib/site-profile/knowledge/merge";
@@ -40,24 +40,6 @@ export interface BusinessModel {
 export const readBusiness = cache(async function readBusiness(): Promise<BusinessModel> {
   const account = await requireSetUpAccount();
 
-  if (isReservedFixtureAccount(account)) {
-    const { FIXTURE_BUSINESS_PROFILE, FIXTURE_KNOWLEDGE, FIXTURE_MARKET_READING } = await import(
-      "./business-fixture"
-    );
-    const { NO_EDITS } = await import("@/lib/site-profile/business/types");
-    const profile = confirmedProfile({
-      profile: FIXTURE_BUSINESS_PROFILE,
-      market: FIXTURE_MARKET_READING,
-      edits: NO_EDITS,
-    });
-    return {
-      profile,
-      edited: false,
-      knowledge: knowledgeBase({ stored: FIXTURE_KNOWLEDGE, answers: {} }),
-      answers: {},
-    };
-  }
-
   const { readBusinessFacts } = await import("./business-store");
   const facts = await readBusinessFacts(account);
   const profile = confirmedProfile({
@@ -77,13 +59,6 @@ export const readBusiness = cache(async function readBusiness(): Promise<Busines
  *  the slowest read on the tab, so nothing else on it waits for this one. */
 export const readBusinessQuotable = cache(async function readBusinessQuotable(): Promise<readonly QuotableFact[]> {
   const account = await requireSetUpAccount();
-  if (isReservedFixtureAccount(account)) {
-    const [{ FIXTURE_QUOTABLE }, { NO_EDITS }] = await Promise.all([
-      import("./business-fixture"),
-      import("@/lib/site-profile/business/types"),
-    ]);
-    return quotableFacts({ facts: FIXTURE_QUOTABLE, edits: NO_EDITS });
-  }
   const { readQuotablePassages } = await import("./business-store");
   const { quotable, edits } = await readQuotablePassages(account);
   return quotableFacts({ facts: quotable, edits });

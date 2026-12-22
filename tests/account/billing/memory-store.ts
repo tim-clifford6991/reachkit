@@ -9,8 +9,6 @@
 // fails closed on deletion and open on retention (BP-060's NFR budget), and
 // those two arms are only reachable if "the store could not answer" is a
 // state a test can put the store into.
-import { subDays } from "date-fns";
-import { RENEWAL_COLLECT_DAYS } from "../../../src/lib/config/constants";
 import type {
   BillingRow,
   BillingStore,
@@ -89,6 +87,9 @@ export function site(a: Partial<HostingRow> & { id: string; user_id: string }): 
     owner_deleted_at: null,
     owner_email: `${a.user_id}@example.com`,
     owner_paid_through: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+    owner_plan_status: "active",
+    owner_cancelled_at: null,
+    owner_stripe_subscription_id: null,
     hasHostedPages: true,
     ...a,
     id: a.id,
@@ -130,6 +131,9 @@ export function memoryBillingStore(state: MemoryBilling): BillingStore {
       owner_deleted_at: owner.deleted_at,
       owner_email: owner.email,
       owner_paid_through: owner.paid_through,
+      owner_plan_status: owner.plan_status,
+      owner_cancelled_at: owner.cancelled_at,
+      owner_stripe_subscription_id: owner.stripe_subscription_id,
     };
   }
 
@@ -153,12 +157,12 @@ export function memoryBillingStore(state: MemoryBilling): BillingStore {
     async payingSiteCount(at, siteId) {
       if (state.failHostingRead) return { ok: false };
       const sites = state.sites.filter((s) => siteId === undefined || s.id === siteId);
-      const paid = (s: HostingRow) => {
-        const owner = find(s.user_id);
-        const collecting = owner?.plan_status === "active" && owner.cancelled_at === null && owner.stripe_subscription_id !== null;
-        return new Date(joined(s).owner_paid_through) > (collecting ? subDays(at, RENEWAL_COLLECT_DAYS) : at) && owner?.plan_status !== "past_due";
-      };
-      return { ok: true, count: sites.filter(paid).length };
+      // Imported here, so a suite's environment is set before the module that reads it loads.
+      const [{ accessEndedAt }, { ownerOf }] = await Promise.all([
+        import("../../../src/lib/account/billing/status"),
+        import("../../../src/lib/account/billing/hosting-end"),
+      ]);
+      return { ok: true, count: sites.filter((s) => accessEndedAt(ownerOf(joined(s)), at) === null).length };
     },
 
     async account(userId) {
@@ -185,7 +189,7 @@ export function memoryBillingStore(state: MemoryBilling): BillingStore {
     async writeSubscriptionFacts(userId, facts: SubscriptionFacts) {
       if (state.failWrite) return { ok: false };
       const patch: Partial<Writable<BillingRow>> = {
-        stripe_subscription_id: facts.stripe_subscription_id,
+        ...(facts.stripe_subscription_id === null ? {} : { stripe_subscription_id: facts.stripe_subscription_id }),
         ...(facts.paid_through === null ? {} : { paid_through: facts.paid_through.toISOString() }),
         plan_status: facts.plan_status,
       };
@@ -214,17 +218,14 @@ export function memoryBillingStore(state: MemoryBilling): BillingStore {
       return { ok: true, sites: state.sites.filter((s) => s.user_id === userId).map(joined) };
     },
 
-    async sitesWithEndedAccess(now) {
+    async sitesPastPaidThrough(now) {
       if (state.failHostingRead) return { ok: false };
       return {
         ok: true,
         sites: state.sites
           .map(joined)
           .filter(
-            (s) =>
-              s.hosting_end_notice_at === null &&
-              find(s.user_id)?.plan_status !== "past_due" &&
-              new Date(s.owner_paid_through) <= (find(s.user_id)?.plan_status === "active" ? subDays(now, RENEWAL_COLLECT_DAYS) : now)
+            (s) => s.hosting_end_notice_at === null && new Date(s.owner_paid_through) <= now
           ),
       };
     },
@@ -243,26 +244,19 @@ export function memoryBillingStore(state: MemoryBilling): BillingStore {
       };
     },
 
-    async stampHostedServingEndsAt(siteId, at) {
+    async clearHostingEnd(siteId) {
       if (state.failWrite) return { ok: false };
-      const patch: Partial<Writable<HostingRow>> =
-        at === null
-          ? {
-              hosted_serving_ends_at: null,
-              hosting_end_notice_at: null,
-              hosting_end_reminder_at: null,
-            }
-          : { hosted_serving_ends_at: at.toISOString() };
+      const patch = { hosted_serving_ends_at: null, hosting_end_notice_at: null, hosting_end_reminder_at: null };
       return patchSite(siteId, patch) ? { ok: true } : { ok: false };
     },
 
-    async stampHostingNotice(siteId, which, at) {
+    async stampHostingNotice(siteId, which, at, stopsOn) {
       if (state.failWrite) return { ok: false };
       const patch =
         which === "access_ended"
           ? { hosting_end_notice_at: at.toISOString() }
           : { hosting_end_reminder_at: at.toISOString() };
-      return patchSite(siteId, patch) ? { ok: true } : { ok: false };
+      return patchSite(siteId, { ...patch, hosted_serving_ends_at: stopsOn.toISOString() }) ? { ok: true } : { ok: false };
     },
 
     async period(siteId, from, to) {

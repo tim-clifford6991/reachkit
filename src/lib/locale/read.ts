@@ -10,6 +10,7 @@
 //
 // Pure: it reads the bytes it is handed. No fetch, no model call, no clock.
 import { parse, type HTMLElement } from "node-html-parser";
+import { escapeRegExp } from "@/lib/regexp";
 import { COUNTRIES, homeLanguageOf, resolveLocale, type Country, type Locale, type LocaleReading, type ResolvedLocale } from "./locales";
 
 /** Country endings sold as generic names: they say nothing of where a
@@ -75,10 +76,6 @@ export function countryOfPhone(text: string): Country | null {
   return null;
 }
 
-function escaped(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 /** The country whose own currency mark the page shows most. The dollar and
  *  the euro belong to no one country and are not read. */
 export function countryOfCurrency(text: string): Country | null {
@@ -86,7 +83,7 @@ export function countryOfCurrency(text: string): Country | null {
   for (const country of Object.keys(COUNTRIES) as Country[]) {
     let count = 0;
     for (const mark of COUNTRIES[country].currency) {
-      const pattern = /^[A-Z]{3}$/.test(mark) ? `\\b${mark}\\b` : escaped(mark);
+      const pattern = /^[A-Z]{3}$/.test(mark) ? `\\b${mark}\\b` : escapeRegExp(mark);
       count += [...text.matchAll(new RegExp(`${pattern}\\s?\\d|\\d\\s?${pattern}`, "g"))].length;
     }
     if (count > 0 && (best === null || count > best.count)) best = { country, count };
@@ -112,7 +109,7 @@ function countryOfAddress(text: string): Country | null {
   const lines = text.split("\n").map((line) => line.trim()).filter((line) => line !== "" && line.length <= 80);
   let best: { country: Country; count: number } | null = null;
   for (const country of Object.keys(COUNTRIES) as Country[]) {
-    const names = COUNTRIES[country].names.map(escaped).join("|");
+    const names = COUNTRIES[country].names.map(escapeRegExp).join("|");
     const alone = new RegExp(`^(?:${names})$`, "iu");
     const within = new RegExp(`(?<![\\p{L}])(?:${names})(?![\\p{L}])`, "u");
     const count = lines.filter((line) => alone.test(line) || (/\b\d{4,5}\b/.test(line) && within.test(line))).length;

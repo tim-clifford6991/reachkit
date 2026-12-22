@@ -9,7 +9,7 @@ applyEnvFixture();
 
 const { runJob } = await import("@/jobs/run");
 const { sendOwnerDigest } = await import("@/lib/mail/ops/incident");
-const { __setVendorTransportForTesting } = await import("@/lib/mail/vendor/resend");
+const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
 type JobDefinition = import("@/jobs/types").JobDefinition;
 
 let delivered: string[] = [];

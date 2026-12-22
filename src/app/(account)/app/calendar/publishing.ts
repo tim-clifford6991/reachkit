@@ -1,12 +1,12 @@
 // BUILD §4.6 — the stage-appropriate actions, and the machine behind them.
 //
-// §4.6 gives four stages a control that changes something: review → Veto,
-// planned → Skip; needs-you → Write it again. The customer has no Approve
+// §4.6 gives two stages a control that changes something: review → Veto,
+// planned → Skip. The customer has no Approve
 // (owner 2026-10-08, issue 1337): the veto window ending is what publishes.
-// Every one of those is a write against §9's state machine, which now
+// Both are a write against §9's state machine, which now
 // exists: `src/lib/publish/`, issue #45.
 //
-// So this file is the seam and no longer the stub. All three commands are
+// So this file is the seam and no longer the stub. Both commands are
 // §9 edges and go to `transition()` — the one mover of state — through the
 // Server Functions in `./publishing-actions`.
 //
@@ -16,7 +16,7 @@
 // deadline that hangs off it, which is the re-deadline rule (#46) — so the
 // command had no engine and always refused. A control that cannot act is
 // not drawn, and a command nothing can call is not declared: the union
-// below has three members and `actionsFor` offers no fourth.
+// below has two members and `actionsFor` offers no third.
 //
 // **A refusal is a value, not a rejection** (issue #913). It used to be
 // thrown, on the reasoning that "a click that changed nothing must not
@@ -27,7 +27,7 @@
 // screen states which answer it got, and the machine's own word for why is
 // carried on the refusal for the developer who has to read it.
 import type { State } from "@/lib/publish/types";
-import { regenerateDraft, skipDraft, vetoDraft } from "./publishing-actions";
+import { skipDraft, vetoDraft } from "./publishing-actions";
 
 /** The two writes §4.6's day panel offers that end a page's run at its
  *  date. Named for what the customer does, not for the transition
@@ -39,14 +39,7 @@ export type StopCommand = "skip" | "veto";
  *  the draft's own store (`draft/[draftId]/save.ts`), not a transition of
  *  §9's state machine. `approve` is not here either (owner 2026-10-08,
  *  issue 1337): `in_review → approved` is the system's edge alone. */
-/** 2026-09-07, issue #143: §9's `needs_attention → generating` — the
- *  customer's own restart, and the one edge §9 opens for them and for no
- *  one else. Its own type beside `StopCommand` because it is the opposite
- *  of one: every stop command ends a page's run at its date, and this one
- *  starts it over. */
-export type RestartCommand = "regenerate";
-
-export type PublishingCommand = StopCommand | RestartCommand;
+export type PublishingCommand = StopCommand;
 
 /**
  * The §9 state each command asks the machine to move the page to.
@@ -58,13 +51,12 @@ export type PublishingCommand = StopCommand | RestartCommand;
  * `transition()`, stated once here so the optimistic badge and the write
  * cannot name two different edges.
  *
- * Total over the command union, so a fifth command cannot ship without an
+ * Total over the command union, so a third command cannot ship without an
  * answer to "what does the screen show while this is in flight".
  */
 export const COMMAND_TARGET: Readonly<Record<PublishingCommand, State>> = Object.freeze({
   skip: "skipped",
   veto: "skipped",
-  regenerate: "generating",
 });
 
 /**
@@ -84,19 +76,6 @@ export interface PublishingMachine {
   skip(a: { draftId: string }): Promise<PublishingOutcome>;
   /** Stop a page in review before its veto window closes (§9). */
   veto(a: { draftId: string }): Promise<PublishingOutcome>;
-  /**
-   * Write a page again — §9's `needs_attention → generating`, the
-   * customer's own restart (issue #143).
-   *
-   * **Idempotent by the machine, not by a check here.** A second press
-   * asks for the same edge from a state the page has already left, and
-   * `transition()` answers `not_a_transition`: nothing is written twice
-   * and no second draft is started. The guards are asked in the same
-   * place they are asked for every other command — `never_entered_review`
-   * and `customer_initiated` — so a page that has been read is refused
-   * even if a control for it somehow reached a screen.
-   */
-  regenerate(a: { draftId: string }): Promise<PublishingOutcome>;
 }
 
 /**
@@ -126,8 +105,5 @@ export const publishing: PublishingMachine = Object.freeze({
   },
   veto(a: { draftId: string }): Promise<PublishingOutcome> {
     return run(vetoDraft(a.draftId));
-  },
-  regenerate(a: { draftId: string }): Promise<PublishingOutcome> {
-    return run(regenerateDraft(a.draftId));
   },
 });

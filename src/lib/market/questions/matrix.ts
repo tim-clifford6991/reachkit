@@ -52,6 +52,7 @@
 // `MarketAiAnswer`, `../views`' subset of the vendor's own shape, rather
 // than as the vendor type. Domain normalisation and the own-domain test
 // are `../rivals/domains`' — one implementation in the product, not two.
+import type { BATTERY_ENGINES } from "@/lib/config/constants";
 import { classifyReferences, namesOrLinks } from "@/lib/measure/drivers";
 import type { Measured } from "@/lib/measure/measured";
 import { citesUnresolved, isOwnDomain, registrableDomain } from "../rivals/domains";
@@ -79,13 +80,6 @@ export type AnswerCell =
        *  rather than drawing a blank as a miss. */
       because?: string;
     };
-
-/** §6.2's three answer columns, in the order the card lays them out: the
- *  AI Overview that rides free on a SERP already bought, then the two
- *  engines the paid battery buys. Perplexity is **not** here — §6.2
- *  defers it to v1.1 and §6.4's never-pull list forbids "a fourth
- *  engine", so a fourth name cannot be added without both being amended. */
-export const BATTERY_ENGINES = ["ai_overview", "ai_mode", "chatgpt"] as const;
 
 export type BatteryEngine = (typeof BATTERY_ENGINES)[number];
 

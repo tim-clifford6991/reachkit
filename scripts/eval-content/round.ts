@@ -29,6 +29,7 @@ import { checklist, figuresIn, numbersIn, traceNumbers, units, type Checklist, t
 import { CRITERIA, judgePair, tally, type Criterion, type PairVerdict, type Reading } from "./judge";
 import * as B from "./prototype/arm-b";
 import { readSnapshot, SNAPSHOT_DIR } from "./snapshot";
+import { cents } from "../lib/money.mjs";
 import { appendSpend } from "../spend-log.mjs";
 
 export interface RoundPage {
@@ -113,7 +114,6 @@ export interface RoundGrade {
   capCents: number;
 }
 
-const cents = (n: number): string => `${n.toFixed(2)}¢`;
 const esc = (text: string): string => text.replace(/\|/g, "\\|").replace(/\n/g, " ");
 const hostOf = B.hostOf;
 

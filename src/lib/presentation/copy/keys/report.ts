@@ -199,9 +199,9 @@ export const REPORT_COPY = Object.freeze({
 
      None of them borrows the correction's lines: a correction is a market
      the reader gave us and spends one of two attempts, and a retry is one
-     part of a measurement we did not finish and spends only money the
-     report's own 12¢ still holds. Saying so in the same words would tell a
-     reader they had used something they had not.
+     part of a measurement we did not finish and uses up no attempt.
+     Saying so in the same words would tell a reader they had used something
+     they had not.
 
      Drafted in this registry's voice under the 2026-09-16 ruling (#759);
      the owner corrects the wording. */
@@ -295,7 +295,6 @@ export const REPORT_COPY = Object.freeze({
   // The doer words are SPEC §9’s own; the eight card titles and the not-run line are owner-owed.
   "check.doer.free-fix": "Free fix · 10 min",
   "check.doer.reachkit-writes": "ReachKit writes",
-  "check.doer.reachkit-rewrites": "ReachKit rewrites on WordPress",
   "check.not-run": "Not checked on this scan.",
   // The checks that could not run, named once under the list; `{names}` is their plain names.
   "check.not-run.line": "This scan couldn’t run {n} checks: {names}.",
@@ -318,6 +317,8 @@ export const REPORT_COPY = Object.freeze({
   "check.identity.none": "No label says who runs the site.",
   // Issue 1550 (drafted): the one thing to do about each check the customer
   // fixes, on the account's Site Fixes view.
+  "check.page-titles.fix": "In your site builder or plugin, give each of these pages its own title. Say what the page is about.",
+  "check.meta-descriptions.fix": "In your site builder or plugin, give each of these pages its own description. Google can show it under your link.",
   "check.noindex-pages.fix": "In your site builder or plugin, turn off noindex on pages buyers should find. Take the rest out of your sitemap.",
   "check.sitemap.fix": "Turn on your sitemap in your site builder or plugin. Add its address to robots.txt.",
   "check.slow-pages.fix": "Turn on page caching with your host. Shrink the biggest images on these pages.",

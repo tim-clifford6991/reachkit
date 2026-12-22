@@ -4,8 +4,7 @@
 // never off a page ReachKit wrote. Quoting our own page back into the next
 // one adds nothing the customer said and compounds whatever it got wrong.
 // The crawl and the measurement read the customer's whole domain, and a
-// hosted page (`<label>.<domain>`) or a WordPress post we published is on
-// it, so every reader of facts asks this module which addresses are ours.
+// hosted page (`<label>.<domain>`) is on it, so every reader of facts asks this module which addresses are ours.
 //
 // Ours is any address a publication of the site was delivered at (live or
 // since taken down: what it said was still ours) and anything on the host a

@@ -1,7 +1,7 @@
 // Settings' client components get their sentences from here, on the server: a client module that reads the registry ships all of it.
 import { wordsOf } from "@/lib/presentation/copy";
 import type { Words } from "@/lib/presentation/copy/fill";
-import { HOSTED_LINE_KEY, LINE_KEY, STATE_KEY } from "@/lib/publish/destinations/view";
+import { BROKEN_LINE_KEY, LINE_KEY, STATE_KEY } from "@/lib/publish/destinations/view";
 import { QUESTION_COPY } from "../../setup/_setup/business";
 import { DESTINATION_KEYS } from "../../_destination/words";
 import { ACCOUNT_NOTE_KEYS } from "@/lib/account/identity/notes";
@@ -30,7 +30,7 @@ export type ActionWords = Words<(typeof ACTION)[number]>;
 export const accountWords = () =>
   wordsOf([
     ...DIALOG, ...ACTION, ...ACCOUNT_NOTE_KEYS,
-    "settings.account.email-in-use", "settings.account.email-invalid", "settings.account.email-change-unavailable",
+    "settings.account.email-in-use", "settings.account.email-invalid", "settings.account.email-sent", "settings.account.email-change-unavailable",
     "settings.account.cancel-change", "settings.account.change-email", "settings.account.email", "settings.account.email-pending",
     "settings.account.email-pending-expires", "settings.account.name", "settings.account.new-email", "settings.account.pages",
     "settings.account.pages.count", "settings.account.pages.one", "settings.account.sign-out", "settings.account.title", "settings.content.export",
@@ -53,7 +53,7 @@ export type BillingWords = ReturnType<typeof billingWords>;
 export const dangerWords = () =>
   wordsOf([
     ...ACTION, ...Object.values(CONFIRM_WORD_KEY),
-    "danger.delete-account.sure.hosted", "danger.delete-account.sure.plan", "danger.delete-account.sure.closed", "danger.delete-account.sure.wordpress",
+    "danger.delete-account.sure.hosted", "danger.delete-account.sure.plan", "danger.delete-account.sure.closed",
     "danger.delete-account.sure.kept", "danger.delete-account.sure.erased", "danger.unpublish-all", "danger.unpublish-all.consequence",
     "danger.delete-account", "danger.delete-account.consequence", "danger.export-failed", "danger.export-again", "danger.some-still-live",
     "danger.all-taken-down", "danger.delete-account.keep", "danger.delete-account.sure.title", "danger.export-take", "danger.export-taken",
@@ -109,21 +109,18 @@ export const notificationsWords = () =>
   wordsOf([
     ...SETTING_KEYS, ...VETO, ...Object.values(NOTIFICATION_COPY_KEY),
     "settings.notifications.always-on", "settings.notifications.draft-ready.note", "settings.notifications.draft-ready.off",
-    "settings.notifications.none", "settings.notifications.title", "settings.notifications.to", "settings.notifications.weekly.note", "shell.nav.plan",
+    "settings.notifications.none", "settings.notifications.title", "settings.notifications.to", "settings.notifications.weekly.note", "shell.nav.week",
   ]);
 export type NotificationsWords = ReturnType<typeof notificationsWords>;
 
 export const publishingWords = () =>
   wordsOf([
-    ...DIALOG, ...SETTING_KEYS, ...VETO, ...DESTINATION_KEYS, ...Object.values(STATE_KEY), ...Object.values(LINE_KEY), ...Object.values(HOSTED_LINE_KEY),
-    "settings.destination.hosted", "settings.destination.wordpress", "settings.publishing.connect", "settings.publishing.reconnect",
-    "settings.publishing.reconnect-other-account", "settings.destination.https-only", "settings.answer.could-not-ask",
-    "settings.destination.app-password", "settings.destination.app-password.help", "settings.destination.site-url", "settings.destination.submit",
-    "settings.destination.username", "settings.publishing.saving", "settings.publishing.on.lead", "settings.publishing.off.lead",
+    ...DIALOG, ...SETTING_KEYS, ...VETO, ...DESTINATION_KEYS, ...Object.values(STATE_KEY), ...Object.values(LINE_KEY), BROKEN_LINE_KEY,
+    "settings.destination.hosted", "settings.answer.could-not-ask", "settings.publishing.saving", "settings.publishing.on.lead", "settings.publishing.off.lead",
     "settings.publishing.destinations", "settings.publishing.flow.live", "settings.publishing.flow.none", "settings.publishing.flow.title",
     "settings.publishing.flow.window", "settings.publishing.flow.window.note", "settings.publishing.flow.written", "settings.publishing.publish-time",
     "settings.publishing.time.note", "settings.publishing.time-zone", "settings.publishing.title", "settings.publishing.veto",
     "settings.publishing.veto.less.label", "settings.publishing.veto.more.label", "settings.publishing.veto.note", "settings.publishing.where.same",
-    "shell.nav.plan",
+    "shell.nav.week",
   ]);
 export type PublishingWords = ReturnType<typeof publishingWords>;

@@ -9,7 +9,7 @@ import { committedWeek } from "@/lib/opportunities";
 import { opportunityStore } from "@/lib/opportunities/store";
 import { liveDestinations } from "@/lib/publish/destinations/store";
 import { lastPass } from "@/lib/scan/deep/pass-end";
-import { localDay } from "@/lib/scan/weekly/week";
+import { localDay, siteZone } from "@/lib/scan/weekly/week";
 import { sendOnce } from "../once";
 import { sendEmail } from "../send";
 import { buildConnected, buildSetupDone } from "../templates/account/onboarding";
@@ -149,16 +149,14 @@ async function setupDoneMail(site: SiteRow, now: Date): Promise<AccountMail> {
   });
 }
 
-/** The address pages go live at: the hosted host once the domain list says live, else a healthy WordPress site's domain. */
+/** The address pages go live at, once the domain list says live. */
 async function connectedHost(site: SiteRow): Promise<string | null> {
   const destination = (await liveDestinations(site.id))[0];
-  if (destination === undefined) return null;
-  if (destination.kind === "hosted") return destination.hostname_state === "live" ? destination.hostname : null;
-  return destination.health === "ok" ? site.domain : null;
+  return destination?.hostname_state === "live" ? destination.hostname : null;
 }
 
 async function connectedMail(site: SiteRow, host: string, now: Date): Promise<AccountMail> {
-  const today = localDay(now, site.timezone);
+  const today = localDay(now, siteZone(site.timezone));
   const days = (await committedWeek(site.id)).days.map((day) => day.date).filter((date) => date >= today).sort();
   return buildConnected({ host, firstDay: days[0] ?? null });
 }

@@ -34,6 +34,7 @@ import { parse } from "node-html-parser";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { isOurPage, type OurPages } from "@/lib/known-content/ours";
 import { pageHeadingPhrases, pagePathWords } from "@/lib/locale/language";
+import { escapeRegExp } from "@/lib/regexp";
 import { declaredType, phoneOf, type BookKind, type MainSite, type MainSiteAction, type MainSiteLink } from "./main-site-row";
 import { httpUrl, profilesOn } from "./profiles";
 import { SITE_PROFILE } from "@/lib/config/constants";
@@ -185,7 +186,7 @@ const ACTION_WORDS: readonly { kind: MainSiteAction["kind"]; paths: ReadonlySet<
   kind: rule.kind,
   paths: new Set(pagePathWords(rule.kind, rule.paths)),
   phrases: pageHeadingPhrases(rule.kind, rule.phrases).map(
-    (phrase) => new RegExp(`(?<![\\p{L}\\p{N}])${phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "iu")
+    (phrase) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(phrase)}(?![\\p{L}\\p{N}])`, "iu")
   ),
 }));
 
