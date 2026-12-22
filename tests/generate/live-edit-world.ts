@@ -95,6 +95,7 @@ export function seedWorld(db: FakeDb, site: LiveSite): void {
   installTransitionRpc(db);
   installSiteSpendRpc(db);
   db.rpcs.set("fetches_spend_since", () => 0);
+  db.seed("users", [{ id: USER_ID, email: "founder@example.com" }]);
   db.seed("sites", [
     {
       id: site.siteId,
