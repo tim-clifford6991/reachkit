@@ -44,6 +44,6 @@ export function buildTiles(a: {
   const latest = [...a.passes].sort((x, y) => x.weekStart.localeCompare(y.weekStart)).at(-1);
   const window = latest === undefined ? null : aiWindowOf(a.passes, a.rows, latest.weekStart);
   const read = visits === null ? [] : visits.aiRead;
-  const ai = aiPagesFor(pages.pages, a.pageQuestions, now, { weeks: ANSWER_RATE_WEEKS, asked: [...(window?.asked ?? [])], linked: [...(window?.linked ?? [])], mentioned: [...(window?.mentioned ?? [])] }, read);
+  const ai = aiPagesFor(pages.pages, a.pageQuestions, now, { weeks: ANSWER_RATE_WEEKS, asked: [...(window?.asked ?? [])], answered: [...(window?.answered ?? [])], linked: [...(window?.linked ?? [])], mentioned: [...(window?.mentioned ?? [])] }, read);
   return { ...model, pages, google, ai, answers: latest === undefined ? null : aiAnswersOf(a.passes, latest.weekStart, a.domain), firstLive, visits, now };
 }
