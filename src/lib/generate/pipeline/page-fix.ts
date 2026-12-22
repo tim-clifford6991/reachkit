@@ -158,7 +158,6 @@ export async function generatePageFix(
   const fields = {
     title: record.title ?? before.title,
     body_md: "",
-    cost_cents: c.spentCents(),
     meta: { fix: record, ...(record.description === null ? {} : { description: record.description }) },
   };
   const draftId = await store.insertDraft({
@@ -181,7 +180,6 @@ export async function generatePageFix(
   await store.patchDraft(draftId, {
     claim_check: recordedVerdictValue(claim),
     rule_failures: [],
-    cost_cents: c.spentCents(),
     hard_rules_passed: passed,
   });
 

@@ -86,10 +86,8 @@ export async function seekRivals(a: {
               import("@/lib/costs"),
               import("@/lib/scan/ceilings"),
             ]);
-            // `rollUp: "add"`: the row is the pass's, still running, so its
-            // status is not touched — a full roll-up would close it `done`
-            // before the pass has begun — but what the call cost is added
-            // to its `cost_cents`, which the pass then carries (issue 798).
+            // `rollUp: "add"`: the row is the pass's, still running, so a
+            // full roll-up would close it `done` before the pass has begun.
             return withCostContext(
               { scanId, cap: "DEEP", policyVersion: FREE_SCAN_POLICY_VERSION, rollUp: "add" },
               body
