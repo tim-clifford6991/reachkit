@@ -1013,8 +1013,8 @@ appends to `/root/ops/reachkit/vendor-snapshots.jsonl` and logs to
 the Claude Console under Settings, Admin keys), and Vercel's billing charges with the Vercel CLI's
 token (`/root/.local/share/com.vercel.cli/auth.json`). It mails `OWNER_EMAILS` at 50%, 80% and 100%
 of the monthly Active CPU budget in that script; what it mailed is in
-`/root/ops/reachkit/state/cpu-budget.json`. To recreate it, as root, write these two units, then
-`systemctl daemon-reload && systemctl enable --now rk-vendor-snapshot.timer`:
+`/root/ops/reachkit/state/cpu-budget.json`. It writes nothing to the database. To recreate it, as root,
+write these two units, then `systemctl daemon-reload && systemctl enable --now rk-vendor-snapshot.timer`:
 
 ```ini
 # /etc/systemd/system/rk-vendor-snapshot.service
@@ -1058,8 +1058,8 @@ select coalesce(jsonb_agg(d), '[]'::jsonb) from (
 ) d;
 ```
 
-`vendor_days` holds a `fixed` row a month for Vercel, Supabase, the job platform and Resend with no
-figure; a figure learned from their dashboards is written into that row by hand in the SQL editor.
+`vendor_days` is written by one job, `account/daily`'s `vendor-days` step. It holds a `fixed` row a
+month for Vercel, Supabase, the job platform and Resend with no figure; a figure learned from their dashboards is written into that row by hand in the SQL editor.
 
 ---
 

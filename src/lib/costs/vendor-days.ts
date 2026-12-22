@@ -37,11 +37,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export interface VendorDayRow {
   vendor: string;
   day: string;
-  kind: "usage" | "fixed" | "box";
-  domain?: string;
+  kind: "usage" | "fixed";
   billed_cents: number | null;
   currency?: "usd" | "eur";
-  estimated_cents?: number | null;
   balance_cents?: number | null;
   deposited_cents?: number | null;
   source: string;

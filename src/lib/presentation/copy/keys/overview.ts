@@ -297,7 +297,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.costs.activities.sub": "Writing, measuring, scans and checks.",
   "overview.costs.vendors.title": "Against the vendors",
   "overview.costs.vendors.sub": "Our estimate against each vendor's bill.",
-  "overview.costs.vendors.note": "Recorded is the ledger and the box: billed where the vendor said, estimated where not. Vendor billed is the vendor's own account for that UTC day; it is read the day after.",
+  "overview.costs.vendors.note": "Recorded is the ledger: billed where the vendor said, estimated where not. Vendor billed is the vendor's own account for that UTC day; it is read the day after.",
   "overview.costs.vendors.no-ai": "Anthropic's own bill is not read, so AI spend is our estimate. The deployment needs an admin key to read it.",
   "overview.costs.cap.title": "The test sites' day",
   "overview.costs.cap.summary": "{over}, {warn}",
