@@ -159,6 +159,13 @@ describe("SPEC §6 — the order the page slots are given in", () => {
     const lastAsked = lastAskedByPage([{ asked: ["pub-01"] }, { asked: [] }, { asked: [] }, { asked: ["pub-02", "pub-01"] }]);
     const next = trackedQuestions({ selected: 23, candidates: [page(1, 4), page(2, 9)], misses: NO_MISSES, lastAsked, now: NOW });
     expect(next.asked.map((c) => c.publicationId)).toEqual(["pub-02"]);
+
+    const climbers = Array.from({ length: 12 }, (_, i) => live(i + 1, 40, { position: 12 + i }));
+    const full = trackedQuestions({
+      selected: 12, candidates: [...climbers, live(13, 40)], misses: NO_MISSES, now: NOW,
+      lastAsked: lastAskedByPage([{ asked: climbers.map((c) => c.publicationId) }, { asked: [] }, { asked: [] }, { asked: ["pub-13"] }]),
+    });
+    expect(full.asked.map((c) => c.publicationId)).toContain("pub-13");
   });
 
   it("a page's result is read 100 deep until it is seen, then ten places past where it was last seen, never under 20", () => {

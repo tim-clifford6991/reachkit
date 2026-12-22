@@ -6,8 +6,9 @@
 // 24 tracked questions in all** (the twelve plus twelve) … and a page's
 // question leaves the set after **8 weeks** without a mention. The set never
 // grows past the cap, so its cost is flat." The page slots go to the
-// pages new this week, then to pages climbing at 11–30, then to pages due a
-// reading, then to the rest; within each, the longest unasked goes first.
+// pages new this week, then to pages no answer came back for in the last three
+// passes, then to the others; in both, climbing at 11–30 comes first, then
+// pages due a reading, then the rest, the longest unasked first within each.
 //
 // **The cap is the feature.** The owner's worry was a set that grows with
 // every page published — a site with thirty live pages costing fifteen
@@ -102,14 +103,16 @@ function restOf(candidate: PageQuestionCandidate): number {
   return candidate.linked ? 1 : 2;
 }
 
-/** Within a tier the longest unasked goes first, so no page loses its slot to
- *  the same page every week. Ties break on the publication id so two passes
+/** After the new pages, one unanswered in the last three passes goes ahead of
+ *  one that was, so climbing pages asked last week cannot hold every slot.
+ *  Within a tier the longest unasked goes first. Ties break on the publication id so two passes
  *  over the same data ask the same questions in the same order. */
 function slotOrder(now: Date, lastAsked: LastAskedByPage): (a: PageQuestionCandidate, b: PageQuestionCandidate) => number {
   const passesAgo = (c: PageQuestionCandidate): number => lastAsked.get(c.publicationId) ?? Number.MAX_SAFE_INTEGER;
+  const owed = (c: PageQuestionCandidate, t: number): number => (t === TIER.NEW ? 0 : passesAgo(c) >= 3 ? 1 : 2);
   return (a, b) => {
     const at = tierOf(a, now);
-    const tier = at - tierOf(b, now) || passesAgo(b) - passesAgo(a);
+    const tier = owed(a, at) - owed(b, tierOf(b, now)) || at - tierOf(b, now) || passesAgo(b) - passesAgo(a);
     if (tier !== 0) return tier;
     const within = at === TIER.NEW || at === TIER.DUE
       ? (b.publishedAt ?? "").localeCompare(a.publishedAt ?? "")
