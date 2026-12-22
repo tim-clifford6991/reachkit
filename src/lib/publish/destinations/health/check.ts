@@ -1,11 +1,9 @@
 // BUILD §9 — a broken address is a state (its record to set, the queue holds), not an error loop: this check finds that
 // state, in one conclusion and one write.
 // It never writes to the customer's site. `health_changed_at` moves only on a change (`breakage-mail.ts` counts from it).
-import { hostFor } from "../hosted/label";
 import { siteEdgeOf, syncHostname } from "../hosted/hostname";
 import { checkPublicDns } from "../hosted/dns-check";
 import { httpsRead } from "@/lib/egress";
-import { publishDb } from "../../db";
 import type { DestinationHealth, HealthReason } from "../../types";
 import { readDestination, writeHealth, type DestinationRecord } from "../store";
 
@@ -15,26 +13,14 @@ export interface HealthCheck {
   checkedAt: Date;
 }
 
-async function siteDomain(siteId: string): Promise<string | null> {
-  const { data, error } = await publishDb()
-    .from<{ domain: string | null }>("sites")
-    .select("domain")
-    .eq("id", siteId)
-    .single();
-  if (error !== null || data === null) return null;
-  return data.domain;
-}
-
 /** A once-live host keeps serving (SPEC §5) and is `ok` while HTTPS answers; a record gone or elsewhere, or two missed
  *  reads, hold new pages. A host never live waits on its record, a refusal or HTTPS. What could not be asked stands. A
  *  waiting host is attached again here, throttled by `syncHostname`, so a save made while the vendor was down is
  *  repaired; a live one is judged by one DNS and one HTTPS read, and the vendor is not asked. */
 async function hostedHealth(row: DestinationRecord): Promise<{ health: DestinationHealth; reason: HealthReason | null }> {
-  const domain = await siteDomain(row.site_id);
-  if (domain === null || domain.trim() === "") {
-    return { health: "expired", reason: "never_connected" };
-  }
-  const host = row.hostname ?? hostFor({ label: null, domain });
+  const host = row.hostname;
+  // No host is no address to check (SPEC §5).
+  if (host === null) return { health: "expired", reason: "never_connected" };
   const stood = { health: row.health, reason: row.health_reason };
   const reason = (r: HealthReason) => ({ health: "expired" as const, reason: r });
   const synced = row.hostname_state === "live" ? null : await syncHostname({ destinationId: row.id, hostname: host });

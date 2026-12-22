@@ -20,7 +20,6 @@ export type { HostedOwnPages } from "./own-page";
 export type { LabelCheck, LabelRefusal } from "./label";
 export { slugDescribesTitle } from "./moved";
 export {
-  hostedAddressNow,
   hostedIdentity,
   hostedOwnPagesOfSite,
   hostedSiteForHostname,
@@ -33,7 +32,6 @@ export {
 } from "./store";
 export { hostedAnswerRow, type HostedAnswerRow } from "./answer";
 export type {
-  AddressNow,
   HostedAddress,
   FaqEntry,
   HostedGrounding,

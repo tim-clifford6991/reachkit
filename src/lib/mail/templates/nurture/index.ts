@@ -12,7 +12,7 @@ import { noteVars, pageFrame, sellingBlocks, type NotePage } from "./selling";
 
 const REASON = "mail.reason.nurture" satisfies CopyKey;
 const ROW = "mail.weekly.next.item" satisfies CopyKey;
-const VOLUME = "report.missing.volume" satisfies CopyKey;
+const VOLUME = "calendar.card.volume" satisfies CopyKey;
 const WRITTEN = "calendar.day.written" satisfies CopyKey;
 const WE_WRITE = "mail.note.row.weWrite" satisfies CopyKey;
 const LAST = "mail.note.last" satisfies CopyKey;
@@ -23,13 +23,19 @@ const PAGE_AFTER = "mail.note.page.after" satisfies CopyKey;
 const RIVAL_HEADING = "mail.note.rival.heading" satisfies CopyKey;
 const RIVAL_AFTER = "mail.note.rival.after" satisfies CopyKey;
 const MISSING_HEADING = "mail.note.missing.heading" satisfies CopyKey;
+const MISSING_BODY = "mail.note.missing.body" satisfies CopyKey;
+const MISSING_AFTER = "mail.note.missing.after" satisfies CopyKey;
 const MORE = "first-page.note.more" satisfies CopyKey;
 const MORE_ONE = "first-page.note.more.one" satisfies CopyKey;
 const CHECKOUT_TITLE = "mail.nurture.reason.checkout.title" satisfies CopyKey;
 const CHECKOUT_LINE = "mail.nurture.reason.checkout.line" satisfies CopyKey;
+const CHECKOUT_PAGE = "mail.nurture.reason.checkout.page" satisfies CopyKey;
+const CHECKOUT_REPLY = "mail.nurture.reason.checkout.reply" satisfies CopyKey;
 const CHECKOUT_SUBJECT = "mail.nurture.subject.checkout" satisfies CopyKey;
 const CHECKOUT_SUBJECT_LAST = "mail.nurture.subject.checkout.last" satisfies CopyKey;
 const CHECKOUT_PREHEADER = "mail.nurture.preheader.checkout" satisfies CopyKey;
+const CHECKOUT_PREHEADER_LAST = "mail.nurture.preheader.checkout.last" satisfies CopyKey;
+const FOUNDER_CHECKOUT = "mail.founder.checkout" satisfies CopyKey;
 const FOUNDER = "mail.founder.nurture3" satisfies CopyKey;
 /** The rows a note lists before it counts the rest. */
 const ROWS = 4;
@@ -110,22 +116,24 @@ const REASONS = {
       label: ROW,
       vars: { search: row.search },
       pill: { text: row.written ? WRITTEN : WE_WRITE },
-      ...(row.volume === null || row.volume <= 0 ? {} : { detail: [{ text: VOLUME, vars: { volume: formatted(row.volume) } }] }),
+      ...(row.volume === null || row.volume <= 0 ? {} : { detail: [{ text: VOLUME, vars: { n: formatted(row.volume) } }] }),
     }));
     const more = facts.missing.length - ROWS;
     return [
       { block: "heading", level: 1, text: MISSING_HEADING, vars: { ...vars, n: facts.missing.length } },
+      { block: "paragraph", text: MISSING_BODY },
       // Never empty: the reason needs two rows.
       { block: "list", items: measured(rows, at), emptyLine: WE_WRITE },
       ...(more <= 0 ? [] : [{ block: "paragraph", text: more === 1 ? MORE_ONE : MORE, vars: { n: more } } as const]),
+      { block: "paragraph", text: MISSING_AFTER, vars },
     ];
   },
 } satisfies Record<string, (facts: NoteFacts, vars: CopyVars, at: Date) => MailBlock[] | null>;
 
 type Reason = keyof typeof REASONS;
 
-/** The reasons each touch tries in order. The second's subject names AI, so it shows that reason or its own fallback, never another of these. */
-const TRIED: Readonly<Record<NurtureTouch, readonly Reason[]>> = { 1: ["page", "missing"], 2: ["rival"], 3: ["missing", "page"] };
+/** The reasons each touch tries in order. The first two subjects name their reason, so each shows it or its own fallback, never another of these. */
+const TRIED: Readonly<Record<NurtureTouch, readonly Reason[]>> = { 1: ["missing"], 2: ["rival"], 3: ["page", "missing"] };
 const TOUCHES: readonly NurtureTouch[] = [1, 2, 3];
 
 /** The touch's reason whose data was read and that no earlier touch gave, or `null` for the fallback. */
@@ -156,15 +164,16 @@ export function buildNurture(a: {
   const checkout: MailBlock[] = [
     { block: "heading", level: 1, text: CHECKOUT_TITLE, vars },
     { block: "paragraph", text: CHECKOUT_LINE, vars },
+    ...(a.facts.page === null ? [] : [{ block: "paragraph", text: CHECKOUT_PAGE, vars: { ...vars, search: a.facts.page.search } } as const]),
   ];
   const leads = (a.facts.checkout ?? []).includes(a.touch);
   const reason = leads ? { blocks: checkout } : reasonOf(a.touch, a.facts, vars, at);
-  // The inbox lines state the news the body leads with; the last note keeps its own preheader.
+  // The inbox lines state the news the body leads with.
   const subject = !leads ? (SUBJECTS[index] as CopyKey) : a.touch === 3 ? CHECKOUT_SUBJECT_LAST : CHECKOUT_SUBJECT;
   return {
     subject,
     ...(leads ? { subjectVars: { domain: a.domain } } : {}),
-    preheader: leads && a.touch !== 3 ? CHECKOUT_PREHEADER : preheaderOf(a.touch, at),
+    preheader: !leads ? preheaderOf(a.touch, at) : a.touch === 3 ? CHECKOUT_PREHEADER_LAST : CHECKOUT_PREHEADER,
     preheaderVars: vars,
     reason: REASON,
     blocks: [
@@ -173,10 +182,11 @@ export function buildNurture(a: {
         { block: "heading", level: 1, text: heading, vars },
         { block: "paragraph", text: body, vars },
       ]),
-      // The third fallback's headline already says it is the last note.
-      ...(a.touch === 3 && reason !== null ? [{ block: "paragraph", text: LAST } as const] : []),
+      // The third fallback's headline and the checkout subject already say it is the last note.
+      ...(a.touch === 3 && !leads && reason !== null ? [{ block: "paragraph", text: LAST } as const] : []),
       ...sellingBlocks({ domain: a.domain, at, vars, left: a.left }),
-      ...(a.touch === 3 ? [{ block: "founder", text: FOUNDER } as const] : []),
+      // Only the last note is from the founder; an earlier one is from ReachKit, so its reply line says "we".
+      ...(a.touch === 3 ? [{ block: "founder", text: leads ? FOUNDER_CHECKOUT : FOUNDER } as const] : leads ? [{ block: "paragraph", text: CHECKOUT_REPLY } as const] : []),
     ],
     optOut: optOutControlFor(a.email),
   };

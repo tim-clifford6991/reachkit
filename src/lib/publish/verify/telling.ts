@@ -6,7 +6,6 @@
 // No sentence is written here, and neither line may name a cause.
 import type { CopyKey } from "@/lib/presentation/copy";
 import { publishDb } from "../db";
-import { hostedAddressNow } from "../destinations/hosted";
 import { fromMail } from "../reads/count";
 import type { SiteCondition, VerifyOutcome } from "../types";
 import { dispositionFor } from "./due";
@@ -68,12 +67,10 @@ export async function tellingFor(publicationId: string): Promise<PublishedTellin
   const recorded = readStoredCheck(row.verify);
   if (recorded === null) return null;
 
-  // SPEC §7: where the page is live now; a hosted page follows its site's current host.
-  const liveUrl = row.destination === "hosted" ? await hostedAddressNow({ siteId: row.site_id, liveUrl: row.live_url }) : row.live_url;
   return {
     publicationId: row.id,
-    liveUrl,
-    ...(row.destination === "hosted" ? { opens: fromMail(liveUrl) } : {}),
+    liveUrl: row.live_url,
+    ...(row.destination === "hosted" ? { opens: fromMail(row.live_url) } : {}),
     result: recorded.result,
     failed: failedChecks(recorded.result),
     siteCondition: recorded.siteCondition,

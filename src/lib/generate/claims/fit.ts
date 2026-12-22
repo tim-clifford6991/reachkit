@@ -104,7 +104,7 @@ export async function fitCheck(
 
   const verdict = await llm(c, {
     site: FIT_CHECK_CALL_SITE,
-    tier: "nano",
+    tier: "haiku",
     schema: FIT_CHECK_SCHEMA,
     instructions: ["task"],
     input: {

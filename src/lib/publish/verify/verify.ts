@@ -15,7 +15,6 @@ import type { RobotsPolicy } from "@/lib/egress/types";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import { parseOnPage } from "@/lib/measure/parse";
 import { publishDb } from "../db";
-import { hostedAddressNow } from "../destinations/hosted";
 import type { SiteCondition, VerifyChecks, VerifyOutcome } from "../types";
 import { classify } from "./answer";
 import { bodyCoverage } from "./coverage";
@@ -29,9 +28,7 @@ export type VerifyRun =
   | { recorded: false; because: "not_yet" | "done" | "never" };
 
 interface VerifyRow extends DispositionRow {
-  site_id: string;
   draft_id: string;
-  destination: string;
 }
 
 interface DraftRow {
@@ -47,7 +44,7 @@ const CONVENTIONAL_SITEMAPS = ["/sitemap_index.xml", "/sitemap.xml"] as const;
 async function readPublication(publicationId: string): Promise<VerifyRow> {
   const { data, error } = await publishDb()
     .from<VerifyRow>("publications")
-    .select(`${DISPOSITION_COLUMNS}, site_id, draft_id, destination`)
+    .select(`${DISPOSITION_COLUMNS}, draft_id`)
     .eq("id", publicationId)
     .limit(1);
   if (error !== null) throw new Error(`verifyLive(${publicationId}): ${error.message}`);
@@ -190,7 +187,7 @@ export async function verifyLive(
   }
 
   // `dispositionOf` already refused a null address.
-  const liveUrl = await addressNow(row);
+  const liveUrl = row.live_url!;
   const draft = await readDraft(row.draft_id);
   const checkedAt = now;
 
@@ -296,14 +293,6 @@ function aiReadableCheck(a: {
   if (a.robots.kind !== "permits") return unmeasured<boolean>("undeterminable", a.at);
   if (a.bodyMd === null || a.bodyMd === "") return unmeasured<boolean>("undeterminable", a.at);
   return measured(bodyCoverage(a.html, a.bodyMd) >= VERIFY.coverageFloor, a.at);
-}
-
-/** The address the publication answers at now (SPEC §7): a hosted host can move under its pages, and the pages move
- *  with it, so a moved host is never `page_not_found`. */
-async function addressNow(row: VerifyRow): Promise<string> {
-  const liveUrl = row.live_url!;
-  if (row.destination !== "hosted") return liveUrl;
-  return hostedAddressNow({ siteId: row.site_id, liveUrl });
 }
 
 async function record(
