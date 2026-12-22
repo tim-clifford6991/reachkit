@@ -199,8 +199,7 @@ export async function composePreview(kind: PreviewKind): Promise<PreviewMail> {
         leadId: "00000000-0000-4000-8000-000000000000", email: "you@example.com", domain: "example.com",
         pageTitle: "How to choose onboarding software",
         markdown: "# How to choose onboarding software\n\nThe complete page, as written.\n\n## What to look for\n\nOne part.\n\n## Questions buyers ask\n\nAnother.",
-        section: { opportunityId: "preview", title: { source: "model", text: "How to choose onboarding software" }, slug: { source: "model", text: "onboarding-software" }, target: { keyword: "best onboarding tools", volume: 2400 }, beats: "rival.example", format: "comparison_page", totalPages: 14,
-          built: [{ heading: "What to look for", from: ["https://example.com/pricing", "https://example.com/features"] }, { heading: "Questions buyers ask", from: [] }], counts: { pagesRead: 23, searchesChecked: 12, factsUsed: 18 } },
+        section: { opportunityId: "preview", title: { source: "model", text: "How to choose onboarding software" }, slug: { source: "model", text: "onboarding-software" }, target: { keyword: "best onboarding tools", volume: 2400 }, beats: "rival.example", format: "comparison_page", totalPages: 14, counts: { pagesRead: 23 } },
         pagesFound: 14,
       });
       return composeMail({

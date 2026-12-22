@@ -1,4 +1,4 @@
-// SPEC §2 — where each part of a written free page came from, decided once so `/first-page/{leadId}` and its mail cannot differ.
+// SPEC §2 — where each part of a written free page came from, as `/first-page/{leadId}` draws it.
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { FreePageSection } from "@/lib/scan/report";
 

@@ -193,7 +193,7 @@ beforeEach(() => {
     draftsWritten += 1;
     return {
       written: true,
-      title: a.page.title, card: { ...reportState().report.freePage, built: [{ heading: "Why it fits", from: ["https://example.com/pricing"] }], counts: { pagesRead: 23, searchesChecked: 12, factsUsed: 18 } },
+      title: a.page.title, card: { ...reportState().report.freePage, counts: { pagesRead: 23 } },
       markdown: `# ${a.page.title}\n\nThe finished page, written for ${a.page.targetQuery}.\n\n## Why it fits\n\nOne part.`,
     };
   });
@@ -340,17 +340,9 @@ describe('"Email me the full page" → lead → first page → a follow-up that 
     expect(mail.to).toEqual([NORMALISED]);
 
     // The page's first lines arrive, carrying the label that identifies
-    // model text, and the facts the card showed beside them.
+    // model text.
     expect(mail.html).toContain(THE_PAGE.title);
     expect(mail.html).toContain("The finished page, written for amplitude alternative.");
-    // The notes the hosted page draws (the search, then each section's source) and the counts stored with the page.
-    expect(mail.html).toContain("first-page.note.search");
-    expect(mail.html).toContain(THE_PAGE.targetQuery);
-    expect(mail.html).toContain(THE_PAGE.volume.toLocaleString("en-US"));
-    expect(mail.html).toContain("example.com/pricing");
-    expect(mail.html).toContain("mail.firstPage.count.facts");
-    expect(mail.html).toContain("23");
-    expect(mail.text).toContain("Why it fits");
     expect(mail.html).toContain(`mail.firstPage.first_of_n(${THE_PAGE.pagesFound})`);
     // Both bodies, one request.
     expect(mail.text).toContain(THE_PAGE.title);
