@@ -45,6 +45,8 @@ export interface HotAngle {
   fact: FitFact | null;
   /** `null` where the fit call did not judge it: it ranks as a 2, as an unscored row does, until a pass judges it. */
   fit: BusinessFit | null;
+  /** Why the fit call did not judge it, stored on its row. */
+  unscored?: string;
   /** Whether the event changes what a buyer decides or does, which its `timely` part reads. */
   changes: boolean;
   angles: AngleRead[];
@@ -87,11 +89,11 @@ export async function angleFor(
   const given = [...new Set(answer.value.angles.map((angle) => angle.trim()))], angles = given.filter(fair);
   const reads: AngleRead[] = given.filter((search) => !fair(search)).map((search) => ({ search, fit: null, why: "fair", titled: false }));
   if (angles.length === 0 || c.capHit()) return { miss: given.length === 0 ? "no_angles" : angles.length === 0 ? "fair" : "cap", angles: reads };
-  const fits = await judgeFit(c, { searches: angles.map((query) => ({ query, source: "category", ranks: sources })), market: a.market, profile: a.profile, domain: a.domain, knowledge: a.knowledge, locale: a.locale });
+  const { fits, unscored } = await judgeFit(c, { searches: angles.map((query) => ({ query, source: "category", ranks: sources })), market: a.market, profile: a.profile, domain: a.domain, knowledge: a.knowledge, locale: a.locale });
   const best = angles.flatMap((search, i) => {
     const judged = fits.get(i), fit = judged?.fit ?? null, title = judged?.title != null && fair(judged.title) ? judged.title : null;
     reads.push({ search, fit, why: judged === undefined ? "unjudged" : fit === 0 ? "fit" : "kept", titled: title !== null });
-    return fit === 0 ? [] : [{ search, title, angle: title === null ? null : (judged?.angle ?? null), fact: judged?.fact ?? null, fit, changes: answer.value.changes }];
+    return fit === 0 ? [] : [{ search, title, angle: title === null ? null : (judged?.angle ?? null), fact: judged?.fact ?? null, fit, ...(judged === undefined ? { unscored: unscored.get(i) ?? "no_answer" } : {}), changes: answer.value.changes }];
   });
   const kept = best.sort((x, y) => (y.fit ?? 2) - (x.fit ?? 2) || Number(y.title !== null) - Number(x.title !== null))[0];
   return kept === undefined ? { miss: "fit", angles: reads } : { ...kept, angles: reads };

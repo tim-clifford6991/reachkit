@@ -135,9 +135,8 @@ export async function transition<To extends State>(
   }
 
   log({ draftId, from, to, actor: by.kind, outcome: "moved" });
-  // The generator's own stop, a test draft's end and a stopped fact's change leave the topic as it was: the live page stays.
-  const retired = to === "skipped" && (draft.outside === "correction" || (by.kind === "system" && (by.job === "draft/generate" || by.job === "draft/test")));
-  if ((to === "skipped" && !retired) || (from === "needs_attention" && to === "in_review")) {
+  // Only the customer's skip settles a topic, and never a fact's correction: that topic's live page stays.
+  if ((to === "skipped" && by.kind === "customer" && draft.outside !== "correction") || (from === "needs_attention" && to === "in_review")) {
     await settleOpportunityOf(draftId, from, to, at);
   }
   return { ok: true, state: to };

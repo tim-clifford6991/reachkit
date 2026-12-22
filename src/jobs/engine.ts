@@ -649,7 +649,7 @@ export async function backstopProvision(paymentId: string): Promise<EngineResult
 }
 
 // ── Hosted pages — BUILD §13, §9 (issue #34)
-// Built. `src/lib/account/billing/**` owns the rules; the four wrappers
+// Built. `src/lib/account/billing/**` owns the rules; the two wrappers
 // here pass a clock in and map the result to an `EngineResult`. Imported
 // from the module's bare entry point and never from a file under it —
 // `eslint.config.mjs`'s `no-billing-internal-import` fence (ADR-050).
@@ -666,24 +666,8 @@ export async function sitesDueHostingEndNotice(): Promise<readonly string[]> {
 
 export async function noticeHostingEnd(siteId: string): Promise<EngineResult> {
   const { sendHostingEndNotice } = await import("@/lib/account/billing");
-  // The stop queue goes on excluding the site until a notice has actually gone (REQ-076 c11).
   const outcome = await sendHostingEndNotice(siteId);
   return outcome.sent ? { done: true } : mailResult("hosting-end", outcome.because);
-}
-
-export async function sitesDueHostingStop(): Promise<readonly string[]> {
-  const { sitesDueHostingStop: due } = await import("@/lib/account/billing");
-  return due(new Date());
-}
-
-export async function stopHosting(siteId: string): Promise<EngineResult> {
-  // Serving is computed from `sites.hosted_serving_ends_at` (BP-060; REQ-076 c10), never from a flag this could flip;
-  // both notices have been sent, or `sitesDueHostingStop` would not return the site.
-  // The one write is to the cache: the site's cached pages answer 410 from the next request, within one tick of the end.
-  const { invalidateHosted } = await import("@/lib/publish/destinations/hosted/cache");
-  invalidateHosted({ siteId });
-  console.log(JSON.stringify({ event: "hosting_stopped", siteId }));
-  return { done: true };
 }
 
 // ── Setup reminders — BP-033, built (issue #36) and wired here
@@ -779,7 +763,7 @@ export async function refreshDestinationHealth(destinationId: string): Promise<E
 // ── Erasure — issue #52, built.
 //
 // Two calls into `src/lib/account/lifecycle/`, and no logic of their own.
-// Imported at the call, on the same footing as the hosting four above: the
+// Imported at the call, on the same footing as the hosting two above: the
 // module reaches `@/lib/db`, which parses the environment the moment it is
 // imported, and a static import here would put a database client in every
 // module graph this seam appears in.
