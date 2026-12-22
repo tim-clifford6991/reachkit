@@ -21,7 +21,7 @@
 // `public` schema.
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { topicOf } from "../../../src/lib/db/topics";
+import { topicOf } from "../../db/topics";
 import type { StoryOutcome } from "../../../src/lib/scan/weekly/market-changes";
 import {
   REST_URL,

@@ -444,10 +444,12 @@ export const PRICE_INTERVAL = "month" as const;
  *  runs: a five-minute tick would not change when a founder is chased. */
 export const PAYMENT_CHASE_MINUTES = 15 as const;
 /** How long after a completed payment with no account opened before the
- *  backstop opens one from the payment alone. Deliberately not
- *  `PUBLISH_VERIFY_DELAY_H`, which also holds 24 and bounds a publication
- *  check. */
-export const PAYMENT_BACKSTOP_H = 24 as const;
+ *  backstop opens one from the payment alone and tells the owner. With the
+ *  15-minute tick behind it, both happen within the hour. */
+export const PAYMENT_BACKSTOP_MINUTES = 30 as const;
+/** How far back the backstop lists checkouts by when they opened: one stays
+ *  payable for 24 hours, and a day is left for the retries. */
+export const PAYMENT_BACKSTOP_LOOKBACK_H = 48 as const;
 
 /** How long a `job_days` row is kept: past it, `account/daily` deletes it. */
 export const JOB_DAYS_KEPT_DAYS = 35;

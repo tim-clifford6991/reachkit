@@ -446,12 +446,10 @@ export const MAIL_COPY = Object.freeze({
   "mail.reason.setupReminder": "Up to 3 reminders, until your first page is live.",
   "mail.reason.nurture": "Opt out of all follow-up: one link, every domain, for good.",
 
-  // The `report` kind — registered in `MAIL_KINDS` since the seam was
-  // built and drawn for the first time by the approved set, so this is
-  // where its sentences arrive. The subject carries the score and its band
-  // word because the set puts them there: a reader decides whether to open
-  // it on the number, not on the domain alone (6a names the number).
-  "mail.report.subject": "{domain}: Visibility Score {score}, {band}",
+  // The reader has just seen the score on screen, so the subject names who buyers find instead (owner, 2026-12-22); `.led` where buyers find the reader too.
+  "mail.report.subject": "{domain}: buyers find {competitor}, not you",
+  "mail.report.subject.led": "AI links {competitor} more than you",
+  "mail.report.subject.scored": "{domain}: Visibility Score {score}, {band}",
   "mail.report.subject.unmeasured": "{domain}: your free report",
   "mail.report.preheader": "You’re on Google’s first page for {top10} of {searches} searches.",
   "mail.report.preheader.page": "You’re on Google’s first page for {top10} of {searches} searches. Your free page follows in minutes.",

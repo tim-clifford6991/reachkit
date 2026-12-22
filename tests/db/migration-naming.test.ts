@@ -14,7 +14,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { MIGRATION_SUBTOKENS, MIGRATION_TOPICS, topicOf } from "../../src/lib/db/topics";
+import { MIGRATION_SUBTOKENS, MIGRATION_TOPICS, topicOf } from "./topics";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
 const MIGRATIONS_DIR = path.join(REPO_ROOT, "supabase", "migrations");

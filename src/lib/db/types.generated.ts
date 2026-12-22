@@ -221,7 +221,6 @@ export type Database = {
           hard_rules_passed: boolean
           id: string
           meta: Json | null
-          opened_at: string | null
           opportunity_id: string
           publishable_since: string | null
           rule_failures: Json | null
@@ -248,7 +247,6 @@ export type Database = {
           hard_rules_passed?: boolean
           id?: string
           meta?: Json | null
-          opened_at?: string | null
           opportunity_id: string
           publishable_since?: string | null
           rule_failures?: Json | null
@@ -275,7 +273,6 @@ export type Database = {
           hard_rules_passed?: boolean
           id?: string
           meta?: Json | null
-          opened_at?: string | null
           opportunity_id?: string
           publishable_since?: string | null
           rule_failures?: Json | null
@@ -1097,7 +1094,6 @@ export type Database = {
           delivery_state: string
           destination: string
           draft_id: string
-          failure_reason: string | null
           id: string
           live_url: string | null
           made_live_by_us: boolean
@@ -1120,7 +1116,6 @@ export type Database = {
           delivery_state?: string
           destination: string
           draft_id: string
-          failure_reason?: string | null
           id?: string
           live_url?: string | null
           made_live_by_us?: boolean
@@ -1143,7 +1138,6 @@ export type Database = {
           delivery_state?: string
           destination?: string
           draft_id?: string
-          failure_reason?: string | null
           id?: string
           live_url?: string | null
           made_live_by_us?: boolean
@@ -1703,13 +1697,11 @@ export type Database = {
           email: string
           first_signed_in_at: string | null
           id: string
-          inactivity_nudged_at: string | null
           last_seen_at: string | null
           last_subscription_event_id: string | null
           name: string | null
           notify: NonNullable<Json>
           paid_through: string
-          payment_failed_mailed_at: string | null
           pending_email: string | null
           pending_email_sent_at: string | null
           pending_email_token_hash: string | null
@@ -1731,13 +1723,11 @@ export type Database = {
           email: string
           first_signed_in_at?: string | null
           id?: string
-          inactivity_nudged_at?: string | null
           last_seen_at?: string | null
           last_subscription_event_id?: string | null
           name?: string | null
           notify?: NonNullable<Json>
           paid_through?: string
-          payment_failed_mailed_at?: string | null
           pending_email?: string | null
           pending_email_sent_at?: string | null
           pending_email_token_hash?: string | null
@@ -1759,13 +1749,11 @@ export type Database = {
           email?: string
           first_signed_in_at?: string | null
           id?: string
-          inactivity_nudged_at?: string | null
           last_seen_at?: string | null
           last_subscription_event_id?: string | null
           name?: string | null
           notify?: NonNullable<Json>
           paid_through?: string
-          payment_failed_mailed_at?: string | null
           pending_email?: string | null
           pending_email_sent_at?: string | null
           pending_email_token_hash?: string | null

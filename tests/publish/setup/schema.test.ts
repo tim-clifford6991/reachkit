@@ -188,7 +188,7 @@ describe("a finish that failed after the destination was made is completed by pr
       "20260906140000_destinations_core.sql",
       "20260912120000_destinations_hostname.sql",
       "20261221120000_sites_setup_finish_retry.sql",
-      "20261222160000_publications_mode_unwritten.sql",
+      "20261222180000_publications_mode_unwritten.sql",
     ]) {
       psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, file)]);
     }

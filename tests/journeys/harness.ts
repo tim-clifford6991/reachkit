@@ -292,7 +292,6 @@ const PASS_DEFAULTS: Readonly<Record<string, () => Row>> = {
     transitions: [],
     publishable_since: null,
     hard_rules_passed: false,
-    opened_at: null,
     told: null,
     veto_token_hash: null,
     veto_token_expires_at: null,

@@ -51,7 +51,6 @@ function seed(over: Row = {}, pubOver: Row = {}): void {
       published_at: "2026-09-15T12:00:00.000Z",
       unpublished_at: null,
       live_url: "https://c.example/a",
-      failure_reason: null,
       unpublish_outcome: null,
       verify_due_at: "2026-09-16T12:00:00.000Z",
       ...pubOver,

@@ -7,6 +7,7 @@
 import { cache } from "react";
 import { dbAdmin } from "@/lib/db";
 import { readStoredReport, type StoredReport } from "../report";
+import { setScanStatus } from "../store";
 import { mailedInWeek } from "./week";
 
 /** One site, as the weekly tick needs it: who it is, what it measures and
@@ -133,18 +134,19 @@ export async function claimWeek(a: {
   if (error === null) return { claimed: true, scanId };
   if (error.code !== UNIQUE_VIOLATION) throw new Error(`weekly: could not claim the week: ${error.message}`);
 
-  // The week's row exists; a released one is taken back, and the status filter lets only one tick win it. Asked for again now, so the sweep's bound starts here.
-  const retaken = await untyped()
+  // The week's row exists; a released one is taken back, and the status guard lets only one tick win it. Asked for again now, so the sweep's bound starts here.
+  const released = await untyped()
     .from<WeekRow>("scans")
-    .update({ status: "running", created_at: new Date().toISOString() })
+    .select("id")
     .eq("site_id", a.siteId)
     .eq("tier", "weekly")
     .eq("week_start", a.weekStart)
     .eq("status", "failed")
-    .select("id");
-  if (retaken.error) throw new Error(`weekly: could not claim the week: ${retaken.error.message}`);
-  const row = retaken.data?.[0];
-  return row === undefined ? { claimed: false } : { claimed: true, scanId: row.id, retaken: true };
+    .limit(1);
+  if (released.error) throw new Error(`weekly: could not claim the week: ${released.error.message}`);
+  const row = released.data?.[0];
+  if (row === undefined || !(await setScanStatus(row.id, "failed", "running", { created_at: new Date().toISOString() }))) return { claimed: false };
+  return { claimed: true, scanId: row.id, retaken: true };
 }
 
 /** A re-run's own `running` row, stamped with no week until it finishes, so its `WEEK` budget reads 0¢ and the week's row stands meanwhile. */
@@ -176,8 +178,7 @@ export async function supersedeWeek(a: { siteId: string; weekStart: string; zone
  *  the site inside the same site-local week. The row stays: the ledger's
  *  rows reference it. */
 export async function releaseWeek(scanId: string): Promise<void> {
-  const { error } = await untyped().from<WeekRow>("scans").update({ status: "failed" }).eq("id", scanId);
-  if (error) throw new Error(`weekly: could not release the claim: ${error.message}`);
+  await setScanStatus(scanId, ["running", "done", "degraded"], "failed");
 }
 
 /** What the row's ledger holds so far, in cents; the database keeps `cost_cents` summed from it. */

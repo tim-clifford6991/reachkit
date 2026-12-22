@@ -106,7 +106,7 @@ describe("the box trigger: its own secret, the owner's daily caps, one send per 
 
   it("an unset or a wrong secret answers 401, claims nothing and sends nothing", async () => {
     run(`insert into users (email, plan_status) values ('owner@example.com', 'active'), ('customer@example.com', 'active');
-      insert into sites (id, user_id, domain, timezone, is_test) select '${SITE}', id, '${DOMAIN}', 'UTC', true from users where email = 'owner@example.com';
+      insert into sites (id, user_id, domain, timezone, is_test) select '${SITE}', id, '${DOMAIN}', 'UTC', false from users where email = 'owner@example.com';
       insert into sites (user_id, domain, timezone) select id, 'customer.example.com', 'UTC' from users where email = 'customer@example.com';`);
     expect((await call({ kind: "test" }, undefined)).status).toBe(401);
     expect((await call({ kind: "test" }, "s", "Bearer t")).status).toBe(401);

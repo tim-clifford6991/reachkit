@@ -15,7 +15,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { topicOf } from "@/lib/db/topics";
+import { topicOf } from "../../db/topics";
 import {
   psql,
   psqlRows,

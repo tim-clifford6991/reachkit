@@ -57,7 +57,6 @@ const COLUMN_DEFAULTS: Readonly<Record<string, () => Row>> = {
     unpublish_outcome: null,
     published_at: null,
     live_url: null,
-    failure_reason: null,
     verify: null,
     acceptance: null,
     verify_due_at: null,

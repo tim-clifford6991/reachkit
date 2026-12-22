@@ -20,7 +20,8 @@ import type { RobotsPolicy } from "@/lib/egress/types";
 import { OWN_FETCH_OPTS } from "@/lib/measure/own-fetch";
 import { prose } from "@/lib/measure/prose";
 import { renderedPage } from "@/lib/vendors/dataforseo";
-import { dedupeKey, ownLinks } from "../crawl";
+import { dedupeKey } from "../crawl-address";
+import { ownLinks } from "../crawl-page";
 import type { KnowledgePage } from "./extract";
 import { isReadForFacts } from "./priority";
 

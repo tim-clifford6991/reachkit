@@ -388,13 +388,9 @@ export async function withCostContext<T>(
 
   if (ctx.rollUp === "none" || ctx.rollUp === "add") return result;
 
-  const { error } = await dbAdmin()
-    .from("scans")
-    .update({ status: ctx.failsWhenFundsRefused === true && refusedForFunds ? "failed" : cost.degraded() ? "degraded" : "done" })
-    .eq("id", ctx.scanId);
-  if (error) {
-    throw new Error(`withCostContext: status write to scans failed: ${error.message}`);
-  }
+  // Imported at the call: the store is on the scan's graph, and most contexts close no scan.
+  const { setScanStatus } = await import("@/lib/scan/store");
+  await setScanStatus(ctx.scanId, "running", ctx.failsWhenFundsRefused === true && refusedForFunds ? "failed" : cost.degraded() ? "degraded" : "done");
 
   return result;
 }
