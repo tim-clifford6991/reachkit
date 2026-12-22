@@ -45,5 +45,5 @@ export const FIRST_PAGE_COPY = Object.freeze({
   "mail.firstPage.count.facts": "facts from your site",
   "mail.firstPage.count.facts.one": "fact from your site",
   "mail.report.intro": "Your free report for {domain} is ready, at a link that lasts.",
-  "mail.band.eyebrow": "Launch price, open to everyone",
+  "mail.band.eyebrow": "Launch price for everyone. Extras for the first {places}.",
 }) satisfies CopyPartition;

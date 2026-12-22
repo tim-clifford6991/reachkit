@@ -190,7 +190,7 @@ export const OFFER_COPY = Object.freeze({
   "mail.deadline.endsAt": "{endsOn}, 23:59 UTC",
   "mail.deadline.open.subject": "{price}, not {listPrice}, until {endsOn}",
   "mail.deadline.open.body.1": "We write up to {weekPages} new pages a week for {domain} and put them live.",
-  "mail.deadline.open.body.3": "The first {places} to start get four founder bonuses.",
+  "mail.deadline.open.body.3": "The first {places} to start get four founder bonuses. They are a setup call, a report video, two check-ins and direct email.",
   "mail.deadline.three.subject": "3 days left for {price}",
   "mail.deadline.three.preheader": "Ends {endsAt}. After that, {price} never comes back.",
   "mail.deadline.three.body.2": "After that it is {listPrice} a month. Start now and save {yearSaving} every year you stay.",
@@ -226,7 +226,7 @@ export const OFFER_COPY = Object.freeze({
   "mail.nurture.heading.1": "Your Other Missing Pages",
   "mail.nurture.heading.2": "Who AI Mentions Instead of You",
   "mail.nurture.heading.3": "Last Note: Pages Done for You",
-  "mail.deadline.places": "{left} of {places} founder bonus places were left when we sent this.",
+  "mail.deadline.places": "{left} of {places} founding places left when we sent this. Founder bonuses with each: a setup call, a report video, two check-ins and direct email.",
   "mail.deadline.places.gone": "Founding places: all taken. {price} still open.",
   // The nurture notes' inbox lines and the cancellation mail's loss lines, here because `mail.ts` is over its line cap.
   "mail.nurture.preheader.1": "Each answers a search your buyers make today. We write them and put them live.",

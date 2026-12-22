@@ -35,5 +35,6 @@ export function bandLinesOf(at: Date): { readonly eyebrow: string; readonly laun
   if (launchState(at).arm === "after") return null;
   const { phase, sale } = phaseAt(at);
   if (phase === "standing") return null;
-  return { eyebrow: copy("mail.band.eyebrow"), launch: copy(sale.name, { places: offerSlots(at).places }) };
+  const { places } = offerSlots(at);
+  return { eyebrow: copy("mail.band.eyebrow", { places }), launch: copy(sale.name, { places }) };
 }
