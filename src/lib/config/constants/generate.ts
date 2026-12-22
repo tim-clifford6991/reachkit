@@ -225,7 +225,8 @@ export const TITLE = Object.freeze({
     "revolutionary",
     "skyrocket",
   ],
-  engines: ["chatgpt", "perplexity", "claude", "gemini", "copilot", "google", "ai overview", "ai overviews", "ai mode"],
+  /** Named beside every one of `AI_ENGINES`. */
+  engines: ["google", "ai overviews"],
 } as const);                                                   // §7 · D51
 
 

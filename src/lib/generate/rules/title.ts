@@ -31,7 +31,7 @@
 // Deterministic, no I/O. A failure carries handles, never a sentence.
 import { languagePack, SHAPES } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
-import { TITLE } from "@/lib/config/constants";
+import { AI_ENGINES, TITLE } from "@/lib/config/constants";
 import type { WrittenType } from "@/lib/opportunities/content-type";
 import { figuresOf, numeralsOf, REGISTER_FLOOR, valuesStated } from "./figures";
 import { renderOf } from "./text";
@@ -208,6 +208,8 @@ function heldIn(passages: string, language: Language): (stated: { figure: string
 
 const statedIn = (title: string, language: Language) => unitsOf(withoutSerials(title, language).replace(YEAR_RE, ""));
 
+const ENGINE_NAMES = [...Object.keys(AI_ENGINES).map((engine) => engine.replaceAll("_", " ")), ...TITLE.engines];
+
 function hasSpecific(title: string, a: TitleRuleInputs): boolean {
   const language = languageOf(a);
   const stated = statedIn(title, language);
@@ -215,7 +217,7 @@ function hasSpecific(title: string, a: TitleRuleInputs): boolean {
   if (stated.length > 0) return stated.every(heldIn(a.holds, language));
   const free = wordsPattern(languagePack(language).title.free, false);
   if (free.test(title) && free.test(a.holds)) return true;
-  return addedNames(a, [...TITLE.engines, ...a.rivals, ...a.places]).some((name) => names(title, name));
+  return addedNames(a, [...ENGINE_NAMES, ...a.rivals, ...a.places]).some((name) => names(title, name));
 }
 
 /** A figure a title that names a rival states that no owner it names holds, nor the page counts. */
