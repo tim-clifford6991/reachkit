@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock, sendOutcome } from "../send-mock";
 import { fakeDb } from "../../scan/run/harness";
+import { setAccountStore, setLeadStore, setOfferStore } from "../../stores";
 
 applyEnvFixture();
 
@@ -25,13 +26,10 @@ const ownerCodes = () => db.queries.filter((q) => q.table === "ops_events" && q.
 const { provisionFromPayment } = await import("@/lib/account/provisioning/provision");
 const { issuingLinks, resetLinks } = await import("../identity/issuing");
 const { setStripe } = await import("@/lib/account/stripe/client");
-const { setAccountStore } = await import("@/lib/account/store");
-const { setLeadStore } = await import("@/lib/mail/leads/store");
 const { memoryAccountStore, newMemoryAccounts } = await import("../memory-store");
 const { memoryStore, newMemoryState } = await import("../../mail/leads/memory-store");
 const { newStripeDouble, stripeDouble } = await import("../stripe-double");
-const { setOfferStore } = await import("@/lib/account/offer/places");
-type OfferStore = import("@/lib/account/offer/places").OfferStore;
+type OfferStore = import("@/lib/account/offer/store").OfferStore;
 
 let accounts = newMemoryAccounts();
 let vendor = newStripeDouble();
@@ -131,6 +129,14 @@ describe("second purchase — a different session from an address that already h
     await provisionFromPayment("cs_one");
     for (const [id, subscription] of [["cs_two", { id: "sub_cs_two", status: "canceled" }], ["cs_three", null]] as const) vendor.sessions.set(id, session(id, { subscription }));
     expect({ retry: [(await provisionFromPayment("cs_two")).retry, (await provisionFromPayment("cs_three")).retry], cancelled: vendor.cancelled, owner: ownerCodes() }).toEqual({ retry: [false, false], cancelled: [], owner: ["cancelled cus_cs_two", "no subscription cus_cs_three"] });
+  });
+
+  it("a test-mode payment at a live account's address cancels, mails and writes nothing", async () => {
+    vendor.sessions.set("cs_live_1", session("cs_live_1", { livemode: true }));
+    await provisionFromPayment("cs_live_1");
+    const before = structuredClone({ users: accounts.users, mails: sendCalls, links });
+    expect(await provisionFromPayment("cs_two")).toMatchObject({ created: false, refused: "test_mode", retry: false });
+    expect({ users: accounts.users, mails: sendCalls, links, cancelled: vendor.cancelled }).toEqual({ ...before, cancelled: [] });
   });
 
   it("leaves exactly one account and one site", async () => {

@@ -13,11 +13,12 @@ import { offeringTopTen, resultClass, type KindOfBusiness, type TopTenRead } fro
 import { pageTypeOf } from "../../src/lib/opportunities/page-type";
 import { pageForDay } from "../../src/lib/opportunities/plan";
 import { assessReadiness } from "../../src/lib/opportunities/readiness";
-import { readOpportunity, setOpportunityStore, type OpportunityRow } from "../../src/lib/opportunities/store";
+import { readOpportunity, type OpportunityRow } from "../../src/lib/opportunities/store";
 import { TEMPLATES } from "../../src/lib/generate/templates";
 import { memoryStore, newMemoryState } from "./memory-store";
 import { AT, SITE_ID } from "./fixtures";
 import { businessOf, storedSerps } from "../golden/plan/panel";
+import { setOpportunityStore } from "../stores";
 
 /** The newest stored SERP a panel site's passes bought for `search`, in any market. */
 function storedSerp(domain: string, search: string): TopTenRead {

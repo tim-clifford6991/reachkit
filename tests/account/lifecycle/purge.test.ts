@@ -12,12 +12,13 @@
 // remove raises rather than reporting success.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setLifecycleStore } from "../../stores";
 
 applyEnvFixture();
 const cleared = vi.hoisted(() => [] as string[]);
 vi.mock("next/cache", () => ({ revalidateTag: (tag: string) => void cleared.push(tag), unstable_cache: <F>(fn: F) => fn }));
 
-const { accountsDueForPurge, purgeAccount, PurgeIncomplete, PURGE_ORDER, setLifecycleStore } =
+const { accountsDueForPurge, purgeAccount, PurgeIncomplete, PURGE_ORDER } =
   await import("@/lib/account/lifecycle");
 const { memoryLifecycleStore, newMemoryLifecycle, account } = await import("./memory-store");
 const { HOSTED_HOSTS_TABLE } = await import("@/lib/account/lifecycle/store");

@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../env-fixture";
 import { fakeDb, newState, type FakeDbState } from "../notifications/fake-db";
 import * as f from "../fixtures";
+import { setLeadStore } from "../../stores";
 
 applyEnvFixture();
 
@@ -24,7 +25,6 @@ vi.mock("@/lib/db", () => ({
 const fakeDbRef = { current: fakeDb(state) };
 
 const { sendEmail } = await import("../../../src/lib/mail/send");
-const { setLeadStore } = await import("../../../src/lib/mail/leads/store");
 /** The suppression store doubled at its own seam; `null` is a store that cannot be read. */
 const suppressionAnswers = (read: ((a: string) => Promise<"send" | "suppressed">) | null): void =>
   setLeadStore({ isSuppressed: async (a: string) => (read === null ? { ok: false } : { ok: true, suppressed: (await read(a)) === "suppressed" }) } as unknown as Parameters<typeof setLeadStore>[0]);

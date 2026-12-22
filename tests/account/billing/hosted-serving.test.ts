@@ -5,10 +5,11 @@
 // "simplification" would flatten into one.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setBillingStore } from "../../stores";
 
 applyEnvFixture();
 
-const { hostedServingState, setBillingStore } = await import("@/lib/account/billing");
+const { hostedServingState } = await import("@/lib/account/billing");
 const { memoryBillingStore, newMemoryBilling, site } = await import("./memory-store");
 
 let state = newMemoryBilling();

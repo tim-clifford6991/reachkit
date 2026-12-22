@@ -9,6 +9,7 @@ import { memoryStore, newMemoryState } from "../../opportunities/memory-store";
 import { toolUseMessage } from "../../llm/fixtures";
 import { rowOf, type StoredTopic } from "../../golden/plan/panel";
 import { ownCasings, pageTitle } from "../../../src/lib/presentation/page-title";
+import { setOpportunityStore } from "../../stores";
 
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
@@ -16,7 +17,6 @@ const create = vi.fn();
 vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create: (...a: unknown[]) => create(...a) }; } }));
 const { titleWeek } = await import("../../../src/lib/scan/weekly/titles");
 const { angleGates } = await import("../../../src/lib/market/questions/angle");
-const { setOpportunityStore } = await import("../../../src/lib/opportunities/store");
 
 it("titles every untitled page in one call and one re-ask inside the weekly cap, repairs what both reject and logs why, keeps names' casing beside a rival's domain, and asks nothing again", async () => {
   const report = JSON.parse(JSON.stringify(reportOf({ questions: [], serps: [] })));
