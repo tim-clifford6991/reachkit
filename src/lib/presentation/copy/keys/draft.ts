@@ -108,14 +108,11 @@ export const DRAFT_COPY = Object.freeze({
   // SPEC §7 (owner D59, 2026-10-06; issue 1287, drafted): each fact's age,
   // beside the fact — how long ago the page it stands on was read.
   // SPEC §7 (2026-09-29, D12; issue 1143): what the page says that neither
-  // the top results for its search nor the customer's own pages say, and —
-  // where a new page says too little of that — the one line that asks the
-  // founder for the missing fact. Drafted under issue 759's ruling; the
-  // owner corrects the wording.
+  // the top results for its search nor the customer's own pages say.
+  // Drafted under issue 759's ruling; the owner corrects the wording.
   "draft.adds.lead": "What it says that the pages ranking today don’t.",
   "draft.adds.none": "Nothing yet. All of it is already on your site or in Google’s top results.",
   "draft.adds.business": "About your business",
-  "draft.adds.ask": "We set this page aside. It added too little that’s new, so the next topic took its place.",
   // Links on this page (SPEC §7, 2026-10-10, issue 1391).
   "draft.links.lead": "Links to your service pages and to your other live pages.",
   "draft.links.site": "Your site",
@@ -180,9 +177,6 @@ export const DRAFT_COPY = Object.freeze({
   // The back link §4.6 asks for, the unsaved indicator c7 asks for, and the
   // one written line an unknown draft id resolves to.
   "draft.back": "Back to This Week",
-  /** Issue 1196: a page pressed *Write it again*, while the draft tick has
-   *  not written it yet. Drafted; the owner may correct it. */
-  "draft.rewriting": "We’re writing this page again. It’s ready within the hour, and this screen updates itself when it is.",
   "draft.unsaved": "Not saved. Your text is kept here; check your connection, then make any change to save it.",
   "draft.not-found": "This page isn’t here. It may have been stopped or replaced.",
 

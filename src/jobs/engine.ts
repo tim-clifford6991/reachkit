@@ -19,7 +19,7 @@ export interface SiteClock {
  *  in a copy, and a **type** import, so it drags no database client onto this seam's graph. */
 import type { DailySelection } from "@/lib/publish/daily";
 import type { Actor } from "@/lib/publish/types";
-import type { DayPageOutcome } from "@/lib/generate";
+import type { DayPageOutcome, LeftPage } from "@/lib/generate";
 export type { DailySelection };
 
 /** What one call into the engine reports back. `degraded` names the step that ran out of budget, so a job can mark its
@@ -320,7 +320,7 @@ export async function finishReads(a: { readonly scanId: string; readonly now: Da
 // passing page enters review in the same call (`publish/attempt/window.ts`); a telling that could not leave holds it there.
 
 /** The endings every topic would meet the same, so they end the attempt; any other ends its topic alone. */
-const ENDS_ATTEMPT = /^generate:(?:no_site|no_scan|no_own_facts|vendor_funds|research_pending)\b/;
+const ENDS_ATTEMPT = /^generate:(?:no_site|no_scan|vendor_funds|research_pending)\b/;
 
 /** SPEC §7 *Every day has a new page*: the date's topic, then the next spare, then the next ranked new topic, each in its own steps. */
 export async function generateDraft(a: {
@@ -356,11 +356,13 @@ export async function generateDraft(a: {
     if (!outcome.ok && outcome.because === "already_drafted") return written();
     const reviewed = await step(named("review"), () => reviewWritten(outcome, { ...day, clock: a.clock }));
     if (!("degraded" in reviewed)) return written();
-    if (!reviewed.degraded.startsWith("generate:")) return reviewed;
+    const draftId = "draftId" in outcome ? outcome.draftId : null, stop = (why: string) => step(named("stop"), () => stopPage(draftId!, why, a.now));
+    // A passing page review refused is ended here, and the day with it: the next topic would meet the same.
+    if (!reviewed.degraded.startsWith("generate:")) return (draftId !== null && (await stop(reviewed.degraded)), reviewed);
     if (ENDS_ATTEMPT.test(reviewed.degraded)) return ended(reviewed.degraded, `;topic:${topic.opportunityId}`);
-    const why = reviewed.degraded.slice("generate:".length), draftId = !outcome.ok && "draftId" in outcome ? outcome.draftId : null;
+    const why = reviewed.degraded.slice("generate:".length);
     tried.push(topic.opportunityId); rowless += "cents" in outcome ? (outcome.cents ?? 0) : 0;
-    trail.push(`${topic.opportunityId}=${draftId === null ? why.replaceAll(",", "+") : `${await step(named("stop"), () => stopPage(draftId, why))};draft:${draftId}`}`);
+    trail.push(`${topic.opportunityId}=${draftId === null ? why.replaceAll(",", "+") : `${await stop(why)};draft:${draftId}`}`);
     if (!(await step(named("room"), async () => (await ceiling()) === "" && roomForTopic(a.siteId, a.publishDate, rowless)))) return ended("generate:no_room");
   }
 }
@@ -373,27 +375,22 @@ export async function missedDays<T extends { readonly siteId: string; readonly p
   return missed(days);
 }
 
-/** Drafts in `generating` on these sites that no run is still writing: the customer's restart, or an interrupted run's row — one a site. */
-export async function restartedDrafts(
-  siteIds: readonly string[],
-  now: Date
-): Promise<readonly { readonly draftId: string; readonly siteId: string }[]> {
-  const { restartedDrafts: restarted } = await import("@/lib/generate");
-  return restarted(siteIds, now);
+/** The rows on these sites no run will finish: a write cut off, or one an earlier build left stopped. */
+export async function leftPages(siteIds: readonly string[], now: Date): Promise<readonly LeftPage[]> {
+  return (await import("@/lib/generate")).leftPages(siteIds, now);
 }
 
-/** The customer's Regenerate, carried out by the draft tick (#788): the page is written again for its own date, and a
- *  passing one enters review exactly as the evening's does. */
-export async function regenerateDraft(a: { readonly siteId: string; readonly draftId: string; readonly now: Date }): Promise<EngineResult> {
-  const { regenerateRestarted } = await import("@/lib/generate");
-  return reviewWritten(await regenerateRestarted({ siteId: a.siteId, draftId: a.draftId, now: a.now }), { now: a.now });
+/** Ends one of them at 0¢. */
+export async function stopLeftPage(page: LeftPage, now: Date): Promise<EngineResult> {
+  await (await import("@/lib/generate")).stopLeftPage(page, now);
+  return { done: true };
 }
 
 async function reviewWritten(outcome: DayPageOutcome, a: { now: Date; clock?: Date | undefined; further?: number | undefined }): Promise<EngineResult> {
   // A page its write step had no room to fix takes its one fix call here, in this step's own time, before review.
   if (!outcome.ok && outcome.because === "fix_owed") return reviewWritten(await (await import("@/lib/generate/fix-step")).fixOwedPage({ draftId: outcome.draftId, now: a.now, further: a.further }), a);
   // Issue 1536: a step names itself, and a short pack what it lacked, so the day's kept reason says which stage left it without a page.
-  if (!outcome.ok) return { degraded: outcome.because === "step_failed" || outcome.because === "no_own_facts" ? `generate:${outcome.because}:${outcome.step}` : `generate:${(outcome.because === "rules" ? outcome.stop : undefined) ?? outcome.because}` };
+  if (!outcome.ok) return { degraded: outcome.because === "step_failed" ? `generate:${outcome.because}:${outcome.step}` : `generate:${(outcome.because === "rules" ? outcome.stop : undefined) ?? outcome.because}` };
   const { enterReview } = await import("@/lib/publish/attempt/window");
   const entry = await enterReview({ draftId: outcome.draftId, at: a.clock ?? a.now });
   if (entry.kind === "not_entered") return { degraded: `review:${entry.reason}` };

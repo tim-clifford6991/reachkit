@@ -167,7 +167,7 @@ export function memoryStore(snapshot: PageSnapshot, report: ReturnType<typeof re
     async draftOnDate() {
       return false;
     },
-    async restartedDrafts() {
+    async leftPages() {
       return [];
     },
     async writingVoice() {

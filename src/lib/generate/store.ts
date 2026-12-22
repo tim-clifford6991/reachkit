@@ -20,7 +20,7 @@ import type { StoredMarket } from "@/lib/market/infer/types";
 import { readSiteProfile } from "@/lib/site-profile/store";
 import type { InventoryRow } from "@/lib/site-profile/types";
 import type { ClusterPage } from "./links/select";
-import { waitingForRun } from "./interrupted";
+import { stoppedByWriting, stopReasonOf } from "@/lib/publish/record/needs-you";
 import { withCitations } from "./citations";
 import { inTest } from "./test-draft";
 
@@ -144,19 +144,25 @@ export interface GenerateStore {
    *  stopped draft the run moved on from carries no date (D26, issue 1179)
    *  and is not counted. */
   draftOnDate(siteId: string, date: string): Promise<boolean>;
-  /** Drafts on these sites in `generating` that no run is still writing: the customer's restart (#788), or a row a
-   *  run saved and then stopped on (`./interrupted.ts`). */
-  restartedDrafts(siteIds: readonly string[], now: Date): Promise<readonly RestartedDraft[]>;
+  /** Drafts on these sites no run will finish: one cut off in `generating`, or one an earlier build left stopped. */
+  leftPages(siteIds: readonly string[], now: Date): Promise<readonly LeftPage[]>;
   /** The `meta` of the site's newest draft of one content type (D42), or `null` where it has none. */
   lastMetaOfType(siteId: string, type: string): Promise<unknown>;
   /** Each dated draft of the site from `from` on, with the market facts it was handed (SPEC §7, a site's week). */
   citedFrom?(siteId: string, from: string): Promise<{ day: string; facts: unknown; claims?: unknown }[]>;
 }
 
-export interface RestartedDraft {
+export interface LeftPage {
   draftId: string;
   siteId: string;
+  scheduledFor: string | null;
+  /** Its run was cut off, so its day was never decided. */
+  interrupted: boolean;
+  why: string;
 }
+
+/** Longer than a run's `write` → `review` gap, its step retries and its queue included, so a live run's row is not taken. */
+const RUN_FLOOR_MS = 2 * 60 * 60_000;
 
 // ── The states this module has to name ──────────────────────────────────
 //
@@ -441,18 +447,20 @@ export function supabaseGenerateStore(): GenerateStore {
       return (result.data ?? [])[0]?.meta ?? null;
     },
 
-    async restartedDrafts(siteIds, now) {
+    async leftPages(siteIds, now) {
       if (siteIds.length === 0) return [];
       const result = await untyped()
-        .from<{ id: string; site_id: string; transitions: unknown; created_at: string }>("drafts")
-        .select("id, site_id, transitions, created_at")
+        .from<{ id: string; site_id: string; state: "generating" | "needs_attention"; scheduled_for: string | null; transitions: unknown; created_at: string; meta: { correction?: unknown } | null }>("drafts")
+        .select("id, site_id, state, scheduled_for, transitions, created_at, meta")
         .in("site_id", siteIds)
-        .eq("state", "generating")
-        .order("created_at", { ascending: true });
+        .in("state", ["generating", "needs_attention"]);
       if (result.error) throw new Error(`generate/store: read from drafts failed: ${result.error.message}`);
-      return (result.data ?? [])
-        .filter((row) => waitingForRun(row, now) !== null)
-        .map((row) => ({ draftId: row.id, siteId: row.site_id }));
+      return (result.data ?? []).flatMap((row) => {
+        const interrupted = row.state === "generating";
+        // A stopped version of a live page is its correction's to try again, and an edited page is the customer's.
+        const left = interrupted ? now.getTime() - Date.parse(row.created_at) > RUN_FLOOR_MS : row.meta?.correction == null && stoppedByWriting(row);
+        return left ? [{ draftId: row.id, siteId: row.site_id, scheduledFor: row.scheduled_for, interrupted, why: interrupted ? "step_failed:interrupted" : stopReasonOf(row.transitions)! }] : [];
+      });
     },
 
     async knownPages(siteId) {

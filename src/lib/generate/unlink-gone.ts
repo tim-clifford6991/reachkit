@@ -99,9 +99,8 @@ async function unlinkPage(a: { siteId: string; domain: string; url: string; now:
     meta: { ...meta, links, datedAs: typeof meta.datedAs === "string" ? meta.datedAs : live.publishedAt.toISOString(), checks: (checked.patch.meta as { checks?: unknown }).checks, correction: { at: a.url, from: live.draft.id, unlinked } },
   });
   const { transition } = await import("@/lib/publish/machine");
-  // No edge leaves `generating` for `skipped`, so a version that cannot enter review passes through and ends at once.
   const ended = async (why: string): Promise<null> => {
-    if ((await transition(draftId, "needs_attention", BY, { at: a.now, reason: `step_failed:unlink_${why}` })).ok) await transition(draftId, "skipped", BY, { at: a.now, reason: `unlink_${why}` });
+    await transition(draftId, "skipped", BY, { at: a.now, reason: `step_failed:unlink_${why}` });
     return skip(why);
   };
   try {

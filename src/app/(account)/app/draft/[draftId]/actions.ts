@@ -7,7 +7,7 @@
 // decision 2 describes, so the two surfaces cannot offer different actions
 // for one state." So this file reads §9's own transition table
 // (`src/lib/publish/machine/table.ts`) and the calendar's own words for its
-// edges (`STOP_COMMAND`, `RESTART_COMMAND`) rather than restating them.
+// edges (`STOP_COMMAND`) rather than restating them.
 //
 //   (no Approve — owner 2026-10-08, issue 1337: autopilot only. The page
 //                goes live on its own; the customer can edit or stop it.
@@ -15,13 +15,11 @@
 //   Edit       — `isEditableDraft`: text that can still be approved, or a
 //                page the rules stopped before review (SPEC §7, #833,
 //                #1180), whose passing save takes it into review.
-//   Regenerate — the customer's `needs_attention → generating`, on a page
-//                that never entered review (the edge's own guard).
 //   Veto/Skip  — the `→ skipped` edge, under the word §9 gives it at that
 //                tail.
-import { isEditableDraft, isTransition } from "@/lib/publish/machine/table";
+import { isEditableDraft } from "@/lib/publish/machine/table";
 import type { CopyKey } from "@/lib/presentation/copy";
-import { RESTART_COMMAND, STOP_COMMAND } from "../../calendar/actions";
+import { STOP_COMMAND } from "../../calendar/actions";
 import type { PublishingCommand } from "../../calendar/publishing";
 import type { State } from "../../calendar/stages";
 
@@ -37,12 +35,12 @@ export type DraftAction =
   | { key: DraftActionKey; kind: "edit" };
 
 /** Every key an action can carry, so the screen's server parent reads exactly these. */
-export const DRAFT_ACTION_KEYS = ["draft.action.edit", "calendar.action.regenerate", "draft.action.veto", "calendar.action.skip"] as const satisfies readonly CopyKey[];
+export const DRAFT_ACTION_KEYS = ["draft.action.edit", "draft.action.veto", "calendar.action.skip"] as const satisfies readonly CopyKey[];
 type DraftActionKey = (typeof DRAFT_ACTION_KEYS)[number];
 
 /** The page as the projection reads it: its state, and whether it ever
  *  entered review — two pages can both read `needs_attention` and only one
- *  of them may be edited or written again. */
+ *  of them may be edited. */
 export interface DraftStanding {
   state: State;
   enteredReview: boolean;
@@ -58,9 +56,6 @@ export function draftActionsFor(page: DraftStanding): readonly DraftAction[] {
 
   if (isEditable(page)) {
     actions.push({ key: "draft.action.edit", kind: "edit" });
-  }
-  if (isTransition(state, "generating") && RESTART_COMMAND[state] === "regenerate" && !page.enteredReview) {
-    actions.push({ key: "calendar.action.regenerate", kind: "command", command: "regenerate" });
   }
   const stop = STOP_COMMAND[state];
   if (stop === "veto") {
