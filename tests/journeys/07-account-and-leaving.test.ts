@@ -1,13 +1,11 @@
 // tests/journeys/07-account-and-leaving.test.ts — BUILD §4.7, §13
 //
-// Journey: a customer decides to go — cancel at the period end and keep
-// what they paid for until it runs out, change their mind and come back,
+// Journey: a customer whose plan ended changes their mind and comes back, or they
 // take everything with them, and then have the account erased and the
 // pages stop being served (JN-004).
 //
 // End to end, at the seams and no further in. Everything the product owns
-// is real: `cancelSubscription` and the running-until date, Start Again
-// (`startAgain`, `restartFromCheckout`), `exportEverything` and the archive it builds, the
+// is real: Start Again (`startAgain`, `restartFromCheckout`), `exportEverything` and the archive it builds, the
 // danger zone's ticket and its confirmation, `deleteAccount` in its own
 // order, the hosted edge's
 // two answers, and the thirty-day purge. Three things outside the process
@@ -59,7 +57,7 @@ const DOMAIN = "acme.com";
 
 // ── The modules, after the fixtures above are in place ──────────────────
 
-const { ERASURE_DAYS, HOSTED_RETENTION_DAYS, HOSTED_GONE_STATUS } = await import(
+const { ERASURE_DAYS, HOSTED_GONE_STATUS } = await import(
   "../../src/lib/config/constants"
 );
 const billingApi = await import("../../src/lib/account/billing");
@@ -186,41 +184,9 @@ afterEach(() => {
 });
 
 describe("settings → cancel → export → erasure, and the pages stop being served (JN-004)", () => {
-  it("cancel is at the period end: they keep what they paid for, and are told the day it runs out", async () => {
-    const cancelled = await billingApi.cancelSubscription(USER_ID);
-    expect(cancelled.ok).toBe(true);
-    if (!cancelled.ok) throw new Error("unreachable");
-
-    // The date is the stored gate's, not the vendor's answer to this call.
-    expect(cancelled.accessEndsAt.getTime()).toBe(PAID_THROUGH.getTime());
-    // §9's hosted retention runs from that day, and is stated only because
-    // this customer has hosted pages to lose.
-    expect(cancelled.hostedServingEndsAt?.getTime()).toBe(
-      PAID_THROUGH.getTime() + HOSTED_RETENTION_DAYS * MS_PER_DAY
-    );
-
-    expect(vendor.subscriptionUpdates).toEqual([
-      { id: SUBSCRIPTION_ID, params: { cancel_at_period_end: true } },
-    ]);
-    expect(vendor.cancelled).toEqual([]);
-    expect(vendor.chargesCreated).toBe(0);
-
-    // Still theirs until the date: the gate is `paid_through` alone.
-    expect(await billingApi.hasActiveAccess(SITE_ID)).toBe(true);
-    expect(billingDoubles.storedUser(billing).cancelled_at).not.toBeNull();
-
-    // A second cancel is not a second write.
-    await expect(billingApi.cancelSubscription(USER_ID)).resolves.toEqual({
-      ok: false,
-      reason: "already_cancelled",
-    });
-    expect(vendor.subscriptionUpdates).toHaveLength(1);
-  });
-
   it("before the end Start Again is not offered; after it, a restart Checkout on the same customer puts the same account back", async () => {
     const { env } = await import("../../src/lib/config/env");
     const back = new URL("/app/settings/account", env.NEXT_PUBLIC_APP_URL).toString();
-    await billingApi.cancelSubscription(USER_ID);
     await expect(billingApi.startAgain(USER_ID, back)).resolves.toEqual({ kind: "not_ended" });
 
     // The month ran out: Stripe ended the subscription and the day passed.

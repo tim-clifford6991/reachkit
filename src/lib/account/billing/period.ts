@@ -7,7 +7,7 @@
 // subscription.** It moved there in the vendor's API, and the shape is easy
 // to get wrong in a way that type-checks nowhere and fails at runtime on a
 // live subscription only. Reading it here, once, is what keeps
-// `openSubscription`, `cancelSubscription` and `restartFromCheckout` from each holding their own version of that reading.
+// `openSubscription` and `restartFromCheckout` from each holding their own version of that reading.
 //
 // There is one item on every subscription this product creates (one plan,
 // quantity one — `src/lib/account/checkout/params.ts`), so the latest item

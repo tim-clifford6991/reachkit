@@ -7,7 +7,7 @@ import type { PublishedPage } from "@/lib/measure/published";
 import type { AnswerEngine } from "@/lib/opportunities/types";
 import type { GeneratedText } from "@/lib/presentation/generated";
 import type { AnswerQuestion } from "./answers-model";
-import { bestMark, enginesAsked, type AiMark } from "./ai-mark";
+import { bestMark, enginesAsked, MARK_RANK, type AiMark } from "./ai-mark";
 import { inAiWindow, namesSite, type AiWindow, type TilePass } from "@/lib/measure/results";
 
 export interface AiPageRow {
@@ -28,8 +28,6 @@ export interface AiPages {
   weeks: number;
 }
 
-const MARK_RANK: Readonly<Record<AiPageRow["mark"], number>> = { links: 0, mentions: 1, none: 2, unchecked: 3 };
-
 /** The window's pages and those an AI app read (`read`, publication ids), one row per address; `null` where there are none. */
 export function aiPagesFor(all: readonly PublishedPage[], pageQuestions: readonly AnswerQuestion[], now: Date, window: AiWindow, read: readonly string[]): AiPages | null {
   const asked = new Set(window.asked);
@@ -40,6 +38,7 @@ export function aiPagesFor(all: readonly PublishedPage[], pageQuestions: readonl
     if (address !== null && page.publishedAt <= now && (asked.has(address) || opened.has(page.id)) && !one.has(address)) one.set(address, page);
   }
   if (one.size === 0) return null;
+  const answered = new Set(window.answered);
   const linked = new Set(window.linked);
   const mentioned = new Set(window.mentioned);
   const ladder = pageLadderOf([...one.values()], now);
@@ -53,7 +52,7 @@ export function aiPagesFor(all: readonly PublishedPage[], pageQuestions: readonl
       href: row?.href ?? null,
       address,
       question: byAddress.get(address) ?? null,
-      mark: linked.has(address) ? "links" : mentioned.has(address) ? "mentions" : asked.has(address) ? "none" : "unchecked",
+      mark: linked.has(address) ? "links" : mentioned.has(address) ? "mentions" : answered.has(address) ? "none" : asked.has(address) ? "no_answer" : "unchecked",
     };
   });
   rows.sort((a, b) => MARK_RANK[a.mark] - MARK_RANK[b.mark] || a.title.localeCompare(b.title));
@@ -86,14 +85,13 @@ type Cell = Row["cell"];
 type Asked = { engine: string; cell: Cell; rivals?: readonly string[] };
 
 const ENGINE_ORDER: readonly AnswerEngine[] = ["chatgpt", "ai_overview", "ai_mode"];
-const SORT: Readonly<Record<AiMark, number>> = { links: 0, mentions: 1, none: 2, unchecked: 3 };
 
 // A row stored before per-engine cells carries the AI Overview's cell alone.
 const cellsOf = (row: Row): readonly Asked[] => (row.engines.length === 0 ? [{ engine: "ai_overview", cell: row.cell }] : (row.engines as readonly Asked[]));
 
 function markOf(cell: Cell, address: string): AiMark {
-  if (cell.kind === "unmeasured") return "unchecked";
-  if (cell.kind === "answered" && (cell.ownUrls ?? []).some((url) => addressOf(url) === address)) return "links";
+  if (cell.kind !== "answered") return cell.kind === "no_answer" ? "no_answer" : "unchecked";
+  if ((cell.ownUrls ?? []).some((url) => addressOf(url) === address)) return "links";
   return namesSite(cell) ? "mentions" : "none";
 }
 
@@ -131,6 +129,6 @@ export function aiQuestionsOf(pages: AiPages | null, passes: readonly TilePass[]
       },
     ];
   });
-  rows.sort((a, b) => SORT[a.best] - SORT[b.best] || (b.lastAsked?.getTime() ?? 0) - (a.lastAsked?.getTime() ?? 0));
+  rows.sort((a, b) => MARK_RANK[a.best] - MARK_RANK[b.best] || (b.lastAsked?.getTime() ?? 0) - (a.lastAsked?.getTime() ?? 0));
   return { engines, rows, weeks: pages.weeks, checkedAt: inWindow.length === 0 ? null : new Date(inWindow.at(-1)!.at) };
 }
