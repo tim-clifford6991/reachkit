@@ -1,7 +1,5 @@
 // src/jobs/engine.ts — BUILD §11. The seam between the job definitions and the engine: every function is the interface a job calls.
-// **Every engine behind them is built.** `EngineNotBuilt` and its `TODO(engine)` convention stay for the next one genuinely owed.
-// **Nothing here fakes work.** A stub throws rather than return a plausible empty list, so a job whose engine is missing fails visibly.
-// This module reaches no database and no vendor of its own: every body below is one call into a module that owns the rule, or a named refusal.
+// This module reaches no database and no vendor of its own: every body below is one call into a module that owns the rule.
 import { runFirstPass } from "@/lib/scan/weekly/first";
 import { sendSetupReminder, sitesDueSetupReminder as sitesDueSetupReminderRows } from "@/lib/mail/setup/reminders";
 import { TIMING, WEEK_RESEARCH } from "@/lib/config/constants";
@@ -26,20 +24,6 @@ export type { DailySelection };
 /** What one call into the engine reports back. `degraded` names the step that ran out of budget, so a job can mark its
  *  subject degraded rather than throw (§6.5 — the spend ceiling outranks the verdict). */
 export type EngineResult = { readonly done: true; readonly instead?: string } | { readonly degraded: string };
-
-/** An engine a job calls that has not been written yet. No body here throws one today; it is kept and exported because
- *  `account/maintenance` catches it to skip an unbuilt obligation, and the next owed engine is written against it. */
-export class EngineNotBuilt extends Error {
-  readonly engine: string;
-  constructor(engine: string, fn: string) {
-    super(
-      `src/jobs/engine.ts: ${fn} is not built yet (${engine}). The job that ` +
-        "called it is a thin adapter and has nothing of its own to run."
-    );
-    this.name = "EngineNotBuilt";
-    this.engine = engine;
-  }
-}
 
 // ── The site list — BP-014, built (issue #173), gated on access (#201)
 //
@@ -279,7 +263,7 @@ export async function ownerDigestDue(): Promise<readonly string[]> {
   return due(new Date());
 }
 
-/** Sends the day's one owner digest with the week's section; one not accepted is a degradation, offered again next tick. */
+/** Sends the day's one owner digest with the week's section; one not accepted is a degradation, which its step retries. */
 export async function sendOwnerDigest(day: string): Promise<EngineResult> {
   const { sendOwnerDigest: send } = await import("@/lib/mail/ops/incident");
   const { marketWeekSection } = await import("@/lib/scan/weekly/market-digest");
@@ -707,8 +691,8 @@ export async function remindSetup(siteId: string): Promise<EngineResult> {
 
 // ── Retention / win-back — SPEC §8 (issue #569), built and wired here
 //
-// Two obligations on `account/maintenance`'s tick, one per retention mail
-// the tick owns (the third kind, the hosting-end notice, is the pair above).
+// Two obligations, one per retention mail: the cancellation on `account/maintenance`'s
+// tick, the win-back once a day on `account/daily` (the third kind, the hosting-end notice, is the pair above).
 // Every rule is `src/lib/mail/retention/`'s, imported at the call because it
 // reaches `@/lib/db`.
 

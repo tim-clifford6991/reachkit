@@ -5,7 +5,7 @@
 //
 // Per site, what `POST /api/scan` does with a domain it admits: the slot is
 // claimed (`claimFreeScanSlot`, one network per site), and the product's own
-// `runScan({ domain, tier: "free" })` runs, unmodified, under the pass's own
+// `runScan({ scanId, domain, tier: "free" })` runs, unmodified, under the pass's own
 // 50 s ceiling and `CAPS.FREE_C`, raced against the route's request budget
 // exactly as `startPipeline` races it. Nothing of the pass is rewritten here.
 //
@@ -165,7 +165,7 @@ async function scanAsTheRouteDoes(domain: string, network: string): Promise<{ sc
     timer = setTimeout(() => resolve("budget_ended"), budgetMs);
   });
   const { runScan } = await import("@/lib/scan/run");
-  const pass = runScan({ domain: parsed.domain, tier: "free" }).then(
+  const pass = runScan({ scanId: claim.scanId, domain: parsed.domain, tier: "free" }).then(
     () => "done" as const,
     (error: unknown) => {
       console.log(JSON.stringify({ event: "free_scan_threw", because: error instanceof Error ? error.message : String(error) }));

@@ -87,16 +87,13 @@ interface Prune {
   };
 }
 
-/** Forgets every hash past the window: scans keep their row without it, and old counts go. A second run writes nothing.
- *  A failure is a log, not a failed tick: the next tick forgets the same rows. */
+/** Forgets every hash that would pass the window before tomorrow's run; no limit counts further back than a day. A second
+ *  run writes nothing. A failure throws, so the caller's step tries again. */
 export async function forgetOldHashes(now: Date = new Date()): Promise<void> {
-  const cutoff = new Date(now.getTime() - HASHES_KEPT_DAYS * DAY_S * 1000).toISOString();
-  try {
-    const db = dbAdmin() as unknown as Prune;
-    const scans = await db.from("scans").update({ network_hash: null }).not("network_hash", "is", null).lt("created_at", cutoff);
-    const counts = await db.from("rate_limits").delete().lt("window_start", cutoff);
-    if (scans.error !== null || counts.error !== null) throw new Error("prune");
-  } catch {
-    console.warn(JSON.stringify({ event: "hash_purge", outcome: "failed" }));
-  }
+  const cutoff = new Date(now.getTime() - (HASHES_KEPT_DAYS - 1) * DAY_S * 1000).toISOString();
+  const db = dbAdmin() as unknown as Prune;
+  const scans = await db.from("scans").update({ network_hash: null }).not("network_hash", "is", null).lt("created_at", cutoff);
+  const counts = await db.from("rate_limits").delete().lt("window_start", cutoff);
+  const error = scans.error ?? counts.error;
+  if (error !== null) throw new Error(`forgetOldHashes: ${error.message}`);
 }
