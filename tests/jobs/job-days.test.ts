@@ -30,7 +30,7 @@ async function served(store: (add: JobDayAdd) => Promise<void>, job: JobDefiniti
   vi.stubEnv("INNGEST_DEV", "1");
   const job_days_add = async (p: Record<string, unknown>) =>
     store({ jobId: p.p_job_id, day: p.p_day, siteId: p.p_site_id, cpuMs: p.p_cpu_ms, wallMs: p.p_wall_ms } as JobDayAdd).then(() => ({ error: null }));
-  const client = { ...db.client, rpc: (_: string, args: Record<string, unknown>) => ({ abortSignal: () => job_days_add(args) }) };
+  const client = { ...(db.client as object), rpc: (_: string, args: Record<string, unknown>) => ({ abortSignal: () => job_days_add(args) }) };
   vi.doMock("@/lib/db", () => ({ dbAdmin: () => client, db: () => client }));
   const { serveJobs } = await import("@/jobs/client");
   return serveJobs([job]);

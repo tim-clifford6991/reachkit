@@ -206,8 +206,7 @@ vi.mock("@anthropic-ai/sdk", () => {
 
 // ── The modules, after the fixtures above are in place ──────────────────
 
-const { CAPS, VETO, PUBLISH_VERIFY_DELAY_H, PUBLISH_RETRY_BACKOFF_MIN } =
-  await import("../../src/lib/config/constants");
+const { CAPS, VETO, PUBLISH_VERIFY_DELAY_H, PUBLISH_RETRY_BACKOFF_MIN } = await import("../../src/lib/config/constants");
 const { isDraftDue, nextPublishDate, localClock, openDraftDays } = await import("../../src/jobs/site-clock");
 const engine = await import("../../src/jobs/engine");
 const { generateDayPage, PageStopped } = await import("../../src/lib/generate");
