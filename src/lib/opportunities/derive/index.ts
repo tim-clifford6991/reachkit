@@ -270,7 +270,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     ...proposals.map((topic) => ({ query: topic.query, source: topic.source })),
     ...scoredAsked.map((topic) => ({ query: topic.query, source: topic.source })),
   ].map((search) => ({ ...search, ranks: ranks(search.query) }));
-  const fits = await judgeFit(c, {
+  const { fits, unscored } = await judgeFit(c, {
     searches,
     market,
     profile: a.report.market.kind === "unmeasured" ? null : a.report.market.value.profile,
@@ -279,6 +279,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     locale,
   });
 
+  const whyUnscored = new Map([...unscored].map(([index, why]) => [queryKey(searches[index]!.query), why]));
   const angle = new Map<Candidate, string>();
   const scored = derived.map((candidate) => {
     if (candidate.family === "fix" || candidate.targetQuery === null) return candidate;
@@ -292,10 +293,13 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   });
   for (const [index, row] of unjudged.entries()) {
     const judged = fits.get(judgedHere.length + index);
-    if (judged === undefined) continue;
+    if (judged === undefined) {
+      if ((row.businessFit ?? null) === null) await store.setEvidence(row.id, withWhy(row, whyUnscored).evidence);
+      continue;
+    }
     const source = sourceFor(row);
     await store.setBusinessFit(row.id, judged.fit, source, pageTypeOf({ ...row, source }));
-    if (isNewPage(row)) await store.setEvidence(row.id, withFact(row, judged).evidence);
+    if (isNewPage(row) || row.evidence.unscored !== undefined) await store.setEvidence(row.id, withFact(row, judged).evidence);
   }
   // Fit ranks a proposal and gates only what the business does not sell; one the fit call left unanswered is kept unscored for the next pass.
   const proposed: Candidate[] = [];
@@ -395,7 +399,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
 
   const plan = collapse({
     existing,
-    candidates: [...labelled, ...questions],
+    candidates: [...labelled, ...questions].map((row) => withWhy(row, whyUnscored)),
     brandTokens,
     topTens,
     sameQuestion,
@@ -429,6 +433,11 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const unjudgedFit = new Map(unjudged.map((row, index) => [row.id, fits.get(judgedHere.length + index)?.fit ?? row.businessFit ?? null]));
   const dismissedNow = new Set(plan.dismiss.map(({ id }) => id));
   const rowOf = (into: string) => created.find((row) => queryKey(row.targetQuery ?? "") === queryKey(into))?.id ?? into;
+  const leftUnscored: Record<string, number> = {};
+  for (const row of [...unjudged.filter((row) => !dismissedNow.has(row.id) && unjudgedFit.get(row.id) === null), ...created]) {
+    const why = withWhy(row, whyUnscored).evidence.unscored;
+    if (why !== undefined) leftUnscored[why] = (leftUnscored[why] ?? 0) + 1;
+  }
   const supply = supplyLedger({
     stages: {
       offered: [...derivedClasses, ...offeredClasses],
@@ -449,6 +458,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     dismissed: lost.map((row) => ({ ...row, into: row.into === null ? null : rowOf(row.into) })),
     ...(topUp === undefined ? {} : { topUp }),
     fitUnmeasured: searches.length > 0 && fits.size === 0,
+    unscored: leftUnscored,
   });
   // A candidate the collapse folded into a held row is that row's duplicate: an equivalent open or queued row exists.
   const folded = labelled.length + questions.length - plan.insert.length;
@@ -473,5 +483,12 @@ export function dismissedUnchanged(
 
 /** A new page's evidence with the passage its fit was judged on and the angle it keeps, `null` where judged with none; unjudged has neither key. */
 function withFact<T extends { evidence: Evidence }>(row: T, judged: Pick<FitJudgement, "fact" | "angle">): T {
-  return row.evidence.family === "write" || row.evidence.family === "earn" ? { ...row, evidence: { ...row.evidence, fitFact: judged.fact, angle: judged.angle } } : row;
+  const evidence = { ...row.evidence, unscored: undefined };
+  return { ...row, evidence: evidence.family === "write" || evidence.family === "earn" ? { ...evidence, fitFact: judged.fact, angle: judged.angle } : evidence };
+}
+
+/** A row no pass has scored, with why; a scored row and a Fix, which has no fit, as they are. */
+function withWhy<T extends Pick<Candidate, "family" | "targetQuery" | "businessFit" | "evidence">>(row: T, why: ReadonlyMap<string, string>): T {
+  if (row.family === "fix" || row.targetQuery === null || (row.businessFit ?? null) !== null) return row;
+  return { ...row, evidence: { ...row.evidence, unscored: why.get(queryKey(row.targetQuery)) ?? "not_asked" } };
 }
