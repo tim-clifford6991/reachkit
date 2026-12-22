@@ -16,7 +16,6 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { SERIES_COLOR } from "@/ui/charts/series";
 import { GrowthLine } from "@/ui/charts/GrowthLine";
-import { RivalSparkline } from "@/ui/charts/RivalSparkline";
 
 const CHARTS_DIR = path.resolve(__dirname, "../../src/ui/charts");
 
@@ -65,19 +64,13 @@ describe("BP-018: the props refuse what §2.4 and §2.5 forbid", () => {
    *  `@ts-expect-error` below fails the build if the shape it names ever
    *  becomes legal. */
   function refused(): void {
-    // A rival series takes no tone at all (§2.5).
-    // @ts-expect-error — `tone` is not a prop of any chart in the inventory
-    void <RivalSparkline name="one.com" value="78×" points={[3, 2, 1]} label="gap" tone="bad" />;
-    // A series with a hole in it has no call shape without its account.
-    // @ts-expect-error — a broken series must state what broke it
-    void <RivalSparkline name="one.com" value="78×" points={[3, null, 1]} label="gap" />;
     // "No measurement yet" is a written line in place of the chart, never
     // an empty frame: axes over nothing read as a measurement of zero.
     // @ts-expect-error — `weeks` is non-empty
     void <GrowthLine weeks={[]} label="growth" />;
   }
 
-  it("compiles only because those three shapes are refused", () => {
+  it("compiles only because that shape is refused", () => {
     expect(typeof refused).toBe("function");
   });
 });

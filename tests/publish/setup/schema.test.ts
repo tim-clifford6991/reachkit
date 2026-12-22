@@ -191,3 +191,31 @@ describe("REQ-028 c5 — nothing is published to any other destination", () => {
     expect(raises(`select apply_setup_choice('${site}'::uuid, 'autopilot', 'ghost');`)).toBe(true);
   });
 });
+
+describe("a finish that failed after the destination was made is completed by pressing Finish again", () => {
+  beforeAll(() => {
+    // The cases above leave several rows on one site, which the one-live-row index refuses.
+    psql(["-v", "ON_ERROR_STOP=1", "-c", "delete from destinations;"]);
+    for (const file of [
+      "20260906140000_destinations_core.sql",
+      "20260912120000_destinations_hostname.sql",
+      "20261221120000_sites_setup_finish_retry.sql",
+    ]) {
+      psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, file)]);
+    }
+  });
+
+  it("the second press reuses the one live row, and a changed label moves that row to the new host", () => {
+    const site = makeSite();
+    const call = (label: string): string =>
+      psqlRows(`select apply_setup_choice('${site}'::uuid, 'autopilot', 'hosted', '${label}.example.com');`)[0]?.[0] ?? "";
+    const first = call("content");
+    // The rest of the first finish failed: no stamp, and the second press must not raise.
+    expect(call("content")).toBe(first);
+    expect(psqlRows(`select count(*) from destinations where site_id = '${site}';`)).toEqual([["1"]]);
+    expect(call("blog")).toBe(first);
+    expect(psqlRows(`select hostname, hostname_state from destinations where site_id = '${site}';`)).toEqual([
+      ["blog.example.com", "pending_dns"],
+    ]);
+  });
+});

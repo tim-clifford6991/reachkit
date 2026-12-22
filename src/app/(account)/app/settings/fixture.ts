@@ -136,6 +136,12 @@ export const FIXTURE_SETTINGS_FACTS: SettingsFacts = Object.freeze({
   publishedPages: 17,
 });
 
+/** The Market card's two facts for the reserved account: its one tracked rival far ahead, and August's first Monday. */
+export const FIXTURE_MARKET_WEEK: { leaders: readonly string[]; monthWeek: string | null } = Object.freeze({
+  leaders: Object.freeze(["bigcompetitor.com"]),
+  monthWeek: "2026-08-03",
+});
+
 /** The period ending on `FIXTURE_BILLING.paidThrough`: two pages live, two
  *  Monday mails, and the newest pass's searches and AI questions. */
 export const FIXTURE_MONTH_GOT: MonthGot = Object.freeze({

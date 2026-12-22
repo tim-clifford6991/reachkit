@@ -7,8 +7,7 @@
 //   readProgress     `sites.setup_completed_at` — the one predicate every
 //                    account route consults, with no second copy
 //   commitSetup      `applySetupChoice()`'s mode-and-destination
-//                    transaction, then the three answers, the browser's
-//                    zone while the site has none, then the stamp
+//                    transaction, then the stamp
 //   saveStep         one step's own answer and the resume point beside it
 //                    (SPEC §5, 2026-09-20, #922)
 //   enqueueDeepPass  the site's first weekly pass, one keyed event on the queue
@@ -332,52 +331,14 @@ export function liveSetupStore(): SetupStore {
       return progressOf(await siteFor(userId));
     },
 
-    /**
-     * The mode-and-destination transaction, the three answers, and the
-     * stamp — in that order, and the stamp last on purpose.
-     *
-     * `setup_completed_at` is what the gate, the reminders and the release
-     * deadline all read, so it is written only once everything it stands
-     * for is on disk. A crash before it leaves a founder who is still
-     * asked the three questions, with the answers they already gave
-     * pre-filled — which is the recoverable half of the two.
-     */
+    /** The destination, then the stamp last: the step saves already wrote every answer, and a finish that failed
+     *  after the destination is finished by the next press, which reuses that row. */
     async commitSetup(a: { siteId: string; submission: SetupSubmission }): Promise<void> {
-      // The destination transaction first (issue 608): it is the one write
-      // the unique index can refuse, and a host another site claimed a
-      // moment ago throws `HostnameTakenError` out of a rolled-back
-      // transaction with no row of this submit written — the answers
-      // included.
       await writeDestination({
         siteId: a.siteId,
         domain: a.submission.domain,
         destination: a.submission.destination,
       });
-
-      const shown = await shownRivals(a.siteId);
-      await updateSite(a.siteId, {
-        domain: a.submission.domain,
-        category: a.submission.category,
-        competitors: [...a.submission.competitors],
-      });
-      await markSetupOverride(a.siteId, { category: a.submission.category, competitors: a.submission.competitors, shown });
-      await writeLocale(a.siteId, a.submission.locale);
-      await writePlace(a.siteId, a.submission.place);
-
-      await writeVoice({
-        siteId: a.siteId,
-        domain: a.submission.domain,
-        voiceText: a.submission.voiceText,
-      });
-
-      // Issue #783: the zone before the stamp, and so before the pass is
-      // queued — the pass's first-draft kickoff selects only a site with
-      // one.
-      await writeTimezone(a.siteId, a.submission.timezone);
-
-      // The stamp last, and the step cleared with it: `/setup` is a screen
-      // this founder is taken past from here on, so the resume point has
-      // nothing left to point at.
       await updateSite(a.siteId, {
         setup_completed_at: new Date().toISOString(),
         setup_step: null,

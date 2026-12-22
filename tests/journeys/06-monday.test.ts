@@ -391,7 +391,6 @@ const { sendWeeklyDigest } = await import("../../src/lib/mail/weekly");
 const { copy } = await import("../../src/lib/presentation/copy");
 const { COPY, slotsOf } = await import("../../src/lib/presentation/copy/registry");
 const { escapeHtml } = await import("../mail/escape");
-const { readWeek: weekStrip, CALENDAR_HREF } = await import("../../src/app/(account)/app/_overview/week");
 const { measured, unmeasured } = await import("../../src/lib/measure/measured");
 const { __setVendorTransportForTesting } = await import("../../src/lib/mail/vendor/resend");
 
@@ -783,31 +782,7 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
     expect((await import("../../src/lib/mail/blocks/text")).renderBlocksText(buildWeekly({ greeting: { name: null, week: 1, business: "acme.example" }, did: { at: MONDAY, pages: [{ search: "gantt charts", liveUrl: `https://${DOMAIN}/gantt`, update: false }] }, next: measured([], MONDAY) }).blocks).text, "a page's kind is on its own row's line").toContain(`gantt charts (New page): https://${DOMAIN}/gantt`);
   });
 
-  it("the screens read the same week the measurement was filed under", async () => {
-    // §4.5's seven-day strip: done, today, still to come — decided on the
-    // site's own calendar date, never the server's.
-    const strip = weekStrip({ today: MONDAY, timeZone: ZONE });
-    expect(strip.days).toHaveLength(7);
-    expect(strip.days.filter((day) => day.state === "today")).toHaveLength(1);
-    expect(strip.days[0]?.state).toBe("today"); // the customer's own Monday
-    expect(strip.days.map((day) => day.state)).toEqual([
-      "today",
-      "to-come",
-      "to-come",
-      "to-come",
-      "to-come",
-      "to-come",
-      "to-come",
-    ]);
-    expect(strip.calendarHref).toBe(CALENDAR_HREF);
-
-    // One instant, two customer-weeks: the strip and the week key agree,
-    // because both are read in the site's own zone and nowhere else.
-    const here = weekStrip({ today: ACROSS_THE_LINE, timeZone: ZONE });
-    const far = weekStrip({ today: ACROSS_THE_LINE, timeZone: FAR_ZONE });
-    expect(here.days.findIndex((day) => day.state === "today")).not.toBe(
-      far.days.findIndex((day) => day.state === "today")
-    );
+  it("one instant is two customer-weeks, each keyed in the site's own zone", async () => {
     // The idempotency key the partial unique index makes unrepresentable
     // twice is `(site, week start)`, and the week start is the site's own.
     expect(

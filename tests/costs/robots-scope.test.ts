@@ -8,6 +8,7 @@
 // suite needs no database beyond the module-load double below, and what it
 // asserts is the scope and not the roll-up (`tests/costs/context.test.ts`
 // owns that, against a live schema).
+import "../generate/env";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EventEmitter } from "node:events";
 import http from "node:http";

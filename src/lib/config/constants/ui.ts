@@ -1,28 +1,8 @@
-// src/lib/config/constants/ui.ts — Overview's goals and windows, the editor's intervals and the Web Vitals budget. Imports nothing.
-
-/** Overview's headline goal values. Numbers only: `GOALS` pairs each with its
- *  copy key, so this file stays free of `CopyKey` and keeps importing nothing.
- *  - `searches_appeared_in` 400: the point at which the big category terms unlock.
- *  - `ai_answers` 6: half of `OVERVIEW_TRAILING_WEEKS`.
- *  - `score` 50: the first score at which the verdict changes from
- *    not-findable to findable (`SCORE_BAND_BOUNDS.findable`).
- *  - `pages_published` 30: a month of daily pages. */
-export const GOAL_VALUES = Object.freeze({
-  searches_appeared_in: 400, ai_answers: 6, score: 50,
-  pages_published: 30,
-} as const);
+// src/lib/config/constants/ui.ts — Overview's windows, the editor's intervals and the Web Vitals budget. Imports nothing.
 
 // ── Overview — BUILD §4.5
-/** Below this many ranked keywords a rival-to-customer ratio misleads more
- *  than it informs, and at 0 it would divide by zero: the module shows the
- *  rivals' absolute numbers instead of a ratio. */
-export const RATIO_UNLOCK = 10 as const;
 
-/** The fixed trailing window Overview reads its two week-counted readings
- *  over: the weekly points the growth chart draws, and the AI-answers tile's
- *  count of weeks in which the customer was named in at least one tracked
- *  answer. One number, so the chart and the tile can never disagree about
- *  which weeks they mean. */
+/** The fixed trailing window of weeks every reader of the stored weekly scans reads, so they mean the same weeks. */
 export const OVERVIEW_TRAILING_WEEKS = 12 as const;
 
 /** SPEC §6: the AI-answers tab's rolling four-week rate, answers that name or

@@ -1,6 +1,5 @@
 // SPEC §4 *Overview's four tiles* — the reads the tiles and the Monday mail's results count over: the
 // weekly passes of the last nine weeks and every page ever published, and the site's Search Console property.
-import { dbAdmin } from "@/lib/db";
 import { failingChecks, parseHealth } from "@/lib/scan/health";
 import { resolvedRows } from "@/lib/market/rivals/domains";
 import { classifyReferences } from "@/lib/measure/drivers";
@@ -11,20 +10,9 @@ import { listedName } from "@/lib/measure/published";
 import { readLiveDestinations } from "@/lib/publish/destinations/store";
 import type { SerpResult } from "@/lib/vendors/dataforseo/types";
 import type { PromptsSection } from "@/lib/scan/report";
+import { readWeekScans } from "@/lib/scan/weekly/store";
+import { weeksEndingAt } from "@/lib/scan/weekly/movement";
 import { AI_WINDOW_WEEKS, TILE_WEEKS, type GoogleConsole, type TilePage, type TilePass } from "./results";
-
-interface Query<T> extends PromiseLike<{ data: T[] | null; error: { message: string } | null }> {
-  select(columns: string): Query<T>;
-  eq(column: string, value: string): Query<T>;
-  neq(column: string, value: string): Query<T>;
-  gte(column: string, value: string): Query<T>;
-  not(column: string, operator: string, value: null): Query<T>;
-  in(column: string, values: readonly string[]): Query<T>;
-}
-
-function from<T>(table: string): Query<T> {
-  return (dbAdmin() as unknown as { from(table: string): Query<T> }).from(table);
-}
 
 interface TileReads {
   questions: PlaceReport["questions"] | null;
@@ -36,19 +24,7 @@ interface TileReads {
   aiAnswers: { rows?: readonly { question: { search: string }; cell: unknown }[] } | null;
 }
 
-interface ScanRow {
-  id: string;
-  week_start: string;
-  created_at: string;
-  health: unknown;
-  tile_reads: Partial<TileReads> | null;
-}
-
-type PassRow = Omit<ScanRow, "tile_reads"> & TileReads;
-
-let warned = false;
-
-const TILE_KEYS = ["questions", "serps", "pageQuestions", "ownRankedRows", "ownRanked", "prompts", "aiAnswers"] as const;
+type PassRow = { id: string; week_start: string; created_at: string; health: unknown } & TileReads;
 
 const NOT_READ = { kind: "unmeasured", reason: "not_attempted" } as const;
 
@@ -58,31 +34,27 @@ export function onFirstPage(serp: SerpResult, domain: string): boolean {
   return (resolvedRows(serp.organic) ?? []).some((row) => row.position <= FIRST_PAGE_PLACES && theirs(row.domain)) || (serp.localPack ?? []).some((row) => theirs(row.domain));
 }
 
-/** The passes with their seven tile keys; a missing key reads as null, as `report->key` did. */
-async function readPasses(siteId: string, since: string): Promise<PassRow[]> {
-  const scans = await from<ScanRow>("scans")
-    .select("id, week_start, created_at, health, tile_reads")
-    .eq("site_id", siteId)
-    .eq("tier", "weekly")
-    .neq("status", "failed")
-    .gte("week_start", since)
-    .not("report", "is", null);
-  if (scans.error !== null || scans.data === null) throw new Error(`tiles: could not read the passes: ${scans.error?.message}`);
-  // The trigger and backfill fill every weekly report; a row they missed still counts, read from its report.
-  const missing = scans.data.filter((row) => row.tile_reads === null).map((row) => row.id);
-  const fromReport = new Map<string, Partial<TileReads>>();
-  if (missing.length > 0) {
-    if (!warned) console.warn(JSON.stringify({ event: "tile_reads_missing", siteId, rows: missing.length }));
-    warned = true;
-    const reports = await from<Partial<TileReads> & { id: string }>("scans")
-      .select(`id, ${TILE_KEYS.map((k) => `${k}:report->${k}`).join(", ")}`)
-      .in("id", missing);
-    if (reports.error !== null || reports.data === null) throw new Error(`tiles: could not read the passes: ${reports.error?.message}`);
-    reports.data.forEach((row) => fromReport.set(row.id, row));
-  }
-  return scans.data.map(({ tile_reads, ...row }) => {
-    const reads = tile_reads ?? fromReport.get(row.id) ?? {};
-    return { ...row, ...(Object.fromEntries(TILE_KEYS.map((k) => [k, reads[k] ?? null])) as unknown as TileReads) };
+/** The passes from `since` on, out of Overview's own twelve-week window read (the tiles' ten weeks fit inside it), so a request
+ *  that draws both reads the scans once. */
+async function readPasses(siteId: string, week: string, since: string): Promise<PassRow[]> {
+  const scans = await readWeekScans({ siteId, weekStarts: weeksEndingAt(week) });
+  return [...scans.entries()].flatMap(([weekStart, scan]) => {
+    const reads = scan.tileReads;
+    if (weekStart < since || reads === null || (reads.version ?? null) === null) return [];
+    const stored = reads as Partial<TileReads>;
+    return [{
+      id: scan.scanId,
+      week_start: weekStart,
+      created_at: scan.createdAt,
+      health: scan.health,
+      questions: stored.questions ?? null,
+      serps: stored.serps ?? null,
+      pageQuestions: stored.pageQuestions ?? null,
+      ownRankedRows: stored.ownRankedRows ?? null,
+      ownRanked: stored.ownRanked ?? null,
+      prompts: stored.prompts ?? null,
+      aiAnswers: stored.aiAnswers ?? null,
+    }];
   });
 }
 
@@ -100,7 +72,7 @@ function firstPageOf(questions: PassRow["questions"], serps: PassRow["serps"], d
 export async function readTileRows(a: { siteId: string; domain: string; week: string }): Promise<{ passes: TilePass[]; pages: TilePage[]; gsc: GoogleConsole | null; hosted: boolean }> {
   const since = new Date(Date.parse(`${a.week}T12:00:00Z`) - (TILE_WEEKS + AI_WINDOW_WEEKS) * 7 * 86_400_000).toISOString().slice(0, 10);
   const [passes, pages, live] = await Promise.all([
-    readPasses(a.siteId, since),
+    readPasses(a.siteId, a.week, since),
     readPublications(a.siteId),
     readLiveDestinations(a.siteId),
   ]);

@@ -42,7 +42,12 @@ export function previousWeekStart(weekStart: string): string {
 
 /** Overview's trailing window of Mondays, oldest first, in the site's zone: one spelling, so the chart, the AI tile and Settings mean the same weeks. */
 export function windowWeeks(at: Date, timeZone: string): string[] {
-  const weeks: string[] = [weekStartFor({ at, zone: timeZone })];
+  return weeksEndingAt(weekStartFor({ at, zone: timeZone }));
+}
+
+/** The same window, ending at a Monday already read in the site's zone. */
+export function weeksEndingAt(week: string): string[] {
+  const weeks: string[] = [week];
   while (weeks.length < OVERVIEW_TRAILING_WEEKS) weeks.unshift(previousWeekStart(weeks[0] as string));
   return weeks;
 }

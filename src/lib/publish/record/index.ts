@@ -14,6 +14,7 @@ import type { CopyKey } from "@/lib/presentation/copy";
 import { publishDb } from "../db";
 // The address is composed in `destinations/hosted/store.ts`, imported as a leaf, since the barrel carries the adapters.
 import { hostedAddressesNow } from "../destinations/hosted/store";
+import { REPLACED } from "../destinations/hosted/moved";
 import type { State, UnpublishOutcome, VerifyDisposition } from "../types";
 import { dispositionOf, DISPOSITION_COLUMNS, type DispositionRow } from "../verify/due";
 import { endsOf, type PageEnd } from "./ended";
@@ -126,6 +127,23 @@ function addressOf(a: {
   };
 }
 
+/** A replaced version stops with its address: its outcome is the one on the newest version taken down there. */
+async function stoppedOutcomes(siteId: string, rows: readonly ({ live_url: string | null; unpublish_outcome: string | null } | undefined)[]): Promise<Map<string, string>> {
+  const urls = [...new Set(rows.flatMap((row) => (row?.unpublish_outcome === REPLACED && row.live_url !== null ? [row.live_url] : [])))];
+  if (urls.length === 0) return new Map();
+  const { data } = await publishDb()
+    .from<{ live_url: string; unpublish_outcome: string | null }>("publications")
+    .select("live_url, unpublish_outcome")
+    .eq("site_id", siteId)
+    .in("live_url", urls)
+    .not("unpublished_at", "is", null)
+    .neq("unpublish_outcome", REPLACED)
+    .order("published_at", { ascending: false });
+  const by = new Map<string, string>();
+  for (const row of data ?? []) if (row.unpublish_outcome !== null && !by.has(row.live_url)) by.set(row.live_url, row.unpublish_outcome);
+  return by;
+}
+
 /** The one read behind every surface stating a page's standing, so none re-derives liveness from a column. `null` where
  *  the draft does not exist; an unpublished draft still has a record. */
 export async function pageRecordFor(
@@ -174,7 +192,11 @@ export async function pageRecordFor(
   }
 
   const state = draft.state as State;
-  const outcome = publication?.unpublish_outcome ?? null;
+  const stored = publication?.unpublish_outcome ?? null;
+  const outcome =
+    publication !== undefined && stored === REPLACED && state === "unpublished"
+      ? ((await stoppedOutcomes(publication.site_id, [publication])).get(publication.live_url ?? "") ?? null)
+      : stored;
 
   return {
     draftId: draft.id,
@@ -299,6 +321,8 @@ export async function scheduledPagesFor(a: {
   const byDraft = new Map<string, LivePublicationRow>();
   for (const row of live.data ?? []) byDraft.set(row.draft_id, row);
 
+  const stoppedAt = await stoppedOutcomes(a.siteId, rows.filter((row) => row.state === "unpublished").map((row) => byDraft.get(row.id)));
+
   // The site's host, read once for the whole month.
   const addressNow = await hostedAddressesNow(a.siteId);
 
@@ -307,7 +331,8 @@ export async function scheduledPagesFor(a: {
   return rows.map((row): ScheduledPage => {
     const state = row.state as State;
     const publication = byDraft.get(row.id);
-    const outcome = publication?.unpublish_outcome ?? null;
+    const stored = publication?.unpublish_outcome ?? null;
+    const outcome = stored === REPLACED ? (stoppedAt.get(publication?.live_url ?? "") ?? null) : stored;
     return {
       draftId: row.id,
       state,

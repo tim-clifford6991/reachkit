@@ -128,8 +128,8 @@ interface WaitingDraftRow extends DraftStateRow {
  *
  * **One read for both** (SPEC §4, 2026-09-20). The count beside Overview and
  * the *Waiting for you* card are the same fact seen twice, so reading them
- * apart would let the nav say one page waits while the card named another —
- * or none. The card takes the soonest of them, by the time it goes live,
+ * apart would let the nav say one page waits while the card named another.
+ * The card takes the soonest page in review, by the time it goes live,
  * because that is the one the customer has least time to act on.
  */
 async function waiting(siteId: string): Promise<{ count: number; review: WaitingPage | null }> {
@@ -140,12 +140,13 @@ async function waiting(siteId: string): Promise<{ count: number; review: Waiting
     .in("state", WAITING_STATES);
   if (error !== null || data === null) return { count: 0, review: null };
 
-  // The card holds the page in review or one whose cause is critical (owner O7);
-  // the count only the latter, the pages that wait on the customer (SPEC §4 2026-10-17, #1477).
+  // The count is the pages that wait on the customer (SPEC §4 2026-10-17, #1477); the card is the page in review,
+  // never a stuck page or one version of a fact or link change, which has its own notice.
   const needsYou = (row: WaitingDraftRow): boolean =>
     row.state !== "in_review" && critical(needsYouOf({ state: row.state as State, transitions: row.transitions, meta: row.meta }), clock());
-  const rows = data.filter((row) => row.state === "in_review" || needsYou(row));
-  const pages = rows.map(waitingPage);
+  const inReview = (row: WaitingDraftRow): boolean =>
+    row.state === "in_review" && (row.meta as { correction?: unknown } | null | undefined)?.correction == null;
+  const pages = data.filter(inReview).map(waitingPage);
   // A page with no time yet sorts last: a time the customer can act before
   // is more urgent than one nobody has set.
   const soonest = [...pages].sort(

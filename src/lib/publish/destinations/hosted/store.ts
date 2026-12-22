@@ -12,7 +12,7 @@ import { publishDb } from "../../db";
 import { readLiveDestinations } from "../store";
 import { liveUrlOnHost } from "./address";
 import { hostFor } from "./label";
-import { addressOf, slugOf as addressSlug, type AddressRow, type HostedAddress } from "./moved";
+import { addressOf, REPLACED, slugOf as addressSlug, type AddressRow, type HostedAddress } from "./moved";
 import { ADDRESS_COLUMNS, toAddressRow, type AddressJoin } from "./answer";
 import type { HostedOwnPages } from "./own-page";
 import { storedSiteName } from "@/lib/site-profile/site-name";
@@ -122,6 +122,7 @@ interface PublicationRow {
   site_id: string;
   live_url: string | null;
   published_at: string | null;
+  unpublished_at: string | null;
   mode: "approved" | "autopilot";
   sites: { domain: string | null; category: string | null; timezone: string | null; language?: string | null } | null;
   drafts: {
@@ -146,7 +147,7 @@ interface PublicationRow {
 /** The list's one select, through the two relationships §9's record needs: only the meta fields a list draws, never a
  *  body, the grounded fact or the whole meta, since every list read would carry each page's text. */
 const LIST_COLUMNS = (body: boolean): string =>
-  "id, site_id, live_url, published_at, mode, " +
+  "id, site_id, live_url, published_at, unpublished_at, mode, " +
   // The publisher's three off `sites`: name, eyebrow, and the byline date's zone; and the language its titles are cased in.
   "sites!inner(domain, category, timezone, language), " +
   "drafts!inner(title, attribution, opportunity_id, " +
@@ -314,7 +315,7 @@ export function identityOfRows({ domain, profile: row, market: stored, job, main
 
 /** Every live hosted page, newest first, on `host`: the sitemap is exactly this list and the render finds its page in
  *  it. `host` is an argument (SPEC §7), so a page states the address it answers at by construction. One page per
- *  address: the newest live row at a slug, never listed beside the versions it replaced. Bodies only for a search, or for `only` ids. */
+ *  address: the live row at a slug; the versions it replaced give only its first date. Bodies only for a search, or for `only` ids. */
 export async function livePagesForSite(siteId: string, host: string, a?: { orThrow: true }): Promise<HostedListing[]>;
 export async function livePagesForSite(siteId: string, host: string, a: { withBody: true; only?: readonly string[] }): Promise<(HostedListing & { bodyMd: string })[]>;
 export async function livePagesForSite(siteId: string, host: string, a?: { withBody?: true; orThrow?: true; only?: readonly string[] }): Promise<HostedListing[]> {
@@ -324,19 +325,21 @@ export async function livePagesForSite(siteId: string, host: string, a?: { withB
     .eq("site_id", siteId)
     .eq("destination", "hosted")
     .not("published_at", "is", null)
-    .is("unpublished_at", null);
+    .or(`unpublished_at.is.null,unpublish_outcome.eq.${REPLACED}`);
   const { data, error } = await (a?.only === undefined ? rows : rows.in("id", [...a.only])).order("published_at", { ascending: false });
   if ((error !== null || data === null) && a?.orThrow === true) throw new Error("hosted pages read failed");
   if (error !== null || data === null) return [];
-  // The first row at a slug is the page; later ones are older versions, giving its first date.
+  // The live row at a slug is the page, newest first so it leads; the versions it replaced give its first date.
   const bySlug = new Map<string, HostedListing>();
-  for (const row of data) {
+  const live = (row: PublicationRow): boolean => (row.unpublished_at ?? null) === null;
+  for (const row of [...data].sort((x, y) => Number(live(y)) - Number(live(x)))) {
     const listing = toListing(row, host);
     if (listing === null) continue;
     const page = a?.withBody === true ? { ...listing, bodyMd: row.drafts?.body_md ?? "" } : listing;
     const newest = bySlug.get(page.slug);
-    if (newest === undefined) bySlug.set(page.slug, page);
-    else if (page.publishedAt < newest.firstPublishedAt) newest.firstPublishedAt = page.publishedAt;
+    if (newest === undefined) {
+      if (live(row)) bySlug.set(page.slug, page);
+    } else if (page.publishedAt < newest.firstPublishedAt) newest.firstPublishedAt = page.publishedAt;
   }
   // By the date a reader sees: a corrected page keeps its old one, so the row's own order is not newest first.
   return [...bySlug.values()].sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
