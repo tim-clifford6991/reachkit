@@ -3,6 +3,7 @@
 import { SUPPLY_SHORT_BELOW } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { siteLocale } from "@/lib/locale/site";
+import { tellOwner } from "@/lib/mail/ops/incident";
 import { recordOpsEvent } from "@/lib/ops/events";
 import { FREE_SCAN_POLICY_VERSION } from "@/lib/scan/ceilings";
 import type { TopUpSpend } from "@/lib/market/questions/top-up-buy";
@@ -112,6 +113,8 @@ export async function deriveForPass(
   const derivation = supply === null ? { derived: "not_run" as const, because: "spend_ceiling" as const, spentCents: c.spentCents() } : { derived: added, ...supply };
   // Rows, not log lines: the runtime log drops a long request's tail, and the daily check tells a thin pass from a dry source.
   await recordOpsEvent("supply_pass", JSON.stringify({ tier: a.tier, added, ...derivation }), a.report.scanId, a.siteId);
+  // The setup pass too: nothing else names a fit call that failed there.
+  if (supply?.unscored !== undefined) await tellOwner("fit-unscored", Object.entries(supply.unscored).map(([why, n]) => `${n} ${why} ${a.report.domain}`));
   if (supply !== null && supply.have < SUPPLY_SHORT_BELOW) await recordOpsEvent("supply_short", shortfallOf(supply.sources, rows, twins), String(SUPPLY_SHORT_BELOW - supply.have), a.siteId);
   return { tier: a.tier, added };
 }

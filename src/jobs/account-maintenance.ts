@@ -26,9 +26,7 @@ import {
   remindSetup,
   scansLeftRunning,
   sitesDueHostingEndNotice,
-  sitesDueHostingStop,
   sitesDueSetupReminder,
-  stopHosting,
   type EngineResult,
 } from "@/jobs/engine";
 import { MAINTENANCE_TICK_MINUTES } from "@/lib/config/constants";
@@ -56,7 +54,6 @@ const OBLIGATIONS: readonly Obligation[] = Object.freeze([
   { name: "sign-in-chase", due: paymentsAwaitingSignIn, handOff: chaseSignIn },
   { name: "provision", due: paymentsWithoutAccounts, handOff: backstopProvision },
   { name: "hosting-end", due: sitesDueHostingEndNotice, handOff: noticeHostingEnd },
-  { name: "hosting-stop", due: sitesDueHostingStop, handOff: stopHosting },
   { name: "purge", due: accountsDueForPurge, handOff: purgeAccount },
   // §4.3's setup reminders (REQ-025 c6). The tick asks who is due *now*
   // rather than scheduling three mails per founder in advance, which is

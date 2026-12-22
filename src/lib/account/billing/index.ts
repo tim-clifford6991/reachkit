@@ -43,7 +43,6 @@ export {
   hostingEndNoticesDue,
   hostedServingEndsAt,
   sitesDueHostingEndNotice,
-  sitesDueHostingStop,
   type HostingNoticeDue,
 } from "./hosting-end";
 export { sendHostingEndNotice, type HostingNoticeOutcome } from "./hosting-notices";

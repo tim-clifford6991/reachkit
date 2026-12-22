@@ -92,6 +92,25 @@ beforeEach(() => {
 
 afterEach(() => setOpportunityStore(null));
 
+// A German bakery's setup pass left all 40 of its rows unscored and told no one.
+describe("a setup pass whose fit call is cut off", () => {
+  it("stores why on every unscored row, names the pass to the owner, and drops the why once a pass scores the row", async () => {
+    const scores = createMock.getMockImplementation()!;
+    createMock.mockImplementation(async () => ({ ...toolUseMessage({}, 900, 4608, FIT_CALL_SITE), stop_reason: "max_tokens" }));
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const whys = () => state.rows.filter((row) => row.family === "write").map((row) => [row.business_fit ?? null, (row.evidence as { unscored?: string }).unscored]);
+    const pass = () => deriveForPass(fakeCost().ctx, { tier: "deep", siteId: SITE_ID, report: report(), hasActiveAccess: true });
+    await pass();
+    expect(whys().length).toBeGreaterThan(0);
+    expect(whys().every(([fit, why]) => fit === null && why === "cut_off")).toBe(true);
+    expect(warned.mock.calls.some(([line]) => String(line).includes('"occasion":"fit-unscored"'))).toBe(true);
+    warned.mockRestore();
+    createMock.mockImplementation(scores);
+    await pass();
+    expect(whys().every(([fit, why]) => fit !== null && why === undefined)).toBe(true);
+  });
+});
+
 describe("one page per distinct results page", () => {
   it("the questions one stored SERP showed are one row that absorbs the others", async () => {
     await deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true });

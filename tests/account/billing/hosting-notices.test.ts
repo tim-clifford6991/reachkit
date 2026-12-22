@@ -14,7 +14,7 @@ vi.mock("@/lib/mail/send", () => sendMock());
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client }));
 
-const { sendHostingEndNotice, sitesDueHostingStop, setBillingStore } = await import(
+const { sendHostingEndNotice, setBillingStore } = await import(
   "@/lib/account/billing"
 );
 const { MAIL_KINDS } = await import("@/lib/mail/kinds");
@@ -133,38 +133,21 @@ describe("REQ-076 c11 — one account mail per occasion", () => {
   });
 });
 
-describe("the retention window is opened before the mail, and stamped only after it", () => {
-  it("the window is stamped with the day the customer is about to read", async () => {
+describe("the day serving stops is stored with the first notice, and only after it is sent", () => {
+  it("the day stored is the day the customer read", async () => {
     lapsed();
     await sendHostingEndNotice("s1");
     const stamped = storedSite(state).hosted_serving_ends_at;
-    expect(stamped).not.toBeNull();
+    expect(stamped).toBe(days(29).toISOString());
     expect(storedSite(state).hosting_end_notice_at).toBe(NOW.toISOString());
   });
 
-  it("a failed send leaves the stamp unset, so the next tick asks again", async () => {
+  it("a failed first notice stores no day, so the pages stay up and the next tick asks again", async () => {
     lapsed();
     sendOutcome.next = { sent: false, reason: "vendor" };
     expect(await sendHostingEndNotice("s1")).toEqual({ sent: false, because: "mail" });
     expect(storedSite(state).hosting_end_notice_at).toBeNull();
-  });
-
-  it("BP-060 decision 3 — a site whose notice failed keeps serving", async () => {
-    // The discriminating case. The window is open (so the stop queue can
-    // see the site) and the notice never went, so the stop must refuse it.
-    lapsed();
-    sendOutcome.next = { sent: false, reason: "vendor" };
-    await sendHostingEndNotice("s1");
-
-    state.sites[0] = site({
-      id: "s1",
-      user_id: "u1",
-      owner_paid_through: days(-1).toISOString(),
-      hosted_serving_ends_at: days(-1).toISOString(),
-      hosting_end_notice_at: null,
-      hosting_end_reminder_at: null,
-    });
-    expect(await sitesDueHostingStop(NOW)).toEqual([]);
+    expect(storedSite(state).hosted_serving_ends_at).toBeNull();
   });
 });
 

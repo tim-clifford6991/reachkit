@@ -131,12 +131,11 @@ export async function readSpentCents(scanId: string): Promise<number> {
   return Number.isFinite(spent) ? spent : CAPS.FREE_C;
 }
 
-/** The retried row's spend, carried on the retry's own row so the next retry reads the whole purse (`scans_cost_from_ledger` adds it).
- *  A database without the column has nowhere to carry it, and the pass's close writes the total. */
+/** The retried row's spend, carried on the retry's own row so the next retry reads the whole purse (`scans_cost_from_ledger` adds it). */
 export async function carrySpentCents(scanId: string, cents: number): Promise<void> {
   if (!(cents > 0)) return;
   const { error } = await dbAdmin().from("scans").update({ carried_cents: cents }).eq("id", scanId);
-  if (error !== null && !error.message.includes("carried_cents")) throw new Error(error.message);
+  if (error !== null) throw new Error(error.message);
 }
 
 /** The domain's current report and what its row spent, or `null`, as for a site's domain, which no free pass measures. A blob this build cannot lift throws, as at every reader. */
