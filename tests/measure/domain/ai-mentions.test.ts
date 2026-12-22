@@ -62,6 +62,11 @@ it("a local business stored as named beside a cited host that carries its name c
   expect(aiAnswersOf([pass], "2026-12-21", "joesplumbing.com")).toMatchObject({ k: 1, n: 1 });
 });
 
+it("a name is another company's where the answer cites that company's domain and never the site's, town or none", () => {
+  const read = (...hosts: string[]) => classifyReferences(hosts, "tattly.com", { text: "Tattly is one option." }).mentioned;
+  expect([read("tattly.io"), read("tattly.io", "tattly.com"), read("g2.com")]).toEqual([false, true, true]);
+});
+
 describe("issue 1420 — the AI Overview's text is kept from the SERP already bought, and AI presence reads it", () => {
   const item = (markdown: string) => ({
     type: "ai_overview",

@@ -1,12 +1,35 @@
-// The rivals a stored page question's answer named, read at 0¢ from the answer text `fetches` still holds under its scan, as the pass reads them.
+// The rivals a stored page question's answer named, read at 0¢ from the answer text `fetches` still holds under its scan, as the pass reads them,
+// and the same-name guard on a stored mention whose text is not read again.
 import { askedIn } from "@/lib/locale/place";
 import { rivalsNamed } from "@/lib/market/prompts/answer";
+import { possiblyAnother } from "@/lib/measure/drivers";
 import { AI_ANSWER_SOURCES } from "@/lib/vendors/dataforseo/types";
-import { localeOfReport, type EngineCell, type StoredReport } from "./report";
+import { localeOfReport, type AnswerCell, type EngineCell, type StoredReport } from "./report";
 import type { ReportChange, RescoreScan } from "./rescore";
 import { DAY_MS } from "./weekly/week";
 
 type PageReport = Pick<StoredReport, "locale" | "domain"> & { pageQuestions?: StoredReport["pageQuestions"] };
+
+/** The same-name guard on a mention whose text is not at hand, from the sites it cited. With a town it was judged on that text, so it stands. */
+export const anothers = (hosts: readonly string[], ownDomain: string, siteName: string | null, town: string | undefined): boolean =>
+  (town ?? "").trim() === "" && possiblyAnother({ hosts, ownDomain, siteName });
+
+export function cellGuarded(cell: AnswerCell, ownDomain: string, siteName: string | null, town: string | undefined): AnswerCell {
+  if (cell.kind !== "answered" || cell.named !== true || cell.namesCustomer || (cell.ownUrls?.length ?? 0) > 0 || !anothers(cell.citedDomains, ownDomain, siteName, town)) return cell;
+  const rest: AnswerCell = { ...cell };
+  delete rest.named;
+  return rest;
+}
+
+/** Each page question's stored cells whose mention the same-name guard no longer counts. */
+export function pageCellChanges(r: PageReport, guarded: (cell: AnswerCell) => AnswerCell): ReportChange[] {
+  return (r.pageQuestions?.rows ?? []).flatMap((row, i) =>
+    [{ at: [] as (string | number)[], cell: row.cell }, ...(row.engines ?? []).map((engine, j) => ({ at: ["engines", j], cell: engine.cell }))].flatMap(({ at, cell }) => {
+      const value = guarded(cell);
+      return value === cell ? [] : [{ path: ["pageQuestions", "rows", i, ...at, "cell"], value }];
+    })
+  );
+}
 
 /** An answered battery column the pass did not read rivals for. */
 const unread = (e: Partial<EngineCell> | undefined): boolean => e?.engine !== "ai_overview" && e?.cell?.kind === "answered" && e.rivals === undefined;

@@ -446,12 +446,12 @@ function anotherCarries(hosts: readonly string[], ownDomain: string, siteName: s
   return hosts.map(hostOf).some((host) => host !== own && !host.endsWith(`.${own}`) && names.some((name) => compact(host).includes(name)));
 }
 
-/** A local business's name, said without its town, while another cited site carries that name: possibly another business, so not counted. */
+/** The name, while another cited site carries it: possibly another business, so not counted. A local business named with its town is counted. */
 export function possiblyAnother(a: { text?: string; hosts: readonly string[]; ownDomain: string; siteName: string | null; town?: string }): boolean {
   // The town counts said apart from the name: "Austin Plumbery" alone does not name Austin.
   const name = a.siteName?.trim() ?? "";
   const rest = name === "" ? a.text : a.text?.replace(new RegExp(escapeRegExp(name), "giu"), " ");
-  if (a.town === undefined || a.town.trim() === "" || (rest !== undefined && says(rest, a.town))) return false;
+  if (a.town !== undefined && a.town.trim() !== "" && rest !== undefined && says(rest, a.town)) return false;
   return anotherCarries(a.hosts, a.ownDomain, a.siteName);
 }
 
