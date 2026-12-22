@@ -15,7 +15,7 @@ export type OpsIncident =
   | { occasion: "boot-refused"; check: string; errorName: string }
   // A sign-in link was not issued or not accepted by the mail vendor, so a customer cannot get in.
   | { occasion: "sign-in-unsent"; cause: "no_link" | "mail" }
-  // A completed payment had no account until the backstop ran. `cause` is `webhook` where only the webhook failed; `open`, whether it has one now.
+  // A completed payment had no account until the backstop ran. `cause` is `webhook` where only the webhook failed; `open`, whether it has one now, finished or not.
   | { occasion: "payment-unprovisioned"; checkoutId: string; cause: string; open: boolean }
   // No error: the market was read and was too small. The scan's id and tier, never the domain.
   | { occasion: "market-too-small"; scanId: string; tier: string }
@@ -135,12 +135,11 @@ const DIGEST_HEADING = "ops.digest.heading" satisfies CopyKey;
 const DIGEST_LEAD = "ops.digest.lead" satisfies CopyKey;
 const DIGEST_LINE = "ops.digest.line" satisfies CopyKey;
 
-const BODY: Readonly<Record<AtOnce["occasion"], CopyKey>> = Object.freeze({
+const BODY: Readonly<Record<Exclude<AtOnce["occasion"], "payment-unprovisioned">, CopyKey>> = Object.freeze({
   "job-failed": "mail.ops.incident.job-failed",
   "dead-lettered": "mail.ops.incident.dead-lettered",
   "boot-refused": "mail.ops.incident.boot-refused",
   "sign-in-unsent": "mail.ops.incident.sign-in-unsent",
-  "payment-unprovisioned": "mail.ops.incident.payment-unprovisioned",
   "no-draft-at-publish": "mail.ops.incident.no-draft-at-publish",
   "autopilot-stalled": "mail.ops.incident.autopilot-stalled",
   "job-stale": "mail.ops.incident.job-stale",
@@ -209,7 +208,6 @@ function factsOf(incident: AtOnce): FactRow[] {
       return [
         { label: "mail.ops.incident.fact.checkout", value: /^cs_\w{1,250}$/.test(incident.checkoutId) ? incident.checkoutId : "unknown" },
         { label: "mail.ops.incident.fact.cause", value: closedName(incident.cause) },
-        { label: "mail.ops.incident.fact.account", value: incident.open ? "open now" : "not open" },
       ];
     case "job-failed":
       return [
@@ -408,12 +406,23 @@ function weekBlocks(incident: MarketWeek): MailBlock[] {
   return blocks;
 }
 
+function bodyOf(incident: AtOnce): CopyKey {
+  if (incident.occasion !== "payment-unprovisioned") return BODY[incident.occasion];
+  if (!incident.open) return "mail.ops.incident.payment-unprovisioned.closed";
+  return incident.cause === "unfinished" ? "mail.ops.incident.payment-unprovisioned.unfinished" : "mail.ops.incident.payment-unprovisioned.opened";
+}
+
+function subjectOf(incident: AtOnce): CopyKey {
+  if (incident.occasion === "payment-unprovisioned") return "mail.ops.incident.subject.payment";
+  return "down" in incident && incident.down ? "mail.ops.incident.subject.down" : SUBJECT;
+}
+
 export function buildIncidentAlert(incident: AtOnce): { subject: CopyKey; blocks: readonly MailBlock[] } {
   return {
-    subject: "down" in incident && incident.down ? ("mail.ops.incident.subject.down" satisfies CopyKey) : SUBJECT,
+    subject: subjectOf(incident),
     blocks: [
       { block: "heading", text: HEADING },
-      { block: "paragraph", text: BODY[incident.occasion] },
+      { block: "paragraph", text: bodyOf(incident) },
       { block: "facts", items: factsOf(incident) },
     ],
   };

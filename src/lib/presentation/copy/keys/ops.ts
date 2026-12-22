@@ -5,6 +5,11 @@ import type { CopyPartition } from "../registry.ts";
 
 export const OPS_COPY = Object.freeze({
   "mail.ops.pill": "Owner alert",
+  "mail.ops.incident.subject.payment": "A customer paid: check their account",
+  "mail.ops.incident.payment-unprovisioned.opened": "A customer paid, but Stripe's webhook did not open their account. ReachKit has opened it now. Check the webhook's deliveries in Stripe.",
+  "mail.ops.incident.payment-unprovisioned.unfinished": "A customer paid, but their account is not finished. ReachKit may not finish it by itself, so check this customer today.",
+  "mail.ops.incident.payment-unprovisioned.closed": "A customer paid, but their account is not open. ReachKit tries again every 15 minutes, for up to two days after the checkout started. This is the only alert for this checkout, so check it again tomorrow.",
+  "mail.ops.incident.fact.checkout": "Checkout",
   "ops.cost-drift.week": "These sources were billed more than {over} times what we estimated for the same calls last week. The caps still decide on the estimates, so the price book needs updating.",
   "ops.cost-drift.fact.source": "Source",
   "ops.cost-drift.fact.billed": "Billed",

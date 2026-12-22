@@ -12,7 +12,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock, sendOutcome } from "../send-mock";
-import { setAccountStore, setLeadStore } from "../../stores";
+import { setAccountStore, setBillingStore, setLeadStore } from "../../stores";
 
 applyEnvFixture();
 
@@ -23,6 +23,7 @@ const { paymentsWithoutAccounts } = await import("@/lib/account/provisioning/due
 const { issuingLinks, resetLinks } = await import("../identity/issuing");
 const { setStripe } = await import("@/lib/account/stripe/client");
 const { memoryAccountStore, newMemoryAccounts } = await import("../memory-store");
+const { memoryBillingStore, newMemoryBilling } = await import("../billing/memory-store");
 const { memoryStore, newMemoryState } = await import("../../mail/leads/memory-store");
 const { newStripeDouble, stripeDouble } = await import("../stripe-double");
 
@@ -119,12 +120,20 @@ describe("a payment with no account reaches the owner", () => {
       for (const due of await paymentsWithoutAccounts(new Date())) await backstopProvision(due);
     }
     expect(ownerMails()).toHaveLength(1);
-    expect(JSON.stringify(ownerMails()[0]?.blocks)).toMatch(/cs_orphan.*store.*not open/);
+    expect(JSON.stringify(ownerMails()[0]?.blocks)).toMatch(/payment-unprovisioned\.closed.*cs_orphan.*store/);
   });
 
   it("an account the backstop opened is told too", async () => {
     await backstopProvision("cs_orphan");
-    expect(JSON.stringify(ownerMails()[0]?.blocks)).toMatch(/cs_orphan.*webhook.*open now/);
+    expect(JSON.stringify(ownerMails()[0]?.blocks)).toMatch(/payment-unprovisioned\.opened.*cs_orphan.*webhook/);
+  });
+
+  it("a restart that could not be applied is told as unfinished, never as open", async () => {
+    setBillingStore(memoryBillingStore({ ...newMemoryBilling(), failAccountRead: true }));
+    vendor.sessions.set("cs_restart", { ...vendor.sessions.get("cs_orphan"), id: "cs_restart", livemode: true, metadata: { originKind: "restart", userId: "u1" } });
+    await backstopProvision("cs_restart");
+    setBillingStore(null);
+    expect(JSON.stringify(ownerMails()[0]?.blocks)).toMatch(/payment-unprovisioned\.unfinished.*cs_restart.*unfinished/);
   });
 });
 

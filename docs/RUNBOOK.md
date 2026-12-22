@@ -102,8 +102,8 @@ Each setting is the owner's, in live and in test mode separately unless it says 
 - **The four Stripe bindings move together.** `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`,
   `STRIPE_LIST_PRICE_ID` and `STRIPE_WEBHOOK_SECRET` are replaced as one, on both targets, then redeployed. A live key with a
   test price fails the build; a crossed webhook secret is silent until a payment's webhook answers
-  `400` with `{"event":"stripe_webhook","outcome":"signature"}`, and the account opens within the
-  hour from the provisioning backstop, which mails the owner.
+  `400` with `{"event":"stripe_webhook","outcome":"signature"}`, and the provisioning backstop
+  opens the account within the hour and mails the owner only if the buyer's return did not open it.
 - **Settings → Business → Branding:** icon `public/brand/mark-512.png`, logo
   `public/brand/logo@2x.png`, brand and accent colour `#5b4be0`. **Public details:** business name
   `ReachKit`, and Terms of service `https://reachkit.app/terms`. Checkout sends no terms tick
@@ -128,7 +128,8 @@ One payment on a real card, watching the production runtime log, in order:
    not be read: look for `{"event":"billing_open_subscription","outcome":"vendor"}`.
 4. The sign-in mail, in a real inbox.
 5. No `payment-unprovisioned` owner mail: it means the webhook did not open the account and the backstop
-   had to.
+   had to. No mail does not prove the webhook works, since the buyer's return opens the account too; step 1's
+   log line does.
 
 ReachKit refunds nothing by itself (owner, 2026-11-06, #2448). A refund made by hand is three
 dashboard acts, in `docs/walk/refund.md`.
