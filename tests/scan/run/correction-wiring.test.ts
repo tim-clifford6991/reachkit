@@ -7,11 +7,13 @@
 // registration is a module-load side effect, and a side effect nobody
 // triggers is a refusal that lies. This suite is the check that it is
 // triggered: on the pipeline's own module, and on the route that reads it.
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, type DbQuery } from "./harness";
 
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
+const pending: Promise<void>[] = [];
+vi.mock("next/server", () => ({ after: (task: () => Promise<void>) => void pending.push(task()) }));
 
 describe("the pipeline registers itself as the correction runner", () => {
   it("is registered by loading `run.ts`", async () => {
@@ -55,5 +57,45 @@ describe("a correction while the domain is being scanned is refused, and its one
 
   it("a scan that claims the domain between the check and the rerun's row: the state goes back", async () => {
     expect(await submit(false)).toEqual({ status: 409, body: { ok: false, refused: "scan_running" }, states: ["running", "none"] });
+  });
+});
+
+describe("every free pass runs on the row it claimed and ends inside its request's budget", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("a scan whose row is gone never adopts the domain's other running row", async () => {
+    db.reset();
+    db.answer = (q: DbQuery) => (q.table === "scans" && q.verb === "select" && !q.filters.some(([column]) => column === "id") ? [{ id: "retry-scan", fromIncompleteRescan: false }] : []);
+    const { runScan } = await import("../../../src/lib/scan/run");
+    expect(await runScan({ scanId: "own-scan", domain: "example.com", tier: "free" })).toEqual({ scanId: "", status: "failed" });
+    expect(db.queries.filter((q) => q.verb !== "select")).toEqual([]);
+    expect(db.rpcCalls).toEqual([]);
+  });
+
+  it.each(["retry", "correct"] as const)("a %s past its budget ends failed / time_ceiling, which cools nothing down", async (name) => {
+    const { assembleReport } = await import("../../../src/lib/scan/store");
+    const { fullSections } = await import("../report/fixtures");
+    const report = assembleReport(fullSections({ stoppedReason: "time_ceiling", aiAnswers: null, freePage: null }));
+    const { TIMING } = await import("../../../src/lib/config/constants");
+    const { POST } = name === "retry" ? await import("../../../src/app/api/report/[domain]/retry/route") : await import("../../../src/app/api/report/[domain]/correct/route");
+    const { registerRetryRunner } = await import("../../../src/lib/scan/retry");
+    const { registerCorrectionRunner } = await import("../../../src/lib/scan/correction");
+    const frozen = async () => ({ scanId: "own-scan", finished: new Promise<never>(() => {}) });
+    registerRetryRunner(frozen);
+    registerCorrectionRunner(frozen);
+    db.reset();
+    db.answer = (q: DbQuery) => {
+      if (q.verb === "update") return [{ id: "report-scan", domain: "example.com" }];
+      return new Map(q.filters).get("is_current") === true ? [{ id: "report-scan", created_at: new Date().toISOString(), correction_state: "none", cost_cents: 4, report }] : [];
+    };
+    pending.length = 0;
+    vi.useFakeTimers();
+    const request = new Request("https://app.example.com/", { method: "POST", body: JSON.stringify({ part: "ai_answers", category: "bakery" }) });
+    expect((await POST(request, { params: Promise.resolve({ domain: "example.com" }) })).status).toBe(200);
+    const ended = (): DbQuery[] => db.queries.filter((q) => q.values?.stopped_reason !== undefined);
+    expect(ended()).toEqual([]);
+    await vi.advanceTimersByTimeAsync((TIMING.platformCeilingS - TIMING.requestBudgetMarginS) * 1000);
+    await Promise.all(pending);
+    expect(ended()).toMatchObject([{ values: { status: "failed", stopped_reason: "time_ceiling" }, filters: [["id", "own-scan"], ["status", "running"]] }]);
   });
 });
