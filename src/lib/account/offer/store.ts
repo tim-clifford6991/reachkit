@@ -1,5 +1,4 @@
 // src/lib/account/offer/store.ts — the founder places' rows.
-// The `offer_spots` table comment still says "first-50 … freed_at on a full refund"; that is stale: nothing writes `freed_at`.
 import { dbAdmin } from "@/lib/db";
 
 export interface OfferStore {
@@ -16,7 +15,7 @@ const places = () => dbAdmin().from("offer_spots");
 function supabaseOfferStore(): OfferStore {
   return {
     async heldPlaces() {
-      const { data, error } = await places().select("place, taken_at").is("freed_at", null);
+      const { data, error } = await places().select("place, taken_at");
       return error === null ? (data ?? []).map((row) => ({ place: row.place, takenAt: new Date(row.taken_at) })) : null;
     },
     async insert(row) {
@@ -26,7 +25,7 @@ function supabaseOfferStore(): OfferStore {
       return error.message.includes("offer_spots_place_held_key") ? "place" : "subscription";
     },
     async heldBy(userId) {
-      const { data, error } = await places().select("place, taken_at").eq("user_id", userId).is("freed_at", null).order("taken_at").limit(1).maybeSingle();
+      const { data, error } = await places().select("place, taken_at").eq("user_id", userId).order("taken_at").limit(1).maybeSingle();
       if (error !== null) throw new Error(error.message);
       return data === null ? null : { place: data.place, takenAt: new Date(data.taken_at) };
     },

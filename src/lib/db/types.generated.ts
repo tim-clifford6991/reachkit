@@ -777,21 +777,18 @@ export type Database = {
       }
       offer_spots: {
         Row: {
-          freed_at: string | null
           place: number
           subscription_id: string
           taken_at: string
           user_id: string
         }
         Insert: {
-          freed_at?: string | null
           place: number
           subscription_id: string
           taken_at?: string
           user_id: string
         }
         Update: {
-          freed_at?: string | null
           place?: number
           subscription_id?: string
           taken_at?: string
@@ -1688,7 +1685,6 @@ export type Database = {
       }
       users: {
         Row: {
-          billing_country: string | null
           cancellation_mailed_at: string | null
           cancelled_at: string | null
           checkout_session_id: string | null
@@ -1710,11 +1706,9 @@ export type Database = {
           sign_in_chased_at: string | null
           stripe_customer_id: string | null
           stripe_subscription_id: string | null
-          vat_number: string | null
           winback_sent_at: string | null
         }
         Insert: {
-          billing_country?: string | null
           cancellation_mailed_at?: string | null
           cancelled_at?: string | null
           checkout_session_id?: string | null
@@ -1736,11 +1730,9 @@ export type Database = {
           sign_in_chased_at?: string | null
           stripe_customer_id?: string | null
           stripe_subscription_id?: string | null
-          vat_number?: string | null
           winback_sent_at?: string | null
         }
         Update: {
-          billing_country?: string | null
           cancellation_mailed_at?: string | null
           cancelled_at?: string | null
           checkout_session_id?: string | null
@@ -1762,7 +1754,6 @@ export type Database = {
           sign_in_chased_at?: string | null
           stripe_customer_id?: string | null
           stripe_subscription_id?: string | null
-          vat_number?: string | null
           winback_sent_at?: string | null
         }
         Relationships: []
