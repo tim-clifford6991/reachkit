@@ -10,8 +10,8 @@
 // together write the same row twice.
 //
 // Everything reaching `@/lib/db` is imported at the call, for the reason
-// `engine.ts` gives.
-import type { EngineResult } from "./engine";
+// `account-maintenance.ts` gives.
+import type { EngineResult } from "./types";
 
 export const vendorDayReading = Object.freeze({
   async due(): Promise<readonly string[]> {
