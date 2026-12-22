@@ -16,7 +16,7 @@ type PublishedTelling = import("../../../src/lib/publish/verify/telling").Publis
 /** The kind's preview arm and its line. Nurture waits on the selling-copy review, and ops reaches only the owner. */
 const PREHEADER: Readonly<Record<MailKind, CopyKey | null>> = {
   "magic-link": "mail.magicLink.preheader",
-  report: "mail.report.preheader",
+  report: "mail.report.preheader.page",
   "first-page": "mail.firstPage.preheader.counted",
   "first-page-unavailable": "mail.firstPageUnavailable.preheader",
   nurture: "mail.nurture.preheader.1",
@@ -52,7 +52,7 @@ describe("each kind renders its own preheader", () => {
         expect(mail.html).not.toContain(HIDDEN);
         return;
       }
-      const line = COPY[key].replace("{pagesRead}", "23"); // the preview page's stored count
+      const line = COPY[key].replace("{pagesRead}", "23").replace("{top10}", "0").replace("{searches}", "12"); // the previews' stored counts
       expect(mail.preheader).toBe(line);
       expect(unescape(mail.html)).toContain(`${HIDDEN}>${line}`);
       // The inbox shows the preheader before anything in the card, so it comes before the brand head.

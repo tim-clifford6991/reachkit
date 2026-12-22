@@ -450,9 +450,16 @@ export const MAIL_COPY = Object.freeze({
   // it on the number, not on the domain alone (6a names the number).
   "mail.report.subject": "{domain}: Visibility Score {score}, {band}",
   "mail.report.subject.unmeasured": "{domain}: your free report",
-  "mail.report.preheader": "Who gets your buyers, and the searches you’re missing.",
+  "mail.report.preheader": "You’re on Google’s first page for {top10} of {searches} searches.",
+  "mail.report.preheader.page": "You’re on Google’s first page for {top10} of {searches} searches. Your free page follows in minutes.",
+  "mail.report.google": "We checked {searches} searches your buyers make. You are on Google’s first page for {top10} of them.",
+  "mail.report.links": "Google’s AI answers link {competitor} {links} times, and you {ownLinks} times.",
+  "mail.report.links.once": "Google’s AI answers link {competitor} {links} times, and you once.",
+  "mail.report.missing": "No page of yours answers these:",
+  "mail.report.missing.one": "No page of yours answers this:",
+  "mail.report.missing.row": "{search} · {volume} searches a month",
+  "mail.report.page": "Your free page for “{search}” follows in a few minutes.",
   "mail.report.action": "Open My Report",
-  "mail.report.next": "Your free first page follows in its own email. We write the rest, every week.",
 
   // The headings S20 gives these kinds; a page's own title travels in its frame.
   "mail.magicLink.heading": "Sign In to ReachKit",

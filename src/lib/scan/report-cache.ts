@@ -3,6 +3,7 @@
 // `{ expire: 0 }`, as the hosted surface clears: a rewritten or removed report is not served stale.
 // The middleware imports this file, so the boundary read loads its database and rules at the call.
 import { revalidateTag, unstable_cache } from "next/cache";
+import { CACHE_CEILING_S } from "@/lib/config/constants/scan";
 
 export const tags = Object.freeze({
   /** One domain's report page, its share image and its logo. */
@@ -13,9 +14,6 @@ export const tags = Object.freeze({
   /** The founder offer's price and places left, on every report. */
   offer: "offer",
 });
-
-/** The longest a cached copy lives: a clear that never landed waits at most this. */
-export const CACHE_CEILING_S = 3600;
 
 /** The hour a cached copy belongs to, put in its key: an expired entry is still served once while it refreshes, so the
  *  hour must change the key for the first request after it to be a blocking miss. */

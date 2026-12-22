@@ -1,7 +1,7 @@
 // SPEC §7 *The week is committed on Monday*: the Monday job's judge and commit steps, either side of the research steps
 // (`src/lib/generate/research-queue.ts`), and the record of what the week was short of. A new site's first week is
 // researched and recorded the same way (SPEC §5).
-import { WEEK_PLAN } from "@/lib/config/constants";
+import { RESEARCH_COLLECT, WEEK_PLAN } from "@/lib/config/constants";
 import type { Checks, WeekRow } from "@/lib/generate/research-queue";
 import { judgeWeek, planWeek } from "@/lib/opportunities";
 import { weekCandidates } from "@/lib/opportunities/plan";
@@ -33,8 +33,8 @@ export async function judgeWeekRows(a: { siteId: string; scanId?: string; weekSt
 export async function postFirstWeek(a: { siteId: string; scanId: string; now: Date }): Promise<WeekRow[]> {
   if ((await opportunityStore().plannedRows(a.siteId)).length > 0) return [];
   const rows = weekRows(await weekCandidates(a.siteId, a.now));
-  const { askWeekResearch, COLLECT } = await import("@/lib/generate/research-queue");
-  await askWeekResearch({ ...a, rows, waitMs: COLLECT.askMs });
+  const { askWeekResearch } = await import("@/lib/generate/research-queue");
+  await askWeekResearch({ ...a, rows, waitMs: RESEARCH_COLLECT.askMs });
   return rows;
 }
 

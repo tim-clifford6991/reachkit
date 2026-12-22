@@ -9,11 +9,11 @@
 // shows of it, and that is weighed before its brand.
 //
 // Pure: no I/O. The evidence is what the pass already bought.
-import { RIVAL_PRESENCE } from "@/lib/config/constants";
+import { BATTERY, RIVAL_PRESENCE } from "@/lib/config/constants";
 import { isOwnDomain } from "@/lib/market/rivals/domains";
 import { direct, searched } from "./demand";
 import type { MarketEvidence } from "./evidence";
-import { RIVALS_MAX, type RivalConclusion } from "./types";
+import type { RivalConclusion } from "./types";
 
 /** What one pass's evidence shows of a candidate. */
 export interface Seen {
@@ -80,7 +80,7 @@ export function chooseRivals(a: {
   standing?: readonly string[];
   max?: number;
 }): RivalConclusion[] {
-  const max = a.max ?? RIVALS_MAX;
+  const max = a.max ?? BATTERY.COMPETITORS_MAX;
   const seenOf = (r: RivalConclusion): Seen | undefined => a.seen?.get(r.domain);
   const present = (r: RivalConclusion): boolean => {
     const seen = seenOf(r);

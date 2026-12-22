@@ -1,10 +1,10 @@
 // The launch's three deadline mails: one of each per address, inside its lead's three notes, never two selling mails a day,
 // and only inside each mail's window while the launch runs. The mark on the lead is claimed before the send, so a re-run sends nothing twice.
 import { accountStore } from "@/lib/account/store";
-import { LAST_HOURS_MS, SALES } from "@/lib/account/offer/launch";
+import { SALES } from "@/lib/account/offer/launch";
 import { placesTaken } from "@/lib/account/offer/places";
 import { isOwnerEmail } from "@/lib/account/owner";
-import { NURTURE_H, NURTURE_MAX_TOUCHES, OPENING_MAIL_UNTIL } from "@/lib/config/constants";
+import { LAST_HOURS_MS, NURTURE_H, NURTURE_MAX_TOUCHES, OPENING_MAIL_UNTIL } from "@/lib/config/constants";
 import { isProduction } from "@/lib/config/now";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { buildDeadline, type DeadlineMail } from "../templates/nurture/deadline";

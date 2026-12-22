@@ -5,12 +5,10 @@
 import type React from "react";
 import { cache } from "react";
 import { ScanSearch } from "lucide-react";
+import { SCANNED_SHOWN_FROM } from "@/lib/config/constants";
 import { copy } from "@/lib/presentation/copy";
 import { LogoBand } from "./LogoBand";
 import { LOGO_BAND } from "./sections";
-
-/** Below this many sites the count proves nothing. */
-const SCANNED_SHOWN_FROM = 100;
 
 /** Read once per build: the count rounded down to a ten, and whether the band is drawn. */
 const proof = cache(async (): Promise<{ count: string | null; drawn: boolean }> => {

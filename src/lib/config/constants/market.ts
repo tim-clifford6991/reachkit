@@ -217,3 +217,53 @@ export const RIVAL_SCORE = Object.freeze({                    // BUILD §6.1 · 
  *  same number and bounds a different thing — how many rivals a customer may
  *  track. */
 export const ABSENT_FROM_MAX = 5 as const;
+
+/** How many rivals the market conclusion's second call is asked for: more than the five kept,
+ *  so a standing rival concluded again further down still counts as seen
+ *  (`settleRivals`). */
+export const RIVAL_CANDIDATES = 10;
+
+/** The fewest searches that make a competitor one buyers are sent to: one linked on a single search is not. */
+export const HOLDER_MIN_SEARCHES = 2;
+
+/** A competitor's place on a search counts down to here; the site's absence is read against the same. */
+export const RANKED_PLACE_MAX = 20;
+
+/** How much of each kind of evidence one market prompt carries. */
+export const EVIDENCE_BOUNDS = Object.freeze({
+  pages: 12,
+  pageChars: 900,
+  allPageChars: 7000,
+  answers: 24,
+  domainsPerAnswer: 10,
+  excerptChars: 600,
+  ownSearches: 25,
+  topTens: 25,
+  listItems: 8,
+  itemChars: 160,
+});
+
+/** How many searches one judgement reads: the twelve and their runners-up. */
+export const JUDGED_SEARCHES_MAX = 24;
+
+/** How much more of its own name the site must carry for a new market to be
+ *  "clearly better on evidence" and replace the standing one at once. */
+export const MARKET_CLEARLY_BETTER = 0.5;
+
+/** How many judgements a market keeps: the newest. */
+export const SEARCH_JUDGEMENTS_KEPT = 200;
+
+/** Suggestion seeds the top-up may buy in one week; a seed the vendor cache holds is read at 0¢ and not counted. */
+export const TOPUP_SEEDS = 3;
+
+/** The leading country must be named by at least this many times the rows
+ *  of the next, as `languageOfText` asks of a language. */
+export const LISTING_LEAD = 3;
+/** And by at least this many rows: one snippet is no listing. */
+export const LISTING_MIN_ROWS = 3;
+
+/** The fewest common words a text must show before its language is decided. */
+export const LANGUAGE_WORDS_TO_DECIDE = 12;
+
+/** How far back a scan's stored page-question answers are read for the rivals they name. */
+export const PAGE_RIVALS_WINDOW_D = 28;

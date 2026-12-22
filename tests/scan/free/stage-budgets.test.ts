@@ -18,13 +18,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 // time (every other import it has is a type).
 vi.mock("@/lib/db", () => ({ dbAdmin: vi.fn() }));
 
-import { BATTERY, CAPS, PRICE_BOOK, SELECTION, TIMING } from "@/lib/config/constants";
+import { BATTERY, CAPS, PHRASING_RESERVE_C, PRICE_BOOK, SELECTION, STAGE_BUDGETS, TIMING } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import {
   MARKET_PURSE_CENTS,
-  PHRASING_RESERVE_C,
   QUESTION_SERP_RESERVE_C,
-  STAGE_BUDGETS,
   affordsSeed,
   twelveCentsAfter,
   withStageBudget,

@@ -1,4 +1,5 @@
 // The rivals a stored page question's answer named, read at 0¢ from the answer text `fetches` still holds under its scan, as the pass reads them.
+import { PAGE_RIVALS_WINDOW_D } from "@/lib/config/constants";
 import { askedIn } from "@/lib/locale/place";
 import { rivalsNamed } from "@/lib/market/prompts/answer";
 import { AI_ANSWER_SOURCES } from "@/lib/vendors/dataforseo/types";
@@ -39,11 +40,9 @@ export function pageRivalChanges(r: PageReport, scan: Pick<RescoreScan, "answers
   return changes;
 }
 
-const FOUR_WEEKS_MS = 28 * DAY_MS;
-
 /** Which of a past site scan's stored answers to read: its page questions', where it is of the last four weeks and was never read; else `null`, read nothing. */
 export function pageAnswerKeys(scan: { createdAt: string; report: unknown }, at: Date): ((key: string) => boolean) | null {
-  if (!(at.getTime() - new Date(scan.createdAt).getTime() < FOUR_WEEKS_MS)) return null;
+  if (!(at.getTime() - new Date(scan.createdAt).getTime() < PAGE_RIVALS_WINDOW_D * DAY_MS)) return null;
   const queries = queriesOf(scan.report as PageReport);
   return queries === null ? null : (key) => queries.has(key.split("|")[0]!);
 }

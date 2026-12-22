@@ -1,7 +1,7 @@
 // SPEC §6 *Where topics come from*: a question a competitor in force is mentioned, linked, cited or ranked
 // on and the site is not becomes an `ai_gap` topic, titled as the buyer asks it. Pure, 0¢: the answers are a healthy
 // pass's stored reading, the wordings the site's own stored SERPs, the ranked rows the rivals' sizing cached.
-import { PLAN_DEPTH } from "@/lib/config/constants";
+import { PLAN_DEPTH, RANKED_PLACE_MAX } from "@/lib/config/constants";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { malformedSearch } from "@/lib/market/questions/well-formed";
 import { ownPlaceIn, registrableDomain } from "@/lib/market/rivals/domains";
@@ -13,9 +13,6 @@ import { closestPrompt } from "@/lib/opportunities/intent";
 import { askedOnMarket, rivalBrandOnly, type AskedTopic, type ProposedTopic } from "@/lib/opportunities/derive/topics";
 import { searchBand } from "@/lib/opportunities/winnability/band";
 import { proofOf } from "@/lib/opportunities/winnability/bars";
-
-/** A competitor's place on a search counts down to here; the site's absence is read against the same. */
-const RANKED_PLACE_MAX = 20;
 
 const domainOf = (url: string): string | null => registrableDomain(URL.canParse(url) ? new URL(url).hostname : url);
 

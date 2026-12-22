@@ -35,3 +35,9 @@ export const MAIL_PAGE_LINES = 3 as const;
 /** How many times one mail is tried on its own tick before it stops and the owner is told: six hours of quarter-hour
  *  ticks, a day of hourly ones, so a mail outage of an afternoon loses nothing. */
 export const MAIL_MAX_TRIES = 24 as const;
+
+/** The digest's hour: the owner reads one mail a day, after the night's work. */
+export const DIGEST_HOUR_UTC = 7;
+
+/** The weekly mail's "can take months" line stops here: after two months it reads as a reason to leave, not a promise. */
+export const MAIL_PACE_WEEKS = 8;

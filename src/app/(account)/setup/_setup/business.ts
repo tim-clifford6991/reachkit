@@ -18,6 +18,7 @@
 // each list may grow; and what taking one out and adding one do to what is
 // on screen. Pure, and no sentence: a group's head, its note and its Add
 // label are copy keys, read where the panel draws them.
+import { PROFILE_LIST_BOUNDS, VOICE_LIST_MAX } from "@/lib/config/constants";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { FounderQuestion } from "@/lib/site-profile/knowledge/types";
 import type { BusinessList, BusinessProfile } from "@/lib/site-profile/business/types";
@@ -50,11 +51,7 @@ export type BusinessDraft = Readonly<Record<BusinessGroupId, readonly string[]>>
 /**
  * How long each list may grow.
  *
- * These mirror `VOICE_LIST_MAX` in `src/lib/site-profile/summary.ts`, and
- * `audienceTerms` the market profile's own bound, which bound what the
- * model may answer with for the same fields. They are
- * restated rather than imported because that module reaches `@/lib/llm`,
- * and nothing a browser downloads may.
+ * The bounds on what the model may answer with for the same fields.
  *
  * It is a bound on this screen and not on the stored shape: Settings adds
  * to the same lists one press at a time and states no ceiling, because a
@@ -62,13 +59,11 @@ export type BusinessDraft = Readonly<Record<BusinessGroupId, readonly string[]>>
  * it for the first time.
  */
 export const BUSINESS_MAX: Readonly<Record<BusinessGroupId, number>> = Object.freeze({
-  products: 8,
-  // The market reading asks for two to four (`PROFILE_LIST_BOUNDS`), and
-  // the board prints the same rule beside the head.
-  audienceTerms: 4,
-  claims: 8,
-  vocabulary: 8,
-  claimsToKeep: 6,
+  products: VOICE_LIST_MAX.products,
+  audienceTerms: PROFILE_LIST_BOUNDS.audienceTerms.max,
+  claims: VOICE_LIST_MAX.claims,
+  vocabulary: VOICE_LIST_MAX.vocabulary,
+  claimsToKeep: VOICE_LIST_MAX.claimsToKeep,
 });
 
 /**

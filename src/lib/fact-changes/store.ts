@@ -21,9 +21,6 @@ export interface SetPage {
   spans?: readonly Span[];
 }
 
-/** The places one page's row keeps. */
-export const SPANS_KEPT = 3;
-
 /** Claims each set once; a set already stored is left as it is. */
 export async function claimSets(siteId: string, scanId: string, changes: readonly FactChange[]): Promise<void> {
   const rows = changes.map((change) => ({ site_id: siteId, set_key: change.key, kind: change.kind, unit: change.unit, old: change.old, was: change.was, now: change.now, source_url: change.url, read_at: change.readAt, scan_id: scanId }));

@@ -10,6 +10,7 @@
 //
 // Pure: it reads the bytes it is handed. No fetch, no model call, no clock.
 import { parse, type HTMLElement } from "node-html-parser";
+import { LANGUAGE_WORDS_TO_DECIDE } from "@/lib/config/constants";
 import { escapeRegExp } from "@/lib/regexp";
 import { COUNTRIES, homeLanguageOf, resolveLocale, type Country, type Locale, type LocaleReading, type ResolvedLocale } from "./locales";
 
@@ -130,7 +131,6 @@ const FUNCTION_WORDS: Readonly<Record<string, ReadonlySet<string>>> = Object.fre
   en: new Set(["the", "and", "for", "with", "our", "you", "your", "are", "from", "that", "this", "have", "we", "of"]),
   de: new Set(["und", "der", "die", "das", "für", "mit", "nicht", "wir", "sie", "ist", "unsere", "auf", "von", "eine", "sich", "auch"]),
 });
-const WORDS_TO_DECIDE = 12;
 
 /** The supported language the page's own words are in, or `null` where
  *  there are too few to say or no one language leads three to one. */
@@ -143,7 +143,7 @@ export function languageOfText(text: string): string | null {
   }
   const ranked = [...counts].sort((a, b) => b[1] - a[1]);
   const [first, second] = ranked;
-  if (first === undefined || first[1] < WORDS_TO_DECIDE) return null;
+  if (first === undefined || first[1] < LANGUAGE_WORDS_TO_DECIDE) return null;
   return second === undefined || first[1] >= 3 * second[1] ? first[0] : null;
 }
 

@@ -1,6 +1,6 @@
 // The research claims a page may cite: which are admitted, and in what order.
 import type { z } from "zod";
-import { RESEARCH } from "@/lib/config/constants";
+import { DATED_AFTER_DAYS, RESEARCH } from "@/lib/config/constants";
 import { topicWords } from "@/lib/opportunities/intent";
 import { escapeRegExp } from "@/lib/regexp";
 import { DAY_MS } from "@/lib/scan/weekly/week";
@@ -125,9 +125,6 @@ export function ageDays(ageAt: string | undefined, now: Date, oldest = false): n
   const at = /^\d{4}$/.test(ageAt) ? Date.UTC(Number(ageAt), oldest ? 0 : 11, oldest ? 1 : 31) : Date.parse(ageAt);
   return Number.isNaN(at) ? null : Math.max(0, Math.floor((now.getTime() - at) / DAY_MS));
 }
-
-/** SPEC §7: a time-sensitive source older than this many days states its month and year. */
-export const DATED_AFTER_DAYS = 365;
 
 /** Freshness bands, newest first: three, six and twelve months, then older; undated after them all. */
 const BANDS = [92, 183, DATED_AFTER_DAYS, Infinity] as const;

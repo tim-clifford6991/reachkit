@@ -22,7 +22,7 @@
 import type { Locale } from "@/lib/locale/locales";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { INFERENCE_MAX_OUTPUT_TOKENS, KNOWLEDGE_BASE } from "@/lib/config/constants";
+import { INFERENCE_MAX_OUTPUT_TOKENS, KNOWLEDGE_BASE, REPEATED_ON_PAGES, REPEATED_ON_SHARE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
 import { isBuyerQuestion, isSpecificAudience } from "./clean";
@@ -30,12 +30,6 @@ import { isReadForFacts } from "./priority";
 import type { PageReading, StoredKnowledge, StoredPage } from "./types";
 
 export const KNOWLEDGE_CALL_SITE = "site-knowledge" as const;
-
-/** A line on this many of the site's pages, and on more than this share of
- *  them, is the site's chrome (§5, 2026-10-03 — the passages' own rule,
- *  `@/lib/generate/pipeline/grounding`). */
-const REPEATED_ON_PAGES = 3;
-const REPEATED_ON_SHARE = 0.5;
 
 /** A list longer than its cap keeps its first entries, so a long page is read, not refused. */
 const upTo = <T extends z.ZodType>(item: T, max: number = KNOWLEDGE_BASE.PAGE_ITEMS) =>

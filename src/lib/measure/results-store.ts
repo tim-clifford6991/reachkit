@@ -1,11 +1,11 @@
 // SPEC §4 *Overview's four tiles* — the reads the tiles and the Monday mail's results count over: the
 // weekly passes of the last nine weeks and every page ever published, and the site's Search Console property.
-import { ANSWER_RATE_WEEKS, TILE_WEEKS } from "@/lib/config/constants";
+import { ANSWER_RATE_WEEKS, FIRST_PAGE_PLACES, TILE_WEEKS } from "@/lib/config/constants";
 import { failingChecks, parseHealth } from "@/lib/scan/health";
 import { resolvedRows } from "@/lib/market/rivals/domains";
 import { classifyReferences } from "@/lib/measure/drivers";
 import { onGoogleSince } from "@/lib/measure/ladder";
-import { FIRST_PAGE_PLACES, pageSearchOf, readingOf, type PlaceReport } from "@/lib/measure/page-reading";
+import { pageSearchOf, readingOf, type PlaceReport } from "@/lib/measure/page-reading";
 import { readPublications } from "@/lib/measure/publications";
 import { listedName } from "@/lib/measure/published";
 import { readLiveDestinations } from "@/lib/publish/destinations/store";

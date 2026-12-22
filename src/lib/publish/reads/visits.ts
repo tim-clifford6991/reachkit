@@ -1,13 +1,11 @@
 // SPEC §4 *Overview's four tiles* · SPEC §7 *Hosted reads are counts* — the one read of a site's visits over 28 days, by
 // source, with the clicks through beneath; Overview's Visits tile and the Monday mail both read it. Stored rows only.
 // The headline is Google, AI apps and other sites; "opened directly" is returned apart and never added to it.
-import { AI_BLOG_ENGINES, ONWARD_CLICKS_COUNTED } from "@/lib/config/constants";
+import { AI_BLOG_ENGINES, ONWARD_CLICKS_COUNTED, VISITS_WINDOW_D } from "@/lib/config/constants";
 import { publishDb, type PublishQuery } from "../db";
 import { windowStartDay } from "./model";
 import { readCells } from "./store";
 
-/** The window the figure is read over: its own constant, never the retention's, which also sets three other windows. */
-export const VISITS_WINDOW_D = 28;
 /** Every source was counted from this day (§7), so no figure reaches back past it, for any customer. */
 export const VISITS_COUNTED_FROM = "2026-11-22";
 /** The weekly rows read: the line's five earlier points, each over the four weeks before it, this week, and a day for a zone behind UTC. */

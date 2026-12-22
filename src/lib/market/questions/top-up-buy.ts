@@ -1,15 +1,12 @@
 // SPEC §7 *Pages left*: a short weekly pass buys right-sized searches from what the week's one sum, `CAPS.WEEK_C`, has
 // left, short of `WEEK_AFTER_C`, the room of the week's steps after it.
-import { CAPS, PRICE_BOOK, VENDOR, WEEK_AFTER_C } from "@/lib/config/constants";
+import { CAPS, PRICE_BOOK, TOPUP_SEEDS, VENDOR, WEEK_AFTER_C } from "@/lib/config/constants";
 import { withCostContext, type CostContext } from "@/lib/costs";
 import type { Locale } from "@/lib/locale/locales";
 import { keywordOverview, keywordSuggestions } from "@/lib/vendors/dataforseo";
 import { suggestionsWindow, type SuggestionRow } from "./market-set";
 import type { Proof } from "@/lib/opportunities/winnability/bars";
 import { measuredFields } from "./select";
-
-/** Suggestion seeds the top-up may buy in one week; a seed the vendor cache holds is read at 0¢ and not counted. */
-export const TOPUP_SEEDS = 3;
 
 /** Runs `body` in the top-up's cost context. */
 export type TopUpSpend = <T>(body: (c: CostContext) => Promise<T>) => Promise<T>;
