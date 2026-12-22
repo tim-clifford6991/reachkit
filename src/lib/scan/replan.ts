@@ -220,7 +220,7 @@ const READS = new Set<keyof OpportunityStore>([
   "openRankable", "countUnused", "clusterable", "draftedOpportunityIds", "liveOpportunityIds", "draftedPages", "citedPages", "clustersAt", "topTens",
   "topTenRows", "askedBeside", "dismissedSearches", "plannedRows", "weeklyCommit", "currentReport",
   "lastStatusChangeAt", "latestCompletedScanAt", "byId", "byIds", "marketFor", "judgedVersions", "hostedHostFor",
-  "hostedOwnPages", "inventoryFor", "profileForSite", "knownContentNear", "refreshPages", "trackedPrompts", "footprintOpened",
+  "hostedOwnPages", "inventoryFor", "profileForSite", "knownContentNear", "refreshPages", "footprintOpened",
   "draftsOnTopics", "researchHeld",
 ]);
 
