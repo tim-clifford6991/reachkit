@@ -87,7 +87,7 @@ describe("/api/health turns job_runs into a status code", () => {
   });
 
   it("every job silent answers 503 naming each of them", async () => {
-    setHeartbeatStore(store(freshRows().map((r) => ({ ...r, lastRunAt: minutesAgo(24 * 60) }))));
+    setHeartbeatStore(store(freshRows().map((r) => ({ ...r, lastRunAt: minutesAgo(3 * 24 * 60) }))));
     const { status, body } = await get();
     expect(status).toBe(503);
     expect(body.stale).toEqual(scheduleOf(jobs).map(({ jobId }) => jobId));
