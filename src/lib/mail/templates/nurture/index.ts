@@ -12,7 +12,7 @@ import { noteVars, pageFrame, sellingBlocks, type NotePage } from "./selling";
 
 const REASON = "mail.reason.nurture" satisfies CopyKey;
 const ROW = "mail.weekly.next.item" satisfies CopyKey;
-const VOLUME = "report.missing.volume" satisfies CopyKey;
+const VOLUME = "calendar.card.volume" satisfies CopyKey;
 const WRITTEN = "calendar.day.written" satisfies CopyKey;
 const WE_WRITE = "mail.note.row.weWrite" satisfies CopyKey;
 const LAST = "mail.note.last" satisfies CopyKey;
@@ -23,6 +23,8 @@ const PAGE_AFTER = "mail.note.page.after" satisfies CopyKey;
 const RIVAL_HEADING = "mail.note.rival.heading" satisfies CopyKey;
 const RIVAL_AFTER = "mail.note.rival.after" satisfies CopyKey;
 const MISSING_HEADING = "mail.note.missing.heading" satisfies CopyKey;
+const MISSING_BODY = "mail.note.missing.body" satisfies CopyKey;
+const MISSING_AFTER = "mail.note.missing.after" satisfies CopyKey;
 const MORE = "first-page.note.more" satisfies CopyKey;
 const MORE_ONE = "first-page.note.more.one" satisfies CopyKey;
 const CHECKOUT_TITLE = "mail.nurture.reason.checkout.title" satisfies CopyKey;
@@ -109,22 +111,24 @@ const REASONS = {
       label: ROW,
       vars: { search: row.search },
       pill: { text: row.written ? WRITTEN : WE_WRITE },
-      ...(row.volume === null || row.volume <= 0 ? {} : { detail: [{ text: VOLUME, vars: { volume: formatted(row.volume) } }] }),
+      ...(row.volume === null || row.volume <= 0 ? {} : { detail: [{ text: VOLUME, vars: { n: formatted(row.volume) } }] }),
     }));
     const more = facts.missing.length - ROWS;
     return [
       { block: "heading", level: 1, text: MISSING_HEADING, vars: { ...vars, n: facts.missing.length } },
+      { block: "paragraph", text: MISSING_BODY },
       // Never empty: the reason needs two rows.
       { block: "list", items: measured(rows, at), emptyLine: WE_WRITE },
       ...(more <= 0 ? [] : [{ block: "paragraph", text: more === 1 ? MORE_ONE : MORE, vars: { n: more } } as const]),
+      { block: "paragraph", text: MISSING_AFTER, vars },
     ];
   },
 } satisfies Record<string, (facts: NoteFacts, vars: CopyVars, at: Date) => MailBlock[] | null>;
 
 type Reason = keyof typeof REASONS;
 
-/** The reasons each touch tries in order. The second's subject names AI, so it shows that reason or is not sent. */
-const TRIED: Readonly<Record<NurtureTouch, readonly Reason[]>> = { 1: ["page", "missing"], 2: ["rival"], 3: ["missing", "page"] };
+/** The reasons each touch tries in order. The first two subjects name their reason, so each shows it or is not sent. */
+const TRIED: Readonly<Record<NurtureTouch, readonly Reason[]>> = { 1: ["missing"], 2: ["rival"], 3: ["page", "missing"] };
 const TOUCHES: readonly NurtureTouch[] = [1, 2, 3];
 
 /** The touch's reason whose data was read and that no earlier touch gave, or `null` where it has nothing to say. */
