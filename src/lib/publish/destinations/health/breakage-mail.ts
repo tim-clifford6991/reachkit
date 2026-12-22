@@ -18,17 +18,6 @@ import { addressWaiting, liveDestinations, markBreakageMailSent, type Destinatio
 
 const HOUR_MS = 3_600_000;
 
-/** The occasion and payload: a copy key and a count, never a sentence or anything a vendor said. */
-export type BreakageMail =
-  | { due: false }
-  | {
-      due: true;
-      destinationId: string;
-      held: number;
-      to: string;
-      copy: "mail.account.destinationBroken.subject";
-    };
-
 type SiteOwner = { user_id: string; domain: string | null };
 type OwnerRow = { email: string; first_signed_in_at: string | null };
 
@@ -79,7 +68,7 @@ async function neverConnected(row: DestinationRecord): Promise<boolean> {
   return addressWaiting(row) && !(await hasPublication(row.site_id));
 }
 
-type Occasion = Extract<BreakageMail, { due: true }> & { userId: string; host: string };
+type Occasion = { held: number; to: string; userId: string; host: string };
 
 /** The site's destination that has been broken for long enough and not written about. */
 async function brokenRow(siteId: string, now: Date): Promise<DestinationRecord | null> {
@@ -97,24 +86,12 @@ async function occasionFor(broken: DestinationRecord): Promise<Occasion | null> 
 
   const held = await heldPages(broken.site_id);
   return {
-    due: true,
-    destinationId: broken.id,
     held: held.count,
     to: owner.email,
-    copy: "mail.account.destinationBroken.subject",
     userId: owner.userId,
     // The host visitors cannot open: the hosted one, else the site's own address.
     host: broken.hostname ?? owner.domain,
   };
-}
-
-/** Whether one breakage mail is due now: the occasion, never a sentence or a send. */
-export async function breakageMailDue(siteId: string, now: Date): Promise<BreakageMail> {
-  const broken = await brokenRow(siteId, now);
-  const occasion = broken === null ? null : await occasionFor(broken);
-  if (occasion === null) return { due: false };
-  const { destinationId, held, to, copy } = occasion;
-  return { due: true, destinationId, held, to, copy };
 }
 
 /** The mail's one action: a sign-in link onto Settings › Pages (§4.7). Imported at the call,
