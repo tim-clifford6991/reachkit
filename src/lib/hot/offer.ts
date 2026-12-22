@@ -26,7 +26,7 @@ export function hotRow(a: { siteId: string; scanId: string; language: Language; 
   const { angle } = a, ref = slugify(angle.search, a.language);
   return {
     site_id: a.siteId, scan_id: a.scanId, type: "keyword_page", family: "write", target_query: angle.search, target_ref: ref, proposed_slug: ref, title: angle.title, volume: null,
-    evidence: { family: "write", query: angle.search, volume: unmeasured<number>("not_attempted", a.now), rival: null, fitFact: angle.fact, angle: angle.angle, hot: { claims: a.event.claims, reason: a.reason, changes: angle.changes, ...(a.event.weak === undefined ? {} : { weak: a.event.weak }) } },
+    evidence: { family: "write", query: angle.search, volume: unmeasured<number>("not_attempted", a.now), rival: null, fitFact: angle.fact, angle: angle.angle, ...(angle.unscored === undefined ? {} : { unscored: angle.unscored }), hot: { claims: a.event.claims, reason: a.reason, changes: angle.changes, ...(a.event.weak === undefined ? {} : { weak: a.event.weak }) } },
     acceptance: { form: "top20", query: angle.search }, fit_band: "reach", business_fit: angle.fit, source: "category", effort: EFFORT_BY_TYPE.keyword_page,
   };
 }

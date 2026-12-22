@@ -636,8 +636,6 @@ describe("REQ-076 c10, c11 — the hosted-retention clock and the two notice sta
   });
 
   it("the two notices are two columns, so which one is missing is visible", () => {
-    // BP-060 decision 3: `sitesDueHostingStop` refuses a site missing
-    // either, and an operator needs to know which. A count could not say.
     const userId = freshUserId();
     const siteId = freshSiteId(userId);
     psql([

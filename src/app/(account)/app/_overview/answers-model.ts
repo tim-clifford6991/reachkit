@@ -4,8 +4,7 @@
 // has a member here.
 //
 // **This file is pure.** Facts in, model out. Reading the facts is
-// `answers-store.ts`'s (a real account) and `answers-fixture.ts`'s (the
-// reserved fixture account). A mark is the score's own reading of the stored
+// `answers-store.ts`'s. A mark is the score's own reading of the stored
 // cell (`classifyReferences`), never recomputed here.
 import type { GeneratedText } from "@/lib/presentation/generated";
 import type { AnswerEngine } from "@/lib/opportunities/types";

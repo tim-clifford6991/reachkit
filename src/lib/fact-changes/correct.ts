@@ -10,11 +10,14 @@ import { checkStoredAt0, stoppedBy, type RecheckWorld } from "@/lib/generate/rec
 import { generateStore, type DraftRow } from "@/lib/generate/store";
 import type { Language, Locale } from "@/lib/locale/locales";
 import { figuresIn } from "@/lib/market/prompts/misstated";
+import type { Actor } from "@/lib/publish/types";
 import type { FactChange } from "./detect";
 import { TABLE_ROW, namesOld, type LiveWords, type Mention } from "./match";
 
 /** The most one page's correction call may spend, in cents, inside the site's day (owner, 2026-12-04). */
 export const PAGE_CALL_C = 2;
+
+const BY: Actor = { kind: "system", job: "weekly/facts" };
 
 /** One corrected place, in Markdown as it stood and as it stands. */
 export interface Span {
@@ -143,7 +146,7 @@ export async function correctPage(a: {
   const { transition } = await import("@/lib/publish/machine");
   const aside = async (why: string): Promise<PageOutcome> => {
     await store.patchDraft(draftId, { cost_cents: cents });
-    await transition(draftId, "needs_attention", { kind: "system", job: "draft/generate" }, { reason: why.startsWith("rules:") ? (why as `rules:${string}`) : (`step_failed:fact_${why}` as const) });
+    await transition(draftId, "needs_attention", BY, { reason: why.startsWith("rules:") ? (why as `rules:${string}`) : (`step_failed:fact_${why}` as const) });
     console.log(JSON.stringify({ event: "fact_not_corrected", siteId: a.siteId, url: a.url, draftId, why }));
     return { draftId, outcome: `left:${why}`, cents };
   };
@@ -173,7 +176,7 @@ export async function correctPage(a: {
     await store.patchDraft(draftId, { body_md: done.words.body, meta, claim_check: checked.patch.claim_check, rule_failures: checked.patch.rule_failures, hard_rules_passed: own.length === inherited.length, title: done.words.title, cost_cents: call.cents });
     if (own.length > inherited.length) return aside(`rules:${own.filter((rule) => !inherited.includes(rule)).join(",")}`);
     const { enterReview, publishDueAt } = await import("@/lib/publish/attempt/window");
-    const entry = await enterReview({ draftId, at: a.now, windowless: a.windowless === true });
+    const entry = await enterReview({ draftId, at: a.now, by: BY, windowless: a.windowless === true });
     if (entry.kind !== "entered") return aside(entry.reason);
     entered = true;
     // The engines' date is the moment the corrected words go out; the planner's stays the live version's.

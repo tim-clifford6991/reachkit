@@ -2,7 +2,7 @@
 // tab leads with it: the page the shell's *Waiting for you* card names, its
 // opening as readers will see it, and the address it goes live at.
 
-/** One page in review, as `store.ts` and `fixture.ts` read it. */
+/** One page in review, as `store.ts` reads it. */
 export interface WaitingPageFacts {
   draftId: string;
   /** The customer's own words for their page, never a sentence composed here. */

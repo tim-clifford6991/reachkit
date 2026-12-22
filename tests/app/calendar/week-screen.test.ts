@@ -1,7 +1,7 @@
 // This Week's one model over the fixture: the site's week that holds today, the head's dates and count, one word
 // per state, and the pane each card opens.
 import { describe, expect, it } from "vitest";
-import { FIXTURE_CALENDAR_FACTS, FIXTURE_PLAN_HEAD } from "@/app/(account)/app/calendar/fixture";
+import { FIXTURE_CALENDAR_FACTS, FIXTURE_PLAN_HEAD } from "./facts";
 import { assembleMonth, dayStateOf, weekOf, type CalendarFacts, type DraftOnDay } from "@/app/(account)/app/calendar/month";
 import { STAGE_OF } from "@/app/(account)/app/calendar/stages";
 import { copy } from "@/lib/presentation/copy";

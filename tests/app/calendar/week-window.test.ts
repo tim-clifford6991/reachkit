@@ -1,7 +1,7 @@
 // This Week's window over every site-local day of two weeks in three zones: the site's own week from setup, today in
 // it, no past pane promising its day, one count on This Week and Overview.
 import { describe, expect, it } from "vitest";
-import { FIXTURE_CALENDAR_FACTS, FIXTURE_PLAN_HEAD } from "@/app/(account)/app/calendar/fixture";
+import { FIXTURE_CALENDAR_FACTS, FIXTURE_PLAN_HEAD } from "./facts";
 import { assembleMonth, pagesThisWeek, weekOf, type CalendarFacts } from "@/app/(account)/app/calendar/month";
 import { addDays, clockTime, commitEnd, dayKeyOf, monthOf } from "@/app/(account)/app/calendar/dates";
 import { weekScreen } from "@/app/(account)/app/calendar/week-screen";

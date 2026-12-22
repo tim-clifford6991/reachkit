@@ -128,7 +128,7 @@ const schema = z.object({
   // the ladder shows only the steps ReachKit can prove from its own rows
   // (`src/lib/vendors/gsc`).
   GOOGLE_SEARCH_CONSOLE_KEYS: z.string().min(1).optional(),
-  // The live demo's site: ReachKit's own domain in production. `.optional()`: unset, the demo draws the reserved fixture.
+  // The live demo's site: ReachKit's own domain. `.optional()`: unset, only the demo fails, never the boot.
   DEMO_DOMAIN: z.string().min(1).optional(),
 });
 

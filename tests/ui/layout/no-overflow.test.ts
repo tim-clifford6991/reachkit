@@ -69,7 +69,7 @@ const SWEPT_THEMES = PR_SWEEP ? "one theme per width (pull request)" : `${NO_OVE
 const APP_ROOT = path.resolve(__dirname, "../../../src/app");
 
 const routes = noOverflowRoutes(APP_ROOT, {
-  reserved: getAccountCookie(),
+  account: getAccountCookie(),
   setup: getSetupAccountCookie(),
 });
 
