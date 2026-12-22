@@ -31,7 +31,6 @@ vi.hoisted(() => {
     DATAFORSEO_LOGIN: "dfs-login-fixture-do-not-leak",
     DATAFORSEO_PASSWORD: "dfs-password-fixture-do-not-leak",
     ANTHROPIC_API_KEY: "sk-ant-fixture",
-    NANO_API_KEY: "nano-fixture",
     IP_HASH_SALT: "salt-fixture-salt-fixture-salt-fixture",
     KILL_SWITCH: "false",
     OWNER_EMAILS: "owner@example.com",
@@ -98,7 +97,7 @@ function reservationCents(price: Price, inputChars: number, outputTokens: number
 
 /** The tier a call site declares, read from its source. */
 function tierOf(rel: string): keyof typeof INFERENCE_PRICE_BOOK {
-  const match = /tier:\s*"(nano|haiku)"/.exec(read(rel));
+  const match = /tier:\s*"(haiku)"/.exec(read(rel));
   if (match === null) throw new Error(`${rel} declares no tier`);
   return match[1] as keyof typeof INFERENCE_PRICE_BOOK;
 }
@@ -151,7 +150,7 @@ describe("the free pass's worst case, from the pins, is at most CAPS.FREE_C (iss
   // Two, not three: the site profile's own `site-profile` call is a paid
   // call (issue #577). SPEC.md §12 ruling 8 puts the profile in the free
   // scan and the crawl is there, but the model half of it would be a third
-  // nano call and `tests/llm/budget.test.ts` holds the free pass to
+  // Haiku call and `INFERENCE_TIMEOUT_MS` holds the free pass to
   // leaving half its invocation to everything that is not inference — so
   // the voice, the products and the claims derive on the first paid pass
   // and refresh weekly. Nothing this sum prices runs on the free path
@@ -168,7 +167,7 @@ describe("the free pass's worst case, from the pins, is at most CAPS.FREE_C (iss
     expect(sum(lines)).toBeLessThanOrEqual(CAPS.FREE_C);
   });
 
-  it("and at Haiku's row — the model both tiers call (#517) — it is still at most CAPS.FREE_C", () => {
+  it("and at Haiku's row — the model both calls use — it is still at most CAPS.FREE_C", () => {
     const haiku = INFERENCE_PRICE_BOOK.haiku;
     const lines = freePassWorstCase({ profile: haiku, phrasing: haiku });
     expect(sum(lines)).toBeLessThanOrEqual(CAPS.FREE_C);
