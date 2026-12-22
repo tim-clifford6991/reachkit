@@ -87,7 +87,7 @@ describe("what a pull request changed", () => {
 
   it.each([
     ["a migration", "supabase/migrations/20261019000000_x.sql"],
-    ["the db client", "src/lib/db/topics.ts"],
+    ["the db client", "src/lib/db/index.ts"],
     ["a db suite helper", "tests/db/substrate.ts"],
     ["a live-schema suite outside tests/db", "tests/costs/attribution-schema.test.ts"],
     ["the substrate", "scripts/db-substrate/up.sh"],
