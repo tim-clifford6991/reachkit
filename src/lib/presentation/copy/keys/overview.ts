@@ -396,6 +396,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "google.rivals.all": "See All {m} Against Competitors",
   "overview.tile.trend.label": "{name}, last {weeks} weeks",
   "overview.tile.trend.shown": "Times shown on Google",
+  "overview.tile.trend.gap": "no data",
   "overview.tile.change.up": "Up {n} on last week",
   "overview.tile.change.down": "Down {n} on last week",
   "overview.tile.change.unread": "We couldn’t check {what} this week.",

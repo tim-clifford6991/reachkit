@@ -1,6 +1,6 @@
 // SPEC §4 *Overview's four tiles* — each tile's figure, what its one line says
 // and its 6-week series, from stored rows. Overview's tiles and the Monday
-// mail's results both read it. Pure; a week with no reading is drawn at 0, and never read as one.
+// mail's results both read it. Pure; a week with no reading is drawn at 0 and marked unread.
 import { ANSWER_RATE_WEEKS, PROPERTY_NEW_D, TILE_WEEKS } from "@/lib/config/constants";
 import { googleStateOf } from "@/lib/measure/ladder";
 import { addressOf, FIRST_PAGE_PLACES, googleRead, linkedByIn, ownPlaceIn, searchRowsFor, type PlaceReport } from "@/lib/measure/page-reading";
@@ -72,6 +72,12 @@ export interface TileLists {
 /** On Google's times shown against last Monday's check, or a latest pass that could not be read. */
 export type TileChange = { kind: "up" | "down"; n: number } | { kind: "same" } | { kind: "unread" };
 
+/** One week of a tile's line; `read` tells a counted 0 from a week with no reading, which is drawn at 0. */
+export interface TileWeek {
+  value: number;
+  read: boolean;
+}
+
 export interface Tile {
   key: TileKey;
   /** `null` is not counted yet, drawn as a dash. */
@@ -97,7 +103,7 @@ export interface Tile {
   mentioned?: { k: number; n: number };
   change: TileChange | null;
   /** `seriesOf`: every week of the window, oldest first. */
-  series: readonly number[];
+  series: readonly TileWeek[];
 }
 
 /** The addresses Linked by AI counts over its weeks: `aiPagesFor` turns them into the rows every AI count is taken from. */
@@ -134,9 +140,12 @@ export function weeksBefore(week: string, k: number): string {
   return addDays(week, -7 * k);
 }
 
-/** Every tile's line: the window's Mondays before `week`, oldest first, then `now`; a week with no reading is 0, so each line spans the whole window. */
-function seriesOf(week: string, now: number | null, at: (week: string) => number | null): number[] {
-  return Array.from({ length: TILE_WEEKS }, (_, i) => (i === TILE_WEEKS - 1 ? now : at(weeksBefore(week, TILE_WEEKS - 1 - i))) ?? 0);
+/** Every tile's line: the window's Mondays before `week`, oldest first, then `now`; a week with no reading is an unread 0, so each line spans the whole window. */
+function seriesOf(week: string, now: number | null, at: (week: string) => number | null): TileWeek[] {
+  return Array.from({ length: TILE_WEEKS }, (_, i) => {
+    const value = i === TILE_WEEKS - 1 ? now : at(weeksBefore(week, TILE_WEEKS - 1 - i));
+    return { value: value ?? 0, read: value !== null };
+  });
 }
 
 /** The rows standing at `at`, every version; `addresses` counts them as the live list does. */
@@ -267,7 +276,7 @@ export function tilesOf(a: {
   const latest = passes.at(-1);
 
   const checkAt = (week: string): number => Date.parse(passes.find((pass) => pass.weekStart === week)?.at ?? `${week}T12:00:00Z`);
-  // Every line ends on the tile's figure, but On Google's, which draws the times shown.
+  // A line ends on the tile's figure, or on `now` where it draws another count or outlives the figure.
   const drawn = (tile: Omit<Tile, "series">, at: (week: string) => number | null, now = tile.n): Tile => ({ ...tile, series: seriesOf(a.week, now, at) });
 
   // An update is not a new page: an address is new once, on its first go-live.
@@ -314,7 +323,7 @@ export function tilesOf(a: {
             change: unread ? { kind: "unread" } : g.shown.kind === "shown" && shownBefore !== null ? diff(g.shown.n, shownBefore) : null,
           },
     noConsole ? onGoogleAt : shownAt,
-    unread ? null : g.shown.kind === "shown" ? g.shown.n : noConsole ? g.on : null,
+    unread ? null : g.shown.kind === "shown" ? g.shown.n : noConsole && g.unchecked < g.live ? g.on : null,
   );
 
   // Visits and AI: a Monday's point is read from the weekly rows of the 28 days before it; four weeks with no row are no reading.
@@ -337,6 +346,8 @@ export function tilesOf(a: {
             change: null,
           },
     visitsAt,
+    // With no page live, visits already counted still stand; a 0 is not a count.
+    live === 0 ? v?.n || null : (v?.n ?? null),
   );
 
   // Read by AI: the standing live pages an AI app fetched in 28 days.

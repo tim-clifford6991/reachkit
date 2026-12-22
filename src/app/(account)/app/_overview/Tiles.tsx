@@ -34,7 +34,7 @@ const TREND = "h-24";
 function Trend(p: { tile: Tile; week: string }): React.JSX.Element {
   const { series, shown, key } = p.tile;
   // The weeks are days, not instants: noon UTC names the same day in every zone.
-  const weeks = series.map((value, i): GrowthWeek => ({ name: formatShortDay(new Date(`${weeksBefore(p.week, series.length - 1 - i)}T12:00:00Z`), "UTC"), value }));
+  const weeks = series.map(({ value, read }, i): GrowthWeek => ({ name: formatShortDay(new Date(`${weeksBefore(p.week, series.length - 1 - i)}T12:00:00Z`), "UTC"), value, ...(read ? {} : { unread: copy("overview.tile.trend.gap") }) }));
   const name = copy(shown !== undefined && shown.kind !== "no-console" ? "overview.tile.trend.shown" : TILE_NAME[key]);
   return (
     <div className={`${TREND} flex min-w-0 flex-col`}>

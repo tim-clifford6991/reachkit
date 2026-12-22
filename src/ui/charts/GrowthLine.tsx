@@ -3,45 +3,26 @@
 //
 // Area + line in `--chart-you`, the endpoint dot ringed in `--color-base-100` and
 // labelled with its value, no axis and no gridline (#386). Every week keeps
-// its column and its tooltip, `name · value`.
+// its column and its tooltip: `name · value`, or `name · unread` for a week
+// with no reading, which is drawn at its value but takes no endpoint dot.
 //
 // Recharts paints after hydration, so the server renders the frame alone.
 // The readings are also written as a visually hidden list, which is what a
 // screen reader and a server render both get.
 import type React from "react";
-import { Area, AreaChart, ReferenceDot, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, ReferenceDot, Tooltip, XAxis, YAxis } from "recharts";
 import { SERIES_DRAW } from "@/ui/motion";
 
 /** Theme paint and Recharts keys, named: values, never copy. */
-const PAINT = { you: "var(--chart-you)", surface: "var(--color-base-100)", goal: "var(--chart-goal)" } as const;
-const KEY = { name: "name", value: "value", top: "top", target: "insideTopLeft" } as const;
-/** The target line's dash, bound to a name: the copy sweep reads a bare
- *  JSX attribute string as product voice, and it is right to. A length in
- *  SVG user units is paint, not a sentence. */
-const TARGET_DASH = "4 4";
-
+const PAINT = { you: "var(--chart-you)", surface: "var(--color-base-100)" } as const;
+const KEY = { name: "name", value: "value", top: "top" } as const;
 const COUNT = new Intl.NumberFormat("en-US");
 
 export interface GrowthWeek {
   readonly name: string;
   readonly value: number;
-}
-
-/**
- * A line the series is climbing towards, drawn dashed in `--chart-goal`
- * with its own direct label (DESIGN rule 2: direct labels, no legend).
- *
- * Optional, and the Overview passes none: a week series there is a count
- * with no target, and a dashed line across it would claim a goal the
- * product has not set. The landing's hero passes one, because the band
- * boundary it draws *is* a real threshold (`SCORE_BAND_BOUNDS`).
- *
- * `label` is already a written string when it arrives — this module holds
- * no copy key, only paint.
- */
-export interface GrowthTarget {
-  readonly value: number;
-  readonly label: string;
+  /** Said in place of the value where the week was not read. */
+  readonly unread?: string;
 }
 
 interface Row extends GrowthWeek {
@@ -52,11 +33,9 @@ export function GrowthLine(
   p: {
     label: string;
     weeks: readonly [GrowthWeek, ...GrowthWeek[]];
-    /** Drawn where present; nothing is drawn where it is absent. */
-    target?: GrowthTarget;
   }
 ): React.JSX.Element {
-  const rows = p.weeks.map((week): Row => ({ ...week, tip: `${week.name} · ${COUNT.format(week.value)}` }));
+  const rows = p.weeks.map((week): Row => ({ ...week, tip: `${week.name} · ${week.unread ?? COUNT.format(week.value)}` }));
   const last = p.weeks.at(-1);
 
   return (
@@ -73,10 +52,7 @@ export function GrowthLine(
         style={{ width: "100%", height: "100%" }}
       >
         <XAxis dataKey={KEY.name} hide />
-        {/* The target is part of the frame, not an overlay: a reference
-            line above the domain's top would be clipped away, and a goal
-            the chart cannot draw is worse than no goal. */}
-        <YAxis hide domain={[0, (max: number) => Math.max(max, p.target?.value ?? 0, 1)]} />
+        <YAxis hide domain={[0, (max: number) => Math.max(max, 1)]} />
         <Tooltip
           cursor={false}
           isAnimationActive={false}
@@ -97,18 +73,7 @@ export function GrowthLine(
           dot={false}
           activeDot={false}
         />
-        {p.target ? (
-          <ReferenceLine
-            y={p.target.value}
-            stroke={PAINT.goal}
-            strokeWidth={1.5}
-            strokeDasharray={TARGET_DASH}
-            // At the **left** end of the dashed line: the right end is
-            // where the series ends, and its own value label sits there.
-            label={{ value: p.target.label, position: KEY.target, fill: PAINT.goal, className: "num", fontSize: 12 }}
-          />
-        ) : null}
-        {last ? (
+        {last !== undefined && last.unread === undefined ? (
           <ReferenceDot
             x={last.name}
             y={last.value}
