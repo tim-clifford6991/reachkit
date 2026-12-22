@@ -392,7 +392,7 @@ const { copy } = await import("../../src/lib/presentation/copy");
 const { COPY, slotsOf } = await import("../../src/lib/presentation/copy/registry");
 const { escapeHtml } = await import("../mail/escape");
 const { measured, unmeasured } = await import("../../src/lib/measure/measured");
-const { __setVendorTransportForTesting } = await import("../../src/lib/mail/vendor/resend");
+const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
 
 const opportunityDoubles = await import("../opportunities/memory-store");
 const verdictDoubles = await import("../opportunities/verdicts/harness");

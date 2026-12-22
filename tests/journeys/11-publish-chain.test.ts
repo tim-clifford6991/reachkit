@@ -152,7 +152,7 @@ const { GET: sitemapRoute } = await import("../../src/app/(hosted)/sitemap.xml/r
 const { GET: robotsRoute } = await import("../../src/app/(hosted)/robots.txt/route");
 const hostedPage = await import("../../src/app/(hosted)/hosted-page/[[...slug]]/page");
 const articleRoute = await import("../../src/app/(hosted)/hosted-live/[host]/[hour]/[slug]/route");
-const { __setVendorTransportForTesting } = await import("../../src/lib/mail/vendor/resend");
+const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
 const { HOSTED_GONE_STATUS } = await import("../../src/lib/config/constants");
 const { listHash } = await import("../../src/lib/generate/claims/hash");
 

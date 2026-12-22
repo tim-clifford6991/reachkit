@@ -15,7 +15,7 @@ const { hasActiveAccess, setBillingStore } = await import("@/lib/account/billing
 const { setStripe } = await import("@/lib/account/stripe/client");
 const { memoryBillingStore, newMemoryBilling, account, site, storedUser } = await import("./memory-store");
 const { newStripeDouble, paidInvoiceDouble, stripeDouble, subscriptionDouble } = await import("../stripe-double");
-const { __setVendorTransportForTesting } = await import("@/lib/mail/vendor/resend");
+const { __setVendorTransportForTesting } = await import("../../mail/resend-stub");
 
 const DAY = 24 * 60 * 60 * 1000;
 const PAID = new Date("2026-10-01T09:00:00.000Z");

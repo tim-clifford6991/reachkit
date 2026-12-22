@@ -103,7 +103,7 @@ const { setIdentityAuth } = await import("../../src/lib/account/identity/auth");
 const { deadLinkPath, LANDING_QUERY_KEY } = await import("../../src/lib/account/identity/addresses");
 const { setLeadStore } = await import("../../src/lib/mail/leads/store");
 const { advanceSequences, scheduleSequence } = await import("../../src/lib/mail/leads/sequence");
-const { __setVendorTransportForTesting } = await import("../../src/lib/mail/vendor/resend");
+const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
 const { MAIL_KINDS } = await import("../../src/lib/mail/kinds");
 const { SETUP_PATH, APP_PATH, setupRedirectFor } = await import(
   "../../src/app/(account)/setup/gate"

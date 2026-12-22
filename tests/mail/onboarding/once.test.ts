@@ -14,7 +14,7 @@ const { retentionStore, sendCancellation, sendWinback, setRetentionStore } = awa
 const { setStripe } = await import("@/lib/account/stripe/client");
 const { owedMails, sendOwedMail } = await import("@/lib/mail/unsent");
 const { MAIL_MAX_TRIES } = await import("@/lib/config/constants");
-const { __setVendorTransportForTesting } = await import("@/lib/mail/vendor/resend");
+const { __setVendorTransportForTesting } = await import("../resend-stub");
 
 let delivered: string[] = [];
 

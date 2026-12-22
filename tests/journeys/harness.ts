@@ -426,7 +426,7 @@ export interface SentMail {
 
 /** Resend's transport, writing every mail into `inbox`. */
 export async function captureMail<T = SentMail>(inbox: T[]): Promise<void> {
-  const { __setVendorTransportForTesting } = await import("../../src/lib/mail/vendor/resend");
+  const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
   __setVendorTransportForTesting(async (payload: string) => {
     inbox.push(JSON.parse(payload) as T);
     return { status: 200, headers: {}, body: JSON.stringify({ id: `resend-${inbox.length}` }) };
