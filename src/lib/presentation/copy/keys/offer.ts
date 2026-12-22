@@ -215,6 +215,8 @@ export const OFFER_COPY = Object.freeze({
   "mail.note.rival.heading": "AI Links {competitor} More Than You",
   "mail.note.rival.after": "We write for these searches: up to {weekPages} new pages a week.",
   "mail.note.missing.heading": "Your Site Is Missing {n} Pages",
+  "mail.note.missing.body": "Buyers search for these every month. No page of yours answers them.",
+  "mail.note.missing.after": "Start now and we write them, up to {weekPages} a week, and put them live.",
   "mail.note.row.weWrite": "We write it",
   "mail.note.last": "This is our last note. You add one line; we do the rest.",
   // A Checkout from the lead's report was opened or expired and not paid; it names the domain, never who opened it.

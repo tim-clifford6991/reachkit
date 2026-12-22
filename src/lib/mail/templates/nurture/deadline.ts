@@ -29,14 +29,13 @@ export interface DeadlineLetter {
   optOut: OptOutControl;
 }
 
-/** Each mail's lines between its headline and the deadline; the page frame only where a page was written and the mail draws one. */
+/** Each mail's lines between its headline and the deadline; only the opening day's draws the page, where one was written. */
 function bodyOf(mail: DeadlineMail, vars: CopyVars, page: NotePage | null): MailBlock[] {
-  const frame = page === null ? [] : [pageFrame(page)];
   switch (mail) {
     case "open":
-      return [{ block: "paragraph", text: OPEN_BODY, vars }, ...frame];
+      return [{ block: "paragraph", text: OPEN_BODY, vars }, ...(page === null ? [] : [pageFrame(page)])];
     case "three":
-      return [{ block: "paragraph", text: THREE_BODY, vars }, ...frame];
+      return [{ block: "paragraph", text: THREE_BODY, vars }];
     case "last":
       return [
         { block: "paragraph", text: LAST_BODY, vars },
@@ -45,7 +44,7 @@ function bodyOf(mail: DeadlineMail, vars: CopyVars, page: NotePage | null): Mail
   }
 }
 
-/** `left` is the founding places open when sent, `null` where the count was not read; `page` is the lead's free page, `null` where none. */
+/** `left` is the founding places open when sent, `null` where the count was not read; `page` is the lead's free page for the opening day, `null` where none. */
 export function buildDeadline(a: { email: string; domain: string; mail: DeadlineMail; at: Date; left: number | null; page: NotePage | null }): DeadlineLetter {
   const vars = noteVars(a.domain, a.at, WEEK_PLAN.days);
   return {
