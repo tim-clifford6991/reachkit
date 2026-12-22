@@ -330,8 +330,8 @@ Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reach
   It measures on a row of its own under a fresh `WEEK_C` 59¢; the week's row is replaced only when it finishes, so a failed re-run leaves
   the week as it was. The plan recommits from the first unwritten date, and `market_changes` and
   `publication_weeks` are written again. **All test sites share one day**: their
-  spend summed is held to `CAPS.TEST_DAY_C` 1,000¢: a run starts only while its whole budget (`RUN_MAX_C`: 300¢ a pass, 250¢
-  a test write) fits that day, and fits the product's ceiling with one `DRAFT_C` page to spare, so a scheduled morning page is still written; a day at either, or one that cannot be read, is refused `spend_ceiling` before spend. Each re-run writes one
+  spend summed is held to `CAPS.TEST_DAY_C` 1,000¢: a run starts only while its whole budget (`RUN_MAX_C`: 59¢ a re-run, 300¢
+  a first pass, 250¢ a test write) fits that day, and fits the product's ceiling with one `DRAFT_C` page to spare, so a scheduled morning page is still written; a day at either, or one that cannot be read, is refused `spend_ceiling` before spend. Each re-run writes one
   `ops_events` row of kind `weekly_rerun`, code its key, read `{weekStart, scanId, cents, outcome}`.
   Add `early: true` with next Monday's `weekStart` to re-run an early pass.
 - **A test site's page for a date, written now** (temporary). The owner sends `draft/generate/subject`
@@ -640,8 +640,10 @@ conclusion, the prompts that follow the rivals, the topics and their prune, and 
 It costs 0¢ and reaches neither production nor a vendor. It prints the measured searches and why a
 stored one is no longer measured, the rivals with any left out or waiting, the sizings, the cost
 against the stored pass, the checks, the topics and the prompts, and exits 0 when the acceptance
-list holds. The baseline snapshot is `0e5c5228`; `d4bb3740` and `17f5bbff` predate D65's export
-and replay with calls refused.
+list holds. A stored weekly pass runs production's own step after the report (`finishWeekly`): the
+topics and their top-up, the rivals' monthly re-check where it is due, and the health checks. The
+baseline snapshot is `0e5c5228`; `d4bb3740` and `17f5bbff` predate D65's export and replay with
+calls refused.
 
 The pass is read from `scripts/pass/snapshot/<first 8 of the scan id>.json`. To add one, run the
 statement in `scripts/pass/export.sql` through the Supabase connector, read-only, in the checked
@@ -962,6 +964,11 @@ select source, sum(cost_cents) as cents, count(*) as calls
  where created_at >= now() - interval '30 days'
  group by 1 order by 2 desc;
 ```
+
+`scans.cost_cents` and `drafts.cost_cents` are set by the database's triggers: each is the row's
+`carried_cents` plus the sum of its `fetches` rows, a draft's calls counting on the draft and not the
+scan. The figure `store_current_report` is passed is replaced by that sum. `scans.carried_cents` is what the scan a retry started from had spent. `drafts.carried_cents`
+is history: spend from before 2026-10-17 that no ledger row names, and no code writes it.
 
 **Retention.** An own or rendered page read keeps its html 30 days (SPEC §0). Each `account/daily`
 batch in production lists at most 10 due reads (`fetches_html_due`), then reads one payload at a time

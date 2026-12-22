@@ -17,7 +17,6 @@
 // sweep's set at all: §8's gates reach every page short of delivery and no
 // further.
 import { CLAIM_RECHECK_SWEEP_MAX } from "@/lib/config/constants";
-import type { CostContext } from "@/lib/costs";
 import { readFaq } from "@/lib/publish/render/faq";
 import { pageText } from "../rules/text";
 import { generateStore, type DraftRow } from "../store";
@@ -51,10 +50,7 @@ function storedText(draft: DraftRow): string {
   return pageText({ title: text(draft.title), heading: text(meta.heading), description: text(meta.description), markdown: text(draft.body_md), faq: readFaq(meta) });
 }
 
-export async function sweepOutstandingRechecks(
-  c: CostContext,
-  siteId: string
-): Promise<SweepOutcome> {
+export async function sweepOutstandingRechecks(siteId: string): Promise<SweepOutcome> {
   const store = generateStore();
   const site = await store.siteFacts(siteId);
   if (site === null) return { checked: 0, failed: 0, deferred: 0 };

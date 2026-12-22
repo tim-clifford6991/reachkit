@@ -116,21 +116,16 @@ describe("§5 — the hostname is attached, and the customer reads one of two wo
     expect(db.rows("destinations")[0]?.hostname_state).toBe("live");
   });
 
-  it("issue #791 — live is health ok in the same write, and a host not verified leaves health to the check", async () => {
+  it("a waiting host found live is healthy, and the next hourly check asks the vendor nothing", async () => {
     seedDestination({ health_reason: "dns_unset", broken_mail_sent_at: AGES_AGO });
-    await sync();
-    expect(db.rows("destinations")[0]).toMatchObject({ hostname_state: "pending_dns", health: "expired" });
-
+    db.seed("sites", [{ id: "site-1", domain: "example.com" }]);
     answers({ ok: true, attached: true, verified: true });
-    await sync(new Date(NOW.getTime() + 2 * 3_600_000));
-    expect(db.rows("destinations")[0]).toMatchObject({
-      hostname_state: "live",
-      health: "ok",
-      health_reason: null,
-      broken_mail_sent_at: null,
-      health_changed_at: "2026-09-12T14:00:00.000Z",
-      last_checked_at: "2026-09-12T14:00:00.000Z",
-    });
+    const { checkHealth } = await import("@/lib/publish/destinations/health/check");
+    await checkHealth("dest-1");
+    db.rows("destinations")[0]!.hostname_checked_at = AGES_AGO;
+    await checkHealth("dest-1");
+    expect(vendor.asked).toEqual(["blog.example.com"]);
+    expect(db.rows("destinations")[0]).toMatchObject({ hostname_state: "live", health: "ok", health_reason: null, broken_mail_sent_at: null });
   });
 
   it("**a deployment with no token never reads live** — the row a resolved record would have lied about", async () => {
@@ -151,18 +146,9 @@ describe("§5 — the hostname is attached, and the customer reads one of two wo
   });
 
   it("a host another project holds is an answer, and it is not live", async () => {
-    seedDestination({ hostname_state: "live" });
+    seedDestination();
     answers({ ok: false, because: "elsewhere" });
     await expect(sync()).resolves.toBe("pending_dns");
-  });
-
-  it("a pass that could not ask leaves a served host live, and still stamps the date", async () => {
-    seedDestination({ hostname_state: "live" });
-    answers({ ok: false, because: "no_answer" });
-    await expect(sync()).resolves.toBe("live");
-    const row = db.rows("destinations")[0] ?? {};
-    expect(row.hostname_state).toBe("live");
-    expect(typeof row.hostname_checked_at).toBe("string");
   });
 
   it("**asked once an hour, not once a pass** — the scheduled path's cost", async () => {

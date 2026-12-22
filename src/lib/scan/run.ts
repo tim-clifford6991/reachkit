@@ -51,8 +51,6 @@ export interface RunScanArgs {
   category?: string;
   /** The site's stored country and language from setup: every vendor read is made in it. Absent, the pass reads it from the address and home page. */
   locale?: Locale;
-  /** The deep and weekly passes re-check the site's market before seeding and measure the one that stands (needs `siteId`); a founder's category stands. */
-  concludesMarket?: boolean;
   /** The founder's *Measure again now* also asks the tracked buyer prompts, so no founder waits for Monday to see a mention rate. */
   asksTrackedPrompts?: boolean;
   /** "Missing values omit the row, never repeat last week": the start of this pass's period (a weekly pass's site-local Monday).
@@ -61,15 +59,11 @@ export interface RunScanArgs {
   /** Called as each stage is entered: `stages.ts`'s bus is in-process only, so a reader in another process (the onboarding progress screen)
    *  needs this durable write. Awaited, so stages are never reported out of order; a throw would stop the pass, so the caller swallows its own failures. */
   onStage?: (stage: StageName) => void | Promise<void>;
-  /** Called once the report is stored, with a `CostContext` on the pass's own money (`spendOnStoredReport`): §6.3 puts opportunity typing
-   *  inside the pass's budget, so the hook's spend is added to the row's `cost_cents`. After the store, since `opportunities.scan_id` references the row.
-   *  Awaited but never stops the pass: a throw is logged, and zero proposals is legal, never faked. */
-  afterReport?: (a: { report: StoredReport; cost: CostContext }) => Promise<void>;
   /** The report of a pass the vendor refused for credit is stored `failed`, in the one write, so no reader ever sees it measured. */
   failsWhenFundsRefused?: true;
 }
 
-export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status: ScanStatus; fundsRefused?: true; supplyFailed?: true }> {
+export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status: ScanStatus; fundsRefused?: true }> {
   const parameters = passParameters(a.tier, a.first === true);
   // A first pass keeps the stored `deep` label on its row, report and reads, so new rows and stored ones read alike.
   const tier: Tier = a.first === true ? "deep" : a.tier;
@@ -173,7 +167,6 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
           ...(a.onStage === undefined ? {} : { onStage: a.onStage }),
           ...(a.category === undefined ? {} : { category: a.category }),
           ...(storedLocale === null ? {} : { locale: storedLocale }),
-          ...(a.concludesMarket === true ? { concludesMarket: true } : {}),
           ...(a.asksTrackedPrompts === true ? { asksTrackedPrompts: true } : {}),
           ...(a.measuredSince === undefined
             ? {}
@@ -245,20 +238,6 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
     await advanceCorrectionState({ scanId: a.correctionOf, from: correctionBefore, to: correctionState });
   }
 
-  // 7. What the pass measured, turned into supply — the paid
-  //    passes' own step, supplied by their callers rather than decided
-  //    here (this file branches on no tier). A hook that throws does not
-  //    take the report down with it.
-  let supplyFailed = false;
-  if (a.afterReport !== undefined) {
-    try {
-      await spendOnStoredReport({ scanId, tier: a.tier, first: a.first === true, report: composed.report }, a.afterReport);
-    } catch (error) {
-      supplyFailed = true;
-      await reportSupplyFailed({ scanId, ...(a.siteId === undefined ? {} : { siteId: a.siteId }) }, error);
-    }
-  }
-
   logPass({
     scanId,
     tier,
@@ -278,17 +257,17 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
             : "pass_ended",
   });
 
-  // 8. The searches this pass left unread are finished in the background, sent after the report is stored since the job reads it.
+  // 7. The searches this pass left unread are finished in the background, sent after the report is stored since the job reads it.
   if (finishing !== null && stored.status !== "failed") await sendFinishingReads(scanId);
 
-  // 9. A paid pass that found too little market tells the owner at once where its parameters say `immediate`; `digest` waits for Monday.
+  // 8. A paid pass that found too little market tells the owner at once where its parameters say `immediate`; `digest` waits for Monday.
   // Imported at the call; `reportIncident` never throws.
   if (composed.marketTooSmall && a.siteId !== undefined && parameters.marketTooSmallAlert === "immediate") {
     const { reportIncident } = await import("@/lib/mail/ops");
     await reportIncident({ occasion: "market-too-small", scanId, tier });
   }
   // A pass the vendor refused for credit measured nothing it can stand on; its caller decides what that leaves.
-  return { ...stored, ...(spend.fundsRefused ? { fundsRefused: true as const } : {}), ...(supplyFailed ? { supplyFailed: true as const } : {}) };
+  return { ...stored, ...(spend.fundsRefused ? { fundsRefused: true as const } : {}) };
 }
 
 /** A pass whose supply step threw: an error line the runtime errors show, and one ops event the daily check reads. Never throws. */
@@ -317,10 +296,10 @@ async function sendFinishingReads(scanId: string): Promise<void> {
 /** The work a paid pass does with its stored report, on its own money: a context under the tier's cap opening on the row's `cost_cents`.
  *  The onboarding pass calls it as its own step and reads the report back; a row with none opens nothing. */
 export async function spendOnStoredReport(
-  a: { scanId: string; tier: PassTier; first?: boolean; report?: StoredReport },
+  a: { scanId: string; tier: PassTier; first?: boolean },
   body: (a: { report: StoredReport; cost: CostContext }) => Promise<void>
 ): Promise<void> {
-  const report = a.report ?? (await readScanReport(a.scanId));
+  const report = await readScanReport(a.scanId);
   if (report === null) return;
   const { cap, afterC } = passParameters(a.tier, a.first === true);
   await withStoredPassSpend({ scanId: a.scanId, cap, holdBackCents: afterC }, (cost) =>

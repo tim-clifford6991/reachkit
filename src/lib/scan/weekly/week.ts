@@ -28,6 +28,9 @@
 import { TZDate, tz } from "@date-fns/tz";
 import { addDays as addDaysTo, addWeeks, format, getISODay, setHours, startOfWeek, type Day } from "date-fns";
 import { WEEK_START, WEEKLY_DUE_HOUR_LOCAL } from "@/lib/config/constants";
+import { inZone } from "@/lib/config/zone";
+
+export { inZone, localDay } from "@/lib/config/zone";
 
 /** A wall-clock reading in one site's zone. */
 export interface LocalClock {
@@ -72,17 +75,6 @@ export function daysToNextMonday(day: string): number {
   return 8 - getISODay(day, IN_UTC);
 }
 
-/** `instant` as a date in `zone`. Throws on a zone we cannot read rather
- *  than silently falling back to UTC — a site whose zone we cannot read is
- *  not a site we may measure on the wrong day. */
-export function inZone(instant: Date | number, zone: string): TZDate {
-  const local = new TZDate(+instant, zone);
-  if (Number.isNaN(local.getTime())) {
-    throw new Error(`src/lib/scan/weekly/week.ts: could not read time zone "${zone}".`);
-  }
-  return local;
-}
-
 /** Reads `instant` in `zone`. */
 export function localClock(instant: Date, zone: string): LocalClock {
   const local = inZone(instant, zone);
@@ -91,11 +83,6 @@ export function localClock(instant: Date, zone: string): LocalClock {
 
 /** The zone a site's stored `timezone` is read in: a site with none set is read in UTC, here and nowhere else. */
 export const siteZone = (stored: string | null | undefined): string => stored ?? "UTC";
-
-/** The calendar day `at` falls on in `zone`, `YYYY-MM-DD`. */
-export function localDay(at: Date | number, zone: string): string {
-  return format(inZone(at, zone), "yyyy-MM-dd");
-}
 
 /** The local midnight a site's week begins at. */
 function weekStartOf(a: SiteZone): TZDate {

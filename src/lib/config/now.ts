@@ -33,7 +33,7 @@
 // No caching: the value is read on every call, so a test can change it
 // without a module reset, and the cost is one `process.env` lookup and one
 // date parse against reads that touch a database.
-import { localDay } from "@/lib/scan/weekly/week";
+import { localDay } from "./zone";
 
 /** The binding, named once. */
 export const FIXED_NOW_BINDING = "RK_FIXED_NOW";

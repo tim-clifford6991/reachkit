@@ -7,7 +7,7 @@ import { readRecordedFact, type RecordedFact } from "@/lib/generate/fact";
 import { madeCounts, type MadeCounts } from "../../render/made-counts";
 import { readFaq, type FaqEntry } from "../../render/faq";
 import { publishDb } from "../../db";
-import { hostedHostFor, readLiveDestinations } from "../store";
+import { hostedHostIn, readLiveDestinations } from "../store";
 import { liveUrlOnHost } from "./address";
 import { addressOf, REPLACED, slugOf as addressSlug, type AddressRow, type HostedAddress } from "./moved";
 import { ADDRESS_COLUMNS, toAddressRow, type AddressJoin } from "./answer";
@@ -415,22 +415,24 @@ export async function movedSlugsForSite(siteId: string): Promise<ReadonlyMap<str
 }
 
 /** The draft's site and its host, since `deliver` is handed neither. No host is `null`: a destination with no hostname has
- *  no address, and delivery fails with a reason rather than composing one. */
+ *  no address, and delivery fails with a reason rather than composing one. A failed read throws, which `publish()` retries: the
+ *  customer's connection is not what failed. */
 export async function siteForDraft(draftId: string): Promise<Pick<HostedSite, "siteId" | "host"> | null> {
   const { data, error } = await publishDb().from<{ site_id: string }>("drafts").select("site_id").eq("id", draftId).single();
   if (error !== null || data === null) return null;
-  const host = await hostedHostFor(data.site_id);
+  const destinations = await readLiveDestinations(data.site_id);
+  if (destinations.error !== null) throw new Error(`siteForDraft(${draftId}): ${destinations.error.message}`);
+  const host = hostedHostIn(destinations.data);
   return host === null ? null : { siteId: data.site_id, host: host.hostname };
 }
 
 /** The host and live slugs a hosted destination could update; `null` where the site has no destination. A failed read, or
  *  no host, offers no page, never a guess, as an update is offered only where deliverable. */
 export async function hostedOwnPagesOfSite(siteId: string): Promise<HostedOwnPages | null> {
-  const host = (await hostedHostFor(siteId))?.hostname;
-  if (host === undefined) {
-    const { data, error } = await readLiveDestinations(siteId);
-    return error === null && data?.length === 0 ? null : { host: "", slugs: [] };
-  }
+  const { data, error } = await readLiveDestinations(siteId);
+  if (error === null && data?.length === 0) return null;
+  const host = hostedHostIn(data)?.hostname;
+  if (host === undefined) return { host: "", slugs: [] };
   return { host, slugs: (await livePagesForSite(siteId, host)).map((page) => page.slug) };
 }
 

@@ -58,20 +58,27 @@ export const readLiveDestinations = cache(async (siteId: string): Promise<QueryR
 /** Where a site's hosted pages are served: the one reader of its host, with the domain list's last word and no vendor
  *  call. It is here, not in `hosted/hostname.ts`, so the edge's graph avoids the vendor seam. `null` with no hosted host:
  *  such a site has no address. Never checked reads `pending_dns`. */
-export async function hostedHostFor(
-  siteId: string
-): Promise<{ id: string; hostname: string; state: "pending_dns" | "live"; ok: boolean; reason: HealthReason | null; checkedAt: Date | null; since: Date | null } | null> {
-  const { data } = await readLiveDestinations(siteId);
-  const row = data?.find((one) => one.kind === "hosted");
+export async function hostedHostFor(siteId: string): Promise<HostedHost | null> {
+  return hostedHostIn((await readLiveDestinations(siteId)).data);
+}
+
+interface HostedHost { id: string; hostname: string; state: "pending_dns" | "live"; ok: boolean; reason: HealthReason | null; checkedAt: Date | null; since: Date | null }
+
+/** `hostedHostFor` over rows already read, for a caller that must tell a failed read from no host. Pure. */
+export function hostedHostIn(rows: readonly LiveDestination[] | null): HostedHost | null {
+  const row = rows?.find((one) => one.kind === "hosted");
   const hostname = row?.hostname?.trim().toLowerCase() ?? "";
   if (row === undefined || hostname === "") return null;
+  const asked = dateOrNull(row.hostname_checked_at);
+  // The vendor is not asked about a live host, so its hourly check is the later date.
+  const checked = row.hostname_state === "live" ? dateOrNull(row.last_checked_at) : null;
   return {
     id: row.id,
     hostname,
     state: row.hostname_state ?? "pending_dns",
     ok: row.health === "ok",
     reason: row.health_reason,
-    checkedAt: dateOrNull(row.hostname_checked_at),
+    checkedAt: checked !== null && (asked === null || checked > asked) ? checked : asked,
     since: dateOrNull(row.created_at),
   };
 }
@@ -86,6 +93,12 @@ export function dateOrNull(at: string | null | undefined): Date | null {
 export async function liveDestinations(siteId: string): Promise<DestinationRecord[]> {
   const { data, error } = await readLiveDestinations(siteId);
   return error !== null || data === null ? [] : data;
+}
+
+/** Whether an address still has to be connected, so no page can be served at it: the one answer for the daily loop, the
+ *  app and the breakage mail. No host at all is not connected either. */
+export function addressWaiting(row: Pick<DestinationRecord, "hostname" | "hostname_state">): boolean {
+  return row.hostname === null || row.hostname_state !== "live";
 }
 
 /** Records a check. `health_changed_at` moves only on a change, since the breakage mail's 24 hours count from it;

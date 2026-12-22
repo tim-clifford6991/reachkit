@@ -7,9 +7,8 @@ import type { DestinationRecord } from "../store";
 
 export { checkHealth } from "./check";
 export type { HealthCheck } from "./check";
-export { breakageMailDue, retryBreakageMail, sendBreakageMail } from "./breakage-mail";
+export { retryBreakageMail, sendBreakageMail } from "./breakage-mail";
 export { destinationsDueHealth } from "./due";
-export type { BreakageMail } from "./breakage-mail";
 
 /** The destination as a surface sees it, from its stored check. */
 export async function storedHealthView(row: DestinationRecord): Promise<DestinationView> {
