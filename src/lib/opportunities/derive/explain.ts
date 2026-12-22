@@ -1,6 +1,7 @@
 // SPEC §7 *Why this page*: the handles and values stored at creation that fill the day panel's copy keys. Nothing is
 // recomputed, so the panel says why the page was chosen then, not what the market looks like now.
-import { opportunityStore, readOpportunity } from "../store";
+import { readOpportunity } from "../row";
+import { opportunityStore } from "../store";
 import type { Acceptance, BusinessFit, Evidence, Family, Opportunity, OpportunityType, PlanReason, Winnability } from "../types";
 
 export interface Choice {

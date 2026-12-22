@@ -2,7 +2,7 @@
 // rivals left sources out reads as having no rival when it names a source.
 import "../generate/env";
 import { describe, expect, it } from "vitest";
-import { readOpportunity } from "@/lib/opportunities/store";
+import { readOpportunity } from "@/lib/opportunities/row";
 import { AT, storedWriteRow } from "./stored-write-row";
 
 function rivalOf(domain: string): unknown {

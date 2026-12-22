@@ -1,5 +1,5 @@
 // A Write row as stored before rivals left sources out, naming `rivalDomain`.
-import type { OpportunityRow } from "@/lib/opportunities/store";
+import type { OpportunityRow } from "@/lib/opportunities/row";
 
 export const AT = "2026-10-20T09:00:00.000Z";
 

@@ -10,8 +10,8 @@
 // An application-side "does this already exist?" read would be a second
 // statement of the same predicate, and would race against a concurrent
 // derivation besides.
-import type { OpportunityInsert } from "../store";
-import { opportunityStore, readOpportunity } from "../store";
+import { readOpportunity, type OpportunityInsert } from "../row";
+import { opportunityStore } from "../store";
 import { pageTypeOf } from "../page-type";
 import type { Opportunity } from "../types";
 import type { ClusteredCandidate } from "../cluster";
