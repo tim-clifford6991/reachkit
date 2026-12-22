@@ -9,6 +9,7 @@ import { issueRows } from "../../blocks/site-issues";
 import type { CopyVars, ListRow, MailBlock } from "../../blocks/types";
 
 const SUBJECT = "mail.report.subject" satisfies CopyKey;
+const SUBJECT_SCORED = "mail.report.subject.scored" satisfies CopyKey;
 const SUBJECT_UNMEASURED = "mail.report.subject.unmeasured" satisfies CopyKey;
 const PREHEADER = "mail.report.preheader" satisfies CopyKey;
 const PREHEADER_PAGE = "mail.report.preheader.page" satisfies CopyKey;
@@ -76,8 +77,8 @@ export function buildReport(a: {
   // One line is both the preview and the body's opening: the count, or that the report is ready where nothing was counted.
   const opening: { text: CopyKey; vars: CopyVars } = google === null ? { text: INTRO, vars: { domain } } : { text: GOOGLE, vars: { top10: google.n, searches: google.of } };
   return {
-    subject: scored === null ? SUBJECT_UNMEASURED : SUBJECT,
-    subjectVars: { domain, ...scored },
+    subject: rival !== null ? SUBJECT : scored === null ? SUBJECT_UNMEASURED : SUBJECT_SCORED,
+    subjectVars: rival !== null ? { domain, competitor: rival.domain } : { domain, ...scored },
     preheader: google === null ? INTRO : freeSearch === null ? PREHEADER : PREHEADER_PAGE,
     preheaderVars: opening.vars,
     reason: REASON,
