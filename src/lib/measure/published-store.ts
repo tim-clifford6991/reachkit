@@ -44,7 +44,7 @@ export async function readPublishedPages(siteId: string, at: Date = new Date()):
       url: row.live_url,
       publishedAt,
       ...(typeof row.draft_id === "string" ? { draftId: row.draft_id } : {}),
-      ...(ladder === undefined ? {} : { ladder: ladder.ladder, reading: ladder.reading, wordpress: ladder.wordpress }),
+      ...(ladder === undefined ? {} : { ladder: ladder.ladder, reading: ladder.reading }),
     });
   }
   return pages;

@@ -85,7 +85,7 @@ describe("REQ-076 c11 — the first notice falls due the instant access ends", (
     // Nothing to lose, no day to be told, nothing for the stop to stop.
     state.sites.push(
       site({
-        id: "wordpress-only",
+        id: "no-hosted",
         user_id: "u1",
         owner_paid_through: days(-1).toISOString(),
         hasHostedPages: false,

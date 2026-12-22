@@ -10,7 +10,7 @@
 // **Why this file exists.** Nothing has ever been published. Journeys 05
 // and 08 walk a week and journey 09 walks setup → publish → sitemap, but
 // the *live page itself* has never been part of the chain in any of them:
-// 05 publishes to WordPress, 08's "live page" is an HTML string the suite
+// 05 stops at the delivery, 08's "live page" is an HTML string the suite
 // writes by hand, and 09 stops at the sitemap. So the one step the customer
 // pays for — a page rendered by the hosted edge, at their address, that the
 // check then reads back — was proved nowhere. Here the bytes the check
@@ -57,9 +57,7 @@ const COLUMN_DEFAULTS: Readonly<Record<string, () => Row>> = {
     unpublish_outcome: null,
     published_at: null,
     live_url: null,
-    remote_id: null,
     failure_reason: null,
-    seo_written: null,
     verify: null,
     acceptance: null,
     verify_due_at: null,
@@ -442,7 +440,6 @@ describe("the publish chain, end to end (issue 888)", () => {
         draft_id: DRAFT_ID,
         destination: "hosted",
         delivery_state: "delivered",
-        made_live_by_us: true,
         live_url: `https://${FIRST_HOST}/${SLUG}`,
       });
 

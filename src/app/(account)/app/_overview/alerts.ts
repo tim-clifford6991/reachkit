@@ -156,12 +156,12 @@ function actionable(
 }
 
 /** The stored section's issues that wait on the customer: ran, counted at
- *  least one, theirs to fix, and stated with a fix and what it applies to.
+ *  least one, theirs to fix by `DOER_OF` (an older report stores an older doer), and stated with a fix and what it applies to.
  *  A projection — nothing is re-checked. */
 export function waitingIssues(section: SiteIssuesSection | null, at: { measuredAt: Date }): readonly WaitingIssue[] {
   const out: WaitingIssue[] = [];
   for (const issue of section?.issues ?? []) {
-    if (!issue.ran || issue.count === 0 || issue.doer !== "free_fix") continue;
+    if (!issue.ran || issue.count === 0 || DOER_OF[issue.check] !== "free_fix") continue;
     if (issue.severity === "nothing_to_fix") continue;
     const act = actionable(issue);
     if (act === null) continue;
@@ -257,13 +257,9 @@ export function readAlerts(
       item.kind === "pending_veto" && left === undefined
         ? PENDING_NO_WINDOW_KEY
         : (needsYouLine(cause) ?? copyKeys.lineKey);
-    // The control: reconnecting is for a page waiting on delivery. Every
-    // other cause is read and acted on where the page is — which is where
-    // the alert already points.
-    const actionKey =
-      item.kind === "needs_you" && !waitsOnDestination(cause)
-        ? NEEDS_YOU_READ_ACTION_KEY
-        : copyKeys.actionKey;
+    // A page waiting on delivery is fixed in Settings › Pages; every other cause is acted on where the page is.
+    const inSettings = item.kind === "needs_you" && waitsOnDestination(cause);
+    const actionKey = item.kind === "needs_you" && !inSettings ? NEEDS_YOU_READ_ACTION_KEY : copyKeys.actionKey;
     return {
       kind: item.kind,
       key: copyKeys.key,
@@ -271,7 +267,7 @@ export function readAlerts(
       lineKey,
       vars: { title: item.title },
       ...(left === undefined ? {} : { timeLeft: left }),
-      href: item.href,
+      href: inSettings ? "/app/settings/pages#publishing" : item.href,
     };
   });
 

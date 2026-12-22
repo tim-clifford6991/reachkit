@@ -195,19 +195,6 @@ describe('REQ-026 c11 and REQ-028 c4 — "with no competitors selected ... then 
     expect(result.ok).toBe(true);
     expect(recorder.enqueued).toEqual([SITE]);
   });
-
-  it("WordPress deferred completes, and the connectLater fact reaches the writer", async () => {
-    const { store, recorder } = storeOf();
-    const result = await completeSetup(store, {
-      userId: USER,
-      submission: { ...SUBMISSION, destination: { kind: "wordpress", connectLater: true } },
-    });
-    expect(result.ok).toBe(true);
-    expect(recorder.committed[0]?.submission.destination).toEqual({
-      kind: "wordpress",
-      connectLater: true,
-    });
-  });
 });
 
 describe("the completion is committed before the pass is enqueued", () => {

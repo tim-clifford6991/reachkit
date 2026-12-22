@@ -351,11 +351,10 @@ export interface DraftView extends Required<Standing> {
 export interface LiveFacts {
   since: Date;
   url: string;
-  wordpress: boolean;
   reading: PageReading | null;
   label: Label | null;
   /** Its own 28-day visits (`null` where unread, never 0). */
-  visits: Visits | "wordpress" | null;
+  visits: Visits | null;
   /** What *Edit this page* does (R19): opens the editor on this version, or
    *  opens the version of this address already waiting; `null` draws no
    *  button (a version being written or going out). */

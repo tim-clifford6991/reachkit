@@ -70,9 +70,7 @@ export interface HostingRow {
   readonly owner_paid_through: string;
   /** Whether this site has a hosted destination — the `destinations` row of
    *  kind `hosted` (§10). Everything in this module about the end of
-   *  hosting is about sites that have one: a customer publishing only to
-   *  their own WordPress has no hosted page to lose, no day to be told and
-   *  nothing for the stop to stop. */
+   *  hosting is about sites that have one. */
   readonly hasHostedPages: boolean;
 }
 

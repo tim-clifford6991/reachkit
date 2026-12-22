@@ -69,7 +69,7 @@ function firstPageOf(questions: PassRow["questions"], serps: PassRow["serps"], d
   return [...out.values()].some((on) => on !== null) ? out : null;
 }
 
-export async function readTileRows(a: { siteId: string; domain: string; week: string }): Promise<{ passes: TilePass[]; pages: TilePage[]; gsc: GoogleConsole | null; hosted: boolean }> {
+export async function readTileRows(a: { siteId: string; domain: string; week: string }): Promise<{ passes: TilePass[]; pages: TilePage[]; gsc: GoogleConsole | null }> {
   const since = new Date(Date.parse(`${a.week}T12:00:00Z`) - (TILE_WEEKS + AI_WINDOW_WEEKS) * 7 * 86_400_000).toISOString().slice(0, 10);
   const [passes, pages, live] = await Promise.all([
     readPasses(a.siteId, a.week, since),
@@ -78,8 +78,7 @@ export async function readTileRows(a: { siteId: string; domain: string; week: st
   ]);
   if (pages.error !== null || pages.data === null) throw new Error(`tiles: could not read the pages: ${pages.error?.message}`);
   if (live.error !== null || live.data === null) throw new Error(`tiles: could not read the destination: ${live.error?.message}`);
-  const hosted = live.data.find((row) => row.kind === "hosted");
-  const google = hosted?.search_verification?.google;
+  const google = live.data[0]?.search_verification?.google;
   const sitemapAt = google?.sitemapAt;
   return {
     passes: passes.map((row) => ({
@@ -109,7 +108,5 @@ export async function readTileRows(a: { siteId: string; domain: string; week: st
       onGoogle: onGoogleSince(readingOf(row.search_reading)),
     })),
     gsc: google === undefined ? null : { sitemapAt: typeof sitemapAt === "string" ? sitemapAt : null },
-    // No hosted destination: the pages are on WordPress, whose visits no request of ours sees.
-    hosted: hosted !== undefined,
   };
 }

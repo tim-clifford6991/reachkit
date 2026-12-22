@@ -219,7 +219,7 @@ async function readOwnPages(siteId: string): Promise<ReadonlyMap<string, AnswerP
   // address that page answers at **now**. A hosted page follows its site's
   // host (SPEC §7, 2026-09-18) and the stored address is where it was put,
   // which after a host move is a link that 404s. The host is read once for
-  // the site; a WordPress page keeps its own address.
+  // the site.
   const { hostedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
   const addressNow = await hostedAddressesNow(siteId);
   for (const row of data) {

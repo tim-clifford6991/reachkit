@@ -57,8 +57,6 @@ export function reasonWords(tile: Tile, d: TileDays | null, f: TileFormat): Said
       return tile.key === "pages" && d?.goLive != null ? { text: "overview.tile.pages.none.change", vars: { day: f.day(d.goLive) } } : { text: NONE_OF[tile.key] };
     case "unread":
       return { text: "overview.tile.change.unread", vars: { what: copy(TILE_UNREAD[tile.key]) } };
-    case "wordpress":
-      return { text: tile.key === "ai" ? "overview.tile.ai.wordpress" : "overview.tile.visits.wordpress" };
     default:
       return null;
   }

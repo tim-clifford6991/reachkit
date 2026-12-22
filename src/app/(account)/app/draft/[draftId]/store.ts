@@ -535,8 +535,8 @@ export async function readDraftRow(a: {
 /** The newest publication of this draft that went live, with its weekly reading and counted visits, or `null`. */
 async function liveOfDraft(client: MinimalClient, siteId: string, draftId: string, url: string, at: Date): Promise<LiveFacts | null> {
   const { data, error } = await client
-    .from<{ id: string; published_at: string | null; destination: string; search_reading: unknown }>("publications")
-    .select("id, published_at, destination, search_reading")
+    .from<{ id: string; published_at: string | null; search_reading: unknown }>("publications")
+    .select("id, published_at, search_reading")
     .eq("draft_id", draftId).eq("site_id", siteId);
   if (error !== null || data === null) return null;
   const row = data.filter((each) => each.published_at !== null).sort((x, y) => y.published_at!.localeCompare(x.published_at!))[0];
@@ -545,10 +545,10 @@ async function liveOfDraft(client: MinimalClient, siteId: string, draftId: strin
   const since = new Date(row.published_at!);
   const label = reading === null ? null : verdict(reading, at);
   const [visits, edit] = await Promise.all([
-    row.destination === "wordpress" ? ("wordpress" as const) : readVisits({ siteId, now: at, firstLive: since, publicationId: row.id }).catch(spare(null)),
+    readVisits({ siteId, now: at, firstLive: since, publicationId: row.id }).catch(spare(null)),
     liveEditOf(siteId, draftId),
   ]);
-  return { since, url, wordpress: row.destination === "wordpress", reading, label, visits, edit };
+  return { since, url, reading, label, visits, edit };
 }
 
 /** A read that fails draws no *Edit this page* rather than failing the screen. */

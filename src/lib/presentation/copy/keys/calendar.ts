@@ -132,15 +132,7 @@ export const CALENDAR_COPY = Object.freeze({
   // word above, which asks for a judgement; every other stage says plainly
   // what the way in opens. Drafted under issue 759's ruling.
   "calendar.action.read-page": "Read the Page as Written",
-  // The approved S15 names the destination the control reconnects: a page
-  // that stalled because WordPress refused the connection is reconnected to
-  // WordPress, and "Reconnect" alone left the customer to guess which of
-  // their settings it meant (ruling 11a, issue #354).
-  "calendar.action.reconnect": "Reconnect WordPress",
-  // Issue 880: a destination that carries no credential has nothing to
-  // reconnect, so a page waiting on it opens where the founder fixes it
-  // instead — and the WordPress sentence above is never shown to a hosted
-  // site. Drafted under issue 759's ruling.
+  // A page waiting on delivery opens where the customer fixes it.
   "calendar.action.check-destination": "Open Settings › Pages",
   "calendar.action.skip": "Stop This Page",
   // SPEC §7 (2026-09-20, #908, issue #914) — "Screens and mail say *Stop
@@ -209,7 +201,6 @@ export const CALENDAR_COPY = Object.freeze({
   // shipped under the owner ruling of 2026-09-16 (#759).
   "calendar.empty.customer-change-holds-pages.publishing-off": "Publishing is paused, so this page is waiting. It goes live once you turn publishing on in Settings.",
   "calendar.empty.customer-change-holds-pages.destination-pending-dns": "This page is ready. It goes live once your website is connected.",
-  "calendar.empty.customer-change-holds-pages.destination-pending-connect": "This page is ready. It goes live once you connect your WordPress in Settings › Pages.",
   "calendar.empty.customer-change-holds-pages.destination-disconnected": "This page is ready. It goes live once you reconnect your website in Settings.",
   "calendar.empty.page-held": "We stopped our own work, so this page waited. It goes live, in turn, once we start again.",
   // The day panel's whole account of an exhausted supply — S15's `empty`
@@ -339,11 +330,11 @@ export const CALENDAR_COPY = Object.freeze({
 
   // The panel's two section heads, and the one control that closes it.
 
-  // 2026-09-06, issue #50 (REQ-043 c12). The three grounds on which the
+  // 2026-09-06, issue #50 (REQ-043 c12). The two grounds on which the
   // day panel says a way through leads nowhere **in place of** offering
-  // it. Three keys, three sentences, all the owner's.
+  // it. Two keys, two sentences, all the owner's.
   //
-  // There is no fourth ground, and in particular **there is no ground for
+  // There is no third ground, and in particular **there is no ground for
   // "the check could not be confirmed"**: that outcome's whole content is
   // that ReachKit does not know, and refusing a way on it would take a
   // page the record says nothing against and tell the customer the way
@@ -351,7 +342,6 @@ export const CALENDAR_COPY = Object.freeze({
   // where the page was put, never that it is there now.
   "waythrough.unpublished-by-us": "This page was taken down through ReachKit, so its address isn’t offered.",
   "waythrough.page-not-found": "We found no page at its address when we checked, so there’s nothing to open.",
-  "waythrough.no-admin-address": "No address inside your WordPress could be formed for this post.",
 
   // Board Plan: the head, the four numbers, the week card, how the week was
   // chosen, the day states and the live pages. Drafted (#759).

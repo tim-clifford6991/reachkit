@@ -53,7 +53,7 @@ const lower = (text: string): string => collapse(text).toLowerCase();
 // ── One title case across the site ──────────────────────────────────────
 
 /** A word that is capitalised because of what it is, not where it stands:
- *  an acronym (`SEO`), a camel-cased name (`ChatGPT`, `WordPress`), a word
+ *  an acronym (`SEO`), a camel-cased name (`ChatGPT`, `YouTube`), a word
  *  with a digit (`GA4`). */
 function ownsItsCapital(word: string): boolean {
   const letters = word.replace(/[^\p{L}\d]/gu, "");
