@@ -39,7 +39,7 @@ export interface RunScanArgs {
   /** A site's first weekly pass (`passParameters` names its differences): setup's, and each *Measure again*. */
   first?: boolean;
   /** The row this pass writes to, where the caller claimed one: the weekly `(site_id, week_start)` row is the once-a-week guarantee,
-   *  so the report goes into it rather than a second row. Absent, a paid pass generates its own id. */
+   *  so the report goes into it rather than a second row. A free pass always names its row. Absent, a paid pass generates its own id. */
   scanId?: string;
   /** A market correction re-measures inside the scan it corrects: same
    *  spend ceiling, no second allowance consumed. */
@@ -90,8 +90,8 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
   // A correction never went through admission, so there is no claimed row to adopt: the correction seam claims it.
   if (parameters.adoptsClaim && a.correctionOf === undefined && a.retryOf === undefined) {
     const claimed = await adoptClaimedRow({
-      domain,
       tier,
+      ...(a.scanId === undefined ? {} : { scanId: a.scanId }),
       ...(a.siteId === undefined ? {} : { siteId: a.siteId }),
     });
     if (claimed === null) {
