@@ -9,6 +9,7 @@
 // route, rather than being silently skipped (rule 5.5).
 import { readdirSync } from "node:fs";
 import path from "node:path";
+import { LIVE_DRAFTS } from "./seed-rows";
 
 export interface EnumeratedRoute {
   /** The URL path, route groups stripped and every dynamic segment filled. */
@@ -60,14 +61,14 @@ export const SEGMENT_FIXTURES: Readonly<Record<string, string>> = {
   "[[...slug]]": "best-onboarding-tools",
   /**
    * The draft view's address (issue #17, `BUILD.md` §4.6). The value is the
-   * one draft the fixture holds in `in_review` — the stage §4.6 gives this
+   * live account's one draft in `in_review` — the stage §4.6 gives this
    * view a way in from, and the densest arm it can render: the whole body,
    * the grounded block with its source line, the claim badge, all three
    * controls and the do-nothing box. The other arms (an edited draft, a
    * dropped highlight, a not-found id) are strictly less content in the
    * same boxes.
    */
-  "[draftId]": "draft-2026-09-15",
+  "[draftId]": LIVE_DRAFTS[0]!.id,
   /**
    * Issue 1458: one comparison, one teardown and the answer page. Each is
    * the longest of its kind's shapes: a full table, four sections, a FAQ.
@@ -220,7 +221,7 @@ export const ROUTE_REFERENCE: Readonly<Record<string, `S${number}`>> = {
   /** REFERENCE: S14 — Calendar, panel states S15 (§S14, §S15; REQ-043, REQ-044) */
   "/app/calendar": "S14",
   /** REFERENCE: S16 — Draft, edit is S17 (§S16, §S17; REQ-045, REQ-093) */
-  "/app/draft/draft-2026-09-15": "S16",
+  [`/app/draft/${LIVE_DRAFTS[0]!.id}`]: "S16",
   /** REFERENCE: S18 — Settings (§S18; REQ-070…079) */
   "/app/settings": "S18",
   /**
@@ -244,8 +245,8 @@ export const ROUTE_REFERENCE: Readonly<Record<string, `S${number}`>> = {
    * REFERENCE: S18 — Settings, the nearest approved screen (issue 1550).
    *
    * Technical issues is newer than the approved set: inside the shell, a
-   * card per check with its fix line and its pages. The reserved account's
-   * fixture holds a page address longer than a phone is wide.
+   * card per check with its fix line and its pages. The sweep's account
+   * holds a page address longer than a phone is wide.
    */
   "/app/issues": "S18",
   /** REFERENCE: S18 — Settings, the nearest approved screen: the owner's review, cards of rows; the sweep's account is an owner in CI. */
@@ -273,9 +274,7 @@ export const HOSTED_PAGE_FILE = "src/app/(hosted)/hosted-page/[[...slug]]/page.t
  * naming the `Host` header the suite sends when rendering it.
  *
  * **This map is the route's 404 arm, deliberately** (issue #418). Its host
- * is the reserved account's domain, and that account publishes nothing —
- * so the host resolves to a real site, the site has no page at this
- * address, and the route answers `(hosted)/hosted-page/not-found.tsx`. That is a real
+ * is one nothing was published to, so the route answers `(hosted)/hosted-page/not-found.tsx`. That is a real
  * surface of this product and the layout law applies to it exactly as to
  * any other, so it is swept like any other (against S8, which is the
  * screen it actually draws).

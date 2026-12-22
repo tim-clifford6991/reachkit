@@ -6,9 +6,7 @@
 // there is none."
 //
 // `assembleShell` is pure: facts in, model out. The reading of those facts
-// is `provider.ts`'s, and today it reads a fixture (issue #9 builds the
-// shell on fixture data; the queries arrive with §11's weekly measurement
-// (#41) and §9's publishing (#45)). Keeping the assembly pure is what lets
+// is `provider.ts`'s. Keeping the assembly pure is what lets
 // every REQ-040 criterion be decided by a test with no database at all.
 import type { WorkStop } from "@/lib/presentation/stopped";
 import type { LastPass } from "@/lib/scan/deep/pass-end";
@@ -97,8 +95,7 @@ export interface ShellModel {
   stopped: WorkStop | null;
 }
 
-/** Everything the shell reads, before it is a model. One shape, so a
- *  fixture and a future query answer the same question. */
+/** Everything the shell reads, before it is a model. */
 export interface ShellFacts {
   domain: string;
   hasLogo: boolean;

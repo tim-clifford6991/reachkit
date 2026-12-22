@@ -4,8 +4,7 @@
 // whole frame; a page calls only the readers below for the facts it draws,
 // because on a soft navigation the layout's cached result is not there and
 // the frame's every read would run again. Behind both: the signed-in
-// account's own rows (`store.ts`), or the fixture (`fixture.ts`) for the
-// reserved fixture account and nothing else.
+// account's own rows (`store.ts`).
 //
 // **Which account.** The session's, through `_session/account.ts` (issue
 // #169). A request with no session never reaches the store: `readShell`
@@ -15,21 +14,8 @@
 // goes to `/setup` rather than being drawn with facts it has not stated
 // yet.
 //
-// **The fixture answers for the reserved fixture account and nothing
-// else.** `example.com` is IANA-reserved and can never be a customer's
-// domain (DECISIONS 2026-09-06: "`*.example.com` fixtures answer only for
-// reserved names"), so "a real site never reaches the fixture" is a fact
-// about the name rather than a flag someone has to remember to unset. The
-// two are different branches of one `if`, and the branch a customer takes
-// reads rows or reads nothing.
-//
-// **`./store` is reached through `await import`, and that is not style.**
-// It resolves `@/lib/db`, which parses the deployment's own bindings at
-// module load. The reserved fixture account's shell reaches no database at
-// all, and a static import would make rendering it — in the layout
-// conformance build, the presentation sweeps and `next build`'s own
-// page-data collection — depend on bindings it never uses. The same reason
-// `calendar/provider.ts` and `settings/provider.ts` defer theirs.
+// **`./store` is reached through `await import`**: it resolves `@/lib/db`,
+// which parses the deployment's own bindings at module load.
 //
 // `React.cache` is what makes it one read per request even though the
 // layout, the sidebar and the tab bar each ask: the layout asks once and
@@ -37,60 +23,55 @@
 // same object rather than a second query.
 import { cache } from "react";
 import type { LastPass } from "@/lib/scan/deep/pass-end";
-import { isReservedFixtureAccount, requireSetUpAccount } from "../_session/account";
+import { requireSetUpAccount } from "../_session/account";
 import { assembleShell, publishNextOf, type PublishNext, type ShellModel, type WaitingPage } from "./model";
 import { weeksMeasured, type WeekCount } from "./weeks";
-import { FIXTURE_SHELL_FACTS } from "./fixture";
 import type { ShellSite } from "./store";
 
 type Store = typeof import("./store");
 
 /** One object per request, so every store reader's own `cache()` finds the same key. */
-const shellSite = cache(async function shellSite(): Promise<ShellSite | null> {
+const shellSite = cache(async function shellSite(): Promise<ShellSite> {
   const account = await requireSetUpAccount();
-  if (isReservedFixtureAccount(account)) return null;
   const { siteId, domain, timeZone, mode, createdAt } = account;
   return { siteId, domain, timeZone, mode, createdAt };
 });
 
-/** One frame fact: the fixture's for the reserved fixture account, else only the store reads it needs. */
-async function fact<T>(fixture: (shell: ShellModel) => T, read: (store: Store, site: ShellSite) => T | Promise<T>): Promise<T> {
+/** One frame fact, from only the store reads it needs. */
+async function fact<T>(read: (store: Store, site: ShellSite) => T | Promise<T>): Promise<T> {
   const site = await shellSite();
-  return site === null ? fixture(assembleShell(FIXTURE_SHELL_FACTS)) : read(await import("./store"), site);
+  return read(await import("./store"), site);
 }
 
 export const readShell = cache(function readShell(): Promise<ShellModel> {
-  return fact((shell) => shell, async (store, site) => assembleShell(await store.readShellFacts(site)));
+  return fact(async (store, site) => assembleShell(await store.readShellFacts(site)));
 });
 
-export const readZone = cache(() => fact((shell) => shell.timeZone, (_, site) => site.timeZone));
+export const readZone = cache(() => fact((_, site) => site.timeZone));
 
-export const readNextDueOn = cache(() => fact((shell): Date => shell.nextDueOn, (store, site) => store.readDueOn(site)));
+export const readNextDueOn = cache(() => fact((store, site) => store.readDueOn(site)));
 
 export const readWeeks = cache(() =>
-  fact(
-    (shell): WeekCount => shell.weeks,
-    async (store, site) => {
-      const [weeks, firstDueOn] = await Promise.all([store.readMeasuredWeeks(site), store.readDueOn(site)]);
-      return weeksMeasured({ domain: site.domain, weeks, firstDueOn });
-    }
-  )
+  fact(async (store, site): Promise<WeekCount> => {
+    const [weeks, firstDueOn] = await Promise.all([store.readMeasuredWeeks(site), store.readDueOn(site)]);
+    return weeksMeasured({ domain: site.domain, weeks, firstDueOn });
+  })
 );
 
-export const readLastPass = cache(() => fact((shell): LastPass | null => shell.pass, (store, site) => store.readPass(site)));
+export const readLastPass = cache(() => fact((store, site): Promise<LastPass | null> => store.readPass(site)));
 
 export const readPublishNext = cache(() =>
-  fact((): PublishNext => publishNextOf(FIXTURE_SHELL_FACTS), async (store, site) => publishNextOf(await store.readPublish(site)))
+  fact(async (store, site): Promise<PublishNext> => publishNextOf(await store.readPublish(site)))
 );
 
 /** What a page in flight is timed by: the page waiting on the customer, else the next publish. */
 export const readInFlight = cache(async () => {
   const [review, publishing, timeZone] = await Promise.all([
-    fact((shell): WaitingPage | null => shell.review, (store, site) => store.readReview(site)),
+    fact((store, site): Promise<WaitingPage | null> => store.readReview(site)),
     readPublishNext(),
     readZone(),
   ]);
   return { review, publishing, timeZone };
 });
 
-export const readBlog = cache(() => fact((shell): string | null => shell.blog, (store, site) => store.readBlog(site)));
+export const readBlog = cache(() => fact((store, site): Promise<string | null> => store.readBlog(site)));

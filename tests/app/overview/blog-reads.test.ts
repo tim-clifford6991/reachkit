@@ -5,6 +5,7 @@
 // here rather than read off a render: a fetch is never a visitor, an
 // unreadable count is never a zero, a site we do not host is not drawn at
 // all, and the referral figure is always "at least".
+import { contentOf } from "@/lib/measure/published";
 import { describe, expect, it } from "vitest";
 import { AI_BLOG_ENGINES, BLOG_READS_WINDOW_D } from "@/lib/config/constants";
 import type { BlogReadRow } from "@/lib/publish/reads/store";
@@ -138,4 +139,10 @@ describe('§6(d) — "on hosted blogs only"', () => {
   it("a hosted site with no page live yet is not drawn either", () => {
     expect(model({ livePages: 0 }).show).toBe(false);
   });
+});
+
+it("two live versions at one address are one page, the newest, on the tile and in Settings", () => {
+  const version = (id: string, day: number) => ({ id, title: id, url: "https://blog.example.com/a", publishedAt: new Date(Date.UTC(2026, 7, day)) });
+  const read = { pages: [version("old", 1), version("new", 2), { ...version("other", 1), url: null }], now: new Date(Date.UTC(2026, 7, 3)) };
+  expect(contentOf(read)?.pages.map((page) => page.id)).toEqual(["new", "other"]);
 });

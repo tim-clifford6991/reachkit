@@ -1,7 +1,6 @@
 // BUILD §4.4 — the shell's facts, for a real signed-in account.
 //
-// The other half of `provider.ts`: what `readShell` assembles from when the
-// account is a customer's rather than the reserved fixture account. Every
+// The other half of `provider.ts`: what `readShell` assembles from. Every
 // value here is a projection of rows another block already wrote — this
 // file measures nothing, buys nothing and **creates nothing**.
 //

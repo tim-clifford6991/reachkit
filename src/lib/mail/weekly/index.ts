@@ -141,7 +141,8 @@ export async function sendWeeklyDigest(a: {
 
   // The footer's ways out: pause every page, the mail settings, and this mail's unsubscribe, which an inbox can press too.
   const unsubscribe = encodeURIComponent(unsubscribeTokenFor({ userId: recipient.userId, kind: "weekly" }));
-  const at = now.toISOString();
+  // The clock itself, since `now` is when the tick began and readers take the stamp as the send.
+  const at = new Date().toISOString();
   const result = await sendOnce({
     kind: "weekly",
     subjectId: week.id,

@@ -31,8 +31,7 @@ import { offersFreeScan } from "@/lib/scan/free-scan-offer";
 import { isDomainRemoved, siteHolds } from "@/lib/scan/removal";
 import { leadStore } from "@/lib/mail/leads/store";
 import { parseDomain, type CanonicalDomain } from "@/lib/scan/domain";
-import type { StoredReport } from "@/lib/scan/report";
-import { readShownReport } from "@/lib/scan/shown-report";
+import { readCurrentReport, type StoredReport } from "@/lib/scan/report";
 import { hasSiteLogo } from "@/lib/site-profile/store";
 import { readsDifferently } from "@/lib/scan/derivation";
 import { correctionOffer, type CorrectionOffer } from "@/lib/market/coherence/offer";
@@ -115,7 +114,7 @@ export async function resolveAddress(a: { rawSegment: string; now?: Date }): Pro
 
   const [removal, shown] = await Promise.all([
     removalOf(domain),
-    readShownReport(domain).then(
+    readCurrentReport(domain).then(
       (report) => ({ ok: true as const, report }),
       () => ({ ok: false as const })
     ),

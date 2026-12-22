@@ -406,9 +406,7 @@ const { destinationFor, APP_PATH } = await import(
 const { committedWeek, opportunityById, planFirstWeek, supplyDepth } = await import("../../src/lib/opportunities");
 const [{ SetupForm }, { setupWords }] = await Promise.all([import("../../src/app/(account)/setup/SetupForm"), import("../../src/app/(account)/setup/words")]);
 const { assembleSetup } = await import("../../src/app/(account)/setup/_setup/facts");
-const { FIXTURE_SETUP_FACTS } = await import(
-  "../../src/app/(account)/setup/_setup/fixture"
-);
+const { FIXTURE_SETUP_FACTS } = await import("../app/setup/facts");
 
 /** The three decisions, as the one submit carries them. */
 const THE_THREE_DECISIONS = {

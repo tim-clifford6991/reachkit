@@ -7,9 +7,7 @@
 // the filter can never disagree with the grid it filters (REQ-043 c6).
 //
 // `assembleMonth` is pure — facts in, model out. Reading the facts is
-// `provider.ts`'s, and today that is a fixture (this issue builds the
-// calendar on fixture data behind the typed provider; §7's opportunities
-// (#40) and §9's publishing (#45) supply the real ones later). Keeping the
+// `provider.ts`'s. Keeping the
 // assembly pure is what lets every REQ-043 criterion be decided by a test
 // with no database at all.
 //
@@ -39,7 +37,7 @@ import { addDays, dayKeyOf, gridDays, monthOf, planHorizonEnd, type DayKey, type
  *  type, so there is nothing left here to drift.
  *
  *  Kept as an alias rather than deleted: `WhyThisPage` is the name §4.6
- *  gives these rows and the name the store, the fixture and four suites
+ *  gives these rows and the name the store and four suites
  *  call them by. */
 export type WhyThisPage = TargetFacts;
 
@@ -210,8 +208,7 @@ export interface MonthModel {
   spares: readonly string[];
 }
 
-/** Everything the calendar reads, before it is a model. One shape, so the
- *  fixture and a future query answer the same question. */
+/** Everything the calendar reads, before it is a model. */
 export interface CalendarFacts {
   timeZone: string;
   /** §11's stop for this account, read once (`_shell/stop.ts`). */

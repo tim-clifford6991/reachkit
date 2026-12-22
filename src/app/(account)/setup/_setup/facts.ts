@@ -1,9 +1,8 @@
 // BUILD §4.3 — everything the setup screen reads, before it is a model.
 //
-// One shape, so a fixture and a future query answer the same question —
-// the idiom `src/app/(account)/app/_shell/model.ts` already establishes for
+// The idiom `src/app/(account)/app/_shell/model.ts` already establishes for
 // the app shell. `assembleSetup` is pure: facts in, model out. The reading
-// of those facts is `provider.ts`'s, and today it reads `fixture.ts`.
+// of those facts is `provider.ts`'s.
 import {
   initialSetupState,
   onMarketConcluded,

@@ -13,10 +13,7 @@
 // changed when they became real.** `SetupStore` is the seam: the account,
 // the site row and the deep-pass queue are all written behind it.
 // `liveSetupStore` in `_setup/store.ts` is the implementation
-// `_setup/provider.ts` returns for every founder; the fixture in
-// `_setup/fixture.ts` remains, recording what it was asked to do, for the
-// suites that drive `completeSetup` without a database. This file holds
-// neither, and nothing here pretends a row was written.
+// `_setup/provider.ts` returns for every founder. Nothing here pretends a row was written.
 import type { FounderAnswers } from "@/lib/site-profile/knowledge/types";
 import type { BusinessList } from "@/lib/site-profile/business/types";
 import { hasActiveAccess } from "@/lib/account/billing";
