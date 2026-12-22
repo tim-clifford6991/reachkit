@@ -37,7 +37,7 @@ from job_runs order by last_run_at;
 | 6 First page | within the hour after setup, a `drafts` row in `in_review` with a `veto_deadline`; the draft-ready mail in Resend; This week shows it as *Ready*. Before the website is connected, Overview reads "Your first page is ready" / "It goes live once your website is connected." After the deadline: `publish_transition` lines `in_review → approved → publishing → published`, a `publications` row with the `live_url` **the site returned**, `{"event":"job","jobId":"publish/execute","outcome":"ran"}`. The hourly `publish/retry` checks the live page 24 to 25 h later. | `"outcome":"refused"` with a `failedGuard` on `publish_transition`; `delivery_state` `failed`, its reason in the draft's `transitions`; a `live_url` that does not open |
 | 7 Stop the next page | the next evening's `draft/generate` run writes a second `drafts` row in `in_review` and sends its mail; after the tester's press, `veto_token_used_at` is set and the draft moves `in_review → skipped` | the link says the moment has passed (`publish.veto.expired`) before `veto_deadline`; the draft still publishes |
 | any later sign-in | the mailed link opens straight into the app, with no confirm press: `{"event":"auth_link_opened","outcome":"signed_in",…}` | `"outcome":"dead"` on a fresh link, or the tester lands on `/signin?link=open` (`"outcome":"not_person"`) |
-| any | — | `{"event":"provisioning_backstop_fired"}` **must never appear** — it means the payment was rescued a day late (RUNBOOK §2) |
+| any | — | a `payment-unprovisioned` owner mail **must never arrive** — it means the webhook did not open the account (RUNBOOK §2) |
 
 The tester's rows, with one query:
 

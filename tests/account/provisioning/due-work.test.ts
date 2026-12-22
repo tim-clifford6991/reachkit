@@ -1,7 +1,7 @@
 // tests/account/provisioning/due-work.test.ts — BUILD §13, issue #33
 //
 // The two clocks, on a fixed clock. Both boundaries are asserted from both
-// sides — at 14:59 not due, at 15:01 due; at 23:59 no backstop, at 24:01 a
+// sides — at 14:59 not due, at 15:01 due; at 29 minutes no backstop, at 31 a
 // backstop — because an off-by-one in either direction is the whole defect:
 // too early and every founder is chased before they have opened their
 // inbox, too late and REQ-024's promise is broken.
@@ -14,7 +14,7 @@ applyEnvFixture();
 const { paymentsAwaitingSignIn, paymentsWithoutAccounts } = await import(
   "@/lib/account/provisioning/due-work"
 );
-const { PAYMENT_BACKSTOP_H, PAYMENT_CHASE_MINUTES } = await import("@/lib/config/constants");
+const { PAYMENT_CHASE_MINUTES } = await import("@/lib/config/constants");
 const { setStripe } = await import("@/lib/account/stripe/client");
 const { memoryAccountStore, newMemoryAccounts } = await import("../memory-store");
 const { newStripeDouble, stripeDouble } = await import("../stripe-double");
@@ -90,17 +90,12 @@ describe('REQ-024 c5 — "when 15 minutes have passed since the charge and no on
   });
 });
 
-describe('REQ-024 c6 — "when 24 hours have passed since the charge, then an account is open against that payment"', () => {
-  it("the pin is what the boundary is computed from", () => {
-    expect(PAYMENT_BACKSTOP_H).toBe(24);
-  });
-
-  it("no backstop before the boundary", async () => {
-    // The vendor listing is bounded by `created`, so a session outside the
-    // window is one the listing does not return at all — which the double
-    // models by being told what the listing holds.
-    vendor.listed = [];
-    await expect(paymentsWithoutAccounts(hoursAfter(23))).resolves.toEqual([]);
+describe('REQ-024 c6 — a payment with no account is due half an hour after it', () => {
+  it("is timed from the payment, not from when the checkout opened", async () => {
+    const seconds = (at: Date) => at.getTime() / 1000;
+    vendor.listed = [{ id: "cs_orphan", created: seconds(hoursAfter(-5)), subscription: { created: seconds(CHARGED) } }];
+    await expect(paymentsWithoutAccounts(minutesAfter(29))).resolves.toEqual([]);
+    await expect(paymentsWithoutAccounts(minutesAfter(31))).resolves.toEqual(["cs_orphan"]);
   });
 
   it("a completed session with no account of ours is due after it", async () => {
