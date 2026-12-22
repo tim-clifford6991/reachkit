@@ -4,6 +4,7 @@
 // The brand is two stored values: the business name recorded for the site
 // and its domain. A site that records neither has no brand to name, and a
 // rule that asks then decides nothing rather than guessing one.
+import { escapeRegExp } from "@/lib/regexp";
 
 /** The domain matches on its own registrable label as well as whole — a
  *  page that says "Acme" is naming the brand whether or not it writes
@@ -23,8 +24,6 @@ export function brandTokens(a: { businessName: string | null; domain: string }):
   return tokens;
 }
 
-const REGEXP_SPECIAL_RE = /[.*+?^${}()|[\]\\]/g;
-
 /** Bounded at both ends, so a site whose registrable label is an ordinary
  *  word is not read as naming itself every time that word appears inside
  *  another. Case-insensitive. */
@@ -32,6 +31,6 @@ export function namesBrand(text: string, tokens: readonly string[]): boolean {
   if (tokens.length === 0) return false;
   const ordered = [...tokens]
     .sort((x, y) => y.length - x.length)
-    .map((token) => token.replace(REGEXP_SPECIAL_RE, "\\$&"));
+    .map(escapeRegExp);
   return new RegExp(`\\b(?:${ordered.join("|")})\\b`, "i").test(text);
 }

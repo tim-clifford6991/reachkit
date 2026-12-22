@@ -26,6 +26,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { ADDS } from "@/lib/config/constants";
 import { sentencesOf, withoutReferenceLists } from "@/lib/generate/rules/text";
 import { costCentsFor, tierBinding } from "@/lib/llm/tiers";
+import { escapeRegExp } from "@/lib/regexp";
 import { grams, sharesRun } from "./grade";
 
 /** A run of this many words in common is the same statement. */
@@ -152,7 +153,7 @@ export async function placeSentences(
 ): Promise<{ rows: PlacedSentence[]; unplaced: number }> {
   const coded = placeInCode(a);
   const rows: PlacedSentence[] = coded.flatMap((row) => (row.placed === null ? [] : [{ sentence: row.sentence, placed: row.placed, by: "code" as const, from: row.from }]));
-  const names = new RegExp(`\\b(${a.business.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}|${a.domain.replace(/\./g, "\\.")})\\b`, "i");
+  const names = new RegExp(`\\b(${escapeRegExp(a.business)}|${escapeRegExp(a.domain)})\\b`, "i");
   const settle = (): { rows: PlacedSentence[]; unplaced: number } => {
     let unplaced = 0;
     for (const row of coded) {

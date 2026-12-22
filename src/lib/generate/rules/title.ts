@@ -33,6 +33,7 @@ import { languagePack, SHAPES } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import { AI_ENGINES, TITLE } from "@/lib/config/constants";
 import type { WrittenType } from "@/lib/opportunities/content-type";
+import { escapeRegExp } from "@/lib/regexp";
 import { figuresOf, numeralsOf, REGISTER_FLOOR, valuesStated } from "./figures";
 import { renderOf } from "./text";
 import type { RuleFailure } from "./types";
@@ -118,7 +119,7 @@ const languageOf = (a: Pick<TitleRuleInputs, "language">): Language => a.languag
 
 /** The language's news words as one whole-word pattern: what a hot page's title never says. */
 export function newsWords(language: Language): RegExp {
-  return wordsPattern(languagePack(language).title.news.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), false);
+  return wordsPattern(languagePack(language).title.news.map(escapeRegExp).join("|"), false);
 }
 
 function wordsPattern(alternation: string, anchored: boolean): RegExp {
@@ -173,7 +174,7 @@ function leadsWith(title: string, term: string, language: Language): boolean | n
 
 /** Whether `text` names `phrase`, as a whole word, in any case. */
 export function names(text: string, phrase: string): boolean {
-  const escaped = phrase.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escaped = escapeRegExp(phrase.trim());
   return escaped !== "" && new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "iu").test(text);
 }
 

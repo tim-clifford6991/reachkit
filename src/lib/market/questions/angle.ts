@@ -6,6 +6,7 @@ import { languagePack, SHAPES } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import { contentTokens } from "@/lib/market/questions/select";
 import { ownCasings, pageTitle } from "@/lib/presentation/page-title";
+import { escapeRegExp } from "@/lib/regexp";
 
 export const ANGLE_PATTERNS = ["P1", "P2", "P3", "P4", "P5"] as const;
 export type AnglePattern = (typeof ANGLE_PATTERNS)[number];
@@ -157,8 +158,6 @@ export function pickAngle(proposed: readonly ProposedAngle[], a: AngleContext): 
   return { pattern: best.pattern, title: casedTitle(best.title, a, proposed.map((angle) => angle.promise)), promise: best.promise, fact: best.fact, gap: best.gap, faults: best.faults };
 }
 
-const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 /** The angle `pickAngle` keeps once each title's small faults are repaired: a hype phrase the searcher did not use is
  *  dropped, and an abbreviation of the search's own words ("AEO") is written out as the search writes them. */
 export function repairedAngle(proposed: readonly ProposedAngle[], a: AngleContext): ReturnType<typeof pickAngle> {
@@ -174,7 +173,7 @@ export function repairedAngle(proposed: readonly ProposedAngle[], a: AngleContex
   };
   const repair = (title: string): string =>
     hype
-      .reduce((text, phrase) => text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escaped(phrase)}(?![\\p{L}\\p{N}])\\s*`, "giu"), ""), title)
+      .reduce((text, phrase) => text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(phrase)}(?![\\p{L}\\p{N}])\\s*`, "giu"), ""), title)
       .replace(/\p{L}+/gu, spelled)
       .replace(/\s{2,}/g, " ")
       .trim();
