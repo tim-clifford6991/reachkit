@@ -42,10 +42,13 @@ export function pageFrame(page: NotePage): MailBlock {
 
 /** The price line, the Start and the guarantee, each once. */
 export function sellingBlocks(domain: string, at: Date): MailBlock[] {
+  const slots = offerSlots(at);
+  const price = offerLine(at);
   return [
-    offerLine(at),
+    // The end carries its hour: by the date alone a reader west of UTC would start after the price has gone.
+    { ...price, vars: { ...price.vars, endsOn: copy("mail.deadline.endsAt", slots) } },
     // The report's own Start opens checkout with its scan: a link that started one would be opened by every link scanner.
     { block: "action", label: START, labelVars: { price: priceAt(at) }, href: reportHref(domain, "#start") },
-    { block: "paragraph", text: GUARANTEE, vars: offerSlots(at) },
+    { block: "paragraph", text: GUARANTEE, vars: slots },
   ];
 }
