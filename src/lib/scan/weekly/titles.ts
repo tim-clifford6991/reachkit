@@ -4,7 +4,7 @@
 // commit's research already read for each search, at 0¢. A search
 // whose every angle fails is asked once more with its failed gates named, then keeps its angle with the fewest faults once
 // repaired, else its stored title, else its own words in Title Case: a title gate ranks and never leaves a row untitled.
-// A call that does not answer leaves its rows, named, to the site's next daily run.
+// A row is asked once a pass, passing or not; a call that does not answer leaves its rows, named, to the site's next daily run.
 import { z } from "zod";
 import { withCostContext, type CostContext } from "@/lib/costs";
 import { RESEARCH } from "@/lib/config/constants";
@@ -17,6 +17,7 @@ import { ANGLE_ASK, ANGLE_PATTERNS, angleGates, casedTitle, claimsNothing, pickA
 import { brandOf } from "@/lib/market/questions/select";
 import { queryKey, topTenRowsOf } from "@/lib/opportunities/cluster";
 import { opportunityStore, readOpportunity, type OpportunityRow } from "@/lib/opportunities/store";
+import type { Evidence } from "@/lib/opportunities/types";
 import { readScanReport, type StoredReport } from "@/lib/scan/report";
 import { cachedSerp } from "@/lib/vendors/dataforseo/serp";
 
@@ -48,7 +49,7 @@ export async function titleWeek(siteId: string, scanId?: string): Promise<number
     const report = at === null ? null : await readScanReport(at);
     if (at === null || report === null) return 0;
     const spend = { scanId: at, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" } as const;
-    const { titled, unreached } = await withCostContext(spend, (c) => angleTitles(c, siteId, rows, report));
+    const { titled, unreached } = await withCostContext(spend, (c) => angleTitles(c, siteId, rows, report, at));
     console.log(JSON.stringify({ event: "week_titled", siteId, untitled: rows.length, titled, unreached }));
     return titled;
   } catch (error) {
@@ -60,7 +61,7 @@ export async function titleWeek(siteId: string, scanId?: string): Promise<number
 /** One call for the week's new pages untitled or titled by older rules (`staleTitle`), and one more for the searches it
  *  kept no angle for; each keeps the angle `pickAngle` keeps, stored as the fit call's is, else a repaired one, else its
  *  search in Title Case. */
-async function angleTitles(c: CostContext, siteId: string, rows: readonly OpportunityRow[], report: StoredReport): Promise<{ titled: number; unreached: string[] }> {
+async function angleTitles(c: CostContext, siteId: string, rows: readonly OpportunityRow[], report: StoredReport, pass: string): Promise<{ titled: number; unreached: string[] }> {
   const store = opportunityStore();
   const [{ market, knowledge }, locale] = await Promise.all([store.marketFor(siteId), siteLocale(siteId)]);
   const profile = report.market.kind === "unmeasured" ? null : report.market.value.profile;
@@ -86,7 +87,9 @@ async function angleTitles(c: CostContext, siteId: string, rows: readonly Opport
   };
   // A page with no searches for its sources is asked once, its title kept where it passes.
   const unlooked = (row: OpportunityRow): boolean => { const evidence = readOpportunity(row).evidence; return (evidence.family === "write" || evidence.family === "earn") && evidence.lookFor === undefined; };
-  const searches = all.filter((search) => staleTitle(search.row.title ?? "", context(search)) || unlooked(search.row));
+  // Asked already for this pass, a title that still fails waits for the next one.
+  const askedFor = (row: OpportunityRow): boolean => (row.evidence as Evidence).titledFor === pass;
+  const searches = all.filter((search) => !askedFor(search.row) && (staleTitle(search.row.title ?? "", context(search)) || unlooked(search.row)));
   if (searches.length === 0) return { titled: 0, unreached: [] };
   const ask = (task: string, list: readonly Record<string, unknown>[]) =>
     llm(c, {
@@ -137,7 +140,7 @@ async function angleTitles(c: CostContext, siteId: string, rows: readonly Opport
   for (const [i, search] of searches.entries()) {
     const read = readOpportunity(search.row).evidence;
     if (search.query.trim() === "" || (read.family !== "write" && read.family !== "earn")) continue;
-    const evidence = { ...read, lookFor: looks.get(i) ?? read.lookFor ?? [] };
+    const evidence = { ...read, titledFor: pass, lookFor: looks.get(i) ?? read.lookFor ?? [] };
     const stored = (search.row.title ?? "").trim();
     // A stored claim is challenged by the best angle that neither claims nor restates its search, wherever the model ranked it.
     const unclaimed = storedFaults(stored, context(search)).includes("claim") ? repairedAngle((proposed.get(i) ?? []).filter((each) => claimsNothing(angleGates(each, context(search)))), context(search)) : null;
