@@ -176,7 +176,7 @@ export async function composePreview(kind: PreviewKind): Promise<PreviewMail> {
           score: measured(62, AT),
           band: "band.score.hard-to-find",
           google: { n: 0, of: 12 },
-          rival: { domain: "rival.example", links: 5, ownLinks: 0 },
+          rival: { domain: "rival.example", links: 5, ownLinks: 0, siteUnseen: true },
           missing: NOTE_FACTS.missing,
           freeSearch: NOTE_FACTS.page.search,
         },
@@ -256,11 +256,11 @@ export const NOTE_FACTS = {
   missing: ["best onboarding tools", "employee onboarding checklist", "onboarding software pricing", "remote onboarding ideas", "hr onboarding app", "onboarding email template"].map((search, i) => ({ search, volume: i === 3 ? null : 2400 - i * 300, written: i === 0 })),
 } as const;
 
-/** A follow-up note on `at`, from `facts`; the preview's places count is 7. */
+/** A follow-up note on `at`, from `facts`. */
 export async function composeNurture(touch: 1 | 2 | 3, facts: NoteFacts = NOTE_FACTS, at = SELLING_AT): Promise<PreviewMail> {
   const composeMail = await composer();
   const { buildNurture } = await import("../../../src/lib/mail/templates/nurture");
-  return composeMail({ kind: "nurture", ...buildNurture({ email: "you@example.com", domain: "example.com", touch, at, facts, left: 7 })! });
+  return composeMail({ kind: "nurture", ...buildNurture({ email: "you@example.com", domain: "example.com", touch, at, facts })! });
 }
 
 /** What last week did, by search, at its live address. */
@@ -329,14 +329,14 @@ export async function composeWeekly(
   });
 }
 
-/** A launch deadline mail on its own day: a `nurture` note, so a state of that kind, filed in `variants/`. The last day shows the places gone. */
+/** A launch deadline mail on its own day: a `nurture` note, so a state of that kind, filed in `variants/`. */
 export async function composeDeadline(mail: "open" | "three" | "last"): Promise<PreviewMail> {
   const composeMail = await composer();
   const { buildDeadline } = await import("../../../src/lib/mail/templates/nurture/deadline");
   const { SALES } = await import("../../../src/lib/account/offer/launch");
   const { LAST_HOURS_MS } = await import("../../../src/lib/config/constants");
   const at = { open: SELLING_AT, three: new Date(SALES[0].ends - LAST_HOURS_MS), last: new Date(SALES[0].ends - 86_400_000) }[mail];
-  const letter = buildDeadline({ email: "you@example.com", domain: "example.com", mail, at, left: mail === "last" ? 0 : 7, page: NOTE_FACTS.page });
+  const letter = buildDeadline({ email: "you@example.com", domain: "example.com", mail, at, page: NOTE_FACTS.page });
   return composeMail({ kind: "nurture", ...letter });
 }
 

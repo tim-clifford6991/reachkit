@@ -36,7 +36,7 @@ import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
 import type { Tier } from "@/lib/measure";
 import type { Measured } from "@/lib/measure/measured";
-import type { CrawledPage } from "./crawl";
+import type { CrawledPage } from "./crawl-page";
 import { isEmptyShell } from "./knowledge/rendered";
 
 /** The four members of a crawled page the voice is read from — no more. */

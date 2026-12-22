@@ -150,8 +150,6 @@ export function buildNurture(a: {
   /** When it is sent, which decides the price it offers. */
   at?: Date;
   facts: NoteFacts;
-  /** The founding places open when sent, `null` where the count was not read. */
-  left: number | null;
 }): LeadMail | null {
   const at = a.at ?? new Date();
   const index = a.touch - 1;
@@ -173,11 +171,10 @@ export function buildNurture(a: {
     preheaderVars: vars,
     reason: REASON,
     blocks: [
-      { block: "offerBand", at },
       ...reason.blocks,
       // The checkout subject already says it is the last note.
       ...(a.touch === 3 && !leads ? [{ block: "paragraph", text: LAST } as const] : []),
-      ...sellingBlocks({ domain: a.domain, at, vars, left: a.left }),
+      ...sellingBlocks(a.domain, at),
       // Only the last note is from the founder; an earlier one is from ReachKit, so its reply line says "we".
       ...(a.touch === 3 ? [{ block: "founder", text: leads ? FOUNDER_CHECKOUT : FOUNDER } as const] : leads ? [{ block: "paragraph", text: CHECKOUT_REPLY } as const] : []),
     ],

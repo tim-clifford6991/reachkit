@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Button, Column, Img, Link, Row } from "react-email";
 import { token } from "../shell/tokens";
 import { BOX_RADIUS, Eyebrow, FULL, PRESENTATION, RIGHT, SMALL_SIZE } from "./figures";
-import { bandLinesOf, priceLinesOf } from "./offer";
+import { priceLinesOf } from "./offer";
 
 const PRICE_SIZE = "30px";
 const BUTTON_SIZE = "17px";
@@ -16,9 +16,6 @@ const FOUNDER_PHOTO_SRC = "https://reachkit.app/brand/Tim_ProfilePic-224.jpg";
 const FOUNDER_PHOTO_W = 56;
 const FOUNDER_PHOTO_H = 48;
 const FOUNDER_PHOTO_ALT = "";
-/** Half the clock picture's drawn size, which fits the 311px column at 375. */
-const CLOCK_W = 300;
-const CLOCK_H = 60;
 
 /** One cell holding a box, since inboxes keep a cell's background where they drop a `div`'s; its 1px line of the fill's own
  *  colour keeps the edge where a forced-dark inbox strips the fill. */
@@ -89,20 +86,6 @@ export function Pill({ children }: { children: string }): ReactNode {
     >
       {children}
     </span>
-  );
-}
-
-/** The open sale's name as a tint, so the price block stays the mail's one saturated fill; nothing once no sale is open. */
-export function OfferBand({ at }: { at: Date }): ReactNode {
-  const band = bandLinesOf(at);
-  if (band === null) return null;
-  return (
-    <Box fill={token("--accent-bg")} line={token("--accent-line")}>
-      <div style={{ fontSize: token("--t-eyebrow"), fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: token("--color-primary") }}>
-        {band.eyebrow}
-      </div>
-      <div style={{ paddingTop: "4px", fontSize: token("--h4"), fontWeight: 800, lineHeight: 1.3, color: token("--color-base-content") }}>{band.launch}</div>
-    </Box>
   );
 }
 
@@ -182,16 +165,6 @@ export function PageFrame(p: {
         </tr>
       </tbody>
     </table>
-  );
-}
-
-/** The end as text, then the clock picture at a fixed size, so nothing moves as it loads; not a link, so images off loses no control. */
-export function MailClock({ line, src, alt }: { line: string; src: string; alt: string }): ReactNode {
-  return (
-    <>
-      <div style={{ fontSize: token("--t-body"), lineHeight: 1.5, color: token("--color-base-content") }}>{line}</div>
-      <Img src={src} width={CLOCK_W} height={CLOCK_H} alt={alt} style={{ display: "block", border: 0, marginTop: "8px", maxWidth: FULL, height: "auto" }} />
-    </>
   );
 }
 
