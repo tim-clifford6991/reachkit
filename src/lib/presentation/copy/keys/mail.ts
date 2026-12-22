@@ -72,7 +72,7 @@ export const MAIL_COPY = Object.freeze({
   // line per cause.
   "mail.firstPageUnavailable.subject": "No page for {domain} this time",
   "mail.firstPageUnavailable.preheader": "Your report is ready, and your pages start when you do.",
-  "mail.firstPageUnavailable.no-page-to-write": "This scan found no page worth writing for free. Once you start, we research your market in depth.",
+  "mail.firstPageUnavailable.no-page-to-write": "We had too little to write your free page from. Once you start, we research your market in depth.",
   "mail.firstPageUnavailable.writing-failed": "We couldn’t write your page this time. Once you start, we plan your first week from a deeper look.",
   "mail.firstPageUnavailable.writing-refused": "Your page failed our own checks, so we didn’t send it. No page goes live without passing them.",
   "mail.firstPageUnavailable.delivery-failed": "We couldn’t get your page to you in time. Your free report stays online.",

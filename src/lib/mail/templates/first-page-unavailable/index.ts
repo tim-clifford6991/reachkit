@@ -14,7 +14,8 @@ const ACTION = "mail.report.action" satisfies CopyKey;
 const PILL = "free-page.badge" satisfies CopyKey;
 // The hosted page's own no-page title, true for all four causes.
 const HEADING = "first-page.failed.title" satisfies CopyKey;
-const MISSING = "presence.absent-from.title" satisfies CopyKey;
+const MISSING = "report.list.title" satisfies CopyKey;
+const MISSING_ONE = "report.list.title.one" satisfies CopyKey;
 const ROW = "mail.weekly.next.item" satisfies CopyKey;
 const VOLUME = "report.missing.volume" satisfies CopyKey;
 /** The missing searches it lists; the report holds the rest. */
@@ -43,7 +44,13 @@ export function buildFirstPageUnavailable(a: {
       { block: "pill", text: PILL },
       { block: "heading", level: 1, text: HEADING },
       { block: "notice", text: a.causeLine },
-      ...(rows.length === 0 ? [] : [{ block: "list", label: MISSING, items: measured(rows, at), emptyLine: MISSING } as const]),
+      // The report's own name for this list, with its full count.
+      ...(rows.length === 0
+        ? []
+        : [
+            { block: "heading", level: 2, text: a.missing.length === 1 ? MISSING_ONE : MISSING, vars: { count: a.missing.length } } as const,
+            { block: "list", items: measured(rows, at), emptyLine: MISSING_ONE } as const,
+          ]),
       offerLine(at),
       { block: "action", label: ACTION, href: reportHref(a.domain) },
     ],
