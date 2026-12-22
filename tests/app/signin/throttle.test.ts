@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock } from "../../account/send-mock";
+import { setAccountStore } from "../../stores";
 
 applyEnvFixture();
 
@@ -14,7 +15,6 @@ vi.mock("@/lib/mail/send", () => sendMock());
 const { sendLink } = await import("@/app/(public)/signin/actions");
 const { SIGN_IN_INITIAL, EMAIL_FIELD } = await import("@/app/(public)/signin/state");
 const { issuingLinks, resetLinks } = await import("../../account/identity/issuing");
-const { setAccountStore } = await import("@/lib/account/store");
 const { memoryAccountStore, newMemoryAccounts } = await import("../../account/memory-store");
 
 const MINUTE = 60_000;

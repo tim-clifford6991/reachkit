@@ -1,4 +1,4 @@
-// SPEC §8, Retention — the rows the sequence reads and the stamps it writes, as a port with a suites' door.
+// SPEC §8, Retention — the rows the sequence reads and the stamps it writes.
 // Due reads narrow by cheap indexed conditions; the rest of each rule is `rules.ts`'s, re-asked against a fresh read.
 import { servingStateOf, type AccessAccount } from "@/lib/account/billing";
 import { RETENTION_MAIL } from "@/lib/config/constants";
@@ -167,9 +167,4 @@ let store: RetentionStore | null = null;
 export function retentionStore(): RetentionStore {
   store ??= supabaseRetentionStore();
   return store;
-}
-
-/** The suites' door. `null` restores the Supabase store. */
-export function setRetentionStore(next: RetentionStore | null): void {
-  store = next;
 }

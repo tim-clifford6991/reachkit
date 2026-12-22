@@ -759,11 +759,6 @@ export async function opportunityById(opportunityId: string): Promise<Opportunit
   return row === null ? null : readOpportunity(row);
 }
 
-/** The suites' one door in; `null` restores the real one. */
-export function setOpportunityStore(next: OpportunityStore | null): void {
-  store = next;
-}
-
 /** The stored bought results of the scans, oldest first, so a later scan's top ten wins; only `topTens` joins on the page questions, so only it reads them. */
 async function reportsOf(scanIds: readonly string[], what: "topTens" | "topTenRows") {
   if (scanIds.length === 0) return [];

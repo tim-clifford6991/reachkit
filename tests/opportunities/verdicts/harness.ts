@@ -27,8 +27,8 @@ import type {
   VerdictStore,
 } from "../../../src/lib/opportunities/verdicts/store";
 import type { VerifyChecks, VerifyOutcome } from "../../../src/lib/publish/types";
-import { setVerdictStore } from "../../../src/lib/opportunities/verdicts/store";
 import { AT, DOMAIN, SITE_ID, question, reportOf, serp } from "../fixtures";
+import { setVerdictStore } from "../../stores";
 
 export { AT, DOMAIN, SITE_ID };
 

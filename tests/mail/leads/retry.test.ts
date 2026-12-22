@@ -7,6 +7,7 @@ import {
 } from "../../../src/lib/config/constants";
 import { blankLead, memoryStore, newMemoryState, type MemoryState } from "./memory-store";
 import { sendCalls, sendMock, sendOutcome } from "./send-mock";
+import { setLeadStore } from "../../stores";
 
 applyEnvFixture();
 
@@ -18,7 +19,6 @@ const { deliverFirstPage, dueFirstPageDeliveries, nextAttemptAt } = await import
 const { registerDraftWriter, registerOfferReader } = await import(
   "../../../src/lib/mail/leads/ports"
 );
-const { setLeadStore } = await import("../../../src/lib/mail/leads/store");
 
 let state: MemoryState;
 let draftCalls: number;

@@ -5,6 +5,7 @@
 // these run, and every case below calls them directly with a `now`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setBillingStore } from "../../stores";
 
 applyEnvFixture();
 
@@ -12,7 +13,6 @@ const {
   hostingEndNoticesDue,
   hostedServingEndsAt,
   sitesDueHostingEndNotice,
-  setBillingStore,
 } = await import("@/lib/account/billing");
 const { HOSTED_RETENTION_DAYS, HOSTING_END_REMINDER_DAYS } = await import(
   "@/lib/config/constants"

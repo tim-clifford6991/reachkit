@@ -8,6 +8,7 @@
 // than `getSession()` alone is `./auth.test.ts`'s.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setIdentityStore } from "../../stores";
 
 applyEnvFixture();
 
@@ -36,7 +37,6 @@ vi.mock("next/headers", () => ({
 const { currentSession, pageSession, signOut, signOutEverywhere } = await import(
   "../../../src/lib/account/identity/session"
 );
-const { setIdentityStore } = await import("../../../src/lib/account/identity/store");
 const { setIdentityAuth } = await import("../../../src/lib/account/identity/auth");
 const { addAccount, memoryIdentityStore, newMemoryIdentity } = await import("./memory-store");
 const { FAKE_AUTH_COOKIE, addAuthUser, fakeIdentityAuth, newFakeAuth, signedInCookie } = await import(

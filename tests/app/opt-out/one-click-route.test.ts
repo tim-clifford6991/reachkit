@@ -15,12 +15,12 @@ import {
   newMemoryState,
   type MemoryState,
 } from "../../mail/leads/memory-store";
+import { setLeadStore } from "../../stores";
 
 applyEnvFixture();
 
 const route = await import("../../../src/app/api/opt-out/[token]/route");
 const { optOutTokenFor } = await import("../../../src/lib/mail/leads/optout");
-const { setLeadStore } = await import("../../../src/lib/mail/leads/store");
 
 const ADDRESS = "anna@example.com";
 const ORIGIN = "https://reachkit.example";

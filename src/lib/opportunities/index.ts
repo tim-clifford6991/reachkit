@@ -17,7 +17,7 @@ export { pageTypeOf } from "./page-type";
 export { sitePagesFor, type SitePage } from "./site-pages";
 export { claimForDraft, dismissForVeto, giveBackClaim, queueForDraft, restTopic } from "./drafted";
 export { choiceOf, explainChoice, type Choice } from "./derive/explain";
-export { opportunityById, setOpportunityStore } from "./store";
+export { opportunityById } from "./store";
 
 // What a paid pass does with what it measured: derive, then count the writable days of a committed week.
 export { cachedRivalRows, deriveForPass } from "./pass";

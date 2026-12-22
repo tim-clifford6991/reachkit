@@ -15,10 +15,8 @@
 // own" is not a lexical property. Deleting that test because the lint rule
 // exists would leave a check that looks like it holds and does not.
 //
-// **`billingStore` and `setBillingStore` are exported.** The store is this
-// module's internals, but the suites need a door and the fence closes every
-// other one. Nothing in `src/` outside the tests imports either —
-// `tests/account/billing/single-gate.test.ts` is what holds that true.
+// `billingStore` is exported for the suites alone: nothing in `src/` outside
+// this module imports it, which `tests/account/billing/single-gate.test.ts` holds.
 export { accessCause, hasActiveAccess, sitesWithActiveAccess, type AccessCause } from "./gate";
 export { accessEndedAt, type AccessAccount } from "./status";
 export { hostedServingState, servingStateOf, type HostedServingState } from "./hosted-serving";
@@ -49,7 +47,6 @@ export {
 export { sendHostingEndNotice, type HostingNoticeOutcome } from "./hosting-notices";
 export {
   billingStore,
-  setBillingStore,
   supabaseBillingStore,
   type BillingStore,
   type BillingRow,
