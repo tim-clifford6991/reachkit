@@ -1,19 +1,19 @@
 // src/jobs/account-maintenance.ts — BUILD §11
 //
-// The seventh id. `BUILD.md` §11's table names six jobs; eleven obligations
+// The seventh id. `BUILD.md` §11's table names six jobs; these obligations
 // in the rest of the spec fall due on a clock and no read path can serve
 // them — a payment awaiting sign-in, a payment with no account, a
-// hosting-end notice, a hosting stop, an account due for purge, a founder
+// hosting-end notice, an account due for purge, a founder
 // who paid and never finished setup (§4.3, issue #36), and a free scan
 // left `running` by an invocation the platform froze (§6.4, issue #438), and
 // SPEC §8's two retention mails (issue #569). This tick is their trigger
 // and nothing more.
 //
-// **No domain logic here.** One tick is seven due-work queries and seven
+// **No domain logic here.** One tick is a list of due-work queries and their
 // hand-offs: each returned subject goes straight back to the module that
 // owns its rule. This file holds no predicate over a timestamp, no
-// threshold and no ordering — a tick whose seven queries return nothing is
-// seven indexed reads and no writes.
+// threshold and no ordering — a tick whose queries return nothing is
+// indexed reads and no writes.
 //
 // Not in the kill switch's scope: halting it would hold a purge, withhold a
 // hosting notice and strand a paid customer waiting for a sign-in link,
@@ -31,7 +31,7 @@
 //     finds nothing due. Two arriving *together* both read the row before
 //     either stamp, and the cost of losing that race is one duplicate mail
 //     — stated here as what it is rather than claimed protected.
-//   * **The moves.** A purge, a hosting stop, a destination's health and a
+//   * **The moves.** A purge, a destination's health and a
 //     stuck free pass are all a state the subject is moved *to*, and the
 //     move is idempotent: a second delivery writes the same state again.
 import {
@@ -55,9 +55,7 @@ import {
   remindSetup,
   scansLeftRunning,
   sitesDueHostingEndNotice,
-  sitesDueHostingStop,
   sitesDueSetupReminder,
-  stopHosting,
   type EngineResult,
 } from "@/jobs/engine";
 import { vendorDayReading } from "./vendor-days";
@@ -81,7 +79,6 @@ const DUE_WORK: readonly {
   { due: paymentsAwaitingSignIn, handOff: chaseSignIn },
   { due: paymentsWithoutAccounts, handOff: backstopProvision },
   { due: sitesDueHostingEndNotice, handOff: noticeHostingEnd },
-  { due: sitesDueHostingStop, handOff: stopHosting },
   { due: accountsDueForPurge, handOff: purgeAccount },
   // §4.3's setup reminders (REQ-025 c6). The tick asks who is due *now*
   // rather than scheduling three mails per founder in advance, which is

@@ -16,11 +16,8 @@
 // departing customer wants. The reason is returned so the caller can log
 // which ending it was, never so it can answer differently.
 //
-// **Computed from timestamps; no job flips a boolean.** `stopHosting` in
-// the maintenance tick is a notifier and a stamper, not a switch. That is
-// what makes the stop idempotent: a tick that runs twice, late, or not at
-// all still yields the right answer here, because the answer is a
-// comparison and not a stored state.
+// **Computed from the stored day; no job stops anything.** The hosted cache keeps no answer past its hour, so a page
+// answers 410 within the hour its day is reached.
 //
 // **A failed read is neither answer.** It is `unreadable`: nothing is
 // served, because an erasure request may be behind the row, and nothing is

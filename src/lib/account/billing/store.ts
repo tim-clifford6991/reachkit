@@ -127,26 +127,22 @@ export interface BillingStore {
   hostingForAccount(userId: string): Promise<{ ok: true; sites: readonly HostingRow[] } | { ok: false }>;
 
   /** Sites whose owner's access has ended and whose first notice has not
-   *  gone (REQ-076 c11), whether or not a failed try opened the window. A
+   *  gone (REQ-076 c11). A
    *  renewal Stripe is still collecting, or retrying (`past_due`), has not ended. */
   sitesWithEndedAccess(now: Date): Promise<{ ok: true; sites: readonly HostingRow[] } | { ok: false }>;
 
-  /** Sites whose serving stops on or before `before` — the reminder's
-   *  window, and, at `now`, the stop's own queue. */
+  /** Sites whose serving stops on or before `before`: the reminder's window. */
   sitesServingEndingBy(before: Date): Promise<{ ok: true; sites: readonly HostingRow[] } | { ok: false }>;
 
-  /** The retention window, stamped when access ends and cleared on resume
-   *  (`at` of `null`). Clearing also clears both notice stamps: a customer
-   *  who came back was never told a day, so there is no notice to have
-   *  sent. */
-  stampHostedServingEndsAt(siteId: string, at: Date | null): Promise<{ ok: true } | { ok: false }>;
+  /** Clears the day serving stops and both notice stamps, for a customer who came back. */
+  clearHostingEnd(siteId: string): Promise<{ ok: true } | { ok: false }>;
 
-  /** One notice's stamp. Written only after the mail seam reports a send
-   *  (BP-060 decision 3). */
+  /** One notice's stamp and the day it told, in one write. Written only after the mail seam reports a send. */
   stampHostingNotice(
     siteId: string,
     which: HostingNotice,
-    at: Date
+    at: Date,
+    stopsOn: Date
   ): Promise<{ ok: true } | { ok: false }>;
 
   /** The pages delivered to a site in `[from, to)` that are still up, when
@@ -356,23 +352,16 @@ export function supabaseBillingStore(): BillingStore {
       return { ok: true, sites: (data ?? []).map(toHostingRow) };
     },
 
-    async stampHostedServingEndsAt(siteId, at) {
-      const patch =
-        at === null
-          ? {
-              hosted_serving_ends_at: null,
-              hosting_end_notice_at: null,
-              hosting_end_reminder_at: null,
-            }
-          : { hosted_serving_ends_at: at.toISOString() };
+    async clearHostingEnd(siteId) {
+      const patch = { hosted_serving_ends_at: null, hosting_end_notice_at: null, hosting_end_reminder_at: null };
       const { error } = await untyped().from<HostingJoinRow>("sites").update(patch).eq("id", siteId);
       return error ? { ok: false } : { ok: true };
     },
 
-    async stampHostingNotice(siteId, which, at) {
+    async stampHostingNotice(siteId, which, at, stopsOn) {
       const { error } = await untyped()
         .from<HostingJoinRow>("sites")
-        .update({ [NOTICE_COLUMN[which]]: at.toISOString() })
+        .update({ [NOTICE_COLUMN[which]]: at.toISOString(), hosted_serving_ends_at: stopsOn.toISOString() })
         .eq("id", siteId);
       return error ? { ok: false } : { ok: true };
     },

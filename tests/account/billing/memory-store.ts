@@ -243,26 +243,19 @@ export function memoryBillingStore(state: MemoryBilling): BillingStore {
       };
     },
 
-    async stampHostedServingEndsAt(siteId, at) {
+    async clearHostingEnd(siteId) {
       if (state.failWrite) return { ok: false };
-      const patch: Partial<Writable<HostingRow>> =
-        at === null
-          ? {
-              hosted_serving_ends_at: null,
-              hosting_end_notice_at: null,
-              hosting_end_reminder_at: null,
-            }
-          : { hosted_serving_ends_at: at.toISOString() };
+      const patch = { hosted_serving_ends_at: null, hosting_end_notice_at: null, hosting_end_reminder_at: null };
       return patchSite(siteId, patch) ? { ok: true } : { ok: false };
     },
 
-    async stampHostingNotice(siteId, which, at) {
+    async stampHostingNotice(siteId, which, at, stopsOn) {
       if (state.failWrite) return { ok: false };
       const patch =
         which === "access_ended"
           ? { hosting_end_notice_at: at.toISOString() }
           : { hosting_end_reminder_at: at.toISOString() };
-      return patchSite(siteId, patch) ? { ok: true } : { ok: false };
+      return patchSite(siteId, { ...patch, hosted_serving_ends_at: stopsOn.toISOString() }) ? { ok: true } : { ok: false };
     },
 
     async period(siteId, from, to) {
