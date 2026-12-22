@@ -150,7 +150,7 @@ async function handle(
     return refuse("scanning_unavailable");
   }
   const network = networkKeyOf(request.headers);
-  if (!(await networkAdmits(network))) return refuse("limited");
+  if ("refuse" in (await networkAdmits(network))) return refuse("limited");
 
   // A free scan of this domain is measuring it now: refused before the state advances, so neither attempt is used.
   if (await runningFreeScanOf(parsed.domain)) return refuse("scan_running");

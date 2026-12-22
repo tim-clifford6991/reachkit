@@ -189,28 +189,28 @@ describe("dueNow — a recorded outcome is never due again (ADR-085)", () => {
       publication({ id: "p-late", verify_due_at: new Date(Date.UTC(2026, 8, 2, 8, 0)).toISOString() }),
       publication({ id: "p-early", verify_due_at: new Date(Date.UTC(2026, 8, 1, 8, 0)).toISOString() }),
     ]);
-    expect(await dueNow(10, AFTER_DUE)).toEqual(["p-early", "p-late"]);
+    expect(await dueNow(AFTER_DUE)).toEqual(["p-early", "p-late"]);
   });
 
   it("never returns a row whose check is not yet due", async () => {
     db.seed("publications", [publication()]);
-    expect(await dueNow(10, BEFORE_DUE)).toEqual([]);
+    expect(await dueNow(BEFORE_DUE)).toEqual([]);
   });
 
   it("never returns a row with no due moment at all", async () => {
     db.seed("publications", [publication({ live_url: null, verify_due_at: null })]);
-    expect(await dueNow(10, AFTER_DUE)).toEqual([]);
+    expect(await dueNow(AFTER_DUE)).toEqual([]);
   });
 
   it("a crashed run left the row due — the job is idempotent by the null check alone", async () => {
     db.seed("publications", [publication()]);
-    expect(await dueNow(10, AFTER_DUE)).toEqual(["p1"]);
-    expect(await dueNow(10, AFTER_DUE)).toEqual(["p1"]);
+    expect(await dueNow(AFTER_DUE)).toEqual(["p1"]);
+    expect(await dueNow(AFTER_DUE)).toEqual(["p1"]);
   });
 
   it("selects on the recorded outcome, a page still up and the due moment and on nothing else — no backoff, no attempt counter", async () => {
     db.seed("publications", [publication()]);
-    await dueNow(5, AFTER_DUE);
+    await dueNow(AFTER_DUE);
     const query = db.queries.at(-1)!;
     expect(query.table).toBe("publications");
     expect(query.filters.map((f) => `${f.op}:${f.column}`)).toEqual([
