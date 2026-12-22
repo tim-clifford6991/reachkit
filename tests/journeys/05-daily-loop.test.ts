@@ -1115,12 +1115,12 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     },
     JOURNEY_TIMEOUT_MS
   );
-  it("a day whose first topic is stopped by the customer writes its spare through the one loop: one page on the date", async () => {
-    const date = nextPublishDate(EVENING, SITE_CLOCK), insert = generateStore.insertDraft;
+  it.each([["writes its spare through the one loop: one page on the date", 0], ["has no room for its spare where the stopped write took the last of it", 1]] as const)("a day whose first topic is stopped by the customer %s", async (_ends, full) => {
+    const { WRITE_AND_FIX_CENTS } = await import("../../src/lib/generate/cost"), date = nextPublishDate(EVENING, SITE_CLOCK), insert = generateStore.insertDraft;
     const { ids: [first, spare], row } = await committed(date, ["task tracking for agencies", TARGET_SEARCH], 1);
     generateStore.insertDraft = async (draft) => (draft.opportunity_id === first ? ((row(first!).status = "dismissed"), Promise.reject(new PageStopped(first!))) : insert(draft));
-    expect(await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING })).toEqual({ done: true, instead: expect.stringContaining(`next:tried:${first}=customer_stop`) });
-    expect([db.rows("drafts").filter((d) => d.scheduled_for === date).map((d) => d.opportunity_id), db.rows("drafts").length]).toEqual([[spare], 1]);
+    if (full) { db.seed("drafts", [{ id: "stopped", site_id: SITE_ID, state: "skipped", scheduled_for: null, meta: { gaveUpDate: date } }]); db.seed("fetches", [{ id: "earlier", scan_id: SCAN_ID, site_id: SITE_ID, draft_id: "stopped", activity: "draft", source: "earlier", cost_cents: CAPS.DRAFT_C - WRITE_AND_FIX_CENTS - 0.01, created_at: EVENING.toISOString() }]); }
+    expect(await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING })).toEqual(full ? { degraded: `generate:no_room;tried:${first}=customer_stop` } : { done: true, instead: expect.stringContaining(`next:tried:${first}=customer_stop`) }); expect(db.rows("drafts").filter((d) => d.id !== "stopped").map((d) => [d.opportunity_id, d.scheduled_for])).toEqual(full ? [] : [[spare, date]]);
   }, JOURNEY_TIMEOUT_MS);
   it("a newer page's link is one sentence on the older live page, asked for once; a bad reply writes no version", async () => {
     const { addLinkBacks } = await import("../../src/lib/generate/link-back"), liveId = await generateTonightsPage(), live = generateStore.rows.get(liveId)!, at = `https://${SITE_DOMAIN}/live`, url = `https://${SITE_DOMAIN}/newer`;

@@ -88,7 +88,7 @@ export type DayPageOutcome =
   | { ok: false; because: "already_drafted" }
   /** §7: supply is the cap. Nothing was invented to fill the day. */
   | { ok: false; because: "no_opportunity" }
-  | { ok: false; because: "customer_stop" } // The customer stopped the page while it was written: nothing was saved.
+  | { ok: false; because: "customer_stop"; cents?: number } // The customer stopped the page while it was written: nothing was saved. `cents`: what a topic with no row spent, which no draft names.
   | { ok: false; because: "no_own_facts"; step: string } // Even the site's own facts held no page; `step` names what they lacked.
   /** A restart that is no longer waiting: the row is gone, is another
    *  site's, or has left `generating` since it was found. */
@@ -104,7 +104,7 @@ export type DayPageOutcome =
       /** Why it had no fix call, where the budget or the clock is why. */
       stop?: Extract<GenerateOutcome, { reason: "rules" }>["stop"];
     }
-  | { ok: false; because: "step_failed"; draftId: string | null; step: string; cents?: number } // `cents`: what a topic with no row spent, which no draft names.
+  | { ok: false; because: "step_failed"; draftId: string | null; step: string; cents?: number }
   /** Its research is still on the vendor's queue: no row and no rest, and the next tick asks again. */
   | { ok: false; because: "research_pending" }
   /** A vendor refused the page's research or a model call for lack of credit. */
@@ -185,7 +185,7 @@ export async function generateDayPage(a: {
       }
       // Out of credit, every topic would be refused the same: the day ends as funds and no topic rests.
       if (!outcome.ok && own.fundsRefused?.() === true) outcome = { ok: false, because: "vendor_funds" };
-      if (!outcome.ok && outcome.because === "step_failed" && outcome.draftId === null) outcome = { ...outcome, cents: own.spentCents() };
+      if (!outcome.ok && (outcome.because === "customer_stop" || (outcome.because === "step_failed" && outcome.draftId === null))) outcome = { ...outcome, cents: own.spentCents() };
       // A test draft is one page that moves no topic: its row is ended by `writeTestDraft`.
       if (inTest()) return outcome;
       await settle(outcome, opportunity.id, now, site);

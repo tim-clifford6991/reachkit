@@ -358,7 +358,7 @@ export async function generateDraft(a: {
     if (!reviewed.degraded.startsWith("generate:")) return reviewed;
     if (ENDS_ATTEMPT.test(reviewed.degraded)) return ended(reviewed.degraded, `;topic:${topic.opportunityId}`);
     const why = reviewed.degraded.slice("generate:".length), draftId = !outcome.ok && "draftId" in outcome ? outcome.draftId : null;
-    tried.push(topic.opportunityId); rowless += !outcome.ok && outcome.because === "step_failed" ? (outcome.cents ?? 0) : 0;
+    tried.push(topic.opportunityId); rowless += "cents" in outcome ? (outcome.cents ?? 0) : 0;
     trail.push(`${topic.opportunityId}=${draftId === null ? why.replaceAll(",", "+") : `${await step(named("stop"), () => stopPage(draftId, why))};draft:${draftId}`}`);
     if (!(await step(named("room"), async () => (await ceiling()) === "" && roomForTopic(a.siteId, a.publishDate, rowless)))) return ended("generate:no_room");
   }
