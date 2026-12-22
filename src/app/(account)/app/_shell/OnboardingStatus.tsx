@@ -26,8 +26,6 @@ export function OnboardingStatus(p: {
   timeZone: string;
   /** The weekly clock's next date, already formatted, for a pass that ended early or released short. */
   due: string;
-  /** The site's setup channel, so the running panel hears the pass. */
-  channel: string | null;
 }): React.JSX.Element | null {
   if (p.state.kind === "none") return null;
   if (p.state.kind === "ended") return <PassEndLine end={p.state.end} timeZone={p.timeZone} due={p.due} />;
@@ -54,7 +52,6 @@ export function OnboardingStatus(p: {
       stage={p.state.stage}
       since={p.state.since}
       timeZone={p.timeZone}
-      channel={p.channel}
       words={passWords()}
     />
   );

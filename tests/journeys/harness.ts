@@ -45,12 +45,9 @@ export async function packStandIn(importOriginal: <T>() => Promise<T>) {
   return fixtures.packStandIn(await importOriginal<object>());
 }
 
-/** The job platform: `sendJobEvent` hands each event to the journey, and
- *  #971's stage push (`client.realtime`) is the no-op it is outside a run —
- *  a double without it throws on every stage. */
+/** The job platform: `sendJobEvent` hands each event to the journey. */
 export function jobsClient(onSend: (name: string, data: Record<string, unknown>, at: Date | null) => void) {
   return {
-    client: { realtime: { publish: async () => undefined } },
     sendJobEvent: async (name: string, data: Record<string, unknown>, options: { at?: Date } = {}) => {
       onSend(name, data, options.at ?? null);
     },
