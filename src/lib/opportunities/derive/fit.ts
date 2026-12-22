@@ -4,7 +4,7 @@
 // The scale is anchored (3: the searcher would buy this product instead of what the top results list), and the top is
 // bounded in code: at most `TOPIC_FIT.topShare` keep a 3, in the model's own order, and the rest are 2. A new topic of
 // 2 or 3 names the knowledge-base passage that answers it, and one naming none it was shown is stored as 1. The model
-// cannot add, drop or change a search. An unavailable model or a reached cap is no judgement, and every search stays unscored.
+// cannot add, drop or change a search. A search left unscored always comes back with why.
 import type { Language, Locale } from "@/lib/locale/locales";
 import type { FitFact, KnowledgeDigest } from "@/lib/site-profile/knowledge/read";
 import { z } from "zod";
@@ -104,7 +104,10 @@ export function boundTopFit(
   return out;
 }
 
-/** Fit for each of `searches`, by its index. Empty where there is nothing to judge, nothing to judge against, or no judgement came back. */
+/** Each search's fit by its index, and for every search without one, why in a closed word. */
+export interface FitRead { fits: ReadonlyMap<number, FitJudgement>; unscored: ReadonlyMap<number, string> }
+
+/** Fit for each of `searches`, by its index; a search is in `fits` or in `unscored`, never in neither. */
 export async function judgeFit(
   c: CostContext,
   a: {
@@ -116,9 +119,13 @@ export async function judgeFit(
     domain: string;
     knowledge?: KnowledgeDigest | null;
   }
-): Promise<ReadonlyMap<number, FitJudgement>> {
+): Promise<FitRead> {
   const searches = a.searches.slice(0, TOPIC_FIT.maxCandidates);
-  if (searches.length === 0 || (a.market === null && a.profile === null)) return new Map();
+  const read = (fits: ReadonlyMap<number, FitJudgement>, why: string): FitRead => ({
+    fits,
+    unscored: new Map(a.searches.flatMap((_, i) => (fits.has(i) ? [] : [[i, i < searches.length ? why : "over_limit"] as const]))),
+  });
+  if (searches.length === 0 || (a.market === null && a.profile === null)) return read(new Map(), "no_market");
 
   const market =
     a.market === null
@@ -152,6 +159,6 @@ export async function judgeFit(
   });
   // Asked once more only where the answer came back unreadable, never cut off or refused; the cap still decides.
   const first = await ask(), answer = first.kind === "unmeasured" && first.because === "parse" ? await ask() : first;
-  if (answer.kind === "unmeasured") return new Map();
-  return boundTopFit(answer.value.scores, answer.value.strongest, searches, a.knowledge ?? null, { own: [a.domain], rivals: a.market?.rivals.flatMap((rival) => [rival.name, rival.domain]) ?? [], ...(a.locale === undefined ? {} : { language: a.locale.language }) });
+  if (answer.kind === "unmeasured") return read(new Map(), answer.because ?? (answer.reason === "not_attempted" ? "spend_limit" : "no_answer"));
+  return read(boundTopFit(answer.value.scores, answer.value.strongest, searches, a.knowledge ?? null, { own: [a.domain], rivals: a.market?.rivals.flatMap((rival) => [rival.name, rival.domain]) ?? [], ...(a.locale === undefined ? {} : { language: a.locale.language }) }), "left_out");
 }

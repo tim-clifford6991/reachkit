@@ -206,8 +206,9 @@ export type WriteRival = { domain: string; url: Measured<string>; position: Meas
 /** What a draft's research read: the top-result addresses it quoted, the rivals in force whose pages it read, and its searches. */
 export type StoppedInputs = { topResults: string[]; rivals: string[]; searches: string[] };
 
-/** §7's evidence, by family; every value is copied at creation, so an explanation still reads right after the next pass. */
-export type Evidence =
+/** §7's evidence, by family; every value is copied at creation, so an explanation still reads right after the next pass.
+ *  `unscored` is why the row's `business_fit` is null, until a pass scores it. */
+export type Evidence = { unscored?: string } & (
   | {
       family: "write";
       query: string;
@@ -267,7 +268,8 @@ export type Evidence =
       fitFact?: FitFact | null;
       angle?: TopicAngle | null;
       lookFor?: string[];
-    };
+    }
+);
 
 /** §7's acceptance test, verbatim: "top 20 for Q" / "named on question P" / "gate passes". Written once at creation
  *  and never rewritten — the database's `before update` trigger is that invariant, not this type. */
