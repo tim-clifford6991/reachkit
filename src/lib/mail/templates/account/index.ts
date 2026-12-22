@@ -1,7 +1,6 @@
 // BUILD §13 — the `account` mails REQ-024 obliges, as block lists only (ADR-040); `stoppable: false`, since each is about money that left a bank.
 // Every one names a way to reach a person (REQ-024 c3, c5), appended by the builders here so no mail can drop it.
-// The chase never asks for payment again: no checkout URL, price key or `src/lib/account/checkout/**` import. Its two arms are two lists,
-// not an `if`, so "here is your way in" can never be said without the link.
+// The chase never asks for payment again: no checkout URL, price key or `src/lib/account/checkout/**` import.
 import { measured } from "@/lib/measure/measured";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { paidOpening, type AccountMail } from "../magic-link";
@@ -12,7 +11,6 @@ export type HostingEndOccasion = "access_ended" | "seven_days";
 const CHASE_SUBJECT = "mail.account.chase.subject" satisfies CopyKey;
 const CHASE_PREHEADER = "mail.account.chase.preheader" satisfies CopyKey;
 const CHASE_LINK_READY = "mail.account.chase.link_ready" satisfies CopyKey;
-const CHASE_NOT_OPEN_YET = "mail.account.chase.not_open_yet" satisfies CopyKey;
 const CHASE_ACTION = "mail.magicLink.action" satisfies CopyKey;
 const SECOND_PURCHASE_SUBJECT = "mail.account.second_purchase.subject" satisfies CopyKey;
 const SECOND_PURCHASE_PREHEADER = "mail.account.second_purchase.preheader" satisfies CopyKey;
@@ -168,19 +166,6 @@ export function buildChaseWithLink(a: { href: string; place?: number | null }): 
       ...paidOpening(a.place ?? null),
       { block: "paragraph", text: CHASE_LINK_READY },
       { block: "action", label: CHASE_ACTION, href: a.href },
-      { block: "notice", text: REACH_A_PERSON },
-    ],
-  };
-}
-
-/** The chase before the account opens: no action, since it could only point somewhere that does not work. */
-export function buildChaseWithoutLink(a: { place?: number | null } = {}): AccountMail {
-  return {
-    subject: CHASE_SUBJECT,
-    preheader: CHASE_PREHEADER,
-    blocks: [
-      ...paidOpening(a.place ?? null),
-      { block: "paragraph", text: CHASE_NOT_OPEN_YET },
       { block: "notice", text: REACH_A_PERSON },
     ],
   };

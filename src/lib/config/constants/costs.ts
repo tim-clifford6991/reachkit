@@ -352,6 +352,8 @@ export const ERASURE_DAYS = 30 as const;
 export const DANGER_TICKET_TTL_MINUTES = 30 as const;
 export const EXPORT_DEADLINE_MS = 120_000 as const;
 export const HOSTED_RETENTION_DAYS = 30 as const;
+/** How long a renewal Stripe has not reported paid or failed keeps access: up to 72 h to finalise the invoice, then up to 3 days of webhook retries. */
+export const RENEWAL_COLLECT_DAYS = 7 as const;
 export const HOSTING_END_REMINDER_DAYS = 7 as const;
 export const MAINTENANCE_TICK_MINUTES = 15 as const;
 

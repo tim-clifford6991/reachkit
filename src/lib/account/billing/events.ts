@@ -5,9 +5,10 @@
 //
 // `src/lib/account/provisioning/events.ts` routes five event types here —
 // `customer.subscription.created`, `.updated`, `.deleted`, `invoice.paid`
-// and `invoice.payment_failed`. Each of them says the same two things about
-// one subscription: how far it is paid, and what the vendor calls it. This
-// module writes those two and **nothing else**.
+// and `invoice.payment_failed`. Every one says what the vendor calls the
+// subscription now; **only `invoice.paid` says how far it is paid**, since
+// the vendor moves the subscription's own period on at renewal, before it is
+// paid. This module writes those two and **nothing else**.
 //
 // **It invents no behaviour for a failed renewal, and refunds nothing.**
 // The plan is month to month with no money-back guarantee
@@ -35,16 +36,15 @@
 // event that slipped past the id check would leave the same row.
 import { stripe, type Stripe } from "../stripe/client";
 import { isTransient, redeliver } from "../stripe/transient";
-import { paidThroughOf } from "./period";
+import { invoicePaidThrough, paidThroughOf } from "./period";
 import { hasEnded, recordedStatus } from "./status";
 import { billingStore, type BillingRow } from "./store";
 
 export type SubscriptionEventOutcome =
   | { applied: true }
-  /** Received, understood, and correctly nothing: a replay, an event about
-   *  a subscription no account here owns, or one carrying no period to
-   *  advance to. None of the three is a failure. */
-  | { applied: false; because: "replay" | "no_account" | "no_period" };
+  /** Received, understood, and correctly nothing: a replay, or an event
+   *  about a subscription no account here owns. Neither is a failure. */
+  | { applied: false; because: "replay" | "no_account" };
 
 /** The subscription an event is about, as the vendor holds it now.
  *  `customer.subscription.*` carries a snapshot; the two invoice events
@@ -71,17 +71,18 @@ async function subscriptionOf(event: Stripe.Event): Promise<{ subscription: Stri
 }
 
 /** The account this subscription belongs to. By subscription id first —
- *  the direct link — and by customer id second, which is the one that works
- *  for the very first event, before any row names the subscription. By
+ *  the direct link — and for a paid invoice by customer id second. Only a
+ *  payment puts a subscription on an account: one held but never opened
+ *  reads as opened, and keeps no paid date. By
  *  customer, only an account holding no subscription or one that has ended
  *  takes it, so a restart cancelled as a second purchase, or the old
  *  subscription's late event, never replaces the live one. */
-async function accountOf(subscription: Stripe.Subscription): Promise<BillingRow | null> {
+async function accountOf(subscription: Stripe.Subscription, paid: boolean): Promise<BillingRow | null> {
   const store = billingStore();
 
   const bySubscription = await store.accountBySubscription(subscription.id);
   if (!bySubscription.ok) redeliver("account");
-  if (bySubscription.account !== null) return bySubscription.account;
+  if (bySubscription.account !== null || !paid) return bySubscription.account;
 
   const customer = subscription.customer;
   const customerId = typeof customer === "string" ? customer : customer.id;
@@ -97,7 +98,8 @@ export async function onSubscriptionEvent(event: Stripe.Event): Promise<Subscrip
   if (read === null) redeliver("invoice_subscription");
   const { subscription, current } = read;
 
-  const account = await accountOf(subscription);
+  const paidInvoice = event.type === "invoice.paid" ? (event.data.object as Stripe.Invoice) : null;
+  const account = await accountOf(subscription, paidInvoice !== null);
   if (account === null) {
     // An event for a customer this database does not know. Not an error:
     // `checkout.session.completed` may simply not have been processed yet,
@@ -112,19 +114,16 @@ export async function onSubscriptionEvent(event: Stripe.Event): Promise<Subscrip
     return { applied: false, because: "replay" };
   }
 
-  const vendorPaidThrough = paidThroughOf(subscription);
-  if (vendorPaidThrough === null) return { applied: false, because: "no_period" };
-
-  // Never backwards. An out-of-order redelivery records the status it
-  // carries and leaves the gate where the later event already put it.
-  const stored = new Date(account.paid_through);
-  // An ended subscription never extends access: one ended at once stays ended until the owner restores it.
-  const paidThrough =
-    vendorPaidThrough.getTime() > stored.getTime() && subscription.status !== "canceled" ? vendorPaidThrough : stored;
+  const paidTo = paidInvoice === null ? null : invoicePaidThrough(paidInvoice);
+  // A paid invoice naming no period is a payload shape gone wrong, and dropping it would cost a paid month.
+  if (paidInvoice !== null && paidTo === null) redeliver("invoice_period");
+  // Never backwards, and an ended subscription never extends access: one ended at once stays ended until the owner restores it.
+  const advances = paidTo !== null && paidTo > new Date(account.paid_through) && subscription.status !== "canceled";
 
   const written = await billingStore().writeSubscriptionFacts(account.id, {
     stripe_subscription_id: subscription.id,
-    paid_through: paidThrough,
+    // Left out unless it moves: the payment's two events arrive together, and a status write must not put the old date back.
+    paid_through: advances ? paidTo : null,
     // A snapshot may be older than the stored status, so only a current read moves it.
     plan_status: (current ? recordedStatus(subscription.status) : null) ?? account.plan_status,
     eventId: event.id,
@@ -150,7 +149,7 @@ async function mirrorCancellation(account: BillingRow, subscription: Stripe.Subs
  *
  *  Called once, from `provisionFromPayment`, with the completed session's
  *  own subscription. It exists because the two deliveries are not ordered:
- *  `customer.subscription.created` can arrive before the account it belongs
+ *  the first `invoice.paid` can arrive before the account it belongs
  *  to has been opened, and `onSubscriptionEvent` correctly does nothing
  *  with it. Without this, an account opened in that order would sit on the
  *  column's default until its first renewal a month later — a paying
