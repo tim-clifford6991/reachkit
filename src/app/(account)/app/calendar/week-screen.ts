@@ -180,7 +180,7 @@ export function headOf(facts: PlanHeadFacts, week: WeekModel): ScreenHead {
   const next = shortDay(check.next);
   const chosen = check.chosen === null ? null : shortDay(check.chosen);
   return {
-    eyebrow: facts.week === null ? copy("shell.nav.plan") : copy("calendar.eyebrow", { n: formatCount(facts.week) }),
+    eyebrow: facts.week === null ? copy("shell.nav.week") : copy("calendar.eyebrow", { n: formatCount(facts.week) }),
     title: pages === 0 ? copy("calendar.title.none") : pages === 1 ? copy("calendar.title.one") : copy("calendar.title", { n: formatCount(pages) }),
     pages,
     line:

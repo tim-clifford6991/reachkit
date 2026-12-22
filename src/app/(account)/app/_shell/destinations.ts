@@ -27,14 +27,11 @@ export const DESTINATION_HREF: Record<Destination, string> = {
  *  writes a destination's word (BP-018 decision 2: "no component has a
  *  default string").
  *
- *  **SPEC §4 (2026-09-20, #908): the menu is Overview · Plan · Settings.**
- *  *Plan* is the calendar's on-screen name and nothing more — the
- *  destination keeps its member name and its address, so every caller of
- *  `DESTINATION_HREF.calendar` outside this module is untouched, and the
- *  one thing that moved is the word the customer reads. */
+ *  `calendar` is spoken as This Week; only its member name and address say
+ *  calendar. */
 export const DESTINATION_COPY_KEY = {
   overview: "shell.nav.overview",
-  calendar: "shell.nav.plan",
+  calendar: "shell.nav.week",
   settings: "shell.nav.settings",
 } as const satisfies Record<Destination, CopyKey>;
 
