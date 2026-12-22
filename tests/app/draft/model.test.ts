@@ -25,7 +25,7 @@ function facts(): DraftFacts {
     groundedFact: { passage: PASSAGE, url: "https://www.hubspot.com/pricing/crm", readAt: AT },
     claim: { state: "passed", at: AT }, mode: "autopilot", autoApprovesAt: new Date("2026-09-16T14:00:00Z"), lastSavedAt: null,
     record: {
-      draftId: "d1", state: "in_review", opportunityId: "o1", targetQuery: "best crm", measuredAt: AT, mode: "approved", unpublishOutcome: null, seoNote: null,
+      draftId: "d1", state: "in_review", opportunityId: "o1", targetQuery: "best crm", measuredAt: AT, mode: "approved", unpublishOutcome: null,
       address: { offered: false, because: "never_made_live", copy: "record.address.neverMadeLive" }, verification: { kind: "never", because: "no_live_address" },
     },
     recordedChecks: NO_CHECKS, rulesFailed: false, target: { kind: "unknown" }, timeZone: "America/New_York",
