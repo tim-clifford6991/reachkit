@@ -14,7 +14,7 @@ import { buildDestinationBroken } from "@/lib/mail/templates/account";
 import { mailStopped, oweMail } from "@/lib/mail/unsent";
 import { publishDb } from "../../db";
 import { heldPages } from "../../switch";
-import { liveDestinations, markBreakageMailSent, type DestinationRecord } from "../store";
+import { addressWaiting, liveDestinations, markBreakageMailSent, type DestinationRecord } from "../store";
 
 const HOUR_MS = 3_600_000;
 
@@ -76,8 +76,7 @@ async function hasPublication(siteId: string): Promise<boolean> {
 /** No column records a past success, so a host that is not live
  *  counts as having worked only once a page went out. */
 async function neverConnected(row: DestinationRecord): Promise<boolean> {
-  if (row.health_reason === "never_connected") return true;
-  return row.hostname_state !== "live" && !(await hasPublication(row.site_id));
+  return addressWaiting(row) && !(await hasPublication(row.site_id));
 }
 
 type Occasion = Extract<BreakageMail, { due: true }> & { userId: string; host: string };
