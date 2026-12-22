@@ -7,8 +7,7 @@ import { judgeWeek, planWeek } from "@/lib/opportunities";
 import { weekCandidates } from "@/lib/opportunities/plan";
 import { opportunityStore, type OpportunityRow } from "@/lib/opportunities/store";
 import type { PlanReason } from "@/lib/opportunities/types";
-import { claimOpsEvent, opsEventRead, replaceOpsEvent } from "@/lib/ops/events";
-import type { TopUpRecord } from "@/lib/opportunities/derive/top-up";
+import { claimOpsEvent, opsEventRead, replaceOpsEvent, type WeekResearch } from "@/lib/ops/events";
 import { titleWeek } from "./titles";
 
 const weekRows = (rows: readonly OpportunityRow[]): WeekRow[] => rows.map((row) => ({ id: row.id, target_query: row.target_query }));
@@ -16,7 +15,7 @@ const weekRows = (rows: readonly OpportunityRow[]): WeekRow[] => rows.map((row) 
 /** What the pass's top-up offered, offered from searches it bought, and wrote as rows, from the pass's stored supply row; `null` where none is stored. */
 async function topUpOf(siteId: string, scanId: string | undefined): Promise<{ offered: number; bought: number; kept: number } | null> {
   if (scanId === undefined) return null;
-  const record = (JSON.parse((await opsEventRead("supply_pass", siteId, scanId)) ?? "{}") as { topUp?: TopUpRecord }).topUp;
+  const record = (await opsEventRead("supply_pass", siteId, scanId))?.topUp;
   if (record === undefined) return null;
   const sources = Object.values(record.sources);
   return { offered: sources.reduce((n, s) => n + s.offered, 0), bought: record.sources[2].offered, kept: sources.reduce((n, s) => n + s.added, 0) };
@@ -63,7 +62,7 @@ async function recordWeek(a: { siteId: string; scanId?: string; weekStart: strin
   const short: Record<string, number> = {};
   for (const part of marks.flatMap((mark) => (mark.state === "short" ? (mark.short ?? []) : []))) short[part] = (short[part] ?? 0) + 1;
   const spares = week.filter((entry) => entry.plannedFor === null);
-  const read = {
+  const read: WeekResearch = {
     checked: a.checks.length,
     met: count("met"),
     at_margin: count("at_margin"),
@@ -78,5 +77,6 @@ async function recordWeek(a: { siteId: string; scanId?: string; weekStart: strin
     uncovered: Array.from({ length: Math.max(0, span.days) }, (_, n) => new Date(Date.parse(span.from) + n * 86_400_000).toISOString().slice(0, 10)).filter((date) => !week.some((entry) => entry.plannedFor === date)).length,
   };
   // The record never holds the week's telling: a write that fails is only logged.
-  await (a.again === true ? replaceOpsEvent : claimOpsEvent)("week_research", a.siteId, a.weekStart, JSON.stringify(read)).catch((error: unknown) => console.warn(JSON.stringify({ event: "week_research_unrecorded", siteId: a.siteId, error: String(error).slice(0, 200) })));
+  const kept: Promise<unknown> = a.again === true ? replaceOpsEvent("week_research", a.siteId, a.weekStart, read) : claimOpsEvent("week_research", a.siteId, a.weekStart, read);
+  await kept.catch((error: unknown) => console.warn(JSON.stringify({ event: "week_research_unrecorded", siteId: a.siteId, error: String(error).slice(0, 200) })));
 }

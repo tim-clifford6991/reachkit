@@ -1,8 +1,102 @@
-// Ops events kept as rows: the runtime log holds them for under an hour, so the daily check counts these.
-import type { SupabaseClient } from "@supabase/supabase-js";
+// The one reader and writer of `ops_events`: what the runtime log, held for under an hour, would lose, and the once-only claims.
 import { after } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
+import type { HotOutcome } from "@/lib/hot/offer";
+import type { OwedMail } from "@/lib/mail/unsent";
+import type { FootprintRow } from "@/lib/market/footprint";
+import type { SupplyLedger } from "@/lib/opportunities/derive/ledger";
+import type { StoryOutcome } from "@/lib/scan/weekly/market-changes";
+
+/** A calendar day, `YYYY-MM-DD`; a week is named by its Monday. */
+type Day = string;
+type ScanId = string;
+type DraftId = string;
+/** An error's class name or a short reason, never a message. */
+type Reason = string;
+
+/** Every kind, and what its `code` (at most 40 characters) and its `read` hold; an object is stored as JSON. */
+interface OpsEvents {
+  // Failures and outcomes the daily check, the digest or the owner's queries read.
+  settings_read_failed: { code: Reason; read: string };
+  after_report_failed: { code: Reason; read: ScanId };
+  page_html_prune: { code: Reason; read: "fetches" };
+  offer_place_failed: { code: `…${string}`; read: "offer_spots" };
+  serp_unreadable: { code: "wrapped" | "empty"; read: `${string}/${string}` };
+  research_claims_dropped: { code: Reason; read: { page: string; lost: string[] } };
+  supply_pass: { code: ScanId; read: { tier: "deep" | "weekly"; added: number; derived: number | "not_run"; because?: string; spentCents?: number } & Partial<SupplyLedger> };
+  /** `code` counts the days short; `read` names the sources that came up short. */
+  supply_short: { code: string; read: string };
+  weekly_rerun: { code: Day; read: { key: string; weekStart: Day; scanId: ScanId | null; cents: number; outcome: string } };
+  draft_test: { code: Day; read: { key: string; publishDate: Day; outcome: string; draftId: DraftId | null; step?: string; cents: number } };
+  /** `code` is the guard holding the page, or `released`. */
+  publish_held: { code: string; read: DraftId };
+  /** `code` is the opportunity. */
+  review_mark: { code: string; read: { week: Day; mark: "ok" | "flag"; note?: string } };
+  // Claims: one row per site and `code`, held by the unique index.
+  /** `code` is the news event's key; no `outcome` until its topic landed or was refused. */
+  hot_topic: { code: string; read: { day: Day; signal: string; at: string; outcome?: string } };
+  hot_topic_failed: { code: ScanId; read: { key: string; because: string } };
+  week_recommitted: { code: Day; read: Day };
+  market_footprint: { code: "open"; read: FootprintRow };
+  /** `code` is the planner's fingerprint; `read` the date planned from, else `unchanged`, `held`, `empty` or `no-week`. */
+  week_replanned: { code: string; read: string };
+  week_research: { code: Day; read: WeekResearch };
+  /** `code` is `rerun:<week>:<n>`, `test:<date>:<n>`, `site:<day>:1` or `revalidate:<n>`; `read` the job key, or the domains cleared. */
+  box_trigger: { code: string; read: { key: string } | { domains: string[] } };
+  // Where a pass or a mail stands.
+  market_changes_pass: { code: ScanId; read: { stories?: readonly StoryOutcome[]; events?: readonly HotOutcome[] } };
+  /** `read` is the planner's fingerprint. */
+  week_replan_told: { code: Day; read: string };
+  /** `read` is `owed`, `asked`, or why it was not sent. */
+  monday_mail: { code: ScanId; read: string };
+  /** `read` is the mail, `{name}/{subject id}/{occasion}`. */
+  mail_try: { code: Reason; read: string };
+  /** `code` is the mail's subject id. */
+  mail_owed: { code: string; read: OwedMail };
+  /** `read` is the occasion, `code` its short detail. */
+  "owner-digest": { code: string; read: string };
+  /** `read` is the id of the last digest row it listed. */
+  "owner-digest-sent": { code: Day; read: string };
+}
+
+/** What the week's commit read of its research. */
+export interface WeekResearch {
+  checked: number;
+  met: number;
+  at_margin: number;
+  queued: number;
+  /** The rows short, and how many lacked each part. */
+  short: { rows: number; [part: string]: number };
+  top_up: { offered: number; bought: number; kept: number } | null;
+  spares_met: number;
+  spares_unchecked: number;
+  spares_of: number;
+  uncovered: number;
+}
+
+export type OpsKind = keyof OpsEvents;
+type Code<K extends OpsKind> = OpsEvents[K]["code"];
+type Read<K extends OpsKind> = OpsEvents[K]["read"];
+type JsonKind = { [K in OpsKind]: Read<K> extends string ? never : K }[OpsKind];
+/** A stored JSON `read` may be older than its shape, so each field is optional, and one that does not parse is `null`. */
+type Held<K extends OpsKind> = K extends JsonKind ? Partial<Read<K>> | null : Read<K>;
+
+const JSON_KINDS: Record<JsonKind, true> = {
+  research_claims_dropped: true, supply_pass: true, weekly_rerun: true, draft_test: true, review_mark: true, hot_topic: true, hot_topic_failed: true,
+  market_footprint: true, week_research: true, box_trigger: true, market_changes_pass: true, mail_owed: true,
+};
+
+const encoded = (read: unknown): string => (typeof read === "string" ? read : JSON.stringify(read));
+
+function held<K extends OpsKind>(kind: K, read: string): Held<K> {
+  if (!(kind in JSON_KINDS)) return read as Held<K>;
+  try {
+    return JSON.parse(read) as Held<K>;
+  } catch {
+    return null as Held<K>;
+  }
+}
 
 /** A write past this is abandoned, so a slow database never holds the response open longer. */
 const WRITE_DEADLINE_MS = 1_500;
@@ -24,10 +118,6 @@ export async function recorded<T>(work: Promise<T>, read: string, siteId: string
   }
 }
 
-interface InsertOnly {
-  from(table: string): { insert(row: object): PromiseLike<{ error: { message: string } | null }> };
-}
-
 /** The reads one request saw fail; `cache` scopes it to the request, and outside one each call stands alone. */
 const failedThisRequest = cache((): { reads: string[] } => ({ reads: [] }));
 
@@ -47,11 +137,10 @@ export function recordSettingsReadFailed(read: string, error: unknown, siteId: s
 }
 
 /** One `ops_events` row, written the same way: started at once, never rejecting, a failure only logged. */
-export function recordOpsEvent(kind: string, read: string, code: string, siteId: string | null = null): Promise<void> {
+export function recordOpsEvent<K extends OpsKind>(kind: K, read: Read<K>, code: Code<K>, siteId: string | null = null): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const write = (async () => {
-    const { dbAdmin } = await import("@/lib/db");
-    const insert = (dbAdmin() as unknown as InsertOnly).from("ops_events").insert({ kind, read, site_id: siteId, code });
+    const insert = (await events())().insert({ kind, read: encoded(read), site_id: siteId, code });
     const { error: failed } = await Promise.race([
       insert,
       new Promise<never>((_resolve, reject) => {
@@ -61,7 +150,7 @@ export function recordOpsEvent(kind: string, read: string, code: string, siteId:
     if (failed !== null) throw new Error(failed.message);
   })()
     .catch((failure: unknown) => {
-      console.warn(JSON.stringify({ event: "ops_event_write_failed", read, detail: String(failure) }));
+      console.warn(JSON.stringify({ event: "ops_event_write_failed", read: encoded(read), detail: String(failure) }));
     })
     .finally(() => clearTimeout(timer));
   try {
@@ -73,35 +162,112 @@ export function recordOpsEvent(kind: string, read: string, code: string, siteId:
   return write;
 }
 
+type Stored = { id: number; at: string; site_id: string | null; code: string; read: string };
+type Answer<T> = PromiseLike<{ data: T | null; error: { message: string; code?: string } | null }>;
+interface Query extends Answer<Stored[]> {
+  select(columns: string): Query;
+  eq(column: string, value: unknown): Query;
+  in(column: string, values: readonly unknown[]): Query;
+  like(column: string, pattern: string): Query;
+  gte(column: string, value: unknown): Query;
+  gt(column: string, value: unknown): Query;
+  lt(column: string, value: unknown): Query;
+  order(column: string, by: { ascending: boolean }): Query;
+  limit(count: number): Query;
+  single(): Answer<Stored>;
+}
+interface Table {
+  select(columns: string): Query;
+  insert(values: object): Query;
+  update(values: object): Query;
+  delete(): Query;
+}
+
 // Returns a factory: a query builder can be thenable, so an async function returning one would run it.
 const events = async () => {
   const { dbAdmin } = await import("@/lib/db");
-  return () => (dbAdmin() as unknown as SupabaseClient).from("ops_events");
+  return () => (dbAdmin() as unknown as { from(table: string): Table }).from("ops_events");
 };
 
+interface Where<K extends OpsKind> {
+  siteId?: string | readonly string[];
+  code?: Code<K> | readonly Code<K>[];
+  codePrefix?: string;
+  read?: Read<K>;
+  /** An instant, inclusive. */
+  since?: string;
+  afterId?: number;
+}
+
+function matching(query: Query, kind: OpsKind, where: Where<OpsKind>): Query {
+  let q = query.eq("kind", kind);
+  if (where.siteId !== undefined) q = typeof where.siteId === "string" ? q.eq("site_id", where.siteId) : q.in("site_id", where.siteId);
+  if (where.code !== undefined) q = typeof where.code === "string" ? q.eq("code", where.code) : q.in("code", where.code);
+  if (where.codePrefix !== undefined) q = q.like("code", `${where.codePrefix}%`);
+  if (where.read !== undefined) q = q.eq("read", encoded(where.read));
+  if (where.since !== undefined) q = q.gte("at", where.since);
+  if (where.afterId !== undefined) q = q.gt("id", where.afterId);
+  return q;
+}
+
+export interface OpsEvent<K extends OpsKind> {
+  readonly id: number;
+  readonly at: string;
+  readonly siteId: string | null;
+  readonly code: Code<K>;
+  readonly read: Held<K>;
+}
+
+/** The `kind` rows matching `where`, oldest first unless `newest`. Throws when they cannot be read. */
+export async function opsEvents<K extends OpsKind>(kind: K, where: Where<K>, take: { newest?: true; limit?: number } = {}): Promise<OpsEvent<K>[]> {
+  const query = matching((await events())().select("id, at, site_id, code, read"), kind, where).order("id", { ascending: take.newest !== true });
+  const { data, error } = await (take.limit === undefined ? query : query.limit(take.limit));
+  if (error !== null) throw new Error(`ops_events read: ${error.message}`);
+  return (data ?? []).map((row) => ({ id: row.id, at: row.at, siteId: row.site_id, code: row.code as Code<K>, read: held(kind, row.read) }));
+}
+
 /** Whether a `kind` row is held for the site with `code` as its key. */
-export async function opsEventHeld(kind: string, siteId: string, code: string): Promise<boolean> {
-  const prior = await (await events())().select("id").eq("kind", kind).eq("site_id", siteId).eq("code", code).limit(1);
-  if (prior.error !== null) throw new Error(`ops_events claim: ${prior.error.message}`);
-  return prior.data.length > 0;
+export async function opsEventHeld<K extends OpsKind>(kind: K, siteId: string, code: Code<K>): Promise<boolean> {
+  return (await opsEvents(kind, { siteId, code }, { limit: 1 })).length > 0;
 }
 
 /** The `read` of the site's `kind` row keyed `code`, or `null` where none is held. */
-export async function opsEventRead(kind: string, siteId: string, code: string): Promise<string | null> {
-  const held = await (await events())().select("read").eq("kind", kind).eq("site_id", siteId).eq("code", code).limit(1);
-  if (held.error !== null) throw new Error(`ops_events read: ${held.error.message}`);
-  return (held.data[0] as { read: string } | undefined)?.read ?? null;
+export async function opsEventRead<K extends OpsKind>(kind: K, siteId: string, code: Code<K>): Promise<Held<K> | null> {
+  return (await opsEvents(kind, { siteId, code }, { newest: true, limit: 1 }))[0]?.read ?? null;
 }
 
-/** The site's `kind` rows, each its key and its read. */
-export async function opsEventsOf(kind: string, siteId: string): Promise<{ code: string; read: string }[]> {
-  const held = await (await events())().select("code, read").eq("kind", kind).eq("site_id", siteId);
-  if (held.error !== null) throw new Error(`ops_events read: ${held.error.message}`);
-  return held.data as { code: string; read: string }[];
+/** The `code` of the newest `kind` row whose `read` is this, or `null` where there is none. */
+export async function latestOpsEventCode<K extends OpsKind>(kind: K, read: Read<K>): Promise<Code<K> | null> {
+  return (await opsEvents(kind, { read }, { newest: true, limit: 1 }))[0]?.code ?? null;
+}
+
+interface NewEvent<K extends OpsKind> { code: Code<K>; read: Read<K>; siteId?: string | null; at?: string }
+
+/** Writes `kind` rows in one insert, awaited because the caller stands on them. Throws when they were not written. */
+export async function writeOpsEvents<K extends OpsKind>(kind: K, rows: NewEvent<K> | readonly NewEvent<K>[]): Promise<void> {
+  // A key left out takes its column's default; one present and empty would not.
+  const row = ({ code, read, siteId, at }: NewEvent<K>) => ({ kind, read: encoded(read), code, ...(siteId === undefined ? {} : { site_id: siteId }), ...(at === undefined ? {} : { at }) });
+  const { error } = await (await events())().insert(Array.isArray(rows) ? rows.map(row) : row(rows as NewEvent<K>));
+  if (error !== null) throw new Error(`ops_events write: ${error.message}`);
+}
+
+/** Drops every `kind` row whose `read` is this, whichever site it names. */
+export async function dropOpsEvents<K extends OpsKind>(kind: K, read: Read<K>): Promise<void> {
+  const { error } = await matching((await events())().delete(), kind, { read });
+  if (error !== null) throw new Error(`ops_events drop: ${error.message}`);
+}
+
+/** The day's claims are counted and this one inserted under one lock, so concurrent calls neither pass the cap nor send one
+ *  key twice; `unclaimed` where the database gave no answer. */
+export async function claimBoxTrigger(a: { siteId: string; code: string; key: string; at: Date; cap: number }): Promise<"claimed" | "held" | "capped" | "unclaimed"> {
+  const { dbAdmin } = await import("@/lib/db");
+  const read: Read<"box_trigger"> = { key: a.key };
+  const { data, error } = await dbAdmin().rpc("box_trigger_claim", { p_site: a.siteId, p_code: a.code, p_read: encoded(read), p_at: a.at.toISOString(), p_cap: a.cap });
+  return error !== null ? "unclaimed" : (data as "claimed" | "held" | "capped");
 }
 
 // Must equal the kind list of `ops_events_claim_idx`; a new kind needs a migration that rebuilds that index.
-export const CLAIM_KINDS = ["hot_topic", "hot_topic_failed", "week_recommitted", "market_footprint", "week_replanned", "week_research"] as const;
+export const CLAIM_KINDS = ["hot_topic", "hot_topic_failed", "week_recommitted", "market_footprint", "week_replanned", "week_research"] as const satisfies readonly OpsKind[];
 export type ClaimKind = (typeof CLAIM_KINDS)[number];
 
 /** Postgres's unique-violation code: the index already holds the key. */
@@ -110,46 +276,39 @@ const DUPLICATE_KEY = "23505";
 /** Writes a `kind` row for the site where none is held with `code` as its key, awaited because the row gates its
  *  caller; `false` where one already was. The unique index decides a race the read cannot see; the read stays so a
  *  claim is still checked while the index is not yet applied. */
-export async function claimOpsEvent(kind: ClaimKind, siteId: string, code: string, read: string): Promise<boolean> {
+export async function claimOpsEvent<K extends ClaimKind>(kind: K, siteId: string, code: Code<K>, read: Read<K>): Promise<boolean> {
   if (await opsEventHeld(kind, siteId, code)) return false;
-  const { error } = await (await events())().insert({ kind, read, site_id: siteId, code });
+  const { error } = await (await events())().insert({ kind, read: encoded(read), site_id: siteId, code });
   if (error?.code === DUPLICATE_KEY) return false;
   if (error !== null) throw new Error(`ops_events claim: ${error.message}`);
   return true;
 }
 
 /** Drops the site's `kind` row keyed `code`, so a later run may claim it again. */
-export async function releaseOpsEvent(kind: string, siteId: string, code: string): Promise<void> {
+export async function releaseOpsEvent<K extends OpsKind>(kind: K, siteId: string, code: Code<K>): Promise<void> {
   const { error } = await (await events())().delete().eq("kind", kind).eq("site_id", siteId).eq("code", code);
   if (error !== null) throw new Error(`ops_events release: ${error.message}`);
 }
 
 /** Writes the site's `kind` row keyed `code`, so the one read is this: a claim kind's held row is updated in place,
  *  any other kind's new row replaces the ones held before it. */
-export async function replaceOpsEvent(kind: string, siteId: string, code: string, read: string): Promise<void> {
+export async function replaceOpsEvent<K extends OpsKind>(kind: K, siteId: string, code: Code<K>, read: Read<K>): Promise<void> {
   const rows = await events();
   if ((CLAIM_KINDS as readonly string[]).includes(kind)) {
-    // `at` defaults only on insert, and readers order by it; a duplicate key means another writer inserted first.
+    // `at` defaults only on insert, and `week_research`'s is read as the week's commit time; a duplicate key means another writer inserted first.
     const update = async () => {
-      const { data, error } = await rows().update({ read, at: new Date().toISOString() }).eq("kind", kind).eq("site_id", siteId).eq("code", code).select("id");
+      const { data, error } = await rows().update({ read: encoded(read), at: new Date().toISOString() }).eq("kind", kind).eq("site_id", siteId).eq("code", code).select("id");
       if (error !== null) throw new Error(`ops_events replace: ${error.message}`);
-      return data.length > 0;
+      return (data ?? []).length > 0;
     };
     if (await update()) return;
-    const { error } = await rows().insert({ kind, read, site_id: siteId, code });
+    const { error } = await rows().insert({ kind, read: encoded(read), site_id: siteId, code });
     if (error?.code === DUPLICATE_KEY && (await update())) return;
     if (error !== null) throw new Error(`ops_events replace: ${error.message}`);
     return;
   }
-  const { data, error } = await rows().insert({ kind, read, site_id: siteId, code }).select("id").single();
+  const { data, error } = await rows().insert({ kind, read: encoded(read), site_id: siteId, code }).select("id").single();
   if (error !== null) throw new Error(`ops_events replace: ${error.message}`);
-  const dropped = await rows().delete().eq("kind", kind).eq("site_id", siteId).eq("code", code).lt("id", (data as { id: number }).id);
+  const dropped = await rows().delete().eq("kind", kind).eq("site_id", siteId).eq("code", code).lt("id", data!.id);
   if (dropped.error !== null) throw new Error(`ops_events replace: ${dropped.error.message}`);
-}
-
-/** The `code` of the newest `kind` row whose `read` is this, or `null` where there is none. */
-export async function latestOpsEventCode(kind: string, read: string): Promise<string | null> {
-  const latest = await (await events())().select("code").eq("kind", kind).eq("read", read).order("id", { ascending: false }).limit(1);
-  if (latest.error !== null) throw new Error(`ops_events read: ${latest.error.message}`);
-  return (latest.data[0] as { code: string } | undefined)?.code ?? null;
 }

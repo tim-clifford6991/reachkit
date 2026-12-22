@@ -205,7 +205,7 @@ not in it is unreachable over HTTP. `src/jobs/client.ts` is the only file that n
 | `publish/execute` | event `publish/execute` | state machine → destination | ● |
 | `publish/verify` | event `publish/verify`, +24h | liveness checks on a published page | |
 | `publish/retry` | cron `0 * * * *` | claims failed pages whose retry moment has come round | ● |
-| `weekly/refresh` | cron `41 * * * *` | weekly scan per active site, gated on that site's local Monday. The tick's step is `due`; each due site is sent as `weekly/refresh/subject`, keyed `weekly:{site}:{week}:{hour}` (the tick's UTC hour, so a released week is taken again on the next tick), to its own run; an hour with no site due enters no step, (`weekly-refresh-subject`, bounded as the draft one), whose steps include up to three `late-answers-…` (free reads of queued answers, #1160), `search-…` and, last, `mail-owed-…`. The same tick sends each measured week with no Monday mail as its own run, keyed `monday-mail:{scan}:{hour}`, step `tell-…`; an `ops_events` row of kind `monday_mail`, code the scan id, reads `owed`, `asked` or why it was not sent | (stopped inside the run, not by the runner) |
+| `weekly/refresh` | cron `41 * * * *` | weekly scan per active site, gated on that site's local Monday. The tick's step is `due`; each due site is sent as `weekly/refresh/subject`, keyed `weekly:{site}:{week}:{hour}` (the tick's UTC hour, so a released week is taken again on the next tick), to its own run; an hour with no site due enters no step, (`weekly-refresh-subject`, bounded as the draft one), whose steps include up to three `late-answers-…` (free reads of queued answers, #1160), `search-…` and, last, `mail-owed-…`. The same tick sends each measured week with no Monday mail as its own run, keyed `monday-mail:{scan}:{hour}`, step `tell-…`; its `monday_mail` row says where it stands | (stopped inside the run, not by the runner) |
 | `lead/nurture` | cron `26 * * * *` | retries the free first pages still owed, then advances sequences over `next_touch_at` | |
 | `account/maintenance` | cron `*/15 * * * *` | what falls due at any minute: sign-in chase, payment with no account, hosting-end notice, purge, setup reminder, stuck free scan, cancellation mail, owed mails, destination health, and a cached report at its age or price boundary. Step `due` asks for all of them; each with something due then runs in its own step (`purge`, `owed-mails`, …), retried alone. One step of the job at a time, across ticks | |
 | `account/daily` | cron `10 0 * * *` | what falls due once a day, each in its own step, retried alone: `vendor-days`, `hashes`, `job-days`, `page-html` (up to 96 batches, §8), then from 07:10 UTC `win-back` and `owner-digest`. The run waits between the two groups, so its `job_runs` row is written after 07:10 | |
@@ -239,8 +239,7 @@ today+7; else the earliest open planned date from tomorrow, else tomorrow). Refu
 before any claim: no or wrong secret 401 (unset secret: every call), any other body 400,
 `KILL_SWITCH` 423, 07:30–08:30 UTC 409 `quiet_window`, no test site with that domain 409 `not_a_test_site`, over the
 day's cap 429 `{kind, count, cap}`. The cap is **2 re-runs and 8 test writes a UTC day per test site**, counted from
-`ops_events` rows of kind `box_trigger` (code `rerun:<weekStart>:<n>` or `test:<publishDate>:<n>`,
-read `{key}`), each claimed before its send through `box_trigger_claim`, which counts the day's claims and inserts under one lock; `<n>` is one more than any
+its `box_trigger` rows, each claimed before its send through `box_trigger_claim`, which counts the day's claims and inserts under one lock; `<n>` is one more than any
 key already stored for that week or date. A conflicting claim answers 409 `retry`, a claim that
 cannot be written 503 (so the route refuses every call until migration `20261127120000_jobs_box_trigger_claims`
 is applied), and a send that throws 502 (the claim still counts). Accepted is 202 with the key. Every
@@ -257,8 +256,8 @@ curl -sS -X POST https://reachkit.app/api/ops/trigger \
 `gallery` (`src/lib/scan/report-cache.ts`), and every writer in the app clears them. An edit made outside the app (a
 takedown row in `domain_blocks`, the undo below, or a data migration or backfill that rewrites `report`) is cleared with
 `{"kind":"revalidate","domains":["<domain>", …]}` (1 to 50 domains). It is authenticated like the others and answered
-before the switch and the window, has no cap, sends nothing and spends nothing: one `ops_events` row of kind `box_trigger`
-(no site, code `revalidate:<n>`, read `{domains}`), then 200 `{kind, code, domains}`. A domain that does not parse, or 51,
+before the switch and the window, has no cap, sends nothing and spends nothing: one `box_trigger` row
+with no site, then 200 `{kind, code, domains}`. A domain that does not parse, or 51,
 answers 400.
 
 ```bash
@@ -334,7 +333,7 @@ Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reach
   `publication_weeks` are written again. **All test sites share one day**: their
   spend summed is held to `CAPS.TEST_DAY_C` 1,000¢: a run starts only while its whole budget (`RUN_MAX_C`: 300¢ a pass, 250¢
   a test write) fits that day, and fits the product's ceiling with one `DRAFT_C` page to spare, so a scheduled morning page is still written; a day at either, or one that cannot be read, is refused `spend_ceiling` before spend. Each re-run writes one
-  `ops_events` row of kind `weekly_rerun`, code its key, read `{weekStart, scanId, cents, outcome}`.
+  `weekly_rerun` row.
   Add `early: true` with next Monday's `weekStart` to re-run an early pass.
 - **A test site's page for a date, written now** (temporary). The owner sends `draft/generate/subject`
   with `{siteId, publishDate: <the site-local date, YYYY-MM-DD>, hour: <now, ISO>, test: true,
@@ -346,8 +345,7 @@ Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reach
   `needs_attention` when the rules stop it) and then `skipped` by `draft/test`, so it never
   publishes, mails or starts a veto clock, and the date's 08:03 write still happens. Read it with
   `select title, body_md, meta, transitions from drafts where site_id = '<siteId>' and meta->>'test' = 'true' order by created_at desc`.
-  Each run writes one `ops_events` row of kind `draft_test`, code the date, read
-  `{key, publishDate, outcome, draftId, cents}`.
+  Each run writes one `draft_test` row.
 - **`publish/verify` sleeps 24 hours** before its body, by design. Invoking it is not a way to
   check a page now.
 
@@ -378,6 +376,11 @@ service-account key whose `private_key` loads; none usable stores `bad_credentia
 `analytics`, `inspect`), `status` and `googleReason`: `SERVICE_DISABLED` the API is off in the key's Cloud project,
 `PERMISSION_DENIED` the account does not own the property, `RESOURCE_EXHAUSTED` quota, `invalid_grant`/`invalid_client` a bad key.
 
+**`ops_events`** keeps what the runtime log loses, and the once-only claims. Its kinds, and what `code` and `read` hold
+for each, are listed once, in `OpsEvents` (`src/lib/ops/events.ts`), the only code that reads or writes the table; the
+purge deletes a site's rows by `site_id`. Read one kind with
+`select at, site_id, code, read from ops_events where kind = '<kind>' order by id desc limit 50`.
+
 ### Is it firing?
 
 The heartbeat (#799) answers this without the Inngest dashboard or a Vercel log query. Every
@@ -407,8 +410,7 @@ publish (`no-draft-at-publish`, `autopilot-stalled`, a `publish/*` job failing o
 sign-in path that is down (`boot-refused`, a job whose claim found the database down, a sign-in link
 not sent, once a day per cause), and a refused spend (`reached`, `site-reached`,
 `kill-switch-engaged`, `ledger-unreadable`). A row that cannot be written is mailed at once instead.
-`mail-unsent` names a mail that stopped: its tries are the `ops_events` rows of kind `mail_try` (`read` the mail, `code` the
-reason). Delete them to have it tried again; `mail_owed` holds a mail with no tick of its own, still waiting for this one.
+`mail-unsent` names a mail that stopped: its tries are its `mail_try` rows. Delete them to have it tried again; `mail_owed` holds a mail with no tick of its own, still waiting for this one.
 
 **The stale-job alert.** After recording its own run, each invocation reads the other rows. A
 scheduled job whose `last_run_at` is more than **twice its interval** ago is mailed at once when it

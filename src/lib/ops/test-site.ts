@@ -13,6 +13,7 @@ import { writeSiteLocale } from "@/lib/locale/site";
 import { writePlace } from "@/lib/market/infer/stored";
 import { parseDomain } from "@/lib/scan/domain";
 import { dayRefused, RUN_MAX_C } from "@/lib/scan/weekly/rerun";
+import { claimBoxTrigger, opsEventHeld } from "./events";
 import type { Answer, Send } from "./trigger";
 
 const TEST_SITES_MAX = 4;
@@ -72,9 +73,9 @@ export async function addTestSite(body: z.infer<typeof SiteBody>, now: Date, sen
   await writeSiteLocale(siteId, SUPPORTED_LOCALES.find((locale) => locale.country === body.country)!);
   await writePlace(siteId, body.place);
 
-  const claim = await db.rpc("box_trigger_claim", { p_site: siteId, p_code: code, p_read: JSON.stringify({ key: `first:${siteId}` }), p_at: now.toISOString(), p_cap: 1 });
-  if (claim.error !== null) return { status: 503, body: { error: "unclaimed" } };
-  if (claim.data !== "claimed") return { status: 429, body: { kind: "site", count: 1, cap: 1 } };
+  const claim = await claimBoxTrigger({ siteId, code, key: `first:${siteId}`, at: now, cap: 1 });
+  if (claim === "unclaimed") return { status: 503, body: { error: "unclaimed" } };
+  if (claim !== "claimed") return { status: 429, body: { kind: "site", count: 1, cap: 1 } };
   try {
     await send("weekly/refresh", [{ key: `first:${siteId}`, data: { siteId, domain, first: true } }]);
   } catch {
@@ -84,9 +85,7 @@ export async function addTestSite(body: z.infer<typeof SiteBody>, now: Date, sen
 }
 
 async function repeat(siteId: string, code: string): Promise<Answer> {
-  const claimed = await dbAdmin().from("ops_events").select("id", { count: "exact", head: true }).eq("kind", "box_trigger").eq("site_id", siteId).eq("code", code);
-  if (claimed.error !== null) throw new Error(`test site: could not read the claim: ${claimed.error.message}`);
-  return (claimed.count ?? 0) > 0 ? { status: 429, body: { kind: "site", count: 1, cap: 1 } } : { status: 200, body: { siteId, created: false } };
+  return (await opsEventHeld("box_trigger", siteId, code)) ? { status: 429, body: { kind: "site", count: 1, cap: 1 } } : { status: 200, body: { siteId, created: false } };
 }
 
 /** Refused at 0¢ before any write unless the domain is a test site that is not the owner's own; else the account purge,
