@@ -200,7 +200,7 @@ export const OFFER_COPY = Object.freeze({
   "mail.deadline.open.heading": "Lock In {price} a Month",
   "mail.deadline.three.heading": "{days} Days Left for {price}",
   "mail.deadline.last.heading": "Last Chance at {price}",
-  // The follow-ups' reasons, each read from the lead's own report at send, and the fallback's headings where none was read.
+  // The follow-ups' reasons, each read from the lead's own report at send; a note with none is not sent.
   "mail.note.page.heading": "Your Page Is Written, Not Live",
   "mail.note.page.reason": "Buyers search “{search}” {volume} times a month. No page of yours answers it.",
   "mail.note.page.reason.unmeasured": "No page of yours answers “{search}”. This one does.",
@@ -222,9 +222,6 @@ export const OFFER_COPY = Object.freeze({
   "mail.nurture.preheader.checkout": "Nothing was charged. Reply with any question, and we answer it ourselves.",
   // The last note goes from the founder, so it says "I".
   "mail.nurture.preheader.checkout.last": "Nothing was charged. Reply with any question, and I answer it myself.",
-  "mail.nurture.heading.1": "Your Other Missing Pages",
-  "mail.nurture.heading.2": "Who AI Mentions Instead of You",
-  "mail.nurture.heading.3": "Last Note: Pages Done for You",
   // The nurture notes' inbox lines and the cancellation mail's loss lines, here because `mail.ts` is over its line cap.
   "mail.nurture.preheader.1": "Each answers a search your buyers make today. We write them and put them live.",
   "mail.nurture.preheader.2": "Your report for {domain} shows them. Each page we write answers a search they win.",

@@ -10,7 +10,7 @@ import { marketSetOf } from "../../../src/lib/market/questions/market-set";
 import type { Profile } from "../../../src/lib/market/questions/profile";
 import { measured } from "../../../src/lib/measure/measured";
 import { deriveForPass } from "../../../src/lib/opportunities/pass";
-import { readOpportunity, type OpportunityRow } from "../../../src/lib/opportunities/store";
+import { readOpportunity, type OpportunityRow } from "../../../src/lib/opportunities/row";
 import { collapse } from "../../../src/lib/opportunities/cluster";
 import { fakeCost } from "../cost";
 import { toolUseMessage } from "../../llm/fixtures";

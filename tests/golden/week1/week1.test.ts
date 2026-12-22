@@ -22,7 +22,7 @@ import { contentTypeOf } from "@/lib/opportunities/content-type";
 import { askedOfReport, askedOnMarket, askedTopics, type AskedBeside } from "@/lib/opportunities/derive/topics";
 import { queryKey } from "@/lib/opportunities/cluster";
 import { pageForDay, planFirstWeek } from "@/lib/opportunities/plan";
-import type { OpportunityRow } from "@/lib/opportunities/store";
+import type { OpportunityRow } from "@/lib/opportunities/row";
 import { SHAPES } from "@/lib/locale/language";
 import { brandOf } from "@/lib/market/questions/select";
 import type { CanonicalDomain } from "@/lib/scan/domain";

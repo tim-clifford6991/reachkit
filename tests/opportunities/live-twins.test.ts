@@ -5,7 +5,7 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => ({}), db: () => ({}) }));
 import { choose } from "@/lib/opportunities/choose";
 import { oneHead } from "@/lib/opportunities/cluster";
 import type { OwnLivePage } from "@/lib/opportunities/refresh";
-import { readOpportunity } from "@/lib/opportunities/store";
+import { readOpportunity } from "@/lib/opportunities/row";
 import { AT as PANEL_AT, panelSite, rowOf } from "../golden/plan/panel";
 
 describe("a planned page that names a live page's product, with no top ten read", () => {

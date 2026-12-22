@@ -9,7 +9,8 @@
 // `done` — whoever fixed it.
 import type { StoredReport } from "@/lib/scan/report";
 import { pageFixesCleared } from "./verdicts/evaluate";
-import { opportunityStore, readOpportunity } from "./store";
+import { readOpportunity } from "./row";
+import { opportunityStore } from "./store";
 import { isResting, type Opportunity, type PageFix } from "./types";
 
 function fixOf(o: Opportunity): { pageUrl: string; issues: readonly PageFix[] } | null {

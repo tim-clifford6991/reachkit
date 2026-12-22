@@ -447,7 +447,7 @@ describe("SPEC §0: the Earn family publishes a page, so it proposes a slug", ()
 });
 
 describe("a topic the customer stopped is told apart from one a gate dismissed", () => {
-  let store: import("../../src/lib/opportunities/store").OpportunityStore;
+  let store: import("../../src/lib/opportunities/port").OpportunityStore;
   const stoppedOf = (id: string) => psqlRows(`select status, stopped from opportunities where id = '${id}';`)[0];
 
   beforeAll(async () => {

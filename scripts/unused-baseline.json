@@ -95,7 +95,6 @@
   "src/app/api/_log.ts": ["export LINE_FIELDS","export lineFor"],
   "src/app/api/drafts/[id]/_action.ts": ["type ActionAccepted","type ActionRefusal"],
   "src/jobs/client.ts": ["export APP_ID","export subjectEventName"],
-  "src/jobs/engine.ts": ["export kickOffFirstDraft","type SiteClock"],
   "src/jobs/observability.ts": ["export LINE_FIELDS","export lineFor"],
   "src/jobs/payload.ts": ["export oneOf","export optionalString"],
   "src/jobs/site-clock.ts": ["type LocalClock"],

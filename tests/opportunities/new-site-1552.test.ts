@@ -7,7 +7,7 @@ import { measured, unmeasured } from "../../src/lib/measure/measured";
 import { choose, type ChooseInput } from "../../src/lib/opportunities/choose";
 import { orderRanked, rankOpen } from "../../src/lib/opportunities/rank/open";
 import { opportunity } from "../generate/fixtures";
-import type { OpportunityRow } from "../../src/lib/opportunities/store";
+import type { OpportunityRow } from "../../src/lib/opportunities/row";
 import type { StoredReport } from "../../src/lib/scan/report";
 import { AT, panelSite, rowOf, SITE_ID } from "../golden/plan/panel";
 import { memoryStore, newMemoryState } from "./memory-store";
