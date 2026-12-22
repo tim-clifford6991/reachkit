@@ -14,6 +14,8 @@ export interface KnownContentGate {
   covered: (candidate: Candidate) => KnownMatch | null;
   /** The same answer for a search the report did not ask, read when it is needed. */
   read?: (candidate: Candidate) => Promise<KnownMatch | null>;
+  /** Whether readiness will hold this candidate as covered whatever title it is given, so no fit or title is bought for it. */
+  held?: (candidate: Candidate) => Promise<boolean>;
   /** Whether the site's destination can publish an update of this page.
    *  The same predicate readiness applies (`canUpdateFrom`). */
   canUpdate: (url: string) => boolean;
