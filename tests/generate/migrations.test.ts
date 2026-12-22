@@ -17,7 +17,7 @@ import "./env";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { topicOf } from "../../src/lib/db/topics";
+import { topicOf } from "../db/topics";
 
 const MIGRATIONS = path.resolve(import.meta.dirname, "../../supabase/migrations");
 
