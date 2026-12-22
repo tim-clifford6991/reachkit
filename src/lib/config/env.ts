@@ -13,10 +13,8 @@ import { isRealDeployment } from "./now";
 // rather than a constant.
 //
 // `SUPABASE_SERVICE_ROLE_KEY` is the one name for the service role, with no
-// alias. `NANO_API_KEY` is optional and resolved to `ANTHROPIC_API_KEY` inside
-// `parseEnv()` before `env` is constructed, so its type stays a required
-// `string` (see `type Env`). `DATABASE_URL` is not a member: no module under
-// `src/` reads it; it is the migration and test tooling's binding.
+// alias. `DATABASE_URL` is not a member: no module under `src/` reads it; it
+// is the migration and test tooling's binding.
 //
 // **The jobs platform's two bindings.** Without them a deployment starts,
 // serves every screen, and cannot run a single job — the hourly crons never
@@ -61,7 +59,6 @@ const schema = z.object({
   DATAFORSEO_LOGIN: z.string().min(1),
   DATAFORSEO_PASSWORD: z.string().min(1),
   ANTHROPIC_API_KEY: z.string().min(1),
-  NANO_API_KEY: z.string().min(1).optional(),
   INNGEST_SIGNING_KEY: z.string().min(1).optional(),
   INNGEST_EVENT_KEY: z.string().min(1).optional(),
   // Every server key is derived from it, so a short one is refused at boot; the previous root may stay short until it is dropped.
@@ -132,12 +129,7 @@ const schema = z.object({
   DEMO_DOMAIN: z.string().min(1).optional(),
 });
 
-// `z.infer` alone would make `NANO_API_KEY` `string | undefined` (the
-// schema's own `.optional()`); this type is what every reader of `Env` sees
-// once `parseEnv()` has resolved the fallback, so no caller can observe which
-// key it received.
-type ParsedEnv = z.infer<typeof schema>;
-export type Env = Omit<ParsedEnv, "NANO_API_KEY"> & { NANO_API_KEY: string };
+export type Env = z.infer<typeof schema>;
 
 // The closed set of secrets whose access throws if the module is evaluated in
 // a client bundle; nothing outside it is guarded. `dbAdmin()` carries the
@@ -148,7 +140,6 @@ const SERVER_ONLY_KEYS = [
   "RESEND_API_KEY",
   "DATAFORSEO_PASSWORD",
   "ANTHROPIC_API_KEY",
-  "NANO_API_KEY",
   "IP_HASH_SALT",
   "IP_HASH_SALT_PREVIOUS",
   // A signing key proves a request to `/api/jobs` came from the platform and
@@ -186,13 +177,7 @@ function parseEnv(): Env {
       `src/lib/config/env.ts: invalid or missing environment binding(s):\n${result.error.message}`
     );
   }
-  // Resolved here, before any caller reads `env`: `ANTHROPIC_API_KEY` is a
-  // required member this same parse has already validated, never a
-  // fabricated or hard-coded literal.
-  return {
-    ...result.data,
-    NANO_API_KEY: result.data.NANO_API_KEY ?? result.data.ANTHROPIC_API_KEY,
-  };
+  return result.data;
 }
 
 /** Every name the schema declares, present or not. Iterating the *parsed*

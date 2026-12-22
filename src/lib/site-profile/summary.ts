@@ -199,7 +199,7 @@ export function deriveVoice(
     // else of theirs: no keyword, no market, no rival, no score.
     input: { task: SITE_READING_TASK, fields: SITE_READING_FIELDS, domain: a.domain, pages },
     schema: SITE_READING_SCHEMA,
-    tier: "nano",
+    tier: "haiku",
     ...(a.locale === undefined ? {} : { locale: a.locale }),
   }).then((result) => {
     logVoiceOutcome(result);

@@ -20,7 +20,7 @@ export async function pickSources<T extends SerpOrganicRow>(c: CostContext, a: {
   if (a.results.length <= 1) return fallback;
   const answer = await llm(c, {
     site: "generate.source_pick",
-    tier: "nano",
+    tier: "haiku",
     locale: a.locale,
     schema: SCHEMA,
     input: { task: TASK, search: a.search, results: a.results.map((row, at) => ({ result: at + 1, title: row.title, site: hostOf(row.url), ...(row.snippet === undefined ? {} : { snippet: row.snippet.slice(0, 240) }) })) },
