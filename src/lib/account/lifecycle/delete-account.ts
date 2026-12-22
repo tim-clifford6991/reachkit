@@ -21,7 +21,7 @@
 // take-down that never ran would leave the customer's pages live at their
 // own destinations with no ReachKit surface left to say so.
 //
-// **There is no second switch for hosted serving.** `hostedServingState`
+// **There is no second switch for hosted serving.** `servingStateOf`
 // reads the tombstone directly and answers `account_deleted` from the moment
 // it is stamped, which outranks the retention window and means that window
 // never begins — so neither hosting notice is ever due for this site.
