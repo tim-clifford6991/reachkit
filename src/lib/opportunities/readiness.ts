@@ -5,7 +5,8 @@ import { addressesOwnPage, type HostedOwnPages } from "@/lib/publish/destination
 import { addressKey } from "@/lib/publish/take-down/standing";
 import { newestStop, readsAsBefore } from "./drafted";
 import { measuredMarketOf, neverMeasured } from "@/lib/market/questions/measured";
-import { opportunityStore, readOpportunity } from "./store";
+import { readOpportunity } from "./row";
+import { opportunityStore } from "./store";
 import { isResting, isRetarget, OUTSIZED, qualifiesForADay, type Winnability } from "./types";
 import { demandBand } from "./winnability/band";
 import { difficultyCeiling, difficultyFootprint, proofOf, type Proof } from "./winnability/bars";

@@ -8,7 +8,7 @@
 // the outcome.
 //
 // In the kill switch's scope: it buys SERPs.
-import { finishReads } from "@/jobs/engine";
+import type { FinishResult } from "@/lib/scan/finish-reads";
 import { requiredString } from "./payload";
 import type { JobDefinition, Outcome } from "./types";
 
@@ -17,6 +17,11 @@ import type { JobDefinition, Outcome } from "./types";
 export async function sendFinishReads(scanId: string): Promise<void> {
   const { sendJobEvent } = await import("./client");
   await sendJobEvent("scan/finish-reads", { scanId });
+}
+
+async function finishReads(a: { readonly scanId: string; readonly now: Date }): Promise<FinishResult> {
+  const { finishReads: finish } = await import("@/lib/scan/finish-reads");
+  return finish({ scanId: a.scanId, now: a.now, version: (process.env.VERCEL_GIT_COMMIT_SHA ?? "unknown").slice(0, 7) });
 }
 
 export const scanFinishReads: JobDefinition = {

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fixCandidates } from "../../src/lib/opportunities/derive/fix";
 import { assessFixPages } from "../../src/lib/opportunities/fix-page";
 import { eligible, type ReadinessContext } from "../../src/lib/opportunities/readiness";
-import { readOpportunity } from "../../src/lib/opportunities/store";
+import { readOpportunity } from "../../src/lib/opportunities/row";
 import { persist } from "../../src/lib/opportunities/derive/persist";
 import { evaluateAcceptance } from "../../src/lib/opportunities/verdicts/evaluate";
 import type { Opportunity } from "../../src/lib/opportunities/types";

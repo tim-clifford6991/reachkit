@@ -10,7 +10,7 @@ import type { OfferStore } from "../src/lib/account/offer/store";
 import type { GenerateStore } from "../src/lib/generate/store";
 import type { LeadStore } from "../src/lib/mail/leads/store";
 import type { RetentionStore } from "../src/lib/mail/retention/store";
-import type { OpportunityStore } from "../src/lib/opportunities/store";
+import type { OpportunityStore } from "../src/lib/opportunities/port";
 import type { VerdictStore } from "../src/lib/opportunities/verdicts/store";
 
 /** A double's slot and its setter; `null` puts the real store back. */

@@ -15,7 +15,7 @@ import { keptAfterCollapse, topUpRecord, topUpTopics, type TopUpSource } from "@
 import { candidateFor, sourceOf } from "@/lib/opportunities/derive/topics";
 import { pageForDay, planFirstWeek, planWeek } from "@/lib/opportunities/plan";
 import { assessReadiness } from "@/lib/opportunities/readiness";
-import { readOpportunity, type OpportunityRow } from "@/lib/opportunities/store";
+import { readOpportunity, type OpportunityRow } from "@/lib/opportunities/row";
 import type { OwnLivePage } from "@/lib/opportunities/refresh";
 import { canonicalUrl } from "@/lib/measure/page-reading";
 import { memoryStore, newMemoryState, type MemoryState } from "../../opportunities/memory-store";
