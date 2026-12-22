@@ -14,9 +14,9 @@
 import { SUPPLY_SHORT_BELOW } from "@/lib/config/constants";
 import { now as clock } from "@/lib/config/now";
 import { dbAdmin } from "@/lib/db";
-import { readDeepReport } from "@/lib/scan/deep/report";
+import { standingReport } from "@/lib/scan/deep/report";
 import { readPublications } from "@/lib/measure/publications";
-import { readWeekScans, windowWeeks, type WeekReport } from "@/lib/scan/weekly";
+import type { WeekReport } from "@/lib/scan/weekly";
 import type { AddressWaiting, LastLive, OverviewFacts } from "./model";
 import { needsYouOf } from "@/lib/publish/record/needs-you";
 import type { State } from "@/lib/publish/types";
@@ -140,23 +140,13 @@ async function waitingItems(siteId: string): Promise<readonly WaitingItem[]> {
   }));
 }
 
-/** The newest weekly report in the window, or the deep pass's where no weekly week has one — the report Overview's
- *  needs-you and the Technical issues view both read. The deep report is read only in that second case. */
-async function standingReport(site: OverviewSite): Promise<WeekReport | null> {
-  const weeks = windowWeeks(clock(), site.timeZone);
-  const scans = await readWeekScans({ siteId: site.siteId, weekStarts: weeks });
-  const latest = weeks.filter((week) => scans.get(week)?.report != null).at(-1);
-  if (latest !== undefined) return scans.get(latest)?.report ?? null;
-  return (await readDeepReport(site.siteId))?.report ?? null;
-}
-
 /**
  * Issue 1550: the checks waiting on the customer, from the same report
  * Overview's needs-you reads them from — so an item there and the view it
  * opens hold the same issues. No figures where no report is stored yet.
  */
 export async function readWaitingIssues(site: OverviewSite): Promise<IssuesReading> {
-  const report = await standingReport(site);
+  const { report } = await standingReport(site);
   if (report === null) return issuesReading(null, null);
   return issuesReading(report.siteIssues, report.verdict.measuredAt);
 }
@@ -165,7 +155,7 @@ export async function readWaitingIssues(site: OverviewSite): Promise<IssuesReadi
 export async function readOverviewFacts(site: OverviewSite, review: ShellWaitingPage | null): Promise<OverviewFacts> {
   const now = clock();
   const { supplyDepth, supplyState } = await import("@/lib/opportunities");
-  const [depth, waiting, report, waitingPage, connect, lastLive] = await Promise.all([
+  const [depth, waiting, { report }, waitingPage, connect, lastLive] = await Promise.all([
     supplyDepth(site.siteId, !inDemo()),
     waitingItems(site.siteId),
     standingReport(site),
