@@ -18,7 +18,7 @@ applyEnvFixture();
 vi.mock("@/lib/mail/send", () => sendMock());
 
 const { backstopProvision } = await import("@/lib/account/provisioning/backstop");
-const { registerSignInLinkIssuer } = await import("@/lib/account/provisioning/sign-in-link");
+const { issuingLinks, resetLinks } = await import("../identity/issuing");
 const { setStripe } = await import("@/lib/account/stripe/client");
 const { setAccountStore } = await import("@/lib/account/store");
 const { setLeadStore } = await import("@/lib/mail/leads/store");
@@ -50,14 +50,11 @@ beforeEach(() => {
   });
   setStripe(stripeDouble(vendor));
 
-  registerSignInLinkIssuer(async () => {
-    links += 1;
-    return { issued: true, url: "https://reachkit.example/signin?t=tok", expiresAt: new Date() };
-  });
+  issuingLinks((email) => accounts.users.find((u) => u.email === email)?.id ?? null, () => (links += 1));
 });
 
 afterEach(() => {
-  registerSignInLinkIssuer(null);
+  resetLinks();
   setLeadStore(null);
 });
 

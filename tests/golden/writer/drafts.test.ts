@@ -12,7 +12,6 @@ import { packStatements, type ContextPack } from "@/lib/generate/pipeline/pack";
 import { fixNotes, repairable, repairMechanical } from "@/lib/generate/pipeline/repair";
 import { stops } from "@/lib/generate/record";
 import { runHardRules, type BatteryOutcome } from "@/lib/generate/rules";
-import { renderOf } from "@/lib/generate/rules/text";
 import { sourcesNeed } from "@/lib/generate/templates";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
 import type { OpportunityType } from "@/lib/opportunities/types";
@@ -62,7 +61,7 @@ async function stage4(domain: string): Promise<string> {
       fit: { state: "passed" },
       markdown: text,
       title,
-      rendered: renderOf(text),
+      description: "", faq: [],
       pageType: pageTypeOf({ type: ROW_TYPE[pack.type] ?? "keyword_page", targetQuery: pack.target.question }),
       site,
       grounded: { url: grounded.url, readAt: new Date(grounded.readAt), passage: grounded.passage },

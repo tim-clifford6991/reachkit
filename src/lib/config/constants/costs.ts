@@ -224,7 +224,7 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   /** `{ titles: { i, angles }[] }` over a committed week's untitled new pages, at most `PLAN_DEPTH` (10): ~60 an
    *  angle, two each, ~1,300 at 10. About 3¢ reserved at the Sonnet price, under `CAPS.WEEK_C`. */
   "topic-title": 2048,
-  /** `{ problems: string[], solutions: string[] }`, at most
+  /** `{ problems: string[], decisions: string[] }`, at most
    *  `BUYER_SEARCHES.max` searches of under ten words: ~15 each. */
   "topic-buyer-searches": 700,
   /** `{ typed: number[] }` over at most `BUYER_SEARCHES.maxChecked`
@@ -352,6 +352,8 @@ export const ERASURE_DAYS = 30 as const;
 export const DANGER_TICKET_TTL_MINUTES = 30 as const;
 export const EXPORT_DEADLINE_MS = 120_000 as const;
 export const HOSTED_RETENTION_DAYS = 30 as const;
+/** How long a renewal Stripe has not reported paid or failed keeps access: up to 72 h to finalise the invoice, then up to 3 days of webhook retries. */
+export const RENEWAL_COLLECT_DAYS = 7 as const;
 export const HOSTING_END_REMINDER_DAYS = 7 as const;
 export const MAINTENANCE_TICK_MINUTES = 15 as const;
 

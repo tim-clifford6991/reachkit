@@ -88,7 +88,7 @@ async function withRecord(telling: TellableTelling, siteId: string): Promise<{ r
 /** A WordPress waiting for its login gets a signed link onto Settings › Pages; with no link issued, the same page unsigned. */
 async function withConnect(telling: TellableTelling, account: { userId: string; email: string }): Promise<{ connectHref?: string }> {
   if (telling.destination?.copy !== "mail.draftReady.dest.wordpressNotConnected") return {};
-  const { signInLinkTo } = await import("@/lib/account/identity/wire");
+  const { signInLinkTo } = await import("@/lib/account/identity/links");
   const signed = await signInLinkTo({ userId: account.userId, to: account.email, landsOn: PAGES_LANDING_PATH }).catch(() => null);
   return { connectHref: signed ?? new URL(PAGES_LANDING_PATH, env.NEXT_PUBLIC_APP_URL).toString() };
 }

@@ -13,7 +13,6 @@ vi.mock("@/lib/llm", () => ({ llm: llmMock }));
 import { brandSentences } from "../../../src/lib/generate/claims/fit";
 import { runHardRules } from "../../../src/lib/generate/rules";
 import type { TitleRuleInputs } from "../../../src/lib/generate/rules/title";
-import { renderOf } from "../../../src/lib/generate/rules/text";
 import type { PromptKnowledge } from "../../../src/lib/generate/voice/profile-block";
 import STOPPED from "../fixtures/fit-claim-stopped-2026-10.json";
 
@@ -32,7 +31,7 @@ describe("a title the title rule makes name the business is not a fit claim", ()
     const outcome = await runHardRules(fakeCost(), {
       markdown: CLEAN_MARKDOWN,
       title: TITLE,
-      rendered: renderOf(CLEAN_MARKDOWN),
+      description: "", faq: [],
       pageType: "answer",
       site: siteInputs(SITE),
       grounded: GROUNDED,

@@ -373,11 +373,12 @@ export function fakeDb(): FakeDb {
     rpc: (fn: string, args: Row) => {
       db.rpcCalls.push({ fn, args });
       const impl = db.rpcs.get(fn);
-      return Promise.resolve(
-        impl === undefined
-          ? { data: null, error: { message: `no such function: ${fn}` } }
-          : { data: impl(args), error: null }
-      );
+      if (impl === undefined) return Promise.resolve({ data: null, error: { message: `no such function: ${fn}` } });
+      try {
+        return Promise.resolve({ data: impl(args), error: null });
+      } catch (error) {
+        return Promise.resolve({ data: null, error: { message: String(error) } });
+      }
     },
   };
 
@@ -421,6 +422,19 @@ export function installSiteSpendRpc(db: FakeDb): void {
  * race on.
  */
 export function installTransitionRpc(db: FakeDb): void {
+  // `publish_delivered`, as the migration writes it: the delivery and the versions it replaces, in one write.
+  db.rpcs.set("publish_delivered", (args: Row) => {
+    if (db.unwritable.has("publications")) throw new Error("stubbed write failure: publications");
+    const values = args.p_row as Row;
+    const row = db.rows("publications").find((each) => each.id === args.p_id);
+    if (row !== undefined) Object.assign(row, values, { search_reading: values.search_reading ?? row.search_reading ?? null });
+    for (const old of db.rows("publications")) {
+      if ((args.p_replaced as string[]).includes(old.id as string) && old.published_at != null && old.unpublished_at == null) {
+        Object.assign(old, { unpublished_at: values.published_at, unpublish_outcome: "replaced" });
+      }
+    }
+    return null;
+  });
   db.rpcs.set("publish_transition", (args: Row) => {
     const draftId = args.p_draft_id as string;
     const from = args.p_from as string;

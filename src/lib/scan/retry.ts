@@ -8,8 +8,7 @@
 // Each pass, a retry included, gets its own `TIMING.reportCeilingS`. The re-measurement is `runScan`, through the seam below, so there is one pipeline.
 import { dbAdmin } from "@/lib/db";
 import { CAPS } from "@/lib/config/constants";
-import { isDomainRemoved } from "./admission";
-import { siteHolds } from "./removal";
+import { isDomainRemoved, siteHolds } from "./removal";
 import type { CanonicalDomain } from "./domain";
 import { readStoredReport, type StoredReport } from "./report";
 import { cutByCeiling } from "./sections";
@@ -152,15 +151,6 @@ interface CurrentScanRow {
   report: unknown;
 }
 
-/** An unanswerable read is not evidence of a removal: it only keeps a retry off a removed report, so it fails open as `correction.ts` does. */
-async function removedOrUnanswerable(domain: CanonicalDomain): Promise<boolean> {
-  try {
-    return await isDomainRemoved(domain);
-  } catch {
-    return false;
-  }
-}
-
 /** What one scan row has spent. `CAPS.FREE_C` where unreadable or missing: a retry opened on uncountable money could walk past the cap, so it buys nothing. */
 export async function readSpentCents(scanId: string): Promise<number> {
   const { data, error } = await untyped(dbAdmin())
@@ -204,6 +194,7 @@ export async function readRetryFacts(domain: CanonicalDomain): Promise<RetryFact
     scanId: row.id,
     report: readStoredReport(row.report),
     spentCents: Number.isFinite(spent) ? spent : CAPS.FREE_C,
-    domainRemoved: await removedOrUnanswerable(domain),
+    // An unreadable takedown list refuses, as admission does: failing open would re-measure a removed report.
+    domainRemoved: await isDomainRemoved(domain).catch(() => true),
   };
 }

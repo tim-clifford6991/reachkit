@@ -114,7 +114,7 @@ export async function regenerateDraft(draftId: string): Promise<string | null> {
 
 /**
  * SPEC §7 (issue 1532): **Take down** a live page — `unpublish()` with this
- * customer as actor, every live version at its address — and **Put back**
+ * customer as actor, the one live version at its address — and **Put back**
  * one inside its window, through §9's `unpublished → published`. The same
  * ownership proof as every write above; the refusal is the engine's word.
  */

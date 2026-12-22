@@ -28,10 +28,6 @@ const { setStripe } = await import("../../../src/lib/account/stripe/client");
 const { newStripeDouble, stripeDouble, stripeErrors } = await import("../../account/stripe-double");
 const { setLeadStore } = await import("../../../src/lib/mail/leads/store");
 const { memoryStore, newMemoryState } = await import("../../mail/leads/memory-store");
-const { registerSignInLinkIssuer } = await import("../../../src/lib/account/provisioning/sign-in-link");
-const { wireSignInLinkIssuer, unwireSignInLinkIssuer } = await import(
-  "../../../src/lib/account/identity/wire"
-);
 
 const ORIGIN = "https://reachkit.example";
 const EMAIL = "founder@acme.example";
@@ -71,14 +67,11 @@ beforeEach(() => {
   setStripe(stripeDouble(vendor));
   sendCalls.length = 0;
   sendOutcome.next = { sent: true, id: "vendor-1" };
-  wireSignInLinkIssuer();
   addAccount(identity, { id: "user-1", email: EMAIL });
   addAuthUser(auth, { id: "user-1", email: EMAIL });
 });
 
 afterEach(() => {
-  registerSignInLinkIssuer(null);
-  unwireSignInLinkIssuer();
   setLeadStore(null);
 });
 
