@@ -1,4 +1,4 @@
-// The box's one way to add or forget a test site, start a named test site's re-run or test write, start the re-score after a deploy, or clear reports after a hand edit: its own secret, the owner's daily caps, and a payload no caller composes.
+// The box's one way to add or forget a test site, start a re-run or test write of a named test site or the owner's, start the re-score after a deploy, or clear reports after a hand edit: its own secret, the owner's daily caps, and a payload no caller composes.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
@@ -7,6 +7,7 @@ import { dbAdmin } from "@/lib/db";
 import { tellOwner } from "@/lib/mail/ops/incident";
 import { parseDomain } from "@/lib/scan/domain";
 import { invalidateReport } from "@/lib/scan/report-cache";
+import { boxMayRun } from "@/lib/scan/weekly/rerun";
 import { addDays, localDay, siteZone, weekStartFor } from "@/lib/scan/weekly/week";
 import { claimBoxTrigger, opsEvents, writeOpsEvents } from "./events";
 import { addTestSite, ForgetBody, forgetTestSite, SiteBody } from "./test-site";
@@ -70,10 +71,11 @@ async function accepted(body: z.infer<typeof Body>, now: Date, send: Send): Prom
   if (body.kind === "site") return addTestSite(body, now, send);
   if (body.kind === "forget") return forgetTestSite(body, now);
   const db = dbAdmin();
-  const sites = await db.from("sites").select("id, domain, timezone").eq("domain", body.domain).eq("is_test", true);
+  const sites = await db.from("sites").select("id, domain, timezone").eq("domain", body.domain);
   if (sites.error !== null) throw new Error(`box trigger: could not read the site: ${sites.error.message}`);
-  if (sites.data.length !== 1) return { status: 409, body: { error: "not_a_test_site" } };
-  const site = { id: sites.data[0]!.id, domain: body.domain, zone: siteZone(sites.data[0]!.timezone) };
+  const may = await Promise.all(sites.data.map((row) => boxMayRun(row.id))), [row, second] = sites.data.filter((_, i) => may[i]);
+  if (row === undefined || second !== undefined) return { status: 409, body: { error: "not_a_test_site" } };
+  const site = { id: row.id, domain: body.domain, zone: siteZone(row.timezone) };
   const kind: Kind = body.kind;
 
   const date = body.kind === "rerun" ? weekOf(site.zone, now, body.early === true) : await publishDateOf(site, now, body.date);

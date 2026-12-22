@@ -29,7 +29,7 @@ import type { ThinFootprint } from "../search-footprint";
 import type { PageQuestionsSection, RetiredPageQuestion, AiAnswersSection, MarketPromptAnswer, PromptsSection, StoredReport, Tier } from "../report";
 import { blockedAgentsOf, categoryOf } from "../sections";
 import type { CrawlReading } from "@/lib/site-issues/checks";
-import type { CrawledPage } from "@/lib/site-profile/crawl";
+import type { CrawledPage } from "@/lib/site-profile/crawl-page";
 import type { StageSummary, StageName } from "../stages";
 import type { TierParameters } from "./tier";
 

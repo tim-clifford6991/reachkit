@@ -17,13 +17,14 @@ export function reportFacts(report: StoredReport): ReportFacts {
   const { aiAnswers: ai, presence } = report;
   const rival = ai === null ? null : linkedMost(ai);
   const freeSearch = report.freePage?.target.keyword ?? null;
+  const google = presence === null || presence.measuredSearches < 2 ? null : { n: presence.you.top10Count, of: presence.measuredSearches };
   return {
     domain: report.domain,
     score: reading.kind === "unmeasured" ? reading : { ...reading, value: reading.value.score },
     band: reading.kind === "unmeasured" ? null : SCORE_BANDS[reading.value.band],
-    google: presence === null || presence.measuredSearches < 2 ? null : { n: presence.you.top10Count, of: presence.measuredSearches },
+    google,
     // `customerCitations` also counts answers that only name the site, so its links are counted from the answers.
-    rival: ai === null || rival === null ? null : { domain: rival.domain, links: rival.count, ownLinks: ai.rows.filter(({ cell }) => cell.kind === "answered" && cell.namesCustomer).length },
+    rival: ai === null || rival === null ? null : { domain: rival.domain, links: rival.count, ownLinks: ai.rows.filter(({ cell }) => cell.kind === "answered" && cell.namesCustomer).length, siteUnseen: google?.n === 0 && ai.customerCitations === 0 },
     missing: freeFirst(missingPagesOf(report) ?? [], freeSearch).pages,
     freeSearch,
   };
