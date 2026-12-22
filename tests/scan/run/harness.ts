@@ -74,7 +74,7 @@ export function fakeDb(): FakeDb {
       from: (table: string) => builder(table),
       rpc: (fn: string, args: unknown) => {
         db.rpcCalls.push({ fn, args: args as Record<string, unknown> });
-        return Promise.resolve({ data: null, error: null });
+        return Promise.resolve({ data: fn === "take_rate_limits" ? true : null, error: null });
       },
     },
     reset() {

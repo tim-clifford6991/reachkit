@@ -385,8 +385,6 @@ export const AI_READER_AGENTS = Object.freeze([              // SPEC §9 D14
 export const FREE_RESCAN_WINDOW_D = 7 as const;              // BUILD §6.4
 export const FAILURE_COOLDOWN_H = 24 as const;               // BUILD §6.4
 export const MARKET_REMEASURE_H = 24 as const;               // an unread market on a ranked site, measured again at most this often
-export const HOURLY_WINDOW_H = 1 as const;                   // BUILD §11 bounds
-export const DAILY_WINDOW_H = 24 as const;                   // BUILD §11 bounds
 
 /** How often a founder may have their market measured again now (SPEC §6),
  *  so it cannot be spammed. `perDay` counts every paid deep pass the site
