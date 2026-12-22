@@ -56,11 +56,8 @@ import {
 import { JOB_SUBJECT_CONCURRENCY, LLM_RUN_THROTTLE } from "@/lib/config/constants";
 import { fanOut, sendSubjects, settle } from "./fan-out";
 import { isDraftDue, nextPublishDate, openDraftDays, tickHour } from "./site-clock";
+import { CRONS } from "./schedule";
 import type { JobDefinition, JobInput, Outcome } from "./types";
-
-/** Hourly at :03, off the minute the other hourly jobs read in; due-ness is
- *  per site, decided from the tick's hour, so the minute changes no draft. */
-export const DRAFT_TICK_CRON = "3 * * * *";
 
 type Site = Awaited<ReturnType<typeof activeSites>>["sites"][number];
 
@@ -144,7 +141,7 @@ async function draftSite(input: JobInput): Promise<Outcome> {
 
 export const draftGenerate: JobDefinition = {
   id: "draft/generate",
-  trigger: { kind: "cron", cron: DRAFT_TICK_CRON },
+  trigger: { kind: "cron", cron: CRONS["draft/generate"] },
   idempotencyKey: [],
   perSubject: draftSite,
   concurrency: [{ key: "siteId", shared: true, limit: 1 }, { limit: JOB_SUBJECT_CONCURRENCY }],

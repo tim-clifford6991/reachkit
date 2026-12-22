@@ -47,20 +47,12 @@
 // are no longer made** (SPEC §7), so none of them publishes. 0¢.
 import { duePublishApprovals, duePublishRetries, publishApproved, retireUpdates, runDueChecks } from "@/jobs/engine";
 import { fanOut, settle } from "./fan-out";
+import { CRONS } from "./schedule";
 import type { JobDefinition, Outcome } from "./types";
-
-/** Hourly, on the hour — the same tick `draft/generate`, `weekly/refresh`
- *  and `lead/nurture` run on, and for the same reason: due-ness is decided
- *  per row inside the run, against the moment the row itself names, rather
- *  than by the schedule. An hour is coarser than the first backoff step
- *  (`PUBLISH_RETRY_BACKOFF_MIN[0]`, 5 minutes), so a retry waits at most
- *  one tick past its moment — which §9 permits: the schedule bounds how
- *  *soon* a retry may be made, never how late it may be. */
-export const PUBLISH_RETRY_TICK_CRON = "0 * * * *";
 
 export const publishRetry: JobDefinition = {
   id: "publish/retry",
-  trigger: { kind: "cron", cron: PUBLISH_RETRY_TICK_CRON },
+  trigger: { kind: "cron", cron: CRONS["publish/retry"] },
   idempotencyKey: [],
   async run(input): Promise<Outcome> {
     const { retired } = await retireUpdates(input.now);
