@@ -75,12 +75,13 @@ export async function mailLeadReport(leadId: string): Promise<string | null> {
   return read.lead === null ? null : mailReport({ scanId: read.lead.scan_id, email: read.lead.email });
 }
 
-/** The free page this lead was mailed, or `null` where none was written or it could not be read. */
-export async function notePageOf(lead: Pick<LeadRow, "id" | "scan_id" | "first_page_state">): Promise<NotePage | null> {
+/** The free page this lead was mailed, `null` where none was written, or `"unread"` where the store could not be read. */
+export async function notePageOf(lead: Pick<LeadRow, "id" | "scan_id" | "first_page_state">): Promise<NotePage | "unread" | null> {
   // The page lives on the scan; only a lead whose own state reached it was given it.
   if (lead.first_page_state !== "written" && lead.first_page_state !== "sent") return null;
   const read = await leadStore().scanFirstPage(lead.scan_id);
-  return read.ok && read.page?.state === "written" ? { leadId: lead.id, title: read.page.title, markdown: read.page.markdown } : null;
+  if (!read.ok) return "unread";
+  return read.page?.state === "written" ? { leadId: lead.id, title: read.page.title, markdown: read.page.markdown } : null;
 }
 
 // A sequence's last note comes 168 hours after its start; a day more covers a checkout opened just before it began.
@@ -118,21 +119,23 @@ export async function openedCheckouts(now: Date): Promise<ReadonlyMap<string, re
   return opened;
 }
 
-/** What a selling note may say, read from the lead's stored report at send; a failed read says nothing, and the note falls back. */
+/** What a selling note may say, read from the lead's stored report at send; a failed read says so, and the note is still owed. */
 export async function noteFacts(lead: Pick<LeadRow, "id" | "scan_id" | "first_page_state">, checkout: readonly NurtureTouch[] = []): Promise<NoteFacts> {
   const read = await leadStore().scanReport(lead.scan_id);
-  if (!read.ok || read.report === null) return { ...NO_FACTS, checkout };
-  // One try over the read and everything derived from it: a bad stored report falls back and never throws out of the touch.
+  if (!read.ok) return { ...NO_FACTS, checkout, unread: true };
+  if (read.report === null) return { ...NO_FACTS, checkout };
+  // One try over the read and everything derived from it: a bad stored report says nothing and never throws out of the touch.
   try {
     const report = readStoredReport(read.report);
     const mailed = await notePageOf(lead);
     const target = report.freePage?.target ?? null;
-    const page = mailed === null || target === null ? null : { ...mailed, search: target.keyword, volume: target.volume };
+    const page = mailed === null || mailed === "unread" || target === null ? null : { ...mailed, search: target.keyword, volume: target.volume };
     const ai = report.aiAnswers !== null && report.aiAnswers.answeredSearches > 0 ? report.aiAnswers : null;
     const rival = ai === null ? null : linkedMost(ai);
     const { pages, free } = freeFirst(missingPagesOf(report) ?? [], target?.keyword ?? null);
     return {
       checkout,
+      ...(mailed === "unread" ? { unread: true as const } : {}),
       page,
       rival: ai === null || rival === null ? null : { domain: rival.domain, links: rival.count, mentions: ai.customerCitations, of: ai.answeredSearches },
       missing: pages.map((row, at) => ({ search: row.search, volume: row.volume, written: page !== null && free && at === 0 })),

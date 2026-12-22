@@ -77,14 +77,11 @@ export const MAIL_COPY = Object.freeze({
   "mail.firstPageUnavailable.writing-refused": "Your page failed our own checks, so we didn’t send it. No page goes live without passing them.",
   "mail.firstPageUnavailable.delivery-failed": "We couldn’t get your page to you in time. Your free report stays online.",
 
-  // The three touches (c9). One subject and one line each; the touch is
+  // The three touches (c9). One subject each; the touch is
   // carried by the key, never by a conditional inside a template.
   "mail.nurture.subject.1": "Your other missing pages",
   "mail.nurture.subject.2": "Who AI mentions instead of you",
   "mail.nurture.subject.3": "Last note: pages done for you",
-  "mail.nurture.body.1": "We write up to {weekPages} new pages a week for {domain} and put them live.",
-  "mail.nurture.body.2": "Each page we write for {domain} answers a search a competitor wins today.",
-  "mail.nurture.body.3": "Your report stays yours. We write the rest and put it live.",
 
   // BUILD §4.3's setup reminder (REQ-025 c6); the last three ask a stamped founder who is not live to connect (R15).
   "mail.setupReminder.subject": "Finish setup for your first page",

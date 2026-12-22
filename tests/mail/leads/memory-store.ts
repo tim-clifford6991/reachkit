@@ -12,6 +12,7 @@
 // `{ ok: false, conflict: true }` — and `migration.test.ts` asserts the
 // real index's predicate against the migration on disk, so the mirror and
 // the schema cannot drift apart unnoticed.
+import { FIXTURE_REPORT } from "../../../src/app/(public)/scan/[domain]/_fixture/states";
 import type {
   FirstPageState,
   LeadPatch,
@@ -54,6 +55,14 @@ export function newMemoryState(): MemoryState {
     failReportRead: false,
     nextId: 1,
   };
+}
+
+/** A store whose one scan gives all three notes a fact. */
+export function notedState(): MemoryState {
+  const state = newMemoryState();
+  state.reports.set("scan-1", JSON.parse(JSON.stringify(FIXTURE_REPORT)));
+  state.firstPages.set("scan-1", { state: "written", title: "A page", markdown: "# A page" });
+  return state;
 }
 
 export function blankLead(
