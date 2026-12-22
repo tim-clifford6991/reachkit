@@ -9,14 +9,12 @@ import {
   NURTURE_MAX_TOUCHES,
   SEQUENCE_START_DEADLINE_DAYS,
 } from "@/lib/config/constants";
-import { isProduction } from "@/lib/config/now";
 import { buildNurture, type NurtureTouch } from "../templates/nurture";
 import { sendEmail } from "../send";
 import { noteUnsent } from "../unsent";
 import { hoursAfter } from "./clock";
 import { heldForLastDay, lastSellingAt, sendDeadlineMails } from "./deadline";
 import { accountStore } from "@/lib/account/store";
-import { placesTaken } from "@/lib/account/offer/places";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { noteFacts, openedCheckouts } from "./report";
 import { leadStore, type LeadRow } from "./store";
@@ -290,10 +288,10 @@ async function advanceLead(
 
   if (suppression === "unreadable") return touchNotSent(lead, "suppression-unreadable");
 
-  // Reads only: a failed one leaves its part out and never holds the touch. The places are production's count, as the deadline mails'.
+  // Reads only: a failed one leaves its part out and never holds the touch.
   const checkout = checkoutTouches(lead, touch, (await checkouts())?.get(lead.scan_id) ?? [], now);
-  const [facts, places] = await Promise.all([noteFacts(lead, checkout), isProduction() ? placesTaken() : null]);
-  const mail = buildNurture({ email: lead.email, domain: lead.domain, touch, at: now, facts, left: places?.left ?? null });
+  const facts = await noteFacts(lead, checkout);
+  const mail = buildNurture({ email: lead.email, domain: lead.domain, touch, at: now, facts });
   const result = await sendEmail({
     kind: "nurture",
     to: lead.email,
