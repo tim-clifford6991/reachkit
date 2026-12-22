@@ -218,7 +218,7 @@ export const OFFER_COPY = Object.freeze({
   "mail.note.missing.body": "Buyers search for these. No page of yours answers them.",
   "mail.note.missing.after": "Start now and we write them, up to {weekPages} a week, and put them live.",
   "mail.note.row.weWrite": "We write it",
-  "mail.note.last": "This is our last note. You add one setting; we do the rest.",
+  "mail.note.last": "This is our last note. You paste one line into your domain settings; we do the rest.",
   // A Checkout from the lead's report was opened or expired and not paid; it names the domain, never who opened it.
   "mail.nurture.reason.checkout.title": "Checkout Wasn’t Finished",
   "mail.nurture.reason.checkout.line": "Checkout for {domain} was opened and not paid. Nothing was charged.",
@@ -237,8 +237,8 @@ export const OFFER_COPY = Object.freeze({
   // The nurture notes' inbox lines and the cancellation mail's loss lines, here because `mail.ts` is over its line cap.
   "mail.nurture.preheader.1": "Each answers a search your buyers make today. We write them and put them live.",
   "mail.nurture.preheader.2": "Your report for {domain} shows them. Each page we write answers a search they win.",
-  "mail.nurture.preheader.3.launch": "You add one setting; we do the rest. {price} ends {endsOn}, then never again.",
-  "mail.nurture.preheader.3": "You add one setting. We do the rest, every week.",
+  "mail.nurture.preheader.3.launch": "One line in your domain settings; we do the rest. {price} ends {endsOn}, then never again.",
+  "mail.nurture.preheader.3": "One line in your domain settings. We do the rest, every week.",
   "mail.cancellation.launchPrice": "Your {price} launch price ends with this subscription on {accessEndsOn}. After {endsOn}, it never comes back.",
   "mail.cancellation.launchPrice.standing": "Your {price} launch price ends with this subscription on {accessEndsOn}. It never comes back.",
   "mail.cancellation.resume.keep": "To keep it, press Resume My Subscription in Settings › Account before {accessEndsOn}.",
