@@ -260,7 +260,7 @@ const NOTE_FACTS = {
 export async function composeNurture(touch: 1 | 2 | 3, facts: NoteFacts = NOTE_FACTS, at = SELLING_AT): Promise<PreviewMail> {
   const composeMail = await composer();
   const { buildNurture } = await import("../../../src/lib/mail/templates/nurture");
-  return composeMail({ kind: "nurture", ...buildNurture({ email: "you@example.com", domain: "example.com", touch, at, facts }) });
+  return composeMail({ kind: "nurture", ...buildNurture({ email: "you@example.com", domain: "example.com", touch, at, facts })! });
 }
 
 /** The mail an unpaid checkout gets, for a lead whose free page was written. */

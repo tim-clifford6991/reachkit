@@ -1,7 +1,7 @@
 // BUILD §4.2 — at most three touches a domain per address, at 24h, 72h and 168h, stopping on conversion or opt-out.
 // Each touch's subject and line are indexed by a touch-number type with no fourth entry, so a fourth touch does not compile.
 // The one lead kind registered `stoppable: 'opt-out'`: the address-wide suppression store exists to stop this mail.
-// Each note gives one reason from the lead's own report; a reason whose data was not read is never drawn, and the touch tries the next.
+// Each note gives one reason from the lead's own report; a reason whose data was not read is never drawn, the touch tries the next, and one with none left is not sent.
 import { WEEK_PLAN } from "@/lib/config/constants";
 import { phaseAt } from "@/lib/account/offer/launch";
 import { measured, measuredZero } from "@/lib/measure/measured";
@@ -42,6 +42,8 @@ export interface NoteFacts {
   readonly rival: { readonly domain: string; readonly links: number; readonly mentions: number; readonly of: number } | null;
   /** The report's missing searches in its own order, the free page's first. */
   readonly missing: readonly { readonly search: string; readonly volume: number | null; readonly written: boolean }[];
+  /** The stored report or its page could not be read, which is not a report with nothing to say. */
+  readonly unread?: true;
 }
 
 export const NO_FACTS: NoteFacts = { page: null, rival: null, missing: [] };
@@ -57,13 +59,6 @@ function preheaderOf(touch: NurtureTouch, at: Date): CopyKey {
   if (touch !== 3) return `mail.nurture.preheader.${touch}`;
   return phaseAt(at).phase === "launch" ? "mail.nurture.preheader.3.launch" : "mail.nurture.preheader.3";
 }
-
-/** The fallback arm: today's line under the subject as a headline, where no reason's data was read. */
-const FALLBACK: readonly [readonly [CopyKey, CopyKey], readonly [CopyKey, CopyKey], readonly [CopyKey, CopyKey]] = [
-  ["mail.nurture.heading.1", "mail.nurture.body.1"],
-  ["mail.nurture.heading.2", "mail.nurture.body.2"],
-  ["mail.nurture.heading.3", "mail.nurture.body.3"],
-];
 
 const formatted = (n: number): string => n.toLocaleString("en-US");
 const of = (n: number, total: number, at: Date) => ({ value: n === 0 ? measuredZero(0, at) : measured(n, at), format: "integer" as const, note: { text: "report.count.of" as const, vars: { total: String(total) } }, of: total });
@@ -121,11 +116,11 @@ const REASONS = {
 
 type Reason = keyof typeof REASONS;
 
-/** The reasons each touch tries in order. The first two subjects name their reason, so each shows it or its own fallback, never another of these. */
+/** The reasons each touch tries in order. The first two subjects name their reason, so each shows it or is not sent. */
 const TRIED: Readonly<Record<NurtureTouch, readonly Reason[]>> = { 1: ["missing"], 2: ["rival"], 3: ["page", "missing"] };
 const TOUCHES: readonly NurtureTouch[] = [1, 2, 3];
 
-/** The touch's reason whose data was read and that no earlier touch gave, or `null` for the fallback. */
+/** The touch's reason whose data was read and that no earlier touch gave, or `null` where it has nothing to say. */
 function reasonOf(touch: NurtureTouch, facts: NoteFacts, vars: CopyVars, at: Date): { reason: Reason; blocks: MailBlock[] } | null {
   const said = TOUCHES.filter((earlier) => earlier < touch).map((earlier) => reasonOf(earlier, facts, vars, at)?.reason);
   for (const reason of TRIED[touch]) {
@@ -135,6 +130,7 @@ function reasonOf(touch: NurtureTouch, facts: NoteFacts, vars: CopyVars, at: Dat
   return null;
 }
 
+/** The touch's mail, or `null` where the lead's report gives it no fact to lead with. */
 export function buildNurture(a: {
   email: string;
   domain: string;
@@ -142,24 +138,20 @@ export function buildNurture(a: {
   /** When it is sent, which decides the price it offers. */
   at?: Date;
   facts: NoteFacts;
-}): LeadMail {
+}): LeadMail | null {
   const at = a.at ?? new Date();
   const index = a.touch - 1;
   const vars = noteVars(a.domain, at, WEEK_PLAN.days);
-  const [heading, body] = FALLBACK[index] as readonly [CopyKey, CopyKey];
   const reason = reasonOf(a.touch, a.facts, vars, at);
+  if (reason === null) return null;
   return {
     subject: SUBJECTS[index] as CopyKey,
     preheader: preheaderOf(a.touch, at),
     preheaderVars: vars,
     reason: REASON,
     blocks: [
-      ...(reason?.blocks ?? [
-        { block: "heading", level: 1, text: heading, vars },
-        { block: "paragraph", text: body, vars },
-      ]),
-      // The third fallback's headline already says it is the last note.
-      ...(a.touch === 3 && reason !== null ? [{ block: "paragraph", text: LAST } as const] : []),
+      ...reason.blocks,
+      ...(a.touch === 3 ? [{ block: "paragraph", text: LAST } as const] : []),
       ...sellingBlocks(a.domain, at),
       // Only the last note is from the founder.
       ...(a.touch === 3 ? [{ block: "founder", text: FOUNDER } as const] : []),

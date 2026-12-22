@@ -359,7 +359,7 @@ describe("the signed-in routes transfer their budgeted script, and the editor lo
     const m = signedInFor(route);
     expect(
       codeMirrorChunks(m.vitals.scriptUrls),
-      `${route} fetched the draft editor before anyone opened it. \`DraftScreen.tsx\` loads \`Editor\` ` +
+      `${route} fetched the draft editor before anyone opened it. \`DraftEditor.tsx\` loads \`Editor\` ` +
         "through `next/dynamic`; a static import of it, or of `@uiw/react-codemirror`, puts it back."
     ).toEqual([]);
   });
