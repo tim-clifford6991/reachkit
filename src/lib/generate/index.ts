@@ -40,7 +40,7 @@ import type { CostContext } from "@/lib/costs";
 import { PIPELINE } from "@/lib/config/constants";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
 import { intentFor } from "@/lib/opportunities/intent";
-import { openDayCost, withDraftCost } from "./cost";
+import { GAVE_UP, openDayCost, withDraftCost } from "./cost";
 import { readRecordedRules, stops } from "./record";
 import { COLLECT, askDayResearch, dayTypes, researchFor } from "./research-queue";
 import { dayInputs } from "./day-inputs";
@@ -55,7 +55,7 @@ import type { FixNote } from "./pipeline/repair";
 import type { MarketResearch } from "./pipeline/research";
 import { owedToRow, withFirstAsk } from "./interrupted";
 import { localDay } from "@/lib/scan/weekly/week";
-import { DraftDateTaken, PageStopped, generateStore, type RestartedDraft, type SiteFacts } from "./store";
+import { DraftDateTaken, PageStopped, generateStore, type DraftRow, type RestartedDraft, type SiteFacts } from "./store";
 import { inTest } from "./test-draft";
 import { recentFacts, storedChanges } from "@/lib/hot/detect";
 
@@ -104,7 +104,7 @@ export type DayPageOutcome =
       /** Why it had no fix call, where the budget or the clock is why. */
       stop?: Extract<GenerateOutcome, { reason: "rules" }>["stop"];
     }
-  | { ok: false; because: "step_failed"; draftId: string | null; step: string }
+  | { ok: false; because: "step_failed"; draftId: string | null; step: string; cents?: number } // `cents`: what a topic with no row spent, which no draft names.
   /** Its research is still on the vendor's queue: no row and no rest, and the next tick asks again. */
   | { ok: false; because: "research_pending" }
   /** A vendor refused the page's research or a model call for lack of credit. */
@@ -153,10 +153,10 @@ export async function generateDayPage(a: {
   siteId: string;
   /** The site-local calendar date the page is for. */
   publishDate: string;
-  /** The run's due hour: what a topic's rest is counted from, and what the day's spend so far is read since unless `since` says otherwise. */
-  now?: Date; since?: Date;
-  /** Not the attempt's first topic, so it has only what the date's cap has left. */
-  further?: boolean;
+  /** The run's due hour, which a topic's rest is counted from. */
+  now?: Date;
+  /** Set where it is not the attempt's first topic, so it has only what the date's cap has left (`openDayCost`). */
+  further?: number | undefined;
   /** The day's topic as `decideDayPage` chose it, where a step of its own did. */
   opportunityId?: string;
 }): Promise<DayPageOutcome> {
@@ -171,7 +171,7 @@ export async function generateDayPage(a: {
   if (opportunity === null) return { ok: false, because: "no_opportunity" };
 
   try {
-    return await openDayCost({ scanId: report.scanId, siteId: a.siteId, since: a.since ?? now, further: a.further }, async (cost): Promise<DayPageOutcome> => {
+    return await openDayCost({ scanId: report.scanId, siteId: a.siteId, publishDate: a.publishDate, further: a.further }, async (cost): Promise<DayPageOutcome> => {
       const page = { siteId: a.siteId, site, report, opportunity, publishDate: a.publishDate };
       const own = sinceNow(cost);
       let outcome: DayPageOutcome;
@@ -185,6 +185,7 @@ export async function generateDayPage(a: {
       }
       // Out of credit, every topic would be refused the same: the day ends as funds and no topic rests.
       if (!outcome.ok && own.fundsRefused?.() === true) outcome = { ok: false, because: "vendor_funds" };
+      if (!outcome.ok && outcome.because === "step_failed" && outcome.draftId === null) outcome = { ...outcome, cents: own.spentCents() };
       // A test draft is one page that moves no topic: its row is ended by `writeTestDraft`.
       if (inTest()) return outcome;
       await settle(outcome, opportunity.id, now, site);
@@ -234,7 +235,7 @@ export async function regenerateRestarted(a: { siteId: string; draftId: string; 
     if (owed === "interrupted" && row.scheduled_for !== null && row.scheduled_for >= localDay(now, site.timeZone)) await (await import("@/lib/publish/daily")).reopenDraftDay(a.siteId, row.scheduled_for);
     const rested = await rest(row.id, row.opportunity_id, "step_failed:interrupted", now, site.timeZone);
     // Its date is freed, so the next tick writes the day with no one's step.
-    if (owed === "interrupted" && rested && row.scheduled_for !== null) await store.patchDraft(row.id, { scheduled_for: null });
+    if (owed === "interrupted" && rested) await giveUpDate(row);
     return { ok: false, because: "step_failed", draftId: row.id, step: "interrupted" };
   }
   const report = await store.latestReport(a.siteId);
@@ -244,7 +245,7 @@ export async function regenerateRestarted(a: { siteId: string; draftId: string; 
 
   const page = { siteId: a.siteId, site, report, opportunity, publishDate: row.scheduled_for, draftId: row.id }, lost = await lostBeforeRewrite(row);
   // A lost passage is rested before any paid call; research is asked again (a read left on the queue is read free); a restart's 2 hours run from its first ask; a write that throws is rested, never bought again by the next tick.
-  const outcome: DayPageOutcome = lost !== null ? { ok: false, because: "rules", draftId: row.id, attempts: lost } : opportunity.type !== "fix_page" && (await askDayResearch({ siteId: a.siteId, opportunityId: opportunity.id, writeAs: opportunity.writeAs, now, waitMs: COLLECT.askMs })) > 0 ? { ok: false, because: "research_pending" }
+  const outcome: DayPageOutcome = lost !== null ? { ok: false, because: "rules", draftId: row.id, attempts: lost } : opportunity.type !== "fix_page" && (await askDayResearch({ siteId: a.siteId, opportunityId: opportunity.id, writeAs: opportunity.writeAs, publishDate: row.scheduled_for, now, waitMs: COLLECT.askMs })) > 0 ? { ok: false, because: "research_pending" }
     : await withDraftCost({ scanId: report.scanId, draftId: row.id }, (cost) => opportunity.type === "fix_page" ? fixPage(page, cost) : writePage({ ...page, attempts: 1 }, cost)).catch(async (error: unknown) => { await rest(row.id, opportunity.id, "step_failed:interrupted", now, site.timeZone); throw error; });
   const asked = !outcome.ok && outcome.because === "research_pending" ? withFirstAsk(row, now) : null;
   if (asked !== null) await store.patchDraft(row.id, { meta: asked });
@@ -253,8 +254,8 @@ export async function regenerateRestarted(a: { siteId: string; draftId: string; 
 }
 
 /** A row's owed fix, written in the date's one cost context. Its one fix call is the pipeline's own. `now` is the run's due hour. */
-export async function writeFallback(page: PageInput, now: Date, since = now, further?: boolean): Promise<DayPageOutcome> {
-  const outcome = await openDayCost({ scanId: page.report.scanId, siteId: page.siteId, since, further }, (cost) => writePage({ ...page, attempts: 1 }, cost));
+export async function writeFallback(page: PageInput, now: Date, further?: number): Promise<DayPageOutcome> {
+  const outcome = await openDayCost({ scanId: page.report.scanId, siteId: page.siteId, publishDate: page.publishDate, further }, (cost) => writePage({ ...page, attempts: 1 }, cost));
   await settle(outcome, page.opportunity.id, now, page.site);
   return outcome;
 }
@@ -358,13 +359,18 @@ export async function rest(draftId: string, opportunityId: string, reason: `rule
   return moved.ok;
 }
 
+/** Frees a stopped row's date for another page; the row keeps which date it was, so its spend still counts there. */
+async function giveUpDate(row: Pick<DraftRow, "id" | "meta" | "scheduled_for">): Promise<void> {
+  if (row.scheduled_for !== null) await generateStore().patchDraft(row.id, { scheduled_for: null, meta: { ...(row.meta as object | null), [GAVE_UP]: row.scheduled_for } });
+}
+
 /** A page the day's loop moves on from gives up its date and is skipped, its row kept and its topic's rest as the stop
  *  left it. Returns what stopped it, as the day's record names it. */
 export async function stopPage(draftId: string, why: string): Promise<string> {
-  const store = generateStore();
-  const rules = why !== "rules" ? [] : (readRecordedRules((await store.draftById(draftId))?.rule_failures) ?? []).filter(stops).map((failure) => failure.rule);
+  const row = await generateStore().draftById(draftId);
+  const rules = why !== "rules" ? [] : (readRecordedRules(row?.rule_failures) ?? []).filter(stops).map((failure) => failure.rule);
   const stop = [...new Set(rules)].join("+") || why.replaceAll(",", "+");
-  await store.patchDraft(draftId, { scheduled_for: null });
+  if (row !== null) await giveUpDate(row);
   const { transition } = await import("@/lib/publish/machine");
   await transition(draftId, "skipped", { kind: "system", job: "draft/generate" }, { reason: `stopped:${stop}` });
   return rules.length > 0 ? `rules:${stop}` : stop;

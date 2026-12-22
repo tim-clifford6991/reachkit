@@ -15,21 +15,35 @@ export function withDraftCost<T>(a: { scanId: string; draftId?: string }, body: 
   return withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", ...(a.draftId === undefined ? {} : { draftId: a.draftId }) }, body);
 }
 
-/** The day's one `CAP_DRAFT` context, opened at what the site's drafts ledgered since the run's due hour. An attempt's first
- *  topic always has room for one page, as the date's cap paces a day and never ends it; a `further` one has what is left.
- *  A test draft's opens at its own spend alone, since tests sent together share the site's ledger. */
-export async function openDayCost<T>(a: { scanId: string; siteId: string; since: Date; further?: boolean | undefined }, body: (cost: CostContext) => Promise<T>): Promise<T> {
+/** The day's one `CAP_DRAFT` context, opened at what the date's drafts ledgered. An attempt's first topic always has room
+ *  for one page, as the date's cap paces a day and never ends it; a later one has what is left, `further` being the cents
+ *  its earlier topics spent with no row to name. A test draft's opens at its own spend alone. */
+export async function openDayCost<T>(a: { scanId: string; siteId: string; publishDate: string | null; further?: number | undefined }, body: (cost: CostContext) => Promise<T>): Promise<T> {
   const test = testSpend();
-  const spent = test?.cents ?? (await daySpent(a.siteId, a.since));
-  const prior = spent === null ? CAPS.DRAFT_C : test !== undefined || a.further === true ? spent : Math.min(spent, CAPS.DRAFT_C - DAY_PAGE_C);
+  const spent = test?.cents ?? (await daySpent(a.siteId, a.publishDate));
+  const prior = spent === null ? CAPS.DRAFT_C : test !== undefined ? spent : a.further !== undefined ? spent + a.further : Math.min(spent, CAPS.DRAFT_C - DAY_PAGE_C);
   return withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", priorCents: prior }, (cost) => (test === undefined ? body(cost) : body(cost).finally(() => void (test.cents += cost.spentCents() - prior))));
 }
 
-/** What a date's drafts ledgered since its due hour; `null`, which buys nothing, where unread. */
-async function daySpent(siteId: string, since: Date): Promise<number | null> {
-  const { data, error } = await untypedFetches(dbAdmin()).from<Pick<FetchesRow, "cost_cents">>("fetches").select("cost_cents").eq("site_id", siteId).eq("activity", "draft").gte("created_at", since.toISOString()).then((read) => read, () => ({ data: null, error: true }));
-  const total = (data ?? []).reduce((sum, row) => sum + Number(row.cost_cents), 0);
-  return error === null && data !== null && Number.isFinite(total) ? total : (console.warn(JSON.stringify({ event: "draft_spend_unread", siteId })), null);
+/** The `drafts.meta` key a stopped page keeps its date under once it gives it up, so its spend stays that date's. */
+export const GAVE_UP = "gaveUpDate";
+
+/** What the date's drafts ledgered, the ones stopped on it included; `null`, which buys nothing, where unread. */
+async function daySpent(siteId: string, publishDate: string | null): Promise<number | null> {
+  if (publishDate === null) return 0;
+  const db = untypedFetches(dbAdmin());
+  const on = (column: string) => db.from<{ id: string }>("drafts").select("id").eq("site_id", siteId).eq(column, publishDate);
+  try {
+    const drafts = await Promise.all([on("scheduled_for"), on(`meta->>${GAVE_UP}`)]);
+    const ids = drafts.flatMap((read) => (read.data ?? []).map((row) => row.id));
+    const spend = ids.length === 0 ? { data: [], error: null } : await db.from<Pick<FetchesRow, "cost_cents">>("fetches").select("cost_cents").in("draft_id", ids);
+    const total = (spend.data ?? []).reduce((sum, row) => sum + Number(row.cost_cents), 0);
+    if ([...drafts, spend].every((read) => read.error === null && read.data !== null) && Number.isFinite(total)) return total;
+  } catch {
+    // An unanswered read is an unread one.
+  }
+  console.warn(JSON.stringify({ event: "draft_spend_unread", siteId }));
+  return null;
 }
 
 /** The least a page's write and its one fix reserve, then the whole page with its research and fit check: their output budgets on their tiers. */
@@ -37,6 +51,6 @@ const WRITE_AND_FIX_CENTS = costCentsFor("writer", 0, INFERENCE_MAX_OUTPUT_TOKEN
 export const DAY_PAGE_C = RESEARCH.calls * costCentsFor("research", 0, INFERENCE_MAX_OUTPUT_TOKENS["generate.research"]) + WRITE_AND_FIX_CENTS + costCentsFor("nano", 0, INFERENCE_MAX_OUTPUT_TOKENS["generate.fit_check"]);
 
 /** Whether the date can still pay for a page and its fix, so a further topic is never written unrepairable; unread, it cannot. */
-export async function roomForTopic(siteId: string, since: Date): Promise<boolean> {
-  return CAPS.DRAFT_C - ((await daySpent(siteId, since)) ?? CAPS.DRAFT_C) >= WRITE_AND_FIX_CENTS;
+export async function roomForTopic(siteId: string, publishDate: string, rowless: number): Promise<boolean> {
+  return CAPS.DRAFT_C - rowless - ((await daySpent(siteId, publishDate)) ?? CAPS.DRAFT_C) >= WRITE_AND_FIX_CENTS;
 }
