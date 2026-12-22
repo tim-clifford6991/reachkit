@@ -88,7 +88,7 @@ export function readable(row: ScoredRow, meta: Record<string, unknown>): boolean
   const business = { ...identityOfRows({ domain: row.domain, profile: row.profile ?? undefined, market: row.market, job: row.job ?? null, mainSite: mainSiteOf(row.main_site) }), domain: row.domain };
   const faq = readFaq(meta), place = servesOf(business);
   const record = { opportunityId: row.id, targetQuery: row.title ?? "", measuredOn: null, mode: "autopilot" as const, liveUrl: canonical };
-  const page: HostedPage = { publicationId: row.id, siteId: row.id, slug: row.id, title: row.title ?? "", heading: readHeading(meta), description: readDescription(meta), publisher: { name: row.domain, category: null, timeZone: null }, byline: null, offering: meta.contentType === "offering", publishedAt: at, firstPublishedAt: at, liveUrl: canonical, record, bodyMd: row.body_md, faq, grounded: null, made: null };
+  const page: HostedPage = { publicationId: row.id, siteId: row.id, slug: row.id, title: row.title ?? "", heading: readHeading(meta), description: readDescription(meta), publisher: { name: row.domain, category: null, timeZone: "UTC" }, byline: null, offering: meta.contentType === "offering", publishedAt: at, firstPublishedAt: at, liveUrl: canonical, record, bodyMd: row.body_md, faq, grounded: null, made: null };
   const resolved: Resolved = { page, canonical, others: [], business };
   const html = readingIn(() => renderToStaticMarkup(createElement(Fragment, null, createElement(ArticleHead, { resolved }), createElement(HostedArticle, { resolved }))));
   try {

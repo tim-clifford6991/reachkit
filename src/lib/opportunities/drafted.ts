@@ -62,7 +62,7 @@ export async function dismissForVeto(opportunityId: string): Promise<void> {
 
 /** The page is refused, not the target, so the row stays on file and is not offered for a day until the rest is over:
  *  `TOPIC_REST_DAYS` after the customer's skip, or the site's next weekly commit, in its zone, after a system `stop`. */
-export async function restTopic(opportunityId: string, at: Date, stop?: { zone: string | null | undefined }): Promise<void> {
+export async function restTopic(opportunityId: string, at: Date, stop?: { zone: string }): Promise<void> {
   const store = opportunityStore();
   // A customer's own edit is never written by the generator: resting it would hand the planner a paid refresh nobody asked for.
   const row = await store.byId(opportunityId);
@@ -70,7 +70,7 @@ export async function restTopic(opportunityId: string, at: Date, stop?: { zone: 
     await store.markDismissed(opportunityId);
     return;
   }
-  const until = stop === undefined ? new Date(at.getTime() + TOPIC_REST_DAYS * DAY_MS) : nextDueAfter({ at, zone: stop.zone ?? "UTC" });
+  const until = stop === undefined ? new Date(at.getTime() + TOPIC_REST_DAYS * DAY_MS) : nextDueAfter({ at, zone: stop.zone });
   await store.rest(opportunityId, until);
 }
 

@@ -53,7 +53,7 @@ export const READS_KEPT_D = BLOG_READS_RETENTION_W * 7;
 
 /** The window's first day as the stored `date`, inclusive: seven days is today and the six before, never eight. */
 export function windowStartDay(at: Date, windowDays: number): string {
-  return addDays(localDay(at, null), 1 - windowDays);
+  return addDays(localDay(at, "UTC"), 1 - windowDays);
 }
 
 /** Every engine, in the pin's order, with zero where nothing was counted. */

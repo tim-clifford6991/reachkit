@@ -35,7 +35,7 @@ function isFirstMonday(week: string): boolean {
 /** The first Monday of the month after the one `week` starts in. */
 export function nextFirstMonday(week: string): string {
   const [year, month] = week.split("-").map(Number) as [number, number];
-  return mondayOf(localDay(Date.UTC(year, month, 7), null));
+  return mondayOf(localDay(Date.UTC(year, month, 7), "UTC"));
 }
 
 /** The newest first-Monday week among the measured ones, oldest first. */

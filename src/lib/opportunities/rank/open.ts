@@ -66,7 +66,7 @@ function actionOf(entry: Scored): PlaceRule | null {
 
 /** The first date the week plans: the day after the latest drafted date, never before `at`'s own. */
 export function firstOpenDay(drafted: readonly DraftedPage[], at: Date): string {
-  return [localDay(at, null), ...drafted.map((page) => addDays(page.date, 1))].sort().at(-1)!;
+  return [localDay(at, "UTC"), ...drafted.map((page) => addDays(page.date, 1))].sort().at(-1)!;
 }
 
 /** The site's open, rankable opportunities in ranked order. */

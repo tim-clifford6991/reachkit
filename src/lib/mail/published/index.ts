@@ -6,6 +6,7 @@
 import { dbAdmin } from "@/lib/db";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { tellingFor } from "@/lib/publish/verify";
+import { siteZone } from "@/lib/scan/weekly/week";
 import { firstLines } from "../draft-ready";
 import { tellOwner } from "../ops/incident";
 import { sendEmail } from "../send";
@@ -42,9 +43,6 @@ function untyped(): MinimalClient {
   return dbAdmin() as unknown as MinimalClient;
 }
 
-/** The site's zone, else UTC: a missing setting must not withhold the mail. */
-const FALLBACK_ZONE = "UTC";
-
 /** Sends the `published` mail for one publication, from the hourly publish tick right after the check, in every arm. */
 export async function sendPublishedMail(publicationId: string): Promise<PublishedTellingOutcome> {
   const telling = await tellingFor(publicationId);
@@ -74,7 +72,7 @@ export async function sendPublishedMail(publicationId: string): Promise<Publishe
   if (to === undefined) return { sent: false, reason: "no-account" };
 
   const page = await pageOf(publicationId).catch(() => null);
-  const mail = buildPublished({ telling, timeZone: site.timezone ?? FALLBACK_ZONE, counting: await countsVisits(telling.siteId), ...(page === null ? {} : { page }) });
+  const mail = buildPublished({ telling, timeZone: siteZone(site.timezone), counting: await countsVisits(telling.siteId), ...(page === null ? {} : { page }) });
   const result = await sendEmail({
     kind: "published",
     to,
