@@ -1,5 +1,30 @@
 // src/lib/config/constants/scan.ts — reading a site, the free and paid pass bounds, scoring and the report. Imports nothing.
 
+/** Every AI engine the product knows, with the steps that ask it: `battery` the answer columns, `prompts` the tracked prompts, `visits` the
+ *  readers and visitors a hosted page counts. The order is the order each step lists them in. */
+export const AI_ENGINES = Object.freeze({
+  ai_overview: ["battery"],
+  ai_mode: ["battery", "prompts"],
+  chatgpt: ["battery", "prompts", "visits"],
+  perplexity: ["visits"],
+  claude: ["visits"],
+  gemini: ["visits"],
+  copilot: ["visits"],
+} as const);
+
+type AiEngine = keyof typeof AI_ENGINES;
+type EngineStep = (typeof AI_ENGINES)[AiEngine][number];
+type EngineOf<S extends EngineStep> = { [E in AiEngine]: S extends (typeof AI_ENGINES)[E][number] ? E : never }[AiEngine];
+
+function enginesOf<S extends EngineStep>(step: S): readonly EngineOf<S>[] {
+  const all = Object.keys(AI_ENGINES) as AiEngine[];
+  return Object.freeze(all.filter((engine): engine is EngineOf<S> => (AI_ENGINES[engine] as readonly EngineStep[]).includes(step)));
+}
+
+export const BATTERY_ENGINES = enginesOf("battery");          // SPEC §6.2
+export const PROMPT_ENGINES = enginesOf("prompts");
+export const AI_BLOG_ENGINES = enginesOf("visits");           // SPEC §6 (d)
+
 /**
  * The knowledge base's bounds — SPEC §5. Drafted defaults the owner may
  * correct.

@@ -1,5 +1,6 @@
 // BUILD §7 — the closed opportunity surface: types and one frozen table, so a new kind, family or acceptance form is a
 // compile error at every call site. The words for the winnability handles are `BAND_LABELS.winnability`'s (ADR-001).
+import type { BATTERY_ENGINES } from "@/lib/config/constants";
 import type { Measured } from "@/lib/measure/measured";
 import type { KnownSource } from "@/lib/known-content/types";
 import type { SiteCheck } from "@/lib/site-issues/types";
@@ -167,10 +168,8 @@ export const BARRIERS: readonly Barrier[] = Object.freeze([
   "blocked_ai_agent",
 ]);
 
-/** SPEC §6.2's three answer columns, by the handles `matrix.ts` names them with. Spelled out rather than imported so
- *  this leaf, which every screen reads, keeps no edge into the market leaf (issue 867). `BATTERY_ENGINES` is the
- *  list; a fourth engine would have to be added in both, which §6.2 and §6.4's never-pull list already gate. */
-export type AnswerEngine = "ai_overview" | "ai_mode" | "chatgpt";
+/** SPEC §6.2's answer columns, taken from the constants so this leaf, which every screen reads, keeps no edge into the market leaf. */
+export type AnswerEngine = (typeof BATTERY_ENGINES)[number];
 
 /** Where one engine stood on this target's question when the pass measured it (issue 867): it named this site, it
  *  answered and named others, it answered and named no one, it served no answer, or nobody asked it. Five states and

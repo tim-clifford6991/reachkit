@@ -27,12 +27,9 @@ export const VETO = Object.freeze({
  *  agent string also says.
  *
  *  Each token maps to the engine a customer knows it by; the engine names
- *  are internal handles, and every word drawn on the card is a registry key. */
-export const AI_BLOG_ENGINES = Object.freeze([               // SPEC §6 (d)
-  "chatgpt", "perplexity", "claude", "gemini", "copilot",
-] as const);
-
-/** The user-triggered fetchers: an engine fetching the page because a
+ *  are internal handles, and every word drawn on the card is a registry key.
+ *
+ *  The user-triggered fetchers: an engine fetching the page because a
  *  person asked it a question. */
 export const AI_ANSWER_FETCHERS = Object.freeze({
   "ChatGPT-User": "chatgpt",
