@@ -2,6 +2,7 @@
 // and counts what each request hands back: the facts it reads, the payloads
 // it downloads only to refresh them, the report read without its kept copy,
 // and the MB line the run reports.
+import "../../generate/env";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { measuredOf, rescoreStored, type StoredScanRow } from "../../../src/lib/scan/rescore-run";

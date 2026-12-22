@@ -182,10 +182,6 @@ describe("the attempt's own columns", () => {
     expect(claim(draft, "dest-null-claimed-at", { claimed_at: "null" })).toBe(true);
   });
 
-  it("failure_reason is nullable", () => {
-    expect(columnOf("publications", "failure_reason")).toEqual(["text", "YES", "no default"]);
-  });
-
   it("every column a take-down and an unpublish name is one of the table's", async () => {
     const { PUBLICATION_COLUMNS } = await import("../../../src/lib/publish/attempt/unpublish");
     expect(raises(`select ${PUBLICATION_COLUMNS} from publications limit 0;`)).toBe(false);

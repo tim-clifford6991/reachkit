@@ -37,7 +37,7 @@ export async function chaseSignIn(sessionId: string, now: Date = new Date()): Pr
 
   const account = read.account;
   if (account === null) {
-    // No account against this payment. That is the 24-hour backstop's
+    // No account against this payment. That is the backstop's
     // subject, not this one's — and a chase mail here would have nothing
     // true to say about an account.
     return { chased: false, because: "no_account" };
