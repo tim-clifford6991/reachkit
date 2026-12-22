@@ -13,7 +13,7 @@ export interface OfferedPage {
   readonly volume: Measured<number>;
   readonly rival: Measured<string>;
   readonly format: string;
-  /** The card itself, whose notes and counts the page's mail draws; a page written now brings its own. */
+  /** The card itself, whose count of pages read the page's mail says; a page written now brings its own. */
   readonly section?: FreePageSection;
 }
 
