@@ -32,7 +32,7 @@ vi.mock("@/lib/account/billing", () => ({ portalLink, startAgain }));
 vi.mock("@/lib/account/identity", () => ({ currentSession }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 
-const { openBillingSurface, cancelPlan, resumePlan } = await import(
+const { openBillingSurface, resumePlan } = await import(
   "@/app/(account)/app/settings/billing-actions"
 );
 const { SIGNIN_PATH } = await import("@/lib/account/identity/addresses");
@@ -65,18 +65,11 @@ describe("REQ-097 c1 — the three controls reach the one destination, minted at
     });
   });
 
-  it("`cancel` reaches the same destination — no ReachKit cancellation control stands in its place", async () => {
-    await expect(cancelPlan()).resolves.toEqual({
-      done: "elsewhere",
-      href: "https://billing.stripe.test/session/abc",
-    });
-  });
-
   it("the session is minted at the press, not read off the model", async () => {
     expect(portalLink).not.toHaveBeenCalled();
     await openBillingSurface();
     expect(portalLink).toHaveBeenCalledTimes(1);
-    await cancelPlan();
+    await openBillingSurface();
     expect(portalLink).toHaveBeenCalledTimes(2);
     // Two presses, two sessions. One address baked into the render would
     // have expired by the second.
@@ -98,7 +91,6 @@ describe("REQ-097 c6 — a session that cannot be produced", () => {
     async (reason) => {
       portalLink.mockImplementation(() => Promise.resolve({ ok: false, reason }));
       await expect(openBillingSurface()).resolves.toEqual({ done: "unreachable" });
-      await expect(cancelPlan()).resolves.toEqual({ done: "unreachable" });
     }
   );
 
@@ -112,7 +104,7 @@ describe("REQ-097 c6 — a session that cannot be produced", () => {
   it("nothing about the plan or the account changes — no write is attempted at all", async () => {
     portalLink.mockImplementation(() => Promise.resolve({ ok: false, reason: "vendor" }));
     await openBillingSurface();
-    await cancelPlan();
+    await openBillingSurface();
     expect(startAgain).not.toHaveBeenCalled();
   });
 
@@ -149,7 +141,7 @@ describe("Resume before access ends, Start Again after it", () => {
 describe("BUILD §4.3's gate, reached from an action", () => {
   it("every one of the three acts for the account the session names", async () => {
     await openBillingSurface();
-    await cancelPlan();
+    await openBillingSurface();
     await resumePlan();
 
     for (const call of portalLink.mock.calls) expect(call[0]).toBe(SIGNED_IN_USER);
@@ -159,7 +151,7 @@ describe("BUILD §4.3's gate, reached from an action", () => {
   it("a press with no session sends the customer to the sign-in screen and mints nothing", async () => {
     currentSession.mockImplementation(() => Promise.resolve(null));
 
-    for (const press of [openBillingSurface, cancelPlan, resumePlan]) {
+    for (const press of [openBillingSurface, resumePlan]) {
       await expect(press(), press.name).resolves.toEqual({
         done: "elsewhere",
         href: SIGNIN_PATH,

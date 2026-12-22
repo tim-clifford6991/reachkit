@@ -32,7 +32,7 @@
 // code, so a `"use client"` panel may still import this file directly and
 // nothing that reaches Stripe or Postgres crosses into the browser.
 import type { ActionKey } from "./settable";
-import { cancelPlan, openBillingSurface, resumePlan } from "./billing-actions";
+import { openBillingSurface, resumePlan } from "./billing-actions";
 import { signOutAction } from "./account-actions";
 
 /** REQ-078 c2's download, which is a route and not a function because a
@@ -80,7 +80,7 @@ export type SettingsActions = Readonly<Record<ActionKey, () => Promise<ActionOut
 
 export const SETTINGS_ACTIONS: SettingsActions = Object.freeze({
   invoices: openBillingSurface,
-  cancel: cancelPlan,
+  cancel: openBillingSurface,
   resume: resumePlan,
   sign_out: signOutAction,
   export: takeExport,

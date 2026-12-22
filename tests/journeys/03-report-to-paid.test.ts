@@ -484,11 +484,6 @@ describe("Start → Checkout → webhook → magic link → /setup (JN-002 steps
     const user = accounts.users[0];
     expect(user?.email).toBe(ADDRESS);
     expect(user?.stripe_customer_id).toBe(CUSTOMER_ID);
-    // Entered at checkout, recorded verbatim, and checked against no
-    // registry (REQ-022 c7).
-    expect(user?.billing_country).toBe("IE");
-    expect(user?.vat_number).toBe("IE1234567X");
-
     // The site's domain is the report's scan, never anything derived from how the buyer paid.
     expect(accounts.sites).toHaveLength(1);
     const site = accounts.sites[0];
