@@ -494,11 +494,7 @@ export const SETTINGS_COPY = Object.freeze({
   // Identity returns the *key* for each answer (`beginEmailChange`'s
   // `lineKey`, `accountCard`'s `noteKeys`) and speaks no sentence.
   //
-  // The first is REQ-077 criterion 1's second note line — "one saying
-  // invoices and receipts go to the address held in the billing portal and
-  // are changed there (REQ-076 criterion 2), not here". It is a note, not a
-  // control: this screen offers no way to change an invoice address and
-  // this key is the line that says where one is.
+  // The first says invoices follow the account's one address.
   //
   // The next three are the three answers `beginEmailChange` can give. Three
   // lines, not one with a variable: "that address already belongs to an
@@ -506,7 +502,7 @@ export const SETTINGS_COPY = Object.freeze({
   // start the change just now" are three different facts about what
   // happened, and a customer who is told the second when the third is true
   // will retype an address that was never the problem.
-  "settings.account.invoices-elsewhere": "Invoices and receipts go to the address in your billing portal, and change there, not here.",
+  "settings.account.invoices-elsewhere": "Invoices and receipts go to this address too.",
   "settings.account.email-in-use": "That address already belongs to a ReachKit account.",
   "settings.account.email-invalid": "That isn’t an address we can send to.",
   "settings.account.email-change-unavailable": "That didn’t work, so nothing changed. Try again in a minute.",

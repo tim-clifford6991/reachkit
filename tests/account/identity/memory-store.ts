@@ -44,6 +44,7 @@ export function addAccount(
   const row: IdentityAccountRow = {
     id: `user-${state.nextId++}`,
     name: null,
+    stripe_customer_id: null,
     pending_email: null,
     pending_email_token_hash: null,
     pending_email_sent_at: null,
