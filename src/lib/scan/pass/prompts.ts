@@ -1,5 +1,6 @@
 // src/lib/scan/pass/prompts.ts — asking the AI engines the market's prompts, the tracked prompts and the page questions.
 import { EVIDENCE_BOUNDS, PAGE_QUESTION_RETIRE_WEEKS, PROMPT_ENGINES, TRACKED_PROMPTS } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
 import { spokenMarket } from "@/lib/market/infer/terms";
 import { buyerPrompts } from "@/lib/market/questions/buyer-prompts";
 import { readPromptAnswer } from "@/lib/market/prompts/answer";
@@ -37,7 +38,7 @@ export async function askTheMarketPrompts(a: StageArgs): Promise<void> {
         })
       );
       if (sections.sealed || failed(got) || got.kind === "unmeasured" || !got.value.answered) return;
-      const cited = got.value.citedDomains.map((d) => d.toLowerCase().replace(/^www\./, ""));
+      const cited = got.value.citedDomains.map(hostOf);
       const text = got.value.text;
       // The score's own reading of linked and named.
       const reading = classifyReferences(got.value.citedDomains, a.domain, { urls: got.value.citedUrls ?? [], text, siteName: sections.siteName, town: localeOfPass(a).place?.name });
@@ -135,7 +136,7 @@ export async function askTheTrackedPrompts(a: StageArgs): Promise<void> {
       if (prompt.kind !== "branded" && prompt.kind !== "comparison" && !evidence.has(prompt.id)) {
         evidence.set(prompt.id, {
           prompt: prompt.text,
-          citedDomains: got.value.citedDomains.map((d) => d.toLowerCase().replace(/^www\./, "")),
+          citedDomains: got.value.citedDomains.map(hostOf),
           namesSite: reading.named || reading.linked,
           excerpt: got.value.text.slice(0, EVIDENCE_BOUNDS.excerptChars),
         });

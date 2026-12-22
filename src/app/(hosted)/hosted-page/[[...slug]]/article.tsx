@@ -10,6 +10,7 @@ import type React from "react";
 import { HOSTED_BODY_CLASSES, HOSTED_GUIDES_CLASSES } from "../body-classes";
 import { sectionAt, whereWhenOf } from "./sections";
 import { readingMinutes, withoutRepeatedTitle } from "./body";
+import { hostOf } from "@/lib/host";
 import { copy, readIn, readerLanguage, readerTag, readingIn } from "@/lib/presentation/copy/reader";
 import { RESULT_DESCRIPTION_MAX } from "@/lib/config/constants";
 import { localeTag } from "@/lib/locale/locales";
@@ -295,7 +296,7 @@ function redrawn(href: string, canonical: string, moved: ReadonlyMap<string, str
   try {
     const target = new URL(href, canonical);
     const host = new URL(canonical).host;
-    const own = domain.replace(/^www\./, "").toLowerCase();
+    const own = hostOf(domain);
     if (target.host !== host) return target.hostname === own || target.hostname.endsWith(`.${own}`) ? { ping: pingOf("link") } : null;
     if (moved === undefined || moved.size === 0) return null;
     const slug = slugOf(target.href);

@@ -10,6 +10,7 @@
 import { LISTING_LEAD, LISTING_MIN_ROWS } from "@/lib/config/constants";
 import { COUNTRIES, isCountry, type Country, type Locale } from "./locales";
 import { countryOfCurrency, countryOfDomain, countryOfPhone, countryOfPostcode } from "./read";
+import { hostOf } from "@/lib/host";
 import { escapeRegExp } from "@/lib/regexp";
 
 const NAMES: readonly (readonly [string, Country])[] = (Object.keys(COUNTRIES) as Country[])
@@ -26,14 +27,6 @@ function countryNamedIn(text: string): Country | null {
     counts.set(country, (counts.get(country) ?? 0) + 1);
   }
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-}
-
-function hostOf(url: string): string {
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return "";
-  }
 }
 
 /** The one country a listing row names, strongest signal first. */

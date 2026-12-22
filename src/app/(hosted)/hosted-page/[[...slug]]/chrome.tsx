@@ -6,6 +6,7 @@
 // primary colour: the product's colour would be our branding on their page.
 import type React from "react";
 import { createElement } from "react";
+import { hostOf } from "@/lib/host";
 import { copy } from "@/lib/presentation/copy/reader";
 import { pingOf } from "@/lib/publish/reads/count";
 import type { HostedIdentity } from "@/lib/publish/destinations/hosted";
@@ -116,11 +117,7 @@ export function mainSiteOf(business: HostedBusiness): string {
 
 /** How the footer names the main site: its host, without `www.`. */
 function mainSiteName(business: HostedBusiness): string {
-  try {
-    return new URL(mainSiteOf(business)).hostname.replace(/^www\./, "");
-  } catch {
-    return business.domain;
-  }
+  return hostOf(mainSiteOf(business)) || business.domain;
 }
 
 
