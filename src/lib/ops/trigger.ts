@@ -1,4 +1,4 @@
-// The box's one way to add or forget a test site, start a named test site's re-run or test write, or clear reports after a hand edit: its own secret, the owner's daily caps, and a payload no caller composes.
+// The box's one way to add or forget a test site, start a named test site's re-run or test write, start the re-score after a deploy, or clear reports after a hand edit: its own secret, the owner's daily caps, and a payload no caller composes.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
@@ -19,6 +19,7 @@ const Body = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("rerun"), domain: z.string().min(1), early: z.literal(true).optional(), mail: z.literal(true).optional() }),
   z.strictObject({ kind: z.literal("test"), domain: z.string().min(1), date: z.iso.date().optional() }),
   z.strictObject({ kind: z.literal("revalidate"), domains: z.array(z.string().min(1)).min(1).max(50) }),
+  z.strictObject({ kind: z.literal("rescore"), sha: z.string().min(1).optional() }),
   SiteBody,
   ForgetBody,
 ]);
@@ -62,6 +63,7 @@ export async function boxTrigger(a: { authorization: string | null; secret: stri
 async function accepted(body: z.infer<typeof Body>, now: Date, send: Send): Promise<Answer> {
   // Before the switch and the window: it spends and sends nothing, and a takedown must not wait an hour.
   if (body.kind === "revalidate") return revalidate(body.domains, now);
+  if (body.kind === "rescore") return rescore(body.sha);
   if (killSwitchEngaged()) return { status: 423, body: { error: "kill_switch" } };
   const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
   if (minute >= BOX_TRIGGER_QUIET.from && minute < BOX_TRIGGER_QUIET.until) return { status: 409, body: { error: "quiet_window" } };
@@ -97,6 +99,14 @@ async function accepted(body: z.infer<typeof Body>, now: Date, send: Send): Prom
     return { status: 502, body: { error: "unsent", code } };
   }
   return { status: 202, body: { kind, key, code, cap } };
+}
+
+/** Starts one `scan/rescore` run. The deployer names the build it shipped, refused until that build answers, so the last build never re-scores in its place. */
+async function rescore(shipped: string | undefined): Promise<Answer> {
+  if (shipped !== undefined && shipped !== process.env.VERCEL_GIT_COMMIT_SHA) return { status: 409, body: { error: "not_serving" } };
+  const { sendJobEvent } = await import("@/jobs/client");
+  await sendJobEvent("scan/rescore", {});
+  return { status: 202, body: { kind: "rescore" } };
 }
 
 /** Clears each named report and the listing after an edit made outside the app; one claimed row, no cap, no send. */

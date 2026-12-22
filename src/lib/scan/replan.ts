@@ -93,7 +93,7 @@ export async function replanSites(
     await inStep(`replan-fit-facts-${id}`, () => unquoteFitFacts(id).catch((error: unknown) => (console.warn(JSON.stringify({ event: "fit_facts_unread", siteId: id, errorClass: error instanceof Error ? error.name : "unknown" })), 0)));
     const plan = await inStep(`replan-dry-${id}`, () => dryReplan(id, { now: a.now, clock: site, fingerprint }));
     const state = plan === null ? "no-week" : plan.empty !== null ? "empty" : plan.held !== null ? "held" : sameWeek(plan) ? "unchanged" : plan.from;
-    // Claimed only after the apply, so an apply that never ran is tried again on the next tick; a changed week's claim time is a commit the daily tick reads.
+    // Claimed only after the apply, so an apply that never ran is tried again on the next run; a changed week's claim time is a commit the daily tick reads.
     if (plan !== null && (state === plan.from || state === "unchanged")) await inStep(`replan-apply-${id}`, () => applyReplan(id, plan.from, a.now));
     if (!(await inStep(`replan-claim-${id}`, () => claimOpsEvent(KIND, id, fingerprint, state))) || plan === null) continue;
     if (state === plan.from && !toldToday.has(id)) told.push(plan);
