@@ -4,9 +4,8 @@
 //
 // The mutation these rows kill is the one the owner walked into on
 // 2026-09-18: answering "why does this page need me?" from the page's
-// *stage*. Every page in `needs_attention` was told to reconnect
-// WordPress — including one the §8 hard rules stopped, on a site with no
-// WordPress anywhere. So the discriminating rows here are the two that
+// *stage*. Every page in `needs_attention` was told to
+// reconnect, including one the §8 hard rules stopped. So the discriminating rows here are the two that
 // read the same stage and have opposite answers.
 import { describe, expect, it } from "vitest";
 import {
@@ -135,12 +134,6 @@ describe("one sentence per cause, and every one of them written", () => {
 
   it("the delivery sentence does not blame the writing", () => {
     expect(COPY[NEEDS_YOU_COPY.destination]).not.toMatch(/rules/i);
-  });
-
-  it("no cause sentence names a vendor — the destination is named where it is settled", () => {
-    for (const key of Object.values(NEEDS_YOU_COPY)) {
-      expect(COPY[key], key).not.toMatch(/WordPress/i);
-    }
   });
 });
 

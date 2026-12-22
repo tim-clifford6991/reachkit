@@ -9,7 +9,7 @@ async function under(current: string, previous?: string) {
   if (previous === undefined) delete process.env.IP_HASH_SALT_PREVIOUS;
   else process.env.IP_HASH_SALT_PREVIOUS = previous.padEnd(32, ".");
   return {
-    config: await import("@/lib/publish/destinations/config/seal"),
+    config: (await import("@/lib/crypto/seal")).sealer("reachkit/test/v1", () => new Error("sealed")),
     optOut: await import("@/lib/mail/leads/optout"),
   };
 }

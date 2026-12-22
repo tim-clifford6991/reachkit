@@ -18,7 +18,7 @@ export interface TilesView extends TilesModel {
   /** The first live page's go-live, as the Pages tile counts it. */
   firstLive: Date | null;
   /** The site's visits, which Pages Live's rows and source strip read. */
-  visits: Visits | "wordpress" | null;
+  visits: Visits | null;
   now: Date;
 }
 
@@ -26,7 +26,7 @@ export function buildTiles(a: {
   published: PublishedRead;
   passes: readonly TilePass[];
   rows: readonly TilePage[];
-  visits: Visits | "wordpress" | null;
+  visits: Visits | null;
   /** The latest asking of each page's question, for the AI list's per-engine marks. */
   pageQuestions: readonly AnswerQuestion[];
   /** The site's domain, which a stored answer's mention is read against. */
@@ -42,7 +42,7 @@ export function buildTiles(a: {
   const google = googlePagesOf(pages.pages, now, serpReadOf(a.passes, a.rows), a.gsc, start);
   const latest = [...a.passes].sort((x, y) => x.weekStart.localeCompare(y.weekStart)).at(-1);
   const window = latest === undefined ? null : aiWindowOf(a.passes, a.rows, latest.weekStart, a.domain);
-  const read = visits === null || visits === "wordpress" ? [] : visits.aiRead;
+  const read = visits === null ? [] : visits.aiRead;
   const ai = aiPagesFor(pages.pages, a.pageQuestions, now, { weeks: AI_WINDOW_WEEKS, asked: [...(window?.asked ?? [])], linked: [...(window?.linked ?? [])], mentioned: [...(window?.mentioned ?? [])] }, read);
   return { ...model, pages, google, ai, answers: latest === undefined ? null : aiAnswersOf(a.passes, latest.weekStart, a.domain), firstLive, visits, now };
 }

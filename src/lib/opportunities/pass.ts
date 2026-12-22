@@ -82,7 +82,7 @@ export async function deriveForPass(
   const [hostedHost, inventory] = await Promise.all([store.hostedHostFor(a.siteId), store.inventoryFor(a.report.domain)]);
 
   // Before the derivation, so the net-new rule reads this pass's index of the site and not last week's. Never throws.
-  await store.refreshKnownContent({ siteId: a.siteId, domain: a.report.domain, inventory });
+  await store.refreshKnownContent({ siteId: a.siteId, inventory });
 
   // A market that cannot be read leaves fit judged against the profile, never a pass that derives nothing.
   const { market, competitors, prompts, knowledge, area } = await store

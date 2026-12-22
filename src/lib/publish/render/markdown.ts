@@ -1,7 +1,7 @@
 // BUILD §9 · §4.6 · SPEC §7 — the one Markdown renderer, and the one place a delivered page's body becomes HTML.
 // Here under `src/lib/publish/` because every reader can reach it: the draft preview and copy-as-HTML (§4.6), the
-// hosted template and the WordPress adapter all go through `toHtml`, so the customer, the publisher of record, never
-// gets three different HTMLs (BP-044 decision 3).
+// hosted template both go through `toHtml`, so the customer, the publisher of record, never gets two different HTMLs
+// (BP-044 decision 3).
 //
 // The parse is `mdast-util-from-markdown` (micromark) with `docs/DESIGN.md`'s two extensions, GFM tables and
 // directives; the serialiser is ours: a closed set of elements, every text node escaped, every `href` scheme-vetted,
@@ -626,7 +626,7 @@ function cellsHtml(tag: "th" | "td", cells: readonly Cell[], align: readonly Ali
 }
 
 /** Blocks in, HTML out. The one serialiser: the read view's body, the
- *  preview pane, the hosted page, WordPress and the copy-as-HTML control
+ *  preview pane, the hosted page and the copy-as-HTML control
  *  all end here.
  *
  *  The closed set of elements it can emit, and nothing else:

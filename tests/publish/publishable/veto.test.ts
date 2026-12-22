@@ -337,7 +337,7 @@ describe("the stop page's read: why it was chosen, when the mail left, and the w
       for (const { name, hold } of [{ name: "none", hold: () => {} }, ...holds]) {
         seed({ ...PAGE, approved_at: null, approved_by: null, hard_rules_passed: true, publishable_since: null });
         Object.assign(db.rows("sites")[0]!, { timezone: "Europe/Berlin", publish_time: "09:00" });
-        db.seed("destinations", [{ id: "dest-1", site_id: "s1", kind: "wordpress", health: "ok", deleted_at: null }]);
+        db.seed("destinations", [{ id: "dest-1", site_id: "s1", kind: "hosted", hostname_state: "live", health: "ok", deleted_at: null }]);
         const token = (await issueVetoLink("d1", AT)).token;
         applyEnvFixture();
         hold();

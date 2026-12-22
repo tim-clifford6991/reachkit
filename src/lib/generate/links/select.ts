@@ -70,7 +70,7 @@ export type LinkTarget =
     }
   | { source: "cluster"; url: string; label: string; why?: LinkWhy }
   /** SPEC §7 (2026-09-20, #928): a page the site already has, whoever wrote
-   *  it — one of ours, a post on their connected WordPress, or a page the
+   *  it — one of ours, or a page the
    *  crawl read. "New pages link to known content where it helps the
    *  reader", and the page a skipped topic was a repeat of is linked from
    *  the pages related to it. */

@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { checkPageLinks, type AskAddress } from "@/lib/publish/links/live";
 import { pack } from "../../generate/fixtures";
-import { LIVE_DRAFT, LOCAL_WORDPRESS as SITE, liveBody, seedWorld } from "../../generate/live-edit-world";
+import { LIVE_DRAFT, LOCAL_SITE as SITE, liveBody, seedWorld } from "../../generate/live-edit-world";
 import { fakeDb, type Row } from "../harness";
 
 const db = fakeDb();

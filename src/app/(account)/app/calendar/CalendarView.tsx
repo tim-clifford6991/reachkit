@@ -130,7 +130,6 @@ export function CalendarView(p: {
           key={card.day}
           card={card}
           body={card.cell.page?.draftId == null ? undefined : p.bodies?.[card.cell.page.draftId]}
-          destination={p.week.destination}
           hiddenOnPhone={implicit}
           takesFocus={covers}
           onClose={close}

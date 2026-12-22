@@ -6,9 +6,6 @@
 // it. One leaves the page fully judged, the other retires it — and they
 // render as the same grey line, which is why refusing on both looks like
 // tidying and passes every other row in this file.
-//
-// The archived plan is WO-258; the second way, inside the customer's own
-// WordPress, is issue #54's.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -56,9 +53,6 @@ function record(over: Partial<PageRecord> = {}): PageRecord {
     address: { offered: true, label: "record.address.publiclyReadableAt", url: LIVE_URL },
     unpublishOutcome: null,
     verification: FOUND,
-    // REQ-060 c4's line is the page record's, and this surface never
-    // renders it (issue #156).
-    seoNote: null,
     ...over,
   };
 }
@@ -166,9 +160,8 @@ describe("wayAsVisitor — the page as a visitor sees it (REQ-043 c12)", () => {
     expect(refusal).toMatchObject({ copy: expect.stringMatching(/^waythrough\./) as unknown as string });
   });
 
-  it("REFUSAL_COPY is total over the three grounds and there is no fourth", () => {
+  it("REFUSAL_COPY is total over the two grounds and there is no third", () => {
     expect(Object.keys(REFUSAL_COPY).sort()).toEqual([
-      "no_admin_address",
       "page_not_found",
       "unpublished_by_us",
     ]);

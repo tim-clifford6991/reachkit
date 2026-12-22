@@ -15,32 +15,32 @@ const AT = new Date(Date.UTC(2026, 10, 20, 12, 0, 0));
 const URL = "https://blog.c.example/p";
 const deps = { claimRecheckOutstanding: async () => false, outstandingMatch: async () => null, reachKitStopped: async () => false, isPublishingOn: async () => true, hasCeilingRoom: async () => true, destinationWorking: async () => true, rule: { becomesPublishable: () => true } } satisfies GuardDeps;
 const adapter: DestinationAdapter = {
-  kind: "wordpress", servesPublicly: true, hostedByUs: false,
-  deliver: async () => ({ ok: true, madeLive: true, liveUrl: URL, remoteId: "42" }),
-  unpublish: async () => ({ ok: true, outcome: "returned_to_draft" }),
-  health: async () => ({ health: "ok" as const, reason: null }),
+  kind: "hosted",
+  deliver: async () => ({ ok: true, liveUrl: URL }),
+  unpublish: async () => ({ ok: true, outcome: "removed" }),
+  restore: async () => ({ ok: true }),
 };
 
 function seed(state: string, published: boolean): void {
   db.reset();
   installTransitionRpc(db);
   db.seed("sites", [{ id: "s1", mode: "autopilot", veto_hours: 24, publishing_enabled: true }]);
-  db.seed("destinations", [{ id: "dest-1", site_id: "s1", kind: "wordpress", health: "ok", config: null, deleted_at: null }]);
+  db.seed("destinations", [{ id: "dest-1", site_id: "s1", kind: "hosted", health: "ok", deleted_at: null }]);
   db.seed("opportunities", [{ id: "o1", family: "write", type: "keyword_page", proposed_slug: "p" }]);
   db.seed("drafts", [{ id: "d1", site_id: "s1", opportunity_id: "o1", state, title: "P", body_md: "", meta: {}, transitions: [], hard_rules_passed: true, publishable_since: null, veto_deadline: null, approved_at: null }]);
   // A failed row on another destination sits first, so a take-down that reads "the first one" acts on the wrong page.
   db.seed("publications", [
-    { id: "pub-old", draft_id: "d1", site_id: "s1", destination: "hosted", delivery_state: "failed", attempt_no: 3, published_at: null, unpublished_at: null, live_url: null, remote_id: null, mode: "autopilot", made_live_by_us: false },
-    ...(published ? [{ id: "pub-1", draft_id: "d1", site_id: "s1", destination: "wordpress", delivery_state: "delivered", attempt_no: 1, published_at: "2026-11-01T12:00:00.000Z", unpublished_at: null, live_url: URL, remote_id: "42", mode: "autopilot", made_live_by_us: true }] : []),
+    { id: "pub-old", draft_id: "d1", site_id: "s1", destination: "retired", delivery_state: "failed", attempt_no: 3, published_at: null, unpublished_at: null, live_url: null, mode: "autopilot" },
+    ...(published ? [{ id: "pub-1", draft_id: "d1", site_id: "s1", destination: "hosted", delivery_state: "delivered", attempt_no: 1, published_at: "2026-11-01T12:00:00.000Z", unpublished_at: null, live_url: URL, mode: "autopilot" }] : []),
   ]);
 }
 
-const live = () => db.rows("publications").find((row) => row.destination === "wordpress");
+const live = () => db.rows("publications").find((row) => row.destination === "hosted");
 
 describe("an outcome that could not be recorded is never reported as done", () => {
   it.each([
-    { name: "take-down", state: "published", published: true, run: () => unpublish({ draftId: "d1", by: { kind: "customer", userId: "u1" }, at: AT, adapterFor: () => adapter, deps }), done: "unpublished", recorded: { unpublished_at: AT.toISOString(), unpublish_outcome: "returned_to_draft" } },
-    { name: "publish", state: "approved", published: false, run: () => publish({ draftId: "d1", destination: "wordpress", by: BY, at: AT, adapterFor: () => adapter, deps }), done: "published", recorded: { delivery_state: "delivered", live_url: URL, remote_id: "42" } },
+    { name: "take-down", state: "published", published: true, run: () => unpublish({ draftId: "d1", by: { kind: "customer", userId: "u1" }, at: AT, adapterFor: () => adapter, deps }), done: "unpublished", recorded: { unpublished_at: AT.toISOString(), unpublish_outcome: "removed" } },
+    { name: "publish", state: "approved", published: false, run: () => publish({ draftId: "d1", destination: "hosted", by: BY, at: AT, adapterFor: () => adapter, deps }), done: "published", recorded: { delivery_state: "delivered", live_url: URL } },
   ])("$name: refused while the row cannot be written, finished by the next try", async ({ state, published, run, done, recorded }) => {
     seed(state, published);
     db.unwritable.add("publications");

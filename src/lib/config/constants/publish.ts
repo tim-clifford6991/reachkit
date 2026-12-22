@@ -187,13 +187,8 @@ export const FIRST_BYTE_BUDGET_MS = Object.freeze({
 export const PUBLISH_RETRY_BACKOFF_MIN = Object.freeze([5, 30, 180] as const);
 /** Owner O7: a publish tried to exhaustion is re-attempted once a day for this long, then it is critical. */
 export const DELIVERY_REATTEMPT_DAYS = 7 as const;
-export const DESTINATION_HEALTH_MAX_AGE_H = 24 as const;
 /** How long a destination must have needed reconnecting before the one
- *  breakage mail is due (§9: "has needed reconnecting for 24 hours").
- *  Deliberately not `DESTINATION_HEALTH_MAX_AGE_H`, which also holds 24 and
- *  bounds the age of the date the customer reads: one is how stale a check
- *  may be, the other is how long a breakage stands before the customer is
- *  written to, and they move independently. */
+ *  breakage mail is due (§9: "has needed reconnecting for 24 hours"). */
 export const DESTINATION_BREAKAGE_MAIL_DELAY_H = 24 as const;
 /** How long the project's domain list stands before one hostname is asked
  *  about again (SPEC §5: the hostname is added "on save … and the certificate
@@ -244,15 +239,11 @@ export const HOSTED_SUBDOMAIN_LABEL = "content" as const;     // BUILD §4.3
  *  DNS; one connected from it on names its own site's edge. Set at or after the deploy that ships it. */
 export const HOSTED_SITE_EDGE_FROM = "2026-11-24T00:00:00.000Z" as const;
 
-/** Whether a site without a WordPress destination is offered one. Off at launch: DNS is the only connect path until
- *  WordPress is proven on a real site (owner, 2026-11-06). A site that already has one keeps it either way. */
-export const WORDPRESS_CONNECT: boolean = false;
-
 // ── Publishing, the veto leaf — BUILD §9
 /** The whole of one delivery attempt, bounded. Distinct from the egress
  *  seam's per-request bound (BUILD §6.4: 8 s default, 15 s hard maximum),
- *  which bounds one byte-stream toward one customer URL: an adapter makes
- *  several requests — create, set meta, read back the address — and this is
+ *  which bounds one byte-stream toward one customer URL: an adapter may
+ *  make several requests, and this is
  *  the bound on all of them together, so a destination that answers every
  *  request slowly cannot hold a publish attempt open indefinitely. 20 s is
  *  above the per-request hard maximum, so a single slow request still fails
@@ -265,44 +256,6 @@ export const PUBLISH_DELIVER_TIMEOUT_MS = 20_000 as const;   // BUILD §9
  *  stops a draft. 32 bytes is the width every other single-use secret in the
  *  product is minted at; only its SHA-256 hash is stored. */
 export const VETO_TOKEN_BYTES = 32 as const;
-
-// ── The WordPress destination — BUILD §9
-/**
- * The pins the WordPress adapter runs on. One group, because every member
- * is a fact about the same destination and a reader chasing one wants the
- * others in front of them.
- *
- * `stampSlug` and `stampName` are the findability stamp, and their values are
- * the owner's: the term is visible on the customer's own public site from the
- * moment a page is delivered, and a customer-visible string is owner-owed.
- * They are pinned here so that the reversal is one line and no second
- * spelling of the term can exist.
- *
- * `markerPrefix` is ADR-080's idempotency marker, and it is not a tuning knob:
- * it is the only at-most-once mechanism available at a destination whose
- * database we cannot index. Changing it is a migration of somebody else's
- * site and requires a fallback that finds the old shape first.
- *
- * `markerSearchLimit` bounds the candidate page the marker search reads back
- * before confirming each candidate exactly. The search is by a token that
- * appears in no human-written post, so a correct site returns at most one
- * row; 20 is small enough that a site answering with a page of unrelated
- * posts costs one bounded read, and large enough that a site whose search
- * ranks loosely still carries our post in the first page.
- */
-export const WORDPRESS = Object.freeze({
-  /** The REST root, appended to the customer's site root. Derived from
-   *  `baseUrl` at every call and stored nowhere a second time. */
-  restBase: "/wp-json",
-  /** The idempotency marker's token. `{prefix}:{draftId}` is what the
-   *  search looks for and what a candidate is confirmed against. */
-  markerPrefix: "reachkit-draft",
-  /** How many candidates the marker search reads back before confirming. */
-  markerSearchLimit: 20,
-  /** The findability stamp, as a `post_tag` term. Owner-owed values. */
-  stampSlug: "reachkit",
-  stampName: "ReachKit",
-} as const);
 
 // ── The hosted edge — BUILD §9
 /** ReachKit's own domain, the one place the spelling lives. No customer

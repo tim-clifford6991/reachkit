@@ -172,15 +172,13 @@ export interface PageLadder {
   draftId: string | null;
   ladder: Ladder;
   reading: PageReading | null;
-  /** WordPress keeps no server logs, so the steps only they show are unread. */
-  wordpress: boolean;
 }
 
 /**
  * The ladder of every live page of one site, from its stored weekly
  * reading and the verified Googlebot hits counted on it; `null` where the
- * pages could not be read. A page ReachKit does not serve has no crawler
- * count, so its crawled step stands on the engines alone.
+ * pages could not be read. Where the hits could not be read, the
+ * crawled step stands on the engines alone.
  */
 export async function readLadders(siteId: string): Promise<readonly PageLadder[] | null> {
   const [pages, cells] = await Promise.all([readPublications(siteId), readCells(siteId)]);
@@ -192,9 +190,8 @@ export async function readLadders(siteId: string): Promise<readonly PageLadder[]
     return {
       publicationId: row.id,
       draftId: row.draft_id,
-      ladder: ladderOf(reading, row.destination === "hosted" && cells.error === null ? (hits.get(row.id) ?? 0) : null),
+      ladder: ladderOf(reading, cells.error === null ? (hits.get(row.id) ?? 0) : null),
       reading,
-      wordpress: row.destination === "wordpress",
     };
   });
 }

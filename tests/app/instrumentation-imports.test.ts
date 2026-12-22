@@ -1,7 +1,7 @@
 // tests/app/instrumentation-imports.test.ts
 //
 // `local/instrumentation-imports`, linted through the repo's real `eslint.config.mjs`: the boot may name only the
-// modules it registers, and the mail and WordPress modules only by `import()` inside the functions that load them on
+// modules it registers, and the mail modules only by `import()` inside the functions that load them on
 // first use.
 import path from "node:path";
 import { ESLint } from "eslint";

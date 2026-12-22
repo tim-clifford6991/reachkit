@@ -27,7 +27,7 @@ interface LiveRow {
   href: string | null;
   google: string;
   mark: AiMark;
-  /** Its visits over 28 days; `null` where they are not counted (a WordPress page), never 0. */
+  /** Its visits over 28 days; `null` where they were not read, never 0. */
   visits: number | null;
   /** `null` for a page with no reading: no badge is drawn. */
   label: Label | null;
@@ -51,7 +51,7 @@ export function liveRowsOf(view: TilesView, due: Date, timeZone: string): LiveRo
       ? copy("overview.tile.change.unread", { what: copy("overview.tile.short.google") })
       : row === undefined
         ? copy("overview.google.line.unchecked", { date: formatShortDay(due, timeZone) })
-        : row.state.checked && !row.state.on && page.wordpress !== true && found !== undefined
+        : row.state.checked && !row.state.on && found !== undefined
           ? copy("overview.pages.crawled", { date: formatShortDay(new Date(found), timeZone) })
           : googleWords(reading, row.state, row.line.kind === "flat" ? row.line.weeks : 2, formatShortDay(due, timeZone));
     return {
@@ -59,7 +59,7 @@ export function liveRowsOf(view: TilesView, due: Date, timeZone: string): LiveRo
       href: page.draftId === undefined ? null : `/app/draft/${page.draftId}`,
       google: words,
       mark: (page.url === null ? undefined : marks.get(addressOf(page.url))) ?? "unchecked",
-      visits: typeof view.visits === "object" && view.visits !== null && page.wordpress !== true ? (view.visits.pages[page.id] ?? 0) : null,
+      visits: view.visits !== null ? (view.visits.pages[page.id] ?? 0) : null,
       label: reading === null ? null : verdict(reading, view.now),
     };
   });

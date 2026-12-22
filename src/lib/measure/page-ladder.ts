@@ -12,21 +12,19 @@ type StepKey = keyof Reached | "live";
 interface StepDef {
   step: StepKey;
   name: CopyKey;
-  /** Only server logs show it, so a WordPress page cannot be read on it. */
-  logs: boolean;
 }
 
 const GOOGLE: readonly StepDef[] = [
-  { step: "live", name: "draft.ladder.live", logs: false },
-  { step: "found", name: "draft.ladder.found", logs: true },
-  { step: "showing", name: "draft.ladder.showing", logs: false },
-  { step: "firstPage", name: "draft.ladder.first-page", logs: false },
+  { step: "live", name: "draft.ladder.live" },
+  { step: "found", name: "draft.ladder.found" },
+  { step: "showing", name: "draft.ladder.showing" },
+  { step: "firstPage", name: "draft.ladder.first-page" },
 ];
 
 const AI: readonly StepDef[] = [
-  { step: "readByAi", name: "draft.ladder.read", logs: true },
-  { step: "linkedByAi", name: "draft.ladder.linked", logs: false },
-  { step: "aiVisit", name: "draft.ladder.visit", logs: true },
+  { step: "readByAi", name: "draft.ladder.read" },
+  { step: "linkedByAi", name: "draft.ladder.linked" },
+  { step: "aiVisit", name: "draft.ladder.visit" },
 ];
 
 export interface StepFigure {
@@ -67,7 +65,7 @@ export interface PageLadder {
   google: StepFigure[];
   ai: StepFigure[];
   climbing: number;
-  /** Visits from Google search this week, counted on the hosted pages; `null` where none can be counted. */
+  /** Visits from Google search this week, counted on the live pages; `null` where none can be counted. */
   visits: number | null;
   /** Before any page shows in results: how many pages are live. */
   week1: { live: number } | null;
@@ -80,21 +78,19 @@ function reached(page: PublishedPage, step: StepKey): boolean {
 
 function figures(defs: readonly StepDef[], pages: readonly PublishedPage[]): StepFigure[] {
   return defs.flatMap((def, i): StepFigure[] => {
-    const on = def.logs ? pages.filter((page) => page.wordpress !== true) : pages;
-    if (on.length === 0) return [];
-    const read = def.step === "live" ? on : on.filter((page) => page.reading != null);
+    if (pages.length === 0) return [];
+    const read = def.step === "live" ? pages : pages.filter((page) => page.reading != null);
     const count = read.length === 0 ? null : read.filter((page) => reached(page, def.step)).length;
-    return [{ n: i + 1, name: def.name, count, of: read.length, on: on.length }];
+    return [{ n: i + 1, name: def.name, count, of: read.length, on: pages.length }];
   });
 }
 
 function highest(defs: readonly StepDef[], page: PublishedPage): CopyKey | null {
-  const open = defs.filter((def) => !(def.logs && page.wordpress === true) && reached(page, def.step));
-  return open.at(-1)?.name ?? null;
+  return defs.filter((def) => reached(page, def.step)).at(-1)?.name ?? null;
 }
 
 function dotsOf(defs: readonly StepDef[], page: PublishedPage): StepDot[] {
-  return defs.filter((def) => !(def.logs && page.wordpress === true)).map((def) => ({ name: def.name, reached: reached(page, def.step) }));
+  return defs.map((def) => ({ name: def.name, reached: reached(page, def.step) }));
 }
 
 function countOf(list: readonly StepFigure[], name: CopyKey): number | null {

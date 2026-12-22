@@ -5,14 +5,14 @@
 // to lose.
 //
 // The two notices fall due the instant access ends, however it ends, and `HOSTING_END_REMINDER_DAYS` before the day
-// serving stops. Each is guarded by its own stamp. The store leaves out a renewal Stripe is still collecting or
-// retrying: that access has not ended.
+// serving stops. Each is guarded by its own stamp. A renewal Stripe is still retrying waits, unpaid as it is.
 //
 // No job stops the pages: `servingStateOf` compares the stored day with the clock, and that day is stored only once
 // the first notice is sent. A deleted account is never asked, since deletion already took its pages down.
 import { addDays } from "date-fns";
 import { isOwnerEmail } from "@/lib/account/owner";
 import { HOSTED_RETENTION_DAYS, HOSTING_END_REMINDER_DAYS } from "@/lib/config/constants";
+import { accessEndedAt, type AccessAccount } from "./status";
 import { billingStore, type HostingRow, type HostingNotice } from "./store";
 
 /** One subject of the notice queue: which site, and which of the two
@@ -29,11 +29,16 @@ export function hostingCanEnd(site: HostingRow): boolean {
   return site.hasHostedPages && site.owner_deleted_at === null && !isOwnerEmail(site.owner_email);
 }
 
-/** Whether this site's owner's access has ended at `now`. `paid_through`
- *  alone, on the same footing as `hasActiveAccess` — the gate's rule read
- *  from the other side (REQ-076 c8). */
-function accessEnded(site: HostingRow, now: Date): boolean {
-  return new Date(site.owner_paid_through).getTime() <= now.getTime();
+/** The site's owner, as the access rule reads an account. */
+export function ownerOf(site: HostingRow): AccessAccount {
+  return {
+    email: site.owner_email,
+    plan_status: site.owner_plan_status,
+    paid_through: site.owner_paid_through,
+    cancelled_at: site.owner_cancelled_at,
+    stripe_subscription_id: site.owner_stripe_subscription_id,
+    deleted_at: site.owner_deleted_at,
+  };
 }
 
 /** REQ-076 c11's two occasions, as one queue. Sites are returned with the
@@ -43,11 +48,13 @@ export async function hostingEndNoticesDue(now: Date): Promise<readonly HostingN
   const due: HostingNoticeDue[] = [];
 
   // Occasion one: access has ended and its notice has not gone.
-  const ended = await store.sitesWithEndedAccess(now);
+  const ended = await store.sitesPastPaidThrough(now);
   if (ended.ok) {
     for (const site of ended.sites) {
       if (!hostingCanEnd(site)) continue;
-      if (!accessEnded(site, now)) continue;
+      // No notice while Stripe retries: once it is paid, nothing would clear the countdown.
+      if (site.owner_plan_status === "past_due") continue;
+      if (accessEndedAt(ownerOf(site), now) === null) continue;
       if (site.hosting_end_notice_at !== null) continue;
       due.push({ siteId: site.id, which: "access_ended" });
     }

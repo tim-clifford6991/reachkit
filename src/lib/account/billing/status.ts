@@ -16,6 +16,9 @@
 //
 // `onSubscriptionEvent` records the status and returns: no retry, no
 // dunning, no refund.
+import { addDays } from "date-fns";
+import { isOwnerEmail } from "@/lib/account/owner";
+import { RENEWAL_COLLECT_DAYS } from "@/lib/config/constants";
 import type { Stripe } from "../stripe/client";
 
 /** §10, verbatim: `plan_status(active/past_due/canceled)`. The American
@@ -42,7 +45,30 @@ export function recordedStatus(status: Stripe.Subscription.Status): PlanStatusRe
   return RECORDED[status] ?? null;
 }
 
-/** Access has ended: the subscription is over and its paid-through day has passed, whatever ended it. */
-export function hasEnded(account: { readonly plan_status: string; readonly paid_through: string }, at: Date): boolean {
-  return account.plan_status === "canceled" && new Date(account.paid_through).getTime() <= at.getTime();
+/** The `users` columns that decide access. */
+export interface AccessAccount {
+  readonly email: string;
+  readonly plan_status: string;
+  readonly paid_through: string;
+  readonly cancelled_at: string | null;
+  readonly stripe_subscription_id: string | null;
+  readonly deleted_at: string | null;
+}
+
+/** THE access rule (SPEC §3): the instant this account's access ended, or `null` while it has access at `at`.
+ *  An outstanding invoice ends it at once; a renewal Stripe is still collecting keeps it `RENEWAL_COLLECT_DAYS` longer;
+ *  the owner's own account keeps it until it is deleted. */
+export function accessEndedAt(account: AccessAccount, at: Date): Date | null {
+  if (account.deleted_at === null && isOwnerEmail(account.email)) return null;
+  const paidThrough = new Date(account.paid_through);
+  if (account.plan_status === "past_due") return paidThrough < at ? paidThrough : at;
+  const collecting = account.plan_status === "active" && account.cancelled_at === null && account.stripe_subscription_id !== null;
+  const ends = collecting ? addDays(paidThrough, RENEWAL_COLLECT_DAYS) : paidThrough;
+  return ends > at ? null : ends;
+}
+
+/** Access has ended and Stripe holds nothing live, so a new subscription may take this one's place. A `past_due` one
+ *  is still being charged: replacing it would bill the customer twice. */
+export function hasEnded(account: AccessAccount, at: Date): boolean {
+  return account.plan_status === "canceled" && accessEndedAt(account, at) !== null;
 }
