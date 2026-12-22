@@ -213,7 +213,7 @@ export const OFFER_COPY = Object.freeze({
   "mail.note.page.reason.unmeasured": "No page of yours answers “{search}”. This one does.",
   "mail.note.page.after": "Start now and we put it live, plus up to {weekPages} new pages a week.",
   "mail.note.rival.heading": "AI Links {competitor} More Than You",
-  "mail.note.rival.after": "We write for these searches: up to {weekPages} new pages a week.",
+  "mail.note.rival.after": "Give AI your pages to link to. We write up to {weekPages} new ones a week.",
   "mail.note.missing.heading": "Your Site Is Missing {n} Pages",
   "mail.note.missing.body": "Buyers search for these. No page of yours answers them.",
   "mail.note.missing.after": "Start now and we write them, up to {weekPages} a week, and put them live.",
