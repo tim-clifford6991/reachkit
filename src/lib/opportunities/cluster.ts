@@ -1,14 +1,14 @@
 // SPEC §6 *One URL per question*: two searches are one topic where they share a mechanical word key (`clusterKey`),
 // their stored top tens share `SAME_TOPIC_SHARED_ADDRESSES` addresses, or the pass's one same-question judgement
 // pairs them. Pure: both are handed in, and nothing is bought or asked here.
-import { KNOWN_CONTENT, SAME_TOPIC_SHARED_ADDRESSES, TOPIC_FIT } from "@/lib/config/constants";
+import { EARNING, KNOWN_CONTENT, SAME_TOPIC_SHARED_ADDRESSES, TOPIC_FIT } from "@/lib/config/constants";
 import { closestKnown, sameAlternatives } from "@/lib/known-content/match";
 import type { KnownPage } from "@/lib/known-content/types";
 import { PRICE_WORDS, SHAPES } from "@/lib/locale/language";
 import { marketTokens, type MarketWords } from "@/lib/market/infer/terms";
 import { contentTokens, GENERIC_TOKENS, ownBrandTokens, stemKey } from "@/lib/market/questions/select";
 import { googleWrapper, registrableDomain, resolvedOf } from "@/lib/market/rivals/domains";
-import { canonicalUrl, EARNING, googleRead, readingOf } from "@/lib/measure/page-reading";
+import { canonicalUrl, googleRead, readingOf } from "@/lib/measure/page-reading";
 import type { StoredReport } from "@/lib/scan/report";
 import type { Candidate } from "./derive/candidate";
 import type { OwnLivePage } from "./refresh";

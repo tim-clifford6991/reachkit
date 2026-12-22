@@ -12,9 +12,6 @@ export async function isTestSite(siteId: string): Promise<boolean> {
   return data[0]?.is_test === true;
 }
 
-/** The most one box-triggered run may spend: a test site's first pass and its one measuring again, a week's re-run, and a test write. */
-export const RUN_MAX_C = Object.freeze({ first: 2 * CAPS.DEEP_C, week: CAPS.WEEK_C, write: CAPS.DRAFT_C } as const);
-
 /** Whether a run spending up to `runC` would take the test sites' shared day past `CAPS.TEST_DAY_C`, or leave the product's
  *  day without one full page (`CAPS.DRAFT_C`); a day that cannot be read has none. Checked only at the start, so the run's
  *  whole budget is counted then, and a scheduled morning page always finds a page's room however far a started run goes. */

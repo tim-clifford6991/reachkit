@@ -9,6 +9,7 @@
 //
 // **The voice text is read and never written.** `sites.voice_text` is the customer's field; nothing here copies it
 // onto a draft, caches it, or carries an earlier version of it. See `voice/inputs.ts`.
+import { DRAFT_RUN_FLOOR_MS } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import type { KnownPage } from "@/lib/known-content/types";
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
@@ -161,9 +162,6 @@ export interface LeftPage {
   interrupted: boolean;
   why: string;
 }
-
-/** Longer than a run's `write` → `review` gap, its step retries and its queue included, so a live run's row is not taken. */
-const RUN_FLOOR_MS = 2 * 60 * 60_000;
 
 // ── The states this module has to name ──────────────────────────────────
 //
@@ -459,7 +457,7 @@ export function supabaseGenerateStore(): GenerateStore {
       return (result.data ?? []).flatMap((row) => {
         const interrupted = row.state === "generating";
         // A stopped version of a live page is its correction's to try again, and an edited page is the customer's.
-        const left = interrupted ? now.getTime() - Date.parse(row.created_at) > RUN_FLOOR_MS : row.meta?.correction == null && stoppedByWriting(row);
+        const left = interrupted ? now.getTime() - Date.parse(row.created_at) > DRAFT_RUN_FLOOR_MS : row.meta?.correction == null && stoppedByWriting(row);
         return left ? [{ draftId: row.id, siteId: row.site_id, scheduledFor: row.scheduled_for, interrupted, why: interrupted ? "step_failed:interrupted" : stopReasonOf(row.transitions)! }] : [];
       });
     },

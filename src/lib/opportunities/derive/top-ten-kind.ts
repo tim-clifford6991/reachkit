@@ -1,5 +1,6 @@
 // SPEC §6 *Topics by business fit*: a search's stored top ten, and whether it asks for a provider's own page. The reading
 // of each result is the rivals' own (`market/rivals/domains`). Pure, and stored evidence only: it buys nothing.
+import { OFFERING_TOP_TEN, TOP_TEN_MAX_AGE_DAYS } from "@/lib/config/constants";
 import { SHAPES } from "@/lib/locale/language";
 import type { BusinessKind } from "@/lib/market/kinds";
 import {
@@ -22,9 +23,6 @@ export interface KindOfBusiness {
    *  1561): what a local search names the service by. */
   words?: string;
 }
-
-/** How old a stored SERP may be to say anything of its search. */
-const TOP_TEN_MAX_AGE_DAYS = 30;
 
 /** A stored top ten and when its SERP was bought. */
 export interface TopTenRead {
@@ -51,19 +49,6 @@ export function servedPlace(business: KindOfBusiness | null | undefined): Place 
   const serves = business?.serves;
   return typeof serves === "object" && serves !== null && typeof (serves as Place).name === "string" ? (serves as Place) : null;
 }
-
-/** The drafted thresholds of an offering results page (SEO ruling on
- *  issue 1618, 2026-10-20); the owner may correct them. */
-export const OFFERING_TOP_TEN = Object.freeze({
-  /** Fewer organic results than this say nothing. */
-  minRows: 6,
-  /** More job pages than this make it a job seeker's search. */
-  maxJobs: 2,
-  /** Providers' own pages, and more of them than articles. */
-  minProviders: 4,
-  /** Beside a local pack, at most this many articles. */
-  maxArticlesBesidePack: 3,
-});
 
 /** What one top-ten result is: a job page, a public body or a school, or
  *  what its page is (`pageClass`). A marketplace lists others here. */

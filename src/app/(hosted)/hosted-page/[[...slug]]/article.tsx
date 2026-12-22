@@ -11,6 +11,7 @@ import { HOSTED_BODY_CLASSES, HOSTED_GUIDES_CLASSES } from "../body-classes";
 import { sectionAt, whereWhenOf } from "./sections";
 import { readingMinutes, withoutRepeatedTitle } from "./body";
 import { copy, readIn, readerLanguage, readerTag, readingIn } from "@/lib/presentation/copy/reader";
+import { RESULT_DESCRIPTION_MAX } from "@/lib/config/constants";
 import { localeTag } from "@/lib/locale/locales";
 import { siteLocale } from "@/lib/locale/site";
 import {
@@ -112,9 +113,6 @@ async function loadArticle(host: string, slug: string): Promise<Resolved | null>
   };
 }
 
-/** A description's length in a search result, past which it is cut. */
-const DESCRIPTION_CHARS = 160;
-
 /**
  * The page's meta description: the one generation wrote for it, or — for a
  * page generated before that was stored — its own first paragraph, cut at a
@@ -129,8 +127,8 @@ function descriptionOf(page: HostedPage): string | undefined {
   );
   const text = first === undefined ? "" : inlineText(first.children).replace(/\s+/g, " ").trim();
   if (text === "") return undefined;
-  if (text.length <= DESCRIPTION_CHARS) return text;
-  const cut = text.slice(0, DESCRIPTION_CHARS);
+  if (text.length <= RESULT_DESCRIPTION_MAX) return text;
+  const cut = text.slice(0, RESULT_DESCRIPTION_MAX);
   const space = cut.lastIndexOf(" ");
   return `${(space > 0 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }

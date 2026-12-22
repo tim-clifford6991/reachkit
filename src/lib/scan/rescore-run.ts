@@ -5,13 +5,14 @@
 // A dry run, or an apply its guard holds, writes the summary only. An apply writes each moved scan through `rescore_scan`: only moved paths,
 // the old report under `report.previous`, the stamps, and the checksum as guard, so a scan written since it was read is left alone and a second apply
 // changes nothing. It raises on a change that did not land.
+import { AI_OVERVIEW_TEXT_MAX_CHARS } from "@/lib/config/constants";
 import { offline } from "@/lib/egress/offline";
 import type { Measured } from "@/lib/measure/measured";
 import type { Drivers, ScoreFactorName } from "@/lib/measure/score";
 import type { RivalConclusion } from "@/lib/market/infer/types";
 import { promptSiteName } from "@/lib/market/prompts/names";
 import { rewrittenSiteName, storedSiteName } from "@/lib/site-profile/site-name";
-import { AI_ANSWER_SOURCES, AI_OVERVIEW_TEXT_MAX_CHARS } from "@/lib/vendors/dataforseo/types";
+import { AI_ANSWER_SOURCES } from "@/lib/vendors/dataforseo/types";
 import { OWN_FETCH_SOURCE } from "@/lib/measure/own-fetch";
 import { checked, factsLoader, type MinimalClient, type MinimalResult } from "./fetch-facts";
 import { readStoredReport } from "./report";
@@ -590,7 +591,6 @@ export async function claimRequest(
 }
 
 // ── The database ────────────────────────────────────────────────────────
-
 const PAGE = 25;
 
 interface ScanRecord {

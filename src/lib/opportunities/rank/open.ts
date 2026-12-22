@@ -4,7 +4,7 @@
 //
 // `unblock` never appears here: the store's `openRankable` excludes the Fix
 // family. A `not-yet` target is ranked, with fewer points (`points.ts`).
-import { PLAN_DEPTH } from "@/lib/config/constants";
+import { NEW_SITE, PLAN_DEPTH, POINTS } from "@/lib/config/constants";
 import type { Profile } from "@/lib/market/questions/profile";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import type { OwnLivePage } from "../refresh";
@@ -16,12 +16,9 @@ import { kindPart, kindsOf, type JudgedVersion, type KindRecord } from "./kinds"
 import { footprintOpen } from "@/lib/market/footprint";
 import { pageTypeOf } from "../page-type";
 import { OUTSIZED, type Opportunity, type PlaceRule, type PlanReason, type PointPart, type Ranked } from "../types";
-import { fitOf, POINTS, pointsOf, volumeOrder } from "./points";
+import { fitOf, pointsOf, volumeOrder } from "./points";
 import { addTimely, timelyReason } from "@/lib/hot/timely";
 import { addDays, localDay } from "@/lib/scan/weekly/week";
-
-/** A site ranking fewer than `rankedBelow` searches is new, and its own offering or asked questions earn `points` (R31). */
-export const NEW_SITE = Object.freeze({ rankedBelow: 30, points: 1 });
 
 /** A row with its points. */
 export interface Scored {

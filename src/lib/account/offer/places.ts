@@ -1,9 +1,8 @@
 // src/lib/account/offer/places.ts — the founder places: the first live paid checkouts started before the Founding 20 Launch ends hold one each, never freed.
 // The `offer_spots` table comment still says "first-50 … freed_at on a full refund"; that is stale: nothing writes `freed_at`.
 import { isOwnerEmail } from "@/lib/account/owner";
-import { FOUNDING_ENDS_AT, OFFER_PLACES } from "@/lib/config/constants";
+import { CACHE_CEILING_S, FOUNDING_ENDS_AT, OFFER_PLACES } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
-import { CACHE_CEILING_S } from "@/lib/scan/report-cache";
 
 export interface OfferStore {
   /** The places held now, or `null` where the table could not be read. */

@@ -1,10 +1,9 @@
 // SPEC §6 *What the verdicts steer* — how the site's live pages of each content type are judged, and the one part a new
 // topic of that type takes from it. Pure; a weight, never a hold.
-import { KIND_NOT_WORKING_AT } from "@/lib/config/constants";
+import { KIND_NOT_WORKING_AT, POINTS } from "@/lib/config/constants";
 import { canonicalUrl } from "@/lib/measure/page-reading";
 import { contentTypeOf, type ContentType } from "../content-type";
 import type { PlanReason } from "../types";
-import { POINTS } from "./points";
 
 /** One live version of a page: what it was written as, and its own latest verdict, `null` where no week judged it. */
 export interface JudgedVersion {

@@ -3,8 +3,8 @@
 // at a best under the window old (a week the search went unread), or linked by
 // AI, or shown on any Google search; climbing on a gain of `CLIMB_PLACES` inside the window; not moving
 // once its best place is a window old with no AI link; too early otherwise.
-import { CLIMB_PLACES, TOO_EARLY_WEEKS } from "@/lib/config/constants";
-import { TRACKED_DEPTH, googleRead, type PageReading } from "@/lib/measure/page-reading";
+import { CLIMB_PLACES, TOO_EARLY_WEEKS, TRACKED_DEPTH } from "@/lib/config/constants";
+import { googleRead, type PageReading } from "@/lib/measure/page-reading";
 import { WEEK_MS } from "@/lib/scan/weekly/week";
 import type { Label, Verdict } from "./types";
 

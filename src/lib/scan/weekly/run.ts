@@ -10,12 +10,13 @@
 // The kill switch (`scan+generate+publish`) is asked here before any spend, since this starts a scan outside the `scan/run` job's door;
 // the week then reads `not_measured` with its next due date.
 import { killSwitchEngaged } from "@/jobs/kill-switch";
+import { RUN_MAX_C } from "@/lib/config/constants";
 import { cachedRivalRows, deriveForPass } from "@/lib/opportunities";
 import { topUpSpend } from "@/lib/market/questions/top-up-buy";
 import { FREE_SCAN_POLICY_VERSION } from "../ceilings";
 import { accountForWeek, type UnmeasuredPart } from "./account";
 import { hasActiveAccess } from "@/lib/account/billing";
-import { dayRefused, isTestSite, RUN_MAX_C } from "./rerun";
+import { dayRefused, isTestSite } from "./rerun";
 import { claimRerun, claimWeek, readSiteZone, releaseWeek, supersedeWeek } from "./store";
 import { reportSupplyFailed, runScan, spendOnStoredReport } from "../run";
 import type { ScanStatus } from "../store";
