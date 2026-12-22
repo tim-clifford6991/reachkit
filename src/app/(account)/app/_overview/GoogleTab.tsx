@@ -1,6 +1,6 @@
 // SPEC §4 (plates O4, O8) — On Google's detail below its head: one row per live page, with its own search,
-// that search's demand, its place, the best competitor there and what we are doing. A table from `md`,
-// one line per page on a phone. Visits from Google are not stored, so they are not drawn.
+// that search's demand, its place (and that it is climbing) and the best competitor there. A table from
+// `md`, one line per page on a phone. Visits from Google are not stored, so they are not drawn.
 import type React from "react";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -34,8 +34,9 @@ function Search(p: { row: GoogleSearchRow; plain?: boolean }): React.JSX.Element
   );
 }
 
-function doing(row: GoogleSearchRow): string {
-  return row.page.label === "climbing" ? copy("overview.search.doing.climbing") : copy("overview.search.status.live");
+function placeLine({ page }: GoogleSearchRow, next: string): string {
+  const place = googleWords(page.reading, page.state, page.line.kind === "flat" ? page.line.weeks : 0, next);
+  return page.label === "climbing" ? `${place} · ${copy("overview.search.doing.climbing")}` : place;
 }
 
 export function GoogleTable(p: {
@@ -65,18 +66,16 @@ export function GoogleTable(p: {
                   <Search row={row} />
                 </td>
                 <td className="whitespace-nowrap">{row.volume === null ? <Dash sr={copy("overview.google.unmeasured.sr")} /> : formatCount(row.volume)}</td>
-                <td>{googleWords(row.page.reading, row.page.state, row.page.line.kind === "flat" ? row.page.line.weeks : 0, p.next)}</td>
+                <td>{placeLine(row, p.next)}</td>
                 <td className="break-words">
                   {row.rival === null ? <Dash sr={copy("overview.google.unread.sr")} /> : copy("overview.google.rival", { name: row.rival.name, n: formatCount(row.rival.place) })}
                 </td>
-                <td>{doing(row)}</td>
               </>
             ),
             card: (
               <>
                 <Search row={row} plain />
-                <span className="font-semibold">{googleWords(row.page.reading, row.page.state, row.page.line.kind === "flat" ? row.page.line.weeks : 0, p.next)}</span>
-                <span className={`text-sm ${INK}`}>{doing(row)}</span>
+                <span className="font-semibold">{placeLine(row, p.next)}</span>
               </>
             ),
           }))}
@@ -89,7 +88,6 @@ export function GoogleTable(p: {
                   <th scope="col">{copy("overview.google.col.volume")}</th>
                   <th scope="col">{copy("overview.google.col.place")}</th>
                   <th scope="col">{copy("overview.google.col.rival")}</th>
-                  <th scope="col">{copy("overview.google.col.doing")}</th>
                 </tr>
               </thead>
             </>

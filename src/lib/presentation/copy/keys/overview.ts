@@ -122,7 +122,6 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.google.col.volume": "Searches a Month",
   "overview.google.col.place": "Place",
   "overview.google.col.rival": "Best Competitor",
-  "overview.google.col.doing": "What We’re Doing",
   "overview.google.rival": "{name}, place {n}",
   // A dash alone reads as "none"; these say why the cell is empty.
   "overview.google.unread.sr": "Not read this week",
