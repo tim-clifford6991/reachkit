@@ -13,7 +13,7 @@ export function PlanHead(p: { words: ScreenHead | null }): React.JSX.Element {
   return (
     <header className="flex min-w-0 shrink-0 flex-col gap-1" data-testid="plan-head">
       {/* The screen's name needs no read, so the waiting state already says it. */}
-      <span className="eyebrow">{w === null ? copy("shell.nav.plan") : w.eyebrow}</span>
+      <span className="eyebrow">{w === null ? copy("shell.nav.week") : w.eyebrow}</span>
       {w === null ? <Box className="h-8 w-60 max-w-full" /> : <h1 className="text-2xl font-semibold">{w.title}</h1>}
       {w === null ? (
         <Box className="h-5 w-96 max-w-full" />
