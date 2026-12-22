@@ -2,6 +2,7 @@
 import { after } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
+import { dbAdmin } from "@/lib/db";
 import type { HotOutcome } from "@/lib/hot/offer";
 import type { OwedMail } from "@/lib/mail/unsent";
 import type { FootprintRow } from "@/lib/market/footprint";
@@ -140,7 +141,7 @@ export function recordSettingsReadFailed(read: string, error: unknown, siteId: s
 export function recordOpsEvent<K extends OpsKind>(kind: K, read: Read<K>, code: Code<K>, siteId: string | null = null): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const write = (async () => {
-    const insert = (await events())().insert({ kind, read: encoded(read), site_id: siteId, code });
+    const insert = events().insert({ kind, read: encoded(read), site_id: siteId, code });
     const { error: failed } = await Promise.race([
       insert,
       new Promise<never>((_resolve, reject) => {
@@ -183,11 +184,7 @@ interface Table {
   delete(): Query;
 }
 
-// Returns a factory: a query builder can be thenable, so an async function returning one would run it.
-const events = async () => {
-  const { dbAdmin } = await import("@/lib/db");
-  return () => (dbAdmin() as unknown as { from(table: string): Table }).from("ops_events");
-};
+const events = () => (dbAdmin() as unknown as { from(table: string): Table }).from("ops_events");
 
 interface Where<K extends OpsKind> {
   siteId?: string | readonly string[];
@@ -220,7 +217,7 @@ export interface OpsEvent<K extends OpsKind> {
 
 /** The `kind` rows matching `where`, oldest first unless `newest`. Throws when they cannot be read. */
 export async function opsEvents<K extends OpsKind>(kind: K, where: Where<K>, take: { newest?: true; limit?: number } = {}): Promise<OpsEvent<K>[]> {
-  const query = matching((await events())().select("id, at, site_id, code, read"), kind, where).order("id", { ascending: take.newest !== true });
+  const query = matching(events().select("id, at, site_id, code, read"), kind, where).order("id", { ascending: take.newest !== true });
   const { data, error } = await (take.limit === undefined ? query : query.limit(take.limit));
   if (error !== null) throw new Error(`ops_events read: ${error.message}`);
   return (data ?? []).map((row) => ({ id: row.id, at: row.at, siteId: row.site_id, code: row.code as Code<K>, read: held(kind, row.read) }));
@@ -247,20 +244,19 @@ interface NewEvent<K extends OpsKind> { code: Code<K>; read: Read<K>; siteId?: s
 export async function writeOpsEvents<K extends OpsKind>(kind: K, rows: NewEvent<K> | readonly NewEvent<K>[]): Promise<void> {
   // A key left out takes its column's default; one present and empty would not.
   const row = ({ code, read, siteId, at }: NewEvent<K>) => ({ kind, read: encoded(read), code, ...(siteId === undefined ? {} : { site_id: siteId }), ...(at === undefined ? {} : { at }) });
-  const { error } = await (await events())().insert(Array.isArray(rows) ? rows.map(row) : row(rows as NewEvent<K>));
+  const { error } = await events().insert(Array.isArray(rows) ? rows.map(row) : row(rows as NewEvent<K>));
   if (error !== null) throw new Error(`ops_events write: ${error.message}`);
 }
 
 /** Drops every `kind` row whose `read` is this, whichever site it names. */
 export async function dropOpsEvents<K extends OpsKind>(kind: K, read: Read<K>): Promise<void> {
-  const { error } = await matching((await events())().delete(), kind, { read });
+  const { error } = await matching(events().delete(), kind, { read });
   if (error !== null) throw new Error(`ops_events drop: ${error.message}`);
 }
 
 /** The day's claims are counted and this one inserted under one lock, so concurrent calls neither pass the cap nor send one
  *  key twice; `unclaimed` where the database gave no answer. */
 export async function claimBoxTrigger(a: { siteId: string; code: string; key: string; at: Date; cap: number }): Promise<"claimed" | "held" | "capped" | "unclaimed"> {
-  const { dbAdmin } = await import("@/lib/db");
   const read: Read<"box_trigger"> = { key: a.key };
   const { data, error } = await dbAdmin().rpc("box_trigger_claim", { p_site: a.siteId, p_code: a.code, p_read: encoded(read), p_at: a.at.toISOString(), p_cap: a.cap });
   return error !== null ? "unclaimed" : (data as "claimed" | "held" | "capped");
@@ -278,7 +274,7 @@ const DUPLICATE_KEY = "23505";
  *  claim is still checked while the index is not yet applied. */
 export async function claimOpsEvent<K extends ClaimKind>(kind: K, siteId: string, code: Code<K>, read: Read<K>): Promise<boolean> {
   if (await opsEventHeld(kind, siteId, code)) return false;
-  const { error } = await (await events())().insert({ kind, read: encoded(read), site_id: siteId, code });
+  const { error } = await events().insert({ kind, read: encoded(read), site_id: siteId, code });
   if (error?.code === DUPLICATE_KEY) return false;
   if (error !== null) throw new Error(`ops_events claim: ${error.message}`);
   return true;
@@ -286,29 +282,28 @@ export async function claimOpsEvent<K extends ClaimKind>(kind: K, siteId: string
 
 /** Drops the site's `kind` row keyed `code`, so a later run may claim it again. */
 export async function releaseOpsEvent<K extends OpsKind>(kind: K, siteId: string, code: Code<K>): Promise<void> {
-  const { error } = await (await events())().delete().eq("kind", kind).eq("site_id", siteId).eq("code", code);
+  const { error } = await events().delete().eq("kind", kind).eq("site_id", siteId).eq("code", code);
   if (error !== null) throw new Error(`ops_events release: ${error.message}`);
 }
 
 /** Writes the site's `kind` row keyed `code`, so the one read is this: a claim kind's held row is updated in place,
  *  any other kind's new row replaces the ones held before it. */
 export async function replaceOpsEvent<K extends OpsKind>(kind: K, siteId: string, code: Code<K>, read: Read<K>): Promise<void> {
-  const rows = await events();
   if ((CLAIM_KINDS as readonly string[]).includes(kind)) {
     // `at` defaults only on insert, and `week_research`'s is read as the week's commit time; a duplicate key means another writer inserted first.
     const update = async () => {
-      const { data, error } = await rows().update({ read: encoded(read), at: new Date().toISOString() }).eq("kind", kind).eq("site_id", siteId).eq("code", code).select("id");
+      const { data, error } = await events().update({ read: encoded(read), at: new Date().toISOString() }).eq("kind", kind).eq("site_id", siteId).eq("code", code).select("id");
       if (error !== null) throw new Error(`ops_events replace: ${error.message}`);
       return (data ?? []).length > 0;
     };
     if (await update()) return;
-    const { error } = await rows().insert({ kind, read: encoded(read), site_id: siteId, code });
+    const { error } = await events().insert({ kind, read: encoded(read), site_id: siteId, code });
     if (error?.code === DUPLICATE_KEY && (await update())) return;
     if (error !== null) throw new Error(`ops_events replace: ${error.message}`);
     return;
   }
-  const { data, error } = await rows().insert({ kind, read: encoded(read), site_id: siteId, code }).select("id").single();
+  const { data, error } = await events().insert({ kind, read: encoded(read), site_id: siteId, code }).select("id").single();
   if (error !== null) throw new Error(`ops_events replace: ${error.message}`);
-  const dropped = await rows().delete().eq("kind", kind).eq("site_id", siteId).eq("code", code).lt("id", data!.id);
+  const dropped = await events().delete().eq("kind", kind).eq("site_id", siteId).eq("code", code).lt("id", data!.id);
   if (dropped.error !== null) throw new Error(`ops_events replace: ${dropped.error.message}`);
 }
