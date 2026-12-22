@@ -10,7 +10,7 @@ import "../env";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CLAIM_RECHECK_SWEEP_MAX } from "../../../src/lib/config/constants";
 import type { Measured } from "../../../src/lib/measure/measured";
-import { AT, fakeCost, memoryStore, type MemoryStore } from "../fixtures";
+import { AT, memoryStore, type MemoryStore } from "../fixtures";
 
 const { llmMock } = vi.hoisted(() => ({ llmMock: vi.fn() }));
 vi.mock("@/lib/llm", () => ({ llm: llmMock }));
@@ -114,7 +114,7 @@ describe("the sweep is bounded and safe to truncate", () => {
     for (let i = 0; i < CLAIM_RECHECK_SWEEP_MAX + 5; i++) {
       store.seed({ id: `d${i}`, body_md: "Text with nothing on the list." });
     }
-    const outcome = await sweepOutstandingRechecks(fakeCost(), store.site!.id);
+    const outcome = await sweepOutstandingRechecks(store.site!.id);
     expect(outcome.checked).toBe(CLAIM_RECHECK_SWEEP_MAX);
     expect(outcome.deferred).toBe(5);
   });
@@ -124,13 +124,13 @@ describe("the sweep is bounded and safe to truncate", () => {
     for (let i = 0; i < CLAIM_RECHECK_SWEEP_MAX + 1; i++) {
       store.seed({ id: `d${i}`, body_md: "Text with nothing on the list." });
     }
-    await sweepOutstandingRechecks(fakeCost(), store.site!.id);
+    await sweepOutstandingRechecks(store.site!.id);
     expect(await claimRecheckOutstanding(`d${CLAIM_RECHECK_SWEEP_MAX}`)).toBe(true);
   });
 
   it("a draft that states a listed claim is recorded as failed, with the customer's entry", async () => {
     store.seed({ id: "d1", body_md: "We are HIPAA compliant." });
-    const outcome = await sweepOutstandingRechecks(fakeCost(), store.site!.id);
+    const outcome = await sweepOutstandingRechecks(store.site!.id);
     expect(outcome.failed).toBe(1);
     expect(await outstandingMatch("d1")).toEqual({ matchedEntry: "HIPAA compliant" });
   });
@@ -141,7 +141,7 @@ describe("the sweep is bounded and safe to truncate", () => {
       body_md: "Text with nothing on the list.",
       claim_check: { state: "passed", listHash: listHash(LIST), at: AT.toISOString() },
     });
-    const outcome = await sweepOutstandingRechecks(fakeCost(), store.site!.id);
+    const outcome = await sweepOutstandingRechecks(store.site!.id);
     expect(outcome.checked).toBe(0);
     expect(llmMock).not.toHaveBeenCalled();
   });
@@ -152,7 +152,7 @@ describe("the sweep is bounded and safe to truncate", () => {
       logged.push(String(line));
     });
     store.seed({ id: "d1", body_md: "We are HIPAA compliant." });
-    await sweepOutstandingRechecks(fakeCost(), store.site!.id);
+    await sweepOutstandingRechecks(store.site!.id);
     spy.mockRestore();
     const sweepLine = logged.find((line) => line.includes("claim_recheck_sweep")) ?? "";
     expect(sweepLine).not.toContain("HIPAA");
