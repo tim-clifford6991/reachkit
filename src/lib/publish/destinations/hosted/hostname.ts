@@ -268,8 +268,9 @@ function askedRecently(at: string | null, now: Date): boolean {
 }
 
 /** Records the domain list's word and when; `state: null` stamps the date only. The cache is cleared and the mails asked
- *  for only when the word changes. `live` has just passed DNS and HTTPS, so it is stored healthy before the mail. A host once proved stays `live` (SPEC §5): a later miss, or an unreadable row, holds
- *  new pages through `health/check.ts`, never a 404 on the live ones. */
+ *  for only when the word changes. `live` has just passed DNS and HTTPS, so it is stored healthy before the mail. A host
+ *  once proved stays `live` (SPEC §5): a later miss, or an unreadable row, holds new pages through `health/check.ts`,
+ *  never a 404 on the live ones. */
 export async function writeHostnameState(a: {
   destinationId: string;
   state: HostnameState | null;
