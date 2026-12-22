@@ -43,7 +43,7 @@ export function twelveCentsAfter(marketCents: number): number {
   return Math.max(0, Math.min(STAGE_BUDGETS.asking_the_twelve.cents, MARKET_PURSE_CENTS - marketCents));
 }
 
-/** What one of the free path's two nano calls is budgeted at — the half of
+/** What one of the free path's two Haiku calls is budgeted at — the half of
  *  `reading_your_market`'s row the table above gives the phrasing. */
 export const PHRASING_RESERVE_C = 1.3;
 

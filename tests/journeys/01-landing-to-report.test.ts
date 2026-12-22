@@ -442,7 +442,7 @@ describe("/ → /scan/{domain}: a stranger scans and reads a report (JN-001, JN-
       expect(request.task.location_name).toBe("United States");
     }
 
-    // Two model calls — the profile and the wording — both nano, both
+    // Two model calls — the profile and the wording — both Haiku, both
     // ledgered through the same seam as the vendor rows.
     expect(modelCalls).toHaveLength(2);
     expect(rows.filter((row) => row.source === "profile" || row.source === "question-phrasing")).toHaveLength(2);
