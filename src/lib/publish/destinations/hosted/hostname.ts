@@ -11,14 +11,15 @@ import {
 } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { publishDb } from "../../db";
-import type { HealthReason } from "../../types";
-import { readLiveDestinations } from "../store";
+import { dateOrNull, hostedHostFor } from "../store";
 import { invalidateHosted } from "./cache";
 import { addProjectDomain, type TxtChallenge } from "@/lib/vendors/vercel/domains";
 import { edgeForSite } from "../../setup/cards";
 import { checkPublicDns } from "./dns-check";
 import { dnsZoneOf } from "./dns-provider";
 import { httpsRead } from "@/lib/egress";
+
+export { hostedHostFor };
 
 const HOUR_MS = 3_600_000;
 
@@ -216,31 +217,6 @@ export async function checkHostnameNow(a: {
     verifiedAtSetup.set(`${a.siteId} ${a.hostname}`, now.getTime());
   }
   return answer.asked ? { outcome: "asked", state: answer.state, ...(answer.hold === undefined ? {} : { hold: answer.hold }) } : { outcome: "could_not_ask" };
-}
-
-/** The hosted destination, its host and the domain list's last word, in one select with no vendor call. `null` with no
- *  hosted host; never checked reads `pending_dns`. */
-export async function hostedHostFor(
-  siteId: string
-): Promise<{ id: string; hostname: string; state: HostnameState; ok: boolean; reason: HealthReason | null; checkedAt: Date | null; since: Date | null } | null> {
-  const { data } = await readLiveDestinations(siteId);
-  const row = data?.find((one) => one.kind === "hosted");
-  if (row === undefined || row.hostname === null) return null;
-  return {
-    id: row.id,
-    hostname: row.hostname,
-    state: row.hostname_state ?? "pending_dns",
-    ok: row.health === "ok",
-    reason: row.health_reason,
-    checkedAt: dateOrNull(row.hostname_checked_at),
-    since: dateOrNull(row.created_at),
-  };
-}
-
-/** A stored stamp, or `null` where it is absent or unreadable. */
-function dateOrNull(at: string | null | undefined): Date | null {
-  const ms = at == null ? Number.NaN : Date.parse(at);
-  return Number.isNaN(ms) ? null : new Date(ms);
 }
 
 /** What the domain list last said about this destination's host, and when. */

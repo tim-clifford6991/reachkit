@@ -11,8 +11,6 @@
 // leaves it as it was; `tests/publish/record/record.test.ts`'s paired fixture fails if they merge.
 import type { CopyKey } from "@/lib/presentation/copy";
 import { publishDb } from "../db";
-// The address is composed in `destinations/hosted/store.ts`, imported as a leaf, since the barrel carries the adapters.
-import { hostedAddressesNow } from "../destinations/hosted/store";
 import { REPLACED } from "../destinations/hosted/moved";
 import type { State, UnpublishOutcome, VerifyDisposition } from "../types";
 import { dispositionOf, DISPOSITION_COLUMNS, type DispositionRow } from "../verify/due";
@@ -59,9 +57,7 @@ export type { NeedsYouCause, NeedsYouKind } from "./needs-you";
 interface PublicationRow extends DispositionRow {
   mode: string;
   unpublish_outcome: string | null;
-  /** The address is re-composed from these: a hosted host is the site's, and only our destination is re-addressed. */
   site_id: string;
-  destination: string | null;
 }
 
 interface DraftRow {
@@ -78,20 +74,6 @@ interface OpportunityRow {
 /** What the last unpublish call found, for an `unpublished` page alone. */
 const outcomeOf = (state: State, outcome: string | null | undefined): UnpublishOutcome | null =>
   state === "unpublished" && outcome === "removed" ? outcome : null;
-
-/** The address for the host the page answers at now (SPEC §7): a hosted host can move under its pages, and the old
- *  address would 404. An `unpublished` page keeps its stored address, as `wasPublishedAt` speaks of the past. */
-async function liveUrlNow(a: {
-  state: State;
-  row: { site_id: string; destination: string | null; live_url: string | null } | undefined;
-}): Promise<string | null> {
-  const row = a.row;
-  // Never made live: `addressOf` reads this `null` as its never-made-live arm, at no read.
-  if (row === undefined || row.live_url === null) return null;
-  if (a.state === "unpublished") return row.live_url;
-  const addressNow = await hostedAddressesNow(row.site_id);
-  return addressNow({ destination: row.destination, liveUrl: row.live_url });
-}
 
 function addressOf(a: { state: State; liveUrl: string | null }): RecordedAddress {
   if (a.liveUrl === null) {
@@ -141,7 +123,7 @@ export async function pageRecordFor(
 
   const { data: publications, error: pubError } = await db
     .from<PublicationRow>("publications")
-    .select(`${DISPOSITION_COLUMNS}, site_id, destination, mode, unpublish_outcome`)
+    .select(`${DISPOSITION_COLUMNS}, site_id, mode, unpublish_outcome`)
     .eq("draft_id", draftId)
     .order("claimed_at", { ascending: false })
     .limit(1);
@@ -183,7 +165,7 @@ export async function pageRecordFor(
     targetQuery: opportunity?.target_query ?? "",
     measuredAt,
     mode: publication?.mode === "autopilot" ? "autopilot" : "approved",
-    address: addressOf({ state, liveUrl: await liveUrlNow({ state, row: publication }) }),
+    address: addressOf({ state, liveUrl: publication?.live_url ?? null }),
     unpublishOutcome: outcomeOf(state, outcome),
     verification:
       publication === undefined
@@ -243,8 +225,6 @@ interface ScheduledDraftRow {
 interface LivePublicationRow extends DispositionRow {
   draft_id: string;
   unpublish_outcome: string | null;
-  /** As on `PublicationRow`, so both reads compose the address from the same columns. */
-  destination: string | null;
 }
 
 const SCHEDULED_COLUMNS =
@@ -281,7 +261,7 @@ export async function scheduledPagesFor(a: {
 
   const live = await db
     .from<LivePublicationRow>("publications")
-    .select(`${DISPOSITION_COLUMNS}, draft_id, destination, unpublish_outcome`)
+    .select(`${DISPOSITION_COLUMNS}, draft_id, unpublish_outcome`)
     .in(
       "draft_id",
       rows.map((row) => row.id)
@@ -291,11 +271,8 @@ export async function scheduledPagesFor(a: {
 
   const stoppedAt = await stoppedOutcomes(a.siteId, rows.filter((row) => row.state === "unpublished").map((row) => byDraft.get(row.id)));
 
-  // The site's host, read once for the whole month.
-  const addressNow = await hostedAddressesNow(a.siteId);
-
   const now = a.now ?? new Date();
-  const ends = await endsOf(a.siteId, rows.map((row) => ({ draftId: row.id, state: row.state as State, transitions: row.transitions, publicationId: byDraft.get(row.id)?.id ?? null })), addressNow);
+  const ends = await endsOf(a.siteId, rows.map((row) => ({ draftId: row.id, state: row.state as State, transitions: row.transitions, publicationId: byDraft.get(row.id)?.id ?? null })));
   return rows.map((row): ScheduledPage => {
     const state = row.state as State;
     const publication = byDraft.get(row.id);
@@ -314,10 +291,7 @@ export async function scheduledPagesFor(a: {
       edited: typeof (row.meta as { first_edited_at?: unknown } | null)?.first_edited_at === "string",
       createdAt: asDate(row.created_at),
       ended: ends.get(row.id) ?? null,
-      liveUrl:
-        state === "published" && publication !== undefined && publication.live_url !== null
-          ? addressNow({ destination: publication.destination, liveUrl: publication.live_url })
-          : null,
+      liveUrl: state === "published" ? (publication?.live_url ?? null) : null,
       publicationId: publication?.id ?? null,
       // The same derivations as `pageRecordFor`, so grid, panel and draft view agree.
       verification:

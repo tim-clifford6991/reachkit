@@ -55,6 +55,33 @@ export const readLiveDestinations = cache(async (siteId: string): Promise<QueryR
     .order("created_at", { ascending: true })
 );
 
+/** Where a site's hosted pages are served: the one reader of its host, with the domain list's last word and no vendor
+ *  call. It is here, not in `hosted/hostname.ts`, so the edge's graph avoids the vendor seam. `null` with no hosted host:
+ *  such a site has no address. Never checked reads `pending_dns`. */
+export async function hostedHostFor(
+  siteId: string
+): Promise<{ id: string; hostname: string; state: "pending_dns" | "live"; ok: boolean; reason: HealthReason | null; checkedAt: Date | null; since: Date | null } | null> {
+  const { data } = await readLiveDestinations(siteId);
+  const row = data?.find((one) => one.kind === "hosted");
+  const hostname = row?.hostname?.trim().toLowerCase() ?? "";
+  if (row === undefined || hostname === "") return null;
+  return {
+    id: row.id,
+    hostname,
+    state: row.hostname_state ?? "pending_dns",
+    ok: row.health === "ok",
+    reason: row.health_reason,
+    checkedAt: dateOrNull(row.hostname_checked_at),
+    since: dateOrNull(row.created_at),
+  };
+}
+
+/** A stored stamp, or `null` where it is absent or unreadable. */
+export function dateOrNull(at: string | null | undefined): Date | null {
+  const ms = at == null ? Number.NaN : Date.parse(at);
+  return Number.isNaN(ms) ? null : new Date(ms);
+}
+
 /** `readLiveDestinations` as a list, as surfaces render one, kept to one by the index. */
 export async function liveDestinations(siteId: string): Promise<DestinationRecord[]> {
   const { data, error } = await readLiveDestinations(siteId);

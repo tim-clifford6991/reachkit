@@ -145,16 +145,14 @@ export async function ownLivePages(siteId: string): Promise<OwnLivePage[]> {
     .order("published_at", { ascending: true });
   if (live.error) throw new Error(`refresh: reading publications for ${siteId}: ${live.error.message}`);
 
-  // The address each page answers at now (SPEC §7, 2026-09-18).
-  const { storedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
-  const [now, holdAt] = await Promise.all([storedAddressesNow(siteId), holdsOf(siteId)]);
+  const holdAt = await holdsOf(siteId);
   const pages = new Map<string, OwnLivePage>();
   const ours = new Set<string>();
   for (const publication of live.data ?? []) {
     const opportunity = publication.drafts?.opportunities ?? null;
     if (publication.live_url === null || publication.published_at === null || opportunity === null) continue;
     if (typeof opportunity.family !== "string" || typeof opportunity.id !== "string") continue;
-    const url = now(publication.live_url);
+    const url = publication.live_url;
     // A retarget of one of ours moved it to an address of its own: the page there is still ours.
     if (opportunity.family === "write" || opportunity.family === "earn" || isRetarget(readOpportunity(opportunity))) ours.add(url);
     // A fix of a page's metadata is not a version of its content.

@@ -106,11 +106,7 @@ async function loadArticle(host: string, slug: string): Promise<Resolved | null>
     // Always the customer's own domain, and always the page's own address:
     // the store composed it from the host that resolved (`liveUrlOnHost`), so the canonical,
     // the sitemap entry and §9's record are one string rather than three
-    // compositions that can disagree. The host is the one that resolved —
-    // the label is the customer's since SPEC §5's ruling of 2026-09-12, and
-    // a host that moved under this page re-addresses it (SPEC §7,
-    // 2026-09-18, issue 888) — so the canonical names the address the
-    // visitor actually typed and never a stored guess at it. There is no
+    // compositions that can disagree. There is no
     // argument to it that yields a ReachKit address.
     canonical: page.liveUrl,
   };

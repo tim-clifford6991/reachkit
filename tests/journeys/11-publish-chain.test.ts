@@ -165,7 +165,6 @@ const SCAN_ID = "77777777-7777-4777-8777-777777777711";
 
 const DOMAIN = "meadowclinic.com";
 const FIRST_HOST = `blog.${DOMAIN}`;
-const MOVED_HOST = `news.${DOMAIN}`;
 const SLUG = "how-often-should-a-clinic-re-test";
 const TITLE = "How Often Should a Clinic Re-Test?";
 const TARGET_QUERY = "how often should a clinic re-test";
@@ -448,6 +447,10 @@ describe("the publish chain, end to end (issue 888)", () => {
       expect(live.body).toContain("<mark");
       expect(live.body).toContain(DOMAIN);
       expect(live.body).not.toContain("reachkit.app");
+      // A publication read that fails says nothing about the page: it throws, so the cache keeps its last good copy.
+      db.unreadable.add("publications");
+      await expect(servedDocument(FIRST_HOST, SLUG)).rejects.toThrow();
+      db.unreadable.delete("publications");
       // An address this site never published at is not a page, and is not
       // `gone` either — nothing was ever there.
       expect((await servedDocument(FIRST_HOST, "never-published")).status).toBe(404);
@@ -531,61 +534,4 @@ describe("the publish chain, end to end (issue 888)", () => {
     expect(draft()).toMatchObject({ state: "published", told: { unsent: "vendor" } });
     expect(db.rows("ops_events").filter((row) => row.read === "mail-unsent").map((row) => row.code)).toEqual(["33333333 vendor"]);
   });
-
-  it(
-    "the host moves under a live page: it is re-served and re-checked at the new address, and the old one is 404 — never 410, never broken",
-    async () => {
-      // A page, live at the host the site had when it published.
-      await enterReview({ draftId: DRAFT_ID, at: WRITTEN_AT });
-      const publishedAt = new Date(WRITTEN_AT.getTime() + (VETO_HOURS + 1) * HOUR);
-      await publishTick(publishedAt);
-      expect(publication().live_url).toBe(`https://${FIRST_HOST}/${SLUG}`);
-
-      // The host moves under it — the owner's test destination on a deploy,
-      // a customer repointing their record. The stored address does not
-      // move: it is what the page was published at.
-      db.rows("destinations")[0]!.hostname = MOVED_HOST;
-      expect(publication().live_url).toBe(`https://${FIRST_HOST}/${SLUG}`);
-
-      // The page is the site's, so it is served at the site's host now —
-      // and it says so: the canonical it declares and the entry its sitemap
-      // carries are both the new address, never the stored one.
-      const moved = await servedDocument(MOVED_HOST, SLUG);
-      expect(moved.status).toBe(200);
-      expect(moved.body).toContain(`<link rel="canonical" href="https://${MOVED_HOST}/${SLUG}"`);
-      expect(moved.body).toContain(TITLE);
-      // A publication read that fails says nothing about the page: it throws, so the cache keeps its last good copy.
-      db.unreadable.add("publications");
-      await expect(servedDocument(MOVED_HOST, SLUG)).rejects.toThrow();
-      db.unreadable.delete("publications");
-      const listed = await answerFor(`https://${MOVED_HOST}/sitemap.xml`);
-      expect([...listed.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])).toEqual([
-        `https://${MOVED_HOST}/`,
-        `https://${MOVED_HOST}/${SLUG}`,
-      ]);
-
-      // The old host is no longer a host ReachKit serves: 404, and never
-      // 410 — nothing was taken down, the page is live — and never another
-      // site's page.
-      expect((await servedDocument(FIRST_HOST, SLUG)).status).toBe(404);
-
-      // And the 24-hour check reads the address the page answers at now, so
-      // a moved host is never recorded as the customer's page having gone
-      // missing.
-      const checkedAt = new Date(publishedAt.getTime() + 24 * HOUR);
-      await publishTick(checkedAt);
-
-      expect(fetched).toContain(`https://${MOVED_HOST}/${SLUG}`);
-      expect(fetched).not.toContain(`https://${FIRST_HOST}/${SLUG}`);
-      const recorded = publication().verify as { outcome: string };
-      expect(recorded.outcome).toBe("found");
-      expect(recorded.outcome).not.toBe("page_not_found");
-
-      // The mail that says the page is live links where it is live.
-      const told = inbox.at(-1)!;
-      expect(told.html).toContain(`https://${MOVED_HOST}/${SLUG}`);
-      expect(told.html).not.toContain(`https://${FIRST_HOST}/${SLUG}`);
-    },
-    JOURNEY_TIMEOUT_MS
-  );
 });

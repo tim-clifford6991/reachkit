@@ -215,13 +215,6 @@ async function readOwnPages(siteId: string): Promise<ReadonlyMap<string, AnswerP
 
   const pages = new Map<string, AnswerPage>();
   if (data.length === 0) return pages;
-  // Issue 896: this row links to the customer's own page, so it names the
-  // address that page answers at **now**. A hosted page follows its site's
-  // host (SPEC §7, 2026-09-18) and the stored address is where it was put,
-  // which after a host move is a link that 404s. The host is read once for
-  // the site.
-  const { hostedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
-  const addressNow = await hostedAddressesNow(siteId);
   for (const row of data) {
     if (row.unpublished_at !== null || row.live_url === null) continue;
     const draft = row.drafts;
@@ -230,7 +223,7 @@ async function readOwnPages(siteId: string): Promise<ReadonlyMap<string, AnswerP
     if (search === null || title === null) continue;
     const key = normalise(search);
     if (!pages.has(key)) {
-      pages.set(key, { title, url: addressNow({ destination: row.destination, liveUrl: row.live_url }) });
+      pages.set(key, { title, url: row.live_url });
     }
   }
   return pages;
