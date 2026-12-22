@@ -157,7 +157,7 @@ beforeEach(() => {
 
   lifecycleState = lifecycleDoubles.newMemoryLifecycle();
   lifecycleState.accounts = [lifecycleDoubles.account({ id: USER_ID, email: EMAIL })];
-  lifecycleState.sites = [{ id: SITE_ID, user_id: USER_ID }];
+  lifecycleState.sites = [{ id: SITE_ID, user_id: USER_ID, timezone: "UTC" }];
   lifecycle.setLifecycleStore(lifecycleDoubles.memoryLifecycleStore(lifecycleState));
 
   vendor = stripeDoubles.newStripeDouble();

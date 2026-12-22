@@ -4,7 +4,7 @@
 import type { DestinationKind, DestinationView } from "../types";
 import { publishDb } from "../db";
 import { storedHealthView } from "./health";
-import { liveDestinations } from "./store";
+import { addressWaiting, liveDestinations } from "./store";
 
 export { adapterFor } from "./registry";
 export { destinationView } from "./view";
@@ -51,12 +51,9 @@ export async function destinationWorking(siteId: string): Promise<boolean> {
   return data.length > 0;
 }
 
-/** Whether the hosted address still waits for its DNS record, so no page can publish. A failed read is `false`. */
+/** Whether the site's address still waits to be connected, so no page can publish. No destination or a failed read is `false`. */
 export async function destinationWaitingToConnect(siteId: string): Promise<boolean> {
-  // Imported on use so this module never pulls the domain-list seam onto a path that does not ask.
-  const { hostedHostFor } = await import("./hosted/hostname");
-  const host = await hostedHostFor(siteId).catch(() => null);
-  return host !== null && host.state !== "live";
+  return (await liveDestinations(siteId)).some(addressWaiting);
 }
 
 /** What the site publishes to and whether it works, from the stored row, never

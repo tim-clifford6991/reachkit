@@ -33,7 +33,7 @@
 // No caching: the value is read on every call, so a test can change it
 // without a module reset, and the cost is one `process.env` lookup and one
 // date parse against reads that touch a database.
-import { localDay } from "@/lib/scan/weekly/week";
+import { localDay } from "./zone";
 
 /** The binding, named once. */
 export const FIXED_NOW_BINDING = "RK_FIXED_NOW";
@@ -66,6 +66,12 @@ export function isRealDeployment(): boolean {
   } catch {
     return true;
   }
+}
+
+/** Whether this is the production deployment, not a preview or a local run.
+ *  Here rather than in `env.ts`, whose import needs every binding set. */
+export function isProduction(): boolean {
+  return process.env.VERCEL_ENV === "production";
 }
 
 /**

@@ -7,7 +7,7 @@ import { dbAdmin } from "@/lib/db";
 import { tellOwner } from "@/lib/mail/ops/incident";
 import { parseDomain } from "@/lib/scan/domain";
 import { invalidateReport } from "@/lib/scan/report-cache";
-import { addDays, localDay, weekStartFor } from "@/lib/scan/weekly/week";
+import { addDays, localDay, siteZone, weekStartFor } from "@/lib/scan/weekly/week";
 import { addTestSite, ForgetBody, forgetTestSite, SiteBody } from "./test-site";
 
 const CLAIM = "box_trigger";
@@ -72,7 +72,7 @@ async function accepted(body: z.infer<typeof Body>, now: Date, send: Send): Prom
   const sites = await db.from("sites").select("id, domain, timezone").eq("domain", body.domain).eq("is_test", true);
   if (sites.error !== null) throw new Error(`box trigger: could not read the site: ${sites.error.message}`);
   if (sites.data.length !== 1) return { status: 409, body: { error: "not_a_test_site" } };
-  const site = { id: sites.data[0]!.id, domain: body.domain, zone: sites.data[0]!.timezone ?? "UTC" };
+  const site = { id: sites.data[0]!.id, domain: body.domain, zone: siteZone(sites.data[0]!.timezone) };
   const kind: Kind = body.kind;
 
   const date = body.kind === "rerun" ? weekOf(site.zone, now, body.early === true) : await publishDateOf(site, now, body.date);

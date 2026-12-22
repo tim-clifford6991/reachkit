@@ -12,6 +12,7 @@
 import { dbAdmin } from "@/lib/db";
 import type { KnownPage } from "@/lib/known-content/types";
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
+import { siteZone } from "@/lib/scan/weekly/week";
 import { readStoredCheck } from "@/lib/publish/verify/stored";
 import { parseStoredMarket } from "@/lib/market/infer/stored";
 import { isWritingVoice, type WritingVoice } from "./voice/register";
@@ -103,8 +104,8 @@ export interface SiteFacts {
   /** `sites.tracked_prompts` (D19): what a page's intent is matched
    *  against (D60, issue 1288). Absent reads as none tracked. */
   prompts?: readonly { id: string; text: string }[];
-  /** `sites.timezone`: whose Monday a stopped topic waits for. Absent reads as UTC. */
-  timeZone?: string | null;
+  /** `sites.timezone`: whose Monday a stopped topic waits for. */
+  timeZone: string;
 }
 
 export interface GenerateStore {
@@ -296,7 +297,7 @@ export function supabaseGenerateStore(): GenerateStore {
         rivals: stringsOf(row.competitors),
         market: parseStoredMarket(row.market),
         prompts: parsePromptSet(row.tracked_prompts ?? null).prompts,
-        timeZone: row.timezone,
+        timeZone: siteZone(row.timezone),
       };
     },
 

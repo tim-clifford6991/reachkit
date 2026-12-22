@@ -299,7 +299,7 @@ function installRedeemRpc(target: FakeDb): void {
  *  file arranges that production would not. */
 function joinedGenerateStore(): ReturnType<typeof generateFixtures.memoryStore> {
   const inner = generateFixtures.memoryStore({
-    site: { id: SITE_ID, domain: SITE_DOMAIN, category: "project management software", voiceText: null, doNotClaim: [], rivals: [] },
+    site: { id: SITE_ID, domain: SITE_DOMAIN, category: "project management software", voiceText: null, doNotClaim: [], rivals: [], timeZone: "UTC" },
   });
   const insertDraft = inner.insertDraft.bind(inner);
   const patchDraft = inner.patchDraft.bind(inner);

@@ -50,7 +50,7 @@ import { meetsStandard, researchedAs } from "./standard";
 import { generatePageFix } from "./pipeline/page-fix";
 import type { FixNote } from "./pipeline/repair";
 import type { MarketResearch } from "./pipeline/research";
-import { localDay } from "@/lib/scan/weekly/week";
+import { localDay, siteZone } from "@/lib/scan/weekly/week";
 import { DraftDateTaken, PageStopped, generateStore, type LeftPage, type SiteFacts } from "./store";
 import { inTest } from "./test-draft";
 import { recentFacts, storedChanges } from "@/lib/hot/detect";
@@ -211,7 +211,7 @@ export async function leftPages(siteIds: readonly string[], now: Date): Promise<
 export async function stopLeftPage(page: LeftPage, now: Date): Promise<void> {
   if (page.interrupted && page.scheduledFor !== null) {
     const site = await generateStore().siteFacts(page.siteId);
-    if (page.scheduledFor >= localDay(now, site?.timeZone ?? "UTC")) await (await import("@/lib/publish/daily")).reopenDraftDay(page.siteId, page.scheduledFor);
+    if (page.scheduledFor >= localDay(now, siteZone(site?.timeZone))) await (await import("@/lib/publish/daily")).reopenDraftDay(page.siteId, page.scheduledFor);
   }
   await stopPage(page.draftId, page.why, now);
 }
@@ -299,7 +299,7 @@ export async function stopPage(draftId: string, why: string, now: Date): Promise
   const reason = rules.length > 0 ? `rules:${rules.join(",")}` : why;
   if (row !== null && (row.state === "generating" || row.state === "needs_attention")) {
     // A row an earlier build left stopped has had its topic's rest.
-    if (row.state === "generating") await restTopic(row.opportunity_id, now, { zone: (await store.siteFacts(row.site_id))?.timeZone });
+    if (row.state === "generating") await restTopic(row.opportunity_id, now, { zone: siteZone((await store.siteFacts(row.site_id))?.timeZone) });
     // The row keeps which date it was, so its spend still counts there.
     if (row.scheduled_for !== null) await store.patchDraft(draftId, { scheduled_for: null, meta: { ...(row.meta as object | null), [GAVE_UP]: row.scheduled_for } });
     const { transition } = await import("@/lib/publish/machine");

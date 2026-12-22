@@ -3,6 +3,7 @@
 // Each stamp is claimed directly before the send and given back when the mail did not leave. The hosting-end notice is `account/billing`'s.
 import { pagesOfflineOn, planOfUser } from "@/lib/account/billing";
 import { euros } from "@/lib/account/offer/launch";
+import { siteZone } from "@/lib/scan/weekly/week";
 import { formatMailDate } from "../blocks/format";
 import { sendOnce } from "../once";
 import { sendEmail, type SendResult } from "../send";
@@ -83,12 +84,12 @@ export async function sendCancellation(userId: string, now: Date = new Date()): 
   // Hosted pages are never mailed without their offline date: an unread one sends nothing, so the next run sends it.
   const offline = await pagesOfflineOn(userId);
   if (offline === undefined) return withheld(kind, userId, event, "hosting-unread");
-  const site = await store.siteOf(userId);
+  const zone = siteZone((await store.siteOf(userId))?.timezone);
   // A price that cannot be read costs the loss line, never the mail: some never can be.
   const plan = await planOfUser(userId);
   const mail = buildCancellation({
-    accessEndsOn: formatMailDate(account.paidThrough, site?.timezone ?? null),
-    pagesOfflineOn: offline === null ? null : formatMailDate(offline, site?.timezone ?? null),
+    accessEndsOn: formatMailDate(account.paidThrough, zone),
+    pagesOfflineOn: offline === null ? null : formatMailDate(offline, zone),
     launchPrice: plan?.launch ? euros(plan.cents) : null,
     at: now,
   });

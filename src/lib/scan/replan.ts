@@ -5,6 +5,7 @@
 // Each site is dry-run first (`week_replan_dry_run`): a week dating fewer writable days than the committed one is held (`replan-held`); one dating none
 // is claimed `empty` (`replan-empty`); either is reported on the tick that claims it, and the next planner retries it. The owner is mailed the old and new weeks of the sites where a date's topic changed, once a day per site. One claim per (planner, site)
 // in `ops_events`; the tick runs one at a time. Before its dry run, a site's stored fit facts its pages do not say are set to none.
+import { isProduction } from "@/lib/config/now";
 import { unmeasuredPartsOf } from "@/lib/scan/weekly/account";
 import { reportIncident } from "@/lib/mail/ops/incident";
 import { claimOpsEvent } from "@/lib/ops/events";
@@ -75,7 +76,7 @@ export async function replanSites(
   a: { now: Date; step?: Step }
 ): Promise<{ replanned: string[]; held: string[]; empty: string[] } | null> {
   const fingerprint = deployedPlanner();
-  if (process.env.VERCEL_ENV !== "production" || fingerprint === null) return null;
+  if (!isProduction() || fingerprint === null) return null;
   const inStep = <T>(name: string, body: () => Promise<T>) => (a.step === undefined ? body() : a.step(`${name}-${fingerprint}`, body));
   // Read inside steps, so a replay after its own claim keeps the first invocation's view and still tells the owner.
   const sites = await inStep("replan-paying", paying);
