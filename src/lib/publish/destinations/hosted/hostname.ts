@@ -11,8 +11,8 @@ import {
 } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { publishDb } from "../../db";
-import type { HealthReason } from "../../types";
-import { readLiveDestinations } from "../store";
+import type { DestinationHealth, HealthReason } from "../../types";
+import { readLiveDestinations, writeHealth } from "../store";
 import { invalidateHosted } from "./cache";
 import { addProjectDomain, type TxtChallenge } from "@/lib/vendors/vercel/domains";
 import { edgeForSite } from "../../setup/cards";
@@ -40,6 +40,7 @@ interface HostnameCheckRow {
   id: string;
   site_id: string;
   created_at: string | null;
+  health: DestinationHealth;
   hostname_state: HostnameState | null;
   hostname_checked_at: string | null;
 }
@@ -213,8 +214,6 @@ export async function checkHostnameNow(a: {
       state: answer.asked ? answer.state : null,
       at: now,
     });
-    // Imported here because the check imports this file.
-    if (answer.asked && answer.state === "live") await (await import("../health/check")).checkHealth(a.destinationId);
   } else if (answer.asked && answer.state === "live") {
     verifiedAtSetup.set(`${a.siteId} ${a.hostname}`, now.getTime());
   }
@@ -253,7 +252,7 @@ function dateOrNull(at: string | null | undefined): Date | null {
 async function readHostnameCheck(destinationId: string): Promise<HostnameCheckRow | null> {
   const { data, error } = await publishDb()
     .from<HostnameCheckRow>("destinations")
-    .select("id, site_id, created_at, hostname_state, hostname_checked_at")
+    .select("id, site_id, created_at, health, hostname_state, hostname_checked_at")
     .eq("id", destinationId)
     .limit(1);
   if (error !== null || data === null) return null;
@@ -269,7 +268,7 @@ function askedRecently(at: string | null, now: Date): boolean {
 }
 
 /** Records the domain list's word and when; `state: null` stamps the date only. The cache is cleared and the mails asked
- *  for only when the word changes. A host once proved stays `live` (SPEC §5): a later miss, or an unreadable row, holds
+ *  for only when the word changes. `live` has just passed DNS and HTTPS, so it is stored healthy before the mail. A host once proved stays `live` (SPEC §5): a later miss, or an unreadable row, holds
  *  new pages through `health/check.ts`, never a 404 on the live ones. */
 export async function writeHostnameState(a: {
   destinationId: string;
@@ -283,6 +282,7 @@ export async function writeHostnameState(a: {
     .update({ ...(state === null ? {} : { hostname_state: state }), hostname_checked_at: a.at.toISOString() })
     .eq("id", a.destinationId)
     .select("site_id, hostname");
+  if (state === "live") await writeHealth({ destinationId: a.destinationId, health: "ok", reason: null, checkedAt: a.at, changed: recorded?.health !== "ok" });
   const row = written.data?.[0];
   if (row === undefined || state === null || state === recorded?.hostname_state) return;
   invalidateHosted({ siteId: row.site_id, host: row.hostname });
