@@ -1,11 +1,10 @@
 // SPEC §7 *Hosted reads are counts* — each hosted page's closed UTC weeks, folded from the daily rows kept, held 13 months.
 // A week is written once all seven of its days are past and still kept, and an existing week is never rewritten, so a
 // step retry or a catch-up writes what the first pass wrote. A week no pass saw has no row: a gap, never a 0.
-import { BLOG_WEEKS_KEPT_W } from "@/lib/config/constants";
+import { BLOG_WEEKS_KEPT_W, READS_KEPT_D } from "@/lib/config/constants";
 import { googleRead, type PageReading } from "@/lib/measure/page-reading";
 import { addDays, localDay, mondayOf, WEEK_MS } from "@/lib/scan/weekly/week";
 import { publishDb } from "../db";
-import { READS_KEPT_D } from "./model";
 
 /** The week's own Google reading, compact; only the pass in the week after it takes one. */
 export interface WeekReading {

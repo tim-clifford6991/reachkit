@@ -5,6 +5,7 @@
 // how many tracked AI answers named a rival. Each states the measurement and its date only, in the business's voice
 // ("our measurements"), never an outcome the sample cannot carry and never who measured it. An ask that did not
 // answer is not in the sample, so a reading that was not measured is never offered as 0.
+import { SHARE_MIN_ANSWERS } from "@/lib/config/constants";
 import { languagePack } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import type { StoredReport } from "@/lib/scan/report";
@@ -20,9 +21,6 @@ export interface OwnDataFact {
 }
 
 type Report = Pick<StoredReport, "complete" | "verdict" | "prompts" | "ownRankedRows">;
-
-/** Below this many answers a share is no finding: the passage says all or none plainly, and a split is not offered. */
-const COUNTED_FROM = 5;
 
 /** How many of the topic's words a text shares. */
 const shared = (topic: ReadonlySet<string>, text: string): number => [...topicWords(text)].filter((word) => topic.has(word)).length;
@@ -44,7 +42,7 @@ export function ownDataFact(report: Report, searches: readonly string[], busines
       const rivals = row.answers.filter((answer) => answer.rivals.length > 0).length;
       // A rival count says more than a mention rate of none.
       const [count, who] = named === 0 && rivals > 0 ? [rivals, null] : [named, business];
-      return { ...row, count, who, counted: row.answers.length >= COUNTED_FROM };
+      return { ...row, count, who, counted: row.answers.length >= SHARE_MIN_ANSWERS };
     })
     .filter((row) => row.on > 0 && row.answers.length > 0 && (row.counted || row.count === 0 || row.count === row.answers.length))
     .sort((a, b) => b.on - a.on)[0];

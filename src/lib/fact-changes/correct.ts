@@ -1,9 +1,9 @@
 // One live page corrected for the facts its business changed: a new version at its address, never an edit of the live
 // row (ADR-080), with each mention swapped in code at 0¢, only what code cannot fix sent to one small call capped at
-// `PAGE_CALL_C`, and nothing else changed. It keeps its live version's `datedAs`, so no planner clock restarts, and enters
+// `FACT_CORRECTION_CALL_C`, and nothing else changed. It keeps its live version's `datedAs`, so no planner clock restarts, and enters
 // review on today's battery's verdict like any other version, never on the battery's repaired markdown.
 import { z } from "zod";
-import { CAPS } from "@/lib/config/constants";
+import { CAPS, FACT_CORRECTION_CALL_C } from "@/lib/config/constants";
 import { withCostContext } from "@/lib/costs";
 import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
 import { checkStoredAt0, stoppedBy, type RecheckWorld } from "@/lib/generate/recheck";
@@ -13,9 +13,6 @@ import { figuresIn } from "@/lib/market/prompts/misstated";
 import type { Actor } from "@/lib/publish/types";
 import type { FactChange } from "./detect";
 import { TABLE_ROW, namesOld, type LiveWords, type Mention } from "./match";
-
-/** The most one page's correction call may spend, in cents, inside the site's day (owner, 2026-12-04). */
-export const PAGE_CALL_C = 2;
 
 const BY: Actor = { kind: "system", job: "weekly/facts" };
 
@@ -74,15 +71,15 @@ function resourced<T>(value: T, changes: readonly FactChange[], language: Langua
   return change === undefined ? value : { ...value, passage: change.now, url: change.url, readAt: change.readAt };
 }
 
-/** The places no swap fixed, rewritten to the new sentences by one Haiku call inside the page's `PAGE_CALL_C`; a
+/** The places no swap fixed, rewritten to the new sentences by one Haiku call inside the page's `FACT_CORRECTION_CALL_C`; a
  *  rewrite stating a figure of the changed kind that no new sentence states, or still naming a changed item, is not used. */
 export async function rewritten(a: { scanId: string; draftId: string; priorCents: number; spans: readonly string[]; changes: readonly FactChange[]; language: Language; locale: Locale }): Promise<{ texts: Map<string, string>; cents: number }> {
-  if (a.spans.length === 0 || a.priorCents >= PAGE_CALL_C) return { texts: new Map(), cents: 0 };
+  if (a.spans.length === 0 || a.priorCents >= FACT_CORRECTION_CALL_C) return { texts: new Map(), cents: 0 };
   const allowed = new Set(a.changes.flatMap((change) => figuresIn(change.now, a.language, true).flatMap((figure) => figure.values.map((value) => `${figure.kind}|${figure.key}|${value}`))));
   const changed = new Set(a.changes.map((change) => `${change.kind}|${change.unit}`));
   const offerings = a.changes.filter((change) => change.kind === "offering");
   const fits = (text: string): boolean => text.trim() !== "" && !offerings.some((change) => namesOld(text, change)) && figuresIn(text, a.language, true).every((figure) => !changed.has(`${figure.kind}|${figure.key}`) || figure.values.some((value) => allowed.has(`${figure.kind}|${figure.key}|${value}`)));
-  return withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", draftId: a.draftId, priorCents: a.priorCents, holdBackCents: CAPS.DRAFT_C - PAGE_CALL_C }, async (cost) => {
+  return withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", draftId: a.draftId, priorCents: a.priorCents, holdBackCents: CAPS.DRAFT_C - FACT_CORRECTION_CALL_C }, async (cost) => {
     const { llm } = await import("@/lib/llm");
     const written = await llm(cost, {
       site: "generate.fact_correct",
@@ -128,7 +125,7 @@ export async function correctPage(a: {
   language: Language;
   locale: Locale;
   now: Date;
-  /** What this page's earlier tries spent, so its calls never pass `PAGE_CALL_C` in all. */
+  /** What this page's earlier tries spent, so its calls never pass `FACT_CORRECTION_CALL_C` in all. */
   priorCents: number;
   /** A false claim goes at the next publish time, not after the customer's window. */
   windowless?: boolean;

@@ -48,9 +48,6 @@ export interface VisitWeek {
   visits: number;
 }
 
-/** The days the counts are kept, and so the most a page's visits line can claim. */
-export const READS_KEPT_D = BLOG_READS_RETENTION_W * 7;
-
 /** The window's first day as the stored `date`, inclusive: seven days is today and the six before, never eight. */
 export function windowStartDay(at: Date, windowDays: number): string {
   return addDays(localDay(at, "UTC"), 1 - windowDays);

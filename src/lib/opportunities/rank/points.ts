@@ -1,26 +1,9 @@
 // SPEC §7 — a row's integer points, each part read off what the row and
 // the site's stored answers already hold. Pure, and a leaf: the week's
 // commit, the supply count and the free report's first page all score here.
-import { WRITE_VOLUME_FLOOR_PER_MONTH } from "@/lib/config/constants";
+import { POINTS, RISING_QUARTERLY_PCT, WRITE_VOLUME_FLOOR_PER_MONTH } from "@/lib/config/constants";
 import { measuredVolume } from "../intent";
 import { OUTSIZED, type Opportunity, type PlanReason } from "../types";
-
-/** The points each part is worth (owner ruling of 2026-10-19, "all as
- *  recommended"). A part that does not apply is not stored. */
-export const POINTS = Object.freeze({
-  fit: { 3: 3, 2: 1 } as Readonly<Record<number, number>>,
-  demand: { measured: 2, asked: 1 },
-  aiGap: 2,
-  rising: 2,
-  linkedByAi: 1,
-  outsized: -2,
-  noFootprint: -2,
-  works: 1,
-  notWorkingHere: -1,
-});
-
-/** The quarterly change in searches, in percent, from which a search is rising. */
-export const RISING_QUARTERLY_PCT = 30;
 
 /** A search up by `RISING_QUARTERLY_PCT` or more on the quarter, or a question first seen this week. Stored jsonb: a
  *  missing field is not rising. */

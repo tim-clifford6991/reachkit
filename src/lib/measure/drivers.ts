@@ -18,7 +18,7 @@
 // (the "/ 3") live here beside the sentence they transcribe. The two that are pins — the direct-answer window and
 // the answerability floor — are read from `SCORING`; the closed reader
 // list is `AI_READER_AGENTS`. Nothing here is customer-visible.
-import { AI_READER_AGENTS, SCORE_ESTIMATE, SCORING } from "@/lib/config/constants";
+import { AI_PRESENCE_FLOOR, AI_READER_AGENTS, EVIDENCE_SATURATION_PER_1K, SCORE_ESTIMATE, SCORING, TARGETED_NOINDEX_GATE_FACTOR } from "@/lib/config/constants";
 import type { RobotsPolicy } from "@/lib/egress/types";
 import { escapeRegExp } from "@/lib/regexp";
 import type { RankedResult, SerpAiOverview } from "@/lib/vendors/dataforseo/types";
@@ -68,8 +68,6 @@ function unmeasuredReasonOf(parts: readonly Measured<unknown>[]): UnmeasuredReas
 
 /** Two halves, equal weight. */
 const FOUNDATIONS_HALVES = 2;
-/** A targeted noindex (a reader named, not every reader) halves the gate. */
-const TARGETED_NOINDEX_GATE_FACTOR = 0.5;
 /** The four clarity signals, each worth a quarter of the scale. */
 const CLARITY_SIGNALS = 4;
 
@@ -139,10 +137,6 @@ export function foundationsOf(a: {
 const SHAPE_TERMS = 3;
 /** BUILD §5: "… per 1k chars". */
 const EVIDENCE_PER_CHARS = 1000;
-/** Where the saturating log curve reads the full scale: this many evidence
- *  tokens per 1k visible chars, or more, is "dense" (formula shape,
- *  BP-010 decision 2 — §5 names the curve, not its knee). */
-const EVIDENCE_SATURATION_PER_1K = 20;
 
 /** BUILD §5: "`evidenceDensity` = saturating log curve over (numerals +
  *  dates + outbound citations per 1k chars)". A log curve through the
@@ -260,10 +254,6 @@ export function searchPresenceRangeOf(
 }
 
 // ── AIPresence ──────────────────────────────────────────────────────────
-
-/** AIPresence is `max(1, 100 × answers naming or linking the site ÷ answers
- *  read)`; the floor is §5's. */
-const AI_PRESENCE_FLOOR = 1;
 
 /** A reference as DataForSEO returns it — a bare host, a host with a path,
  *  or a full URL — to its ASCII-lowercased host with any port and any

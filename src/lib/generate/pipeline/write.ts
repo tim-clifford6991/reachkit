@@ -16,7 +16,7 @@
 // the response is ever logged. The ceiling is read before each call; a call
 // the page cannot afford is `not_attempted`, never a rule that failed.
 import { z } from "zod";
-import { RESEARCH, TITLE, VOICE, WRITE_AIM_MAX_WORDS } from "@/lib/config/constants";
+import { RESEARCH, TITLE, VOICE, WRITE_AIM_MAX_WORDS, WRITE_AIM_SHARE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
 import type { Tier } from "@/lib/llm/tiers";
@@ -26,7 +26,7 @@ import type { Opportunity, PageType } from "@/lib/opportunities/types";
 import { briefLines } from "../rules/brief-lines";
 import { HONESTY_INSTRUCTION } from "../rules/honest";
 import { AVOID_LIST } from "../rules/prose-english";
-import { AIM, bodyWords, type LengthRange } from "../length";
+import { bodyWords, type LengthRange } from "../length";
 import { urlKey } from "../links/select";
 import { linksOf } from "../rules/text";
 import { languageRules, sectionBounds, titleFormulas, type Template } from "../templates";
@@ -309,7 +309,7 @@ function lengthTask(a: WriteInputs): string {
   const counted = "The page's body — the short answer, the takeaways and every section together —";
   const table = tableOf(a);
   const sections = Math.max(1, a.template.sections.reduce((sum, slot) => sum + (table !== null && slot.key === "option" ? table.options.length : table !== null && slot.key === "baseline" ? Number(table.baseline !== null) : (slot.repeat?.min ?? 1)), 0));
-  const each = a.length.each ?? (floor > 0 ? Math.round(target / sections) : Math.round((AIM * ceiling) / sectionBounds(a.template).max));
+  const each = a.length.each ?? (floor > 0 ? Math.round(target / sections) : Math.round((WRITE_AIM_SHARE * ceiling) / sectionBounds(a.template).max));
   const range = floor > 0 ? `between ${floor} and ${ceiling}` : `at most ${ceiling}`;
   const least = floor > 0 ? `, and no section under ${Math.ceil((floor * 1.15) / sections)}` : "";
   return `${counted} must be ${range} words, counted. Write about ${target} words — about ${each} a section${least}. Give every paragraph something the reader can use — detail, an example, a comparison or a consequence drawn from \`pack\` — and never pad or restate a point to reach the length.${a.shorter === true ? ` The last answer to this ran past the room an answer has and was cut off: keep to about ${target} words, each section to its share, and stop there.` : ""}`;

@@ -43,8 +43,6 @@ import { readShell } from "./provider";
 import type { ShellModel } from "./model";
 import { readOnboarding } from "./onboarding";
 import { MARKET_TOO_SMALL, readCategoryChoice } from "./remeasure";
-import { requireSetUpAccount } from "../_session/account";
-import { setupChannelName } from "@/lib/scan/deep/channel";
 
 /** What every slot below takes: the one read, in flight. */
 interface Reading {
@@ -78,8 +76,8 @@ export async function PublishingSlot(p: Reading): Promise<React.JSX.Element> {
  * offered beside it (issue 837).
  *
  * The `key` on `OnboardingStatus` is the state's own kind, as the layout
- * set it: the panel's running arm subscribes to a channel, and a state that
- * changes kind has to remount rather than re-subscribe.
+ * set it: the panel's running arm holds the step it last read, and a state
+ * that changes kind has to remount rather than keep it.
  */
 export async function OnboardingSlot(p: Reading): Promise<React.JSX.Element | null> {
   const onboarding = await readOnboarding();
@@ -88,12 +86,6 @@ export async function OnboardingSlot(p: Reading): Promise<React.JSX.Element | nu
       ? await readCategoryChoice()
       : null;
   const shell = await p.shell;
-  // Issue 1196: the running panel listens on the site's own channel. The
-  // name is composed here from the session's site, never in the browser.
-  let channel: string | null = null;
-  if (onboarding.kind === "running") {
-    channel = setupChannelName((await requireSetUpAccount()).siteId);
-  }
   return (
     <OnboardingStatus
       key={onboarding.kind}
@@ -101,7 +93,6 @@ export async function OnboardingSlot(p: Reading): Promise<React.JSX.Element | nu
       choice={choice}
       timeZone={shell.timeZone}
       due={formatDate(shell.nextDueOn, shell.timeZone)}
-      channel={channel}
     />
   );
 }

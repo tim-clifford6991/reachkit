@@ -253,6 +253,29 @@ export const FREE_BOUNDS = Object.freeze({
   scansPerIpPerDay: 20, scansPerDomainPerDay: 3,
 } as const);
 
+/** Every abuse limit, counted in Postgres by `src/lib/limits`: at most `max` tries per `key` in `windowS` seconds. */
+export const ABUSE_LIMITS = Object.freeze({
+  sign_in: [
+    { key: "email", windowS: 900, max: 3 },
+    { key: "email", windowS: 86_400, max: 10 },
+    { key: "network", windowS: 3600, max: 20 },
+  ],
+  lead: [
+    { key: "email", windowS: 86_400, max: 3 },
+    { key: "network", windowS: 3600, max: 10 },
+    { key: "scanId", windowS: 86_400, max: 5 },
+  ],
+  tool_check: [{ key: "network", windowS: 3600, max: 30 }],
+  checkout: [{ key: "network", windowS: 3600, max: 10 }],
+  web_person: [{ key: "site", windowS: 86_400, max: 3 }],
+  free_scan: [
+    { key: "product", windowS: 86_400, max: FREE_BOUNDS.scansPerDay },
+    { key: "network", windowS: 3600, max: FREE_BOUNDS.scansPerIpPerHour },
+    { key: "network", windowS: 86_400, max: FREE_BOUNDS.scansPerIpPerDay },
+    { key: "domain", windowS: 86_400, max: FREE_BOUNDS.scansPerDomainPerDay },
+  ],
+} as const);
+
 export const TIMING = Object.freeze({
   // The design ceiling fires before the platform's, with margin to write the
   // partial report. The free pass runs inside the `POST /api/scan`
@@ -454,3 +477,72 @@ export const OWN_DOCUMENT_MAX_BYTES = 6_000_000 as const;     // BUILD §6.4
  *  request, and the one written line served with it names the address that
  *  brings it back. */
 export const REPORT_REMOVED_STATUS = 410 as const;
+
+/** The free pass's seconds and cents per stage. Rows run in `STAGES` order: deadlines sum them in this order. */
+export const STAGE_BUDGETS = Object.freeze({
+  reading_your_site: Object.freeze({ seconds: 10, cents: 2.0 }),
+  reading_access_rules: Object.freeze({ seconds: 1, cents: 0 }),
+  reading_your_market: Object.freeze({ seconds: 14, cents: 5.0 }),
+  checking_your_presence: Object.freeze({ seconds: 1, cents: 0 }),
+  asking_the_twelve: Object.freeze({ seconds: 13, cents: 5.0 }),
+  scoring: Object.freeze({ seconds: 1, cents: 0 }),
+});
+
+/** What one of the free path's two Haiku calls is budgeted at — the half of
+ *  `reading_your_market`'s row the table above gives the phrasing. */
+export const PHRASING_RESERVE_C = 1.3;
+
+/** All twelve at once: a paid question is three calls and waves of four overrun an invocation's ceiling; queued free reads would start late waves after the scan's time.
+ *  The cap is still checked against every reservation in flight. */
+export const PAID_SERP_FANOUT = 12;
+
+/** The share of a pass's SERP reads that may time out. More fails. */
+export const SERP_TIMEOUT_SHARE = 0.2;
+
+/** How many failures in a row, counted per pass, before an AI engine is asked no more. */
+export const ENGINE_GIVE_UP_AFTER = 2;
+
+/** Fewer market questions than this and the pass has nothing to plan pages from. */
+export const MARKET_QUESTION_FLOOR = 1;
+
+/** The longest a cached copy of a report or the gallery lives: a clear that never landed waits at most this. */
+export const CACHE_CEILING_S = 3600;
+
+/** A targeted noindex (a reader named, not every reader) halves the gate. */
+export const TARGETED_NOINDEX_GATE_FACTOR = 0.5;
+
+/** Where the saturating log curve reads the full scale: this many evidence
+ *  tokens per 1k visible chars, or more, is "dense". */
+export const EVIDENCE_SATURATION_PER_1K = 20;
+
+/** AIPresence is `max(1, 100 × answers naming or linking the site ÷ answers
+ *  read)`; the floor is §5's. */
+export const AI_PRESENCE_FLOOR = 1;
+
+/** Presence's own floor, apart from `SCORING.answerabilityFloor`: §5 states the two independently. */
+export const PRESENCE_FLOOR = 1;
+
+/** A question read off a page holds this many words, and at most this many characters. */
+export const PAGE_QUESTION_MIN_WORDS = 3;
+export const PAGE_QUESTION_MAX_CHARS = 300;
+
+/** The most questions one page yields: an FAQ page of a hundred entries is still one
+ *  page of the base. */
+export const PAGE_QUESTIONS_MAX = 40;
+
+/** The share of the main content's text a `data-nosnippet` must cover. */
+export const NOSNIPPET_MAIN_CONTENT_SHARE = 0.5;
+
+/** How many social profiles one page contributes: a footer lists a handful. */
+export const MAX_PROFILES = 10;
+
+/** Google's floor for a result's icon (SPEC §7). */
+export const ICON_MIN_PX = 48;
+
+/** Caps on what a stored ChatGPT answer keeps of its searches and reads, so each payload grows by about 2 KB at most. */
+export const AI_FAN_OUTS_MAX = 8;
+export const AI_RETRIEVED_MAX = 20;
+
+/** How much of an AI answer's text is kept: enough to read whom
+ *  it names, never the whole page of a long answer on every stored SERP. */
+export const AI_OVERVIEW_TEXT_MAX_CHARS = 4000;

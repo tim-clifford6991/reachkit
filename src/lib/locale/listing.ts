@@ -7,15 +7,10 @@
 // listing names the country that leads them clearly, or none.
 //
 // Pure: no fetch, no model call, no clock.
+import { LISTING_LEAD, LISTING_MIN_ROWS } from "@/lib/config/constants";
 import { COUNTRIES, isCountry, type Country, type Locale } from "./locales";
 import { countryOfCurrency, countryOfDomain, countryOfPhone, countryOfPostcode } from "./read";
 import { escapeRegExp } from "@/lib/regexp";
-
-/** The leading country must be named by at least this many times the rows
- *  of the next, as `languageOfText` asks of a language. */
-export const LISTING_LEAD = 3;
-/** And by at least this many rows: one snippet is no listing. */
-export const LISTING_MIN_ROWS = 3;
 
 const NAMES: readonly (readonly [string, Country])[] = (Object.keys(COUNTRIES) as Country[])
   .flatMap((country) => COUNTRIES[country].names.map((name) => [name, country] as const))

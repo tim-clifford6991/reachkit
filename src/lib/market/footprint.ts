@@ -3,12 +3,13 @@
 // or better whose search carries no own brand token and passes the test a search passes before it joins the twelve
 // (`selectTwelve`: `neverMeasured` against the market in force, then `passesRelevanceGuard`); a live page's own search
 // needs no test. Pure; nothing is bought.
+import { TRACKED_DEPTH } from "@/lib/config/constants";
 import { withoutPlace } from "@/lib/locale/place";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { measuredMarketOf, neverMeasured, searchKey } from "@/lib/market/questions/measured";
 import { classifyIntent, passesRelevanceGuard } from "@/lib/market/questions/select";
 import { isOwnDomain, registrableDomain } from "@/lib/market/rivals/domains";
-import { googleRead, TRACKED_DEPTH, type PageReading } from "@/lib/measure/page-reading";
+import { googleRead, type PageReading } from "@/lib/measure/page-reading";
 import { measured as measuredAs, unmeasured } from "@/lib/measure/measured";
 import type { Profile } from "@/lib/market/questions/profile";
 import type { StoredReport } from "@/lib/scan/report";

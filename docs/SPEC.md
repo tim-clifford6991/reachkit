@@ -3,7 +3,7 @@
 The nine features below are the product. Anything not needed by one of them is out of scope (§11).
 UI is `docs/DESIGN.md`: this file does not describe pixels, and a screen's order and wording are that screen's board there.
 Every customer-visible sentence is a key in `src/lib/presentation/copy/keys/`. A missing sentence is drafted and shipped, never `TODO(copy)`; the owner corrects the wording (owner, 2026-09-16). A mail whose subject or body is empty sends nothing.
-Pinned numbers live in `src/lib/config/constants.ts`. Each section states the outcome that is current, in one or two sentences a row, with the ruling that set it; how the code meets it is the code's to say. A ruling binds from the row that states it here (`docs/PROCESS.md` rule 1). A ruling cell names the numbered rulings in force, which are the owner's, and the date of the newest ruling; the rest is in git.
+Pinned numbers live in `src/lib/config/constants/`. Each section states the outcome that is current, in one or two sentences a row, with the ruling that set it; how the code meets it is the code's to say. A ruling binds from the row that states it here (`docs/PROCESS.md` rule 1). A ruling cell names the numbered rulings in force, which are the owner's, and the date of the newest ruling; the rest is in git.
 
 ## §0 Terms
 

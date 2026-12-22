@@ -302,3 +302,19 @@ export const MARKDOWN_LINK_SCHEMES = Object.freeze([
   "mailto:",
   "/",
 ] as const);
+
+/** How far a chain of moved pages is followed: at one retarget per §6's 30 days, a longer chain of moves is years old. */
+export const MOVES_FOLLOWED = 8;
+
+/** The days a page's read counts are kept, and so the most a page's visits line can claim. */
+export const READS_KEPT_D = BLOG_READS_RETENTION_W * 7;
+
+/** The window a page's visits are read over: its own constant, never the retention's, which also sets three other windows. */
+export const VISITS_WINDOW_D = 28;
+
+/** How long a hosted page's meta description is (SPEC §7, D51 and D53): a search result shows
+ *  about this much, and a shorter one is replaced by a snippet. */
+export const META_DESCRIPTION = Object.freeze({ min: 120, max: 155 } as const);
+/** Past these, Google commonly cuts a title or a description in a result. */
+export const RESULT_TITLE_MAX = 60;
+export const RESULT_DESCRIPTION_MAX = 160;

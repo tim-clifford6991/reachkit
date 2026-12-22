@@ -1,6 +1,5 @@
 // src/lib/scan/pass/prompts.ts — asking the AI engines the market's prompts, the tracked prompts and the page questions.
-import { PAGE_QUESTION_RETIRE_WEEKS, PROMPT_ENGINES, TRACKED_PROMPTS } from "@/lib/config/constants";
-import { EVIDENCE_BOUNDS } from "@/lib/market/infer/evidence";
+import { EVIDENCE_BOUNDS, PAGE_QUESTION_RETIRE_WEEKS, PROMPT_ENGINES, TRACKED_PROMPTS } from "@/lib/config/constants";
 import { spokenMarket } from "@/lib/market/infer/terms";
 import { buyerPrompts } from "@/lib/market/questions/buyer-prompts";
 import { readPromptAnswer } from "@/lib/market/prompts/answer";
@@ -41,7 +40,7 @@ export async function askTheMarketPrompts(a: StageArgs): Promise<void> {
       const cited = got.value.citedDomains.map((d) => d.toLowerCase().replace(/^www\./, ""));
       const text = got.value.text;
       // The score's own reading of linked and named.
-      const reading = classifyReferences(got.value.citedDomains, a.domain, { urls: got.value.citedUrls ?? [], text, siteName: sections.siteName });
+      const reading = classifyReferences(got.value.citedDomains, a.domain, { urls: got.value.citedUrls ?? [], text, siteName: sections.siteName, town: localeOfPass(a).place?.name });
       sections.marketPrompts.push({
         prompt,
         citedDomains: cited,

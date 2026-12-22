@@ -1,13 +1,11 @@
 // SPEC §7 *Ranked by points*, `timely`: a page on a stored event scores by the event's age, and takes the week's earliest
 // open dates. Pure.
+import { TIMELY } from "@/lib/config/constants";
 import { TEMPLATES } from "@/lib/generate/templates";
 import type { Scored } from "@/lib/opportunities/rank/open";
 import { hotFacts } from "./facts";
 import type { Opportunity, PlanReason } from "@/lib/opportunities/types";
 import { DAY_MS } from "@/lib/scan/weekly/week";
-
-/** An event first reported within 7 days, then within 14 (the coordinator's defaults under ruling 97). */
-export const TIMELY = Object.freeze({ week: 4, fortnight: 2 });
 
 /** A timely page's points at `at`, by the age of its event, where the event changes what a buyer does; a weak event's at most a fortnight's. Stored jsonb. */
 export function timelyOf(o: Pick<Opportunity, "evidence">, at: Date): number {
