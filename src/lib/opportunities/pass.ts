@@ -112,7 +112,7 @@ export async function deriveForPass(
   // `spentCents` tells a spent reserve (at the cap) from a day or site ceiling (below it), which `capHit()` lumps.
   const derivation = supply === null ? { derived: "not_run" as const, because: "spend_ceiling" as const, spentCents: c.spentCents() } : { derived: added, ...supply };
   // Rows, not log lines: the runtime log drops a long request's tail, and the daily check tells a thin pass from a dry source.
-  await recordOpsEvent("supply_pass", JSON.stringify({ tier: a.tier, added, ...derivation }), a.report.scanId, a.siteId);
+  await recordOpsEvent("supply_pass", { tier: a.tier, added, ...derivation }, a.report.scanId, a.siteId);
   // The setup pass too: nothing else names a fit call that failed there.
   if (supply?.unscored !== undefined) await tellOwner("fit-unscored", Object.entries(supply.unscored).map(([why, n]) => `${n} ${why} ${a.report.domain}`));
   if (supply !== null && supply.have < SUPPLY_SHORT_BELOW) await recordOpsEvent("supply_short", shortfallOf(supply.sources, rows, twins), String(SUPPLY_SHORT_BELOW - supply.have), a.siteId);

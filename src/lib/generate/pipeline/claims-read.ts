@@ -87,7 +87,7 @@ export async function readClaims(
     const tried = first.because === "timeout" && batch.length > 1 ? await Promise.all([claimsOf(batch.slice(0, half)), claimsOf(batch.slice(half))]) : [first];
     const lost = tried.flatMap((each) => each.lost.map((page) => page.url));
     // A page whose claims were never read is counted by the daily check, never dropped unseen.
-    if (lost.length > 0) void recordOpsEvent("research_claims_dropped", JSON.stringify({ page: a.page ?? a.search, lost }), tried.find((each) => each.lost.length > 0)!.because.slice(0, 40), a.siteId ?? null);
+    if (lost.length > 0) void recordOpsEvent("research_claims_dropped", { page: a.page ?? a.search, lost }, tried.find((each) => each.lost.length > 0)!.because.slice(0, 40), a.siteId ?? null);
   }));
 
   return facts;

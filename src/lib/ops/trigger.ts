@@ -8,6 +8,7 @@ import { tellOwner } from "@/lib/mail/ops/incident";
 import { parseDomain } from "@/lib/scan/domain";
 import { invalidateReport } from "@/lib/scan/report-cache";
 import { addDays, localDay, siteZone, weekStartFor } from "@/lib/scan/weekly/week";
+import { claimBoxTrigger, opsEvents, writeOpsEvents } from "./events";
 import { addTestSite, ForgetBody, forgetTestSite, SiteBody } from "./test-site";
 
 const CLAIM = "box_trigger";
@@ -27,7 +28,6 @@ export type Send = (jobId: "weekly/refresh" | "draft/generate", events: readonly
 export type Answer = { status: number; body: Record<string, unknown> };
 
 const sha = (value: string) => createHash("sha256").update(value).digest();
-const keyOf = (read: string): string => { try { return String((JSON.parse(read) as { key?: unknown }).key ?? ""); } catch { return ""; } };
 
 function authorized(header: string | null, secret: string): boolean {
   const given = /^Bearer (.+)$/.exec(header ?? "")?.[1];
@@ -37,9 +37,8 @@ function authorized(header: string | null, secret: string): boolean {
 /** A flood of unauthenticated calls stores one digest row a UTC day; each is still a log line. */
 async function tellUnauthenticated(now: Date): Promise<void> {
   const line = "401 unauthenticated";
-  const { count, error } = await dbAdmin().from("ops_events").select("id", { count: "exact", head: true })
-    .eq("kind", "owner-digest").eq("read", OCCASION).eq("code", line).gte("at", `${now.toISOString().slice(0, 10)}T00:00:00Z`);
-  if (error === null && count === 0) await tellOwner(OCCASION, [line]);
+  const told = await opsEvents("owner-digest", { read: OCCASION, code: line, since: `${now.toISOString().slice(0, 10)}T00:00:00Z` }, { limit: 1 }).catch(() => null);
+  if (told?.length === 0) await tellOwner(OCCASION, [line]);
 }
 
 /** Refused (unset or wrong secret, bad body, switch, window, site, cap) at 0¢ before any claim; else one claimed number, then one send. */
@@ -77,18 +76,17 @@ async function accepted(body: z.infer<typeof Body>, now: Date, send: Send): Prom
 
   const date = body.kind === "rerun" ? weekOf(site.zone, now, body.early === true) : await publishDateOf(site, now, body.date);
   const prefix = body.kind === "rerun" ? `weekly:${site.id}:${date}:rerun:` : `draft:${site.id}:${date}:test:`;
-  const held = await db.from("ops_events").select("read").eq("site_id", site.id).in("kind", [RAN[kind], CLAIM]).or(`code.eq."${date}",code.like."${kind}:${date}:*"`);
-  if (held.error !== null) throw new Error(`box trigger: could not read the keys: ${held.error.message}`);
+  const held = await Promise.all([opsEvents(RAN[kind], { siteId: site.id, code: date }), opsEvents(CLAIM, { siteId: site.id, codePrefix: `${kind}:${date}:` })]);
   // One more than any key stored for the prefix, so a dashboard-sent key is never reused.
-  const n = 1 + Math.max(0, ...held.data.map((row) => keyOf(row.read)).filter((key) => key.startsWith(prefix)).map((key) => Number(key.slice(prefix.length))).filter(Number.isInteger));
+  const n = 1 + Math.max(0, ...held.flat().map(({ read }) => (read !== null && "key" in read ? String(read.key) : "")).filter((key) => key.startsWith(prefix)).map((key) => Number(key.slice(prefix.length))).filter(Number.isInteger));
   const key = `${prefix}${n}`, code = `${kind}:${date}:${n}`;
 
   // The one count of the day's claims, under a lock, so concurrent calls cannot pass the cap.
   const cap = BOX_TRIGGER_CAP[kind];
-  const claim = await db.rpc("box_trigger_claim", { p_site: site.id, p_code: code, p_read: JSON.stringify({ key }), p_at: now.toISOString(), p_cap: cap });
-  if (claim.error !== null) return { status: 503, body: { error: "unclaimed" } };
-  if (claim.data === "capped") return { status: 429, body: { kind, count: cap, cap } };
-  if (claim.data !== "claimed") return { status: 409, body: { error: "retry" } };
+  const claim = await claimBoxTrigger({ siteId: site.id, code, key, at: now, cap });
+  if (claim === "unclaimed") return { status: 503, body: { error: "unclaimed" } };
+  if (claim === "capped") return { status: 429, body: { kind, count: cap, cap } };
+  if (claim !== "claimed") return { status: 409, body: { error: "retry" } };
   try {
     if (body.kind === "rerun") {
       await send("weekly/refresh", [{ key, data: { siteId: site.id, domain: site.domain, zone: site.zone, weekStart: date, at: now.toISOString(), rerun: true, ...(body.early === true ? { early: true } : {}), ...(body.mail === true ? { mail: true } : {}) } }]);
@@ -109,8 +107,11 @@ async function revalidate(asked: readonly string[], now: Date): Promise<Answer> 
   });
   if (domains.length !== asked.length) return { status: 400, body: { error: "bad_body" } };
   const code = `revalidate:${domains.length}`;
-  const claim = await dbAdmin().from("ops_events").insert({ at: now.toISOString(), kind: CLAIM, code, read: JSON.stringify({ domains }) });
-  if (claim.error !== null) return { status: 503, body: { error: "unclaimed" } };
+  try {
+    await writeOpsEvents(CLAIM, { at: now.toISOString(), code, read: { domains } });
+  } catch {
+    return { status: 503, body: { error: "unclaimed" } };
+  }
   invalidateReport(domains);
   return { status: 200, body: { kind: "revalidate", code, domains } };
 }

@@ -8,7 +8,7 @@
 import { isProduction } from "@/lib/config/now";
 import { unmeasuredPartsOf } from "@/lib/scan/weekly/account";
 import { reportIncident } from "@/lib/mail/ops/incident";
-import { claimOpsEvent } from "@/lib/ops/events";
+import { claimOpsEvent, opsEvents, writeOpsEvents } from "@/lib/ops/events";
 import { publishDateAtOrAfter } from "@/lib/publish/settings/clock";
 import { planWeek } from "@/lib/opportunities/plan";
 import { firstOpenDay } from "@/lib/opportunities/rank/open";
@@ -64,7 +64,6 @@ export interface Replan {
 
 /** A named, durable piece of the tick, as `src/jobs/types.ts` states it. */
 type Step = <T>(name: string, body: () => Promise<T>) => Promise<T>;
-type Event = { kind: string; site_id: string | null; read: string; code: string };
 
 /**
  * Each paying site not yet re-planned at the deployed planner: its dry run,
@@ -82,8 +81,8 @@ export async function replanSites(
   const sites = await inStep("replan-paying", paying);
   const day = a.now.toISOString().slice(0, 10);
   const events = await inStep("replan-events", () => eventsAt(fingerprint, day));
-  const claimed = new Map(events.filter((e) => e.kind === KIND && e.code === fingerprint).map((e) => [e.site_id, e.read]));
-  const toldToday = new Set(events.filter((e) => e.kind === TOLD && e.code === day).map((e) => e.site_id));
+  const claimed = new Set(events.filter((e) => e.kind === KIND).map((e) => e.site_id));
+  const toldToday = new Set(events.filter((e) => e.kind === TOLD).map((e) => e.site_id));
   const due = sites.filter((site) => !claimed.has(site.siteId));
   const [held, empty, replanned] = [[] as string[], [] as string[], [] as string[]];
   if (due.length === 0) return null;
@@ -128,32 +127,19 @@ const sameWeek = (plan: Replan) => {
 
 /** Mails the owner each site's old and new week, then marks each site told for the day. */
 async function tellOwner(plans: readonly Replan[], fingerprint: string, day: string): Promise<void> {
-  const db = await opsDb();
-  const { data } = await db.from("sites").select("id, domain").in("id", plans.map((plan) => plan.siteId));
+  const { dbAdmin } = await import("@/lib/db");
+  const { data } = await dbAdmin().from("sites").select("id, domain").in("id", plans.map((plan) => plan.siteId));
   const domains = new Map((data ?? []).map((row) => [row.id, row.domain]));
   const sites = plans.map((plan) => ({ ...plan, domain: domains.get(plan.siteId) ?? "unknown" }));
   if (await reportIncident({ occasion: "replan-committed", fingerprint, sites })) {
-    for (const plan of plans) await db.from("ops_events").insert({ kind: TOLD, site_id: plan.siteId, read: fingerprint, code: day });
+    for (const plan of plans) await writeOpsEvents(TOLD, { siteId: plan.siteId, read: fingerprint, code: day }).catch(() => undefined);
   }
 }
 
 /** Every re-plan row at this planner, and the day's mails. */
-async function eventsAt(fingerprint: string, day: string): Promise<Event[]> {
-  const db = await opsDb();
-  const { data, error } = await db.from("ops_events").select("kind, site_id, read, code").in("code", [fingerprint, day]).in("kind", [KIND, TOLD]);
-  if (error !== null) throw new Error(`replan: ${error.message}`);
-  return data ?? [];
-}
-
-type Answer<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
-async function opsDb() {
-  return (await import("@/lib/db")).dbAdmin() as unknown as {
-    from(t: "sites"): { select(c: string): { in(c: string, v: readonly string[]): Answer<{ id: string; domain: string }> } };
-    from(t: "ops_events"): {
-      select(c: string): { in(c: string, v: readonly string[]): { in(c: string, v: readonly string[]): Answer<Event> } };
-      insert(row: object): PromiseLike<{ error: { message: string } | null }>;
-    };
-  };
+async function eventsAt(fingerprint: string, day: string): Promise<{ kind: typeof KIND | typeof TOLD; site_id: string | null }[]> {
+  const [claimed, told] = await Promise.all([opsEvents(KIND, { code: fingerprint }), opsEvents(TOLD, { code: day })]);
+  return [...claimed.map((row) => ({ kind: KIND, site_id: row.siteId }) as const), ...told.map((row) => ({ kind: TOLD, site_id: row.siteId }) as const)];
 }
 
 /** The first date no draft holds and whose daily run has not started: its due hour is after this one. */
