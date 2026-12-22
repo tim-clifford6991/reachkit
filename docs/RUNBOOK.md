@@ -739,7 +739,8 @@ To ask by hand, as before:
    a moved rival set and a rewritten name. If `error` is set, the run failed. Read the
    message and ask again.
 3. **Ask for the apply**: `insert into rescore_runs (mode) values ('apply') returning id;`, then
-   start the job and read it the same way. Each scan that moves is written by `rescore_scan`. The function rewrites
+   start the job and read it the same way. Each scan that moves is written by `rescore_scan`, and so is
+   each one stored at an older report version, lifted whole even where nothing moves. The function rewrites
    only the members that moved. It keeps the original report under `report.previous` and the
    original `score`, `status` and `drivers` under `report.previousColumns`, and stamps
    `rescoredAt` and `rescoredBy`. It is guarded by the report's checksum as the job read it:
