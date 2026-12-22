@@ -318,8 +318,8 @@ describe("a destination that never worked raises no breakage, at any age", () =>
     expect(mail.sent).toHaveLength(0);
   });
 
-  it("(a2) a row the check found has nothing to connect with", async () => {
-    seed({ health_reason: "never_connected", health_changed_at: LATE }, SIGNED_IN_BEFORE);
+  it("(a2) a row with no host to connect", async () => {
+    seed({ hostname: null, hostname_state: null, health_reason: "never_connected", health_changed_at: LATE }, SIGNED_IN_BEFORE);
     expect(await breakageMailDue("site-1", NOW)).toEqual({ due: false });
   });
 
