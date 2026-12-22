@@ -34,7 +34,7 @@ from job_runs order by last_run_at;
 | 4 Pay — the row | the query below returns one `users` row with `stripe_customer_id`, `checkout_session_id` and a `paid_through` about a month out | `paid_through` still on the column default |
 | 5 Setup | *What you do*, *Who you serve* and *Words you use* open filled in from the free scan. `sites.setup_stage` moves through the stages (`setup_stage_times` gets a timestamp for each); in Inngest one `weekly/refresh/subject` (key `first:{siteId}`); then `{"event":"job","jobId":"weekly/refresh","outcome":"ran"}` and a `supply_pass` row in `ops_events`, keyed by the scan (RUNBOOK §4 *The deep pass, for real*). Finishing setup also sends one `draft/generate` run for the site's first date. | `"outcome":"degraded"` or `"failed"` on that run; `setup_released_reason` = `failed`; `{"event":"first_draft_enqueue_failed"}` |
 | 5/6 Hosted host | `destinations.hostname_state` moves from `pending_dns` to `live` after the tester's DNS record and a press of the check; `{"event":"destination",…}` lines | The check answers *could not ask*. That is the #1045 risk: the token's team scope. |
-| 6 First page | within the hour after setup, a `drafts` row in `in_review` with a `veto_deadline`; the draft-ready mail in Resend; This week shows it as *Ready*. Before the website is connected, Overview reads "Your first page is ready" / "It goes live once your website is connected." After the deadline: `publish_transition` lines `in_review → approved → publishing → published`, a `publications` row with the `live_url` **the site returned**, `{"event":"job","jobId":"publish/execute","outcome":"ran"}`. The hourly `publish/retry` checks the live page 24 to 25 h later. | `"outcome":"refused"` with a `failedGuard` on `publish_transition`; `delivery_state` failing with a `failure_reason`; a `live_url` that does not open |
+| 6 First page | within the hour after setup, a `drafts` row in `in_review` with a `veto_deadline`; the draft-ready mail in Resend; This week shows it as *Ready*. Before the website is connected, Overview reads "Your first page is ready" / "It goes live once your website is connected." After the deadline: `publish_transition` lines `in_review → approved → publishing → published`, a `publications` row with the `live_url` **the site returned**, `{"event":"job","jobId":"publish/execute","outcome":"ran"}`. The hourly `publish/retry` checks the live page 24 to 25 h later. | `"outcome":"refused"` with a `failedGuard` on `publish_transition`; `delivery_state` `failed`, its reason in the draft's `transitions`; a `live_url` that does not open |
 | 7 Stop the next page | the next evening's `draft/generate` run writes a second `drafts` row in `in_review` and sends its mail; after the tester's press, `veto_token_used_at` is set and the draft moves `in_review → skipped` | the link says the moment has passed (`publish.veto.expired`) before `veto_deadline`; the draft still publishes |
 | any later sign-in | the mailed link opens straight into the app, with no confirm press: `{"event":"auth_link_opened","outcome":"signed_in",…}` | `"outcome":"dead"` on a fresh link, or the tester lands on `/signin?link=open` (`"outcome":"not_person"`) |
 | any | — | `{"event":"provisioning_backstop_fired"}` **must never appear** — it means the payment was rescued a day late (RUNBOOK §2) |
@@ -50,10 +50,10 @@ select u.email, u.plan_status, u.paid_through, u.first_signed_in_at,
   left join destinations d on d.site_id = s.id and d.deleted_at is null
  where lower(u.email) = lower('<the tester''s address>');
 
-select id, state, title, veto_deadline, veto_token_used_at, created_at
+select id, state, title, veto_deadline, veto_token_used_at, transitions, created_at
   from drafts where site_id = '<site_id>' order by created_at;
 
-select draft_id, delivery_state, live_url, published_at, failure_reason
+select draft_id, delivery_state, live_url, published_at
   from publications where site_id = '<site_id>' order by published_at;
 ```
 
