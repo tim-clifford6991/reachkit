@@ -27,9 +27,13 @@ const MORE = "first-page.note.more" satisfies CopyKey;
 const MORE_ONE = "first-page.note.more.one" satisfies CopyKey;
 const CHECKOUT_TITLE = "mail.nurture.reason.checkout.title" satisfies CopyKey;
 const CHECKOUT_LINE = "mail.nurture.reason.checkout.line" satisfies CopyKey;
+const CHECKOUT_PAGE = "mail.nurture.reason.checkout.page" satisfies CopyKey;
+const CHECKOUT_REPLY = "mail.nurture.reason.checkout.reply" satisfies CopyKey;
 const CHECKOUT_SUBJECT = "mail.nurture.subject.checkout" satisfies CopyKey;
 const CHECKOUT_SUBJECT_LAST = "mail.nurture.subject.checkout.last" satisfies CopyKey;
 const CHECKOUT_PREHEADER = "mail.nurture.preheader.checkout" satisfies CopyKey;
+const CHECKOUT_PREHEADER_LAST = "mail.nurture.preheader.checkout.last" satisfies CopyKey;
+const FOUNDER_CHECKOUT = "mail.founder.checkout" satisfies CopyKey;
 const FOUNDER = "mail.founder.nurture3" satisfies CopyKey;
 /** The rows a note lists before it counts the rest. */
 const ROWS = 4;
@@ -151,24 +155,27 @@ export function buildNurture(a: {
   const checkout: MailBlock[] = [
     { block: "heading", level: 1, text: CHECKOUT_TITLE, vars },
     { block: "paragraph", text: CHECKOUT_LINE, vars },
+    ...(a.facts.page === null ? [] : [{ block: "paragraph", text: CHECKOUT_PAGE, vars: { ...vars, search: a.facts.page.search } } as const]),
   ];
   const leads = (a.facts.checkout ?? []).includes(a.touch);
   const reason = leads ? { blocks: checkout } : reasonOf(a.touch, a.facts, vars, at);
   if (reason === null) return null;
-  // The inbox lines state the news the body leads with; the last note keeps its own preheader.
+  // The inbox lines state the news the body leads with.
   const subject = !leads ? (SUBJECTS[index] as CopyKey) : a.touch === 3 ? CHECKOUT_SUBJECT_LAST : CHECKOUT_SUBJECT;
   return {
     subject,
     ...(leads ? { subjectVars: { domain: a.domain } } : {}),
-    preheader: leads && a.touch !== 3 ? CHECKOUT_PREHEADER : preheaderOf(a.touch, at),
+    preheader: !leads ? preheaderOf(a.touch, at) : a.touch === 3 ? CHECKOUT_PREHEADER_LAST : CHECKOUT_PREHEADER,
     preheaderVars: vars,
     reason: REASON,
     blocks: [
       { block: "offerBand", at },
       ...reason.blocks,
-      ...(a.touch === 3 ? [{ block: "paragraph", text: LAST } as const] : []),
+      // The checkout subject already says it is the last note.
+      ...(a.touch === 3 && !leads ? [{ block: "paragraph", text: LAST } as const] : []),
       ...sellingBlocks({ domain: a.domain, at, vars, left: a.left }),
-      ...(a.touch === 3 ? [{ block: "founder", text: FOUNDER } as const] : []),
+      // Only the last note is from the founder; an earlier one is from ReachKit, so its reply line says "we".
+      ...(a.touch === 3 ? [{ block: "founder", text: leads ? FOUNDER_CHECKOUT : FOUNDER } as const] : leads ? [{ block: "paragraph", text: CHECKOUT_REPLY } as const] : []),
     ],
     optOut: optOutControlFor(a.email),
   };

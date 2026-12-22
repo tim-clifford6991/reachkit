@@ -120,7 +120,7 @@ export async function generatePageFix(
   const written = await import("@/lib/llm").then(({ llm }) =>
     llm(c, {
       site: "generate.page_fix",
-      tier: "nano",
+      tier: "haiku",
       schema: FIX_SCHEMA,
       instructions: ["task", "rewrite", "locale"],
       // D66: the customer's own page is rewritten in its own language.

@@ -4,7 +4,7 @@
 // two callers need it and only one of them may reach a model:
 //
 //   `./check.ts`       runs it first, so an obvious match costs nothing and
-//                      the nano pass is asked only about what it could not
+//                      the Haiku pass is asked only about what it could not
 //                      decide.
 //   the draft editor   runs it on every pause, in the browser, so a
 //                      never-claim phrase is underlined where it stands

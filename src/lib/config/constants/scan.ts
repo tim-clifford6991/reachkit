@@ -208,7 +208,7 @@ export const SITE_ISSUES = Object.freeze({
 } as const);
 
 /** How many `llm()` calls one free pass issues: `profile` and
- *  `question-phrasing`, both `nano` (`src/lib/market/questions/profile.ts`
+ *  `question-phrasing`, both `haiku` (`src/lib/market/questions/profile.ts`
  *  and `…/phrase.ts`), one after the other inside the `reading_your_market`
  *  stage. Pinned so the budget arithmetic has a count to multiply the
  *  per-call budget by.
@@ -263,7 +263,7 @@ export const TIMING = Object.freeze({
   //
   // 50 leaves ten seconds under the platform bound for the ending to be
   // decided and the partial report stored, and still clears the free pass's
-  // two nano calls with room. `reportTargetS` is the p95 the pass aims at:
+  // two Haiku calls with room. `reportTargetS` is the p95 the pass aims at:
   // ten seconds under the ceiling, the same margin the ceiling keeps under
   // the platform's.
   reportTargetS: 40, reportCeilingS: 50, deepReleaseMin: 10, progressHeartbeatS: 30,
