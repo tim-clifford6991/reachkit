@@ -12,8 +12,8 @@ const LINE = "mail.nurture.reason.checkout.line" satisfies CopyKey;
 const PAGE = "mail.nurture.reason.checkout.page" satisfies CopyKey;
 const REPLY = "mail.nurture.reason.checkout.reply" satisfies CopyKey;
 
-/** `search` is the one the lead's free page answers, `null` where none was written; `left` the founding places open, `null` where not read. */
-export function buildCheckout(a: { email: string; domain: string; at: Date; search: string | null; left: number | null }): LeadMail {
+/** `search` is the one the lead's free page answers, `null` where none was written. */
+export function buildCheckout(a: { email: string; domain: string; at: Date; search: string | null }): LeadMail {
   const vars = noteVars(a.domain, a.at, WEEK_PLAN.days);
   return {
     subject: SUBJECT,
@@ -22,11 +22,10 @@ export function buildCheckout(a: { email: string; domain: string; at: Date; sear
     preheaderVars: vars,
     reason: REASON,
     blocks: [
-      { block: "offerBand", at: a.at },
       { block: "heading", level: 1, text: TITLE, vars },
       { block: "paragraph", text: LINE, vars },
       ...(a.search === null ? [] : [{ block: "paragraph", text: PAGE, vars: { ...vars, search: a.search } } as const]),
-      ...sellingBlocks({ domain: a.domain, at: a.at, vars, left: a.left }),
+      ...sellingBlocks(a.domain, a.at),
       { block: "paragraph", text: REPLY },
     ],
     optOut: optOutControlFor(a.email),

@@ -1,9 +1,7 @@
 // The checkout-not-finished mail: one per lead's unpaid checkout, on the first hourly tick an hour after it was opened. It is outside
 // the three notes and their one-a-day pace, so it moves no note. The mark on the lead is claimed before the send, so a re-run sends nothing twice.
 import { accountStore } from "@/lib/account/store";
-import { placesTaken } from "@/lib/account/offer/places";
 import { CHECKOUT_MAIL_AFTER_H } from "@/lib/config/constants";
-import { isProduction } from "@/lib/config/now";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { buildCheckout } from "../templates/nurture/checkout";
 import { sendOnce } from "../once";
@@ -48,8 +46,8 @@ export async function sendCheckoutMails(now: Date): Promise<number> {
     const account = await accountStore().accountByEmail(lead.email);
     if (!account.ok || account.account !== null) continue;
 
-    const [facts, places] = await Promise.all([noteFacts(lead), isProduction() ? placesTaken() : null]);
-    const letter = buildCheckout({ email: lead.email, domain: lead.domain, at: now, search: facts.page?.search ?? null, left: places?.left ?? null });
+    const { page } = await noteFacts(lead);
+    const letter = buildCheckout({ email: lead.email, domain: lead.domain, at: now, search: page?.search ?? null });
     const mark = `${MARK}${opening}`;
     const markedAt = now.toISOString();
     const claim = async () => {
