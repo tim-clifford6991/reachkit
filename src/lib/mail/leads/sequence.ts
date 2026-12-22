@@ -312,8 +312,8 @@ async function advanceLead(
   const count = lead.touch_count + 1;
   const done = count >= NURTURE_MAX_TOUCHES;
   const started = new Date(lead.sequence_started_at ?? now.toISOString());
-  // Criterion 9's offsets from the start, from `NURTURE_H`.
-  const nextTouchAt = done ? null : hoursAfter(started, NURTURE_H[count] as number);
+  // Criterion 9's offsets from the start, from `NURTURE_H`; after a late touch, at least a day on.
+  const nextTouchAt = done ? null : new Date(Math.max(hoursAfter(started, NURTURE_H[count] as number).getTime(), now.getTime() + DAY_MS));
   await store.patchLead(lead.id, {
     touch_count: count,
     sequence_state: done ? "finished" : "running",
