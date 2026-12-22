@@ -312,6 +312,27 @@ export function withoutReferenceLists(markdown: string): string {
   return out.join("\n");
 }
 
+/** A page's words where they are stored. */
+export interface PageWords {
+  title: string;
+  /** The H1, where it is not the title. */
+  heading?: string;
+  description: string;
+  markdown: string;
+  faq: readonly { question: string; answer: string }[];
+}
+
+/** Every word the hosted page publishes, as one Markdown text, for the checks that must miss none of them. As the page
+ *  is drawn, a question the body already asks as a heading is the body's; a cited page's title is not the page's words. */
+export function pageText(page: PageWords): string {
+  const body = withoutReferenceLists(page.markdown);
+  const asked = new Set(headingsOf(body).map(headingKey));
+  const faq = page.faq.filter((entry) => !asked.has(headingKey(entry.question)));
+  return [page.title, page.heading ?? "", page.description, body, ...faq.flatMap((entry) => [`### ${entry.question}`, entry.answer])]
+    .filter((part) => part.trim() !== "")
+    .join("\n\n");
+}
+
 /** Every sentence of the draft, in document order. A sentence never spans
  *  a block boundary. */
 export function sentencesOf(markdown: string): SourceSentence[] {
