@@ -99,7 +99,7 @@ export async function deleteAccount(a: {
   const stillLive = takenDown.result.stillLive;
   const facts = {
     stillLive: stillLive.reduce((sum, row) => sum + row.liveUrls.length, 0),
-    erasedBy: formatMailDate(purgeDueAt, read.site.timezone ?? null),
+    erasedBy: formatMailDate(purgeDueAt, read.site.timezone),
   };
   const unsent = await sendGoodbye(userId, facts);
   if (unsent !== null) await oweMail({ mail: "goodbye", id: userId, facts }, unsent, a.siteId);

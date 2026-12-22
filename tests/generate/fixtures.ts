@@ -162,7 +162,7 @@ export function memoryStore(over: Partial<MemoryStore> = {}): MemoryStore {
       category: "project management software",
       voiceText: null,
       doNotClaim: [],
-      rivals: [],
+      rivals: [], timeZone: "UTC",
     },
     storedReport: report(),
     inventory: [],

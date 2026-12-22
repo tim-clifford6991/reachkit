@@ -19,6 +19,7 @@
 // wrong by hiding it.
 import { dbAdmin } from "@/lib/db";
 import { SITE_PASS_TIERS } from "@/lib/scan/report";
+import { siteZone } from "@/lib/scan/weekly/week";
 import { accessEndedAt, type AccessAccount } from "./status";
 
 /** The `users` row, as billing reads it. Narrow on purpose: a column not
@@ -60,10 +61,9 @@ export interface HostingRow {
   readonly hosted_serving_ends_at: string | null;
   readonly hosting_end_notice_at: string | null;
   readonly hosting_end_reminder_at: string | null;
-  /** The site's own stated zone, or `null` where the customer has stated
-   *  none (REQ-073 c1 forbids one they did not state). Every day this
-   *  module tells a customer about is expressed in it. */
-  readonly timezone: string | null;
+  /** The site's zone, which every day this module tells a customer about is
+   *  expressed in. */
+  readonly timezone: string;
   readonly owner_deleted_at: string | null;
   readonly owner_email: string;
   readonly owner_paid_through: string;
@@ -227,7 +227,7 @@ function toHostingRow(row: HostingJoinRow): HostingRow {
     hosted_serving_ends_at: row.hosted_serving_ends_at,
     hosting_end_notice_at: row.hosting_end_notice_at,
     hosting_end_reminder_at: row.hosting_end_reminder_at,
-    timezone: row.timezone,
+    timezone: siteZone(row.timezone),
     owner_deleted_at: row.users.deleted_at,
     owner_email: row.users.email,
     owner_paid_through: row.users.paid_through,

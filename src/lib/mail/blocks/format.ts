@@ -35,10 +35,10 @@ export function formatStat(value: Measured<number>, format: StatFormat): string 
  *  `src/app/(account)/app/_shell/format.ts` derives the same for the screen, since `src/lib` never imports `src/app`. */
 const MAIL_LOCALE = "en-US";
 
-/** A calendar day in the customer's stated zone; with none stated it is UTC, never a zone picked for them (REQ-073). */
-export function formatMailDate(at: Date, timeZone: string | null): string {
+/** A calendar day in the customer's zone. */
+export function formatMailDate(at: Date, timeZone: string): string {
   return new Intl.DateTimeFormat(MAIL_LOCALE, {
-    timeZone: timeZone ?? "UTC",
+    timeZone,
     year: "numeric",
     month: "short",
     day: "numeric",
