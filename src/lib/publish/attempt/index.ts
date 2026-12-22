@@ -5,6 +5,7 @@
 import { PUBLISH_DELIVER_TIMEOUT_MS, PUBLISH_VERIFY_DELAY_H } from "@/lib/config/constants";
 import { publishDb } from "../db";
 import { adapterFor as defaultAdapterFor } from "../destinations";
+import { invalidateHosted } from "../destinations/hosted/cache";
 import { hostedAddressesNow, storedAddressesNow } from "../destinations/hosted/store";
 import { slugOf } from "../destinations/hosted/moved";
 import type { GuardDeps } from "../machine";
@@ -73,6 +74,8 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
 
   // Already delivered, its outcome unrecorded: reconciled to `published`, never sent again, the adapter not called.
   if (claimed.alreadyPublished) {
+    // The attempt that delivered it may have died before its clear.
+    if (a.destination === "hosted") invalidateHosted({ siteId: claimed.siteId });
     const row = await readOutcome(claimed.publicationId);
     await transition(a.draftId, "published", a.by, {
       at,
@@ -118,7 +121,7 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
 
   const publishedAt = at;
   const liveUrl = result.liveUrl ?? null;
-  const replaced = liveUrl === null ? [] : await versionsReplaced(claimed.publicationId, a.destination, liveUrl);
+  const replaced = liveUrl === null ? [] : await versionsReplaced(claimed, a.destination, liveUrl);
   // One write: this version delivered, and the versions it replaces stop being live at its moment (no row deleted).
   const recorded = await publishDb().rpc<null>("publish_delivered", {
     p_id: claimed.publicationId,
@@ -140,6 +143,8 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
   });
   // Never published without its address: a retryable failure, and the retry's idempotency key reconciles.
   if (recorded.error !== null) return failWith(a, claimed.publicationId, claimed.attemptNo, "network", at);
+  // Only once the row serves the page: cleared earlier, a request in between is cached as a 404.
+  if (a.destination === "hosted") invalidateHosted({ siteId: claimed.siteId });
 
   await transition(a.draftId, "published", a.by, {
     at,
@@ -224,15 +229,13 @@ async function failWith(
 }
 
 /** The other live versions of this site and destination at `liveUrl`'s slug, newest first: the edge serves by slug. */
-async function versionsReplaced(publicationId: string, destination: DestinationKind, liveUrl: string): Promise<{ id: string; search_reading: unknown }[]> {
-  const own = await readOutcome(publicationId);
-  if (own === null) return [];
+async function versionsReplaced(own: { publicationId: string; siteId: string }, destination: DestinationKind, liveUrl: string): Promise<{ id: string; search_reading: unknown }[]> {
   const { data } = await publishDb()
     .from<{ id: string; live_url: string | null; search_reading: unknown }>("publications")
     .select("id, live_url, search_reading")
-    .eq("site_id", own.site_id)
+    .eq("site_id", own.siteId)
     .eq("destination", destination)
-    .neq("id", publicationId)
+    .neq("id", own.publicationId)
     .not("published_at", "is", null)
     .is("unpublished_at", null)
     .order("published_at", { ascending: false });

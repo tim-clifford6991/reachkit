@@ -37,6 +37,7 @@ export type ClaimResult =
   | {
       ok: true;
       publicationId: string;
+      siteId: string;
       alreadyPublished: boolean;
       attemptNo: number;
     }
@@ -119,6 +120,7 @@ export async function claim(a: ClaimArgs): Promise<ClaimResult> {
       return {
         ok: true,
         publicationId: inserted.id,
+        siteId: draft.site_id,
         alreadyPublished: false,
         attemptNo: 1,
       };
@@ -136,6 +138,7 @@ export async function claim(a: ClaimArgs): Promise<ClaimResult> {
     return {
       ok: true,
       publicationId: row.id,
+      siteId: draft.site_id,
       alreadyPublished: true,
       attemptNo: row.attempt_no,
     };
@@ -160,6 +163,7 @@ export async function claim(a: ClaimArgs): Promise<ClaimResult> {
   return {
     ok: true,
     publicationId: row.id,
+    siteId: draft.site_id,
     alreadyPublished: false,
     attemptNo,
   };

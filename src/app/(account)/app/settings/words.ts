@@ -30,7 +30,7 @@ export type ActionWords = Words<(typeof ACTION)[number]>;
 export const accountWords = () =>
   wordsOf([
     ...DIALOG, ...ACTION, ...ACCOUNT_NOTE_KEYS,
-    "settings.account.email-in-use", "settings.account.email-invalid", "settings.account.email-change-unavailable",
+    "settings.account.email-in-use", "settings.account.email-invalid", "settings.account.email-sent", "settings.account.email-change-unavailable",
     "settings.account.cancel-change", "settings.account.change-email", "settings.account.email", "settings.account.email-pending",
     "settings.account.email-pending-expires", "settings.account.name", "settings.account.new-email", "settings.account.pages",
     "settings.account.pages.count", "settings.account.pages.one", "settings.account.sign-out", "settings.account.title", "settings.content.export",

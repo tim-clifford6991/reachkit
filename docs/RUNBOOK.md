@@ -108,8 +108,9 @@ Each setting is the owner's, in live and in test mode separately unless it says 
   (`consent_collection`), by owner ruling 2026-11-06/2026-11-07.
 - **Settings → Customer emails:** whether Stripe mails the paying customer an invoice and receipt.
   Stripe sends none in test mode, and ReachKit sends no receipt of its own. The API cannot read it.
-- **The customer portal** configures itself from `PORTAL_FEATURES` on first use; do not edit it in
-  the dashboard.
+- **The customer portal** configures itself from `PORTAL_FEATURES` on first use and reuses the one
+  active configuration whose `metadata.reachkit` matches; do not edit it in the dashboard. The
+  untagged ones are left over and can be deactivated.
 - Two v2 prices are still `active` on archived products ("Solo Monthly €59", "Growth Monthly €129").
   Nothing binds them; deactivating them is a dashboard act.
 

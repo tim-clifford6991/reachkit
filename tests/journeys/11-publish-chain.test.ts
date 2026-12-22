@@ -41,8 +41,7 @@
 // Anthropic is absent: this journey starts from a page that is already
 // written, which is where §7's publish chain starts.
 //
-// **The copy registry is a fixture**, as in journeys 02–09: the mails are
-// asserted by their keys.
+// **The copy registry is a fixture**: the mails are asserted by their keys.
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, installTransitionRpc, type FakeDb, type Row } from "../publish/harness";
@@ -85,9 +84,9 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => client, db: () => client }));
 
 vi.mock("@/lib/presentation/copy", async (importOriginal) => (await import("./harness")).copyByKey(importOriginal));
 
-/** The cache tags the hosted edge's writers clear, recorded so a stop and a put-back are shown to clear the page. */
+/** The cache tags the hosted edge's writers clear, each with the publication's delivery state at that moment. */
 const cleared = vi.hoisted(() => [] as string[]);
-vi.mock("next/cache", async () => ({ ...(await import("./harness")).nextCache(), revalidateTag: (tag: string) => void cleared.push(tag) }));
+vi.mock("next/cache", async () => ({ ...(await import("./harness")).nextCache(), revalidateTag: (tag: string) => void cleared.push(tag, String(db.rows("publications")[0]?.delivery_state)) }));
 
 /** The Host a request to the hosted edge carries. The page route reads it
  *  through `next/headers`, exactly as it does in the deployment. */
@@ -430,8 +429,10 @@ describe("the publish chain, end to end (issue 888)", () => {
 
       // ── 2. The window runs out; the hourly tick approves and delivers.
       const publishedAt = new Date(deadline.getTime() + HOUR);
+      cleared.length = 0;
       expect(await publishTick(publishedAt)).toMatchObject({ outcome: "ran" });
       expect(draft().state).toBe("published");
+      expect(cleared).toEqual([`hosted:site:${SITE_ID}`, "delivered", "hosted:own-articles", "delivered"]);
 
       const pub = publication();
       expect(pub).toMatchObject({

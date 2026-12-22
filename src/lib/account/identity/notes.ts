@@ -2,8 +2,8 @@
 //
 // The two note lines the account card carries, in the order the criterion
 // names them: "one written line saying ReachKit sends a sign-in link rather
-// than using a password, and one saying invoices and receipts go to the
-// address held in the billing portal and are changed there ... not here."
+// than using a password", and one saying invoices and receipts go to the
+// same address.
 //
 // **A leaf with no runtime import, and that is load-bearing** — the same
 // reason `./addresses.ts` is one. The card that renders these keys is a
