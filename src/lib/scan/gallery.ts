@@ -353,25 +353,3 @@ export async function isListed(domain: string): Promise<boolean> {
     throw new Error(`gallery: could not read ${domain}: ${error.message}`);
   return (data?.length ?? 0) > 0;
 }
-
-/** A listed domain's score as its gallery card states it: `null` where it is
- *  not listed, unscored, or scored off a bot-protection page. */
-export async function listedScore(domain: string): Promise<number | null> {
-  return (await listedCard(domain))?.score ?? null;
-}
-
-/** A listed domain's score and whether its logo is stored, as its gallery
- *  card draws them: `null` wherever `listedScore` is. */
-export async function listedCard(domain: string): Promise<{ score: number; hasLogo: boolean } | null> {
-  const { data, error } = await untyped()
-    .from<Pick<Row, "score" | "scanned_at" | "has_logo">>("free_scan_listing")
-    .select("score, scanned_at, has_logo")
-    .eq("domain", domain)
-    .limit(1);
-  if (error)
-    throw new Error(`gallery: could not read ${domain}'s score: ${error.message}`);
-  const row = data?.[0];
-  if (row === undefined || row.score === null) return null;
-  const challenged = await challengedHomes([{ domain, at: new Date(row.scanned_at) }]);
-  return challenged.has(domain) ? null : { score: row.score, hasLogo: row.has_logo };
-}
