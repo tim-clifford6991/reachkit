@@ -505,7 +505,7 @@ describe("a weekly pass whose measurement would spend its whole cap", () => {
       const searches = input.searches ?? [];
       if (name === "topic-fit") fitSent.push(searches.length);
       const answers: Record<string, [unknown, number]> = {
-        "topic-buyer-searches": [{ problems: phrased.slice(0, BUYER_SEARCHES.max), solutions: phrased.slice(BUYER_SEARCHES.max, 2 * BUYER_SEARCHES.max) }, 400],
+        "topic-buyer-searches": [{ problems: phrased.slice(0, BUYER_SEARCHES.max), decisions: phrased.slice(BUYER_SEARCHES.max, 2 * BUYER_SEARCHES.max) }, 400],
         "topic-typed": [{ typed: searches.map((entry) => entry.i) }, 80],
         "topic-fit": [
           { scores: searches.map((entry) => ({ i: entry.i, fit: fitOf.get(entry.search) ?? 2, fact: 0, angles: [] })), strongest: [] },

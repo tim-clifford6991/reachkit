@@ -15,10 +15,9 @@
 //   · the instant access ends — **however it ends**. A customer who
 //     cancelled and a customer whose renewal simply lapsed reach it by the
 //     same door, because the criterion says "however it ends (criterion 8)"
-//     and criterion 8 is `paid_through` alone. Nothing here reads
-//     `cancelled_at` or `plan_status` to decide due-ness; a query that did
-//     would silently exclude the lapsed customer, who is the one least
-//     likely to be watching for the mail.
+//     and criterion 8 is `paid_through`. The store's query leaves out only a
+//     renewal Stripe is still collecting or retrying: that access has not
+//     ended, and nothing would clear the countdown once it is paid.
 //   · `HOSTING_END_REMINDER_DAYS` before the day serving stops.
 // Each is guarded by its own stamp, so a tick that runs twice sends once.
 //

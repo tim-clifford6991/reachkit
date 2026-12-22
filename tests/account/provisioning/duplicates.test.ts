@@ -23,7 +23,7 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 const ownerCodes = () => db.queries.filter((q) => q.table === "ops_events" && q.verb === "insert").flatMap((q) => [q.values].flat()).filter((row) => row?.read === "second-purchase").map((row) => row?.code);
 
 const { provisionFromPayment } = await import("@/lib/account/provisioning/provision");
-const { registerSignInLinkIssuer } = await import("@/lib/account/provisioning/sign-in-link");
+const { issuingLinks, resetLinks } = await import("../identity/issuing");
 const { setStripe } = await import("@/lib/account/stripe/client");
 const { setAccountStore } = await import("@/lib/account/store");
 const { setLeadStore } = await import("@/lib/mail/leads/store");
@@ -68,14 +68,11 @@ beforeEach(() => {
   vendor.sessions.set("cs_two", session("cs_two"));
   setStripe(stripeDouble(vendor));
 
-  registerSignInLinkIssuer(async () => {
-    links += 1;
-    return { issued: true, url: "https://reachkit.example/signin?t=tok", expiresAt: new Date() };
-  });
+  issuingLinks((email) => accounts.users.find((u) => u.email === email)?.id ?? null, () => (links += 1));
 });
 
 afterEach(() => {
-  registerSignInLinkIssuer(null);
+  resetLinks();
   setLeadStore(null);
 });
 

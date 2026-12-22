@@ -9,6 +9,8 @@
 // fails closed on deletion and open on retention (BP-060's NFR budget), and
 // those two arms are only reachable if "the store could not answer" is a
 // state a test can put the store into.
+import { subDays } from "date-fns";
+import { RENEWAL_COLLECT_DAYS } from "../../../src/lib/config/constants";
 import type {
   BillingRow,
   BillingStore,
@@ -151,7 +153,11 @@ export function memoryBillingStore(state: MemoryBilling): BillingStore {
     async payingSiteCount(at, siteId) {
       if (state.failHostingRead) return { ok: false };
       const sites = state.sites.filter((s) => siteId === undefined || s.id === siteId);
-      const paid = (s: HostingRow) => new Date(joined(s).owner_paid_through) > at && find(s.user_id)?.plan_status !== "past_due";
+      const paid = (s: HostingRow) => {
+        const owner = find(s.user_id);
+        const collecting = owner?.plan_status === "active" && owner.cancelled_at === null && owner.stripe_subscription_id !== null;
+        return new Date(joined(s).owner_paid_through) > (collecting ? subDays(at, RENEWAL_COLLECT_DAYS) : at) && owner?.plan_status !== "past_due";
+      };
       return { ok: true, count: sites.filter(paid).length };
     },
 
@@ -180,7 +186,7 @@ export function memoryBillingStore(state: MemoryBilling): BillingStore {
       if (state.failWrite) return { ok: false };
       const patch: Partial<Writable<BillingRow>> = {
         stripe_subscription_id: facts.stripe_subscription_id,
-        paid_through: facts.paid_through.toISOString(),
+        ...(facts.paid_through === null ? {} : { paid_through: facts.paid_through.toISOString() }),
         plan_status: facts.plan_status,
       };
       // The real store omits the column entirely when the write carries no
@@ -217,7 +223,8 @@ export function memoryBillingStore(state: MemoryBilling): BillingStore {
           .filter(
             (s) =>
               s.hosting_end_notice_at === null &&
-              new Date(s.owner_paid_through).getTime() <= now.getTime()
+              find(s.user_id)?.plan_status !== "past_due" &&
+              new Date(s.owner_paid_through) <= (find(s.user_id)?.plan_status === "active" ? subDays(now, RENEWAL_COLLECT_DAYS) : now)
           ),
       };
     },

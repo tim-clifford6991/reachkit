@@ -94,7 +94,6 @@ describe("REQ-076 c5 — a lapsed customer can still sign in", () => {
   it("nothing on the sign-in path consults the gate", () => {
     const signInFiles = [
       "lib/account/provisioning/magic-link.ts",
-      "lib/account/provisioning/sign-in-link.ts",
       "lib/account/provisioning/sign-in-mail.ts",
     ];
     for (const relative of signInFiles) {

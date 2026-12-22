@@ -6,7 +6,7 @@ import { stillReading, type StoredReport } from "@/lib/scan/report";
  *  domain's current, unremoved report and its marker is inside the window. */
 export async function stillFinishing(scanId: string, now: Date): Promise<boolean> {
   const { dbAdmin } = await import("@/lib/db");
-  const { isRemovedWith } = await import("@/lib/scan/removal");
+  const { isDomainRemoved } = await import("@/lib/scan/removal");
   const { data, error } = await (dbAdmin() as unknown as ScansClient)
     .from("scans")
     .select("domain, finishing:report->finishingReads")
@@ -16,7 +16,7 @@ export async function stillFinishing(scanId: string, now: Date): Promise<boolean
   if (error) throw new Error(`stillFinishing: ${error.message}`);
   const row = data?.[0];
   if (!row || stillReading({ finishingReads: row.finishing }, now) === null) return false;
-  return !(await isRemovedWith(dbAdmin(), row.domain));
+  return !(await isDomainRemoved(row.domain));
 }
 
 interface ScansQuery extends PromiseLike<{ data: { domain: string; finishing: StoredReport["finishingReads"] }[] | null; error: { message: string } | null }> {
