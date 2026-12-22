@@ -3,10 +3,11 @@
 import { z } from "zod";
 import { RESEARCH } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
+import { hostOf } from "@/lib/host";
 import { llm } from "@/lib/llm";
 import type { Locale } from "@/lib/locale/locales";
 import type { SerpOrganicRow } from "@/lib/vendors/dataforseo/types";
-import { bySite, hostOf } from "./source-tier";
+import { bySite } from "./source-tier";
 
 const SCHEMA = z.strictObject({ read: z.array(z.number().int()) });
 
