@@ -108,8 +108,8 @@ const nextConfig: NextConfig = {
   // hosted `/style.css` route runs them once, during `next build`.
   serverExternalPackages: ["@supabase/supabase-js", "@tailwindcss/postcss", "@tailwindcss/oxide", "lightningcss"],
   // Issue 1481: the deployment's derivation — a fingerprint of the files the
-  // re-score reads a scan with. The `scan/rescore` tick asks for a dry run
-  // and an apply by itself when it finds no run at this value. The facts
+  // re-score reads a scan with. The `scan/rescore` run after a deploy asks
+  // one guarded apply by itself when it finds none at this value. The facts
   // version keys the stored page facts it scores from (`fetch_facts`); the
   // text version keys the stored text the grounding reads (`fetch_text`). The planner re-commits each week once it moves;
   // the standard reads each waiting draft again.

@@ -1,6 +1,6 @@
 // The re-score follows every scoring deploy by itself. The deployment carries its derivation (`RK_DERIVATION`, `scripts/derivation.mjs`'s fingerprint of the code the re-score reads with),
-// and each `rescore_runs` row records the one it ran with, so the tick asks the next step itself at 0¢. One download per derivation:
-// no run at this derivation → the apply, guarded in memory; a finished run → settled; a held guard or a failed run → held, said on every tick.
+// and each `rescore_runs` row records the one it ran with, so the run after a deploy asks the next step itself at 0¢. One download per derivation:
+// no run at this derivation → the apply, guarded in memory; a finished run → settled; a held guard or a failed run → held, said on every run.
 // The guard (`RESCORE_GUARD`), before any write: no score moves past it, no scored scan loses its number, no new unreadable scans,
 // and no report with `rivalsLostFrom` measured rivals or more left with none.
 import { RESCORE_GUARD } from "@/lib/config/constants";

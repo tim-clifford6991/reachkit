@@ -22,8 +22,10 @@ worktree.
 
 **Deploys.** `rk-deployer` (`/root/ops/reachkit/bin/deployer.sh`) takes main's head to production
 once per UTC day when `main` moved since the last production deploy. There is no standing dev build and no dev check in front of production (owner 2026-11-25).
-Once production is Ready it `PUT`s `https://reachkit.app/api/jobs` to sync Inngest and runs
-`scripts/smoke.sh --free` against production (`state/prod-check.last`). A red check files or comments on one
+Once production is Ready it `PUT`s `https://reachkit.app/api/jobs` to sync Inngest, starts `scan/rescore` with
+`{"kind":"rescore","sha":"<shipped sha>"}` on the box's trigger (§4; retried for a minute, and a check that would pass
+is red at `rescore` without a 202), and runs `scripts/smoke.sh --free` against production (`state/prod-check.last`).
+`redeploy.sh` syncs and starts it the same way. A red check files or comments on one
 `[deploy] production check red` issue. The box's changes to these scripts are the patches in
 `docs/ops/` (with dry cases `deployer-dry.sh` and `redeploy-dry.sh`); to recreate a script, apply them
 in date order.
@@ -204,16 +206,16 @@ not in it is unreachable over HTTP. `src/jobs/client.ts` is the only file that n
 | `draft/generate` | cron `3 * * * *` | next opportunity → pipeline → `in_review`, veto clock starts, daily mail. The tick is hourly; a site's page for a date is written in the hour whose start plus its veto window is at, or less than an hour before, that date's publish time in the site's zone (#1337). The tick sends each due site as `draft/generate/subject`, keyed `draft:{site}:{date}` (a day asked again while its research is queued adds `:pending:{hour}`), to its own run (`draft-generate-subject`): one per site, five at once, ten starts a minute; steps `notice`, `select`, `write`, `review`. A day owed with nothing recorded in `draft_days` is sent on the next tick while its window is open | ● |
 | `publish/execute` | event `publish/execute` | state machine → destination | ● |
 | `publish/retry` | cron `0 * * * *` | claims failed pages whose retry moment has come round, then runs the live check of every page published at least 24 hours ago with none recorded; under the switch a due check waits for the first tick after the release | ● |
-| `weekly/refresh` | cron `41 * * * *` | weekly scan per active site, gated on that site's local Monday. The tick's step is `due`; each due site is sent as `weekly/refresh/subject`, keyed `weekly:{site}:{week}:{hour}` (the tick's UTC hour, so a released week is taken again on the next tick), to its own run; an hour with no site due enters no step, (`weekly-refresh-subject`, bounded as the draft one), whose steps include up to three `late-answers-…` (free reads of queued answers, #1160), `search-…` and, last, `mail-owed-…`. The same tick sends each measured week with no Monday mail as its own run, keyed `monday-mail:{scan}:{hour}`, step `tell-…`; an `ops_events` row of kind `monday_mail`, code the scan id, reads `owed`, `asked` or why it was not sent | (stopped inside the run, not by the runner) |
+| `weekly/refresh` | cron `41 * * * *` | weekly scan per active site, gated on that site's local Monday. The tick's step is `due`; each due site is sent as `weekly/refresh/subject`, keyed `weekly:{site}:{week}:{hour}` (the tick's UTC hour, so a released week is taken again on the next tick), to its own run; an hour with no site due enters no step, (`weekly-refresh-subject`, bounded as the draft one), whose steps include up to three `late-answers-…` (free reads of queued answers, #1160), `search-…` and, last, `mail-owed-…`. The same tick sends each measured week with no Monday mail as its own run, keyed `monday-mail:{scan}:{hour}`, step `tell-…`; its `monday_mail` row in `ops_events` says where it stands | (stopped inside the run, not by the runner) |
 | `lead/nurture` | cron `26 * * * *` | retries the free first pages still owed, then advances sequences over `next_touch_at` | |
 | `account/maintenance` | cron `*/15 * * * *` | what falls due at any minute: sign-in chase, payment with no account, hosting-end notice, purge, setup reminder, stuck free scan, cancellation mail, owed mails, destination health, and a cached report at its age or price boundary. Step `due` asks for all of them; each with something due then runs in its own step (`purge`, `owed-mails`, …), retried alone. One step of the job at a time, across ticks | |
 | `account/daily` | cron `10 0 * * *` | what falls due once a day, each in its own step, retried alone: `vendor-days`, `hashes`, `job-days`, `page-html` (up to 96 batches, §8), then from 07:10 UTC `win-back` and `owner-digest`. The run waits between the two groups, so its `job_runs` row is written after 07:10 | |
-| `scan/rescore` | cron `7 * * * *` (hourly) | answers the oldest `rescore_runs` request: every stored scan and rival set scored again, dry or applied (issue 1433, "Re-scoring every stored scan" below). Steps: `claim`, then `answer-<id>`; `skipped` / `no-subject`, with no step entered, when a read-only check finds nothing asked or due | |
+| `scan/rescore` | event `scan/rescore` | sent by the deployer once a production build is live, or by hand ("Re-scoring every stored scan" below): re-commits each paying site's week once per planner deploy, then answers the oldest `rescore_runs` request: every stored scan and rival set scored again, dry or applied (issue 1433, "Re-scoring every stored scan" below). Steps: `claim`, then `answer-<id>`; `skipped` / `no-subject`, with no step entered, when a read-only check finds nothing asked or due | |
 | `scan/finish-reads` | event `scan/finish-reads` | sent by a free pass that stored a report with searches it chose and did not read (issue 1440): reads only those, once, inside the free cap the pass already spent from, and rewrites the report through `rescore_scan`. Step: `finish`; `degraded` where a search failed again, `skipped` / `no-subject` where the report has nothing left to finish. Log line `finish_reads` | ● |
 | `lead/first-page` | event `lead/first-page` | sent by `captureLead` after the insert: writes and mails that lead's free page in step `deliver`; `degraded` where nothing arrived yet, and the `lead/nurture` tick retries it. Five at once, ten starts a minute | ● |
 
-Four ids are sendable events (`src/jobs/types.ts`, `JobEvent`):
-`publish/execute`, `lead/nurture`, `scan/finish-reads`, `lead/first-page`. The other clock-triggered jobs have no event;
+Five ids are sendable events (`src/jobs/types.ts`, `JobEvent`):
+`publish/execute`, `lead/nurture`, `scan/rescore`, `scan/finish-reads`, `lead/first-page`. The other clock-triggered jobs have no event;
 two of them send `…/subject` events to their own per-site runs, so twelve functions are synced.
 Every mail carries `Idempotency-Key: {kind}:{digest of the mail}:{UTC day}`, so a retried send,
 or the same ops alert from a later tick that day, is one mail.
@@ -228,7 +230,7 @@ events: `weekly/refresh/subject` with `first: true` when a setup completes (`src
 
 #### The box's trigger: adding or forgetting a test site, its re-run and test write, and clearing a report
 
-`POST /api/ops/trigger` (`src/lib/ops/trigger.ts`) sends only the two test-site events below, only
+`POST /api/ops/trigger` (`src/lib/ops/trigger.ts`) sends `scan/rescore` ("Re-scoring every stored scan" below) and the two test-site events below, these only
 for the one `sites` row whose domain is the body's `"domain"` and whose `is_test` is true, and
 builds the payload and key itself. A test site is a `sites` row with `is_test` true, set only by the
 service role (never a customer). The body is `{"kind":"rerun","domain":"<domain>"}`, optionally with `"early":true`
@@ -237,8 +239,7 @@ today+7; else the earliest open planned date from tomorrow, else tomorrow). Refu
 before any claim: no or wrong secret 401 (unset secret: every call), any other body 400,
 `KILL_SWITCH` 423, 07:30–08:30 UTC (`BOX_TRIGGER_QUIET`) 409 `quiet_window`, no test site with that domain 409 `not_a_test_site`, over the
 day's cap 429 `{kind, count, cap}`. The caps a UTC day per test site are `BOX_TRIGGER_CAP` (`src/lib/config/constants/costs.ts`), counted only from
-`ops_events` rows of kind `box_trigger` (code `rerun:<weekStart>:<n>` or `test:<publishDate>:<n>`,
-read `{key}`), each claimed before its send through `box_trigger_claim`, which counts the day's claims and inserts under one lock; `<n>` is one more than any
+its `box_trigger` rows in `ops_events`, each claimed before its send through `box_trigger_claim`, which counts the day's claims and inserts under one lock; `<n>` is one more than any
 key already stored for that week or date. A conflicting claim answers 409 `retry`, a claim that
 cannot be written 503 (so the route refuses every call until migration `20261127120000_jobs_box_trigger_claims`
 is applied), and a send that throws 502 (the claim still counts). Accepted is 202 with the key. Every
@@ -255,8 +256,8 @@ curl -sS -X POST https://reachkit.app/api/ops/trigger \
 `gallery` (`src/lib/scan/report-cache.ts`), and every writer in the app clears them. An edit made outside the app (a
 takedown row in `domain_blocks`, the undo below, or a data migration or backfill that rewrites `report`) is cleared with
 `{"kind":"revalidate","domains":["<domain>", …]}` (1 to 50 domains). It is authenticated like the others and answered
-before the switch and the window, has no cap, sends nothing and spends nothing: one `ops_events` row of kind `box_trigger`
-(no site, code `revalidate:<n>`, read `{domains}`), then 200 `{kind, code, domains}`. A domain that does not parse, or 51,
+before the switch and the window, has no cap, sends nothing and spends nothing: one `box_trigger` row
+in `ops_events` with no site, then 200 `{kind, code, domains}`. A domain that does not parse, or 51,
 answers 400.
 
 ```bash
@@ -303,7 +304,7 @@ steps 2–3.
 
 Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reachkit` app:
 
-- **A cron job** (`draft/generate`, `publish/retry`, `weekly/refresh`, `account/maintenance`, `account/daily`, `scan/rescore`):
+- **A cron job** (`draft/generate`, `publish/retry`, `weekly/refresh`, `account/maintenance`, `account/daily`):
   find the function and use *Invoke*. A tick takes no data. Each of these is due-gated, so an
   out-of-hours invocation is expected to return `skipped` with reason `not-due` or `no-subject` —
   that is the job working, not failing.
@@ -332,7 +333,7 @@ Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reach
   `publication_weeks` are written again. **All test sites share one day**: their
   spend summed is held to `CAPS.TEST_DAY_C` 1,000¢: a run starts only while its whole budget (`RUN_MAX_C`: 59¢ a re-run, 300¢
   a first pass, 250¢ a test write) fits that day, and fits the product's ceiling with one `DRAFT_C` page to spare, so a scheduled morning page is still written; a day at either, or one that cannot be read, is refused `spend_ceiling` before spend. Each re-run writes one
-  `ops_events` row of kind `weekly_rerun`, code its key, read `{weekStart, scanId, cents, outcome}`.
+  `weekly_rerun` row in `ops_events`.
   Add `early: true` with next Monday's `weekStart` to re-run an early pass.
 - **A test site's page for a date, written now** (temporary). The owner sends `draft/generate/subject`
   with `{siteId, publishDate: <the site-local date, YYYY-MM-DD>, hour: <now, ISO>, test: true,
@@ -344,8 +345,7 @@ Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reach
   `needs_attention` when the rules stop it) and then `skipped` by `draft/test`, so it never
   publishes, mails or starts a veto clock, and the date's 08:03 write still happens. Read it with
   `select title, body_md, meta, transitions from drafts where site_id = '<siteId>' and meta->>'test' = 'true' order by created_at desc`.
-  Each run writes one `ops_events` row of kind `draft_test`, code the date, read
-  `{key, publishDate, outcome, draftId, cents}`.
+  Each run writes one `draft_test` row in `ops_events`.
 
 ### Reading what a job did
 
@@ -373,6 +373,11 @@ service-account key whose `private_key` loads; none usable stores `bad_credentia
 `search_engine_unread` and `search_engine_read` carry the last refused call's `step` (`token`, `verify`, `add`, `sitemap`,
 `analytics`, `inspect`), `status` and `googleReason`: `SERVICE_DISABLED` the API is off in the key's Cloud project,
 `PERMISSION_DENIED` the account does not own the property, `RESOURCE_EXHAUSTED` quota, `invalid_grant`/`invalid_client` a bad key.
+
+**`ops_events`** keeps what the runtime log loses, and the once-only claims. Its kinds, and what `code` and `read` hold
+for each, are listed once, in `OpsEvents` (`src/lib/ops/events.ts`), the only code that reads or writes the table; the
+purge deletes a site's rows by `site_id`. Read one kind with
+`select at, site_id, code, read from ops_events where kind = '<kind>' order by id desc limit 50`.
 
 ### Is it firing?
 
@@ -403,8 +408,7 @@ publish (`no-draft-at-publish`, `autopilot-stalled`, a `publish/*` job failing o
 sign-in path that is down (`boot-refused`, a job whose claim found the database down, a sign-in link
 not sent, once a day per cause), and a refused spend (`reached`, `site-reached`,
 `kill-switch-engaged`, `ledger-unreadable`). A row that cannot be written is mailed at once instead.
-`mail-unsent` names a mail that stopped: its tries are the `ops_events` rows of kind `mail_try` (`read` the mail, `code` the
-reason). Delete them to have it tried again; `mail_owed` holds a mail with no tick of its own, still waiting for this one.
+`mail-unsent` names a mail that stopped: its tries are its `mail_try` rows in `ops_events`. Delete them to have it tried again; `mail_owed` holds a mail with no tick of its own, still waiting for this one.
 
 **The stale-job alert.** After recording its own run, each invocation reads the other rows. A
 scheduled job whose `last_run_at` is more than **twice its interval** ago is mailed at once when it
@@ -684,8 +688,8 @@ the summary's `read ≈ N MB (facts refresh ≈ M MB)` line says how much it rea
 was pages read for their facts. `fetch_facts` is a cache: a row is never trusted at another version,
 except for a read whose html was pruned after 30 days (§8), which keeps the facts it had and is scored
 from those, never counted as unreadable (owner ruling 50, 2026-11-20); `fetch_text` keeps such a read's
-text the same way. Old public reports keep working and stop following extractor changes. The account purge deletes a scan's facts by `scan_id` before its `fetches` rows (no cascade, ADR-051), and dropping every row costs one refresh. Production's tick,
-every hour, finds no run at the deployed derivation and asks one apply itself
+text the same way. Old public reports keep working and stop following extractor changes. The account purge deletes a scan's facts by `scan_id` before its `fetches` rows (no cascade, ADR-051), and dropping every row costs one refresh. The run the
+deployer starts finds no run at the deployed derivation and asks one apply itself
 (`auto = true`; `docs/SPEC.md` §2 Re-score follows each scoring deploy). That run scores every stored
 scan in memory and decides the guard before it writes anything (`RESCORE_GUARD` in
 `src/lib/config/constants.ts`: no score moves more than 15 points, no scored scan loses its
@@ -694,7 +698,7 @@ nothing. Where the guard passes, it writes, and `rescore_scan` raises on a chang
 land, so no check run follows. Only when a scan was written by someone else between the read and
 the write does the run read the stored scans again. Any finished run settles the derivation: one
 `rescore_runs` row per scoring deploy. A deploy whose fingerprint did not change asks nothing.
-Dev's ticks never ask: it reads the same database with newer code.
+Dev's runs never ask: it reads the same database with newer code.
 
 Where it stands at the deployed derivation:
 
@@ -706,7 +710,7 @@ from rescore_runs order by requested_at desc limit 6;
 
 **A held run.** `held` says why the guard stopped the apply before it wrote anything, or that a
 scan written after the read still moves; `error` says a run failed. Nothing more is asked at that
-derivation, and every tick records `scan/rescore` as `degraded` at `rescore-held` in `job_runs`
+derivation, and every run records `scan/rescore` as `degraded` at `rescore-held` in `job_runs`
 until it moves on. Each public report in `stale_scans` says when it was read and that the reading
 has changed since. Read the summary (step 2 below). If the moves are the change you meant, ask the
 apply by hand (step 3). A person's apply is not guarded, and it settles the derivation. If they
@@ -715,8 +719,17 @@ are not, the fix is a code change, and its deploy is a new derivation that start
 To ask by hand, as before:
 
 1. **Ask for a dry run** through the Supabase connector:
-   `insert into rescore_runs (mode) values ('dry') returning id;`. The job ticks every hour,
-   claims the oldest request not yet started, and answers it on the same row.
+   `insert into rescore_runs (mode) values ('dry') returning id;`. Then start the job, which claims
+   the oldest request not yet started and answers it on the same row:
+
+   ```bash
+   curl -sS -X POST https://reachkit.app/api/ops/trigger \
+     -H "Authorization: Bearer $(cat /root/ops/reachkit/secrets/box-trigger.secret)" \
+     -H 'content-type: application/json' -d '{"kind":"rescore"}'
+   ```
+
+   It is answered before the switch and the window, has no cap and spends nothing: 202, or 409 `not_serving` where a
+   `sha` is given and another build answers.
 2. **Read the summary**: `select finished_at, rescored_by, scans_read, scans_changed, sites_moved,
    held, error, summary from rescore_runs where id = '<id>';`. `finished_at` is null while it runs.
    `rescored_by` is the deployed commit. `summary` is a markdown table with one row per scan:
@@ -726,7 +739,7 @@ To ask by hand, as before:
    a moved rival set and a rewritten name. If `error` is set, the run failed. Read the
    message and ask again.
 3. **Ask for the apply**: `insert into rescore_runs (mode) values ('apply') returning id;`, then
-   read it the same way. Each scan that moves is written by `rescore_scan`. The function rewrites
+   start the job and read it the same way. Each scan that moves is written by `rescore_scan`. The function rewrites
    only the members that moved. It keeps the original report under `report.previous` and the
    original `score`, `status` and `drivers` under `report.previousColumns`, and stamps
    `rescoredAt` and `rescoredBy`. It is guarded by the report's checksum as the job read it:
