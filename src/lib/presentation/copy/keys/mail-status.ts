@@ -31,7 +31,7 @@ export const MAIL_STATUS_COPY = Object.freeze({
   "mail.founder.byline": "{name} · Founder, ReachKit",
   "mail.founder.sender": "Tim at ReachKit",
   "mail.founder.nurture3": "I read every reply myself. Ask me anything about your report.",
-  "mail.founder.checkout": "Something stopped you? Reply to this mail. I read every reply myself.",
+  "mail.founder.checkout": "Something stopped you? Reply to this mail, and I read it myself.",
   "mail.founder.deadline.open": "I do every founder bonus myself. That is why it stops at {places}.",
   "mail.founder.deadline.open.full": "Questions before you start? Reply, and it reaches me.",
   "mail.founder.paid.place": "Your setup call is with me. Reply with two times that suit you.",

@@ -220,13 +220,13 @@ export const OFFER_COPY = Object.freeze({
   // A Checkout from the lead's report was opened or expired and not paid; it names the domain, never who opened it.
   "mail.nurture.reason.checkout.title": "Checkout Wasn’t Finished",
   "mail.nurture.reason.checkout.line": "Checkout for {domain} was opened and not paid. Nothing was charged.",
-  "mail.nurture.reason.checkout.page": "Your free page for “{search}” is written. Start, and we put it live, with up to {weekPages} new pages a week after it.",
-  "mail.nurture.reason.checkout.reply": "Something stopped you? Reply to this mail. We read every reply ourselves.",
+  "mail.nurture.reason.checkout.page": "Your free page for “{search}” is written. Start, and we put it live, plus up to {weekPages} new pages a week.",
+  "mail.nurture.reason.checkout.reply": "Something stopped you? Reply to this mail, and we read it ourselves.",
   "mail.nurture.subject.checkout": "{domain}: checkout not finished",
   "mail.nurture.subject.checkout.last": "Last note: {domain} checkout not finished",
-  "mail.nurture.preheader.checkout": "Nothing was charged. Questions? Reply and we answer ourselves.",
+  "mail.nurture.preheader.checkout": "Nothing was charged. Reply with any question, and we answer it ourselves.",
   // The last note goes from the founder, so it says "I".
-  "mail.nurture.preheader.checkout.last": "Nothing was charged. Questions? Reply and I answer myself.",
+  "mail.nurture.preheader.checkout.last": "Nothing was charged. Reply with any question, and I answer it myself.",
   "mail.nurture.heading.1": "Your Other Missing Pages",
   "mail.nurture.heading.2": "Who AI Mentions Instead of You",
   "mail.nurture.heading.3": "Last Note: Pages Done for You",
