@@ -224,7 +224,7 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   /** `{ titles: { i, angles }[] }` over a committed week's untitled new pages, at most `PLAN_DEPTH` (10): ~60 an
    *  angle, two each, ~1,300 at 10. About 3¢ reserved at the Sonnet price, under `CAPS.WEEK_C`. */
   "topic-title": 2048,
-  /** `{ problems: string[], solutions: string[] }`, at most
+  /** `{ problems: string[], decisions: string[] }`, at most
    *  `BUYER_SEARCHES.max` searches of under ten words: ~15 each. */
   "topic-buyer-searches": 700,
   /** `{ typed: number[] }` over at most `BUYER_SEARCHES.maxChecked`
