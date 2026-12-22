@@ -17,7 +17,7 @@
 import "../env";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { topicOf } from "../../../src/lib/db/topics";
+import { topicOf } from "../../db/topics";
 import { NOT_JUDGEABLE_CAUSES } from "../../../src/lib/opportunities/verdicts/types";
 import {
   psql,

@@ -26,7 +26,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { GENERATED_DB_TYPES } from "../../scripts/lib/budgets.mjs";
-import { topicOf } from "../../src/lib/db/topics";
+import { topicOf } from "./topics";
 import {
   psql,
   psqlRows,

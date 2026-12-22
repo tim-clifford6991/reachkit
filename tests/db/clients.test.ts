@@ -172,18 +172,18 @@ describe('BP-002 public interface — "export type { Database } from \'./types.g
     expect(normalize(fresh)).toEqual(normalize(checkedInBody()));
   });
 
-  it("the drop removes only what no code reads: the mention tables, four lead and draft columns and the reminder index", () => {
+  it("the drop removes only what no code reads: the mention tables, the retired lead, draft and account columns and the reminder index", () => {
     const gone = psqlRows(
       "select table_name || '.' || column_name from information_schema.columns where table_schema = 'public' and " +
-        "(table_name in ('llm_mentions', 'llm_mention_reads') or (table_name, column_name) in (('drafts', 'veto_reminded_at'), ('leads', 'draft_sent_at'), ('leads', 'first_page_title'), ('leads', 'first_page_markdown')));"
+        "(table_name in ('llm_mentions', 'llm_mention_reads') or (table_name, column_name) in (('drafts', 'veto_reminded_at'), ('drafts', 'opened_at'), ('users', 'payment_failed_mailed_at'), ('users', 'inactivity_nudged_at'), ('leads', 'draft_sent_at'), ('leads', 'first_page_title'), ('leads', 'first_page_markdown')));"
     );
     expect(gone).toEqual([]);
     expect(psqlRows("select 1 from pg_indexes where schemaname = 'public' and indexname = 'idx_drafts_veto_reminder_due';")).toEqual([]);
     const kept = psqlRows(
       "select table_name || '.' || column_name from information_schema.columns where table_schema = 'public' and " +
-        "(table_name, column_name) in (('drafts', 'opened_at'), ('drafts', 'veto_deadline'), ('leads', 'first_page_state'), ('leads', 'scan_id')) order by 1;"
+        "(table_name, column_name) in (('drafts', 'veto_deadline'), ('leads', 'first_page_state'), ('leads', 'scan_id'), ('scans', 'listing_category'), ('users', 'cancellation_mailed_at')) order by 1;"
     );
-    expect(kept.map((row) => row[0])).toEqual(["drafts.opened_at", "drafts.veto_deadline", "leads.first_page_state", "leads.scan_id"]);
+    expect(kept.map((row) => row[0])).toEqual(["drafts.veto_deadline", "leads.first_page_state", "leads.scan_id", "scans.listing_category", "users.cancellation_mailed_at"]);
   });
 
   it("watch it fail first: a column added without regenerating types is caught", () => {
