@@ -16,7 +16,7 @@ unless it is the kill switch below.
 | **Stripe, live mode** | The checkout, the payment, the subscription and each webhook delivery with its response code | Stripe → Developers → Events, and Webhooks → the `reachkit.app/api/stripe/webhook` endpoint → deliveries |
 
 Before the walk starts, check `job_runs` (RUNBOOK §4 *Is it firing?*). Every cron job should be
-inside its interval: 15 min for `account/maintenance`, 60 min for the rest. If every row is old, the
+inside its interval: 15 min for `account/maintenance`, 24 h for `account/daily`, 60 min for the rest. If every row is old, the
 walk will stall after setup. Do not start it.
 
 ```sql
