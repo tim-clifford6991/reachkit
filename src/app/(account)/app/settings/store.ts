@@ -289,22 +289,11 @@ async function concludedFor(siteId: string): Promise<SettingsFacts["concluded"]>
   }
 }
 
-/** The Market card's two facts by Overview's window and rules, without the rest of Overview's reads: the tracked rivals far in the standing report, and the month's measured week. */
+/** The Market card's two facts from the report Overview stands on, without the rest of Overview's reads: the tracked rivals far in the standing report, and the month's measured week. */
 export async function readMarketWeek(site: { siteId: string; timeZone: string }): Promise<{ leaders: readonly string[]; monthWeek: string | null }> {
-  const [{ readWeekScans, weekStartFor, windowWeeks }, { trackedRivals }] = await Promise.all([import("@/lib/scan/weekly"), import("@/lib/market/rivals/tracked")]);
-  const weeks = windowWeeks(clock(), site.timeZone);
-  const [scans, tracked] = await Promise.all([readWeekScans({ siteId: site.siteId, weekStarts: weeks }), trackedRivals(site.siteId)]);
-  const measured = weeks.filter((week) => scans.get(week)?.report != null);
-  // The deep pass stands only before any weekly report, and only where it precedes the first weekly row.
-  const firstScanned = weeks.find((week) => scans.has(week));
-  const deep = measured.length > 0 ? undefined : await import("@/lib/scan/deep/report").then((m) => m.readDeepReport(site.siteId));
-  const latest =
-    measured.length > 0
-      ? (scans.get(measured.at(-1) as string)?.report ?? null)
-      : deep !== undefined && (firstScanned === undefined || weekStartFor({ at: deep.on, zone: site.timeZone }) < firstScanned)
-        ? deep.report
-        : null;
-  const sizes = latest === null || latest.rivalSizes.kind === "unmeasured" ? [] : latest.rivalSizes.value;
+  const [{ standingReport }, { trackedRivals }] = await Promise.all([import("@/lib/scan/deep/report"), import("@/lib/market/rivals/tracked")]);
+  const [{ measured, report }, tracked] = await Promise.all([standingReport(site), trackedRivals(site.siteId)]);
+  const sizes = report === null || report.rivalSizes.kind === "unmeasured" ? [] : report.rivalSizes.value;
   const leaders = (tracked ?? []).filter((domain) => {
     const size = sizes.find((entry) => entry.domain === domain);
     return size !== undefined && swapOffer(size).offered;

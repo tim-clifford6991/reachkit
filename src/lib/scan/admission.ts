@@ -382,15 +382,16 @@ export async function admitFreeScan(a: {
   return finish(result, step, a.network, a.domain);
 }
 
-/** A correction's share of the visitor's free bounds: it re-measures a stored report, so only the network's own three apply. Fails closed. */
-export async function networkAdmits(network: NetworkKey): Promise<boolean> {
+/** A correction's or retry's share of the visitor's free bounds: it re-measures a stored report, so only the network's own three apply. Fails closed. */
+export async function networkAdmits(network: NetworkKey): Promise<Admission> {
   const client = dbAdmin();
   try {
-    if ((await checkInFlight(client, network, null)) !== null) return false;
+    const inFlight = await checkInFlight(client, network, null);
+    if (inFlight !== null) return inFlight;
     const allowances = await readAllowances("free_scan", { network });
-    return (refusalAt(allowances, "hourly") ?? refusalAt(allowances, "network_daily")) === null;
+    return refusalAt(allowances, "hourly") ?? refusalAt(allowances, "network_daily") ?? { admit: true };
   } catch {
-    return false;
+    return { refuse: "unreadable" };
   }
 }
 
