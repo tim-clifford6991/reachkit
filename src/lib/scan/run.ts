@@ -44,7 +44,7 @@ export interface RunScanArgs {
   /** A market correction re-measures inside the scan it corrects: same
    *  spend ceiling, no second allowance consumed. */
   correctionOf?: string;
-  /** The report this pass re-measures one part of, and which part. It spends no second allowance: the retried row's `cost_cents` becomes
+  /** The report this pass re-measures one part of, and which part. The retried row's `cost_cents` becomes
    *  `priorCents`, so the 12¢ free cap covers every retry. It changes no question: the market is read back (`resumeMarket`). */
   retryOf?: { scanId: string; part: RetryPart };
   /** The category the founder confirmed (`sites.category`, or a correction's): the market's seed ahead of the inferred one, its words joining
@@ -356,14 +356,14 @@ function logPass(fields: {
 
 // ── The retry and correction seams ───────────────────────────────────────
 // Registered at module load, so a route's "scanning unavailable" means no pipeline is reachable. Each claims its row before answering,
-// since the report opens its stream on it, and starts the pass without awaiting. A correction claims under the visitor's network so it counts as a scan;
-// its `loadAsyncAiOverview: false` travels as `correctionOf`. A retry spends no second allowance: `priorCents` shares the 12¢ purse.
+// since the report opens its stream on it, and starts the pass without awaiting. Both claim under the visitor's network, so each counts as a scan and
+// loses to a running one. A correction's `loadAsyncAiOverview: false` travels as `correctionOf`; a retry's `priorCents` shares the 12¢ purse.
 registerRetryRunner(async (a) => {
   const parsed = parseDomain(a.domain);
   if (!parsed.ok) throw new Error(`retry: ${parsed.problem}`);
   const scanId = crypto.randomUUID();
-  const { claimed } = await claimPassRow({ scanId, domain: parsed.domain, tier: a.tier });
-  if (!claimed) throw new Error(`retry: the scan row ${scanId} already exists`);
+  const { claimed } = await claimPassRow({ scanId, domain: parsed.domain, tier: a.tier, network: a.network });
+  if (!claimed) return null;
   return {
     scanId,
     finished: runScan({

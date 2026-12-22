@@ -199,9 +199,9 @@ export const REPORT_COPY = Object.freeze({
 
      None of them borrows the correction's lines: a correction is a market
      the reader gave us and spends one of two attempts, and a retry is one
-     part of a measurement we did not finish and spends only money the
-     report's own 12¢ still holds. Saying so in the same words would tell a
-     reader they had used something they had not.
+     part of a measurement we did not finish and uses up no attempt.
+     Saying so in the same words would tell a reader they had used something
+     they had not.
 
      Drafted in this registry's voice under the 2026-09-16 ruling (#759);
      the owner corrects the wording. */

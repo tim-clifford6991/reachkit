@@ -189,7 +189,7 @@ export function memoryBillingStore(state: MemoryBilling): BillingStore {
     async writeSubscriptionFacts(userId, facts: SubscriptionFacts) {
       if (state.failWrite) return { ok: false };
       const patch: Partial<Writable<BillingRow>> = {
-        stripe_subscription_id: facts.stripe_subscription_id,
+        ...(facts.stripe_subscription_id === null ? {} : { stripe_subscription_id: facts.stripe_subscription_id }),
         ...(facts.paid_through === null ? {} : { paid_through: facts.paid_through.toISOString() }),
         plan_status: facts.plan_status,
       };

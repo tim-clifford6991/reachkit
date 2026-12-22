@@ -112,13 +112,11 @@ export const DRAFT_COPY = Object.freeze({
   // where a new page says too little of that — the one line that asks the
   // founder for the missing fact. Drafted under issue 759's ruling; the
   // owner corrects the wording.
-  "draft.adds.title": "What This Page Adds",
   "draft.adds.lead": "What it says that the pages ranking today don’t.",
   "draft.adds.none": "Nothing yet. All of it is already on your site or in Google’s top results.",
   "draft.adds.business": "About your business",
   "draft.adds.ask": "We set this page aside. It added too little that’s new, so the next topic took its place.",
   // Links on this page (SPEC §7, 2026-10-10, issue 1391).
-  "draft.links.title": "Links on This Page",
   "draft.links.lead": "Links to your service pages and to your other live pages.",
   "draft.links.site": "Your site",
   "draft.links.articles": "Your pages",
@@ -201,11 +199,8 @@ export const DRAFT_COPY = Object.freeze({
   // The rail's go-live line: an absolute time in the site's zone, and no clock.
   "draft.decide.goes-live": "Goes live",
 
-  // SPEC §7 (2026-10-10, issue 1394): the Checks list. The headline is the
-  // glance; the closed note under it holds every hard rule in plain words,
-  // in three groups. Every number is a slot: the total is the length of
-  // the rule list.
-  "draft.checks.headline": "Checks: {passed} of {total} passed",
+  // SPEC §7 (2026-10-10, issue 1394): the Checks list, every hard rule
+  // in plain words, in three groups. Every number is a slot.
   "draft.checks.count.fixed": "{n} fixed automatically",
   "draft.checks.status.skipped": "Not needed for this page",
   "draft.checks.status.failed": "Not passed",

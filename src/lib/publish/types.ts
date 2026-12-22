@@ -22,7 +22,7 @@ export type State =
 /** Who moved a page; a transition is never anonymous, and some edges are open to the customer only. */
 export type Actor =
   | { kind: "customer"; userId: string }
-  | { kind: "system"; job: "draft/generate" | "draft/links" | "draft/test" | "publish/execute" | "publish/retry" | "publish/verify" | "content/recheck" | "weekly/refresh" | "weekly/facts" };
+  | { kind: "system"; job: "draft/generate" | "draft/links" | "draft/test" | "publish/execute" | "publish/retry" | "content/recheck" | "weekly/refresh" | "weekly/facts" };
 
 /** One entry of `drafts.transitions`, append-only: one per move, never rewritten, rendered by no surface. */
 export interface TransitionRecord {

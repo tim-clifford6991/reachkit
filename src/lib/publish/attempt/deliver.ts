@@ -1,8 +1,7 @@
 // BUILD §9 — the approve-and-deliver edge (BP-015): what the engine calls for `publish/execute`. Orchestration only;
 // the guards are `machine/`'s, the claim and delivery `./index.ts`'s, the retry policy `./retry.ts`'s.
 // Three outcomes, so a page never rests somewhere none describes:
-//   · `delivered` — `verifyDue` says whether an address came back for the +24h check; the engine enqueues it, since
-//     `src/lib/**` may not import `src/jobs/**` (ARCHITECTURE rule 2).
+//   · `delivered` — the page is out, and its row carries the moment its live check is due.
 //   · `held` — §9's holds move no page; it resumes in the order it was held.
 //   · `failed` — the retry policy is applied in this same invocation, so no page rests in `failed` unattended.
 // The kind is read from the row, never the payload: the claim re-reads the site's live destination at the attempt.
@@ -18,7 +17,7 @@ import type { HeldBy } from "./claim";
 import { scheduleRetry, type RetryDecision } from "./retry";
 
 export type ApprovedDelivery =
-  | { kind: "delivered"; publicationId: string; verifyDue: boolean; alreadyPublished: boolean }
+  | { kind: "delivered"; publicationId: string; alreadyPublished: boolean }
   | { kind: "held"; heldBy: HeldBy }
   | { kind: "taken" }
   | { kind: "failed"; reason: FailureReason; decision: RetryDecision };
@@ -78,8 +77,6 @@ export async function deliverApproved(a: {
     return {
       kind: "delivered",
       publicationId: result.publicationId,
-      // The address decides, as on the write that set `verify_due_at` (BP-049).
-      verifyDue: result.liveUrl !== undefined,
       alreadyPublished: result.alreadyPublished,
     };
   }
