@@ -5,6 +5,7 @@ import { REMEASURE } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { parseDomain } from "../domain";
 import { STAGES } from "../stages";
+import { finishScanLeftRunning } from "../stuck";
 import { DAY_MS } from "../weekly/week";
 
 const MS_PER_MINUTE = 60_000;
@@ -152,10 +153,7 @@ export async function startRemeasure(a: {
     const { sendAgain } = await import("@/jobs/weekly-refresh");
     await sendAgain({ scanId, siteId: a.siteId, domain: a.domain, ...(a.at === undefined ? {} : { at: a.at }) });
   } catch (error) {
-    await untyped()
-      .from<{ id: string }>("scans")
-      .update({ status: "failed", stopped_reason: "failed", finished_at: new Date().toISOString() })
-      .eq("id", scanId);
+    await finishScanLeftRunning(scanId).catch(() => undefined);
     await untyped().from<{ id: string }>("sites").update({ setup_stage: null }).eq("id", a.siteId);
     throw error;
   }

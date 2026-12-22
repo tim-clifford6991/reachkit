@@ -41,7 +41,7 @@ vi.mock("@/lib/db", () => ({
         limit: async () => ({ data: [scanRows.get(scanId) ?? { cost_cents: 0, site_id: null }], error: null }),
         update(values: Record<string, unknown>) {
           updates.push({ table, values });
-          return { eq: async () => ({ error: null }) };
+          return { eq: () => ({ eq: () => ({ select: async () => ({ data: [], error: null }) }) }) };
         },
       };
       return builder;
