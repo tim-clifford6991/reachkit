@@ -34,7 +34,7 @@ function formatReusedOn(iso: string): string {
   const at = new Date(iso);
   return Number.isNaN(at.getTime())
     ? iso
-    : writePageDate(at, null);
+    : writePageDate(at, "UTC");
 }
 
 /** The quote inside its quotation marks, the names its answer set in bold drawn bold. */

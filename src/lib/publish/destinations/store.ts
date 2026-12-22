@@ -61,6 +61,12 @@ export async function liveDestinations(siteId: string): Promise<DestinationRecor
   return error !== null || data === null ? [] : data;
 }
 
+/** Whether an address still has to be connected, so no page can be served at it: the one answer for the daily loop, the
+ *  app and the breakage mail. No host at all is not connected either. */
+export function addressWaiting(row: Pick<DestinationRecord, "hostname" | "hostname_state">): boolean {
+  return row.hostname === null || row.hostname_state !== "live";
+}
+
 /** Records a check. `health_changed_at` moves only on a change, since the breakage mail's 24 hours count from it;
  *  `last_checked_at` always moves. Reaching `ok` clears `broken_mail_sent_at`, so the next breakage mails again. */
 export async function writeHealth(a: {

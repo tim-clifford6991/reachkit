@@ -200,8 +200,8 @@ export interface SiteRuleInputs {
   doNotClaim: string[];
   /** The rival domains and names recorded for the site. */
   rivals: string[];
-  /** `sites.timezone`, the zone a page's Sources list writes its read dates in. Absent reads as UTC. */
-  timeZone?: string | null;
+  /** `sites.timezone`, the zone a page's Sources list writes its read dates in. Absent where a replay has no site. */
+  timeZone?: string;
   /** A site with no page past the refresh floor: its pages are short by nature, so the Checks list draws no `HIDDEN_RULES` row. */
   young?: true;
 }

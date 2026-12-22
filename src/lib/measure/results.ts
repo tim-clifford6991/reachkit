@@ -294,7 +294,7 @@ export function tilesOf(a: {
   const checked = passes.filter((pass) => pass.healthy).at(-1);
   const first = checked === undefined ? null : pagesOnPageOne(checked, a.pages.filter((page) => standingAt(page, a.now)));
   // A pass stores its reading on the UTC week closed before it ran, which east of UTC is a week earlier than its own Monday's.
-  const closedBefore = (at: number): string => addDays(mondayOf(localDay(at, null)), -7);
+  const closedBefore = (at: number): string => addDays(mondayOf(localDay(at, "UTC")), -7);
   const shownAt = (week: string): number | null => {
     const rows = v == null ? [] : v.shownByWeek.filter((row) => row.week === closedBefore(checkAt(week)));
     return rows.length === 0 ? null : rows.reduce((sum, row) => sum + row.shown, 0);
@@ -367,7 +367,7 @@ export function tilesOf(a: {
 /** The first Monday check on or after the property is old enough to be asked for impressions; `null` before the sitemap went in. */
 export function countsStartOf(gsc: GoogleConsole, newDays: number): string | null {
   if (gsc.sitemapAt === null) return null;
-  return mondayOf(addDays(localDay(Date.parse(gsc.sitemapAt), null), newDays + 6));
+  return mondayOf(addDays(localDay(Date.parse(gsc.sitemapAt), "UTC"), newDays + 6));
 }
 
 /** The pages live at the latest healthy pass that it read their own search's result page for. */

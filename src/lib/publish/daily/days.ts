@@ -9,6 +9,7 @@ import { AUTOPILOT_STALL } from "@/lib/config/constants";
 import { addDays, DAY_MS, localDay } from "@/lib/scan/weekly/week";
 import { nextPublishTimeAtOrAfter, publishDateAtOrAfter } from "../settings/clock";
 import { publishDb } from "../db";
+import { destinationWaitingToConnect } from "../destinations";
 import type { DailySite } from "./sites";
 
 const MS_PER_HOUR = 3_600_000;
@@ -78,8 +79,6 @@ export interface DraftDayStore {
   untoldBetween(from: string, to: string): Promise<readonly (DraftDay & { reason: string })[]>;
   /** Every draft dated `from`…`to`. */
   pagesBetween(from: string, to: string): Promise<readonly (DraftDay & DayPage)[]>;
-  /** Whether the destination is not connected yet (Overview's connect state). */
-  waitingForAddress?(siteId: string): Promise<boolean>;
   /** Of these sites, those whose setup completed at or after `since`; absent, none. */
   setUpSince?(siteIds: readonly string[], since: Date): Promise<readonly string[]>;
 }
@@ -126,7 +125,7 @@ export async function reopenDraftDay(siteId: string, publishDate: string): Promi
 export async function startDay(siteId: string, publishDate: string): Promise<string | null> {
   try {
     const store = draftDays();
-    const held = (await store.waitingForAddress?.(siteId)) === true && (await store.draftedBefore(siteId, publishDate));
+    const held = (await destinationWaitingToConnect(siteId)) && (await store.draftedBefore(siteId, publishDate));
     if (held) return WAITING_FOR_ADDRESS;
   } catch {
     warn("hold-read-failed");
@@ -396,17 +395,6 @@ function databaseDraftDayStore(): DraftDayStore {
       const { data, error } = await publishDb().from<{ domain: string }>("sites").select("domain").eq("id", siteId).limit(1);
       if (error !== null) throw new Error(error.message);
       return data?.[0]?.domain ?? null;
-    },
-    async waitingForAddress(siteId) {
-      const { data, error } = await publishDb()
-        .from<{ hostname: string | null; hostname_state: string | null }>("destinations")
-        .select("hostname, hostname_state")
-        .eq("site_id", siteId)
-        .is("deleted_at", null)
-        .limit(1);
-      if (error !== null) throw new Error(error.message);
-      const row = data?.[0];
-      return row !== undefined && row.hostname !== null && row.hostname_state !== "live";
     },
     async lastDeliveredAt(siteId) {
       const { data, error } = await publishDb()

@@ -4,6 +4,7 @@
 // The guard (`RESCORE_GUARD`), before any write: no score moves past it, no scored scan loses its number, no new unreadable scans,
 // and no report with `rivalsLostFrom` measured rivals or more left with none.
 import { RESCORE_GUARD } from "@/lib/config/constants";
+import { isProduction } from "@/lib/config/now";
 
 /** The deployed derivation; `null` where the build carried none (a test, a
  *  local run), which asks for nothing. */
@@ -22,7 +23,7 @@ export function deployedFactsVersion(): string | null {
 /** Only production's own tick asks: dev reads the same database (one
  *  Supabase project) with code that may be ahead of production's. */
 export function asksByItself(): boolean {
-  return process.env.VERCEL_ENV === "production" && deployedDerivation() !== null;
+  return isProduction() && deployedDerivation() !== null;
 }
 
 /** A `rescore_runs` row as the tick reads it. */

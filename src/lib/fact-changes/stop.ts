@@ -13,6 +13,7 @@ import { pageTitle } from "@/lib/presentation/page-title";
 import { vetoLinkPath } from "@/lib/publish/publishable/veto";
 import { isPublishingOn } from "@/lib/publish/switch";
 import type { Actor } from "@/lib/publish/types";
+import { siteZone } from "@/lib/scan/weekly/week";
 import { squash, type FactChange } from "./detect";
 import { setPages, storePages, type SetPage } from "./store";
 
@@ -115,7 +116,7 @@ async function setsOf(siteId: string, keys?: readonly string[]): Promise<FactSet
     const first = Math.min(...due.filter((at) => !Number.isNaN(at)));
     const pages = pagesOf(row.pages);
     const changed = pages.flatMap((page) => own.filter((version) => version.id === page.draftId && page.outcome === "corrected").map((version) => exampleOf(page, version, language)));
-    return { key: row.set_key, kind: row.kind, settings: row.source_url.startsWith("/"), source: row.source_url, now: row.now, old: (written.length > 0 ? written : old).join(", "), pages, versions: own, changed, at: Number.isFinite(first) ? new Date(first) : null, zone: site.data?.[0]?.timezone ?? "UTC", userId: site.data?.[0]?.user_id ?? null, scan: row.scan_id };
+    return { key: row.set_key, kind: row.kind, settings: row.source_url.startsWith("/"), source: row.source_url, now: row.now, old: (written.length > 0 ? written : old).join(", "), pages, versions: own, changed, at: Number.isFinite(first) ? new Date(first) : null, zone: siteZone(site.data?.[0]?.timezone), userId: site.data?.[0]?.user_id ?? null, scan: row.scan_id };
   });
 }
 

@@ -14,6 +14,7 @@ import { headingsOf } from "../rules/text";
 import type { HardRule, SiteRuleInputs } from "../rules/types";
 import type { SiteFacts } from "../store";
 import type { StoredReport } from "@/lib/scan/report";
+import { siteZone } from "@/lib/scan/weekly/week";
 import { localeTag } from "@/lib/locale/locales";
 import { PAGE_LOCALE } from "@/lib/publish/render/byline";
 import { voiceLength } from "../voice/register";
@@ -36,7 +37,7 @@ import type { FaqEntry } from "./write";
  *  off their own home page: what the site calls itself. */
 export function siteRulesOf(site: Pick<SiteFacts, "domain" | "doNotClaim" | "rivals" | "timeZone">, report: StoredReport, young = false): SiteRuleInputs {
   const businessName = report.market.kind === "unmeasured" ? null : (report.market.value.profile.brandTokens[0] ?? null);
-  return { businessName, domain: site.domain, doNotClaim: site.doNotClaim, rivals: site.rivals, timeZone: site.timeZone ?? null, ...(young ? { young } : {}) };
+  return { businessName, domain: site.domain, doNotClaim: site.doNotClaim, rivals: site.rivals, timeZone: site.timeZone, ...(young ? { young } : {}) };
 }
 
 /** What one page's checks read that its words do not change: its pack, its type and the customer's own sets. */
@@ -80,7 +81,7 @@ export function batteryBasis(a: {
   const names = [site.businessName ?? "", site.domain.split(".")[0] ?? "", ...site.rivals];
   const passages = [...pack.facts.map((fact) => fact.passage), ...packStatements(pack), ...(pack.fitFact === undefined ? [] : [pack.fitFact.passage])];
   const cited = pack.claims.map((claim) => ({ ...claim, readAt: new Date(claim.readAt) }));
-  const listAs = { language: pack.locale?.language ?? "en", tag: pack.locale === undefined ? PAGE_LOCALE : localeTag(pack.locale), timeZone: site.timeZone ?? null };
+  const listAs = { language: pack.locale?.language ?? "en", tag: pack.locale === undefined ? PAGE_LOCALE : localeTag(pack.locale), timeZone: siteZone(site.timeZone) };
   const withList = (markdown: string): string => withSources(markdown, cited, listAs);
   // A stored page laid again keeps the sources its body still links that its pack does not hold.
   const withStoredList = (markdown: string): string => withSources(markdown, cited, listAs, true);
