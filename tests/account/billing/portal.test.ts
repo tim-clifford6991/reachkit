@@ -13,9 +13,7 @@ import { applyEnvFixture } from "../../mail/env-fixture";
 
 applyEnvFixture();
 
-const { PORTAL_FEATURES, portalLink, resetPortalConfiguration, setBillingStore } = await import(
-  "@/lib/account/billing"
-);
+const { PORTAL_FEATURES, portalLink, setBillingStore } = await import("@/lib/account/billing");
 const { setStripe } = await import("@/lib/account/stripe/client");
 const { env } = await import("@/lib/config/env");
 const { memoryBillingStore, newMemoryBilling, account, storedUser } = await import("./memory-store");
@@ -50,30 +48,24 @@ beforeEach(() => {
   vendor = newStripeDouble();
   setBillingStore(memoryBillingStore(state));
   setStripe(stripeDouble(vendor));
-  resetPortalConfiguration();
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
 });
 
 afterEach(() => {
   setBillingStore(null);
   setStripe(null);
-  resetPortalConfiguration();
   vi.restoreAllMocks();
 });
 
-describe("REQ-076 c2 — all four customer-owned changes are enabled on the portal", () => {
+describe("REQ-076 c2 — the customer-owned changes are enabled on the portal", () => {
   it("payment_method_update is enabled — the card", () => {
     expect(PORTAL_FEATURES.payment_method_update).toEqual({ enabled: true });
   });
 
-  it("allowed_updates is exactly address, tax_id and email", () => {
+  it("allowed_updates is exactly address and tax_id: the email lives in the app", () => {
     // The billing address invoices go to (c2), and the VAT number (c9).
     expect(PORTAL_FEATURES.customer_update.enabled).toBe(true);
-    expect([...PORTAL_FEATURES.customer_update.allowed_updates]).toEqual([
-      "address",
-      "tax_id",
-      "email",
-    ]);
+    expect([...PORTAL_FEATURES.customer_update.allowed_updates]).toEqual(["address", "tax_id"]);
   });
 
   it("invoice_history is enabled — the invoices", () => {
@@ -104,12 +96,16 @@ describe("REQ-076 c2 — all four customer-owned changes are enabled on the port
     expect(features.subscription_cancel).toEqual({ enabled: true, mode: "at_period_end" });
   });
 
-  it("the configuration is made once, not once per press", async () => {
+  it("two cold starts share one configuration", async () => {
     state.users.push(account({ id: "u1" }));
     await portalLink("u1", RETURN_TO);
-    await portalLink("u1", RETURN_TO);
+    vi.resetModules();
+    const cold = await import("@/lib/account/billing");
+    cold.setBillingStore(memoryBillingStore(state));
+    (await import("@/lib/account/stripe/client")).setStripe(stripeDouble(vendor));
+    await cold.portalLink("u1", RETURN_TO);
     expect(vendor.portalConfigurations).toHaveLength(1);
-    expect(vendor.portalSessions).toHaveLength(2);
+    expect(vendor.portalSessions.map((s) => s.configuration)).toEqual(["bpc_1", "bpc_1"]);
   });
 });
 
