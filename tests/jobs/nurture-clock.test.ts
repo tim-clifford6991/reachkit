@@ -20,7 +20,7 @@
 // product stopped matching it.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubEnv } from "./env-fixture";
-import { blankLead, memoryStore, newMemoryState, type MemoryState } from "../mail/leads/memory-store";
+import { blankLead, memoryStore, notedState, type MemoryState } from "../mail/leads/memory-store";
 import { sendCalls, sendMock, sendOutcome } from "../mail/leads/send-mock";
 
 stubEnv(false);
@@ -29,6 +29,7 @@ vi.mock("@/lib/mail/send", () => sendMock());
 
 const { jobs } = await import("@/jobs");
 type JobDefinition = (typeof jobs)[number];
+const { lastSellingAt } = await import("@/lib/mail/leads/deadline");
 const { setLeadStore } = await import("@/lib/mail/leads/store");
 const { NURTURE_H, NURTURE_MAX_TOUCHES } = await import("@/lib/config/constants");
 
@@ -81,7 +82,7 @@ function lead(): Record<string, unknown> {
 }
 
 beforeEach(() => {
-  state = newMemoryState();
+  state = notedState();
   setLeadStore(memoryStore(state));
   sendCalls.length = 0;
   sendOutcome.next = { sent: true, id: "vendor-1" };
@@ -167,6 +168,18 @@ describe("a re-run sends nothing — the property that made the clock the safer 
     // tick every hour, as it will, produces the schedule and no more of it.
     expect(sendCalls).toHaveLength(NURTURE_MAX_TOUCHES);
     expect(lead().touch_count).toBe(NURTURE_MAX_TOUCHES);
+  });
+
+  it("a note with no fact is skipped once, is no selling mail, and the next goes at its own time", async () => {
+    running();
+    state.reports.set("scan-1", { ...(state.reports.get("scan-1") as object), aiAnswers: null });
+    for (const [index, sent] of [1, 1, 2].entries()) {
+      await tick(at(NURTURE_H[index]!));
+      await tick(at(NURTURE_H[index]!));
+      expect(sendCalls).toHaveLength(sent);
+      expect(lastSellingAt(state.leads[0]!)).toBe(at(NURTURE_H[index === 1 ? 0 : index]!).getTime());
+    }
+    expect(lead().sequence_state).toBe("finished");
   });
 
   it("a missed tick does not lose a touch — the next one still finds it due", async () => {

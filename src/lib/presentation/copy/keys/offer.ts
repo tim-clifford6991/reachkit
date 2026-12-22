@@ -207,7 +207,7 @@ export const OFFER_COPY = Object.freeze({
   // The selling mails' clock image: its alt names the end once, and once the sale is over the image says what is true now.
   "mail.clock.alt": "Time left until {endsOn}, 23:59 UTC",
   "mail.clock.ended": "Ended {endsOn}, 23:59 UTC. Now {listPrice} a month.",
-  // The follow-ups' reasons, each read from the lead's own report at send, and the fallback's headings where none was read.
+  // The follow-ups' reasons, each read from the lead's own report at send; a note with none is not sent.
   "mail.note.page.heading": "Your Page Is Written, Not Live",
   "mail.note.page.reason": "Buyers search “{search}” {volume} times a month. No page of yours answers it.",
   "mail.note.page.reason.unmeasured": "No page of yours answers “{search}”. This one does.",
@@ -223,9 +223,6 @@ export const OFFER_COPY = Object.freeze({
   "mail.nurture.subject.checkout": "{domain}: checkout not finished",
   "mail.nurture.subject.checkout.last": "Last note: {domain} checkout not finished",
   "mail.nurture.preheader.checkout": "Start from your report. Full refund within {guaranteeDays} days, and keep every page we wrote.",
-  "mail.nurture.heading.1": "Your Other Missing Pages",
-  "mail.nurture.heading.2": "Who AI Mentions Instead of You",
-  "mail.nurture.heading.3": "Last Note: Pages Done for You",
   "mail.deadline.places": "{left} of {places} founder bonus places were left when we sent this.",
   "mail.deadline.places.gone": "Founding places: all taken. {price} still open.",
   // The nurture notes' inbox lines and the cancellation mail's loss lines, here because `mail.ts` is over its line cap.

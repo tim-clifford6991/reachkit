@@ -6,7 +6,7 @@ import {
   NURTURE_MAX_TOUCHES,
   SEQUENCE_START_DEADLINE_DAYS,
 } from "../../../src/lib/config/constants";
-import { blankLead, memoryStore, newMemoryState, type MemoryState } from "./memory-store";
+import { blankLead, memoryStore, notedState, type MemoryState } from "./memory-store";
 import { sendCalls, sendMock, sendOutcome } from "./send-mock";
 
 applyEnvFixture();
@@ -46,7 +46,7 @@ function waitingLead(a: { id: string; email: string; domain: string; deliveredMs
 }
 
 beforeEach(() => {
-  state = newMemoryState();
+  state = notedState();
   setLeadStore(memoryStore(state));
   sendCalls.length = 0;
   sendOutcome.next = { sent: true, id: "vendor-1" };

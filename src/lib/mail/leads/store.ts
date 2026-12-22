@@ -41,7 +41,7 @@ export interface LeadRow {
   readonly first_page_first_attempt_at: string | null;
   readonly first_page_attempts: number;
   readonly first_page_failure: string | null;
-  /** Each deadline mail sent to this lead, with when: `{ open: "<iso>" }`. */
+  /** Each deadline mail sent to this lead, with when: `{ open: "<iso>" }`; and each touch skipped unsent, as `skip2`. */
   readonly deadline_mails: Readonly<Record<string, string>>;
 }
 

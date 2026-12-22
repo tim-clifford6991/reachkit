@@ -37,13 +37,18 @@ function openedAt(leads: readonly DeadlineLead[]): number | null {
   return sent.length === 0 ? null : Math.min(...sent);
 }
 
+/** The mark of a touch counted as done with no mail sent, so it is never read as a selling mail. */
+export const skipMark = (touch: number): string => `skip${touch}`;
+
 /** The newest selling mail this lead was sent, nurture or deadline, read from its stored clock. */
 export function lastSellingAt(lead: Pick<LeadRow, "deadline_mails" | "touch_count" | "sequence_started_at">): number {
-  const marks = Object.values(lead.deadline_mails).map(Date.parse);
-  const nurtured = lead.touch_count - marks.length;
+  const skips = NURTURE_H.map((_, at) => skipMark(at + 1));
+  const marks = Object.entries(lead.deadline_mails).flatMap(([mail, at]) => (skips.includes(mail) ? [] : [Date.parse(at)]));
+  const sentAt = NURTURE_H.filter((_, at) => lead.deadline_mails[skips[at] as string] === undefined);
+  const nurtured = lead.touch_count - Object.keys(lead.deadline_mails).length;
   const touch =
     lead.sequence_started_at !== null && nurtured > 0
-      ? hoursAfter(new Date(lead.sequence_started_at), NURTURE_H[Math.min(nurtured, NURTURE_H.length) - 1] as number).getTime()
+      ? hoursAfter(new Date(lead.sequence_started_at), sentAt[Math.min(nurtured, sentAt.length) - 1] as number).getTime()
       : 0;
   return Math.max(touch, ...marks);
 }

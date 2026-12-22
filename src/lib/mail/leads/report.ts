@@ -112,11 +112,12 @@ export async function openedCheckouts(now: Date): Promise<ReadonlyMap<string, re
   return opened;
 }
 
-/** What a selling note may say, read from the lead's stored report at send; a failed read says nothing, and the note falls back. */
+/** What a selling note may say, read from the lead's stored report at send; a failed read says so, and the note is still owed. */
 export async function noteFacts(lead: Pick<LeadRow, "id" | "scan_id" | "first_page_state">, checkout: readonly NurtureTouch[] = []): Promise<NoteFacts> {
   const read = await leadStore().scanReport(lead.scan_id);
-  if (!read.ok || read.report === null) return { ...NO_FACTS, checkout };
-  // One try over the read and everything derived from it: a bad stored report falls back and never throws out of the touch.
+  if (!read.ok) return { ...NO_FACTS, checkout, unread: true };
+  if (read.report === null) return { ...NO_FACTS, checkout };
+  // One try over the read and everything derived from it: a bad stored report says nothing and never throws out of the touch.
   try {
     const report = readStoredReport(read.report);
     const mailed = await notePageOf(lead);
