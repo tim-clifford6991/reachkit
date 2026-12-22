@@ -9,7 +9,7 @@ import { addressWaiting, liveDestinations } from "./store";
 export { adapterFor } from "./registry";
 export { destinationView } from "./view";
 export type { DestinationFacts } from "./view";
-export { checkHealth, breakageMailDue, sendBreakageMail } from "./health";
+export { checkHealth, sendBreakageMail } from "./health";
 export type { DestinationRecord } from "./store";
 
 /** What a delivery reads of a destination. */
