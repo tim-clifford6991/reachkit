@@ -176,7 +176,7 @@ export async function composePreview(kind: PreviewKind): Promise<PreviewMail> {
           score: measured(62, AT),
           band: "band.score.hard-to-find",
           google: { n: 0, of: 12 },
-          rival: { domain: "rival.example", links: 5, ownLinks: 0 },
+          rival: { domain: "rival.example", links: 5, ownLinks: 0, siteUnseen: true },
           missing: NOTE_FACTS.missing,
           freeSearch: NOTE_FACTS.page.search,
         },

@@ -9,6 +9,7 @@ import { issueRows } from "../../blocks/site-issues";
 import type { CopyVars, ListRow, MailBlock } from "../../blocks/types";
 
 const SUBJECT = "mail.report.subject" satisfies CopyKey;
+const SUBJECT_LED = "mail.report.subject.led" satisfies CopyKey;
 const SUBJECT_SCORED = "mail.report.subject.scored" satisfies CopyKey;
 const SUBJECT_UNMEASURED = "mail.report.subject.unmeasured" satisfies CopyKey;
 const PREHEADER = "mail.report.preheader" satisfies CopyKey;
@@ -48,8 +49,9 @@ export interface ReportFacts {
   readonly band: CopyKey | null;
   /** The searches with the site on Google's first page, of those checked; `null` where too few were read to count. */
   readonly google: { readonly n: number; readonly of: number } | null;
-  /** The competitor Google's AI answers link most, and the answers linking each; `null` where none leads the site. */
-  readonly rival: { readonly domain: string; readonly links: number; readonly ownLinks: number } | null;
+  /** The competitor Google's AI answers link most, and the answers linking each; `null` where none leads the site.
+   *  `siteUnseen`: the site is on no first page and in no AI answer, so "not you" is true. */
+  readonly rival: { readonly domain: string; readonly links: number; readonly ownLinks: number; readonly siteUnseen: boolean } | null;
   /** The searches no page of the site answers, in the report's order. */
   readonly missing: readonly { readonly search: string; readonly volume: number | null }[];
   /** The search the free page answers, or `null` where none is coming. */
@@ -77,7 +79,7 @@ export function buildReport(a: {
   // One line is both the preview and the body's opening: the count, or that the report is ready where nothing was counted.
   const opening: { text: CopyKey; vars: CopyVars } = google === null ? { text: INTRO, vars: { domain } } : { text: GOOGLE, vars: { top10: google.n, searches: google.of } };
   return {
-    subject: rival !== null ? SUBJECT : scored === null ? SUBJECT_UNMEASURED : SUBJECT_SCORED,
+    subject: rival !== null ? (rival.siteUnseen ? SUBJECT : SUBJECT_LED) : scored === null ? SUBJECT_UNMEASURED : SUBJECT_SCORED,
     subjectVars: rival !== null ? { domain, competitor: rival.domain } : { domain, ...scored },
     preheader: google === null ? INTRO : freeSearch === null ? PREHEADER : PREHEADER_PAGE,
     preheaderVars: opening.vars,
