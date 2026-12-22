@@ -82,7 +82,7 @@ export interface AiQuestions {
 }
 
 type Row = NonNullable<PlaceReport["pageQuestions"]>["rows"][number];
-type Cell = Row["cell"] & { citedDomains?: readonly string[]; named?: boolean };
+type Cell = Row["cell"];
 type Asked = { engine: string; cell: Cell; rivals?: readonly string[] };
 
 const ENGINE_ORDER: readonly AnswerEngine[] = ["chatgpt", "ai_overview", "ai_mode"];

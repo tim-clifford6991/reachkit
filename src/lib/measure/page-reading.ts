@@ -32,9 +32,11 @@ export interface SearchRows {
   readonly complete: boolean;
 }
 
-/** An answer cell as the reading reads it: the page addresses it linked. */
+/** An answer cell as the reading reads it: whether it named the site, and the page addresses it linked. */
 interface LinkCell {
   kind: string;
+  namesCustomer?: boolean;
+  named?: true;
   ownUrls?: readonly string[];
 }
 

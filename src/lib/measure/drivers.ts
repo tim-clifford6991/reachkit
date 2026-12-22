@@ -485,8 +485,8 @@ export function classifyReferences(
 
 /** An AI answer counts for the site where it named it or linked it: the one
  *  reading the AI bar, the AI-answers card's x of N and its row marks share. */
-export function namesOrLinks(cell: { namesCustomer: boolean; ownUrls?: readonly string[]; named?: true }): boolean {
-  return cell.named === true || cell.namesCustomer || (cell.ownUrls?.length ?? 0) > 0;
+export function namesOrLinks(cell: { namesCustomer?: boolean; ownUrls?: readonly string[]; named?: true }): boolean {
+  return cell.named === true || cell.namesCustomer === true || (cell.ownUrls?.length ?? 0) > 0;
 }
 
 /** What AIPresence reads of one SERP: its AI Overview's references, and its
