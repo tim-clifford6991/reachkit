@@ -6,7 +6,8 @@ import { isbot } from "isbot";
 import type { NextFetchEvent, NextRequest } from "next/server";
 import { AI_FETCHER_RANGES, ONWARD_CLICK_ACTIONS, ONWARD_CLICKS_COUNTED, SEARCH_CRAWLER_RANGES } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
-import { classifyBlogRead, hostOf, type BlogEngine, type BlogRead, type OnwardClick } from "./classify";
+import { hostOf } from "@/lib/host";
+import { classifyBlogRead, type BlogEngine, type BlogRead, type OnwardClick } from "./classify";
 
 /** The query a ReachKit mail adds to its links to a hosted page, so the customer opening their own page is not a visit. */
 const MAIL_TAG = { name: "rk", value: "mail" } as const;
@@ -70,7 +71,7 @@ function isVisit(req: NextRequest): boolean {
   const referer = headers.get("referer");
   if (referer === null) return true;
   const from = hostOf(referer);
-  return from !== hostOfHeader(req).split(":")[0] && from !== hostOf(env.NEXT_PUBLIC_APP_URL);
+  return from !== hostOf(hostOfHeader(req)) && from !== hostOf(env.NEXT_PUBLIC_APP_URL);
 }
 
 function classified(req: NextRequest): BlogRead | null {
