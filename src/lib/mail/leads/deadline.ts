@@ -5,6 +5,7 @@ import { LAST_HOURS_MS, SALES } from "@/lib/account/offer/launch";
 import { placesTaken } from "@/lib/account/offer/places";
 import { isOwnerEmail } from "@/lib/account/owner";
 import { NURTURE_H, NURTURE_MAX_TOUCHES, OPENING_MAIL_UNTIL } from "@/lib/config/constants";
+import { isProduction } from "@/lib/config/now";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { buildDeadline, type DeadlineMail } from "../templates/nurture/deadline";
 import { sendOnce } from "../once";
@@ -57,7 +58,7 @@ function target(leads: readonly DeadlineLead[], testDomains: ReadonlySet<string>
 export async function sendDeadlineMails(now: Date): Promise<number> {
   const at = now.getTime();
   // Only production opens the launch: dev shares the database, and a fixture's clock is no opening day.
-  if (process.env.VERCEL_ENV !== "production" || at >= SALES[0].ends) return 0;
+  if (!isProduction() || at >= SALES[0].ends) return 0;
 
   const dated = datedMails();
   const openUntil = Date.parse(OPENING_MAIL_UNTIL);

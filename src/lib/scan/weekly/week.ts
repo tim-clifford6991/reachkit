@@ -89,9 +89,12 @@ export function localClock(instant: Date, zone: string): LocalClock {
   return { weekday: getISODay(local), hour: local.getHours(), date: format(local, "yyyy-MM-dd") };
 }
 
-/** The calendar day `at` falls on in `zone`, `YYYY-MM-DD`. A site with no zone set is read in UTC, here and nowhere else. */
-export function localDay(at: Date | number, zone: string | null | undefined): string {
-  return format(inZone(at, zone ?? "UTC"), "yyyy-MM-dd");
+/** The zone a site's stored `timezone` is read in: a site with none set is read in UTC, here and nowhere else. */
+export const siteZone = (stored: string | null | undefined): string => stored ?? "UTC";
+
+/** The calendar day `at` falls on in `zone`, `YYYY-MM-DD`. */
+export function localDay(at: Date | number, zone: string): string {
+  return format(inZone(at, zone), "yyyy-MM-dd");
 }
 
 /** The local midnight a site's week begins at. */

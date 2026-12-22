@@ -16,6 +16,7 @@ import { ADDRESS_COLUMNS, toAddressRow, type AddressJoin } from "./answer";
 import type { HostedOwnPages } from "./own-page";
 import { storedSiteName } from "@/lib/site-profile/site-name";
 import { pageTitle } from "@/lib/presentation/page-title";
+import { siteZone } from "@/lib/scan/weekly/week";
 import { datedAt, emptyToNull, readDescription, readHeading, readSectionHeading } from "./page-fields";
 import { mainSiteOf, type MainSite } from "@/lib/site-profile/main-site-row";
 
@@ -49,7 +50,7 @@ export interface PublishedPageRecord {
 export interface HostedPublisher {
   name: string;
   category: string | null;
-  timeZone: string | null;
+  timeZone: string;
 }
 
 /** §8's grounded fact from `drafts.grounded_fact` (hard rule 1) and nowhere else, marked in the body with its source.
@@ -212,7 +213,7 @@ function toListing(row: PublicationRow, host: string): HostedListing | null {
     publisher: {
       name: domain,
       category: emptyToNull(row.sites?.category ?? null),
-      timeZone: emptyToNull(row.sites?.timezone ?? null),
+      timeZone: siteZone(row.sites?.timezone),
     },
     byline: emptyToNull(draft.attribution ?? null),
     offering: draft.content_type === "offering",

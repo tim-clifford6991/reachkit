@@ -6,15 +6,15 @@ import { copy } from "@/lib/presentation/copy";
 /** "MVP is US-English only". */
 export const PAGE_LOCALE = "en-US";
 
-/** A page's date in the customer's zone, UTC where none is stated, never one we picked. With the year, since a page
+/** A page's date in the customer's zone. With the year, since a page
  *  stays live for years. */
-export function writePageDate(at: Date, timeZone: string | null, tag: string = PAGE_LOCALE): string {
+export function writePageDate(at: Date, timeZone: string, tag: string = PAGE_LOCALE): string {
   // Another language writes its date its own way (D66): "4. Sept. 2026".
   if (tag !== PAGE_LOCALE) {
-    return new Intl.DateTimeFormat(tag, { timeZone: timeZone ?? "UTC", day: "numeric", month: "short", year: "numeric" }).format(at);
+    return new Intl.DateTimeFormat(tag, { timeZone, day: "numeric", month: "short", year: "numeric" }).format(at);
   }
   const parts = new Intl.DateTimeFormat(PAGE_LOCALE, {
-    timeZone: timeZone ?? "UTC",
+    timeZone,
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -30,7 +30,7 @@ export function bylineLine(a: {
   byline: string;
   published: Date;
   updated: Date | null;
-  timeZone: string | null;
+  timeZone: string;
   /** The page's own language and how it writes a date (D66); absent is English. */
   say?: Say;
   tag?: string;
@@ -43,7 +43,7 @@ export function bylineLine(a: {
 }
 
 /** The two dates as written; `updated` is `null` on the publish day. */
-function datesOf(a: { published: Date; updated: Date | null; timeZone: string | null; tag?: string }): {
+function datesOf(a: { published: Date; updated: Date | null; timeZone: string; tag?: string }): {
   date: string;
   updated: string | null;
 } {

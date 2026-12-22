@@ -98,7 +98,7 @@ export async function measureInvocation<T>(jobId: string, site: () => string | n
 
 /** `account/daily`'s obligation: rows older than the window go, in one statement, and nothing is handed off. */
 export async function jobDaysPrune(): Promise<readonly string[]> {
-  const cutoff = addDays(localDay(Date.now(), null), -JOB_DAYS_KEPT_DAYS);
+  const cutoff = addDays(localDay(Date.now(), "UTC"), -JOB_DAYS_KEPT_DAYS);
   const { dbAdmin } = await import("@/lib/db");
   const { error } = await (dbAdmin() as unknown as Untyped).from("job_days").delete().lt("day", cutoff);
   if (error !== null) throw new Error(`job_days: ${error.message}`);

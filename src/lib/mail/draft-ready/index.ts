@@ -28,6 +28,7 @@ import {
 } from "@/lib/publish/publishable";
 import { sendEmail, type SendResult } from "../send";
 import { pairKeyOf } from "@/lib/publish/settings/pair";
+import { siteZone } from "@/lib/scan/weekly/week";
 import {
   buildDraftReady,
   type DraftReadyPage,
@@ -262,7 +263,7 @@ async function recipient(
   const email = users?.[0]?.email;
   if (email === undefined) return null;
 
-  return { email, userId: site.user_id, timeZone: site.timezone ?? "UTC" };
+  return { email, userId: site.user_id, timeZone: siteZone(site.timezone) };
 }
 
 /** SPEC §8's "page's first lines": cut at a paragraph boundary within `MAIL_PAGE_LINES`, since a mid-clause cut reads as broken. */

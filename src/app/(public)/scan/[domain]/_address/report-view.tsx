@@ -181,7 +181,7 @@ function FinishingReadsLine(p: { report: StoredReport }): React.JSX.Element | nu
  */
 function ReadsDifferentlyLine(p: { report: StoredReport; shown: boolean }): React.JSX.Element | null {
   if (!p.shown) return null;
-  const readOn = writePageDate(new Date(p.report.rescoredAt ?? p.report.verdict.measuredAt), null);
+  const readOn = writePageDate(new Date(p.report.rescoredAt ?? p.report.verdict.measuredAt), "UTC");
   return (
     <p className="col-span-full text-sm text-base-content/70" data-testid="report-reads-differently">
       {copy("report.reads-differently", { date: readOn })}
@@ -396,7 +396,7 @@ export function ReportView(p: {
   offer?: Pick<NonNullable<Parameters<typeof PricingCard>[0]>, "refused" | "taken">;
 }): React.JSX.Element {
   const { report, notice, control, correction } = p.state;
-  const measuredOn = writePageDate(report.verdict.measuredAt, null);
+  const measuredOn = writePageDate(report.verdict.measuredAt, "UTC");
   const stands = marketStands(report);
   const rescored = rescoredOf(report);
   const cards = cardsOf(report, unblockLines(report.blockedAgents));
@@ -408,7 +408,7 @@ export function ReportView(p: {
   // A page we write is a row of the first screen's list, so it is not a fix here.
   const fixes = fixesOf(cards.filter((card) => card.fix.kind !== "we_write"), reportChecksOf(report));
   // No free scan opens for a site's domain, so no date is promised.
-  const opensOn = p.state.site === true ? null : writePageDate(nextFreeScanAt(report), null);
+  const opensOn = p.state.site === true ? null : writePageDate(nextFreeScanAt(report), "UTC");
   const profile = profileOfReport(report);
   const understanding =
     profile === null ? null : understandBusiness({ domain: report.domain, profile, locale: measuredLocale(report) });
@@ -454,7 +454,7 @@ export function ReportView(p: {
           measurement={stands ? (measurementLine(report) ?? copy("report.measurement")) : null}
           correction={correction}
           hasLogo={p.state.hasLogo === true}
-          {...(rescored === null ? {} : { rescored: { on: writePageDate(rescored.at, null), before: rescored.before } })}
+          {...(rescored === null ? {} : { rescored: { on: writePageDate(rescored.at, "UTC"), before: rescored.before } })}
           missing={missingPages}
           freePage={report.freePage === null ? null : { ...report.freePage, beats: beatsOf(report) }}
           written={p.state.writtenPage}

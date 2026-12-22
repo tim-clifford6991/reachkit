@@ -21,6 +21,7 @@
 // key in this schema carries a cascade that could do it by accident, and
 // `tests/account/lifecycle/schema.test.ts` holds that true.
 import { dbAdmin } from "@/lib/db";
+import { siteZone } from "@/lib/scan/weekly/week";
 import { removeProjectDomain } from "@/lib/vendors/vercel/domains";
 import { identityAuth } from "../identity/auth";
 
@@ -34,7 +35,7 @@ export const HOSTED_HOSTS_TABLE = "vercel.project_domains";
 export interface LifecycleSiteRow {
   readonly id: string;
   readonly user_id: string;
-  readonly timezone?: string | null;
+  readonly timezone: string;
 }
 
 export interface LifecycleAccountRow {
@@ -178,12 +179,13 @@ export function supabaseLifecycleStore(): LifecycleStore {
   return {
     async site(siteId) {
       const { data, error } = await untyped()
-        .from<LifecycleSiteRow>("sites")
+        .from<{ id: string; user_id: string; timezone: string | null }>("sites")
         .select("id, user_id, timezone")
         .eq("id", siteId)
         .limit(1);
       if (error !== null || data === null) return { ok: false };
-      return { ok: true, site: data[0] ?? null };
+      const row = data[0];
+      return { ok: true, site: row === undefined ? null : { ...row, timezone: siteZone(row.timezone) } };
     },
 
     async account(userId) {

@@ -27,7 +27,7 @@ let state = newMemoryLifecycle();
 
 beforeEach(() => {
   state = newMemoryLifecycle();
-  state.sites.push({ id: "site-1", user_id: "u-1" });
+  state.sites.push({ id: "site-1", user_id: "u-1", timezone: "UTC" });
   state.accounts.push(
     account({
       id: "u-1",

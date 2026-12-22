@@ -29,13 +29,13 @@ export interface WeekRow {
 
 /** The closed weeks whose seven days are all still kept, newest first: four on a Monday, three on any other day. */
 export function closedWeeks(now: Date): string[] {
-  const today = localDay(now, null), oldest = addDays(today, -READS_KEPT_D), weeks: string[] = [];
+  const today = localDay(now, "UTC"), oldest = addDays(today, -READS_KEPT_D), weeks: string[] = [];
   for (let start = addDays(mondayOf(today), -7); start >= oldest; start = addDays(start, -7)) weeks.push(start);
   return weeks;
 }
 
 /** The oldest week kept; a row starting before it is trimmed. */
-export const weeksKeptFrom = (now: Date): string => addDays(mondayOf(localDay(now, null)), -7 * BLOG_WEEKS_KEPT_W);
+export const weeksKeptFrom = (now: Date): string => addDays(mondayOf(localDay(now, "UTC")), -7 * BLOG_WEEKS_KEPT_W);
 
 /** One live hosted page's closed weeks since it went live; the newest carries this pass's reading. */
 export function pageWeeks(a: {
