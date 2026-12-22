@@ -68,7 +68,11 @@ export type RetryRefusal =
   | "part_present"
   | "no_budget_left"
   | "domain_removed"
-  | "scanning_unavailable";
+  | "scanning_unavailable"
+  /** A free scan or another re-run of the domain is measuring it now. */
+  | "scan_running"
+  /** The visitor's network is at one of its free bounds. */
+  | "limited";
 
 /** What the free cap still holds, never below zero, read from the row, whose `cost_cents` is the next pass's `priorCents`. */
 export function budgetLeftCents(spentCents: number): number {
@@ -96,13 +100,15 @@ export function retryOffer(a: {
 
 // ── The seam over the pipeline ──────────────────────────────────────────
 
-/** `runScan` as this seam calls it: told which report to start from and which part it buys. No ceiling override, deadline or allowance flag. */
+/** `runScan` as this seam calls it: told which report to start from and which part it buys. No ceiling override or deadline. `null` where a running row already holds the domain or the network. */
 export type RetryRunner = (a: {
   domain: string;
   tier: "free";
   retryOf: string;
   part: RetryPart;
-}) => Promise<RetryRun>;
+  /** The visitor's network, so the re-run counts against their free bounds. */
+  network: string;
+}) => Promise<RetryRun | null>;
 
 /** A started re-measurement: `scanId` is already claimed, so the report can follow its stages at `/api/scan/{scanId}/progress`; `finished` goes to `after()`. */
 export interface RetryRun {

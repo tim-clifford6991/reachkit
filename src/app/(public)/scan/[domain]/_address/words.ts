@@ -72,6 +72,8 @@ const RETRY_REFUSAL = {
   no_current_report: "retry-part.refused.unavailable",
   domain_removed: "retry-part.refused.unavailable",
   scanning_unavailable: "retry-part.refused.unavailable",
+  scan_running: "retry-part.refused.unavailable",
+  limited: "retry-part.refused.unavailable",
 } as const satisfies Record<RetryRefusal, CopyKey>;
 
 export type RetryPartWords = ReturnType<typeof retryPartWords>;

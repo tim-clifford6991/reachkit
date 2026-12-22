@@ -12,11 +12,9 @@
 // returns before the runner is reached, and the runner is the only thing
 // here that can claim a row or buy anything.
 //
-// **This route never calls `admitFreeScan` or `claimFreeScanSlot`.** A
-// retry re-measures inside the scan it retries: it spends no further scan
-// allowance and opens no second spend ceiling (the retried row's
-// `cost_cents` becomes the new pass's `priorCents`, so the 12¢ free cap
-// covers both), and there is no call here through which it could.
+// A retry counts against the visitor's free bounds and runs one at a time per
+// domain, as a correction does: two at once would each spend the same remainder
+// of the 12¢ cap, which the retried row's `cost_cents` carries as `priorCents`.
 //
 // It returns handles, never sentences: every key below is turned into a
 // written line by the copy registry, on the surface that renders it. It is
@@ -27,6 +25,7 @@
 import { after } from "next/server";
 import { adapter } from "../../../_adapter";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
+import { networkAdmits, networkKeyOf, runningFreeScanOf } from "@/lib/scan/admission";
 import { parseDomain, type DomainProblem } from "@/lib/scan/domain";
 import {
   isRetryPart,
@@ -59,6 +58,8 @@ const REFUSAL_STATUS: Readonly<Record<RetryRefusal, number>> = {
   no_budget_left: 409,
   domain_removed: 410,
   scanning_unavailable: 503,
+  scan_running: 409,
+  limited: 429,
 };
 
 function refuse(refused: RetryRefusal): Response {
@@ -117,11 +118,17 @@ async function handle(
   const runner = retryRunner();
   if (killSwitchEngaged() || runner === null || facts === null) return refuse("scanning_unavailable");
 
+  const network = networkKeyOf(request.headers);
+  if (!(await networkAdmits(network))) return refuse("limited");
+  if (await runningFreeScanOf(parsed.domain)) return refuse("scan_running");
+
   // The seam answers once the retry's row exists and the pass has started,
   // so the report can follow its stages at once; the pass itself is handed
   // to `after()`, which keeps this invocation alive until it settles,
   // exactly as `POST /api/scan` and the correction route do.
-  const run = await runner({ domain: parsed.domain, tier: "free", retryOf: facts.scanId, part });
+  const run = await runner({ domain: parsed.domain, tier: "free", retryOf: facts.scanId, part, network });
+  // Another press claimed the domain between the check above and this row.
+  if (run === null) return refuse("scan_running");
   after(async () => {
     try {
       const { status } = await run.finished;
