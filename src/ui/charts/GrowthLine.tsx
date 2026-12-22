@@ -3,12 +3,7 @@
 //
 // Area + line in `--chart-you`, the endpoint dot ringed in `--color-base-100` and
 // labelled with its value, no axis and no gridline (#386). Every week keeps
-// its column and its tooltip: `name · value`, or `name · account` for a week
-// that was not measured.
-//
-// A week with no reading does not cut the line — `connectNulls` joins the
-// measurements either side. A change does (`cuts`, REQ-071 c12): each run
-// between changes is its own `<Area>`, so no segment crosses one.
+// its column and its tooltip, `name · value`.
 //
 // Recharts paints after hydration, so the server renders the frame alone.
 // The readings are also written as a visually hidden list, which is what a
@@ -19,7 +14,7 @@ import { SERIES_DRAW } from "@/ui/motion";
 
 /** Theme paint and Recharts keys, named: values, never copy. */
 const PAINT = { you: "var(--chart-you)", surface: "var(--color-base-100)", goal: "var(--chart-goal)" } as const;
-const KEY = { name: "name", top: "top", target: "insideTopLeft" } as const;
+const KEY = { name: "name", value: "value", top: "top", target: "insideTopLeft" } as const;
 /** The target line's dash, bound to a name: the copy sweep reads a bare
  *  JSX attribute string as product voice, and it is right to. A length in
  *  SVG user units is paint, not a sentence. */
@@ -27,24 +22,10 @@ const TARGET_DASH = "4 4";
 
 const COUNT = new Intl.NumberFormat("en-US");
 
-/** A week that was measured. */
-export interface GrowthMeasuredWeek {
+export interface GrowthWeek {
   readonly name: string;
   readonly value: number;
 }
-
-/** A week that was not. It carries the account §2.5 asks for. */
-export interface GrowthUnmeasuredWeek {
-  readonly name: string;
-  readonly value: null;
-  readonly account: string;
-  /** `true` — a change: the weeks either side were measured against
-   *  different markets, so the line is cut here. `false` — the line joins
-   *  the measured weeks either side. */
-  readonly cuts: boolean;
-}
-
-export type GrowthWeek = GrowthMeasuredWeek | GrowthUnmeasuredWeek;
 
 /**
  * A line the series is climbing towards, drawn dashed in `--chart-goal`
@@ -63,28 +44,8 @@ export interface GrowthTarget {
   readonly label: string;
 }
 
-interface Row {
-  name: string;
-  tip: string;
-  [run: `run${number}`]: number | null;
-}
-
-function isMeasured(w: GrowthWeek): w is GrowthMeasuredWeek {
-  return w.value !== null;
-}
-
-/** Which run each week's reading belongs to, and how many weeks each run
- *  measured. A change starts a new run only once the current one has a
- *  reading, so a leading change opens no empty run. */
-function runsOf(weeks: readonly GrowthWeek[]): { runOf: number[]; sizes: number[] } {
-  const runOf: number[] = [];
-  const sizes: number[] = [0];
-  for (const week of weeks) {
-    if (!isMeasured(week) && week.cuts && (sizes.at(-1) ?? 0) > 0) sizes.push(0);
-    runOf.push(sizes.length - 1);
-    if (isMeasured(week)) sizes[sizes.length - 1] = (sizes.at(-1) ?? 0) + 1;
-  }
-  return { runOf, sizes };
+interface Row extends GrowthWeek {
+  readonly tip: string;
 }
 
 export function GrowthLine(
@@ -95,18 +56,8 @@ export function GrowthLine(
     target?: GrowthTarget;
   }
 ): React.JSX.Element {
-  const { runOf, sizes } = runsOf(p.weeks);
-  const rows: Row[] = p.weeks.map((week, i) => {
-    const row: Row = {
-      name: week.name,
-      tip: isMeasured(week) ? `${week.name} · ${COUNT.format(week.value)}` : `${week.name} · ${week.account}`,
-    };
-    sizes.forEach((_, run) => {
-      row[`run${run}`] = isMeasured(week) && runOf[i] === run ? week.value : null;
-    });
-    return row;
-  });
-  const last = p.weeks.filter(isMeasured).at(-1);
+  const rows = p.weeks.map((week): Row => ({ ...week, tip: `${week.name} · ${COUNT.format(week.value)}` }));
+  const last = p.weeks.at(-1);
 
   return (
     <figure
@@ -128,7 +79,6 @@ export function GrowthLine(
         <YAxis hide domain={[0, (max: number) => Math.max(max, p.target?.value ?? 0, 1)]} />
         <Tooltip
           cursor={false}
-          filterNull={false}
           isAnimationActive={false}
           content={({ active, payload }) => {
             const row = payload?.[0]?.payload as Row | undefined;
@@ -137,20 +87,16 @@ export function GrowthLine(
             ) : null;
           }}
         />
-        {sizes.map((size, run) => (
-          <Area
-            key={`run${run}`}
-            dataKey={`run${run}`}
-            connectNulls
-            {...SERIES_DRAW}
-            stroke={PAINT.you}
-            strokeWidth={2.25}
-            fill={PAINT.you}
-            fillOpacity={size > 1 ? 0.1 : 0}
-            dot={size === 1 ? { r: 2.2, fill: PAINT.you, fillOpacity: 1, stroke: PAINT.surface, strokeWidth: 2 } : false}
-            activeDot={false}
-          />
-        ))}
+        <Area
+          dataKey={KEY.value}
+          {...SERIES_DRAW}
+          stroke={PAINT.you}
+          strokeWidth={2.25}
+          fill={PAINT.you}
+          fillOpacity={0.1}
+          dot={false}
+          activeDot={false}
+        />
         {p.target ? (
           <ReferenceLine
             y={p.target.value}
