@@ -8,5 +8,6 @@ export const CRON_JOBS: readonly Pick<JobDefinition, "id" | "trigger">[] = [
   { id: "weekly/refresh", trigger: { kind: "cron", cron: "41 * * * *" } },
   { id: "lead/nurture", trigger: { kind: "cron", cron: "26 * * * *" } },
   { id: "account/maintenance", trigger: { kind: "cron", cron: "*/15 * * * *" } },
+  { id: "account/daily", trigger: { kind: "cron", cron: "10 0 * * *" } },
   { id: "scan/rescore", trigger: { kind: "cron", cron: "7 * * * *" } },
 ];

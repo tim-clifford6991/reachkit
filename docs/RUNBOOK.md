@@ -195,7 +195,7 @@ Production and preview (dev) each have their own root. Rotate **one target at a 
 
 ## 4. The jobs
 
-Nine, closed. The registry is `src/jobs/index.ts` and it is a frozen array — a definition that is
+Eleven, closed. The registry is `src/jobs/index.ts` and it is a frozen array — a definition that is
 not in it is unreachable over HTTP. `src/jobs/client.ts` is the only file that names the platform.
 
 | Job | Trigger | Does | In the kill switch |
@@ -206,14 +206,15 @@ not in it is unreachable over HTTP. `src/jobs/client.ts` is the only file that n
 | `publish/retry` | cron `0 * * * *` | claims failed pages whose retry moment has come round | ● |
 | `weekly/refresh` | cron `41 * * * *` | weekly scan per active site, gated on that site's local Monday. The tick's step is `due`; each due site is sent as `weekly/refresh/subject`, keyed `weekly:{site}:{week}:{hour}` (the tick's UTC hour, so a released week is taken again on the next tick), to its own run; an hour with no site due enters no step, (`weekly-refresh-subject`, bounded as the draft one), whose steps include up to three `late-answers-…` (free reads of queued answers, #1160), `search-…` and, last, `mail-owed-…`. The same tick sends each measured week with no Monday mail as its own run, keyed `monday-mail:{scan}:{hour}`, step `tell-…`; an `ops_events` row of kind `monday_mail`, code the scan id, reads `owed`, `asked` or why it was not sent | (stopped inside the run, not by the runner) |
 | `lead/nurture` | cron `26 * * * *` | retries the free first pages still owed, then advances sequences over `next_touch_at` | |
-| `account/maintenance` | cron `*/15 * * * *` | five due-work queries: a payment awaiting sign-in, a payment with no account, a hosting-end notice, a hosting stop, an account due for purge; and the page-html prune (§8) | |
+| `account/maintenance` | cron `*/15 * * * *` | what falls due at any minute: sign-in chase, payment with no account, hosting-end notice, hosting stop, purge, setup reminder, stuck free scan, cancellation mail, owed mails, destination health, and a cached report at its age or price boundary. Step `due` asks for all of them; each with something due then runs in its own step (`purge`, `owed-mails`, …), retried alone. One step of the job at a time, across ticks | |
+| `account/daily` | cron `10 0 * * *` | what falls due once a day, each in its own step, retried alone: `vendor-days`, `hashes`, `job-days`, `page-html` (up to 96 batches, §8), then from 07:10 UTC `win-back` and `owner-digest`. The run waits between the two groups, so its `job_runs` row is written after 07:10 | |
 | `scan/rescore` | cron `7 * * * *` (hourly) | answers the oldest `rescore_runs` request: every stored scan and rival set scored again, dry or applied (issue 1433, "Re-scoring every stored scan" below). Steps: `claim`, then `answer-<id>`; `skipped` / `no-subject`, with no step entered, when a read-only check finds nothing asked or due | |
 | `scan/finish-reads` | event `scan/finish-reads` | sent by a free pass that stored a report with searches it chose and did not read (issue 1440): reads only those, once, inside the free cap the pass already spent from, and rewrites the report through `rescore_scan`. Step: `finish`; `degraded` where a search failed again, `skipped` / `no-subject` where the report has nothing left to finish. Log line `finish_reads` | ● |
 | `lead/first-page` | event `lead/first-page` | sent by `captureLead` after the insert: writes and mails that lead's free page in step `deliver`; `degraded` where nothing arrived yet, and the `lead/nurture` tick retries it. Five at once, ten starts a minute | ● |
 
 Five ids are sendable events (`src/jobs/types.ts`, `JobEvent`):
-`publish/execute`, `publish/verify`, `lead/nurture`, `scan/finish-reads`, `lead/first-page`. The five clock-triggered jobs have no event;
-two of them send `…/subject` events to their own per-site runs, so twelve functions are synced.
+`publish/execute`, `publish/verify`, `lead/nurture`, `scan/finish-reads`, `lead/first-page`. The other clock-triggered jobs have no event;
+two of them send `…/subject` events to their own per-site runs, so thirteen functions are synced.
 Every mail carries `Idempotency-Key: {kind}:{digest of the mail}:{UTC day}`, so a retried send,
 or the same ops alert from a later tick that day, is one mail.
 
@@ -303,7 +304,7 @@ steps 2–3.
 
 Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reachkit` app:
 
-- **A cron job** (`draft/generate`, `publish/retry`, `weekly/refresh`, `account/maintenance`, `scan/rescore`):
+- **A cron job** (`draft/generate`, `publish/retry`, `weekly/refresh`, `account/maintenance`, `account/daily`, `scan/rescore`):
   find the function and use *Invoke*. A tick takes no data. Each of these is due-gated, so an
   out-of-hours invocation is expected to return `skipped` with reason `not-due` or `no-subject` —
   that is the job working, not failing.
@@ -390,18 +391,18 @@ from job_runs order by last_run_at;
 
 | What you see | Means |
 |---|---|
-| every cron job within its interval (`account/maintenance` 15 min, the other five 60 min) | the crons fire; `skipped` is a tick with nothing due, not a fault |
+| every cron job within its interval (`account/maintenance` 15 min, `account/daily` 24 h, the others 60 min) | the crons fire; `skipped` is a tick with nothing due, not a fault |
 | one job far behind the others | that function stopped — check it is synced on the `reachkit` app in Inngest |
 | every row old, or the table empty | nothing is firing: the app is not synced, or `/api/jobs` is not answering |
 | a job with no row at all | it has never run against this database — an event job nobody has sent yet, or a cron that never fired |
 
-**The owner's operations mail.** `OWNER_EMAILS` gets one digest a day, sent by `account/maintenance`
-from 07:00 UTC (`job_error_mails` key `owner-digest`/`daily`/day): one line per occasion stored as an
+**The owner's operations mail.** `OWNER_EMAILS` gets one digest a day, sent by `account/daily`
+at 07:10 UTC (`job_error_mails` key `owner-digest`/`daily`/day): one line per occasion stored as an
 `ops_events` row of kind `owner-digest` since the last digest (`owner-digest-sent` holds the last row
 it listed), with its count and short codes, and the week's section once that Monday has ended
 everywhere. A day with nothing stored sends nothing. Only these come at once: a page that failed to
 publish (`no-draft-at-publish`, `autopilot-stalled`, a `publish/*` job failing or stale, a stale
-`account/maintenance`, whose digest would never go), a payment or
+`account/*` job, whose mails would never go), a payment or
 sign-in path that is down (`boot-refused`, a job whose claim found the database down, a sign-in link
 not sent, once a day per cause), and a refused spend (`reached`, `site-reached`,
 `kill-switch-engaged`, `ledger-unreadable`). A row that cannot be written is mailed at once instead.
@@ -410,7 +411,7 @@ reason). Delete them to have it tried again; `mail_owed` holds a mail with no ti
 
 **The stale-job alert.** After recording its own run, each invocation reads the other rows. A
 scheduled job whose `last_run_at` is more than **twice its interval** ago is mailed at once when it
-is `publish/*` or `account/maintenance` (which sends the digest), else it is a `job-stale` digest line. `stale_alerted_at` records it; the job is not told again until it has run and
+is `publish/*` or `account/*` (which sends the digest), else it is a `job-stale` digest line. `stale_alerted_at` records it; the job is not told again until it has run and
 gone quiet again.
 
 **The failing-job mail.** A job that throws on its first delivery is told to `OWNER_EMAILS` (at
@@ -481,7 +482,7 @@ job with its `site_id`; a tick's own invocations have `site_id` null.
 `cpu_ms` is the process's CPU over the invocation. Under Fluid compute, invocations that overlap on
 one instance each see the others' CPU, so the figure is an upper bound; read it beside `wall_ms`.
 A day with no row was not measured, which is not the same as 0. Rows older than 35 days are
-deleted by `account/maintenance`. A failed write logs `{"event":"job_days","outcome":"record-failed"}`
+deleted by `account/daily`. A failed write logs `{"event":"job_days","outcome":"record-failed"}`
 and never changes the job's answer.
 
 Per job and day, the costliest first:
@@ -965,14 +966,14 @@ select source, sum(cost_cents) as cents, count(*) as calls
  group by 1 order by 2 desc;
 ```
 
-**Retention.** An own or rendered page read keeps its html 30 days (SPEC §0). Each `account/maintenance`
-tick in production lists at most 10 due reads (`fetches_html_due`), then reads one payload at a time
+**Retention.** An own or rendered page read keeps its html 30 days (SPEC §0). Each `account/daily`
+batch in production lists at most 10 due reads (`fetches_html_due`), then reads one payload at a time
 to write the facts and text a read lacks, never overwriting a kept row. It stops at 20 s or 4 MB of stored
-payload, though a tick's first read goes through whatever its size, so one oversized read cannot stall it.
+payload, though a batch's first read goes through whatever its size, so one oversized read cannot stall it.
 It then empties those reads' html once (`fetches_html_prune`). The log line is `page_html_pruned`
 (`listed`, `derived`, `pruned`, `bytes` as stored, `ms`). Any failure writes one `ops_events` row of kind
 `page_html_prune`, and the prune logs `backoff` and does nothing for 6 h. To stop it, revoke execute on
-both functions from `service_role`: each tick then fails soft into back-off. The daily check reports the
+both functions from `service_role`: each run then fails soft into back-off. The daily check reports the
 database's size against the plan's limit.
 Emptied rows free space inside the table; returning it to the plan's count (`vacuum full fetches`)
 is an operator step, done and recorded on its own.
