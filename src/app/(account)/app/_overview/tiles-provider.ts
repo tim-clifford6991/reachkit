@@ -35,7 +35,7 @@ export const readTiles = cache(async function readTiles(): Promise<(TilesView & 
       gsc: stored.gsc,
       week,
     });
-    return view === null ? null : { ...view, questions: aiQuestionsOf(view.ai, stored.passes, account.domain), search: googleSearchOf(view.google, stored.pages, stored.passes, account.domain) };
+    return view === null ? null : { ...view, questions: aiQuestionsOf(view.ai, stored.passes), search: googleSearchOf(view.google, stored.pages, stored.passes, account.domain) };
   } catch (error) {
     return spare(null)(error);
   }
