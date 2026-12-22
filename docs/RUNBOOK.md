@@ -1103,8 +1103,9 @@ migration reaches the live project by hand, through the Supabase SQL editor or t
    gets a row in the same change that answers it.
 
 **What is applied:** `select version, name from supabase_migrations.schema_migrations order by version
-desc`. A file with no row is not applied, with two exceptions: the September 2026 and baseline files
-are the five `v3_chunk` rows, and 12 older versions are shared by two or more files but hold one row.
+desc`. Match a file to its row by name, not version: most rows before 2026-12-09 carry the
+connector's version, not the file's. A file whose name has no row is not applied, with two exceptions: the 38 files before
+`20260909` are the five `v3_chunk` rows, and `sites_market` is recorded as `20261002120000_sites_market`.
 `version` is the key, so a new file takes a version no other file has.
 
 Verify a migration against a throwaway database first, never the shared scratch one:
