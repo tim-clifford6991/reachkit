@@ -2,6 +2,7 @@
 import type { z } from "zod";
 import { RESEARCH } from "@/lib/config/constants";
 import { topicWords } from "@/lib/opportunities/intent";
+import { escapeRegExp } from "@/lib/regexp";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import type { CLAIMS_SCHEMA } from "./claims-read";
 import { datesOf, type ClaimDates } from "./dated";
@@ -93,7 +94,7 @@ function aboutRival(passage: string, named: string | null, rivals: readonly stri
 export function ownPagesFirst(facts: readonly MarketFact[]): MarketFact[] {
   const plans = new Map<string, string[]>();
   for (const fact of facts) if (fact.product !== undefined) plans.set(fact.product, [...(plans.get(fact.product) ?? []), ...(fact.plan ? [fact.plan] : [])]);
-  const named = (passage: string, plan: string): boolean => new RegExp(`(?<![\\p{L}\\p{N}])${plan.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "iu").test(passage);
+  const named = (passage: string, plan: string): boolean => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(plan)}(?![\\p{L}\\p{N}])`, "iu").test(passage);
   const priced = (fact: MarketFact): boolean => PRICE_RE.test(fact.passage) || (plans.get(fact.about!) ?? []).some((plan) => named(fact.passage, plan));
   return facts.filter((fact) => fact.product !== undefined || fact.about === undefined || !plans.has(fact.about) || !priced(fact));
 }

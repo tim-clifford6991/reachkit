@@ -20,6 +20,7 @@
 // list is `AI_READER_AGENTS`. Nothing here is customer-visible.
 import { AI_READER_AGENTS, SCORE_ESTIMATE, SCORING } from "@/lib/config/constants";
 import type { RobotsPolicy } from "@/lib/egress/types";
+import { escapeRegExp } from "@/lib/regexp";
 import type { RankedResult, SerpAiOverview } from "@/lib/vendors/dataforseo/types";
 import { measured, measuredZero, unmeasured, worseReason, type Measured, type UnmeasuredReason } from "./measured";
 import ORDINARY_WORDS from "./ordinary-words.json";
@@ -287,17 +288,13 @@ function hostOf(reference: string): string {
   return host.startsWith("www.") ? host.slice("www.".length) : host;
 }
 
-function escapeForRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 /** The phrase as a whole word or phrase, case-insensitive: never inside a
  *  longer word ("app" is not named by "apple"). Shorter than three characters names nothing.
  *  Exported for the tracked prompts' rivals (`readPromptAnswer`). */
 export function says(text: string, phrase: string): boolean {
   const wanted = phrase.trim();
   if (wanted.length < 3) return false;
-  return new RegExp(`(?<![\\p{L}\\p{N}])${escapeForRegExp(wanted)}(?![\\p{L}\\p{N}])`, "iu").test(text);
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(wanted)}(?![\\p{L}\\p{N}])`, "iu").test(text);
 }
 
 /** The text names the site (issue 1420; SPEC §6, D19): its name, else its
@@ -371,7 +368,7 @@ const LEADING_MARKS = /[\s*_[\]()>"'“”‘’`]+$/u;
  *  word ("Make sure") unless a list of names or a gloss follows it; a less
  *  common one keeps it ("Rippling and ADP lead"). */
 function namedAsName(text: string, name: string, ordinary: "common" | "less"): boolean {
-  const n = escapeForRegExp(name);
+  const n = escapeRegExp(name);
   const marked = [
     new RegExp(`(\\*\\*|__)\\s*${n}\\s*\\1`, "iu"),
     new RegExp(`\\[\\s*${n}\\s*\\]\\(`, "iu"),
@@ -453,7 +450,7 @@ export function anotherCarries(hosts: readonly string[], ownDomain: string, site
 export function possiblyAnother(a: { text?: string; hosts: readonly string[]; ownDomain: string; siteName: string | null; town?: string }): boolean {
   // The town counts said apart from the name: "Austin Plumbery" alone does not name Austin.
   const name = a.siteName?.trim() ?? "";
-  const rest = name === "" ? a.text : a.text?.replace(new RegExp(escapeForRegExp(name), "giu"), " ");
+  const rest = name === "" ? a.text : a.text?.replace(new RegExp(escapeRegExp(name), "giu"), " ");
   if (a.town === undefined || a.town.trim() === "" || (rest !== undefined && says(rest, a.town))) return false;
   return anotherCarries(a.hosts, a.ownDomain, a.siteName);
 }

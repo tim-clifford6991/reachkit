@@ -9,6 +9,7 @@
 // Pure: no fetch, no model call, no clock.
 import { COUNTRIES, isCountry, type Country, type Locale } from "./locales";
 import { countryOfCurrency, countryOfDomain, countryOfPhone, countryOfPostcode } from "./read";
+import { escapeRegExp } from "@/lib/regexp";
 
 /** The leading country must be named by at least this many times the rows
  *  of the next, as `languageOfText` asks of a language. */
@@ -20,7 +21,7 @@ const NAMES: readonly (readonly [string, Country])[] = (Object.keys(COUNTRIES) a
   .flatMap((country) => COUNTRIES[country].names.map((name) => [name, country] as const))
   // Longest first, so "Northern Ireland" is never read as Ireland.
   .sort((a, b) => b[0].length - a[0].length);
-const NAMED = new RegExp(`(?<!\\p{L})(?:${NAMES.map(([name]) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?!\\p{L})`, "gu");
+const NAMED = new RegExp(`(?<!\\p{L})(?:${NAMES.map(([name]) => escapeRegExp(name)).join("|")})(?!\\p{L})`, "gu");
 
 /** The supported country a text names most often, or `null`. */
 function countryNamedIn(text: string): Country | null {
