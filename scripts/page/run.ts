@@ -135,7 +135,7 @@ export function memoryStore(snapshot: PageSnapshot, report: ReturnType<typeof re
         hard_rule_attempts: 0,
         rule_failures: null,
         claim_check: null,
-        cost_cents: row.cost_cents,
+        cost_cents: 0,
         scheduled_for: row.scheduled_for,
         veto_deadline: null,
         created_at: new Date().toISOString(),

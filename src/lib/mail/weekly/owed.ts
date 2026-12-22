@@ -3,7 +3,7 @@
 // `owed` once its pass has ended (`asked` where the owner's re-run asked for the mail), then the reason it was not sent.
 import { TIMING } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
-import { opsEventRead, replaceOpsEvent } from "@/lib/ops/events";
+import { opsEventRead, opsEvents, replaceOpsEvent } from "@/lib/ops/events";
 import { sitesWithAZone } from "@/lib/scan/weekly/store";
 import { mailedInWeek, weekHasBegun, weekStartFor } from "@/lib/scan/weekly/week";
 import { sendWeeklyDigest, type WeeklyDigestOutcome } from "./index";
@@ -25,9 +25,7 @@ export async function mailOwed(a: { siteId: string; scanId: string; asked: boole
 
 /** Where each scan's mail stands; the newest row wins. */
 async function standings(scanIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
-  const { data, error } = await dbAdmin().from("ops_events").select("code, read").eq("kind", KIND).in("code", [...scanIds]).order("id", { ascending: true });
-  if (error !== null) throw new Error(`monday mail: could not read where the mails stand: ${error.message}`);
-  return new Map(data.map((row) => [row.code, row.read]));
+  return new Map((await opsEvents(KIND, { code: scanIds })).map((row) => [row.code, row.read]));
 }
 
 /** Every site's current week that has a finished pass and no mail of its own. A failed one is handed on once, to store that it was not measured. */

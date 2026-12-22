@@ -102,7 +102,6 @@ export async function startLiveEdit(a: LiveEdit): Promise<LiveEditOutcome> {
     grounded_fact: live.grounded_fact,
     attribution: live.attribution,
     scheduled_for: null,
-    cost_cents: 0,
     meta,
   });
   await transition(draftId, "needs_attention", by, { at, reason: "live_edit" });
