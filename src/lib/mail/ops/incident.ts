@@ -125,6 +125,7 @@ const ROUTE: Route = {
   "dead-lettered": job,
   "boot-refused": buildIncidentAlert,
   "sign-in-unsent": buildIncidentAlert,
+  "payment-unprovisioned": buildIncidentAlert,
   "no-draft-at-publish": buildIncidentAlert,
   "autopilot-stalled": buildIncidentAlert,
   "market-too-small": (i) => [i.tier],

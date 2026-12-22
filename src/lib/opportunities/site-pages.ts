@@ -10,7 +10,8 @@
 import { CONTENT_MIX } from "@/lib/config/constants";
 import { contentTypeOf, type ContentType } from "./content-type";
 import { rankOpen } from "./rank/open";
-import { opportunityStore, readOpportunity } from "./store";
+import { readOpportunity } from "./row";
+import { opportunityStore } from "./store";
 
 export interface SitePage {
   title: string | null;

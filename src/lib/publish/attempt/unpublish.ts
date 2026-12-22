@@ -35,7 +35,6 @@ export interface PublicationRow {
   published_at: string | null;
   unpublished_at: string | null;
   live_url: string | null;
-  failure_reason: string | null;
   mode: string;
   unpublish_outcome: string | null;
   verify_due_at: string | null;
@@ -44,7 +43,7 @@ export interface PublicationRow {
 /** Exactly the row's fields, so its jsonb columns stay in the database: a field added to the row and not here does not compile. */
 export const PUBLICATION_COLUMNS = Object.keys({
   id: 1, draft_id: 1, site_id: 1, destination: 1, delivery_state: 1, attempt_no: 1, claimed_at: 1, published_at: 1,
-  unpublished_at: 1, live_url: 1, failure_reason: 1, mode: 1, unpublish_outcome: 1, verify_due_at: 1,
+  unpublished_at: 1, live_url: 1, mode: 1, unpublish_outcome: 1, verify_due_at: 1,
 } satisfies Record<keyof PublicationRow, 1>).join(", ");
 
 export async function unpublish(a: UnpublishArgs): Promise<UnpublishResult> {

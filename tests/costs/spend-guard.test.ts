@@ -38,7 +38,7 @@ vi.mock("@/lib/db", () => ({
         },
         update(values: Record<string, unknown>) {
           updates.push({ table, values });
-          return { eq: async () => ({ error: null }) };
+          return { eq: () => ({ eq: () => ({ select: async () => ({ data: [], error: null }) }) }) };
         },
       };
     },

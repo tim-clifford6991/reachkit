@@ -1,6 +1,6 @@
 // The owner's incident alert and daily digest. An alert told at once has one shape: the occasion picks the line, and fact rows carry
 // closed names only (a registry job id, an attempt, an error class, a boot check, a site), and a day's stopped pages with their
-// rule's sentence, for the owner alone. No payload, error message or subject id reaches it. Every other occasion is one digest line: its name, its count and its short codes.
+// rule's sentence, for the owner alone. No payload, error message or subject id reaches it, save the checkout id the owner looks a payment up by. Every other occasion is one digest line: its name, its count and its short codes.
 import { CAPS, SEARCH_READING_WINDOW_D, WEEK_PLAN } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import type { FactRow, ListRow, MailBlock } from "../../blocks/types";
@@ -15,6 +15,8 @@ export type OpsIncident =
   | { occasion: "boot-refused"; check: string; errorName: string }
   // A sign-in link was not issued or not accepted by the mail vendor, so a customer cannot get in.
   | { occasion: "sign-in-unsent"; cause: "no_link" | "mail" }
+  // A completed payment had no account until the backstop ran. `cause` is `webhook` where only the webhook failed; `open`, whether it has one now, finished or not.
+  | { occasion: "payment-unprovisioned"; checkoutId: string; cause: string; open: boolean }
   // No error: the market was read and was too small. The scan's id and tier, never the domain.
   | { occasion: "market-too-small"; scanId: string; tier: string }
   // No error: a scheduled job has not run for twice its interval. Job id, last run and interval in minutes.
@@ -54,7 +56,7 @@ export type OpsIncident =
   | { occasion: "hot"; stories: number | null; events: number; offered: readonly string[]; because: string | null };
 
 /** The occasions told at once: a page failed to publish, a payment or sign-in path is down. */
-export type AtOnce = Extract<OpsIncident, { occasion: "job-failed" | "dead-lettered" | "boot-refused" | "sign-in-unsent" | "no-draft-at-publish" | "autopilot-stalled" | "job-stale" }>;
+export type AtOnce = Extract<OpsIncident, { occasion: "job-failed" | "dead-lettered" | "boot-refused" | "sign-in-unsent" | "payment-unprovisioned" | "no-draft-at-publish" | "autopilot-stalled" | "job-stale" }>;
 
 /** One weekly read of the market, the promise, visits, changes and cost, a section of the first digest after the week has ended.
  *  Each paying site's daily promise: last week's days kept, missed with their reason, the standard met, and the coming week's
@@ -133,7 +135,7 @@ const DIGEST_HEADING = "ops.digest.heading" satisfies CopyKey;
 const DIGEST_LEAD = "ops.digest.lead" satisfies CopyKey;
 const DIGEST_LINE = "ops.digest.line" satisfies CopyKey;
 
-const BODY: Readonly<Record<AtOnce["occasion"], CopyKey>> = Object.freeze({
+const BODY: Readonly<Record<Exclude<AtOnce["occasion"], "payment-unprovisioned">, CopyKey>> = Object.freeze({
   "job-failed": "mail.ops.incident.job-failed",
   "dead-lettered": "mail.ops.incident.dead-lettered",
   "boot-refused": "mail.ops.incident.boot-refused",
@@ -202,6 +204,11 @@ function factsOf(incident: AtOnce): FactRow[] {
       ];
     case "sign-in-unsent":
       return [{ label: "mail.ops.incident.fact.cause", value: closedName(incident.cause) }];
+    case "payment-unprovisioned":
+      return [
+        { label: "mail.ops.incident.fact.checkout", value: /^cs_\w{1,250}$/.test(incident.checkoutId) ? incident.checkoutId : "unknown" },
+        { label: "mail.ops.incident.fact.cause", value: closedName(incident.cause) },
+      ];
     case "job-failed":
       return [
         { label: "mail.ops.incident.fact.job", value: closedName(incident.jobId) },
@@ -399,12 +406,23 @@ function weekBlocks(incident: MarketWeek): MailBlock[] {
   return blocks;
 }
 
+function bodyOf(incident: AtOnce): CopyKey {
+  if (incident.occasion !== "payment-unprovisioned") return BODY[incident.occasion];
+  if (!incident.open) return "mail.ops.incident.payment-unprovisioned.closed";
+  return incident.cause === "unfinished" ? "mail.ops.incident.payment-unprovisioned.unfinished" : "mail.ops.incident.payment-unprovisioned.opened";
+}
+
+function subjectOf(incident: AtOnce): CopyKey {
+  if (incident.occasion === "payment-unprovisioned") return "mail.ops.incident.subject.payment";
+  return "down" in incident && incident.down ? "mail.ops.incident.subject.down" : SUBJECT;
+}
+
 export function buildIncidentAlert(incident: AtOnce): { subject: CopyKey; blocks: readonly MailBlock[] } {
   return {
-    subject: "down" in incident && incident.down ? ("mail.ops.incident.subject.down" satisfies CopyKey) : SUBJECT,
+    subject: subjectOf(incident),
     blocks: [
       { block: "heading", text: HEADING },
-      { block: "paragraph", text: BODY[incident.occasion] },
+      { block: "paragraph", text: bodyOf(incident) },
       { block: "facts", items: factsOf(incident) },
     ],
   };

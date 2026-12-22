@@ -1,7 +1,7 @@
 // SPEC §6 (owner, D60, issue 1288) — `drafts.meta.intent`, written for a
 // page whose intent Monday's verdict filled or matched again. The
 // generator writes it with the page's row for every page decided since.
-import { untyped } from "./store";
+import { untyped } from "./client";
 import type { PageIntent } from "./intent";
 
 export async function writeIntent(a: { draftId: string; intent: PageIntent }): Promise<void> {

@@ -59,7 +59,8 @@ import {
 import { readStop } from "../_shell/stop";
 import { plannedByDay } from "@/lib/opportunities/days";
 import { plannedStopPath } from "@/lib/opportunities/stop";
-import { opportunityStore, readOpportunity } from "@/lib/opportunities/store";
+import { readOpportunity } from "@/lib/opportunities/row";
+import { opportunityStore } from "@/lib/opportunities/store";
 import { readPublishingFacts, type ScheduledPage } from "./drafts-read";
 import { publishDb } from "@/lib/publish/db";
 import { urlKey } from "@/lib/generate/links/select";

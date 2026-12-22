@@ -8,31 +8,7 @@
 // and as `failed` its week is due again or told as not measured. Other paid rows run on the jobs queue and are not this module's to guess about.
 import { FREE_BOUNDS, TIMING } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
-
-// ── Cast escape hatch ─────────────────────────────────────────────────────
-// `scans.stopped_reason` and `scans.finished_at` are absent from the generated `Database` type; nothing else here bypasses it.
-
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  update(values: Record<string, unknown>): MinimalQueryBuilder<T>;
-  eq(column: string, value: string): MinimalQueryBuilder<T>;
-  lt(column: string, value: string): MinimalQueryBuilder<T>;
-  order(column: string, opts: { ascending: boolean }): MinimalQueryBuilder<T>;
-  limit(n: number): MinimalQueryBuilder<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-function untyped(client: ReturnType<typeof dbAdmin>): MinimalClient {
-  return client as unknown as MinimalClient;
-}
+import { setScanStatus } from "./store";
 
 /** How long a free row can stay `running` before the sweep calls it a ghost. Exported as the honest upper bound on how long a network is held,
  *  which the in-flight refusal's wait reads rather than restating. */
@@ -47,8 +23,8 @@ export async function scansLeftRunning(now: Date): Promise<readonly string[]> {
 
 async function leftRunning(tier: "free" | "weekly", boundS: number, now: Date): Promise<readonly string[]> {
   const before = new Date(now.getTime() - boundS * 1000).toISOString();
-  const { data, error } = await untyped(dbAdmin())
-    .from<{ id: string }>("scans")
+  const { data, error } = await dbAdmin()
+    .from("scans")
     .select("id")
     .eq("tier", tier)
     .eq("status", "running")
@@ -60,23 +36,12 @@ async function leftRunning(tier: "free" | "weekly", boundS: number, now: Date): 
 }
 
 /** Finishes one such row as `failed` (no report exists) with a `finished_at`; `reason` is `time_ceiling` only for the request's own budget cut-off,
- *  which the cool-down does not count. `eq("status", "running")` keeps it safe against a pass finishing underneath. The spend stays ledgered in `fetches`. */
+ *  which the cool-down does not count. The `running` guard keeps it safe against a pass finishing underneath. The spend stays ledgered in `fetches`. */
 export async function finishScanLeftRunning(
   scanId: string,
   reason: "failed" | "time_ceiling" = "failed"
 ): Promise<{ finished: boolean }> {
-  const { data, error } = await untyped(dbAdmin())
-    .from<{ id: string }>("scans")
-    .update({
-      status: "failed",
-      stopped_reason: reason,
-      finished_at: new Date().toISOString(),
-    })
-    .eq("id", scanId)
-    .eq("status", "running")
-    .select("id");
-  if (error) throw new Error(`finishScanLeftRunning: could not finish ${scanId}: ${error.message}`);
-  const finished = (data ?? []).length > 0;
+  const finished = await setScanStatus(scanId, "running", "failed", { stopped_reason: reason, finished_at: new Date().toISOString() });
   console.log(JSON.stringify({ event: "scan_left_running_finished", scanId, finished }));
   return { finished };
 }

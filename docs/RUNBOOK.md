@@ -102,8 +102,8 @@ Each setting is the owner's, in live and in test mode separately unless it says 
 - **The four Stripe bindings move together.** `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`,
   `STRIPE_LIST_PRICE_ID` and `STRIPE_WEBHOOK_SECRET` are replaced as one, on both targets, then redeployed. A live key with a
   test price fails the build; a crossed webhook secret is silent until a payment's webhook answers
-  `400` with `{"event":"stripe_webhook","outcome":"signature"}`, and the account opens a day late
-  from the provisioning backstop.
+  `400` with `{"event":"stripe_webhook","outcome":"signature"}`, and the provisioning backstop
+  opens the account within the hour and mails the owner only if the buyer's return did not open it.
 - **Settings → Business → Branding:** icon `public/brand/mark-512.png`, logo
   `public/brand/logo@2x.png`, brand and accent colour `#5b4be0`. **Public details:** business name
   `ReachKit`, and Terms of service `https://reachkit.app/terms`. Checkout sends no terms tick
@@ -127,8 +127,9 @@ One payment on a real card, watching the production runtime log, in order:
    `paid_through` about a month out. One still on the column's default means the subscription could
    not be read: look for `{"event":"billing_open_subscription","outcome":"vendor"}`.
 4. The sign-in mail, in a real inbox.
-5. `{"event":"provisioning_backstop_fired"}` **must not appear**: it means the payment was rescued a
-   day late.
+5. No `payment-unprovisioned` owner mail: it means the webhook did not open the account and the backstop
+   had to. No mail does not prove the webhook works, since the buyer's return opens the account too; step 1's
+   log line does.
 
 ReachKit refunds nothing by itself (owner, 2026-11-06, #2448). A refund made by hand is three
 dashboard acts, in `docs/walk/refund.md`.
@@ -406,7 +407,7 @@ everywhere. A day with nothing stored sends nothing. Only these come at once: a 
 publish (`no-draft-at-publish`, `autopilot-stalled`, a `publish/*` job failing or stale, a stale
 `account/*` job, whose mails would never go), a payment or
 sign-in path that is down (`boot-refused`, a job whose claim found the database down, a sign-in link
-not sent, once a day per cause), and a refused spend (`reached`, `site-reached`,
+not sent, once a day per cause, a payment with no account 30 minutes on, `payment-unprovisioned`, once per checkout), and a refused spend (`reached`, `site-reached`,
 `kill-switch-engaged`, `ledger-unreadable`). A row that cannot be written is mailed at once instead.
 `mail-unsent` names a mail that stopped: its tries are its `mail_try` rows in `ops_events`. Delete them to have it tried again; `mail_owed` holds a mail with no tick of its own, still waiting for this one.
 
@@ -1089,18 +1090,24 @@ month for Vercel, Supabase, the job platform and Resend with no figure; a figure
 ### Migrations
 
 `supabase/migrations/` holds them, applied in filename order. **There is no migration tool.** A
-migration reaches the live project by hand, through the Supabase SQL editor or the connector:
+migration reaches the live project by hand, through the Supabase SQL editor or the connector's
+`execute_sql`; its `apply_migration` records a version of its own that matches no file:
 
 1. An expand-only migration is applied before the deploy whose code reads it; any other after the
    target deploy is READY. Dev shares this database, so an unapplied migration breaks
    `dev.reachkit.app` as soon as code reads it.
 2. Paste the file into the SQL editor on the `reachkit` project, one migration per run, oldest first.
-3. Re-read the **security and performance advisors**. A finding not in the table below is new and
+3. Once it has succeeded, record it in a run of its own (`concurrently` fails in a shared one):
+   `insert into supabase_migrations.schema_migrations (version, name, statements, created_by)
+   values ('<version>', '<name>', array['supabase/migrations/<version>_<name>.sql'], 'by hand');`
+4. Re-read the **security and performance advisors**. A finding not in the table below is new and
    gets a row in the same change that answers it.
-4. A migration pasted as SQL is not in the connector's migration list; its record is the
-   constraint read-back posted on its PR.
 
-`schema_migrations` is the connector's log, not the schema's record; the files are.
+**What is applied:** `select version, name from supabase_migrations.schema_migrations order by version
+desc`. Match a file to its row by name, not version: most rows before 2026-12-09 carry the
+connector's version, not the file's. A file whose name has no row is not applied, with two exceptions: the 38 files before
+`20260909` are the five `v3_chunk` rows, and `sites_market` is recorded as `20261002120000_sites_market`.
+`version` is the key, so a new file takes a version no other file has.
 
 Verify a migration against a throwaway database first, never the shared scratch one:
 

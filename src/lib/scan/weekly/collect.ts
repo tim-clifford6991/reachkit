@@ -6,6 +6,7 @@ import { dbAdmin } from "@/lib/db";
 import { readPromptAnswer } from "@/lib/market/prompts/answer";
 import { localeOfReport, readStoredReport, type PromptAnswer, type PromptEngine, type PromptsSection } from "../report";
 import { invalidateReport } from "../report-cache";
+import { writeReport } from "../store";
 
 /** A ledger row of an ask that was posted, billed and left in the queue. */
 export interface LateRow {
@@ -66,7 +67,6 @@ interface Result<T> {
 
 interface Query<T> extends PromiseLike<Result<T>> {
   select(columns: string): Query<T>;
-  update(values: Record<string, unknown>): Query<T>;
   eq(column: string, value: string): Query<T>;
   in(column: string, values: readonly string[]): Query<T>;
   not(column: string, operator: string, value: null): Query<T>;
@@ -94,6 +94,9 @@ export interface Collected {
   readonly answered: number;
   readonly left: number;
 }
+
+/** Reads and writes of the report before a round gives up: a re-score writes each scan once a run, so a second is rare. */
+const WRITE_ATTEMPTS = 3;
 
 const NOTHING: Collected = Object.freeze({ asks: 0, answered: 0, left: 0 });
 
@@ -180,12 +183,15 @@ export async function collectLateAnswers(a: {
     );
 
     if (late.length > 0) {
-      // Read again: the wait above is minutes long.
-      const raw = await readRawReport(a.scanId);
-      if (raw === null || !isSection(raw.prompts)) throw new Error("the report holds no tracked prompts");
-      const report = { ...raw, prompts: withLateAnswers(raw.prompts, late) };
-      const { error: failed } = await table<{ id: string }>("scans").update({ report }).eq("id", a.scanId);
-      if (failed !== null) throw new Error(failed.message);
+      // Read again: the wait above is minutes long. A re-score that lands before the write is read and merged onto, never undone.
+      let report: Record<string, unknown> | null = null;
+      for (let attempt = 1; report === null; attempt += 1) {
+        const raw = await readRawReport(a.scanId);
+        if (raw === null || !isSection(raw.prompts)) throw new Error("the report holds no tracked prompts");
+        const merged = { ...raw, prompts: withLateAnswers(raw.prompts, late) };
+        if (await writeReport(a.scanId, merged)) report = merged;
+        else if (attempt === WRITE_ATTEMPTS) throw new Error("the report kept changing under the write");
+      }
       invalidateReport(a.domain);
       const { recordPassHealth } = await import("../health-record");
       await recordPassHealth({ ...a, report: readStoredReport(report), asksPrompts: true });

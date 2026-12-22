@@ -41,7 +41,6 @@ function seed(over: { publication?: Row; draft?: Row; destination?: Row | null }
       delivery_state: "failed",
       attempt_no: 1,
       claimed_at: CLAIMED.toISOString(),
-      failure_reason: "network",
       ...over.publication,
     },
   ]);
@@ -200,7 +199,7 @@ describe("a page resting on its exhausted retries", () => {
   });
 
   it("a refused page is never offered", async () => {
-    seed({ draft: exhausted("reason_needs_customer"), publication: { attempt_no: 1, failure_reason: "destination_rejected" } });
+    seed({ draft: exhausted("reason_needs_customer"), publication: { attempt_no: 1 } });
     expect(await dueRetries(after(2 * DAY))).toEqual([]);
   });
 });
