@@ -13,11 +13,12 @@ export const AI_MARK: Readonly<Record<AiMark, { icon: LucideIcon; key: CopyKey }
   unchecked: { icon: CircleDashed, key: "overview.mark.unchecked" },
 };
 
-const RANK: Readonly<Record<AiMark, number>> = { links: 0, mentions: 1, none: 2, unchecked: 3 };
+/** Best first: the order the marks are chosen and listed in. */
+export const MARK_RANK: Readonly<Record<AiMark, number>> = { links: 0, mentions: 1, none: 2, unchecked: 3 };
 
 /** The best result over the window's weeks: a link, then a mention, then asked and neither; never asked is never "none". */
 export function bestMark(weeks: readonly AiMark[]): AiMark {
-  return weeks.reduce<AiMark>((best, mark) => (RANK[mark] < RANK[best] ? mark : best), "unchecked");
+  return weeks.reduce<AiMark>((best, mark) => (MARK_RANK[mark] < MARK_RANK[best] ? mark : best), "unchecked");
 }
 
 /** The engines a set of answer rows asked: one with a cell that is not `unmeasured` on any row, so no engine nobody asked is named. */

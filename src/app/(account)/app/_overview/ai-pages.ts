@@ -7,7 +7,7 @@ import type { PublishedPage } from "@/lib/measure/published";
 import type { AnswerEngine } from "@/lib/opportunities/types";
 import type { GeneratedText } from "@/lib/presentation/generated";
 import type { AnswerQuestion } from "./answers-model";
-import { bestMark, enginesAsked, type AiMark } from "./ai-mark";
+import { bestMark, enginesAsked, MARK_RANK, type AiMark } from "./ai-mark";
 import { inAiWindow, namesSite, type AiWindow, type TilePass } from "@/lib/measure/results";
 
 export interface AiPageRow {
@@ -27,8 +27,6 @@ export interface AiPages {
   /** The weeks every count here and on the tile is read over. */
   weeks: number;
 }
-
-const MARK_RANK: Readonly<Record<AiPageRow["mark"], number>> = { links: 0, mentions: 1, none: 2, unchecked: 3 };
 
 /** The window's pages and those an AI app read (`read`, publication ids), one row per address; `null` where there are none. */
 export function aiPagesFor(all: readonly PublishedPage[], pageQuestions: readonly AnswerQuestion[], now: Date, window: AiWindow, read: readonly string[]): AiPages | null {
@@ -56,7 +54,6 @@ export function aiPagesFor(all: readonly PublishedPage[], pageQuestions: readonl
       mark: linked.has(address) ? "links" : mentioned.has(address) ? "mentions" : asked.has(address) ? "none" : "unchecked",
     };
   });
-  rows.sort((a, b) => MARK_RANK[a.mark] - MARK_RANK[b.mark] || a.title.localeCompare(b.title));
   return { rows, weeks: window.weeks };
 }
 
@@ -86,7 +83,6 @@ type Cell = Row["cell"];
 type Asked = { engine: string; cell: Cell; rivals?: readonly string[] };
 
 const ENGINE_ORDER: readonly AnswerEngine[] = ["chatgpt", "ai_overview", "ai_mode"];
-const SORT: Readonly<Record<AiMark, number>> = { links: 0, mentions: 1, none: 2, unchecked: 3 };
 
 // A row stored before per-engine cells carries the AI Overview's cell alone.
 const cellsOf = (row: Row): readonly Asked[] => (row.engines.length === 0 ? [{ engine: "ai_overview", cell: row.cell }] : (row.engines as readonly Asked[]));
@@ -131,6 +127,7 @@ export function aiQuestionsOf(pages: AiPages | null, passes: readonly TilePass[]
       },
     ];
   });
-  rows.sort((a, b) => SORT[a.best] - SORT[b.best] || (b.lastAsked?.getTime() ?? 0) - (a.lastAsked?.getTime() ?? 0));
+  // Stable: pages with the same mark keep the tiles' order.
+  rows.sort((a, b) => MARK_RANK[a.best] - MARK_RANK[b.best]);
   return { engines, rows, weeks: pages.weeks, checkedAt: inWindow.length === 0 ? null : new Date(inWindow.at(-1)!.at) };
 }
