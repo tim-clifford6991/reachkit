@@ -9,6 +9,7 @@ import { memoryStore, newMemoryState } from "../../opportunities/memory-store";
 import { toolUseMessage } from "../../llm/fixtures";
 import { rowOf, type StoredTopic } from "../../golden/plan/panel";
 import { ownCasings, pageTitle } from "../../../src/lib/presentation/page-title";
+import { setOpportunityStore } from "../../stores";
 
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
@@ -16,7 +17,6 @@ const create = vi.fn();
 vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create: (...a: unknown[]) => create(...a) }; } }));
 const { titleWeek } = await import("../../../src/lib/scan/weekly/titles");
 const { angleGates } = await import("../../../src/lib/market/questions/angle");
-const { setOpportunityStore } = await import("../../../src/lib/opportunities/store");
 
 it("titles every untitled page in one call and one re-ask inside the weekly cap, repairs what both reject and logs why, keeps names' casing beside a rival's domain, and asks nothing again", async () => {
   const report = JSON.parse(JSON.stringify(reportOf({ questions: [], serps: [] })));
@@ -103,4 +103,19 @@ it("titles a new row with an angle that neither claims nor restates over one tha
   const answer = (...titles: string[]) => toolUseMessage({ titles: [{ i: 0, angles: titles.map((title) => ({ pattern: "P2", title, promise: "get your brand cited", fact: 0 })) }] }, 5000, 1300, "topic-title");
   create.mockResolvedValueOnce(answer("Track Visibility in AI Search Engines Weekly", "Is Your Brand Missing From AI Answers? How to Check")).mockResolvedValueOnce(answer("Track Visibility in AI Search Engines Weekly"));
   expect([await titleWeek(SITE_ID), state.rows[0]!.title]).toEqual([1, "Is Your Brand Missing From AI Answers? How to Check"]);
+});
+
+it("does not ask again for a row whose title failed until the next pass", async () => {
+  create.mockClear();
+  const report = JSON.parse(JSON.stringify(reportOf({ questions: [], serps: [] })));
+  let pass = "monday";
+  db.answer = (query) => (query.table === "scans" && query.verb === "select" ? [{ id: pass, cost_cents: 0, site_id: SITE_ID, report }] : null);
+  const state = newMemoryState({ rows: [{ ...rowOf("example.com", { query: "can chatgpt do seo", type: "answer_page", status: "open", volume: null } as unknown as StoredTopic, 0), site_id: SITE_ID, title: null, plan_place: 0 }], market: { buyer: "founders", job: "be found", category: "ai search visibility", synonyms: [], differentiators: [], notOurMarket: [], rivals: [] } as unknown as MarketConclusion });
+  setOpportunityStore(memoryStore(state));
+  create.mockImplementation(async () => toolUseMessage({ titles: [{ i: 0, angles: [] }] }, 5000, 1300, "topic-title"));
+  await titleWeek(SITE_ID, pass);
+  const asked = create.mock.calls.length;
+  expect([await titleWeek(SITE_ID), create.mock.calls.length]).toEqual([0, asked]);
+  pass = "next-monday";
+  expect([await titleWeek(SITE_ID, pass), create.mock.calls.length]).toEqual([1, asked * 2]);
 });

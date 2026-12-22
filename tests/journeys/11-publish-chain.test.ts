@@ -140,7 +140,7 @@ vi.mock("@/lib/egress", () => ({
 }));
 
 const { runJob } = await import("../../src/jobs/run");
-const [{ setBillingStore, supabaseBillingStore }, { payingStore }] = [await import("../../src/lib/account/billing"), await import("../account/billing/memory-store")];
+const [{ supabaseBillingStore }, { payingStore }] = [await import("../../src/lib/account/billing"), await import("../account/billing/memory-store")];
 const { publishRetry } = await import("../../src/jobs/publish-retry");
 const { enterReview } = await import("../../src/lib/publish/attempt/window");
 const { takeDown, putBack } = await import("../../src/lib/publish/attempt/take-down");
@@ -153,6 +153,7 @@ const { HOSTED_GONE_STATUS } = await import("../../src/lib/config/constants");
 const { listHash } = await import("../../src/lib/generate/claims/hash");
 
 import type { Outcome } from "../../src/jobs/types";
+import { setBillingStore } from "../stores";
 
 // ── The site, its page and its clock ────────────────────────────────────
 

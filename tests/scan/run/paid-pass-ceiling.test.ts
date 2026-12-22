@@ -36,6 +36,7 @@ import { question, reportOf, search, SITE_ID } from "../../opportunities/fixture
 import { KNOWN, memoryStore, newMemoryState } from "../../opportunities/memory-store";
 import { toolUseMessage } from "../../llm/fixtures";
 import { rowOf, type StoredTopic } from "../../golden/plan/panel";
+import { setOpportunityStore } from "../../stores";
 
 // A module the weekly pass loads late, slowed to 300 ms of real time as a
 // loaded box slows a first load (issue 1566). A timed pass that loads it on
@@ -116,7 +117,6 @@ vi.mock("@anthropic-ai/sdk", () => ({
 const { runScan } = await import("../../../src/lib/scan/run");
 const { withStoredPassSpend } = await import("../../../src/lib/scan/ceilings");
 const { deriveForPass } = await import("../../../src/lib/opportunities/pass");
-const { setOpportunityStore } = await import("../../../src/lib/opportunities/store");
 const { inferRivals } = await import("../../../src/lib/market/infer/infer");
 const { marketEvidence } = await import("../../../src/lib/scan/market-evidence");
 

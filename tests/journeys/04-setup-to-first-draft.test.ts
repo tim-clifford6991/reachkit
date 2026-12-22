@@ -62,6 +62,7 @@ import {
   type MemoryState as OpportunityState,
 } from "../opportunities/memory-store";
 import type { FetchOutcome } from "../../src/lib/egress/types";
+import { setBillingStore, setOpportunityStore } from "../stores";
 
 // ── Postgres ────────────────────────────────────────────────────────────
 
@@ -381,13 +382,12 @@ function answerQuery(query: DbQuery): unknown[] | null {
 // ── The modules, after the fixtures above are in place ──────────────────
 
 const { CAPS, PRICE_BOOK, TIMING, VETO, WEEK_PLAN } = await import("../../src/lib/config/constants");
-const { setOpportunityStore } = await import("../../src/lib/opportunities");
 const { setCalendarSiteReader } = await import("../../src/app/(account)/app/calendar/provider");
 const { readCalendarFacts } = await import("../../src/app/(account)/app/calendar/store");
 const { assembleMonth } = await import("../../src/app/(account)/app/calendar/month");
 const { monthOf, dayKeyOf } = await import("../../src/app/(account)/app/calendar/dates");
 const { CalendarView } = await import("../../src/app/(account)/app/calendar/CalendarView");
-const { setBillingStore, supabaseBillingStore } = await import("../../src/lib/account/billing");
+const { supabaseBillingStore } = await import("../../src/lib/account/billing");
 const { payingStore } = await import("../account/billing/memory-store");
 const { POST: setupRoute } = await import("../../src/app/api/setup/route");
 const { setIdentityAuth } = await import("../../src/lib/account/identity/auth");

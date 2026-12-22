@@ -39,6 +39,7 @@ import { takePlace } from "@/lib/account/offer/places";
 import { reportPaid } from "@/lib/mail/ops/paid";
 import { recordOpsEvent } from "@/lib/ops/events";
 import { invalidateOffer } from "@/lib/scan/report-cache";
+import { testOnLiveAccount } from "../billing/status";
 import { accountStore } from "../store";
 import { handleSecondPurchase } from "./duplicates";
 import { convertLead } from "./lead-conversion";
@@ -50,7 +51,7 @@ export interface ProvisionResult {
   readonly created: boolean;
   readonly duplicate?: "replay" | "second_purchase";
   /** Why nothing was created, where nothing was. Never a vendor string. */
-  readonly refused?: "session_not_complete" | "vendor" | "store";
+  readonly refused?: "session_not_complete" | "vendor" | "store" | "test_mode";
   /** A temporary failure left this payment unfinished; a redelivery finishes it. */
   readonly retry?: boolean;
   readonly signIn?: SignInMailOutcome;
@@ -70,6 +71,15 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
     return { userId: null, siteId: null, created: false, refused, retry };
   }
   const facts = recorded.facts;
+  // Before anything is written, cancelled or mailed: even `ensureUser` below ends the customer's last sign-in link.
+  if (!facts.livemode) {
+    const held = facts.origin.kind === "restart" ? await (await import("@/lib/account/billing")).billingStore().account(facts.origin.userId) : await accountStore().accountByEmail(facts.email);
+    const refused = !held.ok ? "store" : testOnLiveAccount(facts.livemode, held.account) ? "test_mode" : null;
+    if (refused !== null) {
+      logProvision({ sessionId, outcome: refused });
+      return { userId: null, siteId: null, created: false, refused, retry: refused === "store" };
+    }
+  }
   if (facts.origin.kind === "restart") return restartOf(sessionId, facts, facts.origin);
 
   // 2. The account. The insert is the idempotency check: two deliveries

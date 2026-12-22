@@ -17,6 +17,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock, sendOutcome } from "../send-mock";
+import { setIdentityStore } from "../../stores";
 
 applyEnvFixture();
 
@@ -24,7 +25,6 @@ vi.mock("@/lib/mail/send", () => sendMock());
 
 const { beginEmailChange } = await import("../../../src/lib/account/identity/email-change");
 const { issueLink, redeemLink } = await import("../../../src/lib/account/identity/links");
-const { setIdentityStore } = await import("../../../src/lib/account/identity/store");
 const { setIdentityAuth } = await import("../../../src/lib/account/identity/auth");
 const { addAccount, memoryIdentityStore, newMemoryIdentity } = await import("./memory-store");
 const { FAKE_AUTH_COOKIE, addAuthUser, cookieJarIO, fakeIdentityAuth, newFakeAuth } = await import(

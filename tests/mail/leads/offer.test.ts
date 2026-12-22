@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyEnvFixture } from "../env-fixture";
 import { memoryStore, newMemoryState, type MemoryState } from "./memory-store";
 import { defaultReport } from "../../opportunities/fixtures";
+import { setLeadStore } from "../../stores";
 
 applyEnvFixture();
 
 const { firstPageOffer, readFirstPageOffer } = await import("../../../src/lib/mail/leads/offer");
-const { setLeadStore } = await import("../../../src/lib/mail/leads/store");
 const { registerOfferReader } = await import("../../../src/lib/mail/leads/ports");
 
 let state: MemoryState;

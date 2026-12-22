@@ -22,4 +22,4 @@ export type {
 export { judgeWeek, type PageStanding } from "./judge";
 export { readWeek } from "./read";
 
-export { setVerdictStore, type PublishedPage, type VerdictStore } from "./store";
+export type { PublishedPage, VerdictStore } from "./store";

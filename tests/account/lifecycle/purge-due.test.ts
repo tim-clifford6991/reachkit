@@ -5,10 +5,11 @@
 // which cadence is configured cannot decide any case here.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setLifecycleStore } from "../../stores";
 
 applyEnvFixture();
 
-const { accountsDueForPurge, setLifecycleStore } = await import("@/lib/account/lifecycle");
+const { accountsDueForPurge } = await import("@/lib/account/lifecycle");
 const { memoryLifecycleStore, newMemoryLifecycle, account } = await import("./memory-store");
 
 const DELETED_AT = "2026-09-06T12:00:00.000Z";

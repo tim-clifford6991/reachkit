@@ -8,13 +8,13 @@
 // never taken, nothing in the account has changed.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setExportStore, setLifecycleStore } from "../../stores";
 
 applyEnvFixture();
 
-const { beginDangerAction, markExportTaken, setLifecycleStore } = await import(
+const { beginDangerAction, markExportTaken } = await import(
   "@/lib/account/lifecycle"
 );
-const { setExportStore } = await import("@/lib/account/export");
 const { memoryLifecycleStore, newMemoryLifecycle } = await import("./memory-store");
 const { memoryExportStore, newMemoryExport, page } = await import("../export/memory-store");
 

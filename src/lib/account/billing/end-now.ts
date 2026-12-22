@@ -25,7 +25,7 @@
 // still charging them.
 import { stripe, type Stripe } from "../stripe/client";
 import { isTransient, redeliver } from "../stripe/transient";
-import { hasEnded } from "./status";
+import { hasEnded, testOnLiveAccount } from "./status";
 import { billingStore } from "./store";
 
 export type EndSubscriptionNow =
@@ -92,6 +92,10 @@ export async function onRefundOrDispute(event: Stripe.Event): Promise<{ ended: b
   const read = await billingStore().accountByStripeCustomer(typeof charge.customer === "string" ? charge.customer : charge.customer.id);
   if (!read.ok) redeliver("account");
   const account = read.account;
+  if (testOnLiveAccount(event.livemode, account)) {
+    console.warn(JSON.stringify({ event: "billing_test_mode_refused", type: event.type }));
+    return { ended: false };
+  }
   // Already ended, so a redelivery calls Stripe for nothing and moves no date.
   if (account === null || hasEnded(account, new Date())) return { ended: false };
   // A restart shares the customer with its old charges and any cancelled duplicate: only the held subscription's charge ends it.
