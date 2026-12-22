@@ -95,7 +95,7 @@ export function isAppHost(host: string): boolean {
 /** The lifecycle question, asked once for the site the host names, of the row already read. */
 function dispositionFor(site: HostedAnswerRow): HostDisposition {
   const serving = servingStateOf(site.serving, new Date());
-  if (!serving.serve) return serving.because === "unreadable" ? { kind: "unavailable" } : goneFor(serving.because, site.siteId);
+  if (!serving.serve) return goneFor(serving.because, site.siteId);
   return { kind: "site", siteId: site.siteId, domain: site.domain, host: site.host, indexable: true };
 }
 
