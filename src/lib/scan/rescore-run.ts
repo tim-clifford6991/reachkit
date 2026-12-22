@@ -719,19 +719,8 @@ export function databaseRescore(client: () => Promise<MinimalClient> = adminClie
       });
     },
     async writeScan(w) {
-      const ok = checked(
-        await (await client()).rpc<boolean>("rescore_scan", {
-          p_id: w.id,
-          p_md5: w.md5,
-          p_changes: w.changes.map((c) => ({ path: c.path.map(String), value: c.value })),
-          p_score: w.score,
-          p_status: w.status,
-          p_drivers: w.drivers,
-          p_at: w.at,
-          p_by: w.by,
-        })
-      );
-      return ok === true;
+      const { writeRescored } = await import("./store");
+      return writeRescored(await client(), w);
     },
     async writeSite(w) {
       checked(await (await client()).from("sites").update({ market: w.market, competitors: w.competitors, ...(w.category === undefined ? {} : { category: w.category }) }).eq("id", w.id));
