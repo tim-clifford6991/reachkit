@@ -34,12 +34,7 @@ function fetchesBuilder() {
       db.tables.get("fetches")?.push({ ...values });
       return self;
     },
-    update: (values: Row) => ({
-      in: (column: string, ids: unknown[]) => {
-        for (const row of db.rows("fetches")) if (ids.includes(row[column])) Object.assign(row, values);
-        return Promise.resolve({ data: [], error: null });
-      },
-    }),
+    update: (values: Row) => ({ in: async (column: string, ids: unknown[]) => (db.rows("fetches").filter((row) => ids.includes(row[column])).forEach((row) => Object.assign(row, values)), { data: [], error: null }) }),
     eq(column: string, value: unknown) {
       filters.push({ op: "eq", column, value });
       return self;
@@ -569,11 +564,9 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       // so the write call is the day's one paid row, beside its research held at 0¢.
       expect(rows.map((r) => [r.source, r.costCents > 0])).toEqual([["generate.research.held", false], ["generate.write", true]]);
       const spent = rows.reduce((total, r) => total + r.costCents, 0);
-      expect(spent).toBeGreaterThan(0);
       expect(spent).toBeLessThanOrEqual(CAPS.DRAFT_C);
-      // The draft's own spend stays the draft's: the roll-up is off, so nothing wrote to the scan at all.
+      // The draft's own spend stays the draft's: nothing wrote to the scan, and the paid row names the draft the database sums it into.
       expect(db.queries.filter((q) => q.table === "scans" && q.verb === "update")).toEqual([]);
-      // Every paid row names the draft, which is what the database sums into its cost.
       expect(db.rows("fetches").filter((r) => Number(r.cost_cents) > 0).map((r) => r.draft_id)).toEqual([draftId]);
       // Run twice for one date: one page, and one meta.citations, the same both times.
       const citations = (stored?.meta as { citations?: { sentences: unknown[] } }).citations;
