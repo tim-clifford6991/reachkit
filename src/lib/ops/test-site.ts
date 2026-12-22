@@ -7,6 +7,7 @@ import { lifecycleStore } from "@/lib/account/lifecycle/store";
 import { isOwnerSite } from "@/lib/account/owner";
 import { accountStore } from "@/lib/account/store";
 import { env } from "@/lib/config/env";
+import { BOX_TRIGGER_CAP } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { SUPPORTED_LOCALES, type Country } from "@/lib/locale/locales";
 import { writeSiteLocale } from "@/lib/locale/site";
@@ -72,9 +73,9 @@ export async function addTestSite(body: z.infer<typeof SiteBody>, now: Date, sen
   await writeSiteLocale(siteId, SUPPORTED_LOCALES.find((locale) => locale.country === body.country)!);
   await writePlace(siteId, body.place);
 
-  const claim = await claimBoxTrigger({ siteId, code, key: `first:${siteId}`, at: now, cap: 1 });
+  const claim = await claimBoxTrigger({ siteId, code, key: `first:${siteId}`, at: now, cap: BOX_TRIGGER_CAP.site });
   if (claim === "unclaimed") return { status: 503, body: { error: "unclaimed" } };
-  if (claim !== "claimed") return { status: 429, body: { kind: "site", count: 1, cap: 1 } };
+  if (claim !== "claimed") return { status: 429, body: { kind: "site", count: BOX_TRIGGER_CAP.site, cap: BOX_TRIGGER_CAP.site } };
   try {
     await send("weekly/refresh", [{ key: `first:${siteId}`, data: { siteId, domain, first: true } }]);
   } catch {
@@ -84,7 +85,7 @@ export async function addTestSite(body: z.infer<typeof SiteBody>, now: Date, sen
 }
 
 async function repeat(siteId: string, code: string): Promise<Answer> {
-  return (await opsEventHeld("box_trigger", siteId, code)) ? { status: 429, body: { kind: "site", count: 1, cap: 1 } } : { status: 200, body: { siteId, created: false } };
+  return (await opsEventHeld("box_trigger", siteId, code)) ? { status: 429, body: { kind: "site", count: BOX_TRIGGER_CAP.site, cap: BOX_TRIGGER_CAP.site } } : { status: 200, body: { siteId, created: false } };
 }
 
 /** Refused at 0¢ before any write unless the domain is a test site that is not the owner's own; else the account purge,

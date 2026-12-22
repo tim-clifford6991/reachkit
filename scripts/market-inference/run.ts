@@ -14,6 +14,7 @@ import type { MarketConclusion } from "@/lib/market/infer/types";
 import { readStoredReport } from "@/lib/scan/report";
 import { marketEvidence } from "@/lib/scan/market-evidence";
 import { readSnapshot } from "../eval-content/snapshot";
+import { cents } from "../lib/money.mjs";
 import { proofLedger } from "../page/ledger";
 
 export const DOMAINS = ["reachkit.app", "linear.app", "plausible.io"] as const;
@@ -75,8 +76,8 @@ function section(domain: string, runs: readonly Run[]): string[] {
     "|---|---|---|---|",
     ...runs.map((r, i) =>
       r.conclusion === null
-        ? `| ${i + 1} | — (${r.failure}) | — | ${r.costCents.toFixed(2)}¢ |`
-        : `| ${i + 1} | ${esc(r.conclusion.category)} | ${r.conclusion.rivals.map((x) => x.domain).join(", ")} | ${r.costCents.toFixed(2)}¢ |`
+        ? `| ${i + 1} | — (${r.failure}) | — | ${cents(r.costCents)} |`
+        : `| ${i + 1} | ${esc(r.conclusion.category)} | ${r.conclusion.rivals.map((x) => x.domain).join(", ")} | ${cents(r.costCents)} |`
     ),
     ""
   );
@@ -129,7 +130,7 @@ export async function main(a: { root: string; run: boolean; only: readonly strin
           ? { conclusion: outcome.value, costCents: cost.spentCents(), failure: null }
           : { conclusion: null, costCents: cost.spentCents(), failure: outcome.kind === "unmeasured" ? (outcome.because ?? outcome.reason) : "zero" }
       );
-      console.log(`  run ${i + 1}: ${runs[i]?.conclusion?.category ?? runs[i]?.failure}; ${cost.spentCents().toFixed(2)}¢`);
+      console.log(`  run ${i + 1}: ${runs[i]?.conclusion?.category ?? runs[i]?.failure}; ${cents(cost.spentCents())}`);
     }
     results.set(domain, runs);
   }
@@ -140,12 +141,12 @@ export async function main(a: { root: string; run: boolean; only: readonly strin
     "",
     `Run ${new Date().toISOString().slice(0, 10)} by \`node scripts/market-inference.mjs --run\`, on stored evidence only: each site's stored report (its AI answers with the domains they cited, its measured top tens and its ranked searches) and the pages its scans read, from the committed snapshots in \`scripts/eval-content/snapshot/\`. No vendor was called and nothing was written to the database. The one live call is the inference itself (\`src/lib/market/infer/infer.ts\`, Haiku 4.5), ${RUNS === 1 ? "made once per site" : `made ${RUNS} times per site on the same evidence to show how stable it is`}. Rivals are only what survives the checks in \`concludeRivals()\`: products, never a publisher, aggregator or platform, never the site itself.`,
     "",
-    `Total spend: ${ledger.spentCents().toFixed(2)}¢ of the ${RUN_CAP_CENTS}¢ allowed.`,
+    `Total spend: ${cents(ledger.spentCents())} of the ${RUN_CAP_CENTS}¢ allowed.`,
     "",
   ];
   for (const domain of DOMAINS) lines.push(...section(domain, results.get(domain) ?? []));
   const out = path.join(a.root, "docs/walk/market-inference.md");
   writeFileSync(out, `${lines.join("\n").trimEnd()}\n`);
-  console.log(`wrote ${out}; ${ledger.spentCents().toFixed(2)}¢`);
+  console.log(`wrote ${out}; ${cents(ledger.spentCents())}`);
   return 0;
 }

@@ -10,6 +10,7 @@ import type { BlogEngine, BlogRead, BlogReadKind } from "./classify";
 import { ladderOf, type Ladder } from "@/lib/measure/ladder";
 import { readingOf, type PageReading } from "@/lib/measure/page-reading";
 import { readPublications } from "@/lib/measure/publications";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { windowStartDay, type VisitWeek } from "./model";
 
 /** So the retention pin stays in weeks, as §6 states every window here. */
@@ -158,7 +159,7 @@ export async function readSearchVisitsWeekly(a: { siteId: string; now: Date }): 
   }));
   const today = Date.parse(utcDay(a.now));
   for (const row of data ?? []) {
-    const back = Math.floor((today - Date.parse(row.day)) / (DAYS_PER_WEEK * 86_400_000));
+    const back = Math.floor((today - Date.parse(row.day)) / (DAYS_PER_WEEK * DAY_MS));
     const week = back >= 0 ? weeks[BLOG_READS_RETENTION_W - 1 - back] : undefined;
     if (week !== undefined) week.visits += row.hits;
   }

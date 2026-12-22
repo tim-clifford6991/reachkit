@@ -2,6 +2,7 @@
 // One row for every call that reached the vendor, a parse failure included; this module writes the two figures it is given.
 import { dbAdmin } from "@/lib/db";
 import type { TextClient } from "@/lib/measure/text-store";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 
 /** One `fetches` row, declared here because the generated types do not hold
  *  the table. `payload` is `unknown`; each caller knows its own shape.
@@ -180,7 +181,7 @@ export async function prunePageHtml(now: Date = new Date()): Promise<boolean> {
       console.log(JSON.stringify({ event: "page_html_prune", outcome: "backoff" }));
       return false;
     }
-    const before = new Date(Date.parse(now.toISOString().slice(0, 10)) - PAGE_HTML_KEPT_DAYS * 86_400_000).toISOString();
+    const before = new Date(Date.parse(now.toISOString().slice(0, 10)) - PAGE_HTML_KEPT_DAYS * DAY_MS).toISOString();
     const due = ok(await client.rpc<DueRead[]>("fetches_html_due", { p_before: before, p_limit: PRUNE_READS })) ?? [];
     const [{ pageFactsOf }, { textRowOf }] = await Promise.all([import("@/lib/scan/page-facts"), import("@/lib/measure/text-store")]);
     const dealt: string[] = [];

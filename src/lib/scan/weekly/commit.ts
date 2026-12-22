@@ -9,6 +9,7 @@ import { opportunityStore, type OpportunityRow } from "@/lib/opportunities/store
 import type { PlanReason } from "@/lib/opportunities/types";
 import { claimOpsEvent, opsEventRead, replaceOpsEvent, type WeekResearch } from "@/lib/ops/events";
 import { titleWeek } from "./titles";
+import { addDays, daysToNextMonday } from "./week";
 
 const weekRows = (rows: readonly OpportunityRow[]): WeekRow[] => rows.map((row) => ({ id: row.id, target_query: row.target_query }));
 
@@ -52,7 +53,7 @@ export async function recordFirstWeek(a: { siteId: string; now: Date; rows: read
   const held = await opportunityStore().plannedRows(a.siteId);
   const week = held.map((row) => ({ opportunityId: row.id, plannedFor: row.planned_for ?? null, reason: row.plan_reason ?? {} }));
   // The first week runs to the first Monday from its first date: a Wednesday 5 days, a Monday 7.
-  const first = week.flatMap((entry) => entry.plannedFor ?? []).sort()[0], days = first === undefined ? WEEK_PLAN.days : (8 - new Date(`${first}T00:00:00Z`).getUTCDay()) % 7 || WEEK_PLAN.days;
+  const first = week.flatMap((entry) => entry.plannedFor ?? []).sort()[0], days = first === undefined ? WEEK_PLAN.days : daysToNextMonday(first);
   await recordWeek({ ...a, weekStart: a.now.toISOString().slice(0, 10) }, week, { from: first ?? a.now.toISOString().slice(0, 10), days });
 }
 
@@ -74,7 +75,7 @@ async function recordWeek(a: { siteId: string; scanId?: string; weekStart: strin
     spares_unchecked: spares.filter((entry) => entry.reason.research === undefined).length,
     spares_of: WEEK_PLAN.spares,
     // A date of the span no row is committed to.
-    uncovered: Array.from({ length: Math.max(0, span.days) }, (_, n) => new Date(Date.parse(span.from) + n * 86_400_000).toISOString().slice(0, 10)).filter((date) => !week.some((entry) => entry.plannedFor === date)).length,
+    uncovered: Array.from({ length: Math.max(0, span.days) }, (_, n) => addDays(span.from, n)).filter((date) => !week.some((entry) => entry.plannedFor === date)).length,
   };
   // The record never holds the week's telling: a write that fails is only logged.
   const kept: Promise<unknown> = a.again === true ? replaceOpsEvent("week_research", a.siteId, a.weekStart, read) : claimOpsEvent("week_research", a.siteId, a.weekStart, read);

@@ -702,9 +702,9 @@ export default tseslint.config(
   {
     // (e) — all server source; the screens' .tsx call only our own /api.
     // Exempt: the audited boundary, and the vendor clients whose host is
-    // fixed in code (DataForSEO, Anthropic, Resend), so no SSRF can reach them.
+    // fixed in code (DataForSEO, Anthropic), so no SSRF can reach them.
     files: ["src/**/*.ts", "src/lib/**/*.tsx"],
-    ignores: ["src/lib/egress/**", "src/lib/vendors/**", "src/lib/mail/vendor/resend.ts"],
+    ignores: ["src/lib/egress/**", "src/lib/vendors/**"],
     plugins: { local: localImportRules },
     rules: { "local/no-fetch-outside-egress": "error" },
   },

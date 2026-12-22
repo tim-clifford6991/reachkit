@@ -89,12 +89,8 @@ export const LAWS_COPY = Object.freeze({
   // uppercase is the role's, not the string's.
   "shell.workspace": "Workspace",
   "shell.nav.overview": "Overview",
-  // SPEC §4 (2026-09-20, #908): "Menu: **Overview · Plan · Settings**" —
-  // *Plan* is the calendar's on-screen name, so the destination keeps its
-  // address and loses its old word. The key was `shell.nav.calendar`; a
-  // renamed key rather than a re-worded one, so nothing can go on speaking
-  // "Calendar" from a name that no longer means it.
-  "shell.nav.plan": "This Week",
+  // The page's one name to a customer; its route stays `/app/calendar`.
+  "shell.nav.week": "This Week",
   "shell.nav.settings": "Settings",
   /** SPEC §4 (2026-09-20, #908) — the side panel that "collapses to an icon
    *  rail", and below the large breakpoint is a drawer. The checkbox that

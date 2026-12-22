@@ -25,8 +25,8 @@
 // runner (ARCHITECTURE rule 2). `src/jobs/site-clock.ts` reads it from
 // here, so `draft/generate`'s evening and this Monday are one derivation
 // and not two.
-import { TZDate } from "@date-fns/tz";
-import { addWeeks, format, getISODay, setHours, startOfWeek, type Day } from "date-fns";
+import { TZDate, tz } from "@date-fns/tz";
+import { addDays as addDaysTo, addWeeks, format, getISODay, setHours, startOfWeek, type Day } from "date-fns";
 import { WEEK_START, WEEKLY_DUE_HOUR_LOCAL } from "@/lib/config/constants";
 
 /** A wall-clock reading in one site's zone. */
@@ -49,6 +49,28 @@ export interface SiteZone {
 export const WEEK_STARTS_ON = (
   ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const
 ).indexOf(WEEK_START) as Day;
+
+/** Elapsed time, for instants only: a calendar date moves by `addDays`, since a zone's day can be 23 or 25 hours. */
+export const DAY_MS = 86_400_000;
+export const WEEK_MS = 7 * DAY_MS;
+
+// A `YYYY-MM-DD` is walked in UTC, so no zone's clock change can move it.
+const IN_UTC = { in: tz("UTC") };
+
+/** The calendar date `days` after `day`, both `YYYY-MM-DD`. */
+export function addDays(day: string, days: number): string {
+  return format(addDaysTo(day, days, IN_UTC), "yyyy-MM-dd");
+}
+
+/** The Monday of the week the calendar date `day` is in. */
+export function mondayOf(day: string): string {
+  return format(startOfWeek(day, { weekStartsOn: WEEK_STARTS_ON, ...IN_UTC }), "yyyy-MM-dd");
+}
+
+/** The days from `day` to the next Monday: a Monday 7, a Sunday 1. */
+export function daysToNextMonday(day: string): number {
+  return 8 - getISODay(day, IN_UTC);
+}
 
 /** `instant` as a date in `zone`. Throws on a zone we cannot read rather
  *  than silently falling back to UTC — a site whose zone we cannot read is

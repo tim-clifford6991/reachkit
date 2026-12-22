@@ -84,7 +84,7 @@ const { setLeadStore } = await import("../../src/lib/mail/leads/store");
 const { setAccountStore } = await import("../../src/lib/account/store");
 const { registerDraftWriter, registerOfferReader } = await import("../../src/lib/mail/leads/ports");
 const { sendEmail } = await import("../../src/lib/mail/send");
-const { __setVendorTransportForTesting } = await import("../../src/lib/mail/vendor/resend");
+const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
 const { dueFirstPageDeliveries, deliverFirstPage } = await import(
   "../../src/lib/mail/leads/giveaway"
 );

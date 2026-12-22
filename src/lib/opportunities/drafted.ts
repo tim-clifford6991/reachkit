@@ -10,7 +10,7 @@
 // A page drafted folds its open repeats (SPEC §6): every open Write or Earn row of the same topic, by the stored top
 // tens, the cluster key or an absorbed search, is dismissed into it, so a week never drafts one question twice.
 import { TOPIC_REST_DAYS } from "@/lib/config/constants";
-import { nextDueAfter } from "@/lib/scan/weekly/week";
+import { DAY_MS, nextDueAfter } from "@/lib/scan/weekly/week";
 import { canonicalUrl } from "@/lib/measure/page-reading";
 import { isWritingStop } from "@/lib/publish/record/needs-you";
 import { nearRepeatsOf, queryKey, sameTopic } from "./cluster";
@@ -70,7 +70,7 @@ export async function restTopic(opportunityId: string, at: Date, stop?: { zone: 
     await store.markDismissed(opportunityId);
     return;
   }
-  const until = stop === undefined ? new Date(at.getTime() + TOPIC_REST_DAYS * 86_400_000) : nextDueAfter({ at, zone: stop.zone ?? "UTC" });
+  const until = stop === undefined ? new Date(at.getTime() + TOPIC_REST_DAYS * DAY_MS) : nextDueAfter({ at, zone: stop.zone ?? "UTC" });
   await store.rest(opportunityId, until);
 }
 

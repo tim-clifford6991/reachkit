@@ -20,7 +20,6 @@ const KIND = "week_replanned";
 /** The owner's mail of a site's changed week, sent; keyed by the UTC day. */
 const TOLD = "week_replan_told";
 const HOUR_MS = 3_600_000;
-const DAY_MS = 86_400_000;
 
 /** The deployed planner; `null` where the build carried none (a test, a local run), which asks for nothing. */
 export function deployedPlanner(): string | null {
@@ -144,7 +143,7 @@ async function eventsAt(fingerprint: string, day: string): Promise<{ kind: typeo
 
 /** The first date no draft holds and whose daily run has not started: its due hour is after this one. */
 export async function firstUnwritten(siteId: string, now: Date, clock: SiteClock | null): Promise<string> {
-  const open = new Date(firstOpenDay(await opportunityStore().draftedPages(siteId, 1), now) * DAY_MS).toISOString().slice(0, 10);
+  const open = firstOpenDay(await opportunityStore().draftedPages(siteId, 1), now);
   if (clock === null) return open;
   const nextHour = Math.floor(now.getTime() / HOUR_MS) * HOUR_MS + HOUR_MS;
   const settings = { mode: "autopilot" as const, vetoHours: clock.vetoHours, publishTime: clock.publishTime, timezone: clock.timeZone };

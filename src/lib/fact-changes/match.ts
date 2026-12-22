@@ -7,6 +7,7 @@ import { figuresIn } from "@/lib/market/prompts/misstated";
 import { namesSite, says } from "@/lib/measure/drivers";
 import { daysIn } from "@/lib/generate/pipeline/dated";
 import { renderOf, sentencesOf, splitSentences } from "@/lib/generate/rules/text";
+import { addDays } from "@/lib/scan/weekly/week";
 import { fold, squash, type FactChange } from "./detect";
 
 /** A live version's words, each place a figure may stand. */
@@ -65,7 +66,7 @@ export function mentionIn(text: string, place: Place, change: FactChange, whose:
   // A moved deadline: only a place stating the old bound (that day, or the day either side of it) is rewritten, never swapped.
   const ended = daysIn(change.was).filter((day) => !daysIn(change.now).includes(day));
   if (ended.length > 0 && change.old.every((value) => fresh.some((figure) => figure.values.includes(value)))) {
-    const near = ended.flatMap((day) => [-1, 0, 1].map((step) => new Date(Date.parse(day) + step * 86_400_000).toISOString().slice(0, 10)));
+    const near = ended.flatMap((day) => [-1, 0, 1].map((step) => addDays(day, step)));
     return daysIn(text).some((day) => near.includes(day)) && !rivalOnly(text, whose) ? { place, text, set: change.key, fix: "call" } : null;
   }
   if (fresh.length > 0 && fresh.every((figure) => figure.values.some((value) => own.has(value)))) return null;

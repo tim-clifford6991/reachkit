@@ -4,8 +4,7 @@ import { WEEK_PLAN } from "@/lib/config/constants";
 import type { LinkMap } from "@/lib/known-content/link-map";
 import type { CommittedRow, ReviewWeek } from "@/lib/opportunities/review/week";
 import type { Label } from "@/lib/opportunities/verdicts/types";
-
-const DAY_MS = 86_400_000;
+import { addDays } from "@/lib/scan/weekly/week";
 
 export type MarkValue = "ok" | "flag";
 /** What a press answered: `null` before any press. */
@@ -74,8 +73,6 @@ export interface Review {
   flagged: { site: ReviewSite; row: CommittedRow; mark: Mark }[];
 }
 
-const dayAfter = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00.000Z`) + days * DAY_MS).toISOString().slice(0, 10);
-
 /** Pages whose verdict this week differs from their latest verdict before it. */
 function flipsOf(rows: SiteRead["verdicts"], week: string): number {
   const before = new Map<string, { week: string; verdict: string }>();
@@ -88,7 +85,7 @@ function flipsOf(rows: SiteRead["verdicts"], week: string): number {
 
 export function reviewModel(week: string, read: readonly SiteRead[], marks: Marks): Review {
   // Dated events (stops, flips, marks) are counted in the header's week; a site's pages, in its own committed week.
-  const from = Date.parse(`${week}T00:00:00.000Z`), to = Date.parse(`${dayAfter(week, 7)}T00:00:00.000Z`);
+  const from = Date.parse(`${week}T00:00:00.000Z`), to = Date.parse(`${addDays(week, 7)}T00:00:00.000Z`);
   const sites = read.map((site): ReviewSite => {
     const current = site.weeklyCommit !== null && site.siteWeek !== null && site.weeklyCommit >= site.siteWeek;
     const first = site.weeklyCommit === null && site.week.committed.some((row) => row.day !== null);

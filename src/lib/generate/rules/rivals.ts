@@ -1,5 +1,6 @@
 // BUILD §8 hard rule 6: no rival metric invented, and every rival claim links, in the same sentence, a page one of
 // the page's facts was read from. A sentence, not a paragraph, so one sourced figure never covers its neighbours.
+import { escapeRegExp } from "@/lib/regexp";
 import type { MarketFactRead } from "./brief";
 import { urlKey } from "../links/select";
 import { figuresOf } from "./figures";
@@ -97,14 +98,12 @@ export function namedRivals(domains: readonly string[], market: unknown): NamedR
   return [...out.values()];
 }
 
-const escapedRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 /** The words a rival is named by: its domain, its registrable label and its
  *  stored name, each as a whole word. */
 function rivalTokens(rival: NamedRival): RegExp[] {
   const label = rival.domain.split(".")[0] ?? "";
   return [rival.domain, ...(label.length > 2 ? [label] : []), ...(rival.name === null ? [] : [rival.name])].map(
-    (token) => new RegExp(`(?<![\\p{L}\\p{N}])${escapedRe(token)}(?![\\p{L}\\p{N}])`, "iu")
+    (token) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(token)}(?![\\p{L}\\p{N}])`, "iu")
   );
 }
 
@@ -116,7 +115,7 @@ export function rivalsNamedIn(text: string, rivals: readonly NamedRival[]): Name
 const hostOf = (url: string): string | null => (URL.canParse(url) ? new URL(url).hostname.toLowerCase().replace(/^www\./, "") : null);
 /** An untracked host's name: its registrable label as a capitalised word, so "blog.hubspot.com" is "HubSpot", never "blog". */
 const labelOf = (host: string): string => host.split(".").at(/^(?:co|com|org|net|ac|gov)\.[a-z]{2}$/.test(host.split(".").slice(-2).join(".")) ? -3 : -2) ?? host;
-const hostToken = (host: string): RegExp => new RegExp(`(?<![\\p{L}\\p{N}])${[...labelOf(host)].map((char, at) => (/[a-z]/.test(char) ? (at === 0 ? char.toUpperCase() : `[${char}${char.toUpperCase()}]`) : escapedRe(char))).join("")}(?![\\p{L}\\p{N}-])`, "u");
+const hostToken = (host: string): RegExp => new RegExp(`(?<![\\p{L}\\p{N}])${[...labelOf(host)].map((char, at) => (/[a-z]/.test(char) ? (at === 0 ? char.toUpperCase() : `[${char}${char.toUpperCase()}]`) : escapeRegExp(char))).join("")}(?![\\p{L}\\p{N}-])`, "u");
 const sameHost = (url: string, domain: string): boolean => hostOf(url) === domain || hostOf(url)?.endsWith(`.${domain}`) === true;
 
 /** A rival's price list, by its address. */

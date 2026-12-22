@@ -4,6 +4,7 @@ import { rivalsNamed } from "@/lib/market/prompts/answer";
 import { AI_ANSWER_SOURCES } from "@/lib/vendors/dataforseo/types";
 import { localeOfReport, type EngineCell, type StoredReport } from "./report";
 import type { ReportChange, RescoreScan } from "./rescore";
+import { DAY_MS } from "./weekly/week";
 
 type PageReport = Pick<StoredReport, "locale" | "domain"> & { pageQuestions?: StoredReport["pageQuestions"] };
 
@@ -38,7 +39,7 @@ export function pageRivalChanges(r: PageReport, scan: Pick<RescoreScan, "answers
   return changes;
 }
 
-const FOUR_WEEKS_MS = 28 * 24 * 60 * 60 * 1000;
+const FOUR_WEEKS_MS = 28 * DAY_MS;
 
 /** Which of a past site scan's stored answers to read: its page questions', where it is of the last four weeks and was never read; else `null`, read nothing. */
 export function pageAnswerKeys(scan: { createdAt: string; report: unknown }, at: Date): ((key: string) => boolean) | null {

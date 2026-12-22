@@ -15,8 +15,6 @@ export const OVERVIEW_COPY = Object.freeze({
 
   // ── This week.
   "overview.week.title": "This Week",
-  // SPEC §4 (2026-09-20, #914): *Plan* is the calendar's on-screen name;
-  // the key still says where the link goes.
   "overview.week.calendar-link": "See Why Each Page →",
 
   // ── The alerts, and the one remainder line.

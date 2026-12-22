@@ -9,11 +9,10 @@ import { anotherCarries, classifyReferences, namesOrLinks, namesSite as textName
 import { newestSet } from "@/lib/market/prompts/rate";
 import type { PromptsSection } from "@/lib/scan/report";
 import type { Visits } from "@/lib/publish/reads/visits";
+import { addDays, localDay, mondayOf, WEEK_MS } from "@/lib/scan/weekly/week";
 
 export const TILE_KEYS = ["pages", "google", "ai", "visits"] as const;
 export type TileKey = (typeof TILE_KEYS)[number];
-
-const WEEK_MS = 7 * 86_400_000;
 
 /** One weekly pass: its Monday, when it ran, whether its health checks passed, and its report. */
 export interface TilePass {
@@ -134,7 +133,7 @@ function diff(now: number, before: number): Extract<TileChange, { kind: "up" | "
 
 /** The Monday `k` weeks before `week`. */
 export function weeksBefore(week: string, k: number): string {
-  return new Date(Date.parse(`${week}T12:00:00Z`) - k * WEEK_MS).toISOString().slice(0, 10);
+  return addDays(week, -7 * k);
 }
 
 /** A week's value over the window's weeks; a week no healthy pass read is a gap. */
@@ -295,7 +294,7 @@ export function tilesOf(a: {
   const checked = passes.filter((pass) => pass.healthy).at(-1);
   const first = checked === undefined ? null : pagesOnPageOne(checked, a.pages.filter((page) => standingAt(page, a.now)));
   // A pass stores its reading on the UTC week closed before it ran, which east of UTC is a week earlier than its own Monday's.
-  const closedBefore = (at: number): string => new Date(at - (((new Date(at).getUTCDay() + 6) % 7) + 7) * 86_400_000).toISOString().slice(0, 10);
+  const closedBefore = (at: number): string => addDays(mondayOf(localDay(at, null)), -7);
   const shownAt = (week: string): number | null => {
     const rows = v == null ? [] : v.shownByWeek.filter((row) => row.week === closedBefore(checkAt(week)));
     return rows.length === 0 ? null : rows.reduce((sum, row) => sum + row.shown, 0);
@@ -368,9 +367,7 @@ export function tilesOf(a: {
 /** The first Monday check on or after the property is old enough to be asked for impressions; `null` before the sitemap went in. */
 export function countsStartOf(gsc: GoogleConsole, newDays: number): string | null {
   if (gsc.sitemapAt === null) return null;
-  const day = new Date(Date.parse(gsc.sitemapAt) + newDays * 86_400_000);
-  day.setUTCDate(day.getUTCDate() + ((8 - day.getUTCDay()) % 7));
-  return day.toISOString().slice(0, 10);
+  return mondayOf(addDays(localDay(Date.parse(gsc.sitemapAt), null), newDays + 6));
 }
 
 /** The pages live at the latest healthy pass that it read their own search's result page for. */

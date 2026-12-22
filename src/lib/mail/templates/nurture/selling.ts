@@ -4,6 +4,7 @@ import { launchState, offerSlots, phaseAt, priceAt } from "@/lib/account/offer/l
 import { OFFER_PLACES } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import type { CopyVars, MailBlock } from "../../blocks/types";
 import { firstLinesText, firstPageHref, guaranteeBlocks, reportHref } from "../first-page";
 
@@ -15,7 +16,6 @@ const TIMER = "offer.banner.timer" satisfies CopyKey;
 const OPEN_PLACES = "mail.deadline.open.body.3" satisfies CopyKey;
 const PLACES = "mail.deadline.places" satisfies CopyKey;
 const PLACES_GONE = "mail.deadline.places.gone" satisfies CopyKey;
-const DAY_MS = 86_400_000;
 
 /** The lead's free page as mailed: its title and the page itself. */
 export interface NotePage {

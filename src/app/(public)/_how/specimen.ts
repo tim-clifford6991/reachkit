@@ -1,6 +1,7 @@
 // The example business the public pages draw, Harbor Plumbing; a library page also names Tidyslot. Values only: what ReachKit itself says is in the copy registry. Every domain ends in `.example`,
 // so no stranger's site is ever drawn.
 import type { CopyKey } from "@/lib/presentation/copy";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 
 /** A fact the example site states, and the page it came from. */
 interface Fact {
@@ -85,7 +86,7 @@ const WEEK_MONDAY = Date.UTC(2026, 9, 19);
 /** Monday to Sunday of the drawn week, as "Mon 19". */
 export function weekDays(): readonly string[] {
   return Array.from({ length: 7 }, (_, day) => {
-    const date = new Date(WEEK_MONDAY + day * 86_400_000);
+    const date = new Date(WEEK_MONDAY + day * DAY_MS);
     const name = date.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
     return `${name} ${date.getUTCDate()}`;
   });

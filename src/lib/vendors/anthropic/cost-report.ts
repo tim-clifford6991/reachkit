@@ -1,8 +1,9 @@
 // SPEC §6. What Anthropic billed the organisation per UTC day, from the free Admin API cost report.
 // It needs `ANTHROPIC_ADMIN_KEY` (the model key cannot read it) and covers the whole organisation, not only ReachKit's key.
+import { DAY_MS } from "@/lib/scan/weekly/week";
+
 const COST_REPORT = "https://api.anthropic.com/v1/organizations/cost_report";
 const REQUEST_MS = 20_000;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The report's buckets as US cents per UTC day. `amount` is already in
  *  cents, as a decimal string; only US dollar items are summed. */

@@ -18,6 +18,7 @@ import { prose } from "@/lib/measure/prose";
 import { isReadForFacts } from "@/lib/site-profile/knowledge/priority";
 import { brandOf } from "@/lib/market/questions/select";
 import { alternativesOf, comparisonBrands, comparisonUnasked, composedSearch } from "@/lib/opportunities/derive/topics";
+import { cents } from "../lib/money.mjs";
 
 export interface PanelSite {
   domain: string;
@@ -694,16 +695,14 @@ export function checkSpend(r: SiteResult): CheckResult {
   const check = "the pass pays for answers: the knowledge base is bounded, AI Mode reads come back";
   const items: string[] = [];
   const knowledge = r.costBySource[KNOWLEDGE_SOURCE] ?? 0;
-  if (knowledge > KNOWLEDGE_BASE.BUDGET_C) {
-    items.push(`the knowledge base cost ${knowledge.toFixed(2)}¢ for ${r.knowledgePages ?? "an unrecorded number of"} pages; its bound is ${KNOWLEDGE_BASE.BUDGET_C}¢`);
-  }
+  if (knowledge > KNOWLEDGE_BASE.BUDGET_C) items.push(`the knowledge base cost ${cents(knowledge)} for ${r.knowledgePages ?? "an unrecorded number of"} pages; its bound is ${KNOWLEDGE_BASE.BUDGET_C}¢`);
   const ai = r.aiMode ?? null;
   if (ai !== null) {
     const failing = ai.reads === null ? ai.timeouts >= TIMEOUTS_WITHOUT_TOTAL : ai.reads > 0 && ai.timeouts / ai.reads > TIMEOUT_SHARE;
     if (failing) items.push(`${ai.timeouts} of ${ai.reads ?? "its"} AI Mode reads timed out and were billed`);
   }
   if (items.length > 0) return { check, verdict: "fail", detail: items.join("; "), items };
-  return { check, verdict: "pass", detail: `knowledge base ${knowledge.toFixed(2)}¢${ai === null ? "" : `; ${ai.timeouts} of ${ai.reads ?? "an unrecorded number of"} AI Mode reads timed out`}`, items: [] };
+  return { check, verdict: "pass", detail: `knowledge base ${cents(knowledge)}${ai === null ? "" : `; ${ai.timeouts} of ${ai.reads ?? "an unrecorded number of"} AI Mode reads timed out`}`, items: [] };
 }
 
 // ── All of them ────────────────────────────────────────────────────────────

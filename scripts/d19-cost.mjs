@@ -39,6 +39,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { cents } from "./lib/money.mjs";
 import { appendSpend } from "./spend-log.mjs";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -360,7 +361,7 @@ async function run(sites) {
   const asks = all
     .filter(({ site, p }) => kept(site, p) === true)
     .flatMap(({ site, p }) => RUNS.flatMap((n) => ENGINES.map((engine) => ({ key: runKey(site, p, engine, n), engine, text: p.text }))));
-  console.log(`measured run: ${asks.length} asks (kept prompts x 2 engines x 2 runs); spent so far ${spentC().toFixed(2)}¢`);
+  console.log(`measured run: ${asks.length} asks (kept prompts x 2 engines x 2 runs); spent so far ${cents(spentC())}`);
   // Run 1 is posted and collected before run 2 is posted, so the second
   // ask of a prompt is a later ask and not the same batch twice.
   for (const n of RUNS) {
@@ -383,7 +384,6 @@ const hostOf = (url) => {
 };
 const isOwn = (url, domain) => hostOf(url) === domain || hostOf(url).endsWith(`.${domain}`);
 const names = (text, site) => new RegExp(`\\b${site.name.replace(/\s+/g, "\\s*")}\\b|${site.domain.replace(/\./g, "\\.")}`, "i").test(text);
-const cents = (c) => `${c.toFixed(2)}¢`;
 const esc = (s) => String(s).replace(/\|/g, "\\|").replace(/\n/g, " ");
 
 /** Wilson's 95% interval for k of n, as percentages. */

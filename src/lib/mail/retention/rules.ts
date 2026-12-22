@@ -7,8 +7,7 @@
 //                                    never sent, not the owner's account
 import { accessEndedAt, type AccessAccount } from "@/lib/account/billing";
 import { RETENTION_MAIL } from "@/lib/config/constants";
-
-const MS_PER_DAY = 86_400_000;
+import { DAY_MS } from "@/lib/scan/weekly/week";
 
 export interface RetentionAccount {
   readonly id: string;
@@ -36,5 +35,5 @@ export function winbackDue(a: { account: RetentionAccount; now: Date }): boolean
   if (account.deletedAt !== null || account.cancelledAt === null) return false;
   if (account.winbackSentAt !== null) return false;
   const ended = accessEndedAt(account.access, a.now);
-  return ended !== null && a.now.getTime() - ended.getTime() >= RETENTION_MAIL.winbackAfterAccessDays * MS_PER_DAY;
+  return ended !== null && a.now.getTime() - ended.getTime() >= RETENTION_MAIL.winbackAfterAccessDays * DAY_MS;
 }

@@ -57,6 +57,7 @@ import { NO_EDITS } from "@/lib/site-profile/business/types";
 import { knowledgeBase } from "@/lib/site-profile/knowledge/merge";
 import type { FounderAnswers, StoredKnowledge } from "@/lib/site-profile/knowledge/types";
 import { inventoryOf, type Snapshot } from "../eval-content/snapshot";
+import { cents } from "../lib/money.mjs";
 import { proofLedger } from "./ledger";
 import { servePages } from "./measured-text";
 
@@ -89,7 +90,6 @@ function reviveResearch(cached: CachedResearch): CachedResearch {
 }
 
 const SITE_ID = "00000000-0000-4000-8000-000000000001";
-const cents = (n: number): string => `${n.toFixed(2)}¢`;
 const slugOf = (text: string): string => slugify(text).slice(0, 60);
 
 /** Each type's topic where `--topic` names none, in the site's language. */

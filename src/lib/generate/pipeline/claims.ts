@@ -2,6 +2,8 @@
 import type { z } from "zod";
 import { RESEARCH } from "@/lib/config/constants";
 import { topicWords } from "@/lib/opportunities/intent";
+import { escapeRegExp } from "@/lib/regexp";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import type { CLAIMS_SCHEMA } from "./claims-read";
 import { datesOf, type ClaimDates } from "./dated";
 import type { MarketFact, ReadPage, Wanted } from "./research";
@@ -92,7 +94,7 @@ function aboutRival(passage: string, named: string | null, rivals: readonly stri
 export function ownPagesFirst(facts: readonly MarketFact[]): MarketFact[] {
   const plans = new Map<string, string[]>();
   for (const fact of facts) if (fact.product !== undefined) plans.set(fact.product, [...(plans.get(fact.product) ?? []), ...(fact.plan ? [fact.plan] : [])]);
-  const named = (passage: string, plan: string): boolean => new RegExp(`(?<![\\p{L}\\p{N}])${plan.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "iu").test(passage);
+  const named = (passage: string, plan: string): boolean => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(plan)}(?![\\p{L}\\p{N}])`, "iu").test(passage);
   const priced = (fact: MarketFact): boolean => PRICE_RE.test(fact.passage) || (plans.get(fact.about!) ?? []).some((plan) => named(fact.passage, plan));
   return facts.filter((fact) => fact.product !== undefined || fact.about === undefined || !plans.has(fact.about) || !priced(fact));
 }
@@ -121,7 +123,7 @@ export function aged(claim: ClaimDates & { passage: string; secondHand?: true },
 export function ageDays(ageAt: string | undefined, now: Date, oldest = false): number | null {
   if (ageAt === undefined) return null;
   const at = /^\d{4}$/.test(ageAt) ? Date.UTC(Number(ageAt), oldest ? 0 : 11, oldest ? 1 : 31) : Date.parse(ageAt);
-  return Number.isNaN(at) ? null : Math.max(0, Math.floor((now.getTime() - at) / 86_400_000));
+  return Number.isNaN(at) ? null : Math.max(0, Math.floor((now.getTime() - at) / DAY_MS));
 }
 
 /** SPEC §7: a time-sensitive source older than this many days states its month and year. */
