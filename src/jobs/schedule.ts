@@ -12,8 +12,6 @@ export const CRONS = {
   "account/maintenance": `*/${MAINTENANCE_TICK_MINUTES} * * * *`,
   // Just after the UTC day turns: a day's vendor bill is one opening balance less the next.
   "account/daily": "10 0 * * *",
-  // A re-score after a deploy starts within the hour.
-  "scan/rescore": "7 * * * *",
 } as const satisfies Partial<Record<JobId, string>>;
 
 export const CRON_JOBS: readonly Pick<JobDefinition, "id" | "trigger">[] = (Object.keys(CRONS) as (keyof typeof CRONS)[]).map(
