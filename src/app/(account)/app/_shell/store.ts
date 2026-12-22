@@ -47,7 +47,6 @@ export interface ShellSite {
   siteId: string;
   domain: string;
   timeZone: string;
-  mode: "autopilot";
   createdAt: Date;
 }
 
@@ -369,7 +368,6 @@ export async function readShellFacts(site: ShellSite): Promise<ShellFacts> {
     domain: site.domain,
     hasLogo,
     timeZone: site.timeZone,
-    mode: site.mode,
     weeks,
     firstDueOn,
     pass,

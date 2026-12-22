@@ -201,14 +201,11 @@ type DraftRow = Parameters<typeof outsideOf>[0] & {
   site_id: string;
   state: string;
   veto_deadline: string | null;
-  approved_at: string | null;
-  approved_by: unknown;
   told: unknown;
   transitions: unknown;
   hard_rules_passed: boolean | null;
   publishable_since: string | null;
   sites?: {
-    mode?: string | null;
     veto_hours?: number | null;
     publish_time?: string | null;
     timezone?: string | null;
@@ -221,7 +218,7 @@ export async function machineDraftFor(draftId: string): Promise<MachineDraft | n
   const { data, error } = await publishDb()
     .from<DraftRow>("drafts")
     .select(
-      "id, site_id, state, veto_deadline, approved_at, approved_by, told, transitions, hard_rules_passed, publishable_since, scheduled_for, correction:meta->correction, sites(mode, veto_hours, publish_time, timezone)"
+      "id, site_id, state, veto_deadline, told, transitions, hard_rules_passed, publishable_since, scheduled_for, correction:meta->correction, sites(veto_hours, publish_time, timezone)"
     )
     .eq("id", draftId)
     .single();
@@ -243,14 +240,11 @@ export function toMachineDraft(row: DraftRow): MachineDraft {
     siteId: row.site_id,
     state,
     vetoDeadline: row.veto_deadline === null ? null : new Date(row.veto_deadline),
-    approvedAt: row.approved_at === null ? null : new Date(row.approved_at),
-    approvedBy: actorOf(row.approved_by),
     hasUnsavedEdit: false,
     claimRecheckOutstanding: false,
     told: toldOf(row.told),
     scheduledFor: row.scheduled_for ?? null,
     governing: {
-      mode: "autopilot",
       vetoHours: governingVetoHours(row.sites?.veto_hours),
       publishTime: publishTimeOf(row.sites?.publish_time ?? null),
       timezone: typeof row.sites?.timezone === "string" ? row.sites.timezone : null,
@@ -264,12 +258,6 @@ function publishTimeOf(value: string | null): string {
   if (value === null) return "09:00";
   const [hh = "09", mm = "00"] = value.split(":");
   return `${hh.padStart(2, "0")}:${mm.padStart(2, "0")}`;
-}
-
-function actorOf(value: unknown): Actor | null {
-  const actor = value as Actor | null;
-  if (actor === null || typeof actor !== "object") return null;
-  return actor.kind === "customer" || actor.kind === "system" ? actor : null;
 }
 
 function toldOf(value: unknown): ToldRecord | null {

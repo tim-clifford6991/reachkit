@@ -43,14 +43,13 @@ function openDeps(over: Partial<GuardDeps> = {}): GuardDeps {
 function seedDraft(state: State, over: Row = {}): void {
   db.reset();
   installTransitionRpc(db);
-  db.seed("sites", [{ id: "s1", mode: "autopilot", veto_hours: 24, publishing_enabled: true }]);
+  db.seed("sites", [{ id: "s1", veto_hours: 24, publishing_enabled: true }]);
   db.seed("drafts", [
     {
       id: "d1",
       site_id: "s1",
       state,
       veto_deadline: null,
-      approved_at: null,
       transitions: [],
       hard_rules_passed: true,
       publishable_since: null,

@@ -4,9 +4,6 @@
 import { HOSTED_SITE_EDGE_FROM } from "@/lib/config/constants/publish";
 import { hostFor } from "../destinations/hosted/label";
 
-/** SPEC §7: Autopilot is the only mode; the type stays because the machine reads `sites.mode`. */
-export type PublishingMode = "autopilot";
-
 /** The one record a founder points at the hosted blog: `name` is their host, `value` what it points at. */
 export interface DnsRecord {
   type: "CNAME";

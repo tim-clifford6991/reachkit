@@ -37,7 +37,6 @@ export const readDraft = cache(async function readDraft(
     site: {
       siteId: account.siteId,
       timeZone: account.timeZone,
-      mode: account.mode,
       // The customer's own domain: the viewer's frame (#931) and the
       // editor's live rule pass (#932) both read it.
       domain: account.domain,

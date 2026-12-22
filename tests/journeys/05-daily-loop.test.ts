@@ -306,7 +306,7 @@ function joinedGenerateStore(): ReturnType<typeof generateFixtures.memoryStore> 
 
   inner.insertDraft = async (row) => {
     const id = await insertDraft(row);
-    const machine = { publishable_since: null, veto_deadline: null, approved_at: null, approved_by: null, told: null, veto_token_hash: null, veto_token_expires_at: null, veto_token_used_at: null };
+    const machine = { publishable_since: null, veto_deadline: null, told: null, veto_token_hash: null, veto_token_expires_at: null, veto_token_used_at: null };
     db.seed("drafts", [...db.rows("drafts"), { id, site_id: SITE_ID, opportunity_id: row.opportunity_id, state: row.state, title: row.title, body_md: row.body_md, meta: row.meta ?? {}, transitions: [], hard_rules_passed: false, ...machine, scheduled_for: row.scheduled_for }]);
     return id;
   };
@@ -335,13 +335,11 @@ function machineDraft(): ReturnType<typeof toMachineDraft> {
     site_id: SITE_ID,
     state: row.state as string,
     veto_deadline: (row.veto_deadline as string | null) ?? null,
-    approved_at: (row.approved_at as string | null) ?? null,
-    approved_by: row.approved_by ?? null,
     told: row.told ?? null,
     transitions: row.transitions ?? [],
     hard_rules_passed: (row.hard_rules_passed as boolean | null) ?? null,
     publishable_since: (row.publishable_since as string | null) ?? null,
-    sites: { mode: "autopilot", veto_hours: VETO.defaultHours, publish_time: null, timezone: TIME_ZONE },
+    sites: { veto_hours: VETO.defaultHours, publish_time: null, timezone: TIME_ZONE },
   } as never);
 }
 
@@ -371,7 +369,7 @@ beforeEach(async () => {
   payingCustomer();
 
   db.seed("users", [{ id: USER_ID, email: EMAIL, notify: null }]);
-  db.seed("sites", [{ id: SITE_ID, user_id: USER_ID, domain: SITE_DOMAIN, mode: "autopilot", veto_hours: VETO.defaultHours, publish_time: null, publishing_enabled: true, timezone: TIME_ZONE, is_test: true }]);
+  db.seed("sites", [{ id: SITE_ID, user_id: USER_ID, domain: SITE_DOMAIN, veto_hours: VETO.defaultHours, publish_time: null, publishing_enabled: true, timezone: TIME_ZONE, is_test: true }]);
   db.seed("destinations", [{ id: DEST_ID, site_id: SITE_ID, kind: "hosted", health: "ok", hostname: new URL(LIVE_BASE).host, hostname_state: "live", deleted_at: null }]);
   db.seed("drafts", []);
   db.seed("publications", []);

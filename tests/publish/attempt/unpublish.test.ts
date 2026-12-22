@@ -23,7 +23,7 @@ function adapterReturning(result: UnpublishResult): DestinationAdapter {
 function seed(over: Row = {}, pubOver: Row = {}): void {
   db.reset();
   installTransitionRpc(db);
-  db.seed("sites", [{ id: "s1", mode: "autopilot", veto_hours: 24, publishing_enabled: true }]);
+  db.seed("sites", [{ id: "s1", veto_hours: 24, publishing_enabled: true }]);
   db.seed("destinations", [
     { id: "dest-1", site_id: "s1", kind: "hosted", health: "ok" },
   ]);
@@ -36,7 +36,6 @@ function seed(over: Row = {}, pubOver: Row = {}): void {
       hard_rules_passed: true,
       publishable_since: null,
       veto_deadline: null,
-      approved_at: null,
       ...over,
     },
   ]);
@@ -53,7 +52,6 @@ function seed(over: Row = {}, pubOver: Row = {}): void {
       unpublished_at: null,
       live_url: "https://c.example/a",
       failure_reason: null,
-      mode: "autopilot",
       unpublish_outcome: null,
       verify_due_at: "2026-09-16T12:00:00.000Z",
       ...pubOver,

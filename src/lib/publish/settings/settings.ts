@@ -1,4 +1,4 @@
-// BUILD §9 · §4.7 — the four values the customer sets, and the one written line each pair produces. Every surface reads
+// BUILD §9 · §4.7 — the three values the customer sets, and the one written line each pair produces. Every surface reads
 // them through one function (REQ-073 c5), and `save.ts` is their only writer.
 // Whole days 1–7 on screen, hours in `veto_hours` (BUILD §10); the one conversion is `veto.ts`'s.
 // No read falls back to the server's zone: REQ-073 c1's one source is the browser at first sign-in, so none is `null`
@@ -7,11 +7,7 @@ import { VETO } from "@/lib/config/constants";
 import { publishDb } from "../db";
 import { governingVetoHours, isWholeDays, vetoHoursFromDays } from "./veto";
 
-/** Autopilot only (SPEC §7); a stored `copilot` reads as autopilot. */
-export type Mode = "autopilot";
-
 export interface PublishingSettings {
-  mode: Mode;
   /** 0..168, always a whole multiple of 24. */
   vetoHours: number;
   /** `HH:mm`, 24-hour, read in `timezone`. */
@@ -20,11 +16,10 @@ export interface PublishingSettings {
   timezone: string | null;
 }
 
-/** The four fields a patch can name; REQ-070 c1's list is closed. */
-export type SettingsField = "mode" | "vetoHours" | "publishTime" | "timezone";
+/** The three fields a patch can name; REQ-070 c1's list is closed. */
+export type SettingsField = "vetoHours" | "publishTime" | "timezone";
 
 export const SETTINGS_FIELDS: readonly SettingsField[] = Object.freeze([
-  "mode",
   "vetoHours",
   "publishTime",
   "timezone",
@@ -50,10 +45,6 @@ export function isResolvableZone(zone: unknown): zone is string {
 export function invalidFields(patch: Partial<PublishingSettings>): readonly SettingsField[] {
   const bad: SettingsField[] = [];
 
-  if (patch.mode !== undefined && (patch.mode as string) !== "autopilot") {
-    bad.push("mode");
-  }
-
   if (patch.vetoHours !== undefined) {
     const hours = patch.vetoHours;
     const wholeDays = isWholeDays(hours);
@@ -75,7 +66,6 @@ export function invalidFields(patch: Partial<PublishingSettings>): readonly Sett
 }
 
 interface SiteSettingsRow {
-  mode: string | null;
   veto_hours: number | null;
   publish_time: string | null;
   timezone: string | null;
@@ -93,8 +83,6 @@ const DEFAULT_PUBLISH_TIME = "09:00";
 
 export function toPublishingSettings(row: SiteSettingsRow): PublishingSettings {
   return {
-    // Autopilot only: a stored `copilot` is read as autopilot.
-    mode: "autopilot",
     vetoHours: governingVetoHours(row.veto_hours),
     publishTime: toHhMm(row.publish_time),
     // Never a fallback. A null zone travels as null.
@@ -102,12 +90,12 @@ export function toPublishingSettings(row: SiteSettingsRow): PublishingSettings {
   };
 }
 
-/** The site's four values with REQ-073 c1's defaults; the zone is the browser's, never the server's. An unreadable row
+/** The site's three values with REQ-073 c1's defaults; the zone is the browser's, never the server's. An unreadable row
  *  throws rather than returning settings nobody chose. */
 export async function readPublishingSettings(siteId: string): Promise<PublishingSettings> {
   const { data, error } = await publishDb()
     .from<SiteSettingsRow>("sites")
-    .select("mode, veto_hours, publish_time, timezone")
+    .select("veto_hours, publish_time, timezone")
     .eq("id", siteId)
     .single();
   if (error !== null || data === null) {
@@ -122,7 +110,7 @@ export type PairCopyKey =
   | "settings.publishing.pair.autopilotZero";
 
 /** The one place a pair becomes a statement: what it does to a draft the customer never acts on. A key, never a string. */
-export function explainPair(s: Pick<PublishingSettings, "mode" | "vetoHours">): PairCopyKey {
+export function explainPair(s: Pick<PublishingSettings, "vetoHours">): PairCopyKey {
   return s.vetoHours === 0
     ? "settings.publishing.pair.autopilotZero"
     : "settings.publishing.pair.autopilotWindow";

@@ -46,7 +46,6 @@ function publication(id: string, draftId: string, over: Row = {}): Row {
     unpublished_at: null,
     live_url: URL_A,
     failure_reason: null,
-    mode: "autopilot",
     unpublish_outcome: null,
     verify_due_at: null,
     ...over,
@@ -60,7 +59,7 @@ function draft(id: string, over: Row = {}): Row {
 function seed(): void {
   db.reset();
   installTransitionRpc(db);
-  db.seed("sites", [{ id: "s1", mode: "autopilot", veto_hours: 24, publishing_enabled: true }]);
+  db.seed("sites", [{ id: "s1", veto_hours: 24, publishing_enabled: true }]);
   db.seed("destinations", [
     { id: "dest-1", site_id: "s1", kind: "hosted", health: "ok", hostname: "blog.c.example", hostname_state: "live", deleted_at: null },
   ]);

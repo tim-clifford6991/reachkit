@@ -61,8 +61,6 @@ export function liveBody(site: LiveSite): string {
 /** The columns Postgres fills on insert, which the double does not. */
 const OPPORTUNITY_DEFAULTS: Row = { status: "open", ready: false, unready_reason: null, rest_until: null, stopped: false };
 const DRAFT_DEFAULTS: Row = {
-  approved_at: null,
-  approved_by: null,
   veto_deadline: null,
   publishable_since: null,
   told: null,
@@ -107,7 +105,6 @@ export function seedWorld(db: FakeDb, site: LiveSite): void {
       competitors: [],
       market: null,
       tracked_prompts: null,
-      mode: "autopilot",
       veto_hours: 24,
       publishing_enabled: true,
       publish_time: "09:00:00",
@@ -141,7 +138,6 @@ export function seedWorld(db: FakeDb, site: LiveSite): void {
       scheduled_for: "2026-09-12",
       veto_deadline: null,
       publishable_since: null,
-      approved_at: null,
       created_at: "2026-09-11T19:00:00.000Z",
       transitions: [
         { from: "generating", to: "in_review", at: "2026-09-11T19:00:00.000Z", actor: { kind: "system", job: "draft/generate" } },
@@ -163,7 +159,6 @@ export function seedWorld(db: FakeDb, site: LiveSite): void {
       live_url: site.liveUrl,
       published_at: WENT_LIVE,
       unpublished_at: null,
-      mode: "autopilot",
     },
   ]);
 }
