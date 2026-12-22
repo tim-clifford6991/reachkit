@@ -395,62 +395,16 @@ function supplyChanged(siteId: string): void {
  *  and it is the one error this module reports as an outcome. */
 const UNIQUE_VIOLATION = "23505";
 
-/**
- * The rows, with an update's page named at the address it answers at **now**
- * (SPEC §7, 2026-09-18; issue 1182).
- *
- * An Improve row's `target_ref` — and the page its evidence names — is an
- * address copied off a page on the day the row was derived. Where that page
- * is one of the site's own hosted publications and its host has moved
- * since, the stored address names a host that serves nothing: readiness
- * would refuse the row as a page the destination cannot address, and the
- * calendar would name a dead link. So every read of a row goes through
- * here, and the address stays stored as it was written.
- *
- * A site with no Improve row costs no read, and a failure moves nothing.
- */
-async function atCurrentHost<T extends { family: string; target_ref: string; evidence?: unknown }>(siteId: string, rows: readonly T[]): Promise<T[]> {
-  if (!rows.some((row) => row.family === "improve")) return [...rows];
-  let now: (url: string) => string;
-  try {
-    const { storedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
-    now = await storedAddressesNow(siteId);
-  } catch {
-    return [...rows];
-  }
-  return rows.map((row) => {
-    if (row.family !== "improve") return row;
-    const targetRef = now(row.target_ref);
-    if (targetRef === row.target_ref) return row;
-    return { ...row, target_ref: targetRef, evidence: evidenceAt(row.evidence, now) };
-  });
-}
-
-/** The two places an Improve row's evidence repeats its page's address. */
-function evidenceAt(evidence: unknown, now: (url: string) => string): unknown {
-  if (typeof evidence !== "object" || evidence === null) return evidence;
-  const held = evidence as { pageUrl?: unknown; shortfall?: { page?: { url?: unknown } } };
-  const page = held.shortfall?.page;
-  return {
-    ...held,
-    ...(typeof held.pageUrl === "string" ? { pageUrl: now(held.pageUrl) } : {}),
-    ...(typeof page?.url === "string"
-      ? { shortfall: { ...held.shortfall, page: { ...page, url: now(page.url) } } }
-      : {}),
-  };
-}
-
 export const COLUMNS =
   "id, site_id, scan_id, type, family, target_query, target_ref, proposed_slug, " +
   "title, volume, evidence, acceptance, fit_band, business_fit, source, page_type, effort, status, cluster_key, " +
   "absorbed_queries, ready, unready_reason, rest_until, plan_place, planned_for, plan_write_as, plan_reason, created_at";
 
-/** Rows by id in one read, each at its own site's current host; an id with no row is left out. */
+/** Rows by id in one read; an id with no row is left out. */
 async function rowsById(ids: readonly string[]): Promise<OpportunityRow[]> {
   const { data, error } = await untyped().from<OpportunityRow>("opportunities").select(COLUMNS).in("id", [...ids]);
   if (error) throw new Error(`opportunities.byIds: ${error.message}`);
-  const sites = [...new Set((data ?? []).map((row) => row.site_id))];
-  return (await Promise.all(sites.map((site) => atCurrentHost(site, (data ?? []).filter((row) => row.site_id === site))))).flat();
+  return data ?? [];
 }
 
 export function supabaseOpportunityStore(): OpportunityStore {
@@ -471,7 +425,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
       const { data, error } = await untyped().from<OpportunityRow>("opportunities").select(COLUMNS).eq("site_id", siteId)
         .eq("status", "open").neq("family", "fix").order("created_at", { ascending: true });
       if (error) throw new Error(`opportunities.openRankable: ${error.message}`);
-      return atCurrentHost(siteId, (data ?? []).filter((row) => linkBackOf(row) === null));
+      return (data ?? []).filter((row) => linkBackOf(row) === null);
     },
 
     async countUnused(siteId) {
@@ -485,7 +439,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
       const { data, error } = await untyped().from<OpportunityRow>("opportunities").select(COLUMNS).eq("site_id", siteId)
         .in("status", ["open", "queued", "done"]).neq("family", "fix").order("created_at", { ascending: true });
       if (error) throw new Error(`opportunities.clusterable: ${error.message}`);
-      return atCurrentHost(siteId, data ?? []);
+      return data ?? [];
     },
 
     async draftedOpportunityIds(siteId) {
@@ -517,16 +471,11 @@ export function supabaseOpportunityStore(): OpportunityStore {
         .order("scheduled_for", { ascending: false })
         .limit(limit);
       if (error) throw new Error(`opportunities.draftedPages: ${error.message}`);
-      const pages = (data ?? []).flatMap((draft) =>
+      return (data ?? []).flatMap((draft) =>
         draft.scheduled_for === null || draft.opportunities === null
           ? []
           : [{ date: draft.scheduled_for, state: draft.state, title: draft.title, writtenAs: draft.written_as ?? null, row: draft.opportunities }]
       );
-      const rows = await atCurrentHost(
-        siteId,
-        pages.map((page) => page.row)
-      );
-      return pages.map((page, index) => ({ ...page, row: rows[index] ?? page.row }));
     },
 
     async draftsOnTopics(siteId) {
@@ -562,14 +511,11 @@ export function supabaseOpportunityStore(): OpportunityStore {
         .not("live_url", "is", null)
         .is("unpublished_at", null);
       if (error) throw new Error(`opportunities.clustersAt: ${error.message}`);
-      // An AI answer links the address a page answers at now (issue 1182).
-      const { storedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
-      const now = await storedAddressesNow(siteId);
       const wanted = new Set(urls.map(canonicalUrl));
       const keys = (data ?? []).flatMap((row) => {
         const key = row.drafts?.opportunities?.cluster_key ?? null;
         if (key === null || row.live_url === null) return [];
-        return wanted.has(canonicalUrl(row.live_url)) || wanted.has(canonicalUrl(now(row.live_url))) ? [key] : [];
+        return wanted.has(canonicalUrl(row.live_url)) ? [key] : [];
       });
       return [...new Set(keys)];
     },
@@ -689,7 +635,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
       const { data, error } = await untyped().from<OpportunityRow>("opportunities").select(COLUMNS)
         .eq("site_id", siteId).not("plan_place", "is", null).order("plan_place", { ascending: true });
       if (error) throw new Error(`opportunities.plannedRows: ${error.message}`);
-      return atCurrentHost(siteId, data ?? []);
+      return data ?? [];
     },
     async weeklyCommit(siteId) {
       const { data, error } = await untyped().from<{ week_start: string }>("scans").select("week_start")

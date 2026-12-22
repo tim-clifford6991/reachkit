@@ -6,7 +6,6 @@ import { PUBLISH_DELIVER_TIMEOUT_MS, PUBLISH_VERIFY_DELAY_H } from "@/lib/config
 import { publishDb } from "../db";
 import { adapterFor as defaultAdapterFor } from "../destinations";
 import { invalidateHosted } from "../destinations/hosted/cache";
-import { hostedAddressesNow, storedAddressesNow } from "../destinations/hosted/store";
 import { slugOf } from "../destinations/hosted/moved";
 import type { GuardDeps } from "../machine";
 import { transition } from "../machine";
@@ -85,9 +84,7 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
     return {
       ok: true,
       publicationId: claimed.publicationId,
-      ...(row?.live_url === null || row?.live_url === undefined
-        ? {}
-        : { liveUrl: (await hostedAddressesNow(row.site_id))({ destination: row.destination, liveUrl: row.live_url }) }),
+      ...(row?.live_url == null ? {} : { liveUrl: row.live_url }),
       alreadyPublished: true,
     };
   }
@@ -244,15 +241,13 @@ async function versionsReplaced(own: { publicationId: string; siteId: string }, 
 
 interface OutcomeRow {
   id: string;
-  site_id: string;
-  destination: string | null;
   live_url: string | null;
 }
 
 async function readOutcome(publicationId: string): Promise<OutcomeRow | null> {
   const { data, error } = await publishDb()
     .from<OutcomeRow>("publications")
-    .select("id, site_id, destination, live_url")
+    .select("id, live_url")
     .eq("id", publicationId)
     .single();
   if (error !== null || data === null) return null;
@@ -303,10 +298,8 @@ async function renderedPage(draftId: string): Promise<RenderedPage | null> {
   // A fact's correction is a new version of the live page it names, whatever its topic's family (SPEC §7).
   const corrects = (page.meta as { correction?: { at?: unknown } }).correction?.at;
   if (opportunity?.family === "improve" || typeof corrects === "string") {
-    const stored = typeof corrects === "string" ? corrects : opportunity?.target_ref;
-    if (typeof stored !== "string" || stored.length === 0) return null;
-    // SPEC §7: updated at the host it answers at now, as the stored address may name a moved host the adapter refuses.
-    const updateOf = (await storedAddressesNow(data.site_id))(stored);
+    const updateOf = typeof corrects === "string" ? corrects : opportunity?.target_ref;
+    if (typeof updateOf !== "string" || updateOf.length === 0) return null;
     return { ...page, slug: slugOfUrl(updateOf) ?? "", updateOf };
   }
 

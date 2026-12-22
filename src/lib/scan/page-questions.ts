@@ -39,7 +39,6 @@ function untyped(): MinimalClient {
 interface LivePageRow {
   id: string;
   live_url: string | null;
-  destination: string | null;
   published_at: string | null;
   unpublished_at: string | null;
   search_reading: unknown;
@@ -58,7 +57,7 @@ export async function pageQuestionCandidates(a: {
 }): Promise<readonly PageQuestionCandidate[]> {
   const { data, error } = await untyped()
     .from<LivePageRow>("publications")
-    .select("id, live_url, destination, published_at, unpublished_at, search_reading, drafts(opportunities(target_query, acceptance))")
+    .select("id, live_url, published_at, unpublished_at, search_reading, drafts(opportunities(target_query, acceptance))")
     .eq("site_id", a.siteId)
     .not("published_at", "is", null);
   if (error !== null || data === null) return [];
@@ -73,10 +72,6 @@ export async function pageQuestionCandidates(a: {
     const held = places.get(key);
     if (held === undefined || row.position < held) places.set(key, row.position);
   }
-
-  // The page a tracked question is asked about is named at its site's host now, the address an answer would cite. A site with no page costs no read.
-  const { hostedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
-  const addressNow = data.length === 0 ? null : await hostedAddressesNow(a.siteId).catch(() => null);
 
   const candidates: PageQuestionCandidate[] = [];
   const seen = new Set<string>();
@@ -94,8 +89,7 @@ export async function pageQuestionCandidates(a: {
     const reading = readingOf(row.search_reading);
     candidates.push({
       publicationId: row.id,
-      liveUrl:
-        addressNow === null ? row.live_url : addressNow({ destination: row.destination, liveUrl: row.live_url }),
+      liveUrl: row.live_url,
       question: askedAsOf(opportunity?.acceptance, search),
       search,
       position: reading?.place?.value ?? places.get(key) ?? null,
