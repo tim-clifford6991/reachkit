@@ -4,14 +4,15 @@
 //
 // A topic whose page the generator stopped rests until the site's next weekly commit: a stop is not the customer's no.
 // While the newest draft on a topic is one the checks stopped, the commit plans it again only once what that draft's
-// research read has changed (`newestStop`). The founder's rewrite or passing edit queues the row as any written draft
-// does, and Skip rests it `TOPIC_REST_DAYS`.
+// research read has changed (`newestStop`). The founder's passing edit queues the row as any written draft does, and
+// Skip rests it `TOPIC_REST_DAYS`.
 //
 // A page drafted folds its open repeats (SPEC §6): every open Write or Earn row of the same topic, by the stored top
 // tens, the cluster key or an absorbed search, is dismissed into it, so a week never drafts one question twice.
 import { TOPIC_REST_DAYS } from "@/lib/config/constants";
 import { nextDueAfter } from "@/lib/scan/weekly/week";
 import { canonicalUrl } from "@/lib/measure/page-reading";
+import { isWritingStop } from "@/lib/publish/record/needs-you";
 import { nearRepeatsOf, queryKey, sameTopic } from "./cluster";
 import { opportunityStore, readOpportunity } from "./store";
 import type { Opportunity, StoppedInputs } from "./types";
@@ -74,7 +75,7 @@ export async function restTopic(opportunityId: string, at: Date, stop?: { zone: 
 }
 
 /** One of the site's drafts, newest first, as Q8 reads it: the row it was written from, whether the checks stopped it
- *  on a blocking rule (its last move into `needs_attention` came from `generating` on a `rules:` reason and it went no
+ *  on a blocking rule (its last stop came from `generating` on a `rules:` reason and it went no
  *  further), and what its pack's research read. */
 export interface DraftOnTopic {
   id: string;
@@ -87,7 +88,7 @@ export interface DraftOnTopic {
 /** A stored draft as `DraftOnTopic`; its pack's top results are the addresses its `top_result` claims were read off. */
 export function draftOnTopic(d: { id: string; created_at: string; state: string; transitions: unknown; rivals: unknown; claims: unknown; products: unknown; searches: unknown }, row: Opportunity): DraftOnTopic {
   const moves = Array.isArray(d.transitions) ? (d.transitions as { from?: string; to?: string; reason?: string }[]) : [];
-  const rested = [...moves].reverse().find((move) => move?.to === "needs_attention");
+  const rested = [...moves].reverse().find((move) => move?.to === "needs_attention" || isWritingStop(move));
   const claims = Array.isArray(d.claims) ? (d.claims as { kind?: unknown; url?: unknown }[]) : [];
   const urls = claims.flatMap((claim) => (claim?.kind === "top_result" && typeof claim.url === "string" ? [canonicalUrl(claim.url)] : []));
   const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((one): one is string => typeof one === "string").map((one) => one.toLowerCase()) : []);
@@ -98,7 +99,7 @@ export function draftOnTopic(d: { id: string; created_at: string; state: string;
     id: d.id,
     at: d.created_at,
     row,
-    stopped: (d.state === "needs_attention" || d.state === "skipped") && rested?.from === "generating" && (rested.reason ?? "").startsWith("rules:"),
+    stopped: (d.state === "needs_attention" || d.state === "skipped") && isWritingStop(rested) && (rested?.reason ?? "").startsWith("rules:"),
     read: { topResults: [...new Set(urls)], rivals: [...new Set(read)].sort(), searches: strings(d.searches) },
   };
 }

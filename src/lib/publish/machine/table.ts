@@ -29,9 +29,9 @@ export const STATES: readonly State[] = Object.freeze([
 /**
  * The seventeen edges, transcribed — not derived, not sorted, not generated. Seven come from §9's prose, not its diagram:
  *  - `planned → skipped`: the customer stops a page before anything is generated for it;
- *  - `generating → needs_attention`: §8 rule 4, a second failure rests the page;
+ *  - `generating → skipped`: a page the writing cannot finish ends in one move, its row kept (SPEC §7);
+ *  - `generating → needs_attention`: the customer's edit of a live page, or a live page's correction, that did not pass;
  *  - `needs_attention → publishing`: an expired credential is a state, and the held queue resumes into its publish;
- *  - `needs_attention → generating`: the customer's own restart, outside §8's bound on automatic regeneration;
  *  - `needs_attention → skipped`: no page is left in a state it has no way out of;
  *  - `needs_attention → in_review`: a stopped page that now passes every hard rule (SPEC §7 A stopped page re-checked at 0¢);
  *  - `unpublished → published`: the customer's put-back of their own take-down (`put_back_window`).
@@ -41,6 +41,7 @@ export const TRANSITIONS: readonly (readonly [State, State])[] = Object.freeze([
   Object.freeze(["planned", "generating"] as const),
   Object.freeze(["planned", "skipped"] as const),
   Object.freeze(["generating", "in_review"] as const),
+  Object.freeze(["generating", "skipped"] as const),
   Object.freeze(["generating", "needs_attention"] as const),
   Object.freeze(["in_review", "approved"] as const),
   Object.freeze(["in_review", "skipped"] as const),
@@ -50,7 +51,6 @@ export const TRANSITIONS: readonly (readonly [State, State])[] = Object.freeze([
   Object.freeze(["failed", "publishing"] as const),
   Object.freeze(["failed", "needs_attention"] as const),
   Object.freeze(["needs_attention", "publishing"] as const),
-  Object.freeze(["needs_attention", "generating"] as const),
   Object.freeze(["needs_attention", "skipped"] as const),
   Object.freeze(["needs_attention", "in_review"] as const),
   Object.freeze(["published", "unpublished"] as const),
@@ -71,16 +71,15 @@ export type GuardId =
    *  stopped is never published by starting an attempt, and neither is a
    *  founder's edit that breaks one (SPEC §7). */
   | "draft_passed_hard_rules"
-  /** needs_attention → generating / in_review: only a page whose draft
-   *  never entered review, so §8's bound on automatic regeneration is never
-   *  raised and a page that went out is never sent back for review. */
+  /** needs_attention → in_review: only a page whose draft never entered
+   *  review, so a page that went out is never sent back for review. */
   | "never_entered_review"
-  /** needs_attention → generating, published → unpublished and back: only when the customer starts it. */
+  /** published → unpublished and back: only when the customer starts it. */
   | "customer_initiated"
   /** approved/failed → publishing: the publishable rule. */
   | "publishable_and_due"
   /** every edge whose target is `publishing`: no claim re-check is outstanding (BUILD §8 hard rule 4), on every route,
-   *  since `needs_attention → publishing` carries no `publishable_and_due` and the customer's restart would skip it. */
+   *  since `needs_attention → publishing` carries no `publishable_and_due`. */
   | "no_outstanding_claim_recheck"
   /** every edge whose target is `publishing`: ReachKit has not stopped its own work, first so the stop names itself (ADR-011). */
   | "reachkit_not_stopped"
@@ -142,10 +141,6 @@ export const GUARDS: Readonly<Record<string, readonly GuardId[]>> = Object.freez
     "publishing_switch_on",
     "within_ceilings",
     "destination_working",
-  ] as const),
-  [edgeKey("needs_attention", "generating")]: Object.freeze([
-    "never_entered_review",
-    "customer_initiated",
   ] as const),
   [edgeKey("needs_attention", "in_review")]: Object.freeze([
     "never_entered_review",

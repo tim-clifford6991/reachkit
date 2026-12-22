@@ -123,16 +123,14 @@ export function SearchFacts(p: { target: Extract<DraftTarget, { kind: "target" }
  * The sentences of the page that say something neither the top results for
  * its search nor the customer's own pages say — each one a sentence the
  * reader can find on the page beside it, with a mark on the ones that are
- * facts about the business. A new page with fewer than three, or with none
- * about the business, is set aside and the day takes the next topic; the
- * one line under the list says so and asks for nothing (issue 1393).
+ * facts about the business.
  *
  * **Absent on a page written before the list was made**, like the card
  * above it: no list is not a page that adds nothing.
  */
 export function WhatAddsCard(p: { adds: PageAdds | undefined; words: DraftWords }): React.JSX.Element | null {
   if (p.adds === undefined) return null;
-  const { claims, ask } = p.adds;
+  const { claims } = p.adds;
 
   return (
     <section className="min-w-0" data-testid="draft-adds">
@@ -157,12 +155,6 @@ export function WhatAddsCard(p: { adds: PageAdds | undefined; words: DraftWords 
             ))}
           </ul>
         )}
-
-        {ask ? (
-          <p className="min-w-0 border-t border-base-300 pt-3 text-sm wrap-anywhere" data-testid="draft-adds-ask">
-            {p.words["draft.adds.ask"]}
-          </p>
-        ) : null}
       </div>
     </section>
   );

@@ -71,7 +71,6 @@ import { completeTables } from "./sources";
 import { withTable } from "./table";
 import { pickCased, titleRuleFor, unclaimedSuperlatives } from "./title";
 import { competitorOf, fixPage, writePage, type PageParts } from "./write";
-import { carriedMark } from "../interrupted";
 
 /** The stages a page can stop at without a rule failing. */
 export type PipelineStep =
@@ -229,8 +228,6 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     // Why the week committed the slot this page fills.
     ...(a.opportunity.planReason == null ? {} : { why: a.opportunity.planReason }),
     ...(priorRepairs.length === 0 ? {} : { repairs: priorRepairs }),
-    // A restart's first ask stays recorded through the rewrite itself.
-    ...carriedMark(existing?.meta),
   };
   /** The date's row, written or rewritten. `attribution` is the byline the
    *  caller read (SPEC §7, 2026-09-29), never what a model wrote. */
@@ -486,14 +483,8 @@ function recordedRepairs(meta: unknown): RepairRecord[] {
   return Array.isArray(value) ? (value as RepairRecord[]) : [];
 }
 
-/** A rewrite whose recorded passage left its page is rested before it buys anything: hard rule 1 cannot pass again. */
-export async function lostBeforeRewrite(row: DraftRow): Promise<number | null> {
-  const recorded = readRecordedFact(row.grounded_fact);
-  return recorded === null || (await recordedRead(row.site_id, recorded)) !== undefined ? null : (await lostFact(row.site_id, row)).attempt;
-}
-
 /** Hard rule 1 on a rewrite: the passage the row records is no longer on its page, and the trigger will not let the row
- *  stand on another. Recorded on that row and counted like any other, so the caller rests it where the customer sees why. */
+ *  stand on another. Recorded on that row and counted like any other, so the caller stops it with why. */
 async function lostFact(siteId: string, row: DraftRow): Promise<Extract<GenerateOutcome, { reason: "rules" }>> {
   const failed: RuleFailure[] = [{ rule: "grounding" }];
   const attempt = row.hard_rule_attempts + 1;
