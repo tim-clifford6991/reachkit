@@ -21,7 +21,7 @@ const { setBillingStore, supabaseBillingStore } = await import("../../../src/lib
 const { payingStore } = await import("../../account/billing/memory-store");
 const { setOpportunityStore } = await import("../../../src/lib/opportunities");
 const { memoryStore, newMemoryState } = await import("../../opportunities/memory-store");
-const { __setVendorTransportForTesting } = await import("../../../src/lib/mail/vendor/resend");
+const { __setVendorTransportForTesting } = await import("../resend-stub");
 
 const USER = "1b1f5c2e-0000-4000-8000-000000000001";
 let vendorCalls = 0;

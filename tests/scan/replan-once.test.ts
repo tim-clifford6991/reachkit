@@ -10,7 +10,7 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 const { dryReplan, replanSites } = await import("@/lib/scan/replan");
 const { planWeek } = await import("@/lib/opportunities/plan");
 const { setOpportunityStore } = await import("@/lib/opportunities/store");
-const { __setVendorTransportForTesting } = await import("@/lib/mail/vendor/resend");
+const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
 const { memoryStore, newMemoryState } = await import("../opportunities/memory-store");
 const { AT, panelSite, SITE_ID, storedSerps } = await import("../golden/plan/panel");
 
