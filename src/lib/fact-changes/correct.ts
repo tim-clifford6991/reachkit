@@ -74,7 +74,7 @@ function resourced<T>(value: T, changes: readonly FactChange[], language: Langua
   return change === undefined ? value : { ...value, passage: change.now, url: change.url, readAt: change.readAt };
 }
 
-/** The places no swap fixed, rewritten to the new sentences by one `nano` call inside the page's `PAGE_CALL_C`; a
+/** The places no swap fixed, rewritten to the new sentences by one Haiku call inside the page's `PAGE_CALL_C`; a
  *  rewrite stating a figure of the changed kind that no new sentence states, or still naming a changed item, is not used. */
 export async function rewritten(a: { scanId: string; draftId: string; priorCents: number; spans: readonly string[]; changes: readonly FactChange[]; language: Language; locale: Locale }): Promise<{ texts: Map<string, string>; cents: number }> {
   if (a.spans.length === 0 || a.priorCents >= PAGE_CALL_C) return { texts: new Map(), cents: 0 };
@@ -86,7 +86,7 @@ export async function rewritten(a: { scanId: string; draftId: string; priorCents
     const { llm } = await import("@/lib/llm");
     const written = await llm(cost, {
       site: "generate.fact_correct",
-      tier: "nano",
+      tier: "haiku",
       schema: z.strictObject({ spans: z.array(z.strictObject({ id: z.number().int(), text: z.string() })) }),
       instructions: ["task"],
       locale: a.locale,

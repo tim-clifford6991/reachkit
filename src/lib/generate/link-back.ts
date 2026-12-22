@@ -76,7 +76,7 @@ export function withSentence(markdown: string, reply: LinkReply): string {
 export async function askSentence(cost: CostContext, a: { markdown: string; link: { url: string; title: string }; locale: Locale }): Promise<LinkReply | null> {
   const reply = await llm(cost, {
     site: "generate.link_back",
-    tier: "nano",
+    tier: "haiku",
     schema: z.strictObject({ heading: z.string(), sentence: z.string() }),
     instructions: ["task"],
     locale: a.locale,
