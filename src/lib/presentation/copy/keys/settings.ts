@@ -502,7 +502,8 @@ export const SETTINGS_COPY = Object.freeze({
   // start the change just now" are three different facts about what
   // happened, and a customer who is told the second when the third is true
   // will retype an address that was never the problem.
-  "settings.account.invoices-elsewhere": "Invoices and receipts go to this address too.",
+  "settings.account.invoices-elsewhere": "Invoices and receipts will go to the new address too.",
+  "settings.account.email-sent": "We sent a link to your new address. Open it to finish the change.",
   "settings.account.email-in-use": "That address already belongs to a ReachKit account.",
   "settings.account.email-invalid": "That isn’t an address we can send to.",
   "settings.account.email-change-unavailable": "That didn’t work, so nothing changed. Try again in a minute.",
