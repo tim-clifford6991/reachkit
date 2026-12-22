@@ -4,6 +4,7 @@
 import "./env";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SITE_ID, fakeCost, memoryStore, opportunity, type MemoryStore } from "./fixtures";
+import { setGenerateStore } from "../stores";
 
 const { llmMock } = vi.hoisted(() => ({ llmMock: vi.fn() }));
 vi.mock("@/lib/llm", () => ({ llm: llmMock }));
@@ -15,7 +16,6 @@ const HTML =
 
 let store: MemoryStore;
 let generatePageFix: typeof import("../../src/lib/generate/pipeline/page-fix").generatePageFix;
-let setGenerateStore: typeof import("../../src/lib/generate/store").setGenerateStore;
 
 function fix(issues: ("page_titles" | "meta_descriptions")[]) {
   return opportunity({
@@ -56,7 +56,6 @@ function run(issues: ("page_titles" | "meta_descriptions")[], doNotClaim: string
 beforeEach(async () => {
   llmMock.mockReset();
   ({ generatePageFix } = await import("../../src/lib/generate/pipeline/page-fix"));
-  ({ setGenerateStore } = await import("../../src/lib/generate/store"));
   store = memoryStore();
   setGenerateStore(store);
 });

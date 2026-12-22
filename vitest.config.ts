@@ -5,7 +5,7 @@ import { LIVE_SCHEMA_TESTS } from "./scripts/live-schema-tests.mjs";
 export default defineConfig({
   test: {
     environment: "node",
-    setupFiles: ["tests/setup.ts"],
+    setupFiles: ["tests/stores.ts", "tests/setup.ts"],
     // Node environment by default; jsdom for tests/ui/** except its layout
     // suite, which needs a real browser (ADR-093 rests-on row 1) and so gets
     // its own node-environment project with `browser.ts` as global setup.

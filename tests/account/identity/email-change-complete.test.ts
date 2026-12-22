@@ -21,6 +21,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock, sendOutcome } from "../send-mock";
+import { setIdentityStore } from "../../stores";
 
 applyEnvFixture();
 
@@ -30,7 +31,6 @@ const { beginEmailChange, cancelEmailChange } = await import(
   "../../../src/lib/account/identity/email-change"
 );
 const { issueLink, redeemLink } = await import("../../../src/lib/account/identity/links");
-const { setIdentityStore } = await import("../../../src/lib/account/identity/store");
 const { setIdentityAuth } = await import("../../../src/lib/account/identity/auth");
 const { setStripe } = await import("../../../src/lib/account/stripe/client");
 const { newStripeDouble, stripeDouble } = await import("../stripe-double");

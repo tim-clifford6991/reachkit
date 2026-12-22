@@ -405,8 +405,3 @@ export function leadStore(): LeadStore {
   if (store === null) store = supabaseLeadStore();
   return store;
 }
-
-/** Swaps the store. The suites' one door in; `null` restores the real one. */
-export function setLeadStore(next: LeadStore | null): void {
-  store = next;
-}

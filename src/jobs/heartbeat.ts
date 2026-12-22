@@ -33,7 +33,7 @@ export interface JobRunRow {
   readonly staleAlertedAt: string | null;
 }
 
-export interface HeartbeatStore {
+interface HeartbeatStore {
   record(jobId: JobId, outcome: LoggedOutcome, at: Date): Promise<void>;
   readAll(): Promise<readonly JobRunRow[]>;
   /** Marks the job told about, only if this silence has not been told
@@ -146,7 +146,7 @@ export type JobsHealth =
 export async function jobsHealth(schedule: readonly ScheduledJob[], now: Date): Promise<JobsHealth> {
   let rows: readonly JobRunRow[];
   try {
-    rows = await (installed?.store ?? databaseHeartbeatStore()).readAll();
+    rows = await databaseHeartbeatStore().readAll();
   } catch {
     return { ok: false, reason: "read-failed" };
   }
@@ -157,19 +157,13 @@ export async function jobsHealth(schedule: readonly ScheduledJob[], now: Date): 
 
 let installed: { store: HeartbeatStore; schedule: readonly ScheduledJob[] } | null = null;
 
-/** The swap door. `null` uninstalls: nothing is recorded and nothing asked. */
-export function setHeartbeatStore(store: HeartbeatStore | null, definitions: readonly JobDefinition[] = []): void {
-  installed = store === null ? null : { store, schedule: scheduleOf(definitions) };
-}
-
 export function heartbeatInstalled(): boolean {
   return installed !== null;
 }
 
-/** Called by `serve()` with the registry it mounts. Keeps a store a test
- *  stood in; installs the database one otherwise. */
+/** Called by `serve()` with the registry it mounts. */
 export function installHeartbeat(definitions: readonly JobDefinition[]): void {
-  setHeartbeatStore(installed?.store ?? databaseHeartbeatStore(), definitions);
+  installed = { store: databaseHeartbeatStore(), schedule: scheduleOf(definitions) };
 }
 
 function warn(event: string, outcome: string): void {

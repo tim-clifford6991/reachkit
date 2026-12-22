@@ -4,20 +4,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../env-fixture";
 import { blankLead, memoryStore, newMemoryState, type MemoryState } from "./memory-store";
 import { sendCalls, sendMock } from "./send-mock";
+import { setAccountStore, setLeadStore } from "../../stores";
 
 applyEnvFixture();
 
 vi.mock("@/lib/mail/send", () => sendMock());
 
 const { scheduleSequence } = await import("../../../src/lib/mail/leads/sequence");
-const { setLeadStore } = await import("../../../src/lib/mail/leads/store");
 
 let state: MemoryState;
 
 const DELIVERED = new Date("2026-09-05T12:00:00.000Z");
 
 beforeEach(async () => {
-  const [{ setAccountStore }, { memoryAccountStore, newMemoryAccounts }] = await Promise.all([import("@/lib/account/store"), import("../../account/memory-store")]);
+  const { memoryAccountStore, newMemoryAccounts } = await import("../../account/memory-store");
   setAccountStore(memoryAccountStore(newMemoryAccounts()));
   state = newMemoryState();
   setLeadStore(memoryStore(state));

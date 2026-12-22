@@ -26,12 +26,11 @@ export {
 export { accountsDueForPurge, purgeAccount, PurgeIncomplete, PURGE_ORDER } from "./purge";
 export type { UnpublishAllResult, StillLiveDestination } from "./unpublish-all";
 export type { DeleteAccountResult } from "./delete-account";
-export {
-  setLifecycleStore,
-  type DangerTicketRow,
-  type DestinationIdRow,
-  type LifecycleAccountRow,
-  type LifecycleSiteRow,
-  type LifecycleStore,
-  type LivePublicationRow,
+export type {
+  DangerTicketRow,
+  DestinationIdRow,
+  LifecycleAccountRow,
+  LifecycleSiteRow,
+  LifecycleStore,
+  LivePublicationRow,
 } from "./store";

@@ -7,13 +7,13 @@
 // somebody adds to be helpful.
 import { beforeEach, describe, expect, it } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setAccountStore } from "../../stores";
 
 applyEnvFixture();
 
 const { recordCheckoutFacts } = await import("@/lib/account/checkout/record");
 const { provisionFromPayment } = await import("@/lib/account/provisioning/provision");
 const { setStripe } = await import("@/lib/account/stripe/client");
-const { setAccountStore } = await import("@/lib/account/store");
 const { memoryAccountStore, newMemoryAccounts } = await import("../memory-store");
 const { newStripeDouble, stripeDouble } = await import("../stripe-double");
 

@@ -64,6 +64,7 @@ export function newMemoryBilling(): MemoryBilling {
 export function account(a: Partial<BillingRow> & { id: string }): BillingRow {
   return {
     email: `${a.id}@example.com`,
+    checkout_session_id: null,
     plan_status: "active",
     stripe_customer_id: `cus_${a.id}`,
     stripe_subscription_id: `sub_${a.id}`,

@@ -26,6 +26,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { envelope } from "./harness";
 import { fakeDb, type DbQuery } from "../scan/run/harness";
 import type { FetchOutcome } from "../../src/lib/egress/types";
+import { setBillingStore, setOpportunityStore } from "../stores";
 
 const db = fakeDb();
 
@@ -379,9 +380,8 @@ function answerQuery(query: DbQuery): unknown[] | typeof UNIQUE_VIOLATION | null
 
 const { CAPS, TRACKED_PROMPTS } = await import("../../src/lib/config/constants");
 const weekly = await import("../../src/lib/scan/weekly");
-const { setBillingStore, supabaseBillingStore } = await import("../../src/lib/account/billing");
+const { supabaseBillingStore } = await import("../../src/lib/account/billing");
 const { payingStore } = await import("../account/billing/memory-store");
-const { setOpportunityStore } = await import("../../src/lib/opportunities");
 const verdicts = await import("../../src/lib/opportunities/verdicts");
 const { readStoredReport } = await import("../../src/lib/scan/report");
 const { buildWeekly } = await import("../../src/lib/mail/templates/weekly");

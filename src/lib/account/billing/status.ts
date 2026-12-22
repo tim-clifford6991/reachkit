@@ -67,6 +67,11 @@ export function accessEndedAt(account: AccessAccount, at: Date): Date | null {
   return ends > at ? null : ends;
 }
 
+/** Test mode writes to the same database, and only the id of the checkout session that opened an account says which mode that was. */
+export function testOnLiveAccount(livemode: boolean, account: { readonly checkout_session_id: string | null } | null): boolean {
+  return !livemode && account?.checkout_session_id?.startsWith("cs_live_") === true;
+}
+
 /** Access has ended and Stripe holds nothing live, so a new subscription may take this one's place. A `past_due` one
  *  is still being charged: replacing it would bill the customer twice. */
 export function hasEnded(account: AccessAccount, at: Date): boolean {

@@ -7,10 +7,11 @@
 // archive presented as complete."
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setExportStore } from "../../stores";
 
 applyEnvFixture();
 
-const { exportEverything, setAssetSource, setExportStore } = await import("@/lib/account/export");
+const { exportEverything, setAssetSource } = await import("@/lib/account/export");
 const { memoryExportStore, newMemoryExport, page, publication } = await import("./memory-store");
 const { drain, unzip } = await import("./unzip");
 

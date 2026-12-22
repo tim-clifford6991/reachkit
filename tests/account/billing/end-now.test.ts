@@ -11,10 +11,11 @@
 // taking a paying customer's access away on the day they cancelled.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setBillingStore } from "../../stores";
 
 applyEnvFixture();
 
-const { endSubscriptionNow, hasActiveAccess, setBillingStore } = await import(
+const { endSubscriptionNow, hasActiveAccess } = await import(
   "@/lib/account/billing"
 );
 const { setStripe } = await import("@/lib/account/stripe/client");

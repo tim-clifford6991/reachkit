@@ -12,6 +12,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock, sendOutcome } from "../send-mock";
+import { setAccountStore, setLeadStore } from "../../stores";
 
 applyEnvFixture();
 
@@ -20,8 +21,6 @@ vi.mock("@/lib/mail/send", () => sendMock());
 const { backstopProvision } = await import("@/lib/account/provisioning/backstop");
 const { issuingLinks, resetLinks } = await import("../identity/issuing");
 const { setStripe } = await import("@/lib/account/stripe/client");
-const { setAccountStore } = await import("@/lib/account/store");
-const { setLeadStore } = await import("@/lib/mail/leads/store");
 const { memoryAccountStore, newMemoryAccounts } = await import("../memory-store");
 const { memoryStore, newMemoryState } = await import("../../mail/leads/memory-store");
 const { newStripeDouble, stripeDouble } = await import("../stripe-double");

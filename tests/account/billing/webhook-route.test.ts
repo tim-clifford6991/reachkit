@@ -11,13 +11,14 @@
 // production, where nobody calls `registerSubscriptionHandler`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setBillingStore } from "../../stores";
 
 applyEnvFixture();
 
 const { handleStripeWebhook, registerSubscriptionHandler } = await import(
   "@/lib/account/provisioning/webhook"
 );
-const { hasActiveAccess, setBillingStore } = await import("@/lib/account/billing");
+const { hasActiveAccess } = await import("@/lib/account/billing");
 const { setStripe } = await import("@/lib/account/stripe/client");
 const { memoryBillingStore, newMemoryBilling, account, site, storedUser } = await import("./memory-store");
 const { newStripeDouble, stripeDouble, subscriptionDouble } = await import("../stripe-double");
@@ -83,6 +84,19 @@ describe("a subscription event with no handler registered still reaches billing"
     });
     expect(storedUser(state).paid_through).toBe(periodEnd.toISOString());
     expect(await hasActiveAccess("s1")).toBe(true);
+  });
+
+  it("a test-mode event for a live-mode customer writes nothing", async () => {
+    const live = account({ id: "u1", checkout_session_id: "cs_live_1", stripe_customer_id: "cus_u1", stripe_subscription_id: "sub_1" });
+    state.users.push(live);
+    const ended = subscriptionDouble({ id: "sub_1", customer: "cus_u1", periodEnd: NOW, status: "canceled" });
+    vendor.subscriptions.set("sub_1", ended);
+    for (const [type, object] of [["customer.subscription.deleted", ended], ["charge.refunded", { id: "ch_1", refunded: true, customer: "cus_u1", payment_intent: "pi_ch_1" }]] as const) {
+      vendor.event = { id: `evt_${type}`, type, livemode: false, data: { object } };
+      expect(await handleStripeWebhook(Buffer.from("{}"), "sig")).toMatchObject({ handled: true });
+    }
+    expect(storedUser(state)).toEqual(live);
+    expect(vendor.cancelled).toEqual([]);
   });
 
   it("an unverified body reaches nothing at all", async () => {
