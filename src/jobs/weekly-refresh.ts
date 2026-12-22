@@ -20,7 +20,7 @@
 // measured week's Monday mail to a run of its own, once that pass has ended.
 //
 // Not in the kill switch's scope directly; the scan each due site starts
-// is stopped at its own door, inside `runWeekly`, before any spend.
+// is stopped at its own door, inside `claimWeekly`, before any spend.
 //
 // A site's first pass is a subject event too, sent once by setup with `first: true` under `first:{site}`: it measures as onboarding needs,
 // plans the first week and releases the founder, and sends no Monday mail. *Measure again* sends it once more with `again: true`.

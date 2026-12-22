@@ -51,7 +51,7 @@ export async function addTestSite(body: z.infer<typeof SiteBody>, now: Date, sen
   const tests = await db.from("sites").select("id", { count: "exact", head: true }).eq("is_test", true);
   if (tests.error !== null) throw new Error(`test site: could not count the test sites: ${tests.error.message}`);
   if ((tests.count ?? 0) >= TEST_SITES_MAX) return { status: 409, body: { error: "test_sites_full" } };
-  if (await dayRefused(NO_SITE, now, RUN_MAX_C.scan)) return { status: 429, body: { error: "spend_ceiling" } };
+  if (await dayRefused(NO_SITE, now, RUN_MAX_C.first)) return { status: 429, body: { error: "spend_ceiling" } };
 
   const store = accountStore(), email = aliasOf(domain);
   const added = await store.insertAccount({ email, checkoutSessionId: null, facts: null });

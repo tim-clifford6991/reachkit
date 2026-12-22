@@ -182,6 +182,9 @@ describe("the test sites' shared day", () => {
     spend(two, 1);
     expect(await writeTestDraft({ siteId: third, publishDate: "2026-12-06", key: "k", now, step: (_name, body) => body() })).toEqual({ outcome: "spend_ceiling", draftId: null });
     expect(value(`select read::jsonb->>'cents' from ops_events where kind = 'draft_test' and site_id = '${third}';`)).toBe("0");
+    // A first pass's room is not a re-run's: with 100¢ of the shared day left, the week is measured again.
+    spend(two, CAPS.TEST_DAY_C - 100 - (await shared()));
+    expect([await dayRefused(third, now, RUN_MAX_C.week), await dayRefused(third, now, RUN_MAX_C.first)]).toEqual([false, true]);
     daily.registerPayingSiteCounter(null);
   });
 });

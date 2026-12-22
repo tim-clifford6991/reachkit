@@ -3,7 +3,7 @@
 export type { DueSite } from "./due";
 export { dueSites } from "./due";
 export type { WeeklyClaim, WeeklyOutcome, WeeklyPass, WeeklyRefusal } from "./run";
-export { claimWeekly, finishWeekly, measureWeekly, refreshWeeklyKnowledge, runWeekly } from "./run";
+export { claimWeekly, finishWeekly, measureWeekly, refreshWeeklyKnowledge } from "./run";
 export { watchedSteps } from "./dead-attempts";
 export type { UnmeasuredPart, WeekAccount } from "./account";
 export { accountForWeek, nextDueOn, unmeasuredPartsOf } from "./account";
