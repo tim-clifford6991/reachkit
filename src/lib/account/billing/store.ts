@@ -40,7 +40,8 @@ export interface BillingRow {
 /** What a subscription event writes. Every member is a value the vendor
  *  reported; nothing here is derived from another member. */
 export interface SubscriptionFacts {
-  readonly stripe_subscription_id: string;
+  /** `null` leaves the stored id alone. */
+  readonly stripe_subscription_id: string | null;
   /** `null` leaves the stored date alone. */
   readonly paid_through: Date | null;
   readonly plan_status: string;
@@ -289,7 +290,7 @@ export function supabaseBillingStore(): BillingStore {
       const { error } = await untyped()
         .from<BillingRow>("users")
         .update({
-          stripe_subscription_id: facts.stripe_subscription_id,
+          ...(facts.stripe_subscription_id === null ? {} : { stripe_subscription_id: facts.stripe_subscription_id }),
           ...(facts.paid_through === null ? {} : { paid_through: facts.paid_through.toISOString() }),
           plan_status: facts.plan_status,
           ...(facts.eventId === null ? {} : { last_subscription_event_id: facts.eventId }),

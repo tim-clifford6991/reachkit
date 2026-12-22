@@ -66,11 +66,12 @@ export interface AccountStore {
 
   /** Opens one account. `conflict` names which uniqueness refused it, so
    *  the caller takes the replay branch or the second-purchase branch
-   *  rather than guessing from an error string. */
+   *  rather than guessing from an error string. No session is a test site's
+   *  account: nobody paid, so it opens cancelled and never has access. */
   insertAccount(a: {
     email: string;
-    checkoutSessionId: string;
-    facts: BillingFacts;
+    checkoutSessionId: string | null;
+    facts: BillingFacts | null;
   }): Promise<{ ok: true; id: string } | { ok: false; conflict?: AccountConflict }>;
 
   /** The billing facts onto an existing account, keyed by its checkout
@@ -212,11 +213,9 @@ export function supabaseAccountStore(): AccountStore {
         .insert({
           id: user.userId,
           email: a.email,
-          plan_status: "active",
+          plan_status: a.checkoutSessionId === null ? "canceled" : "active",
           checkout_session_id: a.checkoutSessionId,
-          stripe_customer_id: a.facts.stripe_customer_id,
-          billing_country: a.facts.billing_country,
-          vat_number: a.facts.vat_number,
+          ...a.facts,
         })
         .select("id");
       if (error) {
@@ -224,6 +223,7 @@ export function supabaseAccountStore(): AccountStore {
         if (conflict === "id") {
           // The same person's row. Which of the two known cases it is, is
           // whether this payment is the one that row was opened by.
+          if (a.checkoutSessionId === null) return { ok: false, conflict: "email" };
           const seen = await this.accountByCheckoutSession(a.checkoutSessionId);
           if (!seen.ok) return { ok: false };
           return { ok: false, conflict: seen.account === null ? "email" : "checkout_session_id" };
