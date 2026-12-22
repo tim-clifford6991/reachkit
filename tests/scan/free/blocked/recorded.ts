@@ -142,8 +142,8 @@ export function labsAnswer(recording: Recording, url: string, task: Record<strin
   return response;
 }
 
-/** $ per million tokens of the nano tier's model, for the spend log only. */
-const NANO_USD_PER_MTOK = { in: 1, out: 5 };
+/** $ per million tokens of the haiku tier's model, for the spend log only. */
+const HAIKU_USD_PER_MTOK = { in: 1, out: 5 };
 
 /** A model answer: the file's, or asked once while recording. */
 /** A recording made before issue 1454 asked the profile call without its
@@ -191,7 +191,7 @@ export function modelAnswer(recording: Recording, request: { messages: { content
   appendSpend({
     script: "record-blocked-site",
     source: "llm",
-    cents: (response.usage.input_tokens * NANO_USD_PER_MTOK.in + response.usage.output_tokens * NANO_USD_PER_MTOK.out) / 10_000,
+    cents: (response.usage.input_tokens * HAIKU_USD_PER_MTOK.in + response.usage.output_tokens * HAIKU_USD_PER_MTOK.out) / 10_000,
   });
   return response;
 }

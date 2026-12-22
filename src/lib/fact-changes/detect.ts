@@ -112,12 +112,12 @@ const TASK =
   "Give also each product, service or offer a `gone` sentence names that the newest read no longer offers, as kind `offering`: `unit` empty, `old` its name exactly as that sentence words it, and `now` the sentence of `now` that offers it under a new name or terms, copied word for word, or empty where nothing replaces it. " +
   "A figure added beside unchanged ones, the same figures reworded, and a sentence only reworded, shortened or moved are no change. Give none where none changed.";
 
-/** The pages' changes, by one `nano` call that a retried round of the same pass is served at 0¢; `null` where it failed. */
+/** The pages' changes, by one Haiku call that a retried round of the same pass is served at 0¢; `null` where it failed. */
 export async function askedChanges(c: CostContext, a: { siteId: string; pages: readonly ChangedPage[]; locale: Locale }): Promise<FactChange[] | null> {
   if (a.pages.length === 0) return [];
   const { llm } = await import("@/lib/llm");
   const pages = a.pages.map((page, n) => ({ page: n, gone: page.gone.map((s) => ({ sentence: s.text, figures: s.figures.map((f) => ({ kind: f.kind, unit: f.key, values: f.values })) })), now: page.now }));
-  const answer = await llm(c, { site: "generate.fact_change", tier: "nano", schema: SCHEMA, instructions: ["task"], locale: a.locale, input: { task: TASK, pages } });
+  const answer = await llm(c, { site: "generate.fact_change", tier: "haiku", schema: SCHEMA, instructions: ["task"], locale: a.locale, input: { task: TASK, pages } });
   return answer.kind === "unmeasured" ? null : factChanges(a.siteId, a.pages, answer.value.changes, a.locale.language);
 }
 

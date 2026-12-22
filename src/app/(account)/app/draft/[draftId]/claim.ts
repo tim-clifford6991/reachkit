@@ -1,7 +1,7 @@
 // BUILD §4.6 — the claim-check badge, and the one rule that drops it.
 //
 // §4.6: "an edited draft … drops the claim-check badge until the check
-// re-runs (one nano call) on save." REQ-045 criterion 3 asks the outcome to
+// re-runs (one Haiku call) on save." REQ-045 criterion 3 asks the outcome to
 // be stated **in every case**, including the case where the customer has
 // recorded no do-not-claim entries at all — which states that there was
 // nothing to check against, and is never a silent pass.

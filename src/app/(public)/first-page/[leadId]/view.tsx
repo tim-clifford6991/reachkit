@@ -26,7 +26,7 @@ type Written = Extract<FirstPageState, { kind: "written" }>;
 const NOTED = "xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:gap-x-6 xl:overflow-visible xl:rounded-none xl:border-0 xl:bg-transparent";
 const CELL = "xl:col-start-2 xl:border-x xl:border-base-300 xl:bg-base-100";
 
-/** One section's note, as `freePageNotes` decides it for this page and its mail. */
+/** One section's note, as `freePageNotes` decides it. */
 function Note(p: { lines: readonly NoteLine[]; pad: string }): React.JSX.Element {
   const [before = "", after = ""] = copy("free-page.source", { source: "\n" }).split("\n");
   const line = "text-base-content/70 text-sm";

@@ -115,7 +115,6 @@ export function renderBlocksText(blocks: readonly MailBlock[]): {
             ...(block.pageHref === undefined ? [] : [actionLine(block.pageTitle, block.pageHref)]),
             generatedLabel({ pageTitle: block.pageTitle, written: block.written }).label,
             block.markdown,
-            ...(block.notes ?? []).flatMap((note) => [...(note.heading === null ? [] : [note.heading]), ...note.lines.map((line) => copy(line.text, line.vars))]),
           ].join("\n")
         );
         break;

@@ -147,9 +147,7 @@ export function PageFrame(p: {
   badge: string | null;
   lang: string | null;
   title: { text: string; href: string | null } | null;
-  notes: readonly { heading: string | null; lines: readonly string[] }[];
 }): ReactNode {
-  const note = { paddingTop: "4px", fontSize: token("--t-sm"), lineHeight: 1.5, color: token("--ink-2") } as const;
   return (
     <table role={PRESENTATION} width={FULL} cellPadding={0} cellSpacing={0} border={0} style={{ borderCollapse: "separate", border: `1px solid ${token("--color-base-300")}`, borderRadius: BOX_RADIUS }}>
       <tbody>
@@ -180,12 +178,6 @@ export function PageFrame(p: {
             <div lang={p.lang ?? undefined} style={{ fontSize: SMALL_SIZE, lineHeight: 1.55, whiteSpace: "pre-wrap", color: token("--color-base-content") }}>
               {p.markdown}
             </div>
-            {p.notes.map((part, at) => (
-              <div key={at} style={{ paddingTop: "10px" }}>
-                {part.heading === null ? null : <div lang={p.lang ?? undefined} style={{ fontSize: SMALL_SIZE, fontWeight: 700, lineHeight: 1.4, color: token("--color-base-content") }}>{part.heading}</div>}
-                {part.lines.map((line, i) => <div key={i} style={note}>{line}</div>)}
-              </div>
-            ))}
           </td>
         </tr>
       </tbody>
