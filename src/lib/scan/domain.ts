@@ -3,6 +3,7 @@
 // `psl`'s types are unreachable under `moduleResolution: "bundler"`, hence the shim in `psl.d.ts`.
 import { isIP } from "node:net";
 import { parse as pslParse } from "psl";
+import { hostOf } from "@/lib/host";
 
 /** The product's one domain key. Produced only by `parseDomain`; every
  *  domain-keyed row, URL segment, cache key and counter uses this value. */
@@ -64,9 +65,7 @@ export function parseDomain(raw: string): DomainParse {
     const unbracketed = stripBrackets(rawHost);
     if (isIP(unbracketed) !== 0) return { ok: false, problem: "ip_literal" };
 
-    // Strip a leading `www.`, then a trailing dot.
-    let host = rawHost.startsWith("www.") ? rawHost.slice(4) : rawHost;
-    host = host.replace(/\.+$/, "");
+    const host = hostOf(rawHost);
     if (host === "") return { ok: false, problem: "not_a_hostname" };
 
     const parsed = pslParse(host);

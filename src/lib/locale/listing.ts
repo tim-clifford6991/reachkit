@@ -9,6 +9,7 @@
 // Pure: no fetch, no model call, no clock.
 import { COUNTRIES, isCountry, type Country, type Locale } from "./locales";
 import { countryOfCurrency, countryOfDomain, countryOfPhone, countryOfPostcode } from "./read";
+import { hostOf } from "@/lib/host";
 import { escapeRegExp } from "@/lib/regexp";
 
 /** The leading country must be named by at least this many times the rows
@@ -31,14 +32,6 @@ function countryNamedIn(text: string): Country | null {
     counts.set(country, (counts.get(country) ?? 0) + 1);
   }
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-}
-
-function hostOf(url: string): string {
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return "";
-  }
 }
 
 /** The one country a listing row names, strongest signal first. */

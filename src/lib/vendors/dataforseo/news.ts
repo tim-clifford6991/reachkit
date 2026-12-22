@@ -7,6 +7,7 @@
 import type { CostContext } from "@/lib/costs";
 import { readCache } from "@/lib/costs/cache";
 import { PRICE_BOOK, VENDOR } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
 import type { Locale } from "@/lib/locale/locales";
 import { localeCacheKey, operatorRefused } from "./transport";
 import { unmeasured, type Measured } from "@/lib/measure/measured";
@@ -28,15 +29,8 @@ function rowOf(item: Record<string, unknown>): NewsRow | null {
   const url = asString(item.url);
   const publishedAt = dayOf(asString(item.timestamp));
   if (!url || publishedAt === null) return null;
-  let domain = asString(item.domain)?.toLowerCase();
-  if (!domain) {
-    try {
-      domain = new URL(url).hostname.toLowerCase();
-    } catch {
-      return null;
-    }
-  }
-  domain = domain.replace(/^www\./, "");
+  const domain = hostOf(asString(item.domain) || url);
+  if (domain === "") return null;
   return { url, domain, title: asString(item.title) ?? "", source: asString(item.source) ?? domain, publishedAt };
 }
 

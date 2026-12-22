@@ -24,6 +24,7 @@
 //
 // Pure: no context, no clock, no I/O, and no import — the setup screen
 // reaches the selection that reads this, in the browser.
+import { hostOf } from "@/lib/host";
 
 export type Malformed = "repeated_phrase" | "empty_comparison" | "web_address" | "domain_for_name" | "padded_name" | "dangling_near";
 
@@ -100,7 +101,7 @@ function holdsAnAddress(search: string): boolean {
  * ("tryprofound"), is the address and not the name.
  */
 export function labelSaysName(rival: NamedRival): boolean {
-  const label = lettersOf(rival.domain.replace(/^www\./, "").split(".")[0] ?? "");
+  const label = lettersOf(hostOf(rival.domain).split(".")[0] ?? "");
   if (label === "") return true;
   // An address is not a name: "boot" is a cut of "Boot.dev", not a word of it.
   const names = [rival.name, ...(rival.searchNames ?? [])].filter((name) => !holdsAnAddress(name));
@@ -117,7 +118,7 @@ export function malformedSearch(search: string, rivals: readonly NamedRival[] = 
   if (holdsAnAddress(search)) return "web_address";
   const said = new Set(words.map(lettersOf));
   for (const rival of rivals) {
-    const label = lettersOf(rival.domain.replace(/^www\./, "").split(".")[0] ?? "");
+    const label = lettersOf(hostOf(rival.domain).split(".")[0] ?? "");
     if (label.length >= 4 && said.has(label) && !labelSaysName(rival)) return "domain_for_name";
   }
   return null;

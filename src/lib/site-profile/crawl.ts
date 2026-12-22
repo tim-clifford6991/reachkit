@@ -72,6 +72,7 @@ import { refusalOf, type CostContext, type FetchRefusal } from "@/lib/costs";
 import { crawlDelayMs, readRobots, robotsAllows } from "@/lib/egress/robots";
 import { robotsTokensFor, safeFetch, type SafeFetchOpts } from "@/lib/egress/safe-fetch";
 import type { FetchOutcome, RobotsPolicy } from "@/lib/egress/types";
+import { hostOf } from "@/lib/host";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { outsideMarket } from "@/lib/locale/read";
 import type { Locale } from "@/lib/locale/locales";
@@ -764,12 +765,7 @@ function anchorsOf(html: string | HTMLElement): readonly { href: string; followe
 
 /** Whether `url` stands on a host the crawl records and never reads. */
 function skipped(url: string, hosts: ReadonlySet<string> | undefined): boolean {
-  if (hosts === undefined || hosts.size === 0) return false;
-  try {
-    return hosts.has(new URL(url).hostname.toLowerCase().replace(/^www\./, ""));
-  } catch {
-    return false;
-  }
+  return hosts?.has(hostOf(url)) === true;
 }
 
 /** An address this crawl may read: absolute, http(s), on the customer's

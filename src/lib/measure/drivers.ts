@@ -20,6 +20,7 @@
 // list is `AI_READER_AGENTS`. Nothing here is customer-visible.
 import { AI_READER_AGENTS, SCORE_ESTIMATE, SCORING } from "@/lib/config/constants";
 import type { RobotsPolicy } from "@/lib/egress/types";
+import { hostOf } from "@/lib/host";
 import { escapeRegExp } from "@/lib/regexp";
 import type { RankedResult, SerpAiOverview } from "@/lib/vendors/dataforseo/types";
 import { measured, measuredZero, unmeasured, worseReason, type Measured, type UnmeasuredReason } from "./measured";
@@ -264,29 +265,6 @@ export function searchPresenceRangeOf(
 /** AIPresence is `max(1, 100 × answers naming or linking the site ÷ answers
  *  read)`; the floor is §5's. */
 const AI_PRESENCE_FLOOR = 1;
-
-/** A reference as DataForSEO returns it — a bare host, a host with a path,
- *  or a full URL — to its ASCII-lowercased host with any port and any
- *  leading `www.` removed. Never throws; a reference no `URL` can parse
- *  falls back to the text before its first `/`, which is the host in every
- *  form the vendor's own `referenceDomains` field takes. */
-function hostOf(reference: string): string {
-  const trimmed = reference.trim();
-  let host = trimmed;
-  if (trimmed.includes("://")) {
-    try {
-      host = new URL(trimmed).hostname;
-    } catch {
-      host = trimmed;
-    }
-  }
-  host = asciiLowerCase(host);
-  // A protocol-relative reference (`//host/path`) and a bare `host/path`
-  // both reduce to the same host; a `host:port` drops the port.
-  host = host.replace(/^\/+/, "").split("/")[0] ?? "";
-  host = host.split(":")[0] ?? "";
-  return host.startsWith("www.") ? host.slice("www.".length) : host;
-}
 
 /** The phrase as a whole word or phrase, case-insensitive: never inside a
  *  longer word ("app" is not named by "apple"). Shorter than three characters names nothing.

@@ -19,6 +19,7 @@
 //     belongs to another market or is a company's name.
 //
 // Pure, like `select.ts`, which reads this: no context, no clock, no I/O.
+import { hostOf } from "@/lib/host";
 import type { Place } from "@/lib/locale/locales";
 import { folded, isLocalSearch, namesPlace } from "@/lib/locale/place";
 import type { MarketConclusion } from "@/lib/market/infer/types";
@@ -50,7 +51,7 @@ export function searchKey(search: string): string {
 
 /** A domain's first label: "peec" for `peec.ai`. */
 function labelOf(domain: string): string {
-  return searchKey(domain.replace(/^www\./, "").split(".")[0] ?? "");
+  return searchKey(hostOf(domain).split(".")[0] ?? "");
 }
 
 /** The market as selection reads it; `undefined` where the site has none. */

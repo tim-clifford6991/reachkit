@@ -110,8 +110,7 @@ export const SEARCH_CRAWLERS = Object.freeze({
 /** The search hosts a hosted page's visitor counts as coming from, matched
  *  exactly on the `Referer` host — no suffix or substring, so
  *  `google.evil.example` and `mail.google.com` are not search. Google's own
- *  list of its search domains (https://www.google.com/supported_domains),
- *  each bare and with `www.`. */
+ *  list of its search domains (https://www.google.com/supported_domains). */
 const GOOGLE_SEARCH_TLDS = `
   com ad ae com.af com.ag al am co.ao com.ar as at com.au az ba com.bd be bf bg com.bh bi
   bj com.bn com.bo com.br bs bt co.bw by com.bz ca cd cf cg ch ci co.ck cl cm cn com.co
@@ -124,7 +123,7 @@ const GOOGLE_SEARCH_TLDS = `
   sr st com.sv td tg co.th com.tj tl tm tn to com.tr tt com.tw co.tz com.ua co.ug co.uk
   com.uy co.uz com.vc co.ve co.vi com.vn vu ws rs co.za co.zm co.zw cat`.trim().split(/\s+/);
 export const SEARCH_REFERRER_HOSTS: Readonly<Record<string, (typeof SEARCH_CRAWLERS)[keyof typeof SEARCH_CRAWLERS]>> = Object.freeze(
-  Object.fromEntries(GOOGLE_SEARCH_TLDS.flatMap((tld) => ["google." + tld, "www.google." + tld]).map((host): [string, "google"] => [host, "google"]))
+  Object.fromEntries(GOOGLE_SEARCH_TLDS.map((tld): [string, "google"] => ["google." + tld, "google"]))
 );
 
 /** Where each engine publishes its crawler's addresses, as JSON

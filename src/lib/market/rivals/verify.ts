@@ -27,6 +27,7 @@
 // The judgement is pure; one function reads.
 import { parse } from "node-html-parser";
 import type { FetchOutcome } from "@/lib/egress/types";
+import { hostOf } from "@/lib/host";
 import type { RivalConclusion } from "@/lib/market/infer/types";
 import { isOwnDomain, isPlatformDomain, nameLetters, registrableDomain } from "./domains";
 
@@ -39,7 +40,7 @@ const CHECK_MS = 10_000;
 const PAGE_MIN_LETTERS = 200;
 
 function labelOf(domain: string): string {
-  return nameLetters(domain.replace(/^www\./, "").split(".")[0] ?? "");
+  return nameLetters(hostOf(domain).split(".")[0] ?? "");
 }
 
 /** What a home page says of whose it is: its title, the site name its head

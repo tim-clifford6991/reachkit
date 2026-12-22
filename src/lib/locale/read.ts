@@ -10,6 +10,7 @@
 //
 // Pure: it reads the bytes it is handed. No fetch, no model call, no clock.
 import { parse, type HTMLElement } from "node-html-parser";
+import { hostOf } from "@/lib/host";
 import { escapeRegExp } from "@/lib/regexp";
 import { COUNTRIES, homeLanguageOf, resolveLocale, type Country, type Locale, type LocaleReading, type ResolvedLocale } from "./locales";
 
@@ -184,16 +185,12 @@ function alternatesOf(root: HTMLElement, base: string): { tag: string; url: URL 
   });
 }
 
-function bareHost(host: string): string {
-  return host.toLowerCase().replace(/^www\./, "").replace(/\.$/, "");
-}
-
 /** The market the site declares for the address it was asked for, whatever
  *  variant was served: its hreflang entry for `https://<domain>/`, a
  *  language and region ahead of a language alone. `x-default` names none. */
 function declaredFor(alternates: readonly { tag: string; url: URL }[], domain: string): LocaleReading | null {
   const own = alternates
-    .filter((a) => a.tag !== "x-default" && bareHost(a.url.hostname) === bareHost(domain) && (a.url.pathname === "/" || a.url.pathname === ""))
+    .filter((a) => a.tag !== "x-default" && hostOf(a.url.hostname) === hostOf(domain) && (a.url.pathname === "/" || a.url.pathname === ""))
     .map((a) => ofLangTag(a.tag))
     .filter((reading) => reading.language !== null)
     .sort((a, b) => Number(b.country !== null) - Number(a.country !== null));
@@ -295,7 +292,7 @@ function ownLinksOf(root: HTMLElement, base: string, host: string): URL[] {
   return root.querySelectorAll("a[href]").flatMap((link) => {
     try {
       const url = new URL(link.getAttribute("href") ?? "", base);
-      return (url.protocol === "https:" || url.protocol === "http:") && bareHost(url.hostname) === host ? [url] : [];
+      return (url.protocol === "https:" || url.protocol === "http:") && hostOf(url.hostname) === host ? [url] : [];
     } catch {
       return [];
     }
@@ -330,7 +327,7 @@ export function servedSignalsOf(a: { domain: string; html: string }): ServedSign
   const alternates = [...new Set(alternatesOf(root, base).map((each) => each.tag))];
   if (alternates.length > 0) return { alternates, paths: [], countries: [] };
 
-  const host = bareHost(a.domain);
+  const host = hostOf(a.domain);
   const name = host.split(".")[0]!;
   const paths = [...new Set(ownLinksOf(root, base, host).flatMap((url) => pathLocaleOf(url.pathname) ?? []))];
   const countries = new Set<string>();
@@ -342,7 +339,7 @@ export function servedSignalsOf(a: { domain: string; html: string }): ServedSign
       continue;
     }
     if (url.protocol !== "https:" && url.protocol !== "http:") continue;
-    const other = bareHost(url.hostname);
+    const other = hostOf(url.hostname);
     if (other !== host && other.split(".")[0] === name) {
       const country = countryOfDomain(other);
       if (country !== null) countries.add(country);
@@ -366,16 +363,16 @@ export function marketsServedFrom(s: ServedSignals, measured: Locale): string[] 
  */
 export function outsideMarket(a: { domain: string; html: string; measured: Locale }): (url: string) => boolean {
   const base = `https://${a.domain}/`;
-  const host = bareHost(a.domain);
+  const host = hostOf(a.domain);
   const root = parse(a.html, { blockTextElements: { script: false, style: false, noscript: false } });
   const measured = measuredBy(a.measured);
   const alternates = alternatesOf(root, base).filter((each) => each.tag !== "x-default");
-  const ours = new Set(alternates.filter((each) => measured(each.tag)).map((each) => bareHost(each.url.hostname)));
+  const ours = new Set(alternates.filter((each) => measured(each.tag)).map((each) => hostOf(each.url.hostname)));
   const otherHosts = new Set(
-    alternates.map((each) => bareHost(each.url.hostname)).filter((other) => other !== host && !ours.has(other))
+    alternates.map((each) => hostOf(each.url.hostname)).filter((other) => other !== host && !ours.has(other))
   );
   // Links alone never split a site: /co/denver or /ml/ is a page, not a market.
-  const declared = new Set(alternates.flatMap((each) => (bareHost(each.url.hostname) === host ? (pathLocaleOf(each.url.pathname) ?? []) : [])));
+  const declared = new Set(alternates.flatMap((each) => (hostOf(each.url.hostname) === host ? (pathLocaleOf(each.url.pathname) ?? []) : [])));
   const byPath = declared.size > 0;
   if (!byPath && otherHosts.size === 0) return () => false;
   return (raw) => {
@@ -385,7 +382,7 @@ export function outsideMarket(a: { domain: string; html: string; measured: Local
     } catch {
       return false;
     }
-    const other = bareHost(url.hostname);
+    const other = hostOf(url.hostname);
     if (otherHosts.has(other)) return true;
     const section = other === host && byPath ? pathLocaleOf(url.pathname) : null;
     return section !== null && declared.has(section) && !measured(section);

@@ -1,5 +1,6 @@
 // SPEC §7 *The content standard*: which rivals' own pages a page reads, and where each read page stands as a source.
 // The address decides a rival's or a wire's page; the claims call's label decides the rest, at 0¢.
+import { hostOf } from "@/lib/host";
 import { languagePack, SHAPES } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import { brandOf, stemKey } from "@/lib/market/questions/select";
@@ -13,8 +14,6 @@ export type SourceTier = "primary" | "original" | "publication" | "review" | "ve
 export const TIERS: readonly SourceTier[] = ["primary", "original", "publication", "review", "vendor", "other", "wire"];
 /** No outside site is cited on more of a site's pages in one committed week. */
 const WEEK_PAGES_PER_SITE = 3;
-
-export const hostOf = (url: string): string => (URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, "").toLowerCase() : "");
 
 export const sameSite = (host: string, domain: string): boolean => host === domain || host.endsWith(`.${domain}`);
 const siteOf = (url: string): string => registrableDomain(url) ?? hostOf(url);
