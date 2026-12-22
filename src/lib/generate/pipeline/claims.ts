@@ -2,6 +2,7 @@
 import type { z } from "zod";
 import { RESEARCH } from "@/lib/config/constants";
 import { topicWords } from "@/lib/opportunities/intent";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import type { CLAIMS_SCHEMA } from "./claims-read";
 import { datesOf, type ClaimDates } from "./dated";
 import type { MarketFact, ReadPage, Wanted } from "./research";
@@ -121,7 +122,7 @@ export function aged(claim: ClaimDates & { passage: string; secondHand?: true },
 export function ageDays(ageAt: string | undefined, now: Date, oldest = false): number | null {
   if (ageAt === undefined) return null;
   const at = /^\d{4}$/.test(ageAt) ? Date.UTC(Number(ageAt), oldest ? 0 : 11, oldest ? 1 : 31) : Date.parse(ageAt);
-  return Number.isNaN(at) ? null : Math.max(0, Math.floor((now.getTime() - at) / 86_400_000));
+  return Number.isNaN(at) ? null : Math.max(0, Math.floor((now.getTime() - at) / DAY_MS));
 }
 
 /** SPEC §7: a time-sensitive source older than this many days states its month and year. */

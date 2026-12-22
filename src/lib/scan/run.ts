@@ -25,10 +25,9 @@ import { runStages } from "./pass/sequence";
 import { offeredCard } from "@/lib/mail/leads/writer";
 import { composeReport, score } from "./pass/compose";
 import { proofStore, provenForPass } from "@/lib/market/footprint";
+import { DAY_MS } from "./weekly/week";
 export { TIER_PARAMETERS } from "./pass/tier";
 export { claimOnboardingPass } from "./pass/row";
-
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 // ── runScan ─────────────────────────────────────────────────────────────
 
@@ -178,7 +177,7 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
           ...(a.asksTrackedPrompts === true ? { asksTrackedPrompts: true } : {}),
           ...(a.measuredSince === undefined
             ? {}
-            : { sinceDays: Math.max(0, (startedAt.getTime() - a.measuredSince.getTime()) / MS_PER_DAY) }),
+            : { sinceDays: Math.max(0, (startedAt.getTime() - a.measuredSince.getTime()) / DAY_MS) }),
           ...(retry === undefined ? {} : { retry }),
         });
       } finally {

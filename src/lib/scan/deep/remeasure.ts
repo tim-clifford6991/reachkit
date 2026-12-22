@@ -5,9 +5,9 @@ import { REMEASURE } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { parseDomain } from "../domain";
 import { STAGES } from "../stages";
+import { DAY_MS } from "../weekly/week";
 
 const MS_PER_MINUTE = 60_000;
-const MS_PER_DAY = 24 * 60 * MS_PER_MINUTE;
 
 export type RemeasureStart =
   | { started: true; scanId: string }
@@ -81,11 +81,11 @@ export async function remeasureUnderWay(siteId: string, after: Date, now: Date =
 
 /** Whether this site may start a pass now, from its last day of passes. */
 export async function remeasureAllowed(siteId: string, now: Date = new Date()): Promise<RemeasureStart | null> {
-  const rows = await passesSince(siteId, new Date(now.getTime() - MS_PER_DAY));
+  const rows = await passesSince(siteId, new Date(now.getTime() - DAY_MS));
   if (underWay(rows, now)) return { started: false, because: "running" };
   if (rows.length >= REMEASURE.perDay) {
     const oldest = Math.min(...rows.map((row) => Date.parse(row.created_at)));
-    return { started: false, because: "daily_limit", nextAt: new Date(oldest + MS_PER_DAY) };
+    return { started: false, because: "daily_limit", nextAt: new Date(oldest + DAY_MS) };
   }
   return null;
 }

@@ -11,6 +11,7 @@ import type { PublishedPage, PublishedRead } from "@/lib/measure/published";
 import type { AnswerEngine } from "@/lib/opportunities/types";
 import type { CitationEntry, PageCitations } from "@/lib/generate/citations";
 import { whenSaid } from "@/lib/generate/rules/prose";
+import { mondayOf } from "@/lib/scan/weekly/week";
 import { formatCount, formatDate, formatDateTime, formatShortDay, formatTime } from "../_shell/format";
 import { writtenLine } from "../_shell/written";
 import { ENGINE_LABEL, ENGINE_STANDING } from "../_shell/page-target-words";
@@ -494,7 +495,7 @@ function movedLine(page: PageOnDay, day: DayKey): string | null {
 
 /** The pages a hot page pushed out of the week, each waiting for the next Monday's check. */
 function movedOut(page: PageOnDay): string[] {
-  const monday = (day: string) => writtenDay(addDays(day as DayKey, 7 - ((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7)), true);
+  const monday = (day: string) => writtenDay(addDays(mondayOf(day), 7), true);
   return (page.movedOut ?? []).map((out) => copy("calendar.pane.moved-out", { search: out.search, day: `${weekdayShort(out.day as DayKey)} ${dayNumber(out.day as DayKey)}`, date: monday(out.day) }));
 }
 

@@ -28,6 +28,7 @@
 // the history".
 import { BATTERY, PAGE_QUESTION_READ, PAGE_QUESTION_RETIRE_WEEKS, TRACKED_QUESTIONS_MAX, VENDOR } from "@/lib/config/constants";
 import type { SerpDepth } from "@/lib/vendors/dataforseo/transport";
+import { millisecondsInWeek } from "date-fns/constants";
 
 /** One published page that could carry a tracked question. */
 export interface PageQuestionCandidate {
@@ -72,12 +73,10 @@ export interface TrackedQuestions {
   tracked: number;
 }
 
-const WEEK_MS = 7 * 86_400_000;
-
 /** Whole weeks since the page went live, or `null` where that is unknown. */
 function weeksLive(candidate: PageQuestionCandidate, now: Date): number | null {
   const at = candidate.publishedAt === null ? Number.NaN : Date.parse(candidate.publishedAt);
-  return Number.isNaN(at) ? null : Math.floor(Math.max(0, now.getTime() - at) / WEEK_MS);
+  return Number.isNaN(at) ? null : Math.floor(Math.max(0, now.getTime() - at) / millisecondsInWeek);
 }
 
 /** The slot tier: due this week, then climbing, then seen deeper, then linked, then the rest. */

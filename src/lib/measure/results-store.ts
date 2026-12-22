@@ -13,6 +13,7 @@ import type { SerpResult } from "@/lib/vendors/dataforseo/types";
 import type { PromptsSection } from "@/lib/scan/report";
 import { readWeekScans } from "@/lib/scan/weekly/store";
 import { weeksEndingAt } from "@/lib/scan/weekly/movement";
+import { addDays } from "@/lib/scan/weekly/week";
 import type { GoogleConsole, TilePage, TilePass } from "./results";
 
 interface TileReads {
@@ -71,7 +72,7 @@ function firstPageOf(questions: PassRow["questions"], serps: PassRow["serps"], d
 }
 
 export async function readTileRows(a: { siteId: string; domain: string; week: string }): Promise<{ passes: TilePass[]; pages: TilePage[]; gsc: GoogleConsole | null }> {
-  const since = new Date(Date.parse(`${a.week}T12:00:00Z`) - (TILE_WEEKS + ANSWER_RATE_WEEKS) * 7 * 86_400_000).toISOString().slice(0, 10);
+  const since = addDays(a.week, -7 * (TILE_WEEKS + ANSWER_RATE_WEEKS));
   const [passes, pages, live] = await Promise.all([
     readPasses(a.siteId, a.week, since),
     readPublications(a.siteId),

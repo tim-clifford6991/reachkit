@@ -12,6 +12,7 @@ import { isPlatformDomain, registrableDomain } from "@/lib/market/rivals/domains
 import { visibleText } from "@/lib/measure/parse";
 import { isAccountPage } from "@/lib/site-profile/knowledge/priority";
 import { derivePurpose } from "@/lib/site-profile/purpose";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { aged, squash, statisticYear } from "./claims";
 import { datesOf } from "./dated";
 import type { PackClaim } from "./pack";
@@ -137,7 +138,7 @@ export function sourcingUrls(claims: readonly Pick<PackClaim, "url" | "secondHan
 export function staleRivalPrice(claim: Pick<PackClaim, "kind" | "readAt">, now: Date): boolean {
   if (claim.kind !== "rival_pricing") return false;
   const read = Date.parse(claim.readAt);
-  return !Number.isNaN(read) && now.getTime() - read > RIVAL_PRICE_MAX_AGE_D * 86_400_000;
+  return !Number.isNaN(read) && now.getTime() - read > RIVAL_PRICE_MAX_AGE_D * DAY_MS;
 }
 
 /** Whether an address may never be a page's grounding or one of its sources, on any site: a sign-in, account, basket,

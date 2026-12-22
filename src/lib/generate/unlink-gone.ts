@@ -9,6 +9,7 @@ import { checkLinks, withoutGoneLinks, type AskAddress } from "@/lib/publish/lin
 import { holdsOf } from "@/lib/publish/take-down/standing";
 import type { Actor, State } from "@/lib/publish/types";
 import { readSiteProfile } from "@/lib/site-profile";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { waitingVersion } from "./edit-live";
 import { onSite, urlKey } from "./links/select";
 import { siteSets, versionAt0, type RecheckWorld } from "./recheck";
@@ -16,7 +17,6 @@ import { linksOf } from "./rules/text";
 import { generateStore } from "./store";
 
 const BY: Actor = { kind: "system", job: "draft/generate" };
-const DAY_MS = 86_400_000;
 /** The states a version copied from a live page waits in, so a second run finds the first's. */
 const WAITING: readonly State[] = ["generating", "in_review", "approved", "publishing", "failed"];
 

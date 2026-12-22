@@ -6,7 +6,7 @@ import { dbAdmin } from "@/lib/db";
 import { tellOwner } from "@/lib/mail/ops/incident";
 import { parseDomain } from "@/lib/scan/domain";
 import { invalidateReport } from "@/lib/scan/report-cache";
-import { localDay, weekStartFor } from "@/lib/scan/weekly/week";
+import { addDays, localDay, weekStartFor } from "@/lib/scan/weekly/week";
 import { addTestSite, ForgetBody, forgetTestSite, SiteBody } from "./test-site";
 
 const CLAIM = "box_trigger";
@@ -27,7 +27,6 @@ export type Send = (jobId: "weekly/refresh" | "draft/generate", events: readonly
 export type Answer = { status: number; body: Record<string, unknown> };
 
 const sha = (value: string) => createHash("sha256").update(value).digest();
-const plusDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 const keyOf = (read: string): string => { try { return String((JSON.parse(read) as { key?: unknown }).key ?? ""); } catch { return ""; } };
 
 function authorized(header: string | null, secret: string): boolean {
@@ -125,13 +124,13 @@ async function revalidate(asked: readonly string[], now: Date): Promise<Answer> 
 /** The site's current local week, or next Monday's for an early pass. */
 function weekOf(zone: string, now: Date, early: boolean): string {
   const week = weekStartFor({ at: now, zone });
-  return early ? plusDays(week, 7) : week;
+  return early ? addDays(week, 7) : week;
 }
 
 /** The asked date within the site-local week ahead, else the earliest open planned date from tomorrow, else tomorrow. */
 async function publishDateOf(site: { id: string; zone: string }, now: Date, asked: string | undefined): Promise<string> {
-  const today = localDay(now, site.zone), tomorrow = plusDays(today, 1);
-  if (asked !== undefined && asked >= today && asked <= plusDays(today, 7)) return asked;
+  const today = localDay(now, site.zone), tomorrow = addDays(today, 1);
+  if (asked !== undefined && asked >= today && asked <= addDays(today, 7)) return asked;
   const planned = await dbAdmin().from("opportunities").select("planned_for").eq("site_id", site.id).eq("status", "open")
     .gte("planned_for", tomorrow).order("planned_for", { ascending: true }).limit(1);
   if (planned.error !== null) throw new Error(`box trigger: could not read the plan: ${planned.error.message}`);

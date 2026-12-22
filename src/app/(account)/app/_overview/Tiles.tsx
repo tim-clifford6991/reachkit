@@ -11,6 +11,7 @@ import { Box, Waiting } from "../_shell/skeletons";
 import { REGION } from "./frame";
 import { weeksBefore, type Tile, type TileKey, type TilesModel } from "@/lib/measure/results";
 import { TILE_NAME } from "@/lib/measure/results-words";
+import { WEEK_MS } from "@/lib/scan/weekly/week";
 import { Figure, ICON, INK, ofLine, TileBody, type TileDates } from "./TileBody";
 
 export const TILE_HREF: Readonly<Record<TileKey, string>> = {
@@ -26,7 +27,6 @@ const SHORT: Readonly<Record<TileKey, CopyKey>> = {
   ai: "overview.tile.short.ai",
   visits: "overview.tile.short.visits",
 };
-const WEEK_MS = 7 * 86_400_000;
 
 /** The box every tile's line is drawn in, a third of the card, so the four share one baseline. */
 const TREND = "h-24";

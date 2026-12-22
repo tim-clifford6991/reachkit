@@ -3,11 +3,10 @@
 // No path falls back to the server's zone: no zone throws (REQ-073 c1), since the wrong zone is the wrong day.
 import { TZDate, tzOffset } from "@date-fns/tz";
 import { format } from "date-fns";
-import { inZone } from "@/lib/scan/weekly/week";
+import { DAY_MS, inZone } from "@/lib/scan/weekly/week";
 import type { PublishingSettings } from "./settings";
 
 const MS_PER_MINUTE = 60_000;
-const MS_PER_DAY = 86_400_000;
 /** Local days the search may walk; a publish time occurs on every local day, so three is ample. */
 const MAX_DAYS_FORWARD = 3;
 /** How far either side of a spring-forward gap the search reaches; no IANA gap exceeds a couple of hours. */
@@ -49,7 +48,7 @@ export function nextPublishTimeAtOrAfter(instant: Date, s: PublishingSettings): 
   }
 
   for (let dayOffset = 0; dayOffset <= MAX_DAYS_FORWARD; dayOffset++) {
-    const candidate = instantOfWallTime(zone, inZone(instant.getTime() + dayOffset * MS_PER_DAY, zone), hh, mm);
+    const candidate = instantOfWallTime(zone, inZone(instant.getTime() + dayOffset * DAY_MS, zone), hh, mm);
     if (candidate.getTime() >= instant.getTime()) return candidate;
   }
 
@@ -70,7 +69,7 @@ export const localDateOf = (instant: Date, s: PublishingSettings): string => for
 
 /** The publish time of one site-local date, passed or ahead. */
 export function publishTimeOn(date: string, s: PublishingSettings): Date {
-  let at = nextPublishTimeAtOrAfter(new Date(Date.parse(`${date}T00:00:00.000Z`) - MS_PER_DAY), s);
+  let at = nextPublishTimeAtOrAfter(new Date(Date.parse(`${date}T00:00:00.000Z`) - DAY_MS), s);
   while (publishDateAtOrAfter(at, s) < date) at = nextPublishTimeAtOrAfter(new Date(at.getTime() + MS_PER_MINUTE), s);
   return at;
 }

@@ -6,7 +6,7 @@
 // The runs are sent for `sitesForDailyTick`'s sites, so a stopped or lapsed site is never checked.
 // The day's record and the reads that find owed days throw, so the job retries them; an alert still never throws.
 import { AUTOPILOT_STALL } from "@/lib/config/constants";
-import { localDay } from "@/lib/scan/weekly/week";
+import { addDays, DAY_MS, localDay } from "@/lib/scan/weekly/week";
 import { nextPublishTimeAtOrAfter, publishDateAtOrAfter } from "../settings/clock";
 import { publishDb } from "../db";
 import type { DailySite } from "./sites";
@@ -182,7 +182,7 @@ export async function missedDays<T extends DraftDay & { readonly hour?: Date }>(
 export async function firstDays<T extends DraftDay>(days: readonly T[], now: Date): Promise<readonly T[]> {
   if (days.length === 0) return [];
   const store = draftDays();
-  const recent = new Set((await store.setUpSince?.(days.map((day) => day.siteId), new Date(now.getTime() - 7 * MS_PER_DAY))) ?? []);
+  const recent = new Set((await store.setUpSince?.(days.map((day) => day.siteId), new Date(now.getTime() - 7 * DAY_MS))) ?? []);
   const fresh = days.filter((day) => recent.has(day.siteId));
   const owed = await Promise.all(fresh.map(async (day) => !(await store.draftedBefore(day.siteId, "9999-12-31"))));
   return fresh.filter((_, index) => owed[index]);
@@ -190,8 +190,6 @@ export async function firstDays<T extends DraftDay>(days: readonly T[], now: Dat
 
 /** The states of a date's page that is going out or out. */
 const GOING_OUT: ReadonlySet<string> = new Set(["in_review", "approved", "publishing", "published"]);
-
-const MS_PER_DAY = 86_400_000;
 
 /** The site-local date of the latest publish time at or before the hour `hour` starts: one already passed when the run
  *  reads it, so a page owed then has had its publish time. */
@@ -233,7 +231,7 @@ async function claimedStall(days: DraftDayStore, site: DailySite, date: string, 
   const last = (await days.lastDeliveredAt?.(site.siteId)) ?? null;
   if (last === null || days.claimStallAlert === undefined) return null;
   const lastDelivered = localDay(last, site.timeZone);
-  const since = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${lastDelivered}T00:00:00Z`)) / MS_PER_DAY);
+  const since = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${lastDelivered}T00:00:00Z`)) / DAY_MS);
   if (since < AUTOPILOT_STALL.cadenceDays * AUTOPILOT_STALL.stallFactor) return null;
   return (await days.claimStallAlert(site.siteId, lastDelivered, at)) ? { lastDelivered, days: since } : null;
 }
@@ -331,7 +329,7 @@ function databaseDraftDayStore(): DraftDayStore {
         .from<{ id: string }>("drafts")
         .select("id")
         .eq("site_id", siteId)
-        .lte("scheduled_for", dayBefore(publishDate))
+        .lte("scheduled_for", addDays(publishDate, -1))
         .limit(1);
       if (error !== null) throw new Error(error.message);
       return (data ?? []).length > 0;
@@ -444,10 +442,4 @@ async function claimOnce(siteId: string, publishDate: string, column: "started_a
     .select("site_id");
   if (error !== null) throw new Error(error.message);
   return (data ?? []).length === 1;
-}
-
-function dayBefore(date: string): string {
-  const at = new Date(`${date}T00:00:00Z`);
-  at.setUTCDate(at.getUTCDate() - 1);
-  return at.toISOString().slice(0, 10);
 }

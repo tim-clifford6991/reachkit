@@ -20,11 +20,10 @@ import { gscClient, gscPool, type GscAccount, type GscRefusal, type GscSend } fr
 import { knownPlaces } from "@/lib/measure/known-places";
 import { assembleReading, engineReadingOf, pageSearchOf, readingOf, statedOf, uncrawled, type GoogleReading, type GoogleUnread } from "@/lib/measure/page-reading";
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { publishDb } from "../../db";
 import { keepWeeks, pageWeeks, type WeekRow } from "../../reads/weeks";
 import { announceHosted, announceUnannounced, type AnnounceSend } from "./announce";
-
-const DAY_MS = 86_400_000;
 
 /** `destinations.search_verification`. */
 export interface SearchVerification {

@@ -20,7 +20,7 @@ import { claimRerun, claimWeek, readSiteZone, releaseWeek, supersedeWeek } from 
 import { reportSupplyFailed, runScan, spendOnStoredReport } from "../run";
 import type { ScanStatus } from "../store";
 import { readSiteCategory } from "../site-category";
-import { localClock, weekHasBegun, weekStartFor, weekStartInstant } from "./week";
+import { addDays, localClock, weekHasBegun, weekStartFor, weekStartInstant } from "./week";
 
 /** Why a week was not measured, before anything was spent. */
 export type WeeklyRefusal = "week_not_begun" | "already_measured" | "no_active_access" | "kill_switch" | "not_next_week" | "not_this_week" | "not_a_test_site" | "spend_ceiling";
@@ -73,7 +73,7 @@ export async function claimWeekly(a: WeeklyPass): Promise<WeeklyClaim | Refused>
   if (killSwitchEngaged()) return refuse(a.siteId, "kill_switch");
 
   const thisWeek = weekStartFor({ at: a.now, zone });
-  const weekStart = a.early === true ? new Date(Date.parse(`${thisWeek}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10) : thisWeek;
+  const weekStart = a.early === true ? addDays(thisWeek, 7) : thisWeek;
   if ((a.early === true || a.rerun !== undefined) && a.weekStart !== weekStart) return refuse(a.siteId, a.early === true ? "not_next_week" : "not_this_week");
   if (!weekHasBegun({ at: a.now, zone })) return refuse(a.siteId, "week_not_begun");
 

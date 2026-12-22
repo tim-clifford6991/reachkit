@@ -16,10 +16,9 @@
 // back inside the week it started in. `weekStartFor` does that re-reading,
 // and this file only ever hands it instants.
 import { weekKey, weekStartFor as localWeekStart, weeksAlreadyStamped } from "@/lib/scan/weekly";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import type { MeasuredWeek } from "./weeks";
 import { spare } from "../_session/demo";
-
-const MS_PER_DAY = 86_400_000;
 
 /** The site as this file needs it. */
 export interface WeekSite {
@@ -57,7 +56,7 @@ export function candidateWeekStarts(site: WeekSite, now: Date): string[] {
       seen.add(start);
       starts.push(start);
     }
-    cursor += 7 * MS_PER_DAY;
+    cursor += 7 * DAY_MS;
   }
 
   // The week `now` falls in, whether or not the step landed on it — a site
