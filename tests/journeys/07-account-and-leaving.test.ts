@@ -166,11 +166,7 @@ const EMAIL = "founder@acme.example";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-/** The clock this journey runs on is the real one, not a fixed date: every
- *  assertion below is about *which side of `paid_through` we are on*, and
- *  `hasActiveAccess` — ADR-050's whole gate — compares that column against
- *  `Date.now()`. A fixed future date would make "no longer theirs" read as
- *  "still theirs" for as long as the fixture stayed in the future. */
+/** The real clock: the access gate compares `paid_through` with `Date.now()`. */
 const TODAY = new Date();
 /** The day the customer's own month runs out — a fortnight off. */
 const PAID_THROUGH = new Date(TODAY.getTime() + 14 * MS_PER_DAY);
@@ -282,8 +278,6 @@ describe("settings → cancel → export → erasure, and the pages stop being s
       PAID_THROUGH.getTime() + HOSTED_RETENTION_DAYS * MS_PER_DAY
     );
 
-    // The vendor was told to stop at the period end and nothing else — no
-    // cancel now, and no charge.
     expect(vendor.subscriptionUpdates).toEqual([
       { id: SUBSCRIPTION_ID, params: { cancel_at_period_end: true } },
     ]);
@@ -294,8 +288,7 @@ describe("settings → cancel → export → erasure, and the pages stop being s
     expect(await billingApi.hasActiveAccess(SITE_ID)).toBe(true);
     expect(billingDoubles.storedUser(billing).cancelled_at).not.toBeNull();
 
-    // A second cancel is not a second write: the plan already ends when it
-    // ends.
+    // A second cancel is not a second write.
     await expect(billingApi.cancelSubscription(USER_ID)).resolves.toEqual({
       ok: false,
       reason: "already_cancelled",
@@ -409,10 +402,7 @@ describe("settings → cancel → export → erasure, and the pages stop being s
       if (!deleted.ok) throw new Error("unreachable");
       expect(cleared).toContain(`hosted:site:${SITE_ID}`); // no page was live, so this clear is the tombstone's
 
-      // Signed out everywhere, not on this device alone.
       expect(deleted.result.signedOut).toBe(true);
-      // The subscription ends at once — `hasActiveAccess` is false from
-      // here, and no further charge was made.
       expect(deleted.result.subscriptionEndedAt.getTime()).toBe(now.getTime());
       expect(await billingApi.hasActiveAccess(SITE_ID)).toBe(false);
       expect(vendor.chargesCreated).toBe(0);
@@ -420,20 +410,29 @@ describe("settings → cancel → export → erasure, and the pages stop being s
       // The promised date is stored rather than computed by whoever asks.
       expect(deleted.result.purgeDueAt.getTime()).toBe(now.getTime() + ERASURE_DAYS * MS_PER_DAY);
 
-      // ADR-051: nothing is deleted on the way out. The rows go with the
-      // purge, thirty days later, and not before.
+      // ADR-051: the rows go with the purge, thirty days later.
       expect(lifecycleState.deleted).toEqual([]);
 
       // Every deletion sends one Goodbye, composed and delivered, even where nothing is left behind.
       expect(deleted.result.mailSent).toBe(true);
       expect(mails).toBe(1);
-      // What it would have said about the destinations is read off the
-      // take-down's own outcomes rather than assumed.
       expect(Array.isArray(deleted.result.stillLive)).toBe(true);
       expect(deleted.result.stillLive).toEqual([]);
       expect(deleted.result.leftInWordPress).toEqual({});
     }
   );
+
+  it("a Stripe that cannot cancel leaves the pages up and publishing on, and the deletion says it failed", async () => {
+    vendor.cancelError = new Error("stripe is down");
+    const store = lifecycleDoubles.memoryLifecycleStore(lifecycleState);
+    let takeDowns = 0;
+    lifecycle.setLifecycleStore({ ...store, livePublications: (siteId) => ((takeDowns += 1), store.livePublications(siteId)) });
+    expect(await deleteAccount({ siteId: SITE_ID, now: new Date() })).toEqual({ ok: false, reason: "subscription" });
+    expect([takeDowns, await billingApi.hasActiveAccess(SITE_ID)]).toEqual([0, true]);
+    vendor.cancelError = null;
+    expect((await deleteAccount({ siteId: SITE_ID, now: new Date() })).ok).toBe(true);
+    expect(takeDowns).toBe(1);
+  });
 
   it("a Goodbye the vendor refused is stored with its reason, and the maintenance tick sends it", async () => {
     __setVendorTransportForTesting(async () => ({ status: 500, headers: {}, body: "" }));

@@ -10,7 +10,7 @@ import { lengthRangeFor } from "../length";
 import { sourcesNeed } from "../templates";
 import { runHardRules, type BatteryOutcome } from "../rules";
 import { namedRivals } from "../rules/rivals";
-import { headingsOf, renderOf } from "../rules/text";
+import { headingsOf } from "../rules/text";
 import type { HardRule, SiteRuleInputs } from "../rules/types";
 import type { SiteFacts } from "../store";
 import type { StoredReport } from "@/lib/scan/report";
@@ -86,7 +86,8 @@ export function batteryBasis(a: {
   const withStoredList = (markdown: string): string => withSources(markdown, cited, listAs, true);
   const brief = {
     facts: passages,
-    queries: searches,
+    // A planned title's number was read from the titles that rank, so it is handed to the page.
+    queries: [...searches, pack.target.question],
     marketFacts: pack.claims.map((claim) => ({ url: claim.url, passage: claim.passage, ...scopeOf(claim) })),
     // Issue 1490: the report's own sentences, withheld from every page that
     // is not research.
@@ -141,7 +142,8 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
     markdown,
     ...(laid === undefined ? {} : { laid }),
     title: page.title,
-    rendered: renderOf(laid ?? markdown),
+    description: page.description,
+    faq: page.faq,
     pageType: b.pageType,
     // D44: the one model check, on a listicle or comparison only.
     ...(pack.type === "listicle" && pack.profile?.knowledge !== undefined
