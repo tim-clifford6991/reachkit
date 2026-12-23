@@ -26,12 +26,12 @@ function serve(rows: readonly JobRunRow[] | Error): void {
   database = async (request) => {
     if (request.method !== "GET") writes += 1;
     if (rows instanceof Error) return Response.json({ message: rows.message }, { status: 400 });
-    return Response.json(rows.map((r) => ({ job_id: r.jobId, last_run_at: r.lastRunAt, stale_alerted_at: r.staleAlertedAt })));
+    return Response.json(rows.map((r) => ({ job_id: r.jobId, last_run_at: r.lastRunAt, stale_alerted_at: r.staleAlertedAt, last_outcome: r.lastOutcome })));
   };
 }
 
 function freshRows(): JobRunRow[] {
-  return scheduleOf(jobs).map(({ jobId }) => ({ jobId, lastRunAt: minutesAgo(5), staleAlertedAt: null }));
+  return scheduleOf(jobs).map(({ jobId }) => ({ jobId, lastRunAt: minutesAgo(5), staleAlertedAt: null, lastOutcome: "ran" }));
 }
 
 function withRow(rows: JobRunRow[], row: JobRunRow): JobRunRow[] {
@@ -69,7 +69,7 @@ describe("/api/health turns job_runs into a status code", () => {
   });
 
   it("a job 31 minutes quiet on the 15-minute tick answers 503 and names it, mailed or not", async () => {
-    const quiet = { jobId: "account/maintenance", lastRunAt: minutesAgo(31), staleAlertedAt: null };
+    const quiet = { jobId: "account/maintenance", lastRunAt: minutesAgo(31), staleAlertedAt: null, lastOutcome: "ran" };
     serve(withRow(freshRows(), quiet));
     await expect(get()).resolves.toMatchObject({ status: 503, body: { ok: false, stale: ["account/maintenance"] } });
 
@@ -95,7 +95,7 @@ describe("/api/health turns job_runs into a status code", () => {
   });
 
   it("the body carries only ok and stale or reason", async () => {
-    const quiet = { jobId: "account/maintenance", lastRunAt: minutesAgo(31), staleAlertedAt: null };
+    const quiet = { jobId: "account/maintenance", lastRunAt: minutesAgo(31), staleAlertedAt: null, lastOutcome: "ran" };
     for (const rows of [freshRows(), withRow(freshRows(), quiet), [], new Error("x")]) {
       serve(rows);
       const keys = Object.keys((await get()).body).sort();
@@ -115,7 +115,7 @@ describe("/api/health turns job_runs into a status code", () => {
   });
 
   it("never writes: no row recorded and no alert claimed", async () => {
-    const quiet = { jobId: "account/maintenance", lastRunAt: minutesAgo(31), staleAlertedAt: null };
+    const quiet = { jobId: "account/maintenance", lastRunAt: minutesAgo(31), staleAlertedAt: null, lastOutcome: "ran" };
     serve(withRow(freshRows(), quiet));
     await get();
     expect(writes).toBe(0);
@@ -124,7 +124,7 @@ describe("/api/health turns job_runs into a status code", () => {
 
 describe("/api/health's own read", () => {
   it("is one job_runs select with the service role, without the full client, and the rows it returns decide the answer", async () => {
-    let tableRows: unknown[] = scheduleOf(jobs).map(({ jobId }) => ({ job_id: jobId, last_run_at: minutesAgo(5), stale_alerted_at: null }));
+    let tableRows: unknown[] = scheduleOf(jobs).map(({ jobId }) => ({ job_id: jobId, last_run_at: minutesAgo(5), stale_alerted_at: null, last_outcome: "ran" }));
     const served: Request[] = [];
     database = async (request) => {
       served.push(request);
@@ -132,7 +132,7 @@ describe("/api/health's own read", () => {
     };
     await expect(get()).resolves.toEqual({ status: 200, cache: "no-store", body: { ok: true } });
     expect(served.map((r) => `${r.method} ${decodeURIComponent(r.url)}`)).toEqual([
-      "GET https://project.supabase.co/rest/v1/job_runs?select=job_id,last_run_at,stale_alerted_at",
+      "GET https://project.supabase.co/rest/v1/job_runs?select=job_id,last_run_at,stale_alerted_at,last_outcome",
     ]);
     expect(served[0]?.headers.get("apikey")).toBe("service-role-key-fixture");
     expect(served[0]?.headers.get("authorization")).toBe("Bearer service-role-key-fixture");
