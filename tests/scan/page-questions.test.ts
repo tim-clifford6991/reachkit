@@ -154,9 +154,9 @@ describe("the candidates — §9's live pages, each with its own question", () =
     expect(byId.get("pub-2")).toMatchObject({ position: null, linked: false, publishedAt: "2026-10-14T09:00:00.000Z" });
   });
 
-  it("skips the paid read only where last week's Search Console reading placed the page on this search", async () => {
-    const read = (bestQuery: string | null) => ({ at: "2026-10-12T04:00:00.000Z", google: { impressions: 9, bestPlace: bestQuery === null ? null : 7.4, bestQuery } });
-    const readings = [read("Search 1"), read(null), read("another search"), { at: "2026-10-12T04:00:00.000Z", google: { unread: "performance_unread" } }];
+  it("skips the paid read only where last week's Search Console reading showed the page for this search in its last seven days", async () => {
+    const read = (bestQuery: string | null, shownLately = true) => ({ at: "2026-10-12T04:00:00.000Z", google: { impressions: 9, bestPlace: bestQuery === null ? null : 7.4, bestQuery, ...(shownLately ? { shownLately } : {}) } });
+    const readings = [read("Search 1"), read(null), read("another search"), read("search 4", false), { at: "2026-10-12T04:00:00.000Z", google: { unread: "performance_unread" } }];
     db.answer = () => ({ data: readings.map((search_reading, i) => ({ ...publication({ n: i + 1 }), search_reading })), error: null });
     const candidates = await pageQuestionCandidates({ siteId: SITE_ID, ownRankedRows: [] });
     const skippedAt = (now: string) => candidates.filter((c) => placedByConsole(c, new Date(now))).map((c) => c.publicationId);

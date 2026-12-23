@@ -53,7 +53,7 @@ export interface PageQuestionCandidate {
   linked: boolean;
   /** The page has never had a stored reading, so it is due one. */
   unread?: boolean;
-  /** When Search Console last placed the page on this search; absent where it did not. */
+  /** When Search Console was read, where it had shown the page for this search in the days before; absent where it had not. */
   consoleAt?: string;
 }
 

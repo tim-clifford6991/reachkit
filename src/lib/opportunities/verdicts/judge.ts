@@ -340,10 +340,12 @@ function measurementOf(page: PublishedPage, week: WeekMeasurements): Measured<nu
   return reading === undefined ? null : placeOf(reading, addressesOf(page));
 }
 
-/** This week's place where the page's reading took Search Console's, so the row records the place its label was read from. */
+/** This week's place where no Google result was bought and the page's reading took Search Console's, so the row records the place its label was read from. */
 function consolePlaceOf(page: PublishedPage, week: WeekMeasurements): Measured<number> | null {
   const place = page.reading?.place ?? null;
   if (page.acceptance.form !== "top20" || place?.source !== "gsc" || place.query !== page.acceptance.query) return null;
+  const read = week.positions.get(place.query);
+  if (read !== undefined && read.kind !== "unmeasured" && read.value.serp !== null) return null;
   return measured(place.value, week.measuredAt);
 }
 

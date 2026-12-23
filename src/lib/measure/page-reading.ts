@@ -243,6 +243,8 @@ export interface EngineReading extends Stated {
   /** The best place over the window on the page's own search only. */
   bestPlace: number | null;
   bestQuery: string | null;
+  /** Google showed the page for its own search in the last `SEARCH_SHOWN_LATELY_D` dates; absent where it did not, or was not asked. */
+  shownLately?: true;
   /** Its searches over the window, most impressions first, at most `EARNING.kept`; absent on a reading stored before. */
   queries?: { query: string; impressions: number; clicks: number; position: number }[];
   /** Set where URL Inspection was not read; the figures still stand. */
@@ -269,7 +271,8 @@ export function engineReadingOf(
   rows: readonly { page: string; query: string; impressions: number; clicks: number; position: number }[],
   url: string,
   search: string | null,
-  inspected: Inspection | null
+  inspected: Inspection | null,
+  lately: readonly { page: string; query: string; impressions: number }[] = []
 ): EngineReading {
   const own = rows.filter((row) => addressOf(row.page) === addressOf(url));
   const total = totals.filter((row) => addressOf(row.page) === addressOf(url));
@@ -283,6 +286,7 @@ export function engineReadingOf(
     clicks: total.reduce((sum, row) => sum + row.clicks, 0),
     bestPlace: top === null ? null : Math.round(top.position * 10) / 10,
     bestQuery: top?.query ?? null,
+    ...(lately.some((row) => row.impressions > 0 && normalised(row.query) === key && addressOf(row.page) === addressOf(url)) ? { shownLately: true as const } : {}),
     queries: [...own].sort((x, y) => y.impressions - x.impressions).slice(0, EARNING.kept).map(({ query, impressions, clicks, position }) => ({ query, impressions, clicks, position })),
     days: Object.fromEntries(total.filter((row) => row.date !== undefined && row.date !== "").map((row) => [row.date, row.impressions])),
     ...(inspected === null ? { unread: "inspect_unread" as const } : statedOf({ ...inspected })),
@@ -340,6 +344,7 @@ function engineOf(value: unknown): GoogleReading | null {
     clicks: isNumber(e.clicks) ? e.clicks : 0,
     bestPlace: isNumber(e.bestPlace) ? e.bestPlace : null,
     bestQuery: isText(e.bestQuery) ? e.bestQuery : null,
+    ...(e.shownLately === true ? { shownLately: true as const } : {}),
     ...(Array.isArray(e.queries) ? { queries: e.queries.filter((q) => isText(q?.query) && isNumber(q.impressions) && isNumber(q.clicks) && isNumber(q.position)) } : {}),
     ...statedOf({ ...e }),
   };

@@ -97,8 +97,8 @@ export async function pageQuestionCandidates(a: {
       publishedAt: row.published_at ?? null,
       linked: (reading?.linkedBy ?? []).length > 0,
       unread: reading === null,
-      // A place on another search says nothing of this one.
-      ...(reading !== null && google?.bestPlace != null && normalise(google.bestQuery ?? "") === key ? { consoleAt: reading.at } : {}),
+      // A place on another search, or one Google has stopped showing the page for, says nothing of this week.
+      ...(reading !== null && google?.shownLately === true && google.bestPlace !== null && normalise(google.bestQuery ?? "") === key ? { consoleAt: reading.at } : {}),
     });
   }
   return candidates;

@@ -123,7 +123,8 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
     // The older page: indexed, shown 40 times by page alone, absent from its own result,
     // so Search Console's place 34 — and its own question's answer linked nobody.
     expect(ladderOf(stored("pub-old"), 0)).toEqual({ crawled: true, indexed: true, impressions: 40, showing: true, bestPlace: 34, placeSource: "gsc", cited: false });
-    expect(stored("pub-old")?.google).toMatchObject({ indexed: true, bestPlace: 34.2, bestQuery: "How to  rank" });
+    expect(stored("pub-old")?.google).toMatchObject({ indexed: true, bestPlace: 34.2, bestQuery: "How to  rank", shownLately: true });
+    expect(sent.some((r) => r.opts.body?.includes('"startDate":"2026-10-18","endDate":"2026-10-24"'))).toBe(true);
     // The newer page: Googlebot counted, unknown to Google, cited by AI.
     expect(ladderOf(stored("pub-new"), 2)).toEqual({ crawled: true, indexed: false, impressions: 0, showing: false, bestPlace: null, placeSource: null, cited: true });
   });

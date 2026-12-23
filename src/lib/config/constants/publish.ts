@@ -153,6 +153,10 @@ export const GSC_PROPERTIES_PER_ACCOUNT = 1000 as const;
  *  which a sum over four weeks absorbs. */
 export const SEARCH_READING_WINDOW_D = 28 as const;
 
+/** The dates up to and including the reading's own in which Search Console must have shown a page for its own search before its
+ *  place stands in for a paid read. Google's newest 2–3 are still filling, so a page shown only on those is read and paid for. */
+export const SEARCH_SHOWN_LATELY_D = 7 as const;
+
 /** Days after going live a hosted page Google has still not crawled is announced again, once, and listed in the owner digest. */
 export const UNCRAWLED_AFTER_D = 7 as const;
 
