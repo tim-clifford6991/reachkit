@@ -87,25 +87,25 @@ const after = (selected: number): Schedule => ({
 });
 const total = (spend: { serps: number; asks: number }) => spend.serps + spend.asks;
 
-describe("owner B2 and the AI panel — the weekly ledger moves by about +0.24¢ a site against the schedule before B2", () => {
-  it("a full market: 12 page slots read 100 deep, against one run of the 24-item panel", async () => {
+describe("owner B2 and the AI panel — the weekly ledger moves by −2.64¢ a site against the schedule before B2", () => {
+  it("a full market: 12 page slots read 100 deep, against one run of the twelve searches", async () => {
     const was = await week(before(12));
     const now = await week(after(12));
 
     expect(now.serps - was.serps).toBeCloseTo(6.48, 6);
-    expect(now.asks - was.asks).toBeCloseTo(-6.24, 6);
-    expect(total(now) - total(was)).toBeCloseTo(0.24, 6);
-    // 12 slots × (0.66¢ read + 0.24¢ AI Mode and ChatGPT) + 5.76¢ of the panel.
-    expect(total(now)).toBeCloseTo(16.56, 6);
+    expect(now.asks - was.asks).toBeCloseTo(-9.12, 6);
+    expect(total(now) - total(was)).toBeCloseTo(-2.64, 6);
+    // 12 slots × (0.66¢ read + 0.24¢ AI Mode and ChatGPT) + 2.88¢ of the searches.
+    expect(total(now)).toBeCloseTo(13.68, 6);
   });
 
   it("a thin market that selects none: 24 page slots, of which only twelve read deep, still moves by no more", async () => {
     const was = await week(before(0));
     const now = await week(after(0));
 
-    expect(total(now) - total(was)).toBeLessThanOrEqual(0.24 + 1e-9);
-    // 12 deep slots × 0.9¢ + 12 ten-deep slots × 0.36¢ + 5.76¢ of the panel.
-    expect(total(now)).toBeCloseTo(20.88, 6);
+    expect(total(now) - total(was)).toBeLessThanOrEqual(-2.64 + 1e-9);
+    // 12 deep slots × 0.9¢ + 12 ten-deep slots × 0.36¢ + 2.88¢ of the searches.
+    expect(total(now)).toBeCloseTo(18, 6);
     expect(total(now)).toBeLessThan(constants.CAPS.WEEK_C);
   });
 

@@ -80,10 +80,13 @@ export function nextPromptSet(before: PromptSet, generated: readonly GeneratedPr
   if (before.prompts.some((p) => p.kind !== "search")) return generated.length === 0 ? before : { prompts: generated.map(entry), rotations: [], rebuiltAt: at };
 
   const asks = (held: TrackedPrompt, p: GeneratedPrompt): boolean => held.id === promptId(p.text) || same(held.text, p.text);
-  const prompts = distinctOf(before.prompts, same);
-  const repeats = before.prompts.length - prompts.length;
+  const distinct = distinctOf(before.prompts, same);
+  // A stored set over the cap keeps the items today's searches still yield, then the others in stored order.
+  const rank = (held: TrackedPrompt): number => (generated.some((p) => asks(held, p)) ? 0 : 1);
+  const prompts = distinct.length <= TRACKED_PROMPTS.PANEL ? distinct : [...distinct].sort((x, y) => rank(x) - rank(y)).slice(0, TRACKED_PROMPTS.PANEL);
+  const dropped = before.prompts.length - prompts.length;
   const fresh = generated.filter((p) => !prompts.some((held) => asks(held, p)));
-  if (fresh.length === 0 && repeats === 0) return before;
+  if (fresh.length === 0 && dropped === 0) return before;
 
   const kept = prompts.length;
   while (prompts.length < generated.length && fresh.length > 0) prompts.push(entry(fresh.shift()!));
@@ -98,6 +101,6 @@ export function nextPromptSet(before: PromptSet, generated: readonly GeneratedPr
     added += 1;
     room -= 1;
   }
-  if (prompts.length === kept && repeats === 0 && added === 0) return before;
+  if (prompts.length === kept && dropped === 0 && added === 0) return before;
   return { ...before, prompts, rotations: added === 0 ? before.rotations : [...rotations, { at, added }] };
 }

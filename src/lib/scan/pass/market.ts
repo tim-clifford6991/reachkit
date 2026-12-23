@@ -1,5 +1,5 @@
 // src/lib/scan/pass/market.ts — reading the market: the profile, the searches and the twelve chosen.
-import { BATTERY, PRICE_BOOK, SELECTION, STAGE_BUDGETS, TRACKED_PROMPTS } from "@/lib/config/constants";
+import { BATTERY, PRICE_BOOK, SELECTION, STAGE_BUDGETS } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { deriveMarketSet, joinMarketSets, type SuggestionRow } from "@/lib/market/questions/market-set";
 import { phraseQuestions } from "@/lib/market/questions/phrase";
@@ -260,7 +260,7 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
       limit
     );
   };
-  // Before a search is worded and asked, those the market holds no judgement for are judged (the twelve and runners-up in one call)
+  // Before a search is worded and asked, those the market holds no judgement for are judged (the twelve and the next twelve in one call)
   // and the twelve are chosen again without the off-market ones.
   const judgeThenPhrase = async (): Promise<void> => {
     const marketNow = sections.market;
@@ -280,10 +280,6 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
           sections.selected = widen();
         }
       }
-    }
-    if (a.parameters.trackedPrompts || a.asksTrackedPrompts === true) {
-      const twelve = new Set(sections.selected.map((search) => search.keyword));
-      sections.runnersUp = widen(undefined, TRACKED_PROMPTS.PANEL + SELECTION.maxRivalBrand).map((search) => search.keyword).filter((keyword) => !twelve.has(keyword));
     }
     return phrase(a, abandoned);
   };

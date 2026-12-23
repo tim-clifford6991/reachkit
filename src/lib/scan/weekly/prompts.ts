@@ -113,7 +113,7 @@ export async function readPromptWindow(a: { siteId: string; weekStart: string; z
   // Where no pass in the window is healthy, the newest pass that asked the prompts is shown as a first measurement: its own week, never a rate.
   if (read.length === 0 && unhealthy.size > 0) {
     const first = weeksOf(new Set()).at(-1);
-    if (first !== undefined) return { weeks: [first.week], prompts: first.section.asked, firstMeasurement: true };
+    if (first !== undefined) return { weeks: [first.week], prompts: first.section.asked };
   }
   return { weeks: newestSet(read, (entry) => entry.section).map((entry) => entry.week), prompts: read.at(-1)?.section.asked ?? [] };
 }

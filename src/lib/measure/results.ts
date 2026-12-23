@@ -3,7 +3,7 @@
 // mail's results both read it. Pure; a week with no reading is drawn at 0 and marked unread.
 import { ANSWER_RATE_WEEKS, FIRST_PAGE_PLACES, PROPERTY_NEW_D, TILE_WEEKS } from "@/lib/config/constants";
 import { googleStateOf } from "@/lib/measure/ladder";
-import { addressOf, googleRead, linkedByIn, ownPlaceIn, searchRowsFor, type PlaceReport } from "@/lib/measure/page-reading";
+import { addressOf, googleRead, linkedByIn, normalised, ownPlaceIn, searchRowsFor, type PlaceReport } from "@/lib/measure/page-reading";
 import { contentOf, countedBy, standingAt, type ContentModel, type PublishedPage, type PublishedRead } from "@/lib/measure/published";
 import { classifyReferences, namesOrLinks, namesSite as textNamesSite } from "@/lib/measure/drivers";
 import { newestSet } from "@/lib/market/prompts/rate";
@@ -103,7 +103,7 @@ export interface Tile {
   fromGoogle?: number;
   /** Visits' clicks through, which its detail states; `null` while clicks are off. */
   clicks?: number | null;
-  /** `pageAnswersOf`; absent before the first pass read an answer. */
+  /** `aiAnswersOf`; absent before the first pass read an answer. */
   mentioned?: { k: number; n: number };
   change: TileChange | null;
   /** `seriesOf`: every week of the window, oldest first. */
@@ -170,8 +170,8 @@ function onGoogleIn(pass: TilePass, pages: readonly TilePage[]): number | null {
 /** A stored answer cell names the site or links a page of it: decided when the answer was read, so every count and mark agrees. */
 export const namesSite = (cell: QuestionRow["cell"]): boolean => cell.kind === "answered" && namesOrLinks(cell);
 
-/** The Competitors view's count: the window's answered, unbranded panel answers on AI Overview, AI Mode and ChatGPT, and those that mentioned or
- *  linked the site; `named` is the sites each of those answers named or cited, which the competitors' counts read over the same N. */
+/** The one AI count, the customer's and the competitors': the window's answered, unbranded tracked questions on AI Overview, AI Mode and ChatGPT,
+ *  and those that mentioned or linked the site; `named` is the sites each of those answers named or cited, which the competitors' counts read over the same N. */
 export interface AiAnswers {
   k: number;
   n: number;
@@ -190,7 +190,8 @@ export function newSince(passes: readonly TilePass[]): (publishedAt: Date) => bo
 type QuestionRow = NonNullable<PlaceReport["pageQuestions"]>["rows"][number];
 
 // A row stored before per-engine cells carries the AI Overview's cell alone.
-const cellsOf = (row: QuestionRow): QuestionRow["cell"][] => (row.engines.length === 0 ? [row.cell] : row.engines.map((e) => e.cell));
+const enginesOf = (row: QuestionRow): Pick<QuestionRow["engines"][number], "cell" | "rivals">[] => (row.engines.length === 0 ? [{ cell: row.cell }] : [...row.engines]);
+const cellsOf = (row: QuestionRow): QuestionRow["cell"][] => enginesOf(row).map((e) => e.cell);
 
 /** A pass's page questions at least one engine was read for: the pass's health checks judge the panel, and a question nobody read says nothing of its page. */
 export const readRowsOf = (pass: TilePass): QuestionRow[] => (pass.report.pageQuestions?.rows ?? []).filter((row) => cellsOf(row).some((cell) => cell.kind !== "unmeasured"));
@@ -199,21 +200,6 @@ export const readRowsOf = (pass: TilePass): QuestionRow[] => (pass.report.pageQu
 function unbrandedOf(pass: TilePass, domain: string): QuestionRow[] {
   const siteName = pass.prompts?.siteName ?? null;
   return (pass.report.pageQuestions?.rows ?? []).filter(({ question }) => ![question.search, question.wording?.text ?? ""].some((text) => textNamesSite(text, siteName, domain)));
-}
-
-/** The customer's AI count: the window's answers to the pages' own unbranded questions, and those that name or link the site;
- *  `null` where no pass in it read one. */
-export function pageAnswersOf(passes: readonly TilePass[], week: string, domain: string): { k: number; n: number } | null {
-  let k = 0;
-  let n = 0;
-  for (const pass of passes.filter((p) => inAiWindow(p, week))) {
-    for (const cell of unbrandedOf(pass, domain).flatMap(cellsOf)) {
-      if (cell.kind !== "answered") continue;
-      n += 1;
-      if (namesSite(cell)) k += 1;
-    }
-  }
-  return n === 0 ? null : { k, n };
 }
 
 /** The pages asked over the weeks ending at `week`, those answered, those an answer linked, and those only named. */
@@ -237,33 +223,39 @@ export function aiWindowOf(passes: readonly TilePass[], pages: readonly TilePage
   return { asked, answered, linked, mentioned: new Set([...named].filter((address) => !linked.has(address))) };
 }
 
-/** The window ending at `week`'s panel answers, over the weeks that asked its newest set; `null` where no healthy pass in it read one.
- *  A question that names the site proves nothing, so it is left out; a page's own question is the customer's count (`pageAnswersOf`), never the panel's. */
+/** The window's answers to the site's one tracked set: its searches over the healthy weeks that asked the newest set, and its pages' own
+ *  questions over every week that read one. A question that names the site proves nothing, so it is left out; `null` where none was read. */
 export function aiAnswersOf(passes: readonly TilePass[], week: string, domain: string): AiAnswers | null {
   let k = 0;
   const named: (readonly string[])[] = [];
-  const window = passes.filter((pass) => pass.healthy && inAiWindow(pass, week)).sort((x, y) => x.weekStart.localeCompare(y.weekStart));
-  for (const pass of newestSet(window, (p) => p.prompts)) {
+  const count = (sites: readonly string[], mentions: boolean): void => {
+    named.push(sites);
+    if (mentions) k += 1;
+  };
+  const window = passes.filter((pass) => inAiWindow(pass, week)).sort((x, y) => x.weekStart.localeCompare(y.weekStart));
+  for (const { cell, rivals } of window.flatMap((pass) => unbrandedOf(pass, domain)).flatMap(enginesOf)) {
+    if (cell.kind === "answered") count(rivals ?? cell.citedDomains ?? [], namesSite(cell));
+  }
+  for (const pass of newestSet(window.filter((each) => each.healthy), (p) => p.prompts)) {
     const prompts = pass.prompts ?? null;
     const kinds = new Map((prompts?.asked ?? []).map((prompt) => [prompt.id, prompt.kind]));
     for (const answer of prompts?.answers ?? []) {
-      const kind = kinds.get(answer.promptId);
-      // Only a panel item counts: a template week's prompts, branded ones included, are no panel answer.
-      if (kind !== "search") continue;
-      named.push(answer.rivals);
-      if (namesOrLinks({ namesCustomer: answer.linked, ...(answer.named ? { named: true as const } : {}) })) k += 1;
+      // A template week's prompts, branded ones included, are not in the set.
+      if (kinds.get(answer.promptId) !== "search") continue;
+      count(answer.rivals, namesOrLinks({ namesCustomer: answer.linked, ...(answer.named ? { named: true as const } : {}) }));
     }
+    // One Google answer is one answer, though a page and the twelve share its search.
+    const pages = new Set(unbrandedOf(pass, domain).flatMap((row) => (row.cell.kind === "answered" ? [normalised(row.question.search)] : [])));
     for (const { search, cell } of pass.overview ?? []) {
       const c = cell as { kind?: string; citedDomains?: readonly string[] };
-      if (c.kind !== "answered" || textNamesSite(search, prompts?.siteName ?? null, domain)) continue;
-      named.push(c.citedDomains ?? []);
-      if (namesOrLinks(cell as Parameters<typeof namesOrLinks>[0])) k += 1;
+      if (c.kind !== "answered" || pages.has(normalised(search)) || textNamesSite(search, prompts?.siteName ?? null, domain)) continue;
+      count(c.citedDomains ?? [], namesOrLinks(cell as Parameters<typeof namesOrLinks>[0]));
     }
   }
   return named.length === 0 ? null : { k, n: named.length, named };
 }
 
-/** How many of the panel's answers named or cited each domain: the competitors' AI counts, on the panel's N. */
+/** How many of the set's answers named or cited each domain: the competitors' AI counts, on the site's own N. */
 export function namedCount(answers: AiAnswers, domain: string): number {
   return answers.named.filter((hosts) => classifyReferences(hosts, domain).cited).length;
 }
@@ -367,7 +359,7 @@ export function tilesOf(a: {
     return rows.length === 0 ? null : addresses(standing(a.pages, checkAt(week)).filter((page) => read.has(keyOf(page))));
   };
   const aiN = v == null ? null : addresses(standing(a.pages, t).filter((page) => v.aiRead.includes(page.id)));
-  const answers = latest === undefined ? null : pageAnswersOf(passes, latest.weekStart, a.domain);
+  const answers = latest === undefined ? null : aiAnswersOf(passes, latest.weekStart, a.domain);
   const ai = drawn(
     live === 0
       ? none("ai")
@@ -375,7 +367,7 @@ export function tilesOf(a: {
           key: "ai",
           n: aiN,
           of: v == null ? { kind: "unread" } : { kind: "count", m: live },
-          ...(answers === null ? {} : { mentioned: answers }),
+          ...(answers === null ? {} : { mentioned: { k: answers.k, n: answers.n } }),
           change: null,
         },
     aiAt,

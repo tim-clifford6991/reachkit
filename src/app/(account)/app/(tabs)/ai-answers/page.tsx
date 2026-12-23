@@ -3,7 +3,7 @@
 // 28 days or whose question was asked in the last four weeks.
 //
 // **Every read is a stored one, and the tile's own**: the lead states the
-// tile's figure and the mentions beneath it (`pageAnswersOf`). No measurement,
+// tile's figure and the mentions beneath it (`aiAnswersOf`). No measurement,
 // vendor call or model call happens on render.
 //
 // **It declares no `Surface`**: the shell's own layout owns this route's

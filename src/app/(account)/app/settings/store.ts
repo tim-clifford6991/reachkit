@@ -21,7 +21,6 @@ import { recorded } from "@/lib/ops/events";
 import type { AccountFacts, BillingFacts, SettingsFacts, SettingsRead } from "./model";
 import { paymentFailedOf } from "./billing";
 import { swapOffer } from "@/lib/market/rivals/offer";
-import { monthWeekOf } from "@/lib/measure/figures";
 import { spare } from "../_session/demo";
 
 /** One read, its module resolved at the call; a real failure is recorded under its name and rethrown. */
@@ -288,14 +287,13 @@ async function concludedFor(siteId: string): Promise<SettingsFacts["concluded"]>
   }
 }
 
-/** The Market card's two facts from the report Overview stands on, without the rest of Overview's reads: the tracked rivals far in the standing report, and the month's measured week. */
-export async function readMarketWeek(site: { siteId: string; timeZone: string }): Promise<{ leaders: readonly string[]; monthWeek: string | null }> {
+/** The tracked rivals far in the report Overview stands on, without the rest of Overview's reads. */
+export async function readMarketLeaders(site: { siteId: string; timeZone: string }): Promise<readonly string[]> {
   const [{ standingReport }, { trackedRivals }] = await Promise.all([import("@/lib/scan/deep/report"), import("@/lib/market/rivals/tracked")]);
-  const [{ measured, report }, tracked] = await Promise.all([standingReport(site), trackedRivals(site.siteId)]);
+  const [{ report }, tracked] = await Promise.all([standingReport(site), trackedRivals(site.siteId)]);
   const sizes = report === null || report.rivalSizes.kind === "unmeasured" ? [] : report.rivalSizes.value;
-  const leaders = (tracked ?? []).filter((domain) => {
+  return (tracked ?? []).filter((domain) => {
     const size = sizes.find((entry) => entry.domain === domain);
     return size !== undefined && swapOffer(size).offered;
   });
-  return { leaders, monthWeek: monthWeekOf(measured) };
 }

@@ -1,5 +1,5 @@
-// src/lib/market/prompts/generate.ts — the AI panel (SPEC §6, owner ruling 73, 2026-11-22): what the weekly pass asks the AI engines,
-// drawn by rule from the searches the site is measured on, never worded by us. Pure: no I/O.
+// src/lib/market/prompts/generate.ts — the search half of the tracked questions (SPEC §6): what the weekly pass asks the AI engines
+// beside the pages' own questions, drawn by rule from the searches the site is measured on, never worded by us. Pure: no I/O.
 import { TRACKED_PROMPTS } from "@/lib/config/constants";
 import type { Language, Place } from "@/lib/locale/locales";
 import { askedIn } from "@/lib/locale/place";
@@ -28,9 +28,8 @@ export function distinctOf<T extends { text: string }>(items: readonly T[], same
   return items.reduce<T[]>((kept, item) => (kept.some((each) => same(each.text, item.text)) ? kept : [...kept, item]), []);
 }
 
-/** The panel: the distinct questions among the first `TRACKED_PROMPTS.PANEL` of the twelve and the runners-up by the same selection
- *  score, with no item that names the business or a rival. A repeat's slot stays empty, so it is never spent on a lower search. A
- *  business that serves one place is asked its question there. */
+/** The distinct questions among the twelve, at most `TRACKED_PROMPTS.PANEL`, with no item that names the business or a rival. A repeat's
+ *  slot stays empty. A business that serves one place is asked its question there. */
 export function panelOf(a: {
   searches: readonly string[];
   questions: readonly string[];

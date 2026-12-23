@@ -1,6 +1,6 @@
 // SPEC §4 (plate O3) — each live page an AI app read in 28 days (the tile's figure) or whose own question was asked: the
 // question, what the answers did with it over the window, and one mark per engine. Pure; the mentions beneath the tile
-// are `pageAnswersOf` over these questions, one that names the site left out.
+// are `aiAnswersOf` over the site's tracked questions, one that names the site left out.
 import { pageLadderOf } from "@/lib/measure/page-ladder";
 import { addressOf, type PlaceReport } from "@/lib/measure/page-reading";
 import type { PublishedPage } from "@/lib/measure/published";

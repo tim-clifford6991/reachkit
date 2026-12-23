@@ -17,11 +17,6 @@ export const ANSWER_RATE_WEEKS = 4 as const;
  *  weeks. */
 export const CONTENT_RECENT_WEEKS = 4 as const;
 
-/** SPEC §6 (D58): no mention rate is shown until this many weeks of the
- *  current prompt set exist. Before then the count and its sample stand in
- *  its place ("0 of 46 answers"). */
-export const MENTION_RATE_MIN_WEEKS = 2 as const;
-
 /** SPEC §7 (D59): a context pack drops a rival pricing fact read more than
  *  this many days ago. */
 export const RIVAL_PRICE_MAX_AGE_D = 30 as const;

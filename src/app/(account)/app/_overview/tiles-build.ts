@@ -7,6 +7,7 @@ import type { AnswerQuestion } from "./answers-model";
 import { aiPagesFor, type AiPages } from "./ai-pages";
 import { googlePagesOf, type GooglePages } from "./google-pages";
 import { byImpact } from "./impact";
+import { questionsAsked } from "@/lib/market/prompts/rate";
 import type { Visits } from "@/lib/publish/reads/visits";
 import { aiAnswersOf, aiWindowOf, newSince, resultsOf, serpReadOf, type AiAnswers, type GoogleConsole, type TilePage, type TilePass, type TilesModel } from "@/lib/measure/results";
 
@@ -15,8 +16,10 @@ export interface TilesView extends TilesModel {
   pages: ContentModel;
   google: GooglePages;
   ai: AiPages | null;
-  /** The panel's answers, which the Competitors view counts; `null` where none was read. */
+  /** The tracked questions' answers, which the Competitors view counts; `null` where none was read. */
   answers: AiAnswers | null;
+  /** How many tracked questions the latest pass asked AI; `null` where it asked none. */
+  asked: number | null;
   /** The first live page's go-live, as the Pages tile counts it. */
   firstLive: Date | null;
   /** The site's visits, which Pages Live's rows and source strip read. */
@@ -48,5 +51,5 @@ export function buildTiles(a: {
   const listed = [...pages.pages].sort(byImpact(visits?.pages ?? {}, new Map(aiPages?.rows.map((row) => [row.id, row.mark]))));
   const google = googlePagesOf(listed, now, serpReadOf(a.passes, a.rows), a.gsc, start, newSince(a.passes));
   const ai = aiPages === null ? null : { ...aiPages, rows: listed.flatMap((page) => aiPages.rows.filter((row) => row.id === page.id)) };
-  return { ...model, pages: { ...pages, pages: listed }, google, ai, answers: latest === undefined ? null : aiAnswersOf(a.passes, latest.weekStart, a.domain), firstLive, visits, now };
+  return { ...model, pages: { ...pages, pages: listed }, google, ai, answers: latest === undefined ? null : aiAnswersOf(a.passes, latest.weekStart, a.domain), asked: latest === undefined ? null : questionsAsked({ prompts: latest.prompts ?? null, pageQuestions: latest.report.pageQuestions }), firstLive, visits, now };
 }
