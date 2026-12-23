@@ -411,8 +411,11 @@ export function HostedArticle({ resolved }: { resolved: Resolved }): React.JSX.E
   const made = madeText === null || sources === undefined ? madeText : `${madeText} `;
   // Related guides: the site's own live pages on this host, minted by
   // `guidesBlock` (SPEC §7, 2026-09-20: "chosen in code, never by the
-  // model") and drawn by the one serialiser, as cards.
-  const guides = toHtml(
+  // model") and drawn by the one serialiser, as cards. None where the body
+  // has its See also: a page has one block of related links.
+  const lead = `${copy("body.related.lead")}:`;
+  const seeAlso = blocks.some((block) => block.kind === "paragraph" && inlineText(block.children).startsWith(lead));
+  const guides = seeAlso ? "" : toHtml(
     [
       guidesBlock({
         publisher: business.name,

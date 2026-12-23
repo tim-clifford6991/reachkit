@@ -204,7 +204,6 @@ export const DRAFT_COPY = Object.freeze({
   "draft.checks.rule.rival-source": "Every figure about a competitor links to its source",
   "draft.checks.rule.no-invented-test": "No invented tests",
   "draft.checks.rule.no-invented-provenance": "No invented case studies",
-  "draft.checks.rule.no-placeholder-cell": "No empty cell in a table",
   "draft.checks.rule.no-invented-people": "No invented people",
   "draft.checks.rule.no-unsourced-testimonial": "No review or quote without a source",
   "draft.checks.rule.do-not-claim": "Nothing on your Never say list",
@@ -317,10 +316,6 @@ export const DRAFT_COPY = Object.freeze({
   "draft.editor.break.no-invented-provenance": "This adds an author, date or case study your site doesn’t show. Remove it to continue.",
   "draft.editor.break.traceable-numerals": "This number isn’t on your site and has no source link. Add a source or take it out.",
   "draft.editor.break.first-block-answers": "Start the page with a short, plain answer to its question. Use a paragraph, not a list or heading.",
-  // SPEC §7 (D41 stage 4; issue 1252, drafted): the two checks stage 4
-  // added. The first is marked as it is typed; the second is the save's,
-  // which holds the site's demo phrases and menu lines.
-  "draft.editor.break.no-placeholder-cell": "A table cell is empty or says “unknown”. Fill it with a fact, or remove that row or column.",
   // The sources list a page ends with (SPEC §7, 2026-09-29, *Two pools of
   // facts*; issue 1135): its heading, and what follows each linked page
   // title. Written into the page's own body, so a reader of the published

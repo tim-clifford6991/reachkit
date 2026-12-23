@@ -59,8 +59,6 @@ export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => strin
     (a.pack.type === "listicle" ? " It answers for the whole field: name the real options and how they differ, and this business as one of them, the publisher's own, never as the answer. It never quotes `pack.fitFact`: the business section does, once." : ""),
   required_blocks: () =>
     `\`takeaways\`: ${PAGE_BLOCKS.takeaways.min} to ${PAGE_BLOCKS.takeaways.max} key takeaways, one sentence each. \`closing\`: one line that points the reader to the one action this page's reader should take, linking the page in \`pack.links\` where they take it.`,
-  no_placeholder_cell: () =>
-    "A table cell is never a blank, \"not stated\", \"not linked\", \"n/a\", \"unknown\" or any other words that say a value is missing: where a fact is missing for one product, leave that row out for every product, or leave that product out.",
   distinct_headings: () =>
     `No two section headings ask the same thing: none shares ${Math.round(DISTINCT_HEADINGS.overlap * 100)}% of another's words or opens with the same ${DISTINCT_HEADINGS.opening} words.`,
   // Moved from the title brief (issue 2374), word for word.
