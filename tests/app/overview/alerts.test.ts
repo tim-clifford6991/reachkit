@@ -201,7 +201,6 @@ const ran = (check: SiteIssue["check"], count: number, over: Partial<SiteIssue> 
     over: 40,
     unit: "pages",
     severity: count === 0 ? "nothing_to_fix" : "worth_fixing",
-    doer: "free_fix",
     pages: addresses(count),
     ...(check === "slow_pages" ? { ms: addresses(count).map(() => 3_500) } : {}),
     ...over,
@@ -220,8 +219,8 @@ describe("technical issues in Needs you", () => {
       section([
         ran("slow_pages", 3),
         ran("broken_links", 0),
-        ran("page_titles", 5, { doer: "reachkit_rewrites" as never }),
-        ran("structured_data", 5, { doer: "reachkit_writes" }),
+        ran("page_titles", 5, { doer: "reachkit_rewrites" } as never),
+        ran("structured_data", 5, { doer: "free_fix" } as never),
         { check: "sitemap", ran: false, because: "sitemap_unreadable" },
       ]),
       MONDAY
