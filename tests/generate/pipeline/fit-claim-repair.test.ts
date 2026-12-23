@@ -43,7 +43,7 @@ const check = (markdown: string, fit?: FitVerdict) => checkPage(fakeCost(), BASI
 function fitAnswers(named: readonly string[]): void {
   llmMock.mockImplementation(async (_c: unknown, call: { site: string; input: { sentences: { index: number; sentence: string }[] } }) => {
     if (call.site !== "generate.fit_check") throw new Error(`no ${call.site} call is made`);
-    return { kind: "measured", at: new Date(), value: { unsupported: call.input.sentences.filter((each) => named.includes(each.sentence)).map((each) => ({ index: each.index, claims: "a use" })) } };
+    return { kind: "measured", at: new Date(), value: { suspected: call.input.sentences.filter((each) => named.includes(each.sentence)).map((each) => ({ index: each.index, claims: "a use", of: "business", nearest: "", supported: false })) } };
   });
 }
 

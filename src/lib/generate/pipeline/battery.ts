@@ -153,7 +153,7 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
     pageType: b.pageType,
     // SPEC §0 *Stop: unsupported*: the one judgement, on every page whose business has a knowledge base.
     ...(b.ownWords !== true && pack.profile?.knowledge !== undefined
-      ? { knowledge: pack.profile.knowledge, market: pack.business.market }
+      ? { knowledge: pack.profile, market: pack.business.market }
       : {}),
     site,
     grounded: b.grounding?.fact ?? null,

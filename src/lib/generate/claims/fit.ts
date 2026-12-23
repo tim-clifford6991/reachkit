@@ -21,7 +21,7 @@ import { brandTokens, namesBrand } from "../rules/brand";
 import type { MarketFactRead } from "../rules/brief";
 import { rivalsNamedIn } from "../rules/rivals";
 import { headingsOf, renderOf, sentencesOf } from "../rules/text";
-import type { PromptKnowledge } from "../voice/profile-block";
+import type { PromptProfile } from "../voice/profile-block";
 
 export type FitVerdict =
   | { state: "passed" }
@@ -43,9 +43,13 @@ export const UNSUPPORTED_CLAIM =
   "sentence that explains the topic in general, of no business or named product, and names no person, test or rank, " +
   "makes no such claim.";
 
-/** `claims` is asked for because naming the category makes the model compare it with the knowledge base; it is never kept. */
+/** What a suspected claim is of. `other` is where the model puts a sentence that is none of the judgement's business. */
+const CLAIM_OF = ["business", "competitor", "test", "person", "rank", "other"] as const;
+
+/** Asked in this order because a model that must first copy the nearest thing known stops naming what a source states;
+ *  only `index`, `of` and `supported` are read. */
 const FIT_CHECK_SCHEMA = z.strictObject({
-  unsupported: z.array(z.strictObject({ index: z.number().int(), claims: z.string() })),
+  suspected: z.array(z.strictObject({ index: z.number().int(), claims: z.string(), of: z.enum(CLAIM_OF), nearest: z.string(), supported: z.boolean() })),
 });
 
 const TABLE_LINE_RE = /^[ \t]*\|.*\|[ \t]*$/;
@@ -64,7 +68,7 @@ export interface FitPage {
 }
 
 /** The sentences the judgement reads: the title, each sentence and table row of the body, and each FAQ answer's, once
- *  each, in order. A line that is only a link claims nothing. */
+ *  each, in order. A line that is only a link claims nothing, and neither does a heading that asks. */
 export function pageSentences(a: FitPage): string[] {
   const lines = a.markdown.split("\n");
   const prose = lines.filter((line) => !TABLE_LINE_RE.test(line) && !LINK_LINE_RE.test(line)).join("\n");
@@ -73,7 +77,8 @@ export function pageSentences(a: FitPage): string[] {
     .map((line) => renderOf(line).replace(/\s+/g, " ").trim());
   const faq = (a.faq ?? []).flatMap((entry) => sentencesOf(entry.answer).map((sentence) => sentence.text));
   const all = [...(a.titleOwed === true ? [] : [a.title]), ...sentencesOf(prose).map((sentence) => sentence.text), ...rows, ...faq];
-  return [...new Set(all.filter((text) => text !== ""))].slice(0, FIT_CHECK_MAX_SENTENCES);
+  const asks = new Set(headingsOf(a.markdown).filter((heading) => /\?\s*$/.test(heading)));
+  return [...new Set(all.filter((text) => text !== "" && !asks.has(text)))].slice(0, FIT_CHECK_MAX_SENTENCES);
 }
 
 /** The page's sentences that name the business or speak as it: what a judgement with no answer fails, so the fit drop
@@ -99,8 +104,9 @@ export async function fitCheck(
     claims?: readonly MarketFactRead[];
     /** The business's own passages the writer was handed, word for word. */
     facts?: readonly string[];
-    /** The knowledge base the writer was handed; absent where nothing is known of the business. */
-    knowledge: PromptKnowledge | undefined;
+    /** The profile the writer was handed, its knowledge base in it; absent where nothing is known of the business. The
+     *  whole of it, or a true sentence built on a word only the writer was given reads as invented. */
+    knowledge: PromptProfile | undefined;
     /** `sites.market`: a sentence that places the business in its own market is supported by it. */
     market?: unknown;
   }
@@ -109,6 +115,8 @@ export async function fitCheck(
   const sentences = pageSentences(a);
   if (sentences.length === 0) return { state: "passed" };
 
+  // The page each item was read from supports nothing.
+  const known = JSON.stringify(a.knowledge, (key, value: unknown) => (key === "from" ? undefined : value));
   // The ceiling is read before the call, never after.
   if (c.capHit()) return { state: "unrun", reason: "cap_hit" };
 
@@ -121,19 +129,26 @@ export async function fitCheck(
       task:
         "`sentences` are taken from a page written for the business in `business`, in any language. What is known: " +
         "`knowledge`, everything known about that business — what it sells, who it serves, the problems it solves, " +
-        "how it differs, and its proof; `facts`, passages read off its own pages; `sources`, passages read off public " +
+        "how it differs, its proof, and the words it uses of itself; `facts`, passages read off its own pages; `sources`, passages read off public " +
         "pages, each with its `url` and, where known, the `product` whose own page it is or the product it is `about`; " +
         "`market`, where given, is the market it is in, and placing the business in that market or among its named " +
         "rivals is supported. " +
         UNSUPPORTED_CLAIM +
-        " Find the sentences that make an unsupported claim. A sentence in the first person speaks as `business`. A " +
-        "sentence that says what `knowledge`, `facts` or `sources` say, in other words, is supported. Where you are not " +
-        "sure, do not list it. Answer only with the JSON object {unsupported}: for each such sentence its 0-based " +
-        "`index` and, in `claims`, what it states that nothing known supports, in a few words; an empty list where " +
-        "there is none.",
+        " A sentence in the first person speaks as `business`. What it makes, an example of its goods and how it works " +
+        "inside are claims of it. Answer only with the JSON object {suspected}: the " +
+        "sentences, at most 15, that may make an unsupported claim, an empty list where there is none. For each, in " +
+        "this order: its 0-based `index`; `claims`, what it states, in a few words; `of`, what the claim is of: " +
+        "`business`, a `competitor` of it, a `test` said to have happened, a `person`, a `rank`, or `other` for " +
+        "anything else, such as an opinion or a recommendation, whatever its reason, advice to the reader, how the " +
+        "page chose what it lists, the topic, a place, a tradition or another company; `nearest`, the first ten words of " +
+        "the passage of `knowledge`, `facts`, `sources` or `market` closest to it, searched for in all four, or an " +
+        "empty string; and `supported`, true where that passage, or several together, say it in other words, in " +
+        "another language or in more detail, or it follows from them, and false only where nothing known says it. " +
+        "Where you are not sure, `supported` is true.",
       business: { name: a.businessName, domain: a.domain },
-      knowledge: a.knowledge,
-      facts: a.facts ?? [],
+      knowledge: JSON.parse(known) as unknown,
+      // The pack's statements repeat the profile, which is already sent.
+      facts: (a.facts ?? []).filter((fact) => !known.includes(JSON.stringify(fact).slice(1, -1))),
       sources: (a.claims ?? []).map((claim) => ({ passage: claim.passage, url: claim.url, ...(claim.product === undefined ? {} : { product: claim.product }), ...(claim.about === undefined ? {} : { about: claim.about }) })),
       market: a.market ?? null,
       sentences: sentences.map((sentence, index) => ({ index, sentence })),
@@ -143,7 +158,7 @@ export async function fitCheck(
   if (verdict.kind === "unmeasured") {
     return { state: "unrun", reason: verdict.reason === "not_attempted" ? "cap_hit" : "llm_unavailable" };
   }
-  const named = [...new Set(verdict.value.unsupported.map((entry) => entry.index))]
+  const named = [...new Set(verdict.value.suspected.filter((entry) => !entry.supported && entry.of !== "other").map((entry) => entry.index))]
     .map((index) => sentences[index])
     .filter((sentence): sentence is string => sentence !== undefined);
   return named.length === 0 ? { state: "passed" } : { state: "failed", sentences: named };
@@ -153,8 +168,6 @@ export async function fitCheck(
  *  sentence dropped since claims nothing (issue 2375). No call is made. */
 export function stillAsked(verdict: FitVerdict, page: FitPage): FitVerdict {
   if (verdict.state !== "failed") return verdict;
-  const asked = new Set(pageSentences(page)), headings = new Set(headingsOf(page.markdown));
-  // A question heading claims nothing and is never dropped, so it never stops the page; a declarative one is still held.
-  const still = verdict.sentences.filter((s) => asked.has(s) && !(headings.has(s) && /\?\s*$/.test(s)));
+  const asked = new Set(pageSentences(page)), still = verdict.sentences.filter((s) => asked.has(s));
   return still.length === 0 ? { state: "passed" } : { state: "failed", sentences: still };
 }

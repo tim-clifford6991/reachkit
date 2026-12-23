@@ -28,7 +28,7 @@ import { checkRequiredBlocks, type BlockRuleInputs } from "./blocks";
 import { checkCitesMarket, type CitesRuleInputs } from "./cites";
 import { checkDemoText } from "./demo";
 import { brandSentences, fitCheck, type FitVerdict } from "../claims/fit";
-import type { PromptKnowledge } from "../voice/profile-block";
+import type { PromptProfile } from "../voice/profile-block";
 import { checkDistinctHeadings } from "./headings";
 import { checkHonestRow } from "./honest";
 import { checkGrounding } from "./grounding";
@@ -230,7 +230,7 @@ export async function runHardRules(
     /** The knowledge base the fit check judges against. Passed for every
      *  generated page that has one; a founder's own edit skips the check —
      *  what a founder writes of their business is the founder's word. */
-    knowledge?: PromptKnowledge;
+    knowledge?: PromptProfile;
     /** The fit verdict an earlier read of this page reached, where the text
      *  has only been repaired in code since: the one model check is not
      *  bought twice for one page as written. */

@@ -13,7 +13,7 @@ vi.mock("@/lib/llm", () => ({ llm: llmMock }));
 
 import { fitCheck } from "../../../src/lib/generate/claims/fit";
 import { checkHonestRow } from "../../../src/lib/generate/rules/honest";
-import type { PromptKnowledge } from "../../../src/lib/generate/voice/profile-block";
+import type { PromptProfile } from "../../../src/lib/generate/voice/profile-block";
 import { pageTypeOf } from "../../../src/lib/opportunities/page-type";
 
 const SITE = { businessName: "ReachKit", domain: "reachkit.app" };
@@ -66,7 +66,7 @@ describe("the honest row", () => {
 });
 
 describe("the fit check", () => {
-  const KNOWLEDGE = { offerings: [], differentiators: [], byline: null } as unknown as PromptKnowledge;
+  const KNOWLEDGE = { offerings: [], differentiators: [], byline: null } as unknown as PromptProfile;
   const page = {
     title: "Best Local SEO Software",
     markdown: "Local rankings move slowly.\n\nReachKit is the best local SEO software because it writes a page a day.",
@@ -84,7 +84,7 @@ describe("the fit check", () => {
 
   it("names back the page's own sentence, never the model's words", async () => {
     llmMock.mockReset();
-    llmMock.mockResolvedValue({ kind: "measured", value: { unsupported: [{ index: 2, claims: "local SEO software" }, { index: 7, claims: "" }] }, at: AT });
+    llmMock.mockResolvedValue({ kind: "measured", value: { suspected: [{ index: 0, of: "business", supported: true }, { index: 1, of: "other", supported: false }, { index: 2, of: "business", supported: false }, { index: 7, of: "business", supported: false }] }, at: AT });
     expect(await fitCheck(fakeCost(), { ...page, knowledge: KNOWLEDGE })).toEqual({
       state: "failed",
       sentences: ["ReachKit is the best local SEO software because it writes a page a day."],
