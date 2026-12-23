@@ -5,6 +5,7 @@
 import type React from "react";
 import { Suspense } from "react";
 import Link from "next/link";
+import { Sparkles } from "lucide-react";
 import { ANSWER_RATE_WEEKS } from "@/lib/config/constants";
 import { copy } from "@/lib/presentation/copy";
 import { renderQuestion } from "@/lib/presentation/generated";
@@ -14,6 +15,7 @@ import { formatShortDay } from "../_shell/format";
 import { AI_MARK, type AiMark } from "./ai-mark";
 import type { AiQuestionRow, AiQuestions } from "./ai-pages";
 import { rowClass } from "./frame";
+import { Dash } from "./GoogleTab";
 import type { Tile } from "@/lib/measure/results";
 import { formatCount } from "./present";
 import { ShowAll } from "./ShowAll";
@@ -38,8 +40,26 @@ export function Mark(p: { mark: AiMark }): React.JSX.Element {
   );
 }
 
-function Question(p: { row: AiQuestionRow; timeZone: string }): React.JSX.Element {
-  const from = p.row.lastAsked === null ? p.row.search : copy("overview.ai.from", { search: p.row.search, date: formatShortDay(p.row.lastAsked, p.timeZone) });
+/** A page with no AI answer read in the window: that an AI app read it, where one did, and the day of its next check, where the next pass asks its question. */
+export function Unasked(p: { read: boolean; isNew: boolean; due: string }): React.JSX.Element {
+  return (
+    <span className="flex min-w-0 flex-col gap-0.5">
+      {p.read ? (
+        <span className="inline-flex items-center gap-1">
+          <Sparkles className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+          {copy("overview.tile.ai.name")}
+        </span>
+      ) : null}
+      <span className={`text-xs ${INK}`}>{p.isNew ? copy("overview.ai.unasked.new", { date: p.due }) : copy("overview.ai.unasked", { weeks: formatCount(ANSWER_RATE_WEEKS) })}</span>
+    </span>
+  );
+}
+
+/** `shown` is a search the row already states, which is then not repeated. */
+export function Question(p: { row: AiQuestionRow; timeZone: string; shown?: string | null }): React.JSX.Element {
+  const { search, lastAsked } = p.row;
+  const date = lastAsked === null ? null : formatShortDay(lastAsked, p.timeZone);
+  const from = date === null ? search : p.shown === search ? copy("overview.ai.asked", { date }) : copy("overview.ai.from", { search, date });
   // The wording is shown only beside the search it came from.
   const pair = p.row.wording === null ? null : renderQuestion({ wording: p.row.wording, provenance: from });
   return (
@@ -62,21 +82,19 @@ function Page(p: { row: AiQuestionRow }): React.JSX.Element {
 }
 
 /** Who else the latest answer named; a report from before rivals were kept says it was not recorded, never "no one". */
-function Also(p: { rivals: AiQuestionRow["rivals"] }): React.JSX.Element {
-  if (p.rivals === null)
-    return (
-      <span>
-        <span aria-hidden>{copy("unmeasured.dash")}</span>
-        <span className="sr-only">{copy("overview.ai.also.unrecorded.sr")}</span>
-      </span>
-    );
-  return <span className="break-words">{p.rivals.length === 0 ? copy("overview.ai.also.none") : p.rivals.join(" · ")}</span>;
+function Also(p: { row: AiQuestionRow }): React.JSX.Element {
+  const { rivals, lastAsked } = p.row;
+  if (rivals === null)
+    return <Dash sr={copy(lastAsked === null ? "overview.ai.unasked.sr" : "overview.ai.also.unrecorded.sr")} />;
+  return <span className="break-words">{rivals.length === 0 ? copy("overview.ai.also.none") : rivals.join(" · ")}</span>;
 }
 
 const markOf = (row: AiQuestionRow, engine: AnswerEngine): AiMark => row.marks[engine] ?? "unchecked";
 
-export function AiQuestionsCard(p: { model: AiQuestions; all: boolean; timeZone: string }): React.JSX.Element {
+/** `fresh`: the pages live since the newest pass, which the next one asks about. */
+export function AiQuestionsCard(p: { model: AiQuestions; all: boolean; due: Date; fresh: ReadonlySet<string>; timeZone: string }): React.JSX.Element {
   const { model, all, timeZone } = p;
+  const due = formatShortDay(p.due, timeZone);
   return (
     <section className="card card-border min-w-0 bg-base-100" data-testid="ai-questions">
       <div className="hidden min-w-0 overflow-x-auto md:block">
@@ -97,17 +115,18 @@ export function AiQuestionsCard(p: { model: AiQuestions; all: boolean; timeZone:
               <tr key={row.page.id} className={rowClass(i, all, true)} data-testid="ai-question">
                 <td>
                   <Question row={row} timeZone={timeZone} />
+                  {row.lastAsked === null ? <Unasked read isNew={p.fresh.has(row.page.id)} due={due} /> : null}
                 </td>
                 {model.engines.map((engine) => (
                   <td key={engine}>
-                    <Mark mark={markOf(row, engine)} />
+                    {row.lastAsked === null ? <Dash sr={copy("overview.ai.unasked.sr")} /> : <Mark mark={markOf(row, engine)} />}
                   </td>
                 ))}
                 <td>
                   <Page row={row} />
                 </td>
                 <td>
-                  <Also rivals={row.rivals} />
+                  <Also row={row} />
                 </td>
               </tr>
             ))}
@@ -119,8 +138,9 @@ export function AiQuestionsCard(p: { model: AiQuestions; all: boolean; timeZone:
           <li key={row.page.id} className={`list-row min-w-0 ${rowClass(i, all)}`} data-testid="ai-question-card">
             <div className="flex min-w-0 flex-col gap-2">
               <Question row={row} timeZone={timeZone} />
-              <ul className="flex min-w-0 flex-col gap-1 text-sm">
-                {model.engines.map((engine) => (
+              {row.lastAsked === null ? <Unasked read isNew={p.fresh.has(row.page.id)} due={due} /> : null}
+              <ul className="flex min-w-0 flex-col gap-1 text-sm empty:hidden">
+                {(row.lastAsked === null ? [] : model.engines).map((engine) => (
                   <li key={engine} className="flex min-w-0 flex-wrap items-center gap-x-1">
                     <span>{copy("overview.ai.engine", { engine: copy(ENGINE_LABEL[engine]) })}</span>
                     <Mark mark={markOf(row, engine)} />
@@ -133,7 +153,7 @@ export function AiQuestionsCard(p: { model: AiQuestions; all: boolean; timeZone:
               </span>
               <span className="flex min-w-0 flex-col text-sm">
                 <span className={INK}>{copy("overview.ai.col.also")}</span>
-                <Also rivals={row.rivals} />
+                <Also row={row} />
               </span>
             </div>
           </li>
