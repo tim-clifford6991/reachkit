@@ -43,8 +43,8 @@ import { brandName, imageAlts, publishedNames } from "./site-name";
 import { deriveVoice, voicePages } from "./summary";
 import { readsAsUnread } from "@/lib/locale/language";
 import { isEmptyShell } from "./knowledge/rendered";
-import { readMainSite as readStoredMainSite, writeFullLogo, writeMainSite, writeSiteLogo, writeSiteProfile } from "./store";
-import { keepSince, readMainSite } from "./main-site";
+import { writeFullLogo, writeMainSite, writeSiteLogo, writeSiteProfile } from "./store";
+import { readMainSite } from "./main-site";
 import type { OurPages } from "@/lib/known-content/ours";
 import { captureLogo } from "./logo";
 import { captureFullLogo } from "./full-logo";
@@ -207,7 +207,7 @@ export async function buildSiteProfileWithCrawl(
   if (home !== undefined) {
     try {
       const read = readMainSite({ domain: a.domain, homeUrl: home.url, homeHtml: crawl.homeHtml ?? a.homeHtml, pages: crawl.pages, ours });
-      await writeMainSite(a.domain, keepSince(read, await readStoredMainSite(a.domain), new Date()));
+      await writeMainSite(a.domain, read);
     } catch (error) {
       console.log(JSON.stringify({ event: "site_main_unstored", because: error instanceof Error ? error.message : String(error) }));
     }

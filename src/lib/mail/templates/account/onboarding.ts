@@ -1,7 +1,8 @@
 // SPEC §8, Onboarding mails — the two once-per-site notices after payment: setup done with what the first check found,
 // then the address connected. Block lists only; each figure comes from a stored row, and an unmeasured one is left out, never 0.
 import { measured, measuredZero } from "@/lib/measure/measured";
-import type { CopyKey } from "@/lib/presentation/copy";
+import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { pasteLink } from "@/lib/site-profile/blog-link";
 import type { FactRow, ListRow, MailBlock } from "../../blocks/types";
 import { formatMailDay } from "../../blocks/format";
 import type { AccountMail } from "../magic-link";
@@ -30,6 +31,9 @@ const CONNECTED_PILL = "mail.account.connected.pill" satisfies CopyKey;
 const CONNECTED_HEADING = "mail.account.connected.heading" satisfies CopyKey;
 const CONNECTED_BODY = "mail.account.connected.body" satisfies CopyKey;
 const CONNECTED_BODY_NO_DAY = "mail.account.connected.body_no_day" satisfies CopyKey;
+const CONNECTED_LINK = "mail.account.connected.link" satisfies CopyKey;
+const LINK_FIELD = "check.blog-link.field" satisfies CopyKey;
+const LINK_ANCHOR = "check.blog-link.anchor" satisfies CopyKey;
 
 export interface SetupDoneInput {
   readonly domain: string;
@@ -83,7 +87,7 @@ export function buildSetupDone(a: SetupDoneInput): AccountMail {
   return { subject: SETUP_SUBJECT, preheader: SETUP_PREHEADER, blocks };
 }
 
-/** The owner's line: where the pages go live, and from which day where the week holds one. */
+/** The owner's line: where the pages go live, and from which day where the week holds one; then the link to paste, which Google finds them by. */
 export function buildConnected(a: { host: string; firstDay: string | null }): AccountMail {
   return {
     subject: CONNECTED_SUBJECT,
@@ -94,6 +98,8 @@ export function buildConnected(a: { host: string; firstDay: string | null }): Ac
       a.firstDay === null
         ? { block: "paragraph", text: CONNECTED_BODY_NO_DAY, vars: { host: a.host } }
         : { block: "paragraph", text: CONNECTED_BODY, vars: { host: a.host, day: formatMailDay(a.firstDay) } },
+      { block: "paragraph", text: CONNECTED_LINK },
+      { block: "facts", items: [{ label: LINK_FIELD, value: pasteLink(a.host, copy(LINK_ANCHOR)) }] },
       { block: "notice", text: REACH_A_PERSON },
     ],
   };
