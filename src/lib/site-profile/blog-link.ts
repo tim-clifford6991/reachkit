@@ -1,6 +1,7 @@
 // SPEC §9 — where ReachKit hosts the blog live and the main site's own pages do not link it: the host, how it stands,
 // and the link to paste. Read from the stored reading (`main_site.links`); nothing is fetched.
 // The reads are imported at the call: a screen that only draws the row reaches no database.
+import { hostOf } from "@/lib/host";
 import type { MainSite, MainSiteLink } from "./main-site-row";
 
 /** Its row's id on Site Fixes, which the mail's line opens it at. */
@@ -16,7 +17,7 @@ export interface BlogLink {
 /** The live hosted host's reading where the main site does not link it; `null` where none is live or it is linked. */
 export function blogLinkOf(main: MainSite | null, hosted: { hostname: string; state: string } | null): BlogLink | null {
   if (main === null || hosted === null || hosted.state !== "live") return null;
-  const host = hosted.hostname.trim().toLowerCase().replace(/^www\./, "").replace(/\.$/, "");
+  const host = hostOf(hosted.hostname);
   const link = main.links.find((entry) => entry.host === host);
   if (link === undefined || link.state === "linked") return null;
   const since = link.since === undefined ? null : new Date(link.since);

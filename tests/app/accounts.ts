@@ -17,7 +17,6 @@ export const LIVE_ACCOUNT: AppAccount = Object.freeze({
   domain: "acme.test",
   createdAt: new Date("2026-08-24T06:00:00.000Z"),
   timeZone: "America/New_York",
-  mode: "autopilot",
 });
 
 /** UI-SPEC S13's customer (issue #353): the deep pass has read their market
@@ -32,5 +31,4 @@ export const WEEK_ZERO_ACCOUNT: AppAccount = Object.freeze({
   domain: "firstweek.test",
   createdAt: new Date("2026-08-31T06:00:00.000Z"),
   timeZone: "America/New_York",
-  mode: "autopilot",
 });

@@ -10,7 +10,7 @@ import type { CostContext } from "../../src/lib/costs";
 import { measured, unmeasured, type Measured } from "../../src/lib/measure/measured";
 import { finishingOf, finishReads, unreadSearches, type FinishRow, type FinishStore, type FinishVendor } from "../../src/lib/scan/finish-reads";
 import { readStoredReport, stillReading, type StoredReport } from "../../src/lib/scan/report";
-import type { ScanWrite } from "../../src/lib/scan/rescore-run";
+import type { ScanWrite } from "../../src/lib/scan/rescore-port";
 import type { SerpResult } from "../../src/lib/vendors/dataforseo/types";
 
 const ZAPIER = (
@@ -81,6 +81,7 @@ function storeOf(report: Record<string, unknown>, costCents: number | null = 7.2
     row: async () => structuredClone(row),
     homeReads: async () => [],
     siteName: async () => "Zapier",
+    rivals: async () => null,
     async writeScan(w) {
       if (w.md5 !== row.md5) return false;
       written.push(w);
@@ -264,5 +265,21 @@ describe("a weekly pass's searches whose queued task outlived its ceiling", () =
       expect(await finish(db.store, vendorOf({ spentCents: 0, centsPerRead: 0 }).vendor)).toMatchObject({ read: 7, written: true });
       expect(db.row().status).toBe(capRefused ? "degraded" : "done");
     }
+  });
+
+  it("a page question whose task outlived the pass is read to its own depth, and one read in time stands", async () => {
+    const row = (search: string, cell: object) => ({ publicationId: search, liveUrl: `https://zapier.com/${search}`, question: { n: 13, wording: { source: "model", text: search }, search }, cell, engines: [{ engine: "ai_overview", cell }, { engine: "ai_mode", cell: { kind: "no_answer" } }], organic: null, depth: 30 });
+    const inTime = row("read", { kind: "no_answer" });
+    const pageQuestions = { measuredAt: PASS_AT, ownDomain: "zapier.com", tracked: 14, cap: 24, retired: [], rows: [row("late", { kind: "unmeasured", reason: "undeterminable" }), inTime] };
+    const db = storeOf({ ...zeroOfTwelve(), tier: "weekly", finishingReads: undefined, serps: KEYWORDS.map((keyword) => measured(serpFor(keyword), NOW)), pageQuestions });
+    const v = vendorOf({ spentCents: 0, centsPerRead: 0 });
+    const depths: unknown[] = [];
+    const vendor: FinishVendor = { ...v.vendor, read: (cost, r) => (depths.push([r.query, r.depth]), v.vendor.read(cost, r)) };
+    expect(await finish(db.store, vendor)).toMatchObject({ asked: 1, read: 1, written: true });
+    expect(depths).toEqual([["late", 30]]);
+    const rows = (db.row().report as { pageQuestions: { rows: unknown[] } }).pageQuestions.rows;
+    expect(rows[0]).toMatchObject({ cell: { kind: "answered", namesCustomer: true }, engines: [{ cell: { kind: "answered" } }, { cell: { kind: "no_answer" } }], organic: [{ position: 1 }, { position: 2 }, { position: 3 }] });
+    expect(rows[1]).toEqual(inTime);
+    expect(await finish(db.store, vendor)).toMatchObject({ asked: 0, written: false });
   });
 });

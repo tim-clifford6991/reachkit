@@ -1,6 +1,8 @@
 // src/lib/config/constants/mail.ts — the mail sequences and when they are sent. Imports nothing.
 
 export const NURTURE_H = Object.freeze([24, 72, 168] as const);
+/** An unpaid checkout is answered on the first hourly tick this long after it was opened. */
+export const CHECKOUT_MAIL_AFTER_H = 1 as const;
 
 // The weekly clock
 export const WEEK_START = "monday" as const;                 // not a tunable, pinned so it is stated once

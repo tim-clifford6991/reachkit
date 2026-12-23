@@ -54,7 +54,6 @@ import {
   recordedChecks,
   stops,
 } from "@/lib/generate/record";
-import type { PublishingMode } from "../../_shell/model";
 import type { State } from "../../calendar/stages";
 import { pageRecordFor } from "@/lib/publish/record";
 import { standingAtRead } from "./stage";
@@ -414,7 +413,6 @@ async function ruleFactsOf(siteId: string, read: Promise<{ opportunity: Opportun
 export interface DraftSite {
   siteId: string;
   timeZone: string;
-  mode: PublishingMode;
   /** The customer's own domain, so the viewer can draw the page in their own
    *  frame (#931). Passed rather than read: the session already resolved it
    *  and a second read could answer with a domain the session does not have. */
@@ -509,7 +507,6 @@ export async function readDraftRow(a: {
     // grounding, so `assembleDraft` draws no highlight and no source line rather than an empty address.
     groundedFact: readRecordedFact(row.grounded_fact),
     claim: claimStateOf(row.claim_check),
-    mode: a.site.mode,
     // §9's veto window, and only where one is running: a page that is not
     // awaiting review has no time at which doing nothing publishes it.
     autoApprovesAt: row.state === "in_review" && row.veto_deadline !== null ? new Date(row.veto_deadline) : null,

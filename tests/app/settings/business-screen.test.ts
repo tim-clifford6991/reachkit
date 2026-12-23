@@ -16,7 +16,7 @@ const RIVALS = ["bigcompetitor.com", "secondplace.io"];
 const readAt = new Date("2026-09-14T06:00:00Z");
 const FACTS: SettingsFacts = {
   now: readAt, domain: "example.com", category: "bike repair", pendingChange: null, editing: null, competitors: RIVALS, measuredRivals: RIVALS,
-  concluded: null, mode: "autopilot", vetoHours: 24, publishTime: "09:00", timeZone: ZONE, publishingEnabled: true, voiceText: "Plain.", doNotClaim: [],
+  concluded: null, vetoHours: 24, publishTime: "09:00", timeZone: ZONE, publishingEnabled: true, voiceText: "Plain.", doNotClaim: [],
   cnameTarget: "content.dev.reachkit.app", destinations: [], name: null, email: "dana@example.com", pendingEmail: null, noteKeys: ACCOUNT_NOTE_KEYS, notifyPrefs: {},
 };
 const profile = confirmedProfile({

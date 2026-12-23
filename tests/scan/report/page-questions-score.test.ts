@@ -6,7 +6,8 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { aiPresenceOf } from "../../../src/lib/measure/drivers";
 import { measured } from "../../../src/lib/measure/measured";
-import { rescoreRow, type StoredScanRow } from "../../../src/lib/scan/rescore-run";
+import { rescoreRow } from "../../../src/lib/scan/rescore-row";
+import type { StoredScanRow } from "../../../src/lib/scan/rescore-port";
 
 const AT = new Date("2026-10-19T06:00:00.000Z");
 

@@ -1,5 +1,6 @@
 // BUILD §8 hard rule 6: no rival metric invented, and every rival claim links, in the same sentence, a page one of
 // the page's facts was read from. A sentence, not a paragraph, so one sourced figure never covers its neighbours.
+import { hostOf } from "@/lib/host";
 import { escapeRegExp } from "@/lib/regexp";
 import type { MarketFactRead } from "./brief";
 import { urlKey } from "../links/select";
@@ -112,11 +113,10 @@ export function rivalsNamedIn(text: string, rivals: readonly NamedRival[]): Name
   return rivals.filter((rival) => rivalTokens(rival).some((token) => token.test(text)));
 }
 
-const hostOf = (url: string): string | null => (URL.canParse(url) ? new URL(url).hostname.toLowerCase().replace(/^www\./, "") : null);
 /** An untracked host's name: its registrable label as a capitalised word, so "blog.hubspot.com" is "HubSpot", never "blog". */
 const labelOf = (host: string): string => host.split(".").at(/^(?:co|com|org|net|ac|gov)\.[a-z]{2}$/.test(host.split(".").slice(-2).join(".")) ? -3 : -2) ?? host;
 const hostToken = (host: string): RegExp => new RegExp(`(?<![\\p{L}\\p{N}])${[...labelOf(host)].map((char, at) => (/[a-z]/.test(char) ? (at === 0 ? char.toUpperCase() : `[${char}${char.toUpperCase()}]`) : escapeRegExp(char))).join("")}(?![\\p{L}\\p{N}-])`, "u");
-const sameHost = (url: string, domain: string): boolean => hostOf(url) === domain || hostOf(url)?.endsWith(`.${domain}`) === true;
+const sameHost = (url: string, domain: string): boolean => hostOf(url) === domain || hostOf(url).endsWith(`.${domain}`);
 
 /** A rival's price list, by its address. */
 const PRICE_LIST_RE = /\/(?:pricing|prices?|plans?)(?![a-z])[^/]*\/?$/i;
@@ -203,7 +203,7 @@ export const statedPrices = (domain: string, facts: readonly Pick<MarketFactRead
  *  prices it (tracked, or a source's host another source names) at no amount its own pages in the pack state (`own_page`, with those products). */
 export function misplacedClaims(markdown: string, rivals: readonly NamedRival[], facts: readonly MarketFactRead[]): Map<string, { fault: "product" | "own_page"; owners: NamedRival[] }> {
   const out = new Map<string, { fault: "product" | "own_page"; owners: NamedRival[] }>();
-  const read = [...new Set(facts.flatMap((fact) => hostOf(fact.url) ?? []))].filter((domain) => !rivals.some((rival) => sameHost(`https://${domain}`, rival.domain)));
+  const read = [...new Set(facts.flatMap((fact) => hostOf(fact.url) || []))].filter((domain) => !rivals.some((rival) => sameHost(`https://${domain}`, rival.domain)));
   const untracked = new Map<NamedRival, RegExp>(read.map((domain) => [{ domain, name: null }, hostToken(domain)]));
   const namedIn = (text: string, list: readonly NamedRival[], lead = false) => list.filter((rival) => (untracked.has(rival) ? [untracked.get(rival)!] : rivalTokens(rival)).some((token) => (lead ? token.exec(text)?.index === 0 : token.test(text))));
   const products = [...rivals, ...[...untracked.keys()].filter((host) => facts.some((fact) => !sameHost(fact.url, host.domain) && namedIn(fact.passage, [host]).length > 0))];

@@ -1,6 +1,7 @@
 // The re-score job fills a stored page question's rivals from the answer text `fetches` kept, once: run again, it writes nothing.
 import { expect, it } from "vitest";
-import { rescoreStored, type RescoreStore } from "../../../src/lib/scan/rescore-run";
+import { rescoreStored } from "../../../src/lib/scan/rescore-run";
+import type { RescoreStore } from "../../../src/lib/scan/rescore-port";
 import { apply, fixture, storeOf } from "./rescore-store";
 
 const question = "Which tool connects Slack to Gmail?";
