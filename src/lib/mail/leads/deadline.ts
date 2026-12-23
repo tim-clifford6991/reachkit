@@ -31,6 +31,11 @@ function datedMails(): readonly { mail: DeadlineMail; at: number }[] {
   ];
 }
 
+/** The dated mail whose day `at` falls in, if any. */
+function datedToday(at: number): { mail: DeadlineMail; at: number } | undefined {
+  return datedMails().find(({ at: start }) => at >= start && at < start + DAY_MS);
+}
+
 /** When the opening-day mail first went, which starts its 24 hours; `null` before the first send. */
 function openedAt(leads: readonly DeadlineLead[]): number | null {
   const sent = leads.map((lead) => lead.deadline_mails.open).filter((at): at is string => at !== undefined).map(Date.parse);
@@ -40,6 +45,12 @@ function openedAt(leads: readonly DeadlineLead[]): number | null {
 /** The mark of a dated mail whose first try failed: the day's one more try is owed, and it is no selling mail. */
 const missedMark = (mail: DeadlineMail): string => `missed-${mail}`;
 const isMissedMark = (mail: string): boolean => mail.startsWith("missed-");
+
+/** Whether an address still owes today's one more try of a dated mail: until it goes, no note takes the day's one selling mail. */
+export function owesRetry(leads: readonly Pick<LeadRow, "deadline_mails">[], now: Date): boolean {
+  const today = datedToday(now.getTime());
+  return today !== undefined && leads.some((lead) => lead.deadline_mails[missedMark(today.mail)] !== undefined) && leads.every((lead) => lead.deadline_mails[today.mail] === undefined);
+}
 
 /** The mark of a touch counted as done with no mail sent, so it is never read as a selling mail. */
 export const skipMark = (touch: number): string => `skip${touch}`;
@@ -84,7 +95,7 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
 
   const dated = datedMails();
   const openUntil = Date.parse(OPENING_MAIL_UNTIL);
-  const today = dated.find(({ at: start }) => at >= start && at < start + DAY_MS);
+  const today = datedToday(at);
   // Past its first hour, a dated mail is only the one more try owed to an address whose first try failed.
   const retry = today !== undefined && at >= today.at + DATED_LATE_MS;
   const due = today?.mail ?? (at < openUntil ? "open" : null);
@@ -114,7 +125,8 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
     if (isOwnerEmail(address) || leads.some((lead) => lead.converted_at !== null || lead.deadline_mails[due] !== undefined)) continue;
     const missed = today === undefined ? undefined : leads.find((lead) => lead.deadline_mails[missedMark(due)] !== undefined);
     if (retry !== (missed !== undefined)) continue;
-    const lead = missed ?? target(leads, testDomains, due);
+    // The retry keeps the first try's limits: a lead past its notes is sent nothing.
+    const lead = target(missed === undefined ? leads : [missed], testDomains, due);
     if (lead === null) continue;
     // One selling mail a day: a lead mailed in the last 24 hours waits, inside the window, or misses this one.
     if (Math.max(...leads.map(lastSellingAt)) > at - DAY_MS) continue;

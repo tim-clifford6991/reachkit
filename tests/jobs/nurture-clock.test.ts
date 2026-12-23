@@ -32,6 +32,7 @@ const { lastSellingAt } = await import("@/lib/mail/leads/deadline");
 const { LAST_HOURS_MS, NURTURE_H, NURTURE_MAX_TOUCHES } = await import("@/lib/config/constants");
 
 const MS_PER_HOUR = 3_600_000;
+const DAY_MS = 24 * MS_PER_HOUR;
 const STARTED = new Date("2026-09-07T09:00:00.000Z");
 
 function definition(): JobDefinition {
@@ -174,6 +175,17 @@ describe("a re-run sends nothing — the property that made the clock the safer 
     for (const hours of [1, 2]) await tick(new Date(due + hours * MS_PER_HOUR));
     expect(sendCalls).toHaveLength(2);
     expect(lead().touch_count).toBe(1);
+
+    // Note 3 due as the last-day mail first fails: the note waits, and the retry is the day's one mail and the third note.
+    const lastDay = due + LAST_HOURS_MS - DAY_MS;
+    running({ touch_count: 2, sequence_started_at: new Date(lastDay - NURTURE_H[2]! * MS_PER_HOUR).toISOString(), next_touch_at: new Date(lastDay).toISOString() });
+    sendCalls.length = 0;
+    sendOutcome.next = { sent: false, reason: "vendor" };
+    await tick(new Date(lastDay + 0.5 * MS_PER_HOUR));
+    sendOutcome.next = { sent: true, id: "vendor-1" };
+    for (const hours of [1.5, 2.5]) await tick(new Date(lastDay + hours * MS_PER_HOUR));
+    expect(sendCalls.map((call) => call.subject)).toEqual(["mail.deadline.last.subject", "mail.deadline.last.subject"]);
+    expect(lead().touch_count).toBe(3);
   });
 
   it("an unpaid checkout is answered once, on the first tick an hour after it, and the next note keeps its time", async () => {
