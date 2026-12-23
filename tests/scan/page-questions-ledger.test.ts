@@ -42,7 +42,7 @@ async function week(schedule: Schedule): Promise<{ serps: number; asks: number }
   const calls: Promise<unknown>[] = [];
   const slots = constants.TRACKED_QUESTIONS_MAX - schedule.selected;
   for (let slot = 0; slot < slots; slot += 1) {
-    const depth = schedule.deep ? tracked.slotDepth({ position: null }, slot) : 10;
+    const depth = schedule.deep ? tracked.slotDepth({ position: null, publishedAt: new Date().toISOString() }, slot, new Date()) : 10;
     calls.push(
       serp.serpOrganic(serpCost.ctx, {
         query: `page search ${slot}`,

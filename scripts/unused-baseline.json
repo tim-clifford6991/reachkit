@@ -71,7 +71,6 @@
   "src/app/(hosted)/resolve-host.ts": ["export tags"],
   "src/app/(public)/_chrome/Footer.tsx": ["export CANCEL_HREF"],
   "src/app/(public)/_chrome/launch-leaf.tsx": ["export useLaunch","export useTaken"],
-  "src/app/(public)/_chrome/own-articles.ts": ["export LATEST_SHOWN"],
   "src/app/(public)/_how/visuals.tsx": ["export ICON","export SCORE_RING","export WHEN_STEPS","type WhenStep"],
   "src/app/(public)/_legal/LegalPage.tsx": ["export LEGAL_BODY_CLASSES","export OnThisPage"],
   "src/app/(public)/_library/index.ts": ["type Section","type SketchMark"],
