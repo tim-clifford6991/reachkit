@@ -14,7 +14,7 @@ Anything written for the owner is a few short sentences: the result, the decisio
 - Never copy a rule into a memory file or into `/root/ops` that these pages do not already state.
 - A decision is the harness (`/root/ops/bin/trial-judge`). Do not start copywriter, seo-master, commercialization, customer-success, growth-marketing, architect, or strategist (owner, 2026-12-20). engineer, release-qa, the daily check, the product manager, and a blocking UX read stay.
 - Never keep something only because a test, gate, ruling or approved file protects it; where a library does the job, delete the custom version and its test (owner 2026-09-25, #1105).
-- Never add a check that can stop a topic or a page unless it enforces one of the five reasons in `docs/PROCESS.md` rule 1 (a duplicate, not for this business, unsupported, harm, a cap); everything else is a ranking weight (owner 2026-11-23).
+- Never add a check that can stop a topic or a page unless it meets `docs/PROCESS.md` rule 1, which states the stop reasons.
 - Never enforce a reason twice: extend its one check, never a copy in derive, plan or write.
 
 <!-- BEGIN:nextjs-agent-rules -->
