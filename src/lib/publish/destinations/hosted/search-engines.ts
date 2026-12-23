@@ -10,7 +10,7 @@
 //      query over `SEARCH_READING_WINDOW_D`; a property younger than `PROPERTY_NEW_D` gets URL Inspection only.
 //   4. A hosted page Google has still not crawled `UNCRAWLED_AFTER_D` days after going live is announced again, once.
 //   5. One `search_reading` per live page, assembled by
-//      `@/lib/measure/page-reading` from the newest stored report, the
+//      `@/lib/measure/page-reading` from this week's stored report, the
 //      reads counted on the page, and Google's reading; each closed week not yet on file goes to `publication_weeks`.
 //
 // Without credentials steps 1 and 5 still run, so the ladder shows what ReachKit can prove. 0¢: every call is free.
@@ -129,7 +129,7 @@ async function readGoogle(a: {
 }
 
 /** The weekly step for one site. Never throws. */
-export async function readSearchEngines(a: { siteId: string; now: Date; deps?: SearchEngineDeps }): Promise<void> {
+export async function readSearchEngines(a: { siteId: string; scanId?: string; now: Date; deps?: SearchEngineDeps }): Promise<void> {
   const deps = a.deps ?? {};
   try {
     await announceUnannounced({ siteId: a.siteId, at: a.now, ...(deps.announce === undefined ? {} : { send: deps.announce }) });
@@ -178,13 +178,8 @@ export async function readSearchEngines(a: { siteId: string; now: Date; deps?: S
     for (const [reason, count] of unread) log("search_engine_unread", { reason, host, siteId: a.siteId, pages: count, ...refusal });
     if (typeof google !== "string") log("search_engine_read", { host, siteId: a.siteId, pages: google.size, ...refusal });
 
-    const { data: scans } = await db
-      .from<{ report: unknown }>("scans")
-      .select("report")
-      .eq("site_id", a.siteId)
-      .not("report", "is", null)
-      .order("created_at", { ascending: false })
-      .limit(1);
+    // This week's own report only, since the reading is dated today; with none, Search Console alone.
+    const { data: scans } = a.scanId === undefined ? { data: null } : await db.from<{ report: unknown }>("scans").select("report").eq("id", a.scanId).eq("site_id", a.siteId).limit(1);
     let report: StoredReport | null = null;
     try {
       report = scans?.[0]?.report == null ? null : knownPlaces(readStoredReport(scans[0].report));
