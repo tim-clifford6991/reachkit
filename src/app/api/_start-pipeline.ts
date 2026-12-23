@@ -5,8 +5,8 @@ import { finishScanLeftRunning } from "@/lib/scan/stuck";
 
 /** Keeps the pass alive past the response, up to the route's `maxDuration`, and ends its row `time_ceiling` before the platform freezes it:
  *  a row left `running` is swept as a crash, which cools the domain down. A report stored in the last seconds still overwrites that ending.
- *  A pass that throws ends its row `failed` at once, so its network is not held until the sweep. */
-export function startPipeline(scanId: string, requestStartedAt: number, run: () => Promise<unknown>): void {
+ *  A pass that throws ends its row `failed` at once, so its network is not held until the sweep. `onNoReport` runs after either ending. */
+export function startPipeline(scanId: string, requestStartedAt: number, run: () => Promise<unknown>, onNoReport?: () => Promise<unknown>): void {
   after(async () => {
     let left: "failed" | "time_ceiling" | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -23,8 +23,10 @@ export function startPipeline(scanId: string, requestStartedAt: number, run: () 
     } finally {
       clearTimeout(timer);
     }
+    if (left === null) return;
     // The sweep still finishes a row this write could not.
-    if (left !== null) await finishScanLeftRunning(scanId, left).catch((error: unknown) => logFailure("scan_left_running_unfinished", scanId, error));
+    await finishScanLeftRunning(scanId, left).catch((error: unknown) => logFailure("scan_left_running_unfinished", scanId, error));
+    await onNoReport?.().catch((error: unknown) => logFailure("no_report_follow_up_failed", scanId, error));
   });
 }
 
