@@ -62,7 +62,7 @@ function attr(node: HTMLElement | null, name: string): string {
 export function pageTags(url: string, html: string, headers: Readonly<Record<string, string>> = {}): PageTags {
   const root = parse(html);
   const onPage = parseOnPage({ url, html });
-  const facts = readPageFacts(url, html);
+  const facts = readPageFacts(url, html, headers["x-robots-tag"]);
 
   const share: Record<string, string> = {};
   for (const meta of root.querySelectorAll("meta")) {
@@ -73,7 +73,6 @@ export function pageTags(url: string, html: string, headers: Readonly<Record<str
   }
 
   const images = root.querySelectorAll("img");
-  const headerNoindex = /\bnoindex\b/i.test(headers["x-robots-tag"] ?? "");
 
   return {
     url,
@@ -81,7 +80,7 @@ export function pageTags(url: string, html: string, headers: Readonly<Record<str
     description: facts.metaDescription,
     h1: root.querySelectorAll("h1").map((h) => text(h)),
     canonical: attr(root.querySelector('link[rel="canonical"]'), "href"),
-    noindex: facts.noindex || headerNoindex,
+    noindex: facts.noindex,
     schemaTypes: onPage.schemaTypes,
     share,
     phoneViewport: facts.phoneViewport,

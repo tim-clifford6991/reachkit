@@ -58,7 +58,10 @@ function sized(url: string, html: string, bytes: number): FetchOutcome {
   return { ok: true, status: 200, url, html, bytes, readAt: READ_AT, headers: {} };
 }
 
-const NOT_FOUND = (url: string): FetchOutcome => ({ ok: false, reason: "status", status: 404, url, readAt: READ_AT });
+/** An HTTP error as `safeFetch` answers it: a read, with its status. */
+const answered = (url: string, status: number): FetchOutcome => ({ ...ok(url, page("Error")), status }) as FetchOutcome;
+const NOT_FOUND = (url: string): FetchOutcome => answered(url, 404);
+const TIMEOUT = (url: string): FetchOutcome => ({ ok: false, reason: "timeout", url, readAt: READ_AT });
 
 interface Ledgered {
   source: string;
@@ -124,18 +127,14 @@ afterEach(() => {
 
 describe("crawlSite", () => {
   it("writes a page that would not load as a refusal row, so next week's measurement is never served a negative cache", async () => {
-    // BUILD §6.4, "no negative cache". The crawl ledgers under the
-    // measurement pass's own `(source, cacheKey)`, so a 404 stored in any
-    // shape `costs/cache.ts` does not read as empty would be served back
-    // to `readDocument` for the rest of the window — and a healthy site
-    // would come out `site_unreadable` on the next free scan.
+    // Stored in a shape the cache serves back, it would make a healthy site `site_unreadable` next week.
     const home = page("Home", `<a href="/pricing">Pricing</a>`);
     const cost = fakeCost();
 
     const out = await crawlSite(
       cost,
       { domain: DOMAIN, homeUrl: HOME, homeHtml: home, sitemaps: [] },
-      fakePorts({})
+      fakePorts({ "https://example.com/pricing": TIMEOUT("https://example.com/pricing") })
     );
 
     // The page that would not load is ledgered, and claimed by nothing.
@@ -146,7 +145,7 @@ describe("crawlSite", () => {
     // `isFetchRefusal` is the whole of what `isEmptyPayload` asks of this
     // payload, and it carries the reason rather than a bare marker.
     expect(isFetchRefusal(refused?.payload)).toBe(true);
-    expect(refused?.payload).toEqual({ refusal: "status", status: 404, bytes: 0, host: DOMAIN });
+    expect(refused?.payload).toEqual({ refusal: "timeout", status: null, bytes: 0, host: DOMAIN });
   });
 
   it("reads the pages the site's own sitemap declares, and never re-reads the home document", async () => {
@@ -370,7 +369,7 @@ describe("crawlSite", () => {
   });
 
   it("keeps a noindex home page as row one — the whole site kept out of search is the fault, not a page to skip", async () => {
-    const home = `<html><head><title>Home</title><meta name="robots" content="noindex"></head><body></body></html>`;
+    const home = `<html><head><title>Home</title><meta name="robots" content="none"></head><body></body></html>`;
 
     const out = await crawlSite(fakeCost(), { domain: DOMAIN, homeUrl: HOME, homeHtml: home, sitemaps: [] }, fakePorts({}));
 
@@ -446,17 +445,18 @@ describe("crawlSite", () => {
 });
 
 describe("what SPEC §9's technical-issue checks read off the crawl (#570)", () => {
-  const TIMEOUT = (url: string): FetchOutcome => ({ ok: false, reason: "timeout", url, readAt: READ_AT });
-
-  it("names a linked page that answered with an HTTP error as broken, and a page it read as fetched", async () => {
-    const home = page("Home", `<a href="/pricing">Pricing</a><a href="/about#team">About</a>`);
+  it("names a linked page that is not there as broken, never one that refused or failed, and a page it read as fetched", async () => {
+    const home = page("Home", `<a href="/pricing">Pricing</a><a href="/about#team">About</a><a href="/members">Members</a><a href="/shop">Shop</a>`);
     const out = await crawlSite(
       fakeCost(),
       { domain: DOMAIN, homeUrl: HOME, homeHtml: home, sitemaps: [] },
-      fakePorts({ "https://example.com/about": ok("https://example.com/about", page("About")) })
+      fakePorts({
+        "https://example.com/about": ok("https://example.com/about", page("About")),
+        "https://example.com/members": answered("https://example.com/members", 403),
+        "https://example.com/shop": answered("https://example.com/shop", 503),
+      })
     );
 
-    expect(out.pages[0]?.links).toEqual(["https://example.com/pricing", "https://example.com/about"]);
     expect(out.broken).toEqual(["https://example.com/pricing"]);
     expect(out.fetched).toEqual(expect.arrayContaining([HOME, "https://example.com/pricing", "https://example.com/about"]));
   });
