@@ -194,7 +194,7 @@
   "src/lib/market/views.ts": ["type MarketAiOverview","type MarketOrganicRow"],
   "src/lib/measure/index.ts": ["export BOT_PROTECTION","export detectPricingUrl","type AiSample","type Drivers","type Measured","type OnPageFacts","type ProtectionVendor","type UnmeasuredReason"],
   "src/lib/measure/page-ladder.ts": ["type LadderRow","type StepDot","type StepFigure"],
-  "src/lib/measure/page-reading.ts": ["export GOOGLE_UNREAD","export keptOut","type Place","type PlacedUrl"],
+  "src/lib/measure/page-reading.ts": ["export GOOGLE_UNREAD","export keptOut","type PlacedUrl"],
   "src/lib/measure/pages.ts": ["export EXTRA_PAGES_BY_TIER"],
   "src/lib/measure/partition.ts": ["export classify"],
   "src/lib/measure/results.ts": ["export TILE_KEYS","export countsStartOf","export tilesOf","type TileChange","type TileLists","type TileWeek"],

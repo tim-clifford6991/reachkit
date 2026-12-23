@@ -15,7 +15,7 @@
 //
 // Without credentials steps 1 and 5 still run, so the ladder shows what ReachKit can prove. 0¢: every call is free.
 // It never throws: a refusal or failed read stores its reason on each hosted page, logs it once per host, and the verdicts and mail still run.
-import { AI_BLOG_ENGINES, SEARCH_READING_WINDOW_D, GSC_PROPERTIES_PER_ACCOUNT, PROPERTY_NEW_D, UNCRAWLED_AFTER_D } from "@/lib/config/constants";
+import { AI_BLOG_ENGINES, SEARCH_READING_WINDOW_D, SEARCH_SHOWN_LATELY_D, GSC_PROPERTIES_PER_ACCOUNT, PROPERTY_NEW_D, UNCRAWLED_AFTER_D } from "@/lib/config/constants";
 import { gscClient, gscPool, type GscAccount, type GscRefusal, type GscSend } from "@/lib/vendors/gsc";
 import { knownPlaces } from "@/lib/measure/known-places";
 import { assembleReading, engineReadingOf, pageSearchOf, readingOf, statedOf, uncrawled, type GoogleReading, type GoogleUnread } from "@/lib/measure/page-reading";
@@ -122,7 +122,9 @@ async function readGoogle(a: {
   const totals = await client.performance(a.siteUrl, start, day(a.now), false);
   const rows = totals === null ? null : await client.performance(a.siteUrl, start, day(a.now));
   if (totals === null || rows === null) return "performance_unread";
-  for (const page of a.pages) readings.set(page.url, engineReadingOf(totals, rows, page.url, page.search, await client.inspect(a.siteUrl, page.url)));
+  // Unread, no page is known to be shown lately, and each keeps its paid read.
+  const lately = (await client.performance(a.siteUrl, day(new Date(a.now.getTime() - (SEARCH_SHOWN_LATELY_D - 1) * DAY_MS)), day(a.now))) ?? [];
+  for (const page of a.pages) readings.set(page.url, engineReadingOf(totals, rows, page.url, page.search, await client.inspect(a.siteUrl, page.url), lately));
   return readings;
 }
 

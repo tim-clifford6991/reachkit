@@ -3,8 +3,8 @@
 // tiles, the ladder, the verdict and the Monday mail alike.
 //
 // The place is decided once, here, from stored rows: the page's own Google
-// result (the twelve's SERP or its page question's), then the keyword
-// database's own ranked rows, then Search Console. Every reader asks this
+// result (the twelve's SERP or its page question's), then Search Console,
+// then the keyword database's own ranked rows. Every reader asks this
 // file, so a page at #7 on its own result is on the first page everywhere.
 //
 // Pure. Nothing is bought, and a field nothing measured is `null`, never 0.
@@ -33,6 +33,9 @@ export interface SearchRows {
   readonly complete: boolean;
 }
 
+/** Why a page question's Google result was not bought: Search Console already places the page. */
+export const CONSOLE_READ = "search_console";
+
 /** An answer cell as the reading reads it: whether it named the site, and the page addresses it linked. */
 interface LinkCell {
   kind: string;
@@ -40,6 +43,7 @@ interface LinkCell {
   named?: true;
   ownUrls?: readonly string[];
   citedDomains?: readonly string[];
+  because?: string;
 }
 
 /** The parts of a stored report a page's place is read from. Structural, so
@@ -138,6 +142,8 @@ export function searchRowsFor(report: PlaceReport, query: string, opts: { tracke
   const key = normalised(query);
   let serp: readonly PlacedUrl[] | null = null;
   let deep = false;
+  // A result Search Console stood in for never says the page is not there.
+  const byConsole = (report.pageQuestions?.rows ?? []).some((row) => row.cell.because === CONSOLE_READ && normalised(row.question.search) === key);
   for (const row of report.pageQuestions?.rows ?? []) {
     if (serp !== null || row.organic == null || normalised(row.question.search) !== key) continue;
     serp = row.organic;
@@ -148,7 +154,7 @@ export function searchRowsFor(report: PlaceReport, query: string, opts: { tracke
     if (serp === null) return unmeasured<SearchRows>(report.ownRanked.reason, at);
     return measured<SearchRows>({ serp, ranked: [], complete: deep }, at);
   }
-  return measured<SearchRows>({ serp, ranked: rankedRowsFor(report, query), complete: deep || (opts.tracked && rankedComplete(report)) }, at);
+  return measured<SearchRows>({ serp, ranked: rankedRowsFor(report, query), complete: deep || (opts.tracked && !byConsole && rankedComplete(report)) }, at);
 }
 
 /** The page's best row on its own result, with the title Google showed there, else in the ranked rows. */
@@ -239,6 +245,8 @@ export interface EngineReading extends Stated {
   /** The best place over the window on the page's own search only. */
   bestPlace: number | null;
   bestQuery: string | null;
+  /** Google showed the page for its own search in the last `SEARCH_SHOWN_LATELY_D` dates; absent where it did not, or was not asked. */
+  shownLately?: true;
   /** Its searches over the window, most impressions first, at most `EARNING.kept`; absent on a reading stored before. */
   queries?: { query: string; impressions: number; clicks: number; position: number }[];
   /** Set where URL Inspection was not read; the figures still stand. */
@@ -259,13 +267,19 @@ export function googleRead(google: GoogleReading | null | undefined): EngineRead
   return google == null || !("impressions" in google) ? null : google;
 }
 
+/** The reading's place where it is Search Console's and Google showed the page for its search lately; a 28-day place alone is not this week's. */
+export function consolePlace(reading: Pick<PageReading, "place" | "google"> | null | undefined): Place | null {
+  return reading?.place?.source === "gsc" && googleRead(reading.google)?.shownLately === true ? reading.place : null;
+}
+
 /** A page's Google reading from its Search Analytics totals (page only), its rows by query and its URL Inspection. */
 export function engineReadingOf(
   totals: readonly { page: string; date?: string; impressions: number; clicks: number }[],
   rows: readonly { page: string; query: string; impressions: number; clicks: number; position: number }[],
   url: string,
   search: string | null,
-  inspected: Inspection | null
+  inspected: Inspection | null,
+  lately: readonly { page: string; query: string; impressions: number }[] = []
 ): EngineReading {
   const own = rows.filter((row) => addressOf(row.page) === addressOf(url));
   const total = totals.filter((row) => addressOf(row.page) === addressOf(url));
@@ -279,6 +293,7 @@ export function engineReadingOf(
     clicks: total.reduce((sum, row) => sum + row.clicks, 0),
     bestPlace: top === null ? null : Math.round(top.position * 10) / 10,
     bestQuery: top?.query ?? null,
+    ...(lately.some((row) => row.impressions > 0 && normalised(row.query) === key && addressOf(row.page) === addressOf(url)) ? { shownLately: true as const } : {}),
     queries: [...own].sort((x, y) => y.impressions - x.impressions).slice(0, EARNING.kept).map(({ query, impressions, clicks, position }) => ({ query, impressions, clicks, position })),
     days: Object.fromEntries(total.filter((row) => row.date !== undefined && row.date !== "").map((row) => [row.date, row.impressions])),
     ...(inspected === null ? { unread: "inspect_unread" as const } : statedOf({ ...inspected })),
@@ -336,6 +351,7 @@ function engineOf(value: unknown): GoogleReading | null {
     clicks: isNumber(e.clicks) ? e.clicks : 0,
     bestPlace: isNumber(e.bestPlace) ? e.bestPlace : null,
     bestQuery: isText(e.bestQuery) ? e.bestQuery : null,
+    ...(e.shownLately === true ? { shownLately: true as const } : {}),
     ...(Array.isArray(e.queries) ? { queries: e.queries.filter((q) => isText(q?.query) && isNumber(q.impressions) && isNumber(q.clicks) && isNumber(q.position)) } : {}),
     ...statedOf({ ...e }),
   };
@@ -449,8 +465,8 @@ export function assembleReading(a: { before: PageReading | null; report: PlaceRe
     if (own !== null) place = { value: own.value, source: own.source, query: page.search, ...(own.shownAs === undefined ? {} : { shownAs: own.shownAs }) };
   }
   const google = googleRead(page.google);
-  // Search Console's place counts only on the page's own search.
-  if (place === null && google?.bestPlace != null && page.search !== null) {
+  // Search Console's place counts only on the page's own search, and before the keyword database's estimate.
+  if (place?.source !== "serp" && google?.bestPlace != null && page.search !== null) {
     place = { value: Math.round(google.bestPlace), source: "gsc", query: page.search };
   }
 
