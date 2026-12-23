@@ -13,7 +13,7 @@
 import { invalidateHosted } from "@/lib/publish/destinations/hosted/cache";
 import { stripe, type Stripe } from "../stripe/client";
 import { isTransient } from "../stripe/transient";
-import { paidThroughOf } from "./period";
+import { endsAt, paidThroughOf } from "./period";
 import { hasEnded, recordedStatus } from "./status";
 import { billingStore } from "./store";
 
@@ -51,13 +51,13 @@ export async function restartFromCheckout(a: { userId: string; customerId: strin
   });
   if (!written.ok) return "retry";
   // A cancel made since in the portal stays recorded.
-  if (!subscription.cancel_at_period_end && !(await store.stampCancelled(a.userId, null)).ok) return "retry";
+  if (endsAt(subscription) === null && !(await store.stampCancelled(a.userId, null)).ok) return "retry";
   const sites = await store.hostingForAccount(a.userId);
   if (!sites.ok) return "retry";
   for (const site of sites.sites) {
     // Every site, even one a render already un-stamped: a render cannot clear, and the webhook always runs this again.
     invalidateHosted({ siteId: site.id });
-    if (site.hosted_serving_ends_at !== null) await store.clearHostingEnd(site.id);
+    if (site.hosted_serving_ends_at !== null && !(await store.clearHostingEnd(site.id)).ok) return "retry";
   }
   return "applied";
 }

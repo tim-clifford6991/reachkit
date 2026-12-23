@@ -38,7 +38,7 @@ import { stripe, type Stripe } from "../stripe/client";
 import { isTransient, redeliver } from "../stripe/transient";
 import { isOwnerEmail } from "@/lib/account/owner";
 import { ownerOf } from "./hosting-end";
-import { invoicePaidThrough, paidThroughOf } from "./period";
+import { endsAt, invoicePaidThrough, paidThroughOf } from "./period";
 import { accessEndedAt, hasEnded, recordedStatus, renews, testOnLiveAccount } from "./status";
 import { billingStore, type BillingRow } from "./store";
 
@@ -185,7 +185,7 @@ export async function renewFromStripe(userId: string): Promise<boolean> {
  *  the Settings card reads. It is a record and not a gate: a cancelled
  *  account keeps access until `paid_through` passes (REQ-076 c3). */
 async function mirrorCancellation(account: BillingRow, subscription: Stripe.Subscription): Promise<void> {
-  const cancelledNow = subscription.cancel_at_period_end || subscription.status === "canceled";
+  const cancelledNow = endsAt(subscription) !== null || subscription.status === "canceled";
   const cancelledHere = account.cancelled_at !== null;
   if (cancelledNow === cancelledHere) return;
   const stamped = await billingStore().stampCancelled(account.id, cancelledNow ? new Date() : null);
