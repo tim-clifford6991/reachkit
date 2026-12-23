@@ -384,17 +384,19 @@ export async function recheckRivals(a: {
   const stored = { ...site.stored, current: { ...market, ...(weighed !== null ? { demand: weighed.demand } : demand === undefined ? {} : { demand }) } };
   // And by what this pass's own first pages and answers show.
   const seen = seenByDomain(evidence, candidates);
+  // The first conclusion is the pass's own: setup's rivals were the free report's reading, and stand only where the founder edited them.
+  const first = market.rivals.length === 0 && !stored.rivalsOverridden;
   const settled = settleRivals({
     stored,
-    // The first conclusion is the pass's own: setup's rivals were the free report's reading, and stand only where the founder edited them.
-    standing: market.rivals.length > 0 || stored.rivalsOverridden ? site.competitors : [],
+    standing: first ? [] : site.competitors,
     fresh: weighed?.rivals ?? candidates,
     seen,
     scanId: a.report.scanId,
     at: a.at,
   });
   await writeSiteMarket(a.siteId, {
-    stored: { ...settled.next, rivalsCheckedAt: checkedAt },
+    // A first set is no change for the weekly mail to announce.
+    stored: { ...settled.next, ...(first ? { lastChange: stored.lastChange ?? null } : {}), rivalsCheckedAt: checkedAt },
     ...(settled.changed ? { competitors: settled.rivals } : {}),
   });
   const change = settled.next.lastChange;
