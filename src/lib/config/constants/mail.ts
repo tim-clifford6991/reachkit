@@ -34,9 +34,11 @@ export const FIRST_PAGE_CLAIM_STALE_MINUTES = 30 as const;
  *  its promise. */
 export const MAIL_PAGE_LINES = 3 as const;
 
-/** How many times one mail is tried on its own tick before it stops and the owner is told: six hours of quarter-hour
- *  ticks, a day of hourly ones, so a mail outage of an afternoon loses nothing. */
-export const MAIL_MAX_TRIES = 24 as const;
+/** How long a failing mail is tried from its first try before it stops and the owner is told, so two days without mail lose nothing. */
+export const MAIL_TRY_DAYS = 3 as const;
+
+/** A failing mail's tries on every tick before it is tried once an hour: an hour of quarter-hour ticks. */
+export const MAIL_EAGER_TRIES = 4 as const;
 
 /** The digest's hour: the owner reads one mail a day, after the night's work. */
 export const DIGEST_HOUR_UTC = 7;

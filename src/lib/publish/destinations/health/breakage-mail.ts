@@ -11,7 +11,7 @@ import { PAGES_LANDING_PATH } from "@/lib/account/identity/addresses";
 import { DESTINATION_BREAKAGE_MAIL_DELAY_H, MAILED_LINK_REUSE_MIN } from "@/lib/config/constants";
 import { sendEmail } from "@/lib/mail/send";
 import { buildDestinationBroken } from "@/lib/mail/templates/account";
-import { mailStopped, oweMail } from "@/lib/mail/unsent";
+import { mailWaits, oweMail } from "@/lib/mail/unsent";
 import { publishDb } from "../../db";
 import { heldPages } from "../../switch";
 import { addressWaiting, liveDestinations, markBreakageMailSent, type DestinationRecord } from "../store";
@@ -112,7 +112,7 @@ async function tryBreakageMail(siteId: string, now: Date): Promise<BreakageMailO
   if (broken === null) return { sent: false, reason: "not-due" };
   const tried = `${siteId}/${broken.health_changed_at}`;
   try {
-    if (await mailStopped(`broken-destination/${tried}`)) return { sent: false, reason: "stopped" };
+    if ((await mailWaits(`broken-destination/${tried}`)) === "stopped") return { sent: false, reason: "stopped" };
     const due = await occasionFor(broken);
     if (due === null) return { sent: false, reason: "not-due" };
     const href = await pagesLink({ userId: due.userId, to: due.to });

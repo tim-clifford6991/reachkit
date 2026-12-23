@@ -14,7 +14,7 @@ import { sendOnce } from "../once";
 import { sendEmail } from "../send";
 import { buildConnected, buildSetupDone } from "../templates/account/onboarding";
 import type { AccountMail } from "../templates/magic-link";
-import { mailStopped, oweMail } from "../unsent";
+import { mailWaits, oweMail } from "../unsent";
 
 type Stamp = "setup_done_mail_sent_at" | "connected_mail_sent_at";
 
@@ -70,7 +70,7 @@ export async function tryOnboardingMail(mail: keyof typeof STAMPS, siteId: strin
   try {
     const site = await readSite(siteId);
     if (site === null || site[STAMPS[mail]] !== null || site.connected_mail_sent_at !== null) return null;
-    if (await mailStopped(`${mail}/${siteId}`)) return null;
+    if ((await mailWaits(`${mail}/${siteId}`)) === "stopped") return null;
     const build = mail === "setup-done" ? await setupDoneDue(site, now) : await connectedDue(site, now);
     const to = build === null ? null : await emailOf(site.user_id);
     if (build === null || to === null) return null;
@@ -101,7 +101,7 @@ async function setupDoneDue(site: SiteRow, now: Date): Promise<(() => Promise<Ac
 
 /** The address is live and the setup-done mail has gone, or has used its tries. */
 async function connectedDue(site: SiteRow, now: Date): Promise<(() => Promise<AccountMail>) | null> {
-  if (site.setup_done_mail_sent_at === null && !(await mailStopped(`setup-done/${site.id}`))) return null;
+  if (site.setup_done_mail_sent_at === null && (await mailWaits(`setup-done/${site.id}`)) !== "stopped") return null;
   const host = await connectedHost(site);
   return host === null ? null : () => connectedMail(site, host, now);
 }

@@ -22,7 +22,7 @@ import { founderPlaceOf } from "@/lib/account/offer/places";
 import { MAILED_LINK_REUSE_MIN } from "@/lib/config/constants";
 import { sendEmail } from "@/lib/mail/send";
 import { buildChaseWithLink } from "@/lib/mail/templates/account";
-import { mailStopped, noteUnsent } from "@/lib/mail/unsent";
+import { mailWaits, noteUnsent } from "@/lib/mail/unsent";
 import { issueLink } from "../identity/links";
 import { accountStore } from "../store";
 
@@ -48,7 +48,7 @@ export async function chaseSignIn(sessionId: string, now: Date = new Date()): Pr
   if (account.sign_in_chased_at !== null) return { chased: false, because: "already_chased" };
 
   const event = `chase/${account.id}`;
-  if (await mailStopped(event)) return { chased: false, because: "stopped" };
+  if ((await mailWaits(event)) !== null) return { chased: false, because: "stopped" };
 
   const link = await issueLink({ userId: account.id, to: account.email, purpose: "sign_in", reuseMin: MAILED_LINK_REUSE_MIN });
   if (!link.issued) {

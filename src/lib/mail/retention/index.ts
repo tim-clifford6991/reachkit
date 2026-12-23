@@ -7,7 +7,7 @@ import { siteZone } from "@/lib/scan/weekly/week";
 import { formatMailDate } from "../blocks/format";
 import { sendOnce } from "../once";
 import { sendEmail, type SendResult } from "../send";
-import { mailStopped, noteUnsent } from "../unsent";
+import { mailWaits, noteUnsent } from "../unsent";
 import { buildCancellation } from "../templates/cancellation";
 import { buildWinback } from "../templates/win-back";
 import { cancellationDue, winbackDue } from "./rules";
@@ -80,7 +80,7 @@ export async function sendCancellation(userId: string, now: Date = new Date()): 
   // Due again after a later cancellation, so the claim takes a stamp older than this one too.
   const at = account.cancelledAt;
   const event = `${userId}/${at.toISOString()}`;
-  if (await mailStopped(`${kind}/${event}`)) return { sent: false, kind, reason: "stopped" };
+  if ((await mailWaits(`${kind}/${event}`)) !== null) return { sent: false, kind, reason: "stopped" };
   // Hosted pages are never mailed without their offline date: an unread one sends nothing, so the next run sends it.
   const offline = await pagesOfflineOn(userId);
   if (offline === undefined) return withheld(kind, userId, event, "hosting-unread");
@@ -101,7 +101,7 @@ export async function sendWinback(userId: string, now: Date = new Date()): Promi
   const store = retentionStore();
   const account = await store.account(userId);
   if (account === null || !winbackDue({ account, now })) return notDue(kind, userId);
-  if (await mailStopped(`${kind}/${userId}`)) return { sent: false, kind, reason: "stopped" };
+  if ((await mailWaits(`${kind}/${userId}`)) !== null) return { sent: false, kind, reason: "stopped" };
 
   // Besides a resume, the address-wide opt-out stops the win-back: `sendEmail` asks the suppression store for this kind.
   // A page that cannot be read costs the frame, never the mail.

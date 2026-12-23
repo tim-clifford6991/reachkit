@@ -90,6 +90,7 @@ const { dueFirstPageDeliveries, deliverFirstPage } = await import(
 const { advanceSequences } = await import("../../src/lib/mail/leads/sequence");
 const { leadNurture } = await import("../../src/jobs/lead-nurture");
 const { readOptOutToken } = await import("../../src/lib/mail/leads/optout");
+const { setStripe } = await import("@/lib/account/stripe/client");
 const { handleMailWebhook } = await import("../../src/lib/mail/leads/bounce");
 const { convertLead } = await import("../../src/lib/account/provisioning/lead-conversion");
 const { POST } = await import("../../src/app/api/lead/route");
@@ -172,6 +173,8 @@ let leads: MemoryState;
 let accounts: MemoryAccounts;
 
 beforeEach(() => {
+  // No checkout was opened: a Stripe this suite cannot reach would fail the run.
+  setStripe({ checkout: { sessions: { list: async () => ({ data: [], has_more: false }) } } } as never);
   db.reset();
   inbox.length = 0;
   vendorId = 0;
@@ -206,6 +209,7 @@ beforeEach(() => {
 
 afterEach(() => {
   setLeadStore(null);
+  setStripe(null);
   setAccountStore(null);
   registerDraftWriter(null);
   registerOfferReader(null);

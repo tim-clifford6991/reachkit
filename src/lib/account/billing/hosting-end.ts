@@ -49,27 +49,25 @@ export async function hostingEndNoticesDue(now: Date): Promise<readonly HostingN
 
   // Occasion one: access has ended and its notice has not gone.
   const ended = await store.sitesPastPaidThrough(now);
-  if (ended.ok) {
-    for (const site of ended.sites) {
-      if (!hostingCanEnd(site)) continue;
-      // No notice while Stripe retries: once it is paid, nothing would clear the countdown.
-      if (site.owner_plan_status === "past_due") continue;
-      if (accessEndedAt(ownerOf(site), now) === null) continue;
-      if (site.hosting_end_notice_at !== null) continue;
-      due.push({ siteId: site.id, which: "access_ended" });
-    }
+  if (!ended.ok) throw new Error("sites unreadable: access ended");
+  for (const site of ended.sites) {
+    if (!hostingCanEnd(site)) continue;
+    // No notice while Stripe retries: once it is paid, nothing would clear the countdown.
+    if (site.owner_plan_status === "past_due") continue;
+    if (accessEndedAt(ownerOf(site), now) === null) continue;
+    if (site.hosting_end_notice_at !== null) continue;
+    due.push({ siteId: site.id, which: "access_ended" });
   }
 
   // Occasion two: the reminder, `HOSTING_END_REMINDER_DAYS` before the day
   // serving stops. Asked of the window rather than of the paid-through
   // date, because the window is what the customer was told.
   const approaching = await store.sitesServingEndingBy(addDays(now, HOSTING_END_REMINDER_DAYS));
-  if (approaching.ok) {
-    for (const site of approaching.sites) {
-      if (!hostingCanEnd(site)) continue;
-      if (site.hosting_end_reminder_at !== null) continue;
-      due.push({ siteId: site.id, which: "seven_days" });
-    }
+  if (!approaching.ok) throw new Error("sites unreadable: serving ends");
+  for (const site of approaching.sites) {
+    if (!hostingCanEnd(site)) continue;
+    if (site.hosting_end_reminder_at !== null) continue;
+    due.push({ siteId: site.id, which: "seven_days" });
   }
 
   return due;

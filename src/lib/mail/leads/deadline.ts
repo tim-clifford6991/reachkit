@@ -88,7 +88,7 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
 
   const store = leadStore();
   const read = await store.deadlineAudience();
-  if (!read.ok) return 0;
+  if (!read.ok) throw new Error("leads unreadable: deadline");
   if (closed !== null && !read.leads.some((lead) => lead.deadline_mails[closed] !== undefined)) log({ mail: closed, outcome: "dropped", reason: "window passed" });
   if (due === null) return 0;
 

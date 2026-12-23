@@ -24,8 +24,10 @@ const toldAt = (lead: Pick<LeadRow, "deadline_mails">): number =>
 export async function sendCheckoutMails(now: Date): Promise<number> {
   const latest = hoursAfter(now, -CHECKOUT_MAIL_AFTER_H).getTime();
   // Older than a day of tries is too late to answer.
+  const opened = await openedCheckouts(now);
+  if (opened === null) throw new Error("checkouts unreadable");
   const due = new Map<string, number>();
-  for (const [scanId, openings] of (await openedCheckouts(now)) ?? []) {
+  for (const [scanId, openings] of opened) {
     const opening = Math.max(...openings.filter((opened) => opened <= latest && opened > latest - DAY_MS));
     if (Number.isFinite(opening)) due.set(scanId, opening);
   }
@@ -33,7 +35,7 @@ export async function sendCheckoutMails(now: Date): Promise<number> {
 
   const store = leadStore();
   const read = await store.leadsOfScans([...due.keys()]);
-  if (!read.ok) return 0;
+  if (!read.ok) throw new Error("leads unreadable: checkout");
 
   let sent = 0;
   for (const lead of read.leads) {

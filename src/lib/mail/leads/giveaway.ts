@@ -65,7 +65,7 @@ export function nextAttemptAt(lead: LeadRow): Date | null {
 /** Every lead owed one of the two things and ready for its next attempt. */
 export async function dueFirstPageDeliveries(now: Date): Promise<readonly string[]> {
   const read = await leadStore().leadsInFirstPageState(["pending", "written"]);
-  if (!read.ok) return [];
+  if (!read.ok) throw new Error("leads unreadable: first pages");
   return read.leads
     .filter((lead) => {
       const due = nextAttemptAt(lead);

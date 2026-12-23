@@ -14,7 +14,7 @@
 // and `sendEmail` consults no suppression store for it.
 import { sendEmail } from "@/lib/mail/send";
 import { formatMailDate } from "@/lib/mail/blocks/format";
-import { mailStopped, noteUnsent } from "@/lib/mail/unsent";
+import { mailWaits, noteUnsent } from "@/lib/mail/unsent";
 import { buildHostingEnd } from "@/lib/mail/templates/account";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { renewFromStripe } from "./events";
@@ -56,7 +56,7 @@ export async function sendHostingEndNotice(siteId: string): Promise<HostingNotic
   const stopsOn = hostedServingEndsAt(site);
   // The day in the key gives a later lapse its own tries. A stopped first notice stores no day, so the pages stay up.
   const tried = `hosting-${which}/${siteId}/${stopsOn.toISOString().slice(0, 10)}`;
-  if (await mailStopped(tried)) return { sent: false, because: "stopped" };
+  if ((await mailWaits(tried)) !== null) return { sent: false, because: "stopped" };
 
   const mail = buildHostingEnd({
     occasion: which,

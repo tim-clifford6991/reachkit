@@ -182,7 +182,18 @@ const LEAD_COLUMNS =
 
 /** A report exists to buy from (`src/lib/account/checkout/origin.ts`). */
 const FINISHED_SCANS = ["done", "degraded"] as const;
-const AUDIENCE_PAGE = 1000;
+const PAGE_ROWS = 1000;
+
+/** PostgREST answers at most 1,000 rows a request, so a read pages, in id order, until a short page; `null` where one failed. */
+async function everyPage<T>(page: (from: number, to: number) => PromiseLike<QueryResult<T>>): Promise<T[] | null> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += PAGE_ROWS) {
+    const { data, error } = await page(from, from + PAGE_ROWS - 1);
+    if (error) return null;
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < PAGE_ROWS) return rows;
+  }
+}
 
 /** Postgres' unique-violation class: criterion 13's index, reported as an outcome, not a failure. */
 const UNIQUE_VIOLATION = "23505";
@@ -261,21 +272,16 @@ export function supabaseLeadStore(): LeadStore {
     async leadsInSequenceState(states) {
       const named = states.filter((state): state is SequenceState => state !== null);
       const wantsNull = states.some((state) => state === null);
-      const query = untyped().from<LeadRow>("leads").select(LEAD_COLUMNS);
-      const { data, error } = await (wantsNull && named.length === 0
-        ? query.is("sequence_state", null)
-        : query.in("sequence_state", named));
-      if (error) return { ok: false };
-      return { ok: true, leads: data ?? [] };
+      const leads = await everyPage((from, to) => {
+        const query = untyped().from<LeadRow>("leads").select(LEAD_COLUMNS);
+        return (wantsNull && named.length === 0 ? query.is("sequence_state", null) : query.in("sequence_state", named)).order("id", { ascending: true }).range(from, to);
+      });
+      return leads === null ? { ok: false } : { ok: true, leads };
     },
 
     async leadsInFirstPageState(states) {
-      const { data, error } = await untyped()
-        .from<LeadRow>("leads")
-        .select(LEAD_COLUMNS)
-        .in("first_page_state", states);
-      if (error) return { ok: false };
-      return { ok: true, leads: data ?? [] };
+      const leads = await everyPage((from, to) => untyped().from<LeadRow>("leads").select(LEAD_COLUMNS).in("first_page_state", states).order("id", { ascending: true }).range(from, to));
+      return leads === null ? { ok: false } : { ok: true, leads };
     },
 
     async leadsOfScans(scanIds) {
@@ -294,19 +300,15 @@ export function supabaseLeadStore(): LeadStore {
 
     async deadlineAudience() {
       // Narrow on purpose: no page body, and the scan's status and age through its foreign key, never its report.
-      const rows: (Omit<DeadlineLead, "scanned_at"> & { scans: { created_at: string } })[] = [];
-      // PostgREST answers at most 1,000 rows a request, so the read pages until a short page.
-      for (let from = 0; ; from += AUDIENCE_PAGE) {
-        const page = await untyped()
-          .from<(typeof rows)[number]>("leads")
+      const rows = await everyPage((from, to) =>
+        untyped()
+          .from<Omit<DeadlineLead, "scanned_at"> & { scans: { created_at: string } }>("leads")
           .select("id, email, domain, converted_at, sequence_state, sequence_started_at, touch_count, deadline_mails, scans!inner(created_at)")
           .in("scans.status", FINISHED_SCANS)
           .order("id", { ascending: true })
-          .range(from, from + AUDIENCE_PAGE - 1);
-        if (page.error) return { ok: false };
-        rows.push(...(page.data ?? []));
-        if ((page.data ?? []).length < AUDIENCE_PAGE) break;
-      }
+          .range(from, to)
+      );
+      if (rows === null) return { ok: false };
       const sites = await untyped().from<{ domain: string }>("sites").select("domain").eq("is_test", true);
       if (sites.error) return { ok: false };
       return {
