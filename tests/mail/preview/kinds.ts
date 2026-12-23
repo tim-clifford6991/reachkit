@@ -250,7 +250,7 @@ export async function composePreview(kind: PreviewKind): Promise<PreviewMail> {
 }
 
 /** A lead whose report holds every reason: a written page, a competitor AI links more, and six missing searches. */
-export const NOTE_FACTS = {
+const NOTE_FACTS = {
   page: { leadId: "00000000-0000-4000-8000-000000000000", title: "How to Choose Onboarding Software", markdown: "# How to Choose Onboarding Software\n\nThe complete page, as written.\n\n## What to look for\n\nOne part.", search: "best onboarding tools", volume: 2400 },
   rival: { domain: "rival.example", links: 5, mentions: 1, of: 9 },
   missing: ["best onboarding tools", "employee onboarding checklist", "onboarding software pricing", "remote onboarding ideas", "hr onboarding app", "onboarding email template"].map((search, i) => ({ search, volume: i === 3 ? null : 2400 - i * 300, written: i === 0 })),
@@ -261,6 +261,13 @@ export async function composeNurture(touch: 1 | 2 | 3, facts: NoteFacts = NOTE_F
   const composeMail = await composer();
   const { buildNurture } = await import("../../../src/lib/mail/templates/nurture");
   return composeMail({ kind: "nurture", ...buildNurture({ email: "you@example.com", domain: "example.com", touch, at, facts })! });
+}
+
+/** The mail an unpaid checkout gets, for a lead whose free page was written. */
+export async function composeCheckout(): Promise<PreviewMail> {
+  const composeMail = await composer();
+  const { buildCheckout } = await import("../../../src/lib/mail/templates/nurture/checkout");
+  return composeMail({ kind: "nurture", ...buildCheckout({ email: "you@example.com", domain: "example.com", at: SELLING_AT, search: NOTE_FACTS.page.search }) });
 }
 
 /** What last week did, by search, at its live address. */

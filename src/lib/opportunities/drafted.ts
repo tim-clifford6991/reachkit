@@ -11,6 +11,7 @@
 // tens, the cluster key or an absorbed search, is dismissed into it, so a week never drafts one question twice.
 import { TOPIC_REST_DAYS } from "@/lib/config/constants";
 import { DAY_MS, nextDueAfter } from "@/lib/scan/weekly/week";
+import { hostOf } from "@/lib/host";
 import { canonicalUrl } from "@/lib/measure/page-reading";
 import { isWritingStop } from "@/lib/publish/record/needs-you";
 import { nearRepeatsOf, queryKey, sameTopic } from "./cluster";
@@ -121,8 +122,7 @@ export function newestStop(o: Opportunity, drafts: readonly DraftOnTopic[]): Dra
  *  rivals that cannot be read today, has changed. Pure. */
 export function readsAsBefore(was: StoppedInputs, topTens: ReadonlyMap<string, readonly string[]>, inForce: readonly string[] | null): boolean {
   if (inForce === null || was.topResults.length + was.rivals.length === 0) return false;
-  const host = (url: string) => canonicalUrl(url).split("/")[0];
-  const today = new Set(was.searches.flatMap((search) => topTens.get(queryKey(search)) ?? []).map(host));
+  const today = new Set(was.searches.flatMap((search) => topTens.get(queryKey(search)) ?? []).map(hostOf));
   const rivals = new Set(inForce.map((rival) => rival.toLowerCase()));
-  return was.topResults.every((url) => today.has(host(url))) && was.rivals.every((rival) => rivals.has(rival));
+  return was.topResults.every((url) => today.has(hostOf(url))) && was.rivals.every((rival) => rivals.has(rival));
 }

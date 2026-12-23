@@ -27,15 +27,6 @@ const MISSING_BODY = "mail.note.missing.body" satisfies CopyKey;
 const MISSING_AFTER = "mail.note.missing.after" satisfies CopyKey;
 const MORE = "first-page.note.more" satisfies CopyKey;
 const MORE_ONE = "first-page.note.more.one" satisfies CopyKey;
-const CHECKOUT_TITLE = "mail.nurture.reason.checkout.title" satisfies CopyKey;
-const CHECKOUT_LINE = "mail.nurture.reason.checkout.line" satisfies CopyKey;
-const CHECKOUT_PAGE = "mail.nurture.reason.checkout.page" satisfies CopyKey;
-const CHECKOUT_REPLY = "mail.nurture.reason.checkout.reply" satisfies CopyKey;
-const CHECKOUT_SUBJECT = "mail.nurture.subject.checkout" satisfies CopyKey;
-const CHECKOUT_SUBJECT_LAST = "mail.nurture.subject.checkout.last" satisfies CopyKey;
-const CHECKOUT_PREHEADER = "mail.nurture.preheader.checkout" satisfies CopyKey;
-const CHECKOUT_PREHEADER_LAST = "mail.nurture.preheader.checkout.last" satisfies CopyKey;
-const FOUNDER_CHECKOUT = "mail.founder.checkout" satisfies CopyKey;
 const FOUNDER = "mail.founder.nurture3" satisfies CopyKey;
 /** The rows a note lists before it counts the rest. */
 const ROWS = 4;
@@ -45,8 +36,6 @@ export type NurtureTouch = 1 | 2 | 3;
 
 /** What a note may say from the lead's own report and page at send; each part `null` or empty where it was not read. */
 export interface NoteFacts {
-  /** The touches, up to this one, that led with a Checkout from this report opened and not paid; each in place of its own reason. */
-  readonly checkout?: readonly NurtureTouch[];
   /** The free page this lead was mailed and the search it answers, with its monthly volume where measured. */
   readonly page: (NotePage & { readonly search: string; readonly volume: number | null }) | null;
   /** The competitor Google's AI answers link most, and the answers that mention the site, of those answered. */
@@ -133,8 +122,7 @@ const TOUCHES: readonly NurtureTouch[] = [1, 2, 3];
 
 /** The touch's reason whose data was read and that no earlier touch gave, or `null` where it has nothing to say. */
 function reasonOf(touch: NurtureTouch, facts: NoteFacts, vars: CopyVars, at: Date): { reason: Reason; blocks: MailBlock[] } | null {
-  // A touch that led with a checkout showed none of its own, so a later one may still give it.
-  const said = TOUCHES.filter((earlier) => earlier < touch && !(facts.checkout ?? []).includes(earlier)).map((earlier) => reasonOf(earlier, facts, vars, at)?.reason);
+  const said = TOUCHES.filter((earlier) => earlier < touch).map((earlier) => reasonOf(earlier, facts, vars, at)?.reason);
   for (const reason of TRIED[touch]) {
     const blocks = said.includes(reason) ? null : REASONS[reason](facts, vars, at);
     if (blocks !== null) return { reason, blocks };
@@ -154,29 +142,19 @@ export function buildNurture(a: {
   const at = a.at ?? new Date();
   const index = a.touch - 1;
   const vars = noteVars(a.domain, at, WEEK_PLAN.days);
-  const checkout: MailBlock[] = [
-    { block: "heading", level: 1, text: CHECKOUT_TITLE, vars },
-    { block: "paragraph", text: CHECKOUT_LINE, vars },
-    ...(a.facts.page === null ? [] : [{ block: "paragraph", text: CHECKOUT_PAGE, vars: { ...vars, search: a.facts.page.search } } as const]),
-  ];
-  const leads = (a.facts.checkout ?? []).includes(a.touch);
-  const reason = leads ? { blocks: checkout } : reasonOf(a.touch, a.facts, vars, at);
+  const reason = reasonOf(a.touch, a.facts, vars, at);
   if (reason === null) return null;
-  // The inbox lines state the news the body leads with.
-  const subject = !leads ? (SUBJECTS[index] as CopyKey) : a.touch === 3 ? CHECKOUT_SUBJECT_LAST : CHECKOUT_SUBJECT;
   return {
-    subject,
-    ...(leads ? { subjectVars: { domain: a.domain } } : {}),
-    preheader: !leads ? preheaderOf(a.touch, at) : a.touch === 3 ? CHECKOUT_PREHEADER_LAST : CHECKOUT_PREHEADER,
+    subject: SUBJECTS[index] as CopyKey,
+    preheader: preheaderOf(a.touch, at),
     preheaderVars: vars,
     reason: REASON,
     blocks: [
       ...reason.blocks,
-      // The checkout subject already says it is the last note.
-      ...(a.touch === 3 && !leads ? [{ block: "paragraph", text: LAST } as const] : []),
+      ...(a.touch === 3 ? [{ block: "paragraph", text: LAST } as const] : []),
       ...sellingBlocks(a.domain, at),
-      // Only the last note is from the founder; an earlier one is from ReachKit, so its reply line says "we".
-      ...(a.touch === 3 ? [{ block: "founder", text: leads ? FOUNDER_CHECKOUT : FOUNDER } as const] : leads ? [{ block: "paragraph", text: CHECKOUT_REPLY } as const] : []),
+      // Only the last note is from the founder.
+      ...(a.touch === 3 ? [{ block: "founder", text: FOUNDER } as const] : []),
     ],
     optOut: optOutControlFor(a.email),
   };

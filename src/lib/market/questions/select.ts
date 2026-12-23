@@ -25,6 +25,7 @@
 import { SHAPES, languagePack } from "@/lib/locale/language";
 import type { Language, Place } from "@/lib/locale/locales";
 import { BATTERY, SELECTION, WINNABILITY } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
 import { difficultyCeiling, difficultyFootprint, qualifyingDemand, type Proof } from "@/lib/opportunities/winnability/bars";
 import { namesPlace, saysNearMe, withoutPlace } from "@/lib/locale/place";
 import { BUSINESS_KINDS, type BusinessKind } from "@/lib/market/kinds";
@@ -335,7 +336,7 @@ function supportSet(p: Profile, category?: string, rivals: readonly string[] = [
  *  with its hyphens closed up — `user-pilot.com` → `userpilot`. Never the
  *  label's parts, which would let "user" support any search. */
 export function brandOf(domain: string): string {
-  const label = domain.toLowerCase().replace(/^www\./, "").split(".")[0] ?? "";
+  const label = hostOf(domain).split(".")[0] ?? "";
   return label.replace(/[^a-z0-9]/g, "");
 }
 

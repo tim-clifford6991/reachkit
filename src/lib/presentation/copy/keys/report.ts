@@ -367,8 +367,8 @@ export const REPORT_COPY = Object.freeze({
   "free-page.jump": "Get It Free",
   "free-page.email.label": "Your email",
   "free-page.email.placeholder": "you@yourdomain.example",
-  // True to the nurture sequence: at most NURTURE_MAX_TOUCHES follow-ups, each with a one-click opt-out.
-  "free-page.consent": "We email this report and this page, then up to {touches} short notes. Unsubscribe in one click.",
+  // True to the nurture sequence and the checkout mail outside its three notes: each has a one-click opt-out.
+  "free-page.consent": "We email this report and this page, then a few short notes. Unsubscribe in one click.",
   "free-page.submit": "Email Me My Page",
   "free-page.absent": "This scan found no page to write for free. Once you start, we research your market in depth and plan your first week.",
 

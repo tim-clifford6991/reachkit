@@ -11,6 +11,7 @@ import type { PublishedPage, PublishedRead } from "@/lib/measure/published";
 import type { AnswerEngine } from "@/lib/opportunities/types";
 import type { CitationEntry, PageCitations } from "@/lib/generate/citations";
 import { whenSaid } from "@/lib/generate/rules/prose";
+import { hostOf } from "@/lib/host";
 import { mondayOf } from "@/lib/scan/weekly/week";
 import { formatCount, formatDate, formatDateTime, formatShortDay, formatTime } from "../_shell/format";
 import { writtenLine } from "../_shell/written";
@@ -141,14 +142,6 @@ export interface WeekScreen {
 /** "Mon 23 Nov" for a site-local day. */
 function shortDay(day: DayKey): string {
   return formatShortDay(new Date(`${day}T12:00:00.000Z`), "UTC");
-}
-
-function hostOf(url: string): string | null {
-  try {
-    return new URL(url).host;
-  } catch {
-    return null;
-  }
 }
 
 function weekdayLong(day: DayKey): string {
@@ -289,7 +282,7 @@ function entryOf(entry: CitationEntry, timeZone: string): SourceEntryModel {
     kind: entry.kind,
     name: n === null ? null : copy(entry.kind === "site" ? "calendar.sources.mark.site" : "calendar.sources.mark.public", { n }),
     // A market fact saved before the pack kept no title: its host names it.
-    kindLine: entry.kind === "site" ? copy("calendar.sources.kind.site") : copy("calendar.sources.kind.public", { title: entry.title ?? hostOf(entry.url) ?? entry.url }),
+    kindLine: entry.kind === "site" ? copy("calendar.sources.kind.site") : copy("calendar.sources.kind.public", { title: entry.title ?? (hostOf(entry.url) || entry.url) }),
     url: entry.url,
     passages: entry.passages,
     many: entry.many > 1 ? copy("calendar.sources.many", { k: formatCount(entry.many) }) : null,
@@ -467,7 +460,7 @@ function cardOf(
       kind: "page",
       draftId: page.draftId ?? "",
       date,
-      host: page.liveUrl === null ? null : hostOf(page.liveUrl),
+      host: page.liveUrl === null ? null : hostOf(page.liveUrl) || null,
       title: page.title,
       ...(page.titleLabel === undefined ? {} : { titleLabel: page.titleLabel }),
       why: page.whyLine,
