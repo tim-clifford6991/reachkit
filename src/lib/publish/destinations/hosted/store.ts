@@ -422,12 +422,15 @@ export async function movedSlugsForSite(siteId: string): Promise<ReadonlyMap<str
  *  no address, and delivery fails with a reason rather than composing one. A failed read throws, which `publish()` retries: the
  *  customer's connection is not what failed. */
 export async function siteForDraft(draftId: string): Promise<Pick<HostedSite, "siteId" | "host"> | null> {
-  const { data, error } = await publishDb().from<{ site_id: string }>("drafts").select("site_id").eq("id", draftId).single();
-  if (error !== null || data === null) return null;
-  const destinations = await readLiveDestinations(data.site_id);
+  // `.limit(1)`, as `.single()` reports a missing row as an error too.
+  const { data, error } = await publishDb().from<{ site_id: string }>("drafts").select("site_id").eq("id", draftId).limit(1);
+  if (error !== null || data === null) throw new Error(`siteForDraft(${draftId}): ${error?.message ?? "no answer"}`);
+  const draft = data[0];
+  if (draft === undefined) return null;
+  const destinations = await readLiveDestinations(draft.site_id);
   if (destinations.error !== null) throw new Error(`siteForDraft(${draftId}): ${destinations.error.message}`);
   const host = hostedHostIn(destinations.data);
-  return host === null ? null : { siteId: data.site_id, host: host.hostname };
+  return host === null ? null : { siteId: draft.site_id, host: host.hostname };
 }
 
 /** The host and live slugs a hosted destination could update; `null` where the site has no destination. A failed read, or
