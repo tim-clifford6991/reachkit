@@ -135,22 +135,33 @@ interface PublicationRow {
   } | null;
 }
 
+/** PostgREST answers at most this many rows a request, and drops the rest without an error. */
+const PAGE = 1000;
+
 /** The site's live pages that ReachKit wrote, each at its current version. */
 export async function ownLivePages(siteId: string): Promise<OwnLivePage[]> {
-  const live = await untyped()
-    .from<PublicationRow>("publications")
-    .select(`live_url, published_at, destination, search_reading, drafts(title, body_md, meta, transitions, opportunities(${COLUMNS}))`)
-    .eq("site_id", siteId)
-    .not("published_at", "is", null)
-    .not("live_url", "is", null)
-    .is("unpublished_at", null)
-    .order("published_at", { ascending: true });
-  if (live.error) throw new Error(`refresh: reading publications for ${siteId}: ${live.error.message}`);
+  const live: PublicationRow[] = [];
+  for (let from = 0, more = true; more; from += PAGE) {
+    const { data, error } = await untyped()
+      .from<PublicationRow>("publications")
+      .select(`live_url, published_at, destination, search_reading, drafts(title, body_md, meta, transitions, opportunities(${COLUMNS}))`)
+      .eq("site_id", siteId)
+      .not("published_at", "is", null)
+      .not("live_url", "is", null)
+      .is("unpublished_at", null)
+      .order("published_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(`refresh: reading publications for ${siteId}: ${error.message}`);
+    live.push(...(data ?? []));
+    more = data?.length === PAGE;
+  }
 
   const holdAt = await holdsOf(siteId);
   const pages = new Map<string, OwnLivePage>();
   const ours = new Set<string>();
-  for (const publication of live.data ?? []) {
+  // Oldest first, so an address ends on its newest version.
+  for (const publication of live.reverse()) {
     const opportunity = publication.drafts?.opportunities ?? null;
     if (publication.live_url === null || publication.published_at === null || opportunity === null) continue;
     if (typeof opportunity.family !== "string" || typeof opportunity.id !== "string") continue;
