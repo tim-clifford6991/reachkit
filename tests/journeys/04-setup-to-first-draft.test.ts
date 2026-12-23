@@ -3,54 +3,23 @@
 // Journey: the three setup decisions → the deep pass → the release latch →
 // `/app` with the first page already on the calendar (JN-002 steps 3–9).
 //
-// End to end, at the seams and no further in. Everything the product owns
-// is real: the setup screen's three cards, `POST /api/setup`, the closed
-// submission shape, `completeSetup`, the live setup store's three writes,
-// `applySetupChoice`'s one transaction, the first pass's keyed event, the whole
-// deep pass (`runScan` at `tier: 'deep'` — the same six stages, the paid
-// battery, rival sizing, the real cost seam and its ledger), §7's
-// derivation over what that pass measured, the release latch, the waiting
-// screen's release rule and the calendar's own read. Four things outside
-// the process are doubled, each at the last line of our own code:
+// End to end, at the seams: everything the product owns is real, from the setup screen and `POST /api/setup` through
+// the whole deep pass and its ledger to the release latch and the calendar's read. Four things are doubled at the last
+// line of our own code: the customer's server (`safeFetch` / `readRobots`), DataForSEO (the transport's global `fetch`),
+// Anthropic (the SDK client `llm()` constructs) and Postgres (a PostgREST-shaped double and §7's `OpportunityStore`).
 //
-//   · the customer's own server → `safeFetch` / `readRobots`
-//   · DataForSEO                → the global `fetch` the vendor transport
-//                                 issues
-//   · Anthropic                 → the SDK client `llm()` constructs
-//   · Postgres                  → a PostgREST-shaped double, plus §7's own
-//                                 declared `OpportunityStore`
+// **"Mocked at the vendors" is the transport, not the vendor functions**, which ledger through the `CostContext`:
+// the double is the `fetch` the transport issues, as in journey 01, so every cent below is one the product would write.
 //
-// Five of those need a word.
-//
-// **"Mocked at the vendors" is the transport, not the vendor functions.**
-// `serpOrganic`, `llmScraper`, `aiMode` and `competitorsDomain` each take
-// the `CostContext` and ledger through it, so standing in for them would
-// take the cost seam out of the journey — and the promise this journey has
-// to keep is §6.1's `CAP_DEEP`. So the double sits one layer further out,
-// on the `fetch` the transport issues, exactly as journey 01's does. Every
-// cent below is a cent the product would have written to `fetches`.
-//
-// **The standard queue's poll interval is collapsed.** `llm_scraper` has
-// no live surface, so each of the twelve is a `task_post` and then a
-// `task_get` polled every `VENDOR.stdQueuePollIntervalS` seconds. The
-// journey stubs `setTimeout` to fire immediately: it is about the path,
-// not about waiting two minutes for a fixture to answer.
+// **The standard queue's poll interval is collapsed**: `setTimeout` fires at once, since the path, not the wait, is the point.
 //
 // **The founder signs in, and the submit is theirs.** A real session cookie from identity's own `sessionCookie()`,
 // verified by `currentSession()` against the `users` row below; the provider is mocked only to the live store over this fake db.
 //
-// **The copy registry is a fixture**, for the same reason as journeys 02
-// and 03: `copy()` refuses an owner-owed key, and the screens on this path
-// speak several. `COPY` itself is left real, so `writtenLine`'s
-// owner-owed branch behaves exactly as it does in production.
+// **The copy registry is a fixture**, as in journeys 02 and 03: `copy()` refuses an owner-owed key; `COPY` itself is real.
 //
-// **The cost ledger is the point of the middle of this journey.** A deep
-// pass spends real money — a live SERP and both battery engines for every
-// question the market yielded, the market itself, the rival sizing and
-// Haiku's typing — and §6.1 caps it at `CAPS.DEEP_C`. The journey adds up
-// the `fetches` rows the pass wrote and asserts the ceiling, the sources,
-// and the two things the free path's never-list forbids and this pass
-// buys: per-rival ranked reads, and the paid battery.
+// **The cost ledger is the point of the middle of this journey**: the `fetches` rows the deep pass wrote are summed
+// against `CAPS.DEEP_C`, with the sources and the two things the free path never buys (per-rival ranked reads, the paid battery).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
