@@ -91,7 +91,8 @@ function Also(p: { row: AiQuestionRow }): React.JSX.Element {
 
 const markOf = (row: AiQuestionRow, engine: AnswerEngine): AiMark => row.marks[engine] ?? "unchecked";
 
-export function AiQuestionsCard(p: { model: AiQuestions; all: boolean; due: Date; timeZone: string }): React.JSX.Element {
+/** `fresh`: the pages live since the newest pass, which the next one asks about. */
+export function AiQuestionsCard(p: { model: AiQuestions; all: boolean; due: Date; fresh: ReadonlySet<string>; timeZone: string }): React.JSX.Element {
   const { model, all, timeZone } = p;
   const due = formatShortDay(p.due, timeZone);
   return (
@@ -114,7 +115,7 @@ export function AiQuestionsCard(p: { model: AiQuestions; all: boolean; due: Date
               <tr key={row.page.id} className={rowClass(i, all, true)} data-testid="ai-question">
                 <td>
                   <Question row={row} timeZone={timeZone} />
-                  {row.lastAsked === null ? <Unasked read isNew={row.isNew} due={due} /> : null}
+                  {row.lastAsked === null ? <Unasked read isNew={p.fresh.has(row.page.id)} due={due} /> : null}
                 </td>
                 {model.engines.map((engine) => (
                   <td key={engine}>
@@ -137,7 +138,7 @@ export function AiQuestionsCard(p: { model: AiQuestions; all: boolean; due: Date
           <li key={row.page.id} className={`list-row min-w-0 ${rowClass(i, all)}`} data-testid="ai-question-card">
             <div className="flex min-w-0 flex-col gap-2">
               <Question row={row} timeZone={timeZone} />
-              {row.lastAsked === null ? <Unasked read isNew={row.isNew} due={due} /> : null}
+              {row.lastAsked === null ? <Unasked read isNew={p.fresh.has(row.page.id)} due={due} /> : null}
               <ul className="flex min-w-0 flex-col gap-1 text-sm empty:hidden">
                 {(row.lastAsked === null ? [] : model.engines).map((engine) => (
                   <li key={engine} className="flex min-w-0 flex-wrap items-center gap-x-1">
@@ -152,7 +153,7 @@ export function AiQuestionsCard(p: { model: AiQuestions; all: boolean; due: Date
               </span>
               <span className="flex min-w-0 flex-col text-sm">
                 <span className={INK}>{copy("overview.ai.col.also")}</span>
-                <Also rivals={row.rivals} />
+                <Also row={row} />
               </span>
             </div>
           </li>

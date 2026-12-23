@@ -27,6 +27,7 @@ export default async function AiAnswersTabPage(p: { searchParams: Promise<Record
   // Unread rows are an error, never the first-check line.
   if (tiles === null) throw new Error("ai-answers: tiles unreadable");
   const model = tiles.questions;
+  const fresh = new Set(tiles.google.rows.filter((row) => row.isNew).map((row) => row.id));
   const shown = model !== null && model.rows.length > 0 ? model : null;
 
   return (
@@ -44,7 +45,7 @@ export default async function AiAnswersTabPage(p: { searchParams: Promise<Record
           )
         }
       />
-      {shown === null ? <AiNone due={nextDueOn} timeZone={timeZone} /> : <AiQuestionsCard model={shown} all={all} due={nextDueOn} timeZone={timeZone} />}
+      {shown === null ? <AiNone due={nextDueOn} timeZone={timeZone} /> : <AiQuestionsCard model={shown} all={all} due={nextDueOn} fresh={fresh} timeZone={timeZone} />}
     </div>
   );
 }
