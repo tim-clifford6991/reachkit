@@ -5,16 +5,17 @@
 // targets. (`no_new_question_heading` retired with the outline, D41.) A draft can only state what those carry, so
 // each rule fails a page that reaches past them:
 //
-//   traceable_numerals       a numeral no fact and no target search carries;
+//   traceable_numerals       a figure no fact, no target search and no page it links carries;
 //   first_block_answers      an opening that does not answer: a short-answer
 //                            box outside 40–60 words, or — on a page with no
 //                            box — an opening block that is not a paragraph
 //                            inside the older bound, or that asks.
 //
 // Deterministic, no I/O.
-import { ANSWER_FIRST_BLOCK_CHARS, PAGE_BLOCKS, REGISTER_FLOOR } from "@/lib/config/constants";
+import { ANSWER_FIRST_BLOCK_CHARS, PAGE_BLOCKS } from "@/lib/config/constants";
+import { urlKey } from "../links/select";
 import { answerBoxOf } from "./blocks";
-import { measurementsIn, numeralsOf, ownMeasurementIn } from "./figures";
+import { figuresOf, isStatedFigure, measurementsIn, ownMeasurementIn } from "./figures";
 import { blocksOf, sentencesOf } from "./text";
 import type { RuleFailure } from "./types";
 
@@ -33,6 +34,11 @@ export interface BriefRuleInputs {
    *  2026-10-17, issue 1490): no measurement they state may appear on it,
    *  linked or not. Absent, nothing is withheld. */
   reportPassages?: readonly string[];
+  /** The page's language, which its figures are read in. Absent, English. */
+  language?: string;
+  /** The pages a figure beside a link may be read from, each with its text: the customer's own and the market facts'.
+   *  Absent, any link sources a figure — a re-check that holds no page's text. */
+  sources?: readonly { url: string; text: string }[];
 }
 
 /** One market fact as the rules read it. `product` is the rival whose own
@@ -60,22 +66,26 @@ export function poolPassages(brief: BriefRuleInputs): string[] {
 }
 
 /** A year is not a number for the figure rules (SPEC §7, 2026-09-29). */
-export function isYear(normalised: string): boolean {
-  return /^(?:19|20)\d{2}$/.test(normalised);
+function isYear(raw: string): boolean {
+  return /^(?:19|20)\d{2}$/.test(raw);
 }
 
-/** Every numeral a fact of either pool or a target search states, normalised. */
+/** Every value the figures of these texts may be read as: in the page's language and, since a source may write its
+ *  prices another way ("49.90 €" on a German page), in English. */
+function valuesIn(texts: readonly string[], language: string): Set<string> {
+  // A page's markup can split a price into spans, read back as "$ 117 . 33".
+  const whole = texts.map((text) => text.replace(/(\d) ([.,]) (?=\d)/g, "$1$2"));
+  return new Set(whole.flatMap((text) => [...new Set([language, "en"])].flatMap((each) => figuresOf(text, each).flatMap((figure) => figure.values))));
+}
+
+/** Every value a fact of either pool or a target search states. */
 export function traceableNumerals(brief: BriefRuleInputs): Set<string> {
-  const out = new Set<string>();
-  for (const text of [...poolPassages(brief), ...brief.queries]) {
-    for (const numeral of numeralsOf(text)) out.add(numeral.normalised);
-  }
-  return out;
+  return valuesIn([...poolPassages(brief), ...brief.queries], brief.language ?? "en");
 }
 
 /**
- * Every numeral this page can state: what the brief carries, and every
- * figure the page itself states beside a link.
+ * Every value this page can state: what the brief carries, and every figure the page states beside a link to a page
+ * that states it.
  *
  * A page cites a figure where it first uses it and repeats it in its
  * takeaways or its buyer questions. The repeat is the same sourced figure,
@@ -85,22 +95,27 @@ export function traceableNumerals(brief: BriefRuleInputs): Set<string> {
  */
 export function pageTraceableNumerals(markdown: string, brief: BriefRuleInputs): Set<string> {
   const out = traceableNumerals(brief);
+  const language = brief.language ?? "en";
   for (const sentence of sentencesOf(markdown)) {
     if (!sentence.hasLink) continue;
-    for (const numeral of numeralsOf(sentence.text)) out.add(numeral.normalised);
+    const cited = new Set((sentence.links ?? []).map(urlKey));
+    const linked = brief.sources === undefined ? null : valuesIn(brief.sources.filter((source) => cited.has(urlKey(source.url))).map((source) => source.text), language);
+    for (const figure of figuresOf(sentence.text, language)) {
+      if (linked === null || figure.values.some((value) => linked.has(value))) for (const value of figure.values) out.add(value);
+    }
   }
   return out;
 }
 
-/** The numerals a sentence states that nothing carries: at or above the
- *  floor — below it a numeral is a count or an ordinal ("three steps",
- *  "step 2") — not a year, and not among the traceable ones. */
+/** The figures a sentence states that nothing carries: stated (`isStatedFigure`), not a year, and with no reading
+ *  among the traceable ones. */
 export function untraceableIn(
   words: string,
-  traceable: ReadonlySet<string>
-): { raw: string; normalised: string }[] {
-  return numeralsOf(words).filter(
-    (numeral) => Number(numeral.normalised) >= REGISTER_FLOOR && !isYear(numeral.normalised) && !traceable.has(numeral.normalised)
+  traceable: ReadonlySet<string>,
+  language: string = "en"
+): { raw: string; values: string[] }[] {
+  return figuresOf(words, language).filter(
+    (figure) => isStatedFigure(words, figure, language) && !isYear(figure.raw) && !figure.values.some((value) => traceable.has(value))
   );
 }
 
@@ -115,10 +130,9 @@ export function checkTraceableNumerals(a: {
     // is not a figure this page may state, whatever it links to.
     const own = ownMeasurementIn(sentence.text, withheld);
     if (own !== null) return { rule: "traceable_numerals", detail: { rule: "traceable_numerals", figure: own } };
-    // A figure beside the address it was read from is sourced where it
-    // stands — the rival-sourcing rule's own allowance.
-    if (sentence.hasLink) continue;
-    const figure = untraceableIn(sentence.text, traceable)[0];
+    // Without the linked pages' text, a link sources its sentence's figures.
+    if (sentence.hasLink && a.brief.sources === undefined) continue;
+    const figure = untraceableIn(sentence.text, traceable, a.brief.language)[0];
     if (figure !== undefined) {
       return { rule: "traceable_numerals", detail: { rule: "traceable_numerals", figure: figure.raw } };
     }

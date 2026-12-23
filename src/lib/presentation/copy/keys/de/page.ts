@@ -25,6 +25,7 @@ export const PAGE_COPY_DE = {
   "body.table.customPlan": "{plan}, Preis auf Anfrage",
   "body.table.monthly": "{price} pro Monat",
   "body.table.yearly": "{price} pro Jahr",
+  "body.table.from": "ab {price}",
   "body.table.currencies": "Die Preise stehen in der Währung, in der jeder Anbieter sie veröffentlicht; keiner wurde umgerechnet.",
   "body.table.baseline": "{name} (zum Vergleich)",
   "body.answer.heading": "Die kurze Antwort",

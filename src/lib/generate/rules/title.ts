@@ -31,10 +31,10 @@
 // Deterministic, no I/O. A failure carries handles, never a sentence.
 import { languagePack, SHAPES } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
-import { AI_ENGINES, REGISTER_FLOOR, TITLE } from "@/lib/config/constants";
+import { AI_ENGINES, TITLE } from "@/lib/config/constants";
 import type { WrittenType } from "@/lib/opportunities/content-type";
 import { escapeRegExp } from "@/lib/regexp";
-import { figuresOf, numeralsOf, valuesStated } from "./figures";
+import { figuresOf, isStatedFigure, valuesStated } from "./figures";
 import { renderOf } from "./text";
 import type { RuleFailure } from "./types";
 
@@ -191,23 +191,23 @@ export function withoutSerials(text: string, language: Language = "en"): string 
 }
 
 /** Each figure with what may be its unit: a mark glued to it, or the words after it up to a stop. */
-const unitsOf = (text: string): Array<{ figure: string; units: string[] }> =>
-  [...text.matchAll(/(?<![\p{L}\d.,])(\d(?:[\d,]*\d)?(?:\.\d+)?)([^\s\d.,;:!?)]*)((?:[^\S\n]+\p{L}+){0,3})/gu)].map(([, figure, glued, after]) => ({
-    figure: numeralsOf(figure!)[0]?.normalised ?? figure!,
-    units: glued ? [glued.toLowerCase()] : after!.toLowerCase().split(/\s+/).filter(Boolean),
-  }));
+const unitsOf = (text: string, language: Language): Array<{ figure: string; values: string[]; units: string[] }> =>
+  figuresOf(text, language).map(({ raw, at, values }) => {
+    const [, glued, after] = /^([^\s\d.,;:!?)]*)((?:[^\S\n]+\p{L}+){0,3})/u.exec(text.slice(at + raw.length))!;
+    return { figure: raw, values, units: glued ? [glued.toLowerCase()] : after!.toLowerCase().split(/\s+/).filter(Boolean) };
+  });
 
 /** Whether passages hold a figure: with its own unit ("7 pages" is not "7 major"); a bare one, a count, holds any. */
-function heldIn(passages: string, language: Language): (stated: { figure: string; units: string[] }) => boolean {
+function heldIn(passages: string, language: Language): (stated: { values: readonly string[]; units: string[] }) => boolean {
   const held = new Map<string, Set<string>>();
-  for (const { figure, units } of unitsOf(withoutSerials(passages, language))) held.set(figure, (held.get(figure) ?? new Set()).add(units[0] ?? ""));
-  return ({ figure, units }) => {
-    const unit = held.get(figure);
+  for (const { values, units } of unitsOf(withoutSerials(passages, language), language)) for (const value of values) held.set(value, (held.get(value) ?? new Set()).add(units[0] ?? ""));
+  return ({ values, units }) => values.some((value) => {
+    const unit = held.get(value);
     return unit !== undefined && (units.length === 0 || unit.has("") || units.some((word) => unit.has(word)));
-  };
+  });
 }
 
-const statedIn = (title: string, language: Language) => unitsOf(withoutSerials(title, language).replace(YEAR_RE, ""));
+const statedIn = (title: string, language: Language) => unitsOf(withoutSerials(title, language).replace(YEAR_RE, ""), language);
 
 const ENGINE_NAMES = [...Object.keys(AI_ENGINES).map((engine) => engine.replaceAll("_", " ")), ...TITLE.engines];
 
@@ -238,7 +238,7 @@ const tailOf = (title: string): string => title.split(/[:?–—]\s+|\s-\s/u).sl
 function clauseCut(title: string, a: TitleRuleInputs): boolean {
   const language = languageOf(a);
   const count = String(countedIn(title));
-  if (!statedIn(title, language).some((each) => each.figure !== count)) return false;
+  if (!statedIn(title, language).some((each) => !each.values.includes(count))) return false;
   const words = tailOf(title).split(/\s+/).map((word) => word.replace(/^[^\p{L}\p{N}$€£]+|[^\p{L}\p{N}%]+$/gu, "")).filter(Boolean);
   return words.length < 3 || statedIn(words.join(" "), language).length === 0 || languagePack(language).stopWords.has(words.at(-1)!.toLowerCase());
 }
@@ -388,10 +388,7 @@ export function descriptionFiguresMissing(
   return figuresOf(description, language)
     .filter((figure) => {
       if (/^(?:19|20)\d\d$/.test(figure.raw) && years.has(figure.raw)) return false;
-      if (figure.values.some((value) => Number(value) >= REGISTER_FLOOR)) return true;
-      const before = description.slice(0, figure.at);
-      const after = description.slice(figure.at + figure.raw.length);
-      return /[$€£¥]\s*$/u.test(before) || /^\s*[%€$£¥]/u.test(after);
+      return isStatedFigure(description, figure, language);
     })
     .filter((figure) => !figure.values.some((value) => body.has(value)))
     .map((figure) => figure.raw);

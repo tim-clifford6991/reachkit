@@ -86,7 +86,7 @@ describe("the table is laid out from the pack", () => {
     const rows = table!.markdown.split("\n");
     expect(rows[0]).toBe("| Option | Pricing | What it does |");
     expect(rows[2]).toContain("€");
-    expect(rows[3]).toContain("[$20 a month](https://a.example/pricing)");
+    expect(rows[3]).toContain("[from $20 a month](https://a.example/pricing)");
     // No figure on its pricing page, but it says how it prices: a cell.
     expect(rows[4]).toContain("[Custom pricing](https://b.example/pricing)");
     expect(table?.currencies).toBe("Prices are shown in the currency each vendor publishes; none is converted.");
