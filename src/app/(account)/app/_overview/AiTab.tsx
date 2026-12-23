@@ -55,7 +55,7 @@ function Page(p: { row: AiQuestionRow }): React.JSX.Element {
   return page.href === null ? (
     <span className="break-words">{page.title}</span>
   ) : (
-    <Link className="link link-hover link-primary break-words" href={page.href} prefetch={false}>
+    <Link className="link link-hover link-primary break-words max-md:inline-flex max-md:min-h-11 max-md:items-center" href={page.href} prefetch={false}>
       {page.title}
     </Link>
   );
@@ -127,6 +127,14 @@ export function AiQuestionsCard(p: { model: AiQuestions; all: boolean; timeZone:
                   </li>
                 ))}
               </ul>
+              <span className="flex min-w-0 flex-col text-sm">
+                <span className={INK}>{copy("overview.ai.col.page")}</span>
+                <Page row={row} />
+              </span>
+              <span className="flex min-w-0 flex-col text-sm">
+                <span className={INK}>{copy("overview.ai.col.also")}</span>
+                <Also rivals={row.rivals} />
+              </span>
             </div>
           </li>
         ))}
