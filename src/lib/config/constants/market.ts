@@ -191,8 +191,8 @@ export const TYPING_RESERVE_C = 8;
 /** SPEC §6 (D64; a drafted default the owner may correct): how many of a
  *  site's rivals one weekly pass sizes again. A sizing is kept 30 days, and a
  *  site's five rivals are usually first sized on one day, so they fall due
- *  together: 12¢ in one week, which with the rest of a weekly pass is over
- *  `CAPS.WEEK_C`. One a week keeps every weekly pass under its cap; the
+ *  together: 12¢ in one week, most of the room `CAPS.WEEK_C` leaves above an
+ *  ordinary week. One a week keeps that room for the later steps; the
  *  others keep the size they had, dated, until their week. A deep pass and a
  *  re-measure size every rival that is due. */
 export const WEEKLY_RIVAL_RESIZES = 1 as const;

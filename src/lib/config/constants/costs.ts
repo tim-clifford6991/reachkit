@@ -51,7 +51,7 @@ export const CAPS = Object.freeze({
   FREE_C: 12, DEEP_C: 150,
   /** SPEC §6 *Weekly cap*: everything a site's week buys (the pass, its top-up, the Monday research, market changes and
    *  the hot offer) spends from this one sum; only `WEEK_AFTER_C` is held for the steps after the pass. */
-  WEEK_C: 59,
+  WEEK_C: 75,
   /** A day's pages on Opus 5.5, reserved at the vendor's own input count (`INFERENCE_INPUT_RESERVE`): research on
    *  Sonnet 5.5 (two calls of ~7.3¢ reserved, ~13¢ billed), a write reserved at its 12 288-token cap (~36¢, ~23¢
    *  billed), its one retry (~36¢), the fit check (~0.6¢) and the fix (~29¢ reserved) come to ~116¢, so a retried
