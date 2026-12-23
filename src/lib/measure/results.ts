@@ -388,7 +388,11 @@ export function serpReadOf(passes: readonly TilePass[], pages: readonly TilePage
   if (last === undefined) return new Set();
   // A result read before the page went live says nothing of the page.
   const at = new Date(last.at);
-  return new Set(pages.flatMap((page) => (standingAt(page, at) && page.search !== null && searchRowsFor(last.report, page.search, { tracked: false }).kind !== "unmeasured" ? [page.id] : [])));
+  const read = (search: string): boolean => {
+    const rows = searchRowsFor(last.report, search, { tracked: false });
+    return rows.kind !== "unmeasured" && rows.value.serp !== null;
+  };
+  return new Set(pages.flatMap((page) => (standingAt(page, at) && page.search !== null && read(page.search) ? [page.id] : [])));
 }
 
 /** How many pages live at a pass are on Google's first page for their own search, by its results-page reads, or by Search Console

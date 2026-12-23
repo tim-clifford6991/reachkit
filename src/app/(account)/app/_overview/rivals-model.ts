@@ -27,7 +27,7 @@ export type RivalSearchStatus = "in_review" | "up_next" | "needs_page" | "too_bi
 export interface RivalSearchRow {
   search: string;
   volume: number;
-  /** The site's place, 1–100, or "map" for Google's map listings alone; `null` where it is not in the top 100. */
+  /** The site's place, 1–100, or "map" for Google's map listings alone; `null` where it is not on page 1 and no place further down is held. */
   you: number | "map" | null;
   /** Each tracked competitor's place, 1–10 or "map", by domain; absent is not on page 1. */
   places: Readonly<Record<string, number | "map">>;

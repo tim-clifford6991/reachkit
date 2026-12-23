@@ -4,7 +4,7 @@
 // A row planned with a title keeps it, held only to its figures. Else the writer is told it (`./write.ts`), code
 // picks among the titles the writer proposes by it, and stage 4 checks it (`../rules/title.ts`) — from this one
 // reading, so the title asked for, picked and passed are one description.
-import { SHAPES } from "@/lib/locale/language";
+import { languagePack, SHAPES } from "@/lib/locale/language";
 import { TITLE } from "@/lib/config/constants";
 import { brandOf } from "@/lib/market/questions/select";
 import { briefLinesOf } from "../rules/brief-lines";
@@ -132,10 +132,12 @@ function casedAsPack(term: string, pack: ContextPack, rule: TitleRuleInputs): st
   return recased(term.trim(), cased).replace(/^\p{Ll}/u, (first) => first.toUpperCase());
 }
 
-/** The title code builds at 0¢, picked only where every writer title stops the page: the first of the searches that
+/** `null` where nouns take capitals: a search typed in lower case does not say which words are nouns.
+ *  Else the title code builds at 0¢, picked only where every writer title stops the page: the first of the searches that
  *  fits a title's length and reads unlike the site's titles, cased as the pack cases it and
  *  with no year. `null` where none does. */
 export function floorTitle(pack: ContextPack): string | null {
+  if (languagePack(pack.locale?.language ?? "en").nounCapitals !== undefined) return null;
   const rule = titleRuleFor(pack, { description: "" });
   const titles = rule.terms.filter((term) => !carriesYear(term)).map((term) => casedAsPack(term, pack, rule));
   return titles.find((title) => [...title].length >= TITLE.chars.min && [...title].length <= TITLE.chars.max && closestTitle(title, rule.titles) === null) ?? null;

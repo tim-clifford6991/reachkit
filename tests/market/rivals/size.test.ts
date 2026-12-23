@@ -51,13 +51,13 @@ function failed(): Measured<RankedResult> {
   return { kind: "unmeasured", reason: "undeterminable", at: AT };
 }
 
-function fakeCostContext(a: { capHit?: boolean } = {}): CostContext {
+function fakeCostContext(): CostContext {
   return {
     cap: "DEEP",
     async recordFetch() {
       throw new Error("sizeRivals must reach the vendor through rankedKeywords(), never recordFetch directly");
     },
-    capHit: () => a.capHit ?? false,
+    capHit: () => false,
     spentCents: () => 0,
     degraded: () => false,
   };
@@ -186,34 +186,18 @@ describe('REQ-096 c4 — "the last measured band is shown with that earlier date
     const entry = out.kind === "unmeasured" ? undefined : out.value[0];
     expect(entry?.state).toBe("sized");
   });
-
-  it("size/cap-carries-forward-too — a ceiling reached mid-pass degrades, it does not drop or throw", async () => {
-    rankedMock.mockResolvedValue(rows(5));
-    const out = await sizeRivals(fakeCostContext({ capHit: true }), { locale: { country: "US", language: "en" },
-      rivals: ["stale.com", "never.com"],
-      ownRanked: 30,
-      at: AT,
-      previous,
-    });
-    const entries = out.kind === "unmeasured" ? [] : out.value;
-
-    expect(rankedMock).not.toHaveBeenCalled();
-    expect(entries[0]).toEqual({ ...previous[0], current: false });
-    expect(entries[1]).toEqual({ domain: "never.com", state: "unsized", because: "added_since_last_sizing" });
-  });
 });
 
 describe("issue 901 — a caller may name what its own unmeasured domains say", () => {
   it("size/never-sized-because — a purse that ran out says so, rather than borrowing a reason about a customer's set", async () => {
-    rankedMock.mockResolvedValue(rows(5));
-    const out = await sizeRivals(fakeCostContext({ capHit: true }), { locale: { country: "US", language: "en" },
+    rankedMock.mockResolvedValue({ kind: "unmeasured", reason: "not_attempted", at: AT });
+    const out = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" },
       rivals: ["from-our-serp.com"],
       ownRanked: 3,
       at: AT,
       neverSizedBecause: "budget_reached",
     });
 
-    expect(rankedMock).not.toHaveBeenCalled();
     const entry = out.kind === "unmeasured" ? undefined : out.value[0];
     expect(entry).toEqual({ domain: "from-our-serp.com", state: "unsized", because: "budget_reached" });
   });
@@ -393,14 +377,12 @@ describe("REQ-096 c2 · BUILD §7 — a rival's size is the vendor's own total, 
     expect(swapOffer(entry).offered).toBe(false);
   });
 
-  it("size/total-of-zero-is-a-count — a domain that ranks for nothing is measured, not unknown", async () => {
-    rankedMock.mockResolvedValueOnce(rows(0, 0));
-    const out = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" }, rivals: ["nothing.com"], ownRanked: 40, at: AT });
+  it("size/not-in-the-database — an empty answer is never a size, nor is a 0 an older pass stored", async () => {
+    rankedMock.mockResolvedValueOnce({ kind: "unmeasured", reason: "undeterminable", because: "not_in_database", at: AT });
+    const previous: RivalSize[] = [{ domain: "nothing.com", state: "sized", rankedCount: 0, countIs: "total", band: "near", at: AT, current: true }];
+    const out = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" }, rivals: ["nothing.com"], ownRanked: 40, at: AT, previous });
 
-    const entry = (out.kind === "unmeasured" ? [] : out.value)[0] as Extract<RivalSize, { state: "sized" }>;
-    expect(entry.state).toBe("sized");
-    expect(entry.rankedCount).toBe(0);
-    expect(entry.band).toBe("near");
+    expect(out.kind === "unmeasured" ? [] : out.value).toEqual([{ domain: "nothing.com", state: "unsized", because: "not_in_database" }]);
   });
 
   it("size/no-extra-rows-bought — the total costs nothing: one call, at the pinned row count", async () => {

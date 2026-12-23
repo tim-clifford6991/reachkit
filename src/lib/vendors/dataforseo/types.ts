@@ -161,8 +161,8 @@ export interface AiAnswer {
  * One `ranked_keywords` answer: the rows this call bought, and the vendor's
  * own count of every search the domain ranks for.
  *
- * `total` is `null` where the vendor did not report one, never `0` or the row count, so "ranks for nothing" and
- * "unknown" stay apart. It sits beside the rows because it belongs to the domain, not to a keyword.
+ * `total` is `null` where the vendor did not report one, never `0` or the row count, so an unknown
+ * total is never a count. It sits beside the rows because it belongs to the domain, not to a keyword.
  */
 export interface RankedResult {
   readonly rows: readonly RankedRow[];

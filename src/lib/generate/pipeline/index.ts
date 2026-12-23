@@ -277,6 +277,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     facts: [...passages, ...pack.claims.map((claim) => claim.passage)],
     promises: pack.profile?.promises ?? [],
     queries: searches,
+    language: pack.locale?.language ?? "en",
     names: [...names, ...pack.products.map((product) => product.domain.split(".")[0] ?? "")],
     unclaimed: unclaimedSuperlatives(pack),
   };

@@ -235,8 +235,9 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
    *  documentation page, at most 1,500. */
   "generate.write_free": 3072,
   /** The claims read off at most `RESEARCH.pagesPerCall` public pages — up to
-   *  `RESEARCH.claimsPerPage` quotations of a sentence or two each, ~60
-   *  tokens a claim. */
+   *  `RESEARCH.claimsPerPage` quotations of a sentence or two each, with its
+   *  labels, and a label a page. A full batch's answer can pass this figure;
+   *  one cut off is asked again as two halves (`readClaims`). */
   "generate.research": 2560,
   /** `{ results: { result, about }[] }` over at most
    *  `RESEARCH.recentJudged` news results: ~12 a result. */

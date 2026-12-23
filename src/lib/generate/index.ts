@@ -315,7 +315,7 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
     if (cost.fundsRefused?.() === true) return { ok: false, because: "vendor_funds" };
     const built = packs.get(key) ?? null;
     if (built === null) return { ok: false, because: "step_failed", draftId: draftId ?? null, step: "pack" };
-    // A short pack whose search is still on the queue is not measured: no row and no rest, and the topic is tried again.
+    // A short pack whose search is still on the queue, or whose claims calls were all lost, is not measured: no row and no rest, and the topic is tried again.
     if (meetsStandard({ pack: built.pack, pending: built.pending === true }).pending) return { ok: false, because: "research_pending" };
     const last: GenerateOutcome = await generateDraft(cost, {
       siteId: a.siteId,

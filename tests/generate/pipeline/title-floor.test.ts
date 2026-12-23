@@ -19,7 +19,6 @@ it.each([
   ["no such page", team, {}, "Which plan fits a small design team"],
   ["the first search that fits a title, where the first is too short", "is seo dead now", { target: { question: "is seo dead now", searches: ["is seo dead now", "generative engine optimization examples"] } }, "Generative engine optimization examples"],
   ["a brand as its business spells it, a word a passage opens with as typed", "is acme free for guests on a small team", {}, "Is Acme free for guests on a small team"],
-  ["a German search, its own words and case", "sauerteigbrot aus der backstube in düsseldorf", { type: "research", locale: { country: "DE", language: "de" } }, "Sauerteigbrot aus der backstube in düsseldorf"],
 ] as const)("floorTitle: %s", (_, search, over, title) => {
   expect(floorTitle(pack({ target: { question: search, searches: [search] }, ...(over as Partial<ContextPack>) }))).toBe(title);
 });

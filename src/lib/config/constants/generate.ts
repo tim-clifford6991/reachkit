@@ -177,7 +177,7 @@ export const PROSE = Object.freeze({
    *  on a page of `minSentences` sentences or more. People's pages went as
    *  low as 0.31, so this stops only a page of sentences all one length. */
   evenSentences: { least: 0.3, minSentences: 20 },
-  /** Tell phrases (`prose-english.ts`): one construction used `samePattern`
+  /** Tell phrases (`machine.tells`): one construction used `samePattern`
    *  times, or `most` of any kind together. People's pages reached two of a
    *  construction and six together. */
   tellPhrases: { samePattern: 3, most: 7 },

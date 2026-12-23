@@ -169,10 +169,9 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.rivals.col.you": "You",
   "overview.rivals.col.doing": "What We’re Doing",
   "overview.rivals.off-page.sr": "Not on page 1",
-  "overview.rivals.off-top.sr": "Not in the top 100",
   "overview.rivals.map": "Map",
   "overview.rivals.caption.map": "Map means Google’s map listings at the top of the page.",
-  "overview.rivals.caption": "We read Google’s first page for competitors, and your place down to 100. A dash means not on page 1.",
+  "overview.rivals.caption": "A dash means not on page 1. Where we have your place further down, we show it.",
   // Questions with the business's own name are answered about it, so they are not counted.
   "overview.rivals.ai": "AI answers to your market’s questions that mentioned each, last {w} weeks: {list}, of {m}. Questions with your business name are left out.",
   // The hosted pages' readers, on a live page's screen.

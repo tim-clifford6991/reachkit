@@ -1,6 +1,6 @@
 // BUILD §6.5 — the cache read — a fetch already paid for is never bought twice.
 // Keyed `source + cacheKey + policyVersion`; bumping `policyVersion` invalidates, and nothing is ever deleted.
-// An empty payload is excluded at the read, not the write, so it is re-bought rather than served, except inside one scan.
+// An empty payload is excluded at the read, not the write, so it is re-bought rather than served, except inside one scan or where the call says it holds.
 import { dbAdmin } from "@/lib/db";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { untypedFetches, type FetchesRow } from "./ledger";
@@ -37,6 +37,8 @@ export async function readCache(params: {
   unusable?: (payload: unknown) => boolean;
   /** Read this scan's own rows, whatever their age, in place of the window. Its own zero-result `[]` is served; a failure never is. */
   scanId?: string;
+  /** A zero-result `[]` is served like any answer; a failure never is. */
+  emptyHolds?: true;
 }): Promise<{ payload: unknown; storedAt: Date } | null> {
   const cutoff = new Date(
     Date.now() - params.freshnessDays * DAY_MS
@@ -57,8 +59,8 @@ export async function readCache(params: {
   }
 
   for (const row of data ?? []) {
-    const ownZero = params.scanId !== undefined && Array.isArray(row.payload);
-    if ((isEmptyPayload(row.payload) && !ownZero) || params.unusable?.(row.payload) === true) continue;
+    const servedZero = (params.scanId !== undefined || params.emptyHolds === true) && Array.isArray(row.payload);
+    if ((isEmptyPayload(row.payload) && !servedZero) || params.unusable?.(row.payload) === true) continue;
     // An unreadable `created_at` is still a hit; its date falls back to the cutoff, the oldest a row in the window can be.
     const storedAt = new Date(row.created_at ?? cutoff);
     return { payload: row.payload, storedAt: Number.isNaN(storedAt.getTime()) ? new Date(cutoff) : storedAt };

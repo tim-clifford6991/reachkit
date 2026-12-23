@@ -32,7 +32,7 @@ const FIT_SCHEMA = z.strictObject({
   strongest: z.array(z.number().int()),
 });
 
-const TASK = [
+const taskIn = (language: Language): string => [
   "Score each search's business fit for this product, 0 to 3: how much the product itself is the answer to the search.",
   "3 — the searcher would buy this product instead of what the top results list. The product against a named rival, a rival's alternatives, the product's category for its own buyer, its price, a guide to a buying decision in the product's own category (its types, how they differ, what to look for, what it costs, mistakes to avoid, how to choose), or the exact problem the product exists to solve end to end.",
   "2 — the product plainly helps with what is asked, but the searcher is not yet choosing a product like it.",
@@ -44,7 +44,7 @@ const TASK = [
   "At most a quarter of the searches may be 3. List the indexes you scored 3 in `strongest`, strongest first.",
   "For each search scored 2 or 3, give `fact`: the `i` of the `product.knowledge` passage that shows this business can answer it from what it sells, does or knows. A search no passage answers is 1 at most. For 0 and 1, null.",
   `For each search scored 3, give \`angles\`: ${ANGLE_ASK.pages}`,
-  `${ANGLE_ASK.title} For 0, 1 and 2, no angles.`,
+  `${ANGLE_ASK.title(language)} For 0, 1 and 2, no angles.`,
 ].join(" ");
 
 export interface FitSearch {
@@ -143,7 +143,7 @@ export async function judgeFit(
   const ask = () => llm(c, {
     site: FIT_CALL_SITE,
     input: {
-      task: TASK,
+      task: taskIn(a.locale?.language ?? "en"),
       product: {
         domain: a.domain,
         offering: a.profile?.offeringType ?? null,

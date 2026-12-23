@@ -20,7 +20,7 @@
 // `./prose.ts`, and is never stopped for a check that did not run.
 import { TextlintKernel, type TextlintKernelRule } from "@textlint/kernel";
 import markdown from "@textlint/textlint-plugin-markdown";
-import type { Tell } from "./prose-english";
+import type { Tell } from "./prose";
 
 type RuleModule = { default: TextlintKernelRule["rule"] };
 

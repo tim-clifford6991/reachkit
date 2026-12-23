@@ -34,12 +34,13 @@ export const CLAIMS_SCHEMA = z.strictObject({
 export type SourceLabel = z.infer<typeof CLAIMS_SCHEMA>["pages"][number]["source"];
 
 /** The claims call of the research step, on pages already read: a few pages a call, each claim kept only where its
- *  page says it, at most `RESEARCH.calls` calls (SPEC §7, D41: "two for research"), and a call that times out tried
- *  once more as two halves. Its own function so that stored page reads can be put through it again without reading them. */
+ *  page says it, at most `RESEARCH.calls` calls (SPEC §7, D41: "two for research"), and a call that times out or
+ *  is cut off tried once more as two halves; `onLost` is called where no page's claims were read. Its own
+ *  function so that stored page reads can be put through it again without reading them. */
 export async function readClaims(
   c: CostContext,
   pages: readonly (ReadPage & Wanted)[],
-  a: { locale: Locale; search: string; rivals: readonly string[]; today: Date; siteId?: string; page?: string; calls?: number }
+  a: { locale: Locale; search: string; rivals: readonly string[]; today: Date; siteId?: string; page?: string; calls?: number; onLost?: () => void }
 ): Promise<MarketFact[]> {
   const facts: MarketFact[] = [];
   const calls = a.calls ?? RESEARCH.calls;
@@ -82,14 +83,15 @@ export async function readClaims(
     return { lost: [], because: "" };
   };
   // Together, batches and halves alike, so a retry adds one call's time and never two to the job's ceiling.
-  await Promise.all(batches.map(async (batch) => {
+  const lostPages = await Promise.all(batches.map(async (batch) => {
     const first = await claimsOf(batch);
     const half = Math.ceil(batch.length / 2);
-    const tried = first.because === "timeout" && batch.length > 1 ? await Promise.all([claimsOf(batch.slice(0, half)), claimsOf(batch.slice(half))]) : [first];
+    const tried = (first.because === "timeout" || first.because === "cut_off") && batch.length > 1 ? await Promise.all([claimsOf(batch.slice(0, half)), claimsOf(batch.slice(half))]) : [first];
     const lost = tried.flatMap((each) => each.lost.map((page) => page.url));
     // A page whose claims were never read is counted by the daily check, never dropped unseen.
     if (lost.length > 0) void recordOpsEvent("research_claims_dropped", { page: a.page ?? a.search, lost }, tried.find((each) => each.lost.length > 0)!.because.slice(0, 40), a.siteId ?? null);
+    return lost.length;
   }));
-
+  if (read.length > 0 && lostPages.reduce((sum, count) => sum + count, 0) === read.length) a.onLost?.();
   return facts;
 }

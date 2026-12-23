@@ -106,9 +106,9 @@ function rankedRowsFor(report: PlaceReport, query: string): PlacedUrl[] {
     .map((row) => ({ url: row.url, position: row.position }));
 }
 
-/** Whether the ranked rows are every search the site ranks for. */
-function rankedComplete(report: PlaceReport): boolean {
-  return report.ownRanked.kind !== "unmeasured" && report.ownRanked.value <= (report.ownRankedRows ?? []).length;
+/** Whether the ranked rows are every search the site ranks for. A stored `zero` is a site the database does not hold. */
+export function rankedComplete(report: Pick<PlaceReport, "ownRanked" | "ownRankedRows">): boolean {
+  return report.ownRanked.kind === "measured" && report.ownRanked.value <= (report.ownRankedRows ?? []).length;
 }
 
 /**

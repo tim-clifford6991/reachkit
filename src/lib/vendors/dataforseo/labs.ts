@@ -191,6 +191,8 @@ export async function rankedKeywords(
     costCents: rankedCostCents(a.rows),
     // A retried weekly step is served the site's own answer, empty included.
     ...(c.cap === "WEEK" && a.rows === PRICE_BOOK.RANKED_PAID_ROWS ? { sameScan: true as const } : {}),
+    // A rival the database does not hold keeps that answer for its window, so it never takes the week's one purchase again.
+    ...(a.rows === PRICE_BOOK.RANKED_RIVAL_ROWS ? { emptyHolds: true as const } : {}),
     fetch: () =>
       callEndpoint({ live: `${LABS}/ranked_keywords/live` }, "live", a.locale, {
         target: a.domain,

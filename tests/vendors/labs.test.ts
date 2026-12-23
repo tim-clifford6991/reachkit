@@ -139,23 +139,19 @@ describe("BUILD §6.3 — rankedKeywords parses the vendor's own shape into Rank
   });
 });
 
-describe('BP-008 error behaviour — "Zero rows is a legal, billed result … never `unmeasured`": the cold-start law, BUILD §6.3\'s "0 rows is a legal result"', () => {
+describe("an empty answer is a site the keyword database does not hold, never a 0", () => {
   it.each([
     ["an empty items array", { items: [] }],
     ["a null items field", { items: null }],
     ["no items field at all", {}],
-  ])("%s yields the `zero` arm, not `unmeasured`", async (_name, result) => {
+  ])("%s is not in the database, and billed", async (_name, result) => {
     stubVendorFetch(() => envelope(result));
     const { ctx, ledgered } = fakeCostContext();
     const measured = await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "cold-start.example", rows: 50 });
 
-    expect(measured.kind).toBe("zero");
-    if (measured.kind !== "zero") throw new Error("unreachable");
-    // Zero rows and a total of zero: a domain that ranks for nothing is a
-    // measurement, not an absence.
-    expect(measured.value).toEqual({ rows: [], total: 0 });
+    expect(measured).toMatchObject({ kind: "unmeasured", because: "not_in_database" });
     // Billed: the vendor was reached and charged, so the ledger carries the
-    // price whether or not the domain ranks for anything.
+    // price whether or not the database holds the domain.
     expect(ledgered).toEqual([constants.PRICE_BOOK.RANKED_FREE_COST_C]);
   });
 });

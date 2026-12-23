@@ -59,7 +59,7 @@ import { BATTERY, PRICE_BOOK, SELECTION, SERP_RIVAL_SIZING, WEEKLY_RIVAL_RESIZES
 import { brandKeywords, ownKeywords } from "@/lib/market/infer/demand";
 import { parseStoredMarket } from "@/lib/market/infer/stored";
 import type { MarketConclusion } from "@/lib/market/infer/types";
-import { proofOf } from "@/lib/opportunities/winnability/bars";
+import { ownSizeOf, proofOf } from "@/lib/opportunities/winnability/bars";
 import { parsePromptSet } from "@/lib/market/prompts/set";
 import { deriveMarketSet, type SuggestionRow } from "@/lib/market/questions/market-set";
 import { marketSeeds, measuredMarketOf, neverMeasured, searchKey, unjudged } from "@/lib/market/questions/measured";
@@ -371,8 +371,8 @@ export async function main(o: Options): Promise<number> {
   const report = readStoredReport(scan.report);
   if (scan.tier === "weekly") return replayWeekly({ live: o.live, root: o.root, site: o.site, siteId, scanId: scan.id, weekStart: String(scan.week_start), zone: String(snapshot.site.timezone), status: scan.status as ScanStatus, loadedAt, boughtFile, kept: bought, say });
   const marketBefore = parseStoredMarket(start.site.market).current;
-  const ownRankedNow = report.ownRanked.kind === "unmeasured" ? 0 : report.ownRanked.value;
   const provenNow = proofOf(report);
+  const ownRankedNow = ownSizeOf(report.ownRanked, provenNow);
 
   // 0. The measured searches (D65): what the pass would measure now.
   let measured: SelectedSearch[] = [];
