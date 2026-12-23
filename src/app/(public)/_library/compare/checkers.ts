@@ -35,7 +35,9 @@ export const CHECKERS: readonly Comparison[] = [
       { label: "Keyword rank tracking", reachkit: "Partly: your market's searches, every Monday", them: true },
       { label: "Checks whether AI answers mention you", reachkit: true, them: "Partly: tracks traffic from AI search" },
       { label: "Puts pages live every week for you", reachkit: true, them: false },
-      { label: "Price", reachkit: `${P.price} a month`, them: "Free plugin, paid plans from €7.99 a month" },
+      { label: "Price", get reachkit() {
+        return `${P.price} a month`;
+      }, them: "Free plugin, paid plans from €7.99 a month" },
     ],
     pickThem: [
       "Your site runs on WordPress and you write the posts yourself.",
@@ -80,7 +82,9 @@ export const CHECKERS: readonly Comparison[] = [
       { label: "Checks the searches buyers make", reachkit: true, them: "Partly: tracks keywords you choose" },
       { label: "Checks whether AI answers mention you", reachkit: true, them: true },
       { label: "Puts pages live every week for you", reachkit: true, them: false },
-      { label: "Price", reachkit: `${P.price} a month`, them: "From $29 a month billed yearly" },
+      { label: "Price", get reachkit() {
+        return `${P.price} a month`;
+      }, them: "From $29 a month billed yearly" },
     ],
     pickThem: [
       "You want the widest grade of a page, factor by factor.",
@@ -205,7 +209,9 @@ export const CHECKERS: readonly Comparison[] = [
       { label: "Ranking monitoring", reachkit: "Partly: your market's searches, every Monday", them: true },
       { label: "Checks whether AI answers mention you", reachkit: true, them: "Partly: rankings in AI Overviews" },
       { label: "Puts pages live every week for you", reachkit: true, them: false },
-      { label: "Price", reachkit: `${P.price} a month`, them: "Free, paid plans from €59.90 a month" },
+      { label: "Price", get reachkit() {
+        return `${P.price} a month`;
+      }, them: "Free, paid plans from €59.90 a month" },
     ],
     pickThem: [
       "You want a sub-scored page report with a task list.",

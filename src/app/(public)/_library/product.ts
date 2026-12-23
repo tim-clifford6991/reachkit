@@ -9,8 +9,10 @@ import { now } from "@/lib/config/now";
 import { HOW_FACTS } from "../_how/facts";
 
 export const PRODUCT = Object.freeze({
-  /** The price a checkout started at build is sold: "€49". */
-  price: priceAt(now()),
+  /** The price a checkout started now is sold: "€49"; read on each access, so no warm instance keeps the sale's price. */
+  get price(): string {
+    return priceAt(now());
+  },
   /** Google searches measured per site: "12". */
   searches: String(HOW_FACTS.searches),
   /** Questions put to AI each Monday, at most: "24". */
