@@ -2,7 +2,7 @@
 // `assembleReport` is pure and total: one required member per section, so a missing section is a compile error. It computes and re-shapes nothing,
 // deriving only `complete` and `version`, and reads no clock: the report's one date is the caller's `verdict.measuredAt`.
 // `storeCurrentReport` writes the row and flips the pointer in one transaction (`store_current_report`), since the partial unique index forces
-// two statements that cannot be two PostgREST round trips. A `failed` pass never sets `is_current` nor clears the previous one.
+// two statements that cannot be two PostgREST round trips. A `failed` pass, or one that read nothing, never sets `is_current` nor clears the previous one.
 // Every change to `scans.status` or `scans.report` on a standing row is written here: `setScanStatus`, `writeReport`, and the two
 // functions that move both in one transaction (`store_current_report`, `rescore_scan`).
 import { dbAdmin, type Database, type Json } from "@/lib/db";
@@ -174,9 +174,9 @@ export function statusOf(a: { stoppedReason: StoppedReason; degraded: boolean })
  * Writes the scan row and moves the current-report pointer in one
  * transaction, and returns the status the pipeline reports.
  *
- * The flip is the commit point. A report whose pass `failed` is still
- * written — the row records what happened — but never becomes current, so
- * the previous report and its date stay exactly where they were.
+ * The flip is the commit point. A report whose pass `failed` or read nothing
+ * is still written — the row records what happened — but stored `failed` and
+ * never current, so the previous report and its date stay where they were.
  */
 export async function storeCurrentReport(a: {
   report: StoredReport;
@@ -191,7 +191,9 @@ export async function storeCurrentReport(a: {
   failed?: true;
   costCents: number;
 }): Promise<{ scanId: string; status: ScanStatus }> {
-  const status = a.failed === true ? "failed" : statusOf({ stoppedReason: a.report.stoppedReason, degraded: a.degraded });
+  // A home page never attempted means a cap or a stop came first and nothing was read; one the site refused is a finding and stays.
+  const readNothing = a.report.onPage.kind === "unmeasured" && a.report.onPage.reason === "not_attempted";
+  const status = a.failed === true || readNothing ? "failed" : statusOf({ stoppedReason: a.report.stoppedReason, degraded: a.degraded });
 
   const { error } = await dbAdmin().rpc("store_current_report", {
     p_scan_id: a.report.scanId,
@@ -208,7 +210,7 @@ export async function storeCurrentReport(a: {
     p_stopped_reason: a.report.stoppedReason,
     p_correction_state: a.report.correctionState,
     p_supersedes_scan_id: (a.supersedesScanId ?? null) as string,
-    p_make_current: a.report.stoppedReason !== "failed",
+    p_make_current: status !== "failed",
   });
   if (error) throw new Error(`storeCurrentReport: ${error.message}`);
 

@@ -127,6 +127,7 @@ export function subscriptionDouble(a: {
   periodEnd: Date;
   status?: string;
   cancelAtPeriodEnd?: boolean;
+  cancelAt?: Date;
   /** The Price the subscription is on, and when it started. */
   price?: { id: string; unit_amount: number; startedAt: Date };
 }): Record<string, unknown> {
@@ -135,6 +136,8 @@ export function subscriptionDouble(a: {
     customer: a.customer,
     status: a.status ?? "active",
     cancel_at_period_end: a.cancelAtPeriodEnd ?? false,
+    // Classic billing sets `cancel_at` beside the flag; flexible billing sets it alone.
+    cancel_at: a.cancelAt ? Math.floor(a.cancelAt.getTime() / 1000) : a.cancelAtPeriodEnd ? Math.floor(a.periodEnd.getTime() / 1000) : null,
     items: { data: [{ current_period_end: Math.floor(a.periodEnd.getTime() / 1000), ...(a.price && { price: { id: a.price.id, unit_amount: a.price.unit_amount } }) }] },
     ...(a.price && { start_date: Math.floor(a.price.startedAt.getTime() / 1000) }),
   };

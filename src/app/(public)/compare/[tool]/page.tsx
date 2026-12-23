@@ -32,6 +32,8 @@ import { readOwnArticles } from "../../_chrome/own-articles";
 
 /** Every comparison is known at build; any other address is a 404. */
 export const dynamicParams = false;
+// Equal to `expireTime`: the price shown is at most an hour older than the price checkout charges.
+export const revalidate = 3600;
 
 export function generateStaticParams(): { tool: string }[] {
   return COMPARISONS.map((c) => ({ tool: c.slug }));

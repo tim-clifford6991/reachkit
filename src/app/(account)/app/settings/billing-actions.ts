@@ -106,8 +106,8 @@ export async function openBillingSurface(): Promise<ActionOutcome> {
 }
 
 /**
- * Resume before access ends, Start Again after it. Before, the subscription still runs with
- * `cancel_at_period_end` set and the portal un-cancels it. After, `startAgain` opens a restart Checkout at the
+ * Resume before access ends, Start Again after it. Before, the subscription still runs set to end
+ * and the portal un-cancels it. After, `startAgain` opens a restart Checkout at the
  * day's price on the account's own customer, or applies one already paid. The state is read at the press, not
  * from the render.
  */

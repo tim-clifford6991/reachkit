@@ -161,7 +161,9 @@ export const OTHERS: readonly Comparison[] = [
       { label: "Puts pages live on your website", reachkit: true, them: false },
       { label: "Checks whether ChatGPT mentions you", reachkit: true, them: false },
       { label: "Answers any question you ask", reachkit: false, them: true },
-      { label: "Price", reachkit: `${P.price} a month, one plan`, them: "Free plan and paid plans" },
+      { label: "Price", get reachkit() {
+        return `${P.price} a month, one plan`;
+      }, them: "Free plan and paid plans" },
       { label: "Free to start", reachkit: "Yes, free scan", them: true },
     ],
     pickThem: [
