@@ -20,7 +20,16 @@ export interface GeneratedPrompt {
 
 const clean = (text: string): string => text.replace(/\s+/g, " ").trim();
 
-/** The panel: the twelve, to `TRACKED_PROMPTS.PANEL`, with no item that names the business or a rival. A business that serves one place is asked its question there. */
+/** Whether two searches ask one buyer question. */
+export type SameQuestion = (a: string, b: string) => boolean;
+
+/** The items without those that reword one before them. Each is held against the kept ones alone: a chain of joins is not one question. */
+export function distinctOf<T extends { text: string }>(items: readonly T[], same: SameQuestion): T[] {
+  return items.reduce<T[]>((kept, item) => (kept.some((each) => same(each.text, item.text)) ? kept : [...kept, item]), []);
+}
+
+/** The distinct questions among the twelve, at most `TRACKED_PROMPTS.PANEL`, with no item that names the business or a rival. A repeat's
+ *  slot stays empty. A business that serves one place is asked its question there. */
 export function panelOf(a: {
   searches: readonly string[];
   questions: readonly string[];
@@ -28,18 +37,16 @@ export function panelOf(a: {
   rivals: readonly { name: string; domain: string }[];
   language: Language;
   place?: Place;
+  same: SameQuestion;
 }): GeneratedPrompt[] {
   const names = [a.siteName, ...a.rivals.flatMap((rival) => [rival.name, brandOf(rival.domain)])].filter((name) => clean(name).length > 1);
   const free = (text: string): boolean => text !== "" && !namesAnyOf(text, names, a.language);
   let questions = [...new Set(a.questions.map(clean))].filter(free).map((text) => ({ id: text, text }));
-  const out: GeneratedPrompt[] = [];
-  for (const text of [...new Set(a.searches.map((search) => clean(search).toLowerCase()))]) {
-    if (out.length >= TRACKED_PROMPTS.PANEL) break;
-    if (!free(text)) continue;
+  const searches = [...new Set(a.searches.map((search) => clean(search).toLowerCase()))].filter(free).slice(0, TRACKED_PROMPTS.PANEL);
+  return distinctOf(searches.map((text) => ({ text })), a.same).map(({ text }) => {
     // A question goes to one item only, so one answer is never counted as two.
     const question = closestPrompt(text, questions)?.text;
     questions = questions.filter((each) => each.text !== question);
-    out.push({ kind: "search", text, ...(question === undefined ? {} : { question: askedIn(question, a.place) }) });
-  }
-  return out;
+    return { kind: "search", text, ...(question === undefined ? {} : { question: askedIn(question, a.place) }) };
+  });
 }

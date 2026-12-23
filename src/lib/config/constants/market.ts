@@ -62,8 +62,8 @@ export const RIVAL_DEMAND = Object.freeze({ MIN_VOLUME: 100, REFRESH_DAYS: 30, P
 export const RIVAL_PRESENCE = Object.freeze({ FIRST_PAGE_PLACES: 2, HOLDERS: 3 } as const);
 
 /**
- * SPEC §6 — the search half of the tracked questions (`TRACKED_QUESTIONS_MAX`): `PANEL` searches, each asked of each engine `RUNS`
- * times in one weekly pass, 24 asks at the measured 0.12¢ each, 2.88¢. At most `ROTATION_SHARE` of them is replaced in any
+ * SPEC §6 — the search half of the tracked questions (`TRACKED_QUESTIONS_MAX`): at most `PANEL` distinct searches, each asked of each engine `RUNS`
+ * times in one weekly pass, at most 24 asks at the measured 0.12¢ each, 2.88¢. At most `ROTATION_SHARE` of them is replaced in any
  * `ROTATION_WEEKS`.
  */
 export const TRACKED_PROMPTS = Object.freeze({

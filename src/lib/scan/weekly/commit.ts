@@ -8,7 +8,7 @@ import { weekCandidates } from "@/lib/opportunities/plan";
 import type { OpportunityRow } from "@/lib/opportunities/row";
 import { opportunityStore } from "@/lib/opportunities/store";
 import type { PlanReason } from "@/lib/opportunities/types";
-import { claimOpsEvent, opsEventRead, replaceOpsEvent, type WeekResearch } from "@/lib/ops/events";
+import { claimOpsEvent, opsEventRead, type WeekResearch } from "@/lib/ops/events";
 import { titleWeek } from "./titles";
 import { addDays, daysToNextMonday } from "./week";
 
@@ -39,8 +39,8 @@ export async function postFirstWeek(a: { siteId: string; scanId: string; now: Da
   return rows;
 }
 
-/** Commits the week from the checks, then records once per site and week what it was short of (SPEC §7); a re-run's commit holds the week, so its record replaces the one held. */
-export async function commitWeek(a: { siteId: string; scanId?: string; weekStart: string; now: Date; rows: readonly WeekRow[]; checks: Checks; again?: boolean }): Promise<void> {
+/** Commits the week from the checks, then records once per site and week what it was short of (SPEC §7). */
+export async function commitWeek(a: { siteId: string; scanId?: string; weekStart: string; now: Date; rows: readonly WeekRow[]; checks: Checks }): Promise<void> {
   // The pass plans a full week from its first unwritten date, and records the span it planned.
   const week = await planWeek(a.siteId, { now: a.now, record: true, days: WEEK_PLAN.days, research: new Map(a.checks) });
   await titleWeek(a.siteId, a.scanId);
@@ -58,7 +58,7 @@ export async function recordFirstWeek(a: { siteId: string; now: Date; rows: read
   await recordWeek({ ...a, weekStart: a.now.toISOString().slice(0, 10) }, week, { from: first ?? a.now.toISOString().slice(0, 10), days });
 }
 
-async function recordWeek(a: { siteId: string; scanId?: string; weekStart: string; again?: boolean; rows: readonly WeekRow[]; checks: Checks }, week: readonly { opportunityId: string; plannedFor: string | null; reason: Pick<PlanReason, "research"> }[], span: { from: string; days: number }): Promise<void> {
+async function recordWeek(a: { siteId: string; scanId?: string; weekStart: string; rows: readonly WeekRow[]; checks: Checks }, week: readonly { opportunityId: string; plannedFor: string | null; reason: Pick<PlanReason, "research"> }[], span: { from: string; days: number }): Promise<void> {
   const marks = week.flatMap((entry) => entry.reason.research ?? []);
   const count = (state: string) => marks.filter((mark) => mark.state === state).length;
   const short: Record<string, number> = {};
@@ -79,6 +79,5 @@ async function recordWeek(a: { siteId: string; scanId?: string; weekStart: strin
     uncovered: Array.from({ length: Math.max(0, span.days) }, (_, n) => addDays(span.from, n)).filter((date) => !week.some((entry) => entry.plannedFor === date)).length,
   };
   // The record never holds the week's telling: a write that fails is only logged.
-  const kept: Promise<unknown> = a.again === true ? replaceOpsEvent("week_research", a.siteId, a.weekStart, read) : claimOpsEvent("week_research", a.siteId, a.weekStart, read);
-  await kept.catch((error: unknown) => console.warn(JSON.stringify({ event: "week_research_unrecorded", siteId: a.siteId, error: String(error).slice(0, 200) })));
+  await claimOpsEvent("week_research", a.siteId, a.weekStart, read).catch((error: unknown) => console.warn(JSON.stringify({ event: "week_research_unrecorded", siteId: a.siteId, error: String(error).slice(0, 200) })));
 }

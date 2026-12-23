@@ -43,7 +43,7 @@ An ordinary pull request is opened as a draft (rule 6, Where checks run), marked
 
 ### 5. Spend
 
-0¢ by default. A paid vendor or model call needs the owner's comment on that issue naming the calls and the cap (owner, 2026-11-08, #2543). A spend line inside the existing caps on a pull request with release QA's GO needs no question and is reported afterwards in one line; a cap change, a new vendor or a new kind of paid call is always the owner's (owner, 2026-11-21). On a test site the coordinator may send a re-run or a test write through the box trigger, inside its daily caps (`docs/RUNBOOK.md`; owner, 2026-11-27). Answer from stored rows and replays first; the pull request reports what was spent.
+0¢ by default. A paid vendor or model call needs the owner's comment on that issue naming the calls and the cap (owner, 2026-11-08, #2543). A spend line inside the existing caps on a pull request with release QA's GO needs no question and is reported afterwards in one line; a cap change, a new vendor or a new kind of paid call is always the owner's (owner, 2026-11-21). On a test site the coordinator may send a test write through the box trigger, inside its daily caps (`docs/RUNBOOK.md`; owner, 2026-11-27). Answer from stored rows and replays first; the pull request reports what was spent.
 
 ### 6. Tests
 

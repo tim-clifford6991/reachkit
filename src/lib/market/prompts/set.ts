@@ -2,14 +2,15 @@
 // (SPEC §6, owner ruling 73, 2026-11-22).
 //
 // A rate over four weeks means something only while the questions stay the same, so the set is stored and not drawn again each pass.
-// It grows to `TRACKED_PROMPTS.PANEL` freely; after that at most `TRACKED_PROMPTS.ROTATION_SHARE` of it is replaced in any
+// It holds each question once: a stored item that rewords one before it is dropped. It grows freely to as many distinct questions as
+// the searches yield, at most `TRACKED_PROMPTS.PANEL`; after that at most `TRACKED_PROMPTS.ROTATION_SHARE` of it is replaced in any
 // `TRACKED_PROMPTS.ROTATION_WEEKS`, an item the searches no longer yield giving its place to one they now yield. A set of templates is
 // rebuilt whole as the panel once, under the restart mark.
 //
 // Pure: no I/O and no clock of its own.
 import { TRACKED_PROMPTS } from "@/lib/config/constants";
 import { WEEK_MS } from "@/lib/scan/weekly/week";
-import { PROMPT_KINDS, type GeneratedPrompt, type PromptKind } from "./generate";
+import { distinctOf, PROMPT_KINDS, type GeneratedPrompt, type PromptKind, type SameQuestion } from "./generate";
 
 export interface TrackedPrompt {
   /** Stable for the prompt's wording, so four weeks of answers join on it. */
@@ -71,40 +72,35 @@ export function parsePromptSet(value: unknown): PromptSet {
   return { prompts, rotations, ...(typeof record.rebuiltAt === "string" ? { rebuiltAt: record.rebuiltAt } : {}) };
 }
 
-/** A stored set over the cap keeps the items today's searches still yield, then the others in stored order. */
-function cappedSet(stored: PromptSet, yielded: ReadonlySet<string>): PromptSet {
-  if (stored.prompts.length <= TRACKED_PROMPTS.PANEL) return stored;
-  const rank = (p: TrackedPrompt): number => (yielded.has(p.id) ? 0 : 1);
-  return { ...stored, prompts: [...stored.prompts].sort((a, b) => rank(a) - rank(b)).slice(0, TRACKED_PROMPTS.PANEL) };
-}
-
 /** The set this pass asks, from the stored one and the panel the searches yield today. The same object where nothing changed. */
-export function nextPromptSet(stored: PromptSet, generated: readonly GeneratedPrompt[], now: Date): PromptSet {
+export function nextPromptSet(before: PromptSet, generated: readonly GeneratedPrompt[], now: Date, same: SameQuestion): PromptSet {
   const at = now.toISOString();
   const entry = (p: GeneratedPrompt): TrackedPrompt => ({ id: promptId(p.text), kind: p.kind, text: p.text, ...(p.question === undefined ? {} : { question: p.question }), addedAt: at });
-  const yielded = new Set(generated.map((p) => promptId(p.text)));
-  const before = cappedSet(stored, yielded);
-  if (generated.length === 0) return before;
   if (before.prompts.length === 0) return { prompts: generated.map(entry), rotations: [] };
-  if (before.prompts.some((p) => p.kind !== "search")) return { prompts: generated.map(entry), rotations: [], rebuiltAt: at };
+  if (before.prompts.some((p) => p.kind !== "search")) return generated.length === 0 ? before : { prompts: generated.map(entry), rotations: [], rebuiltAt: at };
 
-  const held = new Set(before.prompts.map((p) => p.id));
-  const fresh = generated.filter((p) => !held.has(promptId(p.text)));
-  if (fresh.length === 0) return before;
+  const asks = (held: TrackedPrompt, p: GeneratedPrompt): boolean => held.id === promptId(p.text) || same(held.text, p.text);
+  const distinct = distinctOf(before.prompts, same);
+  // A stored set over the cap keeps the items today's searches still yield, then the others in stored order.
+  const rank = (held: TrackedPrompt): number => (generated.some((p) => asks(held, p)) ? 0 : 1);
+  const prompts = distinct.length <= TRACKED_PROMPTS.PANEL ? distinct : [...distinct].sort((x, y) => rank(x) - rank(y)).slice(0, TRACKED_PROMPTS.PANEL);
+  const dropped = before.prompts.length - prompts.length;
+  const fresh = generated.filter((p) => !prompts.some((held) => asks(held, p)));
+  if (fresh.length === 0 && dropped === 0) return before;
 
-  const prompts = [...before.prompts];
-  while (prompts.length < TRACKED_PROMPTS.PANEL && fresh.length > 0) prompts.push(entry(fresh.shift()!));
+  const kept = prompts.length;
+  while (prompts.length < generated.length && fresh.length > 0) prompts.push(entry(fresh.shift()!));
   const since = now.getTime() - TRACKED_PROMPTS.ROTATION_WEEKS * WEEK_MS;
   const rotations = before.rotations.filter((r) => Date.parse(r.at) >= since);
   let room = Math.floor(prompts.length * TRACKED_PROMPTS.ROTATION_SHARE) - rotations.reduce((sum, r) => sum + r.added, 0);
   let added = 0;
   for (const candidate of fresh) {
-    const stale = prompts.findIndex((p) => !yielded.has(p.id));
+    const stale = prompts.findIndex((held) => !generated.some((p) => asks(held, p)));
     if (room <= 0 || stale < 0) break;
     prompts[stale] = entry(candidate);
     added += 1;
     room -= 1;
   }
-  if (prompts.length === before.prompts.length && added === 0) return before;
+  if (prompts.length === kept && dropped === 0 && added === 0) return before;
   return { ...before, prompts, rotations: added === 0 ? before.rotations : [...rotations, { at, added }] };
 }

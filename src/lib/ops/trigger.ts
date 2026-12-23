@@ -1,4 +1,4 @@
-// The box's one way to add or forget a test site, start a re-run or test write of a named test site or the owner's, start the re-score after a deploy, or clear reports after a hand edit: its own secret, the owner's daily caps, and a payload no caller composes.
+// The box's one way to add or forget a test site, start a test write for a named test site or the owner's, start the re-score after a deploy, or clear reports after a hand edit: its own secret, the owner's daily caps, and a payload no caller composes.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
@@ -7,24 +7,20 @@ import { dbAdmin } from "@/lib/db";
 import { tellOwner } from "@/lib/mail/ops/incident";
 import { parseDomain } from "@/lib/scan/domain";
 import { invalidateReport } from "@/lib/scan/report-cache";
-import { boxMayRun } from "@/lib/scan/weekly/rerun";
-import { addDays, localDay, siteZone, weekStartFor } from "@/lib/scan/weekly/week";
+import { addDays, localDay, siteZone } from "@/lib/scan/weekly/week";
 import { claimBoxTrigger, opsEvents, writeOpsEvents } from "./events";
-import { addTestSite, ForgetBody, forgetTestSite, SiteBody } from "./test-site";
+import { addTestSite, boxMayRun, ForgetBody, forgetTestSite, SiteBody } from "./test-site";
 
 const CLAIM = "box_trigger";
 const OCCASION = "box-trigger";
-const RAN = { rerun: "weekly_rerun", test: "draft_test" } as const;
 
 const Body = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("rerun"), domain: z.string().min(1), early: z.literal(true).optional(), mail: z.literal(true).optional() }),
   z.strictObject({ kind: z.literal("test"), domain: z.string().min(1), date: z.iso.date().optional() }),
   z.strictObject({ kind: z.literal("revalidate"), domains: z.array(z.string().min(1)).min(1).max(50) }),
   z.strictObject({ kind: z.literal("rescore"), sha: z.string().min(1).optional() }),
   SiteBody,
   ForgetBody,
 ]);
-type Kind = keyof typeof RAN;
 
 export type Send = (jobId: "weekly/refresh" | "draft/generate", events: readonly { key: string; data: Record<string, unknown> }[]) => Promise<void>;
 export type Answer = { status: number; body: Record<string, unknown> };
@@ -57,7 +53,7 @@ export async function boxTrigger(a: { authorization: string | null; secret: stri
     // Answered below as a bad body.
   }
   const answer: Answer = body === null ? { status: 400, body: { error: "bad_body" } } : await accepted(body, a.now, a.send).catch(() => ({ status: 503, body: { error: "unavailable" } }));
-  await tellOwner(OCCASION, [`${answer.status} ${body?.kind ?? "-"}${body?.kind === "rerun" && body.mail === true ? " mail" : ""} ${String(answer.body.code ?? answer.body.error ?? (answer.status === 429 ? "cap" : "ok"))}`]);
+  await tellOwner(OCCASION, [`${answer.status} ${body?.kind ?? "-"} ${String(answer.body.code ?? answer.body.error ?? (answer.status === 429 ? "cap" : "ok"))}`]);
   return answer;
 }
 
@@ -76,31 +72,26 @@ async function accepted(body: z.infer<typeof Body>, now: Date, send: Send): Prom
   const may = await Promise.all(sites.data.map((row) => boxMayRun(row.id))), [row, second] = sites.data.filter((_, i) => may[i]);
   if (row === undefined || second !== undefined) return { status: 409, body: { error: "not_a_test_site" } };
   const site = { id: row.id, domain: body.domain, zone: siteZone(row.timezone) };
-  const kind: Kind = body.kind;
 
-  const date = body.kind === "rerun" ? weekOf(site.zone, now, body.early === true) : await publishDateOf(site, now, body.date);
-  const prefix = body.kind === "rerun" ? `weekly:${site.id}:${date}:rerun:` : `draft:${site.id}:${date}:test:`;
-  const held = await Promise.all([opsEvents(RAN[kind], { siteId: site.id, code: date }), opsEvents(CLAIM, { siteId: site.id, codePrefix: `${kind}:${date}:` })]);
+  const date = await publishDateOf(site, now, body.date);
+  const prefix = `draft:${site.id}:${date}:test:`;
+  const held = await Promise.all([opsEvents("draft_test", { siteId: site.id, code: date }), opsEvents(CLAIM, { siteId: site.id, codePrefix: `test:${date}:` })]);
   // One more than any key stored for the prefix, so a dashboard-sent key is never reused.
   const n = 1 + Math.max(0, ...held.flat().map(({ read }) => (read !== null && "key" in read ? String(read.key) : "")).filter((key) => key.startsWith(prefix)).map((key) => Number(key.slice(prefix.length))).filter(Number.isInteger));
-  const key = `${prefix}${n}`, code = `${kind}:${date}:${n}`;
+  const key = `${prefix}${n}`, code = `test:${date}:${n}`;
 
   // The one count of the day's claims, under a lock, so concurrent calls cannot pass the cap.
-  const cap = BOX_TRIGGER_CAP[kind];
+  const cap = BOX_TRIGGER_CAP.test;
   const claim = await claimBoxTrigger({ siteId: site.id, code, key, at: now, cap });
   if (claim === "unclaimed") return { status: 503, body: { error: "unclaimed" } };
-  if (claim === "capped") return { status: 429, body: { kind, count: cap, cap } };
+  if (claim === "capped") return { status: 429, body: { kind: body.kind, count: cap, cap } };
   if (claim !== "claimed") return { status: 409, body: { error: "retry" } };
   try {
-    if (body.kind === "rerun") {
-      await send("weekly/refresh", [{ key, data: { siteId: site.id, domain: site.domain, zone: site.zone, weekStart: date, at: now.toISOString(), rerun: true, ...(body.early === true ? { early: true } : {}), ...(body.mail === true ? { mail: true } : {}) } }]);
-    } else {
-      await send("draft/generate", [{ key, data: { siteId: site.id, publishDate: date, hour: now.toISOString(), test: true } }]);
-    }
+    await send("draft/generate", [{ key, data: { siteId: site.id, publishDate: date, hour: now.toISOString(), test: true } }]);
   } catch {
     return { status: 502, body: { error: "unsent", code } };
   }
-  return { status: 202, body: { kind, key, code, cap } };
+  return { status: 202, body: { kind: body.kind, key, code, cap } };
 }
 
 /** Starts one `scan/rescore` run. The deployer names the build it shipped, refused until that build answers, so the last build never re-scores in its place. */
@@ -126,12 +117,6 @@ async function revalidate(asked: readonly string[], now: Date): Promise<Answer> 
   }
   invalidateReport(domains);
   return { status: 200, body: { kind: "revalidate", code, domains } };
-}
-
-/** The site's current local week, or next Monday's for an early pass. */
-function weekOf(zone: string, now: Date, early: boolean): string {
-  const week = weekStartFor({ at: now, zone });
-  return early ? addDays(week, 7) : week;
 }
 
 /** The asked date within the site-local week ahead, else the earliest open planned date from tomorrow, else tomorrow. */

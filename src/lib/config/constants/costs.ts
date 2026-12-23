@@ -379,6 +379,8 @@ export const ASYNC_AIO_SURCHARGE_MULTIPLIER = 2 as const;
  *  throw — at `stdQueueDeadlineMin`. */
 export const VENDOR = Object.freeze({
   suggestionsRows: 50,          // BUILD §6.1: "SUGGESTIONS_COST | 1.8¢ / call @ 50 rows"
+  /** The difficulty ceiling is bought rounded up to one of these, so a site growing week by week stays a cache hit. */
+  suggestionsDifficultyBands: Object.freeze([50, 70, 90, 100] as const),
   competitorsDomainRows: 25,
   /** How deep an organic or news SERP is bought. A page past it is read
    *  from the site's ranked rows. */
@@ -426,7 +428,7 @@ export const LLM_RUN_THROTTLE = Object.freeze({ limit: 10, periodSeconds: 60 } a
 /** The hourly draft tick's minute, off the minute the other hourly jobs read in. */
 export const DRAFT_TICK_MINUTE = 3 as const;
 /** The box trigger's claims a UTC day, per test site. */
-export const BOX_TRIGGER_CAP = Object.freeze({ rerun: 2, test: 8, site: 1 } as const);
+export const BOX_TRIGGER_CAP = Object.freeze({ test: 8, site: 1 } as const);
 const MORNING_DRAFT_TICK = 8 * 60 + DRAFT_TICK_MINUTE;
 /** The minutes of the UTC day around the 08:00 hour's draft tick, 07:30 up to 08:30, when the box trigger sends nothing. */
 export const BOX_TRIGGER_QUIET = Object.freeze({ from: MORNING_DRAFT_TICK - 33, until: MORNING_DRAFT_TICK + 27 } as const);
@@ -479,8 +481,8 @@ export const LINK_BACK_CALL_C = 1;
 /** A model call's attempts unless `INFERENCE_ATTEMPTS` names its site: one retry, both inside the same `binding.timeoutMs`, so a retry never doubles the call's bound. */
 export const INFERENCE_DEFAULT_ATTEMPTS = 2;
 
-/** The most one box-triggered run may spend: a test site's first pass and its one measuring again, a week's re-run, and a test write. */
-export const RUN_MAX_C = Object.freeze({ first: 2 * CAPS.DEEP_C, week: CAPS.WEEK_C, write: CAPS.DRAFT_C } as const);
+/** The most one box-triggered run may spend: a test site's first pass and its one measuring again, and a test write. */
+export const RUN_MAX_C = Object.freeze({ first: 2 * CAPS.DEEP_C, write: CAPS.DRAFT_C } as const);
 
 /** A source billed more than this many times its estimate is named in the digest. The caps still decide on estimates. */
 export const BILLED_DRIFT = 1.1;

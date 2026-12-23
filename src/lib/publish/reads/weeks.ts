@@ -67,13 +67,27 @@ export function pageWeeks(a: {
     });
 }
 
-/** Writes the weeks not yet on file, then trims the site's weeks past 57; never on a request. `again` writes the newest week over what is
- *  on file too, since only it carries this pass's reading: an older week's reading cannot be measured again. */
-export async function keepWeeks(a: { siteId: string; rows: readonly WeekRow[]; now: Date; again?: boolean }): Promise<void> {
-  const db = publishDb(), upsert = (rows: WeekRow[], over: boolean) => db.from("publication_weeks").upsert(rows, { onConflict: "publication_id,week_start", ignoreDuplicates: !over });
-  const newest = a.rows.filter((row) => a.again === true && row.reading !== null), rest = a.rows.filter((row) => !newest.includes(row));
-  const kept = newest.length > 0 ? await upsert(newest, true) : { error: null };
-  const added = rest.length > 0 ? await upsert(rest, false) : { error: null };
+/** Each address's newest stored impressions, by slug: a refresh is a new publication at the same address. Empty where unread. */
+export async function shownBySlug(siteId: string): Promise<Map<string, number>> {
+  const { data } = await publishDb()
+    .from<{ impressions: number | null; publications: { live_url: string | null } | null }>("publication_weeks")
+    .select("impressions:reading->impressions, publications!inner(live_url)")
+    .eq("site_id", siteId)
+    .not("reading->impressions", "is", null)
+    // Newest first, so the API's row cap only ever drops old weeks.
+    .order("week_start", { ascending: false });
+  const shown = new Map<string, number>();
+  for (const { impressions, publications } of data ?? []) {
+    const slug = publications?.live_url?.split("/").pop();
+    if (slug && impressions !== null && !shown.has(slug)) shown.set(slug, impressions);
+  }
+  return shown;
+}
+
+/** Writes the weeks not yet on file, then trims the site's weeks past 57; never on a request. */
+export async function keepWeeks(a: { siteId: string; rows: readonly WeekRow[]; now: Date }): Promise<void> {
+  const db = publishDb();
+  const added = a.rows.length > 0 ? await db.from("publication_weeks").upsert([...a.rows], { onConflict: "publication_id,week_start", ignoreDuplicates: true }) : { error: null };
   const trimmed = await db.from("publication_weeks").delete().eq("site_id", a.siteId).lt("week_start", weeksKeptFrom(a.now));
-  for (const { error } of [kept, added, trimmed]) if (error !== null) console.log(JSON.stringify({ event: "publication_weeks_unwritten", siteId: a.siteId, message: error.message }));
+  for (const { error } of [added, trimmed]) if (error !== null) console.log(JSON.stringify({ event: "publication_weeks_unwritten", siteId: a.siteId, message: error.message }));
 }

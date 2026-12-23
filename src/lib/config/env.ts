@@ -154,7 +154,7 @@ const SERVER_ONLY_KEYS = [
   "ANTHROPIC_ADMIN_KEY",
   // A signing secret is what makes a forged bounce unacceptable.
   "RESEND_WEBHOOK_SECRET",
-  // A token that starts a paid re-run or test write.
+  // A token that starts a paid first pass or test write.
   "BOX_TRIGGER_SECRET",
   // A service-account key that acts on every verified host.
   "GOOGLE_SEARCH_CONSOLE_KEYS",

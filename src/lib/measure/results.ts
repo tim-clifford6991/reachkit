@@ -348,7 +348,7 @@ export function tilesOf(a: {
   const aiAt = (week: string): number | null => {
     const rows = rowsBefore(week);
     const read = new Set(rows.flatMap((row) => row.aiRead));
-    return rows.length === 0 ? null : addresses(standing(a.pages, checkAt(week)).filter((page) => read.has(page.id)));
+    return rows.length === 0 ? null : addresses(standing(a.pages, checkAt(week)).filter((page) => read.has(keyOf(page))));
   };
   const aiN = v == null ? null : addresses(standing(a.pages, t).filter((page) => v.aiRead.includes(page.id)));
   const answers = latest === undefined ? null : aiAnswersOf(passes, latest.weekStart, a.domain);
@@ -414,13 +414,11 @@ export function googleCountsOf(pages: readonly PublishedPage[], serpRead: Readon
   return { live: pages.length, on: states.filter((state) => state.on).length, unchecked: states.filter((state) => !state.checked).length, shown };
 }
 
-/** Every version's counts under the one the live list names at its address. */
-function visitsByListed(v: Visits, all: readonly PublishedPage[], listed: readonly PublishedPage[]): Visits {
-  const named = new Map(listed.map((page) => [countedBy(page), page.id]));
-  const to = new Map(all.map((page) => [page.id, named.get(countedBy(page)) ?? page.id]));
-  const pages: Record<string, number> = {};
-  for (const [id, n] of Object.entries(v.pages)) pages[to.get(id) ?? id] = (pages[to.get(id) ?? id] ?? 0) + n;
-  return { ...v, pages, aiRead: [...new Set(v.aiRead.map((id) => to.get(id) ?? id))] };
+/** Each address's counts under the page the live list names there. */
+function visitsByListed(v: Visits, listed: readonly PublishedPage[]): Visits {
+  const ids = new Map(listed.map((page) => [countedBy(page), page.id]));
+  const idOf = (address: string): string => ids.get(address) ?? address;
+  return { ...v, pages: Object.fromEntries(Object.entries(v.pages).map(([address, n]) => [idOf(address), n])), aiRead: v.aiRead.map(idOf) };
 }
 
 /** After a pass that could not read Google, each page keeps the place the last pass that did read, and its change on the one before. */
@@ -464,7 +462,7 @@ export function resultsOf(a: {
   const live = pages.pages.filter((page) => page.publishedAt <= now);
   const google = googleCountsOf(live, serpReadOf(a.passes, a.rows), a.gsc, start);
   const all = a.published.pages ?? [];
-  const visits = a.visits == null ? null : visitsByListed(a.visits, all, pages.pages);
+  const visits = a.visits == null ? null : visitsByListed(a.visits, pages.pages);
   const model = tilesOf({ ...a, visits, pages: a.rows, lists: { live: pages.pages.length, google }, now });
   return { model, pages, visits, start, firstLive: all.length === 0 ? null : new Date(Math.min(...all.map((page) => page.publishedAt.getTime()))) };
 }
