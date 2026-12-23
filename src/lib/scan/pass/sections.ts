@@ -273,10 +273,11 @@ export function localeOfPass(a: Pick<StageArgs, "sections" | "locale">): Locale 
  *  It never widens anything; every cap is still read and spend ledgered through the wrapped context. A cache hit costs no purse. */
 export function withPurse(cost: CostContext, cents: number): CostContext {
   const spentAtEntry = cost.spentCents();
+  const capHit = (): boolean => cost.capHit() || cost.spentCents() - spentAtEntry >= cents;
   return {
     cap: cost.cap,
-    recordFetch: (call) => cost.recordFetch(call),
-    capHit: () => cost.capHit() || cost.spentCents() - spentAtEntry >= cents,
+    recordFetch: (call) => cost.recordFetch({ mayBuy: () => !capHit(), ...call }),
+    capHit,
     spentCents: () => cost.spentCents(),
     degraded: () => cost.degraded(),
   };

@@ -70,7 +70,7 @@ export interface CostContext {
 
   /** Cache-first, ledger-always. `fresh` false means the payload came from
    *  cache and cost nothing. An empty payload is a miss, except to a
-   *  `sameScan` call in the scan that bought it. */
+   *  `sameScan` call in the scan that bought it and to an `emptyHolds` one. */
   recordFetch<P>(call: {
     source: string; // vendor endpoint or model id
     cacheKey: string;
@@ -93,6 +93,10 @@ export interface CostContext {
     unusable?: (payload: unknown) => boolean;
     /** Served first from this context's own scan, whatever the window and `[]` included: what one pass bought is not bought twice. */
     sameScan?: true;
+    /** A stored `[]` is this call's answer for its whole window, not a miss. */
+    emptyHolds?: true;
+    /** A narrower purse's word on a purchase, asked only on a cache miss. */
+    mayBuy?: () => boolean;
     /** `more` adds `cents` to this call's reservation under the same three ceilings, or refuses and answers false.
      *  A stand-in context may pass none. */
     run: (more?: (cents: number) => Promise<boolean>) => Promise<P>;
@@ -258,6 +262,8 @@ export async function withCostContext<T>(
       billedCents?: () => number | undefined;
       unusable?: (payload: unknown) => boolean;
       sameScan?: true;
+      emptyHolds?: true;
+      mayBuy?: () => boolean;
       run: (more?: (cents: number) => Promise<boolean>) => Promise<P>;
     }): Promise<
       { payload: P; fresh: boolean; costCents: number; storedAt: Date | null } | { skipped: "cap" }
@@ -269,6 +275,7 @@ export async function withCostContext<T>(
         policyVersion: ctx.policyVersion,
         freshnessDays: call.freshnessDays,
         ...(call.unusable ? { unusable: call.unusable } : {}),
+        ...(call.emptyHolds ? { emptyHolds: call.emptyHolds } : {}),
       };
       const own = call.sameScan === true ? await readCache({ ...key, scanId: ctx.scanId }) : null;
       const cached = own ?? (call.sameScan === true && call.freshnessDays === 0 ? null : await readCache(key));
@@ -278,7 +285,7 @@ export async function withCostContext<T>(
 
       // Held in flight until the settlement reaches the ledger, so the money is always in one of the two figures
       // `spentCents()` sums. The `finally` releases it on every path.
-      if (!(await reserve(call.source, call.costCents))) return { skipped: "cap" };
+      if (call.mayBuy?.() === false || !(await reserve(call.source, call.costCents))) return { skipped: "cap" };
       let reservedCents = call.costCents;
       const more = async (cents: number): Promise<boolean> => {
         if (!(await reserve(call.source, cents))) return false;
