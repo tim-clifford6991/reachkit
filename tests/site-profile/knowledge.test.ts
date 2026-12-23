@@ -158,6 +158,16 @@ describe("only what a page says is kept, with the page it was read from", () => 
     expect(second.knowledge.pages).toEqual(first.knowledge.pages);
   });
 
+  it("a changed page whose call fails keeps its offerings, less a price it no longer shows; a removed page goes", async () => {
+    answers({ [PRICING.url]: { offerings: [{ name: "ReachKit", features: ["Daily pages"], prices: ["€49 a month"], uses: [] }] } });
+    const pages = [PRICING, { ...PRICING, url: "https://example.com/old" }];
+    const first = await readKnowledge(cost(), { domain: "example.com", pages, previous: NO_KNOWLEDGE, now: AT });
+    llmMock.mockResolvedValue({ kind: "unmeasured", reason: "timeout" });
+    const changed = { ...PRICING, text: PRICING.text.replace("€49", "€59") };
+    const { knowledge } = await readKnowledge(cost(), { domain: "example.com", pages: [changed], previous: first.knowledge, now: AT });
+    expect(knowledge.pages.map((page) => [page.url, page.reading.offerings])).toEqual([[PRICING.url, [{ name: "ReachKit", features: ["Daily pages"], prices: [], uses: [] }]]]);
+  });
+
   it("a pass out of money asks nothing and says so", async () => {
     const read = await readKnowledge(cost(true), { domain: "example.com", pages: [PRICING], previous: NO_KNOWLEDGE, now: AT });
     expect(llmMock).not.toHaveBeenCalled();
