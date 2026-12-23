@@ -147,8 +147,8 @@ export async function withCostContext<T>(
     scanId: string;
     cap: CapName;
     policyVersion: number;
-    /** Whether the close writes `scans.status`: only `"scan"`, the default, does. No context writes a `cost_cents`:
-     *  the ledger's triggers sum it.
+    /** What the context spends as: `"scan"`, the default, is the pass itself. No context writes `scans.status`, which the
+     *  report's store does, or a `cost_cents`, which the ledger's triggers sum.
      *
      *  `"none"` is a draft's, or a week's step named by `activity`: it spends beside the scan it is keyed to.
      *
@@ -164,8 +164,6 @@ export async function withCostContext<T>(
     draftId?: string;
     /** Cents of the cap this context may not spend, so a later context on the same row still has them. */
     holdBackCents?: number;
-    /** A close after a refusal for credit rolls the row up `failed`, so it never reads as measured. */
-    failsWhenFundsRefused?: true;
     /** The ledger activity of a context that writes no roll-up and is not a draft's. */
     activity?: "topup" | "weekly";
   },
@@ -381,19 +379,10 @@ export async function withCostContext<T>(
       : {}),
   };
 
-  // The status is written on a clean close only: an exception from `body` propagates untouched for the scan's own
-  // error path, and every ledgered row stands, since `fetches` is the source of truth. The robots memo closes with it.
-  const result = await withRobotsMemo(() => body(cost)).finally(() => {
+  // A close writes no status: the row ends in the one write that stores its report, so it never reads `done` without one.
+  return withRobotsMemo(() => body(cost)).finally(() => {
     if (joined === undefined && openWeeks.get(ctx.scanId) === tally) openWeeks.delete(ctx.scanId);
   });
-
-  if (ctx.rollUp === "none" || ctx.rollUp === "add") return result;
-
-  // Imported at the call: the store is on the scan's graph, and most contexts close no scan.
-  const { setScanStatus } = await import("@/lib/scan/store");
-  await setScanStatus(ctx.scanId, "running", ctx.failsWhenFundsRefused === true && refusedForFunds ? "failed" : cost.degraded() ? "degraded" : "done");
-
-  return result;
 }
 
 /** The two facts the row this context spends against holds: what it has
