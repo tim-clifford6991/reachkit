@@ -215,7 +215,7 @@ export async function readSearchEngines(a: { siteId: string; scanId?: string; no
           liveUrl: page.live_url,
           search: searchOf(page),
           crawled: hitsOf(page.id, ["crawl"]) > 0,
-          aiReads: counted ? hitsOf(page.id, ["answer_fetch", "index_fetch"]) : null,
+          aiReads: counted ? hitsOf(page.id, ["answer_fetch"]) : null,
           // A Google search visit is a referral too, never one from AI.
           aiVisits: counted ? hitsOf(page.id, ["referral"], AI_BLOG_ENGINES) : null,
           google: googleOf(page),

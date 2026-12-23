@@ -46,6 +46,7 @@ export function DraftScreen(p: {
   generatedLabel: string;
   facts?: React.ReactNode; // Facts we can quote: a server boundary the live arm draws.
   reads?: React.ReactNode; // A hosted page's AI reads, in How It's Doing.
+  google?: React.ReactNode; // The live page's one line on Google.
   record?: React.ReactNode; // The page's own record, drawn on the server.
   /** The page's sources in This Week's own model; `null` where its body could not be read. */
   sources: SourcesModel | null;
@@ -186,6 +187,7 @@ export function DraftScreen(p: {
             page={page}
             facts={p.facts}
             reads={p.reads}
+            google={p.google}
             sources={p.sources}
             volumeLine={p.volumeLine}
             words={p.words}

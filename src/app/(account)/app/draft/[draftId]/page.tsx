@@ -30,6 +30,7 @@ import { fromStored, renderGenerated } from "@/lib/presentation/generated";
 import { DESTINATION_HREF } from "../../_shell/destinations";
 import { writtenLine } from "../../_shell/written";
 import { AiReads } from "./AiReads";
+import { GoogleLine } from "./GoogleLine";
 import { DraftScreen } from "./DraftScreen";
 import { draftWords } from "./words";
 import { whySentenceOf } from "../../calendar/card-lines";
@@ -121,6 +122,7 @@ export default async function DraftPage(p: {
   const live = view.takeDown !== null && view.live !== null;
   const facts = live ? <PageFacts /> : undefined;
   const reads = live ? <AiReads /> : undefined;
+  const google = live ? <GoogleLine draftId={view.draftId} reading={view.live?.reading ?? null} timeZone={view.timeZone} /> : undefined;
   // The Sources tab reads the page as This Week's pane does; an unread body leaves the tab out.
   const row = bodies?.get(draftId);
   const sources = row === undefined ? null : sourcesOf(pageCitations(row), { live, goesLive: !live && view.doNothing.publishesAt !== null }, view.timeZone);
@@ -129,5 +131,5 @@ export default async function DraftPage(p: {
   const planWhy = view.target.kind === "target" ? whySentenceOf(view.target.why?.planReason) : null;
   const volume = view.target.kind === "target" ? targetReadings(view.target.target).volume : null;
   const volumeLine = volume === null ? null : volume.isDash ? (volume.line ?? volume.text) : volume.text;
-  return <DraftScreen view={view} generatedLabel={generated.label} facts={facts} reads={reads} record={record} sources={sources} planWhy={planWhy} volumeLine={volumeLine} words={draftWords()} />;
+  return <DraftScreen view={view} generatedLabel={generated.label} facts={facts} reads={reads} google={google} record={record} sources={sources} planWhy={planWhy} volumeLine={volumeLine} words={draftWords()} />;
 }

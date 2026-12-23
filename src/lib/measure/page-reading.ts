@@ -199,6 +199,17 @@ export interface Place {
   shownAs?: string;
 }
 
+/** Another search the page was seen on. */
+interface Variant {
+  query: string;
+  place: number;
+  source?: "serp" | "labs";
+  /** Its place there on the reading before, from the same source; absent where the two do not compare. */
+  prev?: number;
+  /** Weekly readings in a row at this place. */
+  weeks?: number;
+}
+
 /** The date each step was first reached; a step not yet reached is absent. */
 export interface Reached {
   found?: string;
@@ -316,10 +327,10 @@ export interface PageReading {
   /** The answer engines whose answer to the page's own question linked it;
    *  `null` where that question was not asked. */
   linkedBy: string[] | null;
-  /** AI fetches over the reads kept (28 days); `null` off a hosted page. */
+  /** AI fetches to answer someone over the reads kept (28 days); `null` off a hosted page. */
   aiReads: number | null;
   /** Other searches the page was seen on, best first. */
-  variants: { query: string; place: number }[];
+  variants: Variant[];
   reached: Reached;
   google: GoogleReading | null;
   /** Weekly readings in a row whose coverage line kept the page out of the index; absent is none. */
@@ -384,7 +395,7 @@ export function readingOf(value: unknown): PageReading | null {
     aiReads: isNumber(r.aiReads) ? r.aiReads : null,
     variants: Array.isArray(r.variants)
       ? r.variants
-          .filter((v): v is { query: string; place: number } => isText((v as { query?: unknown })?.query) && isNumber((v as { place?: unknown })?.place))
+          .filter((v): v is Variant => isText((v as { query?: unknown })?.query) && isNumber((v as { place?: unknown })?.place))
           .slice(0, VARIANTS_MAX)
       : [],
     reached,
@@ -413,24 +424,33 @@ export function linkedByIn(report: Pick<PlaceReport, "pageQuestions"> | null, pu
 }
 
 /** The other searches the page holds a row on, best place first. */
-function variantsIn(report: PlaceReport, search: string | null, addresses: readonly string[]): { query: string; place: number }[] {
+function variantsIn(report: PlaceReport, search: string | null, addresses: readonly string[]): Variant[] {
   const own = new Set(addresses.map(addressOf));
   const skip = search === null ? null : normalised(search);
-  const best = new Map<string, { query: string; place: number }>();
-  const add = (query: string, url: string, place: number): void => {
+  const best = new Map<string, Variant>();
+  const add = (query: string, url: string, place: number, source: "serp" | "labs"): void => {
     const key = normalised(query);
     if (key === skip || !own.has(addressOf(url))) return;
     const held = best.get(key);
-    if (held === undefined || place < held.place) best.set(key, { query, place });
+    if (held === undefined || place < held.place) best.set(key, { query, place, source });
   };
   const questions = report.questions.kind === "unmeasured" ? [] : report.questions.value;
   questions.forEach((question, i) => {
     const serp = report.serps[i];
-    if (serp?.kind !== "unmeasured") for (const row of serp?.value.organic ?? []) add(question.search.keyword, row.url, row.position);
+    if (serp?.kind !== "unmeasured") for (const row of serp?.value.organic ?? []) add(question.search.keyword, row.url, row.position, "serp");
   });
-  for (const row of report.pageQuestions?.rows ?? []) for (const hit of row.organic ?? []) add(row.question.search, hit.url, hit.position);
-  for (const row of report.ownRankedRows ?? []) add(row.keyword, row.url, row.position);
+  for (const row of report.pageQuestions?.rows ?? []) for (const hit of row.organic ?? []) add(row.question.search, hit.url, hit.position, "serp");
+  for (const row of report.ownRankedRows ?? []) add(row.keyword, row.url, row.position, "labs");
   return [...best.values()].sort((a, b) => a.place - b.place || a.query.localeCompare(b.query)).slice(0, VARIANTS_MAX);
+}
+
+/** A search's place beside the one the reading before held for that same search. */
+function comparedWith(before: PageReading | null, now: Variant, sameWeek: boolean): Variant {
+  const was = before?.variants.find((v) => normalised(v.query) === normalised(now.query));
+  // A search missing from the reading before may not have been read, so it is never called new.
+  if (was === undefined || was.source !== now.source) return now;
+  const prev = sameWeek ? was.prev : was.place;
+  return { ...now, ...(prev === undefined ? {} : { prev }), weeks: prev === now.place ? (was.weeks ?? 1) + (sameWeek ? 0 : 1) : 1 };
 }
 
 /** What the weekly pass knows of one page beside the stored report. */
@@ -441,7 +461,7 @@ export interface PageFacts {
   search: string | null;
   /** A verified Googlebot hit counted on it now. */
   crawled: boolean;
-  /** AI fetches and AI visits over the reads kept; `null` off a hosted page. */
+  /** AI fetches to answer someone, and AI visits, over the reads kept; `null` off a hosted page. */
   aiReads: number | null;
   aiVisits: number | null;
   google: GoogleReading | null;
@@ -476,7 +496,7 @@ export function assembleReading(a: { before: PageReading | null; report: PlaceRe
   const prev = !sameSource ? null : sameWeek ? before!.prev : before!.place!.value;
   const best = place !== null && (before?.best == null || place.value < before.best.place) ? { place: place.value, at: nowIso } : (before?.best ?? null);
   const linkedBy = report === null ? null : linkedByIn(report, page.id, page.liveUrl);
-  const variants = report === null ? [] : variantsIn(report, page.search, [page.liveUrl]);
+  const variants = report === null ? [] : variantsIn(report, page.search, [page.liveUrl]).map((v) => comparedWith(before, v, sameWeek));
   const googlebot = before?.googlebot === true || page.crawled;
   // A week with no coverage line read keeps the count: not measured is not a reset.
   const out = keptOut(page.google);

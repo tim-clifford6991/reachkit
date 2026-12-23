@@ -140,9 +140,8 @@ function visitsRows(live: LiveFacts, timeZone: string, w: DraftWords): string[] 
   return visits.clicks === null || visits.n === 0 ? [record] : [record, fill(w["draft.live.clicks"], { c: formatCount(visits.clicks) })];
 }
 
-/** The week's figure: its place and how far it moved, or the furthest step
- *  reached while it is not in results yet. */
-function ThisWeek(p: { live: LiveFacts; stopped: boolean; timeZone: string; words: DraftWords }): React.JSX.Element {
+/** The week's figure: its place and how far it moved, or its one line on Google while its own search has no place. */
+function ThisWeek(p: { live: LiveFacts; google: React.ReactNode; stopped: boolean; timeZone: string; words: DraftWords }): React.JSX.Element {
   const { live, timeZone } = p;
   const { reading } = live;
   const place = reading?.place ?? null;
@@ -159,7 +158,6 @@ function ThisWeek(p: { live: LiveFacts; stopped: boolean; timeZone: string; word
         : place.value > FIRST_PAGE_PLACES
           ? fill(p.words["draft.live.up.near"], { places: placesWord(gain, p.words), date: since, gap: placesWord(place.value - FIRST_PAGE_PLACES, p.words) })
           : fill(p.words["draft.live.up"], { places: placesWord(gain, p.words), date: since });
-  const found = reading?.reached.found;
   return (
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-5" data-testid="live-week-figure">
       <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1.5">
@@ -167,12 +165,12 @@ function ThisWeek(p: { live: LiveFacts; stopped: boolean; timeZone: string; word
           {p.words["draft.live.week"]}
         </h2>
         {place === null ? (
-          <p className="min-w-0 wrap-anywhere" data-testid="live-furthest">
-            {fill(p.words["draft.live.furthest"], {
-              step: p.words[found === undefined ? "draft.ladder.live" : "draft.ladder.found"],
-              date: formatDate(found === undefined ? live.since : new Date(found), timeZone),
-            })}
-          </p>
+          // Google's next check of a stopped page never comes.
+          p.stopped ? null : (
+            <p className="min-w-0 wrap-anywhere" data-testid="live-google">
+              {p.google}
+            </p>
+          )
         ) : (
           <>
             <p className="flex min-w-0 flex-wrap items-baseline gap-2.5">
@@ -232,12 +230,12 @@ function EditControl(p: { edit: LiveFacts["edit"]; onEdit: () => void; words: Dr
 }
 
 /** *How It's Doing*: the week's figure, the two ladders and what happens next. */
-export function HowItsDoing(p: { live: LiveFacts; stopped: boolean; timeZone: string; words: DraftWords }): React.JSX.Element {
+export function HowItsDoing(p: { live: LiveFacts; google: React.ReactNode; stopped: boolean; timeZone: string; words: DraftWords }): React.JSX.Element {
   const { live, timeZone } = p;
   return (
     <section className="flex min-w-0 flex-col gap-5" aria-labelledby={WEEK_ID} data-testid="live-week">
       {live.label === null ? null : <LabelBadge label={live.label} className="w-fit" words={p.words} />}
-      <ThisWeek live={live} stopped={p.stopped} timeZone={timeZone} words={p.words} />
+      <ThisWeek live={live} google={p.google} stopped={p.stopped} timeZone={timeZone} words={p.words} />
       <Ladder {...LADDER.google} steps={googleSteps(live, timeZone, p.words)} measured={live.reading !== null} words={p.words} />
       <div className="border-base-300 border-t pt-4">
         <Ladder {...LADDER.ai} steps={aiSteps(live, timeZone, p.words)} measured={live.reading !== null} words={p.words} />
