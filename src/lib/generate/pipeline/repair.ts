@@ -39,7 +39,7 @@ import type { PageParts } from "./write";
 
 /** The rules a repair in code is tried for, in the order it is applied. */
 export const MECHANICAL_RULES: readonly HardRule[] = Object.freeze([
-  // An invented case study is dropped; the rest of what it catches takes a writer.
+  // An invented test or case study is dropped; the rest of what it catches takes a writer.
   "nothing_invented",
   "traceable_numerals",
   // A rival's figure left without its page is linked to the fact's page that states it; a sentence still unsourced, or
@@ -253,7 +253,7 @@ export function repairRecorded(markdown: string, rules: readonly HardRule[], inp
     let linked = out;
     const prior = out;
     if (rule === "nothing_invented") {
-      out = mapSentences(out, (piece) => (isPhraseBreach({ raw: piece, text: wordsOf(piece) }, INVENTED_PROVENANCE_RES, inputs.brief) ? null : piece), language);
+      out = mapSentences(out, (piece) => (isPhraseBreach({ raw: piece, text: wordsOf(piece) }, [...INVENTED_TEST_RES, ...INVENTED_PROVENANCE_RES], inputs.brief) ? null : piece), language);
     } else if (rule === "traceable_numerals") {
       out = repairNumerals(out, inputs);
     } else if (rule === "rival_claim") {
