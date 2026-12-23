@@ -76,16 +76,17 @@ export function batteryBasis(a: {
   // The words its outside claims support; a page that cites none stands on the business's own pages.
   const supported = citesMin === 0 ? Infinity : Math.max(CLAIM_WORDS.least, CLAIM_WORDS.each * pack.claims.length);
   // No room: the sections the pack fills, or its claims, leave a ceiling under the type's floor, or none above it, and the page is then never told that floor.
-  const noRoomFor = (fitted.ceiling < held.floor || held.ceiling <= held.floor || supported < held.floor) ? held.floor : null;
+  const roomless = fitted.ceiling < held.floor || held.ceiling <= held.floor;
+  const noRoomFor = roomless || supported < held.floor ? held.floor : null;
   const short = noRoomFor !== null;
   // The words the pack has room for against the floor the page is held to; a page written short is held to none.
   const room = short ? null : { have: fitted.ceiling, need: held.floor, short: noRoomFor !== null };
   // A page written short carries its sourced questions as its sections, no more: each a question the pack holds a fact for.
   const sourced = { min: pack.questions.length, max: pack.questions.length };
   const template = short ? { ...whole, sections: whole.sections.map((slot) => (slot.key === "question" ? { ...slot, repeat: sourced } : slot)) } : whole;
-  // A page written short aims at what its claims support, under the ceiling its sections leave.
+  // A page written short aims at what its claims support; one short of claims alone keeps its type's ceiling, so no page already written is newly over it.
   const scale = Math.min(1, supported / Math.max(1, fitted.ceiling));
-  const length = short ? { ...fitted, target: Math.round(fitted.target * scale), each: Math.round((fitted.each ?? 0) * scale) } : held;
+  const length = short ? { ...(roomless ? fitted : held), floor: 0, target: Math.round(fitted.target * scale), each: Math.round((fitted.each ?? 0) * scale) } : held;
   const searches = pack.target.searches;
   const names = [site.businessName ?? "", site.domain.split(".")[0] ?? "", ...site.rivals];
   const passages = [...pack.facts.map((fact) => fact.passage), ...packStatements(pack), ...(pack.fitFact === undefined ? [] : [pack.fitFact.passage])];
