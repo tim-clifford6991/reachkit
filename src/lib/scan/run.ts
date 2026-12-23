@@ -149,7 +149,6 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
       deadlineApplies: parameters.deadlineApplies,
       priorCents,
       holdBackCents: parameters.typingReserveC + parameters.afterC,
-      ...(a.failsWhenFundsRefused === true ? { failsWhenFundsRefused: true } : {}),
     },
     async (bounds, cost) => {
       try {
@@ -209,13 +208,13 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
   composed.report.freePage = await offeredCard(composed.report);
 
   // The ending is published after the row is stored, never before: it makes the browser resolve the address again, and before the store
-  // that races the write. The `finally` ends the stream even when the store raises.
+  // that races the write. The `finally` ends the stream even when the store raises, and then says there is no report.
   // Searches this pass chose and did not read are read in the background, inside the same cap, and the report says so meanwhile.
   const finishing = parameters.finishesReads ? finishingOf(composed.report, spend.cents, new Date()) : null;
   if (finishing !== null) composed.report.finishingReads = finishing;
   // Kept with the pass so its late reads can tell a pass a cap held back from one whose reads were only still out.
   composed.report.capRefused = spend.degraded;
-  let stored: { scanId: string; status: ScanStatus };
+  let stored: { scanId: string; status: ScanStatus } | undefined;
   try {
     stored = await storeCurrentReport({
       report: composed.report,
@@ -229,7 +228,7 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
       costCents: spend.cents,
     });
   } finally {
-    await emitEnding(scanId, ending);
+    await emitEnding(scanId, stored === undefined ? { kind: "no_report", stoppedReason: "failed" } : ending);
   }
 
   // 6. A correction that produced no report leaves the previous report

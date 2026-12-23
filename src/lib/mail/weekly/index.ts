@@ -255,8 +255,7 @@ async function measuredWeek(a: {
   if (empty && (supply == null || supply.kind === "arrival_shortfall")) console.warn(JSON.stringify({ event: "weekly_empty_week_unexplained", siteId, supply: supply?.kind ?? null }));
   if (rows === null || published === null) return { did, next, supply };
   // Visits as the tile reads them: an unread read is its unread line, never 0.
-  const firstLive = published.length === 0 ? null : new Date(Math.min(...published.map((page) => page.publishedAt.getTime())));
-  const visits = await readVisits({ siteId, now, firstLive }).catch(() => null);
+  const visits = await readVisits({ siteId, now }).catch(() => null);
   const results = resultsOf({ published: { pages: published, now }, passes: rows.passes, rows: rows.pages, visits, gsc: rows.gsc, week, domain: a.domain });
   if (results === null) return { did, next, supply };
   // Told once: readings are written by the weekly pass, so the site's first page-1 date falls inside this week's pass only once.

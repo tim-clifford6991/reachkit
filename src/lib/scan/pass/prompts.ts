@@ -253,8 +253,8 @@ export async function askThePageQuestions(a: StageArgs, abandoned: () => boolean
   // Every asked question's slot, on the arm that says we did not get to
   // it — the same shape `askTheTwelve` writes, so a page question a
   // ceiling stopped is `not_attempted` and never a miss.
-  for (const candidate of tracked.asked) {
-    sections.pageAsked.push(candidate);
+  for (const [slot, candidate] of tracked.asked.entries()) {
+    sections.pageAsked.push({ ...candidate, depth: slotDepth(candidate, slot, a.startedAt) });
     sections.pageSerps.push(unmeasured("not_attempted", at));
     sections.pageBattery.push(noBattery(at));
   }
@@ -265,7 +265,7 @@ export async function askThePageQuestions(a: StageArgs, abandoned: () => boolean
     for (;;) {
       const i = next;
       next += 1;
-      const candidate = tracked.asked[i];
+      const candidate = sections.pageAsked[i];
       if (candidate === undefined) return;
       if (bounds.stopNow() !== null) continue;
       const [serp, battery] = await Promise.all([
@@ -280,7 +280,7 @@ export async function askThePageQuestions(a: StageArgs, abandoned: () => boolean
             freshnessDays: serpWindowOf(a),
             abortMs: serpAbortFor(bounds, parameters),
             untilMs: untilCeiling(bounds, parameters),
-            depth: slotDepth(candidate, i),
+            depth: candidate.depth,
           })
         ),
         askTheBattery(a, askedIn(candidate.question, localeOfPass(a).place), at, engines),

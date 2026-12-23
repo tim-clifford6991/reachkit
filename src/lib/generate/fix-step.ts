@@ -21,7 +21,7 @@ export async function fixOwedPage(a: { draftId: string; now: Date; further?: num
   if (row === null || publishDate === undefined) return { ok: false, because: "no_draft" };
   // A replay after the fix was made, or cut off once it began: nothing is bought again, a page that passed goes to review, and one that did not is stopped.
   if (!(FIX_OWED in ((row.meta as object | null) ?? {}))) {
-    if (row.state !== "generating") return { ok: false, because: "rules", draftId: row.id, attempts: row.hard_rule_attempts };
+    if (row.state !== "generating") return { ok: false, because: "rules", draftId: row.id };
     if (row.hard_rules_passed === true) return { ok: true, draftId: row.id };
     return { ok: false, because: "step_failed", draftId: row.id, step: "fix" };
   }

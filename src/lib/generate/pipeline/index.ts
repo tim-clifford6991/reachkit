@@ -102,9 +102,6 @@ export type GenerateOutcome =
        *  stopped as written, 2 where its fix call did not clear it. */
       attempt: number;
       recovery: Recovery;
-      /** What the page was stopped for, with the sentences that failed each
-       *  check (issue 1187's alert reads it). */
-      fix?: FixNote[];
       /** Why it had no fix call, where the budget or the clock is why (`./fix-call.ts`). */
       stop?: FixStop;
     }
@@ -442,7 +439,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     if (later) return (await store.patchDraft(draftId, { meta: { ...baseMeta, [FIX_OWED]: written.value }, hard_rule_attempts: attemptsBefore }), logRun({ siteId: a.siteId, draftId, step: "fix", outcome: "owed" }), { ok: false, reason: "step_failed", draftId, step: "fix", owed: true });
     if (again === null || again.kind === "unmeasured") {
       logRun({ siteId: a.siteId, draftId, step: "fix", outcome: stop ?? (again === null ? "not_started" : "step_failed") });
-      return { ok: false, reason: "rules", draftId, failed: checked.outcome.failed, attempt: attemptsBefore + 1, recovery: "rest", fix: notes, ...(stop === null ? {} : { stop }) };
+      return { ok: false, reason: "rules", draftId, failed: checked.outcome.failed, attempt: attemptsBefore + 1, recovery: "rest", ...(stop === null ? {} : { stop }) };
     } else {
       const mended = await check(finish(again.value));
       [checked, repairs, fixed] = [mended, [...repairs, ...mended.repairs], true];
@@ -472,7 +469,6 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       automaticAttempts: attempt - 1,
       enteredReview: false,
     }),
-    fix: notesFor(checked),
   };
 }
 
