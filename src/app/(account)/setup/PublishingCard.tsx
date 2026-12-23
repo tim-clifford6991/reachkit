@@ -39,6 +39,10 @@ export function PublishingCard(p: {
   publishTime: string | null;
   /** What the founder's last check said of the host; `undefined` is "not asked". */
   connection?: HostnameState;
+  /** Whether the step is saved: the name is then drawn as plain text, as a later edit would not be stored. */
+  saved: boolean;
+  /** Saves the step before the record is mailed. */
+  prepare: () => Promise<boolean>;
   words: SetupWords;
 }): React.JSX.Element {
   const w = p.words;
@@ -88,7 +92,8 @@ export function PublishingCard(p: {
             record={record}
             words={w}
             {...(p.connection === undefined ? {} : { state: p.connection })}
-            name={
+            prepare={p.prepare}
+            name={p.saved ? null : (
               <span className="grid min-w-0 grow gap-1" data-testid="setup-destination-label">
                 <input
                   id={labelId}
@@ -108,7 +113,7 @@ export function PublishingCard(p: {
                   </span>
                 )}
               </span>
-            }
+            )}
           />
         )}
       </div>

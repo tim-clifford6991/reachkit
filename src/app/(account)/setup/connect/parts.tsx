@@ -1,5 +1,5 @@
 // SPEC §5, board Setup — the parts setup's Connect step and `/setup/connect`
-// both draw, as plate F7 lays them out: the record to paste with its steps and the web person behind one press, the
+// both draw, as plate F7 lays them out: the record to paste, its steps behind one press, the send to a web person, the
 // week that needs nothing more, and the foot bar with doing it later beside the check. daisyUI and lucide only.
 "use client";
 
@@ -54,7 +54,7 @@ export function split(name: string): { label: string; address: string } {
 
 /** The record as three rows to copy, and the steps behind one press. `name`
  *  stands in the Name row's value where the founder still chooses the label. */
-export function DnsCard(p: { record: DnsRecord; state?: HostnameState; name?: React.ReactNode; words: ConnectWords }): React.JSX.Element {
+export function DnsCard(p: { record: DnsRecord; state?: HostnameState; name?: React.ReactNode; prepare?: () => Promise<boolean>; words: ConnectWords }): React.JSX.Element {
   const w = p.words;
   const { label, address } = split(p.record.name);
   const rows = [
@@ -90,10 +90,11 @@ export function DnsCard(p: { record: DnsRecord; state?: HostnameState; name?: Re
             </ol>
             {/* The provider's own steps, looked up from the address's nameservers, open with the steps above. */}
             <h3 className="font-semibold">{w["setup.connect.steps.guide"]}</h3>
-            <CnameRecord record={p.record} send={false} {...(p.state === undefined ? {} : { state: p.state })} words={w} />
-            <SendSteps host={p.record.name} words={w} />
+            <CnameRecord record={p.record} {...(p.state === undefined ? {} : { state: p.state })} words={w} />
           </div>
         </details>
+        {/* Outside the fold: whoever cannot edit DNS needs this, not the steps. */}
+        {p.state === "live" ? null : <SendSteps host={p.record.name} {...(p.prepare === undefined ? {} : { prepare: p.prepare })} words={w} />}
       </div>
     </section>
   );
