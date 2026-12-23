@@ -55,7 +55,7 @@ const LONG_PATH = "/journal/2026/10/0f8c2a7e5b9d4c1aa3e6f0b2d8c4e1a9b7f3d5c2e8a0
 export function liveSiteIssues(domain: string): SiteIssuesSection {
   const page = (path: string) => `https://${domain}${path}`;
   const own = [page("/"), page(LONG_PATH), page("/pricing")];
-  const fix = { ran: true, severity: "worth_fixing", doer: "free_fix" } as const;
+  const fix = { ran: true, severity: "worth_fixing" } as const;
   return {
     pagesChecked: 40,
     checkedPages: own,

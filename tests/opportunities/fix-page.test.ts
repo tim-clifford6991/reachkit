@@ -20,7 +20,7 @@ const ABOUT = "https://example.com/about";
 const HOSTED = "https://blog.example.com/guide";
 
 function ran(check: SiteIssue["check"], pages: string[]): SiteIssue {
-  return { check, ran: true, count: pages.length, over: 3, unit: "pages", severity: "worth_fixing", doer: "free_fix", pages };
+  return { check, ran: true, count: pages.length, over: 3, unit: "pages", severity: "worth_fixing", pages };
 }
 
 function section(over: { titles?: string[]; descriptions?: string[]; checked?: string[] | null } = {}): SiteIssuesSection {
