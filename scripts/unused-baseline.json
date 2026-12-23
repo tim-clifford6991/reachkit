@@ -194,7 +194,6 @@
   "src/lib/market/setup/rivals.ts": ["type Rival"],
   "src/lib/market/setup/state.ts": ["export CONCLUDED_MARKET","export marketCardFor","type AddressCard","type MarketCard","type SuggestionState"],
   "src/lib/market/views.ts": ["type MarketAiOverview","type MarketOrganicRow"],
-  "src/lib/measure/figures.ts": ["export monthFiguresOf","export nextFirstMonday","type MonthReading","type MonthReport","type MonthsFacts"],
   "src/lib/measure/index.ts": ["export BOT_PROTECTION","export detectPricingUrl","type AiSample","type Drivers","type Measured","type OnPageFacts","type ProtectionVendor","type UnmeasuredReason"],
   "src/lib/measure/page-ladder.ts": ["type LadderRow","type StepDot","type StepFigure"],
   "src/lib/measure/page-reading.ts": ["export GOOGLE_UNREAD","export keptOut","type Place","type PlacedUrl"],

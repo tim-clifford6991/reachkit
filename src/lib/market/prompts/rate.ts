@@ -49,7 +49,7 @@ export function questionsAsked(report: { prompts?: { asked: readonly unknown[] }
   return Array.isArray(report.prompts?.asked) ? report.prompts.asked.length + (report.pageQuestions?.rows.length ?? 0) : null;
 }
 
-export interface MentionRate {
+interface MentionRate {
   /** Answers read. */
   samples: number;
   /** Answers that linked a page of the site. */
