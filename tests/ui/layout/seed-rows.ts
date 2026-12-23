@@ -293,7 +293,7 @@ export const PUBLISHER_PAGE = Object.freeze({
     readAt: "2026-09-01T09:00:00.000Z",
   }),
   /** What the made line counts (SPEC §7, 2026-10-11): a fact read from the
-   *  site's own pages, and the rules the page was checked against. */
+   *  site's own pages. */
   made: Object.freeze({
     factsUsed: Object.freeze([
       Object.freeze({
@@ -301,7 +301,6 @@ export const PUBLISHER_PAGE = Object.freeze({
         url: "https://publisher.test/features",
       }),
     ]),
-    rulesChecked: 14,
   }),
   faq: Object.freeze([
     Object.freeze({

@@ -300,13 +300,13 @@ export const PUBLISH_COPY = Object.freeze({
   "hosted.compact.heading.place": "Need {category} in {place}?",
   "hosted.compact.heading.name": "Questions for {publisher}?",
   // SPEC §7 (2026-10-11, issue 1397): how the page was made, under its
-  // byline. Both numbers are read off the page's own row and neither is
+  // byline. The number is read off the page's own row, never
   // typed here; `.one` is the same line for a page with a single fact.
   // `.sources` follows it, as a link, where the body ends with its sources
   // list. None names ReachKit. Drafted under #759's ruling; the owner
   // corrects the wording.
-  "hosted.made": "Written with AI from {facts} facts on {site}, checked against {rules} rules before publishing.",
-  "hosted.made.one": "Written with AI from one fact on {site}, checked against {rules} rules before publishing.",
+  "hosted.made": "Written with AI from {facts} facts on {site}, checked before publishing.",
+  "hosted.made.one": "Written with AI from one fact on {site}, checked before publishing.",
   "hosted.made.sources": "Sources are listed below.",
   // The breadcrumb's name as a landmark; its three parts are the
   // customer's name, `hosted.index.heading` and the page's own title.

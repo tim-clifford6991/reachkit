@@ -157,7 +157,7 @@ export const OTHERS: readonly Comparison[] = [
     rows: [
       { label: "Chooses topics from what buyers search", reachkit: true, them: false },
       { label: "Writes from your site's facts, each linked", reachkit: true, them: "Partly" },
-      { label: "Checks every page before it goes live", reachkit: `Yes, up to ${P.checks}`, them: false },
+      { label: "Checks every page before it goes live", reachkit: true, them: false },
       { label: "Puts pages live on your website", reachkit: true, them: false },
       { label: "Checks whether ChatGPT mentions you", reachkit: true, them: false },
       { label: "Answers any question you ask", reachkit: false, them: true },

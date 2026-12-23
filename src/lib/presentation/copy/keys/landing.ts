@@ -43,7 +43,7 @@ export const LANDING_COPY = Object.freeze({
   "landing.road.1": "Written",
   "landing.road.1.line": "From your site, your answers and linked sources.",
   "landing.road.2": "Checked",
-  "landing.road.2.line": "Up to {checks} checks before it goes live.",
+  "landing.road.2.line": "For facts, honesty and spam, before it goes live.",
   "landing.road.3": "Yours to Stop",
   "landing.road.3.line": "Edit it, stop it, or do nothing.",
   "landing.road.4": "Live",
