@@ -200,7 +200,7 @@ export interface Place {
 }
 
 /** Another search the page was seen on. */
-export interface Variant {
+interface Variant {
   query: string;
   place: number;
   source?: "serp" | "labs";
