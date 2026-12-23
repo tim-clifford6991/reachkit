@@ -1857,6 +1857,7 @@ export type Database = {
       }
       draft_ledger_cents: { Args: { p_draft_id: string }; Returns: number }
       fetch_outcome: { Args: { p_payload: Json }; Returns: string }
+      fetches_free_spend_since: { Args: { p_since: string }; Returns: number }
       fetches_html_due: {
         Args: { p_before: string; p_limit: number }
         Returns: {
@@ -1869,7 +1870,6 @@ export type Database = {
           stored_bytes: number
         }[]
       }
-      fetches_free_spend_since: { Args: { p_since: string }; Returns: number }
       fetches_html_prune: { Args: { p_ids: string[] }; Returns: number }
       fetches_site_spend_since: {
         Args: { p_since: string; p_site_id: string }
