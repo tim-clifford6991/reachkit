@@ -500,7 +500,7 @@ export function ReportView(p: {
 
         {/* Site Fixes: only what the scan found, as the first screen's list rows; the checks that could not run are one line under it. */}
         {fixes.line === null ? null : (
-          <section id="holds" aria-labelledby="holds-h" className="card card-border bg-base-100 col-span-full min-w-0 scroll-mt-20 overflow-hidden" data-testid="report-problems">
+          <section id="holds" aria-labelledby="holds-h" className="card card-border bg-base-100 col-span-full min-w-0 overflow-hidden" data-testid="report-problems">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-4 py-3">
               <h2 id="holds-h" className="text-xl font-bold">
                 {copy(unread ? "report.unread.found" : "problem.section.title")}

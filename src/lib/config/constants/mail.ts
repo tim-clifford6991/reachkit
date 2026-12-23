@@ -13,8 +13,6 @@ export const SETUP_REMINDER_OFFSETS_H = Object.freeze([24, 72, 168] as const);
 // SPEC §8 Retention: win-back once at +30 d after access ends.
 export const RETENTION_MAIL = Object.freeze({
   winbackAfterAccessDays: 30,
-  /** How stale a stored "last seen" may be before an /app visit rewrites it. */
-  seenRefreshMinutes: 60,
 } as const);
 export const NURTURE_MAX_TOUCHES = 3 as const;
 /** The opening-day deadline mail is never sent from this instant, however late its first run. */

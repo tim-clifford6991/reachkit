@@ -1,14 +1,5 @@
-// SPEC §7 (D41 stage 4; issue 1250) — no placeholder cell.
-//
-// "A table never ships with an empty or 'not stated' cell" (owner,
-// 2026-10-02, round 1). The page pass takes such a cell's row or column out
-// before the checks read the page (`../pipeline/sources.ts`); this is the
-// warning that a cell survived it, an edit's included: it never stops a page
-// (owner rulings 97–99, #2722). The
-// test of a cell is this file's `isPlaceholderCell`, which the pass uses, so what is taken
-// out and what is stopped cannot part.
-import { renderOf } from "./text";
-import type { RuleFailure } from "./types";
+// SPEC §7: no table ships with an empty or "not stated" cell. The page pass (`../pipeline/sources.ts`) takes such a
+// cell's row or column out, and this is its test of a cell.
 
 /** What a writer says of a value it was not handed: that no fact states,
  *  lists, links or carries it. Round 2 (issue 1250) met the owner's round-1
@@ -36,24 +27,4 @@ const EMPTY_CELL_RE = new RegExp(
  *  blank, a dash, or a phrase that stands in for a value nobody read. */
 export function isPlaceholderCell(rendered: string): boolean {
   return EMPTY_CELL_RE.test(rendered.trim());
-}
-
-const ROW_RE = /^[ \t]*\|.*\|[ \t]*$/;
-const DELIMITER_RE = /^[ \t]*\|(?:[ \t]*:?-{1,}:?[ \t]*\|)+[ \t]*$/;
-
-export function checkPlaceholderCell(a: { markdown: string }): RuleFailure | null {
-  const lines = a.markdown.split("\n");
-  for (let at = 0; at < lines.length; at++) {
-    if (!ROW_RE.test(lines[at]!) || !DELIMITER_RE.test(lines[at + 1] ?? "")) continue;
-    for (let row = at + 2; row < lines.length && ROW_RE.test(lines[row]!); row++) {
-      const cells = lines[row]!.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/);
-      // The first cell names the row.
-      for (const cell of cells.slice(1)) {
-        const words = renderOf(cell).trim();
-        if (isPlaceholderCell(words)) return { rule: "no_placeholder_cell", detail: { rule: "no_placeholder_cell", cell: words } };
-      }
-      at = row;
-    }
-  }
-  return null;
 }

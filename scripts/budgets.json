@@ -8,7 +8,7 @@
     "tests": { "share": 0.3333, "floor": 200 }
   },
   "ratchets": { "dbAdminCasts": 81, "minimalClients": 63, "timeoutCopies": 3 },
-  "lists": { "hardRules": 15, "stoppingRules": 7, "mechanicalRules": 5, "pipelineSteps": 3, "planStops": 14 },
+  "lists": { "hardRules": 14, "stoppingRules": 7, "mechanicalRules": 5, "pipelineSteps": 3, "planStops": 14 },
   "oneCheck": {
     "predicates": { "src/lib/known-content/match.ts": 3, "src/lib/opportunities/choose.ts": 3, "src/lib/opportunities/pass.ts": 1, "src/lib/opportunities/readiness.ts": 1 },
     "floor": {},

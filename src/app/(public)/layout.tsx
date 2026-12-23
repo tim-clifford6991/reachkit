@@ -52,7 +52,6 @@
 // static pages' CSP lists their inline scripts by hash.
 import type React from "react";
 import { Header } from "./_chrome/Header";
-import { OfferBanner } from "./_chrome/OfferBanner";
 import { Footer } from "./_chrome/Footer";
 import { Motion } from "./_chrome/Motion";
 import { startCheckout } from "./pricing/actions";
@@ -68,7 +67,6 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
     // A root layout since issue 1514, so it renders ReachKit's document.
     <ReachKitDocument>
       <div data-public-shell className={`group/shell flex min-h-svh flex-col ${ENTER_PUBLIC}`}>
-        <OfferBanner />
         <Header />
         {children}
         <Footer />

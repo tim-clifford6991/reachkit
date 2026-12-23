@@ -83,7 +83,7 @@ function rowsOf<T>(result: { data: T[] | null; error: { message: string } | null
 }
 
 /** The paying sites' lines: the seven dates from `from`, and the supply committed on `weekStart`. `null` where no site
- *  pays or who pays could not be read. Throws where a store could not be read. */
+ *  pays. Throws where a store could not be read. */
 export async function readPromiseWeek(from: string, weekStart: string): Promise<PromiseWeek | null> {
   const { sitesForDailyTick } = await import("@/lib/publish/daily/sites");
   const selection = await sitesForDailyTick();

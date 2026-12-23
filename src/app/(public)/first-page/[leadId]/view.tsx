@@ -83,7 +83,7 @@ function WithOffer(p: { domain: string; scanId: string; children: React.ReactNod
     >
       <main className="mx-auto grid w-full max-w-7xl min-w-0 gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,23rem)] lg:gap-8">
         <div className="flex min-w-0 flex-col gap-6">{p.children}</div>
-        <div id="start" className="min-w-0 scroll-mt-20 lg:sticky lg:top-20 lg:col-start-2 lg:row-start-1 lg:self-start">
+        <div id="start" className="min-w-0 lg:sticky lg:top-(--head-clear) lg:col-start-2 lg:row-start-1 lg:self-start">
           <PriceCard startAction={start} />
         </div>
       </main>

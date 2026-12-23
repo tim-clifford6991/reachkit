@@ -15,7 +15,7 @@
 // price from the launch rule at build.
 import React from "react";
 import type { Metadata } from "next";
-import { Award, CircleStop, Clock4, Gift, Globe, Pen, ShieldCheck, Store, TrendingUp, Undo2, type LucideIcon } from "lucide-react";
+import { Award, BadgeCheck, CircleStop, Clock4, Gift, Globe, Pen, ShieldCheck, Store, TrendingUp, Undo2, type LucideIcon } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { WEEK_PLAN } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
@@ -53,7 +53,7 @@ function Section(p: {
     <section
       id={p.id}
       aria-labelledby={heading}
-      className="border-base-300 scroll-mt-16 border-t py-12 lg:py-20"
+      className="border-base-300 border-t py-12 lg:py-20"
     >
       <div className={`${INNER} grid grid-cols-1 items-start gap-8`}>
         <div className="flex flex-col gap-3">
@@ -88,6 +88,7 @@ function questions(): readonly Question[] {
   return [
     landing("trial", Gift),
     landing("approve", Pen),
+    landing("true", BadgeCheck),
     landing("results", Clock4),
     { q: "landing.faq.stop.q", a: "landing.faq.stop.short", icon: CircleStop },
     landing("any", Store),
@@ -110,7 +111,7 @@ export default function PricingPage(): React.JSX.Element {
       }}
     >
       <main className="flex flex-col">
-        <section id="top" aria-labelledby="top-h" className={`${INNER} scroll-mt-16 py-12 lg:pt-8 lg:pb-16`}>
+        <section id="top" aria-labelledby="top-h" className={`${INNER} py-12 lg:pt-8 lg:pb-16`}>
           <Head
             id="top-h"
             top={<p className="eyebrow">{copy("chrome.nav.pricing")}</p>}

@@ -307,7 +307,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     // The writer's notes about its pack or brief go before any check reads the page.
     const notes = withoutWriterNotes(shaped.body.bodyMarkdown, shaped.faq, languagePack(pack.locale?.language ?? "en").writerNotes);
     const laid = { ...shaped, body: { ...shaped.body, bodyMarkdown: notes.markdown }, faq: notes.faq.filter((entry) => quiet(`${entry.question} ${entry.answer}`)), closing: quiet(shaped.closing) ? shaped.closing : "" };
-    const own = laid.sections.find((section) => ["business", "next_step", "related"].includes(section.key))?.heading;
+    const own = laid.sections.find((section) => ["business", "next_step"].includes(section.key))?.heading;
     const glance = laid.sections.find((section) => template.sections.find((slot) => slot.key === section.key)?.block === "table")?.heading;
     // Issue 1507: a stray bracket goes and a numbered list counts from 1, in code, before stage 4 reads the page.
     const tidied = renumberSteps(withoutBrokenLinks(laid.body.bodyMarkdown));

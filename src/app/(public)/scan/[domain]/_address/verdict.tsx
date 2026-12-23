@@ -183,7 +183,7 @@ export function ReadAsBlock(p: {
   independent: string;
 }): React.JSX.Element {
   return (
-    <div id="read-as" className="col-span-full flex scroll-mt-20 flex-col items-start gap-2" data-testid="report-read-as">
+    <div id="read-as" className="col-span-full flex flex-col items-start gap-2" data-testid="report-read-as">
       <p className="text-base-content/70 text-xs">{p.independent}</p>
       <span className="text-base-content/70 text-sm">{copy("report.read.as.title")}</span>
       {/* The market measured takes its own line, as the board draws it: then the line

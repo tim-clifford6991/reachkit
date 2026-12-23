@@ -495,7 +495,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     expect(nextPublishDate(EVENING, SITE_CLOCK)).toBe("2026-09-02");
 
     const selection = await engine.activeSites();
-    expect(selection).toEqual({ sites: [{ siteId: SITE_ID, ...SITE_CLOCK }], held: null });
+    expect(selection).toEqual({ sites: [{ siteId: SITE_ID, ...SITE_CLOCK }] });
     expect(selection.sites.filter((site) => isDraftDue(EVENING, site))).toHaveLength(1);
 
     // And a site the customer has stopped is not prepared a page at all —
@@ -516,17 +516,6 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     setStripe(stripeDouble({ ...newStripeDouble(), subscriptions: new Map([[`sub_${USER_ID}`, subscription]]) }));
     const paid = { id: "evt_paid", type: "invoice.paid", data: { object: { lines: { data: [{ period: { end: Date.now() / 1000 + 30 * 86_400 } }] }, parent: { type: "subscription_details", subscription_details: { subscription } } } } };
     expect(await onSubscriptionEvent(paid as never)).toEqual({ applied: true });
-    expect((await engine.activeSites()).sites).toHaveLength(1);
-
-    // And a tick that cannot read the gate prepares nothing and says why,
-    // rather than spending on a guess in either direction.
-    setBillingStore(
-      payingStore(() => {
-        throw new Error("billing store unreadable");
-      }, supabaseBillingStore())
-    );
-    expect(await engine.activeSites()).toEqual({ sites: [], held: "access-unreadable" });
-    payingCustomer();
     expect((await engine.activeSites()).sites).toHaveLength(1);
   });
 
