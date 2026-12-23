@@ -122,7 +122,8 @@ export function writeCandidates(a: WriteInput): DerivationResult {
     let type: OpportunityType | null = null;
     if (ignoredByTheAnswer) type = "answer_page";
     else if (customerAbsent && (writeTypeOf(query) === "comparison_page" || namesAnyBrand(query, rivalNames))) type = "comparison_page";
-    else if (customerAbsent && rival !== null && question.search.volume >= WRITE_VOLUME_FLOOR_PER_MONTH) type = "keyword_page";
+    // A search only directories and platforms hold is still the business's to win; its page then names no competitor.
+    else if (customerAbsent && question.search.volume >= WRITE_VOLUME_FLOOR_PER_MONTH) type = "keyword_page";
     if (type === null) return;
 
     const evidence: Evidence = {
