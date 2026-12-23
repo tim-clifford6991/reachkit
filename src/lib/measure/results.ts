@@ -226,7 +226,7 @@ export function aiAnswersOf(passes: readonly TilePass[], week: string, domain: s
   };
   const window = passes.filter((pass) => inAiWindow(pass, week)).sort((x, y) => x.weekStart.localeCompare(y.weekStart));
   for (const { cell, rivals } of window.flatMap((pass) => unbrandedOf(pass, domain)).flatMap(enginesOf)) {
-    if (cell.kind === "answered") count(rivals ?? cell.citedDomains, namesSite(cell));
+    if (cell.kind === "answered") count(rivals ?? cell.citedDomains ?? [], namesSite(cell));
   }
   for (const pass of newestSet(window.filter((each) => each.healthy), (p) => p.prompts)) {
     const prompts = pass.prompts ?? null;

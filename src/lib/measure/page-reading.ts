@@ -39,6 +39,7 @@ interface LinkCell {
   namesCustomer?: boolean;
   named?: true;
   ownUrls?: readonly string[];
+  citedDomains?: readonly string[];
 }
 
 /** The parts of a stored report a page's place is read from. Structural, so
