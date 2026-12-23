@@ -29,6 +29,13 @@ export function paidThroughOf(subscription: Stripe.Subscription): Date | null {
   return new Date((typeof ended === "number" && ended < end ? ended : end) * 1000);
 }
 
+/** The instant Stripe has this subscription set to end, or `null` while it renews. Classic billing sets
+ *  `cancel_at_period_end`; flexible billing, our API version's default, sets only `cancel_at`. */
+export function endsAt(subscription: Stripe.Subscription): Date | null {
+  if (subscription.cancel_at != null) return new Date(subscription.cancel_at * 1000);
+  return subscription.cancel_at_period_end ? paidThroughOf(subscription) : null;
+}
+
 /** The end of the period this paid invoice bought, or `null` where it names
  *  none. Read from the invoice because the subscription's own period has
  *  already moved past it when a later renewal is unpaid. */
