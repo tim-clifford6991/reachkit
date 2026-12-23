@@ -253,7 +253,7 @@ export function ScanningView(p: {
                   {w.openReport}
                 </a>
               ) : stages.stalled ? (
-                stages.claimed ? w.progress.stalled : w.unstarted
+                stages.failed ? w.failed : stages.claimed ? w.progress.stalled : w.unstarted
               ) : null}
             </span>
           </p>

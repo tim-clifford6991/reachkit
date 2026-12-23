@@ -151,6 +151,7 @@ export function scanningWords() {
     head: [before, after] as const,
     eyebrow: copy("scan.eyebrow"),
     waiting: copy("scan.waiting.line"),
+    failed: copy("scan.waiting.failed"),
     unstarted: copy("scan.waiting.unstarted"),
     openReport: copy("first-page.report"),
     copyLink: copy("copy-link.label"),
