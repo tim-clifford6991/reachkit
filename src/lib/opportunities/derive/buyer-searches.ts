@@ -98,15 +98,16 @@ const TYPED_TASK = [
 ].join(" ");
 
 /**
- * The indexes of `searches` a buyer would type, or `null` where no
- * judgement came back — which passes none of them.
+ * Whether a buyer would type each search, by its index. One past
+ * `maxChecked`, or in a call that came back with nothing, was not judged and
+ * has no entry: a new search waits, and a held topic keeps its place.
  */
 export async function judgeTyped(
   c: CostContext,
   a: { searches: readonly string[]; market: MarketConclusion | null; brands: readonly string[]; locale?: Locale }
-): Promise<ReadonlySet<number> | null> {
+): Promise<ReadonlyMap<number, boolean>> {
   const searches = a.searches.slice(0, BUYER_SEARCHES.maxChecked);
-  if (searches.length === 0) return new Set();
+  if (searches.length === 0) return new Map();
   const answer = await llm(c, {
     site: TYPED_CALL_SITE,
     input: {
@@ -119,6 +120,7 @@ export async function judgeTyped(
     tier: "haiku",
     ...(a.locale === undefined ? {} : { locale: a.locale }),
   });
-  if (answer.kind === "unmeasured") return null;
-  return new Set(answer.value.typed.filter((i) => i >= 0 && i < searches.length));
+  if (answer.kind === "unmeasured") return new Map();
+  const typed = new Set(answer.value.typed);
+  return new Map(searches.map((_, i) => [i, typed.has(i)]));
 }

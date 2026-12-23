@@ -207,9 +207,9 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   // The top-up checked its own offers with the same predicate.
   const offered = [...topping, ...ownLive];
 
-  // "Would a buyer search this?" over every unmeasured search; a seen-asked search needs no check, as Google showed it, nor a row its stored research read as asked.
+  // "Would a buyer search this?" over every unmeasured search; a seen-asked search needs no check, as Google showed it, held or new, nor a row its stored research read as asked.
   const unmeasuredOffers = offered.filter((topic) => topic.volume === null && topic.asked === undefined);
-  const unmeasuredRows = held.filter((row) => row.status === "open" && !gone.has(row.id) && !dated.has(row.id) && row.family === "write" && row.targetQuery !== null && row.source !== "ai_gap" && (row.volume === null || row.volume.kind === "unmeasured") && !(row.planReason?.research != null && showsDemand(row.planReason.research)));
+  const unmeasuredRows = held.filter((row) => row.status === "open" && !gone.has(row.id) && !dated.has(row.id) && row.family === "write" && row.targetQuery !== null && row.source !== "ai_gap" && !(row.evidence.family === "write" && row.evidence.askedBeside !== undefined) && (row.volume === null || row.volume.kind === "unmeasured") && !(row.planReason?.research != null && showsDemand(row.planReason.research)));
   const typed = await judgeTyped(c, {
     searches: [...unmeasuredOffers.map((topic) => topic.query), ...unmeasuredRows.map((row) => row.targetQuery!)],
     market,
@@ -217,13 +217,11 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     locale,
   });
   const proposals = offered.filter(
-    (topic) => topic.volume !== null || topic.asked !== undefined || typed?.has(unmeasuredOffers.indexOf(topic)) === true
+    (topic) => topic.volume !== null || topic.asked !== undefined || typed.get(unmeasuredOffers.indexOf(topic)) === true
   );
-  if (typed !== null) {
-    unmeasuredRows.forEach((row, index) => {
-      if (!typed.has(unmeasuredOffers.length + index)) gone.set(row.id, "not_typed");
-    });
-  }
+  unmeasuredRows.forEach((row, index) => {
+    if (typed.get(unmeasuredOffers.length + index) === false) gone.set(row.id, "not_typed");
+  });
   // An open comparison row written down unmeasured takes the volume this pass read for its search.
   const readVolumes = market?.demand?.searches ?? {};
   const readAt = new Date(market?.demand?.at ?? a.report.verdict.measuredAt);
