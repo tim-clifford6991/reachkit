@@ -1,5 +1,5 @@
 // What `/app/review` reads: each site with active access, its stored week, its live pages and how they link, the facts
-// the week's figures are counted from, and the marks. Reads only; `reviewModel` counts.
+// the week's figures are counted from. Reads only; `reviewModel` counts.
 import { hasActiveAccess } from "@/lib/account/billing";
 import { siteLinkMap } from "@/lib/known-content/link-map";
 import { readingOf } from "@/lib/measure/page-reading";
@@ -11,7 +11,6 @@ import { opportunityStore } from "@/lib/opportunities/store";
 import { isWritingStop } from "@/lib/publish/record/needs-you";
 import { weekStartFor } from "@/lib/scan/weekly/week";
 import type { TargetFacts } from "@/lib/opportunities/types";
-import { readMarks, reviewWeekOf } from "./marks";
 import { reviewModel, type Review, type SiteRead } from "./model";
 
 // A page's verdict before this week may be a few weeks old; a draft stopped this week may have been started last week.
@@ -87,7 +86,7 @@ export async function readReview(now: Date): Promise<Review> {
   const paying = (await Promise.all(sites.map(async (site) => ((await hasActiveAccess(site.id)) ? site : null)))).filter(
     (site): site is Site => site !== null
   );
-  const week = reviewWeekOf(now);
-  const [read, marks] = await Promise.all([Promise.all(paying.map((site) => readSite(site, now, week))), readMarks(paying.map((site) => site.id), week)]);
-  return reviewModel(week, read, marks);
+  // One UTC week for every site, whatever its zone: the owner reviews them all at once.
+  const week = weekStartFor({ at: now, zone: "UTC" });
+  return reviewModel(week, await Promise.all(paying.map((site) => readSite(site, now, week))));
 }
