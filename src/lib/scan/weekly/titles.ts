@@ -12,7 +12,7 @@ import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
 import { llm } from "@/lib/llm";
 import { siteLocale } from "@/lib/locale/site";
 import { researchSerps } from "@/lib/generate/pipeline/research";
-import type { Locale } from "@/lib/locale/locales";
+import type { Language, Locale } from "@/lib/locale/locales";
 import { ANGLE_ASK, ANGLE_PATTERNS, angleGates, casedTitle, claimsNothing, pickAngle, repairedAngle, UNSUPPORTED, type AngleContext, type ProposedAngle } from "@/lib/market/questions/angle";
 import { brandOf } from "@/lib/market/questions/select";
 import { queryKey, topTenRowsOf } from "@/lib/opportunities/cluster";
@@ -32,9 +32,9 @@ const SCHEMA = z.strictObject({
   ),
 });
 
-const TASK = [`Each of \`searches\` is a page this business will write this week. For each, give \`angles\`: ${ANGLE_ASK.pages}`, ANGLE_ASK.title, "A search with `news` is a page on that event: its title leads with `news.event` and a figure `news.claims` state, then the reader's outcome (\"{Event} Cut {What} {Figure}: How to …\"), and never this business's product, cadence or method.", "Give each search `look`: three Google searches, in this site's language and country (`locale`, else US English), each for one claim the page will state on its own subject, worded as the page that states that claim first-hand would title it; for a page that compares named options, a fact from or about a named option."].join(" ");
-const RETRY = [
-  TASK,
+const taskIn = (language: Language): string => [`Each of \`searches\` is a page this business will write this week. For each, give \`angles\`: ${ANGLE_ASK.pages}`, ANGLE_ASK.title(language), "A search with `news` is a page on that event: its title leads with `news.event` and a figure `news.claims` state, then the reader's outcome (\"{Event} Cut {What} {Figure}: How to …\"), and never this business's product, cadence or method.", "Give each search `look`: three Google searches, in this site's language and country (`locale`, else US English), each for one claim the page will state on its own subject, worded as the page that states that claim first-hand would title it; for a page that compares named options, a fact from or about a named option."].join(" ");
+const retryIn = (language: Language): string => [
+  taskIn(language),
   "Each search's `rejected` angles failed the `gates` named: term, it does not lead with the search's main noun phrase; banned, a hype word, a trope or a word said twice; year, it carries a year; claim, a clause about this business after the search's words, with or without a break, what it sells or promises, or a buyer the site does not state; promise_figure, a price leading a page not about price, or a news page's title without its event and a figure its claims state; pattern, the pattern does not fit the search; names, it names what no source writes; rival, it names a rival the search does not; restates, it adds nothing to the search; ask, it drops a word the search asks for, or the question it asks; fact, its passage was not shown. Give new angles that pass them.",
 ].join(" ");
 
@@ -129,13 +129,13 @@ async function angleTitles(c: CostContext, siteId: string, rows: readonly Opport
     for (const each of rejected) console.log(JSON.stringify({ event: "week_title_rejected", siteId, round, search: each.search, angles: each.rejected.map(({ title, pattern, gates }) => ({ title, pattern, gates })) }));
     return rejected;
   };
-  const first = await ask(TASK, searches.map(shown));
+  const first = await ask(taskIn(locale.language), searches.map(shown));
   if (first.kind === "unmeasured") return { titled: 0, unreached: searches.map((search) => search.query) };
   take(first);
   const rejected = rejectedAfter("first");
   if (rejected.length > 0) {
     const asked = new Map([...proposed].map(([i, angles]) => [i, angles.length]));
-    take(await ask(RETRY, rejected));
+    take(await ask(retryIn(locale.language), rejected));
     rejectedAfter("again", asked);
   }
   let titled = 0;

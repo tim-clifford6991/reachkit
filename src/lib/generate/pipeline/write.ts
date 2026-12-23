@@ -21,11 +21,11 @@ import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
 import type { Tier } from "@/lib/llm/tiers";
 import { languagePack } from "@/lib/locale/language";
+import type { Language } from "@/lib/locale/locales";
 import { unmeasured, type Measured } from "@/lib/measure/measured";
 import type { Opportunity, PageType } from "@/lib/opportunities/types";
 import { briefLines } from "../rules/brief-lines";
 import { HONESTY_INSTRUCTION } from "../rules/honest";
-import { AVOID_LIST } from "../rules/prose-english";
 import type { LengthRange } from "../length";
 import { languageRules, sectionBounds, titleFormulas, type Template } from "../templates";
 import { voiceRules } from "../voice/register";
@@ -190,7 +190,7 @@ export interface DraftBody {
 
 /** House guidance: how a page is laid out, linked and voiced. Every line that states a hard rule is that rule's own,
  *  in `../rules/brief-lines.ts`, and is told only where the battery asks it (issue 2378). */
-const HOUSE_RULES = [
+const houseRules = (language: Language): string[] => [
   "A source is cited by a Markdown link and in no other way: never a bare source name in brackets or parentheses after a sentence.",
   // Issue 1248: the market in force. It places the page; it is no fact pool.
   "Where `pack.business.market` is given, it is the market this business is in: its `category`, who buys (`buyer`) and what they hire it for (`job`). Write for that buyer and that job, and never describe the business as one of `notOurMarket`. Its `rivals` say who it competes with and are not a source.",
@@ -203,7 +203,7 @@ const HOUSE_RULES = [
   "A link's text is words of the sentence that name what the reader finds at the other end — the page's `label` or a plain description of it. Never a bare number, never an address, never \"here\", \"click here\" or \"read more\", and never the page's slogan.",
   "`pack.pages` are the pages this site has published or planned: write nothing that repeats one of them, and where one answers something this page raises, send the reader to it.",
   "Print no label, index or id for a fact — link text is the source's name. Write no sentence of legal, removal or refund terms.",
-  "Write the title in Title Case; write headings in sentence case.",
+  `Write the title in ${languagePack(language).title.casing}; write headings in sentence case.`,
   "Write only to the reader. Never write about `pack`, this brief, the sources or facts you were given, held or available, or what this page can or cannot state: where `pack` holds nothing on a point, say nothing of it.",
   "State one opinion of the business's own, once: its judgement on a fact of its own in `pack` (that a number is low, which step it would take first, what it would not bother with), in the paragraph that states that fact and in plain words, without labelling it an opinion. It is never a claim about what most people, businesses or sites do or get wrong: `pack` holds no such fact.",
   "Do not sum the page up at its end, and do not announce what a section is about to say: the last section ends on its last fact or instruction.",
@@ -364,9 +364,9 @@ function inputFor(a: WriteInputs, extra: Record<string, unknown> = {}): Record<s
     ...(a.competitor === undefined ? {} : { competitor: a.competitor }),
     // Issue 1390: the habits stage 4 counts, so the page is asked not to
     // write what it would be stopped for.
-    avoid: AVOID_LIST,
+    avoid: languagePack(a.pack.locale?.language ?? "en").machine.avoid,
     rules: [
-      ...HOUSE_RULES,
+      ...houseRules(a.pack.locale?.language ?? "en"),
       // Issue 2378: each hard rule the battery will ask of this page, from its own line.
       ...briefLines(a),
       ...((a.pack.corrections ?? []).length === 0 ? [] : [CORRECTIONS_RULE]),
