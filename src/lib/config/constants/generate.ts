@@ -402,8 +402,5 @@ export const REGISTER_FLOOR = 10;
 /** The results a buyer's asking shows as, where no volume is measured: one "People also ask", or this many results. */
 export const ASKED_DEMAND_RESULTS = 3;
 
-/** The first organic results read for vendors' own pages: at least half of them make a results page a vendor one. */
-export const VENDOR_PAGE_TOP = 5;
-
 /** When a draft's row is taken back from a dead run: longer than a run's `write` → `review` gap, its step retries and its queue included, so a live run's row is not taken. */
 export const DRAFT_RUN_FLOOR_MS = 2 * 60 * 60_000;
