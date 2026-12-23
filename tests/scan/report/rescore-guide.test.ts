@@ -4,7 +4,8 @@ import "../../opportunities/env";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { rescoreRow, type StoredScanRow } from "../../../src/lib/scan/rescore-run";
+import { rescoreRow } from "../../../src/lib/scan/rescore-row";
+import type { StoredScanRow } from "../../../src/lib/scan/rescore-port";
 import { readStoredReport } from "../../../src/lib/scan/report";
 import { writeCandidates } from "../../../src/lib/opportunities/derive/write";
 

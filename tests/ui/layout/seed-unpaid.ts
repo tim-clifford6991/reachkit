@@ -9,7 +9,6 @@ export const UNPAID_ACCOUNT: AppAccount = Object.freeze({
   domain: "northsidebakery.test",
   createdAt: new Date("2026-08-31T06:00:00.000Z"),
   timeZone: "America/Chicago",
-  mode: "autopilot",
 });
 
 export const UNPAID_DRAFT_ID = "00000000-0000-0000-0000-0000000000da";

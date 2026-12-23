@@ -2,8 +2,8 @@
 // That job reads only those searches, once, with the pass's own query, locale and settings, cache first, on the pass's own ledger under the 12¢ free cap; no second budget.
 // The report is rewritten and re-scored through `rescoreRow`/`rescore_scan`, checksum-guarded, keeping the old one under `report.previous`.
 // Stored scans are never read again by this: that would be new DataForSEO spend. Only a report a pass marked is finished.
-// A weekly pass's searches whose queued task outlived its ceiling are read the same way after it, from the task its post paid for (`finishLateSerps`).
-import { CACHE_WINDOWS_D, CAPS, PAID_SERP_FANOUT, TIMING } from "@/lib/config/constants";
+// A weekly pass's searches, the twelve's and its page questions', whose queued task outlived its ceiling are read the same way after it, from the task its post paid for (`finishLateSerps`).
+import { CACHE_WINDOWS_D, CAPS, PAID_SERP_FANOUT, TIMING, VENDOR } from "@/lib/config/constants";
 import type { CostContext, VendorFailure } from "@/lib/costs";
 import { measured, measuredZero, unmeasured, type Measured } from "@/lib/measure/measured";
 import type { Locale } from "@/lib/locale/locales";
@@ -14,29 +14,40 @@ import { cardsOf, reachOfReport } from "./cards";
 import { localeOfReport, readStoredReport, type StoredReport } from "./report";
 import { invalidateReport } from "./report-cache";
 import { same, type ReportChange } from "./rescore";
-import { rescoreRow, type ScanWrite, type StoredRead, type StoredScanRow } from "./rescore-run";
-import { answersSectionOf, sectionMissingOf } from "./sections";
+import type { StoredRead } from "./home-reads";
+import type { ScanWrite, StoredScanRow } from "./rescore-port";
+import { rescoreRow } from "./rescore-row";
+import { answersSectionOf, sectionMissingOf, withLateSerp } from "./sections";
 
-/** One search the pass chose and did not read: its place among the twelve. */
+/** One search the pass chose and did not read: its place among the twelve, or among the page questions. */
 export interface UnreadSearch {
   index: number;
   keyword: string;
+  /** A page question's, with the depth its result was bought to. */
+  page?: { depth: number };
 }
+
+/** A paid cell with no settled failure: its task may still be out. */
+const stillOwed = (cell: { kind: string; because?: string } | undefined): boolean => cell?.kind === "unmeasured" && (cell.because === undefined || cell.because === "deadline");
 
 /** The searches of a report that were chosen and not read. A search the
  *  vendor answered with nothing is read; on a free report the two arms that say
  *  nobody knows are unread, on a paid one any cell with no settled failure, since a task posted just before the seal leaves its cell as it was. */
-export function unreadSearches(report: Pick<StoredReport, "tier" | "questions" | "serps">): UnreadSearch[] {
-  if (report.questions.kind === "unmeasured") return [];
+export function unreadSearches(report: Pick<StoredReport, "tier" | "questions" | "serps" | "pageQuestions">): UnreadSearch[] {
   const out: UnreadSearch[] = [];
-  report.questions.value.forEach((question, index) => {
+  (report.questions.kind === "unmeasured" ? [] : report.questions.value).forEach((question, index) => {
     const serp = report.serps[index];
     const unread =
       report.tier !== "free"
-        ? serp?.kind === "unmeasured" && (serp.because === undefined || serp.because === "deadline")
+        ? stillOwed(serp)
         : serp === undefined || (serp.kind === "unmeasured" && (serp.reason === "not_attempted" || serp.reason === "undeterminable"));
     if (unread) out.push({ index, keyword: question.search.keyword });
   });
+  if (report.tier !== "free") {
+    report.pageQuestions?.rows.forEach((row, index) => {
+      if (stillOwed(row.cell)) out.push({ index, keyword: row.question.search, page: { depth: row.depth ?? VENDOR.serpDepth } });
+    });
+  }
   return out;
 }
 
@@ -49,7 +60,7 @@ function leftCents(spentCents: number): number {
  *  still holds money to read them with; `null` otherwise, and then nothing is
  *  sent. */
 export function finishingOf(
-  report: Pick<StoredReport, "tier" | "questions" | "serps">,
+  report: Pick<StoredReport, "tier" | "questions" | "serps" | "pageQuestions">,
   spentCents: number,
   at: Date
 ): { searches: number; since: Date } | null {
@@ -70,6 +81,8 @@ export interface FinishStore {
   row(scanId: string): Promise<FinishRow | null>;
   homeReads(domain: string): Promise<readonly StoredRead[]>;
   siteName(domain: string): Promise<string | null>;
+  /** The market's rivals an answer is read for; `null` where no market is concluded. */
+  rivals(siteId: string): Promise<readonly { name: string; domain: string }[] | null>;
   /** `rescore_scan`: false where the report changed after it was read. */
   writeScan(write: ScanWrite): Promise<boolean>;
 }
@@ -81,7 +94,7 @@ export interface FinishVendor {
   /** One question's SERP, as the free pass asks it. */
   read(
     cost: CostContext,
-    a: { query: string; locale: Locale; domain: string; untilMs: number; onFailure: (failure: VendorFailure) => void }
+    a: { query: string; depth?: number; locale: Locale; domain: string; untilMs: number; onFailure: (failure: VendorFailure) => void }
   ): Promise<Measured<SerpResult>>;
 }
 
@@ -129,6 +142,7 @@ export async function finishReads(
   const unread = unreadSearches(report);
   const at = report.questions.at;
   const cells = new Map<number, Measured<SerpResult>>();
+  const pageCells = new Map<number, Measured<SerpResult>>();
   if (unread.length > 0 && (report.tier !== "free" || leftCents(row.costCents ?? CAPS.FREE_C) > 0)) {
     // A free pass measured in its town finishes its reads there too, not in the country.
     const place = report.locale?.place;
@@ -147,6 +161,7 @@ export async function finishReads(
           try {
             cell = await vendor.read(cost, {
               query: search.keyword,
+              ...(search.page === undefined ? {} : { depth: search.page.depth }),
               locale,
               domain: report.domain,
               untilMs,
@@ -161,8 +176,8 @@ export async function finishReads(
             cell = unmeasured(cell.reason, cell.at, heard.failure.vendorFailure);
           }
           // A paid cell nothing was posted for keeps what the pass wrote.
-          if (report.tier !== "free" && cell.kind === "unmeasured" && heard.failure === null && !("because" in (report.serps[search.index] ?? {}))) continue;
-          cells.set(search.index, cell);
+          if (report.tier !== "free" && cell.kind === "unmeasured" && heard.failure === null && !("because" in ((search.page === undefined ? report.serps[search.index] : report.pageQuestions?.rows[search.index]?.cell) ?? {}))) continue;
+          (search.page === undefined ? cells : pageCells).set(search.index, cell);
         }
       };
       await Promise.all(Array.from({ length: Math.min(PAID_SERP_FANOUT, unread.length) }, () => worker()));
@@ -171,13 +186,26 @@ export async function finishReads(
 
   // A paid report none of whose tasks has settled is left as it was.
   const pending = (cell: Measured<SerpResult>) => cell.kind === "unmeasured" && cell.because === "deadline";
-  if (!marked && [...cells.values()].every(pending)) return { finished: true, asked: cells.size, read: 0, written: false };
+  const all = [...cells.values(), ...pageCells.values()];
+  if (!marked && all.every(pending)) return { finished: true, asked: all.length, read: 0, written: false };
 
   // 2. The report with the new cells in place of the unread ones.
   const merged: Record<string, unknown> = marked ? { ...blob, finishingReads: null } : { ...blob };
   const twelve = report.questions.kind === "unmeasured" ? [] : report.questions.value;
   const serps = twelve.map((_, i) => cells.get(i) ?? report.serps[i] ?? unmeasured<SerpResult>("not_attempted", at));
   merged.serps = stored(serps);
+  const siteName = promptSiteName(await store.siteName(report.domain), report.domain);
+  const pageChanges: ReportChange[] = [];
+  if (report.pageQuestions !== null && pageCells.size > 0) {
+    const section = report.pageQuestions;
+    const read = { ownDomain: section.ownDomain, siteName, town: report.locale?.place?.name, rivals: row.siteId === null ? null : await store.rivals(row.siteId) };
+    const rows = section.rows.map((held, i) => {
+      const cell = pageCells.get(i);
+      return cell === undefined ? held : withLateSerp(held, cell, read);
+    });
+    merged.pageQuestions = stored({ ...section, rows });
+    for (const i of pageCells.keys()) pageChanges.push({ path: ["pageQuestions", "rows", i], value: stored(rows[i]) });
+  }
 
   // A pass that stopped before it counted anything stored no cards; they are
   // counted here as its scoring stage would have counted them.
@@ -188,7 +216,7 @@ export async function finishReads(
       rivalSizes: report.rivalSizes,
       ownDomain: report.domain,
       reach: reachOfReport(report),
-      siteName: promptSiteName(await store.siteName(report.domain), report.domain),
+      siteName,
       town: report.locale?.place?.name,
       coverage: "async_included",
     });
@@ -205,14 +233,14 @@ export async function finishReads(
   const scored = rescoreRow(
     { ...row, report: merged },
     await store.homeReads(report.domain),
-    { siteName: promptSiteName(await store.siteName(report.domain), report.domain), answers: [] }
+    { siteName, answers: [] }
   );
   if (!("result" in scored)) return { finished: false, because: "unreadable" };
   const after = scored.result.after;
   // Decided again as `statusOf` decides a pass: reads that were only still out no longer degrade it; a cap's refusal, or one not kept, still does.
   const done = scored.result.status === "degraded" && blob.capRefused === false && report.stoppedReason === "complete" && !sectionMissingOf({ ...report, ...after, serps });
 
-  const changes: ReportChange[] = marked ? [{ path: ["finishingReads"], value: null }] : [];
+  const changes: ReportChange[] = marked ? [{ path: ["finishingReads"], value: null }, ...pageChanges] : pageChanges;
   for (const key of MEMBERS) {
     const now = key === "serps" ? merged.serps : stored(after[key]);
     if (!same(blob[key], now)) changes.push({ path: [key], value: now });
@@ -229,17 +257,17 @@ export async function finishReads(
     by: `finish-reads@${a.version}`,
   });
   if (written) invalidateReport(report.domain);
-  const read = [...cells.values()].filter((cell) => cell.kind !== "unmeasured").length;
-  const left = [...cells.values()].filter(pending).length;
+  const read = all.filter((cell) => cell.kind !== "unmeasured").length;
+  const left = all.filter(pending).length;
   const measuredOf = serps.filter((serp) => serp.kind !== "unmeasured").length;
-  console.log(JSON.stringify({ event: "finish_reads", scanId: row.id, tier: report.tier, asked: cells.size, read, left, written, measured: measuredOf, of: serps.length }));
-  return { finished: true, asked: cells.size, read, written, ...(written && done ? { done: true as const } : {}) };
+  console.log(JSON.stringify({ event: "finish_reads", scanId: row.id, tier: report.tier, asked: all.length, read, left, written, measured: measuredOf, of: serps.length }));
+  return { finished: true, asked: all.length, read, written, ...(written && done ? { done: true as const } : {}) };
 }
 
 // ── The database and the vendor ─────────────────────────────────────────
 
 /** `report_md5` and `is_current` are not in the generated `Database` type —
- *  the same narrow cast `rescore-run.ts` makes. */
+ *  the same narrow cast `rescore-db.ts` makes. */
 interface MinimalQuery<T> extends PromiseLike<{ data: T[] | null; error: { message: string } | null }> {
   select(columns: string): MinimalQuery<T>;
   eq(column: string, value: unknown): MinimalQuery<T>;
@@ -309,15 +337,20 @@ export function databaseFinish(): FinishStore {
       // Read by the name rule, so a placeholder, a protection's page or a call to action is never the name an answer is read for.
       return row === undefined ? null : storedSiteName(row, row.home_title);
     },
+    async rivals(siteId) {
+      const { readSiteMarket } = await import("@/lib/market/infer/stored");
+      // Unreadable leaves the rivals unread, as in the pass; never none.
+      return readSiteMarket(siteId).then((site) => site?.stored.current?.rivals ?? null, () => null);
+    },
     async writeScan(w) {
-      const { databaseRescore } = await import("./rescore-run");
+      const { databaseRescore } = await import("./rescore-db");
       return databaseRescore().writeScan(w);
     },
   };
 }
 
 async function databaseRescoreReads(domain: string): Promise<readonly StoredRead[]> {
-  const { databaseRescore } = await import("./rescore-run");
+  const { databaseRescore } = await import("./rescore-db");
   return databaseRescore().homeReads(domain);
 }
 
@@ -332,10 +365,7 @@ export function vendorFinish(): FinishVendor {
       return withStoredPassSpend({ scanId, cap: "FREE" }, body);
     },
     async read(cost, a) {
-      const [{ serpOrganic }, { VENDOR }] = await Promise.all([
-        import("@/lib/vendors/dataforseo/serp"),
-        import("@/lib/config/constants"),
-      ]);
+      const { serpOrganic } = await import("@/lib/vendors/dataforseo/serp");
       return serpOrganic(cost, {
         query: a.query,
         locale: a.locale,
@@ -385,8 +415,9 @@ export function lateVendor(scanId: string): FinishVendor {
       try {
         const [{ collectSerp, EMPTY_SERP }, { storeCollected }] = await Promise.all([import("@/lib/vendors/dataforseo/serp"), import("@/lib/costs/ledger")]);
         rows ??= held();
-        // The pass's own read of this search: the twelve's keys carry the async AI Overview, research's do not.
-        const mine = (await rows).filter((row) => row.cache_key.startsWith(`${a.query}|`) && row.cache_key.includes("|aio:async|"));
+        // The pass's own read of this search, to the depth it was bought: one search may be both the twelve's and a page's. Research's keys carry no async AI Overview.
+        const depthOf = (key: string): number => Number(/\|depth:(\d+)/.exec(key)?.[1] ?? VENDOR.serpDepth);
+        const mine = (await rows).filter((row) => row.cache_key.startsWith(`${a.query}|`) && row.cache_key.includes("|aio:async|") && depthOf(row.cache_key) === (a.depth ?? VENDOR.serpDepth));
         const answered = (list: unknown) => (Array.isArray(list) ? (list.length === 0 ? measuredZero(EMPTY_SERP, at) : measured(list[0] as SerpResult, at)) : null);
         const stored = mine.map((row) => answered(row.payload)).find((cell) => cell !== null);
         if (stored != null) return stored;

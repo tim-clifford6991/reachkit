@@ -34,7 +34,7 @@ const ALL_REASONS: FailureReason[] = [
 function seed(state = "failed", over: Row = {}): void {
   db.reset();
   installTransitionRpc(db);
-  db.seed("sites", [{ id: "s1", mode: "autopilot", veto_hours: 24, publishing_enabled: true }]);
+  db.seed("sites", [{ id: "s1", veto_hours: 24, publishing_enabled: true }]);
   db.seed("drafts", [
     {
       id: "d1",
@@ -44,7 +44,6 @@ function seed(state = "failed", over: Row = {}): void {
       hard_rules_passed: true,
       publishable_since: "2026-09-10T00:00:00.000Z",
       veto_deadline: null,
-      approved_at: null,
       ...over,
     },
   ]);

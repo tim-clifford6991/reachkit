@@ -2,7 +2,7 @@
 // `tellingFor` picks the telling, `issueVetoLink` mints the link, `recordTold` marks it sent. It is best-effort and holds no page.
 // `recordTold` is written only after the seam accepted the mail, so a refused send is owed again next tick; a mail the customer
 // switched off is a telling declined, so it is recorded.
-// Once per pair, not per page: changing mode or window is owed a fresh telling (REQ-057 c8), and `toldCurrentPair` is that key.
+// Once per pair, not per page: changing the window, publish time or time zone is owed a fresh telling (REQ-057 c8), and `toldCurrentPair` is that key.
 // It refuses a draft not `in_review`, since a mail at the wrong moment is a false statement the caller is least able to see.
 // It lives here, not in the veto leaf, so publishing does not import the mail seam for one occasion.
 import { dbAdmin } from "@/lib/db";
@@ -139,7 +139,7 @@ export async function sendDraftReadyMail(a: {
   const result = await sendEmail({
     kind: "draft-ready",
     to: account.email,
-    // The draft and its pair, not its date: a new draft, or a changed mode or window, is owed a fresh telling.
+    // The draft and its pair, not its date: a new draft, or a changed window, publish time or time zone, is owed a fresh telling.
     event: `${a.draftId}/${pairKeyOf(draft.governing)}`,
     userId: account.userId,
     subject: mail.subject,

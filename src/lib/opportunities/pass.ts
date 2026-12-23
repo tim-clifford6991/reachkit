@@ -55,10 +55,13 @@ async function knownGateFor(a: { siteId: string; report: StoredReport; market: D
   const names = productsOf(a.report.domain, a.market ?? null);
   // A list or comparison is also matched on the products its page compares, which its search's words may not share.
   const products = { names, pages: await store.knownContentNear({ siteId: a.siteId, query: names.join(" or ") }) };
-  const match = (c: Candidate, pages: readonly KnownPage[] | undefined, title?: string | null) => (pages === undefined ? null : alreadyCovered({ query: c.targetQuery ?? "", title, names, ...(contentTypeOf(c) === "listicle" ? { products } : {}) }, pages, a.market));
+  const match = (c: Candidate, pages: readonly KnownPage[] | undefined, title?: string | null, untitledYet = false) => (pages === undefined ? null : alreadyCovered({ query: c.targetQuery ?? "", title, untitledYet, names, ...(contentTypeOf(c) === "listicle" ? { products } : {}) }, pages, a.market));
+  const nearOf = (candidate: Candidate) => near.get((candidate.targetQuery ?? "").trim().toLowerCase());
+  const read = async (query: string) => store.knownContentNear({ siteId: a.siteId, query });
   return {
-    covered: (candidate) => match(candidate, near.get((candidate.targetQuery ?? "").trim().toLowerCase())),
-    read: async (candidate) => (candidate.targetQuery === null ? null : match(candidate, await store.knownContentNear({ siteId: a.siteId, query: candidate.targetQuery }), candidate.title)),
+    covered: (candidate) => match(candidate, nearOf(candidate)),
+    read: async (candidate) => (candidate.targetQuery === null ? null : match(candidate, await read(candidate.targetQuery), candidate.title)),
+    held: async (candidate) => candidate.targetQuery !== null && match(candidate, nearOf(candidate) ?? (await read(candidate.targetQuery)), null, true) !== null,
     canUpdate,
     at: a.report.verdict.measuredAt,
   };

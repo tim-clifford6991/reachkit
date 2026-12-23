@@ -24,7 +24,7 @@ import type { AI_READER_AGENTS } from "@/lib/config/constants";
 import { checked, type MinimalClient } from "./fetch-facts";
 import { REPORT_VERSION } from "./report";
 import { invalidateReport } from "./report-cache";
-import type { ScanWrite } from "./rescore-run";
+import type { ScanWrite } from "./rescore-port";
 import { shownScore } from "./shown-score";
 import type {
   AiAnswersSection,

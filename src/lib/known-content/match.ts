@@ -27,6 +27,8 @@ import type { KnownMatch, KnownPage } from "./types";
 export interface PlannedTopic {
   query: string | null;
   title?: string | null;
+  /** The title is still to come: only a match that holds whatever it will be counts. */
+  untitledYet?: boolean;
   /** The searches the collapse ruled the same question as this one. */
   absorbed?: readonly string[];
   /** The business and its tracked rivals, whatever the topic's type: the alternatives to one of them are one question. */
@@ -78,7 +80,7 @@ function pageTexts(page: KnownPage): string[] {
 export function pageScore(topic: PlannedTopic, page: KnownPage, market?: MarketWords | null): number {
   let best = 0;
   // Once typed, the title is the question: a titled topic's searches are only its keywords, too weak for the subject route.
-  const titled = (topic.title ?? "").trim() !== "";
+  const titled = topic.untitledYet === true || (topic.title ?? "").trim() !== "";
   for (const mine of textsOf(topic)) {
     for (const theirs of pageTexts(page)) {
       const score = Math.max(topicSimilarity(mine, theirs), inMarketWords(mine, theirs, market, !titled || mine === topic.title));

@@ -162,10 +162,9 @@ export interface PublicationRef {
 
 // ── The draft, as the machine sees it ───────────────────────────────────
 
-/** The governing pair: four members, since REQ-073 c4's change is "mode, veto window, publish time or time zone" and
- *  the last two decide when a page goes out (REQ-057 c8). No fifth: destination health is not one (BP-046 decision 5). */
+/** The governing pair: three members, since REQ-073 c4's change is "veto window, publish time or time zone" and
+ *  the last two decide when a page goes out (REQ-057 c8). No fourth: destination health is not one (BP-046 decision 5). */
 export interface GoverningPair {
-  mode: "autopilot";
   vetoHours: number;
   /** `HH:mm`, 24-hour, read in `timezone`. */
   publishTime: string;
@@ -198,8 +197,6 @@ export interface DraftView {
   siteId: string;
   state: State;
   vetoDeadline: Date | null;
-  approvedAt: Date | null;
-  approvedBy: Actor | null;
   hasUnsavedEdit: boolean;
   claimRecheckOutstanding: boolean;
   /** What the customer was last told, or `null`: the record, not a verdict, which `toldCurrentPair` decides against

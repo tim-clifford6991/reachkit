@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { reviewDeadline } from "@/lib/publish/settings/clock";
 import { publishMoment } from "@/lib/publish/publishable/predicate";
 
-const site = { mode: "autopilot", vetoHours: 24, publishTime: "08:00", timezone: "UTC" } as const;
+const site = { vetoHours: 24, publishTime: "08:00", timezone: "UTC" } as const;
 const goesLive = (at: string, date: string) => publishMoment(reviewDeadline(new Date(at), 24, date, site), date, site).toISOString();
 
 describe("entering review never moves a page's date", () => {
