@@ -218,7 +218,7 @@ export interface FactRead {
  * one passage from each page in turn.
  *
  * Uncapped, because the callers that look a *recorded* passage back up
- * (`../edit.ts`, and the pinned-fact check on a rewrite) have to be able to
+ * (`../recheck.ts`, and the pinned-fact check on a rewrite) have to be able to
  * find one the brief chose however deep it sat.
  */
 export async function readAllFacts(a: FactRead): Promise<SourcedFact[]> {

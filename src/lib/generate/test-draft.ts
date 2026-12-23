@@ -17,7 +17,7 @@ type Step = <T>(name: string, body: () => Promise<T>) => Promise<T>;
 
 /** One owner-sent test write: refused at 0¢ for a site the box may not run or at a full day, else the date's page as a test draft, and one ops row of its own cost. */
 export async function writeTestDraft(a: { siteId: string; publishDate: string; key: string; now: Date; step: Step }): Promise<{ outcome: string; draftId: string | null; step?: string }> {
-  const { boxMayRun, dayRefused } = await import("@/lib/scan/weekly/rerun");
+  const { boxMayRun, dayRefused } = await import("@/lib/ops/test-site");
   let cents = 0;
   const testing: Step = (name, body) => a.step(name, async () => { const own = { cents }; return { value: await scope.run(own, body), cents: own.cents }; }).then((done) => ((cents = done.cents), done.value));
   const ran = !(await boxMayRun(a.siteId)) ? { outcome: "not_a_test_site", draftId: null } : (await a.step("ceiling", () => dayRefused(a.siteId, a.now, RUN_MAX_C.write))) ? { outcome: "spend_ceiling", draftId: null } : await write(a, testing);
