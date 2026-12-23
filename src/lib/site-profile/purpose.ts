@@ -37,13 +37,13 @@ const ENGLISH_PATHS: readonly { purpose: PagePurpose; tokens: readonly string[] 
   {
     purpose: "legal",
     tokens: [
-      "legal", "privacy", "terms", "imprint", "impressum", "cookies", "cookie-policy",
+      "legal", "privacy", "privacy-policy", "privacy-notice", "legal-notice", "accessibility-statement", "terms", "imprint", "impressum", "cookies", "cookie-policy",
       "gdpr", "dpa", "data-protection", "disclaimer", "eula", "licence", "license",
     ],
   },
   { purpose: "contact", tokens: ["contact", "contact-us", "support", "help", "get-in-touch"] },
   { purpose: "pricing", tokens: ["pricing", "price", "prices", "plans", "plan", "cost"] },
-  { purpose: "about", tokens: ["about", "about-us", "company", "team", "our-story", "story", "mission", "careers", "jobs"] },
+  { purpose: "about", tokens: ["about", "about-us", "company", "team", "our-story", "story", "mission"] },
   { purpose: "blog", tokens: ["blog", "news", "articles", "article", "posts", "post", "insights", "resources", "stories", "newsroom", "press"] },
   { purpose: "features", tokens: ["features", "feature", "capabilities", "how-it-works", "why", "platform", "tour"] },
   { purpose: "product", tokens: ["product", "products", "solutions", "solution", "use-cases", "use-case", "integrations", "integration", "apps", "modules", "services", "service"] },
@@ -57,7 +57,7 @@ const ENGLISH_HEADINGS: readonly { purpose: PagePurpose; phrases: readonly strin
   { purpose: "legal", phrases: ["privacy policy", "privacy notice", "terms of service", "terms and conditions", "terms of use", "legal notice", "imprint", "impressum", "cookie policy"] },
   { purpose: "contact", phrases: ["contact us", "contact", "get in touch", "talk to us", "support"] },
   { purpose: "pricing", phrases: ["pricing", "prices", "our plans", "plans and pricing", "what it costs"] },
-  { purpose: "about", phrases: ["about us", "about", "our story", "our team", "who we are", "our mission", "careers"] },
+  { purpose: "about", phrases: ["about us", "about", "our story", "our team", "who we are", "our mission"] },
   { purpose: "blog", phrases: ["blog", "news", "press release", "case study"] },
   { purpose: "features", phrases: ["features", "how it works", "capabilities", "what you get"] },
   { purpose: "product", phrases: ["integrations", "use cases", "solutions", "our services"] },
@@ -86,7 +86,7 @@ export function derivePurpose(a: { url: string; title: string; h1: string }): Pa
   if (segments.length === 0) return "other";
 
   for (const rule of PATH_RULES) {
-    if (segments.some((segment) => rule.tokens.includes(segment))) return rule.purpose;
+    if (segments.some((segment) => rule.tokens.includes(segment) || (rule.purpose === "legal" && legalInside(segment, rule.tokens)))) return rule.purpose;
   }
 
   const headings = `${a.title} ${a.h1}`.toLowerCase();
@@ -95,6 +95,16 @@ export function derivePurpose(a: { url: string; title: string; h1: string }): Pa
   }
 
   return "other";
+}
+
+/** Legal words that also name a field of law a firm sells (`/data-protection-law`, `/legal-services`) or a bakery's
+ *  cookies: legal only as the whole segment. */
+const FIELDS = new Set(["legal", "privacy", "data-protection", "gdpr", "dpa", "license", "licence", "cookies", "datenschutz", "rechtliches"]);
+
+/** A document's own name among a segment's words: `agb-wertgutschein`, `affiliate-terms`, `privacy-policy`. */
+function legalInside(segment: string, tokens: readonly string[]): boolean {
+  const words = `-${segment.replace(/[_.]/g, "-")}-`;
+  return tokens.some((token) => !FIELDS.has(token) && words.includes(`-${token}-`));
 }
 
 /** The path's own segments, lower-cased, empties dropped. A URL that does
