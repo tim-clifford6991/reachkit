@@ -106,7 +106,7 @@ export const PAGE_QUESTION_RETIRE_WEEKS = 8 as const;         // SPEC §6
  * first Monday and in its `DUE_WEEKS`; its result is read `DEPTH_MAX` deep
  * until it is first seen, then `DEPTH_PAST` places past where it was last
  * seen, never under `DEPTH_MIN`. `CLIMBING` is the band of places a slot is
- * given to after the due pages.
+ * given to ahead of the other due pages, once the new pages have theirs.
  */
 export const PAGE_QUESTION_READ = Object.freeze({
   DUE_WEEKS: Object.freeze([0, 2, 4, 8] as const),

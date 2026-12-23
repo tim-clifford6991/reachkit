@@ -7,7 +7,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { kindOfProfile, kindOfWords, linesOfCategory, retrofitReading } from "../../src/lib/business/retrofit";
 import { profileOfReport, understandBusiness } from "../../src/lib/business/understanding";
 import { DEFAULT_LOCALE } from "../../src/lib/locale/locales";
-import { rescoreRow, type StoredRead, type StoredScanRow } from "../../src/lib/scan/rescore-run";
+import { rescoreRow } from "../../src/lib/scan/rescore-row";
+import type { StoredRead } from "../../src/lib/scan/home-reads";
+import type { StoredScanRow } from "../../src/lib/scan/rescore-port";
 import { readOf } from "../scan/report/rescore-store";
 
 beforeEach(() => {

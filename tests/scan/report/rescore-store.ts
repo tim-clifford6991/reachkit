@@ -3,7 +3,9 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { pageFactsOf } from "../../../src/lib/scan/page-facts";
-import { databaseRescore, type ProfileNameWrite, type RescoreStore, type ScanWrite, type SiteWrite, type StoredProfileName, type StoredRead, type StoredScanRow, type StoredSiteRow } from "../../../src/lib/scan/rescore-run";
+import { databaseRescore } from "../../../src/lib/scan/rescore-db";
+import type { ProfileNameWrite, RescoreStore, ScanWrite, SiteWrite, StoredProfileName, StoredScanRow, StoredSiteRow } from "../../../src/lib/scan/rescore-port";
+import type { StoredRead } from "../../../src/lib/scan/home-reads";
 
 export const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 
