@@ -134,28 +134,46 @@ describe("a re-run sends nothing — the property that made the clock the safer 
     expect(lead().sequence_state).toBe("finished");
   });
 
-  it("a deadline mail run twice in the same minute goes once, as one of the lead's three notes", async () => {
-    const [{ memoryAccountStore, newMemoryAccounts }, { SALES }] = await Promise.all([
-      import("../account/memory-store"),
-      import("@/lib/account/offer/launch"),
-    ]);
+  /** The moment the 3-days mail is due, on production, with one lead owed it. */
+  async function threeDaysLeft(): Promise<number> {
+    const [{ memoryAccountStore, newMemoryAccounts }, { SALES }] = await Promise.all([import("../account/memory-store"), import("@/lib/account/offer/launch")]);
     vi.stubEnv("VERCEL_ENV", "production");
     setAccountStore(memoryAccountStore(newMemoryAccounts()));
     setOfferStore({ heldPlaces: async () => [], insert: async () => "failed", heldBy: async () => null });
     state.reports.set("scan-1", {});
     state.leads = [blankLead({ id: "lead-1", email: "anna@example.com", domain: "acme.com" })];
+    return SALES[0].ends - LAST_HOURS_MS;
+  }
+  afterEach(() => {
+    setAccountStore(null);
+    setOfferStore(null);
+    vi.unstubAllEnvs();
+  });
 
-    const threeDaysLeft = new Date(SALES[0].ends - LAST_HOURS_MS);
-    await tick(threeDaysLeft);
-    await tick(threeDaysLeft);
+  it("a deadline mail run twice in the same minute goes once, as one of the lead's three notes", async () => {
+    const due = await threeDaysLeft();
+    await tick(new Date(due));
+    await tick(new Date(due));
 
     expect(sendCalls).toHaveLength(1);
     expect(sendCalls[0]?.subject).toBe("mail.deadline.three.subject");
     expect(lead().touch_count).toBe(1);
     expect(Object.keys(lead().deadline_mails as object)).toEqual(["three"]);
-    setAccountStore(null);
-    setOfferStore(null);
-    vi.unstubAllEnvs();
+  });
+  it("a deadline mail that failed is tried once more later that day, and never a third time", async () => {
+    const due = await threeDaysLeft();
+    sendOutcome.next = { sent: false, reason: "vendor" };
+    for (const hours of [0, 0, 1, 2, 3]) await tick(new Date(due + hours * MS_PER_HOUR));
+    expect(sendCalls).toHaveLength(2);
+    expect(lead().touch_count).toBe(0);
+
+    state.leads = [blankLead({ id: "lead-1", email: "anna@example.com", domain: "acme.com" })];
+    sendCalls.length = 0;
+    await tick(new Date(due));
+    sendOutcome.next = { sent: true, id: "vendor-1" };
+    for (const hours of [1, 2]) await tick(new Date(due + hours * MS_PER_HOUR));
+    expect(sendCalls).toHaveLength(2);
+    expect(lead().touch_count).toBe(1);
   });
 
   it("an unpaid checkout is answered once, on the first tick an hour after it, and the next note keeps its time", async () => {

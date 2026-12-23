@@ -20,6 +20,7 @@
 // one update of one row, so the address never moves without the pending
 // columns clearing with it.
 import { dbAdmin } from "@/lib/db";
+import { addressPattern, sameAddress } from "../store";
 
 /** The two occasions a link exists for. */
 export type LinkPurpose = "sign_in" | "email_change";
@@ -182,15 +183,14 @@ export function supabaseIdentityStore(): IdentityStore {
       // Both columns in one read, which is what makes two customers unable
       // to race onto one address through different columns — the partial
       // unique index only closes the pending-against-pending case.
-      // `ilike` with no wildcard is an exact, case-insensitive match; a `%`
-      // would make one address a prefix of another's.
+      // One address whatever its case: a `_` or `%` left as a wildcard would find another customer's.
+      const pattern = addressPattern(address);
       const { data, error } = await untyped()
-        .from<{ id: string }>("users")
-        .select("id")
-        .or(`email.ilike.${address},pending_email.ilike.${address}`)
-        .limit(1);
+        .from<{ email: string; pending_email: string | null }>("users")
+        .select("email, pending_email")
+        .or(`email.ilike.${pattern},pending_email.ilike.${pattern}`);
       if (error) return { ok: false };
-      return { ok: true, taken: (data?.length ?? 0) > 0 };
+      return { ok: true, taken: (data ?? []).some((row) => sameAddress(row.email, address) || sameAddress(row.pending_email, address)) };
     },
 
     async stampFirstSignedIn(userId, at) {

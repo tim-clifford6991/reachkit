@@ -82,11 +82,17 @@ export interface AccountStore {
 
   stampSignInChased(userId: string, at: Date): Promise<{ ok: true } | { ok: false }>;
 
-  /** The lead conversion stamp. `leads` is BP-029's topic and this path
-   *  writes no lead row of its own — it stamps the one column REQ-010
+  /** The lead conversion stamp, on every lead of the payer's address and of the addresses that left the purchase's scan.
+   *  `leads` is BP-029's topic and this path writes no lead row of its own — it stamps the one column REQ-010
    *  criterion 10 names, through the seam that owns it. */
-  stampLeadConverted(email: string, at: Date): Promise<{ ok: true; stamped: number } | { ok: false }>;
+  stampLeadConverted(a: { email: string; scanId: string | null }, at: Date): Promise<{ ok: true; stamped: number } | { ok: false }>;
 }
+
+/** An address as an `ilike` pattern that matches itself alone, whatever its case: `_`, `%` and `\` are literal. */
+export const addressPattern = (email: string): string => email.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/** Whether two addresses are one, whatever their case; PostgREST reads `*` as a wildcard no escape is sure to stop. */
+export const sameAddress = (left: string | null, right: string): boolean => left !== null && left.toLowerCase() === right.toLowerCase();
 
 // ── The Supabase implementation
 
@@ -171,16 +177,13 @@ export function supabaseAccountStore(): AccountStore {
     },
 
     async accountByEmail(email) {
-      // `ilike` with no wildcard is an exact, case-insensitive match — the
-      // read half of `users_email_lower_key`. A `%` would make an address
-      // a prefix of another address's account.
+      // The read half of `users_email_lower_key`: one address, whatever its case, never another that a wildcard matches.
       const { data, error } = await untyped()
         .from<AccountRow>("users")
         .select(ACCOUNT_COLUMNS)
-        .ilike("email", email)
-        .limit(1);
+        .ilike("email", addressPattern(email));
       if (error) return { ok: false };
-      return { ok: true, account: data?.[0] ?? null };
+      return { ok: true, account: data?.find((row) => sameAddress(row.email, email)) ?? null };
     },
 
     async insertAccount(a) {
@@ -264,13 +267,20 @@ export function supabaseAccountStore(): AccountStore {
       return error ? { ok: false } : { ok: true };
     },
 
-    async stampLeadConverted(email, at) {
-      const { data, error } = await untyped()
-        .from<{ id: string }>("leads")
-        .update({ converted_at: at.toISOString() })
-        .ilike("email", email)
-        .is("converted_at", null)
-        .select("id");
+    async stampLeadConverted(a, at) {
+      // A builder per statement: a query builder keeps its URL between calls.
+      const leads = () => dbAdmin().from("leads");
+      const ofScan = a.scanId === null ? { data: [], error: null } : await leads().select("email").eq("scan_id", a.scanId);
+      if (ofScan.error) return { ok: false };
+      const addresses = [...new Set([a.email, ...(ofScan.data ?? []).map((lead) => lead.email)].map((email) => email.toLowerCase()))];
+      const ids: string[] = [];
+      for (const address of addresses) {
+        const read = await leads().select("id, email").ilike("email", addressPattern(address)).is("converted_at", null);
+        if (read.error) return { ok: false };
+        ids.push(...(read.data ?? []).filter((lead) => sameAddress(lead.email, address)).map((lead) => lead.id));
+      }
+      if (ids.length === 0) return { ok: true, stamped: 0 };
+      const { data, error } = await leads().update({ converted_at: at.toISOString() }).in("id", ids).is("converted_at", null).select("id");
       if (error) return { ok: false };
       return { ok: true, stamped: data?.length ?? 0 };
     },
