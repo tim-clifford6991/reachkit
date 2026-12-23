@@ -14,9 +14,6 @@ import { resolveNoPublish, type NoPublishCauses, type NoPublishReason } from "./
 import { localDate } from "./format";
 import { weeksMeasured, type MeasuredWeek, type WeekCount } from "./weeks";
 
-/** BUILD §4.3's two modes, named by the spec and never by a renderer. */
-export type PublishingMode = "autopilot";
-
 /** The next page to go live on its own: when, and what it is called. */
 export interface NextPage {
   at: Date;
@@ -42,9 +39,9 @@ export function nextEvent(coming: readonly ComingDay[], check: { on: Date; day: 
  *  is none, or what happens next. No `next?: Date` — an optional field
  *  would let a renderer read "no time" as "not loaded yet". */
 export type PublishingState =
-  | { mode: PublishingMode; next: Date; upcoming: Upcoming }
-  | { mode: PublishingMode; next: null; because: NoPublishReason }
-  | { mode: PublishingMode; next: null; because: null; upcoming: Upcoming };
+  | { next: Date; upcoming: Upcoming }
+  | { next: null; because: NoPublishReason }
+  | { next: null; because: null; upcoming: Upcoming };
 
 /** SPEC §4 (2026-09-20, #908) — the *Waiting for you* card's whole subject:
  *  the page sitting in the customer's review, what it is called, and when it
@@ -100,7 +97,6 @@ export interface ShellFacts {
   domain: string;
   hasLogo: boolean;
   timeZone: string;
-  mode: PublishingMode;
   weeks: readonly MeasuredWeek[];
   /** REQ-065's own clock (#41): when this domain's first weekly measurement
    *  is due. Read, never computed here. */
@@ -173,7 +169,7 @@ export function publishNextOf(facts: Pick<ShellFacts, "stopped" | "next" | "noPu
 function publishingOf(facts: ShellFacts): PublishingState {
   const upcoming = nextEvent(facts.coming, { on: facts.firstDueOn, day: localDate(facts.firstDueOn, facts.timeZone) });
   const { next, because } = publishNextOf(facts);
-  if (next !== null) return { mode: facts.mode, next, upcoming };
-  if (because !== null) return { mode: facts.mode, next: null, because };
-  return { mode: facts.mode, next: null, because: null, upcoming };
+  if (next !== null) return { next, upcoming };
+  if (because !== null) return { next: null, because };
+  return { next: null, because: null, upcoming };
 }

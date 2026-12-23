@@ -73,7 +73,6 @@ export async function sitesForDailyTick(): Promise<DailySelection> {
     .filter((row) => hasDestination.has(row.id))
     .map((row): DailySite => {
       const { publishTime, vetoHours } = toPublishingSettings({
-        mode: null,
         timezone: row.timezone,
         veto_hours: row.veto_hours ?? null,
         publish_time: row.publish_time ?? null,

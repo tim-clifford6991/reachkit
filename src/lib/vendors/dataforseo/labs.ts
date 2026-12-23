@@ -189,6 +189,8 @@ export async function rankedKeywords(
         ? rankedFreshnessDays(a.rows)
         : Math.min(rankedFreshnessDays(a.rows), a.windowDays),
     costCents: rankedCostCents(a.rows),
+    // A retried weekly step is served the site's own answer, empty included.
+    ...(c.cap === "WEEK" && a.rows === PRICE_BOOK.RANKED_PAID_ROWS ? { sameScan: true as const } : {}),
     fetch: () =>
       callEndpoint({ live: `${LABS}/ranked_keywords/live` }, "live", a.locale, {
         target: a.domain,

@@ -15,7 +15,6 @@ const BASE: ShellFacts = {
   domain: "example.com",
   hasLogo: false,
   timeZone: "America/New_York",
-  mode: "autopilot",
   weeks: [
     { domain: "example.com", weekStart: MONDAY(7), measured: true },
     { domain: "example.com", weekStart: MONDAY(14), measured: true },
@@ -67,10 +66,9 @@ describe("REQ-040 c2 — the waiting count", () => {
   });
 });
 
-describe("REQ-040 c3 — the mode and the next scheduled publish", () => {
-  it("a scheduled publish carries the mode and the time, and no reason", () => {
-    const shell = assembleShell(facts({ mode: "autopilot" }));
-    expect(shell.publishing.mode).toBe("autopilot");
+describe("REQ-040 c3 — the next scheduled publish", () => {
+  it("a scheduled publish carries the time, and no reason", () => {
+    const shell = assembleShell(facts({}));
     expect(shell.publishing.next).toEqual(new Date(Date.UTC(2026, 8, 16, 13, 0, 0)));
     expect(shell.publishing).not.toHaveProperty("because");
   });
@@ -99,13 +97,12 @@ describe("REQ-040 c4 — no publish scheduled carries exactly one resolved reaso
         },
       })
     );
-    expect(shell.publishing).toEqual({ mode: "autopilot", next: null, because: "reachkit_stopped" });
+    expect(shell.publishing).toEqual({ next: null, because: "reachkit_stopped" });
   });
 
   it("with no page and no cause, the next planned topic is what happens next — never a stop nobody stored", () => {
     const shell = assembleShell(facts({ next: null, firstDueOn: MONDAY(21), coming: [{ kind: "topic", on: "2026-09-17", topic: "bike service cost" }] }));
     expect(shell.publishing).toEqual({
-      mode: "autopilot",
       next: null,
       because: null,
       upcoming: { kind: "topic", on: "2026-09-17", topic: "bike service cost" },
@@ -114,7 +111,7 @@ describe("REQ-040 c4 — no publish scheduled carries exactly one resolved reaso
 
   it("with no page, no topic and no cause, the Monday check is what happens next", () => {
     const shell = assembleShell(facts({ next: null, firstDueOn: MONDAY(21) }));
-    expect(shell.publishing).toEqual({ mode: "autopilot", next: null, because: null, upcoming: { kind: "monday-check", on: MONDAY(21) } });
+    expect(shell.publishing).toEqual({ next: null, because: null, upcoming: { kind: "monday-check", on: MONDAY(21) } });
   });
 
   it("a page being written for tomorrow is next, not the topic planned the day after", () => {
@@ -146,7 +143,7 @@ describe("REQ-092 — a stop is carried, and no publish is scheduled while it st
     // The row says a publish is due on the 16th and ReachKit has stopped.
     // Carrying that time over would tell the customer the work is coming.
     const shell = assembleShell(facts({ stopped: STOP }));
-    expect(shell.publishing).toEqual({ mode: "autopilot", next: null, because: "reachkit_stopped" });
+    expect(shell.publishing).toEqual({ next: null, because: "reachkit_stopped" });
   });
 
   it("a stop outranks every other cause that is also true (ADR-011)", () => {
@@ -157,6 +154,6 @@ describe("REQ-092 — a stop is carried, and no publish is scheduled while it st
         noPublishCauses: { ...BASE.noPublishCauses, publishing_paused: true },
       })
     );
-    expect(shell.publishing).toEqual({ mode: "autopilot", next: null, because: "reachkit_stopped" });
+    expect(shell.publishing).toEqual({ next: null, because: "reachkit_stopped" });
   });
 });

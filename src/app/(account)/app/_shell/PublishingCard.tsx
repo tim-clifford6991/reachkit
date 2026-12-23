@@ -8,9 +8,7 @@
 //
 // A small daisyUI card. **No toggle**: SPEC §7 (2026-09-11) — "No Copilot, no
 // mode picker, on no screen and in no mail." The switch this card used to
-// draw wrote nothing and was a mode picker all the same. Nor does it read
-// `sites.mode` (#476): Autopilot is the only mode, so the card states it and
-// has no second arm to name.
+// draw wrote nothing and was a mode picker all the same.
 import type React from "react";
 import { ExternalLink } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
