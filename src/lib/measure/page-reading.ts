@@ -204,8 +204,8 @@ interface Variant {
   query: string;
   place: number;
   source?: "serp" | "labs";
-  /** Its place there on the reading before, from the same source; `null` where it held none, absent where the two do not compare. */
-  prev?: number | null;
+  /** Its place there on the reading before, from the same source; absent where the two do not compare. */
+  prev?: number;
   /** Weekly readings in a row at this place. */
   weeks?: number;
 }
@@ -447,9 +447,8 @@ function variantsIn(report: PlaceReport, search: string | null, addresses: reado
 /** A search's place beside the one the reading before held for that same search. */
 function comparedWith(before: PageReading | null, now: Variant, sameWeek: boolean): Variant {
   const was = before?.variants.find((v) => normalised(v.query) === normalised(now.query));
-  // A full list may have cut this search, so its absence there does not make it new.
-  if (was === undefined) return (before?.variants.length ?? 0) < VARIANTS_MAX ? { ...now, prev: null } : now;
-  if (was.source !== now.source) return now;
+  // A search missing from the reading before may not have been read, so it is never called new.
+  if (was === undefined || was.source !== now.source) return now;
   const prev = sameWeek ? was.prev : was.place;
   return { ...now, ...(prev === undefined ? {} : { prev }), weeks: prev === now.place ? (was.weeks ?? 1) + (sameWeek ? 0 : 1) : 1 };
 }

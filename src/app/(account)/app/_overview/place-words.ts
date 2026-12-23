@@ -30,6 +30,6 @@ export function googleWords(row: Pick<GooglePageRow, "reading" | "state" | "line
   }
   if (state.added === true) return copy("overview.google.line.added");
   const found = reading?.reached.found;
-  if (found !== undefined) return copy("overview.pages.crawled", { date: formatShortDay(new Date(found), timeZone) });
+  if (found !== undefined) return copy(state.added === false ? "overview.pages.crawled" : "overview.google.line.visited", { date: formatShortDay(new Date(found), timeZone) });
   return copy(uncrawled(reading?.google) ? "overview.google.line.unvisited" : "overview.place.none");
 }

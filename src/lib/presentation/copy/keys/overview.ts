@@ -133,6 +133,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.google.empty.due": "Google is first checked {date}. Until then, All shows your live pages.",
   "overview.google.empty.not-yet": "Every live page is on Google.",
   "overview.google.line.added": "Added by Google. Not shown in a search yet.",
+  "overview.google.line.visited": "Visited by Google {date}. Not in results yet.",
   "overview.google.line.unvisited": "Not visited by Google yet.",
   "overview.google.line.unchecked": "Not checked yet. Next check {date}.",
   "overview.google.line.turns": "Not checked this week. New pages go first.",

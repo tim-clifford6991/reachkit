@@ -80,7 +80,7 @@ describe("condition 1 — the four labels, from the reading alone", () => {
   });
 });
 
-it("a place on another search is compared with the week before on that search, never new twice", () => {
+it("a place on another search is compared with the week before on that search, never called new", () => {
   let reading: PageReading | null = null;
   const page = { id: "pub", liveUrl: LOCAL.page, search: "another search", crawled: false, aiReads: 0, aiVisits: 0, google: null };
   const seen = [9, 7, 7].map((place, n) => {
@@ -88,5 +88,6 @@ it("a place on another search is compared with the week before on that search, n
     reading = readingOf(stored(assembleReading({ before: reading, report, page, now: week(n) }) as never));
     return reading?.variants[0];
   });
-  expect(seen).toMatchObject([{ place: 9, prev: null }, { place: 7, prev: 9, weeks: 1 }, { place: 7, prev: 7, weeks: 2 }]);
+  expect(seen[0]).not.toHaveProperty("prev");
+  expect(seen).toMatchObject([{ place: 9 }, { place: 7, prev: 9, weeks: 1 }, { place: 7, prev: 7, weeks: 2 }]);
 });
