@@ -19,11 +19,11 @@ const answerCitingPlatform = serp({
 });
 
 describe("one Earn candidate per market question, from the measured surfaces alone", () => {
-  it("over a top ten nobody could size and no difficulty, a Write and an Earn target rank last, their top ten kept unmeasured", () => {
+  it("over a top ten nobody could size and no difficulty, a Write and an Earn target rank by their demand, their top ten kept unmeasured", () => {
     const report = reportOf({ questions: [question()], serps: [answerCitingPlatform] });
     const rankedCounts = unreadableCounts(["appcues.com", "userpilot.com", "g2.com"]);
     const rows = [...writeCandidates({ ...base, report, rankedCounts }).candidates, ...earnCandidates({ ...base, report, rankedCounts }).candidates];
-    expect(rows.map((row) => [row.family, row.fitBand, row.evidence.family !== "fix" && row.evidence.target?.topTen?.kind])).toEqual([["write", "not-yet", "unmeasured"], ["earn", "not-yet", "unmeasured"]]);
+    expect(rows.map((row) => [row.family, row.fitBand, row.evidence.family !== "fix" && row.evidence.target?.topTen?.kind])).toEqual([["write", "winnable", "unmeasured"], ["earn", "winnable", "unmeasured"]]);
   });
 
   it("an AI answer citing a platform beside a rival, and not the customer, yields one named-on row", () => {

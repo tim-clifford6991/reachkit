@@ -16,8 +16,9 @@ import { DAY_MS } from "@/lib/scan/weekly/week";
 import { queryKey } from "../cluster";
 import { FAMILY_OF, type Evidence, type ReadTrend, type TopicSource } from "../types";
 import { searchBand } from "../winnability/band";
-import { proofOf } from "../winnability/bars";
+import { difficultyFootprint, proofOf } from "../winnability/bars";
 import { slugify, trendRead, type Candidate } from "./candidate";
+import { targetFactsOf } from "./target";
 
 /** A "vs" that also asks for alternatives, a price or an integration is anchored on a product by those words. */
 const COMPARISON_ONLY_BY_NAME = new RegExp(`${SHAPES.alternatives.source}|${SHAPES.price.source}`, "u");
@@ -608,9 +609,7 @@ export function candidateFor(
   const at = a.report.verdict.measuredAt;
   const rival = rivalFor(topic, a);
   const band = searchBand({ volume: topic.volume, difficulty: topic.difficulty, ownRanked: a.ownRanked, proven: proofOf(a.report) });
-
-  const volume: Measured<number> =
-    topic.volume === null ? unmeasured<number>("not_attempted", at) : measured(topic.volume, at);
+  const volume: Measured<number> = topic.volume === null ? unmeasured<number>("not_attempted", at) : measured(topic.volume, at);
   const type = writeTypeOf(topic.query);
   const evidence: Evidence = {
     family: "write",
@@ -622,6 +621,7 @@ export function candidateFor(
         : { domain: rival, url: topic.cited === undefined ? unmeasured<string>("not_attempted", at) : measured(topic.cited, at), position: unmeasured<number>("not_attempted", at) },
     ...(topic.asked === undefined ? {} : { askedBeside: topic.asked }),
     ...trendRead(topic.trend, at),
+    ...(topic.difficulty == null ? {} : { target: targetFactsOf({ difficulty: topic.difficulty, footprint: difficultyFootprint(a.ownRanked, proofOf(a.report)), answerRow: undefined, at }) }),
     ...(topic.composed === undefined ? {} : { composed: true as const }), ...("topUp" in topic ? { topUp: true as const } : {}),
     ...(topic.prompt === undefined ? {} : { prompt: topic.prompt }),
     ...(topic.win === undefined ? {} : { win: topic.win }),

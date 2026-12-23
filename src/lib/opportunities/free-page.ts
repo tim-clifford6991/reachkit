@@ -61,9 +61,8 @@ export function rankedFreePages(report: Omit<StoredReport, "freePage">): Candida
     .filter(({ targetQuery }) => report.locale?.place === undefined || targetQuery === null || localTo(targetQuery, report.locale.place))
     .map((candidate) => {
       // A keyword page over a top ten no one sized is not offered, nor is an outsized search.
-      const unsized = candidate.evidence.family === "write" && candidate.evidence.target?.topTen !== undefined;
-      const unread = !sized && candidate.type === "keyword_page" && unsized;
-      const band: Winnability = sized || unread || (candidate.fitBand === OUTSIZED && !unsized) ? (candidate.fitBand ?? OUTSIZED) : demandBand({ volume: volumeOf(candidate), proven: proofOf(report) });
+      const unsized = candidate.evidence.family === "write" && candidate.evidence.target?.topTen?.kind === "unmeasured";
+      const band: Winnability = unsized && candidate.type === "keyword_page" ? OUTSIZED : sized || candidate.fitBand === OUTSIZED ? (candidate.fitBand ?? OUTSIZED) : demandBand({ volume: volumeOf(candidate), proven: proofOf(report) });
       const { points } = pointsOf(candidate);
       return { candidate, band, points, rival: rivalsOnly(candidate.targetQuery) };
     })

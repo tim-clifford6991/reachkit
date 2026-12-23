@@ -7,12 +7,13 @@ import { newestStop, readsAsBefore } from "./drafted";
 import { measuredMarketOf, neverMeasured } from "@/lib/market/questions/measured";
 import { readOpportunity } from "./row";
 import { opportunityStore } from "./store";
-import { isResting, isRetarget, OUTSIZED, qualifiesForADay, type Winnability } from "./types";
-import { demandBand } from "./winnability/band";
-import { difficultyCeiling, difficultyFootprint, proofOf, type Proof } from "./winnability/bars";
+import { isResting, isRetarget, OUTSIZED, type Winnability } from "./types";
+import { rightSizedBand } from "./winnability/band";
+import { proofOf, type Proof } from "./winnability/bars";
 import type { KnownMatch } from "@/lib/known-content/types";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { queryKey } from "./cluster";
+import { measuredVolume } from "./intent";
 import { contentTypeOf, SHAPED } from "./content-type";
 import { freshRead, offeringTopTen, type KindOfBusiness, type TopTenRead } from "./derive/top-ten-kind";
 import type { Evidence, Opportunity, UnreadyReason } from "./types";
@@ -67,15 +68,13 @@ export async function canUpdateOf(siteId: string): Promise<(url: string) => bool
   return pages === null ? () => false : canUpdateFrom(own, pages.flatMap((page) => (page.held == null ? [] : [page.url])));
 }
 
-/** Today's band from stored numbers, so a row banded under older bars is corrected. */
+/** Today's band from stored numbers, both ways: a search is too big, or no longer is, as the site's footprint stands now. */
 export function rebandFor(o: Opportunity, ownRanked: number, proven: Proof): Winnability | null {
   if (o.family === "fix" || o.fitBand === null) return null;
-  if (!qualifiesForADay(o.fitBand)) return o.fitBand;
-  const difficulty = "target" in o.evidence ? o.evidence.target?.difficulty : undefined;
-  const volume = o.volume;
-  // A measured difficulty decides alone; else the volume against the proven limit.
-  const outsized = difficulty !== undefined && difficulty.kind !== "unmeasured" ? difficulty.value > difficultyCeiling(difficultyFootprint(ownRanked, proven)) : volume !== null && volume.kind !== "unmeasured" && demandBand({ volume: volume.value, proven }) === "not-yet";
-  return outsized ? OUTSIZED : o.fitBand;
+  const target = "target" in o.evidence ? o.evidence.target : undefined;
+  const difficulty = target === undefined || target.difficulty.kind === "unmeasured" ? null : target.difficulty.value;
+  const today = rightSizedBand({ topTen: target?.topTen, ownRanked, proven, volume: measuredVolume(o.volume), difficulty });
+  return (today === OUTSIZED) === (o.fitBand === OUTSIZED) ? o.fitBand : today;
 }
 
 /** The site's measured ranked count, or `null`, which leaves every stored band alone. */
