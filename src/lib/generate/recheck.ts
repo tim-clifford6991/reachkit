@@ -64,8 +64,8 @@ export async function storedBasis(row: DraftRow, pack: ContextPack, world: Omit<
 }
 
 /** A stored page's words as `body` under today's whole battery, every model call refused: what code mends of them,
- *  what still fails, and what to record. A row with no body, pack or grounded fact was never a page to check. */
-export async function checkStoredAt0(row: DraftRow, body: string, world: RecheckWorld): Promise<RecheckOutcome> {
+ *  what still fails, and what to record; a promise figure the live title `was` already carried holds nothing. A row with no body, pack or grounded fact was never a page to check. */
+export async function checkStoredAt0(row: DraftRow, body: string, world: RecheckWorld, was?: string): Promise<RecheckOutcome> {
   const pack = readPack(row.meta);
   const recorded = readRecordedFact(row.grounded_fact);
   if (body === "" || pack === null || recorded === null) return { kind: "skipped", reason: "no_page" };
@@ -74,7 +74,7 @@ export async function checkStoredAt0(row: DraftRow, body: string, world: Recheck
   const stopped = readRecordedRules(row.rule_failures) ?? [];
   const { page, markdown, fixes } = mend(row, body, pack, basis, stopped);
   const { title } = page;
-  const figures = promiseFigures(title, pack);
+  const carried = was === undefined ? [] : promiseFigures(was, pack), figures = promiseFigures(title, pack).filter((figure) => !carried.includes(figure));
   if (figures.length > 0) return { kind: "held", reason: "title_promise_figure", figures };
   const fit = storedFit(row, stopped, { title, markdown, site: world.site, titleOwed: (titleRuleFor(pack, page).business?.length ?? 0) > 0 });
   const broken = new Set<HardRule>();

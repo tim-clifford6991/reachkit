@@ -275,6 +275,18 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
 
   const unchangedButSpans = (version: Row, live: Row) => String(live.body_md).split("\n").filter((line) => !line.includes("€49")).every((line) => String(version.body_md).split("\n").includes(line));
 
+  it("a price that ends on 31 December leaves the live page on the Monday before, true on that day and on 1 January", async () => {
+    const stated = "Standard price €79, now €59 a month. Ends 31 Dec, 23:59 UTC", live = db.rows("drafts")[0]!;
+    dated = "ReachKit is €59 a month until 31 Dec 2026, then €79 for new customers.";
+    Object.assign(live, { title: "AI Search: 7 Pages a Week for €59 a Month", body_md: `${String(live.body_md).replaceAll("€49", "€59")}\n\nReachKit costs €59 a month.` });
+    const [fetch, row] = read("f-9", "scan-2", "2026-12-28T04:00:00.000Z", stated); db.seed("fetches", [fetch]); db.seed("fetch_text", [row]);
+    createMock.mockReset().mockImplementation(async (request: { tools?: { name: string }[]; messages: unknown }) => request.tools?.[0]?.name === "generate_fact_change" ? toolUseMessage({ changes: [{ page: 0, kind: "price", unit: "€", old: ["59"], now: stated, until: "2026-12-31" }] }, 300, 60, "generate_fact_change") : toolUseMessage({ spans: Array.from({ length: 12 }, (_, id) => ({ id, text: id === 0 ? "AI Search: 7 Pages a Week" : dated })) }, 300, 60, "generate_fact_correct"));
+    await pass("2026-12-28T05:00:00.000Z");
+    const version = versions()[0]!;
+    expect(version.title).toBe("AI Search: 7 Pages a Week");
+    expect(String(version.body_md).split(/\n|(?<=\.) /).filter((line) => line.includes("€59") && !line.includes("until 31 Dec 2026"))).toEqual([]);
+  });
+
   it("a correction whose re-check would cut a sentence the change never touched leaves its live page whole", async () => {
     const claim = "Our pricing page covers what is included.", live = db.rows("drafts")[0]!, before = String(live.body_md);
     Object.assign(live, { body_md: `${before}\n\n${claim}` }); Object.assign(db.rows("sites")[0]!, { do_not_claim: [claim] });
@@ -311,6 +323,7 @@ describe("stale facts from recorded answers", () => {
   const old = readFileSync(here("pricing-2026-11-30.txt"), "utf8"), was = "Roggenbrot 750 g: 4,20 €.", cut = "Roggenbrot 750 g: jetzt 3,50 €, statt 4,20 €.";
   const deadline = "Start by 15 Jan: €49 a month while you stay. €79 for new customers after.\nNew customers pay €79 from 16 Jan 2027.\nStart by 23:59 UTC on 15 Jan 2027.\n€49 a month while you stay, €79 for new customers after.";
   const moved = "Start by 31 Dec 2026: €49 a month while you stay. €79 for new customers after.\nNew customers pay €79 from 1 Jan 2027.\nStart by 23:59 UTC on 31 Dec 2026.\nWhile you stay it is €49 a month; new customers pay €79 after.";
+  const ending = (text: string, on = "2026-12-28") => [{ url: "https://example.com/prices", text, at: new Date(`${on}T01:00:00.000Z`) }];
   const sites = [
     { name: "reachkit.app", language: "en", reads: read("https://reachkit.app/pricing", [old, old, readFileSync(here("pricing-2026-12-05.txt"), "utf8")]), whose: { name: "ReachKit", domain: "reachkit.app", rivals: ["Analyze AI", "Peec AI", "Otterly", "Profound", "AEO Engine"] },
       answers: [{ page: 0, kind: "price", unit: "€", old: ["49"], now: "Start by 15 Jan: €49 a month while you stay. €79 for new customers after." }, { page: 0, kind: "count", unit: "customer", old: ["50"], now: "The first 20 customers who start by 15 Jan." }, { page: 0, kind: "price", unit: "€", old: ["79"], now: "€79 for new customers after." }, { page: 0, kind: "price", unit: "€", old: ["49"], now: "€59 a month." }, { page: 0, kind: "count", unit: "minute", old: ["15"], now: "The founder connects your site with you on a 15-minute call." }, { page: 0, kind: "count", unit: "customer", old: ["50"], now: "Up to 7 pages a week, live on your site." }],
@@ -326,7 +339,19 @@ describe("stale facts from recorded answers", () => {
     { name: "a price whose deadline moved", language: "en", reads: read("https://reachkit.app/pricing", [deadline, deadline, moved]), whose: { name: "ReachKit", domain: "reachkit.app", rivals: [] },
       answers: [{ page: 0, kind: "price", unit: "€", old: ["49", "79"], now: "Start by 31 Dec 2026: €49 a month while you stay. €79 for new customers after." }, { page: 0, kind: "price", unit: "€", old: ["49", "79"], now: "While you stay it is €49 a month; new customers pay €79 after." }],
       pages: [["launch-price", "For new customers after 16 Jan 2027 it rises to €79."], ["one-plan", "ReachKit costs €49 a month."]] },
+    { name: "a price that ends this week", language: "en", reads: ending("Standard price €79, now €49 a month.\nEnds 31 Dec, 23:59 UTC"), whose: { name: "ReachKit", domain: "reachkit.app", rivals: ["Otterly"] },
+      answers: [{ page: 0, kind: "price", unit: "€", old: ["49"], now: "Standard price €79, now €49 a month. Ends 31 Dec, 23:59 UTC", until: "2026-12-31" }, { page: 0, kind: "price", unit: "€", old: ["49"], now: "Standard price €79, now €49 a month.", until: "2026-12-30" }],
+      pages: [["one-plan", "ReachKit costs €49 a month.\n\nIt costs €49 a month until 31 Dec 2026, then €79 for new customers.\n\nAn agency charges €501 a month."], ["old-date", "New customers after 15 Jan 2027 pay €79.\n\nOtterly costs €49 a month."]] },
+    { name: "a cafe whose lunch price rises on New Year's Day", language: "en", reads: ending("Set lunch: €14.\nFrom 1 January set lunch is €16."), whose: { name: "Cafe Example", domain: "cafe-example.ie", rivals: [] },
+      answers: [{ page: 0, kind: "price", unit: "€", old: ["14"], now: "From 1 January set lunch is €16.", until: "2026-12-31" }], pages: [["lunch-in-galway", "Our set lunch is €14."]] },
+    { name: "a bakery whose offer ends", language: "de", reads: ending("Roggenbrot: 3,50 € bis 31.12., danach 4,20 €."), whose: { name: "Bäckerei Example", domain: "baeckerei-example.de", rivals: [] },
+      answers: [{ page: 0, kind: "price", unit: "€", old: ["3,50"], now: "Roggenbrot: 3,50 € bis 31.12., danach 4,20 €.", until: "2026-12-31" }], pages: [["roggenbrot", "Unser Roggenbrot kostet 3,50 €."]] },
   ] as const;
+
+  it.each([["2026-12-14", 0], ["2026-12-28", 1], ["2026-12-31", 1], ["2027-01-01", 0]])("a price that ends on 31 December, read on %s, makes %i set", (on, made) => {
+    const now = "Standard price €79, now €49 a month. Ends 31 Dec, 23:59 UTC";
+    expect(factChanges("s1", changedPages(lastTwoReads(ending(now, on)), "en"), [{ page: 0, kind: "price", unit: "€", old: ["49"], now, until: "2026-12-31" }], "en")).toHaveLength(made);
+  });
 
   it("golden: the sets the answers make, every mention sent to the call, and no line changed but a swap without a rewrite", async () => {
     const out = ["# Stale facts from recorded answers"];
