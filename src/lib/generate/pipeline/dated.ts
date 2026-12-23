@@ -89,6 +89,14 @@ function textDay(text: string): string | undefined {
 /** Every day a text states with its year, as `YYYY-MM-DD`, in any supported language. */
 export const daysIn = (text: string): string[] => [...text.matchAll(new RegExp(DATE_TEXT, "giu"))].flatMap((found) => textDay(found[1]!) ?? []);
 
+const YEARLESS = `(?<![\\p{L}\\d.])(\\d{1,2}\\.\\s?\\d{1,2}\\.(?!\\s?\\d)|(?:${MONTH})\\.?\\s+\\d{1,2}(?![\\d:]|,?\\s+\\d{4})|\\d{1,2}\\.?\\s+(?:${MONTH})(?![\\p{L}])(?!\\.?,?\\s+\\d{4}))`;
+
+/** `daysIn`, and every day stated with no year as the one nearest to `at`. */
+export function daysNear(text: string, at: Date): string[] {
+  const off = (day: string) => Math.abs(Date.parse(day) - at.getTime());
+  return [...daysIn(text), ...[...text.matchAll(new RegExp(YEARLESS, "giu"))].flatMap((found) => [-1, 0, 1].flatMap((step) => textDay(`${found[1]!} ${at.getUTCFullYear() + step}`) ?? []).sort((a, b) => off(a) - off(b)).slice(0, 1))];
+}
+
 /** A visible "Updated" or "Published" line in the first quarter of the page's text, in any supported language. */
 function visibleDates(html: string): PageDates {
   const text = visibleText(html);

@@ -2,6 +2,8 @@
 import { dbAdmin } from "@/lib/db";
 import { isWritingStop } from "@/lib/publish/record/needs-you";
 import type { Span } from "./correct";
+import { daysNear } from "@/lib/generate/pipeline/dated";
+import { addDays, DAY_MS } from "@/lib/scan/weekly/week";
 import type { FactChange } from "./detect";
 
 /** One page that states a set's old figure: the version that corrects it, or why it was left, and how often it was tried. */
@@ -33,6 +35,16 @@ export async function setPages(siteId: string, keys: readonly string[]): Promise
   const { data, error } = await dbAdmin().from("fact_changes").select("set_key, pages").eq("site_id", siteId).in("set_key", [...keys]);
   if (error) throw new Error(`fact-changes: could not read the sets: ${error.message}`);
   return new Map((data ?? []).map((row) => [row.set_key, Array.isArray(row.pages) ? (row.pages as unknown as SetPage[]) : []]));
+}
+
+/** The prices this week's pass read as ending before the next one, each with its last day, until that next pass reads the site again. */
+export async function endingPrices(siteId: string, now: Date): Promise<FactChange[]> {
+  const { data, error } = await dbAdmin().from("fact_changes").select("set_key, unit, old, was, now, source_url, read_at").eq("site_id", siteId).eq("kind", "price").gte("read_at", new Date(now.getTime() - 8 * DAY_MS).toISOString());
+  if (error) throw new Error(`fact-changes: could not read the ending prices: ${error.message}`);
+  return (data ?? []).flatMap((row): FactChange[] => {
+    const read = row.read_at.slice(0, 10), until = daysNear(row.now, new Date(row.read_at)).find((day) => day >= read && day <= addDays(read, 8));
+    return until === undefined ? [] : [{ key: row.set_key, kind: "price", unit: row.unit, old: row.old as string[], was: row.was, now: row.now, url: row.source_url, readAt: row.read_at, until }];
+  });
 }
 
 /** The business's own passages this site's live pages were written from. */
