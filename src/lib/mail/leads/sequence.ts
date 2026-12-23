@@ -14,7 +14,7 @@ import { sendEmail } from "../send";
 import { noteUnsent } from "../unsent";
 import { sendCheckoutMails } from "./checkout";
 import { hoursAfter } from "./clock";
-import { lastSellingAt, sendDeadlineMails, skipMark } from "./deadline";
+import { heldForLastDay, lastSellingAt, sendDeadlineMails, skipMark } from "./deadline";
 import { accountStore } from "@/lib/account/store";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { noteFacts } from "./report";
@@ -179,6 +179,7 @@ async function release(now: Date): Promise<number> {
 /** Step 3: every `running` row whose touch is due, measured from `sequence_started_at` (criterion 9: 24, 72 and 168 hours).
  *  Through `advanceLead`, as the `lead/nurture` job is, so the two cannot disagree on what a touch does. */
 async function sendDueTouches(now: Date): Promise<number> {
+  if (heldForLastDay(now)) return 0;
   const store = leadStore();
   const read = await store.leadsInSequenceState(["running"]);
   if (!read.ok) return 0;
@@ -300,8 +301,8 @@ async function advanceLead(
   const count = lead.touch_count + 1;
   const done = count >= NURTURE_MAX_TOUCHES;
   const started = new Date(lead.sequence_started_at ?? now.toISOString());
-  // Criterion 9's offsets from the start, from `NURTURE_H`.
-  const nextTouchAt = done ? null : hoursAfter(started, NURTURE_H[count] as number);
+  // Criterion 9's offsets from the start, from `NURTURE_H`; after a late touch, at least a day on.
+  const nextTouchAt = done ? null : new Date(Math.max(hoursAfter(started, NURTURE_H[count] as number).getTime(), now.getTime() + DAY_MS));
   await store.patchLead(lead.id, {
     touch_count: count,
     sequence_state: done ? "finished" : "running",
