@@ -361,16 +361,17 @@ export function liveSetupStore(): SetupStore {
       if (a.save.step === "site") {
         await updateSite(a.siteId, { domain: a.save.domain });
         if (a.save.category !== undefined) {
+          const before = await heldBefore(a.siteId);
           await updateSite(a.siteId, { category: a.save.category });
-          await markSetupOverride(a.siteId, { category: a.save.category });
+          await markSetupOverride(a.siteId, before, { category: a.save.category });
         }
         await writeLocale(a.siteId, a.save.locale);
         await writePlace(a.siteId, a.save.place);
       } else {
         // Check: each section to the row its own step wrote before.
-        const shown = await shownRivals(a.siteId);
+        const before = await heldBefore(a.siteId);
         await updateSite(a.siteId, { category: a.save.category, competitors: [...a.save.competitors] });
-        await markSetupOverride(a.siteId, { category: a.save.category, competitors: a.save.competitors, shown });
+        await markSetupOverride(a.siteId, before, { category: a.save.category, competitors: a.save.competitors });
         const site = await siteById(a.siteId);
         await writeBusinessLists({
           siteId: a.siteId,
@@ -406,59 +407,68 @@ export function liveSetupStore(): SetupStore {
   };
 }
 
-/** The rivals the site holds before a save: what the rivals step showed.
+type SiteMarket = NonNullable<Awaited<ReturnType<typeof import("@/lib/market/infer/stored").readSiteMarket>>>;
+
+/** The market and rivals the site holds before a save: what the step showed.
  *  `null` where they could not be read. */
-async function shownRivals(siteId: string): Promise<readonly string[] | null> {
+async function heldBefore(siteId: string): Promise<SiteMarket | null> {
   try {
     const { readSiteMarket } = await import("@/lib/market/infer/stored");
-    return (await readSiteMarket(siteId))?.competitors ?? null;
+    return await readSiteMarket(siteId);
   } catch {
     return null;
   }
 }
 
 /**
- * D28 (#1185): an answer setup saves is the founder's override only where it
- * differs from what ReachKit concluded — leaving a step as it was shown
- * accepts ReachKit's market or rivals, and the passes go on keeping them
- * current. For rivals that is D55 (issue 1281): only adding or removing one
- * is a choice, measured against the rivals the step showed (`shown`), and
- * where those could not be read the mark is left as it is. With nothing
- * concluded there is nothing to override, except a market the founder
- * corrected on the free report, which is theirs whatever was concluded.
- * Fails soft: a missed flag leaves the conclusion in charge, which is the
- * default.
+ * An answer setup saves is the founder's override only where they changed
+ * what the step showed. An answer the site already held leaves its mark as it
+ * is. ReachKit's own is its stored conclusion, or before one exists the free
+ * report's market and the rivals it chose; what the founder accepted then is
+ * kept, so saving it again after the pass has concluded is no override and
+ * never writes over the conclusion. A market corrected on the free report is
+ * theirs. Fails soft: a missed flag leaves the conclusion in charge.
  */
 async function markSetupOverride(
   siteId: string,
-  answer: { category?: string; competitors?: readonly string[]; shown?: readonly string[] | null }
+  before: SiteMarket | null,
+  answer: { category: string; competitors?: readonly string[] }
 ): Promise<void> {
   try {
     const { readSiteMarket, writeSiteMarket } = await import("@/lib/market/infer/stored");
     const site = await readSiteMarket(siteId);
-    if (site === null) return;
-    const current = site.stored.current;
+    if (site === null || before === null) return;
+    const { current, accepted } = site.stored;
     const { readReportFor } = await import("./provider");
-    const corrected = answer.category !== undefined && (await readReportFor(site.domain))?.corrected !== undefined;
-    if (current === null && !corrected) return;
-    let stored = site.stored;
-    if (answer.category !== undefined) {
-      const same = current !== null && answer.category.trim().toLowerCase() === current.category.trim().toLowerCase();
-      stored = { ...stored, categoryOverridden: corrected || !same };
-    }
-    if (current !== null && answer.competitors !== undefined && answer.shown != null) {
-      const { setupRivalsOverridden } = await import("@/lib/market/infer/stability");
+    const report = await readReportFor(site.domain);
+    const { initialSetupState } = await import("@/lib/market/setup/state");
+    const given = initialSetupState({ domain: site.domain, report });
+    const is = (category: string | null | undefined): boolean => category?.trim().toLowerCase() === answer.category.trim().toLowerCase();
+    const reports = current === null && given.market.state === "inferred" && is(given.market.category);
+    const ours = is(current?.category) || is(accepted?.category) || reports;
+    const categoryOverridden = report?.corrected !== undefined || (is(before.category) ? before.stored.categoryOverridden : !ours);
+    let stored = { ...site.stored, categoryOverridden };
+    let competitors: readonly string[] | undefined;
+    if (answer.competitors !== undefined) {
+      const [{ setupRivalsOverridden }, { rivalsFor }] = await Promise.all([
+        import("@/lib/market/infer/stability"),
+        import("./rivals"),
+      ]);
+      const free = reports ? await rivalsFor({ siteId, state: given, report, spend: null, at: new Date() }) : null;
+      const chosen = free?.chosen === true ? (free.candidates ?? []) : [];
+      const changedFrom = (concluded: readonly string[]): boolean =>
+        setupRivalsOverridden({ marked: before.stored.rivalsOverridden, shown: before.competitors, concluded, answer: answer.competitors ?? [] });
+      const asAccepted = accepted?.rivals !== undefined && !before.stored.rivalsOverridden && !changedFrom(accepted.rivals);
+      const rivalsOverridden = !asAccepted && changedFrom(current === null ? chosen : current.rivals.map((rival) => rival.domain));
+      if (asAccepted && current !== null) competitors = before.competitors;
       stored = {
         ...stored,
-        rivalsOverridden: setupRivalsOverridden({
-          marked: stored.rivalsOverridden,
-          shown: answer.shown,
-          concluded: current.rivals.map((rival) => rival.domain),
-          answer: answer.competitors,
-        }),
+        rivalsOverridden,
+        ...(current === null ? { accepted: { ...(categoryOverridden ? {} : { category: answer.category }), ...(rivalsOverridden ? {} : { rivals: [...answer.competitors] }) } } : {}),
       };
     }
-    await writeSiteMarket(siteId, { stored });
+    const category = current !== null && !categoryOverridden ? current.category : undefined;
+    await writeSiteMarket(siteId, { stored, ...(category === undefined ? {} : { category }), ...(competitors === undefined ? {} : { competitors }) });
   } catch (error) {
     console.log(
       JSON.stringify({

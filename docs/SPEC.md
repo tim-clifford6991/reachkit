@@ -121,7 +121,7 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 
 ## §5 Onboarding
 
-**User gets** Three saved steps after payment, Site · Details · Connect: where the buyers are, the rivals and market category ReachKit identified, each with its reason, with the twelve questions read-only, and the one DNS record for the hosted address on a subdomain label they choose. Brand voice shown and editable. Then straight into the app; the first weekly pass and first page arrive in the background.
+**User gets** Three saved steps after payment, Site · Details · Connect: where the buyers are, the free report's market category and rivals, with the twelve questions read-only, and the one DNS record for the hosted address on a subdomain label they choose. Brand voice shown and editable. Then straight into the app; the first weekly pass and first page arrive in the background.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
@@ -132,7 +132,7 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 | The first page never pads | warn | The first draft is written from the first pass's best ready topic, never a filler. Where the site was bought from a report whose free page was written, that page's search is the first date when it is a ready new page. | owner, 2026-09-16; 2026-12-08 |
 | The first week | warn | Setup starts the site's first weekly pass, which writes the first page and commits each date up to the first Monday pass, researched like any week. | owner C2, ruling 103.3, 2026-11-24 |
 | A stopped or failed first pass is measured again | warn | A first pass that a ceiling stopped or that failed is measured again once, and gets its first draft, inside the existing caps. Until a pass finishes the app says the market is still being measured, never *market too small*. | owner ruling 53, 2026-11-20 |
-| ReachKit identifies the market and rivals | warn | The market and the rivals arrive already chosen, each with its reason; leaving the step as it is accepts them, and setup asks no one to confirm them. Only adding or removing a rival is the founder's override, which stands until the founder changes it. A sixth rival, or one that is not a reachable domain, is refused in one line. | owner D28, 2026-10-02, #1186; owner D55, 2026-10-06, #1281 |
+| ReachKit identifies the market and rivals | warn | The free report's market and rivals arrive already chosen; leaving the step as it is accepts them, and setup asks no one to confirm them. Only adding or removing a rival is the founder's override, which stands until the founder changes it. A sixth rival, or one that is not a reachable domain, is refused in one line. | owner D28, D55, 2026-10-06; owner, 2026-12-20 |
 | Setup always offers rivals | warn | The rivals the site's own pages name are offered first, at no cost; only a search that found none settles on "none found". | owner, 2026-09-17 |
 | Your voice | warn | Voice is paid-only, built at setup and editable there and in Settings. Where none has been read yet the box is empty and editable, never a blank section. | owner, 2026-09-17 |
 | The knowledge base | warn | Details' *Your business* is the knowledge base: every item with the page it was read from, removable, and the founder can add their own. Five optional questions are asked beside it (who buys and why; what you do that rivals don't; what buyers ask; a result a customer got; your name and one line for the byline), and each answer is a fact with the founder as its source. | owner, 2026-09-29; 2026-10-03 |

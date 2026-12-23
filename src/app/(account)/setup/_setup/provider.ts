@@ -64,8 +64,8 @@ const currentFounder = cache(async function currentFounder(): Promise<{
  * **`concluded` is what ReachKit already concluded for the site** (D28,
  * #1185), read from `sites.market` — no vendor call, no model call, nothing
  * written while a page renders. Where nothing is concluded yet the rivals
- * card opens seeking and `POST /api/setup/rivals` concludes, once the
- * founder has given an address.
+ * card opens seeking and `POST /api/setup/rivals` answers with the free
+ * report's own, once the founder has given an address.
  */
 /** The offer lines on setup: the buyer's launch price, their founder place, and whether they started just after the last went. */
 export type SetupOffer = { launchPrice: string | null; founderPlace: number | null; late: boolean };
@@ -79,8 +79,8 @@ export const readSetupScreen = cache(async function readSetupScreen(): Promise<S
   const measured = founder.domain === "" ? null : { domain: founder.domain, report: await readReportFor(founder.domain) };
   const questions = measured === null ? null : await readQuestionsFor(founder.domain);
   // D28 (#1185): what ReachKit already concluded for this site, with its
-  // reasons — read, never bought again on a reload. Where it has concluded
-  // nothing yet the card opens seeking, and the route concludes.
+  // reasons — read, never bought on a reload. Where it has concluded nothing
+  // yet the card opens seeking, and the route answers.
   const concluded = await concludedFor(founder.siteId);
 
   // SPEC §5 and §7 (2026-09-20, #970): the three readings step two's lists

@@ -134,7 +134,9 @@ export async function concludeMarketForPass(a: {
   // listing seeds a market the site lacks and never displaces one standing.
   const own = a.pages.filter((p) => p.unread === undefined);
   const pages = own.length > 0 || site.stored.current !== null || a.listing === undefined ? own : [{ url: `https://${a.domain}/`, title: "", text: a.listing }];
-  if (site.stored.categoryOverridden || pages.length === 0) {
+  // A market the founder stated before any was concluded is concluded once, under their name for it: its buyer, words and rivals hang on it.
+  const founders = site.stored.categoryOverridden && site.stored.current === null ? (site.category ?? "").trim() : "";
+  if ((site.stored.categoryOverridden && founders === "") || pages.length === 0) {
     if (a.pages.length > 0 && !site.stored.categoryOverridden) log("market_conclusion_unmeasured", { siteId: a.siteId, because: a.pages[0]!.unread });
     // No market is concluded here. A founder's place is still looked up,
     // and the next pass, which reads it stored, is made from that city.
@@ -174,7 +176,7 @@ export async function concludeMarketForPass(a: {
   const settled = settleMarket({
     stored: site.stored,
     standing: site.category,
-    fresh: fresh.value,
+    fresh: founders === "" ? fresh.value : { ...fresh.value, category: founders, synonyms: [], categoryReason: "" },
     siteText: [evidence.headline ?? "", ...pages.map((p) => `${p.title} ${p.text}`)].join(" "),
     scanId: a.scanId,
     at: a.at,
@@ -342,7 +344,7 @@ export async function recheckRivals(a: {
   // A conclusion reached, with or without the model, is the month's re-check.
   const checkedAt = a.at.toISOString();
   // A founder's own rivals stand. Their brand volumes are still read, since a comparison is derived only for a searched name, never under the category's words.
-  if (site.stored.rivalsOverridden) {
+  if (site.stored.rivalsOverridden && market.rivals.length > 0) {
     const weighed = await weighByDemand({ ...a, siteName: text.siteName, demand, rivals: withoutCategoryNames(market.rivals, market, locale.language) });
     let current = market;
     if (weighed !== null) {
@@ -353,8 +355,8 @@ export async function recheckRivals(a: {
     await writeSiteMarket(a.siteId, { stored: { ...site.stored, current, rivalsCheckedAt: checkedAt } });
     return none;
   }
-  // The report's own derived rivals are the ones in force: the model has nothing to change.
-  if (a.report.rivals.kind === "measured" && sameDomains(a.report.rivals.value.map((r) => r.domain), site.competitors)) {
+  // The report's own derived rivals are the ones in force: the model has nothing to change, once it has named them.
+  if (market.rivals.length > 0 && a.report.rivals.kind === "measured" && sameDomains(a.report.rivals.value.map((r) => r.domain), site.competitors)) {
     log("rival_conclusion_skipped", { siteId: a.siteId, because: "unchanged" });
     await writeSiteMarket(a.siteId, { stored: { ...site.stored, rivalsCheckedAt: checkedAt } });
     return none;
@@ -382,16 +384,24 @@ export async function recheckRivals(a: {
   const stored = { ...site.stored, current: { ...market, ...(weighed !== null ? { demand: weighed.demand } : demand === undefined ? {} : { demand }) } };
   // And by what this pass's own first pages and answers show.
   const seen = seenByDomain(evidence, candidates);
+  // The first conclusion is the pass's own: setup's rivals were the free report's reading, and stand only where the founder edited them.
+  const first = market.rivals.length === 0 && !stored.rivalsOverridden;
   const settled = settleRivals({
     stored,
-    standing: site.competitors,
+    standing: first ? [] : site.competitors,
     fresh: weighed?.rivals ?? candidates,
     seen,
     scanId: a.report.scanId,
     at: a.at,
   });
   await writeSiteMarket(a.siteId, {
-    stored: { ...settled.next, rivalsCheckedAt: checkedAt },
+    // A first set is no change for the weekly mail to announce.
+    stored: {
+      ...settled.next,
+      ...(first ? { lastChange: stored.lastChange ?? null } : {}),
+      // With no rival stored the re-check stays due, so the writer is not left without any for a month.
+      ...((settled.next.current?.rivals.length ?? 0) > 0 ? { rivalsCheckedAt: checkedAt } : {}),
+    },
     ...(settled.changed ? { competitors: settled.rivals } : {}),
   });
   const change = settled.next.lastChange;
@@ -475,119 +485,4 @@ export async function recheckRivalsOf(a: { siteId: string; domain: string; cost:
       })
     );
   }
-}
-
-/** Setup's conclusion (§5): the market and rivals identified, each with its reason, shown on the rivals step and stored as the market in force.
- *  Read from the pages its scans read, its profile and its free report where it has one; a market the founder stated is kept as theirs.
- *  `null` where nothing of the site has been read yet or the call did not come back: setup then offers its plain choices. */
-export async function concludeAtSetup(a: {
-  siteId: string;
-  domain: string;
-  stated: string | null;
-  spend: <T>(body: (c: CostContext) => Promise<T>) => Promise<T>;
-  at: Date;
-}): Promise<{ category: string; categoryReason: string; rivals: readonly RivalConclusion[] } | null> {
-  const [{ readMeasuredText, readDomainText }, { readSiteProfile }, { readCurrentReport }] = await Promise.all([
-    import("@/lib/measure/text"),
-    import("@/lib/site-profile"),
-    import("./report"),
-  ]);
-  const [own, free, profile, report] = await Promise.all([
-    readMeasuredText({ siteId: a.siteId }).catch(() => []),
-    readDomainText(a.domain).catch(() => []),
-    readSiteProfile(a.domain).catch(() => null),
-    readCurrentReport(a.domain).catch(() => null),
-  ]);
-  const latest = new Map<string, { url: string; text: string; at: number }>();
-  for (const page of [...own, ...free]) {
-    const held = latest.get(page.url);
-    if (held === undefined || held.at < page.measuredAt.getTime()) {
-      latest.set(page.url, { url: page.url, text: page.text, at: page.measuredAt.getTime() });
-    }
-  }
-  const titles = new Map((profile?.inventory ?? []).map((row) => [row.url, row]));
-  const pages = [...latest.values()].map((p) => ({
-    url: p.url,
-    title: titles.get(p.url)?.title ?? "",
-    h1: titles.get(p.url)?.h1 ?? "",
-    text: p.text,
-  }));
-  if (pages.length === 0) return null;
-
-  const evidence = marketEvidence({
-    domain: a.domain,
-    siteName: profile?.siteName ?? null,
-    headline: headlineOf(pages),
-    pages,
-    products: profile?.products ?? [],
-    claims: profile?.claims ?? [],
-    report,
-  });
-  const [{ inferMarketFields, inferRivals }, { readSiteMarket, writeSiteMarket }] = await Promise.all([
-    import("@/lib/market/infer/infer"),
-    import("@/lib/market/infer/stored"),
-  ]);
-  const stored = await siteLocale(a.siteId);
-  const held = await readSiteMarket(a.siteId);
-  const concluded = await a.spend(async (c) => {
-    const fields = await inferMarketFields(c, evidence, stored);
-    if (fields.kind === "unmeasured") return null;
-    // The founder's place where they gave one at the step before, else the one this call read, so the rivals offered are that place's.
-    const area: ServingArea | undefined =
-      held?.stored.area ??
-      (fields.value.serves === undefined
-        ? undefined
-        : { place: fields.value.serves, by: "read", ...(fields.value.servesBecause === undefined ? {} : { because: fields.value.servesBecause }) });
-    const place = area?.place ?? null;
-    const locale: Locale = { country: stored.country, language: stored.language, ...(place === null ? {} : { place }) };
-    const market =
-      a.stated === null || a.stated.trim() === ""
-        ? fields.value
-        : { ...fields.value, category: a.stated.trim(), synonyms: [], categoryReason: "" };
-    const rivals = await inferRivals(c, evidence, market, RIVAL_CANDIDATES, locale);
-    if (rivals.kind === "unmeasured") return { market, rivals: [], demand: undefined, area };
-    const { withoutCategoryNames } = await import("@/lib/market/rivals/category-name");
-    const checked = await withCheckedDomains({ siteId: a.siteId, domain: a.domain, rivals: rivals.value, seen: evidenceDomains(evidence) });
-    // None is named by the category's own words.
-    const candidates = withoutCategoryNames(checked, market, locale.language);
-    // The rivals setup offers are the ones buyers search for.
-    const weighed = await weighByDemand({
-      siteId: a.siteId,
-      domain: a.domain,
-      siteName: profile?.siteName ?? null,
-      cost: c,
-      demand: undefined,
-      rivals: candidates,
-      at: a.at,
-    });
-    // Of those, the ones the free report's own results show.
-    const { chooseRivals, seenByDomain } = await import("@/lib/market/infer/presence");
-    const chosen = chooseRivals({ fresh: weighed?.rivals ?? candidates, seen: seenByDomain(evidence, candidates) });
-    return { market, rivals: chosen, demand: weighed?.demand, area };
-  });
-  if (concluded === null) return null;
-
-  const site = await readSiteMarket(a.siteId);
-  if (site !== null) {
-    await writeSiteMarket(a.siteId, {
-      stored: {
-        ...site.stored,
-        // A founder's answer saved meanwhile stands over the reading.
-        ...(site.stored.area !== undefined || concluded.area === undefined ? {} : { area: concluded.area }),
-        current: {
-          ...concluded.market,
-          rivals: concluded.rivals,
-          ...(concluded.demand === undefined ? {} : { demand: concluded.demand }),
-        },
-        adoptedAt: a.at.toISOString(),
-        pending: null,
-      },
-    });
-  }
-  log("market_conclusion_setup", { siteId: a.siteId, rivals: concluded.rivals.length, stated: a.stated !== null });
-  return {
-    category: concluded.market.category,
-    categoryReason: concluded.market.categoryReason,
-    rivals: concluded.rivals,
-  };
 }

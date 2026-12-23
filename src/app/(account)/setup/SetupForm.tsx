@@ -46,7 +46,6 @@ import { Surface } from "@/ui/layout";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { SetupWords } from "./words";
 import {
-  onMarketConcluded,
   onRivalsConcluded,
   onSuggestionsSettled,
   settledCategory,
@@ -195,25 +194,22 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
     void seekRivals(soughtDomain, soughtCategory)
       .then(
         (answer) => answer,
-        (): SeekRivalsResponse => ({ candidates: [], reasons: {}, market: null }),
+        (): SeekRivalsResponse => ({ candidates: [], chosen: false }),
       )
       .then((answer) => {
         if (!current) return;
         setState((now) => {
           if (now.siteDomain !== soughtDomain || statedCategory(now) !== soughtCategory) return now;
-          // D28 (#1185): the market ReachKit concluded takes the card, unless
-          // the founder stated one — then theirs stands.
-          const known = answer.market === null ? now : onMarketConcluded(now, answer.market);
           // Only a card that is seeking settles. `null` — no market known —
           // leaves a card waiting on its market as it is; a seeking card
           // told there is none settles as none found rather than seeking on.
-          if (known.suggestions.state !== "seeking") return known;
+          if (now.suggestions.state !== "seeking") return now;
           const candidates = answer.candidates ?? [];
-          // Rivals ReachKit concluded are the set; leaving the step as it is
-          // accepts them (D28). Anything else is offered to pick from.
-          return Object.keys(answer.reasons).length > 0
-            ? onRivalsConcluded(known, candidates, answer.reasons, p.model.competitorsMax)
-            : onSuggestionsSettled(known, candidates);
+          // The report's own rivals are the set; leaving the step as it is
+          // accepts them. Anything else is offered to pick from.
+          return answer.chosen
+            ? onRivalsConcluded(now, candidates, {}, p.model.competitorsMax)
+            : onSuggestionsSettled(now, candidates);
         });
       });
     return () => {

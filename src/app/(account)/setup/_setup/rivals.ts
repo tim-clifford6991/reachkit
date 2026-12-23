@@ -2,14 +2,14 @@
 //
 // `POST /api/setup/rivals` asks here whenever the founder gives an address
 // or states a market. The report is read from the domain, never taken from
-// the browser. ReachKit concludes the market and its rivals itself, each
-// with its reason (owner D28 of 2026-10-02, #1185), spent under the `DEEP`
+// the browser. Setup buys no conclusion of its own: on the market the free
+// report inferred, that report's rivals arrive already chosen, and the first
+// pass is the one conclusion (owner, 2026-12-20). Any other card is offered
+// the rivals the site names and `competitors_domain`, spent under the `DEEP`
 // cap against the deep pass's own `scans` row, which this claims when setup
 // accepts the address (owner ruling, 2026-09-16), and counted in its
 // `cost_cents`. The pass adopts that row later. The kill switch refuses the
-// call. Where nothing of the site has been read yet, or the conclusion did
-// not come back, the card is offered what it was before #1185: the rivals
-// the site names and `competitors_domain`.
+// call.
 //
 // **Every missing fact settles to a written state.** No site, a finished
 // setup, an address that is not a domain, a claim that could not be
@@ -19,6 +19,7 @@
 // the card seeking.
 import type { Measured } from "@/lib/measure/measured";
 import type { Spend } from "@/lib/market/rivals/suggest";
+import type { ReportFacts, SetupState } from "@/lib/market/setup/state";
 
 /** What the card settles on: candidates (possibly none), or `null` where
  *  nothing was sought — no market is known (REQ-026 c10), or the screen
@@ -33,13 +34,29 @@ export function settledRivals(answer: Measured<string[]>): SettledRivals {
   return answer.value;
 }
 
-/** What the route answers (§5, D28): the rivals to offer, ReachKit's one
- *  line for each it concluded, and the market it concluded — `null` where it
- *  concluded none and the card keeps what it has. */
+/** What the route answers (§5): the rivals, and whether they arrive chosen
+ *  rather than offered to pick from. */
 export interface SeekAnswer {
   candidates: SettledRivals;
-  reasons: Readonly<Record<string, string>>;
-  market: { category: string; reason: string } | null;
+  chosen: boolean;
+}
+
+/** The rivals the step holds for this card. Only the free report's own, on
+ *  the market it inferred, arrive chosen (SPEC §5); they cost nothing, so a
+ *  caller with no spend still reads them. */
+export async function rivalsFor(a: {
+  siteId: string;
+  state: SetupState;
+  report: ReportFacts | null;
+  spend: Spend | null;
+  at: Date;
+}): Promise<SeekAnswer> {
+  const [{ suggestRivals }, { siteLocale }] = await Promise.all([
+    import("@/lib/market/rivals/suggest"),
+    import("@/lib/locale/site"),
+  ]);
+  const answer = await suggestRivals(a.spend, { state: a.state, report: a.report, at: a.at, locale: await siteLocale(a.siteId) });
+  return { candidates: settledRivals(answer), chosen: a.state.market.state === "inferred" && (a.report?.rivals.length ?? 0) > 0 };
 }
 
 /**
@@ -55,7 +72,7 @@ export async function seekRivals(a: {
   category: string | null;
   at: Date;
 }): Promise<SeekAnswer> {
-  const unsought = (candidates: SettledRivals): SeekAnswer => ({ candidates, reasons: {}, market: null });
+  const unsought = (candidates: SettledRivals): SeekAnswer => ({ candidates, chosen: false });
   try {
     const { setupStore } = await import("./provider");
     const progress = await setupStore().readProgress(a.userId);
@@ -75,7 +92,6 @@ export async function seekRivals(a: {
     const category = a.category?.trim() ?? "";
     const given = initialSetupState({ domain, report });
     const state = category === "" ? given : onMarketStated(given, category);
-    const stated = state.market.state === "stated" ? state.market.category : null;
 
     const scanId = await claimFor({ siteId: progress.siteId, domain });
     const spend: Spend =
@@ -93,37 +109,7 @@ export async function seekRivals(a: {
             );
           };
 
-    // D28 (#1185): ReachKit concludes the market and its rivals itself,
-    // each with its reason, and the founder never has to. Where nothing of
-    // the site has been read yet, or the call did not come back, the card
-    // is offered what it was before.
-    if (scanId !== null) {
-      const { concludeAtSetup } = await import("@/lib/scan/market-conclusion");
-      const concluded = await concludeAtSetup({
-        siteId: progress.siteId,
-        domain,
-        stated,
-        spend,
-        at: a.at,
-      }).catch((error: unknown) => {
-        logUnsought(error);
-        return null;
-      });
-      if (concluded !== null && concluded.rivals.length > 0) {
-        return {
-          candidates: concluded.rivals.map((rival) => rival.domain),
-          reasons: Object.fromEntries(concluded.rivals.map((rival) => [rival.domain, rival.reason])),
-          market:
-            stated === null ? { category: concluded.category, reason: concluded.categoryReason } : null,
-        };
-      }
-    }
-
-    const [{ suggestRivals }, { siteLocale }] = await Promise.all([
-      import("@/lib/market/rivals/suggest"),
-      import("@/lib/locale/site"),
-    ]);
-    return unsought(settledRivals(await suggestRivals(spend, { state, report, at: a.at, locale: await siteLocale(progress.siteId) })));
+    return await rivalsFor({ siteId: progress.siteId, state, report, spend, at: a.at });
   } catch (error) {
     logUnsought(error);
     return unsought([]);

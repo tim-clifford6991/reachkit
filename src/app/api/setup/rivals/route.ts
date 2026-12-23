@@ -12,9 +12,8 @@ import { seekRivals, type SeekAnswer } from "@/app/(account)/setup/_setup/rivals
 const BAD_REQUEST = 400;
 const UNAUTHENTICATED = 401;
 
-/** Candidates to offer — possibly none — or `null` where no market is
- *  known yet and nothing was sought (REQ-026 c10); ReachKit's reason for
- *  each it concluded, and the market it concluded (D28, #1185). */
+/** Candidates — possibly none — or `null` where no market is known yet and
+ *  nothing was sought (REQ-026 c10), and whether they arrive chosen. */
 export type SeekRivalsResponse = SeekAnswer;
 
 export const POST = adapter("POST /api/setup/rivals", async (request: Request): Promise<Response> => {
