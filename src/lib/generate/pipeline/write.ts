@@ -193,7 +193,7 @@ export interface DraftBody {
 const HOUSE_RULES = [
   "A source is cited by a Markdown link and in no other way: never a bare source name in brackets or parentheses after a sentence.",
   // Issue 1248: the market in force. It places the page; it is no fact pool.
-  "Where `pack.business.market` is given, it is the market this business is in: its `category`, who buys (`buyer`) and what they hire it for (`job`). Write for that buyer and that job, and never describe the business as one of `notOurMarket`. Its `rivals` say who it competes with and are not a source. The first time the page names the business, say in the same sentence its domain (`pack.business.domain`), what it sells (`category`) and, where the market names one place it serves (`serves`), that place; never repeat them.",
+  "Where `pack.business.market` is given, it is the market this business is in: its `category`, who buys (`buyer`) and what they hire it for (`job`). Write for that buyer and that job, and never describe the business as one of `notOurMarket`. Its `rivals` say who it competes with and are not a source.",
   "A GFM table is a header row, a delimiter row with one `---` for every column, then one row per option. Call an option the cheapest only where its price in the table is the lowest, currencies compared.",
   "Do not write a sources list or a list of related pages: code adds both.",
   "Never state a ranking position or a search volume, and never another company's scan score.",

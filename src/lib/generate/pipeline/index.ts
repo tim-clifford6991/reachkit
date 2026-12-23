@@ -289,7 +289,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
    *  closing is the link to its action, and the sources list of the market pages the body cites is written here and
    *  never by the model (issue 1135). */
   const finish = (asWritten: PageParts): Finished => {
-    // Owner P2b and P3: the row's fit fact stands in the short answer and the business section, added in code at 0¢.
+    // The row's fit fact stands in the business section, added in code at 0¢.
     const parts = grounding === undefined ? asWritten : withFitFact(asWritten, { pack, template, businessName: a.site.businessName });
     // Issue 1389: the writer proposes its titles and code picks one, by the rules stage 4 then holds it to.
     let titles: TitleCandidate[] = [];
