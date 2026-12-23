@@ -6,7 +6,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPORT_VERSION } from "../../../src/lib/scan/report";
-import { rescoreRow, type Row, type StoredRead, type StoredScanRow } from "../../../src/lib/scan/rescore-run";
+import { rescoreRow, type Row } from "../../../src/lib/scan/rescore-row";
+import type { StoredRead } from "../../../src/lib/scan/home-reads";
+import type { StoredScanRow } from "../../../src/lib/scan/rescore-port";
 import { scanWriteOf } from "../../../src/lib/scan/rescore-write";
 import { readsOf } from "./rescore-store";
 

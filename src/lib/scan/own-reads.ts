@@ -4,7 +4,7 @@ import type { PageFacts } from "./page-facts";
 import type { RescoreScan } from "./rescore";
 
 /** One own-document read as `fetches` keeps it: its address and its facts. */
-export interface OwnRead {
+interface OwnRead {
   url: string;
   created_at: string;
   facts: PageFacts;
