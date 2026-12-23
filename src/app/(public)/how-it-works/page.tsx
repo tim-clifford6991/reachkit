@@ -166,7 +166,7 @@ type Question = { q: CopyKey; a: CopyKey; vars?: Record<string, string | number>
 const questions = (): readonly Question[] => [
   { q: "landing.faq.results.q", a: "landing.faq.results.a" },
   { q: "landing.faq.approve.q", a: "landing.faq.approve.a" },
-  { q: "landing.faq.true.q", a: "landing.faq.true.short" },
+  { q: "landing.faq.true.q", a: "landing.faq.true.a" },
   { q: "landing.faq.apps.q", a: "landing.faq.apps.a" },
   { q: "landing.faq.any.q", a: "landing.faq.any.a" },
   { q: "landing.faq.start.q", a: "landing.faq.start.a" },

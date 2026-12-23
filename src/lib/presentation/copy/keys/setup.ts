@@ -348,7 +348,7 @@ export const SETUP_COPY = Object.freeze({
   // what you do, sell, serve, promise, the words you use, the facts.
 
   /** The owner's own sentence (issue #922), under the pages-read chips. */
-  "setup.business.assurance": "We never invent prices, people or reviews. If a fact isn’t on your site, it won’t be in your pages.",
+  "setup.business.assurance": "We never invent prices, people or reviews. Facts about you come from your site and from you.",
   "setup.business.group.job": "What You Do",
   "setup.business.group.products": "What You Sell",
   "setup.business.group.audienceTerms": "Who you serve",

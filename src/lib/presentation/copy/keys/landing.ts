@@ -127,5 +127,6 @@ export const LANDING_COPY = Object.freeze({
   "landing.faq.apps.q": "Which AI apps does it cover?",
   "landing.faq.apps.a": "Every AI app can read your pages. We track Google’s AI and ChatGPT every week.",
   "landing.faq.true.q": "Will it make things up about my business?",
-  "landing.faq.true.short": "No. Facts about you come only from your site and from you.",
+  "landing.faq.true.a":
+    "No. Facts about you come from your site and from you, never pages we wrote. Every page is checked before it goes live.\nChange a price on your site, and we change our pages to match. List words to never use, and no new page uses them.",
 }) satisfies CopyPartition;
