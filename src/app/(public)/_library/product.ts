@@ -13,7 +13,7 @@ export const PRODUCT = Object.freeze({
   price: priceAt(now()),
   /** Google searches measured per site: "12". */
   searches: String(HOW_FACTS.searches),
-  /** Questions put to AI each Monday: "24". */
+  /** Questions put to AI each Monday, at most: "24". */
   prompts: String(HOW_FACTS.prompts),
   /** The AI answers asked. */
   engines: "ChatGPT and Google AI Mode",

@@ -12,6 +12,7 @@ import { measured, type Measured } from "@/lib/measure/measured";
 import { readPublishedPages } from "@/lib/measure/published-store";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { readStoredLocale } from "@/lib/locale/site";
+import { questionsAsked } from "@/lib/market/prompts/rate";
 import { resultsOf, type TilePass } from "@/lib/measure/results";
 import { readTileRows } from "@/lib/measure/results-store";
 import { committedWeek, opportunityById, weekSupply } from "@/lib/opportunities";
@@ -278,10 +279,9 @@ async function measuredWeek(a: {
 
 /** This week's pass: the Google searches it read and the AI questions it asked; `null` with no questions stored. */
 function askedOf(pass: TilePass): { searches: number; questions: number } | null {
-  const asked = pass.prompts?.asked;
-  if (!Array.isArray(asked)) return null;
-  const questions = pass.report.questions;
-  return { searches: questions.kind === "unmeasured" ? 0 : questions.value.length, questions: asked.length };
+  const asked = questionsAsked({ prompts: pass.prompts ?? null, pageQuestions: pass.report.pageQuestions });
+  const searches = pass.report.questions;
+  return asked === null ? null : { searches: searches.kind === "unmeasured" ? 0 : searches.value.length, questions: asked };
 }
 
 /** The pages that went live in the site-local week before `weekStart` and are still up, newest last, each by its search. */

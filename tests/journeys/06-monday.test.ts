@@ -378,7 +378,7 @@ function answerQuery(query: DbQuery): unknown[] | typeof UNIQUE_VIOLATION | null
 
 // ── The modules, after the fixtures above are in place ──────────────────
 
-const { CAPS, TRACKED_PROMPTS } = await import("../../src/lib/config/constants");
+const { CAPS, TRACKED_QUESTIONS_MAX } = await import("../../src/lib/config/constants");
 const weekly = await import("../../src/lib/scan/weekly");
 const { supabaseBillingStore } = await import("../../src/lib/account/billing");
 const { payingStore } = await import("../account/billing/memory-store");
@@ -542,10 +542,10 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
       const sources = new Set(rows.map((row) => row.source));
       expect(sources).toContain("ai_optimization/chat_gpt/llm_scraper");
       expect(sources).toContain("serp/google/ai_mode");
-      // The AI panel, each item asked once on both engines and none branded, every one under the cap.
+      // The one tracked set, each question asked once on both engines, never past its cap.
       const asks = rows.filter((row) => row.source !== "serp/google/organic" && row.source.includes("/"));
       const panel = asks.filter((row) => row.source === "ai_optimization/chat_gpt/llm_scraper").length;
-      expect(panel > 0 && panel <= TRACKED_PROMPTS.PANEL).toBe(true);
+      expect(panel > 0 && panel <= TRACKED_QUESTIONS_MAX).toBe(true);
       expect(asks.filter((row) => row.source === "serp/google/ai_mode")).toHaveLength(panel);
 
       // Once, and the claim is what makes it so: the row carries the week,

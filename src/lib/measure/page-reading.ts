@@ -53,7 +53,7 @@ export interface PlaceReport {
       publicationId: string;
       question: { search: string; wording?: { text: string } };
       cell: LinkCell;
-      engines: readonly { engine: string; cell: LinkCell }[];
+      engines: readonly { engine: string; cell: LinkCell; rivals?: readonly string[] }[];
       organic?: readonly PlacedUrl[] | null;
       depth?: number;
     }[];
@@ -89,7 +89,8 @@ function withoutTracking(url: string): string {
   }
 }
 
-function normalised(query: string): string {
+/** One spelling of a search: case and spacing aside. */
+export function normalised(query: string): string {
   return query.trim().toLowerCase().replace(/\s+/g, " ");
 }
 

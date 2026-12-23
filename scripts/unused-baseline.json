@@ -15,7 +15,6 @@
   "src/app/(account)/app/_overview/google-pages.ts": ["export plannedOf","type GooglePageRow","type PlaceLine"],
   "src/app/(account)/app/_overview/place-words.ts": ["export placeWords"],
   "src/app/(account)/app/_overview/present.ts": ["export renderValue","type RenderedValue"],
-  "src/app/(account)/app/_overview/prompts-model.ts": ["export percent","export rateShown","type CitedPageRow"],
   "src/app/(account)/app/_overview/rivals-store.ts": ["export holdersOf","export isTheirs","export rowsOf"],
   "src/app/(account)/app/_overview/search-model.ts": ["type SearchStatus"],
   "src/app/(account)/app/_overview/supply.ts": ["export SUPPLY_PRECEDENCE"],

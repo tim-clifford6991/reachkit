@@ -56,7 +56,7 @@ export async function askTheMarketPrompts(a: StageArgs): Promise<void> {
 }
 
 /** The site's AI panel, asked by the weekly pass and a founder's re-measure beside the twelve, inside the same clock, `WEEK` cap and deadline.
- *  The set is `sites.tracked_prompts`: drawn from the twelve and their runners-up once, then rotated only as `nextPromptSet` allows. Each item is asked
+ *  The set is `sites.tracked_prompts`: drawn from the twelve once, then rotated only as `nextPromptSet` allows. Each item is asked
  *  of AI Mode as searched and of ChatGPT as its closest "People also ask" question on the current report, `TRACKED_PROMPTS.RUNS` times, each run with its own cache key.
  *  Each answer's reading is stored, never the prose; an unanswered ask leaves the denominator. Its answers join the rival evidence. Never throws. */
 export async function askTheTrackedPrompts(a: StageArgs): Promise<void> {
@@ -81,9 +81,9 @@ export async function askTheTrackedPrompts(a: StageArgs): Promise<void> {
     const siteName = promptSiteName(profile?.siteName ?? null, a.domain);
     const pages = await import("@/lib/known-content/ours").then(({ readServedPages }) => readServedPages(siteId, profile?.inventory));
     const stored = await readPromptSet(siteId);
-    // The twelve as this pass asks them, then the runners-up.
+    // The twelve as this pass asks them.
     const twelve = sections.questions.kind === "unmeasured" ? sections.selected : sections.questions.value.map((question) => question.search);
-    const searches = [...twelve.map((search) => search.keyword), ...sections.runnersUp];
+    const searches = twelve.map((search) => search.keyword);
     const { language, place } = localeOfPass(a);
     const panel = searches.length === 0 ? [] : panelOf({ searches, questions: await storedQuestions(siteId), siteName, rivals: market.rivals, language, ...(place === undefined ? {} : { place }) });
     const set = nextPromptSet(stored, panel, new Date());
@@ -205,16 +205,18 @@ export async function askThePageQuestions(a: StageArgs, abandoned: () => boolean
 
   const at = sections.questions.at;
   const selected = sections.questions.kind === "unmeasured" ? 0 : sections.questions.value.length;
-  const [candidates, { misses, lastAsked }, market] = await Promise.all([
+  const [candidates, { misses, lastAsked }, held, market] = await Promise.all([
     pageQuestionCandidates({ siteId, ownRankedRows: sections.measurement?.ownRankedRows ?? [] }),
     pageQuestionHistory(siteId),
+    // The stored searches are asked whatever this week selected, so a thin week gives the pages no more than the set's room.
+    import("@/lib/market/prompts/store").then(({ readPromptSet }) => readPromptSet(siteId)).then((set) => Math.min(set.prompts.length, TRACKED_PROMPTS.PANEL), () => 0),
     // The rivals the tracked prompts read answers for; an unreadable market leaves each answer's rivals unread, never none.
     sections.market ?? import("@/lib/market/infer/stored").then(({ readSiteMarket }) => readSiteMarket(siteId)).then((m) => m?.stored.current ?? null, () => null),
   ]);
   if (candidates.length === 0) return;
   sections.pageRivals = market?.rivals ?? null;
 
-  const tracked = trackedQuestions({ selected, candidates, misses, lastAsked, now: a.startedAt });
+  const tracked = trackedQuestions({ selected: Math.max(selected, held), candidates, misses, lastAsked, now: a.startedAt });
   logPageQuestions({
     candidates: candidates.length,
     asking: tracked.asked.length,

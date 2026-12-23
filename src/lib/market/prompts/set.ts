@@ -71,15 +71,23 @@ export function parsePromptSet(value: unknown): PromptSet {
   return { prompts, rotations, ...(typeof record.rebuiltAt === "string" ? { rebuiltAt: record.rebuiltAt } : {}) };
 }
 
+/** A stored set over the cap keeps the items today's searches still yield, then the others in stored order. */
+function cappedSet(stored: PromptSet, yielded: ReadonlySet<string>): PromptSet {
+  if (stored.prompts.length <= TRACKED_PROMPTS.PANEL) return stored;
+  const rank = (p: TrackedPrompt): number => (yielded.has(p.id) ? 0 : 1);
+  return { ...stored, prompts: [...stored.prompts].sort((a, b) => rank(a) - rank(b)).slice(0, TRACKED_PROMPTS.PANEL) };
+}
+
 /** The set this pass asks, from the stored one and the panel the searches yield today. The same object where nothing changed. */
-export function nextPromptSet(before: PromptSet, generated: readonly GeneratedPrompt[], now: Date): PromptSet {
+export function nextPromptSet(stored: PromptSet, generated: readonly GeneratedPrompt[], now: Date): PromptSet {
   const at = now.toISOString();
   const entry = (p: GeneratedPrompt): TrackedPrompt => ({ id: promptId(p.text), kind: p.kind, text: p.text, ...(p.question === undefined ? {} : { question: p.question }), addedAt: at });
+  const yielded = new Set(generated.map((p) => promptId(p.text)));
+  const before = cappedSet(stored, yielded);
   if (generated.length === 0) return before;
   if (before.prompts.length === 0) return { prompts: generated.map(entry), rotations: [] };
   if (before.prompts.some((p) => p.kind !== "search")) return { prompts: generated.map(entry), rotations: [], rebuiltAt: at };
 
-  const yielded = new Set(generated.map((p) => promptId(p.text)));
   const held = new Set(before.prompts.map((p) => p.id));
   const fresh = generated.filter((p) => !held.has(promptId(p.text)));
   if (fresh.length === 0) return before;

@@ -9,14 +9,12 @@ import { copy } from "@/lib/presentation/copy";
 import { profileIsEmpty } from "@/lib/site-profile/business/confirm";
 import { requireSetUpAccount } from "../../_session/account";
 import { readUnderstanding } from "../../_overview/understanding-provider";
-import { readPromptsAt } from "../../_overview/prompts-provider";
 import { readRivals } from "../../_overview/rivals-provider";
 import { namedOf } from "../../_overview/rivals-model";
 import { readTiles } from "../../_overview/tiles-provider";
-import { aiSearchesOf } from "../../_overview/prompts-model";
 import { readBusiness } from "../business-provider";
 import { businessScreen, type BusinessScreen, type BusinessScreenInput } from "../business-screen";
-import { readMarketWeek, readSettings } from "../provider";
+import { readMarketLeaders, readSettings } from "../provider";
 import { readsLanded } from "../model";
 import { marketFigures } from "../market-figures";
 import { CARD_COLUMN, CARD_GRID } from "../frame";
@@ -116,14 +114,10 @@ async function Voice(): Promise<React.JSX.Element> {
 }
 
 async function Market(): Promise<React.JSX.Element> {
-  const weekRead = recorded(readMarketWeek(), "market");
-  // The month's AI questions are read at the month's measured week, so they wait on it.
-  const reputationRead = weekRead.then((week) => recorded(readPromptsAt(week.monthWeek), "reputation"));
-  const [all, rivals, week, reputation, tiles, understanding, account] = await Promise.all([
+  const [all, rivals, leaders, tiles, understanding, account] = await Promise.all([
     recorded(readSettings(), "settings"),
     recorded(readRivals(), "rivals"),
-    weekRead,
-    reputationRead,
+    recorded(readMarketLeaders(), "market"),
     soft(readTiles(), "tiles"),
     soft(readUnderstanding(), "understanding"),
     requireSetUpAccount(),
@@ -135,14 +129,14 @@ async function Market(): Promise<React.JSX.Element> {
     market: {
       settings: measured,
       searches: rivals.firstPage.of === 0 ? null : rivals.firstPage.of,
-      questions: reputation.kind === "measured" ? aiSearchesOf(reputation.prompts).asked.length : null,
+      questions: tiles?.asked ?? null,
       figures: marketFigures({
         competitors: measured.competitors,
         measured: measured.measuredRivals,
         firstPage: rivals.firstPage,
         named: namedOf(tiles?.answers ?? null, rivals.rivals),
       }),
-      leaders: week.leaders,
+      leaders,
     },
     voice: null,
   });

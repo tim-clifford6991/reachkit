@@ -1,5 +1,5 @@
-// src/lib/market/prompts/generate.ts — the AI panel (SPEC §6, owner ruling 73, 2026-11-22): what the weekly pass asks the AI engines,
-// drawn by rule from the searches the site is measured on, never worded by us. Pure: no I/O.
+// src/lib/market/prompts/generate.ts — the search half of the tracked questions (SPEC §6): what the weekly pass asks the AI engines
+// beside the pages' own questions, drawn by rule from the searches the site is measured on, never worded by us. Pure: no I/O.
 import { TRACKED_PROMPTS } from "@/lib/config/constants";
 import type { Language, Place } from "@/lib/locale/locales";
 import { askedIn } from "@/lib/locale/place";
@@ -20,8 +20,7 @@ export interface GeneratedPrompt {
 
 const clean = (text: string): string => text.replace(/\s+/g, " ").trim();
 
-/** The panel: the twelve, then the runners-up by the same selection score, to `TRACKED_PROMPTS.PANEL`, with no item that names the
- *  business or a rival. A business that serves one place is asked its question there. */
+/** The panel: the twelve, to `TRACKED_PROMPTS.PANEL`, with no item that names the business or a rival. A business that serves one place is asked its question there. */
 export function panelOf(a: {
   searches: readonly string[];
   questions: readonly string[];

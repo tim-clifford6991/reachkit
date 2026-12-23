@@ -53,7 +53,7 @@ export const ANSWERS: readonly Answer[] = [
             {
               name: "ReachKit",
               terms: `${P.price} a month`,
-              limit: `${P.searches} searches + ${P.prompts} AI questions · every Monday`,
+              limit: `${P.searches} searches + up to ${P.prompts} AI questions · every Monday`,
               amount: Number(P.searches),
               ours: true,
             },

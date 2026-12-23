@@ -140,7 +140,7 @@ export const OVERVIEW_COPY = Object.freeze({
 
   // ── Linked by AI's detail (plate O3): each page's question, one mark per engine asked, and who else the answer named.
   "overview.ai.lead.read": "AI apps read {r} of your {m} live pages in the last 28 days.",
-  "overview.ai.lead.mentioned": "{k} of {n} AI answers to your pages’ questions mentioned or linked you. Last {weeks} weeks, questions with your business name left out.",
+  "overview.ai.lead.mentioned": "{k} of {n} AI answers to your market’s questions mentioned or linked you. Last {weeks} weeks, questions with your business name left out.",
   "overview.ai.caption": "Your pages’ questions in AI answers",
   "overview.ai.col.question": "Question",
   "overview.ai.col.page": "Your Page",

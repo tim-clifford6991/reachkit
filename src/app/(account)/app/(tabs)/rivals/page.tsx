@@ -24,7 +24,7 @@ import { readTiles } from "../../_overview/tiles-provider";
 /** /app/rivals's own `<title>` (#945). */
 export const metadata: Metadata = { title: copy("meta.app.rivals.title") };
 
-/** "AI answers that mentioned each, last 4 weeks: …", over the tracked competitors and the site, most first, on the panel's N. */
+/** "AI answers that mentioned each, last 4 weeks: …", over the tracked competitors and the site, most first, on one N. */
 function aiLine(model: RivalsModel, answers: AiAnswers | null): string | null {
   const named = namedOf(answers, model.rivals);
   if (named.of === 0) return null;

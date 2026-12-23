@@ -16,6 +16,7 @@ import type { CorrectionState } from "@/lib/market/coherence/state";
 import type { EngineCell } from "@/lib/market/questions/matrix";
 import type { MarketSet } from "@/lib/market/questions/market-set";
 import type { PromptKind } from "@/lib/market/prompts/generate";
+import { questionsAsked } from "@/lib/market/prompts/rate";
 import type { AnswerStatement } from "@/lib/market/prompts/misstated-types";
 import type { Question } from "@/lib/market/questions/phrase";
 import type { RivalCandidate } from "@/lib/market/rivals/derive";
@@ -321,12 +322,11 @@ export interface PromptsSection {
   restartedAt?: string;
 }
 
-/** What one pass checked: the searches it read a result page for, and the AI questions it put. A pass with no prompts block measured no
- *  AI question, so its count is `null`, never 0. */
-export function askedOf(report: Pick<StoredReport, "serps" | "prompts">): { searches: number; questions: number | null } {
+/** What one pass checked: the searches it read a result page for, and the tracked questions it put to AI (`questionsAsked`). */
+export function askedOf(report: Pick<StoredReport, "serps" | "prompts" | "pageQuestions">): { searches: number; questions: number | null } {
   return {
     searches: report.serps.filter((serp) => serp.kind !== "unmeasured").length,
-    questions: report.prompts === undefined ? null : report.prompts.asked.length,
+    questions: questionsAsked(report),
   };
 }
 

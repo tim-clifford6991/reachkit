@@ -69,10 +69,10 @@ export const readAccountCard = cache(async function readAccountCard(): Promise<{
   return { account: accountCardOf(card, account.timeZone), pages };
 });
 
-/** The Market card's rival leaders and the month's measured week. */
-export const readMarketWeek = cache(async function readMarketWeek(): Promise<{ leaders: readonly string[]; monthWeek: string | null }> {
+/** The Market card's rival leaders. */
+export const readMarketLeaders = cache(async function readMarketLeaders(): Promise<readonly string[]> {
   const account = await requireSetUpAccount();
-  return import("./store").then((m) => m.readMarketWeek(account));
+  return import("./store").then((m) => m.readMarketLeaders(account));
 });
 
 /**

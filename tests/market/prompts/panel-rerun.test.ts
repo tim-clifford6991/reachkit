@@ -20,4 +20,13 @@ describe("the panel rebuild, run twice", () => {
     expect(first.rebuiltAt).toBe("2026-11-23T04:00:00.000Z");
     expect(nextPromptSet(first, panel, new Date("2026-11-23T04:30:00Z"))).toBe(first);
   });
+
+  it("a stored set of 24 is cut once to twelve, today's searches first; the second run changes nothing", () => {
+    const search = (text: string) => ({ id: promptId(text), kind: "search" as const, text, addedAt: "2026-11-23T04:00:00.000Z" });
+    const stored = { prompts: [...Array.from({ length: 20 }, (_, i) => `old search ${i}`), ...panel.map((item) => item.text)].map(search), rotations: [] };
+    const cut = nextPromptSet(stored, panel, new Date("2026-12-28T04:00:00Z"));
+    expect(cut.prompts.map((item) => item.text)).toEqual([...panel.map((item) => item.text), ...Array.from({ length: 8 }, (_, i) => `old search ${i}`)]);
+    expect(cut).not.toHaveProperty("rebuiltAt");
+    expect(nextPromptSet(cut, panel, new Date("2026-12-28T04:30:00Z"))).toBe(cut);
+  });
 });

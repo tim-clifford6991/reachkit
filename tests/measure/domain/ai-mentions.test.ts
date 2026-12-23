@@ -11,7 +11,7 @@ import { aiPagesFor, aiQuestionsOf, type AiPages } from "../../../src/app/(accou
 import type { PublishedPage } from "../../../src/lib/measure/published.ts";
 import { aiPresenceOf, classifyReferences, isOrdinaryName } from "../../../src/lib/measure/drivers.ts";
 import { measured } from "../../../src/lib/measure/measured.ts";
-import { aiAnswersOf, aiWindowOf, pageAnswersOf, type TilePage, type TilePass } from "../../../src/lib/measure/results.ts";
+import { aiAnswersOf, aiWindowOf, type TilePage, type TilePass } from "../../../src/lib/measure/results.ts";
 import { parseSerp } from "../../../src/lib/vendors/dataforseo/serp.ts";
 
 const AT = new Date("2026-10-14T00:00:00.000Z");
@@ -53,13 +53,12 @@ describe("issue 1420 — what an AI answer names", () => {
   });
 });
 
-it("a local business stored as named beside a cited host that carries its name counts alike on the AI tile, its marks and Competitors", () => {
+it("a local business stored as named beside a cited host that carries its name counts once and alike in the one AI count and the tile's marks", () => {
   const read = classifyReferences(["joesplumbing.net"], "joesplumbing.com", { text: "Joes Plumbing in Leeds is well reviewed.", siteName: "Joes Plumbing", town: "Leeds" });
   const cell = { kind: "answered", citedDomains: ["joesplumbing.net"], namesCustomer: read.cited, ...(read.mentioned ? { named: true } : {}) } as const;
   const report = { pageQuestions: { rows: [{ publicationId: "p", question: { search: "plumber leeds" }, engines: [], cell }] } };
   const pass = { weekStart: "2026-12-21", at: AT.toISOString(), healthy: true, report, prompts: null, overview: [{ search: "plumber leeds", cell }] } as unknown as TilePass;
   const page = { id: "p", liveUrl: "https://joesplumbing.com/a", publishedAt: "2026-01-01", unpublishedAt: null } as unknown as TilePage;
-  expect(pageAnswersOf([pass], "2026-12-21", "joesplumbing.com")).toEqual({ k: 1, n: 1 });
   expect(aiWindowOf([pass], [page], "2026-12-21").mentioned.size).toBe(1);
   const republished = { weeks: 4, rows: [{ id: "p2", address: "joesplumbing.com/a", mark: "mentions", question: null }] } as unknown as AiPages;
   expect(aiQuestionsOf(republished, [pass], [page])!.rows.map((row) => row.best)).toEqual(["mentions"]);

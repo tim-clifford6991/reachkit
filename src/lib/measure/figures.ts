@@ -27,20 +27,10 @@ export interface MonthsFacts {
   next: string;
 }
 
-/** A week whose Monday is one of its month's first seven days. */
-function isFirstMonday(week: string): boolean {
-  return Number(week.slice(8, 10)) <= 7;
-}
-
 /** The first Monday of the month after the one `week` starts in. */
 export function nextFirstMonday(week: string): string {
   const [year, month] = week.split("-").map(Number) as [number, number];
   return mondayOf(localDay(Date.UTC(year, month, 7), "UTC"));
-}
-
-/** The newest first-Monday week among the measured ones, oldest first. */
-export function monthWeekOf(measured: readonly string[]): string | null {
-  return [...measured].reverse().find(isFirstMonday) ?? null;
 }
 
 /** What the month's figures read off a stored report, declared by shape so
