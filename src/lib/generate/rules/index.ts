@@ -5,7 +5,7 @@
 // prose check of issue 1390, every one a deterministic pass over finished
 // text that costs nothing. The
 // never-claim list is matched by its own words (D45). One rule is a model's:
-// the fit check, SPEC §0's one judgement of "unsupported", on every page with a knowledge base (about 1¢).
+// the fit check, SPEC §0's one judgement of "unsupported", on a list page only (about 1¢).
 //
 // **Every rule runs, and the failure list carries all of them** — not the
 // first. The one fix call is told every check the page failed.
@@ -227,8 +227,8 @@ function withoutSources(given: DeterministicInputs): DeterministicInputs {
 export async function runHardRules(
   c: CostContext,
   given: DeterministicInputs & {
-    /** The knowledge base the fit check judges against. Passed for every
-     *  generated page that has one; a founder's own edit skips the check —
+    /** The knowledge base the fit check judges against. Passed for a
+     *  list page that has one; a founder's own edit skips the check —
      *  what a founder writes of their business is the founder's word. */
     knowledge?: PromptProfile;
     /** The fit verdict an earlier read of this page reached, where the text

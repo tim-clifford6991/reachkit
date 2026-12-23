@@ -139,7 +139,7 @@ export function readRecordedRules(payload: unknown): RuleFailure[] | null {
     const faults = (blob.detail as { faults?: unknown } | undefined)?.faults;
     // A title figure no source held was stored as a title fault, and is read as the numerals stop it now is.
     const name = blob.rule === "title" && Array.isArray(faults) && faults.some((fault) => fault === "description_figures" || fault === "figure_owner") ? "title_figure" : blob.rule;
-    // A stored invented-people, test, case-study or rank pattern is now the fit check's to judge, and is not read back.
+    // A stored invented-people, test, case-study or rank pattern is no rule now, and is not read back: a name `WARNING_RULES` does not hold would read as a stop.
     if (RETIRED.has(name) || (name === "nothing_invented" && (blob.detail as { kind?: unknown } | undefined)?.kind !== "testimonial")) continue;
     const old = RENAMED[name];
     // A deleted warning: a name `WARNING_RULES` no longer holds would read as a stop.

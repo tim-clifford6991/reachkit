@@ -115,7 +115,7 @@ export function briefLinesOf(rule: HardRule, a: BriefLineInputs): string[] {
 }
 
 /** The rules the battery will ask of a page written from these inputs: the battery's own switch, handed what the
- *  pipeline hands it (`../pipeline/battery.ts` › `batteryInputs`). The fit check is asked where the business has a knowledge base. */
+ *  pipeline hands it (`../pipeline/battery.ts` › `batteryInputs`). The fit check is asked of a listicle. */
 export function writerAsked(a: BriefLineInputs): HardRule[] {
   const { pack } = a;
   return rulesAsked(
@@ -129,7 +129,7 @@ export function writerAsked(a: BriefLineInputs): HardRule[] {
       prose: true,
       ...(sourcesNeed(pack.type, pack.own) > 0 ? { cites: true } : {}),
     },
-    { fit: { state: "passed" }, fitAsked: pack.profile?.knowledge !== undefined }
+    { fit: { state: "passed" }, fitAsked: pack.type === "listicle" }
   );
 }
 

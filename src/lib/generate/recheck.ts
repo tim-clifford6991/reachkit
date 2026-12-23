@@ -75,7 +75,7 @@ export async function checkStoredAt0(row: DraftRow, body: string, world: Recheck
   const { title } = page;
   const carried = was === undefined ? [] : promiseFigures(was, pack), figures = promiseFigures(title, pack).filter((figure) => !carried.includes(figure));
   if (figures.length > 0) return { kind: "held", reason: "title_promise_figure", figures };
-  const fit = storedFit(row, stopped, { title, markdown, site: world.site, titleOwed: (titleRuleFor(pack, page).business?.length ?? 0) > 0, type: pack.type });
+  const fit = storedFit(row, stopped, { title, markdown, site: world.site, titleOwed: (titleRuleFor(pack, page).business?.length ?? 0) > 0 });
   const broken = new Set<HardRule>();
   const at = { siteId: row.site_id, draftId: row.id, broken, ...(fit === undefined ? {} : { fit }) };
   const settled = row.hard_rule_attempts >= 2;
@@ -160,12 +160,11 @@ export async function versionAt0(live: DraftRow, before: string, body: string, w
   return { checked, added: stops.filter((rule) => was?.kind !== "checked" || !stoppedBy(was).includes(rule)) };
 }
 
-/** The fit check's stored verdict, kept only for the sentences today's reading still asks about. `undefined` where a
- *  list page recorded none, which a refused call then leaves unrun. */
-function storedFit(row: DraftRow, stopped: readonly RuleFailure[], page: { title: string; markdown: string; site: SiteRuleInputs; titleOwed: boolean; type: ContextPack["type"] }): FitVerdict | undefined {
+/** The fit check's stored verdict, kept only for the sentences today's reading still asks about. `undefined` where no
+ *  fit check was recorded, which a refused call then leaves unrun. */
+function storedFit(row: DraftRow, stopped: readonly RuleFailure[], page: { title: string; markdown: string; site: SiteRuleInputs; titleOwed: boolean }): FitVerdict | undefined {
   const failure = stopped.find((each) => each.rule === "fit_claim");
-  // Before the check read every type it was asked of a list page alone, so another page with no verdict passed it.
-  if (failure?.detail?.rule !== "fit_claim") return readRecordedRun(row.meta)?.asked.includes("fit_claim") === true || page.type !== "listicle" ? { state: "passed" } : undefined;
+  if (failure?.detail?.rule !== "fit_claim") return readRecordedRun(row.meta)?.asked.includes("fit_claim") === true ? { state: "passed" } : undefined;
   return stillAsked({ state: "failed", sentences: failure.detail.sentences }, { title: page.title, markdown: page.markdown, businessName: page.site.businessName, domain: page.site.domain, titleOwed: page.titleOwed });
 }
 

@@ -54,7 +54,7 @@ export const CAPS = Object.freeze({
   WEEK_C: 75,
   /** A day's pages on Opus 5.5, reserved at the vendor's own input count (`INFERENCE_INPUT_RESERVE`): research on
    *  Sonnet 5.5 (two calls of ~7.3¢ reserved, ~13¢ billed), a write reserved at its 12 288-token cap (~36¢, ~23¢
-   *  billed), its one retry (~36¢), the fit check on the whole page (~0.5–1.4¢) and the fix (~29¢ reserved) come to ~116¢, so a retried
+   *  billed), its one retry (~36¢), a list page's fit check (~1.3¢) and the fix (~29¢ reserved) come to ~116¢, so a retried
    *  write is never refused its fix. A day with no retry bills about 37¢ before any fix. The owner set 250¢: two
    *  expensive failed attempts (~164¢ on one day) plus one more full write and its fix. It paces a day's
    *  pages and is never why a day has none: past it, each attempt of a date with no page opens with one page's room. */
@@ -225,7 +225,7 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
    *  wrote 6,526 tokens one run and over 8,192 the next, so 12 288 holds a
    *  page at its ceiling with the writer's spread; the writer is asked for at
    *  most `WRITE_AIM_MAX_WORDS`. About 36¢ reserved a write: research ~15¢ +
-   *  write ~36¢ + fit ~1¢ is ~52¢; a retry and the fix fit `CAPS.DRAFT_C`. `generate.fix`
+   *  write ~36¢ + fit ~1.3¢ is ~52¢; a retry and the fix fit `CAPS.DRAFT_C`. `generate.fix`
    *  is the one fix call of stage 4 and returns the page whole again. */
   "generate.write": 12288,
   "generate.fix": 12288,
