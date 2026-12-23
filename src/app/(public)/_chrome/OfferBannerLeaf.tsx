@@ -72,10 +72,10 @@ function Sale(p: { sale: SaleWords; at: number; second: number | null; words: Ba
           <PlacesText left={w.places.left} all={w.places.all} className="block" />
         </span>
       </div>
-      {/* White in both themes, so its inks are the light theme's in both. */}
-      <p className="flex items-baseline gap-1.5 rounded-full bg-white px-2.5 py-0.5 whitespace-nowrap text-(--brand) lg:gap-2 lg:px-5">
+      {/* White in both themes, so `error` keeps its light value on it (`tailwind.css`). */}
+      <p data-on-white className="flex items-baseline gap-1.5 rounded-full bg-white px-2.5 py-0.5 whitespace-nowrap text-(--brand) lg:gap-2 lg:px-5">
         <span className="sr-only">{w.standard} </span>
-        <s aria-hidden className="text-sm font-semibold text-[#b84029] lg:text-[1.375rem]">
+        <s aria-hidden className="text-sm font-semibold text-error lg:text-[1.375rem]">
           {w.struck}
         </s>
         <b className="text-2xl font-extrabold lg:text-[2.125rem] lg:leading-11">{sale.price} </b>
