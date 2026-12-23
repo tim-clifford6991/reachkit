@@ -47,7 +47,7 @@ export function WorkLog(): React.JSX.Element {
         <span aria-hidden className="status status-success shrink-0" />
         <Addressed text={copy("landing.work.log", { site: E.site })} address={E.site} />
       </p>
-      <ol className="flex flex-col gap-6 p-5 lg:p-7">
+      <ol className="flex flex-col gap-6 p-5 lg:p-7" data-example>
         {DAYS.map(({ day, lines }) => (
           <li key={day} className="flex flex-col gap-2">
             <p className="text-primary text-xs font-bold tracking-widest uppercase">{copy(day, SLOTS)}</p>

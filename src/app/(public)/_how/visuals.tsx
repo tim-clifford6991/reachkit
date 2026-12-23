@@ -1,5 +1,7 @@
 // How it works' pictures: each one draws Harbor Plumbing from `specimen.ts` in
 // daisyUI parts. No sentence lives here; ReachKit's words are in the copy registry.
+// `data-example` marks what is Harbor's, so no reader takes it for a fact about ReachKit. ReachKit's own words stay
+// outside it: a marked line counts as an example on every page of the site.
 import type React from "react";
 import { Fragment } from "react";
 import {
@@ -64,7 +66,7 @@ const Rows = (p: { children: React.ReactNode }): React.JSX.Element => <ul classN
 function Row(p: { name: React.ReactNode; line: React.ReactNode; end: React.ReactNode }): React.JSX.Element {
   return (
     <li className="flex min-w-0 flex-col items-start gap-1.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-      <span className="flex min-w-0 flex-col gap-0.5">
+      <span className="flex min-w-0 flex-col gap-0.5" data-example>
         <span className="font-semibold">{p.name}</span>
         <span className="text-base-content/70 text-sm">{p.line}</span>
       </span>
@@ -94,7 +96,7 @@ export function FactFile(): React.JSX.Element {
         {FACTS.map((fact) => (
           <div key={fact} className="flex min-w-0 flex-col gap-0.5 py-2.5">
             <dt className={SMALL}>{copy(`how.read.${fact}`)}</dt>
-            <dd className="flex min-w-0 flex-col gap-0.5">
+            <dd className="flex min-w-0 flex-col gap-0.5" data-example>
               <span className="font-semibold">{E.read[fact].text}</span>
               <From path={E.read[fact].path} />
             </dd>
@@ -112,7 +114,7 @@ export function FactFile(): React.JSX.Element {
 /** `#competitors`: who Google and AI send the buyers to today. */
 export function WhoGetsThem(): React.JSX.Element {
   return (
-    <Card title={copy("how.rivals.who", { buyers: E.buyers })} foot={copy("how.rivals.who.foot")}>
+    <Card title={<span data-example>{copy("how.rivals.who", { buyers: E.buyers })}</span>} foot={copy("how.rivals.who.foot")}>
       <Rows>
         {E.rivals.map((rival) => (
           <Row
@@ -137,7 +139,7 @@ const REASON_TONE = {
 /** `#questions`: the searches kept and the one dropped. */
 export function SearchList(): React.JSX.Element {
   return (
-    <Card title={copy("how.pick.list", { buyers: E.buyers })} foot={copy("job.searches.more.1")}>
+    <Card title={<span data-example>{copy("how.pick.list", { buyers: E.buyers })}</span>} foot={copy("job.searches.more.1")}>
       <Rows>
         {E.searches.map((q) => {
           const search = <Num phrase>{q.search}</Num>;
@@ -159,17 +161,17 @@ export function SearchList(): React.JSX.Element {
 export function AskedToAi(): React.JSX.Element {
   return (
     <Card title={copy("how.rivals.one")}>
-      <p className="rounded-box bg-primary text-primary-content self-end px-4 py-2">{E.question}</p>
+      <p className="rounded-box bg-primary text-primary-content self-end px-4 py-2" data-example>{E.question}</p>
       <div className="rounded-box bg-base-200 flex flex-col gap-1.5 p-4">
         <p className={`${LABEL} flex items-center gap-1`}>
           <Sparkles {...SMALL_ICON} />
           {copy("how.rivals.answer")}
         </p>
-        <p>{E.answer}</p>
+        <p data-example>{E.answer}</p>
       </div>
       <p className="rounded-box border-error text-error flex items-start gap-2 border border-dashed px-3 py-2 text-sm font-semibold">
         <CircleX {...ICON} className="mt-0.5 shrink-0" />
-        <span className="flex flex-col">
+        <span className="flex flex-col" data-example>
           <span>{copy("how.rivals.absent", { business: E.business })}</span>
           <span>{copy("how.rivals.next")}</span>
         </span>
@@ -181,7 +183,7 @@ export function AskedToAi(): React.JSX.Element {
 /** `#plan`: the week's pages, each with why it was chosen. */
 export function WeekPlan(): React.JSX.Element {
   return (
-    <Card title={copy("how.week.name", { business: E.business })} foot={copy("job.plan.more.1", HOW_FACTS)}>
+    <Card title={<span data-example>{copy("how.week.name", { business: E.business })}</span>} foot={copy("job.plan.more.1", HOW_FACTS)}>
       <Rows>
         {E.plan.map((page, i) => (
           <Row
@@ -200,15 +202,15 @@ export function WeekPlan(): React.JSX.Element {
 export function PageWithSources(): React.JSX.Element {
   return (
     <Card title={<span className="font-mono break-all">{E.blog}</span>}>
-      <p className="text-xl font-bold">{E.page.title}</p>
+      <p className="text-xl font-bold" data-example>{E.page.title}</p>
       {E.page.facts.map((fact) => (
-        <p key={fact.text} className="flex min-w-0 flex-col gap-1">
+        <p key={fact.text} className="flex min-w-0 flex-col gap-1" data-example>
           <span className="bg-primary/10 rounded px-1">{fact.text}</span>
           <From path={fact.path} />
         </p>
       ))}
       <p className="flex flex-col gap-1 text-sm">
-        <s className="text-base-content/70">{E.page.never}</s>
+        <s className="text-base-content/70" data-example>{E.page.never}</s>
         <span className="text-error flex items-center gap-1 text-xs font-semibold">
           <Ban {...SMALL_ICON} className="shrink-0" />
           {copy("how.true.never")}
@@ -239,8 +241,8 @@ const EditOrStop = (): React.JSX.Element => (
 export function BeforeLive(): React.JSX.Element {
   return (
     <Card title={copy("how.live.title")} foot={copy("job.live.3")}>
-      <p className="text-lg font-semibold">{E.page.title}</p>
-      <p className="flex items-center gap-2 text-sm">
+      <p className="text-lg font-semibold" data-example>{E.page.title}</p>
+      <p className="flex items-center gap-2 text-sm" data-example>
         <Clock {...ICON} className="shrink-0" />
         {copy("how.week.waiting", { time: LIVE_AT })}
       </p>
@@ -403,10 +405,10 @@ export function YourPart(): React.JSX.Element {
         </p>
         <div className={WELL}>
           <span className="flex flex-wrap items-center gap-2">
-            <span className="num text-base-content/70 text-xs">{`${planDay(last)} · ${LIVE_AT}`}</span>
+            <span className="num text-base-content/70 text-xs" data-example>{`${planDay(last)} · ${LIVE_AT}`}</span>
             <span className="badge badge-soft badge-success badge-sm">{copy("how.part.page")}</span>
           </span>
-          <span className="text-sm font-semibold">{E.plan[last]!.title}</span>
+          <span className="text-sm font-semibold" data-example>{E.plan[last]!.title}</span>
           <span className="flex flex-wrap gap-1">
             <EditOrStop />
           </span>
@@ -431,7 +433,7 @@ export function ReportGlance(e: Example): React.JSX.Element {
               className={`stat-figure ${SCORE_RING} [--size:4rem]`}
               style={{ "--value": e.report.score } as React.CSSProperties}
             />
-            <span className="stat-value text-3xl">{copy("how.start.score", { score: e.report.score, max: 100 })}</span>
+            <span className="stat-value text-3xl" data-example>{copy("how.start.score", { score: e.report.score, max: 100 })}</span>
             <span className="stat-title text-base-content font-semibold">{copy("band.score.hard-to-find")}</span>
             <span className="stat-desc text-base-content/70 whitespace-normal">{copy("how.start.score.name")}</span>
           </div>
@@ -439,7 +441,7 @@ export function ReportGlance(e: Example): React.JSX.Element {
             <span aria-hidden className={`stat-figure ${ICON_TILE}`}>
               <Sparkles {...ICON} />
             </span>
-            <div className="stat-desc text-base-content text-sm whitespace-normal">
+            <div className="stat-desc text-base-content text-sm whitespace-normal" data-example>
               {copy("how.start.ai", { n: e.report.mentioned, total: e.report.asked })}
             </div>
             <progress aria-hidden className="progress progress-primary mt-2" value={e.report.mentioned} max={e.report.asked} />
@@ -448,12 +450,12 @@ export function ReportGlance(e: Example): React.JSX.Element {
             <span aria-hidden className={`stat-figure ${ICON_TILE}`}>
               <FileText {...ICON} />
             </span>
-            <div className="stat-desc text-base-content text-sm whitespace-normal">
+            <div className="stat-desc text-base-content text-sm whitespace-normal" data-example>
               {copy("how.start.missing", { n: e.report.missing })}
             </div>
           </div>
         </div>
-        <figcaption className={SMALL}>{copy("how.start.caption", { business: e.business })}</figcaption>
+        <figcaption className={SMALL} data-example>{copy("how.start.caption", { business: e.business })}</figcaption>
       </div>
     </figure>
   );

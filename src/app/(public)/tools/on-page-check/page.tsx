@@ -74,7 +74,7 @@ function Row(p: { c: CheckResult }): React.JSX.Element {
       <CheckTile c={p.c} />
       <span className="flex min-w-0 flex-col gap-1">
         <span className="font-semibold">{copy(p.c.name)}</span>
-        <span className={`${SMALL} break-words`}>{p.c.line}</span>
+        <span className={`${SMALL} break-words`} data-example>{p.c.line}</span>
       </span>
       <Status fine={p.c.fine} />
     </li>
@@ -114,7 +114,7 @@ function Sketch(p: { checks: readonly CheckResult[]; tags: PageTags }): React.JS
           </span>
           <span className="flex min-w-0 items-center gap-2 text-xs">
             <Callout n={2} fine={marked[1]!.fine} />
-            <span className="min-w-0 break-words italic">
+            <span className="min-w-0 break-words italic" data-example>
               {p.tags.description === "" ? copy("tools.mark.nodescription") : p.tags.description}
             </span>
           </span>
@@ -129,7 +129,7 @@ function Sketch(p: { checks: readonly CheckResult[]; tags: PageTags }): React.JS
           </span>
         </div>
       </div>
-      <figcaption className={`${SMALL} flex flex-wrap gap-x-4 gap-y-1`}>
+      <figcaption className={`${SMALL} flex flex-wrap gap-x-4 gap-y-1`} data-example>
         {marked.map((c, i) => (
           <span key={c.name} className="flex items-center gap-1">
             <Callout n={i + 1} fine={c.fine} />
@@ -151,7 +151,7 @@ function OnPageResult(p: { tags: PageTags }): React.JSX.Element {
       <div className="grid min-w-0 gap-4 md:grid-cols-2">
         <div className={CARD}>
           <div className={BODY}>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-4" data-example>
               <span
                 className="radial-progress text-success flex-none text-sm font-bold after:hidden [--size:3.75rem] [--thickness:6px]"
                 style={{ "--value": (fine / checks.length) * 100 } as React.CSSProperties}
@@ -177,7 +177,7 @@ function OnPageResult(p: { tags: PageTags }): React.JSX.Element {
                   <CheckTile c={c} />
                   <div className="flex min-w-0 flex-col gap-1">
                     <strong>{copy(c.name)}</strong>
-                    <span className={`${SMALL} break-words`}>{c.line}</span>
+                    <span className={`${SMALL} break-words`} data-example>{c.line}</span>
                   </div>
                 </li>
               ))}
