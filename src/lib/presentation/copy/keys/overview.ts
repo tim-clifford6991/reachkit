@@ -151,6 +151,7 @@ export const OVERVIEW_COPY = Object.freeze({
   // A phone's engine line: "ChatGPT:" before its mark.
   "overview.ai.engine": "{engine}:",
   "overview.ai.from": "from {search} · last asked {date}",
+  "overview.ai.asked": "last asked {date}",
   "overview.ai.unasked": "AI answers not checked in the last {weeks} weeks",
   "overview.ai.unasked.new": "Next AI answer check {date}",
   "overview.ai.unasked.sr": "Not checked",

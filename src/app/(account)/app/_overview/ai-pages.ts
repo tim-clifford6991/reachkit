@@ -99,7 +99,7 @@ function markOf(cell: Cell, address: string): AiMark {
   return namesSite(cell) ? "mentions" : "none";
 }
 
-/** The AI tile's detail: one row per page the tile counts, with each engine's best mark over the window's healthy passes that read a page question. */
+/** The AI tile's detail: one row per page the tile counts, with each engine's best mark over the window's passes that read a page question. */
 export function aiQuestionsOf(pages: AiPages | null, passes: readonly TilePass[]): AiQuestions | null {
   const sorted = [...passes].sort((x, y) => x.weekStart.localeCompare(y.weekStart));
   const week = sorted.at(-1)?.weekStart;

@@ -13,6 +13,7 @@ import type { AiMark } from "./ai-mark";
 import type { AiQuestionRow, AiQuestions } from "./ai-pages";
 import { Mark, Question, Unasked } from "./AiTab";
 import { rowClass } from "./frame";
+import type { GoogleSearch } from "./google-pages";
 import { googleWords } from "./place-words";
 import { PhoneRow } from "./PhoneRow";
 import { ShowAll } from "./ShowAll";
@@ -26,6 +27,8 @@ const INK = "text-base-content/70";
 interface LiveRow {
   page: PublishedPage;
   href: string | null;
+  /** The search its place is read on; `null` where none is stored. */
+  search: string | null;
   google: string;
   mark: AiMark;
   /** Its question as last read in the window; `null` where it was not. */
@@ -41,9 +44,10 @@ interface LiveRow {
 }
 
 /** The tile's own rows; a page with no reading in the window says so, never "none". Its Google line is the On Google list's. */
-export function liveRowsOf(view: TilesView & { questions: AiQuestions | null }, due: Date, timeZone: string): LiveRow[] {
+export function liveRowsOf(view: TilesView & { questions: AiQuestions | null; search: GoogleSearch }, due: Date, timeZone: string): LiveRow[] {
   const google = new Map(view.google.rows.map((row) => [row.id, row]));
   const unread = view.tiles.find((tile) => tile.key === "google")?.change?.kind === "unread";
+  const searches = new Map([...view.search.on, ...view.search.notYet].map((row) => [row.page.id, row.search]));
   const byId = new Map(view.pages.pages.map((page) => [page.id, page]));
   const marks = new Map<string, AiMark>();
   for (const row of view.ai?.rows ?? []) {
@@ -67,6 +71,7 @@ export function liveRowsOf(view: TilesView & { questions: AiQuestions | null }, 
     return {
       page,
       href: page.draftId === undefined ? null : `/app/draft/${page.draftId}`,
+      search: searches.get(page.id) ?? null,
       google: words,
       mark: (address === null ? undefined : marks.get(address)) ?? "unchecked",
       asked: (address === null ? undefined : asked.get(address)) ?? null,
@@ -98,13 +103,12 @@ function Title(p: { page: PublishedPage; label: Label | null }): React.JSX.Eleme
         {p.page.title}
       </span>
       {p.label === null ? null : <LabelBadge label={p.label} className="badge-sm w-fit" words={wordsOf(LABEL_KEYS)} />}
-      {p.page.url === null ? null : <span className={`font-mono text-sm break-all ${INK}`}>{p.page.url}</span>}
     </>
   );
 }
 
 /** The page's own question in AI answers; one that did not name the site says which question it was and when. */
-function Answers(p: { row: LiveRow; due: string; timeZone: string }): React.JSX.Element {
+function Answers(p: { row: LiveRow; due: string; timeZone: string; shown?: string | null }): React.JSX.Element {
   const { mark, asked, read, isNew } = p.row;
   if (mark === "unchecked") return <Unasked read={read} isNew={isNew} due={p.due} />;
   return (
@@ -112,7 +116,7 @@ function Answers(p: { row: LiveRow; due: string; timeZone: string }): React.JSX.
       <Mark mark={mark} />
       {asked === null || mark === "links" || mark === "mentions" ? null : (
         <span className="text-xs">
-          <Question row={asked} timeZone={p.timeZone} />
+          <Question row={asked} timeZone={p.timeZone} shown={p.shown} />
         </span>
       )}
     </span>
@@ -146,6 +150,7 @@ export function LivePages(p: { rows: readonly LiveRow[]; all: boolean; due: Date
                 <td>
                   <span className="flex min-w-0 flex-col">
                     <Title page={row.page} label={row.label} />
+                    {row.page.url === null ? null : <span className={`font-mono text-sm break-all ${INK}`}>{row.page.url}</span>}
                   </span>
                 </td>
                 <td className="font-mono whitespace-nowrap">{formatDate(row.page.publishedAt, timeZone)}</td>
@@ -175,11 +180,10 @@ export function LivePages(p: { rows: readonly LiveRow[]; all: boolean; due: Date
         {rows.map((row, i) => (
           <PhoneRow key={row.page.id} href={row.href} className={rowClass(i, all)} testId="live-page-card">
             <Title page={row.page} label={row.label} />
-            <span className="text-sm">
-              {copy("overview.pages.live", { date: formatDate(row.page.publishedAt, timeZone), place: row.google })}
-            </span>
+            {row.search === null ? null : <span className="font-mono text-sm break-words">{row.search}</span>}
+            <span className="text-sm">{row.google}</span>
             {row.visits === null ? null : <span className="text-sm">{row.visits === 1 ? copy("pages.visits.n.one") : copy("pages.visits.n", { n: formatCount(row.visits) })}</span>}
-            <Answers row={row} due={due} timeZone={timeZone} />
+            <Answers row={row} due={due} timeZone={timeZone} shown={row.search} />
           </PhoneRow>
         ))}
       </ul>

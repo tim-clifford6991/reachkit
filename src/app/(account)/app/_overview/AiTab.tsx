@@ -55,8 +55,11 @@ export function Unasked(p: { read: boolean; isNew: boolean; due: string }): Reac
   );
 }
 
-export function Question(p: { row: AiQuestionRow; timeZone: string }): React.JSX.Element {
-  const from = p.row.lastAsked === null ? p.row.search : copy("overview.ai.from", { search: p.row.search, date: formatShortDay(p.row.lastAsked, p.timeZone) });
+/** `shown` is a search the row already states, which is then not repeated. */
+export function Question(p: { row: AiQuestionRow; timeZone: string; shown?: string | null }): React.JSX.Element {
+  const { search, lastAsked } = p.row;
+  const date = lastAsked === null ? null : formatShortDay(lastAsked, p.timeZone);
+  const from = date === null ? search : p.shown === search ? copy("overview.ai.asked", { date }) : copy("overview.ai.from", { search, date });
   // The wording is shown only beside the search it came from.
   const pair = p.row.wording === null ? null : renderQuestion({ wording: p.row.wording, provenance: from });
   return (
@@ -72,7 +75,7 @@ function Page(p: { row: AiQuestionRow }): React.JSX.Element {
   return page.href === null ? (
     <span className="break-words">{page.title}</span>
   ) : (
-    <Link className="link link-hover link-primary break-words" href={page.href} prefetch={false}>
+    <Link className="link link-hover link-primary break-words max-md:inline-flex max-md:min-h-11 max-md:items-center" href={page.href} prefetch={false}>
       {page.title}
     </Link>
   );
@@ -143,6 +146,14 @@ export function AiQuestionsCard(p: { model: AiQuestions; all: boolean; due: Date
                   </li>
                 ))}
               </ul>
+              <span className="flex min-w-0 flex-col text-sm">
+                <span className={INK}>{copy("overview.ai.col.page")}</span>
+                <Page row={row} />
+              </span>
+              <span className="flex min-w-0 flex-col text-sm">
+                <span className={INK}>{copy("overview.ai.col.also")}</span>
+                <Also rivals={row.rivals} />
+              </span>
             </div>
           </li>
         ))}

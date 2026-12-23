@@ -112,6 +112,27 @@ describe("a setup pass whose fit call is cut off", () => {
   });
 });
 
+describe("a topic a page of the site covers", () => {
+  it("is stored held as covered, and neither this pass nor the next pays for its fit", async () => {
+    const page = (ref: string, title: string) => ({ source: "reachkit" as const, ref, url: `https://austinplumbery.com/${ref}`, title, headings: [], live: true, publishedAt: AT });
+    const [asked, beside] = ["emergency plumber austin", "what is the average cost to repair a water heater"];
+    state.knownContent = [page("emergency", "Emergency Plumber Austin"), page("cost", "What Is the Average Cost to Repair a Water Heater")];
+    const judged: string[] = [], fit = createMock.getMockImplementation()!;
+    createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
+      if (request.tools?.[0]?.name === FIT_CALL_SITE) judged.push(...(JSON.parse(request.messages[0]!.content) as { searches: { search: string }[] }).searches.map(({ search }) => search));
+      return fit(request);
+    });
+    const pass = () => deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true });
+    const held = () => [asked, beside].map((query) => state.rows.filter((row) => row.target_query === query).map((row) => [row.status, row.unready_reason, row.business_fit]));
+    for (let n = 0; n < 2; n++) {
+      await pass();
+      expect(held()).toEqual([asked, beside].map(() => [["open", "destination_cannot_address", null]]));
+    }
+    expect(judged.length).toBeGreaterThan(0);
+    expect(judged.filter((search) => search === asked || search === beside)).toEqual([]);
+  });
+});
+
 describe("one page per distinct results page", () => {
   it("the questions one stored SERP showed are one row that absorbs the others", async () => {
     await deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true });

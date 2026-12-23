@@ -99,7 +99,7 @@ export interface Tile {
   fromGoogle?: number;
   /** Visits' clicks through, which its detail states; `null` while clicks are off. */
   clicks?: number | null;
-  /** `pageAnswersOf`; absent before the first healthy pass read an answer. */
+  /** `pageAnswersOf`; absent before the first pass read an answer. */
   mentioned?: { k: number; n: number };
   change: TileChange | null;
   /** `seriesOf`: every week of the window, oldest first. */
@@ -174,8 +174,8 @@ export interface AiAnswers {
   named: readonly (readonly string[])[];
 }
 
-/** A healthy pass in the AI window ending at `week`: the only weeks that count toward "asked". */
-export const inAiWindow = (pass: TilePass, week: string): boolean => pass.healthy && pass.weekStart >= weeksBefore(week, ANSWER_RATE_WEEKS - 1) && pass.weekStart <= week;
+/** A pass in the AI window ending at `week`. */
+export const inAiWindow = (pass: TilePass, week: string): boolean => pass.weekStart >= weeksBefore(week, ANSWER_RATE_WEEKS - 1) && pass.weekStart <= week;
 
 /** Whether a page went live after the newest pass: the next one reads it first, where an older page takes its turn. */
 export function newSince(passes: readonly TilePass[]): (publishedAt: Date) => boolean {
@@ -198,7 +198,7 @@ function unbrandedOf(pass: TilePass, domain: string): QuestionRow[] {
 }
 
 /** The customer's AI count: the window's answers to the pages' own unbranded questions, and those that name or link the site;
- *  `null` where no healthy pass in it read one. */
+ *  `null` where no pass in it read one. */
 export function pageAnswersOf(passes: readonly TilePass[], week: string, domain: string): { k: number; n: number } | null {
   let k = 0;
   let n = 0;
@@ -220,13 +220,14 @@ export function aiWindowOf(passes: readonly TilePass[], pages: readonly TilePage
   const named = new Set<string>();
   for (const pass of passes) {
     if (!inAiWindow(pass, week)) continue;
+    const read = readRowsOf(pass);
     for (const [address, page] of liveAt(pages, Date.parse(pass.at))) {
-      const by = linkedByIn(pass.report, page.id, page.liveUrl!);
-      if (by === null) continue;
+      const rows = read.filter((row) => row.publicationId === page.id);
+      if (rows.length === 0) continue;
       asked.add(address);
-      if (by.length > 0) linked.add(address);
-      if ((pass.report.pageQuestions?.rows ?? []).some((row) => row.publicationId === page.id && cellsOf(row).some((cell) => cell.kind === "answered"))) answered.add(address);
-      if ((pass.report.pageQuestions?.rows ?? []).some((row) => row.publicationId === page.id && cellsOf(row).some((cell) => namesSite(cell)))) named.add(address);
+      if (linkedByIn(pass.report, page.id, page.liveUrl!)?.length) linked.add(address);
+      if (rows.some((row) => cellsOf(row).some((cell) => cell.kind === "answered"))) answered.add(address);
+      if (rows.some((row) => cellsOf(row).some(namesSite))) named.add(address);
     }
   }
   return { asked, answered, linked, mentioned: new Set([...named].filter((address) => !linked.has(address))) };
@@ -237,7 +238,7 @@ export function aiWindowOf(passes: readonly TilePass[], pages: readonly TilePage
 export function aiAnswersOf(passes: readonly TilePass[], week: string, domain: string): AiAnswers | null {
   let k = 0;
   const named: (readonly string[])[] = [];
-  const window = passes.filter((pass) => inAiWindow(pass, week)).sort((x, y) => x.weekStart.localeCompare(y.weekStart));
+  const window = passes.filter((pass) => pass.healthy && inAiWindow(pass, week)).sort((x, y) => x.weekStart.localeCompare(y.weekStart));
   for (const pass of newestSet(window, (p) => p.prompts)) {
     const prompts = pass.prompts ?? null;
     const kinds = new Map((prompts?.asked ?? []).map((prompt) => [prompt.id, prompt.kind]));
