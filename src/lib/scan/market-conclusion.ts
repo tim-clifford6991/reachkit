@@ -355,8 +355,8 @@ export async function recheckRivals(a: {
     await writeSiteMarket(a.siteId, { stored: { ...site.stored, current, rivalsCheckedAt: checkedAt } });
     return none;
   }
-  // The report's own derived rivals are the ones in force: the model has nothing to change.
-  if (a.report.rivals.kind === "measured" && sameDomains(a.report.rivals.value.map((r) => r.domain), site.competitors)) {
+  // The report's own derived rivals are the ones in force: the model has nothing to change, once it has named them.
+  if (market.rivals.length > 0 && a.report.rivals.kind === "measured" && sameDomains(a.report.rivals.value.map((r) => r.domain), site.competitors)) {
     log("rival_conclusion_skipped", { siteId: a.siteId, because: "unchanged" });
     await writeSiteMarket(a.siteId, { stored: { ...site.stored, rivalsCheckedAt: checkedAt } });
     return none;
@@ -386,7 +386,8 @@ export async function recheckRivals(a: {
   const seen = seenByDomain(evidence, candidates);
   const settled = settleRivals({
     stored,
-    standing: site.competitors,
+    // The first conclusion is the pass's own: setup's rivals were the free report's reading, and stand only where the founder edited them.
+    standing: market.rivals.length > 0 || stored.rivalsOverridden ? site.competitors : [],
     fresh: weighed?.rivals ?? candidates,
     seen,
     scanId: a.report.scanId,

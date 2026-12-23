@@ -175,7 +175,8 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
         sections.concludedCategory = concluded.category;
         sections.market = concluded.market;
         sections.founderBuyer = concluded.founderBuyer;
-        if (!concluded.rivalsOverridden) {
+        // A market concluded for the first time holds no rivals yet: the tracked ones stand, never none.
+        if (!concluded.rivalsOverridden && concluded.market.rivals.length > 0) {
           sections.poolRivals = new Set(concluded.market.rivals.map((r) => r.domain));
         }
       }

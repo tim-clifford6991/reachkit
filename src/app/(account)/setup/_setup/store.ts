@@ -425,7 +425,8 @@ async function shownRivals(siteId: string): Promise<readonly string[] | null> {
  * is D55: only adding or removing one is a choice, measured
  * against the rivals the step showed (`shown`), and where those could not be
  * read the mark is left as it is. A market the founder corrected on the free
- * report is theirs whatever was concluded. Fails soft: a missed flag leaves
+ * report is theirs whatever was concluded. An accepted answer never writes
+ * over what a pass concluded since. Fails soft: a missed flag leaves
  * the conclusion in charge, which is the default.
  */
 async function markSetupOverride(
@@ -440,35 +441,32 @@ async function markSetupOverride(
     const { readReportFor } = await import("./provider");
     const report = await readReportFor(site.domain);
     const corrected = answer.category !== undefined && report?.corrected !== undefined;
-    const { initialSetupState, onMarketStated } = await import("@/lib/market/setup/state");
+    const { initialSetupState } = await import("@/lib/market/setup/state");
     const given = initialSetupState({ domain: site.domain, report });
-    const proposed = current?.category ?? (given.market.state === "inferred" ? given.market.category : null);
-    const same = (category: string): boolean => proposed !== null && category.trim().toLowerCase() === proposed.trim().toLowerCase();
+    const is = (category: string | undefined): boolean => category !== undefined && answer.category?.trim().toLowerCase() === category.trim().toLowerCase();
+    // The first pass may conclude while the step is still open, so the report's own answer, saved again, is still the step left as it was.
+    const reports = given.market.state === "inferred" && is(given.market.category) && (current === null || !site.stored.categoryOverridden);
     let stored = site.stored;
+    let category: string | undefined;
+    let competitors: readonly string[] | undefined;
     if (answer.category !== undefined) {
-      stored = { ...stored, categoryOverridden: corrected || !same(answer.category) };
+      stored = { ...stored, categoryOverridden: corrected || !(is(current?.category) || reports) };
+      if (current !== null && !stored.categoryOverridden) category = current.category;
     }
     if (answer.competitors !== undefined && answer.shown != null) {
       const [{ setupRivalsOverridden }, { rivalsFor }] = await Promise.all([
         import("@/lib/market/infer/stability"),
         import("./rivals"),
       ]);
-      const state = answer.category === undefined || same(answer.category) ? given : onMarketStated(given, answer.category);
-      const chosen = current === null ? await rivalsFor({ siteId, state, report, spend: null, at: new Date() }) : null;
-      stored = {
-        ...stored,
-        rivalsOverridden: setupRivalsOverridden({
-          marked: stored.rivalsOverridden,
-          shown: answer.shown,
-          concluded:
-            current !== null
-              ? current.rivals.map((rival) => rival.domain)
-              : chosen?.chosen === true ? (chosen.candidates ?? []) : [],
-          answer: answer.competitors,
-        }),
-      };
+      const free = reports ? await rivalsFor({ siteId, state: given, report, spend: null, at: new Date() }) : null;
+      const chosen = free?.chosen === true ? (free.candidates ?? []) : [];
+      const differsFrom = (concluded: readonly string[]): boolean =>
+        setupRivalsOverridden({ marked: stored.rivalsOverridden, shown: answer.shown ?? [], concluded, answer: answer.competitors ?? [] });
+      const kept = current !== null && !stored.rivalsOverridden && chosen.length > 0 && !differsFrom(chosen);
+      stored = { ...stored, rivalsOverridden: !kept && differsFrom(current === null ? chosen : current.rivals.map((rival) => rival.domain)) };
+      if (kept && answer.shown.length > 0) competitors = answer.shown;
     }
-    await writeSiteMarket(siteId, { stored });
+    await writeSiteMarket(siteId, { stored, ...(category === undefined ? {} : { category }), ...(competitors === undefined ? {} : { competitors }) });
   } catch (error) {
     console.log(
       JSON.stringify({
