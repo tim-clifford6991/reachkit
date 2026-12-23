@@ -78,7 +78,7 @@ export async function buildKnowledge(
     );
     return { knowledge: NO_KNOWLEDGE, asked: 0, reused: 0, stoppedBy: "complete" };
   }
-  let pages = listedPages(held, profile?.inventory ?? []);
+  let pages: readonly KnowledgePage[] = listedPages(held, profile?.inventory ?? []);
   const shell = isEmptyShell(pages);
   if (shell) {
     const rendered = await readRenderedPages(c, { domain: a.domain, pages });
