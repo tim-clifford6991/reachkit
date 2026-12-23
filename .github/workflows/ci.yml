@@ -46,8 +46,8 @@ jobs:
   #
   # **Where a screen can change** (owner, 2026-10-18, #1525). The second
   # output, `ui`, is true where a path can change what a screen renders or
-  # how the sweep measures it: `src/app`, `src/components`, `src/ui`,
-  # `src/lib/presentation`, the middleware, any stylesheet, `public/`,
+  # how the sweep measures it: `src/app`, `src/ui`, `src/lib/presentation`,
+  # the middleware, any stylesheet, `public/`,
   # `tests/ui`, `package*.json`, `next.config.*`, and the sweep itself (its
   # vitest config, migrations and substrate, its actions, this file). Both
   # lists are `scripts/ci-changes.mjs`, which prints why each path counts.

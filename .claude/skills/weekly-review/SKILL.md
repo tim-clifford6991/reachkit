@@ -10,7 +10,7 @@ One run a week. It measures, it reads, it classifies, it reports to the owner, i
 ## Rules (each one ends the run if it would be broken)
 
 - **Read-only.** Never edit, commit, push, merge or deploy. Never run a migration, `redeploy.sh`, `smoke.sh`, or a command that writes to production. The only file written is under `.review/weekly/` (ignored by git).
-- **0¢.** No paid vendor or model API call. Never run `npm run panel` (other than `--recheck`), `scripts/page.mjs`, `pass.mjs`, `free-scan.mjs`, `eval-content.mjs`, `d19-cost.mjs`, `market-inference.mjs`, or `npm run costs` without `--stored`. Do not use DataForSEO, Anthropic, Resend or Stripe. The run's own model use is the box's Claude subscription; `ANTHROPIC_API_KEY` is unset by the wrapper (README).
+- **0¢.** No paid vendor or model API call. Never run `npm run panel` (other than `--recheck`), `scripts/page.mjs`, `pass.mjs`, `free-scan.mjs`, `eval-content.mjs`, or `npm run costs` without `--stored`. Do not use DataForSEO, Anthropic, Resend or Stripe. The run's own model use is the box's Claude subscription; `ANTHROPIC_API_KEY` is unset by the wrapper (README).
 - **No issues.** The run never files or comments on an issue; its findings go to the owner in its report (owner, 2026-11-23, #2722 ruling 99). This run never starts an engineer.
 - **Not measured is never shown as 0.** A source that cannot be read is written as not read, with why.
 - **Every customer.** A finding is a general condition that holds for SaaS and local sites alike, never a tune for reachkit.app.
