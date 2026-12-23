@@ -454,6 +454,7 @@ export function dayStateOf(cell: DayCell): DayState | null {
   const cause = cell.empty?.cause;
   const past = cell.when === "past" && cell.inMonth;
   if (cause === "page_cannot_go_live") return cell.ended?.kind === "stopped" ? "stopped" : "skipped";
+  if (cell.ending === "stopped") return "stopped";
   if (cause === "supply_exhausted" || cause === "supply_unmeasured" || past) return "skipped";
   return null;
 }

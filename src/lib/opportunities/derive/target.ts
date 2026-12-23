@@ -15,7 +15,7 @@
 import { difficultyCeiling } from "../winnability/bars";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import type { AiAnswersSection, AnswerCell } from "@/lib/scan/report";
-import type { AnswerEngine, EngineStanding, TargetEngine, TargetFacts } from "../types";
+import { OUTSIZED, type AnswerEngine, type EngineStanding, type TargetEngine, type TargetFacts, type Winnability } from "../types";
 
 /** One cell's standing. An engine that answered and named the site is
  *  `names_you`; one that answered without it is `names_others`, or
@@ -57,7 +57,8 @@ export function targetFactsOf(a: {
   footprint: number;
   answerRow: AnswerRow | undefined;
   at: Date;
-  unsized?: boolean;
+  topTen?: Measured<number>;
+  band?: Winnability;
 }): TargetFacts {
   const difficulty: Measured<number> =
     a.difficulty === undefined ? unmeasured<number>("undeterminable", a.at) : measured(a.difficulty, a.at);
@@ -65,6 +66,7 @@ export function targetFactsOf(a: {
     difficulty,
     ceiling: difficultyCeiling(a.footprint),
     engines: enginesOf(a.answerRow),
-    ...(a.unsized === true ? { topTen: { kind: "unmeasured" as const, reason: "undeterminable" as const, at: a.at } } : {}),
+    // A search sized by its difficulty, or outsized by its demand, is not one nobody could size.
+    ...(a.topTen === undefined || (a.topTen.kind === "unmeasured" && (a.difficulty !== undefined || a.band === OUTSIZED)) ? {} : { topTen: a.topTen }),
   };
 }

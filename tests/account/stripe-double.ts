@@ -48,6 +48,8 @@ export interface StripeDoubleState {
   /** The subscription each payment intent's invoice paid for, as `invoicePayments.list` reads it. */
   paidFor: Map<string, string>;
   invoicePaymentsError: Error | null;
+  /** Each subscription's paid invoices, newest first, as `invoices.list` reads them. */
+  paidInvoices: Map<string, Record<string, unknown>[]>;
 }
 
 export function newStripeDouble(): StripeDoubleState {
@@ -79,6 +81,7 @@ export function newStripeDouble(): StripeDoubleState {
     refundsCreated: [],
     paidFor: new Map([["pi_ch_1", "sub_1"]]),
     invoicePaymentsError: null,
+    paidInvoices: new Map(),
   };
 }
 
@@ -233,6 +236,9 @@ export function stripeDouble(state: StripeDoubleState): Stripe {
       list: async (params: { customer: string; status: string }) => ({
         data: [...state.subscriptions.values()].filter((s) => s.customer === params.customer && s.status === params.status),
       }),
+    },
+    invoices: {
+      list: async (params: { subscription: string; limit: number }) => ({ data: (state.paidInvoices.get(params.subscription) ?? []).slice(0, params.limit) }),
     },
     invoicePayments: {
       list: async (params: { payment: { payment_intent: string } }) => {

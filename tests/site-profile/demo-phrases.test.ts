@@ -107,12 +107,12 @@ describe("the demo phrases are the site's, kept with its profile", () => {
 describe("a gallery of other businesses is never read as this one", () => {
   const body = "Trello scored 61 of 100 and is named in 9 of 12 AI answers about project management software. ".repeat(3);
   const pages = [
-    { url: "https://reachkit.app/scans", text: body },
-    { url: "https://reachkit.app/scans?cat=to-do+list+app&sort=highest", text: body },
-    { url: "https://reachkit.app/scan/trello.com", text: body },
+    { url: "https://apps.example.org/directory", text: body },
+    { url: "https://apps.example.org/directory?cat=to-do+list+app&sort=highest", text: body },
+    { url: "https://apps.example.org/directory/trello.com", text: body },
     { url: "https://reachkit.app/pricing", text: "ReachKit is €49 a month, VAT included, with a page written every day. ".repeat(3) },
-    // A product that scans is not a gallery.
-    { url: "https://scanner.example.org/scan", text: "Scan a receipt with your phone and it is filed in under ten seconds. ".repeat(3) },
+    // A business whose service is scans is not a gallery.
+    { url: "https://clinic.example.org/scans", text: "An MRI scan of the knee takes 30 minutes and you have the report in two days. ".repeat(3) },
     // Issue 1393: a published page cited `/signin` as a source. An account
     // page is no site's grounding, in its own language either.
     { url: "https://reachkit.app/signin", text: "Enter your email and we send you a link that signs you in for 30 days. ".repeat(3) },
@@ -123,7 +123,7 @@ describe("a gallery of other businesses is never read as this one", () => {
   it("offers the knowledge read none of them", () => {
     expect(readablePages(pages).map((each) => each.url)).toEqual([
       "https://reachkit.app/pricing",
-      "https://scanner.example.org/scan",
+      "https://clinic.example.org/scans",
     ]);
   });
 
@@ -131,6 +131,6 @@ describe("a gallery of other businesses is never read as this one", () => {
     const withPassages = sitePassages(pages)
       .filter((each) => each.passages.length > 0)
       .map((each) => each.page.url);
-    expect(withPassages).toEqual(["https://reachkit.app/pricing", "https://scanner.example.org/scan"]);
+    expect(withPassages).toEqual(["https://reachkit.app/pricing", "https://clinic.example.org/scans"]);
   });
 });

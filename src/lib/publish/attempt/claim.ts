@@ -105,13 +105,7 @@ export async function claim(a: ClaimArgs): Promise<ClaimResult> {
   const existing = await readPublication(a.draftId, a.destination);
 
   if (existing === null) {
-    const inserted = await insertPublication({
-      draftId: a.draftId,
-      siteId: draft.site_id,
-      destination: a.destination,
-      claimedAt: at,
-      acceptance: await acceptanceAtPublish(draft.opportunity_id),
-    });
+    const inserted = await firstPublication(draft, a.destination, at);
     if (inserted !== null) {
       return {
         ok: true,
@@ -229,6 +223,11 @@ async function acceptanceAtPublish(opportunityId: string | null): Promise<unknow
   if (row === undefined) return null;
   const query = row.target_query?.trim() ?? "";
   return row.acceptance ?? (query === "" ? null : { form: "top20", query });
+}
+
+/** The row an attempt is first claimed by; `null` where the write was refused, a lost race included. */
+export async function firstPublication(draft: { id: string; site_id: string; opportunity_id: string | null }, destination: DestinationKind, at: Date): Promise<{ id: string } | null> {
+  return insertPublication({ draftId: draft.id, siteId: draft.site_id, destination, claimedAt: at, acceptance: await acceptanceAtPublish(draft.opportunity_id) });
 }
 
 async function insertPublication(a: {

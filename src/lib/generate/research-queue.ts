@@ -26,7 +26,8 @@ import { DRAFT_POLICY_VERSION, openDayCost } from "./cost";
 import { competitorOf, targetSearches } from "./pipeline";
 import { fellTo, ownTypeOf, researchedAs, typeTheResearchFills, type ResearchRead } from "./standard";
 import { compares, holds as holdsIn, namedIn, topicStems } from "./pipeline/source-tier";
-import { NO_RESEARCH, RESEARCH_READ_SOURCE, fetchBody, newsReads, readFresh, researchMarket, researchSerps, rivalPage, sitemapOf, storedAsk, type MarketResearch } from "./pipeline/research";
+import { RESEARCH_READ_SOURCE, fetchBody, readPage, type ReadPage } from "./pipeline/read-page";
+import { NO_RESEARCH, newsReads, researchMarket, researchSerps, rivalPage, sitemapOf, storedAsk, type MarketResearch } from "./pipeline/research";
 import { knowledgeTexts, shares, topicWords } from "./pipeline/pack";
 import { alikeHeadings } from "./rules/headings";
 import { namedRivals } from "./rules/rivals";
@@ -129,9 +130,6 @@ export async function researchFor(
 const topOf = (serp: SerpResult) => serp.organic.slice(0, 10).map(({ domain, url, title }) => ({ domain, url, title }));
 const YEAR_RE = /\b(?:19|20)\d{2}\b/g;
 const STEP_RE = /^(?:\p{L}+\s+)?\d{1,2}\s*[.):\-–]\s*\S/u;
-/** A page as research's ledger row stores it. */
-type ReadPage = { url: string; title: string; text: string; headings?: string[] };
-
 /** Each row's research as the cache holds it, at 0¢ and with no vendor call: the commit's row check (SPEC §7 *The week is
  *  committed on Monday*). A row whose target SERP, or any eligible result's read, is not cached reads `null`: not measured.
  *  Given `cost`, a result not yet held is read off the network, together, and ledgered at 0¢; one that does not read is no result.
@@ -144,7 +142,7 @@ export async function researchHeld(siteId: string, rows: readonly WeekRow[], now
   const others = new Set((site?.rivals ?? []).flatMap((rival) => registrableDomain(rival) ?? []));
   const foreign = (url: string) => (site === null || !isOwnDomain(url, site.domain)) && !others.has(registrableDomain(url) ?? "") && !isListingAddress(url) && !isMarketplaceHost(url) && !isPlatformDomain(url);
   const words = (text: string) => topicStems(text, locale.language), holds = (topic: Set<string>, text: string) => holdsIn(topic, text, locale.language);
-  const cached = async (url: string) => ((await readCache({ source: RESEARCH_READ_SOURCE, cacheKey: url, policyVersion: DRAFT_POLICY_VERSION, freshnessDays: RESEARCH.freshnessDays }))?.payload as ReadPage | undefined) ?? (cost === undefined ? undefined : readFresh(cost, url));
+  const cached = async (url: string) => (cost === undefined ? ((await readCache({ source: RESEARCH_READ_SOURCE, cacheKey: url, policyVersion: DRAFT_POLICY_VERSION, freshnessDays: RESEARCH.freshnessDays }))?.payload as ReadPage | undefined) : readPage(cost, url));
   // A rival's own pages that read, found as research finds it (D56): its home page's links, then its sitemap.
   const ownPagesRead = async (domain: string): Promise<ReadPage[]> => {
     const [home, sitemap] = await Promise.all([fetchBody(`https://${domain}/`), sitemapOf(domain)]);

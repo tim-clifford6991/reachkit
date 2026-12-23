@@ -14,6 +14,7 @@
 import { pagePathAlternation } from "@/lib/locale/language";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { copyIn } from "@/lib/presentation/copy/translated";
+import { PRICE_OR_FREE_RE, PRICE_RE } from "../price";
 import { isPlaceholderCell } from "../rules/cells";
 import { splitSentences } from "../rules/text";
 import type { ContextPack } from "./pack";
@@ -72,8 +73,6 @@ function dayOf(pack: TablePack, at: Date): string {
     : DAY.format(at);
 }
 
-const PRICED_RE = /[$€£¥]\s?\d|\d\s?(?:usd|eur|gbp|[$€£¥])/i;
-const PRICE_RE = /[$€£¥]\s?\d|\d\s?(?:usd|eur|gbp|[$€£¥])|\bfree\b/i;
 /** A pricing claim that says the price is agreed, not published. */
 const CUSTOM_RE = /\b(?:custom|tailored|bespoke|on request|quote|contact (?:us|sales)|talk to (?:us|sales))\b/i;
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -125,10 +124,10 @@ function cell(text: string | undefined, url: string | null, plan?: string | null
 function ownOption(pack: TablePack): Option {
   const offerings = pack.profile?.knowledge?.offerings ?? [];
   const priced =
-    offerings.find((offering) => offering.prices.some((price) => PRICED_RE.test(price))) ??
+    offerings.find((offering) => offering.prices.some((price) => PRICE_RE.test(price))) ??
     offerings.find((offering) => offering.prices.length > 0);
-  const price = priced?.prices.find((each) => PRICED_RE.test(each)) ?? priced?.prices[0];
-  const stated = pack.facts.find((fact) => PRICE_RE.test(fact.passage));
+  const price = priced?.prices.find((each) => PRICE_RE.test(each)) ?? priced?.prices[0];
+  const stated = pack.facts.find((fact) => PRICE_OR_FREE_RE.test(fact.passage));
   const described = priced !== undefined && priced.features.length > 0 ? priced : offerings.find((offering) => offering.features.length > 0);
   return {
     name: pack.business.name ?? pack.business.domain,
@@ -162,7 +161,7 @@ function rivalOption(pack: TablePack, domain: string): Option {
   // neither (issue 1282: "Trusted by 3000+ brands").
   // Of several figures the one the page starts from, its pricing page's over any other's. With none, a line about one
   // plan ("Enterprise: custom") names the plan that is priced on request.
-  const current = pricing.filter((claim) => PRICED_RE.test(claim.passage) && !RETIRED_RE.test(claim.passage));
+  const current = pricing.filter((claim) => PRICE_RE.test(claim.passage) && !RETIRED_RE.test(claim.passage));
   const listed = current.filter((claim) => PRICE_PAGE_RE.test(claim.url));
   const figures = listed.length > 0 ? listed : current;
   const priced = figures.find((claim) => FROM_RE.test(claim.passage)) ?? figures[0];
