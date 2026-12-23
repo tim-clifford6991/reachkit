@@ -108,6 +108,7 @@ export function correctionWords(unread = false) {
   return {
     open: copy(unread ? "correction.open.unread" : "verdict.not-your-market"),
     running: copy("correction.running"),
+    failed: copy("correction.failed"),
     label: copy("correction.field.label"),
     submit: copy("correction.submit"),
     line: copy(unread ? "correction.line.unread" : "correction.line"),

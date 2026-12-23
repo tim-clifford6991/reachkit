@@ -115,6 +115,7 @@ export const REPORT_COPY = Object.freeze({
   "correction.cancel": "Cancel",
   "correction.line": "You can correct this once. We reuse the AI answers we have.",
   "correction.running": "Scanning again for your market. This page updates when it’s done.",
+  "correction.failed": "The correction didn’t finish. Reload this page to see what you can do next.",
   "correction.refused.running": "A correction is already running for this report.",
   "correction.refused.scan-running": "This site is being scanned right now. Correct its market when the new report is in.",
   "correction.refused.used": "You’ve already used this report’s one correction.",
