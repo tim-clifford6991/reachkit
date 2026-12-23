@@ -8,7 +8,7 @@ import { dbAdmin } from "@/lib/db";
 import { sendOnboardingMails } from "@/lib/mail/onboarding";
 import { cachedRivalRows, deriveForPass, planFirstWeek } from "@/lib/opportunities";
 import { claimOnboardingPass, reportSupplyFailed, runScan, spendOnStoredReport } from "../run";
-import { passRunning } from "../pass/row";
+import { passRow } from "../pass/row";
 import type { ScanStatus } from "../store";
 import { readSiteCategory } from "../site-category";
 import { releaseToApp, type ReleaseReason } from "../deep/release";
@@ -79,6 +79,9 @@ export async function runFirstPass(a: {
   const result = await step("deep-pass", () => measure(a));
   // Nothing was measured, so no research is bought and no release or mail goes twice.
   if (result.scanId === "") return { scanId: "", status: result.status, reason: reasonFor(result.status) };
+  // The address was corrected while this pass measured the old one: the corrected address's pass describes, plans and releases the site.
+  const stopped = { scanId: result.scanId, status: result.status, reason: reasonFor(result.status) };
+  if (await step("address-moved", () => addressMoved(a))) return stopped;
 
   // The pages the pass read become the knowledge base, one small call a page, on the pass's money; a failed read costs the base, never the pass.
   await step("knowledge-base", async () => {
@@ -128,6 +131,7 @@ export async function runFirstPass(a: {
   const checks: Awaited<ReturnType<typeof checkWeekResearch>> = [];
   for (let n = 0; n * WEEK_RESEARCH.batch < rows.length; n++) checks.push(...(await step(`first-week-check-${n}`, () => held(() => checkWeekResearch({ ...week, rows: rows.slice(n * WEEK_RESEARCH.batch, (n + 1) * WEEK_RESEARCH.batch), now: new Date() })))));
 
+  if (await step("address-moved-before-draft", () => addressMoved(a))) return stopped;
   const reason = await step("first-draft", async () => {
     if (a.beforeRelease !== undefined) {
       await recordStage(a.siteId, FIRST_DRAFT_STAGE);
@@ -220,10 +224,20 @@ async function measure(a: {
   domain: string;
   remeasure?: boolean;
 }): Promise<{ scanId: string; status: ScanStatus }> {
+  // A pass for an address the site has since left buys nothing: the address the customer corrected is the one measured.
+  if (await addressMoved(a)) return { scanId: "", status: "failed" };
   if (a.remeasure !== true) {
     // The row setup claimed, or claimed now at the address setup committed; the pass adopts it and inserts no second. A throw is the job's to retry.
     // A second send after the pass ended finds its own row ended, whatever re-measure runs beside it: it resets no stage and buys nothing.
-    if (!(await passRunning(await claimOnboardingPass({ siteId: a.siteId, domain: a.domain })))) return { scanId: "", status: "failed" };
+    const row = await passRow(await claimOnboardingPass({ siteId: a.siteId, domain: a.domain }));
+    if (row?.running !== true) {
+      // That pass measured an address since corrected, so this one is measured again now, on a fresh row, inside the day's caps.
+      if (row !== null && row.domain !== a.domain) {
+        const { startRemeasure } = await import("../deep/remeasure");
+        console.log(JSON.stringify({ event: "first_pass_address_corrected", siteId: a.siteId, start: await startRemeasure({ siteId: a.siteId, domain: a.domain }) }));
+      }
+      return { scanId: "", status: "failed" };
+    }
     // Cleared here, not on the first stage, so this file need not name the pipeline's stage order. A re-measure's request already cleared them and wrote its stage.
     await recordStage(a.siteId, null, { reset: true });
   }
@@ -241,6 +255,14 @@ async function measure(a: {
     ...(a.remeasure === true ? { asksTrackedPrompts: true } : {}),
     onStage: (stage) => recordStage(a.siteId, stage),
   });
+}
+
+/** Whether the site now stands at another address than the one this pass was sent for. A failed read throws: the job retries rather than measure a stale address. */
+async function addressMoved(a: { siteId: string; domain: string }): Promise<boolean> {
+  const { data, error } = await dbAdmin().from("sites").select("domain").eq("id", a.siteId).limit(1);
+  if (error) throw new Error(`first pass: could not read the site's address: ${error.message}`);
+  const domain = data?.[0]?.domain;
+  return domain !== undefined && domain !== a.domain;
 }
 
 /** The row's recorded entries, or an empty map where the column has none

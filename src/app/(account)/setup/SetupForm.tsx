@@ -54,6 +54,7 @@ import {
 } from "@/lib/market/setup/state";
 import { DEFAULT_HOSTED_LABEL } from "@/lib/publish/destinations/hosted/label";
 import { businessFrom, jobFrom, type BusinessDraft } from "./_setup/business";
+import { Settlers, settleAll, type Answers, type Settle } from "./_setup/settle";
 import { CheckStep } from "./CheckStep";
 import { SiteCard } from "./MarketCard";
 import { PublishingCard } from "./PublishingCard";
@@ -128,6 +129,8 @@ async function resolveDomain(host: string): Promise<ResolveDomainResponse> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ host }),
   });
+  // A server that could not answer is not an address that does not resolve.
+  if (!response.ok) throw new Error(`POST /api/setup/domain: ${response.status}`);
   return (await response.json()) as ResolveDomainResponse;
 }
 
@@ -162,6 +165,17 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
   // SPEC.md §5 (2026-09-12): the voice as the founder will leave it — what
   // the scan read, or what they already saved over it.
   const [voiceDraft, setVoiceDraft] = useState(p.model.voiceText);
+  // The description is of one address: once a changed one is saved, the server's reading of it replaces the old site's.
+  const [describedFor, setDescribedFor] = useState(p.model.state.siteDomain);
+  if (describedFor !== p.model.state.siteDomain) {
+    setDescribedFor(p.model.state.siteDomain);
+    setBusiness(businessFrom(p.model.business));
+    setJob(jobFrom(p.model.business));
+    setAnswers(p.model.answers);
+    setVoiceDraft(p.model.voiceText);
+  }
+  // Each field still being typed, settled by the step's own press.
+  const [settlers] = useState(() => new Set<Settle>());
   // D66: the site's country and language, opened on what was read of it;
   // the founder's answer is what is saved.
   const [locale, setLocale] = useState(p.model.locale);
@@ -247,7 +261,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
 
   /** What leaving this step writes. `null` for a step whose answer the
    *  finish carries — publishing, which is the last. */
-  function stepBody(): Record<string, unknown> | null {
+  function stepBody({ state, business }: Answers): Record<string, unknown> | null {
     switch (step) {
       case "site": {
         if (state.siteDomain === null) return null;
@@ -324,11 +338,14 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
       return;
     }
 
-    const body = stepBody();
+    const settled = await settleAll(settlers, { state, business });
+    if (settled === null) return;
+    setState(settled.state);
+    setBusiness(settled.business);
+    const body = stepBody(settled);
     if (body === null) {
-      // Site with no address, or Check with no market: the same refusals the
-      // finish gives, said before the founder is carried past them.
-      setRefusal(state.siteDomain === null ? "address_missing" : "market_missing");
+      // No address or no market: the finish's own refusals, said before the founder is carried past them.
+      setRefusal(settled.state.siteDomain === null ? "address_missing" : "market_missing");
       return;
     }
 
@@ -347,6 +364,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
       return;
     }
     setRefusal(null);
+    if (body.domain !== undefined && body.domain !== describedFor) router.refresh();
     void setStep(after);
   }
 
@@ -418,6 +436,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
       <Surface arms={connecting ? CONNECT_ARMS : SETUP_ARMS}>
         <main className={BODY} data-testid="setup-form" data-step={step}>
           {/* The step is keyed, so each step mounts fresh and rises in once; reduced motion draws it in place. */}
+          <Settlers value={settlers}>
           <div key={step} className={`${QUESTION} motion-safe:animate-rise`} data-frame={REGION.columns}>
             {connecting ? null : head}
 
@@ -469,6 +488,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
               />
             ) : null}
           </div>
+          </Settlers>
 
           {refusal === null ? null : (
             <div
@@ -508,7 +528,8 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
             <button
               type="button"
               className={`${PRIMARY} ms-auto`}
-              disabled={saving}
+              // Check waits for the saved address's own description before it can save one.
+              disabled={saving || (step === "check" && describedFor !== state.siteDomain)}
               aria-busy={saving}
               data-testid={ONWARDS_TEST_ID}
               onClick={() => startSaving(onwards)}

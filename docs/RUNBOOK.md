@@ -536,13 +536,14 @@ finished and the Inngest app registered (above).
 
 **What starts it: leaving setup's Details step (`PASS_STARTS_AFTER`, `submit.ts`), and the finish
 sends it again.** `enqueueDeepPass` (`src/app/(account)/setup/_setup/store.ts`) sends `weekly/refresh/subject` with
-`first: true`, keyed `first:{site}`. Payment provisioning queues no pass.
+`first: true`, keyed `first:{site}:{address}`. Payment provisioning queues no pass.
 
-**It runs once per site.** The key `first:{site}` is the event's id, so the finish's send, or any
-second send for the same site, is deduplicated, and one after the window finds the pass ended; the pass adopts the site's onboarding row (`onboardingPassId`), whichever of setup's rivals
+**It runs once per site and address.** The key is the event's id, so the finish's send, or any
+second send for the same address, is deduplicated, and one after the window finds the pass ended; the pass adopts the site's onboarding row (`onboardingPassId`), whichever of setup's rivals
 route or the pass claimed it first. A second pass
 against a site that has had one is *Measure again*: the same event with `again: true`, keyed
-`again:{site}:{scan}` on the row its request claimed, at most `REMEASURE.perDay` a day.
+`again:{site}:{scan}` on the row its request claimed, at most `REMEASURE.perDay` a day. A pass for an address the
+site has since left stops between steps, and the corrected address's pass, finding the row ended at the old one, starts that.
 
 **What it may spend:** `CAPS.DEEP_C` = 150¢, re-checked between stages. The report ceiling does not
 apply to this tier (`TIER_PARAMETERS.weekly.deadlineApplies` is `false`) and the founder is released

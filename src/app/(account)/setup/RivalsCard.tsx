@@ -23,6 +23,7 @@ import {
 } from "@/lib/market/setup/rivals";
 import type { SetupState } from "@/lib/market/setup/state";
 import type { ResolveDomainResponse } from "@/app/api/setup/domain/route";
+import { useSettle } from "./_setup/settle";
 
 const REFUSAL_COPY = {
   not_a_domain: "setup.competitors.refused.not-a-domain",
@@ -30,7 +31,8 @@ const REFUSAL_COPY = {
   own_domain: "setup.competitors.refused.own-domain",
   already_present: "setup.competitors.refused.already-present",
   set_full: "setup.competitors.refused.set-full",
-} as const satisfies Record<RivalRefusal, keyof SetupWords>;
+  could_not_ask: "setup.refused.could-not-ask",
+} as const satisfies Record<RivalRefusal | "could_not_ask", keyof SetupWords>;
 
 /** REQ-026 c10: what the card says while there is nothing to offer. */
 const SUGGESTION_STATUS = {
@@ -69,14 +71,14 @@ export function RivalsCard(p: {
   const w = p.words;
   const fieldId = useId();
   const [draft, setDraft] = useState("");
-  const [refusal, setRefusal] = useState<RivalRefusal | null>(null);
+  const [refusal, setRefusal] = useState<keyof typeof REFUSAL_COPY | null>(null);
 
   const chosen = new Set(p.rivals.map((rival) => rival.domain));
   const full = isFull(p.rivals);
   // SPEC §5: a sixth rival is refused with the limit named. A full set
   // disables the field, so the refusal is said up front rather than after
   // a click that cannot happen.
-  const shown: RivalRefusal | null = refusal ?? (full ? "set_full" : null);
+  const shown: keyof typeof REFUSAL_COPY | null = refusal ?? (full ? "set_full" : null);
   const status =
     p.suggestions.state === "offered" ? null : SUGGESTION_STATUS[p.suggestions.state];
   // D28 (#1185): rivals ReachKit concluded arrive chosen, each with its
@@ -108,19 +110,18 @@ export function RivalsCard(p: {
     );
   }
 
-  async function addTyped(): Promise<void> {
-    if (draft.trim() === "") return;
-    const answer = await p.resolveDomain(draft);
-    if (settle(
-      addRival(p.rivals, {
-        domain: answer.domain,
-        origin: "typed",
-        ownDomain: p.ownDomain,
-        resolves: answer.resolves,
-      }),
-    )) {
-      setDraft("");
+  /** The typed rival, checked: the set with it added, or `null` with the refusal said under the field. */
+  async function addTyped(): Promise<RivalSet | null> {
+    if (draft.trim() === "") return null;
+    const answer = await p.resolveDomain(draft).catch(() => null);
+    if (answer === null) {
+      setRefusal("could_not_ask");
+      return null;
     }
+    const result = addRival(p.rivals, { domain: answer.domain, origin: "typed", ownDomain: p.ownDomain, resolves: answer.resolves });
+    if (!settle(result)) return null;
+    setDraft("");
+    return result.ok ? result.set : null;
   }
 
   function settle(result: ReturnType<typeof addRival>): boolean {
@@ -132,6 +133,13 @@ export function RivalsCard(p: {
     p.onRivals(result.set);
     return true;
   }
+
+  // Leaving the step adds a rival typed and not yet added.
+  useSettle(async () => {
+    if (draft.trim() === "") return (now) => now;
+    const set = await addTyped();
+    return set === null ? null : (now) => ({ ...now, state: { ...now.state, rivals: set } });
+  });
 
   /** Enter adds the rival; it must not submit the whole setup. */
   function onFieldKey(event: KeyboardEvent<HTMLInputElement>): void {

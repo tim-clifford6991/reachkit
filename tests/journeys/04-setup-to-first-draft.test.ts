@@ -626,6 +626,18 @@ describe("three decisions → deep pass → the first page already on the calend
     expect(row.setup_step).toBe("publishing");
   });
 
+  it("step 3 — a changed address saved on Site clears the old site's corrections, answers and voice", async () => {
+    Object.assign(site, { voice_text: "Blunt and short.", voice_edited_at: "2026-09-06T12:00:00.000Z" });
+    resolving.add("acme-corrected.com");
+    const save = (domain: string) => setupRoute(new Request("https://app.example.com/api/setup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step: "site", domain }) }), undefined);
+    expect((await save(DOMAIN)).status).toBe(200);
+    expect(db.queries.filter((q) => q.table === "site_profile_edits" && q.verb === "upsert")).toEqual([]);
+    expect((await save("acme-corrected.com")).status).toBe(200);
+    const cleared = db.queries.filter((q) => q.table === "site_profile_edits" && q.verb === "upsert").map((q) => [Object.values(q.values?.added as object).flat(), q.values?.job, q.values?.answers]);
+    expect(cleared).toEqual([[[], null, {}]]);
+    expect([site.domain, (site as unknown as Record<string, unknown>).voice_text]).toEqual(["acme-corrected.com", null]);
+  });
+
   it("step 3 — the finish writes the mode-and-destination transaction and the stamp, and queues the pass", async () => {
     const submitted = await submitTheThree();
     expect(submitted).toEqual({ status: 200, body: { ok: true, siteId: SITE_ID } });
@@ -649,7 +661,7 @@ describe("three decisions → deep pass → the first page already on the calend
 
     // The pass is queued as the site's first weekly pass, keyed on the site.
     expect(jobEvents).toEqual([
-      { name: "weekly/refresh/subject", payload: { siteId: SITE_ID, domain: DOMAIN, first: true, key: `first:${SITE_ID}` } },
+      { name: "weekly/refresh/subject", payload: { siteId: SITE_ID, domain: DOMAIN, first: true, key: `first:${SITE_ID}:${DOMAIN}` } },
     ]);
 
     // A second submit starts no second pass (REQ-025 c4).
@@ -809,7 +821,7 @@ describe("three decisions → deep pass → the first page already on the calend
       // Issue 798: the derivation is a step of its own, after the pass's,
       // and the typing it paid for is ledgered against the pass's row, which
       // is what the database sums into the row's cost.
-      expect(steps.filter((name) => !name.startsWith("first-week-"))).toEqual(["deep-pass", "knowledge-base", "opportunities", "voice", "first-draft", "onboarding-mail", "re-measure"]);
+      expect(steps.filter((name) => !name.startsWith("first-week-"))).toEqual(["deep-pass", "address-moved", "knowledge-base", "opportunities", "voice", "address-moved-before-draft", "first-draft", "onboarding-mail", "re-measure"]);
       const typed = db.queries.filter((q) => q.table === "fetches" && q.verb === "insert" && q.values?.source === "opportunity-typing");
       expect(typed.reduce((total, q) => total + Number(q.values?.cost_cents), 0)).toBeGreaterThan(0);
       expect(new Set(typed.map((q) => q.values?.scan_id))).toEqual(new Set([scanRows[0]!.id]));
@@ -830,6 +842,19 @@ describe("three decisions → deep pass → the first page already on the calend
     },
     JOURNEY_TIMEOUT_MS
   );
+
+  it("steps 4–9 — the old address's pass stops once the address is corrected, and the corrected one is measured once more", async () => {
+    await untilTheFounderIsReleased();
+    const spent = ledger().length;
+    site.domain = "acme-corrected.com";
+    steps.length = 0;
+    await runTheQueuedPass();
+    expect([steps, ledger().length]).toEqual([["deep-pass"], spent]);
+    jobEvents.length = 0;
+    await (await import("@/jobs/weekly-refresh")).sendFirstPass({ siteId: SITE_ID, domain: site.domain });
+    await runTheQueuedPass();
+    expect(jobEvents.filter((e) => e.payload.again === true).map((e) => e.payload.domain)).toEqual(["acme-corrected.com"]);
+  }, JOURNEY_TIMEOUT_MS);
 
   it("steps 4–9 — a first pass that ends failed queues exactly one re-measure, and a second delivery queues none", async () => {
     storedAs = { status: "failed" };
