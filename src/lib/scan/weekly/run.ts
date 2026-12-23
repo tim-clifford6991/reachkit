@@ -17,6 +17,7 @@ import { accountForWeek, type UnmeasuredPart } from "./account";
 import { hasActiveAccess } from "@/lib/account/billing";
 import { claimWeek, readSiteZone, releaseWeek } from "./store";
 import { reportSupplyFailed, runScan, spendOnStoredReport } from "../run";
+import type { StoredReport } from "../report";
 import type { ScanStatus } from "../store";
 import { readSiteCategory } from "../site-category";
 import { addDays, localClock, weekHasBegun, weekStartFor, weekStartInstant } from "./week";
@@ -108,7 +109,7 @@ export async function finishWeekly(a: WeeklyPass, claim: WeeklyClaim, measured: 
   try {
     await spendOnStoredReport({ scanId: claim.scanId, tier: "weekly" }, async ({ report, cost }) => {
       // Released only on a first claim, since an outage answers at 0¢ and would retake the week every hour; nothing more is spent on a released week.
-      marketUnanswered = claim.retaken !== true && report.market.kind === "unmeasured" && report.market.reason === "undeterminable";
+      marketUnanswered = unanswered(claim, report);
       if (marketUnanswered) return;
       let threw = false;
       try {
@@ -181,19 +182,28 @@ function rivalsDue(checkedAt: string | undefined, weekStart: string, zone: strin
 }
 
 /** The knowledge base read again from the pages this week's crawl read; only changed pages are asked about. The tick's own step, since the read
- *  keeps its own clock. It spends on the scan's record, against the `WEEK` cap; a failed read costs the knowledge base, never the week. */
-export async function refreshWeeklyKnowledge(a: { scanId: string; siteId: string; domain: string }): Promise<null> {
+ *  keeps its own clock. It spends on the scan's record, against the `WEEK` cap less what the topics after it need; a failed read costs the
+ *  knowledge base, never the week. False where the week is about to be released, so nothing more is read for it. */
+export async function refreshWeeklyKnowledge(a: WeeklyPass, claim: WeeklyClaim): Promise<boolean> {
+  let stands = true;
   try {
-    await spendOnStoredReport({ scanId: a.scanId, tier: "weekly" }, async ({ cost }) => {
+    await spendOnStoredReport({ scanId: claim.scanId, tier: "weekly", beforeSupply: true }, async ({ report, cost }) => {
+      stands = !unanswered(claim, report);
+      if (!stands) return;
       const { buildKnowledge } = await import("@/lib/site-profile/knowledge/build");
       await buildKnowledge(cost, { siteId: a.siteId, domain: a.domain });
     });
   } catch (error) {
     console.log(
-      JSON.stringify({ event: "site_knowledge_failed", scanId: a.scanId, because: error instanceof Error ? error.message : String(error) })
+      JSON.stringify({ event: "site_knowledge_failed", scanId: claim.scanId, because: error instanceof Error ? error.message : String(error) })
     );
   }
-  return null;
+  return stands;
+}
+
+/** A first claim whose market no call answered: the week is released and measured once more. */
+function unanswered(claim: WeeklyClaim, report: StoredReport): boolean {
+  return claim.retaken !== true && report.market.kind === "unmeasured" && report.market.reason === "undeterminable";
 }
 
 type Refused = Extract<WeeklyOutcome, { ran: false }>;

@@ -1,6 +1,6 @@
 // The tracked-prompt answers a weekly pass paid for and stopped waiting for (`TIMING.paidPassAskReserveS` before its ceiling), read after it.
 // The vendor still finishes those billed tasks and reading one is free, so the ledger row keeps the task id and a job step of its own reads them
-// before the week is judged. It buys nothing. A question's SERP that was not ready is read the same way by `finishLateSerps`, which re-scores.
+// before the week's topics are derived. It buys nothing. A question's SERP that was not ready is read the same way by `finishLateSerps`, which re-scores.
 import { PROMPT_ENGINES } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { readPromptAnswer } from "@/lib/market/prompts/answer";
@@ -102,8 +102,7 @@ const NOTHING: Collected = Object.freeze({ asks: 0, answered: 0, left: 0 });
 
 /**
  * Reads the pass's queued tracked-prompt answers until `untilMs`, stores
- * each on its ledger row and on the report, and records the pass's health
- * again over what it now holds. Never throws: the week is told either way.
+ * each on its ledger row and on the report. Never throws: the week is told either way.
  */
 export async function collectLateAnswers(a: {
   scanId: string;
@@ -193,8 +192,6 @@ export async function collectLateAnswers(a: {
         else if (attempt === WRITE_ATTEMPTS) throw new Error("the report kept changing under the write");
       }
       invalidateReport(a.domain);
-      const { recordPassHealth } = await import("../health-record");
-      await recordPassHealth({ ...a, report: readStoredReport(report), asksPrompts: true });
     }
     // After the report holds them: each row now says what its task came to,
     // so it is not read again, and an answer is served to a later ask of

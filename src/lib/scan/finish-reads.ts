@@ -99,7 +99,7 @@ export interface FinishVendor {
 }
 
 export type FinishResult =
-  | { finished: true; asked: number; read: number; written: boolean; done?: true }
+  | { finished: true; asked: number; read: number; written: boolean }
   | { finished: false; because: "no_report" | "nothing_to_finish" | "unreadable" };
 
 /** A value as `jsonb` holds it: dates as ISO strings. */
@@ -261,7 +261,7 @@ export async function finishReads(
   const left = all.filter(pending).length;
   const measuredOf = serps.filter((serp) => serp.kind !== "unmeasured").length;
   console.log(JSON.stringify({ event: "finish_reads", scanId: row.id, tier: report.tier, asked: all.length, read, left, written, measured: measuredOf, of: serps.length }));
-  return { finished: true, asked: all.length, read, written, ...(written && done ? { done: true as const } : {}) };
+  return { finished: true, asked: all.length, read, written };
 }
 
 // ── The database and the vendor ─────────────────────────────────────────
@@ -442,12 +442,12 @@ export function lateVendor(scanId: string): FinishVendor {
   };
 }
 
-/** A weekly pass's searches whose task outlived its ceiling, read and scored into its report: how many it did not read, and whether that made it `done`. Never throws. */
-export async function finishLateSerps(a: { scanId: string; now: Date; untilMs: number }): Promise<{ left: number; done?: true }> {
+/** A weekly pass's searches whose task outlived its ceiling, read and scored into its report: how many it did not read. Never throws. */
+export async function finishLateSerps(a: { scanId: string; now: Date; untilMs: number }): Promise<{ left: number }> {
   try {
     const version = (process.env.VERCEL_GIT_COMMIT_SHA ?? "unknown").slice(0, 7);
-    const done = await finishReads({ ...a, version }, databaseFinish(), lateVendor(a.scanId));
-    return done.finished ? { left: done.asked - done.read, ...(done.done === true ? { done: true as const } : {}) } : { left: 0 };
+    const read = await finishReads({ ...a, version }, databaseFinish(), lateVendor(a.scanId));
+    return { left: read.finished ? read.asked - read.read : 0 };
   } catch (error) {
     console.log(JSON.stringify({ event: "finish_reads_failed", scanId: a.scanId, because: error instanceof Error ? error.message : String(error) }));
     return { left: 0 };
