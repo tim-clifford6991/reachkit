@@ -31,7 +31,7 @@ export interface ReadPage extends PageDates {
 }
 
 /** A product a page links by words that spell the product's own domain. */
-export interface ProductLink {
+interface ProductLink {
   domain: string;
   name: string;
 }
