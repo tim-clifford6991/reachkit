@@ -45,7 +45,7 @@ export function OfferBannerLeaf(p: { builtAt: number; words: BannerWords }): Rea
   return (
     // `data-banner` sets the height the page clears (`surface.css`). A paid first page (`data-paid`) draws none.
     <aside aria-label={w.label} data-nosnippet data-banner={sale === undefined ? "standing" : "sale"} className={`${BAND} flex min-h-(--banner-h) items-center text-sm group-has-[[data-paid]]/shell:hidden`}>
-      <div className={`mx-auto flex w-full max-w-6xl items-center justify-center px-2 sm:px-4 ${sale === undefined ? "gap-3.5" : "gap-1.5 min-[360px]:gap-2 md:gap-4"}`}>
+      <div className={`mx-auto flex w-full max-w-6xl items-center justify-center px-2 sm:px-4 ${sale === undefined ? "gap-3.5" : "gap-1.5 min-[390px]:gap-2 md:gap-4"}`}>
         {sale === undefined ? (
           <>
             <span>{w.standing}</span>
@@ -73,13 +73,13 @@ function Sale(p: { sale: SaleWords; at: number; second: number | null; words: Ba
         </span>
       </div>
       {/* White in both themes, so `error` keeps its light value on it (`tailwind.css`). */}
-      <p data-on-white className="flex items-baseline gap-1.5 rounded-full bg-white px-2.5 py-0.5 whitespace-nowrap text-(--brand) lg:gap-2 lg:px-5">
+      <p data-on-white className="flex items-baseline gap-1 rounded-full bg-white px-2 min-[390px]:gap-1.5 min-[390px]:px-2.5 py-0.5 whitespace-nowrap text-(--brand) lg:gap-2 lg:px-5">
         <span className="sr-only">{w.standard} </span>
         <s aria-hidden className="text-sm font-semibold text-error lg:text-[1.375rem]">
           {w.struck}
         </s>
         <b className="text-2xl font-extrabold lg:text-[2.125rem] lg:leading-11">{sale.price} </b>
-        <span className="text-xs font-semibold max-[389px]:sr-only lg:text-sm">{w.interval}</span>
+        <span className="text-xs font-semibold max-[359px]:sr-only lg:text-sm">{w.interval}</span>
       </p>
       <div className="flex items-center gap-2 font-semibold">
         {/* Without script the clock cannot run, so the end date is shown instead. */}
@@ -94,7 +94,7 @@ function Sale(p: { sale: SaleWords; at: number; second: number | null; words: Ba
         </span>
       </div>
       {p.see ? (
-        <Link href="/pricing" prefetch={false} className="btn min-h-11 border-white bg-transparent px-2.5 text-white focus-visible:outline-white! md:px-4">
+        <Link href="/pricing" prefetch={false} className="btn min-h-11 border-white bg-transparent px-2 text-white min-[390px]:px-2.5 focus-visible:outline-white! md:px-4">
           <span className="md:hidden">{w.seeShort}</span>
           <span className="hidden md:inline">{w.see}</span>
         </Link>
