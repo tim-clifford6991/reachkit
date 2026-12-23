@@ -36,8 +36,6 @@ export interface PageRecord {
   /** The date of the scan behind the page (REQ-056 c6), or null where the opportunity cannot be read: never a stand-in
    *  like epoch zero, which a surface would format as a real date. No row without a fact. */
   measuredAt: Date | null;
-  /** c6's "approved or published automatically". */
-  mode: "approved" | "autopilot";
   address: RecordedAddress;
   /** The outcome REQ-056 c15 or c16 named, and no other account of the address; non-null exactly when `unpublished`. */
   unpublishOutcome: UnpublishOutcome | null;
@@ -55,7 +53,6 @@ export const ADDRESS_COPY = Object.freeze({
 export type { NeedsYouCause, NeedsYouKind } from "./needs-you";
 
 interface PublicationRow extends DispositionRow {
-  mode: string;
   unpublish_outcome: string | null;
   site_id: string;
 }
@@ -123,7 +120,7 @@ export async function pageRecordFor(
 
   const { data: publications, error: pubError } = await db
     .from<PublicationRow>("publications")
-    .select(`${DISPOSITION_COLUMNS}, site_id, mode, unpublish_outcome`)
+    .select(`${DISPOSITION_COLUMNS}, site_id, unpublish_outcome`)
     .eq("draft_id", draftId)
     .order("claimed_at", { ascending: false })
     .limit(1);
@@ -164,7 +161,6 @@ export async function pageRecordFor(
     opportunityId: draft.opportunity_id,
     targetQuery: opportunity?.target_query ?? "",
     measuredAt,
-    mode: publication?.mode === "autopilot" ? "autopilot" : "approved",
     address: addressOf({ state, liveUrl: publication?.live_url ?? null }),
     unpublishOutcome: outcomeOf(state, outcome),
     verification:
@@ -188,8 +184,6 @@ export interface ScheduledPage {
   readonly opportunityId: string;
   /** §9's veto window, for the one stage that has one. */
   readonly vetoDeadline: Date | null;
-  /** The moment the customer approved the page, where they did. */
-  readonly approvedAt: Date | null;
   /** The address, where ReachKit made the page live and it still stands
    *  published. `null` in every other case, never an empty string. */
   readonly liveUrl: string | null;
@@ -216,7 +210,6 @@ interface ScheduledDraftRow {
   title: string | null;
   opportunity_id: string;
   veto_deadline: string | null;
-  approved_at: string | null;
   transitions: unknown;
   meta: unknown;
   created_at: string | null;
@@ -228,7 +221,7 @@ interface LivePublicationRow extends DispositionRow {
 }
 
 const SCHEDULED_COLUMNS =
-  "id, state, scheduled_for, title, opportunity_id, veto_deadline, approved_at, transitions, meta, created_at";
+  "id, state, scheduled_for, title, opportunity_id, veto_deadline, transitions, meta, created_at";
 
 function asDate(value: string | null): Date | null {
   if (value === null) return null;
@@ -285,7 +278,6 @@ export async function scheduledPagesFor(a: {
       title: row.title,
       opportunityId: row.opportunity_id,
       vetoDeadline: asDate(row.veto_deadline),
-      approvedAt: asDate(row.approved_at),
       // From its own record, never its stage.
       needsYou: needsYouOf({ state, transitions: row.transitions, meta: row.meta }),
       edited: typeof (row.meta as { first_edited_at?: unknown } | null)?.first_edited_at === "string",

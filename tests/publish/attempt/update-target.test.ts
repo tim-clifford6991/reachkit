@@ -67,7 +67,6 @@ function seed(opportunity: Row, draft: Row = {}): void {
   db.seed("sites", [
     {
       id: "s1",
-      mode: "autopilot",
       veto_hours: 24,
       publishing_enabled: true,
       timezone: "America/New_York",
@@ -90,7 +89,6 @@ function seed(opportunity: Row, draft: Row = {}): void {
       hard_rules_passed: true,
       publishable_since: null,
       veto_deadline: null,
-      approved_at: null,
       ...draft,
     },
   ]);

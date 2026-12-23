@@ -10,7 +10,6 @@ export {
   vetoDaysFromHours,
   vetoHoursFromDays,
   type AdoptResult,
-  type Mode,
   type PairCopyKey,
   type PublishingSettings,
   type SettingsField,

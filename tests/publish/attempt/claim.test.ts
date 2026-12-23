@@ -45,7 +45,7 @@ function seed(state = "approved", over: Row = {}): void {
   db.reset();
   installTransitionRpc(db);
   db.seed("sites", [
-    { id: "s1", mode: "autopilot", veto_hours: 24, publishing_enabled: true, timezone: "America/New_York" },
+    { id: "s1", veto_hours: 24, publishing_enabled: true, timezone: "America/New_York" },
   ]);
   db.seed("destinations", [{ id: "dest-1", site_id: "s1", kind: "hosted", health: "ok", config: {} }]);
   db.seed("drafts", [
@@ -57,7 +57,6 @@ function seed(state = "approved", over: Row = {}): void {
       hard_rules_passed: true,
       publishable_since: null,
       veto_deadline: null,
-      approved_at: null,
       opportunity_id: "o1",
       ...over,
     },
@@ -235,7 +234,6 @@ describe("the unique index adjudicates a race, not application code", () => {
       destination: "hosted",
       delivery_state: "claimed",
       attempt_no: 1,
-      mode: "autopilot",
     });
     db.queries.length = 0;
     const result = await claim({ draftId: "d1", destination: "hosted", by: SYSTEM, at: AT, deps: openDeps() });

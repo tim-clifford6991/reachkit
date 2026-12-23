@@ -14,7 +14,7 @@ import type { State } from "@/lib/publish/types";
 const HOUR = 3_600_000;
 
 function settings(over: Partial<PublishingSettings> = {}): PublishingSettings {
-  return { mode: "autopilot", vetoHours: 24, publishTime: "09:00", timezone: "UTC", ...over };
+  return { vetoHours: 24, publishTime: "09:00", timezone: "UTC", ...over };
 }
 
 const ENTERED = new Date("2026-09-01T10:00:00Z");
@@ -112,8 +112,8 @@ describe("an expired window is never restarted by a settings change (rule 4, the
     const expired = new Date(CHANGED.getTime() - HOUR);
     const after = deadline({
       currentDeadline: expired,
-      previous: settings({ mode: "autopilot" }),
-      next: settings({ mode: "autopilot", vetoHours: 48 }),
+      previous: settings(),
+      next: settings({ vetoHours: 48 }),
     });
     expect(after.getTime()).toBe(ENTERED.getTime() + 48 * HOUR);
   });

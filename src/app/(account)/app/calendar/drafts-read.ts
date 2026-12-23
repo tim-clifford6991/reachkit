@@ -27,9 +27,8 @@
 // **`publishAt` is the site clock's, for the pages that have one.** It is
 // the first publish time at or after the page became publishable, computed
 // from `sites`' own stored settings — never a second clock, and never for
-// a page whose publish moment does not exist yet: a page in review under
-// autopilot is told the veto deadline instead (the panel's own line), and
-// under copilot it has no moment at all until it is approved.
+// a page whose publish moment does not exist yet: a page in review
+// is told the veto deadline instead (the panel's own line).
 import { destinationStanding, destinationWaitingToConnect, destinationWorking } from "@/lib/publish/destinations";
 import { scheduledPagesFor, type ScheduledPage } from "@/lib/publish/record";
 import { publishMoment } from "@/lib/publish/publishable/predicate";
@@ -154,7 +153,7 @@ export async function readPublishingFacts(a: {
   const publishAt = new Map<string, Date>();
   for (const [date, page] of pagesByDay) {
     if (!HAS_A_PUBLISH_MOMENT.includes(page.state)) continue;
-    const became = page.approvedAt ?? page.vetoDeadline;
+    const became = page.vetoDeadline;
     if (became === null) continue;
     publishAt.set(page.draftId, publishMoment(became, date, settings));
   }

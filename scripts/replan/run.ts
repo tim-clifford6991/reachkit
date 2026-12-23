@@ -20,7 +20,7 @@ export async function main(a: { domain: string; from: string | null; apply: bool
   if (error !== null) throw new Error(`sites: ${error.message}`);
   const site = data?.[0];
   if (site === undefined) throw new Error(`no site at ${a.domain}`);
-  const settings = site.timezone === null ? null : toPublishingSettings({ mode: null, ...site });
+  const settings = site.timezone === null ? null : toPublishingSettings(site);
   const clock = settings === null ? null : { siteId: site.id, timeZone: site.timezone!, publishTime: settings.publishTime, vetoHours: settings.vetoHours };
   const plan = await dryReplan(site.id, { now: a.now, clock, fingerprint: null, ...(a.from === null ? {} : { from: a.from }) });
   if (plan === null) {

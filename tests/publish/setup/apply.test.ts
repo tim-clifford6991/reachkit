@@ -1,6 +1,6 @@
 // tests/publish/setup/apply.test.ts — BUILD §4.3, issue #36
 //
-// applySetupChoice(): two writes, one transaction, zero network calls, and
+// applySetupChoice(): one transaction, zero network calls, and
 // never a fallback destination.
 //
 // The schema half — that `apply_setup_choice` exists, that it is one
@@ -37,20 +37,17 @@ const SITE = "site-1";
 
 beforeEach(() => {
   egressReached.mockClear();
-  db = fakeDb({ sites: [{ id: SITE, mode: "copilot" }], destinations: [] });
+  db = fakeDb({ sites: [{ id: SITE }], destinations: [] });
 });
 
-describe("§4.3 — the mode and the destination are two writes in one transaction", () => {
-  it("both land, from one call", async () => {
+describe("§4.3 — the destination is written in one transaction", () => {
+  it("it lands, from one call", async () => {
     const applied = await applySetupChoice({
       siteId: SITE,
       hostname: "content.example.com",
     });
 
     expect(applied).toEqual({ ok: true, destinationId: applied.destinationId, connected: false });
-    // #476: setup takes no mode and always records autopilot.
-    expect(db.tables.sites![0]!.mode).toBe("autopilot");
-    expect(db.rpcCalls[0]!.args.p_mode).toBe("autopilot");
     expect(db.tables.destinations).toHaveLength(1);
     expect(db.tables.destinations![0]!.kind).toBe("hosted");
   });
