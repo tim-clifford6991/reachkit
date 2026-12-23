@@ -35,6 +35,8 @@ export { planOf, planOfUser, type PlanPrice } from "./plan-price";
 export {
   onSubscriptionEvent,
   openSubscription,
+  renewalsAwaited,
+  renewFromStripe,
   type SubscriptionEventOutcome,
 } from "./events";
 export {

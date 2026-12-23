@@ -38,7 +38,8 @@ import { stripe, type Stripe } from "../stripe/client";
 export async function paymentsAwaitingSignIn(now: Date): Promise<readonly string[]> {
   const before = new Date(now.getTime() - PAYMENT_CHASE_MINUTES * 60 * 1000);
   const read = await accountStore().accountsAwaitingSignIn(before);
-  if (!read.ok) return [];
+  // An unread store is not an empty one: the runner reports the throw, and the next tick asks again.
+  if (!read.ok) throw new Error("accounts awaiting sign-in unreadable");
   return read.accounts
     .map((account) => account.checkout_session_id)
     .filter((sessionId): sessionId is string => sessionId !== null);
@@ -52,21 +53,15 @@ export async function paymentsWithoutAccounts(now: Date): Promise<readonly strin
   // every session this product has ever taken, every tick, forever.
   const floor = cutoff - PAYMENT_BACKSTOP_LOOKBACK_H * 60 * 60;
 
-  let sessions;
-  try {
-    sessions = await stripe().checkout.sessions.list({
-      created: { gte: floor, lte: cutoff },
-      status: "complete",
-      limit: 100,
-      // The subscription rides the same listing, so a second purchase
-      // already settled is recognised without a further vendor call.
-      expand: ["data.subscription"],
-    });
-  } catch {
-    // A vendor we cannot list is not a set of payments with no accounts.
-    // Returning nothing is what is true; the next tick asks again.
-    return [];
-  }
+  // A vendor that cannot list throws: the runner reports it, where an empty list would hide the backstop going blind.
+  const sessions = await stripe().checkout.sessions.list({
+    created: { gte: floor, lte: cutoff },
+    status: "complete",
+    limit: 100,
+    // The subscription rides the same listing, so a second purchase
+    // already settled is recognised without a further vendor call.
+    expand: ["data.subscription"],
+  });
 
   const store = accountStore();
   const due: string[] = [];

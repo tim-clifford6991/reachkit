@@ -17,7 +17,9 @@ import { formatMailDate } from "@/lib/mail/blocks/format";
 import { mailStopped, noteUnsent } from "@/lib/mail/unsent";
 import { buildHostingEnd } from "@/lib/mail/templates/account";
 import { DAY_MS } from "@/lib/scan/weekly/week";
-import { hostedServingEndsAt, hostingCanEnd } from "./hosting-end";
+import { renewFromStripe } from "./events";
+import { hostedServingEndsAt, hostingCanEnd, ownerOf } from "./hosting-end";
+import { renews } from "./status";
 import { billingStore, type HostingNotice } from "./store";
 
 export type HostingNoticeOutcome =
@@ -48,6 +50,8 @@ export async function sendHostingEndNotice(siteId: string): Promise<HostingNotic
         ? "seven_days"
         : null;
   if (which === null) return { sent: false, because: "not_due" };
+  // A renewal Stripe charged but whose event was lost is applied before anyone is told it lapsed; an unread Stripe throws.
+  if (which === "access_ended" && renews(ownerOf(site)) && (await renewFromStripe(site.user_id))) return { sent: false, because: "not_due" };
 
   const stopsOn = hostedServingEndsAt(site);
   // The day in the key gives a later lapse its own tries. A stopped first notice stores no day, so the pages stay up.
