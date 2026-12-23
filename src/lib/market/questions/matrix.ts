@@ -260,7 +260,7 @@ function ownUrlsOf(urls: readonly string[], ownDomain: string): string[] {
  *  - otherwise `answered`, with the domains it cited, whether the
  *    customer is among them, and the site's own addresses it cited.
  */
-function cellForAnswer(answer: Measured<MarketAiAnswer> | undefined, ownDomain: string, siteName: string | null, town?: string): AnswerCell {
+export function cellForAnswer(answer: Measured<MarketAiAnswer> | undefined, ownDomain: string, siteName: string | null, town?: string): AnswerCell {
   if (answer === undefined) return { kind: "unmeasured", reason: "not_attempted" };
   if (answer.kind === "unmeasured") return unmeasuredCell(answer);
   if (!answer.value.answered) return { kind: "no_answer" };
