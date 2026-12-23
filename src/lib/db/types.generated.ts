@@ -1869,6 +1869,7 @@ export type Database = {
           stored_bytes: number
         }[]
       }
+      fetches_free_spend_since: { Args: { p_since: string }; Returns: number }
       fetches_html_prune: { Args: { p_ids: string[] }; Returns: number }
       fetches_site_spend_since: {
         Args: { p_since: string; p_site_id: string }

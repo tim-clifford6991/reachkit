@@ -4,15 +4,15 @@
 //
 // Three ceilings stand over a call: this pass's cap bounds one measurement, the product's day bounds the company's
 // exposure, and the site's day (read off the scan row, so no caller can leave it out) keeps one customer from
-// spending everyone else's day.
+// spending everyone else's day. Free work (a scan with no site) stops at its share of the product's day.
 import { dbAdmin } from "@/lib/db";
 // A cost context lives exactly as long as a scan, so it scopes the robots memo; `src/lib/egress/` decides what is in it.
 import { withRobotsMemo } from "@/lib/egress/robots-memo";
-import { CAPS } from "@/lib/config/constants";
+import { CAPS, FREE_DAY_C } from "@/lib/config/constants";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
 import { now } from "@/lib/config/now";
 import { pendingTask, readCache } from "./cache";
-import { openDayLedger, openSiteDayLedger, type SiteDayLedger } from "./daily";
+import { openDayLedger, openSiteDayLedger, readFreeDaySpendCents, type SiteDayLedger } from "./daily";
 import { nameDraftOnRows, storeCollected, writeFetchRow } from "./ledger";
 import { isFetchRefusal, isVendorFailure } from "./refusal";
 export {
@@ -44,9 +44,9 @@ interface Tally {
  *  pass) spends from the same sum. */
 const openWeeks = new Map<string, Tally>();
 
-/** Why a call was refused. All four refuse alike (`{ skipped: "cap" }`,
+/** Why a call was refused. All five refuse alike (`{ skipped: "cap" }`,
  *  degrade, never throw), so the reason is logged rather than returned. */
-type CapReason = "kill_switch" | "scan_cap" | "daily_ceiling" | "site_cap";
+type CapReason = "kill_switch" | "scan_cap" | "daily_ceiling" | "free_share" | "site_cap";
 
 /** One line the first time a context refuses, naming the ceiling; a line per
  *  skipped call would bury it. */
@@ -196,6 +196,7 @@ export async function withCostContext<T>(
   const site: SiteDayLedger | null =
     row.siteId === null ? null : await openSiteDayLedger(row.siteId, now());
   let capHitLogged = false;
+  let freeShareSpent = false;
   let refusedForFunds = false;
   // A context that writes no roll-up is a draft's, and its rows say so; any other's activity the database reads off the scan.
   const isDraft = ctx.rollUp === "none" && ctx.activity === undefined;
@@ -237,6 +238,16 @@ export async function withCostContext<T>(
     // pass's in-flight calls added; this call may still carry the day over, and that crossing is the alert.
     await day.refresh(now());
     if (day.ceilingReached(tally.inFlight)) return refuse("daily_ceiling", source, day.ceilingCents());
+
+    // Free work stops at its share of the day, so strangers never spend what paying customers need; read only once
+    // the whole day has reached that share, since free spend is part of it. An unreadable figure holds the call.
+    if (site === null && day.spentCents() + tally.inFlight >= FREE_DAY_C) {
+      const free = await readFreeDaySpendCents(now());
+      if (free === null || free + tally.inFlight >= FREE_DAY_C) {
+        freeShareSpent = true;
+        return refuse("free_share", source, FREE_DAY_C);
+      }
+    }
 
     // Then this site's share, re-read the same way; refusing only here leaves every other site's call untouched.
     if (site !== null) {
@@ -358,7 +369,7 @@ export async function withCostContext<T>(
 
     capHit(): boolean {
       // A step stops on the first refusal, and the pass ends `spend_ceiling` (`src/lib/scan/ceilings.ts`).
-      return killSwitchEngaged() || spentCents() >= capValue || day.ceilingReached() || (site?.capReached() ?? false);
+      return killSwitchEngaged() || spentCents() >= capValue || day.ceilingReached() || freeShareSpent || (site?.capReached() ?? false);
     },
 
     spentCents,

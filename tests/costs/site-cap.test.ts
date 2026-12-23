@@ -15,7 +15,7 @@
 // which line was logged, which is exactly what a cap changes.
 import "../generate/env";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CAPS } from "@/lib/config/constants";
+import { CAPS, FREE_DAY_C } from "@/lib/config/constants";
 
 const { rpcMock, readCacheMock, writeFetchRowMock, scanRows, updates } = vi.hoisted(() => {
   const updates: Array<{ table: string; values: Record<string, unknown> }> = [];
@@ -62,6 +62,7 @@ const SITE_B = "22222222-2222-4222-8222-222222222222";
  *  `null` for a site makes its own read fail, which is issue 792's rule:
  *  nothing is spent on a number nobody has. */
 let productSpend = 0;
+let freeSpend = 0;
 const siteSpend = new Map<string, number | null>();
 
 function scanFor(siteId: string | null, scanId: string): string {
@@ -74,6 +75,7 @@ beforeEach(async () => {
   scanRows.clear();
   siteSpend.clear();
   productSpend = 0;
+  freeSpend = 0;
   readCacheMock.mockReset();
   readCacheMock.mockResolvedValue(null);
   writeFetchRowMock.mockReset();
@@ -87,7 +89,7 @@ beforeEach(async () => {
         ? { data: null, error: { message: "fetches_site_spend_since: stubbed read failure" } }
         : { data: held, error: null };
     }
-    return { data: productSpend, error: null };
+    return { data: fn === "fetches_free_spend_since" ? freeSpend : productSpend, error: null };
   });
   withCostContext = (await import("../../src/lib/costs/index")).withCostContext;
   registerSpendAlertSink = (await import("../../src/lib/costs/sinks")).registerSpendAlertSink;
@@ -267,3 +269,18 @@ describe("the owner is told once, by the call that carried the site over its cap
     expect(seen).toEqual([]);
   });
 });
+
+// [free spent, product spent, free call served]; the paid call is served on every row.
+it.each([[0, 50, true], [FREE_DAY_C - 2, 900, true], [FREE_DAY_C, FREE_DAY_C, false], [FREE_DAY_C + 100, 900, false]])(
+  "free work stops at its share of the day (free %i¢, day %i¢), paid work keeps the rest",
+  async (free, product, freeServed) => {
+    [freeSpend, productSpend] = [free, product];
+    const served: boolean[] = [];
+    for (const [siteId, cap] of [[null, "FREE"], [SITE_A, "DEEP"]] as const) {
+      await withCostContext({ scanId: scanFor(siteId, `scan-${cap}`), cap, policyVersion: 1 }, async (cost) => {
+        served.push(!("skipped" in (await call(cost, 1, []))) && !(siteId === null && cost.capHit()));
+      });
+    }
+    expect(served).toEqual([freeServed, true]);
+  }
+);
