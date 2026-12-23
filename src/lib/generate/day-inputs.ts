@@ -27,7 +27,7 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
 
   const ruleInputs = siteRulesOf(site, report, await newSite(a.siteId, new Date()));
   // The confirmed business profile, the customer's corrections over the crawl, as both screens read it, once for the day.
-  const said = await confirmedForWriting({ siteId: a.siteId, domain: site.domain });
+  const said = await confirmedForWriting({ siteId: a.siteId, domain: site.domain, market: site.market?.current ?? null });
   // D66: the page is researched and written in the site's own country and language.
   const locale = await siteLocale(a.siteId);
   // A price that ends this week is given to no new page: it would be wrong within days.
@@ -40,7 +40,7 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
   // SPEC §7 (2026-10-04, issue 1248): the page is written for the site's
   // market in force (`sites.market`, D28) — the report's category is the one
   // that pass was bought under, and stands in only where no market is stored.
-  const writingFor = siteWritingMarket(site, report, confirmed.buyers);
+  const writingFor = siteWritingMarket(site, report, confirmed);
   const category = writingFor.category;
 
   // SPEC §7 (2026-09-12): the site's own pages from the profile's inventory,

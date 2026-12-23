@@ -45,7 +45,7 @@ import { readRecordedRules, readRecordedVerdict } from "@/lib/generate/record";
 import { HARD_RULES } from "@/lib/generate/rules/types";
 import { storeScope, type DraftInsert, type DraftPatch, type DraftRow, type GenerateStore } from "@/lib/generate/store";
 import { sourcesNeed, TEMPLATES } from "@/lib/generate/templates";
-import { writingMarket } from "@/lib/generate/voice/market";
+import { readingInForce, writingMarket } from "@/lib/generate/voice/market";
 import { promptProfile } from "@/lib/generate/voice/profile-block";
 import { parseStoredMarket } from "@/lib/market/infer/stored";
 import { measured } from "@/lib/measure/measured";
@@ -300,7 +300,7 @@ export async function main(opts: Options): Promise<number> {
                     pagesRead: inventory.length,
                     refreshedAt: new Date(snapshot.scan.finishedAt),
                   },
-            market: profile,
+            market: readingInForce(profile, snapshot.market === undefined ? null : parseStoredMarket(snapshot.market).current, snapshot.knowledge?.answers.buyers ?? null),
             edits: NO_EDITS,
           }),
           snapshot.knowledge === undefined ? null : knowledgeBase(snapshot.knowledge)

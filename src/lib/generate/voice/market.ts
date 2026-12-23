@@ -10,8 +10,9 @@
 // Plain data and a pure projection: the read is the caller's
 // (`@/lib/market/infer/stored`).
 import { spoken, unsearched } from "@/lib/market/infer/terms";
-import type { StoredMarket } from "@/lib/market/infer/types";
+import type { MarketConclusion, StoredMarket } from "@/lib/market/infer/types";
 import type { StoredReport } from "@/lib/scan/report";
+import type { MarketReading } from "@/lib/site-profile/business/confirm";
 
 /** The caps a prompt holds the market to — a founder cannot lengthen it. */
 const MARKET_PROMPT = { rivals: 5, notOurMarket: 6, chars: 200 } as const;
@@ -70,13 +71,15 @@ function bounded(value: string): string | null {
  * The conclusion's own category and synonyms are labels (SPEC §6, D49,
  * issue 1270): the page is written for the market's search term and its
  * other searched terms, and a label nobody searches is never printed.
- * `founderBuyer` is the founder's setup answer about who buys, which
- * outranks the inferred buyer.
+ * `founderBuyer` is the founder's setup answer about who buys and
+ * `founderJob` their wording of what the business does: each outranks the
+ * inferred one.
  */
 export function writingMarket(a: {
   site: { category: string | null; competitors: readonly string[]; stored: StoredMarket } | null;
   reportCategory: string;
   founderBuyer?: string | null;
+  founderJob?: string | null;
 }): WritingMarket {
   const current = a.site?.stored.current ?? null;
   if (a.site === null || current === null) return { category: a.reportCategory, from: "report", synonyms: [], unsearched: [], concluded: [], market: null };
@@ -98,7 +101,7 @@ export function writingMarket(a: {
     market: {
       category,
       buyer: bounded(a.founderBuyer ?? "") ?? bounded(current.buyer),
-      job: bounded(current.job),
+      job: bounded(a.founderJob ?? "") ?? bounded(current.job),
       rivals: rivals.slice(0, MARKET_PROMPT.rivals),
       notOurMarket: current.notOurMarket
         .map(bounded)
@@ -109,10 +112,17 @@ export function writingMarket(a: {
 }
 
 /** The market a site's pages are written for, from its stored facts and its latest report. */
-export function siteWritingMarket(site: { category: string | null; rivals: readonly string[]; market?: StoredMarket }, report: Pick<StoredReport, "market">, founderBuyer?: string | null): WritingMarket {
+export function siteWritingMarket(site: { category: string | null; rivals: readonly string[]; market?: StoredMarket }, report: Pick<StoredReport, "market">, founder: { buyers?: string | null; job?: string | null } = {}): WritingMarket {
   return writingMarket({
     site: site.market === undefined ? null : { category: site.category, competitors: site.rivals, stored: site.market },
     reportCategory: report.market.kind === "unmeasured" ? "" : report.market.value.profile.category,
-    founderBuyer,
+    founderBuyer: founder.buyers,
+    founderJob: founder.job,
   });
+}
+
+/** The market reading the writer's profile is made of: the job and the buyer of the market in force, as the report's own are not kept current. */
+export function readingInForce(reading: MarketReading | null, current: MarketConclusion | null, founderBuyer: string | null): MarketReading | null {
+  if (current === null) return reading;
+  return { offeringType: reading?.offeringType ?? "", vocabulary: reading?.vocabulary ?? [], job: current.job, audienceTerms: [bounded(founderBuyer ?? "") ?? current.buyer] };
 }
