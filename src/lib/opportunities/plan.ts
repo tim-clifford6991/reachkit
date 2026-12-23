@@ -4,7 +4,7 @@ import { unstable_cache } from "next/cache";
 import { PLAN_DEPTH, SUPPLY_SHORT_BELOW, WEEK_PLAN, WEEK_RESEARCH } from "@/lib/config/constants";
 import { stoppedOnCeiling } from "@/lib/scan/market-floor";
 import { choose, liveTwinsOf } from "./choose";
-import { firstOpenDay, loadRanking, writableDays } from "./rank/open";
+import { firstOpenDay, loadRanking, topTensFor, writableDays } from "./rank/open";
 import { assessReadiness } from "./readiness";
 import { supplyTag } from "./client";
 import type { PlanEntry } from "./port";
@@ -54,7 +54,7 @@ export async function plannedTopic(siteId: string, date: string, now: Date = new
 
 type RankedWeek = Awaited<ReturnType<typeof ranked>>;
 
-/** A ranking as a job step's stored JSON carries it, its maps, sets and dates kept; zipped, since a step holds 4 MB. */
+/** A ranking as a job step's stored JSON carries it, its maps, sets and dates kept, zipped. */
 const packed = (week: RankedWeek): string => gzipSync(JSON.stringify(week, function (this: Record<string, unknown>, key, value: unknown) {
   const raw = this[key];
   return raw instanceof Map ? { $map: [...raw] } : raw instanceof Set ? { $set: [...raw] } : raw instanceof Date ? { $date: raw.getTime() } : value;
@@ -64,14 +64,17 @@ const unpacked = (ranking: string): RankedWeek => JSON.parse(gunzipSync(Buffer.f
 /** Monday's one readiness check and ranking: the rows whose research the commit checks, best first, and the ranking it commits from. */
 export async function rankWeek(siteId: string, now: Date): Promise<{ rows: OpportunityRow[]; ranking: string }> {
   const week = await ranked(siteId, { now, record: true, days: WEEK_PLAN.days });
-  return { rows: week.best, ranking: packed(week) };
+  // A job step holds 4 MB, so what grows with the live pages is left out and the commit reads it again.
+  return { rows: week.best, ranking: packed({ ...week, input: { ...week.input, live: [], topTens: new Map() } }) };
 }
 
-/** `rankWeek`'s ranking once the research is read, minutes later: a row stopped or drafted since is left out, and a date drafted since is not planned again. */
+/** `rankWeek`'s ranking once the research is read, minutes later: a row stopped or drafted since is left out, and a date drafted since is not planned again.
+ *  Live pages that cannot be read fail the step, which is retried, so no live page's twin is planned. */
 async function rankedEarlier(siteId: string, ranking: string, now: Date): Promise<RankedWeek> {
-  const store = opportunityStore(), week = unpacked(ranking), [rows, drafted] = await Promise.all([store.openRankable(siteId), store.draftedPages(siteId, 1)]);
+  const store = opportunityStore(), week = unpacked(ranking), [rows, drafted, live] = await Promise.all([store.openRankable(siteId), store.draftedPages(siteId, 1), store.refreshPages(siteId)]);
+  const topTens = await topTensFor(week.input.rows, undefined, live.map((page) => page.row.scanId));
   const ids = new Set(rows.map((r) => r.id)), open = (r: OpportunityRow) => ids.has(r.id), from = firstOpenDay(drafted, now);
-  return { ...week, from, best: week.best.filter(open), input: { ...week.input, from, rows: week.input.rows.filter(open) } };
+  return { ...week, from, best: week.best.filter(open), input: { ...week.input, live, topTens, from, rows: week.input.rows.filter(open) } };
 }
 
 /** The rows a new site's first week checks the research of, best first. */

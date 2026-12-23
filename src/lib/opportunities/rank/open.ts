@@ -151,7 +151,8 @@ export async function loadRanking(siteId: string, at: Date, only?: ReadonlySet<s
   return { rows, profile, topTens, linkedClusters, ownRanked, market, live, footprint, kinds: kindsOf(judged) };
 }
 
-function topTensFor(rows: readonly OpportunityRow[], only?: ReadonlySet<string>, live: readonly string[] = []) {
+/** The stored top tens of the eligible rows' scans and of the `live` ones. */
+export function topTensFor(rows: readonly OpportunityRow[], only?: ReadonlySet<string>, live: readonly string[] = []) {
   return opportunityStore().topTens([...new Set([...rows.filter((row) => named(row, only) && eligible(row) === null).map((row) => row.scan_id), ...live])]);
 }
 
