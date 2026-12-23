@@ -171,7 +171,6 @@ export function rowOf(domain: string, topic: StoredTopic, n: number): Opportunit
     acceptance: { form: "top20", query: topic.query },
     fit_band: topic.volume === null ? "winnable" : demandBand({ volume: topic.volume, proven: { volume: 0, count: 0 } }),
     business_fit: topic.fit,
-    effort: 0.5,
     status: topic.status,
     cluster_key: null,
     absorbed_queries: [],

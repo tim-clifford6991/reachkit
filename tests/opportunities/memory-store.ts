@@ -140,7 +140,6 @@ export function memoryStore(state: MemoryState): OpportunityStore {
         business_fit: insert.business_fit ?? null,
         source: insert.source ?? null,
         page_type: insert.page_type ?? null,
-        effort: insert.effort,
         // The readiness migration's defaults: nothing has clustered or
         // assessed a row at the moment it is written.
         cluster_key: insert.cluster_key ?? null,

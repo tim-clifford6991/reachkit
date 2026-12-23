@@ -430,7 +430,7 @@ async function seedOneOpportunity(search = TARGET_SEARCH, over: { type?: "refres
     evidence: seedRow.evidence,
     acceptance: seedRow.acceptance,
     fit_band: seedRow.fitBand,
-    effort: seedRow.effort, business_fit: 3,
+    business_fit: 3,
   });
   if (inserted.outcome !== "created") throw new Error("the fixture opportunity was refused");
   // The same row §7's store holds, as §9's delivery select reads its slug: two doubles joined under one id.

@@ -27,7 +27,6 @@ export function storedWriteRow(rivalDomain: string, id = "opp-1"): OpportunityRo
     },
     acceptance: { form: "top20", query: "sourdough bakery" },
     fit_band: "now",
-    effort: 1,
     status: "open",
     cluster_key: null,
     absorbed_queries: [],

@@ -1,7 +1,6 @@
 // SPEC §7 *A page for what is new in the market*: on Monday, each event the week's stored market changes hold becomes a
 // topic of its best angle, ranked with every other (`timely`, `rank/points.ts`), with no count but the week. Each event
 // is claimed before any spend, so a rerun judges nothing twice; the judgements share one room the size of the news read's.
-import { EFFORT_BY_TYPE } from "@/lib/config/constants";
 import { withCostContext } from "@/lib/costs";
 import { dbAdmin } from "@/lib/db";
 import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
@@ -28,7 +27,7 @@ export function hotRow(a: { siteId: string; scanId: string; language: Language; 
   return {
     site_id: a.siteId, scan_id: a.scanId, type: "keyword_page", family: "write", target_query: angle.search, target_ref: ref, proposed_slug: ref, title: angle.title, volume: null,
     evidence: { family: "write", query: angle.search, volume: unmeasured<number>("not_attempted", a.now), rival: null, fitFact: angle.fact, angle: angle.angle, ...(angle.unscored === undefined ? {} : { unscored: angle.unscored }), hot: { claims: a.event.claims, reason: a.reason, changes: angle.changes, ...(a.event.weak === undefined ? {} : { weak: a.event.weak }) } },
-    acceptance: { form: "top20", query: angle.search }, fit_band: "reach", business_fit: angle.fit, source: "category", effort: EFFORT_BY_TYPE.keyword_page,
+    acceptance: { form: "top20", query: angle.search }, fit_band: "reach", business_fit: angle.fit, source: "category",
   };
 }
 

@@ -17,7 +17,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.week.title": "This Week",
   "overview.week.calendar-link": "See Why Each Page →",
 
-  // ── The alerts, and the one remainder line.
+  // ── The alerts.
   // A page in review is the next page of the daily autopilot, not something
   // to read before it can go out (owner 2026-10-09, issue 1362).
   "overview.alert.pending-veto": "{title} goes live on its own",
@@ -43,11 +43,9 @@ export const OVERVIEW_COPY = Object.freeze({
   // a clock, so the line states no countdown. Drafted (issue 794); the
   // owner corrects the wording.
   "overview.alert.pending-veto.no-window": "has no go-live time yet",
-  "overview.alert.overflow": "{remaining} more in This week.",
   // A technical issue the customer fixes (SPEC §9): its title is the check's own, its line the severity word.
-  // The control's word and the count of the issues not shown are owner-owed.
+  // The control's word is owner-owed.
   "overview.alert.site-issue.action": "See the Fix",
-  "overview.alert.site-issue.overflow": "{remaining} more in Site Fixes.",
   /* ── Site Fixes, the account's view of the checks it fixes (issue 1550, drafted) */
   "overview.issues.title": "Site Fixes",
   "overview.issues.lead": "Optional. Send these to whoever runs your website.",
@@ -75,7 +73,6 @@ export const OVERVIEW_COPY = Object.freeze({
   "check.blog-link.anchor": "Blog",
   "check.blog-link.field": "Menu link",
   "mail.weekly.blog-link": "{host} needs a link from your website that Google can follow. Copy the link in Site Fixes.",
-  "overview.alerts.empty": "Nothing needs you today.",
 
   // ── The one supply statement Overview may make, resolved in this order.
   "overview.supply.exhausted": "Every page worth writing now is planned. Monday’s check looks for more.",

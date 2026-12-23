@@ -19,7 +19,6 @@
 // `llm()`, which is the cost seam — reserved, capped, settled and
 // ledgered — and there is no other path to a model from this directory.
 import { z } from "zod";
-import { EFFORT_BY_TYPE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
 import type { Language } from "@/lib/locale/locales";
@@ -90,7 +89,6 @@ export async function refineType(c: CostContext, candidate: Candidate, language:
   return {
     ...candidate,
     type: refined,
-    effort: EFFORT_BY_TYPE[refined as Exclude<OpportunityType, "unblock" | "fix_page">],
     targetRef: safeSlug(slug, candidate.targetRef, language),
     title: title.trim() === "" ? null : title,
   };

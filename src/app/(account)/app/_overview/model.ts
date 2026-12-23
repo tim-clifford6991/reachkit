@@ -21,7 +21,6 @@ export interface OverviewModel {
   connect: AddressWaiting | null;
   /** At most two (§4.5: "up to two alerts"). */
   alerts: readonly Alert[];
-  overflow?: Overflow;
   /** The technical issues left over after the cap, counted on their own. */
   issuesOverflow?: Overflow;
 }
@@ -61,7 +60,7 @@ export interface OverviewFacts {
 export function assembleOverview(facts: OverviewFacts): OverviewModel {
   const waitingPage = facts.waitingPage == null ? null : readWaitingPage(facts.waitingPage);
   // The card's page leaves the review alerts; a page that needs the customer stays, so the head still asks for it.
-  const { alerts, overflow, issuesOverflow } = readAlerts(
+  const { alerts, issuesOverflow } = readAlerts(
     waitingPage === null
       ? facts.waiting
       : facts.waiting.filter((item) => item.kind !== "pending_veto" || item.href !== waitingPage.href),
@@ -75,7 +74,6 @@ export function assembleOverview(facts: OverviewFacts): OverviewModel {
     ...(supply ? { supply } : {}),
     connect: facts.connect ?? null,
     alerts,
-    ...(overflow ? { overflow } : {}),
     ...(issuesOverflow ? { issuesOverflow } : {}),
   };
 }

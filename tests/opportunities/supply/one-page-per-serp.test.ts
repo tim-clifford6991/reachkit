@@ -170,7 +170,6 @@ describe("one page per distinct results page", () => {
       evidence: { family: "write", volume: { kind: "measured", value: 1000, at: AT.toISOString() } },
       acceptance: { form: "top20", query: TERM },
       fit_band: "winnable",
-      effort: 0.3,
       status: "done",
       business_fit: 3,
       cluster_key: null,

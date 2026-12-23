@@ -8,7 +8,6 @@
 // three of the four things §7 and the cost rule actually promise.
 import "../env";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { EFFORT_BY_TYPE } from "../../../src/lib/config/constants";
 import { measured } from "../../../src/lib/measure/measured";
 import type { Candidate } from "../../../src/lib/opportunities/derive/candidate";
 import { fakeCost, cappedCost } from "../cost";
@@ -58,7 +57,6 @@ function writeCandidate(over: Partial<Candidate> = {}): Candidate {
     },
     acceptance: { form: "top20", query: "best user onboarding software" },
     fitBand: "winnable",
-    effort: EFFORT_BY_TYPE.keyword_page,
     ...over,
   };
 }
@@ -80,8 +78,6 @@ describe("the model labels, and the label goes through the cost seam", () => {
     expect(refined.type).toBe("comparison_page");
     expect(refined.targetRef).toBe("appcues-vs-us");
     expect(refined.title).toBe("Appcues or us");
-    // The effort weight follows the refined type, never the old one.
-    expect(refined.effort).toBe(EFFORT_BY_TYPE.comparison_page);
   });
 
   it("the label read off the tool's input (issue #512) refines the candidate the same way", async () => {
@@ -97,7 +93,6 @@ describe("the model labels, and the label goes through the cost seam", () => {
     expect(sources).toEqual([TYPING_CALL_SITE]);
     expect(refined.type).toBe("comparison_page");
     expect(refined.targetRef).toBe("appcues-vs-us");
-    expect(refined.effort).toBe(EFFORT_BY_TYPE.comparison_page);
   });
 
   it("it asks for the haiku tier, which is the tier §7 names", () => {
