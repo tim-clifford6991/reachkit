@@ -31,7 +31,9 @@ const { isEmptyPayload, readCache } = await import("../../src/lib/costs/cache");
 const { rankedKeywords } = await import("../../src/lib/vendors/dataforseo/labs");
 const { serpOrganic } = await import("../../src/lib/vendors/dataforseo/serp");
 const { callEndpoint, ledgered } = await import("../../src/lib/vendors/dataforseo/envelope");
-const { VENDOR } = await import("../../src/lib/config/constants");
+const { PRICE_BOOK, VENDOR } = await import("../../src/lib/config/constants");
+const { sizeRivals } = await import("../../src/lib/market/rivals/size");
+const { withPurse } = await import("../../src/lib/scan/pass/sections");
 
 const RANKED = "dataforseo_labs/google/ranked_keywords";
 const SERP = "serp/google/organic";
@@ -281,6 +283,23 @@ describe('BUILD §6.4, "no negative cache" — a ledgered vendor failure is neve
     expect([(await pass("week-1")).kind, (await pass("week-1")).kind, vendor.requests.length]).toEqual(["unmeasured", "unmeasured", 1]);
     await pass("week-2");
     expect(vendor.requests).toHaveLength(2);
+  });
+
+  it("a week's one rival purchase: the empty rival is not bought again, and the cached ones are sized after it is spent", async () => {
+    const vendor = stubVendorFetch(() => envelope({ items: [] }));
+    const at = new Date();
+    const answer = { rows: [{ keyword: "crm", position: 3, searchVolume: 100, url: "https://a.example/" }], total: 40 };
+    db.answer = (q) => {
+      if (q.table !== "fetches" || q.verb !== "select") return null;
+      const key = String(q.filters.find(([column]) => column === "cache_key")?.[1]);
+      return /^[ab]\.example\|/.test(key) ? [{ payload: answer, created_at: at.toISOString() }] : fetchInserts().filter((row) => row.cache_key === key);
+    };
+    const week = (rivals: string[]) =>
+      withCostContext({ scanId: "week-1", cap: "WEEK", policyVersion: 1, rollUp: "none" }, (c) => sizeRivals(withPurse(c, PRICE_BOOK.RANKED_RIVAL_COST_C), { rivals, ownRanked: 40, at, locale: { country: "US", language: "en" } }));
+    const sized = await week(["empty.example", "a.example", "b.example"]);
+    expect(sized.kind === "unmeasured" ? [] : sized.value.map((r) => r.state === "sized" && r.current)).toEqual([false, true, true]);
+    await week(["empty.example", "new.example", "over.example"]);
+    expect(vendor.tasks.map((task) => task.target)).toEqual(["empty.example", "new.example"]);
   });
 
   it("an answer bought before the failure is found past it", async () => {

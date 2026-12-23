@@ -110,14 +110,7 @@ export async function sizeRivals(
   for (const domain of a.rivals) {
     const before = previousBy.get(domain);
 
-    // §6.5: `capHit()` is re-checked between calls in any multi-call step.
-    // A rival reached after the ceiling is not measured; it keeps what it
-    // had, exactly as one whose fetch failed does.
-    if (c.capHit()) {
-      entries.push(carriedForward(domain, before, a.previous !== undefined, a.neverSizedBecause));
-      continue;
-    }
-
+    // The cap is `recordFetch`'s to hold, after its cache read: rows already held size a rival at any spend.
     const rows = await rankedKeywords(c, { domain, rows: PRICE_BOOK.RANKED_RIVAL_ROWS, locale: a.locale });
     if (rows.kind === "unmeasured") {
       const absent = rows.because === NOT_IN_DATABASE;
