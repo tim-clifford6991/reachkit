@@ -10,21 +10,19 @@
 // The kill switch (`scan+generate+publish`) is asked here before any spend, since this starts a scan outside the `scan/run` job's door;
 // the week then reads `not_measured` with its next due date.
 import { killSwitchEngaged } from "@/jobs/kill-switch";
-import { RUN_MAX_C } from "@/lib/config/constants";
 import { cachedRivalRows, deriveForPass } from "@/lib/opportunities";
 import { topUpSpend } from "@/lib/market/questions/top-up-buy";
 import { FREE_SCAN_POLICY_VERSION } from "../ceilings";
 import { accountForWeek, type UnmeasuredPart } from "./account";
 import { hasActiveAccess } from "@/lib/account/billing";
-import { boxMayRun, dayRefused } from "./rerun";
-import { claimRerun, claimWeek, readSiteZone, releaseWeek, supersedeWeek } from "./store";
+import { claimWeek, readSiteZone, releaseWeek } from "./store";
 import { reportSupplyFailed, runScan, spendOnStoredReport } from "../run";
 import type { ScanStatus } from "../store";
 import { readSiteCategory } from "../site-category";
 import { addDays, localClock, weekHasBegun, weekStartFor, weekStartInstant } from "./week";
 
 /** Why a week was not measured, before anything was spent. */
-export type WeeklyRefusal = "week_not_begun" | "already_measured" | "no_active_access" | "kill_switch" | "not_next_week" | "not_this_week" | "not_a_test_site" | "spend_ceiling";
+export type WeeklyRefusal = "week_not_begun" | "already_measured" | "no_active_access" | "kill_switch" | "not_next_week";
 
 export type WeeklyOutcome =
   | { readonly ran: true; readonly scanId: string; readonly status: "done" }
@@ -51,8 +49,6 @@ export type WeeklyPass = {
   now: Date;
   /** Sent by the owner: next week's pass, run now, which that Monday then finds measured. */
   early?: boolean;
-  /** Sent by the owner for a test site or their own: the named week measured again on a fresh budget. */
-  rerun?: { readonly mail: boolean };
   weekStart?: string;
 };
 
@@ -61,7 +57,6 @@ export type WeeklyClaim = { readonly scanId: string; readonly weekStart: string;
 
 /** The refusals, all before any spend, then the claim. `weekStart` is computed once from the site's zone and written at insert, so moving zone moves no measured week. */
 export async function claimWeekly(a: WeeklyPass): Promise<WeeklyClaim | Refused> {
-  if (a.rerun !== undefined && !(await boxMayRun(a.siteId))) return refuse(a.siteId, "not_a_test_site");
   // A site with no stated zone has no local Monday, so no week has begun; nothing is spent, and no zone is chosen for it.
   const zone = a.zone ?? (await readSiteZone(a.siteId));
   if (zone === null || zone === undefined) return refuse(a.siteId, "week_not_begun");
@@ -70,18 +65,15 @@ export async function claimWeekly(a: WeeklyPass): Promise<WeeklyClaim | Refused>
 
   const thisWeek = weekStartFor({ at: a.now, zone });
   const weekStart = a.early === true ? addDays(thisWeek, 7) : thisWeek;
-  if ((a.early === true || a.rerun !== undefined) && a.weekStart !== weekStart) return refuse(a.siteId, a.early === true ? "not_next_week" : "not_this_week");
+  if (a.early === true && a.weekStart !== weekStart) return refuse(a.siteId, "not_next_week");
   if (!weekHasBegun({ at: a.now, zone })) return refuse(a.siteId, "week_not_begun");
 
-  // A re-run is a test site's or the owner's by the check above, and neither is paid for.
-  if (a.rerun === undefined && !(await hasActiveAccess(a.siteId))) return refuse(a.siteId, "no_active_access");
+  if (!(await hasActiveAccess(a.siteId))) return refuse(a.siteId, "no_active_access");
 
   // Read before the claim, so a failed read leaves no week to release. The category the founder confirmed is the one the week searches.
   const category = await readSiteCategory(a.siteId);
 
-  // The site's day and the product's are the re-run's runaway guard, read before its row is claimed.
-  if (a.rerun !== undefined && (await dayRefused(a.siteId, a.now, RUN_MAX_C.week))) return refuse(a.siteId, "spend_ceiling");
-  const claim = a.rerun !== undefined ? await claimRerun(a) : await claimWeek({ siteId: a.siteId, domain: a.domain, weekStart });
+  const claim = await claimWeek({ siteId: a.siteId, domain: a.domain, weekStart });
   if (!claim.claimed) return refuse(a.siteId, "already_measured");
   return { scanId: claim.scanId, weekStart, zone, ...(claim.retaken === true ? { retaken: true as const } : {}), ...(category === undefined ? {} : { category }) };
 }
@@ -166,8 +158,6 @@ export async function finishWeekly(a: WeeklyPass, claim: WeeklyClaim, measured: 
     return { ran: true, scanId: claim.scanId, status: "failed" };
   }
 
-  if (a.rerun !== undefined) await supersedeWeek({ siteId: a.siteId, weekStart, zone, scanId: claim.scanId, mail: a.rerun.mail });
-
   // What came back, read through the one account of the week, so the parts a degraded run did not reach are named in exactly one place.
   const account = await accountForWeek({ siteId: a.siteId, weekStart, now: a.now });
   logWeekly({ siteId: a.siteId, weekStart, outcome: account.kind });
@@ -182,7 +172,7 @@ async function tellWeekFailed(a: WeeklyPass, claim: WeeklyClaim, reason: "failed
   const { claimOwnerMail, reportIncident } = await import("@/lib/mail/ops");
   // A claim that cannot be written still tells: a second line is better than none.
   if (!(await claimOwnerMail({ jobId: "weekly-failed", errorName: claim.scanId, day: claim.weekStart }, a.now).catch(() => true))) return;
-  await reportIncident({ occasion: "weekly-failed", weekStart: claim.weekStart, reason, retake: a.rerun === undefined ? "next pass" : "re-run" });
+  await reportIncident({ occasion: "weekly-failed", weekStart: claim.weekStart, reason });
 }
 
 /** No re-check has concluded yet in the site-local month the week starts in. */

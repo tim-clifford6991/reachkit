@@ -137,7 +137,7 @@ const ROUTE: Route = {
   "mail-stopped": (i) => i.domains.map((domain) => `${domain} ${i.cause}`),
   "mail-unsent": (i) => [`${i.draftId.slice(0, 8)} ${i.reason}`],
   "step-retried": (i) => [`${i.step} attempt ${i.attempt} ${i.cents}¢`],
-  "weekly-failed": (i) => [`${i.weekStart} ${i.reason} → ${i.retake}`],
+  "weekly-failed": (i) => [`${i.weekStart} ${i.reason} → next pass`],
   hot: (i) => [i.because === null ? `${i.stories ?? "?"} stories, ${i.events} events, ${i.offered.length} offered: ${i.offered.join("; ")}` : `none, because ${i.because}`],
 };
 

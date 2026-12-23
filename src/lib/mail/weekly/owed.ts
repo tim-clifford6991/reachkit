@@ -1,6 +1,6 @@
 // SPEC §8 *The Monday mail*: its one sender, on the weekly job's hourly tick, apart from the pass that measures, so a pass that
 // dies after its week was measured still ends in a mail. One `ops_events` row per weekly scan holds where its mail stands:
-// `owed` once its pass has ended (`asked` where the owner's re-run asked for the mail), then the reason it was not sent.
+// `owed` once its pass has ended, then the reason it was not sent.
 import { TIMING } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { opsEventRead, opsEvents, replaceOpsEvent } from "@/lib/ops/events";
@@ -18,8 +18,8 @@ const FINAL: ReadonlySet<string> = new Set<Unsent>(["switched-off", "no-account"
 export type OwedMail = { readonly siteId: string; readonly scanId: string; readonly weekStart: string; readonly zone: string };
 
 /** The pass on this scan has ended, however it ended: its week is planned as far as it will be, and may be told. */
-export async function mailOwed(a: { siteId: string; scanId: string; asked: boolean }): Promise<null> {
-  await replaceOpsEvent(KIND, a.siteId, a.scanId, a.asked ? "asked" : "owed");
+export async function mailOwed(a: { siteId: string; scanId: string }): Promise<null> {
+  await replaceOpsEvent(KIND, a.siteId, a.scanId, "owed");
   return null;
 }
 
@@ -53,10 +53,9 @@ export async function owedMails(now: Date): Promise<OwedMail[]> {
 /** Sends one owed mail, or stores why it was not sent; `null` once it is sent. */
 export async function sendOwedMail(a: OwedMail & { readonly now: Date }): Promise<Unsent | null> {
   const stand = await opsEventRead(KIND, a.siteId, a.scanId);
-  const told = await sendWeeklyDigest({ ...a, asked: stand === "asked" });
+  const told = await sendWeeklyDigest(a);
   const unsent = told.sent || told.reason === "already-sent" ? null : told.reason;
-  // An asked mail keeps its row until it goes or can never go, since the ask is what lets an unpaid test site have it.
-  if (unsent !== null && unsent !== stand && (stand !== "asked" || FINAL.has(unsent))) await replaceOpsEvent(KIND, a.siteId, a.scanId, unsent);
+  if (unsent !== null && unsent !== stand) await replaceOpsEvent(KIND, a.siteId, a.scanId, unsent);
   return unsent;
 }
 
@@ -69,6 +68,6 @@ export async function unmailedWeeks(weekStart: string, rows: readonly { id: stri
   });
   if (unmailed.length === 0) return [];
   const stands = await standings(unmailed.map((row) => row.scanId));
-  const reasonOf = (stand: string | undefined) => (stand === undefined || ["owed", "asked", "not-measured"].includes(stand) ? "not-sent-yet" : stand);
+  const reasonOf = (stand: string | undefined) => (stand === undefined || ["owed", "not-measured"].includes(stand) ? "not-sent-yet" : stand);
   return unmailed.map((row) => ({ domain: row.domain, reason: reasonOf(stands.get(row.scanId)) })).sort((x, y) => x.domain.localeCompare(y.domain));
 }
