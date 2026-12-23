@@ -19,6 +19,7 @@ vi.mock("@/lib/mail/send", () => sendMock());
 
 const { advanceOneTouch, advanceSequences } = await import("../../../src/lib/mail/leads/sequence");
 const { NURTURE_H, NURTURE_MAX_TOUCHES } = await import("../../../src/lib/config/constants");
+const { setStripe } = await import("@/lib/account/stripe/client");
 
 let state: MemoryState;
 
@@ -45,13 +46,15 @@ function running(over: Record<string, unknown> = {}): void {
 }
 
 beforeEach(() => {
+  // No checkout was opened: a Stripe this suite cannot reach would fail the run.
+  setStripe({ checkout: { sessions: { list: async () => ({ data: [], has_more: false }) } } } as never);
   state = notedState();
   setLeadStore(memoryStore(state));
   sendCalls.length = 0;
   sendOutcome.next = { sent: true, id: "vendor-1" };
 });
 
-afterEach(() => setLeadStore(null));
+afterEach(() => (setLeadStore(null), setStripe(null)));
 
 describe("the touch is composed through the real shell and handed to the send seam", () => {
   it("touch 0 sends the first nurture mail to the lead's own address", async () => {

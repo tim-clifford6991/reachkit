@@ -29,6 +29,7 @@ stubEnv(false);
 vi.mock("@/lib/mail/send", () => sendMock());
 
 const { jobs } = await import("@/jobs");
+const { setStripe } = await import("@/lib/account/stripe/client");
 type JobDefinition = (typeof jobs)[number];
 const { lastSellingAt } = await import("@/lib/mail/leads/deadline");
 const { LAST_HOURS_MS, NURTURE_H, NURTURE_MAX_TOUCHES } = await import("@/lib/config/constants");
@@ -82,6 +83,8 @@ function lead(): Record<string, unknown> {
 }
 
 beforeEach(() => {
+  // No checkout was opened: a Stripe this suite cannot reach would fail the run.
+  setStripe({ checkout: { sessions: { list: async () => ({ data: [], has_more: false }) } } } as never);
   state = notedState();
   setLeadStore(memoryStore(state));
   sendCalls.length = 0;
@@ -92,6 +95,7 @@ beforeEach(() => {
 
 afterEach(() => {
   setLeadStore(null);
+  setStripe(null);
   vi.restoreAllMocks();
 });
 
@@ -223,10 +227,7 @@ describe("a re-run sends nothing — the property that made the clock the safer 
   });
 
   it("an unpaid checkout is answered once, on the first tick an hour after it, and the next note keeps its time", async () => {
-    const [{ memoryAccountStore, newMemoryAccounts }, { setStripe }] = await Promise.all([
-      import("../account/memory-store"),
-      import("@/lib/account/stripe/client"),
-    ]);
+    const { memoryAccountStore, newMemoryAccounts } = await import("../account/memory-store");
     setAccountStore(memoryAccountStore(newMemoryAccounts()));
     const opened = { id: "cs-1", status: "open", created: at(22.5).getTime() / 1000, metadata: { scanId: "scan-1" } };
     setStripe({ checkout: { sessions: { list: async () => ({ data: [opened], has_more: false }) } } } as never);
