@@ -7,7 +7,7 @@
 import type { SiteCondition } from "../types";
 
 /** Declared in `types.ts`, as the page record and the published mail both name it. */
-export type { SiteCondition, SiteConditionKind } from "../types";
+export type { SiteCondition } from "../types";
 
 /** What the site said about its sitemap, as this page's check found it.
  *

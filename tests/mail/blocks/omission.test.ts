@@ -1,6 +1,6 @@
 // BUILD §12 — "a missing number omits its section, never prints 0".
 import { describe, expect, it } from "vitest";
-import { renderBlocksHtml } from "../../../src/lib/mail/blocks/html";
+import { renderBlocksHtml } from "./html";
 import { renderBlocksText } from "../../../src/lib/mail/blocks/text";
 import { omittedIndexes } from "../../../src/lib/mail/blocks/omit";
 import { formatStat } from "../../../src/lib/mail/blocks/format";

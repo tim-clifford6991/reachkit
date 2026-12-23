@@ -9,7 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock } from "../send-mock";
-import { setBillingStore, setOfferStore } from "../../stores";
+import { setBillingStore, setOfferStore, setStripe } from "../../stores";
 import { fakeDb } from "../../publish/harness";
 
 applyEnvFixture();
@@ -22,8 +22,6 @@ const { hostingEndNoticesDue, onSubscriptionEvent, openSubscription, hasActiveAc
   await import("@/lib/account/billing");
 const { STRIPE_EVENTS } = await import("@/lib/account/provisioning/events");
 const { POST } = await import("@/app/api/stripe/webhook/route");
-const { registerSubscriptionHandler } = await import("@/lib/account/provisioning/webhook");
-const { setStripe } = await import("@/lib/account/stripe/client");
 const { memoryBillingStore, newMemoryBilling, account, site, storedUser } = await import("./memory-store");
 const { newStripeDouble, stripeDouble, stripeErrors, subscriptionDouble } = await import("../stripe-double");
 const { placesTaken } = await import("@/lib/account/offer/places");
@@ -41,7 +39,6 @@ beforeEach(() => {
   vendor = newStripeDouble();
   setBillingStore(memoryBillingStore(state));
   setStripe(stripeDouble(vendor));
-  registerSubscriptionHandler(null);
   sendCalls.length = 0;
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
   vi.spyOn(console, "log").mockImplementation(() => undefined);

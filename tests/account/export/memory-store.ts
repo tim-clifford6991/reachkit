@@ -5,11 +5,7 @@
 // declares — including the one that matters most here: `unreadable`, which
 // is a different fact from "this site has no pages" and must never collapse
 // into it.
-import type {
-  ExportPageRow,
-  ExportPublicationRow,
-  ExportStore,
-} from "@/lib/account/export";
+import type { ExportPageRow, ExportPublicationRow, ExportStore } from "@/lib/account/export/store";
 
 export interface MemoryExport {
   pages: ExportPageRow[];

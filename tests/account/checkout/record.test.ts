@@ -3,12 +3,11 @@
 // The facts read back from a completed session, and nothing written by the read.
 import { beforeEach, describe, expect, it } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
-import { setAccountStore } from "../../stores";
+import { setAccountStore, setStripe } from "../../stores";
 
 applyEnvFixture();
 
 const { recordCheckoutFacts } = await import("@/lib/account/checkout/record");
-const { setStripe } = await import("@/lib/account/stripe/client");
 const { memoryAccountStore, newMemoryAccounts } = await import("../memory-store");
 const { newStripeDouble, stripeDouble } = await import("../stripe-double");
 

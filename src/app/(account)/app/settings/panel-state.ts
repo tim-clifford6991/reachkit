@@ -21,7 +21,7 @@
 
 /** The native `name` on each field. Internal (rule 1.1), not sentences:
  *  they are wire names a browser puts in `FormData`. Each is the
- *  `SETTABLE` key it writes, so a reader of a form can see which of the
+ *  setting it writes, so a reader of a form can see which of the
  *  closed offer it reaches. */
 export const VETO_HOURS_FIELD = "veto_hours";
 export const PUBLISH_TIME_FIELD = "publish_time";

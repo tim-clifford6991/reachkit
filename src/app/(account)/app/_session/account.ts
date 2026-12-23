@@ -52,12 +52,9 @@ export type AppAccountResult =
  *  a Server Function that changes something. */
 export type SessionCheck = "page" | "write";
 
-/** The seam. Answers who is asking, from Supabase's session and one site
- *  read. Replaceable in tests through `setAppAccountReader`, which is the
- *  only door: no surface reads the cookie itself. */
-export type AppAccountReader = (check: SessionCheck) => Promise<AppAccountResult>;
-
-const fromSession: AppAccountReader = async (check) => {
+/** Answers who is asking, from Supabase's session and one site read. No
+ *  surface reads the cookie itself. */
+async function fromSession(check: SessionCheck): Promise<AppAccountResult> {
   // Imported at the call and not at the top. `currentSession` reaches
   // `@/lib/db` through the identity store, which parses every environment
   // binding the moment it is evaluated — a static import here would put a
@@ -108,7 +105,7 @@ const fromSession: AppAccountReader = async (check) => {
       timeZone: row.timezone,
     },
   };
-};
+}
 
 /** The nil UUID: no `users` row holds it, so every email, billing,
  *  notification and owner read keyed on the demo's user finds nothing. */
@@ -134,25 +131,16 @@ export async function demoAccount(): Promise<AppAccountResult> {
 
 export { enterDemo, inDemo } from "./demo";
 
-let reader: AppAccountReader = fromSession;
-
-/** The one door in, for suites. `null` restores the real reader, which is
- *  what stops a suite that registered an account from leaking one into the
- *  next. */
-export function setAppAccountReader(next: AppAccountReader | null): void {
-  reader = next ?? fromSession;
-}
-
 /** Who is asking, or why not. Request-cached, so every surface on one
  *  render resolves the same account without asking twice. */
 export const appAccount = cache(async function appAccount(): Promise<AppAccountResult> {
-  return inDemo() ? demoAccount() : reader("page");
+  return inDemo() ? demoAccount() : fromSession("page");
 });
 
 /** Who is asking a Server Function that writes, with Supabase checking the
  *  user afresh. Never cached: the write is the request's one ask. */
 export async function appAccountForWrite(): Promise<AppAccountResult> {
-  return reader("write");
+  return fromSession("write");
 }
 
 /**

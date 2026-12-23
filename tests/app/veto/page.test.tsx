@@ -22,7 +22,7 @@ import type React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { codeOf } from "../../mail/leads/source";
-import type { PreviewResult, RedeemResult, VetoPreview } from "../../../src/lib/publish/publishable";
+import type { PreviewResult, RedeemResult, VetoPreview } from "../../../src/lib/publish/publishable/veto";
 import type { PlannedPreview } from "../../../src/lib/opportunities/stop";
 
 applyEnvFixture();

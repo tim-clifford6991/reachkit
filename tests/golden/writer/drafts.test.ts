@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ContentType } from "@/lib/opportunities/content-type";
 import { packStatements, type ContextPack } from "@/lib/generate/pipeline/pack";
-import { fixNotes, repairable, repairMechanical } from "@/lib/generate/pipeline/repair";
+import { fixNotes, repairRecorded, repairable } from "@/lib/generate/pipeline/repair";
 import { stops } from "@/lib/generate/record";
 import { runHardRules, type BatteryOutcome } from "@/lib/generate/rules";
 import { sourcesNeed } from "@/lib/generate/templates";
@@ -76,7 +76,7 @@ async function stage4(domain: string): Promise<string> {
 
   const written = await battery(markdown);
   const tried = repairable(written.failed);
-  const repaired = tried.length === 0 ? markdown : repairMechanical(markdown, tried, { brief, sources: pack.facts.map((fact) => ({ url: fact.url, text: fact.passage })), rivals: site.rivals, prose, doNotClaim: site.doNotClaim, ...(written.fit.state === "failed" ? { fit: written.fit.sentences } : {}) });
+  const repaired = tried.length === 0 ? markdown : repairRecorded(markdown, tried, { brief, sources: pack.facts.map((fact) => ({ url: fact.url, text: fact.passage })), rivals: site.rivals, prose, doNotClaim: site.doNotClaim, ...(written.fit.state === "failed" ? { fit: written.fit.sentences } : {}) }).markdown;
   const after = repaired === markdown ? null : await battery(repaired);
   const last = after ?? written;
   const notes = last.passed ? [] : fixNotes(repaired, last.failed, brief, site, title);

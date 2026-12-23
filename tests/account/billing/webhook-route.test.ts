@@ -1,25 +1,18 @@
 // tests/account/billing/webhook-route.test.ts — BUILD §13
 //
-// The join: a verified `subscription` event arriving at the webhook with
-// **no handler registered** reaches `onSubscriptionEvent` and moves the
-// gate.
+// The join: a verified `subscription` event arriving at the webhook
+// reaches `onSubscriptionEvent` and moves the gate.
 //
-// `tests/account/provisioning/webhook.test.ts` registers a double and
-// asserts the routing; this suite asserts the wiring underneath it — that
-// the default the webhook falls back to is this module and not a no-op. The
-// two together are why a subscription event is not silently dropped in
-// production, where nobody calls `registerSubscriptionHandler`.
+// `tests/account/provisioning/webhook.test.ts` mocks the two handlers and
+// asserts the routing; this suite asserts the wiring underneath it.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
-import { setBillingStore } from "../../stores";
+import { setBillingStore, setStripe } from "../../stores";
 
 applyEnvFixture();
 
-const { handleStripeWebhook, registerSubscriptionHandler } = await import(
-  "@/lib/account/provisioning/webhook"
-);
+const { handleStripeWebhook } = await import("@/lib/account/provisioning/webhook");
 const { hasActiveAccess } = await import("@/lib/account/billing");
-const { setStripe } = await import("@/lib/account/stripe/client");
 const { memoryBillingStore, newMemoryBilling, account, site, storedUser } = await import("./memory-store");
 const { newStripeDouble, stripeDouble, subscriptionDouble } = await import("../stripe-double");
 
@@ -37,7 +30,6 @@ beforeEach(() => {
   setBillingStore(memoryBillingStore(state));
   setStripe(stripeDouble(vendor));
   // The production state: nothing registered.
-  registerSubscriptionHandler(null);
   vi.spyOn(console, "log").mockImplementation(() => undefined);
 });
 
@@ -45,7 +37,6 @@ afterEach(() => {
   vi.useRealTimers();
   setBillingStore(null);
   setStripe(null);
-  registerSubscriptionHandler(null);
   vi.restoreAllMocks();
 });
 

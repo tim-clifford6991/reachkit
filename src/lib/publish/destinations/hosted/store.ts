@@ -9,7 +9,7 @@ import { readFaq, type FaqEntry } from "../../render/faq";
 import { publishDb } from "../../db";
 import { hostedHostIn, readLiveDestinations } from "../store";
 import { liveUrlOnHost } from "./address";
-import { addressOf, REPLACED, slugOf as addressSlug, type AddressRow, type HostedAddress } from "./moved";
+import { addressOf, REPLACED, slugOf as addressSlug, type AddressRow } from "./moved";
 import { ADDRESS_COLUMNS, toAddressRow, type AddressJoin } from "./answer";
 import type { HostedOwnPages } from "./own-page";
 import { storedSiteName } from "@/lib/site-profile/site-name";
@@ -377,17 +377,6 @@ export async function livePageBySlug(
     carded: CARDED.flatMap((key) => readSectionHeading(draft.meta, key) ?? []),
   };
   return { page, others: pages.filter((other) => other !== listing) };
-}
-
-export type { HostedAddress, HostedAddressState } from "./moved";
-
-const NO_ADDRESS: HostedAddress = Object.freeze({ state: "none", publicationId: null });
-
-/** Live, moved, retired or none at this slug, by `addressOf`: the 301's and the 410's facts in one narrow read. A live
- *  address names its publication. A failed read is `none`, never a takedown. */
-export async function hostedAddress(siteId: string, slug: string): Promise<HostedAddress> {
-  const rows = await addressRows(siteId);
-  return rows === null ? NO_ADDRESS : addressOf(rows, slug);
 }
 
 /** Every hosted publication of a site, as `addressOf` reads them;

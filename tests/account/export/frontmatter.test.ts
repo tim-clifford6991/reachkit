@@ -5,7 +5,7 @@
 // apply, and a body that is the stored `body_md` and nothing else.
 import { describe, expect, it } from "vitest";
 import { frontmatter } from "@/lib/account/export/frontmatter";
-import type { ExportManifestPage } from "@/lib/account/export";
+import type { ExportManifestPage } from "@/lib/account/export/manifest";
 
 function entry(a: Partial<ExportManifestPage> = {}): ExportManifestPage {
   return {

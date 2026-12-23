@@ -22,8 +22,3 @@ export async function renderMailHtml(document: ReactNode): Promise<string> {
   const html = await render(document);
   return `${DOCTYPE}${stripStreamMarkers(html.replace(ANY_DOCTYPE, ""))}`;
 }
-
-/** The same renderer without a doctype, for `blocks/html.ts`'s fragment of block rows. */
-export async function renderBlocksHtmlFragment(nodes: ReactNode): Promise<string> {
-  return stripStreamMarkers((await render(nodes)).replace(ANY_DOCTYPE, ""));
-}

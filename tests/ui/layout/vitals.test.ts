@@ -38,11 +38,37 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { WEB_VITALS_BUDGET } from "@/lib/config/constants";
-import { BAND_MIN } from "@/ui/layout/bands";
+import { BAND_MIN } from "./bands";
 import { getAccountCookie, getBaseURL, withPage } from "./browser";
 import { SEGMENT_FIXTURES } from "./routes";
 import { kb, measureVitals, type RawVitals } from "./vitals";
+
+/**
+ * The three ceilings the two surfaces a stranger meets are held to: the
+ * landing page (`/`) and the free report (`/scan/{domain}`). Two are the
+ * published "good" Core Web Vitals thresholds; the script weight is chosen.
+ * Pinned here because a budget nobody can find is a budget nobody raises on
+ * purpose.
+ *
+ * The unit is in each name, because a budget read in the wrong unit never fires:
+ *   - `LCP_MS` — Largest Contentful Paint, milliseconds from navigation.
+ *   - `CLS` — Cumulative Layout Shift, the unitless session-window score.
+ *   - `LANDING_SCRIPT_KB` — the script bytes `/` transfers over the wire, in
+ *     kilobytes of 1000. Only `/` carries it: it is the one surface a stranger
+ *     loads cold, and the report's own weight is its data.
+ *   - `APP_SCRIPT_KB`, `DRAFT_SCRIPT_KB` — the same weight for `/app` and a
+ *     draft's read view, signed in: the measured weight plus a tenth.
+ *   - `MAIN_CSS_KB` — the largest render-blocking stylesheet on `/` and
+ *     `/app`, uncompressed, in kilobytes of 1000.
+ */
+const WEB_VITALS_BUDGET = Object.freeze({
+  LCP_MS: 2500,
+  CLS: 0.1,
+  LANDING_SCRIPT_KB: 200,
+  APP_SCRIPT_KB: 663,
+  DRAFT_SCRIPT_KB: 608,
+  MAIN_CSS_KB: 250,
+} as const);
 
 /** How long each page is watched after `load`, for a late LCP candidate or
  *  a shift hydration causes. Long enough that a real regression lands

@@ -237,13 +237,8 @@ export function repairable(failed: readonly RuleFailure[]): HardRule[] {
   return MECHANICAL_RULES.filter((rule) => rules.has(rule));
 }
 
-/** The page with each named rule repaired in code. Returns the input
- *  unchanged where no repair applied; the caller re-runs the battery. */
-export function repairMechanical(markdown: string, rules: readonly HardRule[], inputs: RepairInputs): string {
-  return repairRecorded(markdown, rules, inputs).markdown;
-}
-
-/** `repairMechanical`, with the sentences each rule's repair dropped where it records them. */
+/** The page with each named rule repaired in code, with the sentences each repair dropped where it records them. Returns the
+ *  input unchanged where no repair applied; the caller re-runs the battery. */
 export function repairRecorded(markdown: string, rules: readonly HardRule[], inputs: RepairInputs): { markdown: string; dropped: Partial<Record<HardRule, string[]>> } {
   const dropped: Partial<Record<HardRule, string[]>> = {};
   const language = inputs.prose?.language, leaned = (text: string) => (language === undefined ? [] : leaningSections(text, language));

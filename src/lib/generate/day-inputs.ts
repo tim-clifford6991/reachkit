@@ -19,8 +19,6 @@ function lastingOnly<T>(value: T, lasts: (text: string) => boolean): T {
   return typeof value === "object" && value !== null ? (Object.fromEntries(Object.entries(value).map(([key, held]) => [key, lastingOnly(held, lasts)])) as T) : value;
 }
 
-export type DayInputs = Awaited<ReturnType<typeof dayInputs>>;
-
 export async function dayInputs(a: { siteId: string; site: SiteFacts; report: StoredReport; opportunity: Opportunity }) {
   const store = generateStore();
   const { site, report, opportunity } = a;

@@ -83,9 +83,3 @@ export function memoiseRobots(origin: string, read: () => Promise<RobotsRead>): 
   memo.set(origin, started);
   return started;
 }
-
-/** How many origins this scope has read, or `null` outside one. Exported
- *  for the suite that counts them; production reads nothing here. */
-export function robotsMemoSize(): number | null {
-  return scope.getStore()?.size ?? null;
-}

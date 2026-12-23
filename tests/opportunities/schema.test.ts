@@ -21,7 +21,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { topicOf } from "../db/topics";
-import { FAMILY_OF, OPPORTUNITY_TYPES, UNREADY_REASONS } from "../../src/lib/opportunities/types";
+import { FAMILY_OF, OPPORTUNITY_TYPES, type UnreadyReason } from "../../src/lib/opportunities/types";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
 const MIGRATIONS = path.join(REPO_ROOT, "supabase/migrations");
@@ -381,7 +381,7 @@ describe("SPEC §6: a row carries its cluster, what it absorbed, and whether it 
   });
 
   it("the reason set is closed to §6's clauses", () => {
-    for (const reason of UNREADY_REASONS) {
+    for (const reason of ["not_assessed", "resting", "destination_cannot_address", "low_fit"] satisfies UnreadyReason[]) {
       expect(insertReadiness(", unready_reason", `, '${reason}'`), reason).toBe(false);
     }
     expect(insertReadiness(", unready_reason", ", 'we_felt_like_it'")).toBe(true);

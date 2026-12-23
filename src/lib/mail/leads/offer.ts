@@ -43,9 +43,3 @@ export async function readFirstPageOffer(scanId: string): Promise<OfferRead> {
     },
   };
 }
-
-/** The card's entry point: an unreadable offer shows no card, as there is nothing honest to put in one. */
-export async function firstPageOffer(scanId: string): Promise<FirstPageOffer> {
-  const result = await readFirstPageOffer(scanId);
-  return result.read ? result.offer : { offered: false };
-}

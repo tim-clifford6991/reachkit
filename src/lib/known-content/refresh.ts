@@ -11,7 +11,7 @@
 // as its own line and the pass goes on with the reading it already had.
 import { KNOWN_CONTENT } from "@/lib/config/constants";
 import type { InventoryRow } from "@/lib/site-profile/types";
-import { readKnownContent, readOurPages, writeKnownSource } from "./store";
+import { readOurPages, writeKnownSource } from "./store";
 import type { KnownPage, KnownSource } from "./types";
 
 /** What one refresh did, per source, for the log and for the caller that
@@ -78,8 +78,3 @@ export async function refreshKnownContent(a: { siteId: string; inventory: readon
   });
   return { reachkit, site };
 }
-
-/** What the site knows, after the refresh — the read every other caller
- *  makes. Re-exported here so a caller that refreshes and then reads does
- *  not import two modules to do it. */
-export { readKnownContent };

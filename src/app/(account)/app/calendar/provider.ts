@@ -39,30 +39,13 @@ import { readPublishedFor } from "../_overview/content-provider";
 import type { PublishedRead } from "@/lib/measure/published";
 import { spare } from "../_session/demo";
 
-/** Answers which site a request's calendar belongs to. */
-export type CalendarSiteReader = () => Promise<CalendarSite>;
-
-/** The signed-in account's site. A request with no session does not reach here: it is refused
- *  at `requireAppAccount()`, which redirects to `/signin`. */
-const fromSession: CalendarSiteReader = async () => {
-  const account = await requireAppAccount();
-  return { siteId: account.siteId, timeZone: await storedZoneOf(account), createdAt: account.createdAt };
-};
-
-let siteReader: CalendarSiteReader = fromSession;
-
-/** The one door in, for suites. `null` restores the session-backed reader,
- *  which is what makes a suite that registers a real site unable to leak
- *  one into the next. */
-export function setCalendarSiteReader(next: CalendarSiteReader | null): void {
-  siteReader = next ?? fromSession;
-}
-
-/** The site this request's calendar belongs to. Request-cached, so the month read and the supply read
+/** The signed-in account's site, which this request's calendar belongs to; a request with no session is refused at
+ *  `requireAppAccount()`. Request-cached, so the month read and the supply read
  *  resolve the same account without asking twice. */
 export const currentCalendarSite = cache(
   async function currentCalendarSite(): Promise<CalendarSite> {
-    return siteReader();
+    const account = await requireAppAccount();
+    return { siteId: account.siteId, timeZone: await storedZoneOf(account), createdAt: account.createdAt };
   }
 );
 

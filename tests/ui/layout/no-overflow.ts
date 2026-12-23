@@ -34,7 +34,7 @@ import {
   TRUNCATION_ALLOWLIST,
   type Offender,
 } from "./checks";
-import { BAND_MIN } from "@/ui/layout/bands";
+import { BAND_MIN } from "./bands";
 import { enumerateRoutes, PUBLISHED_HOST_FIXTURES, type EnumeratedRoute } from "./routes";
 
 /**

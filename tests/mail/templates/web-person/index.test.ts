@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { applyEnvFixture } from "../../env-fixture";
 applyEnvFixture();
-const { composeMail } = await import("../../../../src/lib/mail/send");
+const { composeMail } = await import("../../../../src/lib/mail/shell/compose");
 const { buildWebPersonMail } = await import("../../../../src/lib/mail/templates/web-person");
 const { guideView } = await import("../../../../src/lib/publish/destinations/hosted/dns-guide");
 const { COPY, copy } = await import("../../../../src/lib/presentation/copy");

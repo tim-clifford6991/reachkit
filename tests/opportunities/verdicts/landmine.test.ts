@@ -17,7 +17,6 @@ import type {
   NotJudgeableCause,
   VerifyNote,
 } from "../../../src/lib/opportunities/verdicts/types";
-import { NOT_JUDGEABLE_CAUSES } from "../../../src/lib/opportunities/verdicts/types";
 import { AT } from "../fixtures";
 
 describe("could_not_confirm is a VerifyNote and never a NotJudgeableCause", () => {
@@ -29,7 +28,6 @@ describe("could_not_confirm is a VerifyNote and never a NotJudgeableCause", () =
     // and nothing restores it; the other leaves it fully judged.
     const merged: NotJudgeableCause = "could_not_confirm";
     expect(merged).toBe("could_not_confirm");
-    expect([...NOT_JUDGEABLE_CAUSES]).not.toContain("could_not_confirm");
   });
 
   it("(b) VerifyNote and NotJudgeableCause share no member, in either direction", () => {

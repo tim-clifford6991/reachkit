@@ -11,7 +11,6 @@ import { describe, expect, it } from "vitest";
 import {
   GUARDS,
   STATES,
-  TERMINAL,
   TRANSITIONS,
   edgeKey,
   isTransition,
@@ -100,23 +99,9 @@ describe("TRANSITIONS is exactly the seventeen", () => {
 });
 
 describe("skipped is the only state from which no change is possible", () => {
-  it("TERMINAL is exactly the set of states that are the source of no edge — derived, not a second list", () => {
+  it("skipped is the only state that is the source of no edge", () => {
     const sources = new Set(TRANSITIONS.map(([from]) => from));
-    const stranded = STATES.filter((state) => !sources.has(state));
-    expect([...stranded].sort()).toEqual([...TERMINAL].sort());
-  });
-
-  it("the terminal state is the source of no edge, so a page the customer stopped never goes to a destination", () => {
-    for (const state of TERMINAL) {
-      expect(TRANSITIONS.some(([from]) => from === state)).toBe(false);
-    }
-  });
-
-  it("every non-terminal state has at least one exit, so no page is left in a state it has no way out of", () => {
-    for (const state of STATES) {
-      if (TERMINAL.includes(state)) continue;
-      expect(TRANSITIONS.some(([from]) => from === state), state).toBe(true);
-    }
+    expect(STATES.filter((state) => !sources.has(state))).toEqual(["skipped"]);
   });
 
   it("needs_attention has a way out whichever route brought a page to it", () => {

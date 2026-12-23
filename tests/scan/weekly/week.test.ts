@@ -11,13 +11,8 @@
 import { describe, expect, it } from "vitest";
 // The module's public entry reaches `@/lib/db`, which reads `env` at import.
 import "../run/harness";
-import {
-  isWeeklyDue,
-  localClock,
-  nextDueAfter,
-  weekKey,
-  weekStartFor,
-} from "@/lib/scan/weekly";
+import { weekKey, weekStartFor } from "@/lib/scan/weekly";
+import { isWeeklyDue, localClock, nextDueAfter } from "@/lib/scan/weekly/week";
 import { WEEK_START, WEEKLY_DUE_HOUR_LOCAL } from "@/lib/config/constants";
 
 // 2026-09-07 is a Monday.

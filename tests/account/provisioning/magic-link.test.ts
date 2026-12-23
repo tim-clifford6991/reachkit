@@ -15,7 +15,7 @@ import path from "node:path";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import type { NetworkKey } from "@/lib/scan/admission";
 import { sendCalls, sendMock, sendOutcome } from "../send-mock";
-import { setAccountStore } from "../../stores";
+import { setAccountStore, setStripe } from "../../stores";
 
 applyEnvFixture();
 
@@ -25,7 +25,6 @@ vi.mock("resend", () => ({ Resend: class { suppressions = { get: async (a: strin
 
 const { requestMagicLink } = await import("@/lib/account/provisioning/magic-link");
 const { issuingLinks, resetLinks } = await import("../identity/issuing");
-const { setStripe } = await import("@/lib/account/stripe/client");
 const { memoryAccountStore, newMemoryAccounts } = await import("../memory-store");
 const { newStripeDouble, stripeDouble } = await import("../stripe-double");
 

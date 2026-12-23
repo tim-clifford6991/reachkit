@@ -10,10 +10,8 @@
 //
 // **Nothing here is mocked above the send seam.** The job, `engine.ts`,
 // `advanceSequences`, `advanceLead` and the store are all the real ones, so
-// a wiring that reached the sweep with the wrong clock — or reached
-// `advanceOneTouch` instead, whose due-ness is the event's rather than the
-// row's — fails here rather than passing against a double that agrees with
-// it.
+// a wiring that reached the sweep with the wrong clock fails here rather
+// than passing against a double that agrees with it.
 //
 // The offsets are read from `NURTURE_H` and never written down: a test that
 // hard-coded 24/72/168 would keep passing on the day the pin changed and the
@@ -22,14 +20,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubEnv } from "./env-fixture";
 import { blankLead, memoryStore, notedState, type MemoryState } from "../mail/leads/memory-store";
 import { sendCalls, sendMock, sendOutcome } from "../mail/leads/send-mock";
-import { setAccountStore, setLeadStore, setOfferStore } from "../stores";
+import { setAccountStore, setLeadStore, setOfferStore, setStripe } from "../stores";
 
 stubEnv(false);
 
 vi.mock("@/lib/mail/send", () => sendMock());
 
 const { jobs } = await import("@/jobs");
-const { setStripe } = await import("@/lib/account/stripe/client");
 type JobDefinition = (typeof jobs)[number];
 const { lastSellingAt } = await import("@/lib/mail/leads/deadline");
 const { LAST_HOURS_MS, NURTURE_H, NURTURE_MAX_TOUCHES } = await import("@/lib/config/constants");

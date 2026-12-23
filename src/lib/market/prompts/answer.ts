@@ -69,17 +69,6 @@ export function citedPagesOf(citedUrls: readonly string[], ownDomain: string): s
   return [...pages];
 }
 
-/** ChatGPT read the page while answering but did not link it; `null` where the answer kept no reads, so unknown is never "not found". */
-export function foundNotLinked(
-  answer: { readonly citedUrls?: readonly string[]; readonly retrievedUrls?: readonly string[] },
-  pageUrl: string
-): boolean | null {
-  if (answer.retrievedUrls === undefined || answer.citedUrls === undefined) return null;
-  const page = pageOf(pageUrl);
-  const holds = (urls: readonly string[]) => page !== null && urls.some((url) => pageOf(url) === page);
-  return holds(answer.retrievedUrls) && !holds(answer.citedUrls);
-}
-
 /** The market's rivals an answer named or cited, by domain: the one reading a tracked prompt's and a page question's answers share. */
 export function rivalsNamed(a: { text: string; citedDomains: readonly string[]; ownDomain: string; rivals: readonly { name: string; domain: string }[] }): string[] {
   const own = hostOf(a.ownDomain);

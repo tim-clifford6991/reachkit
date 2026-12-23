@@ -62,7 +62,7 @@ import {
   type MemoryState as OpportunityState,
 } from "../opportunities/memory-store";
 import type { FetchOutcome } from "../../src/lib/egress/types";
-import { setBillingStore, setOpportunityStore } from "../stores";
+import { setBillingStore, setIdentityAuth, setOpportunityStore } from "../stores";
 
 // ── Postgres ────────────────────────────────────────────────────────────
 
@@ -380,7 +380,6 @@ function answerQuery(query: DbQuery): unknown[] | null {
 // ── The modules, after the fixtures above are in place ──────────────────
 
 const { CAPS, PRICE_BOOK, TIMING, VETO, WEEK_PLAN } = await import("../../src/lib/config/constants");
-const { setCalendarSiteReader } = await import("../../src/app/(account)/app/calendar/provider");
 const { readCalendarFacts } = await import("../../src/app/(account)/app/calendar/store");
 const { assembleMonth } = await import("../../src/app/(account)/app/calendar/month");
 const { monthOf, dayKeyOf } = await import("../../src/app/(account)/app/calendar/dates");
@@ -388,7 +387,6 @@ const { CalendarView } = await import("../../src/app/(account)/app/calendar/Cale
 const { supabaseBillingStore } = await import("../../src/lib/account/billing");
 const { payingStore } = await import("../account/billing/memory-store");
 const { POST: setupRoute } = await import("../../src/app/api/setup/route");
-const { setIdentityAuth } = await import("../../src/lib/account/identity/auth");
 const { addAuthUser, fakeIdentityAuth, newFakeAuth, signedInCookie } = await import(
   "../account/identity/fake-auth"
 );
@@ -398,9 +396,6 @@ const { activeSites } = await import("../../src/jobs/engine");
 const { passProgressFor } = await import("../../src/lib/scan/deep/progress");
 const { lastPass } = await import("../../src/lib/scan/deep/pass-end");
 const { isReleased, deadlineFrom } = await import("../../src/lib/scan/deep/release");
-const { destinationFor, APP_PATH } = await import(
-  "../../src/app/(account)/setup/waiting/release"
-);
 const { committedWeek, opportunityById, planFirstWeek, supplyDepth } = await import("../../src/lib/opportunities");
 const [{ SetupForm }, { setupWords }] = await Promise.all([import("../../src/app/(account)/setup/SetupForm"), import("../../src/app/(account)/setup/words")]);
 const { assembleSetup } = await import("../../src/app/(account)/setup/_setup/facts");
@@ -481,7 +476,6 @@ afterEach(() => {
   vi.stubGlobal("setTimeout", realSetTimeout);
   vi.unstubAllGlobals();
   setOpportunityStore(null);
-  setCalendarSiteReader(null);
   setBillingStore(null);
 });
 
@@ -533,7 +527,6 @@ function ledger(): { source: string; costCents: number }[] {
 
 /** The month the calendar opens on, and the facts behind it. */
 async function readTheCalendar(now = new Date("2026-09-06T12:00:00.000Z")) {
-  setCalendarSiteReader(async () => ({ siteId: SITE_ID, timeZone: TIME_ZONE }));
   const month = monthOf(dayKeyOf(now, TIME_ZONE));
   const facts = await readCalendarFacts({ site: { siteId: SITE_ID, timeZone: TIME_ZONE }, month, now });
   return { month, facts, model: assembleMonth(facts, month) };
@@ -870,7 +863,6 @@ describe("three decisions → deep pass → the first page already on the calend
       const after = await passProgressFor(SITE_ID);
       expect(after).toEqual({ running: false, degraded: false });
       expect(await lastPass(SITE_ID)).toEqual({ kind: "ended", end: { outcome: "done", reason: "complete", at: scanRows[0]!.finished_at } });
-      expect(destinationFor(after)).toBe(APP_PATH);
 
       // The deadline cannot un-say it: a read long after the window finds
       // the reason the first writer left.

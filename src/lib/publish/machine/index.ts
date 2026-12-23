@@ -15,27 +15,16 @@ import {
   type MachineDraft,
 } from "./guards";
 import {
-  GUARDS,
   STATES,
-  TERMINAL,
-  TRANSITIONS,
-  edgeKey,
   guardsOf,
   isTransition,
   type GuardId,
   type Refusal,
 } from "./table";
 
-export { STATES, TRANSITIONS, TERMINAL, GUARDS, edgeKey, isTransition };
+export { STATES, isTransition };
 export type { GuardId, Refusal };
-export {
-  DEFAULT_GUARD_DEPS,
-  GUARD_FNS,
-  type GuardDeps,
-  type GuardContext,
-  type MachineDraft,
-  type PublishableRule,
-} from "./guards";
+export { type GuardDeps, type MachineDraft } from "./guards";
 
 export type TransitionResult =
   | { ok: true; state: State }

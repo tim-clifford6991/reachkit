@@ -32,7 +32,7 @@ import { BUSINESS_KIND_NAMES, isBusinessKind } from "@/lib/market/kinds";
 import { profileTown } from "@/lib/market/rivals/reach";
 import { REACHES, type Offering, type Profile, type Reach } from "./profile-types";
 
-export { REACHES, type Offering, type Profile, type Reach };
+export { REACHES, type Profile };
 
 /**
  * A list of short strings bounded by its `PROFILE_LIST_BOUNDS` row.

@@ -10,7 +10,7 @@ import { DE } from "./de";
 import { EN } from "./en";
 import type { LanguagePack, PageKind, ShapeWords } from "./types";
 
-export type { LanguagePack, PageKind, PromptWording, ShapeWords } from "./types";
+export type { LanguagePack, PageKind } from "./types";
 
 const PACKS: Readonly<Record<Language, LanguagePack>> = Object.freeze({ en: EN, de: DE });
 

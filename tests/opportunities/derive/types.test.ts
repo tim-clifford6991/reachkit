@@ -4,7 +4,6 @@ import "../env";
 import { describe, expect, it } from "vitest";
 import { measured } from "../../../src/lib/measure/measured";
 import {
-  BARRIERS,
   FAMILY_OF,
   OPPORTUNITY_TYPES,
   type Acceptance,
@@ -114,14 +113,7 @@ describe("§7: evidence is one shape per family", () => {
     expect(evidence.contact).toBeUndefined();
   });
 
-  it("the five barriers are closed and the Fix arm names one of them", () => {
-    expect(BARRIERS).toEqual([
-      "robots_disallow",
-      "noindex",
-      "login_wall",
-      "js_only",
-      "blocked_ai_agent",
-    ]);
+  it("the Fix arm names one of the five barriers", () => {
     // @ts-expect-error — a sixth barrier is a change to what the product
     // measures, not a string a caller may pass.
     const sixth: Evidence = { family: "fix", barrier: "captcha", foundOnUrl: "https://x/" };

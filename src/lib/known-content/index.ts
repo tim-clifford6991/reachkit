@@ -13,9 +13,8 @@ import type { InventoryRow } from "@/lib/site-profile/types";
 import type { KnownPage } from "./types";
 import type { KnownRefresh } from "./refresh";
 
-export { type KnownMatch, type KnownPage, type KnownSource } from "./types";
+export { type KnownPage } from "./types";
 export { type KnownRefresh } from "./refresh";
-export { type LinkMap } from "./link-map";
 
 /** The site's whole index. */
 export async function knownContentFor(siteId: string): Promise<KnownPage[]> {

@@ -13,7 +13,7 @@
 // calendar grid and the public footer fold (L126, L323) — so it is named
 // here as the ruled breakpoint it is (`--breakpoint-md`, ruling 10a), not
 // derived from `BAND_MIN`.
-import { BAND_MIN } from "@/ui/layout/bands";
+import { BAND_MIN } from "./bands";
 
 /** `--breakpoint-md`, ruling 10a's second breakpoint (640 / 768 / 1024 /
  *  1280), swept by §0 16. */

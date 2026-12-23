@@ -7,14 +7,13 @@
 // (REQ-076 c3); after `endSubscriptionNow` it is **false** immediately.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
-import { setBillingStore } from "../../stores";
+import { setBillingStore, setStripe } from "../../stores";
 
 applyEnvFixture();
 
 const { endSubscriptionNow, hasActiveAccess } = await import(
   "@/lib/account/billing"
 );
-const { setStripe } = await import("@/lib/account/stripe/client");
 const { memoryBillingStore, newMemoryBilling, account, site, storedUser } = await import(
   "./memory-store"
 );

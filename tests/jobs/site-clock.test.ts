@@ -9,7 +9,8 @@
 import { describe, expect, it } from "vitest";
 import "../generate/env";
 import { CRONS } from "@/jobs/schedule";
-import { isDraftDue, localClock, nextPublishDate, tickHour, type DraftClock } from "@/jobs/site-clock";
+import { isDraftDue, nextPublishDate, tickHour, type DraftClock } from "@/jobs/site-clock";
+import { localClock } from "@/lib/scan/weekly/week";
 import { becomesPublishable } from "@/lib/publish/publishable/predicate";
 import type { DraftView } from "@/lib/publish/types";
 

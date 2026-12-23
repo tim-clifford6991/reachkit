@@ -2,13 +2,14 @@
 // attached to the site's locale, so what the founder reads follows the
 // country the site is measured in.
 import { afterEach, describe, expect, it } from "vitest";
-import { readStoredLocale, registerSiteLocaleStore } from "@/lib/locale/site";
+import { readStoredLocale } from "@/lib/locale/site";
 import { buyerPrompts } from "@/lib/market/questions/buyer-prompts";
+import { setSiteLocaleStore } from "../stores";
 
 const LONDON = { name: "London", location: "London,England,United Kingdom" };
 
 function rows(row: { country: string; language: string; place: Record<string, unknown> }): void {
-  registerSiteLocaleStore({
+  setSiteLocaleStore({
     async read() {
       return { country: row.country, language: row.language, market: { area: { place: row.place, by: "founder", located: true } } };
     },
@@ -16,7 +17,7 @@ function rows(row: { country: string; language: string; place: Record<string, un
   });
 }
 
-afterEach(() => registerSiteLocaleStore(null));
+afterEach(() => setSiteLocaleStore(null));
 
 describe("readStoredLocale attaches a town only in its own country", () => {
   it("drops a London looked up in the United Kingdom from a DE/de site", async () => {

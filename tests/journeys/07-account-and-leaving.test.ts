@@ -46,7 +46,7 @@
 // never existed. Both are asserted, on the same host, in the same test.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, installTransitionRpc, type FakeDb } from "../publish/harness";
-import { setBillingStore, setExportStore, setLifecycleStore } from "../stores";
+import { setBillingStore, setExportStore, setLifecycleStore, setStripe } from "../stores";
 
 const db: FakeDb = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
@@ -61,7 +61,6 @@ const { ERASURE_DAYS, HOSTED_GONE_STATUS } = await import(
   "../../src/lib/config/constants"
 );
 const billingApi = await import("../../src/lib/account/billing");
-const { setStripe } = await import("../../src/lib/account/stripe/client");
 const exportApi = await import("../../src/lib/account/export");
 const lifecycle = await import("../../src/lib/account/lifecycle");
 const { deleteAccount } = await import("../../src/lib/account/lifecycle/delete-account");

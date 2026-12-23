@@ -57,9 +57,6 @@ export const TRANSITIONS: readonly (readonly [State, State])[] = Object.freeze([
   Object.freeze(["unpublished", "published"] as const),
 ] as const);
 
-/** The one state no edge leaves, asserted against `TRANSITIONS`, never a second list. */
-export const TERMINAL: readonly State[] = Object.freeze(["skipped"] as const);
-
 /** Not one of the seventeen, or a named guard said no; never an exception, never the page moved elsewhere. */
 export type Refusal = "not_a_transition" | "guard";
 

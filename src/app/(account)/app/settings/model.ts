@@ -8,7 +8,7 @@
 // is `provider.ts`'s. Keeping the assembly pure is what lets every criterion be
 // decided by a test with no database at all.
 //
-// The model carries a value for each of the fourteen `SETTABLE` keys and
+// The model carries a value for each of the fourteen settings a customer may change and
 // nothing a control could bind to besides. It carries no measurement, no
 // derived number and no billing figure at all: REQ-097 keeps the next
 // invoice, the card and the invoice history off every ReachKit surface
@@ -54,12 +54,7 @@ import { notificationRows, type NotificationRow, type NotifyKind } from "./notif
  *  `health` is a **state** and never an error (ADR-086): under `expired`
  *  the queue holds — it is not a failure the screen
  *  apologises for. */
-export type {
-  DestinationHealth,
-  DestinationKind,
-  DestinationView,
-  HealthReason,
-} from "@/lib/publish/types";
+export type { DestinationHealth, DestinationView } from "@/lib/publish/types";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 
 /** A destination as this screen renders it: the registry's view, plus the

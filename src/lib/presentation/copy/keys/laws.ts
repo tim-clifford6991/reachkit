@@ -53,7 +53,6 @@ export const LAWS_COPY = Object.freeze({
   "stopped.work.needs-nothing": "Nothing is needed from you. We start again on our own.",
   "stopped.work.resumes-on": "We expect to start again on {date}.",
   "stopped.work.no-time-promised": "We can’t say yet when we’ll resume.",
-  "stopped.work.partial-pass": "This page was written from a check that didn’t finish.",
   "next-publish.stopped": "We stopped our own work, so no page is scheduled.",
   "next-publish.scheduled": "Next page goes live {at}",
   // The hosted address is not connected yet, so no page can go live (the

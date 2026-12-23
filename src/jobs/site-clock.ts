@@ -9,10 +9,7 @@
 // it is keyed by and when the next measurement is due all live in
 // `src/lib/scan/weekly/week.ts` (issue #41) — the engine leaf that also
 // stamps the measurement with it — so the label a scan is stored under and
-// the label a tick decides on are one derivation and not two. This file
-// reads `localClock` from there rather than keeping a second copy of it;
-// `src/jobs/` may import `src/lib/`, and never the other way about
-// (ARCHITECTURE rule 2).
+// the label a tick decides on are one derivation and not two.
 //
 // **The due hour is each site's own** (SPEC §7, 2026-10-08, issue 1337).
 // A page publishes at the first publish time at or after its veto window
@@ -30,12 +27,6 @@
 // The leaf, not the module's index: the index reaches the database, and
 // the gate needs none of that to read a clock.
 import { nextPublishTimeAtOrAfter, publishDateAtOrAfter } from "@/lib/publish/settings/clock";
-// The leaf here too: the index also carries the selection and the
-// measurement.
-import { localClock } from "@/lib/scan/weekly/week";
-
-export type { LocalClock } from "@/lib/scan/weekly/week";
-export { localClock };
 
 const MS_PER_HOUR = 3_600_000;
 

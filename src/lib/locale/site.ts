@@ -10,62 +10,13 @@
 // this module is imported, so a caller that imports it needs no binding.
 import { COUNTRIES, DEFAULT_LOCALE, localeOf, type Locale } from "./locales";
 import { areaOf } from "./place";
-
-/** Where the pair is kept. The product's is the `sites` row. */
-export interface SiteLocaleStore {
-  /** `market` is the site's stored market, which holds where it serves
-   *  (`sites.market.area`, D67); a store that holds none leaves it out. */
-  read(siteId: string): Promise<{ country: unknown; language: unknown; market?: unknown } | null>;
-  write(siteId: string, locale: Locale): Promise<void>;
-}
-
-interface Row {
-  country: unknown;
-  language: unknown;
-  market?: unknown;
-}
-
-interface MinimalClient {
-  from(table: "sites"): {
-    select(columns: string): {
-      eq(column: string, value: string): { limit(n: number): PromiseLike<{ data: Row[] | null; error: { message: string } | null }> };
-    };
-    update(values: Record<string, unknown>): {
-      eq(column: string, value: string): PromiseLike<{ error: { message: string } | null }>;
-    };
-  };
-}
-
-async function client(): Promise<MinimalClient> {
-  const { dbAdmin } = await import("@/lib/db");
-  return dbAdmin() as unknown as MinimalClient;
-}
-
-const sitesRow: SiteLocaleStore = {
-  async read(siteId) {
-    const { data, error } = await (await client()).from("sites").select("country, language, market").eq("id", siteId).limit(1);
-    if (error !== null) throw new Error(error.message);
-    return data?.[0] ?? null;
-  },
-  async write(siteId, locale) {
-    const { error } = await (await client()).from("sites").update({ country: locale.country, language: locale.language }).eq("id", siteId);
-    if (error !== null) throw new Error(error.message);
-  },
-};
-
-let store: SiteLocaleStore = sitesRow;
-
-/** Puts another store in the `sites` row's place — a test's, which holds no
- *  database. `null` restores the row. */
-export function registerSiteLocaleStore(other: SiteLocaleStore | null): void {
-  store = other ?? sitesRow;
-}
+import { siteLocaleStore, type Row } from "./site-store";
 
 /** The site's stored locale, or `null` where none is stored yet. */
 export async function readStoredLocale(siteId: string): Promise<Locale | null> {
   let row: Row | null;
   try {
-    row = await store.read(siteId);
+    row = await siteLocaleStore().read(siteId);
   } catch (error) {
     throw new Error(`readStoredLocale: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -100,7 +51,7 @@ export async function siteLocale(siteId: string): Promise<Locale> {
 
 export async function writeSiteLocale(siteId: string, locale: Locale): Promise<void> {
   try {
-    await store.write(siteId, locale);
+    await siteLocaleStore().write(siteId, locale);
   } catch (error) {
     throw new Error(`writeSiteLocale: ${error instanceof Error ? error.message : String(error)}`);
   }

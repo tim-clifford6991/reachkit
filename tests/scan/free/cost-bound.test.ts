@@ -50,7 +50,6 @@ import {
   ASYNC_AIO_SURCHARGE_MULTIPLIER,
   BATTERY,
   CAPS,
-  FREE_PASS_INFERENCE_CALLS,
   INFERENCE_DEFAULT_ATTEMPTS,
   INFERENCE_MAX_OUTPUT_TOKENS,
   INFERENCE_PRICE_BOOK,
@@ -61,7 +60,8 @@ import {
 import type { CostContext } from "@/lib/costs";
 import type { FetchOutcome } from "@/lib/egress/types";
 import { deriveProfile, PROFILE_FIELDS, PROFILE_TASK } from "@/lib/market/questions/profile";
-import { measureDomain, parseOnPage, visibleText, type MeasurePorts } from "@/lib/measure";
+import { measureDomain, type MeasurePorts } from "@/lib/measure";
+import { parseOnPage, visibleText } from "@/lib/measure/parse";
 import { measured } from "@/lib/measure/measured";
 import type { RankedResult } from "@/lib/vendors/dataforseo/types";
 
@@ -155,10 +155,6 @@ describe("the free pass's worst case, from the pins, is at most CAPS.FREE_C (iss
   // the voice, the products and the claims derive on the first paid pass
   // and refresh weekly. Nothing this sum prices runs on the free path
   // without being counted here.
-  it("the free pass makes the two inference calls this sum prices, and no third", () => {
-    expect(FREE_PASS_INFERENCE_CALLS).toBe(2);
-  });
-
   it("at the tier each call site declares, every reservation added up is at most CAPS.FREE_C", () => {
     const lines = freePassWorstCase({
       profile: INFERENCE_PRICE_BOOK[tierOf(PROFILE_SITE)],

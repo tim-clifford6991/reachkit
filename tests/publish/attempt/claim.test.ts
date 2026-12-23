@@ -23,7 +23,8 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 import { claim } from "@/lib/publish/attempt/claim";
 import { setPublishing } from "@/lib/publish/switch";
 import type { Actor } from "@/lib/publish/types";
-import { DEFAULT_GUARD_DEPS, type GuardDeps } from "@/lib/publish/machine";
+import { type GuardDeps } from "@/lib/publish/machine";
+import { DEFAULT_GUARD_DEPS } from "@/lib/publish/machine/guards";
 
 const SYSTEM: Actor = { kind: "system", job: "publish/execute" };
 const AT = new Date(Date.UTC(2026, 8, 15, 12, 0, 0));

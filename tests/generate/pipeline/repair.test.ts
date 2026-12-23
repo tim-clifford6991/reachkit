@@ -8,7 +8,7 @@ import {
   checkTraceableNumerals,
   type BriefRuleInputs,
 } from "../../../src/lib/generate/rules/brief";
-import { fixNotes, onTopicFacts, repairMechanical, repairRecorded, type RepairInputs } from "../../../src/lib/generate/pipeline/repair";
+import { fixNotes, onTopicFacts, repairRecorded, type RepairInputs } from "../../../src/lib/generate/pipeline/repair";
 import { checkRivalScope } from "../../../src/lib/generate/rules/rivals";
 import type { ContextPack } from "../../../src/lib/generate/pipeline/pack";
 import { stillAsked } from "../../../src/lib/generate/claims/fit";
@@ -20,10 +20,10 @@ const BRIEF: BriefRuleInputs = {
 const OPENING = "Pick the tool whose plan covers every person who opens it daily, then check the limits.";
 const SOURCES = [{ url: "https://acme.test/pricing", text: "Acme is trusted by 1,200 teams across Europe." }];
 
-describe("repairMechanical", () => {
+describe("repairRecorded", () => {
   it("links a figure to the customer's page that states it, and drops one no page states", () => {
     const markdown = `${OPENING}\n\n## What decides it\n\nAcme serves 1,200 teams. It once won 47 awards. Seats matter most.`;
-    const repaired = repairMechanical(markdown, ["traceable_numerals"], { brief: BRIEF, sources: SOURCES });
+    const repaired = repairRecorded(markdown, ["traceable_numerals"], { brief: BRIEF, sources: SOURCES }).markdown;
     // Issue 1391: the link takes in the words the figure counts.
     expect(repaired).toContain("[1,200 teams](https://acme.test/pricing).");
     expect(repaired).not.toContain("47 awards");
@@ -33,7 +33,7 @@ describe("repairMechanical", () => {
 
   it("drops a provenance sentence, keeping the rest of the page", () => {
     const markdown = `${OPENING} A case study proves it.\n\n## Why does this matter?\n\nSeats decide the price.`;
-    const repaired = repairMechanical(markdown, ["nothing_invented"], { brief: BRIEF, sources: [] });
+    const repaired = repairRecorded(markdown, ["nothing_invented"], { brief: BRIEF, sources: [] }).markdown;
     expect(repaired).toBe(`${OPENING}\n\n## Why does this matter?\n\nSeats decide the price.`);
     expect(checkInventedProvenance({ markdown: repaired, brief: BRIEF })).toBeNull();
   });
@@ -42,14 +42,14 @@ describe("repairMechanical", () => {
     const sources = [{ url: "https://reachkit.app/compare/moz", text: "Moz shows 14 of 20 rows, is SOC 2 Type II, and costs 3 credits." }, { url: "https://otterly.ai/pricing", text: "Lite: 4 of 7 AI engines. SOC 2 Type II." }];
     sources.unshift({ url: "https://content.reachkit.app/otterly", text: "Otterly bills 3 credits a Claude answer." });
     const markdown = `${OPENING}\n\n## Otterly\n\nOtterly's Lite plan covers 4 of 7 AI engines. Otterly holds SOC 2 Type II. On Otterly each Claude answer counts as 3 credits.`;
-    const repaired = repairMechanical(markdown, ["rival_claim"], { brief: BRIEF, sources, rivals: ["otterly.ai"], domain: "reachkit.app" });
+    const repaired = repairRecorded(markdown, ["rival_claim"], { brief: BRIEF, sources, rivals: ["otterly.ai"], domain: "reachkit.app" }).markdown;
     expect(repaired).toContain("covers [4](https://otterly.ai/pricing) of 7 AI engines");
     expect(repaired).not.toContain("reachkit.app");
   });
 
   it("test 6 (6fa22c97): a stored €29 is linked to its pricing page, and a fit verdict naming the business heading drops only the sentence", () => {
     const sources = [{ url: "https://otterly.ai/pricing", text: "Lite €29 /month 16 prompts" }];
-    const lead = repairMechanical("Profound, Peec AI and Otterly track AI answers, at prices from €29 a month.", ["rival_claim"], { brief: BRIEF, sources, rivals: ["otterly.ai", "profound.com"], domain: "reachkit.app" });
+    const lead = repairRecorded("Profound, Peec AI and Otterly track AI answers, at prices from €29 a month.", ["rival_claim"], { brief: BRIEF, sources, rivals: ["otterly.ai", "profound.com"], domain: "reachkit.app" }).markdown;
     expect(lead).toContain("[€29](https://otterly.ai/pricing)");
     const heading = "Is ReachKit an Analyze AI alternative that writes pages?";
     const fit = repairRecorded(`${OPENING}\n\n## ${heading}\n\nReachKit sits in a different column. Seats matter most.`, ["fit_claim"], { brief: BRIEF, sources: [], fit: [heading, "ReachKit sits in a different column."] });
@@ -62,7 +62,7 @@ describe("repairMechanical", () => {
     const marketFacts = [{ url: "https://www.profound.com/pricing", passage: "Starter $99 /month", product: "profound.com", kind: "rival_pricing" }, { url: "https://peec.ai/pricing", passage: "Starter €89 /month", product: "peec.ai", kind: "rival_pricing" }];
     const brief = { ...BRIEF, marketFacts };
     const markdown = `${OPENING}\n\n## Profound\n\n| Plan | Price |\n|---|---|\n| Growth | $495 a month |\n| Enterprise | Custom |\n\n## Peec AI\n\nPeec AI starts at €29 a month.\n\nThat makes it a fit for agencies. Peec AI tracks prompts across the main AI engines.`;
-    const repaired = repairMechanical(markdown, ["rival_claim"], { brief, sources: [], rivals: ["profound.com", "peec.ai"], rivalsNamed, prose: { language: "en" } as RepairInputs["prose"] });
+    const repaired = repairRecorded(markdown, ["rival_claim"], { brief, sources: [], rivals: ["profound.com", "peec.ai"], rivalsNamed, prose: { language: "en" } as RepairInputs["prose"] }).markdown;
     expect(checkRivalScope({ markdown, rivals: rivalsNamed, facts: marketFacts })).not.toBeNull();
     expect([repaired.includes("$495"), repaired.includes("€29"), repaired.includes("| Enterprise | Custom |"), repaired.includes("## Peec AI\n\nPeec AI tracks prompts")]).toEqual([false, false, true, true]);
     expect(checkRivalScope({ markdown: repaired, rivals: rivalsNamed, facts: marketFacts })).toBeNull();

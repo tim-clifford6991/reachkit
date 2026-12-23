@@ -16,16 +16,6 @@ import { COHERENCE } from "@/lib/config/constants";
 import { registrableDomain, resolvedOf } from "@/lib/market/rivals/domains";
 import type { MarketSerpOrganic } from "../views";
 
-/**
- * The organic-only read of a bought SERP, re-exported under the name this
- * module's callers already use. It is `src/lib/market/views.ts`' shared
- * declaration now, not a second copy of one: this file used to declare its
- * own and flagged the duplication for resolution, because a pure consumer
- * that must resolve no import into `src/lib/vendors/` had nowhere neutral
- * to read the shape from. `views.ts` is that place; the type is unchanged.
- */
-export type { MarketSerpOrganic as SerpResult } from "../views";
-
 export type CoherenceVerdict =
   | { verdict: "coherent" }
   | { verdict: "incoherent"; threshold: number; best: number }
