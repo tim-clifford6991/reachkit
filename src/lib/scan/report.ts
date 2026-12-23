@@ -564,9 +564,9 @@ export function readStoredReport(blob: unknown): StoredReport {
 export async function oneScan<T>(columns: string, by: "domain" | "id", value: string): Promise<T | undefined> {
   const { dbAdmin } = await import("@/lib/db");
   const query = dbAdmin().from("scans").select(columns).eq(by, value);
-  const { data, error } = await (by === "domain" ? query.is("is_current", true) : query).limit(1).overrideTypes<T[], { merge: false }>();
+  const { data, error } = await (by === "domain" ? query.is("is_current", true) : query).limit(1);
   if (error) throw new Error(`${by === "domain" ? "readCurrentReport" : "readScanReport"}: ${error.message}`);
-  return data?.[0];
+  return (data as T[] | null)?.[0];
 }
 
 /**

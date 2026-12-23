@@ -344,9 +344,9 @@ export function supabaseOpportunityStore(): OpportunityStore {
 
 /** `columns` is built at run time, so the caller names the row. */
 async function currentOf<T>(siteId: string, columns: string): Promise<T | undefined> {
-  const { data, error } = await dbAdmin().from("scans").select(columns).eq("site_id", siteId).is("is_current", true).limit(1).overrideTypes<T[], { merge: false }>();
+  const { data, error } = await dbAdmin().from("scans").select(columns).eq("site_id", siteId).is("is_current", true).limit(1);
   if (error) throw new Error(`opportunities.currentScan: ${error.message}`);
-  return data?.[0];
+  return (data as T[] | null)?.[0];
 }
 
 async function currentReportOf(siteId: string, only?: readonly (keyof StoredReport)[]): Promise<StoredReport | null> {
