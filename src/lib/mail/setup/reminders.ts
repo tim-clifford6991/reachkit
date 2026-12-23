@@ -8,7 +8,7 @@ import { MAILED_LINK_REUSE_MIN, SETUP_REMINDER_OFFSETS_H } from "@/lib/config/co
 import { dbAdmin } from "@/lib/db";
 import { sendEmail } from "../send";
 import { buildSetupReminder } from "../templates/setup-reminder";
-import { noteUnsent } from "../unsent";
+import { mailWaits, noteUnsent } from "../unsent";
 
 /** Re-exported from the pins: `constants.ts` is the one home of a pinned number. */
 export const REMINDER_OFFSETS_H = SETUP_REMINDER_OFFSETS_H;
@@ -192,7 +192,7 @@ export async function sendSetupReminder(
     sent: row.setup_reminders_sent,
     now,
   });
-  if (index === null) return { sent: false, reason: "not-due" };
+  if (index === null || (await mailWaits(`setup-reminder/${siteId}/${index}`)) === "rests") return { sent: false, reason: "not-due" };
 
   const standing = row.setup_completed_at === null ? null : await standingOf(row);
   if (standing?.live) return { sent: false, reason: "live" };

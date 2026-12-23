@@ -20,7 +20,7 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client }));
 
 const { chaseSignIn } = await import("@/lib/account/provisioning/chase");
 const { issuingLinks, resetLinks } = await import("../identity/issuing");
-const { MAIL_MAX_TRIES } = await import("@/lib/config/constants");
+const { MAIL_TRY_DAYS } = await import("@/lib/config/constants");
 const { memoryAccountStore, newMemoryAccounts } = await import("../memory-store");
 
 const NOW = new Date("2026-09-06T12:15:00.000Z");
@@ -53,7 +53,7 @@ beforeEach(() => {
   resetLinks();
 });
 
-afterEach(resetLinks);
+afterEach(() => (resetLinks(), void vi.useRealTimers()));
 
 describe("an open account's chase carries a working link", () => {
   it("sends one account mail to the address that paid, with an action carrying the link", async () => {
@@ -126,10 +126,14 @@ describe("running the tick twice sends one mail", () => {
     account();
     withLink();
     sendOutcome.next = { sent: false, reason: "vendor" };
-    for (let tick = 0; tick < MAIL_MAX_TRIES + 5; tick += 1) await chaseSignIn("cs_one", NOW);
-    expect(sendCalls).toHaveLength(MAIL_MAX_TRIES);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    for (let hour = 0; hour < MAIL_TRY_DAYS * 24 + 5; hour += 1) {
+      vi.setSystemTime(NOW.getTime() + hour * 3_600_000);
+      await chaseSignIn("cs_one", NOW);
+    }
+    expect(sendCalls).toHaveLength(MAIL_TRY_DAYS * 24 + 1);
     const rows = db.rows("ops_events");
-    expect(rows.filter((row) => row.kind === "mail_try" && row.read === "chase/user-1" && row.code === "vendor")).toHaveLength(MAIL_MAX_TRIES);
+    expect(rows.filter((row) => row.kind === "mail_try" && row.read === "chase/user-1" && row.code === "vendor")).toHaveLength(MAIL_TRY_DAYS * 24 + 1);
     expect(rows.filter((row) => row.read === "mail-unsent").map((row) => row.code)).toEqual(["user-1 chase:vendor"]);
     expect(accounts.users[0]?.sign_in_chased_at).toBeNull();
   });

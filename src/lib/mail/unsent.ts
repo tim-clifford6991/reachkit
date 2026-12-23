@@ -1,28 +1,37 @@
-// SPEC §8 *Sent, or stores why*: every failed try of a mail is one `ops_events` row naming the mail and its reason. At
-// `MAIL_MAX_TRIES` rows the mail stops and the owner's digest gets one line. Rows hold ids and reasons, never an address.
-import { MAIL_MAX_TRIES } from "@/lib/config/constants";
-import { dropOpsEvents, opsEvents, writeOpsEvents } from "@/lib/ops/events";
+// SPEC §8 *Sent, or stores why*: every failed try of a mail is one `ops_events` row naming the mail and its reason. A mail
+// stops at its first failed try `MAIL_TRY_DAYS` after its first, and the owner's digest gets one line. Rows hold ids and reasons, never an address.
+import { MAIL_EAGER_TRIES, MAIL_TRY_DAYS } from "@/lib/config/constants";
+import { dropOpsEvents, opsEvents, writeOpsEvents, type OpsEvent } from "@/lib/ops/events";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 
 /** The reader's own opt-out: no later try changes it, and it is no fault to tell the owner. */
 const OPTED_OUT = "suppressed";
+// An hourly try, with room for a tick that starts a few minutes late.
+const REST_MS = 50 * 60_000;
 
-/** The tries stored for `mail`, each its reason. A read that fails throws, so an uncounted mail is not sent. */
-async function reasonsOf(mail: string): Promise<string[]> {
-  return (await opsEvents("mail_try", { read: mail })).map((row) => row.code);
+/** The tries stored for `mail`. A read that fails throws, so an uncounted mail is not sent. */
+const triesOf = (mail: string) => opsEvents("mail_try", { read: mail });
+
+function standing(tries: readonly OpsEvent<"mail_try">[], now: Date): "stopped" | "rests" | null {
+  if (tries.length === 0) return null;
+  const at = tries.map((row) => Date.parse(row.at));
+  const last = Math.max(...at);
+  if (tries.some((row) => row.code === OPTED_OUT) || last - Math.min(...at) >= MAIL_TRY_DAYS * DAY_MS) return "stopped";
+  return tries.length >= MAIL_EAGER_TRIES && now.getTime() - last < REST_MS ? "rests" : null;
 }
 
-const isStopped = (reasons: readonly string[]) => reasons.length >= MAIL_MAX_TRIES || reasons.includes(OPTED_OUT);
-
-/** Whether `mail`, keyed `{name}/{subject id}/{occasion}`, has used its tries. */
-export async function mailStopped(mail: string): Promise<boolean> {
-  return isStopped(await reasonsOf(mail));
+/** Why `mail`, keyed `{name}/{subject id}/{occasion}`, is not tried now: it has stopped, or it rests until its hourly try. */
+export async function mailWaits(mail: string): Promise<"stopped" | "rests" | null> {
+  return standing(await triesOf(mail), new Date());
 }
 
 /** Stores why one try of `mail` did not go; true once the mail has stopped. Never throws: the caller's work outlives its mail. */
 export async function noteUnsent(mail: string, reason: string): Promise<boolean> {
   try {
-    await writeOpsEvents("mail_try", { read: mail, code: reason.slice(0, 40) });
-    if (!isStopped(await reasonsOf(mail))) return false;
+    // The try's own time, so the window is measured on the clock that decides it.
+    const now = new Date();
+    await writeOpsEvents("mail_try", { read: mail, code: reason.slice(0, 40), at: now.toISOString() });
+    if (standing(await triesOf(mail), now) !== "stopped") return false;
     if (reason !== OPTED_OUT) {
       const [name, subject = ""] = mail.split("/");
       const { tellOwner } = await import("./ops/incident");
@@ -75,6 +84,7 @@ async function tryOwed(owed: OwedMail): Promise<string | null> {
 /** One more try of an owed mail; its row goes once the mail was sent or has stopped. */
 export async function sendOwedMail(read: string): Promise<{ readonly done: true } | { readonly degraded: string }> {
   const owed = JSON.parse(read) as OwedMail;
+  if ((await mailWaits(`${owed.mail}/${owed.id}`)) === "rests") return { done: true };
   const reason = await tryOwed(owed);
   if (reason !== null && reason !== "taken" && !(await noteUnsent(`${owed.mail}/${owed.id}`, reason))) return { degraded: `${owed.mail}:${reason}` };
   await dropOpsEvents("mail_owed", owed);

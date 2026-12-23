@@ -104,7 +104,7 @@ export async function advanceSequences(now: Date): Promise<{
 async function sweep(now: Date): Promise<number> {
   const store = leadStore();
   const read = await store.leadsInSequenceState(["waiting"]);
-  if (!read.ok) return 0;
+  if (!read.ok) throw new Error("leads unreadable: sweep");
 
   let dropped = 0;
   for (const lead of read.leads) {
@@ -134,7 +134,7 @@ async function sweep(now: Date): Promise<number> {
 async function release(now: Date): Promise<number> {
   const store = leadStore();
   const read = await store.leadsInSequenceState(["waiting", "running"]);
-  if (!read.ok) return 0;
+  if (!read.ok) throw new Error("leads unreadable: release");
 
   const byAddress = new Map<string, LeadRow[]>();
   for (const lead of read.leads) {
@@ -182,7 +182,7 @@ async function sendDueTouches(now: Date): Promise<number> {
   if (heldForLastDay(now)) return 0;
   const store = leadStore();
   const read = await store.leadsInSequenceState(["running"]);
-  if (!read.ok) return 0;
+  if (!read.ok) throw new Error("leads unreadable: touches");
 
   let sent = 0;
   for (const lead of read.leads) {

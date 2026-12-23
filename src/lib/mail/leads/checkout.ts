@@ -33,7 +33,7 @@ export async function sendCheckoutMails(now: Date): Promise<number> {
 
   const store = leadStore();
   const read = await store.leadsOfScans([...due.keys()]);
-  if (!read.ok) return 0;
+  if (!read.ok) throw new Error("leads unreadable: checkout");
 
   let sent = 0;
   for (const lead of read.leads) {

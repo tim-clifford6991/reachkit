@@ -1,6 +1,6 @@
 // tests/mail/onboarding/once.test.ts — the once-only mails' duplicate-run cases: a second delivery of the pass's end, or
 // two at once, sends each mail once, and so do two maintenance runs at once. The transport counts every request, so the claim is proven, not Resend's key.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../env-fixture";
 import { fakeDb, type FakeDb } from "../../scan/deep/fake-db";
 import { setRetentionStore } from "../../stores";
@@ -14,10 +14,14 @@ const { sendOnboardingMails } = await import("@/lib/mail/onboarding");
 const { retentionStore, sendCancellation, sendWinback } = await import("@/lib/mail/retention");
 const { setStripe } = await import("@/lib/account/stripe/client");
 const { owedMails, sendOwedMail } = await import("@/lib/mail/unsent");
-const { MAIL_MAX_TRIES } = await import("@/lib/config/constants");
+const { MAIL_TRY_DAYS } = await import("@/lib/config/constants");
 const { __setVendorTransportForTesting } = await import("../resend-stub");
 
 let delivered: string[] = [];
+const MINUTE = 60_000;
+const START = Date.parse("2026-12-22T09:00:00Z");
+/** Each tick's time after the first try, for every stored try of `mail`. */
+const triedAt = (mail: string) => (db.tables.ops_events ?? []).filter((row) => row.kind === "mail_try" && row.read === mail).map((row) => (Date.parse(String(row.at)) - START) / MINUTE);
 
 beforeEach(() => {
   delivered = [];
@@ -38,6 +42,8 @@ beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => {});
 });
 
+afterEach(() => void vi.useRealTimers());
+
 describe("onboarding mails: once per site", () => {
   it("two deliveries in turn send setup-done and connected once each", async () => {
     await sendOnboardingMails("site-1");
@@ -51,19 +57,40 @@ describe("onboarding mails: once per site", () => {
   });
 
   it("each that always fails is tried to the bound by the tick, then stops with its reason and one owner line", async () => {
-    __setVendorTransportForTesting(async (payload) => (delivered.push(payload), { status: 500, headers: {}, body: "" }));
+    vi.useFakeTimers({ toFake: ["Date"] }).setSystemTime(START);
+    __setVendorTransportForTesting(async () => ({ status: 500, headers: {}, body: "" }));
     await sendOnboardingMails("site-1");
     await sendOnboardingMails("site-1"); // a second trigger keeps no second try a tick
     expect(await owedMails()).toHaveLength(1);
-    for (let tick = 0; tick < 2 * MAIL_MAX_TRIES + 5; tick += 1) for (const read of await owedMails()) await sendOwedMail(read);
-    await sendOnboardingMails("site-1");
-    const rows = db.tables.ops_events ?? [];
-    for (const mail of ["setup-done", "connected"]) {
-      expect(rows.filter((row) => row.kind === "mail_try" && row.read === `${mail}/site-1` && row.code === "vendor")).toHaveLength(MAIL_MAX_TRIES);
+    for (let hour = 1; hour < 2 * MAIL_TRY_DAYS * 24 + 5; hour += 1) {
+      vi.setSystemTime(START + hour * 60 * MINUTE);
+      for (const read of await owedMails()) await sendOwedMail(read);
     }
-    expect(rows.filter((row) => row.read === "mail-unsent").map((row) => row.code)).toEqual(["site-1 setup-done:vendor", "site-1 connected:vendor"]);
+    await sendOnboardingMails("site-1");
+    for (const mail of ["setup-done", "connected"]) {
+      const at = triedAt(`${mail}/site-1`);
+      expect(at.at(-1)! - at[0]!).toBe(MAIL_TRY_DAYS * 24 * 60);
+    }
+    expect((db.tables.ops_events ?? []).filter((row) => row.read === "mail-unsent").map((row) => row.code)).toEqual(["site-1 setup-done:vendor", "site-1 connected:vendor"]);
     expect(await owedMails()).toEqual([]);
-    expect(delivered).toHaveLength(2 * MAIL_MAX_TRIES);
+  });
+
+  it("two days without mail on the quarter-hour tick lose nothing: tried each tick for an hour, then once an hour", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] }).setSystemTime(START);
+    __setVendorTransportForTesting(async () => ({ status: 500, headers: {}, body: "" }));
+    await sendOnboardingMails("site-1");
+    for (let tick = 1; tick <= 2 * 24 * 4; tick += 1) {
+      vi.setSystemTime(START + tick * 15 * MINUTE);
+      for (const read of await owedMails()) await sendOwedMail(read);
+    }
+    const at = triedAt("setup-done/site-1");
+    expect(at.slice(0, 5)).toEqual([0, 15, 30, 45, 105]);
+    expect(new Set(at.slice(4).map((each, i) => each - at[i + 3]!))).toEqual(new Set([60]));
+    __setVendorTransportForTesting(async (payload) => (delivered.push(payload), { status: 200, headers: {}, body: JSON.stringify({ id: "late" }) }));
+    vi.setSystemTime(START + (2 * 24 + 1) * 60 * MINUTE);
+    for (const read of await owedMails()) await sendOwedMail(read);
+    expect(delivered).toHaveLength(2);
+    expect(await owedMails()).toEqual([]);
   });
 
   it("a setup-done mail that goes on a later tick brings the connected mail with it", async () => {
