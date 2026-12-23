@@ -94,15 +94,14 @@ const NUMBERS = [
   ["how.numbers.pages", F.pages],
   ["how.numbers.searches", F.searches],
   ["how.numbers.answers", F.answers],
-  ["how.numbers.checks", F.checks],
   ["how.numbers.week", F.weekPages],
 ] as const satisfies readonly (readonly [CopyKey, number])[];
 
 export function Numbers(): React.JSX.Element {
   return (
-    <ul className="grid grid-cols-2 gap-3 md:grid-cols-5">
-      {NUMBERS.map(([key, figure], i) => (
-        <li key={key} className={`${CARD} items-center gap-1 p-5 text-center ${i === NUMBERS.length - 1 ? "col-span-2 md:col-span-1" : ""}`}>
+    <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      {NUMBERS.map(([key, figure]) => (
+        <li key={key} className={`${CARD} items-center gap-1 p-5 text-center`}>
           <span className={`${BODY} text-sm`}>{copy("how.numbers.upto")}</span>
           <span className="text-primary text-5xl font-extrabold tracking-tight">{figure}</span>
           <span className={`${BODY} text-sm`}>{copy(key)}</span>

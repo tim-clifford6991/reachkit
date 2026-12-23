@@ -5,7 +5,6 @@
 // their sentences' slots from here, so a figure is never typed into copy:
 // change a constant and the page says the new number.
 import { BATTERY, PACK, PRICE_BOOK, RESEARCH, SITE_PROFILE, TOO_EARLY_WEEKS, TRACKED_PROMPTS, TRACKED_QUESTIONS_MAX, VETO, WEEK_PLAN } from "@/lib/config/constants";
-import { HARD_RULES } from "@/lib/generate/rules/types";
 
 export const HOW_FACTS = Object.freeze({
   searches: BATTERY.QUESTIONS,
@@ -18,7 +17,6 @@ export const HOW_FACTS = Object.freeze({
   spares: WEEK_PLAN.spares,
   siteFacts: PACK.facts,
   marketFacts: RESEARCH.briefFacts,
-  checks: HARD_RULES.length,
   windowHours: VETO.defaultHours,
   minDays: VETO.minDays,
   maxDays: VETO.maxDays,

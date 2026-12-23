@@ -56,7 +56,7 @@ import { linksOf } from "../rules/text";
 import { titleFigures, titleNotes, type TitleCandidate } from "../rules/title";
 import { brandTokens, namesBrand } from "../rules/brand";
 import { RIVAL_SCOPE_VERSION } from "../live-recheck";
-import { HARD_RULES, type GroundedFact, type HardRule, type RuleFailure, type SiteRuleInputs } from "../rules/types";
+import type { GroundedFact, HardRule, RuleFailure, SiteRuleInputs } from "../rules/types";
 import { generateStore, type DraftRow } from "../store";
 import type { PackNeed } from "../templates";
 import { profileItemsUsed } from "../voice/profile-block";
@@ -354,9 +354,6 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       // Issue 1485: with the rival it is from or about and the plan it is
       // true of, so a live page can be re-checked from its own row.
       marketFacts: pack.claims.map(storedClaim),
-      // Issue 1397: how many rules stage 4 holds this page to, as the list
-      // stood when it was written. The published page states the number.
-      rulesChecked: HARD_RULES.length,
       // Issue 1485: the rival rules were asked of this page as it was
       // written, so the live re-check does not read it again.
       rivalScope: RIVAL_SCOPE_VERSION,

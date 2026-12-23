@@ -443,7 +443,7 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.card.after-check": "The weekly check on {day} may change this page.",
   "calendar.week.next": "Next Week",
   "calendar.chosen.title": "How this week’s pages were chosen",
-  "calendar.chosen.body": "Every Monday we check where your pages stand on Google and in AI answers. Then we pick the {n} most likely to bring you buyers.",
+  "calendar.chosen.body": "Every Monday we check where you stand on Google and in AI answers. Then we pick the {n} most likely to bring you buyers.",
   "calendar.chosen.stored": "Each reason is the one saved when the page was chosen.",
   "calendar.pane.body.unread": "We couldn’t load the page here. Read the Full Page to see it.",
   "calendar.sources.summary": "In its paragraphs: {n} sentences. {a} from your site · {b} from {m} public pages · {c} with no source linked",
