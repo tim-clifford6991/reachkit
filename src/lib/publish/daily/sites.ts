@@ -6,7 +6,7 @@
 //   4. active access, from the gate the weekly tick asks (ADR-050, one rule, one reader); grace is `hasActiveAccess()`'s alone.
 // Two statements per tick whatever the number of sites, and the gate asked once, for the survivors.
 // The gate fails closed: a site whose access cannot be read is not selected, and the next tick asks again.
-import { publishDb } from "../db";
+import { dbAdmin } from "@/lib/db";
 import { toPublishingSettings } from "../settings/settings";
 
 /** One candidate, with the zone, publish time and veto window its due hour is decided from. */
@@ -30,13 +30,9 @@ interface SiteRow {
   publish_time?: string | null;
 }
 
-interface DestinationSiteRow {
-  site_id: string;
-}
-
 export async function sitesForDailyTick(): Promise<DailySelection> {
-  const allSites = await publishDb()
-    .from<SiteRow>("sites")
+  const allSites = await dbAdmin()
+    .from("sites")
     .select("id, timezone, veto_hours, publish_time")
     .eq("publishing_enabled", true)
     .not("timezone", "is", null);
@@ -52,8 +48,8 @@ export async function sitesForDailyTick(): Promise<DailySelection> {
     return { sites: [] };
   }
 
-  const destinations = await publishDb()
-    .from<DestinationSiteRow>("destinations")
+  const destinations = await dbAdmin()
+    .from("destinations")
     .select("site_id")
     .in(
       "site_id",

@@ -115,21 +115,6 @@ export type StageEvent =
  *  and costs one primary-key read a second. */
 const POLL_INTERVAL_MS = 1000;
 
-/** The generated `Database` type carries neither `scans.stage_events` nor `append_scan_stage_event`: one narrow cast boundary. */
-interface MinimalClient {
-  from(table: string): {
-    select(columns: string): {
-      eq(
-        column: string,
-        value: unknown
-      ): {
-        limit(count: number): PromiseLike<{ data: ScanProgressRow[] | null; error: { message: string } | null }>;
-      };
-    };
-  };
-  rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ error: { message: string } | null }>;
-}
-
 /** Exactly the columns `progress()` reads: the recorded log, the two the row states its own end in, and the
  *  report's `version`, which every stored report carries, in place of the whole blob on every poll. */
 interface ScanProgressRow {
@@ -137,10 +122,6 @@ interface ScanProgressRow {
   status: string | null;
   stopped_reason: string | null;
   reportVersion: number | null;
-}
-
-function client(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
 }
 
 // ── The producers ────────────────────────────────────────────────────────
@@ -163,7 +144,7 @@ function logStageTransition(scanId: string, stage: StageName, done: boolean): vo
  *  own progress stream, which degrades to what the row says. "No event after the ending" is `append_scan_stage_event`'s `where`, so it cannot be raced. */
 async function publish(scanId: string, event: StageEvent): Promise<void> {
   try {
-    const { error } = await client().rpc("append_scan_stage_event", {
+    const { error } = await dbAdmin().rpc("append_scan_stage_event", {
       p_scan_id: scanId,
       p_event: event,
     });
@@ -242,7 +223,7 @@ function endingOf(row: ScanProgressRow): Ending | null {
 /** What one read of the scan's row says: every event so far and the row's own ending, if any. `null` is "no such scan" (a 404),
  *  and a read error fails closed the same way. */
 async function readLog(scanId: string): Promise<{ events: StageEvent[]; ending: Ending | null } | null> {
-  const { data, error } = await client()
+  const { data, error } = await dbAdmin()
     .from("scans")
     .select("stage_events, status, stopped_reason, reportVersion:report->version")
     .eq("id", scanId)

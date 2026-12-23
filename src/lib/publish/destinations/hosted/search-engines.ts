@@ -21,7 +21,7 @@ import { knownPlaces } from "@/lib/measure/known-places";
 import { assembleReading, engineReadingOf, pageSearchOf, readingOf, statedOf, uncrawled, type GoogleReading, type GoogleUnread } from "@/lib/measure/page-reading";
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
 import { DAY_MS } from "@/lib/scan/weekly/week";
-import { publishDb } from "../../db";
+import { dbAdmin } from "@/lib/db";
 import { keepWeeks, pageWeeks, type WeekRow } from "../../reads/weeks";
 import { announceHosted, announceUnannounced, type AnnounceSend } from "./announce";
 
@@ -36,13 +36,6 @@ export interface SearchEngineDeps {
   announce?: AnnounceSend;
 }
 
-interface DestinationRow {
-  id: string;
-  hostname: string | null;
-  hostname_state: string | null;
-  search_verification: SearchVerification | null;
-}
-
 interface PageRow {
   id: string;
   live_url: string | null;
@@ -52,16 +45,14 @@ interface PageRow {
   search_reading: unknown;
   drafts: { opportunities: { acceptance: unknown; target_query: string | null } | null } | null;
 }
-
-type ReadRow = { publication_id: string; day: string; engine: string; kind: string; hits: number };
 const log = (event: string, fields: Record<string, unknown>): void => console.log(JSON.stringify({ event, ...fields }));
 
 const day = (at: Date): string => at.toISOString().slice(0, 10);
 
 /** The pool account a new host goes to: the first below the limit. */
 async function pickAccount(accounts: readonly GscAccount[]): Promise<GscAccount | null> {
-  const { data, error } = await publishDb()
-    .from<{ search_verification: SearchVerification | null }>("destinations")
+  const { data, error } = await dbAdmin()
+    .from("destinations")
     .select("search_verification")
     .not("search_verification", "is", null);
   if (error !== null) return null;
@@ -134,14 +125,14 @@ export async function readSearchEngines(a: { siteId: string; scanId?: string; no
   try {
     await announceUnannounced({ siteId: a.siteId, at: a.now, ...(deps.announce === undefined ? {} : { send: deps.announce }) });
 
-    const db = publishDb();
-    const { data: pageRows, error } = await db.from<PageRow>("publications").select("id, live_url, destination, published_at, acceptance, search_reading, drafts(opportunities(acceptance, target_query))").eq("site_id", a.siteId).not("published_at", "is", null).is("unpublished_at", null).order("published_at", { ascending: false });
+    const db = dbAdmin();
+    const { data: pageRows, error } = await db.from("publications").select("id, live_url, destination, published_at, acceptance, search_reading, drafts(opportunities(acceptance, target_query))").eq("site_id", a.siteId).not("published_at", "is", null).is("unpublished_at", null).order("published_at", { ascending: false });
     if (error !== null) return;
     const pages = (pageRows ?? []).filter((row): row is PageRow & { live_url: string } => typeof row.live_url === "string");
     // A site with no live page still has its old weeks trimmed.
     if (pages.length === 0) return await keepWeeks({ siteId: a.siteId, rows: [], now: a.now });
 
-    const { data: destinations } = await db.from<DestinationRow>("destinations").select("id, hostname, hostname_state, search_verification").eq("site_id", a.siteId).eq("kind", "hosted").is("deleted_at", null).limit(1);
+    const { data: destinations } = await db.from("destinations").select("id, hostname, hostname_state, search_verification").eq("site_id", a.siteId).eq("kind", "hosted").is("deleted_at", null).limit(1);
     const destination = destinations?.[0];
     const host = destination?.hostname_state === "live" ? (destination.hostname?.trim().toLowerCase() ?? null) : null;
 
@@ -179,7 +170,7 @@ export async function readSearchEngines(a: { siteId: string; scanId?: string; no
     if (typeof google !== "string") log("search_engine_read", { host, siteId: a.siteId, pages: google.size, ...refusal });
 
     // This week's own report only, since the reading is dated today; with none, Search Console alone.
-    const { data: scans } = a.scanId === undefined ? { data: null } : await db.from<{ report: unknown }>("scans").select("report").eq("id", a.scanId).eq("site_id", a.siteId).limit(1);
+    const { data: scans } = a.scanId === undefined ? { data: null } : await db.from("scans").select("report").eq("id", a.scanId).eq("site_id", a.siteId).limit(1);
     let report: StoredReport | null = null;
     try {
       report = scans?.[0]?.report == null ? null : knownPlaces(readStoredReport(scans[0].report));
@@ -188,7 +179,7 @@ export async function readSearchEngines(a: { siteId: string; scanId?: string; no
     }
 
     const { data: reads, error: readsError } = await db
-      .from<ReadRow>("publication_reads")
+      .from("publication_reads")
       .select("publication_id, day, engine, kind, hits")
       .eq("site_id", a.siteId)
       // Bing's crawls are counted for the owner alone; Google's Found steps read only Google.

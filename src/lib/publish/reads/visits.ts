@@ -4,7 +4,7 @@
 import { AI_BLOG_ENGINES, ONWARD_CLICKS_COUNTED, VISITS_WINDOW_D } from "@/lib/config/constants";
 import { readPublications } from "@/lib/measure/publications";
 import { countedBy } from "@/lib/measure/published";
-import { publishDb } from "../db";
+import { dbAdmin } from "@/lib/db";
 import { windowStartDay } from "./model";
 import { readCells } from "./store";
 
@@ -94,7 +94,7 @@ export function visitsOf(a: { reads: readonly ReadRow[]; weeks: readonly StoredW
 /** The site's visits, or one page's where `publicationId` is set, over every version at its address, counted from the first go-live of
  *  any of them. `null` where the rows could not be read, never zeros. */
 export async function readVisits(a: { siteId: string; now: Date; publicationId?: string }): Promise<Visits | null> {
-  const db = publishDb();
+  const db = dbAdmin();
   const published = await readPublications(a.siteId);
   if (published.error !== null || published.data === null) return null;
   const addresses = new Map(published.data.map((row) => [row.id, countedBy({ id: row.id, url: row.live_url })]));
@@ -105,12 +105,12 @@ export async function readVisits(a: { siteId: string; now: Date; publicationId?:
   const window = windowStartDay(a.now, VISITS_WINDOW_D);
   // Rows before the counting start were stored under older rules, so the window never reaches past it.
   const from = start > window ? start : window;
-  const stored = db.from<StoredWeek>("publication_weeks").select("publication_id, week_start, counts, impressions:reading->impressions").eq("site_id", a.siteId).gte("week_start", windowStartDay(a.now, WEEKS_READ_D));
+  const stored = db.from("publication_weeks").select("publication_id, week_start, counts, impressions:reading->impressions").eq("site_id", a.siteId).gte("week_start", windowStartDay(a.now, WEEKS_READ_D));
   const [reads, weeks] = await Promise.all([
     // The site's cells are the screen's one read of them; one page's visits read that page's alone.
     a.publicationId === undefined
       ? readCells(a.siteId)
-      : db.from<ReadRow & { day: string }>("publication_reads").select("publication_id, day, engine, kind, hits").eq("site_id", a.siteId).in("publication_id", ids),
+      : db.from("publication_reads").select("publication_id, day, engine, kind, hits").eq("site_id", a.siteId).in("publication_id", ids),
     a.publicationId === undefined ? stored : stored.in("publication_id", ids),
   ]);
   if (reads.error !== null || weeks.error !== null) return null;
@@ -120,10 +120,10 @@ export async function readVisits(a: { siteId: string; now: Date; publicationId?:
 /** Whether the site's first headline visit, and its first click through, ever counted fell on a day in `[from, to)`:
  *  the day rows hold 28 days and the week rows 57 weeks, so the earliest of both is the first. `null` where unread. */
 export async function firstsIn(a: { siteId: string; from: string; to: string }): Promise<{ visit: boolean; click: boolean } | null> {
-  const db = publishDb();
+  const db = dbAdmin();
   const [reads, weeks] = await Promise.all([
-    db.from<ReadRow & { day: string }>("publication_reads").select("day, engine, kind, hits").eq("site_id", a.siteId).gte("day", VISITS_COUNTED_FROM).lt("day", a.to),
-    db.from<{ week_start: string; counts: Record<string, number> }>("publication_weeks").select("week_start, counts").eq("site_id", a.siteId).gte("week_start", VISITS_COUNTED_FROM).lt("week_start", a.to),
+    db.from("publication_reads").select("day, engine, kind, hits").eq("site_id", a.siteId).gte("day", VISITS_COUNTED_FROM).lt("day", a.to),
+    db.from("publication_weeks").select("week_start, counts").eq("site_id", a.siteId).gte("week_start", VISITS_COUNTED_FROM).lt("week_start", a.to),
   ]);
   if (reads.error !== null || weeks.error !== null) return null;
   const counts = (kind: string, engine: string): boolean => (kind === "referral" ? isVisit(engine) : kind === "outbound");

@@ -117,41 +117,8 @@ export interface IdentityStore {
   ): Promise<{ ok: true } | { ok: false }>;
 }
 
-// ── The Supabase implementation
-
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string; code?: string } | null;
-}
-
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  update(patch: object): MinimalQueryBuilder<T>;
-  upsert(row: object): MinimalQueryBuilder<T>;
-  delete(): MinimalQueryBuilder<T>;
-  eq(column: string, value: string): MinimalQueryBuilder<T>;
-  or(filter: string): MinimalQueryBuilder<T>;
-  is(column: string, value: null): MinimalQueryBuilder<T>;
-  limit(count: number): MinimalQueryBuilder<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-/** The one cast boundary in this module, on exactly the footing
- *  `src/lib/account/store.ts` states for its own: `Database` in
- *  `src/lib/db/types.generated.ts` is generated against the baseline and
- *  the RLS policies alone, so no column this directory's migrations add
- *  appears in it. `tests/account/columns.test.ts` holds the columns to the
- *  schema instead. */
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
 const ACCOUNT_COLUMNS =
-  "id, email, name, stripe_customer_id, pending_email, pending_email_token_hash, pending_email_sent_at, " +
-  "first_signed_in_at, deleted_at";
+  "id, email, name, stripe_customer_id, pending_email, pending_email_token_hash, pending_email_sent_at, first_signed_in_at, deleted_at";
 
 /** Postgres' unique-violation class. */
 const UNIQUE_VIOLATION = "23505";
@@ -159,8 +126,8 @@ const UNIQUE_VIOLATION = "23505";
 export function supabaseIdentityStore(): IdentityStore {
   return {
     async account(userId) {
-      const { data, error } = await untyped()
-        .from<IdentityAccountRow>("users")
+      const { data, error } = await dbAdmin()
+        .from("users")
         .select(ACCOUNT_COLUMNS)
         .eq("id", userId)
         .limit(1);
@@ -169,8 +136,8 @@ export function supabaseIdentityStore(): IdentityStore {
     },
 
     async accountByPendingHash(tokenHash) {
-      const { data, error } = await untyped()
-        .from<IdentityAccountRow>("users")
+      const { data, error } = await dbAdmin()
+        .from("users")
         .select(ACCOUNT_COLUMNS)
         .eq("pending_email_token_hash", tokenHash)
         .limit(1);
@@ -184,8 +151,8 @@ export function supabaseIdentityStore(): IdentityStore {
       // unique index only closes the pending-against-pending case.
       // `ilike` with no wildcard is an exact, case-insensitive match; a `%`
       // would make one address a prefix of another's.
-      const { data, error } = await untyped()
-        .from<{ id: string }>("users")
+      const { data, error } = await dbAdmin()
+        .from("users")
         .select("id")
         .or(`email.ilike.${address},pending_email.ilike.${address}`)
         .limit(1);
@@ -194,8 +161,8 @@ export function supabaseIdentityStore(): IdentityStore {
     },
 
     async stampFirstSignedIn(userId, at) {
-      const { data, error } = await untyped()
-        .from<IdentityAccountRow>("users")
+      const { data, error } = await dbAdmin()
+        .from("users")
         .update({ first_signed_in_at: at.toISOString() })
         .eq("id", userId)
         .is("first_signed_in_at", null)
@@ -205,8 +172,8 @@ export function supabaseIdentityStore(): IdentityStore {
     },
 
     async writePending(a) {
-      const { error } = await untyped()
-        .from<IdentityAccountRow>("users")
+      const { error } = await dbAdmin()
+        .from("users")
         .update({
           pending_email: a.pendingEmail,
           pending_email_token_hash: a.tokenHash,
@@ -220,8 +187,8 @@ export function supabaseIdentityStore(): IdentityStore {
     },
 
     async clearPending(userId) {
-      const { error } = await untyped()
-        .from<IdentityAccountRow>("users")
+      const { error } = await dbAdmin()
+        .from("users")
         .update({
           pending_email: null,
           pending_email_token_hash: null,
@@ -232,8 +199,8 @@ export function supabaseIdentityStore(): IdentityStore {
     },
 
     async completeChange(a) {
-      const { error } = await untyped()
-        .from<IdentityAccountRow>("users")
+      const { error } = await dbAdmin()
+        .from("users")
         .update({
           email: a.newEmail,
           pending_email: null,
@@ -248,8 +215,8 @@ export function supabaseIdentityStore(): IdentityStore {
     },
 
     async sessionAccount(userId) {
-      const { data, error } = await untyped()
-        .from<{ deleted_at: string | null; sites: SessionSite | SessionSite[] | null }>("users")
+      const { data, error } = await dbAdmin()
+        .from("users")
         .select("deleted_at, sites(id, user_id, domain, timezone, created_at, setup_completed_at)")
         .eq("id", userId)
         .limit(1);
@@ -262,8 +229,8 @@ export function supabaseIdentityStore(): IdentityStore {
     },
 
     async signInLink(userId) {
-      const { data, error } = await untyped()
-        .from<{ sealed: string; issued_at: string }>("signin_links")
+      const { data, error } = await dbAdmin()
+        .from("signin_links")
         .select("sealed, issued_at")
         .eq("user_id", userId)
         .limit(1);
@@ -273,7 +240,7 @@ export function supabaseIdentityStore(): IdentityStore {
     },
 
     async writeSignInLink(userId, link) {
-      const table = untyped().from<{ user_id: string }>("signin_links");
+      const table = dbAdmin().from("signin_links");
       const { error } = link
         ? await table.upsert({ user_id: userId, sealed: link.sealed, issued_at: link.issuedAt.toISOString() })
         : await table.delete().eq("user_id", userId);

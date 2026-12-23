@@ -79,38 +79,6 @@ export interface MeasuredAnswers {
   scanId: string;
 }
 
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-interface MinimalQuery<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQuery<T>;
-  update(values: Record<string, unknown>): MinimalQuery<T>;
-  eq(column: string, value: string): MinimalQuery<T>;
-  is(column: string, value: boolean | null): MinimalQuery<T>;
-  order(column: string, opts: { ascending: boolean }): MinimalQuery<T>;
-  limit(n: number): MinimalQuery<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
-
-/** The narrow, explicitly cast boundary this side of the codebase already
- *  carries (`rivals/tracked.ts`, `scan/run.ts`): the generated `Database`
- *  type predates several of these columns. */
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
-interface SiteAnswersRow {
-  domain: string;
-  category: string | null;
-  competitors: unknown;
-  timezone: string | null;
-}
-
 /** The stored list, read defensively. The column is `not null default
  *  '[]'::jsonb`, so anything else is a value the schema does not admit —
  *  read as the empty list rather than guessed at, exactly as
@@ -143,8 +111,8 @@ export class NoSuchSiteError extends Error {
  * read as "measured against nothing".
  */
 export async function declaredAnswers(siteId: string): Promise<DeclaredAnswers> {
-  const { data, error } = await untyped()
-    .from<SiteAnswersRow>("sites")
+  const { data, error } = await dbAdmin()
+    .from("sites")
     .select("domain, category, competitors, timezone")
     .eq("id", siteId)
     .limit(1);
@@ -161,23 +129,13 @@ export async function declaredAnswers(siteId: string): Promise<DeclaredAnswers> 
 /** REQ-073 c1's stated zone, or `null`. Every date this module names is
  *  site-local, and no read path falls back to the server's. */
 export async function declaredTimezone(siteId: string): Promise<string | null> {
-  const { data, error } = await untyped()
-    .from<SiteAnswersRow>("sites")
+  const { data, error } = await dbAdmin()
+    .from("sites")
     .select("domain, category, competitors, timezone")
     .eq("id", siteId)
     .limit(1);
   if (error !== null) throw new Error(`declaredTimezone: ${error.message}`);
   return data?.[0]?.timezone ?? null;
-}
-
-/** The current scan with only the three report paths read here, not the whole report. */
-interface CurrentScanRow {
-  id: string;
-  domain: string;
-  category: unknown;
-  rivals: unknown;
-  measuredAt: unknown;
-  created_at: string;
 }
 
 /** The rival domains one stored report measured against — the presence
@@ -211,8 +169,8 @@ function measuredAtOf(at: unknown, createdAt: string): Date {
  * changes — there is no old answer for the new one to differ from.
  */
 export async function measuredAnswers(siteId: string): Promise<MeasuredAnswers | null> {
-  const { data, error } = await untyped()
-    .from<CurrentScanRow>("scans")
+  const { data, error } = await dbAdmin()
+    .from("scans")
     .select("id, domain, created_at, category:report->measuredCategory, rivals:report->presence->rivals, measuredAt:report->verdict->measuredAt")
     .eq("site_id", siteId)
     .is("is_current", true)
@@ -260,7 +218,7 @@ async function effectiveAfterWrite(siteId: string): Promise<Date> {
 }
 
 async function writeSite(siteId: string, values: Record<string, unknown>): Promise<void> {
-  const { error } = await untyped().from<SiteAnswersRow>("sites").update(values).eq("id", siteId);
+  const { error } = await dbAdmin().from("sites").update(values).eq("id", siteId);
   if (error !== null) throw new Error(`src/lib/market/changes: could not save: ${error.message}`);
 }
 

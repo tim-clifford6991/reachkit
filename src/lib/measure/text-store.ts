@@ -1,6 +1,7 @@
 // src/lib/measure/text-store.ts — one stored page read's text, derived once
 // from its payload as the read is written and kept in `fetch_text`, so a
 // reader never downloads a payload.
+import type { dbAdmin } from "@/lib/db";
 import { OWN_FETCH_SOURCE, RENDERED_FETCH_SOURCE, renderedDocumentOf, siteDocumentOf } from "./own-fetch";
 import { prose } from "./prose";
 import type { MeasuredText } from "./text";
@@ -37,21 +38,6 @@ export function measuredTextOf(row: TextRow): MeasuredText | null {
   };
 }
 
-// `fetch_text` is outside the generated `Database` type; this is the cast boundary.
-interface Result<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-interface Query<T> extends PromiseLike<Result<T>> {
-  select(columns: string): Query<T>;
-  eq(column: string, value: string): Query<T>;
-  in(column: string, values: readonly string[]): Query<T>;
-  upsert(rows: readonly Record<string, unknown>[], options: { onConflict: string; ignoreDuplicates?: boolean }): Query<T>;
-}
-export interface TextClient {
-  from<T>(table: string): Query<T>;
-}
-
 // Ids per `in` filter, so a long read history never outgrows a request's address.
 const IDS = 100;
 
@@ -64,7 +50,7 @@ export interface FetchRead {
 
 /** Keeps the text of one own or rendered page read as it is written, so no reader ever downloads its payload.
  *  Never throws: the `fetches` row is the ledger and stands either way. */
-export async function keepText(client: TextClient, read: FetchRead, payload: unknown, version: string): Promise<void> {
+export async function keepText(client: ReturnType<typeof dbAdmin>, read: FetchRead, payload: unknown, version: string): Promise<void> {
   if (read.source !== OWN_FETCH_SOURCE && read.source !== RENDERED_FETCH_SOURCE) return;
   try {
     const row = { fetch_id: read.id, scan_id: read.scan_id, text_version: version, computed_at: new Date().toISOString(), ...textRowOf(read.source, payload) };
@@ -77,10 +63,10 @@ export async function keepText(client: TextClient, read: FetchRead, payload: unk
 
 /** The measured text of each read by fetch id, in the order given, null for a read that holds no document or has
  *  no text kept. Only `fetch_text` is read, by key and at most `IDS` keys a request: a payload is never selected. */
-export async function storedText(client: TextClient, reads: readonly FetchRead[]): Promise<Map<string, MeasuredText | null>> {
+export async function storedText(client: ReturnType<typeof dbAdmin>, reads: readonly FetchRead[]): Promise<Map<string, MeasuredText | null>> {
   const byId = new Map<string, TextRow>();
   const ask = async (ids: readonly string[]) => {
-    const kept = await client.from<TextRow & { fetch_id: string }>("fetch_text").select("fetch_id, url, read_at, rendered, document, text, examples, questions").in("fetch_id", ids);
+    const kept = await client.from("fetch_text").select("fetch_id, url, read_at, rendered, document, text, examples, questions").in("fetch_id", ids);
     if (kept.error) throw new Error(`text.ts: read from fetch_text failed: ${kept.error.message}`);
     return kept.data ?? [];
   };

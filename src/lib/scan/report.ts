@@ -560,34 +560,11 @@ export function readStoredReport(blob: unknown): StoredReport {
   return reviveDates(current) as StoredReport;
 }
 
-// `scans.is_current` is not in the generated `Database` type, so this one query goes through a narrow cast; nothing else here bypasses the type.
-
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  eq(column: string, value: string): MinimalQueryBuilder<T>;
-  is(column: string, value: boolean): MinimalQueryBuilder<T>;
-  limit(n: number): MinimalQueryBuilder<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-// The database is imported where a read asks for it, so `readStoredReport` loads without database bindings for the re-score.
-function untyped(client: unknown): MinimalClient {
-  return client as unknown as MinimalClient;
-}
-
-/** One `scans` row, the domain's current one or one scan's by id; `columns` may name paths inside the blob. */
+/** One `scans` row, the domain's current one or one scan's by id; `columns` may name paths inside the blob, so the caller names the row. */
 export async function oneScan<T>(columns: string, by: "domain" | "id", value: string): Promise<T | undefined> {
   const { dbAdmin } = await import("@/lib/db");
-  const query = untyped(dbAdmin()).from<T>("scans").select(columns).eq(by, value);
-  const { data, error } = await (by === "domain" ? query.is("is_current", true) : query).limit(1);
+  const query = dbAdmin().from("scans").select(columns).eq(by, value);
+  const { data, error } = await (by === "domain" ? query.is("is_current", true) : query).limit(1).overrideTypes<T[], { merge: false }>();
   if (error) throw new Error(`${by === "domain" ? "readCurrentReport" : "readScanReport"}: ${error.message}`);
   return data?.[0];
 }

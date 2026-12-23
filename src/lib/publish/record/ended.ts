@@ -1,6 +1,6 @@
 // SPEC §7 *No day is silent* — who took a page off its day, when, and the page its address answers with now.
-import { publishDb } from "../db";
-import { ADDRESS_COLUMNS, toAddressRow, type AddressJoin } from "../destinations/hosted/answer";
+import { dbAdmin } from "@/lib/db";
+import { ADDRESS_COLUMNS, toAddressRow } from "../destinations/hosted/answer";
 import { addressOf, slugOf } from "../destinations/hosted/moved";
 import type { State, TransitionRecord } from "../types";
 
@@ -24,7 +24,7 @@ export async function endsOf(siteId: string, pages: readonly Ending[]): Promise<
     else if (page.state === "unpublished") down.push({ page, at, reason: last.reason });
   }
   if (down.length === 0) return ends;
-  const { data, error } = await publishDb().from<AddressJoin>("publications").select(ADDRESS_COLUMNS).eq("site_id", siteId).eq("destination", "hosted").order("published_at", { ascending: false });
+  const { data, error } = await dbAdmin().from("publications").select(ADDRESS_COLUMNS).eq("site_id", siteId).eq("destination", "hosted").order("published_at", { ascending: false });
   if (error !== null || data === null) throw new Error(`endsOf(${siteId}): could not read the site's addresses`);
   const rows = data.map(toAddressRow);
   const led = down.map((end) => {
@@ -32,7 +32,7 @@ export async function endsOf(siteId: string, pages: readonly Ending[]): Promise<
     const address = slug === null ? null : addressOf(rows, slug);
     return { ...end, own, state: address?.state, to: address?.state === "live" || address?.state === "moved" ? rows.find((row) => row.id === address.publicationId) : undefined };
   });
-  const titles = await publishDb().from<{ id: string; drafts: { title: string | null } | null }>("publications").select("id, drafts(title)").in("id", led.flatMap((end) => end.to?.id ?? []));
+  const titles = await dbAdmin().from("publications").select("id, drafts(title)").in("id", led.flatMap((end) => end.to?.id ?? []));
   for (const { page, at, reason, own, state, to } of led) {
     const undone = reason === RESTORE_EARNING && (to?.published_at ?? "") < (own?.published_at ?? "");
     const into = { title: titles.data?.find((row) => row.id === to?.id)?.drafts?.title ?? null, url: to?.live_url ?? "" };

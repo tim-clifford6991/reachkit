@@ -60,34 +60,6 @@ interface Row {
   has_logo: boolean;
 }
 
-interface MinimalResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-  count?: number | null;
-}
-interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
-  select(columns: string, options?: { count: "exact"; head?: boolean }): MinimalQuery<T>;
-  not(column: string, operator: "in" | "is", value: string | null): MinimalQuery<T>;
-  is(column: string, value: boolean | null): MinimalQuery<T>;
-  eq(column: string, value: unknown): MinimalQuery<T>;
-  or(filter: string): MinimalQuery<T>;
-  order(
-    column: string,
-    options: { ascending: boolean; nullsFirst?: boolean },
-  ): MinimalQuery<T>;
-  in(column: string, values: readonly unknown[]): MinimalQuery<T>;
-  range(from: number, to: number): MinimalQuery<T>;
-  limit(n: number): MinimalQuery<T>;
-}
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
-
-/** The view is not in the generated `Database` type; the same narrow cast as `removal.ts`. */
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
 const COLUMNS = "domain, company, score, category, scanned_at, has_logo";
 
 /**
@@ -131,8 +103,8 @@ function unnamed(row: { company: string; domain: string }): boolean {
 /** Each listed site's stored home title, which says how the site cases its name. A failed read is no titles, never a failed gallery. */
 async function homeTitles(domains: readonly string[]): Promise<ReadonlyMap<string, string>> {
   if (domains.length === 0) return new Map();
-  const { data, error } = await untyped()
-    .from<{ domain: string; home_title: string | null }>("site_profiles")
+  const { data, error } = await dbAdmin()
+    .from("site_profiles")
     .select("domain, home_title:inventory->0->>title")
     .in("domain", domains);
   if (error) return new Map();
@@ -158,8 +130,8 @@ function toEntry(row: Row, homeTitle?: string): GalleryEntry {
  * market it was given until a pass measures one.
  */
 async function withdrawnMarkets(): Promise<readonly string[]> {
-  const { data, error } = await untyped()
-    .from<{ domain: string }>("scans")
+  const { data, error } = await dbAdmin()
+    .from("scans")
     .select("domain")
     .eq("is_current", true)
     .in("market_because", [BOT_PROTECTION, HOME_WORDLESS]);
@@ -168,20 +140,20 @@ async function withdrawnMarkets(): Promise<readonly string[]> {
 }
 
 /** The one row rule for every count and list of free scans: no withdrawn market, and none of the sites we scan ourselves. */
-function listed<T>(query: MinimalQuery<T>, withdrawn: readonly string[]): MinimalQuery<T> {
+function listed<Q extends { not(column: "domain", operator: "in", value: string): Q }>(query: Q, withdrawn: readonly string[]): Q {
   return query.not("domain", "in", `(${[...UNCOUNTED_DOMAINS, ...withdrawn].join(",")})`);
 }
 
-function searched<T>(query: MinimalQuery<T>, term: string): MinimalQuery<T> {
+function searched<Q extends { or(filters: string): Q }>(query: Q, term: string): Q {
   return term === ""
     ? query
     : query.or(`company.ilike."*${term}*",domain.ilike."*${term}*"`);
 }
 
-function ordered<T>(
-  query: MinimalQuery<T>,
+function ordered<Q extends { order(column: string, options: { ascending: boolean; nullsFirst?: boolean }): Q }>(
+  query: Q,
   sort: GallerySort,
-): MinimalQuery<T> {
+): Q {
   switch (sort) {
     case "highest":
       return query
@@ -213,8 +185,8 @@ async function readListing(a: GalleryView): Promise<GalleryPage> {
   const withdrawn = await withdrawnMarkets();
   let cards = listed(
     searched(
-      untyped()
-        .from<Row>("free_scan_listing")
+      dbAdmin()
+        .from("free_scan_listing")
         .select(COLUMNS, { count: "exact" }),
       a.search,
     ),
@@ -248,8 +220,8 @@ async function readListing(a: GalleryView): Promise<GalleryPage> {
 async function categoriesOf(kind: BusinessKind, search: string, withdrawn: readonly string[]): Promise<string[]> {
   const { data, error } = await listed(
     searched(
-      untyped()
-        .from<{ category: string | null }>("free_scan_listing")
+      dbAdmin()
+        .from("free_scan_listing")
         .select("category"),
       search,
     ),
@@ -302,8 +274,8 @@ function domainWords(domain: string): string {
  *  Uncached for the landing's build; `/scans/recent` reads `listedRecent`. */
 export async function readRecent(n: number): Promise<readonly StripEntry[]> {
   const { data, error } = await listed(
-    untyped()
-      .from<Pick<Row, "domain" | "company"> & { logo_full_tone: StripEntry["tone"] }>("free_scan_listing")
+    dbAdmin()
+      .from("free_scan_listing")
       .select("domain, company, logo_full_tone")
       .or("has_logo.is.true,logo_full_tone.not.is.null"),
     await withdrawnMarkets(),
@@ -330,7 +302,7 @@ export const UNCOUNTED_DOMAINS: readonly string[] = [PREVIEW_HOST_SUFFIX, ...pan
 export async function scannedSites(): Promise<number> {
   // A head request: the database counts the view's one row per domain and sends no rows; the gallery lists the same rows.
   const { count, error } = await listed(
-    untyped().from<{ domain: string }>("free_scan_listing").select("domain", { count: "exact", head: true }),
+    dbAdmin().from("free_scan_listing").select("domain", { count: "exact", head: true }),
     await withdrawnMarkets(),
   );
   if (error) throw new Error(`gallery: could not count the scanned sites: ${error.message}`);
@@ -344,8 +316,8 @@ export const listedSites = galleryCached("scan-gallery-sites", scannedSites);
 /** Whether a domain is listed today — the logo route's one question, so a
  *  removed or unreadable site's logo leaves with its card. */
 export async function isListed(domain: string): Promise<boolean> {
-  const { data, error } = await untyped()
-    .from<{ domain: string }>("free_scan_listing")
+  const { data, error } = await dbAdmin()
+    .from("free_scan_listing")
     .select("domain")
     .eq("domain", domain)
     .limit(1);

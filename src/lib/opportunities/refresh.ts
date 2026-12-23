@@ -13,7 +13,7 @@ import { googleRead, readingOf, type PageReading } from "@/lib/measure/page-read
 import type { Candidate } from "./derive/candidate";
 import { pastRefreshFloor } from "./derive/known";
 import { persist } from "./derive/persist";
-import { untyped } from "./client";
+import { dbAdmin } from "@/lib/db";
 import { COLUMNS, readOpportunity, type OpportunityRow } from "./row";
 import { opportunityStore } from "./store";
 import { FAMILY_OF, isOwnRefresh, isRetarget, type Evidence, type Opportunity, type RefreshCause } from "./types";
@@ -141,8 +141,8 @@ const PAGE = 1000;
 export async function ownLivePages(siteId: string): Promise<OwnLivePage[]> {
   const live: PublicationRow[] = [];
   for (let from = 0, more = true; more; from += PAGE) {
-    const { data, error } = await untyped()
-      .from<PublicationRow>("publications")
+    const { data, error } = await dbAdmin()
+      .from("publications")
       .select(`live_url, published_at, destination, search_reading, drafts(title, body_md, meta, transitions, opportunities(${COLUMNS}))`)
       .eq("site_id", siteId)
       .not("published_at", "is", null)

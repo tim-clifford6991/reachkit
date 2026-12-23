@@ -57,39 +57,14 @@ export interface ExportStore {
   ): Promise<{ ok: true; publications: readonly ExportPublicationRow[] } | { ok: false }>;
 }
 
-// ── The Supabase implementation
-
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  eq(column: string, value: string): MinimalQueryBuilder<T>;
-  order(column: string, opts: { ascending: boolean }): MinimalQueryBuilder<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-/** The one cast boundary in this module, for the reason
- *  `src/lib/publish/db.ts` records at its own: `Database` in
- *  `src/lib/db/types.generated.ts` is generated against the baseline alone,
- *  so no column a later migration added appears in it. */
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
 const PAGE_COLUMNS = "id, title, body_md, state, meta, created_at";
 const PUBLICATION_COLUMNS = "draft_id, live_url, published_at, unpublished_at";
 
 export function supabaseExportStore(): ExportStore {
   return {
     async pages(siteId) {
-      const { data, error } = await untyped()
-        .from<ExportPageRow>("drafts")
+      const { data, error } = await dbAdmin()
+        .from("drafts")
         .select(PAGE_COLUMNS)
         .eq("site_id", siteId)
         // `created_at` ascending, `id` ascending as the tiebreak: a total
@@ -102,8 +77,8 @@ export function supabaseExportStore(): ExportStore {
     },
 
     async publications(siteId) {
-      const { data, error } = await untyped()
-        .from<ExportPublicationRow>("publications")
+      const { data, error } = await dbAdmin()
+        .from("publications")
         .select(PUBLICATION_COLUMNS)
         .eq("site_id", siteId);
       if (error !== null || data === null) return { ok: false };

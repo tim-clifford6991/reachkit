@@ -10,7 +10,7 @@ import {
   DESTINATION_HOSTNAME_RECHECK_H,
 } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
-import { publishDb } from "../../db";
+import { dbAdmin } from "@/lib/db";
 import type { DestinationHealth } from "../../types";
 import { dateOrNull, hostedHostFor, writeHealth } from "../store";
 import { invalidateHosted } from "./cache";
@@ -29,13 +29,6 @@ export type HostnameState = "pending_dns" | "live";
 
 /** Why an answered host waits: another project holds it, the vendor wants its TXT proof, or HTTPS does not answer yet. */
 type HostHold = { why: "in_use"; host: string } | { why: "challenge"; record: TxtChallenge; zone: string } | { why: "securing" };
-
-/** The rows read here; one select list per question, none naming `config`. */
-interface HostnameRow {
-  id: string;
-  site_id: string;
-  hostname: string | null;
-}
 
 /** What the domain list last said, and when it was asked. */
 interface HostnameCheckRow {
@@ -68,8 +61,8 @@ export async function hostnameTakenStrict(a: {
 }): Promise<boolean> {
   const host = a.hostname.trim().toLowerCase();
   if (host === "") return false;
-  const { data, error } = await publishDb()
-    .from<HostnameRow>("destinations")
+  const { data, error } = await dbAdmin()
+    .from("destinations")
     .select("id, site_id, hostname")
     .eq("hostname", host)
     .is("deleted_at", null)
@@ -224,8 +217,8 @@ export async function checkHostnameNow(a: {
 
 /** What the domain list last said about this destination's host, and when. */
 async function readHostnameCheck(destinationId: string): Promise<HostnameCheckRow | null> {
-  const { data, error } = await publishDb()
-    .from<HostnameCheckRow>("destinations")
+  const { data, error } = await dbAdmin()
+    .from("destinations")
     .select("id, site_id, created_at, health, hostname_state, hostname_checked_at")
     .eq("id", destinationId)
     .limit(1);
@@ -252,8 +245,8 @@ export async function writeHostnameState(a: {
 }): Promise<void> {
   const recorded = a.state === null ? null : await readHostnameCheck(a.destinationId);
   const state = a.state === "pending_dns" && (recorded === null || recorded.hostname_state === "live") ? null : a.state;
-  const written = await publishDb()
-    .from<{ site_id: string; hostname: string | null }>("destinations")
+  const written = await dbAdmin()
+    .from("destinations")
     .update({ ...(state === null ? {} : { hostname_state: state }), hostname_checked_at: a.at.toISOString() })
     .eq("id", a.destinationId)
     .select("site_id, hostname");

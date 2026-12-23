@@ -135,9 +135,9 @@ function waitingIn(refreshes: { drafts: { id: string; state: State }[] }[]): { i
 
 /** The address a version is live at now, and when it went live there. */
 async function servedAt(siteId: string, draftId: string): Promise<{ url: string; publishedAt: Date } | null> {
-  const { publishDb } = await import("@/lib/publish/db");
-  const { data, error } = await publishDb()
-    .from<{ live_url: string | null; published_at: string | null; unpublished_at: string | null }>("publications")
+  const { dbAdmin } = await import("@/lib/db");
+  const { data, error } = await dbAdmin()
+    .from("publications")
     .select("live_url, published_at, unpublished_at")
     .eq("site_id", siteId)
     .eq("draft_id", draftId);
@@ -148,11 +148,11 @@ async function servedAt(siteId: string, draftId: string): Promise<{ url: string;
 
 /** The open or queued refreshes of an address, each with its drafts. */
 async function refreshesAt(siteId: string, address: string): Promise<{ id: string; drafts: { id: string; state: State }[] }[]> {
-  const { publishDb } = await import("@/lib/publish/db");
+  const { dbAdmin } = await import("@/lib/db");
   const { urlKey } = await import("./links/select");
-  const db = publishDb();
+  const db = dbAdmin();
   const opened = await db
-    .from<{ id: string; target_ref: string | null }>("opportunities")
+    .from("opportunities")
     .select("id, target_ref")
     .eq("site_id", siteId)
     .eq("type", "refresh_page")
@@ -161,7 +161,7 @@ async function refreshesAt(siteId: string, address: string): Promise<{ id: strin
   const key = urlKey(address);
   const ids = (opened.data ?? []).filter((row) => row.target_ref !== null && urlKey(row.target_ref) === key).map((row) => row.id);
   if (ids.length === 0) return [];
-  const written = await db.from<{ id: string; state: State; opportunity_id: string }>("drafts").select("id, state, opportunity_id").in("opportunity_id", ids);
+  const written = await db.from("drafts").select("id, state, opportunity_id").in("opportunity_id", ids);
   if (written.error !== null) throw new Error(`edit-live: reading drafts: ${written.error.message}`);
   return ids.map((id) => ({ id, drafts: (written.data ?? []).filter((draft) => draft.opportunity_id === id) }));
 }

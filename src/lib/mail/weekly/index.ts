@@ -63,29 +63,6 @@ const SECTION_NAME: Readonly<Record<UnmeasuredPart, CopyKey>> = Object.freeze({
   score: "mail.section.score",
 });
 
-interface MinimalResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
-  select(columns: string): MinimalQuery<T>;
-  eq(column: string, value: unknown): MinimalQuery<T>;
-  is(column: string, value: unknown): MinimalQuery<T>;
-  gte(column: string, value: unknown): MinimalQuery<T>;
-  lte(column: string, value: unknown): MinimalQuery<T>;
-  not(column: string, operator: string, value: unknown): MinimalQuery<T>;
-  limit(n: number): MinimalQuery<T>;
-  update(values: Record<string, unknown>): MinimalQuery<T>;
-}
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
-
-/** The narrow cast the other occasions document: some columns read here are missing from the generated `Database` type. */
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
 interface WeekRow {
   id: string;
   status: string;
@@ -266,16 +243,9 @@ function askedOf(pass: TilePass): { searches: number; questions: number } | null
 
 /** The pages that went live in the site-local week before `weekStart` and are still up, newest last, each by its search. */
 async function pagesLiveLastWeek(siteId: string, weekStart: string, zone: string): Promise<readonly WeeklyDidPage[]> {
-  type Row = {
-    live_url: string | null;
-    destination: string;
-    published_at: string;
-    unpublished_at: string | null;
-    drafts: { title: string | null; meta: unknown; sites?: { language: string | null } | null; opportunities: { target_query: string | null; family: string | null } | null } | null;
-  };
   const lastWeek = addDays(weekStart, -7);
-  const { data, error } = await untyped()
-    .from<Row>("publications")
+  const { data, error } = await dbAdmin()
+    .from("publications")
     .select("live_url, destination, published_at, unpublished_at, drafts(title, meta, sites(language), opportunities(target_query, family))")
     .eq("site_id", siteId)
     .gte("published_at", `${addDays(lastWeek, -1)}T00:00:00Z`);
@@ -329,7 +299,7 @@ async function factsOf(siteId: string, scanId: string): Promise<WeeklyFact[]> {
  *  what filled those days by their stored rows: a day without a page, or rows unread, claims no replacement. */
 async function setAsideLastWeek(siteId: string, weekStart: string): Promise<WeeklyDid["setAside"]> {
   const to = Date.parse(`${weekStart}T00:00:00Z`);
-  const { data, error } = await untyped().from<{ transitions: unknown }>("drafts").select("transitions").eq("site_id", siteId).eq("state", "skipped");
+  const { data, error } = await dbAdmin().from("drafts").select("transitions").eq("site_id", siteId).eq("state", "skipped");
   if (error !== null) return undefined;
   const n = (data ?? []).filter((row) => {
     const at = Date.parse(String((Array.isArray(row.transitions) ? (row.transitions as { at?: unknown }[]) : []).at(-1)?.at));
@@ -343,8 +313,8 @@ async function setAsideLastWeek(siteId: string, weekStart: string): Promise<Week
 async function filledBy(siteId: string, days: readonly string[]): Promise<NonNullable<WeeklyDid["setAside"]>["arm"]> {
   const [first, last] = [days[0]!, days.at(-1)!];
   const [outcomes, drafts] = await Promise.all([
-    untyped().from<{ publish_date: string; outcome: string | null }>("draft_days").select("publish_date, outcome").eq("site_id", siteId).gte("publish_date", first).lte("publish_date", last),
-    untyped().from<{ meta: unknown }>("drafts").select("meta").eq("site_id", siteId).gte("scheduled_for", first).lte("scheduled_for", last),
+    dbAdmin().from("draft_days").select("publish_date, outcome").eq("site_id", siteId).gte("publish_date", first).lte("publish_date", last),
+    dbAdmin().from("drafts").select("meta").eq("site_id", siteId).gte("scheduled_for", first).lte("scheduled_for", last),
   ]);
   if (outcomes.error !== null || drafts.error !== null) return "unreplaced";
   const drafted = new Set((outcomes.data ?? []).filter((day) => day.outcome === "drafted").map((day) => day.publish_date));
@@ -414,8 +384,8 @@ function measurementStateOf(account: {
 }
 
 async function readWeekRow(a: { siteId: string; scanId: string; weekStart: string }): Promise<WeekRow | null> {
-  const { data, error } = await untyped()
-    .from<WeekRow>("scans")
+  const { data, error } = await dbAdmin()
+    .from("scans")
     .select("id, status, digest_sent_at")
     .eq("id", a.scanId)
     .eq("week_start", a.weekStart)
@@ -429,8 +399,8 @@ async function readWeekRow(a: { siteId: string; scanId: string; weekStart: strin
 async function readRecipient(
   siteId: string
 ): Promise<{ email: string; userId: string; name: string | null; domain: string; createdAt: Date | null } | null> {
-  const { data: sites, error: siteError } = await untyped()
-    .from<{ id: string; user_id: string; domain: string; created_at: string | null }>("sites")
+  const { data: sites, error: siteError } = await dbAdmin()
+    .from("sites")
     .select("id, user_id, domain, created_at")
     .eq("id", siteId)
     .limit(1);
@@ -438,8 +408,8 @@ async function readRecipient(
   const site = sites?.[0];
   if (site === undefined) return null;
 
-  const { data: users, error: userError } = await untyped()
-    .from<{ email: string; name: string | null }>("users")
+  const { data: users, error: userError } = await dbAdmin()
+    .from("users")
     .select("email, name")
     .eq("id", site.user_id)
     .limit(1);
@@ -458,7 +428,7 @@ async function readRecipient(
 
 /** Sets the week's digest stamp to `to` while it holds `from`; how many rows changed. */
 async function moveStamp(scanId: string, from: string | null, to: string | null): Promise<number> {
-  const query = untyped().from<WeekRow>("scans").update({ digest_sent_at: to }).eq("id", scanId);
+  const query = dbAdmin().from("scans").update({ digest_sent_at: to }).eq("id", scanId);
   const { data, error } = await (from === null ? query.is("digest_sent_at", null) : query.eq("digest_sent_at", from)).select("id");
   if (error !== null) throw new Error(`sendWeeklyDigest: the digest stamp: ${error.message}`);
   return (data ?? []).length;
@@ -468,8 +438,8 @@ async function moveStamp(scanId: string, from: string | null, to: string | null)
  *  second calendar; `undefined` says nothing. Why is the page's own to say (`needs-you.ts`), on the screen that can fix it. */
 async function oneNeedsYou(siteId: string, now: Date): Promise<WeeklyNeedsYou | undefined> {
   try {
-    const { data, error } = await untyped()
-      .from<{ id: string; title: string | null; transitions: unknown; meta: unknown; sites?: { language: string | null } | null }>("drafts")
+    const { data, error } = await dbAdmin()
+      .from("drafts")
       .select("id, title, transitions, meta, sites(language)")
       .eq("site_id", siteId)
       .eq("state", "needs_attention");

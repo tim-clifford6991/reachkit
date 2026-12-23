@@ -9,7 +9,7 @@ import { VETO } from "@/lib/config/constants";
 import { isOwnerSite } from "@/lib/account/owner";
 import { addDays } from "@/lib/scan/weekly/week";
 import { outsideOf } from "../ceilings";
-import { publishDb, type PublishQuery } from "../db";
+import { dbAdmin } from "@/lib/db";
 import { keepsDate, publishDateAtOrAfter, reviewDeadline } from "../settings/clock";
 import { settingsOf } from "../settings/pair";
 import { machineDraftFor, transition } from "../machine";
@@ -39,8 +39,8 @@ interface DestinationRow {
 
 /** The site's live destination — at most one, by the partial unique index. */
 async function liveDestination(siteId: string): Promise<DestinationRow | null> {
-  const { data, error } = await publishDb()
-    .from<DestinationRow>("destinations")
+  const { data, error } = await dbAdmin()
+    .from("destinations")
     .select("id, site_id, kind")
     .eq("site_id", siteId)
     .is("deleted_at", null)
@@ -68,8 +68,8 @@ export async function enterReview(a: { draftId: string; at: Date; by?: Actor; wi
   // A fact's correction is no day's page: it takes no date, and at 0 h or windowless goes at the next publish time.
   const correction = draft.outside === "correction";
   const deadline = correction && (hours === 0 || a.windowless === true) ? a.at : reviewDeadline(a.at, hours, draft.scheduledFor ?? null, settingsOf(draft.governing));
-  const stamped = await publishDb()
-    .from<{ id: string }>("drafts")
+  const stamped = await dbAdmin()
+    .from("drafts")
     .update({ veto_deadline: deadline.toISOString() })
     .eq("id", a.draftId)
     .eq("state", from);
@@ -103,7 +103,7 @@ async function tell(draftId: string, at: Date): Promise<boolean> {
 /** Why the mail has not left. It carries no `pair`, so the page still reads as untold; it never replaces a record of a mail that left. */
 async function keepUnsent(draftId: string, unsent: string, at: Date): Promise<void> {
   const told = { mailed: false, unsent, at: at.toISOString() };
-  const { error } = await publishDb().from<never>("drafts").update({ told }).eq("id", draftId).is("told", null);
+  const { error } = await dbAdmin().from("drafts").update({ told }).eq("id", draftId).is("told", null);
   if (error !== null) console.warn(JSON.stringify({ event: "draft_ready_unsent", draftId, reason: unsent }));
 }
 
@@ -121,7 +121,7 @@ async function takeDate(draftId: string, from: string): Promise<void> {
     const date = addDays(from, day);
     for (const only of undatedOrTooEarly) {
       const taken = await only(
-        publishDb().from<{ id: string }>("drafts").update({ scheduled_for: date }).eq("id", draftId)
+        dbAdmin().from("drafts").update({ scheduled_for: date }).eq("id", draftId)
       );
       if (taken.error === null) continue;
       if (taken.error.code !== UNIQUE_VIOLATION) {
@@ -144,8 +144,8 @@ interface WaitingRow {
 
 /** Pages due now: in review with the window run out (approved here) or approved, each told and publishable and due. */
 export async function dueApprovals(now: Date): Promise<readonly DueApproval[]> {
-  const waiting = await publishDb()
-    .from<WaitingRow>("drafts")
+  const waiting = await dbAdmin()
+    .from("drafts")
     .select("id, site_id, state, veto_deadline, told, correction:meta->correction")
     .in("state", ["in_review", "approved"]);
   if (waiting.error !== null) {
@@ -194,8 +194,8 @@ async function approveIfDue(row: WaitingRow, now: Date): Promise<DueApproval | n
 
 /** The sweep's read for one page, asked by a scheduled `publish/execute`, with the same conditions and approval. */
 export async function dueApproval(draftId: string, now: Date): Promise<DueApproval | null> {
-  const { data, error } = await publishDb()
-    .from<WaitingRow>("drafts")
+  const { data, error } = await dbAdmin()
+    .from("drafts")
     .select("id, site_id, state, veto_deadline, told, correction:meta->correction")
     .eq("id", draftId)
     .in("state", ["in_review", "approved"])

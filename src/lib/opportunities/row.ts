@@ -68,9 +68,7 @@ export interface OpportunityInsert {
 }
 
 export const COLUMNS =
-  "id, site_id, scan_id, type, family, target_query, target_ref, proposed_slug, " +
-  "title, volume, evidence, acceptance, fit_band, business_fit, source, page_type, status, cluster_key, " +
-  "absorbed_queries, ready, unready_reason, rest_until, plan_place, planned_for, plan_write_as, plan_reason, created_at";
+  "id, site_id, scan_id, type, family, target_query, target_ref, proposed_slug, title, volume, evidence, acceptance, fit_band, business_fit, source, page_type, status, cluster_key, absorbed_queries, ready, unready_reason, rest_until, plan_place, planned_for, plan_write_as, plan_reason, created_at";
 
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
 

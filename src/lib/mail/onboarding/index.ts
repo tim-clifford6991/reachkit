@@ -29,26 +29,6 @@ interface SiteRow {
   connected_mail_sent_at: string | null;
 }
 
-interface MinimalResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
-  select(columns: string): MinimalQuery<T>;
-  update(values: Record<string, unknown>): MinimalQuery<T>;
-  eq(column: string, value: unknown): MinimalQuery<T>;
-  is(column: string, value: null): MinimalQuery<T>;
-  limit(n: number): MinimalQuery<T>;
-}
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
-
-/** The generated `Database` type lacks the `sites.setup_*` columns, as in `src/lib/scan/deep/release.ts`. */
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
 const SITE_COLUMNS =
   "id, user_id, domain, category, timezone, setup_completed_at, setup_done_mail_sent_at, connected_mail_sent_at";
 
@@ -82,13 +62,13 @@ export async function tryOnboardingMail(mail: keyof typeof STAMPS, siteId: strin
 }
 
 async function readSite(siteId: string): Promise<SiteRow | null> {
-  const { data, error } = await untyped().from<SiteRow>("sites").select(SITE_COLUMNS).eq("id", siteId).limit(1);
+  const { data, error } = await dbAdmin().from("sites").select(SITE_COLUMNS).eq("id", siteId).limit(1);
   if (error !== null) throw new Error(`sendOnboardingMails: ${error.message}`);
   return data?.[0] ?? null;
 }
 
 async function emailOf(userId: string): Promise<string | null> {
-  const { data, error } = await untyped().from<{ email: string | null }>("users").select("email").eq("id", userId).limit(1);
+  const { data, error } = await dbAdmin().from("users").select("email").eq("id", userId).limit(1);
   if (error !== null) throw new Error(`sendOnboardingMails: ${error.message}`);
   return data?.[0]?.email ?? null;
 }
@@ -113,14 +93,14 @@ function onSite(site: SiteRow, stamp: Stamp, to: string, now: Date, build: () =>
     kind: "account",
     subjectId: site.id,
     async claim() {
-      const claimed = await untyped().from<{ id: string }>("sites").update({ [stamp]: at }).eq("id", site.id).is(stamp, null).select("id");
+      const claimed = await dbAdmin().from("sites").update({ [stamp]: at }).eq("id", site.id).is(stamp, null).select("id");
       if (claimed.error !== null) throw new Error(`sendOnboardingMails: ${claimed.error.message}`);
       return (claimed.data ?? []).length > 0;
     },
     // The site and the stamp in the vendor key, so two sites, or two onboarding mails, are two mails.
     send: async () => sendEmail({ kind: "account", to, event: `${stamp}/${site.id}`, ...(await build()) }),
     async release() {
-      const { error } = await untyped().from<never>("sites").update({ [stamp]: null }).eq("id", site.id).eq(stamp, at);
+      const { error } = await dbAdmin().from("sites").update({ [stamp]: null }).eq("id", site.id).eq(stamp, at);
       if (error !== null) throw new Error(error.message);
     },
   };

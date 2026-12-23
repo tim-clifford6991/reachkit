@@ -4,7 +4,7 @@
 // else fails as a `timeout` into the retry policy. A claim that died before its row gets that row first, since the
 // retries read it. The page's own moves are optimistic, so an attempt that finished meanwhile wins.
 import { PUBLISH_CLAIM_STALE_MIN } from "@/lib/config/constants";
-import { publishDb } from "../db";
+import { dbAdmin } from "@/lib/db";
 import { invalidateHosted } from "../destinations/hosted/cache";
 import { transition } from "../machine";
 import type { Actor, DestinationKind, TransitionRecord } from "../types";
@@ -30,8 +30,8 @@ interface Row {
 
 /** Settles every page left in `publishing` by a dead attempt; the count is how many were settled. */
 export async function settleStaleClaims(now: Date): Promise<number> {
-  const drafts = await publishDb()
-    .from<StaleDraft>("drafts")
+  const drafts = await dbAdmin()
+    .from("drafts")
     .select("id, site_id, opportunity_id, transitions")
     .eq("state", "publishing");
   if (drafts.error !== null) throw new Error(`publish/stale: could not read the publishing pages: ${drafts.error.message}`);
@@ -43,8 +43,8 @@ export async function settleStaleClaims(now: Date): Promise<number> {
   });
   if (stale.length === 0) return 0;
 
-  const rows = await publishDb()
-    .from<Row>("publications")
+  const rows = await dbAdmin()
+    .from("publications")
     .select("id, draft_id, destination, delivery_state, attempt_no")
     .in("draft_id", stale.map(({ draft }) => draft.id));
   if (rows.error !== null) throw new Error(`publish/stale: could not read the publications: ${rows.error.message}`);
@@ -69,8 +69,8 @@ function claimedAt(transitions: unknown): Date | null {
 
 /** The row the dead claim did not write, for the site's destination; `null` where none is read or the write is refused. */
 async function rowFor(draft: StaleDraft, at: Date): Promise<Row | null> {
-  const { data, error } = await publishDb()
-    .from<{ kind: DestinationKind }>("destinations")
+  const { data, error } = await dbAdmin()
+    .from("destinations")
     .select("kind")
     .eq("site_id", draft.site_id)
     .is("deleted_at", null)
@@ -87,7 +87,7 @@ async function settle(draft: StaleDraft, row: Row, now: Date): Promise<boolean> 
     if (moved.ok && row.destination === "hosted") invalidateHosted({ siteId: draft.site_id });
     return moved.ok;
   }
-  await publishDb().from<{ id: string }>("publications").update({ delivery_state: "failed" }).eq("id", row.id).neq("delivery_state", "delivered");
+  await dbAdmin().from("publications").update({ delivery_state: "failed" }).eq("id", row.id).neq("delivery_state", "delivered");
   const moved = await transition(draft.id, "failed", BY, { at: now, reason: "timeout" });
   if (!moved.ok) return false;
   await scheduleRetry({ draftId: draft.id, siteId: draft.site_id, reason: "timeout", attemptNo: row.attempt_no, by: BY, at: now });

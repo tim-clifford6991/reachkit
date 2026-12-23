@@ -155,59 +155,14 @@ export interface BillingStore {
   >;
 }
 
-// ── The Supabase implementation
-
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string; code?: string } | null;
-}
-
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  range(from: number, to: number): MinimalQueryBuilder<T>;
-  update(patch: object): MinimalQueryBuilder<T>;
-  eq(column: string, value: string): MinimalQueryBuilder<T>;
-  is(column: string, value: null): MinimalQueryBuilder<T>;
-  not(column: string, operator: string, value: null): MinimalQueryBuilder<T>;
-  lte(column: string, value: string): MinimalQueryBuilder<T>;
-  gte(column: string, value: string): MinimalQueryBuilder<T>;
-  lt(column: string, value: string): MinimalQueryBuilder<T>;
-  in(column: string, values: readonly string[]): MinimalQueryBuilder<T>;
-  limit(count: number): MinimalQueryBuilder<T>;
-  order(column: string, options: { ascending: boolean }): MinimalQueryBuilder<T>;
-  insert(rows: object): MinimalQueryBuilder<T>;
-  overlaps(column: string, values: readonly string[]): MinimalQueryBuilder<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-/** The one cast boundary in this module, for the reason
- *  `src/lib/account/store.ts` records at its own: `Database` in
- *  `src/lib/db/types.generated.ts` is generated against the baseline and the
- *  RLS policies alone, so no column added by a later migration appears in
- *  it — this module's seven included. The columns are held to the schema by
- *  `tests/account/billing/schema.test.ts` instead. */
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
 const BILLING_COLUMNS =
-  "id, email, checkout_session_id, plan_status, stripe_customer_id, stripe_subscription_id, " +
-  "paid_through, cancelled_at, last_subscription_event_id, deleted_at";
+  "id, email, checkout_session_id, plan_status, stripe_customer_id, stripe_subscription_id, paid_through, cancelled_at, last_subscription_event_id, deleted_at";
 
 /** The join `sites` needs to answer both hosting questions in one read.
  *  PostgREST spells an embedded parent this way; the two owner columns are
  *  flattened by `toHostingRow` so no caller below meets the nesting. */
 const HOSTING_COLUMNS =
-  "id, user_id, hosted_serving_ends_at, hosting_end_notice_at, " +
-  "hosting_end_reminder_at, timezone, " +
-  "users!inner(deleted_at, email, paid_through, plan_status, cancelled_at, stripe_subscription_id), " +
-  // A left join, deliberately: a site with no destination at all must still
-  // come back, as a site with no hosted pages. An `!inner` here would drop
-  // it from every query in this module.
-  "destinations(kind)";
+  "id, user_id, hosted_serving_ends_at, hosting_end_notice_at, hosting_end_reminder_at, timezone, users!inner(deleted_at, email, paid_through, plan_status, cancelled_at, stripe_subscription_id), destinations(kind)";
 
 interface HostingJoinRow {
   id: string;
@@ -238,11 +193,6 @@ function toHostingRow(row: HostingJoinRow): HostingRow {
   };
 }
 
-interface PeriodJoinRow {
-  published_at: string;
-  drafts: { title: string | null; rule_failures: unknown; meta: unknown; opportunities: { type: string } };
-}
-
 const NOTICE_COLUMN: Readonly<Record<HostingNotice, string>> = Object.freeze({
   access_ended: "hosting_end_notice_at",
   seven_days: "hosting_end_reminder_at",
@@ -256,8 +206,8 @@ export function supabaseBillingStore(): BillingStore {
     column: string,
     value: string
   ): Promise<{ ok: true; account: BillingRow | null } | { ok: false }> {
-    const { data, error } = await untyped()
-      .from<BillingRow>("users")
+    const { data, error } = await dbAdmin()
+      .from("users")
       .select(BILLING_COLUMNS)
       .eq(column, value)
       .limit(1);
@@ -270,8 +220,8 @@ export function supabaseBillingStore(): BillingStore {
       // A site with no account is excluded by the inner join, so the gate fails closed.
       let count = 0;
       for (let from = 0; ; from += PAGE) {
-        const sites = untyped()
-          .from<{ users: AccessAccount }>("sites")
+        const sites = dbAdmin()
+          .from("sites")
           .select("id, users!inner(email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at)");
         const { data, error } = await (siteId === undefined ? sites : sites.eq("id", siteId))
           .order("id", { ascending: true })
@@ -287,8 +237,8 @@ export function supabaseBillingStore(): BillingStore {
     accountByStripeCustomer: (customerId) => oneAccount("stripe_customer_id", customerId),
 
     async writeSubscriptionFacts(userId, facts) {
-      const { error } = await untyped()
-        .from<BillingRow>("users")
+      const { error } = await dbAdmin()
+        .from("users")
         .update({
           ...(facts.stripe_subscription_id === null ? {} : { stripe_subscription_id: facts.stripe_subscription_id }),
           ...(facts.paid_through === null ? {} : { paid_through: facts.paid_through.toISOString() }),
@@ -300,16 +250,16 @@ export function supabaseBillingStore(): BillingStore {
     },
 
     async stampCancelled(userId, at) {
-      const { error } = await untyped()
-        .from<BillingRow>("users")
+      const { error } = await dbAdmin()
+        .from("users")
         .update({ cancelled_at: at === null ? null : at.toISOString() })
         .eq("id", userId);
       return error ? { ok: false } : { ok: true };
     },
 
     async hosting(siteId) {
-      const { data, error } = await untyped()
-        .from<HostingJoinRow>("sites")
+      const { data, error } = await dbAdmin()
+        .from("sites")
         .select(HOSTING_COLUMNS)
         .eq("id", siteId)
         .limit(1);
@@ -319,8 +269,8 @@ export function supabaseBillingStore(): BillingStore {
     },
 
     async hostingForAccount(userId) {
-      const { data, error } = await untyped()
-        .from<HostingJoinRow>("sites")
+      const { data, error } = await dbAdmin()
+        .from("sites")
         .select(HOSTING_COLUMNS)
         .eq("user_id", userId);
       if (error) return { ok: false };
@@ -328,8 +278,8 @@ export function supabaseBillingStore(): BillingStore {
     },
 
     async sitesPastPaidThrough(now) {
-      const { data, error } = await untyped()
-        .from<HostingJoinRow>("sites")
+      const { data, error } = await dbAdmin()
+        .from("sites")
         .select(HOSTING_COLUMNS)
         .is("hosting_end_notice_at", null)
         .lte("users.paid_through", now.toISOString());
@@ -338,8 +288,8 @@ export function supabaseBillingStore(): BillingStore {
     },
 
     async sitesServingEndingBy(before) {
-      const { data, error } = await untyped()
-        .from<HostingJoinRow>("sites")
+      const { data, error } = await dbAdmin()
+        .from("sites")
         .select(HOSTING_COLUMNS)
         .not("hosted_serving_ends_at", "is", null)
         .lte("hosted_serving_ends_at", before.toISOString());
@@ -349,13 +299,13 @@ export function supabaseBillingStore(): BillingStore {
 
     async clearHostingEnd(siteId) {
       const patch = { hosted_serving_ends_at: null, hosting_end_notice_at: null, hosting_end_reminder_at: null };
-      const { error } = await untyped().from<HostingJoinRow>("sites").update(patch).eq("id", siteId);
+      const { error } = await dbAdmin().from("sites").update(patch).eq("id", siteId);
       return error ? { ok: false } : { ok: true };
     },
 
     async stampHostingNotice(siteId, which, at, stopsOn) {
-      const { error } = await untyped()
-        .from<HostingJoinRow>("sites")
+      const { error } = await dbAdmin()
+        .from("sites")
         .update({ [NOTICE_COLUMN[which]]: at.toISOString(), hosted_serving_ends_at: stopsOn.toISOString() })
         .eq("id", siteId);
       return error ? { ok: false } : { ok: true };
@@ -363,22 +313,22 @@ export function supabaseBillingStore(): BillingStore {
 
     async period(siteId, from, to) {
       const [pages, digests, newest] = await Promise.all([
-        untyped()
-          .from<PeriodJoinRow>("publications")
+        dbAdmin()
+          .from("publications")
           .select("published_at, drafts!inner(title, rule_failures, meta, opportunities!inner(type))")
           .eq("site_id", siteId)
           .eq("delivery_state", "delivered")
           .is("unpublished_at", null)
           .gte("published_at", from.toISOString())
           .lt("published_at", to.toISOString()),
-        untyped()
-          .from<{ digest_sent_at: string }>("scans")
+        dbAdmin()
+          .from("scans")
           .select("digest_sent_at")
           .eq("site_id", siteId)
           .gte("digest_sent_at", from.toISOString())
           .lt("digest_sent_at", to.toISOString()),
-        untyped()
-          .from<{ report: unknown }>("scans")
+        dbAdmin()
+          .from("scans")
           .select("report")
           .eq("site_id", siteId)
           .in("tier", SITE_PASS_TIERS)

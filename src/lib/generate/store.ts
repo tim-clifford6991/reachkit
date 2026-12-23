@@ -180,20 +180,6 @@ const HANDED_OVER = ["publishing", "published", "unpublished"] as const;
  *  vetoed page will not go anywhere and holds nothing back. */
 const SHORT_OF_HAND_OFF = ["generating", "in_review", "approved", "failed", "needs_attention"] as const;
 
-// ── The default, Postgres-backed store ──────────────────────────────────
-//
-// The generated `Database` type predates this issue's columns
-// (`attribution`, `hard_rule_attempts`, `rule_failures`, `claim_check`), so
-// the reads and writes below go through one narrow, explicitly cast
-// boundary — the same worked-around gap `src/lib/scan/report.ts` and
-// `src/lib/measure/text.ts` already carry. Regenerating
-// `types.generated.ts` is not this change's to do.
-
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string; code?: string } | null;
-}
-
 /** Postgres's unique violation, as PostgREST hands it back. */
 const UNIQUE_VIOLATION = "23505";
 
@@ -217,32 +203,8 @@ export class PageStopped extends Error {
   }
 }
 
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string, options?: { count: "exact"; head: true }): MinimalQueryBuilder<T>;
-  insert(rows: object): MinimalQueryBuilder<T>;
-  update(values: object): MinimalQueryBuilder<T>;
-  eq(column: string, value: string | number): MinimalQueryBuilder<T>;
-  neq(column: string, value: string): MinimalQueryBuilder<T>;
-  gte(column: string, value: string): MinimalQueryBuilder<T>;
-  not(column: string, operator: string, value: unknown): MinimalQueryBuilder<T>;
-  is(column: string, value: null): MinimalQueryBuilder<T>;
-  in(column: string, values: readonly string[]): MinimalQueryBuilder<T>;
-  order(column: string, options: { ascending: boolean }): MinimalQueryBuilder<T>;
-  limit(count: number): MinimalQueryBuilder<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
 const DRAFT_COLUMNS =
-  "id, site_id, opportunity_id, state, title, body_md, meta, grounded_fact, " +
-  "attribution, hard_rule_attempts, rule_failures, claim_check, cost_cents, hard_rules_passed, " +
-  "scheduled_for, veto_deadline, created_at, transitions";
+  "id, site_id, opportunity_id, state, title, body_md, meta, grounded_fact, attribution, hard_rule_attempts, rule_failures, claim_check, cost_cents, hard_rules_passed, scheduled_for, veto_deadline, created_at, transitions";
 
 /** An address by its path: the host a page answers at may have moved since
  *  it was recorded (issue 888). */
@@ -260,7 +222,7 @@ export function supabaseGenerateStore(): GenerateStore {
     // deploy runs before its migration is applied (`docs/PROCESS.md`), and a
     // column that is not there yet must not stop a page.
     async writingVoice(siteId) {
-      const result = await untyped().from<{ writing_voice: unknown }>("sites").select("writing_voice").eq("id", siteId).limit(1);
+      const result = await dbAdmin().from("sites").select("writing_voice").eq("id", siteId).limit(1);
       if (result.error) {
         console.warn(JSON.stringify({ event: "writing_voice_unread", siteId, error: result.error.message.slice(0, 200) }));
         return null;
@@ -269,18 +231,8 @@ export function supabaseGenerateStore(): GenerateStore {
       return isWritingVoice(voice) ? voice : null;
     },
     async siteFacts(siteId) {
-      const result = await untyped()
-        .from<{
-          id: string;
-          domain: string | null;
-          category: string | null;
-          voice_text: string | null;
-          do_not_claim: unknown;
-          competitors: unknown;
-          market: unknown;
-          tracked_prompts: unknown;
-          timezone: string | null;
-        }>("sites")
+      const result = await dbAdmin()
+        .from("sites")
         .select("id, domain, category, voice_text, do_not_claim, competitors, market, tracked_prompts, timezone")
         .eq("id", siteId)
         .limit(1);
@@ -301,8 +253,8 @@ export function supabaseGenerateStore(): GenerateStore {
     },
 
     async latestReport(siteId) {
-      const result = await untyped()
-        .from<{ report: unknown }>("scans")
+      const result = await dbAdmin()
+        .from("scans")
         .select("report, created_at")
         .eq("site_id", siteId)
         .not("report", "is", null)
@@ -320,8 +272,8 @@ export function supabaseGenerateStore(): GenerateStore {
       const claim = inTest() ? { save: true, claimed: false } : await claimForDraft(row.opportunity_id);
       if (!claim.save) throw new PageStopped(row.opportunity_id);
       try {
-        const result = await untyped()
-          .from<{ id: string }>("drafts")
+        const result = await dbAdmin()
+          .from("drafts")
           .insert(row)
           .select("id");
         // Only `drafts_one_per_site_per_date` can refuse it (issue 886), raised as itself so the caller answers `already_drafted`.
@@ -335,7 +287,7 @@ export function supabaseGenerateStore(): GenerateStore {
       } catch (error) {
         // A page that wrote no row leaves its opportunity open; a sibling delivery's saved draft keeps it queued.
         if (claim.claimed) {
-          const held = await untyped().from<{ id: string }>("drafts").select("id").eq("opportunity_id", row.opportunity_id).limit(1);
+          const held = await dbAdmin().from("drafts").select("id").eq("opportunity_id", row.opportunity_id).limit(1);
           if (!held.error && (held.data ?? []).length === 0) await giveBackClaim(row.opportunity_id).catch(() => undefined);
         }
         throw error;
@@ -343,13 +295,13 @@ export function supabaseGenerateStore(): GenerateStore {
     },
 
     async patchDraft(draftId, patch) {
-      const result = await untyped().from("drafts").update(patch).eq("id", draftId);
+      const result = await dbAdmin().from("drafts").update(patch).eq("id", draftId);
       if (result.error) throw new Error(`generate/store: update of drafts failed: ${result.error.message}`);
     },
 
     async draftById(draftId) {
-      const result = await untyped()
-        .from<DraftRow>("drafts")
+      const result = await dbAdmin()
+        .from("drafts")
         .select(DRAFT_COLUMNS)
         .eq("id", draftId)
         .limit(1);
@@ -358,8 +310,8 @@ export function supabaseGenerateStore(): GenerateStore {
     },
 
     async liveVersionAt(siteId, url) {
-      const live = await untyped()
-        .from<{ draft_id: string; live_url: string | null; published_at: string; search_reading: unknown }>("publications")
+      const live = await dbAdmin()
+        .from("publications")
         .select("draft_id, live_url, published_at, search_reading")
         .eq("site_id", siteId)
         .not("published_at", "is", null)
@@ -374,8 +326,8 @@ export function supabaseGenerateStore(): GenerateStore {
     },
 
     async livePages(siteId) {
-      const live = await untyped()
-        .from<{ live_url: string | null; published_at: string; drafts: { body_md: string | null } | null }>("publications")
+      const live = await dbAdmin()
+        .from("publications")
         .select("live_url, published_at, drafts(body_md)")
         .eq("site_id", siteId)
         .not("published_at", "is", null)
@@ -392,8 +344,8 @@ export function supabaseGenerateStore(): GenerateStore {
     },
 
     async draftsShortOfHandOff(siteId, limit) {
-      const result = await untyped()
-        .from<DraftRow>("drafts")
+      const result = await dbAdmin()
+        .from("drafts")
         .select(DRAFT_COLUMNS)
         .eq("site_id", siteId)
         .in("state", [...SHORT_OF_HAND_OFF])
@@ -404,8 +356,8 @@ export function supabaseGenerateStore(): GenerateStore {
     },
 
     async countShortOfHandOff(siteId) {
-      const result = await untyped()
-        .from<DraftRow>("drafts")
+      const result = await dbAdmin()
+        .from("drafts")
         .select("id")
         .eq("site_id", siteId)
         .in("state", [...SHORT_OF_HAND_OFF]);
@@ -418,8 +370,8 @@ export function supabaseGenerateStore(): GenerateStore {
     },
 
     async draftOnDate(siteId, date) {
-      const result = await untyped()
-        .from<{ id: string }>("drafts")
+      const result = await dbAdmin()
+        .from("drafts")
         .select("id")
         .eq("site_id", siteId)
         .eq("scheduled_for", date)
@@ -429,14 +381,14 @@ export function supabaseGenerateStore(): GenerateStore {
     },
 
     async citedFrom(siteId, from) {
-      const result = await untyped().from<{ scheduled_for: string; facts: unknown; claims: unknown }>("drafts").select("scheduled_for, facts:meta->marketFacts, claims:meta->pack->claims").eq("site_id", siteId).gte("scheduled_for", from);
+      const result = await dbAdmin().from("drafts").select("scheduled_for, facts:meta->marketFacts, claims:meta->pack->claims").eq("site_id", siteId).gte("scheduled_for", from);
       if (result.error) throw new Error(`generate/store: read from drafts failed: ${result.error.message}`);
       return (result.data ?? []).map((row) => ({ day: row.scheduled_for, facts: row.facts, claims: row.claims }));
     },
 
     async lastMetaOfType(siteId, type) {
-      const result = await untyped()
-        .from<{ meta: unknown }>("drafts")
+      const result = await dbAdmin()
+        .from("drafts")
         .select("meta")
         .eq("site_id", siteId)
         .eq("meta->>contentType", type)
@@ -449,8 +401,8 @@ export function supabaseGenerateStore(): GenerateStore {
 
     async leftPages(siteIds, now) {
       if (siteIds.length === 0) return [];
-      const result = await untyped()
-        .from<{ id: string; site_id: string; state: "generating" | "needs_attention"; scheduled_for: string | null; transitions: unknown; created_at: string; meta: { correction?: unknown } | null }>("drafts")
+      const result = await dbAdmin()
+        .from("drafts")
         .select("id, site_id, state, scheduled_for, transitions, created_at, meta")
         .in("site_id", siteIds)
         .in("state", ["generating", "needs_attention"]);
@@ -473,13 +425,8 @@ export function supabaseGenerateStore(): GenerateStore {
     },
 
     async clusterPages(siteId, clusterKey) {
-      const result = await untyped()
-        .from<{
-          live_url: string | null;
-          published_at: string | null;
-          verify: unknown;
-          drafts: { title: string | null; opportunities: { cluster_key: string | null } | null } | null;
-        }>("publications")
+      const result = await dbAdmin()
+        .from("publications")
         .select("live_url, published_at, verify, drafts(title, opportunities(cluster_key))")
         .eq("site_id", siteId)
         .not("published_at", "is", null)

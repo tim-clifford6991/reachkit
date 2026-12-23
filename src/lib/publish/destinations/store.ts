@@ -2,7 +2,7 @@
 // Live is `deleted_at is null`: a released row is kept because publications point at it (ADR-080), and a partial
 // unique index keeps a site to one live row.
 import { cache } from "react";
-import { publishDb, type QueryResult } from "../db";
+import { dbAdmin } from "@/lib/db";
 import type { DestinationHealth, DestinationKind, HealthReason } from "../types";
 
 /** The row as read here, with nowhere for a vendor message to live. */
@@ -23,14 +23,12 @@ export interface DestinationRecord {
 
 /** The one select list, written once so no caller can widen it. */
 export const RECORD_COLUMNS =
-  "id, site_id, kind, health, health_reason, health_changed_at, " +
-  "broken_mail_sent_at, last_checked_at, deleted_at, " +
-  "hostname, hostname_state";
+  "id, site_id, kind, health, health_reason, health_changed_at, broken_mail_sent_at, last_checked_at, deleted_at, hostname, hostname_state";
 
 /** One destination by id, live or released. */
 export async function readDestination(destinationId: string): Promise<DestinationRecord | null> {
-  const { data, error } = await publishDb()
-    .from<DestinationRecord>("destinations")
+  const { data, error } = await dbAdmin()
+    .from("destinations")
     .select(RECORD_COLUMNS)
     .eq("id", destinationId)
     .limit(1);
@@ -47,8 +45,8 @@ interface LiveDestination extends DestinationRecord {
 
 /** A site's live destinations, oldest first, read once per request, since every part of a screen asks; a job or an action reads afresh each time. */
 export const readLiveDestinations = cache(async (siteId: string): Promise<QueryResult<LiveDestination>> =>
-  publishDb()
-    .from<LiveDestination>("destinations")
+  dbAdmin()
+    .from("destinations")
     .select(`${RECORD_COLUMNS}, created_at, hostname_checked_at, search_verification`)
     .eq("site_id", siteId)
     .is("deleted_at", null)
@@ -117,16 +115,16 @@ export async function writeHealth(a: {
   };
   if (a.changed) values.health_changed_at = a.checkedAt.toISOString();
   if (a.health === "ok") values.broken_mail_sent_at = null;
-  await publishDb()
-    .from<never>("destinations")
+  await dbAdmin()
+    .from("destinations")
     .update(values)
     .eq("id", a.destinationId);
 }
 
 /** Stamps the once-per-breakage guard after the mail seam has the mail, never before, or a failed send is never told. */
 export async function markBreakageMailSent(destinationId: string, at: Date): Promise<void> {
-  await publishDb()
-    .from<never>("destinations")
+  await dbAdmin()
+    .from("destinations")
     .update({ broken_mail_sent_at: at.toISOString() })
     .eq("id", destinationId);
 }

@@ -50,29 +50,6 @@ export interface ShellSite {
   createdAt: Date;
 }
 
-interface MinimalResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
-  select(columns: string, options?: Record<string, unknown>): MinimalQuery<T>;
-  eq(column: string, value: unknown): MinimalQuery<T>;
-  in(column: string, values: readonly unknown[]): MinimalQuery<T>;
-  gte(column: string, value: unknown): MinimalQuery<T>;
-  not(column: string, operator: string, value: unknown): MinimalQuery<T>;
-  order(column: string, opts: { ascending: boolean }): MinimalQuery<T>;
-  limit(n: number): MinimalQuery<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
-
-function client(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
 /** §9's two states that wait on the customer, and no third: `in_review` is
  *  a page in the veto window and `needs_attention` is one that came to rest
  *  needing them. A page that is merely planned waits on nobody. */
@@ -131,8 +108,8 @@ interface WaitingDraftRow extends DraftStateRow {
  * because that is the one the customer has least time to act on.
  */
 async function waiting(siteId: string): Promise<{ count: number; review: WaitingPage | null }> {
-  const { data, error } = await client()
-    .from<WaitingDraftRow>("drafts")
+  const { data, error } = await dbAdmin()
+    .from("drafts")
     .select("id, state, scheduled_for, title, veto_deadline, told, transitions, meta, sites(language)")
     .eq("site_id", siteId)
     .in("state", WAITING_STATES);
@@ -177,7 +154,7 @@ async function blogAddress(siteId: string): Promise<string | null> {
   const [destinations, live] = await Promise.all([
     liveDestinations(siteId),
     // An index with no page on it is not a destination.
-    client().from<{ id: string }>("drafts").select("id").eq("site_id", siteId).eq("state", "published").limit(1),
+    dbAdmin().from("drafts").select("id").eq("site_id", siteId).eq("state", "published").limit(1),
   ]);
   if ((live.data ?? []).length === 0) return null;
   const row = destinations.find((d) => d.kind === "hosted" && d.hostname !== null && d.hostname_state === "live");
@@ -186,8 +163,8 @@ async function blogAddress(siteId: string): Promise<string | null> {
 
 /** The pages on their way, or `null` where the read fails. */
 async function pagesOnTheirWay(siteId: string): Promise<ScheduledDraftRow[] | null> {
-  const { data, error } = await client()
-    .from<ScheduledDraftRow>("drafts")
+  const { data, error } = await dbAdmin()
+    .from("drafts")
     .select("id, state, scheduled_for, veto_deadline, told, title, sites(language)")
     .eq("site_id", siteId)
     .in("state", COMING_STATES);
@@ -249,8 +226,8 @@ async function destinationWaiting(siteId: string): Promise<boolean> {
 /** Whether the site's own logo is stored: the one column the free scan's
  *  profile keeps it by. A read that fails draws the letter mark. */
 async function logoStored(domain: string): Promise<boolean> {
-  const { data, error } = await client()
-    .from<{ logo_type: string | null }>("site_profiles")
+  const { data, error } = await dbAdmin()
+    .from("site_profiles")
     .select("logo_type")
     .eq("domain", domain)
     .limit(1);
@@ -265,13 +242,13 @@ async function plannedTopics(siteId: string, today: string): Promise<ComingDay[]
     const { committedWeek } = await import("@/lib/opportunities");
     const [week, drafts, days, site] = await Promise.all([
       committedWeek(siteId),
-      client().from<{ scheduled_for: string | null }>("drafts").select("scheduled_for").eq("site_id", siteId).gte("scheduled_for", today),
-      client()
-        .from<{ publish_date: string; outcome: string | null }>("draft_days")
+      dbAdmin().from("drafts").select("scheduled_for").eq("site_id", siteId).gte("scheduled_for", today),
+      dbAdmin()
+        .from("draft_days")
         .select("publish_date, outcome")
         .eq("site_id", siteId)
         .gte("publish_date", today),
-      client().from<{ language: string | null }>("sites").select("language").eq("id", siteId).limit(1),
+      dbAdmin().from("sites").select("language").eq("id", siteId).limit(1),
     ]);
     if (drafts.error !== null || days.error !== null) return spare([])(new Error("plannedTopics: unread"));
     const taken = new Set<string | null>([

@@ -1,6 +1,6 @@
 // SPEC §7 *No day is silent*: a day a due hour left with no page states its stored reason in one fixed sentence.
 import type { HardRule } from "@/lib/generate/rules/types";
-import { publishDb } from "../db";
+import { dbAdmin } from "@/lib/db";
 
 /** What a day with no page can have ended on; each is the key `calendar.day.reason.<ending>`. */
 export type DayEnding = "unsupported" | "harm" | "cap" | "not-connected" | "none-left" | "fault" | "stopped";
@@ -32,7 +32,7 @@ export function dayEndingOf(outcome: string, reason: string | null): DayEnding {
 
 /** Each of the site's dates `from`…`to` a due hour left with no page, with its ending. Throws when unreadable. */
 export async function dayEndingsBetween(siteId: string, from: string, to: string): Promise<ReadonlyMap<string, DayEnding>> {
-  const { data, error } = await publishDb().from<{ publish_date: string; outcome: string; reason: string | null }>("draft_days").select("publish_date, outcome, reason").eq("site_id", siteId).gte("publish_date", from).lte("publish_date", to).in("outcome", ["no_page", "failed"]);
+  const { data, error } = await dbAdmin().from("draft_days").select("publish_date, outcome, reason").eq("site_id", siteId).gte("publish_date", from).lte("publish_date", to).in("outcome", ["no_page", "failed"]);
   if (error !== null) throw new Error(error.message);
   return new Map((data ?? []).map((row) => [row.publish_date, dayEndingOf(row.outcome, row.reason)]));
 }

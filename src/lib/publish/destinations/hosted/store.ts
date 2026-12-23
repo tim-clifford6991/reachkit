@@ -1,16 +1,16 @@
 // BUILD §9 — everything the hosted edge reads, in one place. The edge answers strangers with no session, so it reads
-// through `publishDb()` and writes nothing: nothing under `src/app/(hosted)/` can advance the state machine.
+// through `dbAdmin()` and writes nothing: nothing under `src/app/(hosted)/` can advance the state machine.
 // Every column named is one the page, the sitemap or §9's record needs; `sites.user_id` is absent by construction.
 // "Live" is one predicate, written once (`published_at` set, `unpublished_at` null), so the page, the sitemap and the
 // 410 cannot disagree.
 import { readRecordedFact, type RecordedFact } from "@/lib/generate/fact";
 import { madeCounts, type MadeCounts } from "../../render/made-counts";
 import { readFaq, type FaqEntry } from "../../render/faq";
-import { publishDb } from "../../db";
+import { dbAdmin } from "@/lib/db";
 import { hostedHostIn, readLiveDestinations } from "../store";
 import { liveUrlOnHost } from "./address";
 import { addressOf, REPLACED, slugOf as addressSlug, type AddressRow } from "./moved";
-import { ADDRESS_COLUMNS, toAddressRow, type AddressJoin } from "./answer";
+import { ADDRESS_COLUMNS, toAddressRow } from "./answer";
 import type { HostedOwnPages } from "./own-page";
 import { storedSiteName } from "@/lib/site-profile/site-name";
 import { pageTitle } from "@/lib/presentation/page-title";
@@ -102,13 +102,6 @@ export interface HostedPage extends HostedListing {
   carded?: readonly string[];
 }
 
-/** A live hosted destination and its site, as the Host lookup reads it. */
-interface DestinationHostRow {
-  site_id: string;
-  hostname: string | null;
-  sites: { domain: string | null } | null;
-}
-
 interface PublicationRow {
   id: string;
   site_id: string;
@@ -137,14 +130,11 @@ interface PublicationRow {
 
 /** The list's one select, through the two relationships §9's record needs: only the meta fields a list draws, never a
  *  body, the grounded fact or the whole meta, since every list read would carry each page's text. */
-const LIST_COLUMNS = (body: boolean): string =>
-  "id, site_id, live_url, published_at, unpublished_at, " +
-  // The publisher's three off `sites`: name, eyebrow, and the byline date's zone; and the language its titles are cased in.
-  "sites!inner(domain, category, timezone, language), " +
-  "drafts!inner(title, attribution, opportunity_id, " +
-  "heading:meta->>heading, description:meta->>description, dated_as:meta->>datedAs, corrected_at:meta->>correctedAt, content_type:meta->>contentType, " +
-  (body ? "body_md, " : "") +
-  "opportunities!inner(id, target_query, business_fit, scans(created_at)))";
+const LIST_HEAD =
+  "id, site_id, live_url, published_at, unpublished_at, sites!inner(domain, category, timezone, language), drafts!inner(title, attribution, opportunity_id, heading:meta->>heading, description:meta->>description, dated_as:meta->>datedAs, corrected_at:meta->>correctedAt, content_type:meta->>contentType, ";
+const LIST_TAIL = "opportunities!inner(id, target_query, business_fit, scans(created_at)))";
+const LIST_COLUMNS = `${LIST_HEAD}${LIST_TAIL}` as const;
+const LIST_COLUMNS_WITH_BODY = `${LIST_HEAD}body_md, ${LIST_TAIL}` as const;
 
 /** The site served on this host, or `null`. The label is the customer's (SPEC §5), so the host is stored and matched
  *  whole: exact match, no fallback, and the partial unique index gives one answer. Only a live host serves: a site
@@ -152,8 +142,8 @@ const LIST_COLUMNS = (body: boolean): string =>
 export async function hostedSiteForHostname(host: string): Promise<HostedSite | null> {
   const name = host.trim().toLowerCase();
   if (name === "") return null;
-  const { data, error } = await publishDb()
-    .from<DestinationHostRow>("destinations")
+  const { data, error } = await dbAdmin()
+    .from("destinations")
     .select("site_id, hostname, sites!inner(domain)")
     .eq("hostname", name)
     .eq("kind", "hosted")
@@ -264,16 +254,16 @@ export async function hostedIdentity(a: { siteId: string; domain: string }): Pro
   try {
     const { readBusinessEdits } = await import("@/lib/site-profile/business/edits");
     const [profile, site, edits, mainSite] = await Promise.all([
-      publishDb()
-        .from<IdentityRow>("site_profiles")
+      dbAdmin()
+        .from("site_profiles")
         .select("domain, site_name, home_title:inventory->0->>title, logo_type, claims")
         .eq("domain", a.domain)
         .limit(1),
-      publishDb().from<{ market: unknown }>("sites").select("market").eq("id", a.siteId).limit(1),
+      dbAdmin().from("sites").select("market").eq("id", a.siteId).limit(1),
       readBusinessEdits(a.siteId).catch(() => null),
       // Its own read, so a schema without the column leaves the identity standing.
       Promise.resolve(
-        publishDb().from<{ main_site: unknown }>("site_profiles").select("main_site").eq("domain", a.domain).limit(1)
+        dbAdmin().from("site_profiles").select("main_site").eq("domain", a.domain).limit(1)
       )
         .then((read) => (read.error === null ? mainSiteOf(read.data?.[0]?.main_site ?? null) : null))
         .catch(() => null),
@@ -318,9 +308,9 @@ export async function livePagesForSite(siteId: string, host: string, a: { withBo
 export async function livePagesForSite(siteId: string, host: string, a?: { withBody?: true; only?: readonly string[] }): Promise<HostedListing[]> {
   const data: PublicationRow[] = [];
   for (let from = 0, more = true; more; from += PAGE) {
-    const rows = publishDb()
-      .from<PublicationRow>("publications")
-      .select(LIST_COLUMNS(a?.withBody === true))
+    const rows = dbAdmin()
+      .from("publications")
+      .select(a?.withBody === true ? LIST_COLUMNS_WITH_BODY : LIST_COLUMNS)
       .eq("site_id", siteId)
       .eq("destination", "hosted")
       .not("published_at", "is", null)
@@ -359,8 +349,8 @@ export async function livePageBySlug(
   const pages = await livePagesForSite(siteId, host);
   const listing = pages.find((page) => page.slug === slug);
   if (listing === undefined) return null;
-  const { data, error } = await publishDb()
-    .from<{ drafts: { body_md: string | null; meta: Record<string, unknown> | null; grounded_fact: Record<string, unknown> | null } | null }>("publications")
+  const { data, error } = await dbAdmin()
+    .from("publications")
     .select("drafts!inner(body_md, meta, grounded_fact)")
     .eq("id", listing.publicationId)
     .limit(1);
@@ -382,7 +372,7 @@ export async function livePageBySlug(
 /** Every hosted publication of a site, as `addressOf` reads them;
  *  `null` where the read failed. */
 async function addressRows(siteId: string): Promise<AddressRow[] | null> {
-  const { data, error } = await publishDb().from<AddressJoin>("publications")
+  const { data, error } = await dbAdmin().from("publications")
     .select(ADDRESS_COLUMNS).eq("site_id", siteId).eq("destination", "hosted");
   if (error !== null || data === null) return null;
   return data.map(toAddressRow);
@@ -419,7 +409,7 @@ export async function movedSlugsForSite(siteId: string): Promise<ReadonlyMap<str
  *  customer's connection is not what failed. */
 export async function siteForDraft(draftId: string): Promise<Pick<HostedSite, "siteId" | "host"> | null> {
   // `.limit(1)`, as `.single()` reports a missing row as an error too.
-  const { data, error } = await publishDb().from<{ site_id: string }>("drafts").select("site_id").eq("id", draftId).limit(1);
+  const { data, error } = await dbAdmin().from("drafts").select("site_id").eq("id", draftId).limit(1);
   if (error !== null || data === null) throw new Error(`siteForDraft(${draftId}): ${error?.message ?? "no answer"}`);
   const draft = data[0];
   if (draft === undefined) return null;

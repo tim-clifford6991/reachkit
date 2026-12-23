@@ -3,36 +3,8 @@
 // (docs/SPEC.md §8 Page-ready until the first Monday mail). A failed read is its own outcome, never `{}`, or a customer who switched a mail off would be mailed.
 // `dbAdmin()`, not `db()`: the anon client carries no JWT, so `users_select_own` matches nothing. Both callers are server-side with the
 // user already authenticated, one inside a job with no request.
-// `users.notify` is missing from the stale `src/lib/db/types.generated.ts`, so the column is reached through one narrow cast.
 import { dbAdmin } from "@/lib/db";
 import type { NotifyKind, NotifyPrefs } from "./index";
-
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  eq(column: string, value: string): MinimalQueryBuilder<T>;
-  in(column: string, values: readonly string[]): MinimalQueryBuilder<T>;
-  not(column: string, operator: string, value: null): MinimalQueryBuilder<T>;
-  limit(count: number): MinimalQueryBuilder<T>;
-  update<R extends object>(patch: R): MinimalQueryBuilder<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-interface UsersNotifyRow {
-  notify: Record<string, unknown> | null;
-}
-
-/** The one cast boundary in this module. */
-function untypedUsers(client: ReturnType<typeof dbAdmin>): MinimalClient {
-  return client as unknown as MinimalClient;
-}
 
 /** `'unreadable'` covers a query error and a missing user row: the choice is unknown, which is not "chose nothing". */
 export type StoredPrefs =
@@ -40,8 +12,8 @@ export type StoredPrefs =
   | { readable: false; reason: "error" | "absent" };
 
 export async function readStored(userId: string): Promise<StoredPrefs> {
-  const { data, error } = await untypedUsers(dbAdmin())
-    .from<UsersNotifyRow>("users")
+  const { data, error } = await dbAdmin()
+    .from("users")
     .select("notify")
     .eq("id", userId)
     .limit(1);
@@ -62,8 +34,8 @@ export async function writeStoredKey(a: {
   stored: Readonly<Record<string, unknown>>;
 }): Promise<{ written: true } | { written: false }> {
   const next = { ...a.stored, [a.kind]: a.on };
-  const { error } = await untypedUsers(dbAdmin())
-    .from<UsersNotifyRow>("users")
+  const { error } = await dbAdmin()
+    .from("users")
     .update({ notify: next })
     .eq("id", a.userId);
   return error ? { written: false } : { written: true };
@@ -72,12 +44,12 @@ export async function writeStoredKey(a: {
 /** Whether any of the user's sites has had its Monday mail (`scans.digest_sent_at`). A failed read is `false`: one extra mail costs less than a guess. */
 export async function firstMondayMailSent(userId: string): Promise<boolean> {
   try {
-    const client = untypedUsers(dbAdmin());
-    const sites = await client.from<{ id: string }>("sites").select("id").eq("user_id", userId);
+    const client = dbAdmin();
+    const sites = await client.from("sites").select("id").eq("user_id", userId);
     const ids = (sites.data ?? []).map((site) => site.id);
     if (sites.error || ids.length === 0) return false;
     const weeks = await client
-      .from<{ id: string }>("scans")
+      .from("scans")
       .select("id")
       .in("site_id", ids)
       .not("digest_sent_at", "is", null)

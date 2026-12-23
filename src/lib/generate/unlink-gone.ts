@@ -52,12 +52,12 @@ export async function unlinkGonePages(a: { siteId: string; domain: string; since
 /** The `urlKey`s, as the pages spell them, of the customer's own pages that are gone; none where the home page did not
  *  answer 2xx, and none on the hosted host unless its own root did. */
 async function goneAddresses(a: { siteId: string; domain: string; now: Date; urls: string[]; listed: ReadonlySet<string | null>; ask?: AskAddress }): Promise<Set<string>> {
-  const [{ publishDb }, { hostedHostFor }] = await Promise.all([import("@/lib/publish/db"), import("@/lib/publish/destinations/store")]);
+  const [{ dbAdmin }, { hostedHostFor }] = await Promise.all([import("@/lib/db"), import("@/lib/publish/destinations/store")]);
   const host = (await hostedHostFor(a.siteId))?.hostname ?? null;
   const roots = [`https://${a.domain}/`, ...(host === null ? [] : [`https://${host}/`])], answers = await checkLinks([...roots, ...a.urls], a.ask);
   const up = roots.map((root) => answers.find((link) => urlKey(link.url) === urlKey(root))?.http ?? 0).map((http) => http >= 200 && http < 300);
   if (!up[0]) return new Set();
-  const { data, error } = await publishDb().from<{ live_url: string | null; unpublished_at: string | null }>("publications").select("live_url, unpublished_at").eq("site_id", a.siteId);
+  const { data, error } = await dbAdmin().from("publications").select("live_url, unpublished_at").eq("site_id", a.siteId);
   if (error !== null) throw new Error(`unlink-gone: reading publications: ${error.message}`);
   const settled = a.now.getTime() - TAKE_DOWN.PUT_BACK_DAYS * DAY_MS;
   const hosted = (key: string) => host !== null && key.split(/[/?]/)[0] === hostOf(host);
@@ -73,8 +73,8 @@ async function goneAddresses(a: { siteId: string; domain: string; now: Date; url
 
 /** The live versions a version still waiting was copied from. */
 async function waitingFrom(siteId: string): Promise<Set<string>> {
-  const { publishDb } = await import("@/lib/publish/db");
-  const { data, error } = await publishDb().from<{ correction: { from?: unknown } | null }>("drafts").select("correction:meta->correction").eq("site_id", siteId).in("state", [...WAITING]);
+  const { dbAdmin } = await import("@/lib/db");
+  const { data, error } = await dbAdmin().from("drafts").select("correction:meta->correction").eq("site_id", siteId).in("state", [...WAITING]);
   if (error !== null) throw new Error(`unlink-gone: reading drafts: ${error.message}`);
   return new Set((data ?? []).flatMap((row) => (typeof row.correction?.from === "string" ? [row.correction.from] : [])));
 }

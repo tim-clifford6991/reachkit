@@ -120,8 +120,8 @@ export interface ProofStore {
 /** The newest proof among the site's stored reports. A report stored without one is passed over, so a pass that could not read
  *  the proof never lowers it. Throws where unreadable. */
 async function storedProven(siteId: string): Promise<Proven | null> {
-  const { untyped } = await import("@/lib/opportunities/client");
-  const { data, error } = await untyped().from<{ proven: Proven }>("scans").select("proven:report->proven").eq("site_id", siteId).not("report->proven", "is", null).order("created_at", { ascending: false }).limit(1);
+  const { dbAdmin } = await import("@/lib/db");
+  const { data, error } = await dbAdmin().from("scans").select("proven:report->proven").eq("site_id", siteId).not("report->proven", "is", null).order("created_at", { ascending: false }).limit(1);
   if (error) throw new Error(`footprint.storedProven: ${error.message}`);
   return data?.[0]?.proven ?? null;
 }

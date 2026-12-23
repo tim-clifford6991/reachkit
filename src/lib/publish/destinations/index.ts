@@ -2,7 +2,7 @@
 // `DestinationView` is all a surface may see, read alike by Settings, Overview and the calendar; nothing on it can hold
 // a vendor string. `adapterFor` is re-exported from `registry.ts` (ADR-092).
 import type { DestinationKind, DestinationView } from "../types";
-import { publishDb } from "../db";
+import { dbAdmin } from "@/lib/db";
 import { storedHealthView } from "./health";
 import { addressWaiting, liveDestinations } from "./store";
 
@@ -25,8 +25,8 @@ export async function destinationOf(
   siteId: string,
   kind: DestinationKind
 ): Promise<DestinationRow | null> {
-  const { data, error } = await publishDb()
-    .from<DestinationRow>("destinations")
+  const { data, error } = await dbAdmin()
+    .from("destinations")
     .select("id, kind, health")
     .eq("site_id", siteId)
     .eq("kind", kind)
@@ -40,8 +40,8 @@ export async function destinationOf(
 /** `destination_working`: a live destination with `health = 'ok'`, the whole test. There is no fallback destination,
  *  ever: a page goes where the customer chose or nowhere. */
 export async function destinationWorking(siteId: string): Promise<boolean> {
-  const { data, error } = await publishDb()
-    .from<{ id: string }>("destinations")
+  const { data, error } = await dbAdmin()
+    .from("destinations")
     .select("id, health")
     .eq("site_id", siteId)
     .eq("health", "ok")

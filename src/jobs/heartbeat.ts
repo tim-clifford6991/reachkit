@@ -223,54 +223,30 @@ export async function releaseErrorMail(key: ErrorMailKey): Promise<void> {
   }
 }
 
-/** The generated `Database` type does not carry `job_runs` — the same
- *  narrow cast `src/lib/site-profile/store.ts` documents. */
-interface MinimalResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
-  select(columns: string): MinimalQuery<T>;
-  upsert(values: Record<string, unknown>, options: { onConflict: string; ignoreDuplicates?: boolean }): MinimalQuery<T>;
-  update(values: Record<string, unknown>): MinimalQuery<T>;
-  eq(column: string, value: unknown): MinimalQuery<T>;
-  or(filters: string): MinimalQuery<T>;
-}
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
-
-interface Row {
-  job_id: string;
-  last_run_at: string;
-  stale_alerted_at: string | null;
-  last_outcome: string;
-}
-
 /** `job_runs` through `dbAdmin()`, imported at the call: a static import
  *  would put a database client on the runner's module graph. */
 function databaseHeartbeatStore(): HeartbeatStore {
   // The client, not the query: a query is thenable, and an async function
   // returning one would run it.
-  async function client(): Promise<MinimalClient> {
+  async function client() {
     const { dbAdmin } = await import("@/lib/db");
-    return dbAdmin() as unknown as MinimalClient;
+    return dbAdmin();
   }
   // The read is `/api/health`'s one database call on a cold instance, so it skips the full client.
-  async function readClient(): Promise<MinimalClient> {
+  async function readClient() {
     const { dbAdminRest } = await import("@/lib/db/rest");
-    return dbAdminRest() as unknown as MinimalClient;
+    return dbAdminRest();
   }
   return {
     async record(jobId, outcome, at) {
-      const { error } = await (await client()).from<Row>("job_runs").upsert(
+      const { error } = await (await client()).from("job_runs").upsert(
         { job_id: jobId, last_run_at: at.toISOString(), last_outcome: outcome },
         { onConflict: "job_id" }
       );
       if (error !== null) throw new Error(error.message);
     },
     async readAll() {
-      const { data, error } = await (await readClient()).from<Row>("job_runs").select("job_id, last_run_at, stale_alerted_at, last_outcome");
+      const { data, error } = await (await readClient()).from("job_runs").select("job_id, last_run_at, stale_alerted_at, last_outcome");
       if (error !== null) throw new Error(error.message);
       return (data ?? []).map((row) => ({
         jobId: row.job_id,
@@ -280,7 +256,7 @@ function databaseHeartbeatStore(): HeartbeatStore {
       }));
     },
     async claimAlert(row, at) {
-      const { data, error } = await (await client()).from<Row>("job_runs")
+      const { data, error } = await (await client()).from("job_runs")
         .update({ stale_alerted_at: at.toISOString() })
         .eq("job_id", row.jobId)
         .eq("last_run_at", row.lastRunAt)

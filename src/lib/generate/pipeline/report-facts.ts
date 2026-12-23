@@ -117,13 +117,6 @@ export function reportPage(report: StoredReport): MeasuredText | null {
   };
 }
 
-interface ReportQuery {
-  select(columns: string): ReportQuery;
-  eq(column: string, value: unknown): ReportQuery;
-  order(column: string, options: { ascending: boolean }): ReportQuery;
-  limit(n: number): PromiseLike<{ data: { report: unknown }[] | null; error: { message: string } | null }>;
-}
-
 /**
  * The site's latest complete report, as a page — or `null`.
  *
@@ -134,7 +127,7 @@ interface ReportQuery {
  */
 export async function readReportPage(siteId: string): Promise<MeasuredText | null> {
   try {
-    const client = dbAdmin() as unknown as { from(table: string): ReportQuery };
+    const client = dbAdmin();
     const { data, error } = await client
       .from("scans")
       .select("report")

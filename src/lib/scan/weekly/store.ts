@@ -3,7 +3,6 @@
 // rejects a second insert: that rejection is "already measured", not a race.
 // `releaseWeek` marks a reportless claim `failed` and keeps it (`fetches.scan_id` references it); `claimWeek` retakes it on the next tick, and
 // readers treat `failed` as no week. A `done` or `degraded` row is never retried.
-// `scans.week_start` and `scans.finished_at` are not in the generated `Database` type, so every query uses one narrow cast against a local row shape.
 import { cache } from "react";
 import { dbAdmin } from "@/lib/db";
 import { readStoredReport, type StoredReport } from "../report";
@@ -17,40 +16,11 @@ export interface SiteRow {
   readonly zone: string;
 }
 
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string; code?: string } | null;
-}
-
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  insert(values: Record<string, unknown>): MinimalQueryBuilder<T>;
-  update(values: Record<string, unknown>): MinimalQueryBuilder<T>;
-  eq(column: string, value: string): MinimalQueryBuilder<T>;
-  not(column: string, operator: string, value: unknown): MinimalQueryBuilder<T>;
-  in(column: string, values: readonly string[]): MinimalQueryBuilder<T>;
-  limit(n: number): MinimalQueryBuilder<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
-interface SiteQueryRow {
-  id: string;
-  domain: string;
-  timezone: string | null;
-}
-
 /** Every site that carries a zone, with its domain. Not filtered by access, which is billing's one gate; a site with a null `timezone` has not
  *  finished first sign-in and has no Monday, so it is not selected and no fallback zone is chosen. */
 export async function sitesWithAZone(): Promise<readonly SiteRow[]> {
-  const { data, error } = await untyped()
-    .from<SiteQueryRow>("sites")
+  const { data, error } = await dbAdmin()
+    .from("sites")
     .select("id, domain, timezone")
     .not("timezone", "is", null);
   if (error) throw new Error(`weekly: could not read the sites: ${error.message}`);
@@ -62,14 +32,6 @@ export async function sitesWithAZone(): Promise<readonly SiteRow[]> {
   return rows;
 }
 
-interface WeekRow {
-  id: string;
-  site_id: string;
-  week_start: string;
-  status: string;
-  report: unknown;
-}
-
 /** The `(site_id, week_start)` pairs that already carry a weekly scan row,
  *  as the keys `weekKey()` spells. One read for the whole tick, never one
  *  per site. */
@@ -78,8 +40,8 @@ export async function weeksAlreadyStamped(
   weekStarts: readonly string[]
 ): Promise<ReadonlySet<string>> {
   if (siteIds.length === 0) return new Set();
-  const { data, error } = await untyped()
-    .from<WeekRow>("scans")
+  const { data, error } = await dbAdmin()
+    .from("scans")
     .select("site_id, week_start, status")
     .eq("tier", "weekly")
     .in("site_id", siteIds)
@@ -92,8 +54,8 @@ export async function weeksAlreadyStamped(
  *  it, with its status. One read for the whole tick, bounded by the weeks
  *  rather than by a list of sites. */
 export async function weekStatuses(weekStarts: readonly string[]): Promise<ReadonlyMap<string, string>> {
-  const { data, error } = await untyped()
-    .from<WeekRow>("scans")
+  const { data, error } = await dbAdmin()
+    .from("scans")
     .select("site_id, week_start, status")
     .eq("tier", "weekly")
     .in("week_start", weekStarts);
@@ -120,8 +82,8 @@ export async function claimWeek(a: {
   weekStart: string;
 }): Promise<Claim> {
   const scanId = crypto.randomUUID();
-  const { error } = await untyped()
-    .from<WeekRow>("scans")
+  const { error } = await dbAdmin()
+    .from("scans")
     .insert({
       id: scanId,
       site_id: a.siteId,
@@ -134,8 +96,8 @@ export async function claimWeek(a: {
   if (error.code !== UNIQUE_VIOLATION) throw new Error(`weekly: could not claim the week: ${error.message}`);
 
   // The week's row exists; a released one is taken back, and the status guard lets only one tick win it. Asked for again now, so the sweep's bound starts here.
-  const released = await untyped()
-    .from<WeekRow>("scans")
+  const released = await dbAdmin()
+    .from("scans")
     .select("id")
     .eq("site_id", a.siteId)
     .eq("tier", "weekly")
@@ -157,7 +119,7 @@ export async function releaseWeek(scanId: string): Promise<void> {
 
 /** What the row's ledger holds so far, in cents; the database keeps `cost_cents` summed from it. */
 export async function scanCents(scanId: string): Promise<number> {
-  const { data, error } = await untyped().from<{ cost_cents: number | null }>("scans").select("cost_cents").eq("id", scanId).limit(1);
+  const { data, error } = await dbAdmin().from("scans").select("cost_cents").eq("id", scanId).limit(1);
   if (error) throw new Error(`weekly: could not read the pass's spend: ${error.message}`);
   return Number(data?.[0]?.cost_cents ?? 0) || 0;
 }
@@ -173,8 +135,8 @@ export interface WeekScan {
 /** One lookup off `(site_id, week_start)` — the account is on the render
  *  path of every app screen, so it asks the database once. */
 export async function readWeekScan(a: { siteId: string; weekStart: string }): Promise<WeekScan | null> {
-  const { data, error } = await untyped()
-    .from<WeekRow>("scans")
+  const { data, error } = await dbAdmin()
+    .from("scans")
     .select("id, status, report")
     .eq("site_id", a.siteId)
     .eq("tier", "weekly")
@@ -215,8 +177,8 @@ function weekReportOf(tileReads: unknown): WeekReport | null {
 // Cached per request on the window's spelling, so every reader of one window in a request shares one read.
 // `tile_reads` is the report's small stored projection: one `->` per path would decompress the whole report once each.
 const readWindow = cache(async (siteId: string, weekStarts: string): Promise<ReadonlyMap<string, WindowScan>> => {
-  const { data, error } = await untyped()
-    .from<{ id: string; week_start: string; status: string; created_at: string; health: unknown; tile_reads: Record<string, unknown> | null }>("scans")
+  const { data, error } = await dbAdmin()
+    .from("scans")
     .select("id, week_start, status, created_at, health, tile_reads")
     .eq("site_id", siteId)
     .eq("tier", "weekly")
@@ -247,8 +209,8 @@ export async function readWeekScans(a: { siteId: string; weekStarts: readonly st
 /** The zone one site's Monday is decided in, or `null` where the customer
  *  has stated none yet. */
 export async function readSiteZone(siteId: string): Promise<string | null> {
-  const { data, error } = await untyped()
-    .from<SiteQueryRow>("sites")
+  const { data, error } = await dbAdmin()
+    .from("sites")
     .select("id, domain, timezone")
     .eq("id", siteId)
     .limit(1);

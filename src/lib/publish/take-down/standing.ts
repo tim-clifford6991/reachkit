@@ -36,7 +36,7 @@ export function holdOf(version: { meta?: unknown; transitions?: unknown; url: st
 
 /** The addresses whose refresh the customer stopped; a row the system dismissed is not a stop. */
 export async function stoppedRefreshes(siteId: string): Promise<Set<string>> {
-  const { data, error } = await (await import("../db")).publishDb().from<{ target_ref: string | null }>("opportunities").select("target_ref").eq("site_id", siteId).eq("type", "refresh_page").eq("stopped", true);
+  const { data, error } = await (await import("@/lib/db")).dbAdmin().from("opportunities").select("target_ref").eq("site_id", siteId).eq("type", "refresh_page").eq("stopped", true);
   if (error !== null) throw new Error(`stopped refreshes of ${siteId}: ${error.message}`);
   return new Set((data ?? []).flatMap((row) => (row.target_ref === null ? [] : [addressKey(row.target_ref)])));
 }
@@ -48,12 +48,12 @@ export const holdsOf = async (siteId: string) => ((stopped: ReadonlySet<string>)
  *  was saved after it copied the live meta (edit mark included). Unreadable reads as held. */
 export async function holdFor(draftId: string): Promise<Hold | null> {
   try {
-    const { publishDb } = await import("../db");
-    const draft = (await publishDb().from<{ site_id: string; meta: { first_edited_at?: unknown; correction?: { at?: unknown; from?: unknown; link?: unknown; unlinked?: unknown } } | null; opportunities: { family: string | null; target_ref: string | null } | null }>("drafts").select("site_id, meta, opportunities(family, target_ref)").eq("id", draftId).single()).data;
+    const { dbAdmin } = await import("@/lib/db");
+    const draft = (await dbAdmin().from("drafts").select("site_id, meta, opportunities(family, target_ref)").eq("id", draftId).single()).data;
     if (draft === null) return "edited";
     const [stopped, live] = await Promise.all([
       stoppedRefreshes(draft.site_id),
-      publishDb().from<{ draft_id: string; live_url: string; drafts: { meta: unknown; transitions: unknown } | null }>("publications").select("draft_id, live_url, drafts(meta, transitions)").eq("site_id", draft.site_id).not("published_at", "is", null).not("live_url", "is", null).is("unpublished_at", null).order("published_at", { ascending: true }),
+      dbAdmin().from("publications").select("draft_id, live_url, drafts(meta, transitions)").eq("site_id", draft.site_id).not("published_at", "is", null).not("live_url", "is", null).is("unpublished_at", null).order("published_at", { ascending: true }),
     ]);
     if (live.error !== null) return "edited";
     const target = typeof draft.meta?.correction?.at === "string" ? draft.meta.correction.at : draft.opportunities?.family === "improve" ? draft.opportunities.target_ref : null;

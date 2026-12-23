@@ -89,22 +89,6 @@ function withLatePageAnswers(section: PageQuestionsSection, late: readonly LateP
   return { ...section, rows };
 }
 
-interface Result<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-interface Query<T> extends PromiseLike<Result<T>> {
-  select(columns: string): Query<T>;
-  eq(column: string, value: string): Query<T>;
-  in(column: string, values: readonly string[]): Query<T>;
-  not(column: string, operator: string, value: null): Query<T>;
-}
-
-function table<T>(name: string): Query<T> {
-  return (dbAdmin() as unknown as { from(table: string): Query<T> }).from(name);
-}
-
 function isSection(value: unknown): value is PromptsSection {
   if (typeof value !== "object" || value === null) return false;
   const section = value as Record<string, unknown>;
@@ -117,7 +101,7 @@ function pageSectionOf(report: Record<string, unknown>): PageQuestionsSection | 
 }
 
 async function readRawReport(scanId: string): Promise<Record<string, unknown> | null> {
-  const { data, error } = await table<{ report: Record<string, unknown> | null }>("scans").select("report").eq("id", scanId);
+  const { data, error } = await dbAdmin().from("scans").select("report").eq("id", scanId);
   if (error !== null) throw new Error(error.message);
   return data?.[0]?.report ?? null;
 }
@@ -146,7 +130,7 @@ export async function collectLateAnswers(a: {
 }): Promise<Collected> {
   try {
     const { AI_ANSWER_SOURCES, collectAiAnswer } = await import("@/lib/vendors/dataforseo/ai");
-    const { data, error } = await table<LateRow>("fetches")
+    const { data, error } = await dbAdmin().from("fetches")
       .select("id, source, cache_key, payload")
       .eq("scan_id", a.scanId)
       .in("source", Object.values(AI_ANSWER_SOURCES))

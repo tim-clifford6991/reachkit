@@ -1,6 +1,6 @@
 // SPEC §7 *A live page changes four ways only*: an update planned or written under an earlier rule never reaches its
 // live page. Each tick ends its open row and its draft; a second run finds nothing left to end. 0¢.
-import { publishDb } from "@/lib/publish/db";
+import { dbAdmin } from "@/lib/db";
 import { transition } from "@/lib/publish/machine";
 import type { Actor } from "@/lib/publish/types";
 import { opportunityStore } from "./store";
@@ -19,9 +19,9 @@ export function isRetired({ type, shortfall }: Pick<Row, "type" | "shortfall">):
 
 export async function retireUpdates(now: Date): Promise<{ retired: number }> {
   const [rows, drafts] = await Promise.all([
-    publishDb().from<Row>("opportunities").select(COLUMNS).eq("family", "improve").in("status", ["open", "queued"]),
-    publishDb()
-      .from<{ id: string; state: string; correction?: unknown; factRewrite?: unknown; opportunities: Row | null }>("drafts")
+    dbAdmin().from("opportunities").select(COLUMNS).eq("family", "improve").in("status", ["open", "queued"]),
+    dbAdmin()
+      .from("drafts")
       .select(`id, state, correction:meta->correction, factRewrite:meta->factRewrite, opportunities!inner(${COLUMNS})`)
       .eq("opportunities.family", "improve")
       .in("state", ["planned", "in_review", "needs_attention", "failed"]),

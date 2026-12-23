@@ -8,7 +8,7 @@
 import { AUTOPILOT_STALL } from "@/lib/config/constants";
 import { addDays, DAY_MS, localDay } from "@/lib/scan/weekly/week";
 import { nextPublishTimeAtOrAfter, publishDateAtOrAfter } from "../settings/clock";
-import { publishDb } from "../db";
+import { dbAdmin } from "@/lib/db";
 import { destinationWaitingToConnect } from "../destinations";
 import type { DailySite } from "./sites";
 
@@ -111,7 +111,7 @@ export async function recordDraftDay(a: {
 
 /** Clears the day's recorded ending, so the next tick offers it again as a day no due hour recorded. Throws when the write fails. */
 export async function reopenDraftDay(siteId: string, publishDate: string): Promise<void> {
-  const { error } = await publishDb().from("draft_days").update({ outcome: null, reason: null, decided_at: null }).eq("site_id", siteId).eq("publish_date", publishDate);
+  const { error } = await dbAdmin().from("draft_days").update({ outcome: null, reason: null, decided_at: null }).eq("site_id", siteId).eq("publish_date", publishDate);
   if (error !== null) throw new Error(error.message);
 }
 
@@ -132,8 +132,8 @@ export async function startDay(siteId: string, publishDate: string): Promise<str
 
 /** When the day's job first began work on each of the site's dates `from`…`to` still under way, by date. Throws when unreadable. */
 export async function startedBetween(siteId: string, from: string, to: string): Promise<ReadonlyMap<string, Date>> {
-  const { data, error } = await publishDb()
-    .from<{ publish_date: string; started_at: string }>("draft_days")
+  const { data, error } = await dbAdmin()
+    .from("draft_days")
     .select("publish_date, started_at")
     .eq("site_id", siteId)
     .gte("publish_date", from)
@@ -270,22 +270,22 @@ function databaseDraftDayStore(): DraftDayStore {
   return {
     async record(a) {
       const row = { site_id: a.siteId, publish_date: a.publishDate, outcome: a.outcome, reason: a.reason, decided_at: a.at.toISOString() };
-      const { error } = await publishDb().from("draft_days").upsert(row, { onConflict: "site_id,publish_date" });
+      const { error } = await dbAdmin().from("draft_days").upsert(row, { onConflict: "site_id,publish_date" });
       if (error !== null) throw new Error(error.message);
     },
     async statesOn(siteId, publishDate) {
-      const { data, error } = await publishDb().from<{ id: string; state: string; transitions: unknown }>("drafts").select("id, state, transitions").eq("site_id", siteId).eq("scheduled_for", publishDate);
+      const { data, error } = await dbAdmin().from("drafts").select("id, state, transitions").eq("site_id", siteId).eq("scheduled_for", publishDate);
       if (error !== null) throw new Error(error.message);
       return data ?? [];
     },
     async setUpSince(siteIds, since) {
-      const { data, error } = await publishDb().from<{ id: string }>("sites").select("id").in("id", [...siteIds]).gte("setup_completed_at", since.toISOString());
+      const { data, error } = await dbAdmin().from("sites").select("id").in("id", [...siteIds]).gte("setup_completed_at", since.toISOString());
       if (error !== null) throw new Error(error.message);
       return (data ?? []).map((row) => row.id);
     },
     async goingOutFrom(siteId, publishDate) {
-      const { data, error } = await publishDb()
-        .from<{ id: string }>("drafts")
+      const { data, error } = await dbAdmin()
+        .from("drafts")
         .select("id")
         .eq("site_id", siteId)
         .gte("scheduled_for", publishDate)
@@ -295,8 +295,8 @@ function databaseDraftDayStore(): DraftDayStore {
       return (data ?? []).length > 0;
     },
     async untoldBetween(from, to) {
-      const { data, error } = await publishDb()
-        .from<{ site_id: string; publish_date: string; outcome: string; reason: string | null }>("draft_days")
+      const { data, error } = await dbAdmin()
+        .from("draft_days")
         .select("site_id, publish_date, outcome, reason")
         .gte("publish_date", from)
         .lte("publish_date", to)
@@ -310,8 +310,8 @@ function databaseDraftDayStore(): DraftDayStore {
       }));
     },
     async pagesBetween(from, to) {
-      const { data, error } = await publishDb()
-        .from<{ site_id: string; scheduled_for: string; state: string; transitions: unknown }>("drafts")
+      const { data, error } = await dbAdmin()
+        .from("drafts")
         .select("site_id, scheduled_for, state, transitions")
         .gte("scheduled_for", from)
         .lte("scheduled_for", to);
@@ -319,8 +319,8 @@ function databaseDraftDayStore(): DraftDayStore {
       return (data ?? []).map((row) => ({ siteId: row.site_id, publishDate: row.scheduled_for, state: row.state, transitions: row.transitions }));
     },
     async draftedBefore(siteId, publishDate) {
-      const { data, error } = await publishDb()
-        .from<{ id: string }>("drafts")
+      const { data, error } = await dbAdmin()
+        .from("drafts")
         .select("id")
         .eq("site_id", siteId)
         .lte("scheduled_for", addDays(publishDate, -1))
@@ -330,7 +330,7 @@ function databaseDraftDayStore(): DraftDayStore {
     },
     async attemptsIn(ids) {
       if (ids.length === 0) return [];
-      const { data, error } = await publishDb().from<{ title: string | null; cost_cents: number | null; rule_failures: unknown }>("drafts").select("title, cost_cents, rule_failures").in("id", [...ids]);
+      const { data, error } = await dbAdmin().from("drafts").select("title, cost_cents, rule_failures").in("id", [...ids]);
       if (error !== null) throw new Error(error.message);
       const { readRecordedRules, stops } = await import("@/lib/generate/record");
       return (data ?? []).map((row) => {
@@ -339,8 +339,8 @@ function databaseDraftDayStore(): DraftDayStore {
       });
     },
     async reasonOn(siteId, publishDate) {
-      const { data, error } = await publishDb()
-        .from<{ outcome: string | null; reason: string | null }>("draft_days")
+      const { data, error } = await dbAdmin()
+        .from("draft_days")
         .select("outcome, reason")
         .eq("site_id", siteId)
         .eq("publish_date", publishDate)
@@ -351,8 +351,8 @@ function databaseDraftDayStore(): DraftDayStore {
       return row.reason === null ? row.outcome : `${row.outcome}:${row.reason}`;
     },
     async decidedOn(days) {
-      const { data, error } = await publishDb()
-        .from<{ site_id: string; publish_date: string; outcome: string; reason: string | null; decided_at: string | null }>("draft_days")
+      const { data, error } = await dbAdmin()
+        .from("draft_days")
         .select("site_id, publish_date, outcome, reason, decided_at")
         .in("site_id", [...new Set(days.map((day) => day.siteId))])
         .in("publish_date", [...new Set(days.map((day) => day.publishDate))])
@@ -366,8 +366,8 @@ function databaseDraftDayStore(): DraftDayStore {
       }));
     },
     async committedAt(siteId) {
-      const { data, error } = await publishDb()
-        .from<{ week_start: string }>("scans")
+      const { data, error } = await dbAdmin()
+        .from("scans")
         .select("week_start")
         .eq("site_id", siteId)
         .eq("tier", "weekly")
@@ -385,13 +385,13 @@ function databaseDraftDayStore(): DraftDayStore {
       return times.length === 0 ? null : times.reduce((a, b) => (Date.parse(a) >= Date.parse(b) ? a : b));
     },
     async domainOf(siteId) {
-      const { data, error } = await publishDb().from<{ domain: string }>("sites").select("domain").eq("id", siteId).limit(1);
+      const { data, error } = await dbAdmin().from("sites").select("domain").eq("id", siteId).limit(1);
       if (error !== null) throw new Error(error.message);
       return data?.[0]?.domain ?? null;
     },
     async lastDeliveredAt(siteId) {
-      const { data, error } = await publishDb()
-        .from<{ published_at: string }>("publications")
+      const { data, error } = await dbAdmin()
+        .from("publications")
         .select("published_at")
         .eq("site_id", siteId)
         .not("published_at", "is", null)
@@ -410,12 +410,12 @@ function databaseDraftDayStore(): DraftDayStore {
 
 /** Seeds the date's row if there is none, then sets `column` only where it is still null: one caller wins. */
 async function claimOnce(siteId: string, publishDate: string, column: "started_at" | "missing_alerted_at" | "stall_alerted_at", at: Date): Promise<boolean> {
-  const seeded = await publishDb()
+  const seeded = await dbAdmin()
     .from("draft_days")
     .upsert({ site_id: siteId, publish_date: publishDate }, { onConflict: "site_id,publish_date", ignoreDuplicates: true });
   if (seeded.error !== null) throw new Error(seeded.error.message);
-  const { data, error } = await publishDb()
-    .from<{ site_id: string }>("draft_days")
+  const { data, error } = await dbAdmin()
+    .from("draft_days")
     .update({ [column]: at.toISOString() })
     .eq("site_id", siteId)
     .eq("publish_date", publishDate)

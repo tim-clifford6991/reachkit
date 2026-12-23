@@ -7,7 +7,7 @@
 // then the row's `unpublished_at` is cleared and every draft the take-down stopped takes the edge, from any of them.
 // No row is deleted and no text edited (ADR-080).
 import { after } from "next/server";
-import { publishDb } from "../db";
+import { dbAdmin } from "@/lib/db";
 import { adapterFor as defaultAdapterFor } from "../destinations";
 import type { AnnounceSend } from "../destinations/hosted/announce";
 import { transition } from "../machine";
@@ -91,7 +91,7 @@ export async function putBack(a: { draftId: string; userId: string; at?: Date; d
   const restored = await adapter?.restore({ id: row.id, siteId: row.site_id });
   if (restored?.ok !== true) return { ok: false, refused: "failed" };
 
-  await publishDb().from<{ id: string }>("publications").update({ unpublished_at: null, unpublish_outcome: null }).eq("id", row.id);
+  await dbAdmin().from("publications").update({ unpublished_at: null, unpublish_outcome: null }).eq("id", row.id);
   for (const id of open) await transition(id, "published", by, { at, reason: PUT_BACK_REASON });
 
   if (destination === "hosted") await announceAfterResponse(row.site_id, row.live_url, a.deps?.announce);
@@ -114,14 +114,14 @@ function isLive(row: PublicationRow): boolean {
 }
 
 async function publicationsOf(column: "draft_id", value: string): Promise<PublicationRow[]> {
-  const { data, error } = await publishDb().from<PublicationRow>("publications").select(PUBLICATION_COLUMNS).eq(column, value);
+  const { data, error } = await dbAdmin().from("publications").select(PUBLICATION_COLUMNS).eq(column, value);
   return error !== null || data === null ? [] : data;
 }
 
 /** Every publication of the site at one address, newest first. */
 async function publicationsAt(siteId: string, liveUrl: string): Promise<PublicationRow[]> {
-  const { data, error } = await publishDb()
-    .from<PublicationRow>("publications")
+  const { data, error } = await dbAdmin()
+    .from("publications")
     .select(PUBLICATION_COLUMNS)
     .eq("site_id", siteId)
     .eq("live_url", liveUrl);
@@ -138,8 +138,8 @@ interface DraftRow {
 
 async function draftsOf(ids: readonly string[]): Promise<DraftRow[]> {
   if (ids.length === 0) return [];
-  const { data, error } = await publishDb()
-    .from<DraftRow>("drafts")
+  const { data, error } = await dbAdmin()
+    .from("drafts")
     .select("id, state, transitions, opportunity_id")
     .in("id", [...ids]);
   return error !== null || data === null ? [] : data;
@@ -154,8 +154,8 @@ async function opportunitiesOf(draftIds: readonly string[]): Promise<string[]> {
 /** Dropped for good, as a stopped topic is, `done` included: the customer did not want a page on it. */
 async function dropTopics(ids: readonly string[]): Promise<void> {
   if (ids.length === 0) return;
-  const { error } = await publishDb()
-    .from<{ id: string }>("opportunities")
+  const { error } = await dbAdmin()
+    .from("opportunities")
     .update({ status: "dismissed", stopped: true })
     .in("id", [...ids])
     .in("status", ["open", "queued", "done"]);
@@ -165,9 +165,9 @@ async function dropTopics(ids: readonly string[]): Promise<void> {
 /** An unsent refresh of the address would put the page back without the customer: its draft is stopped and an
  *  unwritten row dismissed. The taken-down versions' own rows are not among them. */
 async function stopRefreshesOf(siteId: string, liveUrl: string, own: readonly string[], by: Actor, at: Date): Promise<void> {
-  const db = publishDb();
+  const db = dbAdmin();
   const { data } = await db
-    .from<{ id: string }>("opportunities")
+    .from("opportunities")
     .select("id")
     .eq("site_id", siteId)
     .eq("type", "refresh_page")
@@ -176,7 +176,7 @@ async function stopRefreshesOf(siteId: string, liveUrl: string, own: readonly st
   const ids = (data ?? []).map((row) => row.id).filter((id) => !own.includes(id));
   if (ids.length === 0) return;
   const { data: drafts } = await db
-    .from<{ id: string; state: State; opportunity_id: string }>("drafts")
+    .from("drafts")
     .select("id, state, opportunity_id")
     .in("opportunity_id", ids);
   const stoppable = (drafts ?? []).filter((draft) => STOPPABLE.includes(draft.state));

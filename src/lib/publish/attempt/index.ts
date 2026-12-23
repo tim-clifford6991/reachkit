@@ -3,7 +3,7 @@
 //  2. `verify_due_at` is set wherever there is an address to check.
 // Written as it happened, never inferred from the switch: a page that went out mid-pause is delivered, one that did not is failed.
 import { PUBLISH_DELIVER_TIMEOUT_MS, PUBLISH_VERIFY_DELAY_H } from "@/lib/config/constants";
-import { publishDb } from "../db";
+import { dbAdmin } from "@/lib/db";
 import { adapterFor as defaultAdapterFor } from "../destinations";
 import { invalidateHosted } from "../destinations/hosted/cache";
 import { slugOf } from "../destinations/hosted/moved";
@@ -122,7 +122,7 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
   const liveUrl = result.liveUrl ?? null;
   const replaced = liveUrl === null ? [] : await versionsReplaced(claimed, a.destination, liveUrl);
   // One write: this version delivered, and the versions it replaces stop being live at its moment (no row deleted).
-  const recorded = await publishDb().rpc<null>("publish_delivered", {
+  const recorded = await dbAdmin().rpc("publish_delivered", {
     p_id: claimed.publicationId,
     p_replaced: replaced.map((row) => row.id),
     p_row: {
@@ -169,10 +169,10 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
 async function withLiveLinks(page: RenderedPage, draftId: string, at: Date, ask?: AskAddress): Promise<RenderedPage> {
   if (page.bodyMd.trim() === "") return page;
   try {
-    const draft = await publishDb().from<{ site_id: string }>("drafts").select("site_id").eq("id", draftId).single();
+    const draft = await dbAdmin().from("drafts").select("site_id").eq("id", draftId).single();
     const siteId = draft.data?.site_id;
     if (typeof siteId !== "string") return page;
-    const site = await publishDb().from<{ domain: string }>("sites").select("domain").eq("id", siteId).single();
+    const site = await dbAdmin().from("sites").select("domain").eq("id", siteId).single();
     const domain = site.data?.domain;
     if (typeof domain !== "string" || domain === "") return page;
 
@@ -181,8 +181,8 @@ async function withLiveLinks(page: RenderedPage, draftId: string, at: Date, ask?
     // A removed link takes its sentence's source with it, so the sources are matched again for the body that goes out.
     const meta = withCitations({ body_md: checked.markdown, meta: { ...page.meta, linkCheck: checked.record } }).meta;
     const changed = checked.markdown !== page.bodyMd;
-    const written = await publishDb()
-      .from<{ id: string }>("drafts")
+    const written = await dbAdmin()
+      .from("drafts")
       .update({ meta, ...(changed ? { body_md: checked.markdown } : {}) })
       .eq("id", draftId);
     if (checked.record.removed.length > 0) {
@@ -209,8 +209,8 @@ async function failWith(
   reason: FailureReason,
   at: Date
 ): Promise<PublishResult> {
-  await publishDb()
-    .from<{ id: string }>("publications")
+  await dbAdmin()
+    .from("publications")
     .update({ delivery_state: "failed" })
     .eq("id", publicationId);
 
@@ -225,8 +225,8 @@ async function failWith(
 
 /** The other live versions of this site and destination at `liveUrl`'s slug, newest first: the edge serves by slug. */
 async function versionsReplaced(own: { publicationId: string; siteId: string }, destination: DestinationKind, liveUrl: string): Promise<{ id: string; search_reading: unknown }[]> {
-  const { data } = await publishDb()
-    .from<{ id: string; live_url: string | null; search_reading: unknown }>("publications")
+  const { data } = await dbAdmin()
+    .from("publications")
     .select("id, live_url, search_reading")
     .eq("site_id", own.siteId)
     .eq("destination", destination)
@@ -243,25 +243,13 @@ interface OutcomeRow {
 }
 
 async function readOutcome(publicationId: string): Promise<OutcomeRow | null> {
-  const { data, error } = await publishDb()
-    .from<OutcomeRow>("publications")
+  const { data, error } = await dbAdmin()
+    .from("publications")
     .select("id, live_url")
     .eq("id", publicationId)
     .single();
   if (error !== null || data === null) return null;
   return data;
-}
-
-interface DraftPageRow {
-  site_id: string;
-  title: string;
-  body_md: string | null;
-  meta: Record<string, unknown> | null;
-  opportunities?: {
-    family?: string | null;
-    proposed_slug?: string | null;
-    target_ref?: string | null;
-  } | null;
 }
 
 /** An existing page's last path segment, how a destination looks it up; `null` for a site root. */
@@ -280,8 +268,8 @@ function slugOfUrl(url: string): string | null {
  *  slug, an Improve target changes the page it named (§7); a fix's `target_ref` is a barrier, not a page to rewrite. */
 async function renderedPage(draftId: string): Promise<RenderedPage | null | "unread"> {
   // `.limit(1)`, as `.single()` reports a missing row as an error too.
-  const { data: rows, error } = await publishDb()
-    .from<DraftPageRow>("drafts")
+  const { data: rows, error } = await dbAdmin()
+    .from("drafts")
     .select("site_id, title, body_md, meta, opportunities(family, proposed_slug, target_ref)")
     .eq("id", draftId)
     .limit(1);

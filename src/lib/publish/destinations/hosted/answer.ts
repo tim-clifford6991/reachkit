@@ -1,5 +1,5 @@
 // BUILD §9 — the hosted edge's one read: a host's destination, site, owner and addresses together.
-import { publishDb } from "../../db";
+import { dbAdmin } from "@/lib/db";
 import { addressOf, type AddressRow, type HostedAddress } from "./moved";
 import type { HostedSite } from "./store";
 
@@ -40,14 +40,8 @@ export interface HostedAnswerRow extends HostedSite {
 export async function hostedAnswerRow(host: string): Promise<HostedAnswerRow | null> {
   const name = host.trim().toLowerCase();
   if (name === "") return null;
-  type Site = {
-    domain: string | null;
-    hosted_serving_ends_at: string | null;
-    users: { deleted_at: string | null } | null;
-    publications: (AddressJoin & { destination: string })[] | null;
-  };
-  const { data, error } = await publishDb()
-    .from<{ site_id: string; sites: Site | null }>("destinations")
+  const { data, error } = await dbAdmin()
+    .from("destinations")
     .select(`site_id, sites!inner(domain, hosted_serving_ends_at, users(deleted_at), publications(destination, ${ADDRESS_COLUMNS}))`)
     .eq("hostname", name)
     .eq("kind", "hosted")

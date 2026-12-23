@@ -21,7 +21,7 @@ import type { SiteIssuesSection } from "@/lib/site-issues/types";
 import type { RankedRow, SerpResult } from "@/lib/vendors/dataforseo/types";
 import type { CanonicalDomain } from "./domain";
 import type { AI_READER_AGENTS } from "@/lib/config/constants";
-import { checked, type MinimalClient } from "./fetch-facts";
+import { checked } from "./fetch-facts";
 import { REPORT_VERSION } from "./report";
 import { invalidateReport } from "./report-cache";
 import type { ScanWrite } from "./rescore-port";
@@ -143,9 +143,9 @@ export async function writeReport(scanId: string, report: Record<string, unknown
 }
 
 /** The re-score's write, through the run's own client: `false` where the report changed after it was read. */
-export async function writeRescored(client: MinimalClient, w: ScanWrite): Promise<boolean> {
+export async function writeRescored(client: ReturnType<typeof dbAdmin>, w: ScanWrite): Promise<boolean> {
   const ok = checked(
-    await client.rpc<boolean>("rescore_scan", {
+    await client.rpc("rescore_scan", {
       p_id: w.id,
       p_md5: w.md5,
       p_changes: w.changes.map((c) => ({ path: c.path.map(String), value: c.value })),
@@ -167,15 +167,6 @@ export function statusOf(a: { stoppedReason: StoppedReason; degraded: boolean })
   if (a.stoppedReason === "failed") return "failed";
   if (a.degraded || a.stoppedReason !== "complete") return "degraded";
   return "done";
-}
-
-// The generated `Database` type carries neither `scans.is_current` nor `store_current_report`: one narrow cast boundary.
-interface MinimalRpcClient {
-  rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ error: { message: string } | null }>;
-}
-
-function untyped(client: ReturnType<typeof dbAdmin>): MinimalRpcClient {
-  return client as unknown as MinimalRpcClient;
 }
 
 /**
@@ -201,7 +192,7 @@ export async function storeCurrentReport(a: {
 }): Promise<{ scanId: string; status: ScanStatus }> {
   const status = a.failed === true ? "failed" : statusOf({ stoppedReason: a.report.stoppedReason, degraded: a.degraded });
 
-  const { error } = await untyped(dbAdmin()).rpc("store_current_report", {
+  const { error } = await dbAdmin().rpc("store_current_report", {
     p_scan_id: a.report.scanId,
     p_domain: a.report.domain,
     p_site_id: a.siteId ?? null,

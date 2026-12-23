@@ -32,28 +32,6 @@ export interface OverviewSite {
   domain: string;
 }
 
-interface MinimalResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
-  select(columns: string): MinimalQuery<T>;
-  eq(column: string, value: unknown): MinimalQuery<T>;
-  in(column: string, values: readonly unknown[]): MinimalQuery<T>;
-  is(column: string, value: null): MinimalQuery<T>;
-  order(column: string, opts: { ascending: boolean }): MinimalQuery<T>;
-  limit(count: number): MinimalQuery<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
-
-function client(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
 /**
  * The page that went live last, and when (issue 1362) — the newest
  * publication still standing, and its draft's own title. `null` where nothing
@@ -76,8 +54,8 @@ async function lastLiveOf(siteId: string): Promise<LastLive | null> {
  *  the site has (the opportunity's stored family), and where readers reach it. */
 async function waitingPageFacts(siteId: string, review: ShellWaitingPage): Promise<WaitingPageFacts> {
   const [{ data }, readerHost] = await Promise.all([
-    client()
-      .from<{ body_md: string | null; opportunities?: { family: string | null } | null }>("drafts")
+    dbAdmin()
+      .from("drafts")
       .select("body_md, opportunities(family)")
       .eq("id", review.draftId)
       .eq("site_id", siteId)
@@ -112,16 +90,8 @@ async function readerHostOf(siteId: string): Promise<string | null> {
  *  `pending_veto` and `readAlerts` applies that order — this file supplies
  *  the items and chooses nothing. */
 async function waitingItems(siteId: string): Promise<readonly WaitingItem[]> {
-  const { data, error } = await client()
-    .from<{
-      id: string;
-      state: string;
-      title: string;
-      created_at: string;
-      veto_deadline: string | null;
-      transitions: unknown;
-      meta: unknown;
-    }>("drafts")
+  const { data, error } = await dbAdmin()
+    .from("drafts")
     // `transitions` is why the page needs them, off the column §9 records every move on; `meta`, whose words it holds.
     .select("id, state, title, created_at, veto_deadline, transitions, meta")
     .eq("site_id", siteId)

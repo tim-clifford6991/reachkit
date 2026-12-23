@@ -7,7 +7,7 @@
 // Neither the switch nor the paid check is asked here: the claim's guards read them at the attempt, so a held page is offered again next tick.
 // One statement for the failed rows and one for their destinations, never one per page.
 import { PUBLISH_RETRY_BACKOFF_MIN } from "@/lib/config/constants";
-import { publishDb } from "../db";
+import { dbAdmin } from "@/lib/db";
 import type { Actor, DestinationKind } from "../types";
 import { MAX_RETRIES, REATTEMPT_BY, reattemptDue } from "./retry";
 
@@ -30,12 +30,6 @@ interface FailedRow {
   drafts?: { state?: string | null; site_id?: string | null; transitions?: unknown } | null;
 }
 
-interface DestinationRow {
-  id: string;
-  site_id: string;
-  kind: DestinationKind;
-}
-
 /** The moment `decideRetry` would name after `attemptNo` attempts, or `null` where no retry is left. */
 export function retryDueAt(claimedAt: Date, attemptNo: number): Date | null {
   const retriesSoFar = Math.max(0, attemptNo - 1);
@@ -45,8 +39,8 @@ export function retryDueAt(claimedAt: Date, attemptNo: number): Date | null {
 }
 
 export async function dueRetries(now: Date): Promise<readonly DueRetry[]> {
-  const failed = await publishDb()
-    .from<FailedRow>("publications")
+  const failed = await dbAdmin()
+    .from("publications")
     .select("id, draft_id, destination, attempt_no, claimed_at, drafts(state, site_id, transitions)")
     .eq("delivery_state", "failed");
   if (failed.error !== null) {
@@ -73,8 +67,8 @@ export async function dueRetries(now: Date): Promise<readonly DueRetry[]> {
       due.map((row) => row.drafts?.site_id).filter((id): id is string => typeof id === "string")
     ),
   ];
-  const destinations = await publishDb()
-    .from<DestinationRow>("destinations")
+  const destinations = await dbAdmin()
+    .from("destinations")
     .select("id, site_id, kind")
     .in("site_id", siteIds)
     .is("deleted_at", null);

@@ -10,7 +10,7 @@
 // `page_not_found` and `could_not_confirm` stay two (ADR-085): one retires the page from weekly judgement, the other
 // leaves it as it was; `tests/publish/record/record.test.ts`'s paired fixture fails if they merge.
 import type { CopyKey } from "@/lib/presentation/copy";
-import { publishDb } from "../db";
+import { dbAdmin } from "@/lib/db";
 import { REPLACED } from "../destinations/hosted/moved";
 import type { State, UnpublishOutcome, VerifyDisposition } from "../types";
 import { dispositionOf, DISPOSITION_COLUMNS, type DispositionRow } from "../verify/due";
@@ -52,22 +52,6 @@ export const ADDRESS_COPY = Object.freeze({
 
 export type { NeedsYouCause } from "./needs-you";
 
-interface PublicationRow extends DispositionRow {
-  unpublish_outcome: string | null;
-  site_id: string;
-}
-
-interface DraftRow {
-  id: string;
-  state: string;
-  opportunity_id: string;
-}
-
-interface OpportunityRow {
-  target_query: string;
-  scan_id: string;
-}
-
 /** What the last unpublish call found, for an `unpublished` page alone. */
 const outcomeOf = (state: State, outcome: string | null | undefined): UnpublishOutcome | null =>
   state === "unpublished" && outcome === "removed" ? outcome : null;
@@ -88,8 +72,8 @@ function addressOf(a: { state: State; liveUrl: string | null }): RecordedAddress
 async function stoppedOutcomes(siteId: string, rows: readonly ({ live_url: string | null; unpublish_outcome: string | null } | undefined)[]): Promise<Map<string, string>> {
   const urls = [...new Set(rows.flatMap((row) => (row?.unpublish_outcome === REPLACED && row.live_url !== null ? [row.live_url] : [])))];
   if (urls.length === 0) return new Map();
-  const { data } = await publishDb()
-    .from<{ live_url: string; unpublish_outcome: string | null }>("publications")
+  const { data } = await dbAdmin()
+    .from("publications")
     .select("live_url, unpublish_outcome")
     .eq("site_id", siteId)
     .in("live_url", urls)
@@ -107,10 +91,10 @@ export async function pageRecordFor(
   draftId: string,
   now: Date = new Date()
 ): Promise<PageRecord | null> {
-  const db = publishDb();
+  const db = dbAdmin();
 
   const { data: drafts, error: draftError } = await db
-    .from<DraftRow>("drafts")
+    .from("drafts")
     .select("id, state, opportunity_id")
     .eq("id", draftId)
     .limit(1);
@@ -119,7 +103,7 @@ export async function pageRecordFor(
   if (draft === undefined) return null;
 
   const { data: publications, error: pubError } = await db
-    .from<PublicationRow>("publications")
+    .from("publications")
     .select(`${DISPOSITION_COLUMNS}, site_id, unpublish_outcome`)
     .eq("draft_id", draftId)
     .order("claimed_at", { ascending: false })
@@ -128,7 +112,7 @@ export async function pageRecordFor(
   const publication = publications?.[0];
 
   const { data: opportunities, error: oppError } = await db
-    .from<OpportunityRow>("opportunities")
+    .from("opportunities")
     .select("target_query, scan_id")
     .eq("id", draft.opportunity_id)
     .limit(1);
@@ -139,7 +123,7 @@ export async function pageRecordFor(
   let measuredAt: Date | null = null;
   if (opportunity !== undefined) {
     const { data: scans, error: scanError } = await db
-      .from<{ created_at: string }>("scans")
+      .from("scans")
       .select("created_at")
       .eq("id", opportunity.scan_id)
       .limit(1);
@@ -237,9 +221,9 @@ export async function scheduledPagesFor(a: {
   /** The clock due-ness is decided against, injected for tests, as on `pageRecordFor`. */
   now?: Date;
 }): Promise<readonly ScheduledPage[]> {
-  const db = publishDb();
+  const db = dbAdmin();
   const { data, error } = await db
-    .from<ScheduledDraftRow>("drafts")
+    .from("drafts")
     .select(SCHEDULED_COLUMNS)
     .eq("site_id", a.siteId)
     .gte("scheduled_for", a.from)
@@ -253,7 +237,7 @@ export async function scheduledPagesFor(a: {
   if (rows.length === 0) return [];
 
   const live = await db
-    .from<LivePublicationRow>("publications")
+    .from("publications")
     .select(`${DISPOSITION_COLUMNS}, draft_id, unpublish_outcome`)
     .in(
       "draft_id",

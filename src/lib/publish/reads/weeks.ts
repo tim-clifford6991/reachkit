@@ -4,7 +4,7 @@
 import { BLOG_WEEKS_KEPT_W, READS_KEPT_D } from "@/lib/config/constants";
 import { googleRead, type PageReading } from "@/lib/measure/page-reading";
 import { addDays, localDay, mondayOf, WEEK_MS } from "@/lib/scan/weekly/week";
-import { publishDb } from "../db";
+import { dbAdmin } from "@/lib/db";
 
 /** The week's own Google reading, compact; only the pass in the week after it takes one. */
 export interface WeekReading {
@@ -69,8 +69,8 @@ export function pageWeeks(a: {
 
 /** Each address's newest stored impressions, by slug: a refresh is a new publication at the same address. Empty where unread. */
 export async function shownBySlug(siteId: string): Promise<Map<string, number>> {
-  const { data } = await publishDb()
-    .from<{ impressions: number | null; publications: { live_url: string | null } | null }>("publication_weeks")
+  const { data } = await dbAdmin()
+    .from("publication_weeks")
     .select("impressions:reading->impressions, publications!inner(live_url)")
     .eq("site_id", siteId)
     .not("reading->impressions", "is", null)
@@ -86,7 +86,7 @@ export async function shownBySlug(siteId: string): Promise<Map<string, number>> 
 
 /** Writes the weeks not yet on file, then trims the site's weeks past 57; never on a request. */
 export async function keepWeeks(a: { siteId: string; rows: readonly WeekRow[]; now: Date }): Promise<void> {
-  const db = publishDb();
+  const db = dbAdmin();
   const added = a.rows.length > 0 ? await db.from("publication_weeks").upsert([...a.rows], { onConflict: "publication_id,week_start", ignoreDuplicates: true }) : { error: null };
   const trimmed = await db.from("publication_weeks").delete().eq("site_id", a.siteId).lt("week_start", weeksKeptFrom(a.now));
   for (const { error } of [added, trimmed]) if (error !== null) console.log(JSON.stringify({ event: "publication_weeks_unwritten", siteId: a.siteId, message: error.message }));

@@ -5,7 +5,7 @@
 //   3. apply the site's values and every deadline in one statement (`save_publishing_settings`), never half-applied.
 // A change clears the telling rather than sending one (BP-046 decision 3): no mail here; drafts whose pair changed come
 // back in `retellOwed`, and the hourly tick tells them again.
-import { publishDb } from "../db";
+import { dbAdmin } from "@/lib/db";
 import type { Actor, GoverningPair, State, ToldRecord } from "../types";
 import { STATES } from "../machine/table";
 import { isNotYetPublished, newVetoDeadline } from "./apply";
@@ -100,7 +100,7 @@ export async function savePublishingSettings(
       return { draft_id: row.id, veto_deadline: deadline.toISOString(), clear_told: clearTold };
     });
 
-  const { error } = await publishDb().rpc<number>("save_publishing_settings", {
+  const { error } = await dbAdmin().rpc("save_publishing_settings", {
     p_site_id: siteId,
     p_veto_hours: next.vetoHours,
     p_publish_time: next.publishTime,
@@ -124,8 +124,8 @@ export async function savePublishingSettings(
 }
 
 async function readDrafts(siteId: string): Promise<DraftSettingsRow[]> {
-  const { data, error } = await publishDb()
-    .from<DraftSettingsRow>("drafts")
+  const { data, error } = await dbAdmin()
+    .from("drafts")
     .select("id, state, veto_deadline, transitions, told, created_at")
     .eq("site_id", siteId);
   if (error !== null || data === null) return [];

@@ -2,12 +2,10 @@
 // One row for every call that reached the vendor, a parse failure included; this module writes the two figures it is given.
 import { PAGE_HTML_KEPT_DAYS } from "@/lib/config/constants";
 import { isProduction } from "@/lib/config/now";
-import { dbAdmin } from "@/lib/db";
-import type { TextClient } from "@/lib/measure/text-store";
+import { dbAdmin, type Json, type TablesInsert } from "@/lib/db";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 
-/** One `fetches` row, declared here because the generated types do not hold
- *  the table. `payload` is `unknown`; each caller knows its own shape.
+/** One `fetches` row. `payload` is `unknown`; each caller knows its own shape.
  *  Money is cents to four decimals (`numeric(12,4)`), the unit of `CAPS` and
  *  the price book: the column rounds it, and nothing here does. */
 export interface FetchesRow {
@@ -36,32 +34,6 @@ export interface FetchesRow {
   draft_id: string | null;
   outcome: "ok" | "failed" | "timeout";
   created_at: string;
-}
-
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string; code?: string } | null;
-}
-
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  eq(column: string, value: string | number): MinimalQueryBuilder<T>;
-  gt(column: string, value: string): MinimalQueryBuilder<T>;
-  gte(column: string, value: string): MinimalQueryBuilder<T>;
-  order(column: string, opts: { ascending: boolean }): MinimalQueryBuilder<T>;
-  limit(count: number): MinimalQueryBuilder<T>;
-  insert<R extends object>(row: R): MinimalQueryBuilder<T>;
-  update<R extends object>(values: R): MinimalQueryBuilder<T>;
-  in(column: string, values: readonly string[]): MinimalQueryBuilder<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-/** The one cast past the generated `Database` type, for a table it does not hold. */
-export function untypedFetches(client: ReturnType<typeof dbAdmin>): MinimalClient {
-  return client as unknown as MinimalClient;
 }
 
 /** Writes one `fetches` row: the ledger, cache and raw store in one. Never
@@ -103,7 +75,7 @@ export async function writeFetchRow(row: {
     ...(row.activity === undefined ? {} : { activity: row.activity }),
     ...(row.draftId === undefined ? {} : { draft_id: row.draftId }),
   };
-  const insert = (values: object) => untypedFetches(dbAdmin()).from<FetchesRow>("fetches").insert(values);
+  const insert = (values: TablesInsert<"fetches">) => dbAdmin().from("fetches").insert(values);
   let { error } = await insert({ ...base, ...added });
   if (error && Object.keys(added).length > 0 && lacksAddedColumn(error)) {
     // A deploy ahead of its migration: the row is the ledger and the cache, so it is written without the newer columns rather than lost.
@@ -116,7 +88,7 @@ export async function writeFetchRow(row: {
   const textVersion = process.env.RK_TEXT_VERSION;
   if (textVersion) {
     const { keepText } = await import("@/lib/measure/text-store");
-    await keepText(dbAdmin() as unknown as TextClient, { id, scan_id: row.scanId, source: row.source }, row.payload, textVersion);
+    await keepText(dbAdmin(), { id, scan_id: row.scanId, source: row.source }, row.payload, textVersion);
   }
 }
 
@@ -125,7 +97,7 @@ export async function writeFetchRow(row: {
 export async function storeCollected(rowId: string, payload: unknown): Promise<void> {
   const failure = typeof payload === "object" && payload !== null && "vendorFailure" in payload ? (payload as { vendorFailure: unknown }).vendorFailure : undefined;
   const outcome: FetchesRow["outcome"] = failure === undefined ? "ok" : failure === "timeout" ? "timeout" : "failed";
-  const { error } = await untypedFetches(dbAdmin()).from<FetchesRow>("fetches").update({ payload: storable(payload), outcome }).eq("id", rowId);
+  const { error } = await dbAdmin().from("fetches").update({ payload: storable(payload), outcome }).eq("id", rowId);
   if (error) throw new Error(`ledger.ts: update of fetches failed: ${error.message}`);
 }
 
@@ -137,8 +109,8 @@ export async function storeCollected(rowId: string, payload: unknown): Promise<v
 export async function nameDraftOnRows(rowIds: readonly string[], draftId: string): Promise<void> {
   if (rowIds.length === 0) return;
   try {
-    const { error } = await untypedFetches(dbAdmin())
-      .from<FetchesRow>("fetches")
+    const { error } = await dbAdmin()
+      .from("fetches")
       .update({ activity: "draft", draft_id: draftId })
       .in("id", rowIds);
     if (error && !lacksAddedColumn(error)) {
@@ -156,10 +128,6 @@ const PRUNE_MS = 20_000;
 // After any failure the prune waits this long, so a struggling database is not asked again by the next batch.
 const PRUNE_BACKOFF_MS = 6 * 3_600_000;
 
-interface DueRead { id: string; scan_id: string; source: string; cache_key: string; stored_bytes: number; has_facts: boolean; has_text: boolean }
-interface Rows<T> extends PromiseLike<QueryResult<T>> { upsert(row: object, opts: { onConflict: string; ignoreDuplicates: boolean }): Rows<T> }
-interface PruneClient extends MinimalClient { rpc<T>(fn: string, args: object): PromiseLike<{ data: T | null; error: { message: string; code?: string } | null }> }
-
 function ok<T>(result: { data: T | null; error: { message: string; code?: string } | null }): T | null {
   if (result.error !== null) throw Object.assign(new Error(result.error.message), { name: `db_${result.error.code ?? "error"}` });
   return result.data;
@@ -174,7 +142,7 @@ export async function prunePageHtml(now: Date = new Date()): Promise<boolean> {
   const textVersion = process.env.RK_TEXT_VERSION;
   if (!isProduction() || !factsVersion || !textVersion) return false;
   const started = Date.now();
-  const client = dbAdmin() as unknown as PruneClient;
+  const client = dbAdmin();
   try {
     const recent = await (await import("@/lib/ops/events")).opsEvents("page_html_prune", { since: new Date(now.getTime() - PRUNE_BACKOFF_MS).toISOString() }, { limit: 1 });
     if (recent.length > 0) {
@@ -182,7 +150,7 @@ export async function prunePageHtml(now: Date = new Date()): Promise<boolean> {
       return false;
     }
     const before = new Date(Date.parse(now.toISOString().slice(0, 10)) - PAGE_HTML_KEPT_DAYS * DAY_MS).toISOString();
-    const due = ok(await client.rpc<DueRead[]>("fetches_html_due", { p_before: before, p_limit: PRUNE_READS })) ?? [];
+    const due = ok(await client.rpc("fetches_html_due", { p_before: before, p_limit: PRUNE_READS })) ?? [];
     const [{ pageFactsOf }, { textRowOf }] = await Promise.all([import("@/lib/scan/page-facts"), import("@/lib/measure/text-store")]);
     const dealt: string[] = [];
     let bytes = 0;
@@ -195,17 +163,18 @@ export async function prunePageHtml(now: Date = new Date()): Promise<boolean> {
       // The first payload goes through whatever its size, so one read over the budget cannot hold the queue.
       if (Date.now() - started >= PRUNE_MS || (bytes > 0 && bytes + read.stored_bytes > PRUNE_BYTES)) break;
       bytes += read.stored_bytes;
-      const [row] = ok(await client.from<{ payload: unknown }>("fetches").select("payload").eq("id", read.id)) ?? [];
+      const [row] = ok(await client.from("fetches").select("payload").eq("id", read.id)) ?? [];
       if (row === undefined) continue;
       const at = new Date().toISOString();
       // `ignoreDuplicates`: a row kept at an older version stands, as it does wherever the html has gone.
-      const keep = (table: string, values: object) => (client.from(table) as unknown as Rows<unknown>).upsert({ fetch_id: read.id, scan_id: read.scan_id, computed_at: at, ...values }, { onConflict: "fetch_id", ignoreDuplicates: true });
-      if (!read.has_facts) ok(await keep("fetch_facts", { facts_version: factsVersion, facts: pageFactsOf(read.cache_key, row.payload) }));
-      if (!read.has_text) ok(await keep("fetch_text", { text_version: textVersion, ...textRowOf(read.source, row.payload) }));
+      const kept = { fetch_id: read.id, scan_id: read.scan_id, computed_at: at };
+      const once = { onConflict: "fetch_id", ignoreDuplicates: true };
+      if (!read.has_facts) ok(await client.from("fetch_facts").upsert({ ...kept, facts_version: factsVersion, facts: pageFactsOf(read.cache_key, row.payload) }, once));
+      if (!read.has_text) ok(await client.from("fetch_text").upsert({ ...kept, text_version: textVersion, ...textRowOf(read.source, row.payload) }, once));
       derived += 1;
       dealt.push(read.id);
     }
-    const pruned = dealt.length === 0 ? 0 : (ok(await client.rpc<number>("fetches_html_prune", { p_ids: dealt })) ?? 0);
+    const pruned = dealt.length === 0 ? 0 : (ok(await client.rpc("fetches_html_prune", { p_ids: dealt })) ?? 0);
     console.log(JSON.stringify({ event: "page_html_pruned", listed: due.length, derived, pruned, bytes, ms: Date.now() - started }));
     return pruned > 0;
   } catch (error) {
@@ -220,9 +189,9 @@ export async function prunePageHtml(now: Date = new Date()): Promise<boolean> {
  *  string with a NUL in it ("unsupported Unicode escape sequence"), whoever
  *  sent it — a page, a vendor or a model — and the row is the ledger, so
  *  the character goes and the row is written. */
-function storable(payload: unknown): unknown {
+function storable(payload: unknown): NonNullable<Json> {
   const json = JSON.stringify(payload);
-  if (json === undefined || !json.includes("\\u0000")) return payload;
+  if (json === undefined || !json.includes("\\u0000")) return payload as NonNullable<Json>;
   return JSON.parse(json, (_key, value: unknown) => (typeof value === "string" ? value.replaceAll("\u0000", "") : value));
 }
 

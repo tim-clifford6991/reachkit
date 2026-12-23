@@ -3,17 +3,10 @@
 // selects rows and asks Google, and writes nothing. 0¢.
 import { gscClient, gscPool, type GscSend } from "@/lib/vendors/gsc";
 import { pageSearchOf } from "@/lib/measure/page-reading";
-import { publishDb } from "@/lib/publish/db";
-import type { SearchVerification } from "@/lib/publish/destinations/hosted/search-engines";
+import { dbAdmin } from "@/lib/db";
 
 const DAY_MS = 86_400_000;
 const HISTORY_DAYS = 486;
-
-interface PageRow {
-  live_url: string | null;
-  acceptance: unknown;
-  drafts: { opportunities: { acceptance: unknown; target_query: string | null } | null } | null;
-}
 
 const day = (at: Date): string => at.toISOString().slice(0, 10);
 
@@ -25,12 +18,12 @@ function weekOf(date: string): string {
 
 export async function main(a: { site: string; now: Date; send?: GscSend; out?: (line: string) => void }): Promise<number> {
   const out = a.out ?? console.log;
-  const db = publishDb();
-  const { data: sites } = await db.from<{ id: string }>("sites").select("id").eq("domain", a.site).limit(1);
+  const db = dbAdmin();
+  const { data: sites } = await db.from("sites").select("id").eq("domain", a.site).limit(1);
   const siteId = sites?.[0]?.id;
   if (siteId === undefined) return (out(`No site ${a.site}.`), 1);
   const { data: destinations } = await db
-    .from<{ hostname: string | null; hostname_state: string | null; search_verification: SearchVerification | null }>("destinations")
+    .from("destinations")
     .select("hostname, hostname_state, search_verification")
     .eq("site_id", siteId)
     .eq("kind", "hosted")
@@ -46,7 +39,7 @@ export async function main(a: { site: string; now: Date; send?: GscSend; out?: (
 
   const siteUrl = `https://${destination.hostname.trim().toLowerCase()}/`;
   const { data: pages } = await db
-    .from<PageRow>("publications")
+    .from("publications")
     .select("live_url, acceptance, drafts(opportunities(acceptance, target_query))")
     .eq("site_id", siteId)
     .not("published_at", "is", null)

@@ -100,25 +100,9 @@ interface DraftRow {
   told?: { sentAt?: unknown; mailed?: unknown } | null;
 }
 
-interface MinimalResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
-  select(columns: string): MinimalQuery<T>;
-  eq(column: string, value: unknown): MinimalQuery<T>;
-  limit(n: number): MinimalQuery<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
-
 /** The one select list. `drafts` carries no credential and this names no column of another account's. */
 const DRAFT_COLUMNS =
-  "id, site_id, opportunity_id, state, title, body_md, meta, grounded_fact, claim_check, rule_failures, " +
-  "veto_deadline, created_at, transitions, told, sites(language)";
+  "id, site_id, opportunity_id, state, title, body_md, meta, grounded_fact, claim_check, rule_failures, veto_deadline, created_at, transitions, told, sites(language)";
 
 /** §9's ten states, as this screen reads them. A row carrying anything else
  *  is a row this screen cannot draw, and it takes the `null` arm rather
@@ -430,9 +414,8 @@ export interface DraftSite {
  */
 /** The owned row, request-cached so the `<title>` and the screen share one read; `null` for another account's id. */
 export const ownedDraftRow = cache(async function ownedDraftRow(draftId: string, siteId: string): Promise<DraftRow | null> {
-  const client = dbAdmin() as unknown as MinimalClient;
   // Ownership, as a filter: another account's draft never comes back.
-  const { data } = await client.from<DraftRow>("drafts").select(DRAFT_COLUMNS).eq("id", draftId).eq("site_id", siteId).limit(1);
+  const { data } = await dbAdmin().from("drafts").select(DRAFT_COLUMNS).eq("id", draftId).eq("site_id", siteId).limit(1);
   const row = data?.[0];
   return row !== undefined && DRAFT_STATES.includes(row.state) ? row : null;
 });
@@ -441,7 +424,6 @@ export async function readDraftRow(a: {
   draftId: string;
   site: DraftSite;
 }): Promise<DraftFacts | null> {
-  const client = dbAdmin() as unknown as MinimalClient;
   const row = await ownedDraftRow(a.draftId, a.site.siteId);
   if (row === null) return null;
 
@@ -458,7 +440,7 @@ export async function readDraftRow(a: {
     // What became of this page (#217): `pageRecordFor` is the one read behind every surface that states a page's
     // standing; nothing here re-derives liveness from a column.
     pageRecordFor(a.draftId).then(
-      async (record) => [record, record?.address.offered === true ? await liveOfDraft(client, a.site.siteId, a.draftId, record.address.url, at) : null] as const,
+      async (record) => [record, record?.address.offered === true ? await liveOfDraft(a.site.siteId, a.draftId, record.address.url, at) : null] as const,
     ),
     // Only a page still on its way can be held by the paid check.
     ["in_review", "approved", "publishing", "failed"].includes(row.state)
@@ -530,9 +512,9 @@ export async function readDraftRow(a: {
 }
 
 /** The newest publication of this draft that went live, with its weekly reading and counted visits, or `null`. */
-async function liveOfDraft(client: MinimalClient, siteId: string, draftId: string, url: string, at: Date): Promise<LiveFacts | null> {
-  const { data, error } = await client
-    .from<{ id: string; published_at: string | null; search_reading: unknown }>("publications")
+async function liveOfDraft(siteId: string, draftId: string, url: string, at: Date): Promise<LiveFacts | null> {
+  const { data, error } = await dbAdmin()
+    .from("publications")
     .select("id, published_at, search_reading")
     .eq("draft_id", draftId).eq("site_id", siteId);
   if (error !== null || data === null) return null;
