@@ -9,8 +9,10 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ArrowRight } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
+import { BLOG_LINK } from "@/lib/site-profile/blog-link";
 import { formatCount, formatShortDay, formatTime } from "../../_shell/format";
 import { readNextDueOn, readPublishNext, readZone } from "../../_shell/provider";
+import { ISSUES_HREF } from "../../_overview/alerts";
 import { readRivals } from "../../_overview/rivals-provider";
 import type { PresenceCard } from "../../_overview/rivals-model";
 import { ARROW_NUDGE, CARD_LIFT } from "@/ui/lift";
@@ -20,6 +22,7 @@ import { OVERVIEW } from "../../_overview/frame";
 import { TabHead } from "../../_overview/TabHead";
 import { DetailTiles } from "../../_overview/Tiles";
 import { readTiles } from "../../_overview/tiles-provider";
+import { readBlog } from "../../issues/provider";
 import { spare } from "../../_session/demo";
 import { IntentLink } from "../../_shell/IntentLink";
 
@@ -52,7 +55,7 @@ function RivalsCard(p: { card: PresenceCard }): React.JSX.Element | null {
 }
 
 export default async function SearchTabPage(): Promise<React.JSX.Element> {
-  const [timeZone, nextDueOn, publishing, tiles, rivals] = await Promise.all([readZone(), readNextDueOn(), readPublishNext(), readTiles(), readRivals().catch(spare(null))]);
+  const [timeZone, nextDueOn, publishing, tiles, rivals, blog] = await Promise.all([readZone(), readNextDueOn(), readPublishNext(), readTiles(), readRivals().catch(spare(null)), readBlog()]);
   // Unread rows are an error, never the no-pages line.
   if (tiles === null) throw new Error("search: tiles unreadable");
   const tile = tiles.tiles.find((t) => t.key === "google");
@@ -100,6 +103,11 @@ export default async function SearchTabPage(): Promise<React.JSX.Element> {
               {copy("overview.google.unread", { date: read })}
             </p>
           ) : null}
+          {blog === null || notYet.length === 0 ? null : (
+            <IntentLink className="link link-primary inline-flex min-h-11 w-fit items-center wrap-anywhere" href={`${ISSUES_HREF}?fix=${BLOG_LINK}`} data-testid="google-blog-link">
+              {copy("mail.weekly.blog-link", { host: blog.host })}
+            </IntentLink>
+          )}
           <GoogleTable
             on={on}
             notYet={notYet}

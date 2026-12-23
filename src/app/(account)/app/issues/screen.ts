@@ -107,6 +107,8 @@ export function siteFixesScreen(reading: IssuesReading | null, blog: BlogLink | 
   const date = reading?.measuredAt == null ? null : scanDay(reading.measuredAt, timeZone);
   const lead = date === null ? copy("overview.issues.lead") : `${copy("overview.issues.lead")} ${copy("overview.issues.found", { date })}`;
   if (reading === null) return { lead, state: "unreadable", line: copy("chrome.error.part.line"), summary: null, rows: [], words };
+  // The blog link is read apart from the checks, so it stands before the first one.
+  if ((date === null || reading.pagesChecked === null) && blog !== null) return { lead, state: "fixes", line: null, summary: null, rows: [blogRow(blog)], words };
   if (date === null || reading.pagesChecked === null) return { lead, state: "unscanned", line: copy("overview.issues.unscanned"), summary: null, rows: [], words };
 
   const read = reading.pagesChecked;
