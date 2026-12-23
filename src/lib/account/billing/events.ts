@@ -36,8 +36,10 @@
 // event that slipped past the id check would leave the same row.
 import { stripe, type Stripe } from "../stripe/client";
 import { isTransient, redeliver } from "../stripe/transient";
+import { isOwnerEmail } from "@/lib/account/owner";
+import { ownerOf } from "./hosting-end";
 import { invoicePaidThrough, paidThroughOf } from "./period";
-import { hasEnded, recordedStatus, testOnLiveAccount } from "./status";
+import { accessEndedAt, hasEnded, recordedStatus, renews, testOnLiveAccount } from "./status";
 import { billingStore, type BillingRow } from "./store";
 
 export type SubscriptionEventOutcome =
@@ -119,6 +121,18 @@ export async function onSubscriptionEvent(event: Stripe.Event): Promise<Subscrip
     return { applied: false, because: "replay" };
   }
 
+  await applyFacts(account, subscription, current, paidInvoice, event.id);
+  return { applied: true };
+}
+
+/** What Stripe holds, written onto the account; true where a paid invoice moved `paid_through` on. */
+async function applyFacts(
+  account: BillingRow,
+  subscription: Stripe.Subscription,
+  current: boolean,
+  paidInvoice: Stripe.Invoice | null,
+  eventId: string | null
+): Promise<boolean> {
   const paidTo = paidInvoice === null ? null : invoicePaidThrough(paidInvoice);
   // A paid invoice naming no period is a payload shape gone wrong, and dropping it would cost a paid month.
   if (paidInvoice !== null && paidTo === null) redeliver("invoice_period");
@@ -131,12 +145,40 @@ export async function onSubscriptionEvent(event: Stripe.Event): Promise<Subscrip
     paid_through: advances ? paidTo : null,
     // A snapshot may be older than the stored status, so only a current read moves it.
     plan_status: (current ? recordedStatus(subscription.status) : null) ?? account.plan_status,
-    eventId: event.id,
+    eventId,
   });
   if (!written.ok) redeliver("subscription_facts");
 
   await mirrorCancellation(account, subscription);
-  return { applied: true };
+  return advances;
+}
+
+/** Owners whose plan renews and whose paid day has passed while access still holds: their `invoice.paid` may be lost. */
+export async function renewalsAwaited(now: Date): Promise<readonly string[]> {
+  const read = await billingStore().sitesPastPaidThrough(now);
+  if (!read.ok) throw new Error("billing: sites past paid-through unreadable");
+  const awaited = read.sites.filter((site) => !isOwnerEmail(site.owner_email) && renews(ownerOf(site)) && accessEndedAt(ownerOf(site), now) === null);
+  return [...new Set(awaited.map((site) => site.user_id))];
+}
+
+/** The subscription's latest paid invoice, applied as its `invoice.paid` would be; true where access moved on.
+ *  A Stripe that cannot be read throws, so nothing ends on a read that failed. */
+export async function renewFromStripe(userId: string): Promise<boolean> {
+  const read = await billingStore().account(userId);
+  if (!read.ok) redeliver("account");
+  const account = read.account;
+  if (account?.stripe_subscription_id == null || !renews(account)) return false;
+  let subscription: Stripe.Subscription;
+  try {
+    subscription = await stripe().subscriptions.retrieve(account.stripe_subscription_id);
+  } catch (error) {
+    // A test-mode subscription asked for with the live key is not there, and nothing was charged for it.
+    if ((error as { code?: unknown }).code === "resource_missing") return false;
+    throw error;
+  }
+  if (testOnLiveAccount(subscription.livemode, account)) return false;
+  const paid = await stripe().invoices.list({ subscription: subscription.id, status: "paid", limit: 1 });
+  return applyFacts(account, subscription, true, paid.data[0] ?? null, null);
 }
 
 /** The vendor's own record of the cancellation, mirrored onto the column
