@@ -78,9 +78,36 @@ describe("no further mail until it is reconnected and breaks again", () => {
     expect(await sendBreakageMail("site-1", tomorrow)).toEqual({ sent: false, reason: "not-due" });
     expect(mail.sent).toHaveLength(1);
   });
+
+  it("reconnecting and breaking again makes it due once more", async () => {
+    seed();
+    await sendBreakageMail("site-1", NOW);
+    // What a reconnect does to the row: `ok` clears the guard (`writeHealth`).
+    const row = db.rows("destinations")[0]!;
+    row.health = "ok";
+    row.broken_mail_sent_at = null;
+    // And it breaks again a week later.
+    const later = new Date(NOW.getTime() + 7 * 24 * HOUR_MS);
+    row.health = "expired";
+    row.health_changed_at = new Date(later.getTime() - 24 * HOUR_MS).toISOString();
+    // A second breakage is a second vendor key, so the vendor cannot swallow it as a repeat of the first.
+    await sendBreakageMail("site-1", later);
+    const [first, second] = mail.sent.map((m) => (m as { event?: string }).event);
+    expect(second).not.toBe(first);
+  });
 });
 
-describe("a mail that always fails stops at its bound", () => {
+describe("the send stamps the guard, and only after the mail has gone", () => {
+  it("a send that did not go leaves the guard clear, so the next tick asks again", async () => {
+    seed();
+    mail.result = { sent: false, id: "" };
+    expect(await sendBreakageMail("site-1", NOW)).toMatchObject({ sent: false, reason: "vendor" });
+    expect(db.rows("destinations")[0]!.broken_mail_sent_at).toBeNull();
+    // The retry carries the same vendor key.
+    await sendBreakageMail("site-1", NOW);
+    expect((mail.sent[1] as { event?: string }).event).toBe((mail.sent[0] as { event?: string }).event);
+  });
+
   it("one that always fails stops at the bound, with its reason stored and one line for the owner", async () => {
     seed();
     mail.result = { sent: false, id: "" };

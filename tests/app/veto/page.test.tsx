@@ -164,6 +164,12 @@ function classOf(node: Node): string {
   return String(node.props.className ?? "");
 }
 
+/** The one written line the `Told` arm draws under its head. */
+function toldLine(tree: React.ReactNode): string {
+  const paragraph = nodes(tree).find((node) => node.props?.["data-testid"] === "veto-message");
+  return String(paragraph?.props.children ?? "");
+}
+
 /** The left half's lead: the uppercase line that opens it. */
 function eyebrowOf(tree: React.ReactNode): string | undefined {
   // The element is `p` or `h1` depending on whether a draft title follows
@@ -260,5 +266,28 @@ describe("a stop the store did not make is never told as one", () => {
     expect(eyebrowOf(tree)).toBeUndefined();
     expect(byTestId(tree, "veto-timeline")).toBeUndefined();
     expect(headingsOf(tree, "h1")).not.toContain(COPY["publish.veto.done.head"]);
+  });
+});
+
+describe("the done arm, and the refusals that wear its shape", () => {
+  it("a read that fails outright is the unknown-link line, never an error screen", async () => {
+    previewAnswer = async () => {
+      throw new Error("the database is down");
+    };
+    expect(toldLine(await ask())).toBe(COPY["publish.veto.unknown"]);
+  });
+
+  it("a read that never comes back is bounded, and answers the same way", async () => {
+    // A `catch` alone does not cover this: a request that never settles
+    // never rejects. A read that settles a little *after* the deadline,
+    // rather than one that never settles at all — a promise left pending for
+    // the life of the process is a handle this file would leave behind.
+    previewAnswer = () =>
+      new Promise<PreviewResult>((resolve) => {
+        setTimeout(() => resolve(LIVE), 3_000);
+      });
+    const started = Date.now();
+    expect(toldLine(await ask())).toBe(COPY["publish.veto.unknown"]);
+    expect(Date.now() - started).toBeLessThan(4_000);
   });
 });
