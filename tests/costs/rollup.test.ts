@@ -1,9 +1,7 @@
-// tests/costs/rollup.test.ts — `withCostContext`'s close, and the one
-// caller that must not write it (BUILD §8).
+// tests/costs/rollup.test.ts — `withCostContext`'s close writes nothing to the scan (BUILD §8).
 //
 // Every context ledgers its `fetches` rows against a scan, because
-// `fetches.scan_id` is `not null`. A *scan's* context then writes its ending
-// to `scans.status` at close. A **draft's** context
+// `fetches.scan_id` is `not null`. A **draft's** context
 // spends against the scan that grounds the day's page, but the draft's cost
 // is the draft's (`drafts.cost_cents`, BUILD §10): closing the scan with it
 // would flip a scan that degraded back to `done`.

@@ -106,7 +106,7 @@ export interface ScanStages {
   readonly stale: boolean;
   /** What the finished stages found, the last value of each field kept. */
   readonly found: StageSummary;
-  /** The stream failed or outran its ceiling, and the one refresh still found the scan running. */
+  /** The stream failed, ended without a report or outran its ceiling, and the one refresh still found the scan running. */
   readonly stalled: boolean;
   /** A scan id is known, so a stall means a scan is running rather than never started. */
   readonly claimed: boolean;
@@ -229,7 +229,10 @@ export function useScanStages(p: {
         asked.current = true;
         source.close();
         router.refresh();
-        if (parsed.ending.kind !== "report") return;
+        if (parsed.ending.kind !== "report") {
+          setStalled(true);
+          return;
+        }
         // Asked again until the report's view replaces this one, which clears the timer; a frame that pressed and is still here reloads.
         const settle = (i: number): void => {
           settling.current = setTimeout(() => {

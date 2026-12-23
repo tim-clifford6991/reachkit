@@ -2,7 +2,9 @@
 // source, with the clicks through beneath; Overview's Visits tile and the Monday mail both read it. Stored rows only.
 // The headline is Google, AI apps and other sites; "opened directly" is returned apart and never added to it.
 import { AI_BLOG_ENGINES, ONWARD_CLICKS_COUNTED, VISITS_WINDOW_D } from "@/lib/config/constants";
-import { publishDb, type PublishQuery } from "../db";
+import { readPublications } from "@/lib/measure/publications";
+import { countedBy } from "@/lib/measure/published";
+import { publishDb } from "../db";
 import { windowStartDay } from "./model";
 import { readCells } from "./store";
 
@@ -17,17 +19,17 @@ export interface Visits {
   /** Google, AI apps and other sites over the window. */
   n: number;
   bySource: { google: number; ai: number; other: number };
-  /** Each page's Google, AI apps and other sites, by publication id; a page with no row is absent. */
+  /** Each page's Google, AI apps and other sites, by address (`countedBy`), which `resultsOf` turns into the listed page's id; a page with no row is absent. */
   pages: Readonly<Record<string, number>>;
   /** Opened directly: never in `n`. */
   direct: number;
   /** Clicks through to the business, each page capped at its own views, direct included; `null` while clicks are off. */
   clicks: number | null;
-  /** The pages an AI app fetched to answer someone in the window. */
+  /** The pages an AI app fetched to answer someone in the window, keyed as `pages` is. */
   aiRead: readonly string[];
   /** The first day counted, where the window is shorter than 28 days; `null` once it is whole. */
   since: string | null;
-  /** Each closed week with a row, oldest first: its visits and the pages an AI app fetched; a week with no row is absent, never 0. */
+  /** Each closed week with a row, oldest first: its visits and the addresses an AI app fetched; a week with no row is absent, never 0. */
   byWeek: readonly { week: string; visits: number; aiRead: readonly string[] }[];
   /** Times Google showed each page in the 28 days before a pass, by the closed week that pass stored it on; a page or week not read is absent. */
   shownByWeek: readonly { week: string; shown: number }[];
@@ -44,8 +46,10 @@ interface ReadRow {
 
 const isVisit = (engine: string): boolean => engine === "google" || engine === "other" || AI.has(engine);
 
-/** The window's counts from the daily rows and the weekly rows; `start` is the first day this site could be counted. */
-export function visitsOf(a: { reads: readonly ReadRow[]; weeks: readonly StoredWeek[]; now: Date; start: string }): Visits {
+/** The window's counts from the daily rows and the weekly rows; `start` is the first day this site could be counted, and
+ *  `addresses` what each publication is counted by, so a page and its older versions are one. */
+export function visitsOf(a: { reads: readonly ReadRow[]; weeks: readonly StoredWeek[]; addresses: ReadonlyMap<string, string>; now: Date; start: string }): Visits {
+  const pageOf = (row: { publication_id: string }): string => a.addresses.get(row.publication_id) ?? row.publication_id;
   const bySource = { google: 0, ai: 0, other: 0 };
   let direct = 0;
   const pages: Record<string, number> = {};
@@ -53,11 +57,12 @@ export function visitsOf(a: { reads: readonly ReadRow[]; weeks: readonly StoredW
   const clicks = new Map<string, number>();
   const aiRead = new Set<string>();
   for (const row of a.reads) {
-    if (row.kind === "answer_fetch") aiRead.add(row.publication_id);
-    if (row.kind === "outbound") clicks.set(row.publication_id, (clicks.get(row.publication_id) ?? 0) + row.hits);
+    const page = pageOf(row);
+    if (row.kind === "answer_fetch") aiRead.add(page);
+    if (row.kind === "outbound") clicks.set(page, (clicks.get(page) ?? 0) + row.hits);
     if (row.kind !== "referral") continue;
-    views.set(row.publication_id, (views.get(row.publication_id) ?? 0) + row.hits);
-    if (isVisit(row.engine)) pages[row.publication_id] = (pages[row.publication_id] ?? 0) + row.hits;
+    views.set(page, (views.get(page) ?? 0) + row.hits);
+    if (isVisit(row.engine)) pages[page] = (pages[page] ?? 0) + row.hits;
     if (row.engine === "none") direct += row.hits;
     else if (row.engine === "google" || row.engine === "other") bySource[row.engine] += row.hits;
     else if (AI.has(row.engine)) bySource.ai += row.hits;
@@ -69,7 +74,7 @@ export function visitsOf(a: { reads: readonly ReadRow[]; weeks: readonly StoredW
     const week = byWeek.get(row.week_start) ?? { week: row.week_start, visits: 0, aiRead: new Set<string>() };
     for (const [key, n] of Object.entries(row.counts)) {
       if (key.startsWith("referral:") && isVisit(key.slice(9))) week.visits += n;
-      if (key.startsWith("answer_fetch:") && n > 0) week.aiRead.add(row.publication_id);
+      if (key.startsWith("answer_fetch:") && n > 0) week.aiRead.add(pageOf(row));
     }
     byWeek.set(row.week_start, week);
   }
@@ -86,24 +91,30 @@ export function visitsOf(a: { reads: readonly ReadRow[]; weeks: readonly StoredW
   };
 }
 
-/** The site's visits, or one page's where `publicationId` is set; `firstLive` is its first page's go-live. `null` where the rows could not be read, never zeros. */
-export async function readVisits(a: { siteId: string; now: Date; firstLive: Date | null; publicationId?: string }): Promise<Visits | null> {
+/** The site's visits, or one page's where `publicationId` is set, over every version at its address, counted from the first go-live of
+ *  any of them. `null` where the rows could not be read, never zeros. */
+export async function readVisits(a: { siteId: string; now: Date; publicationId?: string }): Promise<Visits | null> {
   const db = publishDb();
-  const live = a.firstLive === null ? VISITS_COUNTED_FROM : a.firstLive.toISOString().slice(0, 10);
+  const published = await readPublications(a.siteId);
+  if (published.error !== null || published.data === null) return null;
+  const addresses = new Map(published.data.map((row) => [row.id, countedBy({ id: row.id, url: row.live_url })]));
+  const own = published.data.filter((row) => a.publicationId === undefined || addresses.get(row.id) === addresses.get(a.publicationId));
+  const ids = own.map((row) => row.id);
+  const live = own.map((row) => new Date(row.published_at).toISOString().slice(0, 10)).sort()[0] ?? VISITS_COUNTED_FROM;
   const start = live > VISITS_COUNTED_FROM ? live : VISITS_COUNTED_FROM;
   const window = windowStartDay(a.now, VISITS_WINDOW_D);
   // Rows before the counting start were stored under older rules, so the window never reaches past it.
   const from = start > window ? start : window;
-  const own = <T,>(query: PublishQuery<T>): PublishQuery<T> => (a.publicationId === undefined ? query : query.eq("publication_id", a.publicationId));
+  const stored = db.from<StoredWeek>("publication_weeks").select("publication_id, week_start, counts, impressions:reading->impressions").eq("site_id", a.siteId).gte("week_start", windowStartDay(a.now, WEEKS_READ_D));
   const [reads, weeks] = await Promise.all([
     // The site's cells are the screen's one read of them; one page's visits read that page's alone.
     a.publicationId === undefined
       ? readCells(a.siteId)
-      : db.from<ReadRow & { day: string }>("publication_reads").select("publication_id, day, engine, kind, hits").eq("site_id", a.siteId).eq("publication_id", a.publicationId),
-    own(db.from<StoredWeek>("publication_weeks").select("publication_id, week_start, counts, impressions:reading->impressions").eq("site_id", a.siteId)).gte("week_start", windowStartDay(a.now, WEEKS_READ_D)),
+      : db.from<ReadRow & { day: string }>("publication_reads").select("publication_id, day, engine, kind, hits").eq("site_id", a.siteId).in("publication_id", ids),
+    a.publicationId === undefined ? stored : stored.in("publication_id", ids),
   ]);
   if (reads.error !== null || weeks.error !== null) return null;
-  return visitsOf({ reads: (reads.data ?? []).filter((row) => row.day >= from), weeks: weeks.data ?? [], now: a.now, start });
+  return visitsOf({ reads: (reads.data ?? []).filter((row) => row.day >= from), weeks: weeks.data ?? [], addresses, now: a.now, start });
 }
 
 /** Whether the site's first headline visit, and its first click through, ever counted fell on a day in `[from, to)`:

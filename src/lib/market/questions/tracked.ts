@@ -81,7 +81,7 @@ export interface TrackedQuestions {
 }
 
 /** Whole weeks since the page went live, or `null` where that is unknown. */
-function weeksLive(candidate: PageQuestionCandidate, now: Date): number | null {
+function weeksLive(candidate: Pick<PageQuestionCandidate, "publishedAt">, now: Date): number | null {
   const at = candidate.publishedAt === null ? Number.NaN : Date.parse(candidate.publishedAt);
   return Number.isNaN(at) ? null : Math.floor(Math.max(0, now.getTime() - at) / millisecondsInWeek);
 }
@@ -130,13 +130,13 @@ function slotOrder(now: Date, lastAsked: LastAskedByPage): (a: PageQuestionCandi
  *  page of ten, so the weekly spend stays flat whatever the market selects. */
 const DEEP_SLOTS = TRACKED_QUESTIONS_MAX - BATTERY.QUESTIONS;
 
-/** How deep a page's own result is read: all the way until it is seen, then
- *  a page of ten past where it was last seen, never shallower than the
- *  verdict's own line. `slot` is its place among the asked, from 0. */
-export function slotDepth(candidate: Pick<PageQuestionCandidate, "position">, slot: number): SerpDepth {
+/** How deep a page's own result is read: until it is seen, all the way in its
+ *  deep weeks only; then a page of ten past where it was last seen, never
+ *  shallower than the verdict's own line. `slot` is its place among the asked, from 0. */
+export function slotDepth(candidate: Pick<PageQuestionCandidate, "position" | "publishedAt">, slot: number, now: Date): SerpDepth {
   if (slot >= DEEP_SLOTS) return VENDOR.serpDepth;
-  const { DEPTH_MAX, DEPTH_MIN, DEPTH_PAST } = PAGE_QUESTION_READ;
-  if (candidate.position === null) return DEPTH_MAX;
+  const { DEEP_WEEKS, DEPTH_MAX, DEPTH_MIN, DEPTH_PAST } = PAGE_QUESTION_READ;
+  if (candidate.position === null) return (DEEP_WEEKS as readonly (number | null)[]).includes(weeksLive(candidate, now)) ? DEPTH_MAX : DEPTH_MIN;
   const depth = Math.ceil((candidate.position + DEPTH_PAST) / 10) * 10;
   return Math.min(DEPTH_MAX, Math.max(DEPTH_MIN, depth)) as SerpDepth;
 }
