@@ -2,10 +2,9 @@
 //
 // Stage 4 is four checks — blocks, numbers, no placeholder cell, no
 // near-repeat — and D51's `title`, beside the guards D27 names:
-// nothing invented, no unsafe markup, and the never-claim list matched by
+// no unsafe markup, and the never-claim list matched by
 // its own words (D45), which holds the site's demo text too. Every one is code. The one rule a
-// model decides is `fit_claim`, kept by D44 for a listicle or comparison
-// alone. `no_new_question_heading` retired with the outline it guarded (D41).
+// model decides is `fit_claim`, SPEC §0's one judgement of "unsupported". `no_new_question_heading` retired with the outline it guarded (D41).
 // `no_private_figure` went with issue 1187: `./figures.ts` says why.
 //
 // **What a rule is for** (owner, 2026-10-02, D27): to stop an obvious
@@ -35,12 +34,10 @@ import type { TitleFault } from "./title";
  *  other member is a deterministic pass over finished text in this
  *  directory. */
 export type HardRule =
+  /** Words shown as a source's are that source's word for word: the grounded passage and a quoted testimonial. */
   | "grounding"
-  /** SPEC §7: a rival's claim links the rival's own page and keeps its plan, and nothing is denied of a rival that no
-   *  stored source denies (`./rivals.ts`). */
+  /** SPEC §7: a rival's figure links the page it was read from (`./rivals.ts`). */
   | "rival_claim"
-  /** SPEC §7: no invented person, review, test, case study or self-ranked "#1" (`./people.ts`, `./brief.ts`, `./honest.ts`). */
-  | "nothing_invented"
   /** SPEC §7: nothing hidden from the reader and nothing addressed to a machine (`./hidden.ts`); the kind goes in `detail`. */
   | "unsafe_markup"
   /** SPEC §7 · issue 475: the rules that read what the brief handed the model (`./brief.ts`). */
@@ -66,8 +63,8 @@ export type HardRule =
   | "cites_market"
   /** SPEC §7 (owner P2b, 2026-11-16): each H2 section's first sentence answers on its own (`./standalone.ts`). */
   | "standalone_lead"
-  /** SPEC §7 (issue 1136; D44): no claim that the business serves a case the
-   *  knowledge base does not support (`../claims/fit.ts`). */
+  /** SPEC §0 *Stop: unsupported*: no claim of the business, a rival, a test, a person or a rank that nothing known
+   *  supports (`../claims/fit.ts`). */
   | "fit_claim"
   | "do_not_claim";
 
@@ -76,7 +73,6 @@ export type HardRule =
 export const HARD_RULES: readonly HardRule[] = Object.freeze([
   "grounding",
   "rival_claim",
-  "nothing_invented",
   "unsafe_markup",
   "traceable_numerals",
   "first_block_answers",
@@ -132,7 +128,7 @@ export const NO_CHECKS: RecordedChecks = Object.freeze({ passed: [], failed: [],
 
 /** The two rules with a module of their own in `../claims/`: the never-claim
  *  list, a literal match since D45, and the fit check, the one rule a model
- *  decides and only on a listicle or comparison (D44). Every other rule is a
+ *  decides. Every other rule is a
  *  deterministic arm of the battery. */
 export type ModelRule = "do_not_claim" | "fit_claim";
 
@@ -145,9 +141,6 @@ export interface GroundedFact {
   readAt: Date;
   passage: string;
 }
-
-/** Which of `nothing_invented`'s faults a page has: a person, a review, a self-ranked "#1", a test or a case study. */
-export type InventedKind = "people" | "testimonial" | "ranked" | "test" | "provenance";
 
 export interface RuleFailure {
   rule: HardRule;
@@ -164,7 +157,8 @@ export interface RuleFailure {
     | { rule: "rival_claim"; kind: "source"; figure: string; fault?: "third_party" | "plan" | "product" | "own_page" | "currency"; sentence?: string }
     /** The page's own sentence that denies a rival something. */
     | { rule: "rival_claim"; kind: "negative"; sentence: string }
-    | { rule: "nothing_invented"; kind: InventedKind }
+    /** A quoted testimonial that is not, word for word, a passage the page was handed. */
+    | { rule: "grounding"; kind: "testimonial" }
     /** What the markup hides from a reader, or a sentence addressed to a machine. */
     | { rule: "unsafe_markup"; kind: "hidden" | "machine" }
     | { rule: "traceable_numerals"; figure: string }

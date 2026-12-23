@@ -1103,14 +1103,14 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     asText.push(invented, invented);
     const ended = await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING }), drafts = db.rows("drafts").filter((d) => d.opportunity_id !== undefined), gone = drafts.find((d) => d.opportunity_id === first)!;
     expect([ended, drafts.filter((d) => d.scheduled_for === date).map((d) => [d.opportunity_id, d.state]), drafts.length, [gone.state, gone.scheduled_for, String(gone.body_md).includes("Clients say it saved"), movesOf(gone)], row(first!).unready_reason])
-      .toEqual([{ done: true, instead: `next:tried:${first}=rules:nothing_invented;draft:${gone.id},${rest.map((id) => `${id}=step_failed:pack:rival_evidence`).join(",")}` }, [[last, "in_review"]], 2, ["skipped", null, true, [["generating", "skipped", "rules:nothing_invented"]]], "resting"]);
+      .toEqual([{ done: true, instead: `next:tried:${first}=rules:grounding;draft:${gone.id},${rest.map((id) => `${id}=step_failed:pack:rival_evidence`).join(",")}` }, [[last, "in_review"]], 2, ["skipped", null, true, [["generating", "skipped", "rules:grounding"]]], "resting"]);
     // The day has its page, so nothing asks for it again.
     await engine.recordDraftDay({ siteId: SITE_ID, publishDate: date, outcome: "drafted", reason: null, at: EVENING });
     expect(await engine.missedDays([{ siteId: SITE_ID, publishDate: date, hour: EVENING }])).toEqual([]);
   }, JOURNEY_TIMEOUT_MS);
   it("a day with nothing left to write says so with each topic it tried; one past its cap says no room, and its re-send writes one topic more", async () => {
     const date = nextPublishDate(EVENING, SITE_CLOCK), { DAY_PAGE_C } = await import("../../src/lib/generate/cost"), writes = () => ledger().filter((r) => r.source === "generate.write").length;
-    const run = async () => (asText.push(invented, invented), String(((await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING })) as { degraded?: string }).degraded)), tried = (id: string) => `tried:${id}=rules:nothing_invented;draft:${db.rows("drafts").find((d) => d.opportunity_id === id)?.id}`;
+    const run = async () => (asText.push(invented, invented), String(((await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING })) as { degraded?: string }).degraded)), tried = (id: string) => `tried:${id}=rules:grounding;draft:${db.rows("drafts").find((d) => d.opportunity_id === id)?.id}`;
     const only = (await committed(date, ["task tracking for agencies"], 0)).ids[0]!;
     expect([await run(), writes()]).toEqual([`generate:no_opportunity;${tried(only)}`, 1]);
     db.seed("fetches", [...db.rows("fetches"), { id: "earlier", scan_id: SCAN_ID, site_id: SITE_ID, draft_id: db.rows("drafts").find((d) => d.opportunity_id === only)!.id, activity: "draft", source: "earlier", cost_cents: CAPS.DRAFT_C - 1, created_at: EVENING.toISOString() }]);

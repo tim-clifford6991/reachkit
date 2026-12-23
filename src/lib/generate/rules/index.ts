@@ -5,7 +5,7 @@
 // prose check of issue 1390, every one a deterministic pass over finished
 // text that costs nothing. The
 // never-claim list is matched by its own words (D45). One rule is a model's:
-// the fit check, kept by D44 for a listicle or comparison only (about 0.5¢).
+// the fit check, SPEC §0's one judgement of "unsupported", on a list page only (about 1¢).
 //
 // **Every rule runs, and the failure list carries all of them** — not the
 // first. The one fix call is told every check the page failed.
@@ -20,8 +20,6 @@ import { claimCheck } from "../claims/check";
 import type { ClaimVerdict } from "../claims/check";
 import {
   checkFirstBlockAnswers,
-  checkInventedProvenance,
-  checkInventedTest,
   checkTraceableNumerals,
   poolPassages,
   type BriefRuleInputs,
@@ -30,14 +28,14 @@ import { checkRequiredBlocks, type BlockRuleInputs } from "./blocks";
 import { checkCitesMarket, type CitesRuleInputs } from "./cites";
 import { checkDemoText } from "./demo";
 import { brandSentences, fitCheck, type FitVerdict } from "../claims/fit";
-import type { PromptKnowledge } from "../voice/profile-block";
+import type { PromptProfile } from "../voice/profile-block";
 import { checkDistinctHeadings } from "./headings";
-import { checkHonestRow, checkSelfRanked } from "./honest";
+import { checkHonestRow } from "./honest";
 import { checkGrounding } from "./grounding";
 import { checkHiddenText, checkMachineAddress } from "./hidden";
-import { checkInventedPeople, checkUnsourcedTestimonial } from "./people";
+import { checkUnsourcedTestimonial } from "./people";
 import { checkProse, proseText, type ProseRuleInputs } from "./prose";
-import { checkRivalNegative, checkRivalScope, checkRivalSource, namedRivals, type NamedRival } from "./rivals";
+import { checkRivalSource } from "./rivals";
 import { pageText, renderOf, withoutReferenceLists, type PageWords } from "./text";
 import { checkStandaloneLead } from "./standalone";
 import { checkTitle, titleFigures, type TitleRuleInputs } from "./title";
@@ -116,8 +114,8 @@ export interface DeterministicInputs extends PageWords {
   /** The page as code laid it out, where it differs: what the page-level rules read (unsafe markup, a near duplicate,
    *  its blocks). Absent, they read `markdown`. */
   laid?: string;
-  /** The title as written. The honest row and the fit check read it: a
-   *  title is the first place a page says what the business is. */
+  /** The title as written. The fit check reads it: a title is the first
+   *  place a page says what the business is. */
   title: string;
   /** The page's type (SPEC §7, issue 1136): a market comparison's table is
    *  held to the business's own row, and its words to no self-ranked "#1".
@@ -148,10 +146,6 @@ export interface DeterministicInputs extends PageWords {
   /** What the `<title>` is held to (D51, issue 1266). Passed only for a
    *  page this product generated; absent, `title` asks nothing. */
   titleRule?: TitleRuleInputs;
-  /** The site's rivals with the names its market gives them (issue 1485):
-   *  what the rival rules recognise beside the domains. Absent, each is
-   *  named by its domain alone. */
-  rivalsNamed?: readonly NamedRival[];
   /** What the page's wording is held to (issue 1390). Passed only for a
    *  page this product generated; absent, `plain_prose` asks nothing — a
    *  founder's own words are theirs. */
@@ -180,29 +174,22 @@ export function runDeterministicRules(
   // The H1 is a heading of the page: read as its first one.
   const headed = a.heading === undefined || a.heading === a.title ? a.markdown : `# ${a.heading}\n\n${a.markdown}`;
   const drawn = drawnText(a);
-  const honest = { title: a.title, markdown: headed, businessName: a.site.businessName, domain: a.site.domain, pageType: a.pageType };
+  const honest = { markdown: headed, businessName: a.site.businessName, domain: a.site.domain, pageType: a.pageType };
   return {
-    grounding: checkGrounding({ grounded: a.grounded, sourceText: a.sourceText }),
-    rival_claim:
-      checkRivalSource({
-        markdown: a.markdown,
-        rivals: a.site.rivals,
-        ...(a.brief.marketFacts === undefined
-          ? {}
-          : { factPages: [...(a.factPages ?? []), ...a.brief.marketFacts.map((fact) => fact.url)] }),
-      }) ??
-      checkRivalScope({ markdown: a.markdown, rivals: rivals(a), facts: a.brief.marketFacts }) ??
-      checkRivalNegative({ markdown: a.markdown, faq: a.blocks?.faq ?? [], rivals: rivals(a), facts: a.brief.marketFacts }),
-    // A self-ranked "#1" first: the fix note names its sentences only when it is the kind recorded.
-    nothing_invented:
-      checkSelfRanked(honest) ??
-      checkInventedPeople({ markdown: a.markdown, businessName: a.site.businessName }) ??
+    // Words shown as a source's are that source's word for word: the grounded passage, then a quoted testimonial.
+    grounding:
+      checkGrounding({ grounded: a.grounded, sourceText: a.sourceText }) ??
       checkUnsourcedTestimonial({
         markdown: a.markdown,
         ...(a.brief.marketFacts === undefined ? {} : { quotable: poolPassages(a.brief) }),
-      }) ??
-      checkInventedTest({ markdown: a.markdown, brief: a.brief }) ??
-      checkInventedProvenance({ markdown: a.markdown, brief: a.brief }),
+      }),
+    rival_claim: checkRivalSource({
+      markdown: a.markdown,
+      rivals: a.site.rivals,
+      ...(a.brief.marketFacts === undefined
+        ? {}
+        : { factPages: [...(a.factPages ?? []), ...a.brief.marketFacts.map((fact) => fact.url)] }),
+    }),
     unsafe_markup: checkHiddenText({ markdown: drawn }) ?? checkMachineAddress({ rendered: renderOf(drawn) }),
     traceable_numerals: checkTraceableNumerals({ markdown: pageText(a), brief: a.brief }) ?? titleFigure(a),
     first_block_answers: checkFirstBlockAnswers({ markdown: a.markdown }),
@@ -228,10 +215,6 @@ function drawnText(a: DeterministicInputs): string {
   return pageText({ ...a, markdown: a.laid ?? a.markdown });
 }
 
-function rivals(a: DeterministicInputs): readonly NamedRival[] {
-  return a.rivalsNamed ?? namedRivals(a.site.rivals, null);
-}
-
 /** The sources list is code's, not the page's own words (issue 1135): the
  *  rules read the page without it. */
 function withoutSources(given: DeterministicInputs): DeterministicInputs {
@@ -244,11 +227,10 @@ function withoutSources(given: DeterministicInputs): DeterministicInputs {
 export async function runHardRules(
   c: CostContext,
   given: DeterministicInputs & {
-    /** The knowledge base the fit check judges against (D44). Passed only
-     *  for a generated listicle or comparison: every other type skips the
-     *  check, and so does a founder's own edit — what a founder writes of
-     *  their business is the founder's word. */
-    knowledge?: PromptKnowledge;
+    /** The knowledge base the fit check judges against. Passed for a
+     *  list page that has one; a founder's own edit skips the check —
+     *  what a founder writes of their business is the founder's word. */
+    knowledge?: PromptProfile;
     /** The fit verdict an earlier read of this page reached, where the text
      *  has only been repaired in code since: the one model check is not
      *  bought twice for one page as written. */
@@ -280,8 +262,9 @@ export async function runHardRules(
     titleOwed: (a.titleRule?.business?.length ?? 0) > 0,
     ...(a.prose === undefined ? {} : { language: a.prose.language }),
     ...(a.brief.marketFacts === undefined ? {} : { claims: a.brief.marketFacts }),
+    faq: a.faq,
   };
-  const verdict = given.fit ?? await fitCheck(c, { ...asking, knowledge: a.knowledge, market: given.market });
+  const verdict = given.fit ?? await fitCheck(c, { ...asking, facts: a.brief.facts, knowledge: a.knowledge, market: given.market });
   // A business sentence the check could not read is never kept as if it had passed.
   const unread = verdict.state === "unrun" ? brandSentences(asking) : [];
   const fit: FitVerdict = verdict.state !== "unrun" ? verdict : unread.length === 0 ? { state: "passed" } : { state: "failed", sentences: unread };

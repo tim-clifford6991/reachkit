@@ -23,6 +23,7 @@
 //                        and would have to fetch to hold. Its break is
 //                        already on the screen in its own words: the
 //                        grounded block prints the fact the edit removed.
+//                        Its quoted-testimonial half runs here.
 //   `fit_claim`          is a model's judgement against the knowledge base
 //                        (`claims/fit.ts`), made when ReachKit writes the
 //                        page. A founder's own edit is the founder's word.
@@ -59,22 +60,15 @@
 //      blocks are `sourceBlocksOf`'s — the splitter the rules themselves
 //      use, now carrying the offsets it always computed.
 //   3. **Not at all.** A rule whose answer is about the page rather than a
-//      sentence — a self-ranked "#1" in the title — gets a mark at the
+//      sentence gets a mark at the
 //      head of the document and a sentence that says so. Guessing a span for one of
 //      those would be the rule implemented a second time, badly.
 "use client";
 
 import { literalClaimMatch } from "@/lib/generate/claims/literal";
-import {
-  checkFirstBlockAnswers,
-  checkInventedProvenance,
-  checkInventedTest,
-  checkTraceableNumerals,
-  type BriefRuleInputs,
-} from "@/lib/generate/rules/brief";
-import { checkSelfRanked } from "@/lib/generate/rules/honest";
+import { checkFirstBlockAnswers, checkTraceableNumerals, type BriefRuleInputs } from "@/lib/generate/rules/brief";
 import { checkHiddenText, checkMachineAddress } from "@/lib/generate/rules/hidden";
-import { checkInventedPeople, checkUnsourcedTestimonial } from "@/lib/generate/rules/people";
+import { checkUnsourcedTestimonial } from "@/lib/generate/rules/people";
 import { checkRivalSource } from "@/lib/generate/rules/rivals";
 import { renderOf, sourceBlocksOf, withoutReferenceLists } from "@/lib/generate/rules/text";
 import type { HardRule, RuleFailure } from "@/lib/generate/rules/types";
@@ -90,7 +84,7 @@ import type { PageType } from "@/lib/opportunities/types";
  * which is the whole reason those rules are the save's.
  */
 export interface MarkInputs {
-  /** The title as it now stands. The self-ranked "#1" reads it. */
+  /** The title as it now stands. */
   title: string;
   businessName: string | null;
   domain: string;
@@ -113,8 +107,9 @@ export interface MarkInputs {
  * run, which is `checks.ts`'s own rule applied to a lint mark.
  */
 export const BREAK_COPY_KEY = Object.freeze({
+  // Only its quoted-testimonial half runs here: the source page's text is not on this screen.
+  grounding: "draft.editor.break.no-unsourced-testimonial",
   rival_claim: "draft.editor.break.rival-source",
-  nothing_invented: "draft.editor.break.no-invented-people",
   unsafe_markup: "draft.editor.break.no-hidden-text",
   traceable_numerals: "draft.editor.break.traceable-numerals",
   first_block_answers: "draft.editor.break.first-block-answers",
@@ -123,11 +118,7 @@ export const BREAK_COPY_KEY = Object.freeze({
 
 /** A merged rule's break says the kind that fired (`detail.kind`). */
 const KIND_BREAK_KEYS = Object.freeze({
-  people: "draft.editor.break.no-invented-people",
   testimonial: "draft.editor.break.no-unsourced-testimonial",
-  ranked: "draft.editor.break.honest-row",
-  test: "draft.editor.break.no-invented-test",
-  provenance: "draft.editor.break.no-invented-provenance",
   hidden: "draft.editor.break.no-hidden-text",
   machine: "draft.editor.break.no-machine-address",
 } as const);
@@ -241,15 +232,6 @@ function askWithInputs(
   rule: string,
   inputs: MarkInputs
 ): ((markdown: string) => RuleFailure | null) | undefined {
-  if (rule === "people") {
-    return (markdown) => checkInventedPeople({ markdown, businessName: inputs.businessName });
-  }
-  if (rule === "test") {
-    return (markdown) => checkInventedTest({ markdown, brief: inputs.brief });
-  }
-  if (rule === "provenance") {
-    return (markdown) => checkInventedProvenance({ markdown, brief: inputs.brief });
-  }
   if (rule === "traceable_numerals") {
     // Reached only where the value search failed — a numeral the rule
     // named but that is not in the source as written.
@@ -270,7 +252,6 @@ export function liveBreaks(source: string, inputs: MarkInputs): Break[] {
   // with every offset kept, exactly as the battery reads the page.
   const body = withoutReferenceLists(source);
   const rendered = renderOf(body);
-  const site = { businessName: inputs.businessName, domain: inputs.domain };
 
   const failures: RuleFailure[] = [];
   const push = (failure: RuleFailure | null): void => {
@@ -279,21 +260,16 @@ export function liveBreaks(source: string, inputs: MarkInputs): Break[] {
 
   // The battery's own order (`HARD_RULES`), minus the four named in the
   // header, so a break list reads the way a recorded failure list reads.
-  push(checkRivalSource({ markdown: body, rivals: [...inputs.rivals] }));
-  push(checkInventedPeople({ markdown: body, businessName: inputs.businessName }));
   push(checkUnsourcedTestimonial({ markdown: body }));
-  push(checkSelfRanked({ title: inputs.title, markdown: body, ...site, pageType: inputs.pageType }));
+  push(checkRivalSource({ markdown: body, rivals: [...inputs.rivals] }));
   push(checkHiddenText({ markdown: body }) ?? checkMachineAddress({ rendered }));
-  // The three that read the brief's **passages** run only where the brief
+  // The rule that reads the brief's **passages** runs only where the brief
   // was recorded. Empty is "not recorded", never "no facts": against an
-  // empty list `checkTraceableNumerals` reports every figure on the page
-  // and `isHandedWords` can excuse nothing, so a draft written before
-  // `meta.factsUsed` existed would be underlined end to end for saying
-  // what it was told to say. The save still runs all three, against the
-  // set the brief actually chose.
+  // empty list `checkTraceableNumerals` reports every figure on the page,
+  // so a draft written before `meta.factsUsed` existed would be underlined
+  // end to end for saying what it was told to say. The save still runs it,
+  // against the set the brief actually chose.
   if (inputs.brief.facts.length > 0) {
-    push(checkInventedTest({ markdown: body, brief: inputs.brief }));
-    push(checkInventedProvenance({ markdown: body, brief: inputs.brief }));
     push(checkTraceableNumerals({ markdown: body, brief: inputs.brief }));
   }
   push(checkFirstBlockAnswers({ markdown: body }));

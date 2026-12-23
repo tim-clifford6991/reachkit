@@ -139,6 +139,8 @@ export function readRecordedRules(payload: unknown): RuleFailure[] | null {
     const faults = (blob.detail as { faults?: unknown } | undefined)?.faults;
     // A title figure no source held was stored as a title fault, and is read as the numerals stop it now is.
     const name = blob.rule === "title" && Array.isArray(faults) && faults.some((fault) => fault === "description_figures" || fault === "figure_owner") ? "title_figure" : blob.rule;
+    // A stored invented-people, test, case-study or rank pattern is no rule now, and is not read back: a name `WARNING_RULES` does not hold would read as a stop.
+    if (RETIRED.has(name) || (name === "nothing_invented" && (blob.detail as { kind?: unknown } | undefined)?.kind !== "testimonial")) continue;
     const old = RENAMED[name];
     // A deleted warning: a name `WARNING_RULES` no longer holds would read as a stop.
     if (name === "no_placeholder_cell") continue;
@@ -149,11 +151,13 @@ export function readRecordedRules(payload: unknown): RuleFailure[] | null {
 
 /** A rule name stored before its rule was merged, read as the rule that took it and what its detail now says. */
 const RENAMED: Readonly<Record<string, readonly [HardRule, Readonly<Record<string, string>>]>> = Object.freeze({
-  rival_source: ["rival_claim", { kind: "source" }], rival_negative: ["rival_claim", { kind: "negative" }], no_invented_people: ["nothing_invented", { kind: "people" }],
-  no_unsourced_testimonial: ["nothing_invented", { kind: "testimonial" }], no_invented_test: ["nothing_invented", { kind: "test" }], no_invented_provenance: ["nothing_invented", { kind: "provenance" }],
+  rival_source: ["rival_claim", { kind: "source" }], rival_negative: ["rival_claim", { kind: "negative" }],
+  no_unsourced_testimonial: ["grounding", { kind: "testimonial" }], nothing_invented: ["grounding", { kind: "testimonial" }],
   no_hidden_text: ["unsafe_markup", { kind: "hidden" }], no_machine_address: ["unsafe_markup", { kind: "machine" }], no_demo_text: ["do_not_claim", { source: "demo" }],
   honest_row: ["required_blocks", { block: "business_row" }], title_figure: ["traceable_numerals", {}],
 });
+
+const RETIRED: ReadonlySet<string> = new Set(["no_invented_people", "no_invented_test", "no_invented_provenance"]);
 
 /** A failed rule's kind as the Checks list names it: a merged rule's `kind`, demo text, or a comparison's missing row. */
 function kindOf(failure: RuleFailure): [HardRule, string][] {

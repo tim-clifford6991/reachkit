@@ -234,6 +234,7 @@ export function misplacedClaims(markdown: string, rivals: readonly NamedRival[],
   return out;
 }
 
+/** Read only by the weekly live re-check (`../live-recheck.ts`); a page as written is judged by the fit check. */
 export function checkRivalScope(a: {
   markdown: string;
   rivals: readonly NamedRival[];
@@ -267,11 +268,6 @@ function denials(text: string, rivals: readonly NamedRival[]): { rival: NamedRiv
   return text.split(CLAUSE_RE).flatMap((clause) => (isNegative(clause) ? rivalsNamedIn(clause, rivals).map((rival) => ({ rival, clause })) : []));
 }
 
-/** The rivals a sentence denies something of. */
-export function deniedRivals(text: string, rivals: readonly NamedRival[]): NamedRival[] {
-  return [...new Set(denials(text, rivals).map((each) => each.rival))];
-}
-
 /** A fact that denies something: a negative, or "rather than" and
  *  "instead of", which deny what they set aside ("tailored pricing rather
  *  than a one-size-fits-all list"). */
@@ -303,8 +299,8 @@ function supported(rival: NamedRival, sentence: string, facts: readonly MarketFa
   });
 }
 
-/** Issue 1485: "X has no / doesn't / lacks Y" about a rival, in the body or
- *  the FAQ stored beside it, unless a stored source says so. */
+/** Issue 1485: "X has no / doesn't / lacks Y" about a rival, in the body or the FAQ stored beside it, unless a stored
+ *  source says so. Read only by the weekly live re-check (`../live-recheck.ts`). */
 export function checkRivalNegative(a: {
   markdown: string;
   faq?: readonly { question: string; answer: string }[];

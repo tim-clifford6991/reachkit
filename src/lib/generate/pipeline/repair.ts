@@ -13,16 +13,15 @@
 // used here, so a repair and the check that reads it cannot disagree about where a sentence ends.
 import { literalClaimMatch } from "../claims/literal";
 import { widenNumberLinks } from "../links/text";
-import { INVENTED_PROVENANCE_RES, INVENTED_TEST_RES, isPhraseBreach, pageTraceableNumerals, poolPassages, untraceableIn, withheldMeasurements, type BriefRuleInputs } from "../rules/brief";
+import { pageTraceableNumerals, poolPassages, untraceableIn, withheldMeasurements, type BriefRuleInputs } from "../rules/brief";
 import { ownMeasurementIn } from "../rules/figures";
 import { hostOf } from "@/lib/host";
 import { answerBoxOf, renumberSteps } from "../rules/blocks";
 import { brandTokens, namesBrand } from "../rules/brand";
-import { checkInventedPeople, checkUnsourcedTestimonial } from "../rules/people";
+import { checkUnsourcedTestimonial } from "../rules/people";
 import type { ProseRuleInputs } from "../rules/prose";
-import { checkRivalNegative, checkRivalScope, checkRivalSource, deniedRivals, factPageKeys, misplacedClaims, namedRivals, statedPrices, unsourcedRivalFigure, type NamedRival } from "../rules/rivals";
-import { blocksOf, hasLink, linksOf, pageText, renderOf, sentencesOf, sourceBlocksOf, splitSentences } from "../rules/text";
-import { selfRankedIn } from "../rules/honest";
+import { checkRivalSource, factPageKeys, unsourcedRivalFigure } from "../rules/rivals";
+import { blocksOf, hasLink, linksOf, pageText, renderOf, sentencesOf, sourceBlocksOf, splitSentences, type PageWords } from "../rules/text";
 import { leaningSections } from "../rules/standalone";
 import type { Language } from "@/lib/locale/locales";
 import type { HardRule, RuleFailure } from "../rules/types";
@@ -37,11 +36,9 @@ import type { PageParts } from "./write";
 
 /** The rules a repair in code is tried for, in the order it is applied. */
 export const MECHANICAL_RULES: readonly HardRule[] = Object.freeze([
-  // An invented test or case study is dropped; the rest of what it catches takes a writer.
-  "nothing_invented",
   "traceable_numerals",
-  // A rival's figure left without its page is linked to the fact's page that states it; a sentence still unsourced, or
-  // one that denies a rival something no source says, is dropped. The FAQ is the fix call's.
+  // A rival's figure left without its page is linked to the fact's page that states it; a sentence still unsourced is
+  // dropped. The FAQ is the fix call's.
   "rival_claim",
   // A sentence the fit check named, or every business sentence where it could not run, is dropped unless it is the
   // whole short answer. No word is written.
@@ -62,9 +59,6 @@ export interface SiteNames {
   businessName: string | null;
   domain: string;
 }
-
-/** What a denial of a rival is read against beside the body: the rivals by name, and the FAQ stored with the page. */
-export type RivalPage = { rivals: readonly NamedRival[]; faq: readonly { question: string; answer: string }[] };
 
 /** One rule's repair, as the row records it (`drafts.meta.repairs`). */
 export interface RepairRecord {
@@ -95,8 +89,6 @@ export interface RepairInputs {
   sources: readonly { url: string; text: string }[];
   /** The rivals recorded for the site, for the rival-figure repair; the business's own pages (`domain`) never source one's figure. */
   rivals?: readonly string[]; domain?: string;
-  /** The same rivals with their market names (issue 1485). */
-  rivalsNamed?: readonly NamedRival[];
   /** What the prose check reads, so a phrase it counts too often is dropped by its own count. */
   prose?: ProseRuleInputs;
   /** The sentences the fit check named (`fit_claim`'s `detail.sentences`). */
@@ -214,19 +206,12 @@ function repairRivalFigures(markdown: string, inputs: RepairInputs): string {
   });
 }
 
-/** The page without each sentence whose rival figure or source `rival_claim` still fails when handed it alone. */
+/** The page without each sentence whose rival figure `rival_claim` still fails when handed it alone; a table keeps its
+ *  block and loses only such a row. */
 function withoutUnsourcedRivals(markdown: string, inputs: RepairInputs): string {
-  const rivals = inputs.rivals ?? [];
-  const named = inputs.rivalsNamed ?? namedRivals(rivals, null);
   const factPages = [...inputs.sources.map((source) => source.url), ...(inputs.brief.marketFacts ?? []).map((fact) => fact.url)];
-  // A claim credited by its section's heading is read on the whole page, each table row apart as the repair drops it; handed alone, a sentence has none.
-  const misplaced = misplacedClaims(markdown.replace(/^([ \t]*\|.*\|[ \t]*)$/gm, "$1\n"), named, inputs.brief.marketFacts ?? []);
-  return withoutRivalBreaches(markdown, (piece) => misplaced.has(wordsOf(piece)) || checkRivalSource({ markdown: piece, rivals: [...rivals], factPages }) !== null || checkRivalScope({ markdown: piece, rivals: named, facts: inputs.brief.marketFacts }) !== null, inputs.prose?.language);
-}
-
-/** The page without each sentence a rival rule still fails handed alone; a table keeps its block and loses only such a row. */
-function withoutRivalBreaches(markdown: string, fails: (piece: string) => boolean, language?: Language): string {
-  return mapSentences(withoutRows(markdown, (_, raw) => fails(raw)).markdown, (piece) => (fails(piece) ? null : piece), language);
+  const fails = (piece: string): boolean => checkRivalSource({ markdown: piece, rivals: [...(inputs.rivals ?? [])], factPages }) !== null;
+  return mapSentences(withoutRows(markdown, (_, raw) => fails(raw)).markdown, (piece) => (fails(piece) ? null : piece), inputs.prose?.language);
 }
 
 /** The repairable rules among a battery's failures, in repair order. */
@@ -245,15 +230,11 @@ export function repairRecorded(markdown: string, rules: readonly HardRule[], inp
     if (!rules.includes(rule)) continue;
     let linked = out;
     const prior = out;
-    if (rule === "nothing_invented") {
-      out = mapSentences(out, (piece) => (isPhraseBreach({ raw: piece, text: wordsOf(piece) }, [...INVENTED_TEST_RES, ...INVENTED_PROVENANCE_RES], inputs.brief) ? null : piece), language);
-    } else if (rule === "traceable_numerals") {
+    if (rule === "traceable_numerals") {
       out = repairNumerals(out, inputs);
     } else if (rule === "rival_claim") {
-      const rivals = inputs.rivalsNamed ?? namedRivals(inputs.rivals ?? [], null);
       linked = repairRivalFigures(out, inputs);
       out = withoutUnsourcedRivals(linked, inputs);
-      out = withoutRivalBreaches(out, (piece) => deniedRivals(wordsOf(piece), rivals).length > 0 && checkRivalNegative({ markdown: piece, rivals, facts: inputs.brief.marketFacts }) !== null, language);
     } else if (rule === "fit_claim") {
       const unfit = withoutUnfit(out, inputs.fit ?? [], language);
       out = unfit.markdown;
@@ -264,7 +245,7 @@ export function repairRecorded(markdown: string, rules: readonly HardRule[], inp
       if (claimed.dropped.length > 0) dropped.do_not_claim = claimed.dropped;
     }
     // A section left opening on a sentence that leans on one the repair dropped is a new fault: its drops are not made, its links are.
-    // A rival's price its own page refuses outranks it: the leaning opener goes too, and the section opens on its next sentence.
+    // A rival's figure with no source outranks it: the leaning opener goes too, and the section opens on its next sentence.
     const leaning = out === prior ? [] : leaned(out).filter((heading) => !leaned(prior).includes(heading));
     let opens = false;
     if (leaning.length > 0) out = rule !== "rival_claim" ? linked : mapSentences(out, (piece, heading) => (heading ? ((opens = leaning.some((h) => h.endsWith(wordsOf(piece)))), piece) : opens ? ((opens = false), null) : piece), language);
@@ -272,17 +253,6 @@ export function repairRecorded(markdown: string, rules: readonly HardRule[], inp
   }
   // Issue 1507: a step dropped with its sentence leaves no gap in the count.
   return { markdown: out === markdown ? out : renumberSteps(out), dropped };
-}
-
-/** A stored FAQ without the pairs whose answer the rival-negative rule fails on its own: all of them go, or none where
- *  what is left would fall short of the template's least, and the battery then keeps the failure. */
-export function withoutBrokenPairs(
-  faq: readonly { question: string; answer: string }[],
-  a: { min: number; rivals: readonly NamedRival[]; facts: BriefRuleInputs["marketFacts"] }
-): { faq: { question: string; answer: string }[]; dropped: string[] } {
-  const broken = faq.filter((entry) => checkRivalNegative({ markdown: "", faq: [entry], rivals: a.rivals, facts: a.facts }) !== null);
-  if (broken.length === 0 || faq.length - broken.length < a.min) return { faq: [...faq], dropped: [] };
-  return { faq: faq.filter((entry) => !broken.includes(entry)), dropped: broken.map((entry) => entry.question) };
 }
 
 /** The page without each sentence that states a do-not-claim entry word for word, and the sentences dropped. */
@@ -361,33 +331,17 @@ export function withoutBusiness(markdown: string, site: SiteNames): { markdown: 
   return { markdown: prose.markdown, dropped: [...rows.dropped, ...prose.dropped] };
 }
 
-function sentencesFor(
-  markdown: string,
-  failure: RuleFailure,
-  brief: BriefRuleInputs,
-  site?: SiteNames,
-  title?: string,
-  page?: RivalPage
-): string[] {
+function sentencesFor(markdown: string, failure: RuleFailure, brief: BriefRuleInputs, title: string, faq: PageWords["faq"]): string[] {
   const sentences = sentencesOf(markdown);
   switch (failure.rule) {
-    // The rule is its own oracle: the blocks it still fails when handed each
-    // alone are the ones that broke it.
-    // Every kind's own breaches; a self-ranked "#1" only where that was the kind, since only a comparison is read for it.
-    case "nothing_invented": {
+    // The rule is its own oracle: the quoted blocks it still fails when handed each alone are the ones that broke it.
+    case "grounding": {
       const raw = sourceBlocksOf(markdown);
       const quotable = brief.marketFacts === undefined ? {} : { quotable: poolPassages(brief) };
-      const ranked = failure.detail?.rule === "nothing_invented" && failure.detail.kind === "ranked" && site !== undefined;
-      return [
-        ...blocksOf(markdown)
-          .filter((_, index) => checkInventedPeople({ markdown: raw[index]!.raw, businessName: site?.businessName ?? null }) !== null || checkUnsourcedTestimonial({ markdown: raw[index]!.raw, ...quotable }) !== null)
-          .map((block) => block.text),
-        ...(ranked ? selfRankedIn({ ...site, title: title ?? "", markdown, pageType: "market_comparison" }) : []),
-        ...sentences.filter((s) => isPhraseBreach(s, [...INVENTED_TEST_RES, ...INVENTED_PROVENANCE_RES], brief)).map((s) => s.text),
-      ];
+      return blocksOf(markdown).filter((_, index) => checkUnsourcedTestimonial({ markdown: raw[index]!.raw, ...quotable }) !== null).map((block) => block.text);
     }
     case "traceable_numerals": {
-      const read = pageText({ title: title ?? "", description: "", markdown, faq: page?.faq ?? [] });
+      const read = pageText({ title, description: "", markdown, faq });
       const traceable = pageTraceableNumerals(read, brief);
       const withheld = withheldMeasurements(brief);
       return sourceBlocksOf(read)
@@ -398,13 +352,7 @@ function sentencesFor(
     case "rival_claim": {
       const said = failure.detail?.rule === "rival_claim" ? failure.detail.sentence : undefined;
       const figure = failure.detail !== undefined && "figure" in failure.detail ? failure.detail.figure : null;
-      const own = said !== undefined ? [said] : figure === null ? [] : sentences.filter((s) => !s.hasLink && numeralRe(figure).test(s.text)).map((s) => s.text);
-      // A price its company's own page refuses is told with the prices that page states, so the fix swaps or removes the figure.
-      const owners = said === undefined ? [] : (misplacedClaims(markdown, page?.rivals ?? [], brief.marketFacts ?? []).get(said)?.owners ?? []);
-      own.push(...owners.map((rival) => `${figure} is not a price ${rival.name ?? rival.domain}'s own page states; it states ${statedPrices(rival.domain, brief.marketFacts ?? []).join(", ")}. Remove the figure or state one of those, as written; never reword the sentence around it.`));
-      // One failure is recorded, so a denial elsewhere on the page, the FAQ included, is named beside it.
-      const read = [...sentences.map((s) => s.text), ...(page?.faq ?? []).flatMap((entry) => sentencesOf(entry.answer).map((s) => s.text))];
-      return [...own, ...read.filter((text) => checkRivalNegative({ markdown: text, rivals: page?.rivals ?? [], facts: brief.marketFacts }) !== null)];
+      return said !== undefined ? [said] : figure === null ? [] : sentences.filter((s) => !s.hasLink && numeralRe(figure).test(s.text)).map((s) => s.text);
     }
     // By the headings they name; the pipeline and the fix brief say what each asks.
     case "distinct_headings":
@@ -438,14 +386,12 @@ export function fixNotes(
   markdown: string,
   failed: readonly RuleFailure[],
   brief: BriefRuleInputs,
-  site?: SiteNames,
-  /** The title as written, which a self-ranked "#1" is read in beside the text. */
-  title?: string,
-  page?: RivalPage
+  title = "",
+  faq: PageWords["faq"] = []
 ): FixNote[] {
   return failed.map((failure) => ({
     rule: failure.rule,
-    sentences: [...new Set(sentencesFor(markdown, failure, brief, site, title, page))].slice(0, NOTE_SENTENCES_MAX),
+    sentences: [...new Set(sentencesFor(markdown, failure, brief, title, faq))].slice(0, NOTE_SENTENCES_MAX),
   }));
 }
 

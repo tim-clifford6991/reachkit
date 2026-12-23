@@ -1,27 +1,21 @@
-// SPEC §7 · issue 475 — the four rules that read what the page was handed.
+// SPEC §7 · issue 475 — the rules that read what the page was handed.
 //
 // Each checks the finished page against what its context pack holds (D41):
 // the customer's own passages, the market claims, and the searches the page
 // targets. (`no_new_question_heading` retired with the outline, D41.) A draft can only state what those carry, so
 // each rule fails a page that reaches past them:
 //
-//   nothing_invented, test   "we tested", "in our trials" — a test nobody ran;
-//   nothing_invented, case   a case study — a history the page was never
-//                            given. (A byline and the page's dates are the
-//                            page's own since SPEC §7 of 2026-09-29: setup
-//                            records the one, publishing the other.)
 //   traceable_numerals       a numeral no fact and no target search carries;
 //   first_block_answers      an opening that does not answer: a short-answer
 //                            box outside 40–60 words, or — on a page with no
 //                            box — an opening block that is not a paragraph
 //                            inside the older bound, or that asks.
 //
-// A sentence that is itself one of the handed passages is the customer's own
-// words and is never failed by the two phrase rules. Deterministic, no I/O.
+// Deterministic, no I/O.
 import { ANSWER_FIRST_BLOCK_CHARS, PAGE_BLOCKS, REGISTER_FLOOR } from "@/lib/config/constants";
 import { answerBoxOf } from "./blocks";
 import { measurementsIn, numeralsOf, ownMeasurementIn } from "./figures";
-import { blocksOf, ownWordsOf, sentencesOf } from "./text";
+import { blocksOf, sentencesOf } from "./text";
 import type { RuleFailure } from "./types";
 
 /** What the brief handed the model, as the rules read it. */
@@ -68,68 +62,6 @@ export function poolPassages(brief: BriefRuleInputs): string[] {
 /** A year is not a number for the figure rules (SPEC §7, 2026-09-29). */
 export function isYear(normalised: string): boolean {
   return /^(?:19|20)\d{2}$/.test(normalised);
-}
-
-export const INVENTED_TEST_RES: readonly RegExp[] = [
-  /\b(?:we|i|our team)\s+(?:have\s+)?(?:tested|trialled|trialed|benchmarked|measured|tried out|put\b.{0,40}\bto the test)\b/i,
-  /\bin our (?:own\s+)?(?:tests?|testing|trials?|benchmarks?|experiments?)\b/i,
-  // "hands-on" alone is an adjective; beside a test it is a claim of one.
-  /\b(?:hands-on (?:tests?|testing|trials?|reviews?)|after testing|after (?:weeks|months) of (?:use|testing))\b/i,
-];
-
-/** A history claimed, never a word (issue 1187): a case study the page says
- *  exists, or one it offers as its evidence. "Look for case studies on the
- *  vendor's site" claims none. A byline and the page's dates are the page's
- *  own (issue 1137). */
-export const INVENTED_PROVENANCE_RES: readonly RegExp[] = [
-  /\b(?:our|in (?:a|one|another|this)|according to (?:a|our|one|this))\s+(?:recent\s+|own\s+)?case stud(?:y|ies)\b/i,
-  /\bcase stud(?:y|ies)\s+(?:shows?|showed|proves?|proved|finds?|found|demonstrates?|demonstrated|reveals?|revealed|confirms?|confirmed)\b/i,
-];
-
-function collapse(text: string): string {
-  return text.replace(/\s+/g, " ").trim();
-}
-
-/** A sentence that occurs inside one of the handed passages. */
-export function isHandedWords(sentence: string, facts: readonly string[]): boolean {
-  const words = collapse(sentence);
-  return words.length > 0 && facts.some((fact) => collapse(fact).includes(words));
-}
-
-/**
- * Does this sentence make the claim — in the page's own words?
- *
- * A link's label is the cited page's title or its words: "[We tested 15
- * tools](…)" reports somebody else's test, with its address beside it. So the
- * patterns read the sentence without its labels. A sentence that is itself
- * one of the handed passages is the customer's own and never a breach.
- */
-export function isPhraseBreach(
-  sentence: { raw: string; text: string },
-  patterns: readonly RegExp[],
-  brief: BriefRuleInputs
-): boolean {
-  const own = ownWordsOf(sentence.raw);
-  return patterns.some((pattern) => pattern.test(own)) && !isHandedWords(sentence.text, poolPassages(brief));
-}
-
-function phraseRule(
-  kind: "test" | "provenance",
-  patterns: readonly RegExp[],
-  a: { markdown: string; brief: BriefRuleInputs }
-): RuleFailure | null {
-  return sentencesOf(a.markdown).some((sentence) => isPhraseBreach(sentence, patterns, a.brief)) ? { rule: "nothing_invented", detail: { rule: "nothing_invented", kind } } : null;
-}
-
-export function checkInventedTest(a: { markdown: string; brief: BriefRuleInputs }): RuleFailure | null {
-  return phraseRule("test", INVENTED_TEST_RES, a);
-}
-
-export function checkInventedProvenance(a: {
-  markdown: string;
-  brief: BriefRuleInputs;
-}): RuleFailure | null {
-  return phraseRule("provenance", INVENTED_PROVENANCE_RES, a);
 }
 
 /** Every numeral a fact of either pool or a target search states, normalised. */

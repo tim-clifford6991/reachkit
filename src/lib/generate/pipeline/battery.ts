@@ -10,7 +10,6 @@ import { stillAsked, type FitVerdict } from "../claims/fit";
 import { lengthRangeFor } from "../length";
 import { sourcesNeed } from "../templates";
 import { runHardRules, type BatteryOutcome } from "../rules";
-import { namedRivals } from "../rules/rivals";
 import { headingsOf } from "../rules/text";
 import type { HardRule, SiteRuleInputs } from "../rules/types";
 import type { SiteFacts } from "../store";
@@ -106,7 +105,7 @@ export function batteryBasis(a: {
   /** What `cites_market` holds the page to, as the writer is told it. */
   const citesMin = sourcesNeed(pack.type, pack.own);
   const factPages = [...pack.facts, ...ownFacts].map((fact) => fact.url);
-  return { ...a, factPages, template, length, noRoomFor, short, room, pageType, table, searches, names, passages, withList, withStoredList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > DATED_AFTER_DAYS ? [{ url: claim.url, ageAt: claim.ageAt }] : [])), rivalsNamed: namedRivals(site.rivals, pack.business.market) };
+  return { ...a, factPages, template, length, noRoomFor, short, room, pageType, table, searches, names, passages, withList, withStoredList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > DATED_AFTER_DAYS ? [{ url: claim.url, ageAt: claim.ageAt }] : [])) };
 }
 
 export type BatteryBasis = ReturnType<typeof batteryBasis>;
@@ -152,9 +151,9 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
     description: page.description,
     faq: page.faq,
     pageType: b.pageType,
-    // D44: the one model check, on a listicle or comparison only.
+    // SPEC §0 *Stop: unsupported*: the one model judgement, on a list page only.
     ...(b.ownWords !== true && pack.type === "listicle" && pack.profile?.knowledge !== undefined
-      ? { knowledge: pack.profile.knowledge, market: pack.business.market }
+      ? { knowledge: pack.profile, market: pack.business.market }
       : {}),
     site,
     grounded: b.grounding?.fact ?? null,
@@ -170,7 +169,6 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
     // A list or comparison's number counts only pages that are not a compared product's own.
     ...(b.citesMin > 0 ? { cites: { claimUrls: sourcingUrls(pack.type === "listicle" ? pack.claims.filter((claim) => claim.product === undefined && claim.tier !== "vendor" && claim.tier !== "wire") : pack.claims), min: b.citesMin } } : {}),
     heading: page.heading,
-    rivalsNamed: b.rivalsNamed,
     ...(b.demoPhrases === undefined ? {} : { demoPhrases: b.demoPhrases }),
     // Issue 1390: how the page reads. A passage stated word for word is
     // not the writer's, and the page's own subject may be said as often
@@ -207,7 +205,7 @@ export async function checkPage(
   for (const failure of outcome.failed) at.broken?.add(failure.rule);
   const repairs: RepairRecord[] = [];
   const inputs = batteryInputs(b, page, writer, settled);
-  const reading = (text: string) => ({ title: page.title, markdown: text, businessName: b.site.businessName, domain: b.site.domain, titleOwed: (inputs.titleRule.business?.length ?? 0) > 0 });
+  const reading = (text: string) => ({ title: page.title, markdown: text, businessName: b.site.businessName, domain: b.site.domain, titleOwed: (inputs.titleRule.business?.length ?? 0) > 0, faq: page.faq });
   const stopping = (o: BatteryOutcome): Set<HardRule> => new Set(o.failed.filter((failure) => stops(failure)).map((failure) => failure.rule));
   const tried = repairable(outcome.failed);
   if (tried.length > 0) {
@@ -220,7 +218,6 @@ export async function checkPage(
         ],
         rivals: b.site.rivals,
         domain: b.site.domain,
-        rivalsNamed: b.rivalsNamed,
         prose: inputs.prose,
         doNotClaim: b.site.doNotClaim,
         // Issue 2375: the sentences the fit check named.

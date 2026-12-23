@@ -169,7 +169,6 @@ function firesOn(
 ): { rules: Deterministic[]; sentences: Record<string, string[]> } {
   const source = page.grounded === null ? undefined : a.snapshot.pages.find((p) => p.url === page.grounded!.url);
   const brief = { facts: page.facts, queries: page.queries };
-  const site = { businessName: brandOf(a.report), domain: page.domain };
   const outcome = runDeterministicRules({
     markdown: page.markdown,
     title: page.title,
@@ -191,7 +190,7 @@ function firesOn(
     brief,
   });
   const rules = RULES.filter((rule) => outcome[rule] !== null && (rule !== "traceable_numerals" || page.factsKnown));
-  const notes = fixNotes(page.markdown, rules.map((rule) => outcome[rule]!), brief, site);
+  const notes = fixNotes(page.markdown, rules.map((rule) => outcome[rule]!), brief);
   return { rules, sentences: Object.fromEntries(notes.map((note) => [note.rule, note.sentences])) };
 }
 
@@ -200,7 +199,7 @@ function firesOn(
  *  single block. */
 const BLOCK_RULES: readonly string[] = [
   "no_private_figure",
-  "nothing_invented",
+  "grounding",
   "unsafe_markup",
 ];
 

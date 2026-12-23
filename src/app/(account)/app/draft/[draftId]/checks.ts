@@ -35,7 +35,6 @@ export const CHECKS = Object.freeze({
   traceable_numerals: { key: "draft.checks.rule.traceable-numerals" },
   rival_claim: { key: "draft.checks.rule.rival-claim" },
   cites_market: { key: "draft.checks.rule.cites-market" },
-  nothing_invented: { key: "draft.checks.rule.nothing-invented" },
   do_not_claim: { key: "draft.checks.rule.do-not-claim" },
   fit_claim: { key: "draft.checks.rule.fit-claim" },
   unsafe_markup: { key: "draft.checks.rule.unsafe-markup" },
@@ -51,11 +50,7 @@ export const CHECKS = Object.freeze({
 const KIND_KEYS = Object.freeze({
   source: "draft.checks.rule.rival-source",
   negative: "draft.checks.rule.rival-negative",
-  people: "draft.checks.rule.no-invented-people",
   testimonial: "draft.checks.rule.no-unsourced-testimonial",
-  ranked: "draft.checks.rule.self-ranked",
-  test: "draft.checks.rule.no-invented-test",
-  provenance: "draft.checks.rule.no-invented-provenance",
   hidden: "draft.checks.rule.no-hidden-text",
   machine: "draft.checks.rule.no-machine-address",
   demo: "draft.checks.rule.no-demo-text",
@@ -124,6 +119,8 @@ function statusOf(
   rule: HardRule,
   a: { grounded: boolean; claim: ClaimState; recorded: RecordedChecks }
 ): CheckStatus | null {
+  // A quoted testimonial is the battery's to fail: the live answer reads only the grounded passage.
+  if (rule === "grounding" && a.recorded.failed.includes("grounding") && a.recorded.kinds?.grounding === "testimonial") return "failed";
   if (rule === "grounding") return a.grounded ? "passed" : null;
   if (rule === "do_not_claim") {
     // Demo text is recorded by the battery alone: the claim check reads only the customer's list.

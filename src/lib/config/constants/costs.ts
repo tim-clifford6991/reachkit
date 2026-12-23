@@ -54,7 +54,7 @@ export const CAPS = Object.freeze({
   WEEK_C: 75,
   /** A day's pages on Opus 5.5, reserved at the vendor's own input count (`INFERENCE_INPUT_RESERVE`): research on
    *  Sonnet 5.5 (two calls of ~7.3¢ reserved, ~13¢ billed), a write reserved at its 12 288-token cap (~36¢, ~23¢
-   *  billed), its one retry (~36¢), the fit check (~0.6¢) and the fix (~29¢ reserved) come to ~116¢, so a retried
+   *  billed), its one retry (~36¢), a list page's fit check (~1.3¢) and the fix (~29¢ reserved) come to ~116¢, so a retried
    *  write is never refused its fix. A day with no retry bills about 37¢ before any fix. The owner set 250¢: two
    *  expensive failed attempts (~164¢ on one day) plus one more full write and its fix. It paces a day's
    *  pages and is never why a day has none: past it, each attempt of a date with no page opens with one page's room. */
@@ -182,8 +182,8 @@ export const INFERENCE_MAX_RETRIES = 0 as const;
  *    pairs of one question each: ~30 a pair, ~360 needed.
  *  - `opportunity-typing` — `{ type, slug, title }`: ~60 needed.
  *  - `generate.write`, `generate.fix` — a whole page in parts (SPEC §7, D41).
- *  - `generate.fit_check` — `{ unsupported: { index, claims }[] }`, a few
- *    words a sentence, and few sentences on a page that fails: ~20 each. */
+ *  - `generate.fit_check` — `{ suspected: { index, claims, of, nearest, supported }[] }`, at most 15 of ~80 each: a
+ *    cut-off answer is no answer, and every sentence of the business would then be dropped. */
 /** The most words a page's one write call is asked for: 2,400 at 3.25 tokens a word is about 7,800 of
  *  `generate.write`'s 12 288, room for the ~16% a writer runs over its aim. Only the aim; the ceiling still holds. */
 export const WRITE_AIM_MAX_WORDS = 2400;
@@ -225,7 +225,7 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
    *  wrote 6,526 tokens one run and over 8,192 the next, so 12 288 holds a
    *  page at its ceiling with the writer's spread; the writer is asked for at
    *  most `WRITE_AIM_MAX_WORDS`. About 36¢ reserved a write: research ~15¢ +
-   *  write ~36¢ + fit ~0.6¢ is ~52¢; a retry and the fix fit `CAPS.DRAFT_C`. `generate.fix`
+   *  write ~36¢ + fit ~1.3¢ is ~52¢; a retry and the fix fit `CAPS.DRAFT_C`. `generate.fix`
    *  is the one fix call of stage 4 and returns the page whole again. */
   "generate.write": 12288,
   "generate.fix": 12288,
@@ -246,7 +246,7 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   "generate.source_pick": 128,
   /** `{ changes, sensitive, angles: string[] }`, at most three searches of under fifteen words. */
   "generate.hot_angle": 300,
-  "generate.fit_check": 512,
+  "generate.fit_check": 1536,
   /** The site profile's one call (SPEC §2): the site name, its products and
    *  claims, and the five-member brand-voice summary with the paragraph the
    *  customer reads. Prose the customer edits, not a set of tokens: an answer

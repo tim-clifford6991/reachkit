@@ -2,13 +2,7 @@
 // draft may state only what the brief handed the model.
 import "../env";
 import { describe, expect, it } from "vitest";
-import {
-  checkFirstBlockAnswers,
-  checkInventedProvenance,
-  checkInventedTest,
-  checkTraceableNumerals,
-  type BriefRuleInputs,
-} from "../../../src/lib/generate/rules/brief";
+import { checkFirstBlockAnswers, checkTraceableNumerals, type BriefRuleInputs } from "../../../src/lib/generate/rules/brief";
 
 const FACT = "Teams on the starter plan get 25 seats and unlimited projects for a flat monthly fee.";
 const BRIEF: BriefRuleInputs = {
@@ -16,28 +10,6 @@ const BRIEF: BriefRuleInputs = {
   queries: ["best tools for 50 people"],
 };
 const OPENING = "Pick the tool whose plan covers every person who opens it daily, then check the limits.";
-
-describe("no_invented_test", () => {
-  it("fails a test nobody ran, and passes the customer's own words", () => {
-    expect(checkInventedTest({ markdown: "We tested all of them for a month.", brief: BRIEF })).toEqual({
-      rule: "nothing_invented", detail: { rule: "nothing_invented", kind: "test" },
-    });
-    expect(checkInventedTest({ markdown: OPENING, brief: BRIEF })).toBeNull();
-    const own = { ...BRIEF, facts: ["In our tests the starter plan synced every project in under a minute."] };
-    expect(checkInventedTest({ markdown: own.facts[0]!, brief: own })).toBeNull();
-  });
-});
-
-describe("no_invented_provenance", () => {
-  it("fails a case study, and no longer a byline or a date — those are the page's own since 2026-09-29", () => {
-    expect(checkInventedProvenance({ markdown: "This case study shows the difference.", brief: BRIEF })).toEqual({
-      rule: "nothing_invented", detail: { rule: "nothing_invented", kind: "provenance" },
-    });
-    for (const markdown of ["By Jordan Lee", "Last updated on 3 March."]) {
-      expect(checkInventedProvenance({ markdown, brief: BRIEF })).toBeNull();
-    }
-  });
-});
 
 describe("traceable_numerals", () => {
   it("passes a numeral a fact or the target carries, and a count below the floor", () => {
@@ -78,28 +50,6 @@ describe("first_block_answers", () => {
     ["too long", `## Which tool?\n\n${"word ".repeat(80)}`],
   ])("fails an opening that is %s", (_why, markdown) => {
     expect(checkFirstBlockAnswers({ markdown })).toEqual({ rule: "first_block_answers" });
-  });
-});
-
-// Issue 1187: each of these stopped a stored draft or a kept evaluation
-// draft that had done nothing the rule exists to stop.
-describe("what the phrase rules no longer stop", () => {
-  it.each([
-    "Pages written by a person who can interview you.",
-    "Every page is written from your facts and published on your domain.",
-    "By subscribing you ask us to begin at once.",
-    "Look for case studies on the vendor's own site.",
-  ])("no_invented_provenance passes %j", (markdown) => {
-    expect(checkInventedProvenance({ markdown, brief: { ...BRIEF, facts: [] } })).toBeNull();
-  });
-
-  it("no_invented_test passes a cited article's title, and still fails the page's own claim beside a link", () => {
-    const cited = "Rankability, [We tested 15 best AI SEO tools. Here are the winners.](https://rival.example/tested)";
-    expect(checkInventedTest({ markdown: cited, brief: BRIEF })).toBeNull();
-    expect(
-      checkInventedTest({ markdown: "We tested all of them, per [our notes](https://example.com/n).", brief: BRIEF })
-    ).toEqual({ rule: "nothing_invented", detail: { rule: "nothing_invented", kind: "test" } });
-    expect(checkInventedTest({ markdown: "A hands-on tool for small teams.", brief: BRIEF })).toBeNull();
   });
 });
 

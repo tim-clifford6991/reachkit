@@ -12,8 +12,8 @@ const { llmMock } = vi.hoisted(() => ({ llmMock: vi.fn() }));
 vi.mock("@/lib/llm", () => ({ llm: llmMock }));
 
 import { fitCheck } from "../../../src/lib/generate/claims/fit";
-import { checkHonestRow, checkSelfRanked } from "../../../src/lib/generate/rules/honest";
-import type { PromptKnowledge } from "../../../src/lib/generate/voice/profile-block";
+import { checkHonestRow } from "../../../src/lib/generate/rules/honest";
+import type { PromptProfile } from "../../../src/lib/generate/voice/profile-block";
 import { pageTypeOf } from "../../../src/lib/opportunities/page-type";
 
 const SITE = { businessName: "ReachKit", domain: "reachkit.app" };
@@ -44,13 +44,11 @@ describe("the page's type is read off the row", () => {
 describe("the honest row", () => {
   const TABLE = ["| Tool | Writes pages |", "| --- | --- |", "| ReachKit | Yes |", "| Meltwater | No |"].join("\n");
   const check = (markdown: string, over: Partial<Parameters<typeof checkHonestRow>[0]> = {}) =>
-    checkHonestRow({ title: "Best AI visibility tools for small teams", markdown, ...SITE, rivals: ["meltwater.com"], pageType: "market_comparison", ...over });
-  const ranked = (markdown: string, over: Partial<Parameters<typeof checkSelfRanked>[0]> = {}) =>
-    checkSelfRanked({ title: "Best AI visibility tools for small teams", markdown, ...SITE, pageType: "market_comparison", ...over });
+    checkHonestRow({ markdown, ...SITE, rivals: ["meltwater.com"], pageType: "market_comparison", ...over });
 
   it("says nothing about a page anchored on the product, however it names the business", () => {
     expect(
-      check("ReachKit is the best way to get named in AI answers.", { title: "ReachKit vs Meltwater", pageType: "product" })
+      check("ReachKit is the best way to get named in AI answers.", { pageType: "product" })
     ).toBeNull();
   });
 
@@ -65,27 +63,20 @@ describe("the honest row", () => {
     expect(check("ReachKit and Meltwater both measure AI answers.")).toBeNull();
     expect(check("| Plan | Built for |\n| --- | --- |\n| Starter | A small team |")).toBeNull();
   });
-
-  it("stops a self-ranked #1 best — in the title, a heading, a sentence or the table", () => {
-    expect(ranked(TABLE, { title: "Best AI visibility tools: ReachKit" })?.rule).toBe("nothing_invented");
-    expect(ranked(`## 1. ReachKit\n\n${TABLE}`)?.rule).toBe("nothing_invented");
-    expect(ranked(`${TABLE}\n\nReachKit is the best local SEO software because it writes daily.`)?.rule).toBe("nothing_invented");
-    expect(ranked(TABLE.replace("| ReachKit | Yes |", "| ReachKit | #1 |"))?.rule).toBe("nothing_invented");
-  });
 });
 
 describe("the fit check", () => {
-  const KNOWLEDGE = { offerings: [], differentiators: [], byline: null } as unknown as PromptKnowledge;
+  const KNOWLEDGE = { offerings: [], differentiators: [], byline: null } as unknown as PromptProfile;
   const page = {
     title: "Best Local SEO Software",
     markdown: "Local rankings move slowly.\n\nReachKit is the best local SEO software because it writes a page a day.",
     ...SITE,
   };
 
-  it("decides nothing, and spends nothing, without a knowledge base or a sentence naming the business", async () => {
+  it("decides nothing, and spends nothing, without a knowledge base or a sentence", async () => {
     llmMock.mockReset();
     expect(await fitCheck(fakeCost(), { ...page, knowledge: undefined })).toEqual({ state: "passed" });
-    expect(await fitCheck(fakeCost(), { ...page, markdown: "Local rankings move slowly.", knowledge: KNOWLEDGE })).toEqual({
+    expect(await fitCheck(fakeCost(), { ...page, title: "", markdown: "", knowledge: KNOWLEDGE })).toEqual({
       state: "passed",
     });
     expect(llmMock).not.toHaveBeenCalled();
@@ -93,7 +84,7 @@ describe("the fit check", () => {
 
   it("names back the page's own sentence, never the model's words", async () => {
     llmMock.mockReset();
-    llmMock.mockResolvedValue({ kind: "measured", value: { unsupported: [{ index: 0, claims: "local SEO software" }, { index: 7, claims: "" }] }, at: AT });
+    llmMock.mockResolvedValue({ kind: "measured", value: { suspected: [{ index: 0, of: "business", supported: true }, { index: 1, of: "other", supported: false }, { index: 2, of: "business", supported: false }, { index: 7, of: "business", supported: false }] }, at: AT });
     expect(await fitCheck(fakeCost(), { ...page, knowledge: KNOWLEDGE })).toEqual({
       state: "failed",
       sentences: ["ReachKit is the best local SEO software because it writes a page a day."],

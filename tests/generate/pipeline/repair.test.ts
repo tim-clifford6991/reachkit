@@ -3,13 +3,8 @@
 // it; the next attempt is told which sentences broke which rule.
 import "../env";
 import { describe, expect, it } from "vitest";
-import {
-  checkInventedProvenance,
-  checkTraceableNumerals,
-  type BriefRuleInputs,
-} from "../../../src/lib/generate/rules/brief";
-import { fixNotes, onTopicFacts, repairRecorded, type RepairInputs } from "../../../src/lib/generate/pipeline/repair";
-import { checkRivalScope } from "../../../src/lib/generate/rules/rivals";
+import { checkTraceableNumerals, type BriefRuleInputs } from "../../../src/lib/generate/rules/brief";
+import { fixNotes, onTopicFacts, repairRecorded } from "../../../src/lib/generate/pipeline/repair";
 import type { ContextPack } from "../../../src/lib/generate/pipeline/pack";
 import { stillAsked } from "../../../src/lib/generate/claims/fit";
 
@@ -31,13 +26,6 @@ describe("repairRecorded", () => {
     expect(checkTraceableNumerals({ markdown: repaired, brief: BRIEF })).toBeNull();
   });
 
-  it("drops a provenance sentence, keeping the rest of the page", () => {
-    const markdown = `${OPENING} A case study proves it.\n\n## Why does this matter?\n\nSeats decide the price.`;
-    const repaired = repairRecorded(markdown, ["nothing_invented"], { brief: BRIEF, sources: [] }).markdown;
-    expect(repaired).toBe(`${OPENING}\n\n## Why does this matter?\n\nSeats decide the price.`);
-    expect(checkInventedProvenance({ markdown: repaired, brief: BRIEF })).toBeNull();
-  });
-
   it("links a rival's figure only to a page stating it as the sentence does, the rival's own first", () => {
     const sources = [{ url: "https://reachkit.app/compare/moz", text: "Moz shows 14 of 20 rows, is SOC 2 Type II, and costs 3 credits." }, { url: "https://otterly.ai/pricing", text: "Lite: 4 of 7 AI engines. SOC 2 Type II." }];
     sources.unshift({ url: "https://content.reachkit.app/otterly", text: "Otterly bills 3 credits a Claude answer." });
@@ -55,17 +43,6 @@ describe("repairRecorded", () => {
     const fit = repairRecorded(`${OPENING}\n\n## ${heading}\n\nReachKit sits in a different column. Seats matter most.`, ["fit_claim"], { brief: BRIEF, sources: [], fit: [heading, "ReachKit sits in a different column."] });
     expect(fit.markdown).toBe(`${OPENING}\n\n## ${heading}\n\nSeats matter most.`);
     expect(stillAsked({ state: "failed", sentences: ["How ReachKit Guarantees Page-One Rankings"] }, { title: "", markdown: "## How ReachKit Guarantees Page-One Rankings\n\nSeats matter most.", businessName: "ReachKit", domain: "reachkit.app" }).state).toBe("failed");
-  });
-
-  it("a price its company's own page does not state goes, from a row under its heading and from a section's opening sentence", () => {
-    const rivalsNamed = [{ domain: "profound.com", name: "Profound" }, { domain: "peec.ai", name: "Peec AI" }];
-    const marketFacts = [{ url: "https://www.profound.com/pricing", passage: "Starter $99 /month", product: "profound.com", kind: "rival_pricing" }, { url: "https://peec.ai/pricing", passage: "Starter €89 /month", product: "peec.ai", kind: "rival_pricing" }];
-    const brief = { ...BRIEF, marketFacts };
-    const markdown = `${OPENING}\n\n## Profound\n\n| Plan | Price |\n|---|---|\n| Growth | $495 a month |\n| Enterprise | Custom |\n\n## Peec AI\n\nPeec AI starts at €29 a month.\n\nThat makes it a fit for agencies. Peec AI tracks prompts across the main AI engines.`;
-    const repaired = repairRecorded(markdown, ["rival_claim"], { brief, sources: [], rivals: ["profound.com", "peec.ai"], rivalsNamed, prose: { language: "en" } as RepairInputs["prose"] }).markdown;
-    expect(checkRivalScope({ markdown, rivals: rivalsNamed, facts: marketFacts })).not.toBeNull();
-    expect([repaired.includes("$495"), repaired.includes("€29"), repaired.includes("| Enterprise | Custom |"), repaired.includes("## Peec AI\n\nPeec AI tracks prompts")]).toEqual([false, false, true, true]);
-    expect(checkRivalScope({ markdown: repaired, rivals: rivalsNamed, facts: marketFacts })).toBeNull();
   });
 
   it("test 6 (6fa22c97): the fact chosen for an Analyze AI page is never the /compare/semrush passage", () => {

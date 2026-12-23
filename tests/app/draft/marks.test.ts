@@ -69,13 +69,9 @@ describe("the page as it stands, against the rules that can be decided here", ()
     }
   });
 
-  it("the two it cannot decide are never among its answers", () => {
-    // `grounding` needs the source page, `no_private_figure` the stored
-    // report. Neither is reachable from this screen, so neither is spoken for.
-    const unreachable = ["grounding", "no_private_figure"];
-    for (const rule of unreachable) {
-      expect(Object.keys(BREAK_COPY_KEY)).not.toContain(rule);
-    }
+  it("the one it cannot decide is never among its answers", () => {
+    // `no_private_figure` needs the stored report, which is not reachable from this screen.
+    expect(Object.keys(BREAK_COPY_KEY)).not.toContain("no_private_figure");
   });
 });
 
@@ -130,7 +126,7 @@ describe("where a break is placed", () => {
       "",
       "> A quotation long enough to read as a remark, with nobody to answer for it.",
     ].join("\n");
-    const found = liveBreaks(md, INPUTS).find((b) => b.rule === "nothing_invented");
+    const found = liveBreaks(md, INPUTS).find((b) => b.rule === "grounding");
     expect(found && isPlaced(found)).toBe(true);
     expect(md.slice(found?.from ?? 0, found?.to ?? 0)).toBe(
       "> A quotation long enough to read as a remark, with nobody to answer for it."
@@ -142,20 +138,10 @@ describe("where a break is placed", () => {
     const found = liveBreaks(md, INPUTS).find((b) => b.rule === "first_block_answers");
     expect(md.slice(found?.from ?? 0, found?.to ?? 0)).toBe("Short.");
   });
-
-  it("a rule whose answer is about the page carries no span rather than a guessed one", () => {
-    // A self-ranked "#1" in the title names no sentence of the body, and
-    // inventing one would be the rule implemented a second time.
-    const found = liveBreaks(CLEAN, { ...INPUTS, title: "Example is the #1 CRM for small teams", pageType: "market_comparison" }).find(
-      (b) => b.rule === "nothing_invented"
-    );
-    expect(found).toBeDefined();
-    expect(found && isPlaced(found)).toBe(false);
-  });
 });
 
 describe("what it declines to run", () => {
-  it("the three rules that read the brief's passages do not run where none were recorded", () => {
+  it("the rule that reads the brief's passages does not run where none were recorded", () => {
     // Empty is "not recorded", never "no facts". Against an empty list
     // `traceable_numerals` reports every figure on the page, so a draft
     // written before `meta.factsUsed` existed would be underlined end to

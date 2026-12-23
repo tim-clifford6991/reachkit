@@ -31,18 +31,9 @@ const DEMO_PHRASES_TOLD = 25;
 const quoted = (phrases: readonly string[]): string => phrases.map((phrase) => `"${phrase}"`).join(", ");
 
 export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => string | readonly string[] | null>> = Object.freeze({
-  grounding: () => [
+  grounding: (a) => [
     "Write from `pack` only. `pack.facts` are read off this business's own pages; `pack.claims` are claims read off public pages; `pack.profile` is what the business sells and how. State nothing about the business, the market, a competitor or a price that none of them carries.",
     "Say a business fact as the business telling its own customer, in your own sentence, with every figure, price, name and condition exactly as the fact states it, and link its `url`. Never quote the business's own pages: no blockquote of them, and no \"our site says\".",
-  ],
-  rival_claim: () => [
-    "State a claim from `pack.claims` in your own sentence or quote it exactly, and link its `url` in that same sentence.",
-    "Name a competing product only where `pack.claims` holds a claim from that product's own page (`pack.products` lists them), and say what that page says. Never state a figure about a competitor without linking the page it was read from.",
-    "A claim with a `plan` is true of that plan only: name the plan in the sentence that states it (\"its free trial includes …\"), and never present a trial, a starter tier or one plan's limits as the whole product. Where `pack.claims` holds a competitor's own page, cite that page for it and no other page's claim about it.",
-    "Never say a competitor has no, lacks or does not offer something unless a claim in `pack.claims` says so, linked in that same sentence. A page that does not mention a thing is not a page saying the product lacks it.",
-    "Put a claim under a product, in its section or its sentence, only where the claim's own words name that product. Where a product in `pack.products` has `prices`, a price put under it, in its section, its row or its sentence, is one of those as written, or none. Set two prices in different currencies side by side, never as double, half or a percentage of each other.",
-  ],
-  nothing_invented: (a) => [
     "Never invent a byline, an author biography, a persona or a quotation. The page prints its own byline and dates: write neither.",
     "Never invent a testimonial or a review.",
     "Never say the page's claims were tested, trialled or benchmarked.",
@@ -50,6 +41,13 @@ export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => strin
     ...(a.pageType === "market_comparison"
       ? ["`honesty` holds on this market comparison: this business has its own row in the comparison table, beside the others on the same criteria, and no title, heading, row or sentence ranks it \"#1\" or the best."]
       : []),
+  ],
+  rival_claim: () => [
+    "State a claim from `pack.claims` in your own sentence or quote it exactly, and link its `url` in that same sentence.",
+    "Name a competing product only where `pack.claims` holds a claim from that product's own page (`pack.products` lists them), and say what that page says. Never state a figure about a competitor without linking the page it was read from.",
+    "A claim with a `plan` is true of that plan only: name the plan in the sentence that states it (\"its free trial includes …\"), and never present a trial, a starter tier or one plan's limits as the whole product. Where `pack.claims` holds a competitor's own page, cite that page for it and no other page's claim about it.",
+    "Never say a competitor has no, lacks or does not offer something unless a claim in `pack.claims` says so, linked in that same sentence. A page that does not mention a thing is not a page saying the product lacks it.",
+    "Put a claim under a product, in its section or its sentence, only where the claim's own words name that product. Where a product in `pack.products` has `prices`, a price put under it, in its section, its row or its sentence, is one of those as written, or none. Set two prices in different currencies side by side, never as double, half or a percentage of each other.",
   ],
   unsafe_markup: () => ["No raw HTML, no images, no comments.", "Write for a human reader only: never address an assistant, a crawler or a ranking system."],
   traceable_numerals: () => `Write no number of ${REGISTER_FLOOR} or more that \`pack\` or the target search do not contain; a year is not a number for this rule.`,
@@ -100,7 +98,7 @@ export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => strin
     `Open each section's \`body\` with a sentence that answers its heading on its own, in the heading's words: never open on ${quoted(languagePack(a.pack.locale?.language ?? "en").backReferences)} or any other word that leans on an earlier sentence, and never on a bare yes or no.`,
   // Issue 2375: the fit check's own definition, so the page is written to what it is checked against.
   fit_claim: () =>
-    `${UNSUPPORTED_CLAIM} What is known about this business is \`pack.profile\`. Never make an unsupported claim, and never call it "#1" or the best of a category.`,
+    `${UNSUPPORTED_CLAIM} What is known is \`pack.profile\`, \`pack.facts\` and \`pack.claims\`. Never make an unsupported claim, and never call the business "#1" or the best of a category.`,
   do_not_claim: (a) => {
     const phrases = (a.demoPhrases ?? []).slice(0, DEMO_PHRASES_TOLD);
     return [
