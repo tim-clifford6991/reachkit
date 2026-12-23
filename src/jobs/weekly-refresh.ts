@@ -115,31 +115,39 @@ function mailEvent(mail: OwedMail, now: Date) {
  *
  *  `weekStart` is the site-local Monday the run belongs to; the `unique (site_id, week_start)
  *  where tier = 'weekly'` constraint makes a second delivery of the same key start nothing.
- *  **Each obligation is a step of its own**: the pass records what it measured, its late answers are read
- *  in up to `TIMING.weeklyCollectRounds` steps, the week is judged, and its best rows researched and committed. The judgement
+ *  **Each obligation is a step of its own**: the pass is measured, its knowledge refreshed, its late answers read
+ *  in up to `TIMING.weeklyCollectRounds` steps, its topics derived, the week judged, and its best rows researched and committed. The judgement
  *  is once per `(publication_id, week_start)` and the week's record once per site and week, so a re-delivery adds nothing. */
 export async function startWeeklyScan(
   a: DueSite & { readonly now: Date; readonly step?: StepRunner; readonly attempt?: number; readonly early?: boolean }
 ): Promise<EngineResult> {
   const { siteId, domain, zone, now, weekStart } = a, watch = watchedSteps(a.step ?? ((_name, body) => body()), { siteId, attempt: a.attempt ?? 0 }), step = watch.step;
   const pass = { siteId, domain, zone, now, ...(a.early === true ? { early: true, weekStart } : {}) };
-  // The claim, the scan and its supply are steps of their own: a retried step measures on the row its first attempt claimed, and each fits the function limit.
+  // Each a step of its own: a retried step measures on the row its first attempt claimed, and each fits the function limit.
   const claim = await step(`claim-${siteId}`, () => claimWeekly(pass));
   const scanned = "ran" in claim ? claim : { claim, measured: await step(`scan-${siteId}`, () => measureWeekly(pass, claim)) };
-  let outcome: WeeklyOutcome = "ran" in scanned ? scanned : await step(`supply-${siteId}`, () => finishWeekly(pass, scanned.claim, scanned.measured));
+  // What the week says about the business is stored before its topics are judged on it; a week about to be released reads nothing more.
+  // A read that died for good costs itself, never the week's topics.
+  let readsDied = false;
+  try {
+    if (!("ran" in scanned) && scanned.measured.status !== "failed" && (await step(`knowledge-${siteId}`, () => refreshWeeklyKnowledge(pass, scanned.claim)))) {
+      const { scanId } = scanned.claim;
+      // The searches and the tracked prompts whose paid tasks outlived the pass, each read in its own step, since both rewrite the report.
+      for (let round = 1, until = () => Date.now() + TIMING.paidPassCeilingS * 1000; round <= TIMING.weeklyCollectRounds; round += 1) {
+        const serps = await step(`late-serps-${siteId}-${round}`, async () => (await import("@/lib/scan/finish-reads")).finishLateSerps({ scanId, now, untilMs: until() }));
+        const { left } = await step(`late-answers-${siteId}-${round}`, async () => (await import("@/lib/scan/weekly/collect")).collectLateAnswers({ scanId, siteId, domain, untilMs: until() }));
+        if (left + serps.left === 0) break;
+      }
+    }
+  } catch (error) {
+    readsDied = true;
+    console.warn(JSON.stringify({ event: "weekly_reads_died", siteId, detail: String(error) }));
+  }
+  const outcome: WeeklyOutcome = "ran" in scanned ? scanned : await step(`supply-${siteId}`, () => finishWeekly(pass, scanned.claim, scanned.measured));
 
   try {
     if (outcome.ran && outcome.status !== "failed") {
       const scanId = outcome.scanId;
-      // The knowledge read keeps its own clock, so it never shares the pass's invocation.
-      await step(`knowledge-${a.siteId}`, () => refreshWeeklyKnowledge({ scanId, siteId: a.siteId, domain: a.domain }));
-      // The searches and the tracked prompts whose paid tasks outlived the pass, each read in its own step, since both rewrite the report.
-      for (let round = 1, until = () => Date.now() + TIMING.paidPassCeilingS * 1000; round <= TIMING.weeklyCollectRounds; round += 1) {
-        const serps = await step(`late-serps-${a.siteId}-${round}`, async () => (await import("@/lib/scan/finish-reads")).finishLateSerps({ scanId, now: a.now, untilMs: until() }));
-        if (serps.done === true) outcome = { ran: true, scanId, status: "done" };
-        const { left } = await step(`late-answers-${a.siteId}-${round}`, async () => (await import("@/lib/scan/weekly/collect")).collectLateAnswers({ scanId, siteId: a.siteId, domain: a.domain, untilMs: until() }));
-        if (left + serps.left === 0) break;
-      }
       await step(`market-changes-${a.siteId}`, async () => (await import("@/lib/scan/weekly/market-changes")).recordMarketChanges({ scanId, siteId: a.siteId, weekStart: a.weekStart, now: a.now }));
     }
 
@@ -174,7 +182,7 @@ export async function startWeeklyScan(
   // A week the vendor refused for credit is still due.
   if (outcome.ran && outcome.status === "failed" && outcome.because !== undefined) return { degraded: outcome.because };
   if (unstored) return { degraded: hot.HOT_FAILED };
-  return watch.died() ? { degraded: "step-retried" } : { done: true };
+  return watch.died() || readsDied ? { degraded: "step-retried" } : { done: true };
 }
 
 /** The measured weeks whose Monday mail is due this hour. */

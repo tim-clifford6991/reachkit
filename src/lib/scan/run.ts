@@ -296,13 +296,13 @@ async function sendFinishingReads(scanId: string): Promise<void> {
 /** The work a paid pass does with its stored report, on its own money: a context under the tier's cap opening on the row's `cost_cents`.
  *  The onboarding pass calls it as its own step and reads the report back; a row with none opens nothing. */
 export async function spendOnStoredReport(
-  a: { scanId: string; tier: PassTier; first?: boolean },
+  a: { scanId: string; tier: PassTier; first?: boolean; /** Leaves the topics' reserve, for work that runs before them. */ beforeSupply?: true },
   body: (a: { report: StoredReport; cost: CostContext }) => Promise<void>
 ): Promise<void> {
   const report = await readScanReport(a.scanId);
   if (report === null) return;
-  const { cap, afterC } = passParameters(a.tier, a.first === true);
-  await withStoredPassSpend({ scanId: a.scanId, cap, holdBackCents: afterC }, (cost) =>
+  const { cap, afterC, typingReserveC } = passParameters(a.tier, a.first === true);
+  await withStoredPassSpend({ scanId: a.scanId, cap, holdBackCents: afterC + (a.beforeSupply === true ? typingReserveC : 0) }, (cost) =>
     body({ report, cost })
   );
 }
