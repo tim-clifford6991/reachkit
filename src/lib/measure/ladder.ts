@@ -21,7 +21,7 @@ export interface GoogleState {
   checked: boolean;
 }
 
-/** `serpRead`: the latest healthy pass read the page's own search's result page. */
+/** `serpRead`: the latest pass that read Google read the page's own search's result page. */
 export function googleStateOf(reading: Pick<PageReading, "place" | "variants" | "google"> | null, serpRead: boolean): GoogleState {
   const read = googleRead(reading?.google);
   const seen = reading != null && (reading.place !== null || reading.variants.length > 0 || (read?.impressions ?? 0) > 0);
