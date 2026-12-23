@@ -205,7 +205,8 @@ export function fakeDb(): FakeDb {
           return (av < bv ? -1 : av > bv ? 1 : 0) * (order.ascending ? 1 : -1);
         });
       }
-      if (cap !== null) out = out.slice(skip, skip + cap);
+      // PostgREST answers at most 1,000 rows a request.
+      out = out.slice(skip, skip + Math.min(cap ?? 1000, 1000));
       return out.map((row) => embed(db, table, query.columns ?? "", row));
     }
 

@@ -210,7 +210,8 @@ function toListing(row: PublicationRow, host: string): HostedListing | null {
     offering: draft.content_type === "offering",
     businessFit: opportunity.business_fit ?? null,
     publishedAt: datedAt(meta) ?? new Date(row.published_at),
-    firstPublishedAt: datedAt(meta) ?? new Date(row.published_at),
+    // A version dated later than it went live first went live then.
+    firstPublishedAt: new Date(Math.min(datedAt(meta)?.getTime() ?? Infinity, Date.parse(row.published_at))),
     liveUrl,
     record: {
       opportunityId: opportunity.id,
@@ -298,33 +299,44 @@ export function identityOfRows({ domain, profile: row, market: stored, job, main
   };
 }
 
+/** PostgREST answers at most this many rows a request, and drops the rest without an error. */
+const PAGE = 1000;
+
 /** Every live hosted page, newest first, on `host`: the sitemap is exactly this list and the render finds its page in
  *  it. `host` is an argument (SPEC §7), so a page states the address it answers at by construction. One page per
- *  address: the live row at a slug; the versions it replaced give only its first date. Bodies only for a search, or for `only` ids. */
-export async function livePagesForSite(siteId: string, host: string, a?: { orThrow: true }): Promise<HostedListing[]>;
+ *  address: the live row at a slug; the versions it replaced give only its first date. Bodies only for a search, or for `only` ids.
+ *  A failed read throws, because an empty list says the blog has no pages. */
+export async function livePagesForSite(siteId: string, host: string): Promise<HostedListing[]>;
 export async function livePagesForSite(siteId: string, host: string, a: { withBody: true; only?: readonly string[] }): Promise<(HostedListing & { bodyMd: string })[]>;
-export async function livePagesForSite(siteId: string, host: string, a?: { withBody?: true; orThrow?: true; only?: readonly string[] }): Promise<HostedListing[]> {
-  const rows = publishDb()
-    .from<PublicationRow>("publications")
-    .select(LIST_COLUMNS(a?.withBody === true))
-    .eq("site_id", siteId)
-    .eq("destination", "hosted")
-    .not("published_at", "is", null)
-    .or(`unpublished_at.is.null,unpublish_outcome.eq.${REPLACED}`);
-  const { data, error } = await (a?.only === undefined ? rows : rows.in("id", [...a.only])).order("published_at", { ascending: false });
-  if ((error !== null || data === null) && a?.orThrow === true) throw new Error("hosted pages read failed");
-  if (error !== null || data === null) return [];
+export async function livePagesForSite(siteId: string, host: string, a?: { withBody?: true; only?: readonly string[] }): Promise<HostedListing[]> {
+  const data: PublicationRow[] = [];
+  for (let from = 0, more = true; more; from += PAGE) {
+    const rows = publishDb()
+      .from<PublicationRow>("publications")
+      .select(LIST_COLUMNS(a?.withBody === true))
+      .eq("site_id", siteId)
+      .eq("destination", "hosted")
+      .not("published_at", "is", null)
+      .or(`unpublished_at.is.null,unpublish_outcome.eq.${REPLACED}`);
+    const read = await (a?.only === undefined ? rows : rows.in("id", [...a.only]))
+      .order("published_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + PAGE - 1);
+    if (read.error !== null || read.data === null) throw new Error("hosted pages read failed");
+    data.push(...read.data);
+    more = read.data.length === PAGE;
+  }
   // The live row at a slug is the page, newest first so it leads; the versions it replaced give its first date.
   const bySlug = new Map<string, HostedListing>();
   const live = (row: PublicationRow): boolean => (row.unpublished_at ?? null) === null;
-  for (const row of [...data].sort((x, y) => Number(live(y)) - Number(live(x)))) {
+  for (const row of data.sort((x, y) => Number(live(y)) - Number(live(x)))) {
     const listing = toListing(row, host);
     if (listing === null) continue;
     const page = a?.withBody === true ? { ...listing, bodyMd: row.drafts?.body_md ?? "" } : listing;
     const newest = bySlug.get(page.slug);
     if (newest === undefined) {
       if (live(row)) bySlug.set(page.slug, page);
-    } else if (page.publishedAt < newest.firstPublishedAt) newest.firstPublishedAt = page.publishedAt;
+    } else if (page.firstPublishedAt < newest.firstPublishedAt) newest.firstPublishedAt = page.firstPublishedAt;
   }
   // By the date a reader sees: a corrected page keeps its old one, so the row's own order is not newest first.
   return [...bySlug.values()].sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
@@ -337,7 +349,7 @@ export async function livePageBySlug(
   slug: string,
   host: string
 ): Promise<{ page: HostedPage; others: HostedListing[] } | null> {
-  const pages = await livePagesForSite(siteId, host, { orThrow: true });
+  const pages = await livePagesForSite(siteId, host);
   const listing = pages.find((page) => page.slug === slug);
   if (listing === undefined) return null;
   const { data, error } = await publishDb()
@@ -425,7 +437,9 @@ export async function hostedOwnPagesOfSite(siteId: string): Promise<HostedOwnPag
   if (error === null && data?.length === 0) return null;
   const host = hostedHostIn(data)?.hostname;
   if (host === undefined) return { host: "", slugs: [] };
-  return { host, slugs: (await livePagesForSite(siteId, host)).map((page) => page.slug) };
+  // Offered only where deliverable: a failed read offers no page, and the next read offers it again.
+  const pages = await livePagesForSite(siteId, host).catch(() => []);
+  return { host, slugs: pages.map((page) => page.slug) };
 }
 
 /** The index's `google-site-verification` token, public by design; `null` for one never issued. */
