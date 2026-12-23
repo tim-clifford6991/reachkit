@@ -32,8 +32,8 @@ const quoted = (phrases: readonly string[]): string => phrases.map((phrase) => `
 
 export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => string | readonly string[] | null>> = Object.freeze({
   grounding: () => [
-    "Write from `pack` only. `pack.facts` are this business's own words, read off its pages, and one that is not a whole sentence (a label, a tagline) is said in a sentence of your own, never pasted or linked as one; `pack.claims` are claims read off public pages; `pack.profile` is what the business sells and how. State nothing about the business, the market, a competitor or a price that none of them carries.",
-    "State a business fact word for word and link it to its `url`. A business fact used word for word may stand as a one-paragraph blockquote ending with a Markdown link to its `url` — at most three blockquotes on the page, each a whole sentence a reader can follow on its own, never a fragment of a table, a menu or a screen.",
+    "Write from `pack` only. `pack.facts` are read off this business's own pages; `pack.claims` are claims read off public pages; `pack.profile` is what the business sells and how. State nothing about the business, the market, a competitor or a price that none of them carries.",
+    "Say a business fact as the business telling its own customer, in your own sentence, with every figure, price, name and condition exactly as the fact states it, and link its `url`. Never quote the business's own pages: no blockquote of them, and no \"our site says\".",
   ],
   rival_claim: () => [
     "State a claim from `pack.claims` in your own sentence or quote it exactly, and link its `url` in that same sentence.",

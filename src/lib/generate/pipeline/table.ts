@@ -55,7 +55,7 @@ export interface ComparisonTable {
    *  baseline is not one of them. */
   options: string[];
   /** Issue 1508: the name of the product the page lists alternatives to,
-   *  where its own page gave its row; else `null`. */
+   *  where its own page gave a claim, with or without its row; else `null`. */
   baseline: string | null;
 }
 
@@ -265,7 +265,7 @@ export function comparisonTable(pack: TablePack, minRivals: number): ComparisonT
     checked: say(pack, "body.table.checked", { date: dayOf(pack, new Date(oldest)) }),
     currencies: currencies.size > 1 ? say(pack, "body.table.currencies") : null,
     options: counted.map((option) => option.name),
-    baseline: options.find((option) => option.baseline === true)?.name ?? null,
+    baseline: baseline === undefined ? null : rivalName(pack, baseline.domain),
   };
 }
 
