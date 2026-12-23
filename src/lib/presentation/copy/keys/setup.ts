@@ -409,7 +409,7 @@ export const SETUP_COPY = Object.freeze({
   "setup.connect.steps.4": "Save. Come back here and press Check Connection Now.",
   "setup.connect.steps.guide": "Steps for Where You Bought Your Address",
   // Sending the steps to whoever runs the address; optional, and the address typed is never kept.
-  "setup.connect.send.label": "Or send these steps to your web person",
+  "setup.connect.send.label": "Or email these steps to your web person",
   "setup.connect.send.action": "Send",
   "setup.connect.send.sent": "Sent. When they reply, it comes to you.",
   "setup.connect.send.limited": "You’ve sent this as often as you can today. Try again tomorrow.",

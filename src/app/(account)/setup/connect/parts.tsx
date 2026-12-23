@@ -54,7 +54,7 @@ export function split(name: string): { label: string; address: string } {
 
 /** The record as three rows to copy, and the steps behind one press. `name`
  *  stands in the Name row's value where the founder still chooses the label. */
-export function DnsCard(p: { record: DnsRecord; state?: HostnameState; name?: React.ReactNode; words: ConnectWords }): React.JSX.Element {
+export function DnsCard(p: { record: DnsRecord; state?: HostnameState; name?: React.ReactNode; prepare?: () => Promise<boolean>; words: ConnectWords }): React.JSX.Element {
   const w = p.words;
   const { label, address } = split(p.record.name);
   const rows = [
@@ -94,7 +94,7 @@ export function DnsCard(p: { record: DnsRecord; state?: HostnameState; name?: Re
           </div>
         </details>
         {/* Outside the fold: whoever cannot edit DNS needs this, not the steps. */}
-        {p.state === "live" ? null : <SendSteps host={p.record.name} words={w} />}
+        {p.state === "live" ? null : <SendSteps host={p.record.name} {...(p.prepare === undefined ? {} : { prepare: p.prepare })} words={w} />}
       </div>
     </section>
   );

@@ -24,7 +24,7 @@
 "use client";
 
 import type React from "react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import { Check, Copy, ExternalLink } from "lucide-react";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { DnsRecord } from "@/lib/publish/setup/cards";
@@ -160,28 +160,31 @@ const SEND_ANSWER = {
 } as const satisfies Record<Said, keyof DestinationWords>;
 
 /** One address and one press: the steps above go to whoever runs the address, and their reply comes to the buyer. */
-export function SendSteps(p: { host: string; words: DestinationWords }): React.JSX.Element {
+export function SendSteps(p: {
+  host: string;
+  /** Runs before the send; `false` sends nothing. Setup saves its last step here, so no mail names an unsaved address. */
+  prepare?: () => Promise<boolean>;
+  words: DestinationWords;
+}): React.JSX.Element {
   const w = p.words;
   const id = useId();
   const [to, setTo] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, startSending] = useTransition();
   const [answer, setAnswer] = useState<WebPersonSend | null>(null);
   const key = answer === null ? null : SEND_ANSWER[answer.outcome === "refused" ? answer.because : answer.outcome];
   return (
     <form
-      className="grid min-w-0 gap-2"
+      className="grid w-full max-w-md min-w-0 gap-2"
       data-testid="web-person"
       onSubmit={(event) => {
         event.preventDefault();
-        setBusy(true);
         setAnswer(null);
-        void sendToWebPerson({ host: p.host, to })
-          .catch((): WebPersonSend => ({ outcome: "failed" }))
-          .then((sent) => {
-            setAnswer(sent);
-            setBusy(false);
-            if (sent.outcome === "sent") setTo("");
-          });
+        startSending(async () => {
+          if (p.prepare !== undefined && !(await p.prepare())) return;
+          const sent = await sendToWebPerson({ host: p.host, to }).catch((): WebPersonSend => ({ outcome: "failed" }));
+          setAnswer(sent);
+          if (sent.outcome === "sent") setTo("");
+        });
       }}
     >
       <label htmlFor={id} className="text-sm font-semibold">
@@ -196,7 +199,8 @@ export function SendSteps(p: { host: string; words: DestinationWords }): React.J
           value={to}
           onChange={(event) => setTo(event.target.value)}
         />
-        <button type="submit" className="btn btn-outline join-item h-11" disabled={busy} data-testid="web-person-send">
+        <button type="submit" className="btn btn-soft btn-primary join-item h-11" disabled={busy} data-testid="web-person-send">
+          {busy ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
           {w["setup.connect.send.action"]}
         </button>
       </div>
