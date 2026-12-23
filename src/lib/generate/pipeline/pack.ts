@@ -124,7 +124,7 @@ export interface ContextPack {
   neverClaim: string[];
   /** Business facts: passages of the site's own pages, word for word. */
   facts: PackFact[];
-  /** The business passage a new topic's fit was judged on (§6), which its answer box and business section state; `url` is `null` for the founder's. A
+  /** The business passage a new topic's fit was judged on (§6), which its business section states; `url` is `null` for the founder's. A
    *  page on a dated event in the market (`src/lib/hot`) is `hot`, and its title never says news words. */
   fitFact?: { passage: string; url: string | null }; hot?: true;
   /** Market facts: claims read off public pages, word for word. */
@@ -164,7 +164,7 @@ export interface ContextPack {
    *  page (`url`; `null`, the founder) states (`site`). The page states
    *  `site` plainly. Absent where there is none, and on every pack before. */
   corrections?: PackCorrection[];
-  /** The one fact of the site's own measured data the page states once, where one is on its topic. */
+  /** The one fact of the site's own measured data a page about that measurement states once, where one is on its topic. */
   ownData?: OwnDataFact;
 }
 
@@ -669,7 +669,7 @@ export function buildPack(a: PackInputs): ContextPack {
   const table = TEMPLATES.listicle.blocks.table;
   const noComparison = table !== undefined && comparisonTable(pack, table.rivals) === null;
   if (a.type === "listicle" && (missing.includes("own_price") || (missing.includes("options") && noComparison))) return buildPack({ ...a, type: "qa" });
-  const ownData = ownDataFact(a.report, [question, ...searches], business.name ?? business.domain, a.locale?.language);
+  const ownData = !reportFactsAllowed(a.type) ? null : ownDataFact(a.report, [question, ...searches], business.name ?? business.domain, a.locale?.language);
   return { ...pack, missing, ...(corrections.length === 0 ? {} : { corrections }), ...(ownData === null ? {} : { ownData }) };
 }
 

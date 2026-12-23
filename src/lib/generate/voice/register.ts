@@ -100,7 +100,7 @@ export function voiceLength(voice: PageVoice | undefined): { floor: number; targ
 export function voiceRules(voice: PageVoice): string[] {
   const person =
     voice.person === "we"
-      ? 'Write as the business itself: "we" and "our" for the business, "you" for the reader. Name the business where a reader needs the name — the title, the short answer, a comparison — and say "we" after that.'
+      ? 'Write as the business itself: "we" and "our" for the business, "you" for the reader. Name the business where a reader needs the name — its own section, a comparison — and say "we" after that.'
       : 'Write as a neutral guide in the third person: name the business as any other company is named, never "we" or "our" for it, and address the reader as "you" only where an instruction needs it.';
   const short =
     voice.voice === "short"
