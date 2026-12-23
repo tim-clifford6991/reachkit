@@ -315,7 +315,7 @@ describe("keywordSuggestions buys inside the right-sizing window (issue 846)", (
         "and",
         ["keyword_info.search_volume", "<=", 9600],
         "and",
-        [["keyword_properties.keyword_difficulty", "<=", 60], "or", ["keyword_properties.keyword_difficulty", "=", null]],
+        [["keyword_properties.keyword_difficulty", "<=", 70], "or", ["keyword_properties.keyword_difficulty", "=", null]],
       ],
       order_by: ["keyword_info.search_volume,desc"],
     });
@@ -329,11 +329,11 @@ describe("keywordSuggestions buys inside the right-sizing window (issue 846)", (
       const got = await labs.keywordSuggestions(ctx, { locale: { country: "US", language: "en" }, seed: "crm", rows: 50, volume: { min: 10, max, maxDifficulty } });
       return got.kind === "unmeasured" ? null : got.value.map((row) => row.keyword);
     };
-    expect(await read(1000, 33)).toEqual(["small crm"]);
-    expect(await read(800, 40)).toEqual(["small crm"]);
-    expect(await read(1200, 38)).toEqual(["crm", "small crm"]);
+    expect(await read(1000, 30)).toEqual(["small crm"]);
+    expect(await read(800, 33)).toEqual(["small crm"]);
+    expect(await read(1200, 41)).toEqual(["crm", "small crm"]);
     expect(new Set(calls.map((call) => call.cacheKey)).size).toBe(1);
-    await read(1000, 41);
+    await read(1000, 51);
     await read(1201, 33);
     expect(new Set(calls.map((call) => call.cacheKey)).size).toBe(3);
   });

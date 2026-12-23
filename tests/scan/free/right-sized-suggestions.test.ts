@@ -288,7 +288,7 @@ describe("an established category buys its right-sized market, not its head (iss
         "and",
         ["keyword_info.search_volume", "<=", 9600],
         "and",
-        [["keyword_properties.keyword_difficulty", "<=", 60], "or", ["keyword_properties.keyword_difficulty", "=", null]],
+        [["keyword_properties.keyword_difficulty", "<=", 70], "or", ["keyword_properties.keyword_difficulty", "=", null]],
       ]);
       expect(request.task.order_by).toEqual(["keyword_info.search_volume,desc"]);
     }

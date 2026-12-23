@@ -211,8 +211,8 @@ export async function storedRivalRows(a: { domain: string; locale: Locale; polic
 function bandOf(exact: VolumeWindow): VolumeWindow {
   let max: number = WINNABILITY.demandFloor;
   while (max < exact.max) max *= 2;
-  const step = VENDOR.suggestionsDifficultyStep;
-  return { min: exact.min, max, maxDifficulty: Math.min(WINNABILITY.difficultyMax, Math.ceil(exact.maxDifficulty / step) * step) };
+  const maxDifficulty = VENDOR.suggestionsDifficultyBands.find((edge) => edge >= exact.maxDifficulty) ?? WINNABILITY.difficultyMax;
+  return { min: exact.min, max, maxDifficulty };
 }
 
 export async function keywordSuggestions(
