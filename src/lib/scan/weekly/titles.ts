@@ -44,7 +44,8 @@ export async function titleWeek(siteId: string, scanId?: string): Promise<number
   try {
     const store = opportunityStore();
     // A new page's stored title is read again in `angleTitles`: a title planned by older rules would be published as it stands.
-    const rows = (await store.plannedRows(siteId)).filter((row) => row.status === "open" && (row.family === "write" || row.family === "earn"));
+    // One a page of the site now covers is never written, so no title is bought for it.
+    const rows = (await store.plannedRows(siteId)).filter((row) => row.status === "open" && row.unready_reason !== "destination_cannot_address" && (row.family === "write" || row.family === "earn"));
     if (rows.length === 0) return 0;
     const at = scanId ?? (await latestPass(siteId));
     const report = at === null ? null : await readScanReport(at);

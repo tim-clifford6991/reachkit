@@ -22,7 +22,7 @@ describe("the governing veto window has a one-day floor", () => {
   });
 
   it("the settings read and the settings save agree: 0 reads as 24 and cannot be saved", () => {
-    expect(toPublishingSettings({ mode: "autopilot", veto_hours: 0, publish_time: null, timezone: null }).vetoHours).toBe(24);
+    expect(toPublishingSettings({ veto_hours: 0, publish_time: null, timezone: null }).vetoHours).toBe(24);
     expect(invalidFields({ vetoHours: 0 })).toContain("vetoHours");
     expect(invalidFields({ vetoHours: 24 })).toEqual([]);
   });

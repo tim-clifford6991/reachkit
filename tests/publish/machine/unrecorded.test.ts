@@ -24,14 +24,14 @@ const adapter: DestinationAdapter = {
 function seed(state: string, published: boolean): void {
   db.reset();
   installTransitionRpc(db);
-  db.seed("sites", [{ id: "s1", mode: "autopilot", veto_hours: 24, publishing_enabled: true }]);
+  db.seed("sites", [{ id: "s1", veto_hours: 24, publishing_enabled: true }]);
   db.seed("destinations", [{ id: "dest-1", site_id: "s1", kind: "hosted", health: "ok", deleted_at: null }]);
   db.seed("opportunities", [{ id: "o1", family: "write", type: "keyword_page", proposed_slug: "p" }]);
-  db.seed("drafts", [{ id: "d1", site_id: "s1", opportunity_id: "o1", state, title: "P", body_md: "", meta: {}, transitions: [], hard_rules_passed: true, publishable_since: null, veto_deadline: null, approved_at: null }]);
+  db.seed("drafts", [{ id: "d1", site_id: "s1", opportunity_id: "o1", state, title: "P", body_md: "", meta: {}, transitions: [], hard_rules_passed: true, publishable_since: null, veto_deadline: null }]);
   // A failed row on another destination sits first, so a take-down that reads "the first one" acts on the wrong page.
   db.seed("publications", [
-    { id: "pub-old", draft_id: "d1", site_id: "s1", destination: "retired", delivery_state: "failed", attempt_no: 3, published_at: null, unpublished_at: null, live_url: null, mode: "autopilot" },
-    ...(published ? [{ id: "pub-1", draft_id: "d1", site_id: "s1", destination: "hosted", delivery_state: "delivered", attempt_no: 1, published_at: "2026-11-01T12:00:00.000Z", unpublished_at: null, live_url: URL, mode: "autopilot" }] : []),
+    { id: "pub-old", draft_id: "d1", site_id: "s1", destination: "retired", delivery_state: "failed", attempt_no: 3, published_at: null, unpublished_at: null, live_url: null },
+    ...(published ? [{ id: "pub-1", draft_id: "d1", site_id: "s1", destination: "hosted", delivery_state: "delivered", attempt_no: 1, published_at: "2026-11-01T12:00:00.000Z", unpublished_at: null, live_url: URL }] : []),
   ]);
 }
 

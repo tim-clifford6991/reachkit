@@ -210,8 +210,6 @@ export type Database = {
       }
       drafts: {
         Row: {
-          approved_at: string | null
-          approved_by: Json | null
           attribution: string | null
           body_md: string | null
           carried_cents: number
@@ -238,8 +236,6 @@ export type Database = {
           veto_token_used_at: string | null
         }
         Insert: {
-          approved_at?: string | null
-          approved_by?: Json | null
           attribution?: string | null
           body_md?: string | null
           carried_cents?: number
@@ -266,8 +262,6 @@ export type Database = {
           veto_token_used_at?: string | null
         }
         Update: {
-          approved_at?: string | null
-          approved_by?: Json | null
           attribution?: string | null
           body_md?: string | null
           carried_cents?: number
@@ -1101,7 +1095,6 @@ export type Database = {
           live_url: string | null
           made_live_by_us: boolean
           merged_into: string | null
-          mode: string
           published_at: string | null
           remote_id: string | null
           search_reading: Json | null
@@ -1124,7 +1117,6 @@ export type Database = {
           live_url?: string | null
           made_live_by_us?: boolean
           merged_into?: string | null
-          mode: string
           published_at?: string | null
           remote_id?: string | null
           search_reading?: Json | null
@@ -1147,7 +1139,6 @@ export type Database = {
           live_url?: string | null
           made_live_by_us?: boolean
           merged_into?: string | null
-          mode?: string
           published_at?: string | null
           remote_id?: string | null
           search_reading?: Json | null
@@ -1582,7 +1573,6 @@ export type Database = {
           is_test: boolean
           language: string | null
           market: Json | null
-          mode: string
           provisioned_from_scan_id: string | null
           publish_time: string
           publishing_changed_at: string | null
@@ -1619,7 +1609,6 @@ export type Database = {
           is_test?: boolean
           language?: string | null
           market?: Json | null
-          mode?: string
           provisioned_from_scan_id?: string | null
           publish_time?: string
           publishing_changed_at?: string | null
@@ -1656,7 +1645,6 @@ export type Database = {
           is_test?: boolean
           language?: string | null
           market?: Json | null
-          mode?: string
           provisioned_from_scan_id?: string | null
           publish_time?: string
           publishing_changed_at?: string | null
@@ -1854,12 +1842,7 @@ export type Database = {
         Returns: undefined
       }
       apply_setup_choice: {
-        Args: {
-          p_hostname?: string
-          p_kind: string
-          p_mode: string
-          p_site_id: string
-        }
+        Args: { p_hostname?: string; p_kind: string; p_site_id: string }
         Returns: string
       }
       box_trigger_claim: {
@@ -1996,7 +1979,6 @@ export type Database = {
       save_publishing_settings: {
         Args: {
           p_drafts: Json
-          p_mode: string
           p_publish_time: string
           p_site_id: string
           p_timezone: string

@@ -201,7 +201,7 @@
   "src/lib/measure/page-reading.ts": ["export GOOGLE_UNREAD","export keptOut","type Place","type PlacedUrl"],
   "src/lib/measure/pages.ts": ["export EXTRA_PAGES_BY_TIER"],
   "src/lib/measure/partition.ts": ["export classify"],
-  "src/lib/measure/results.ts": ["export TILE_KEYS","export countsStartOf","export pageAnswersOf","export tilesOf","type TileChange","type TileLists","type TileWeek"],
+  "src/lib/measure/results.ts": ["export TILE_KEYS","export countsStartOf","export tilesOf","type TileChange","type TileLists","type TileWeek"],
   "src/lib/measure/score.ts": ["export presenceOf"],
   "src/lib/measure/text-store.ts": ["export measuredTextOf"],
   "src/lib/measure/text.ts": ["export LATEST_TEXT_ROWS"],
