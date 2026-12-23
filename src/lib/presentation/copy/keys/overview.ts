@@ -73,7 +73,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "check.blog-link.next": "We look for it again on {next}.",
   "check.blog-link.anchor": "Blog",
   "check.blog-link.field": "Menu link",
-  "mail.account.connected.link": "Paste this link in your website’s menu or footer, so Google can find your pages. Or send it to whoever runs your website.",
+  "mail.account.connected.link": "Add “Blog” to your website’s menu, linked to {host}, so Google can find your pages. Or send this code to whoever runs your website.",
 
   // ── The one supply statement Overview may make, resolved in this order.
   "overview.supply.exhausted": "Every page worth writing now is planned. Monday’s check looks for more.",

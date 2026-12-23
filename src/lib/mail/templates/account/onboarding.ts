@@ -98,7 +98,7 @@ export function buildConnected(a: { host: string; firstDay: string | null }): Ac
       a.firstDay === null
         ? { block: "paragraph", text: CONNECTED_BODY_NO_DAY, vars: { host: a.host } }
         : { block: "paragraph", text: CONNECTED_BODY, vars: { host: a.host, day: formatMailDay(a.firstDay) } },
-      { block: "paragraph", text: CONNECTED_LINK },
+      { block: "paragraph", text: CONNECTED_LINK, vars: { host: a.host } },
       { block: "facts", items: [{ label: LINK_FIELD, value: pasteLink(a.host, copy(LINK_ANCHOR)) }] },
       { block: "notice", text: REACH_A_PERSON },
     ],
