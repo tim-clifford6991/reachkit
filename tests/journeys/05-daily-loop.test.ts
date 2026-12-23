@@ -1108,7 +1108,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     const ids: string[] = [], row = (id: string) => opportunities.rows.find((each) => each.id === id)!;
     for (const search of searches) ids.push(await seedOneOpportunity(search));
     await pageForDay(SITE_ID, date, EVENING);
-    ids.forEach((id, i) => Object.assign(row(id), { plan_place: i <= spares ? i + 1 : null, planned_for: i === 0 ? date : null, plan_write_as: "tool", ready: true, unready_reason: null }));
+    ids.forEach((id, i) => Object.assign(row(id), { plan_place: i <= spares ? i + 1 : null, planned_for: i === 0 ? date : null, plan_write_as: null, ready: true, unready_reason: null }));
     return { ids, row };
   }
   it.each([
