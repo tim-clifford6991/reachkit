@@ -42,6 +42,8 @@ export interface TilePage {
   volume?: number | null;
   /** The first reading it was on Google (`onGoogleSince`); `null` where none was. */
   onGoogle?: string | null;
+  /** The place Search Console holds it at on that search (`consolePlace`); `null` where it has none. */
+  consolePlace?: number | null;
 }
 
 /** On Google's line: how often Google showed the live pages, or why that is not read yet. */
@@ -397,8 +399,8 @@ export function serpReadOf(passes: readonly TilePass[], pages: readonly TilePage
   return new Set(pages.flatMap((page) => (standingAt(page, at) && page.search !== null && searchRowsFor(last.report, page.search, { tracked: false }).kind !== "unmeasured" ? [page.id] : [])));
 }
 
-/** How many pages live at a pass its own results-page reads hold on Google's first page for their own search; `null` where it read none.
- *  The stored weekly read alone, no Search Console. */
+/** How many pages live at a pass are on Google's first page for their own search, by its results-page reads, or by Search Console
+ *  where it read none for the page; `null` where neither placed any. */
 function pagesOnPageOne(pass: TilePass, pages: readonly TilePage[]): number | null {
   const at = new Date(pass.at);
   const on = new Set<string>();
@@ -406,10 +408,11 @@ function pagesOnPageOne(pass: TilePass, pages: readonly TilePage[]): number | nu
   for (const page of pages) {
     if (!standingAt(page, at) || page.search === null || page.liveUrl === null) continue;
     const rows = searchRowsFor(pass.report, page.search, { tracked: false });
-    if (rows.kind === "unmeasured" || rows.value.serp === null) continue;
+    const bought = rows.kind !== "unmeasured" && rows.value.serp !== null;
+    const place = bought ? (ownPlaceIn({ ...rows.value, ranked: [] }, [page.liveUrl])?.value ?? null) : (page.consolePlace ?? null);
+    if (!bought && place === null) continue;
     read.add(keyOf(page));
-    const place = ownPlaceIn({ ...rows.value, ranked: [] }, [page.liveUrl]);
-    if (place !== null && place.value <= FIRST_PAGE_PLACES) on.add(keyOf(page));
+    if (place !== null && place <= FIRST_PAGE_PLACES) on.add(keyOf(page));
   }
   return read.size === 0 ? null : on.size;
 }
@@ -443,7 +446,8 @@ function withHeldPlaces(published: PublishedRead, passes: readonly TilePass[], r
   const byId = new Map(rows.map((row) => [row.id, row]));
   const pages = published.pages.map((page): PublishedPage => {
     const { search = null, liveUrl = null } = byId.get(page.id) ?? {};
-    if (page.reading == null || search === null || liveUrl === null) return page;
+    // Search Console's place is this week's own, whatever the pass could not read.
+    if (page.reading == null || page.reading.place?.source === "gsc" || search === null || liveUrl === null) return page;
     const placeIn = (pass: TilePass | undefined): ReturnType<typeof ownPlaceIn> => {
       const read = pass === undefined ? null : searchRowsFor(pass.report, search, { tracked: false });
       return read === null || read.kind === "unmeasured" ? null : ownPlaceIn(read.value, [liveUrl]);

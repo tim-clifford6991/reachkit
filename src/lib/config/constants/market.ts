@@ -108,6 +108,9 @@ export const PAGE_QUESTION_RETIRE_WEEKS = 8 as const;         // SPEC §6
  * then `DEPTH_PAST` places past where it was last seen, never under
  * `DEPTH_MIN`. `CLIMBING` is the band of places a slot is
  * given to ahead of the other due pages, once the new pages have theirs.
+ * `CONSOLE_MAX_AGE_D` is how old a page's stored
+ * Search Console place may be to stand in for its paid read: the last weekly
+ * reading, and a day for a pass that starts later in its day than the last.
  */
 export const PAGE_QUESTION_READ = Object.freeze({
   DUE_WEEKS: Object.freeze([0, 2, 4, 8] as const),
@@ -116,6 +119,7 @@ export const PAGE_QUESTION_READ = Object.freeze({
   DEPTH_MIN: 20,
   DEPTH_PAST: 10,
   CLIMBING: Object.freeze({ from: 11, to: 30 }),
+  CONSOLE_MAX_AGE_D: 8,
 } as const);
 
 

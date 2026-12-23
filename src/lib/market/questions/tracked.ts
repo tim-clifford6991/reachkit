@@ -29,7 +29,7 @@
 // the history".
 import { BATTERY, PAGE_QUESTION_READ, PAGE_QUESTION_RETIRE_WEEKS, TRACKED_QUESTIONS_MAX, VENDOR } from "@/lib/config/constants";
 import type { SerpDepth } from "@/lib/vendors/dataforseo/transport";
-import { millisecondsInWeek } from "date-fns/constants";
+import { millisecondsInDay, millisecondsInWeek } from "date-fns/constants";
 
 /** One published page that could carry a tracked question. */
 export interface PageQuestionCandidate {
@@ -53,6 +53,8 @@ export interface PageQuestionCandidate {
   linked: boolean;
   /** The page has never had a stored reading, so it is due one. */
   unread?: boolean;
+  /** When Search Console was read, where it had shown the page for this search in the days before; absent where it had not. */
+  consoleAt?: string;
 }
 
 /** How many consecutive weekly passes have asked this page's question and
@@ -137,6 +139,11 @@ export function slotDepth(candidate: Pick<PageQuestionCandidate, "position" | "p
   if (candidate.position === null) return (DEEP_WEEKS as readonly (number | null)[]).includes(weeksLive(candidate, now)) ? DEPTH_MAX : DEPTH_MIN;
   const depth = Math.ceil((candidate.position + DEPTH_PAST) / 10) * 10;
   return Math.min(DEPTH_MAX, Math.max(DEPTH_MIN, depth)) as SerpDepth;
+}
+
+/** Search Console's last weekly reading placed the page, so its Google result is not bought. */
+export function placedByConsole(candidate: Pick<PageQuestionCandidate, "consoleAt">, now: Date): boolean {
+  return candidate.consoleAt !== undefined && now.getTime() - Date.parse(candidate.consoleAt) < PAGE_QUESTION_READ.CONSOLE_MAX_AGE_D * millisecondsInDay;
 }
 
 /**
