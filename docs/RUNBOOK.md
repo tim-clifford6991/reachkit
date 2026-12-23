@@ -318,7 +318,7 @@ Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reach
   YYYY-MM-DD>, at: <now, ISO>, early: true, key: "weekly:<siteId>:<weekStart>:early"}`. It is that
   Monday's pass, run now: it claims next week's row, commits the days from the site's first
   unwritten date, and its mail goes on that Monday. It costs that week's own budget, at most `WEEK_C`
-  59¢, and that Monday then runs nothing for the site. Send it
+  75¢, and that Monday then runs nothing for the site. Send it
   at the latest about an hour before the first date's draft tick. Any other `weekStart` is refused
   `not_next_week` before spend; a second send for the same week is `already_measured` at 0¢. Never
   send it without `early` and with `at` in the future: that claims next week and plans from that

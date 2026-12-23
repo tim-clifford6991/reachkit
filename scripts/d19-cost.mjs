@@ -61,7 +61,7 @@ const ENV_FILE = path.resolve(ROOT, option("--env-file", ".env.local"));
 const PIN = { AI_MODE_STD_C: 0.06, CHATGPT_STD_C: 0.12, SERP_STD_C: 0.06 };
 /** D19: at most a fifth of the set rotates in a quarter, and a quarter is 13 weeks. */
 const ROTATION = { share: 0.2, weeks: 13 };
-const WEEK_CAP_C = 59;
+const WEEK_CAP_C = 75;
 const TWELVE = 12;
 const HAIKU = { model: "claude-haiku-4-5-20251001", inCentsPerM: 100, outCentsPerM: 500 };
 /** The most one call is assumed to cost before it is opened, in cents —
