@@ -4,7 +4,7 @@ import { canonicalUrl } from "@/lib/measure/page-reading";
 import { readStoredReport, REPORT_VERSION, type StoredReport } from "@/lib/scan/report";
 import { linkBackOf, type Evidence, type Opportunity, type OpportunityType, type PlanReason } from "./types";
 import { DAY_MS } from "@/lib/scan/weekly/week";
-import { dbAdmin, type Json, type TablesInsert } from "@/lib/db";
+import { dbAdmin, type Json, type TablesInsert, type TablesUpdate } from "@/lib/db";
 import { moveRow, supplyChanged, updateRow } from "./client";
 import { topTenRowsOf, topTensOf } from "./cluster";
 import type { OpportunityStore } from "./port";
@@ -236,7 +236,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
       for (const entry of entries) {
         const { error } = await dbAdmin()
           .from("opportunities")
-          .update({ plan_place: entry.place, planned_for: entry.plannedFor, plan_write_as: entry.writeAs, plan_reason: asJson(entry.reason), ...entry.set })
+          .update({ plan_place: entry.place, planned_for: entry.plannedFor, plan_write_as: entry.writeAs, plan_reason: asJson(entry.reason), ...(entry.set as unknown as TablesUpdate<"opportunities"> | undefined) })
           .eq("id", entry.opportunityId)
           .eq("site_id", siteId);
         if (error) throw new Error(`opportunities.commitPlan: ${error.message}`);

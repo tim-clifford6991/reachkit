@@ -32,6 +32,6 @@ export async function readStoredKnowledge(domain: string): Promise<StoredKnowled
 /** Replaces the stored reading. The profile's row exists: the pass that
  *  calls this has just written it. */
 export async function writeStoredKnowledge(domain: string, knowledge: StoredKnowledge): Promise<void> {
-  const { error } = await dbAdmin().from("site_profiles").update({ knowledge: knowledge as unknown as Json }).eq("domain", domain);
+  const { error } = await dbAdmin().from("site_profiles").update({ knowledge: knowledge as unknown as NonNullable<Json> }).eq("domain", domain);
   if (error) throw new Error(`knowledge: could not write ${domain}: ${error.message}`);
 }

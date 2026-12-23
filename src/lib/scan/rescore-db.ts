@@ -2,11 +2,11 @@
 import { AI_OVERVIEW_TEXT_MAX_CHARS } from "@/lib/config/constants";
 import { OWN_FETCH_SOURCE } from "@/lib/measure/own-fetch";
 import { AI_ANSWER_SOURCES } from "@/lib/vendors/dataforseo/types";
-import { deployedFactsVersion } from "./derivation";
+import { deployedFactsVersion, type RunRecord } from "./derivation";
 import { checked, factsLoader } from "./fetch-facts";
 import { homeReadsFor, type HomeReadRow, type StoredRead } from "./home-reads";
 import { livePagesAt, oursPicked, type OwnReadRow, type OwnReads } from "./own-reads";
-import type { RescoreQueue, RescoreRequest, RescoreStore, RunRecord, StoredScanRow, StoredSiteRow } from "./rescore-port";
+import type { RescoreQueue, RescoreRequest, RescoreStore, StoredScanRow, StoredSiteRow } from "./rescore-port";
 import type { ScanStatus } from "./store";
 import type { Json } from "@/lib/db";
 

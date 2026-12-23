@@ -117,7 +117,7 @@ export async function transition<To extends State>(
     p_record: record as unknown as Json,
   });
 
-  if (error !== null || data !== true) {
+  if (error !== null || !data) {
     // Another mover won the optimistic lock: nothing was written, and nothing is claimed about where the page is.
     log({ draftId, from, to, actor: by.kind, outcome: "refused", refused: "not_a_transition" });
     return { ok: false, refused: "not_a_transition", state: from };

@@ -349,7 +349,7 @@ export function supabaseBillingStore(): BillingStore {
           rule_failures: drafts.rule_failures,
           meta: drafts.meta,
         })),
-        reports: (digests.data ?? []).map((row) => row.digest_sent_at).sort(),
+        reports: (digests.data ?? []).map((row) => row.digest_sent_at!).sort(),
         newestReport: newest.data?.[0]?.report ?? null,
       };
     },

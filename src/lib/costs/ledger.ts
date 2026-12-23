@@ -75,8 +75,8 @@ export async function writeFetchRow(row: {
     ...(row.activity === undefined ? {} : { activity: row.activity }),
     ...(row.draftId === undefined ? {} : { draft_id: row.draftId }),
   };
-  // The insert trigger fills `activity`, which the generated type requires.
-  const insert = (values: Omit<TablesInsert<"fetches">, "activity">) => dbAdmin().from("fetches").insert(values as TablesInsert<"fetches">);
+  // The insert triggers fill `activity` and `outcome`, which the generated type requires.
+  const insert = (values: Omit<TablesInsert<"fetches">, "activity" | "outcome">) => dbAdmin().from("fetches").insert(values as TablesInsert<"fetches">);
   let { error } = await insert({ ...base, ...added });
   if (error && Object.keys(added).length > 0 && lacksAddedColumn(error)) {
     // A deploy ahead of its migration: the row is the ledger and the cache, so it is written without the newer columns rather than lost.
