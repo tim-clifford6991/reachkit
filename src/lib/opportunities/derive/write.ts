@@ -13,10 +13,9 @@ import { rankedCountsFor, type RankedCounts } from "../winnability/counts";
 import { FAMILY_OF, noRejections, type Evidence, type OpportunityType, type TopicSource, type WriteRival } from "../types";
 import { emptyDerivation, slugify, trendRead, type Candidate, type DerivationResult } from "./candidate";
 import { targetFactsOf } from "./target";
-import { sourceOf } from "./topics";
-
-/** §7's comparison trigger, second half: "contains vs/alternative". */
-const COMPARISON_SHAPES = [/\bvs\b/, /\bversus\b/, /\balternatives?\b/];
+import { brandOf } from "@/lib/market/questions/select";
+import { ordinaryOf } from "@/lib/measure/drivers";
+import { namesAnyBrand, sourceOf, writeTypeOf } from "./topics";
 
 interface WriteInput {
   siteId: string;
@@ -58,18 +57,6 @@ function sourceFor(query: string, ignoredByTheAnswer: boolean, brands: readonly 
   return ignoredByTheAnswer && worded !== "best_x" ? "ai_gap" : worded;
 }
 
-function namesARival(query: string, rivalDomains: readonly string[]): boolean {
-  const text = query.toLowerCase();
-  if (COMPARISON_SHAPES.some((shape) => shape.test(text))) return true;
-  return rivalDomains.some((domain) => {
-    // The rival's brand token is the registrable domain's first label —
-    // the same tokenisation the citation/mention rule uses (DECISIONS,
-    // 2026-09-05).
-    const [brand] = (registrableDomain(domain) ?? domain).split(".");
-    return brand !== undefined && brand.length > 2 && text.includes(brand);
-  });
-}
-
 /**
  * The Write candidates one completed scan's evidence produces.
  *
@@ -94,6 +81,8 @@ export function writeCandidates(a: WriteInput): DerivationResult {
       .filter((domain) => !isOwnDomain(domain, ownDomain))
   );
   const reading = sourceReadingOf(report, rivalSet);
+  // A rival is named by its whole brand; one that is an ordinary word only by its address, so "how to make" is not make.com.
+  const rivalNames = rivalDomains.map((domain) => (ordinaryOf(brandOf(domain)) === null ? brandOf(domain) : domain.replace(/\./g, " ")));
 
   const result: DerivationResult = {
     candidates: [],
@@ -132,7 +121,7 @@ export function writeCandidates(a: WriteInput): DerivationResult {
 
     let type: OpportunityType | null = null;
     if (ignoredByTheAnswer) type = "answer_page";
-    else if (customerAbsent && namesARival(query, rivalDomains)) type = "comparison_page";
+    else if (customerAbsent && (writeTypeOf(query) === "comparison_page" || namesAnyBrand(query, rivalNames))) type = "comparison_page";
     else if (customerAbsent && rival !== null && question.search.volume >= WRITE_VOLUME_FLOOR_PER_MONTH) type = "keyword_page";
     if (type === null) return;
 
