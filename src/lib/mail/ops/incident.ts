@@ -130,7 +130,6 @@ const ROUTE: Route = {
   "autopilot-stalled": buildIncidentAlert,
   "market-too-small": (i) => [i.tier],
   "job-stale": (i) => i.jobId.startsWith("publish/") || i.jobId.startsWith("account/") ? buildIncidentAlert(i) : [i.jobId],
-  "draft-stopped-twice": (i) => [i.domain],
   "replan-committed": (i) => i.sites.map((site) => site.domain),
   "serp-unreadable": (i) => [i.cause],
   "vendor-low": (i) => [`$${(i.balanceCents / 100).toFixed(2)}${i.daysLeft === null ? "" : `, ${Math.floor(i.daysLeft)} days`}`],
