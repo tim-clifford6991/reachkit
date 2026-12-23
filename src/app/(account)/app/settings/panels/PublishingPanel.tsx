@@ -10,7 +10,7 @@ import { fill } from "@/lib/presentation/copy/fill";
 import { VETO } from "@/lib/config/constants";
 import { vetoHoursFromDays } from "@/lib/publish/settings/veto";
 import { CheckConnection } from "../../../_destination/CheckConnection";
-import { CnameRecord } from "../../../_destination/CnameRecord";
+import { CnameRecord, SendSteps } from "../../../_destination/CnameRecord";
 import { SettingLine } from "./SettingRow";
 import { useSetting } from "./useSetting";
 import { useWritable } from "../../_shell/writable";
@@ -120,6 +120,7 @@ function Where(p: { destination: SettingsDestination; words: PublishingWords }):
             {d.dns === null ? null : (
               <>
                 <CnameRecord record={d.dns} {...(live ? { state: broken ? null : ("live" as const) } : {})} words={w} />
+                <SendSteps host={d.dns.name} words={w} />
                 {/* The destination names its own host: nothing is sent. */}
                 <CheckConnection draft={null} pressClass={CHECK_PRESS} words={w} />
               </>

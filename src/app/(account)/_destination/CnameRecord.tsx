@@ -52,8 +52,6 @@ export function CnameRecord(p: {
    *  word a record nobody has checked is shown under; `null` draws no word,
    *  for a host once live that is broken now. */
   state?: HostnameState | null;
-  /** `false` where the screen draws the send control itself, outside this block. */
-  send?: false;
   words: DestinationWords;
 }): React.JSX.Element {
   const w = p.words;
@@ -148,8 +146,6 @@ export function CnameRecord(p: {
           <ExternalLink aria-hidden size={16} strokeWidth={1.75} />
         </a>
       )}
-
-      {p.send === false ? null : <SendSteps host={p.record.name} words={w} />}
     </div>
   );
 }

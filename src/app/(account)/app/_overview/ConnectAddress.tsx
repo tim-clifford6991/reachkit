@@ -11,7 +11,7 @@ import { copy } from "@/lib/presentation/copy";
 import { nameInZone } from "@/lib/publish/destinations/hosted/dns-guide";
 import { lineFor } from "@/lib/publish/destinations/view";
 import { DAY_MS } from "@/lib/scan/weekly/week";
-import { CnameRecord, CopyValue } from "../../_destination/CnameRecord";
+import { CnameRecord, CopyValue, SendSteps } from "../../_destination/CnameRecord";
 import { copyValueWords } from "../../_destination/words";
 import { dayKeyOf } from "../calendar/dates";
 import { CheckNow } from "./CheckNow";
@@ -140,10 +140,12 @@ export function ConnectAddress(p: {
             </summary>
             <div className={`collapse-content flex flex-col gap-2 px-0 ${QUIET}`}>
               <h3 className="font-semibold text-base-content">{copy("setup.connect.steps.guide")}</h3>
-              <CnameRecord record={record} send={false} {...(broken ? { state: null } : {})} words={words} />
+              <CnameRecord record={record} {...(broken ? { state: null } : {})} words={words} />
               <p>{copy("overview.connect.later")}</p>
             </div>
           </details>
+
+          <SendSteps host={record.name} words={words} />
         </div>
       </section>
 

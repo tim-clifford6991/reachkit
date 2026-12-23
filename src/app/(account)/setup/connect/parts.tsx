@@ -1,5 +1,5 @@
 // SPEC §5, board Setup — the parts setup's Connect step and `/setup/connect`
-// both draw, as plate F7 lays them out: the record to paste with its steps and the web person behind one press, the
+// both draw, as plate F7 lays them out: the record to paste, its steps behind one press, the send to a web person, the
 // week that needs nothing more, and the foot bar with doing it later beside the check. daisyUI and lucide only.
 "use client";
 
@@ -90,10 +90,11 @@ export function DnsCard(p: { record: DnsRecord; state?: HostnameState; name?: Re
             </ol>
             {/* The provider's own steps, looked up from the address's nameservers, open with the steps above. */}
             <h3 className="font-semibold">{w["setup.connect.steps.guide"]}</h3>
-            <CnameRecord record={p.record} send={false} {...(p.state === undefined ? {} : { state: p.state })} words={w} />
-            <SendSteps host={p.record.name} words={w} />
+            <CnameRecord record={p.record} {...(p.state === undefined ? {} : { state: p.state })} words={w} />
           </div>
         </details>
+        {/* Outside the fold: whoever cannot edit DNS needs this, not the steps. */}
+        {p.state === "live" ? null : <SendSteps host={p.record.name} words={w} />}
       </div>
     </section>
   );
