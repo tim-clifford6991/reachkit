@@ -1,5 +1,5 @@
 // SPEC §4 (plates O4, O8) — On Google's detail below its head: one row per live page, with its own search,
-// that search's demand, its place (and that it is climbing) and the best competitor there. A table from
+// that search's demand, its place (and, where it went up, that it is climbing) and the best competitor there. A table from
 // `md`, one line per page on a phone. Visits from Google are not stored, so they are not drawn.
 import type React from "react";
 import { Suspense } from "react";
@@ -36,7 +36,10 @@ function Search(p: { row: GoogleSearchRow; plain?: boolean }): React.JSX.Element
 
 function placeLine({ page }: GoogleSearchRow, next: string): string {
   const place = googleWords(page.reading, page.state, page.line.kind === "flat" ? page.line.weeks : 0, next);
-  return page.label === "climbing" ? `${place} · ${copy("overview.search.doing.climbing")}` : place;
+  // The label looks back to the page's best place, the words one reading: together they are said only where both rise.
+  const { place: now = null, prev = null } = page.reading ?? {};
+  const up = page.label === "climbing" && now !== null && prev !== null && prev > now.value;
+  return up ? `${place} · ${copy("overview.search.doing.climbing")}` : place;
 }
 
 export function GoogleTable(p: {
