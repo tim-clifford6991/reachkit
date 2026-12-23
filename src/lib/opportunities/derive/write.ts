@@ -1,7 +1,6 @@
 // BUILD §7, the Write family, from measured evidence only: at most one candidate per search, answer_page before
 // comparison_page before keyword_page (strongest evidence first). format_page is never derived: no measurement states a page type.
 import { WRITE_VOLUME_FLOOR_PER_MONTH } from "@/lib/config/constants";
-import { EFFORT_BY_TYPE } from "@/lib/config/constants";
 import { firstBusinessRow, isJobSearch, isOwnDomain, ownPlaceIn, registrableDomain, resolvedOf, type SourceReading } from "@/lib/market/rivals/domains";
 import { measured } from "@/lib/measure/measured";
 import { measuredLocale } from "@/lib/locale/locales";
@@ -174,7 +173,6 @@ export function writeCandidates(a: WriteInput): DerivationResult {
       // whatever its answer cited (round 1 review, 2026-10-02): it ranks
       // last in its fit, and a gap must not lift it back to the front.
       source: sourceFor(query, ignoredByTheAnswer, a.brands ?? []),
-      effort: EFFORT_BY_TYPE[type],
     } satisfies Candidate);
   });
 

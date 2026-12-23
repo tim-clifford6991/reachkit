@@ -25,7 +25,6 @@ export interface OpportunityRow {
   business_fit?: number | null;
   source?: string | null;
   page_type?: string | null;
-  effort: string | number;
   status: string;
   cluster_key: string | null;
   absorbed_queries: string[];
@@ -63,7 +62,6 @@ export interface OpportunityInsert {
   business_fit?: BusinessFit | null;
   source?: TopicSource | null;
   page_type?: PageType | null;
-  effort: number;
   /** Optional because the database defaults both: a row nothing has clustered carries no cluster and no absorbed sibling. */
   cluster_key?: string | null;
   absorbed_queries?: readonly string[];
@@ -71,7 +69,7 @@ export interface OpportunityInsert {
 
 export const COLUMNS =
   "id, site_id, scan_id, type, family, target_query, target_ref, proposed_slug, " +
-  "title, volume, evidence, acceptance, fit_band, business_fit, source, page_type, effort, status, cluster_key, " +
+  "title, volume, evidence, acceptance, fit_band, business_fit, source, page_type, status, cluster_key, " +
   "absorbed_queries, ready, unready_reason, rest_until, plan_place, planned_for, plan_write_as, plan_reason, created_at";
 
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
@@ -124,7 +122,6 @@ export function readOpportunity(row: OpportunityRow): Opportunity {
     businessFit: (row.business_fit ?? null) as BusinessFit | null,
     source: (row.source ?? null) as TopicSource | null,
     pageType: (row.page_type ?? null) as PageType | null,
-    effort: typeof row.effort === "number" ? row.effort : Number(row.effort),
     status: row.status as OpportunityStatus,
     clusterKey: row.cluster_key,
     absorbedQueries: row.absorbed_queries ?? [],

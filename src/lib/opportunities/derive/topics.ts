@@ -3,7 +3,7 @@
 // `proposedTopics` are the searches beside the twelve measured; the one fit judgement writes down only those at fit 3.
 import { PRICE_FILLER, SHAPES, languagePack } from "@/lib/locale/language";
 import { LANGUAGES, measuredLocale, type Language } from "@/lib/locale/locales";
-import { ASKED_TOPICS, EFFORT_BY_TYPE } from "@/lib/config/constants";
+import { ASKED_TOPICS } from "@/lib/config/constants";
 import { comparisonsOf, ownSearched } from "@/lib/market/infer/demand";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { placeOf } from "@/lib/locale/place";
@@ -640,7 +640,6 @@ export function candidateFor(
     fitBand: band,
     businessFit: null,
     source: topic.source,
-    effort: EFFORT_BY_TYPE[type],
   };
 }
 

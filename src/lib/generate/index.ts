@@ -47,7 +47,6 @@ import type { LinkTarget } from "./links/select";
 import { generateDraft, type GenerateOutcome } from "./pipeline";
 import { buildPack, readPack, type ContextPack, type PackMeasurements } from "./pipeline/pack";
 import { meetsStandard, researchedAs } from "./standard";
-import { generatePageFix } from "./pipeline/page-fix";
 import type { MarketResearch } from "./pipeline/research";
 import { localDay, siteZone } from "@/lib/scan/weekly/week";
 import { DraftDateTaken, PageStopped, generateStore, type LeftPage, type SiteFacts } from "./store";
@@ -61,7 +60,6 @@ export { type BatteryOutcome } from "./rules";
 export { type ClaimVerdict } from "./claims/check";
 export { claimRecheckOutstanding, outstandingMatch } from "./claims/outstanding";
 export { sweepOutstandingRechecks, type SweepOutcome } from "./claims/sweep";
-export { type Recovery } from "./claims/recovery";
 
 export { type GenerateOutcome } from "./pipeline";
 export { type PipelineStep } from "./pipeline";
@@ -162,9 +160,7 @@ export async function generateDayPage(a: {
       const own = sinceNow(cost);
       let outcome: DayPageOutcome;
       try {
-        // A fix is a metadata-only update: one call, no regeneration loop — the only rule it can fail is the customer's
-        // own do-not-claim list, which a second attempt at the same page would read the same way.
-        outcome = opportunity.type === "fix_page" ? await fixPage(page, own) : await writePage({ ...page, attempts: MAX_AUTOMATIC_ATTEMPTS, startedAt, fixStep: "owe" }, own);
+        outcome = await writePage({ ...page, attempts: MAX_AUTOMATIC_ATTEMPTS, startedAt, fixStep: "owe" }, own);
       } catch (error) {
         if (!(error instanceof PageStopped)) throw error;
         outcome = { ok: false, because: "customer_stop" };
@@ -253,29 +249,6 @@ export async function stopPage(draftId: string, why: string, now: Date): Promise
   }
   // The day's record separates its topics by commas. A stop the clock or the budget made is named as that.
   return (why === "rules" ? reason : why).replaceAll(",", "+");
-}
-
-async function fixPage(a: PageInput, cost: CostContext): Promise<DayPageOutcome> {
-  const pageUrl = a.opportunity.targetRef;
-  const { readSiteProfile } = await import("@/lib/site-profile/store");
-  const profile = await readSiteProfile(a.site.domain);
-  const otherTitles = (profile?.inventory ?? [])
-    .filter((row) => row.url !== pageUrl && row.title !== "")
-    .map((row) => row.title);
-  const fixed = await generatePageFix(cost, {
-    siteId: a.siteId,
-    opportunity: a.opportunity,
-    scheduledFor: a.publishDate,
-    domain: a.site.domain,
-    doNotClaim: a.site.doNotClaim,
-    voiceText: a.site.voiceText,
-    otherTitles,
-  });
-  if (fixed.ok) return { ok: true, draftId: fixed.draftId };
-  if (fixed.reason === "step_failed") {
-    return { ok: false, because: "step_failed", draftId: fixed.draftId, step: fixed.step };
-  }
-  return { ok: false, because: "rules", draftId: fixed.draftId };
 }
 
 async function writePage(a: PageInput & { attempts: number; startedAt?: number }, cost: CostContext): Promise<DayPageOutcome> {

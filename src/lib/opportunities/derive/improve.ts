@@ -2,7 +2,6 @@
 // refresh_page is never derived (nothing stores a last-changed date), and a site that ranks for nothing yields none.
 import {
   CLOSE_PAGE_POSITION_BAND,
-  EFFORT_BY_TYPE,
   IMPROVE_POSITION_BAND,
   THIN_PAGE_VISIBLE_CHARS,
 } from "@/lib/config/constants";
@@ -176,7 +175,6 @@ export function improveCandidates(a: ImproveInput): DerivationResult {
           ? { form: "named_on", question: question.text }
           : { form: "top20", query },
       fitBand: band,
-      effort: EFFORT_BY_TYPE[type],
     } satisfies Candidate);
     claimed.add(canonicalUrl(row.url));
   });

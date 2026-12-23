@@ -24,7 +24,8 @@ async function rowsById(ids: readonly string[]): Promise<OpportunityRow[]> {
 export function supabaseOpportunityStore(): OpportunityStore {
   return {
     async insert(row) {
-      const { data, error } = await untyped().from<OpportunityRow>("opportunities").insert(row).select(COLUMNS);
+      // `effort` is not null in the database and nothing reads it.
+      const { data, error } = await untyped().from<OpportunityRow>("opportunities").insert({ ...row, effort: 0 }).select(COLUMNS);
       if (error) {
         if (error.code === UNIQUE_VIOLATION) return { outcome: "duplicate" };
         throw new Error(`opportunities.insert: ${error.message}`);

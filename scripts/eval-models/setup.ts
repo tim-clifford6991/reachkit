@@ -1,5 +1,5 @@
 // The setup group: the calls a pass replay never makes alone (the site's reading calls, market inference and terms,
-// question phrasing, the claim check and the page fix) run through the product's own functions on the committed
+// question phrasing and the claim check) run through the product's own functions on the committed
 // snapshots and pipeline pages, and the research step's claims call on each snapshot's own page text as a proxy for
 // the pages a draft reads. Each answer is scored against today's model's first answer on the same input, with
 // today's own repeats as the noise; question phrasing is also scored against the phrasing the report stored.
@@ -12,25 +12,17 @@ import { deriveProfile } from "@/lib/market/questions/profile";
 import { fitCheck } from "@/lib/generate/claims/fit";
 import { readClaims } from "@/lib/generate/pipeline/claims-read";
 import { RESEARCH } from "@/lib/config/constants";
-import { generatePageFix } from "@/lib/generate/pipeline/page-fix";
-import { storeScope } from "@/lib/generate/store";
 import { DEFAULT_LOCALE } from "@/lib/locale/locales";
-import { registerSiteLocaleStore } from "@/lib/locale/site";
-import { OWN_FETCH_SOURCE } from "@/lib/measure/own-fetch";
 import { marketEvidence } from "@/lib/scan/market-evidence";
 import { readStoredReport } from "@/lib/scan/report";
-import type { CostContext } from "@/lib/costs";
-import { memoryStore, type PageSnapshot } from "../page/run";
 import { readKnowledge } from "@/lib/site-profile/knowledge/extract";
 import { deriveVoice } from "@/lib/site-profile/summary";
 import { passThrough } from "./context";
 import { agreement } from "./pass-site";
 import type { Run } from "./transport";
 
-export const SETUP_SITES = ["profile", "site-profile", "site-knowledge", "market-inference", "market-terms", "question-phrasing", "generate.fit_check", "generate.page_fix", "generate.research"] as const;
+export const SETUP_SITES = ["profile", "site-profile", "site-knowledge", "market-inference", "market-terms", "question-phrasing", "generate.fit_check", "generate.research"] as const;
 const PIPELINE_PAGES = ["documentation", "how_to", "research", "qa", "listicle", "insights"];
-/** Pages per site whose title and description the page fix rewrites. */
-const FIX_PAGES = 2;
 const SNAPSHOTS = ["scripts/page/snapshot/reachkit.app.json", ...["linear.app", "plausible.io", "pipedrive.com", "crisp.chat", "todoist.com"].map((d) => `scripts/eval-content/snapshot/${d}.json`)];
 /** Pages read per site for site-knowledge, so its cost stays near one site's weekly read. */
 const KNOWLEDGE_PAGES = 4;
@@ -40,21 +32,6 @@ type Answer = { site: string; call: string; value: unknown; stored?: unknown; ex
 type Snapshot = { domain: string; pages: Page[]; report: unknown; scan?: { finishedAt?: string }; siteProfile?: { siteName?: string | null; products?: string[]; claims?: string[] } | null };
 /** Today's first market conclusion per site: every model's terms call reads the same market. */
 const markets = new Map<string, unknown>();
-
-/** The page fix reads the page through the cache; here the cache is the snapshot's page, as plain HTML. */
-function servingPages(pages: readonly Page[]): CostContext {
-  const inner = passThrough();
-  const html = (p: Page) => `<html><head><title>${p.title ?? ""}</title></head><body><h1>${p.h1 ?? ""}</h1><main><p>${p.text}</p></main></body></html>`;
-  return {
-    ...inner,
-    async recordFetch(call) {
-      const page = call.source === OWN_FETCH_SOURCE ? pages.find((p) => p.url === call.cacheKey) : undefined;
-      if (page === undefined) return inner.recordFetch(call);
-      const doc = html(page);
-      return { payload: { url: page.url, status: 200, html: doc, bytes: doc.length, readAt: new Date().toISOString(), headers: {} } as never, fresh: false, costCents: 0, storedAt: null };
-    },
-  } as CostContext;
-}
 
 const home = (pages: readonly Page[], domain: string): Page | undefined =>
   pages.find((p) => new URL(p.url).pathname.replace(/\/$/, "") === "") ?? pages.find((p) => p.url.includes(domain));
@@ -126,20 +103,6 @@ async function answersFor(root: string): Promise<Answer[]> {
       const claimed = new Set(facts.map((f) => f.url));
       out.push({ site: snap.domain, call: "generate.research", value: facts.length === 0 ? null : facts.map((f) => f.passage).sort(), extra: { pagesSent: Math.min(read.length, RESEARCH.pagesPerCall * RESEARCH.calls), pagesWithClaims: claimed.size, claims: facts.length, priced: facts.filter((f) => f.kind === "rival_pricing").length, planned: facts.filter((f) => typeof f.plan === "string").length } });
     }
-    if (wants("generate.page_fix")) {
-      // The page fix asks the site's row for its locale; the case has no row, so none is stored and nothing is written.
-      registerSiteLocaleStore({ read: async () => null, write: async () => { throw new Error("eval: no site row to write"); } });
-      const others = pages.map((p) => p.title ?? "").filter(Boolean);
-      for (const page of pages.filter((p) => p !== front).slice(0, FIX_PAGES)) {
-        const store = memoryStore({ domain: snap.domain, pages: [], written: [] } as unknown as PageSnapshot, null as never);
-        const at = new Date();
-        const opportunity = { id: `eval:fix:${page.url}`, siteId: "eval", scanId: "eval", type: "fix_page", family: "fix", targetQuery: page.url, targetRef: page.url, title: page.title ?? page.url, volume: null, evidence: { family: "fix", issues: ["page_titles", "meta_descriptions"], pageUrl: page.url }, acceptance: null, fitBand: "winnable", effort: 0.2, status: "open", clusterKey: null, absorbedQueries: [], ready: true, unreadyReason: null, createdAt: at };
-        const outcome = await storeScope.run(store, () => generatePageFix(servingPages(pages), { siteId: "eval", opportunity: opportunity as never, scheduledFor: null, domain: snap.domain, doNotClaim: [], voiceText: null, otherTitles: others.filter((t) => t !== page.title) }));
-        const row = outcome.draftId === null ? null : await store.draftById(outcome.draftId);
-        const fix = (row?.meta as { fix?: { title: string | null; description: string | null } } | undefined)?.fix ?? null;
-        out.push({ site: snap.domain, call: `generate.page_fix ${page.url}`, value: fix === null ? null : { title: fix.title, description: fix.description, titleChars: fix.title?.length ?? 0, descriptionChars: fix.description?.length ?? 0, ok: outcome.ok } });
-      }
-    }
   }
   return out;
 }
@@ -157,9 +120,8 @@ export async function runSetup(run: Run, root: string, candidate: string | null,
         const ref = reference.get(key);
         const scored = a.value === null || ref === undefined || ref === null || (model === null && r === 1);
         const [call, page] = a.call.split(" ");
-        const extra = call === "generate.page_fix" && a.value !== null ? { fix: a.value } : (a.extra ?? {});
         const stored = a.stored === undefined ? {} : { storedAgreement: a.value === null ? "not measured" : Math.round(agreement(a.value, a.stored) * 1000) / 1000 };
-        emit({ site: a.site, call, page: page ?? null, model: model ?? "today", repeat: r, answered: a.value !== null, agreement: scored ? "not measured" : Math.round(agreement(a.value, ref) * 1000) / 1000, ...stored, ...extra });
+        emit({ site: a.site, call, page: page ?? null, model: model ?? "today", repeat: r, answered: a.value !== null, agreement: scored ? "not measured" : Math.round(agreement(a.value, ref) * 1000) / 1000, ...stored, ...(a.extra ?? {}) });
       }
     }
   }

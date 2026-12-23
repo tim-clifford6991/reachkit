@@ -130,13 +130,6 @@ export const ASKED_TOPICS = Object.freeze({
 } as const);
 
 // Opportunities, supply and verdicts
-export const EFFORT_BY_TYPE = Object.freeze({
-  answerable_page: 0.2, expand_page: 0.3, refresh_page: 0.3,
-  answer_page: 0.5, keyword_page: 0.5, comparison_page: 0.6, format_page: 0.7,
-  // SPEC §0's Earn answer is "a first-party citable asset on the customer's
-  // own domain" — the most work of any page the engine proposes.
-  listed_page: 0.7,
-} as const);                                                 // `unblock` is unranked
 
 export const PLAN_DEPTH = WEEK_PLAN.days + WEEK_PLAN.spares;
 export const SUPPLY_SHORT_BELOW = WEEK_PLAN.days;

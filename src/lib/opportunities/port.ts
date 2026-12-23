@@ -29,7 +29,7 @@ export interface PlanEntry {
   writeAs: PlanWriteAs | null;
   reason: PlanReason;
   /** What the commit also writes on the row: the update a live page's twin becomes, or the searches it absorbed. */
-  set?: Partial<Pick<OpportunityInsert, "type" | "family" | "target_ref" | "proposed_slug" | "title" | "effort" | "evidence" | "absorbed_queries">>;
+  set?: Partial<Pick<OpportunityInsert, "type" | "family" | "target_ref" | "proposed_slug" | "title" | "evidence" | "absorbed_queries">>;
 }
 
 /** One of the site's own pages, as `draftedPages` returns it. */

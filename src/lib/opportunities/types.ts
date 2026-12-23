@@ -354,8 +354,6 @@ export interface Opportunity {
    *  `null` on a row that writes no new page, or one from before the column — `pageTypeOf` then reads it off the
    *  type, the search and the source. */
   pageType?: PageType | null;
-  /** 0..1, from `EFFORT_BY_TYPE`. */
-  effort: number;
   status: OpportunityStatus;
   /** §6's parent topic: the calendar's unit is one cluster-day, not one
    *  keyword-day. Null until the cluster step derives one. */

@@ -1,7 +1,7 @@
 // SPEC §7 *Known content*: a candidate that repeats a page the site has is turned into that page's update, which the pass
 // then takes as answered and never stores; where it cannot be, it stays as it was and readiness holds it
 // `destination_cannot_address`. Pure: the matches are handed in and the destination's answer is a predicate.
-import { EFFORT_BY_TYPE, REFRESH_MIN_AGE_DAYS } from "@/lib/config/constants";
+import { REFRESH_MIN_AGE_DAYS } from "@/lib/config/constants";
 import { measured } from "@/lib/measure/measured";
 import type { KnownMatch } from "@/lib/known-content/types";
 import { DAY_MS } from "@/lib/scan/weekly/week";
@@ -57,7 +57,6 @@ export function asUpdate(candidate: Candidate, match: KnownMatch, at: Date): Can
     targetRef: url,
     // The page exists and has its own title; ours would be a second one.
     title: null,
-    effort: EFFORT_BY_TYPE.refresh_page,
     evidence,
   };
 }
