@@ -15,7 +15,7 @@
 //
 // The same run re-commits each paying site's week once per planner deploy (SPEC §7, `src/lib/scan/replan.ts`), after a
 // dry run it logs; a held week is `replan-held`, a week with no day `replan-empty`, each on the run that claims it.
-import type { RescoreRequest } from "@/lib/scan/rescore-run";
+import type { RescoreRequest } from "@/lib/scan/rescore-port";
 import { activeSites } from "./engine";
 import type { EngineResult, JobDefinition, JobInput, Outcome } from "./types";
 
@@ -38,7 +38,7 @@ const rescoreModules = () => Promise.all([import("@/lib/scan/rescore-run"), impo
 
 /** Read-only: whether a re-score waits. */
 async function rescoreDue(): Promise<boolean> {
-  const [{ databaseRescore }, { deployedDerivation, rescoreWaits }] = await rescoreModules();
+  const [{ databaseRescore }, { deployedDerivation, rescoreWaits }] = await Promise.all([import("@/lib/scan/rescore-db"), import("@/lib/scan/derivation")]);
   return rescoreWaits(await databaseRescore().runs(), deployedDerivation());
 }
 
