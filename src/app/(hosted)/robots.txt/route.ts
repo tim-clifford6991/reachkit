@@ -28,8 +28,9 @@ export const revalidate = 0;
 
 export async function GET(request: Request): Promise<Response> {
   // A deployment other than production names no sitemap and is crawlable, because a crawler must fetch a page to read its `noindex` header.
+  // `/api/` stays shut: a crawler that runs a report page's script would start a paid scan there.
   if (!isProduction()) {
-    return new Response("User-agent: *\nAllow: /\n", {
+    return new Response("User-agent: *\nAllow: /\nDisallow: /api/\n", {
       status: 200,
       headers: { "Cache-Control": "no-store", "Content-Type": TEXT },
     });
