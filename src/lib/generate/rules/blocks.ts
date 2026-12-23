@@ -24,6 +24,7 @@
 // Lexical and deterministic, like every rule beside it: it reads lines, not
 // a tree, so the editor's bundle never has to carry a Markdown parser for it.
 import { PAGE_BLOCKS } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
 import { bodyWords, type LengthRange } from "../length";
 import type { Template } from "../templates";
 import { alikeHeadings } from "./headings";
@@ -293,14 +294,10 @@ function isParagraph(block: SourceBlock | undefined): boolean {
 }
 
 function linksOwnSite(raw: string, domain: string): boolean {
-  const own = domain.replace(/^www\./, "").toLowerCase();
+  const own = hostOf(domain);
   return [...raw.matchAll(/\]\((https?:\/\/[^)\s]+)\)/g)].some((match) => {
-    try {
-      const host = new URL(match[1]!).hostname.replace(/^www\./, "").toLowerCase();
-      return host === own || host.endsWith(`.${own}`);
-    } catch {
-      return false;
-    }
+    const host = hostOf(match[1]!);
+    return host === own || host.endsWith(`.${own}`);
   });
 }
 
@@ -309,7 +306,7 @@ function linksOwnSite(raw: string, domain: string): boolean {
 function namesBusiness(raw: string, blocks: Pick<BlockRuleInputs, "domain" | "businessName">): boolean {
   if (linksOwnSite(raw, blocks.domain)) return true;
   const said = ` ${raw.toLowerCase().replace(/\]\([^)]*\)/g, "]").replace(/[^\p{L}\p{N}]+/gu, " ")} `;
-  const label = blocks.domain.replace(/^www\./, "").split(".")[0]?.toLowerCase() ?? "";
+  const label = hostOf(blocks.domain).split(".")[0] ?? "";
   const name = (blocks.businessName ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   return [name, label].some((word) => word.length > 2 && said.includes(` ${word} `));
 }

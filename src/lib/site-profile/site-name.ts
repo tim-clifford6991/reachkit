@@ -50,6 +50,7 @@ import { parse as pslParse } from "psl";
 import { isProtectionName } from "@/lib/measure/challenge";
 import { isPlaceholder } from "@/lib/measure/placeholder";
 import { NAMED_IDENTITY_TYPES } from "@/lib/business/identity";
+import { hostOf } from "@/lib/host";
 
 /** What a title template puts between a page and a brand: a spaced
  *  hyphen or dash, a middot or bullet, a pipe, a colon before a space.
@@ -119,7 +120,7 @@ function spellings(text: string): readonly string[] {
 /** The domain's own label, as written: "paddle" of `www.paddle.com`,
  *  "bäckerei-müller" of its punycode. */
 function labelOf(domain: string): string {
-  const host = domain.trim().toLowerCase().replace(/^www\./, "");
+  const host = hostOf(domain);
   const parsed = pslParse(host);
   const label = ("error" in parsed ? null : parsed.sld) ?? host.split(".")[0] ?? "";
   return domainToUnicode(label) || label;

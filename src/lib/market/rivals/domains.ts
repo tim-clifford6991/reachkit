@@ -23,6 +23,7 @@
 import { parse as pslParse } from "psl";
 import { parseDomain } from "@/lib/scan/domain";
 import { PLATFORM_DOMAINS } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
 import { SHAPES } from "@/lib/locale/language";
 
 /** eTLD+1, lower-cased. Accepts a bare host or a full URL (scheme, userinfo,
@@ -226,7 +227,7 @@ export function isRoundupPage(page: { url?: string; title?: string }): boolean {
 export function pageKey(url: string): string | null {
   try {
     const parsed = new URL(url);
-    return `${parsed.hostname.replace(/^www\./, "")}${parsed.pathname.replace(/\/+$/, "")}`.toLowerCase();
+    return `${hostOf(url)}${parsed.pathname.replace(/\/+$/, "")}`.toLowerCase();
   } catch {
     return null;
   }

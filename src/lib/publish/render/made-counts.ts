@@ -1,5 +1,6 @@
 // SPEC §7 — the two numbers of the note on how a published page was made, read off its row; the sentences are `./made.ts`'s.
-// It imports nothing because the middleware reaches the hosted store, which reads these, and no copy or renderer may join that graph.
+// It imports only the host reading because the middleware reaches the hosted store, which reads these, and no copy or renderer may join that graph.
+import { hostOf } from "@/lib/host";
 
 export interface MadeCounts {
   /** Facts the page states or links that were read from the site itself. */
@@ -11,13 +12,9 @@ export interface MadeCounts {
 /** Whether `url` is an address on `domain` or on a host under it. */
 function onSite(url: unknown, domain: string): boolean {
   if (typeof url !== "string") return false;
-  try {
-    const host = new URL(url).host.toLowerCase().replace(/^www\./, "");
-    const site = domain.toLowerCase().replace(/^www\./, "");
-    return host === site || host.endsWith(`.${site}`);
-  } catch {
-    return false;
-  }
+  const host = hostOf(url);
+  const site = hostOf(domain);
+  return host === site || host.endsWith(`.${site}`);
 }
 
 /** The note's two numbers off `drafts.meta`, or `null` where the row has no fact from the site or no rule count,

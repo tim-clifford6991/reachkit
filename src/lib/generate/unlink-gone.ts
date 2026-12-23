@@ -4,6 +4,7 @@
 // check, and a second source (this pass's crawl no longer lists it; for a page of ours, it was taken down past put-back).
 import { TAKE_DOWN } from "@/lib/config/constants";
 import { setsHeld } from "@/lib/fact-changes/store";
+import { hostOf } from "@/lib/host";
 import { opportunityById } from "@/lib/opportunities";
 import { checkLinks, withoutGoneLinks, type AskAddress } from "@/lib/publish/links/live";
 import { holdsOf } from "@/lib/publish/take-down/standing";
@@ -59,7 +60,7 @@ async function goneAddresses(a: { siteId: string; domain: string; now: Date; url
   const { data, error } = await publishDb().from<{ live_url: string | null; unpublished_at: string | null }>("publications").select("live_url, unpublished_at").eq("site_id", a.siteId);
   if (error !== null) throw new Error(`unlink-gone: reading publications: ${error.message}`);
   const settled = a.now.getTime() - TAKE_DOWN.PUT_BACK_DAYS * DAY_MS;
-  const hosted = (key: string) => host !== null && key.split(/[/?]/)[0] === host.replace(/^www\./, "");
+  const hosted = (key: string) => host !== null && key.split(/[/?]/)[0] === hostOf(host);
   return new Set(answers.flatMap((link) => {
     const key = urlKey(link.url);
     if (link.status !== "gone" || key === null || (hosted(key) && !up[1])) return [];
